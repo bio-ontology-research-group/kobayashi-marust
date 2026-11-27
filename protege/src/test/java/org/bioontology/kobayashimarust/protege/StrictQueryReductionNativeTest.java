@@ -62,9 +62,11 @@ public class StrictQueryReductionNativeTest {
         SWRLVariable v=df.getSWRLVariable(IRI.create("urn:reduced:v"));
         open(df.getSWRLRule(Collections.singleton(df.getSWRLClassAtom(df.getOWLThing(),v)),
                 Collections.singleton(df.getSWRLClassAtom(a,v))));
-        // The private producer introduces a named counterexample and can get
-        // this DL-safe candidate wrong; the original-source checker must refuse.
-        assertThrows(RuntimeException.class,()->reasoner.isEntailed(df.getOWLSubClassOfAxiom(df.getOWLThing(),a)));
+        // A named counterexample used to enlarge the rule domain and yield a
+        // wrong candidate. Direct original-source decisions return the correct false bit.
+        assertFalse(reasoner.isEntailed(df.getOWLSubClassOfAxiom(df.getOWLThing(),a)));
+        assertFalse(reasoner.isEntailed(df.getOWLClassAssertionAxiom(a,queryOnly)));
+        assertTrue(reasoner.isEntailed(df.getOWLSubClassOfAxiom(a,df.getOWLThing())));
         assertTrue(reasoner.getCommittedOntologySnapshot().getIndividualsInSignature().isEmpty());
         open();
         assertTrue(reasoner.isEntailed(df.getOWLSubClassOfAxiom(df.getOWLObjectOneOf(queryOnly),df.getOWLThing())));

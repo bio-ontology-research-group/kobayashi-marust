@@ -1,0 +1,4 @@
+Ontology(
+Declaration(NamedIndividual(<urn:strict-native:x>))
+DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:strict-native:v>))) Head(ClassAtom(<urn:strict-native:A> Variable(<urn:strict-native:v>))))
+)

@@ -700,15 +700,8 @@ public final class Classifier {
      */
     static List<String> oneShot(String functionalSyntax, String[] flags, String label,
                                         java.util.function.Consumer<Process> onStart) throws Exception {
-        return oneShot(functionalSyntax, flags, label, onStart, false);
-    }
-
-    // This private producer can clear strict checking only for the checked
-    // reduction below. It never publishes an OWLReasoner answer by itself.
-    private static List<String> oneShot(String functionalSyntax, String[] flags, String label,
-            java.util.function.Consumer<Process> onStart, boolean candidateOnly) throws Exception {
         boolean strict = strictMode();
-        if (strict && !candidateOnly && flags.length != 0) {
+        if (strict && flags.length != 0) {
             throw new UnsupportedOperationException("Strict classification does not certify extended row families");
         }
         logLenientModeOnFirstUse();
@@ -740,7 +733,6 @@ public final class Classifier {
             command.add(tmp.toString());
             ProcessBuilder pb = new ProcessBuilder(command);
             if (strict) strictEnvironment(pb);
-            if (candidateOnly) pb.environment().remove("KM_CLASSIFICATION_CHECK");
             pb.redirectErrorStream(true);
             pb.redirectOutput(log.toFile());
             Process proc = NativeProcessTree.start(pb);
@@ -1005,37 +997,15 @@ public final class Classifier {
         return top;
     }
 
-    /** Every top bit, including absent candidates, is checked against unchanged source bytes. */
+    /** Decide every top bit against the unchanged original source, before revision commit. */
     static Set<String> checkedTopClasses(String original, Map<String, String> queries,
             java.util.function.Consumer<Process> onStart) throws Exception {
-        if (queries.isEmpty()) return Collections.emptySet();
-        List<String> lines = oneShot(original, new String[]{"--top"}, "top candidates", onStart, true);
-        if (!consistentRow(lines) || approximate(lines) != null || droppedRow(lines) != 0) {
-            throw new IllegalStateException("Top candidates are inconsistent, incomplete or approximate");
-        }
-        Set<String> candidates = new java.util.HashSet<>();
-        for (String line : lines) {
-            String[] fields = line.split("\t");
-            if (fields.length == 2 && fields[0].equals("TOP")) {
-                candidates.add(ExtendedRun.strip(fields[1]));
-            }
-        }
+        requireSupportedMode();
         Set<String> checked = new java.util.HashSet<>();
         for (Map.Entry<String, String> query : queries.entrySet()) {
-            boolean bit = candidates.contains(query.getKey());
-            if (CheckedQuery.verify(original, query.getValue(), bit, onStart)) checked.add(query.getKey());
+            if (CheckedQuery.decide(original, query.getValue(), onStart)) checked.add(query.getKey());
         }
         return checked;
-    }
-
-    /** Only the final, original-source checked Boolean leaves this producer. */
-    static boolean checkedReduction(String original, String query, String counterexample,
-            java.util.function.Consumer<Process> onStart) throws Exception {
-        List<String> lines = oneShot(counterexample, new String[0], "query candidate", onStart, true);
-        if (approximate(lines) != null || droppedRow(lines) != 0) {
-            throw new IllegalStateException("Query candidate is incomplete or approximate");
-        }
-        return CheckedQuery.verify(original, query, !consistentRow(lines), onStart);
     }
 
     public static Result classify(OWLOntology ontology) throws Exception {

@@ -1,0 +1,28 @@
+JUnit version 4.13.2
+.......E.......
+Time: 63.543
+There was 1 failure:
+1) originalNamedRuleDomainDeterminesQueriesWithoutAddingWitnesses(org.bioontology.kobayashimarust.protege.StrictReasonerNativeTest)
+org.semanticweb.owlapi.reasoner.ReasonerInternalException: java.lang.RuntimeException: KM incremental init failed: out of fragment: DL-safe rule contains a complex class atom
+	at org.bioontology.kobayashimarust.protege.KMReasoner.classifySource(KMReasoner.java:444)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.classify(KMReasoner.java:379)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.classify(KMReasoner.java:213)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.runTask(KMReasoner.java:258)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.ensureClassified(KMReasoner.java:350)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.checkPreConditions(KMReasoner.java:867)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.strictEntailed(KMReasoner.java:1468)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.isEntailed(KMReasoner.java:1309)
+	at org.bioontology.kobayashimarust.protege.StrictReasonerNativeTest.originalNamedRuleDomainDeterminesQueriesWithoutAddingWitnesses(StrictReasonerNativeTest.java:119)
+	... 32 trimmed
+Caused by: java.lang.RuntimeException: KM incremental init failed: out of fragment: DL-safe rule contains a complex class atom
+	at org.bioontology.kobayashimarust.protege.Classifier$Session.failure(Classifier.java:582)
+	at org.bioontology.kobayashimarust.protege.Classifier$Session.failure(Classifier.java:571)
+	at org.bioontology.kobayashimarust.protege.Classifier$Session.exchange(Classifier.java:416)
+	at org.bioontology.kobayashimarust.protege.Classifier$Session.transact(Classifier.java:283)
+	at org.bioontology.kobayashimarust.protege.Classifier$Session.<init>(Classifier.java:215)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.classifySource(KMReasoner.java:426)
+	... 41 more
+
+FAILURES!!!
+Tests run: 14,  Failures: 1
+

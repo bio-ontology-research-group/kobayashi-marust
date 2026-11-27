@@ -1468,10 +1468,9 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         checkPreConditions();
         OWLAxiom plain = axiom.getAxiomWithoutAnnotations();
         OWLOntology snapshot = querySnapshot();
-        List<OWLAxiom> counterexample = new ArrayList<>();
         OWLAxiom canonical = plain;
         String reducedQuery = null;
-        if (plain instanceof OWLSubClassOfAxiom) {
+        if (plain instanceof OWLSubClassOfAxiom && !ordinaryNamedSubclass((OWLSubClassOfAxiom) plain)) {
             OWLSubClassOfAxiom sub = (OWLSubClassOfAxiom) plain;
             ExtendedRun.Fresh fresh = new ExtendedRun.Fresh(snapshot);
             OWLNamedIndividual witness;
@@ -1479,52 +1478,29 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
                 witness = df.getOWLNamedIndividual(fresh.next("query"));
             } while (strictCommittedSource.contains(witness.getIRI().toString())
                     || plain.getIndividualsInSignature().contains(witness));
-            if (!ordinaryNamedSubclass(sub)) {
-                // Keep two operands even if they are equal: OWLAPI's set-based
-                // union constructor would serialize a forbidden unary union.
-                reducedQuery = "Ontology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf("
-                        + RetainedFunctionalSyntax.renderObject(snapshot, sub.getSubClass()) + ") "
-                        + RetainedFunctionalSyntax.renderObject(snapshot, sub.getSuperClass()) + ") "
-                        + RetainedFunctionalSyntax.renderObject(snapshot, witness) + ")\n)";
-            }
-            counterexample.add(df.getOWLClassAssertionAxiom(sub.getSubClass(), witness));
-            counterexample.add(df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(sub.getSuperClass()), witness));
-        } else if (plain instanceof OWLClassAssertionAxiom) {
-            OWLClassAssertionAxiom type = (OWLClassAssertionAxiom) plain;
-            counterexample.add(df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(type.getClassExpression()), type.getIndividual()));
-        } else if (plain instanceof OWLSameIndividualAxiom) {
-            counterexample.add(df.getOWLDifferentIndividualsAxiom(((OWLSameIndividualAxiom) plain).getIndividuals()));
-        } else if (plain instanceof OWLDifferentIndividualsAxiom) {
-            counterexample.add(df.getOWLSameIndividualAxiom(((OWLDifferentIndividualsAxiom) plain).getIndividuals()));
-        } else if (plain instanceof OWLObjectPropertyAssertionAxiom) {
-            OWLObjectPropertyAssertionAxiom role = (OWLObjectPropertyAssertionAxiom) plain;
-            counterexample.add(df.getOWLNegativeObjectPropertyAssertionAxiom(role.getProperty(), role.getSubject(), role.getObject()));
-        } else if (plain instanceof OWLNegativeObjectPropertyAssertionAxiom) {
-            OWLNegativeObjectPropertyAssertionAxiom role = (OWLNegativeObjectPropertyAssertionAxiom) plain;
-            counterexample.add(df.getOWLObjectPropertyAssertionAxiom(role.getProperty(), role.getSubject(), role.getObject()));
+            // Keep both operands even if equal; OWLAPI's set-based union would
+            // serialize a forbidden unary union. The witness is query-only.
+            reducedQuery = "Ontology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf("
+                    + RetainedFunctionalSyntax.renderObject(snapshot, sub.getSubClass()) + ") "
+                    + RetainedFunctionalSyntax.renderObject(snapshot, sub.getSuperClass()) + ") "
+                    + RetainedFunctionalSyntax.renderObject(snapshot, witness) + ")\n)";
         } else if (plain instanceof OWLDataPropertyAssertionAxiom) {
             OWLDataPropertyAssertionAxiom data = (OWLDataPropertyAssertionAxiom) plain;
-            OWLClassExpression value = df.getOWLDataHasValue(data.getProperty(), data.getObject());
-            canonical = df.getOWLClassAssertionAxiom(value, data.getSubject());
-            // Class assertions also allow anonymous subjects; OWL 2 syntax
-            // forbids them in negative data-property assertion axioms.
-            counterexample.add(df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(value), data.getSubject()));
-        } else {
+            canonical = df.getOWLClassAssertionAxiom(
+                    df.getOWLDataHasValue(data.getProperty(), data.getObject()), data.getSubject());
+        } else if (plain instanceof OWLNegativeDataPropertyAssertionAxiom) {
             OWLNegativeDataPropertyAssertionAxiom data = (OWLNegativeDataPropertyAssertionAxiom) plain;
             canonical = df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(
                     df.getOWLDataHasValue(data.getProperty(), data.getObject())), data.getSubject());
-            counterexample.add(df.getOWLClassAssertionAxiom(
-                    df.getOWLDataHasValue(data.getProperty(), data.getObject()), data.getSubject()));
         }
         final String checkedDocument = reducedQuery != null ? reducedQuery
                 : "Ontology(\n" + RetainedFunctionalSyntax.renderAxiom(snapshot, canonical) + "\n)";
         final boolean[] result = new boolean[1];
         runTask(CHECKING_ENTAILMENT, () -> {
             try {
-                String candidate = ExtendedRun.extend(strictCommittedSource, df, counterexample);
-                // Candidate reductions are not trusted, including changes to
-                // rule grounding. Only exact original-source acceptance returns.
-                result[0] = Classifier.checkedReduction(strictCommittedSource, checkedDocument, candidate, nativeHook());
+                // Decide the canonical query on the committed source itself.
+                // Query names never enter the source DL-safe grounding domain.
+                result[0] = CheckedQuery.decide(strictCommittedSource, checkedDocument, nativeHook());
             } catch (RuntimeException error) {
                 throw error;
             } catch (Exception error) {

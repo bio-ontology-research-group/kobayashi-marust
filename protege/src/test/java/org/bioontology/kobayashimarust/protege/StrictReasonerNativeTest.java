@@ -111,4 +111,24 @@ public class StrictReasonerNativeTest {
         assertTrue(reasoner.getCommittedOntologySnapshot().getIndividualsInSignature().isEmpty());
     }
 
+    @Test public void originalNamedRuleDomainDeterminesQueriesWithoutAddingWitnesses() throws Exception {
+        SWRLVariable v=df.getSWRLVariable(IRI.create("urn:strict-native:v"));
+        SWRLRule rule=df.getSWRLRule(Collections.singleton(df.getSWRLClassAtom(b,v)),
+            Collections.singleton(df.getSWRLClassAtom(a,v)));
+        // Ordinary class atoms are admitted by the production rule frontend.
+        // B is universal, so only the original named domain controls A.
+        OWLOntology o=open(df.getOWLSubClassOfAxiom(df.getOWLThing(),b),df.getOWLDeclarationAxiom(x),rule);
+        assertTrue(reasoner.isEntailed(df.getOWLClassAssertionAxiom(a,x)));
+        assertFalse(reasoner.isEntailed(df.getOWLClassAssertionAxiom(a,y)));
+        assertFalse(reasoner.isEntailed(df.getOWLSubClassOfAxiom(df.getOWLThing(),a)));
+        assertFalse(reasoner.getTopClassNode().contains(a));
+        assertEquals(Collections.singleton(x),reasoner.getCommittedOntologySnapshot().getIndividualsInSignature());
+        o.getOWLOntologyManager().addAxiom(o,df.getOWLDeclarationAxiom(y));
+        assertFalse(reasoner.isEntailed(df.getOWLClassAssertionAxiom(a,y))); // buffered source
+        reasoner.flush();
+        assertTrue(reasoner.isEntailed(df.getOWLClassAssertionAxiom(a,y)));
+        assertFalse(reasoner.isEntailed(df.getOWLSubClassOfAxiom(df.getOWLThing(),a)));
+        assertFalse(reasoner.getTopClassNode().contains(a));
+    }
+
 }

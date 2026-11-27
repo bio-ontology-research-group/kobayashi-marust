@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
-/** Candidate processes remain owned on thread interruption and callback failure. */
+/** Top-decision and candidate-verification processes remain owned on every failure. */
 public class CandidateProcessOwnershipTest {
     private Path script;
     private String oldBin;
@@ -24,7 +24,7 @@ public class CandidateProcessOwnershipTest {
         TempFiles.delete(script);
         if(oldBin==null)System.clearProperty("km.bin");else System.setProperty("km.bin",oldBin);
     }
-    @Test public void interruptedCandidateIsReapedAndInterruptIsPreserved() {
+    @Test public void interruptedTopDecisionIsReapedAndInterruptIsPreserved() {
         AtomicBoolean ended=new AtomicBoolean();
         assertThrows(InterruptedException.class,()->Classifier.checkedTopClasses("Ontology()",
                 Collections.singletonMap("urn:A","Ontology()"),p->{
@@ -34,7 +34,7 @@ public class CandidateProcessOwnershipTest {
         assertTrue(Thread.currentThread().isInterrupted());
         assertTrue(ended.get());assertNotNull(process.get());assertFalse(process.get().isAlive());
     }
-    @Test public void failingStartHookCannotLeaveItsCandidateAlive() {
+    @Test public void failingStartHookCannotLeaveItsTopDecisionAlive() {
         AtomicBoolean ended=new AtomicBoolean();
         assertThrows(IllegalStateException.class,()->Classifier.checkedTopClasses("Ontology()",
                 Collections.singletonMap("urn:A","Ontology()"),p->{

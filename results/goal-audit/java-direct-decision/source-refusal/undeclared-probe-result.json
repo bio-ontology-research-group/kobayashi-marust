@@ -1,0 +1,17 @@
+{
+  "command": [
+    "/mnt/data2/leechuck/km-work/query-decision-native/km",
+    "classify",
+    "--lines",
+    "--lenient=false",
+    "--unknown-datatypes=strict",
+    "--format",
+    "functional",
+    "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/java-direct-decision-refusal/thing-body-nonempty-domain.ofn"
+  ],
+  "source_sha256": "21c31c8eb9d04e86ddc315e4896400608588afe111a53d22ddec4f25999b71f9",
+  "exit": 2,
+  "stdout": "",
+  "stderr": "invalid OWL 2 DL input: <urn:strict-native:A> is used as Class but has no matching declaration\n",
+  "scope": "Separate exact reproduction of the source admission restriction; not the original serializer byte capture."
+}

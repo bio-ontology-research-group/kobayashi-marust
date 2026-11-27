@@ -44,15 +44,14 @@ public class StrictReasonerBoundaryTest {
           + "   (root/'source').write_text(cmd['functional_syntax']);rev+=1\n"
           + "  print(json.dumps({'status':'ok','revision':rev,'receipt':{},'result':{'consistent':True,'dropped':0,'subsumptions':[],'unsatisfiable':[]}}),flush=True)\n"
           + "elif args[0]=='classify':\n"
-          + " assert os.environ.get('KM_CLASSIFICATION_CHECK')!='1'\n"
-          + " assert '--lenient=false' in args and '--unknown-datatypes=strict' in args\n"
-          + " if '--top' in args and mode()=='slowcandidate':\n"
-          + "  (root/'candidate-started').write_text(str(os.getpid()));__import__('time').sleep(30)\n"
-          + " print('CONSISTENT '+('1' if '--top' in args or mode()=='false' else '0'));print('DROPPED 0')\n"
-          + " if '--top' in args and mode()=='toptrue':print('TOP\\turn:strict:A')\n"
-          + "elif args[0]=='check-query':\n"
-          + " assert os.environ.get('KM_CLASSIFICATION_CHECK')=='1'\n"
-          + " src=pathlib.Path(args[1]).read_text();q=pathlib.Path(args[2]).read_text();ans=args[4]=='true'\n"
+          + " raise AssertionError('Strict queries must not start an augmented-source or top candidate')\n"
+          + "elif args[0]=='decide-query':\n"
+          + " assert os.environ.get('KM_CLASSIFICATION_CHECK')=='1' and len(args)==3\n"
+          + " src=pathlib.Path(args[1]).read_text();q=pathlib.Path(args[2]).read_text()\n"
+          + " top='urn:kobayashi-marust:fresh:' in q and ':top' in q\n"
+          + " ans=(mode()=='toptrue' and '<urn:strict:A>' in q) if top else mode()!='false'\n"
+          + " if top and mode()=='slowtop':\n"
+          + "  (root/'top-checker-started').write_text(str(os.getpid()));__import__('time').sleep(30)\n"
           + " assert src==(root/'source').read_text()\n"
           + " with (root/'queries').open('a') as f:f.write(json.dumps({'source':src,'query':q,'answer':ans})+'\\n')\n"
           + " if mode()=='slow':\n"
@@ -143,20 +142,20 @@ public class StrictReasonerBoundaryTest {
             Files.writeString(mode,"true");assertTrue(reasoner.isEntailed(df.getOWLClassAssertionAxiom(a,x)));
         } finally {worker.shutdownNow();}
     }
-    @Test public void threadInterruptDuringTopCandidateCommitsNoHierarchyAndCanRetry() throws Exception {
-        Files.writeString(mode,"slowcandidate");
+    @Test public void threadInterruptDuringTopDecisionCommitsNoHierarchyAndCanRetry() throws Exception {
+        Files.writeString(mode,"slowtop");
         java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
         try(WatchService watch=FileSystems.getDefault().newWatchService()) {
             dir.register(watch,StandardWatchEventKinds.ENTRY_CREATE);
             java.util.concurrent.atomic.AtomicReference<Thread> owner=new java.util.concurrent.atomic.AtomicReference<>();
             java.util.concurrent.Future<?> answer=worker.submit(()->{owner.set(Thread.currentThread());return reasoner.getTopClassNode();});
             long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
-            while(!Files.exists(dir.resolve("candidate-started"))) {
+            while(!Files.exists(dir.resolve("top-checker-started"))) {
                 long remaining=deadline-System.nanoTime();assertTrue(remaining>0);
                 WatchKey key=watch.poll(remaining,java.util.concurrent.TimeUnit.NANOSECONDS);
                 assertNotNull(key);key.pollEvents();key.reset();
             }
-            long pid=Long.parseLong(Files.readString(dir.resolve("candidate-started")));
+            long pid=Long.parseLong(Files.readString(dir.resolve("top-checker-started")));
             owner.get().interrupt();
             java.util.concurrent.ExecutionException error=assertThrows(java.util.concurrent.ExecutionException.class,
                     ()->answer.get(5,java.util.concurrent.TimeUnit.SECONDS));
