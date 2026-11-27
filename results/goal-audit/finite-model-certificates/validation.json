@@ -1,0 +1,202 @@
+{
+  "implementation_commit": "eaa414b07f750239062e9e7531e20c93f4d63ba0",
+  "scope": "source-checked finite object models and negative queries; bounded nominal-cover Boolean model existence",
+  "lean_build": "passed (1364 jobs)",
+  "rust_tests": {
+    "finite_cover": 13,
+    "builtin_aliases": 9,
+    "status": "passed"
+  },
+  "integration": {
+    "checks": 72,
+    "accepted_sat_models": 14,
+    "status": "passed"
+  },
+  "axiom_audits": {
+    "ContextCalculus.OWLFrontend.FiniteCover.entails_iff_finite": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.cover_partition_exact": [
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.exists_domain_equiv": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.model_reduction": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.consistent_iff_finite": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.entailsSubAt_iff_finite": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonType_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_not_entails": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonType_not_entails": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.evalAxiom_exact": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_exact": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.supported_ext_congr": [
+      "propext",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.supported_sat_congr": [
+      "propext",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_ofMeaning": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_ofMeaning": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.consistent_iff_checked": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.not_entailsSubAt_iff_checked": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "source_sha256": {
+    "engine/src/bin/km.rs": "0d9af3bbdbf8b2a2f35dbdb0135498e7abebf063d14c6a6fe7da7f0cde84f5cc",
+    "engine/src/frontend/builtin_aliases.rs": "98650eb6d9b94b774b30aa61fbbf258e44f7d2f9dd70988248ac319a9bace4ba",
+    "engine/src/orchestrate/finite_cover.rs": "9c9834a70c3644743c196d218f5491e458b80aaeefb1429e50155295099b9621",
+    "engine/src/orchestrate/mod.rs": "df1e2971940b5ab38fef40f8bde32ab469154a14eb476f90f9b8f6fe19c37c11",
+    "lean/KMOWLFiniteModelCheck.lean": "e50b641a60e0f2b26d08f7bded46d969a8a250ed04a2ce892ed48d0beef027e1",
+    "lean/ContextCalculus/OWLFrontend/FiniteInterpretation.lean": "b1611343eefa0d276f859e9b8393aca9eb2da465b357543cd92ee4f988fae1c1",
+    "lean/ContextCalculus/OWLFrontend/FiniteModelCheck.lean": "573a38a6621e967522306cb3db80dbffdfdd8c9fe44b95538ade46e377e619f6",
+    "lean/ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean": "4a8690de1968c7ef7ba8d4e51df15d8aad1c5b3c81b4e15f3df679a5bb0be9e2",
+    "lean/testdata/finite-model/check.py": "b30486af88a0062f94f26d20a3a4776e3532cc0d079ade917248d31d467eeb81"
+  },
+  "native_sha256": {
+    "km": "2bb7a6365157a06bc9ac5bd594c0b0ce9a10e014aaf81906a481599bd8ae73c2",
+    "km-owl-finite-model-check": "6057b3fde5227181cb8a9d5099370c22d882682b08af4b4ab4f5abd9f15b4f50"
+  },
+  "evidence_sha256": {
+    "integration/boolean-nominal-contradiction.ofn": "9a630d1b898c6d11414ac89840c137ad65902499f08bfdc89f6455f55f787685",
+    "integration/boolean-nominal.json": "f842e2edc10c703499b5d52bf27f58d7db2d6ea9acb6a7763f595784f4d30df3",
+    "integration/boolean-nominal.ofn": "5fae1abcc64d2f512438527e9b7b2fa720863cc15a21a3ff1bbe8abd9cc158d3",
+    "integration/builtin-bottom-type-contradiction.ofn": "f5d56e855c58270cd3f34b9da19bf13921e54a76b82318f610f9163d9171e1bf",
+    "integration/builtin-bottom-type.json": "410f5ec6cec3d91ec3001c5d6db02236a156203c70542784333044b628f7a804",
+    "integration/builtin-bottom-type.ofn": "8f11c2a3befae0c0505404aa06ddca6b1f1d4bde23f8bcc48642f8bc709c4569",
+    "integration/builtin-full-bottom-contradiction.ofn": "f5d56e855c58270cd3f34b9da19bf13921e54a76b82318f610f9163d9171e1bf",
+    "integration/builtin-full-bottom.json": "410f5ec6cec3d91ec3001c5d6db02236a156203c70542784333044b628f7a804",
+    "integration/builtin-full-bottom.ofn": "8f11c2a3befae0c0505404aa06ddca6b1f1d4bde23f8bcc48642f8bc709c4569",
+    "integration/builtin-top-subject-contradiction.ofn": "f5d56e855c58270cd3f34b9da19bf13921e54a76b82318f610f9163d9171e1bf",
+    "integration/builtin-top-subject.json": "410f5ec6cec3d91ec3001c5d6db02236a156203c70542784333044b628f7a804",
+    "integration/builtin-top-subject.ofn": "8f11c2a3befae0c0505404aa06ddca6b1f1d4bde23f8bcc48642f8bc709c4569",
+    "integration/cardinality-and-inverse-contradiction.ofn": "eff7763a2dd61253075a1a5bc9ac2bb1546404caa50e1e9fa41a6ad4964f3891",
+    "integration/cardinality-and-inverse.json": "6db5841e10d45d0c0ae391cb7b07f5db9a0ce3b700e00e08131f785b592e8255",
+    "integration/cardinality-and-inverse.ofn": "b1c849d9b1d698acb43c21dac31eba38c18b487256502394b56c05e9077b0bee",
+    "integration/data-refused.ofn": "9bad8ca392cd634f99f7f8ae0a56939f8f57280712b1a5758c2b6ad334e8cdf3",
+    "integration/data-restriction-refused.ofn": "68b2d7b7f60db2ec2d10aa7c81f0fc7b7f0b512c02f9902267ea3d7388308825",
+    "integration/domain_size-0.json": "5b6316d142187e4a7c62b03308569bb9ff4de3d2fe858e759ebbe10791d20d97",
+    "integration/domain_size-65.json": "6dd3bece452f5f70d0b51aea8f1bdd39d59bb82038060a9612f6bd9151733edc",
+    "integration/duplicate-classes.json": "0276c9cbeabf7fc4b8fae0a6f4a1fb96906e51e3a24cba273851883691cc095e",
+    "integration/duplicate-different.ofn": "579a341d43e80b0010430eb8bd3d0eae9a9e138bbbe15b6ac83ebf9e02b43c29",
+    "integration/duplicate-disjoint.ofn": "b65ecd8ea37837e71c3a37cd529a971f8423123d43d66425ab6feaa73c3db4aa",
+    "integration/duplicate-individuals.json": "103919e572b5a17682d8bbafc05bec026fdba6022c05109a46958f8f450f3fb0",
+    "integration/duplicate-roles.json": "f5cd7b84c4010a40aa67f3cfe6692703469a9af80a4fd06ef9a7b6ca4acd8721",
+    "integration/equal-names-count-once-contradiction.ofn": "4ad29364b96b857aac4c514afa61d104ac88946ad99e38f7f4d18af3a40b3322",
+    "integration/equal-names-count-once.json": "192f10609d4b077b184995841b23bfd131280b8580e8b87b15da5fe606a1bc5d",
+    "integration/equal-names-count-once.ofn": "da48c9a1a8b034fb5cdfe19193a688f4ea375ad50956fc35d1b15ce6ee4d2849",
+    "integration/format-wrong.json": "d286017eaa60497a57b663b1c1eecdb587bfbaf220d9feae9c4b5bbde88ca67a",
+    "integration/fresh-class-query-contradiction.ofn": "f5d56e855c58270cd3f34b9da19bf13921e54a76b82318f610f9163d9171e1bf",
+    "integration/fresh-class-query.json": "5e721daf9583a846df74418d069fec1767333c5be07e0dce47b075dfc98fd66a",
+    "integration/fresh-class-query.ofn": "8f11c2a3befae0c0505404aa06ddca6b1f1d4bde23f8bcc48642f8bc709c4569",
+    "integration/fresh-individual-query-contradiction.ofn": "f32a0008947bcaaae599966def3c29bd9041f5149f85e50c79ef3683e241ac7c",
+    "integration/fresh-individual-query.json": "92e1f4a2586e5cc6583bdae6b5aabc0e16586efff1834e42a7ae9b5318c31cb1",
+    "integration/fresh-individual-query.ofn": "2afdfb663700f0d6968b047b9a8483c4d34addf0230da78e5225687fb128650d",
+    "integration/full-iri-collisions-contradiction.ofn": "485a5bc620475d5313948a47c98379a6531bd5e8d43a5fa7ce93b85864d70807",
+    "integration/full-iri-collisions.json": "2a9f4c7d2631290c5c43dc1f25d8236cc1e3ff3e0d6b5a3c57342a1a8d05195f",
+    "integration/full-iri-collisions.ofn": "759a392c1063f87fe85565791e02b705b8b3c48d2e897fba22ad63ed7895fb29",
+    "integration/import-refused.ofn": "84b5538f9ef55f348b93e6c47592790acd8f8504683948d67cf33083753988e0",
+    "integration/key-refused.ofn": "c9a3e3af636446b5be1dc2ecfe87c7eaf86ccfe039f7c8c98ffd9a3dd7677400",
+    "integration/long-edge.json": "b438ade6ac8c841b4161122c42da5f47817b181fcce90b90aec7f299de308e32",
+    "integration/omit-classes.json": "b4b786fb021743c1fc3a066203e0b4a51245996b22fa0ded7653ff6225fcd881",
+    "integration/omit-individuals.json": "fbbe388d7978be54e66acfe623f65622737373c954f3b62ddf816daf22b091c5",
+    "integration/omit-roles.json": "b4b786fb021743c1fc3a066203e0b4a51245996b22fa0ded7653ff6225fcd881",
+    "integration/one-element-merge-contradiction.ofn": "222770cc5d2946a784734f6cfc88434a872d5b39d07a604a754f7f9a1a9da307",
+    "integration/one-element-merge.json": "410f5ec6cec3d91ec3001c5d6db02236a156203c70542784333044b628f7a804",
+    "integration/one-element-merge.ofn": "0e0a6d1c2b0775dee449de0f91bf48bddf564d183ae4a92f1441c3f8e4c64a29",
+    "integration/ordinary-owl-spellings-contradiction.ofn": "b363c59abbfce32c5c7077bfe4b83bfff34911ba1b44e2487d7c7f6b8c55a7ae",
+    "integration/ordinary-owl-spellings.json": "13873105778a236a3ff0e4e2656eb1e4a4a8154531697c0978e5948a89d36720",
+    "integration/ordinary-owl-spellings.ofn": "758f358b42927208f26a300e8c857c6150ed3400905d7341e918b6bff40cd720",
+    "integration/out-of-range-class.json": "540bff218fef72661cbbf0d914b6e9cfa3e8efd08eaf3e03513a20cbb1c43ceb",
+    "integration/out-of-range-individual.json": "da69e8f8fbf846f1929d0866e181ef53bc194daf31fca7331fe8bb61081ed80a",
+    "integration/out-of-range-role.json": "2737daa8332fcaa7f01d9eb4f6878d9122791093fb7f738cb4d58cd6f4de835c",
+    "integration/prefix-versus-full-iri-contradiction.ofn": "65d4b7e11454f3302fa02dd8dbe8afd55e6e1290484da68fb7e77e0ced3e0562",
+    "integration/prefix-versus-full-iri.json": "7271040f2546de47f7188f960c8b04d67f939a791eea7af5fa62e072ced9e729",
+    "integration/prefix-versus-full-iri.ofn": "40110326f0b346ef3a663c7074733ba2ed4936386d46094faf60e119d9b8bb90",
+    "integration/results.json": "e6f15a97bd74db291d4247c4c1f238521ff28d75acbb3ef88fe601749b7f4b10",
+    "integration/role-axioms-contradiction.ofn": "deab38f9a806fad37febc8005ed6d2bfa49f9988e15d30bd6d964ccca5678352",
+    "integration/role-axioms.json": "4dce8634fd82d15e0ebb4f7f0e239d2f63b271fa71ca407e323f7722ffec546e",
+    "integration/role-axioms.ofn": "335a6ecb7d068912c648d2519265d614d2d5a2bb982bd4e02dd047aeaf307ecd",
+    "integration/rule-refused.ofn": "f0eecf4f83e825e47586bee2a816b12f3daa919a53596d9a68e81baf0b6aef6d",
+    "integration/short-edge.json": "538986fb5bb0bb12d5b1e432a9ce938bd63646c592c8579ecabd9defb91ce243",
+    "integration/two-elements-contradiction.ofn": "92d6dc57e1b8060c5c77bd9d49d914d787bb4a3d5d0382a5b1b429027b11a99c",
+    "integration/two-elements.json": "60e99c133395d08e6b7ddfdebd7aacf233d9c237609652822a7914b91d2c28ae",
+    "integration/two-elements.ofn": "1efec9aaebbff7c979b9df3d453e626f1786cbea82d3041df0f4b8e8c91dbafa",
+    "integration/unknown-axiom-refused.ofn": "56918f8a7a9f242f2dde31a1513f88e0e4b850efeadca8182c12a57e76000fc0",
+    "integration.log": "b811cb43eeb8bf61dc50a3ec997792efdd51546ff1349b35e05aab208b3d5a4f",
+    "lean-build.log": "5d5c3add41682cb33d279fd51b62682f29c8d738da9f1bdda546ae3d45445092",
+    "rust-build.log": "9cedf7a2020d9bb41ed9e43d5c33f72ddb891ec1162ff20b5e88af1a9a19cc55",
+    "rust-prefix-tests.log": "ec10d674d11b0302cba9123432d68f137b4a5179cbd2cbf9b0426dc4c529b6cd",
+    "rust-tests.log": "6896f2b60a566df27f3c6343aba024af4adab873a755bd71ea7d84f6b9904ebf"
+  },
+  "limits": [
+    "Development Rust build, not a release-performance measurement",
+    "Does not certify SAT UNSAT, positive entailment or complete classification",
+    "No finite-table enumeration or SAT-refinement completeness theorem",
+    "Whole advertised SROIQ(D) completeness remains open",
+    "Full release gates tracked separately; not yet claimed passed"
+  ]
+}

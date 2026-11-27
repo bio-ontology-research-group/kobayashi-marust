@@ -1,0 +1,4 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+ClassAssertion(:A :a) DisjointClasses(:A :A)
+)

@@ -1,0 +1,7 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a :b))
+      SameIndividual(:a :b) ObjectPropertyAssertion(:r :a :a)
+      ClassAssertion(ObjectExactCardinality(1 :r ObjectOneOf(:a :b)) :a)
+     SubClassOf(owl:Thing owl:Nothing)
+)

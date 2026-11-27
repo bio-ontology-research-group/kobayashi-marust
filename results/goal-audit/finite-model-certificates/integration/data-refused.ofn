@@ -1,0 +1,4 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+DataPropertyAssertion(:p :a "x")
+)

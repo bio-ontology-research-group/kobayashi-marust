@@ -1,0 +1,9 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a :b)) DifferentIndividuals(:a :b)
+      EquivalentClasses(:A ObjectOneOf(:a)) EquivalentClasses(:B ObjectOneOf(:b))
+      DisjointClasses(:A :B) DisjointUnion(:X :A :B)
+      EquivalentClasses(:Y ObjectIntersectionOf(:X ObjectComplementOf(:B)))
+      SubClassOf(:Y :A) ClassAssertion(:A :a)
+    
+)

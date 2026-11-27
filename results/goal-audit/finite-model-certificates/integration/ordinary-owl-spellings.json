@@ -1,0 +1,1 @@
+{"format":"km-finite-model-v1","domain_size":2,"classes":[{"iri":"owl:Nothing","elements":[0]},{"iri":"owl:Thing","elements":[]}],"roles":[],"individuals":[{"iri":"http://example.org/a","element":0},{"iri":"http://example.org/b","element":1}]}

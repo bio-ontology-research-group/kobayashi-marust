@@ -1,0 +1,13 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a :b)) DifferentIndividuals(:a :b)
+      ObjectPropertyAssertion(:r :a :b) NegativeObjectPropertyAssertion(:r :b :a)
+      ClassAssertion(ObjectSomeValuesFrom(:r ObjectOneOf(:b)) :a)
+      ClassAssertion(ObjectAllValuesFrom(:r ObjectOneOf(:b)) :a)
+      ClassAssertion(ObjectHasValue(ObjectInverseOf(:r) :a) :b)
+      ClassAssertion(ObjectMinCardinality(1 :r owl:Thing) :a)
+      ClassAssertion(ObjectMaxCardinality(1 :r owl:Thing) :a)
+      ClassAssertion(ObjectExactCardinality(1 :r ObjectOneOf(:b)) :a)
+      ClassAssertion(ObjectMaxCardinality(0 :r owl:Thing) :b)
+    
+)

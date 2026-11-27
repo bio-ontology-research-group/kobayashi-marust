@@ -1,0 +1,170 @@
+warning: batteries: repository '/mnt/data1/leechuck/km-work/wt/goal-lean-completeness/lean/.lake/packages/batteries' has local changes
+ℹ [1/206] Replayed ContextCalculus.OWL.Semantics
+info: ContextCalculus/OWL/Semantics.lean:487:0: 'ContextCalculus.OWL.entailsSub_iff_entails' depends on axioms: [propext, Quot.sound]
+ℹ [618/629] Replayed ContextCalculus.OWL.DomainEquiv
+info: ContextCalculus/OWL/DomainEquiv.lean:157:0: 'ContextCalculus.OWL.Interp.reindex_ext' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/OWL/DomainEquiv.lean:158:0: 'ContextCalculus.OWL.Interp.reindex_sat' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/OWL/DomainEquiv.lean:159:0: 'ContextCalculus.OWL.model_reindex' depends on axioms: [propext, Quot.sound]
+ℹ [619/629] Replayed ContextCalculus.OWL.Fragment
+info: ContextCalculus/OWL/Fragment.lean:405:0: 'ContextCalculus.OWL.inconsistent_iff_entailsSub_fresh' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/OWL/Fragment.lean:406:0: 'ContextCalculus.OWL.unsatisfiable_iff_entailsSub_fresh' depends on axioms: [propext, Quot.sound]
+ℹ [620/1244] Replayed ContextCalculus.OWL.FragmentSRI
+info: ContextCalculus/OWL/FragmentSRI.lean:143:0: 'ContextCalculus.OWL.Ontology.isSRI_of_isSHI' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/OWL/FragmentSRI.lean:144:0: 'ContextCalculus.OWL.Ontology.isSHI_of_isALC' depends on axioms: [propext, Quot.sound]
+ℹ [621/1244] Replayed ContextCalculus.OWL.FragmentSHIQ
+info: ContextCalculus/OWL/FragmentSHIQ.lean:93:0: 'ContextCalculus.OWL.Ontology.isSHIQ_of_isSHI' depends on axioms: [propext, Quot.sound]
+ℹ [622/1244] Replayed ContextCalculus.OWL.Names
+info: ContextCalculus/OWL/Names.lean:263:0: 'ContextCalculus.OWL.Ontology.mem_classNames' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/OWL/Names.lean:264:0: 'ContextCalculus.OWL.Ontology.classNames_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/OWL/Names.lean:265:0: 'ContextCalculus.OWL.Ontology.mem_objectPropertyNames' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/OWL/Names.lean:266:0: 'ContextCalculus.OWL.Ontology.objectPropertyNames_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [623/1244] Replayed ContextCalculus.OWL.EntailsAt
+info: ContextCalculus/OWL/EntailsAt.lean:176:0: 'ContextCalculus.OWL.entailsSubAt_iff' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/OWL/EntailsAt.lean:177:0: 'ContextCalculus.OWL.inconsistentAt_iff' depends on axioms: [propext, Quot.sound]
+ℹ [624/1244] Replayed ContextCalculus.OWLFrontend.FiniteCoverCompleteness
+info: ContextCalculus/OWLFrontend/FiniteCoverCompleteness.lean:137:0: 'ContextCalculus.OWLFrontend.FiniteCover.entails_iff_finite' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteCoverCompleteness.lean:138:0: 'ContextCalculus.OWLFrontend.FiniteCover.cover_partition_exact' depends on axioms: [Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteCoverCompleteness.lean:139:0: 'ContextCalculus.OWLFrontend.FiniteCover.exists_domain_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteCoverCompleteness.lean:140:0: 'ContextCalculus.OWLFrontend.FiniteCover.model_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteCoverCompleteness.lean:141:0: 'ContextCalculus.OWLFrontend.FiniteCover.consistent_iff_finite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteCoverCompleteness.lean:142:0: 'ContextCalculus.OWLFrontend.FiniteCover.entailsSubAt_iff_finite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+ℹ [626/1244] Replayed ContextCalculus.OWLFrontend.FiniteModelCheck
+info: ContextCalculus/OWLFrontend/FiniteModelCheck.lean:236:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCheck.lean:237:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonType_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCheck.lean:238:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_not_entails' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCheck.lean:239:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonType_not_entails' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCheck.lean:240:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.evalAxiom_exact' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCheck.lean:241:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_exact' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCheck.lean:242:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+⚠ [1239/1244] Replayed ContextCalculus.OWLFrontend.FiniteModelCompleteness
+warning: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:188:25: `_root_.not_imp` has been deprecated: Use `Classical.not_imp` instead
+warning: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:188:25: This simp argument is unused:
+  _root_.not_imp
+
+Hint: Omit it from the simp argument list.
+  simp only [not_forall,̵ ̵_̵r̵o̵o̵t̵_̵.̵n̵o̵t̵_̵i̵m̵p̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+info: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:200:0: 'ContextCalculus.OWLFrontend.FiniteCover.supported_ext_congr' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:201:0: 'ContextCalculus.OWLFrontend.FiniteCover.supported_sat_congr' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:202:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_ofMeaning' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:203:0: 'ContextCalculus.OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_ofMeaning' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:204:0: 'ContextCalculus.OWLFrontend.FiniteCover.consistent_iff_checked' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean:205:0: 'ContextCalculus.OWLFrontend.FiniteCover.not_entailsSubAt_iff_checked' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+✔ [1240/1244] Built KMOWLFiniteModelCheck (2.3s)
+✔ [1242/1244] Built KMOWLFiniteModelCheck:c.o (902ms)
+✔ [1243/1358] Built «km-owl-finite-model-check»:exe (1.3s)
+ℹ [1335/1358] Replayed ContextCalculus.SRI.GoodTypes
+info: ContextCalculus/SRI/GoodTypes.lean:194:0: 'ContextCalculus.SRI.canon_models' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRI/GoodTypes.lean:195:0: 'ContextCalculus.SRI.type_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/GoodTypes.lean:196:0: 'ContextCalculus.SRI.entailsSub_iff_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/GoodTypes.lean:197:0: 'ContextCalculus.SRI.unsat_iff_no_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1336/1358] Replayed ContextCalculus.SRIQ.NormalForm
+info: ContextCalculus/SRIQ/NormalForm.lean:194:0: 'ContextCalculus.SRIQ.entailsSub_ofSRI' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRIQ/NormalForm.lean:195:0: 'ContextCalculus.SRIQ.roleLe_sound' depends on axioms: [propext, Quot.sound]
+ℹ [1337/1358] Replayed ContextCalculus.SROIQ.Regular
+info: ContextCalculus/SROIQ/Regular.lean:344:0: 'ContextCalculus.SROIQ.gen_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/Regular.lean:345:0: 'ContextCalculus.SROIQ.gen_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/Regular.lean:346:0: 'ContextCalculus.SROIQ.gen_chain' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/Regular.lean:347:0: 'ContextCalculus.SROIQ.gen_simple' depends on axioms: [propext]
+⚠ [1342/1358] Replayed ContextCalculus.SRI.Procedure
+warning: ContextCalculus/SRI/Procedure.lean:141:5: unused variable `h`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: ContextCalculus/SRI/Procedure.lean:168:5: unused variable `h`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: ContextCalculus/SRI/Procedure.lean:575:36: unused variable `hT`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+info: ContextCalculus/SRI/Procedure.lean:729:0: 'ContextCalculus.SRI.Proc.alive_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/Procedure.lean:730:0: 'ContextCalculus.SRI.Proc.subset_alive' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/Procedure.lean:731:0: 'ContextCalculus.SRI.Proc.guided_mem_branches' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/Procedure.lean:732:0: 'ContextCalculus.SRI.Proc.Gstar_augment' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1353/1358] Replayed ContextCalculus.SROIQ.RegularCheck
+info: ContextCalculus/SROIQ/RegularCheck.lean:350:0: 'ContextCalculus.SROIQ.Proc.mem_closeF' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/RegularCheck.lean:351:0: 'ContextCalculus.SROIQ.Proc.regularB_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1354/1358] Replayed ContextCalculus.SROIQ.Automaton
+info: ContextCalculus/SROIQ/Automaton.lean:398:0: 'ContextCalculus.SROIQ.acc_iff_gen' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1355/1358] Replayed ContextCalculus.SROIQ.AutomatonFin
+info: ContextCalculus/SROIQ/AutomatonFin.lean:228:0: 'ContextCalculus.SROIQ.Proc.mem_succs' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonFin.lean:229:0: 'ContextCalculus.SROIQ.Proc.run_mem' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [1356/1362] Built ContextCalculus.SROIQ.AutomatonRanked (3.1s)
+warning: ContextCalculus/SROIQ/AutomatonRanked.lean:43:0: automatically included section variable(s) unused in theorem `ContextCalculus.SROIQ.Ranked.Tree.leaf`:
+  [DecidableEq Role]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq Role] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+warning: ContextCalculus/SROIQ/AutomatonRanked.lean:50:8: automatically included section variable(s) unused in theorem `_private.ContextCalculus.SROIQ.AutomatonRanked.0.ContextCalculus.SROIQ.Ranked.flatten_childrenOf`:
+  [DecidableEq Role]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq Role] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+warning: ContextCalculus/SROIQ/AutomatonRanked.lean:183:7: unused variable `h`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+info: ContextCalculus/SROIQ/AutomatonRanked.lean:239:0: 'ContextCalculus.SROIQ.Ranked.Tree.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonRanked.lean:240:0: 'ContextCalculus.SROIQ.Ranked.states_spec' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonRanked.lean:241:0: 'ContextCalculus.SROIQ.Ranked.init_total' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonRanked.lean:242:0: 'ContextCalculus.SROIQ.Ranked.closed_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1358/1364] Built ContextCalculus.SROIQ.AutomatonRankCheck (2.4s)
+info: ContextCalculus/SROIQ/AutomatonRankCheck.lean:104:0: 'ContextCalculus.SROIQ.Ranked.rankCheck_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonRankCheck.lean:105:0: 'ContextCalculus.SROIQ.Ranked.checked_listing' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1359/1364] Replayed ContextCalculus.SRI.Transitivity
+info: ContextCalculus/SRI/Transitivity.lean:365:0: 'ContextCalculus.SRI.Proc.encTrans_isALCHI' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRI/Transitivity.lean:366:0: 'ContextCalculus.SRI.Proc.encTrans_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1360/1364] Replayed ContextCalculus.SRIQ.Transitivity
+info: ContextCalculus/SRIQ/Transitivity.lean:160:0: 'ContextCalculus.SRIQ.Proc.encTransQ_isALCHIQ' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRIQ/Transitivity.lean:161:0: 'ContextCalculus.SRIQ.Proc.encTransQ_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1361/1364] Replayed ContextCalculus.SROIQ.ChainEncodingWithListing
+info: ContextCalculus/SROIQ/ChainEncodingWithListing.lean:461:0: 'ContextCalculus.SROIQ.Proc.WithListing.encChain_isALCHIQ' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SROIQ/ChainEncodingWithListing.lean:462:0: 'ContextCalculus.SROIQ.Proc.WithListing.models_upC' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/ChainEncodingWithListing.lean:463:0: 'ContextCalculus.SROIQ.Proc.WithListing.models_downC' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/ChainEncodingWithListing.lean:464:0: 'ContextCalculus.SROIQ.Proc.WithListing.encChain_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1362/1364] Replayed ContextCalculus.SROIQ.AutomatonClosureObstacle
+info: ContextCalculus/SROIQ/AutomatonClosureObstacle.lean:125:0: 'ContextCalculus.SROIQ.AutomatonClosureObstacle.accepted_regularity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonClosureObstacle.lean:126:0: 'ContextCalculus.SROIQ.AutomatonClosureObstacle.no_closed_list' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonClosureObstacle.lean:127:0: 'ContextCalculus.SROIQ.AutomatonClosureObstacle.reachL_not_closed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+ℹ [1363/1364] Built ContextCalculus.SROIQ.ChainRanked (1.8s)
+info: ContextCalculus/SROIQ/ChainRanked.lean:46:0: 'ContextCalculus.SROIQ.Ranked.encode_isALCHIQ' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SROIQ/ChainRanked.lean:47:0: 'ContextCalculus.SROIQ.Ranked.encode_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1364/1364] Built ContextCalculus.SROIQ.AutomatonRankedTests (2.1s)
+info: ContextCalculus/SROIQ/AutomatonRankedTests.lean:52:0: 'ContextCalculus.SROIQ.Ranked.Tests.right_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonRankedTests.lean:53:0: 'ContextCalculus.SROIQ.Ranked.Tests.left_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonRankedTests.lean:54:0: 'ContextCalculus.SROIQ.Ranked.Tests.obstacle_no_rank' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SROIQ/AutomatonRankedTests.lean:55:0: 'ContextCalculus.SROIQ.Ranked.Tests.obstacle_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (1364 jobs).

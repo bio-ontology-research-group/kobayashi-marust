@@ -1,0 +1,506 @@
+[
+  {
+    "test": "one-element-merge/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":1,\"classes\":[],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":0}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "one-element-merge/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "one-element-merge/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "two-elements/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "two-elements/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "two-elements/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "boolean-nominal/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[{\"iri\":\"http://example.org/A\",\"elements\":[0]},{\"iri\":\"http://example.org/B\",\"elements\":[1]},{\"iri\":\"http://example.org/X\",\"elements\":[0,1]},{\"iri\":\"http://example.org/Y\",\"elements\":[0]}],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "boolean-nominal/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "boolean-nominal/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "cardinality-and-inverse/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[],\"roles\":[{\"iri\":\"http://example.org/r\",\"edges\":[[0,1]]}],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "cardinality-and-inverse/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "cardinality-and-inverse/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "role-axioms/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[],\"roles\":[{\"iri\":\"http://example.org/loop\",\"edges\":[[0,0],[1,1]]},{\"iri\":\"http://example.org/r\",\"edges\":[[0,1]]},{\"iri\":\"http://example.org/ri\",\"edges\":[[1,0]]},{\"iri\":\"http://example.org/s\",\"edges\":[[0,1]]},{\"iri\":\"http://example.org/t\",\"edges\":[[0,1]]}],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "role-axioms/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "role-axioms/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "equal-names-count-once/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":1,\"classes\":[],\"roles\":[{\"iri\":\"http://example.org/r\",\"edges\":[[0,0]]}],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":0}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "equal-names-count-once/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "equal-names-count-once/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "fresh-class-query/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":1,\"classes\":[{\"iri\":\"http://example.org/Fresh\",\"elements\":[0]},{\"iri\":\"http://example.org/Other\",\"elements\":[]}],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":0}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "fresh-class-query/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-class-query/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "fresh-individual-query/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[{\"iri\":\"http://example.org/A\",\"elements\":[0]}],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1},{\"iri\":\"http://example.org/fresh\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "fresh-individual-query/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-individual-query/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "builtin-top-subject/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":1,\"classes\":[],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":0}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "builtin-top-subject/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-top-subject/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "builtin-bottom-type/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":1,\"classes\":[],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":0}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "builtin-bottom-type/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-bottom-type/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "builtin-full-bottom/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":1,\"classes\":[],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":0}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "builtin-full-bottom/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-full-bottom/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "ordinary-owl-spellings/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[{\"iri\":\"owl:Nothing\",\"elements\":[0]},{\"iri\":\"owl:Thing\",\"elements\":[]}],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "ordinary-owl-spellings/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "ordinary-owl-spellings/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "prefix-versus-full-iri/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[{\"iri\":\":A\",\"elements\":[]},{\"iri\":\"http://example.org/A\",\"elements\":[0]}],\"roles\":[],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "prefix-versus-full-iri/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "prefix-versus-full-iri/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "full-iri-collisions/produce",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "{\"format\":\"km-finite-model-v1\",\"domain_size\":2,\"classes\":[{\"iri\":\"http://one.example/A\",\"elements\":[0]},{\"iri\":\"http://two.example/A\",\"elements\":[]}],\"roles\":[{\"iri\":\"http://one.example/r\",\"edges\":[[0,1]]},{\"iri\":\"http://two.example/r\",\"edges\":[]}],\"individuals\":[{\"iri\":\"http://example.org/a\",\"element\":0},{\"iri\":\"http://example.org/b\",\"element\":1}]}\n",
+    "stderr": "candidate model; verify against the original source with km-owl-finite-model-check\n"
+  },
+  {
+    "test": "full-iri-collisions/check",
+    "expected": 0,
+    "exit_code": 0,
+    "stdout": "finite model accepted\n",
+    "stderr": ""
+  },
+  {
+    "test": "full-iri-collisions/changed-source",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "different-query",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "literal-builtin-looking-name",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "omit-classes",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "omit-roles",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "omit-individuals",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "domain_size-0",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: empty object domain\n"
+  },
+  {
+    "test": "domain_size-65",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: finite-model domain exceeds 64 elements\n"
+  },
+  {
+    "test": "format-wrong",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: unsupported finite-model format\n"
+  },
+  {
+    "test": "duplicate-classes",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: duplicate class table\n"
+  },
+  {
+    "test": "duplicate-individuals",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: duplicate individual table\n"
+  },
+  {
+    "test": "duplicate-roles",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: duplicate role table\n"
+  },
+  {
+    "test": "out-of-range-individual",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: element 2 outside domain of size 2\n"
+  },
+  {
+    "test": "out-of-range-class",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: element 2 outside domain of size 2\n"
+  },
+  {
+    "test": "short-edge",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: a role edge must contain exactly two elements\n"
+  },
+  {
+    "test": "long-edge",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: a role edge must contain exactly two elements\n"
+  },
+  {
+    "test": "out-of-range-role",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: element 2 outside domain of size 2\n"
+  },
+  {
+    "test": "duplicate-different",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "duplicate-disjoint",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "data-refused",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "key-refused",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "data-restriction-refused",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "import-refused",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: out of fragment: Import (imports are not resolved)\n"
+  },
+  {
+    "test": "unknown-axiom-refused",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: out of fragment: axiom UnknownAxiom\n"
+  },
+  {
+    "test": "rule-refused",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: out of fragment: DLSafeRule (rule)\n"
+  },
+  {
+    "test": "top-type-no-countermodel/producer",
+    "expected": 3,
+    "exit_code": 3,
+    "stdout": "",
+    "stderr": "no candidate model found; this is not a certified entailment answer\n"
+  },
+  {
+    "test": "top-type-no-countermodel/checker",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "bottom-subject-no-countermodel/producer",
+    "expected": 3,
+    "exit_code": 3,
+    "stdout": "",
+    "stderr": "no candidate model found; this is not a certified entailment answer\n"
+  },
+  {
+    "test": "bottom-subject-no-countermodel/checker",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  },
+  {
+    "test": "full-bottom-subject-no-countermodel/producer",
+    "expected": 3,
+    "exit_code": 3,
+    "stdout": "",
+    "stderr": "no candidate model found; this is not a certified entailment answer\n"
+  },
+  {
+    "test": "full-bottom-subject-no-countermodel/checker",
+    "expected": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "finite model rejected: source axiom or requested witness failed\n"
+  }
+]

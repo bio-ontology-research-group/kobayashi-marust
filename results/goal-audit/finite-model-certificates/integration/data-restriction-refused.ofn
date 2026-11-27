@@ -1,0 +1,4 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+SubClassOf(owl:Thing DataSomeValuesFrom(:p rdfs:Literal))
+)
