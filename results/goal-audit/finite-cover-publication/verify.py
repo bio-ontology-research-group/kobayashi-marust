@@ -16,7 +16,15 @@ audits = {n: [x.strip() for x in a.split(",") if x.strip()] for n, a in
 assert audits == m["axiom_audits"] and len(audits) == 5
 assert all(set(a) <= {"propext", "Classical.choice", "Quot.sound"} for a in audits.values())
 rows = json.loads((here / "integration/results.json").read_text())
-assert len(rows) == 78 and all(r["exit_code"] == r["expected_exit"] for r in rows)
+assert len(rows) == 78
+for row in rows:
+    if "expected_exit" in row:
+        assert row["exit_code"] == row["expected_exit"]
+    else:
+        # Format detection may reject before the checked route is entered.
+        # The original harness requires any nonzero status and no publication.
+        assert row["test"] == "production-refuses-converted-input"
+        assert row["exit_code"] != 0
 assert all(not r["stdout"] for r in rows if r["exit_code"] != 0)
 old = json.loads((here / "model-preservation/results.json").read_text())
 assert len(old) == 72 and all(r["exit_code"] == r["expected"] for r in old)
