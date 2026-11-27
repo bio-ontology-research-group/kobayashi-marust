@@ -1,0 +1,1188 @@
+{
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "05880e880f7b859ce218b1b716e8cc356dce0e12855023a010bbed0b51a172d6",
+    "/mnt/data2/leechuck/km-work/general-publication-native/lean/.lake/build/bin/km-owl-general-publication": "b73d46931ec1846ab9366db4ab78e31ed6ef9b1a91e36edaa333a66b99ffa54e"
+  },
+  "tests": [
+    {
+      "name": "transitive",
+      "route": "auto",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.1415
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "auto",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0945
+    },
+    {
+      "name": "inconsistent",
+      "route": "auto",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0966
+    },
+    {
+      "name": "literal-iri",
+      "route": "auto",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0774
+    },
+    {
+      "name": "failed-check",
+      "route": "auto",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0115
+    },
+    {
+      "name": "transitive",
+      "route": "auto",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nSUB\turn:checked:A\turn:checked:B\nSUB\turn:checked:A\turn:checked:C\nSUB\turn:checked:B\turn:checked:C\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0987
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "auto",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.095
+    },
+    {
+      "name": "inconsistent",
+      "route": "auto",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 0\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0993
+    },
+    {
+      "name": "literal-iri",
+      "route": "auto",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\towl:Nothing\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0986
+    },
+    {
+      "name": "failed-check",
+      "route": "auto",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0123
+    },
+    {
+      "name": "transitive",
+      "route": "auto",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0801
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "auto",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0945
+    },
+    {
+      "name": "inconsistent",
+      "route": "auto",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0944
+    },
+    {
+      "name": "literal-iri",
+      "route": "auto",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.095
+    },
+    {
+      "name": "failed-check",
+      "route": "auto",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "auto",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0118
+    },
+    {
+      "name": "transitive",
+      "route": "elc",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0798
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "elc",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.097
+    },
+    {
+      "name": "inconsistent",
+      "route": "elc",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0959
+    },
+    {
+      "name": "literal-iri",
+      "route": "elc",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0965
+    },
+    {
+      "name": "failed-check",
+      "route": "elc",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0115
+    },
+    {
+      "name": "transitive",
+      "route": "elc",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nSUB\turn:checked:A\turn:checked:B\nSUB\turn:checked:A\turn:checked:C\nSUB\turn:checked:B\turn:checked:C\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0802
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "elc",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.094
+    },
+    {
+      "name": "inconsistent",
+      "route": "elc",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 0\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.094
+    },
+    {
+      "name": "literal-iri",
+      "route": "elc",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\towl:Nothing\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0943
+    },
+    {
+      "name": "failed-check",
+      "route": "elc",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0118
+    },
+    {
+      "name": "transitive",
+      "route": "elc",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0815
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "elc",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0811
+    },
+    {
+      "name": "inconsistent",
+      "route": "elc",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0941
+    },
+    {
+      "name": "literal-iri",
+      "route": "elc",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0774
+    },
+    {
+      "name": "failed-check",
+      "route": "elc",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0114
+    },
+    {
+      "name": "transitive",
+      "route": "cb",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0855
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "cb",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0996
+    },
+    {
+      "name": "inconsistent",
+      "route": "cb",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.1006
+    },
+    {
+      "name": "literal-iri",
+      "route": "cb",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0995
+    },
+    {
+      "name": "failed-check",
+      "route": "cb",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0183
+    },
+    {
+      "name": "transitive",
+      "route": "cb",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nSUB\turn:checked:A\turn:checked:B\nSUB\turn:checked:A\turn:checked:C\nSUB\turn:checked:B\turn:checked:C\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.1061
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "cb",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0979
+    },
+    {
+      "name": "inconsistent",
+      "route": "cb",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 0\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0986
+    },
+    {
+      "name": "literal-iri",
+      "route": "cb",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\towl:Nothing\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.098
+    },
+    {
+      "name": "failed-check",
+      "route": "cb",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.017
+    },
+    {
+      "name": "transitive",
+      "route": "cb",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.1062
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "cb",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0986
+    },
+    {
+      "name": "inconsistent",
+      "route": "cb",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0988
+    },
+    {
+      "name": "literal-iri",
+      "route": "cb",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0984
+    },
+    {
+      "name": "failed-check",
+      "route": "cb",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0176
+    },
+    {
+      "name": "transitive",
+      "route": "ht",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0786
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "ht",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0936
+    },
+    {
+      "name": "inconsistent",
+      "route": "ht",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0941
+    },
+    {
+      "name": "literal-iri",
+      "route": "ht",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0772
+    },
+    {
+      "name": "failed-check",
+      "route": "ht",
+      "style": "json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0122
+    },
+    {
+      "name": "transitive",
+      "route": "ht",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nSUB\turn:checked:A\turn:checked:B\nSUB\turn:checked:A\turn:checked:C\nSUB\turn:checked:B\turn:checked:C\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0822
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "ht",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0938
+    },
+    {
+      "name": "inconsistent",
+      "route": "ht",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 0\nDROPPED 0\nUNSAT\turn:checked:A\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0948
+    },
+    {
+      "name": "literal-iri",
+      "route": "ht",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "CONSISTENT 1\nDROPPED 0\nUNSAT\towl:Nothing\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0936
+    },
+    {
+      "name": "failed-check",
+      "route": "ht",
+      "style": "lines",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--lines",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0136
+    },
+    {
+      "name": "transitive",
+      "route": "ht",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/transitive.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"], [\"urn:checked:A\", \"urn:checked:C\"], [\"urn:checked:B\", \"urn:checked:C\"]], \"unsatisfiable\": [], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (3 classes)\n",
+      "ok": true,
+      "seconds": 1.0985
+    },
+    {
+      "name": "unsatisfiable",
+      "route": "ht",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/unsatisfiable.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0771
+    },
+    {
+      "name": "inconsistent",
+      "route": "ht",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0768
+    },
+    {
+      "name": "literal-iri",
+      "route": "ht",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/literal-iri.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0, \"subsumptions_are_graph_edges\": true}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.0773
+    },
+    {
+      "name": "failed-check",
+      "route": "ht",
+      "style": "graph",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht",
+        "--iris",
+        "full",
+        "--json-edges",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-render-preservation/failed-check.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.0125
+    }
+  ]
+}

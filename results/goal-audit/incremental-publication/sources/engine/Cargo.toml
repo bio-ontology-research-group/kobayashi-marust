@@ -1,0 +1,63 @@
+[package]
+name = "kobayashi-marust"
+version = "1.7.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "An experimental hybrid SROIQ / OWL 2 DL reasoner written in Rust."
+repository = "https://github.com/bio-ontology-research-group/kobayashi-marust"
+keywords = ["description-logic", "owl", "reasoner", "sroiq", "lean"]
+categories = ["science"]
+
+[lib]
+name = "kobayashi_marust"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kobayashi-marust"
+path = "src/main.rs"
+
+[[bin]]
+name = "ofn"
+path = "src/bin/ofn.rs"
+
+[[bin]]
+name = "elc"
+path = "src/bin/elc.rs"
+
+[[bin]]
+name = "km"
+path = "src/bin/km.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rayon = "1"
+smallvec = "1"
+thin-vec = "0.2.19"
+libc = "0.2"
+horned-owl = { version = "1.4", default-features = false }
+km-owl-functional-syntax = { path = "vendor/owl-functional-syntax" }
+oxrdfio = "0.2"
+oxilangtag = "0.1.6"
+oxixml-regex = "=0.1.2"
+quick-xml = "0.37.5"
+mimalloc = { version = "0.1", default-features = false, optional = true }
+dhat = { version = "=0.3.3", optional = true }
+
+[features]
+# Heap profiling: builds the binaries with dhat's instrumented global
+# allocator. Off by default, so the normal release build is unaffected.
+dhat-heap = ["dhat"]
+# Diagnostic SIGPROF frame-pointer sampler (KM_SAMPLE_PROFILE=<dir>).
+sample-profiler = []
+# Use mimalloc as the km binary's global allocator.
+mimalloc = ["dep:mimalloc"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[patch.crates-io]
+horned-owl = { path = "vendor/horned-owl-1.4.0" }

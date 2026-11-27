@@ -1,0 +1,41 @@
+{
+  "source_commit": "2eea8915",
+  "engine_tree": "32016bcfe76e6df067e58facde1bd84b03fa5bb0",
+  "sources": {
+    "engine/src/cli.rs": "46cf1633a9931d9ae93a148508f495ffe1a7e456f5a7fdf25ee36fed140e91fa",
+    "engine/src/incr_session.rs": "18526cc820b9823630bf7e71484610ddd12fcd28f3ddde71c6013e237b4e2c37",
+    "engine/src/orchestrate/classification_check.rs": "2ee75edb017a4171035c4eac75d7ea16f960fa465001f0c1089c16f649e3d246",
+    "engine/src/orchestrate/mod.rs": "7c43c2ec23ed5abb08905ef57d4a41190608892dbdf06d6c6b1047e55ec06e58",
+    "engine/src/orchestrate/publication_check.rs": "a27b9b0b8c21bc5a5bcd5943318c181d38c6ea2cd21b232252cd4730347a932a",
+    "engine/Cargo.toml": "d7121af00042eba1ead1deb3e82a2dde15bb3b366ee35cf6cb0d9d06d08cd86f",
+    "engine/Cargo.lock": "91f53945401d5e11459c20a69d298c2afb891701afee1f278a9a3ef3b558ad05",
+    "lean/testdata/general-publication/incremental.py": "da3d7f4dca8a6abaa306ea370f5189e64f87e9cc232035feff484915621c709f",
+    "lean/testdata/general-publication/production.py": "b121148ce12c408fbbb38457f08a13a8982a4bbd447df18e8dde81442af6c0c7",
+    "lean/testdata/general-publication/rendering.py": "5b957b44b12f4f47ab613cb998595a85d3fe424e4c376553c94ddbae19c187e7"
+  },
+  "checker_receipt": "../general-publication/receipt.json",
+  "checker_sha256": "b73d46931ec1846ab9366db4ab78e31ed6ef9b1a91e36edaa333a66b99ffa54e",
+  "scope": "Optional exact-original-source checking before current JSONL source-session full/delta publications; not arbitrary Rust API refinement or whole-release completion",
+  "evidence": {
+    "prior-behavior.json": "fa70ec04bdbe9fd2c960293da9365766dea605f96aa5c23c9a1cd8dfb4da4d61",
+    "incremental-results.json": "eabc246fe6971f5e3a0f12e7bf7e266a6c3abf695a7cf038e8c1635ab76525dd",
+    "first-attempt-results.json": "e5428569975e50a42ba5b34edef81efe07e90732f8252458e25c927d5df54fac",
+    "ordinary-results.json": "eaf31328355864dd220a3b12824e6d90700ba7d3ab5a2bee8d84692d60813b92",
+    "rendering-results.json": "56891830a94818259356259259373f499f377b41a6420f75ecfc9a4bdf4fa256",
+    "logs/incremental-publication-ordinary-preservation.log.gz": "3942fa246f3b1563eb1147b5e3314bc48a57d9308a1dcb160a2b2ae61149e5c6",
+    "logs/incremental-publication-validation2.log.gz": "6201940f356d8d4a59fc5c27d7683cb1ae0f439dc9ced0af8626f63030d2e293",
+    "logs/incremental-publication-policy-final.log.gz": "ed15dd95afb131285f14d6d35518892c09b2a493f12a06bfdc505984373cec89",
+    "logs/incremental-publication-rust-rebuild2.log.gz": "a0f5350a30c525ae9bec95d237821996d079e50b3875c46fe35443a6169a18d7",
+    "logs/incremental-publication-render-preservation.log.gz": "05e559ac62c89a0d4194d10774f742da3d77e2ba8193bd75e63c9b7a13c1322f",
+    "sources/engine/Cargo.lock": "91f53945401d5e11459c20a69d298c2afb891701afee1f278a9a3ef3b558ad05",
+    "sources/engine/Cargo.toml": "d7121af00042eba1ead1deb3e82a2dde15bb3b366ee35cf6cb0d9d06d08cd86f",
+    "sources/lean/testdata/general-publication/incremental.py": "da3d7f4dca8a6abaa306ea370f5189e64f87e9cc232035feff484915621c709f",
+    "sources/lean/testdata/general-publication/production.py": "b121148ce12c408fbbb38457f08a13a8982a4bbd447df18e8dde81442af6c0c7",
+    "sources/lean/testdata/general-publication/rendering.py": "5b957b44b12f4f47ab613cb998595a85d3fe424e4c376553c94ddbae19c187e7",
+    "sources/engine/src/incr_session.rs": "18526cc820b9823630bf7e71484610ddd12fcd28f3ddde71c6013e237b4e2c37",
+    "sources/engine/src/cli.rs": "46cf1633a9931d9ae93a148508f495ffe1a7e456f5a7fdf25ee36fed140e91fa",
+    "sources/engine/src/orchestrate/classification_check.rs": "2ee75edb017a4171035c4eac75d7ea16f960fa465001f0c1089c16f649e3d246",
+    "sources/engine/src/orchestrate/publication_check.rs": "a27b9b0b8c21bc5a5bcd5943318c181d38c6ea2cd21b232252cd4730347a932a",
+    "sources/engine/src/orchestrate/mod.rs": "7c43c2ec23ed5abb08905ef57d4a41190608892dbdf06d6c6b1047e55ec06e58"
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "binary_sha256": "58969bbd9f7ea7cdb9f37dd20124e6dca8badb00d76e168dd9b1d4bba49a9c32",
+  "tests": [
+    {
+      "request": {
+        "op": "init",
+        "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))"
+      },
+      "response": {
+        "status": "ok",
+        "op": "init",
+        "revision": 1,
+        "route": "auto",
+        "retained_backend": false,
+        "receipt": {
+          "added_axioms": 0,
+          "added_statements": 0,
+          "affected_subjects": 0,
+          "base_revision_statements": 0,
+          "compiled_locality_axioms": 1,
+          "cross_revision_compiled_axioms": 0,
+          "csr_axiom_records": 1,
+          "csr_conjunctions": 1,
+          "csr_literal_records": 1,
+          "fallback_reason": null,
+          "index_axioms": 0,
+          "index_build_calls": 1,
+          "index_build_failures": 0,
+          "meaningful_incremental_update": false,
+          "module_axioms": 0,
+          "published_pairs": 1,
+          "rebuilt_index_axioms": 1,
+          "reclassified_subjects": 0,
+          "removed_axioms": 0,
+          "removed_statements": 0,
+          "resumed_backend_states": 0,
+          "reused_complete_answer": false,
+          "reused_index_axioms": 0,
+          "reused_subjects": 0,
+          "same_update_compiled_axioms": 0,
+          "seconds": 0.170380737,
+          "statement_delta_verified": false,
+          "strategy": "full_classify",
+          "told_subjects": 0
+        },
+        "result": {
+          "consistent": true,
+          "subsumptions": [
+            [
+              "urn:checked:A",
+              "urn:checked:B"
+            ]
+          ],
+          "unsatisfiable": [],
+          "dropped": 0
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "replace",
+        "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))",
+        "base_revision": 1
+      },
+      "response": {
+        "status": "ok",
+        "op": "replace",
+        "revision": 2,
+        "route": "auto",
+        "retained_backend": true,
+        "receipt": {
+          "added_axioms": 0,
+          "added_statements": 0,
+          "affected_subjects": 0,
+          "base_revision_statements": 0,
+          "compiled_locality_axioms": 0,
+          "cross_revision_compiled_axioms": 0,
+          "csr_axiom_records": 0,
+          "csr_conjunctions": 0,
+          "csr_literal_records": 0,
+          "fallback_reason": null,
+          "index_axioms": 0,
+          "index_build_calls": 0,
+          "index_build_failures": 0,
+          "meaningful_incremental_update": true,
+          "module_axioms": 0,
+          "published_pairs": 1,
+          "rebuilt_index_axioms": 0,
+          "reclassified_subjects": 0,
+          "removed_axioms": 0,
+          "removed_statements": 0,
+          "resumed_backend_states": 0,
+          "reused_complete_answer": true,
+          "reused_index_axioms": 0,
+          "reused_subjects": 0,
+          "same_update_compiled_axioms": 0,
+          "seconds": 9.08e-06,
+          "statement_delta_verified": true,
+          "strategy": "exact_reuse",
+          "told_subjects": 0
+        },
+        "result": {
+          "delta": true,
+          "base_revision": 1,
+          "consistent": true,
+          "dropped": 0,
+          "rows": [],
+          "unsatisfiable": []
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "classify"
+      },
+      "response": {
+        "status": "ok",
+        "op": "classify",
+        "revision": 2,
+        "route": "auto",
+        "retained_backend": true,
+        "result": {
+          "consistent": true,
+          "subsumptions": [
+            [
+              "urn:checked:A",
+              "urn:checked:B"
+            ]
+          ],
+          "unsatisfiable": [],
+          "dropped": 0
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "stats"
+      },
+      "response": {
+        "status": "ok",
+        "op": "classify",
+        "revision": 2,
+        "route": "auto",
+        "retained_backend": true,
+        "result": {
+          "consistent": true,
+          "subsumptions": [
+            [
+              "urn:checked:A",
+              "urn:checked:B"
+            ]
+          ],
+          "unsatisfiable": [],
+          "dropped": 0
+        }
+      }
+    }
+  ]
+}

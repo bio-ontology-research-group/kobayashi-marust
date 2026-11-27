@@ -1,0 +1,2186 @@
+{
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "7169304cda923652d47f269b57bbdfde3a9a52edc1c8d0b2b11982dfb8cf8be2",
+    "/mnt/data2/leechuck/km-work/general-publication-native/lean/.lake/build/bin/km-owl-general-publication": "b73d46931ec1846ab9366db4ab78e31ed6ef9b1a91e36edaa333a66b99ffa54e"
+  },
+  "binaries_unchanged": true,
+  "tests": [
+    {
+      "name": "healthy-full-delta-add-delete",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.189810331,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "status": "ok",
+            "op": "replace",
+            "revision": 2,
+            "route": "auto",
+            "retained_backend": true,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 0,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 0,
+              "csr_conjunctions": 0,
+              "csr_literal_records": 0,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 0,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": true,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 0,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": true,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 1.3205e-05,
+              "statement_delta_verified": true,
+              "strategy": "exact_reuse",
+              "told_subjects": 0
+            },
+            "result": {
+              "delta": true,
+              "base_revision": 1,
+              "consistent": true,
+              "dropped": 0,
+              "rows": [],
+              "unsatisfiable": []
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)))\n",
+            "base_revision": 2
+          },
+          "response": {
+            "status": "ok",
+            "op": "replace",
+            "revision": 3,
+            "route": "auto",
+            "retained_backend": true,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 1,
+              "base_revision_statements": 3,
+              "compiled_locality_axioms": 0,
+              "cross_revision_compiled_axioms": 1,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 1,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": true,
+              "module_axioms": 0,
+              "published_pairs": 0,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 1,
+              "removed_axioms": 1,
+              "removed_statements": 1,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.00045393,
+              "statement_delta_verified": true,
+              "strategy": "common_module_reuse",
+              "told_subjects": 0
+            },
+            "result": {
+              "delta": true,
+              "base_revision": 2,
+              "consistent": true,
+              "dropped": 0,
+              "rows": [
+                {
+                  "s": "urn:checked:A",
+                  "o": []
+                }
+              ],
+              "unsatisfiable": []
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:B :A))\n",
+            "base_revision": 3
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published",
+            "op": "replace",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": false,
+      "error": "{'error': 'out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published', 'op': 'replace', 'status': 'error'}",
+      "seconds": 1.105
+    },
+    {
+      "name": "replace-reject-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.168485206,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 3); no answer published",
+            "op": "replace",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.166206676,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.714
+    },
+    {
+      "name": "replace-wrong-format-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.168795864,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: {\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true} (checker status: exit status: 0); no answer published",
+            "op": "replace",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.167551278,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.721
+    },
+    {
+      "name": "replace-forged-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.16925576,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published",
+            "op": "replace",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.171615059,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.843
+    },
+    {
+      "name": "classify-reject-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.168496942,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 3); no answer published",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.164428286,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.713
+    },
+    {
+      "name": "classify-wrong-format-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.170640058,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: {\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true} (checker status: exit status: 0); no answer published",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.164481956,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.716
+    },
+    {
+      "name": "classify-forged-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.16817692,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.167977456,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.839
+    },
+    {
+      "name": "stats-reject-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.169265025,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 3); no answer published",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.168618927,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.719
+    },
+    {
+      "name": "stats-wrong-format-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.166486352,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: {\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true} (checker status: exit status: 0); no answer published",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.164393067,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.711
+    },
+    {
+      "name": "stats-forged-invalidates-session",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.168293156,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "stats"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.168584674,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.84
+    },
+    {
+      "name": "init-reject",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 3); no answer published",
+            "op": "init",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.043
+    },
+    {
+      "name": "init-wrong-format",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: {\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true} (checker status: exit status: 0); no answer published",
+            "op": "init",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.056
+    },
+    {
+      "name": "init-forged",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published",
+            "op": "init",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.184
+    },
+    {
+      "name": "literal-builtin-looking-iri",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(<owl:Nothing>)) SubClassOf(<owl:Nothing> owl:Nothing))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 0,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.105581563,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [],
+              "unsatisfiable": [
+                "owl:Nothing"
+              ],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(<owl:Nothing>)) SubClassOf(<owl:Nothing> owl:Nothing))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "status": "ok",
+            "op": "replace",
+            "revision": 2,
+            "route": "auto",
+            "retained_backend": true,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 0,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 0,
+              "csr_conjunctions": 0,
+              "csr_literal_records": 0,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 0,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": true,
+              "module_axioms": 0,
+              "published_pairs": 0,
+              "rebuilt_index_axioms": 0,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": true,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 1.2314e-05,
+              "statement_delta_verified": true,
+              "strategy": "exact_reuse",
+              "told_subjects": 0
+            },
+            "result": {
+              "delta": true,
+              "base_revision": 1,
+              "consistent": true,
+              "dropped": 0,
+              "rows": [],
+              "unsatisfiable": [
+                "owl:Nothing"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.321
+    },
+    {
+      "name": "inconsistent-complete-signature",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(owl:Thing owl:Nothing))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 0,
+              "csr_literal_records": 0,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 0,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.200131555,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": false,
+              "subsumptions": [],
+              "unsatisfiable": [
+                "urn:checked:A",
+                "urn:checked:B"
+              ],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(owl:Thing owl:Nothing))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "status": "ok",
+            "op": "replace",
+            "revision": 2,
+            "route": "auto",
+            "retained_backend": true,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 0,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 0,
+              "csr_conjunctions": 0,
+              "csr_literal_records": 0,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 0,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": true,
+              "module_axioms": 0,
+              "published_pairs": 0,
+              "rebuilt_index_axioms": 0,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": true,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 1.1737e-05,
+              "statement_delta_verified": true,
+              "strategy": "exact_reuse",
+              "told_subjects": 0
+            },
+            "result": {
+              "delta": true,
+              "base_revision": 1,
+              "consistent": false,
+              "dropped": 0,
+              "rows": [],
+              "unsatisfiable": [
+                "urn:checked:A",
+                "urn:checked:B"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.416
+    },
+    {
+      "name": "checker-missing-after-init",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.166808352,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published",
+            "op": "replace",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.347
+    },
+    {
+      "name": "checker-timeout-after-init",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.170843457,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "error": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/incremental-publication-validation/checker-timeout-after-init-checker.py exceeded its time limit: source certification interrupted; no answer published",
+            "op": "replace",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 1.359
+    },
+    {
+      "name": "unsupported-original-source",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.168908503,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  "urn:checked:A",
+                  "urn:checked:B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "request": {
+            "op": "replace",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) HasKey(:A () (:d)))\n",
+            "base_revision": 1
+          },
+          "response": {
+            "error": "invalid OWL 2 DL input: <urn:checked:d> is used as DataProperty but has no matching declaration",
+            "op": "replace",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.345
+    },
+    {
+      "name": "lenient-refused",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n",
+            "lenient": true
+          },
+          "response": {
+            "error": "out of fragment: KM_CLASSIFICATION_CHECK: lenient source rewriting is not supported; no answer published",
+            "op": "init",
+            "status": "error"
+          }
+        },
+        {
+          "request": {
+            "op": "classify"
+          },
+          "response": {
+            "error": "session is not initialised",
+            "op": "classify",
+            "status": "error"
+          }
+        }
+      ],
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "name": "mode-off-retained-reuse",
+      "responses": [
+        {
+          "request": {
+            "op": "init",
+            "functional_syntax": "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n"
+          },
+          "response": {
+            "status": "ok",
+            "op": "init",
+            "revision": 1,
+            "route": "auto",
+            "retained_backend": false,
+            "receipt": {
+              "added_axioms": 0,
+              "added_statements": 0,
+              "affected_subjects": 0,
+              "base_revision_statements": 0,
+              "compiled_locality_axioms": 1,
+              "cross_revision_compiled_axioms": 0,
+              "csr_axiom_records": 1,
+              "csr_conjunctions": 1,
+              "csr_literal_records": 1,
+              "fallback_reason": null,
+              "index_axioms": 0,
+              "index_build_calls": 1,
+              "index_build_failures": 0,
+              "meaningful_incremental_update": false,
+              "module_axioms": 0,
+              "published_pairs": 1,
+              "rebuilt_index_axioms": 1,
+              "reclassified_subjects": 0,
+              "removed_axioms": 0,
+              "removed_statements": 0,
+              "resumed_backend_states": 0,
+              "reused_complete_answer": false,
+              "reused_index_axioms": 0,
+              "reused_subjects": 0,
+              "same_update_compiled_axioms": 0,
+              "seconds": 0.00402701,
+              "statement_delta_verified": false,
+              "strategy": "full_classify",
+              "told_subjects": 0
+            },
+            "result": {
+              "consistent": true,
+              "subsumptions": [
+                [
+                  ":A",
+                  ":B"
+                ]
+              ],
+              "unsatisfiable": [],
+              "dropped": 0
+            }
+          }
+        }
+      ],
+      "ok": false,
+      "error": "({'consistent': True, 'subsumptions': [[':A', ':B']], 'unsatisfiable': [], 'dropped': 0}, [('urn:checked:A', 'urn:checked:B')], ())",
+      "seconds": 0.013
+    },
+    {
+      "name": "normalized-refused",
+      "ok": true,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires incremental-source; normalized clauses do not retain the original OWL source; no answer published\n"
+    },
+    {
+      "name": "legacy-refused",
+      "ok": true,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires the current source session; legacy session publication is unsupported; no answer published\n"
+    }
+  ]
+}
