@@ -1,0 +1,10 @@
+{
+  "exit_code": null,
+  "timeout": true,
+  "stdout": "",
+  "stderr": "",
+  "seconds": 30.03598258085549,
+  "address_limit_bytes": 3221225472,
+  "peak_child_rss_kib": 72768,
+  "binary_sha256": "385436693d4df530f29d6075e1535ef41e3c91fbba4c5fb76a45b681584bb37c"
+}

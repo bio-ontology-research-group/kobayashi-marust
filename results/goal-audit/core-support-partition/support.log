@@ -1,0 +1,6 @@
+'ContextCalculus.SRIQN.Support.consistent_restrictSupport' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Support.loopFreeConsistent_restrictSupport' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.Support.isC2a_restrictSupport' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Support.closed_restrictSupport' depends on axioms: [propext, Classical.choice, Quot.sound]

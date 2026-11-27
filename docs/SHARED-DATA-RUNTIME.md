@@ -56,3 +56,9 @@ production-binary regression validation remains pending that rebuild.
 Hashes, five new capstone audits, six dependent-module audits, original timing
 failure, stack sample, generated-code excerpts and four native wrapper results
 are under `results/goal-audit/shared-data-runtime/`. No native binary is stored.
+
+## Integrated legacy executable validation
+
+The rebuilt production legacy probe now passes the exact original maximum-length-three fixture in **0.269 seconds** wall time (93 milliseconds reported reasoning), under the unchanged 3 GiB address-space limit and 30-second timeout. Its output is the expected `row http://ex/A http://ex/A`. This confirms the replacement in the actual legacy executable, in addition to the isolated definitionally equal wrappers above. The earlier array-only 30-second failure remains in the receipt; it was not overwritten.
+
+The parent-run record is copied as `legacy-probe-integrated.json` in the shared-data receipt, with the executable hash and exact fixture hash. It is a focused runtime validation, not a claim that unrelated nominal/rule runtime failures or all production gates are resolved.

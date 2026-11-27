@@ -1,0 +1,2 @@
+'ContextCalculus.SRIQN.Support.isALCHOIQ_restrictSupport' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Support.noms_restrictSupport' depends on axioms: [propext, Classical.choice, Quot.sound]

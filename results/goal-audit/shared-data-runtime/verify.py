@@ -35,4 +35,9 @@ assert all(r['stdout'] == 'consistent=true\n' for r in rows[2:])
 assert all(r['seconds'] < 1 for r in rows[1:])
 failed = json.loads((here / 'legacy-probe-array-only.json').read_text())
 assert failed['exit_code'] == 124 and failed['passed'] is False
+integrated = json.loads((here / 'legacy-probe-integrated.json').read_text())
+assert integrated['passed'] is True and integrated['exit_code'] == 0
+assert integrated['stdout'] == 'row http://ex/A http://ex/A\n'
+assert integrated['address_space_gib'] == 3 and integrated['seconds'] < 1
+assert integrated['source_sha256'] == 'cc31104bc611a69038afaa8bfc21c38698bc205066078f352c9c1a22dbc337c4'
 print(f'verified {len(manifest["sources"])} source hashes and 11 standard-axiom audits')

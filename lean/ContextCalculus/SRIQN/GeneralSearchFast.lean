@@ -1,6 +1,8 @@
 import ContextCalculus.SRIQN.GeneralProcedure
 import ContextCalculus.SRIQN.PrunedTypes
 import ContextCalculus.SRIQN.LazyCoreCheck
+import ContextCalculus.SRIQN.C2aNominalCoreSearch
+import ContextCalculus.SRIQN.SupportedConcepts
 
 /-! Exact runtime replacements: propagate GCI units before enumerating types,
 avoid anonymous-record search when it cannot contribute, and use the proved
@@ -36,7 +38,7 @@ theorem searchSmallPruned_spec (O : Ontology (Fin n) (Fin m)) (bound : Nat) :
 
 def searchGeneralNFast (O : Ontology (Fin n) (Fin m)) : Bool :=
   if IsALCHOIQ O ∧ IsC2a O then
-    searchSmallPruned O (max 1 (noms O).toFinset.card)
+    searchC2aNominalCore (Support.restrictSupport O)
   else
     streamSearch (fun j => coreBoundAtLeast O (j + 1)) (coreSizePruned O)
       ⟨nominalCoreBound O,fun j => by rw [coreBoundAtLeast_iff]; omega⟩ 0
@@ -46,11 +48,8 @@ theorem searchGeneralNFast_eq (O : Ontology (Fin n) (Fin m)) :
   unfold searchGeneralNFast
   split_ifs with h
   · apply Bool.eq_iff_iff.2
-    rw [searchSmallPruned_spec,searchGeneralN_iff h.1]
-    have he : SearchPropUpTo (max 1 (noms O).toFinset.card) (basePart O) (noms O) ↔
-        searchN (basePart O) (noms O) = true := by
-      simp only [searchN,SearchPropN,SearchPropUpTo,decide_eq_true_eq]
-    exact he.trans (searchN_iff h.1 h.2)
+    rw [searchC2aNominalCore_iff (Support.isALCHOIQ_restrictSupport h.1)
+      (Support.isC2a_restrictSupport h.2),Support.consistent_restrictSupport,searchGeneralN_iff h.1]
   · rw [show coreSizePruned O = coreSizeCheck O from funext (coreSizePruned_eq O)]
     rfl
 

@@ -1,0 +1,24 @@
+translation concepts=15 roles=2; pairCount=1
+Self encoded concepts=81 roles=2 dataProperties=0 dataAtoms=0
+nominals=[1, 2, 3, 80]; objectClauses=32; C2aD=true
+gci [] -> [4]
+gci [5] -> []
+exist 6 -> 1
+gci [2] -> [6]
+gci [1, 4] -> [7]
+gci [2, 8] -> [9]
+gci [10, 1] -> []
+gci [11] -> [10, 4]
+gci [13] -> [12]
+gci [9] -> [13]
+gci [14, 0] -> []
+gci [3] -> [14]
+gci [15] -> [17]
+gci [17] -> [15]
+gci [15] -> [15]
+gci [0] -> [15]
+gci [15] -> [0]
+gci [1, 65] -> []
+gci [2, 66] -> []
+gci [3, 67] -> []
+gci [80, 79] -> []

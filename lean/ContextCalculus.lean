@@ -471,3 +471,10 @@ import ContextCalculus.OWLFrontend.StrongGeneralTests
 import ContextCalculus.SRIQN.PrunedTypesTests
 import ContextCalculus.SRIQN.LazyCoreLoopFreeTests
 import ContextCalculus.SRIQN.C2aLoopFreeSearchTests
+import ContextCalculus.SROIQ.LeftLinearRoleTests
+import ContextCalculus.SROIQ.StrongRoleScope
+import ContextCalculus.SRIQN.SupportedConceptsTests
+import ContextCalculus.SRIQN.NominalPartitionTests
+import ContextCalculus.SRIQN.NominalCoreTypesTests
+import ContextCalculus.SRIQN.NominalFamilySearchTests
+import ContextCalculus.SRIQN.BidirectionalTypesTests

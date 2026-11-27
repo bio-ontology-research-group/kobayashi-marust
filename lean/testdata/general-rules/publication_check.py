@@ -17,6 +17,8 @@ def main():
     ap.add_argument('--binary',type=Path,default=LEAN/'.lake/build/bin/km-owl-general-rule-publication')
     ap.add_argument('--workdir',type=Path,default=LEAN.parent/'.work/general-rule-publication-native')
     ap.add_argument('--cpu',type=int,default=min(os.sched_getaffinity(0)))
+    ap.add_argument('--acceptance-format',default='owl-general-rule-publication-v1',
+        choices=['owl-general-rule-publication-v1','owl-general-publication-v1'])
     a=ap.parse_args(); binary=a.binary.resolve(strict=True); work=a.workdir.resolve();work.mkdir(parents=True,exist_ok=True)
     sha=hashlib.sha256(binary.read_bytes()).hexdigest()
     env=dict(os.environ,LEAN_NUM_THREADS='1',MALLOC_ARENA_MAX='2',LEAN_STACK_SIZE_KB='65536')
@@ -40,7 +42,7 @@ def main():
             row.update(exit_code=p.returncode,stdout=p.stdout,stderr=p.stderr)
             assert p.returncode==code,f'exit {p.returncode} != {code}: {p.stderr[:250]}'
             if code==0:
-                assert json.loads(p.stdout)=={'format':'owl-general-rule-publication-v1','accepted':True}
+                assert json.loads(p.stdout)=={'format':a.acceptance_format,'accepted':True}
             else:assert not p.stdout.strip(),'refusal printed acceptance: '+p.stdout
             row['ok']=True
         except (subprocess.TimeoutExpired,AssertionError,ValueError) as e:row.update(ok=False,error=str(e))

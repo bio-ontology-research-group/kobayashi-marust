@@ -224,6 +224,22 @@ trap cleanup_checker EXIT
         ContextCalculus.SRIQN.C2aLoopFreeBound \
         ContextCalculus.SRIQN.C2aLoopFreeSearch \
         ContextCalculus.SRIQN.C2aLoopFreeSearchTests \
+        ContextCalculus.SROIQ.FiniteEpsilonReverse \
+        ContextCalculus.SROIQ.LeftLinearRoleCompiler \
+        ContextCalculus.SROIQ.LeftLinearRoleTests \
+        ContextCalculus.SROIQ.StrongRoleScope \
+        ContextCalculus.SRIQN.SupportedConcepts \
+        ContextCalculus.SRIQN.NominalPartition \
+        ContextCalculus.SRIQN.NominalCoreTypes \
+        ContextCalculus.SRIQN.NominalFamilySearch \
+        ContextCalculus.SRIQN.C2aNominalCoreSearch \
+        ContextCalculus.SRIQN.C2aLoopFreeNominalCore \
+        ContextCalculus.SRIQN.SupportedConceptsTests \
+        ContextCalculus.SRIQN.NominalPartitionTests \
+        ContextCalculus.SRIQN.NominalCoreTypesTests \
+        ContextCalculus.SRIQN.NominalFamilySearchTests \
+        ContextCalculus.SRIQN.BidirectionalTypes \
+        ContextCalculus.SRIQN.BidirectionalTypesTests \
         km-owl-general-query-publication \
         km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
@@ -940,6 +956,58 @@ for theorem in \
     OWLFrontend.GeneralQueryBatchPublication.checkPublication_length \
     OWLFrontend.GeneralQueryBatchPublication.checkPublication_at \
     OWLFrontend.GeneralQueryBatchPublication.checkPublication_complete \
+    KMOWLGeneralPublication.publishRules_sound \
+    SROIQ.FiniteAutomaton.EpsilonFamily.reverseFlip_path \
+    SROIQ.FiniteAutomaton.EpsilonFamily.reverseFlip_exact \
+    SROIQ.LeftLinear.chain_shape \
+    SROIQ.LeftLinear.hierarchy_forward \
+    SROIQ.LeftLinear.base_sound \
+    SROIQ.LeftLinear.gen_path \
+    SROIQ.LeftLinear.base_exact \
+    SROIQ.LeftLinear.family_exact \
+    SROIQ.LeftLinear.compiled_exact \
+    SROIQ.LeftLinear.compiled_certificate \
+    SROIQ.LeftLinear.languages_regular \
+    SROIQ.LeftLinear.encode_correct \
+    SROIQ.LeftLinear.model_exists_iff \
+    SROIQ.LeftLinear.Tests.omitted_admitted \
+    SROIQ.LeftLinear.Tests.omitted_exact \
+    SROIQ.LeftLinear.Tests.reflexive_admitted \
+    SROIQ.LeftLinear.Tests.aliases_admitted \
+    SROIQ.StrongRoleScope.printed_order_exists \
+    SROIQ.StrongRoleScope.compiler_declines \
+    SROIQ.StrongRoleScope.no_strong_ranking \
+    SROIQ.StrongRoleScope.gen_accepted \
+    SROIQ.StrongRoleScope.automaton_exact \
+    SROIQ.StrongRoleScope.language_regular \
+    SROIQ.StrongRoleScope.regular_language_omitted \
+    SROIQ.StrongRoleScope.alias_printed_order_declines \
+    SROIQ.StrongRoleScope.alias_compiler_accepts \
+    SROIQ.StrongRoleScope.alias_languages_regular \
+    SROIQ.StrongRoleScope.boundaries_incomparable \
+    SROIQ.StrongRoleScope.printed_order_witness \
+    SRIQN.Support.consistent_restrictSupport \
+    SRIQN.Support.loopFreeConsistent_restrictSupport \
+    SRIQN.Support.isC2a_restrictSupport \
+    SRIQN.Support.closed_restrictSupport \
+    SRIQN.Proc.nominalPartition_nil \
+    SRIQN.Proc.nominalPartition_cons \
+    SRIQN.Proc.nominalPartition_root \
+    SRIQN.Proc.closed_nominalCoreB \
+    SRIQN.Proc.funsNominalClosedAny_iff \
+    SRIQN.Proc.typesBetweenAny_iff \
+    SRIQN.Proc.nominalFamilyAny_iff \
+    SRIQN.Proc.funsOwnedNominalAny_iff \
+    SRIQN.Proc.searchC2aNominalCore_iff \
+    SRIQN.c2a_loopFree_nominal_complete \
+    SRIQN.Proc.searchC2aLoopFreeNominalCore_iff \
+    SRIQN.Support.isALCHOIQ_restrictSupport \
+    SRIQN.Support.noms_restrictSupport \
+    SRIQN.Proc.forcePositiveB_sound \
+    SRIQN.Proc.forceNegativeB_sound \
+    SRIQN.Proc.mem_typeWalkBoth \
+    SRIQN.Proc.typeWalkBothAny_eq \
+    SRIQN.Proc.typeWalkUnitsAny_eq_both \
     KMOWLGeneralQueryPublication.publish_sound \
     KMOWLGeneralQueryBatchPublication.publish_sound \
     SROIQ.FiniteAutomaton.Numeric.models_upNames \
@@ -1058,6 +1126,9 @@ python3 "$lean_root/testdata/general-rules/check.py" \
     --binary "$general_rule_bin_path" --workdir "$artifact_root/general-rule-query-tests"
 python3 "$lean_root/testdata/general-rules/publication_check.py" \
     --binary "$general_rule_publication_bin_path" --workdir "$artifact_root/general-rule-publication-tests"
+python3 "$lean_root/testdata/general-rules/publication_check.py" \
+    --binary "$general_publication_bin_path" --workdir "$artifact_root/general-primary-rule-publication-tests" \
+    --acceptance-format owl-general-publication-v1
 (
     cd "$lean_root"
     for admission in Admission Publication; do

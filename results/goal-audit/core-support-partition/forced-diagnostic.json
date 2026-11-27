@@ -1,0 +1,9 @@
+{
+  "exit_code": 0,
+  "stdout": "translation concepts=15 roles=2; pairCount=1\nSelf normalized concepts=81 roles=2 nominals=[1, 2, 3, 80] dataAtoms=0\nsupportedConcepts=22; unusedConcepts=59\nreduced ALCHOIQ=true C2a=true\ndiagnostic all-nominals-forced Self consistency=true\nelapsed=634 ms\n",
+  "stderr": "",
+  "seconds": 0.7127207508310676,
+  "address_limit_bytes": 3221225472,
+  "peak_child_rss_kib": 72768,
+  "binary_sha256": "6730475c6d922c7a0bee4a1a1f47d37f2f798b6111e3d71ad0f9652e47a7a6a1"
+}

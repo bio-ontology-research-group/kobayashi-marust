@@ -1,0 +1,3 @@
+'ContextCalculus.SRIQN.Proc.nominalPartition_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.nominalPartition_cons' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.nominalPartition_root' depends on axioms: [propext, Classical.choice, Quot.sound]

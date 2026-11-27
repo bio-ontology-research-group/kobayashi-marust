@@ -3,8 +3,8 @@
 `OWLFrontend/GeneralPublication.lean` checks a complete classification
 candidate against the original typed OWL source. It reuses the finite-cover
 publication schema, but does not require a finite nominal cover or a finite
-model. The consistency procedure first tries the admitted general nominal
-route and otherwise uses the general Self route with controlled core loops.
+model. The consistency procedure preserves the existing general nominal/Self and
+ranked routes, then tries the proved automatic strong-order role compilation.
 The previous finite-cover checker and default runtime routes are unchanged.
 
 The checker returns `Option Bool`: `some true` accepts the complete
@@ -56,8 +56,12 @@ is used in these final statements.
 
 The separate `km-owl-general-publication SOURCE.ofn CANDIDATE.json` program
 accepts the existing `km-finite-cover-classification-v1` candidate format.
-Its only acceptance output path requires the equation for the actual parsed
-source and decoded candidate. It emits
+Both acceptance output paths require the equation for the actual parsed
+source and decoded candidate. Ordinary source decisions are preserved; a
+parse/admission refusal tries the rule/key checker on the same original text
+and candidate. An ordinary candidate mismatch remains a rejection. The rule
+path preserves original named-domain grounding and rule-only class names;
+data-property keys still decline. It emits
 `{"format":"owl-general-publication-v1","accepted":true}` on success.
 Mismatches exit 1, usage/read errors exit 2, and parse/decode/admission
 refusals exit 3, all without acceptance output.
@@ -67,7 +71,7 @@ refusals exit 3, all without acceptance output.
 The proof and native interface directly compile with the standard three
 axioms only. Fourteen interpreted admission controls cover source names,
 anonymous individuals, positive/negative Self, irreflexivity, unsupported
-keys and the retained simple-role restriction. The native harness contains
+keys and the retained simple-role restriction. The initial native harness contained
 40 actual acceptance/forgery/refusal cases under one CPU/thread, 3 GiB address
 space and 45 seconds per process. All 40 passed in 5.81 seconds combined
 child wall time on the rebuilt isolated source snapshot. The production
@@ -107,7 +111,9 @@ This is an optional independent check of each complete published taxonomy.
 It does not prove the Rust reuse algorithms, JSON serialization or row-delta
 application implementation. It can add substantial recomputation cost. The
 existing incremental performance results concern the normal mode. Rule/query
-publication proofs and their new native programs are separate integration work.
+publication proofs now have native interfaces. The primary classification
+interface is being integrated with the rule/key fallback; its new production
+controls remain pending until recorded below or in a later receipt.
 
 The first native run caught a vocabulary mismatch between full-IRI checked
 rows and prefixed retained locality names; canonicalizing only the producer

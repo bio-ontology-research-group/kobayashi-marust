@@ -1,0 +1,132 @@
+Temporary breakpoint 1 at 0xf87c90
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Temporary breakpoint 1, 0x00005555564dbc90 in main ()
+[New Thread 0x7ffff7cae6c0 (LWP 3047166)]
+[New Thread 0x7fffaffff6c0 (LWP 3047168)]
+
+Thread 1 "km-general-rule" received signal SIGINT, Interrupt.
+0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7fffaffff6c0 (LWP 3047168) "km-general-rule"):
+#0  0x000055555a77cee2 in l_List_elem___redArg ()
+#1  0x0000555557155cd8 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_partialTypeOK___redArg___lam__0___boxed ()
+#2  0x000055555a875dcf in lean_apply_1 ()
+#3  0x000055555a77f021 in l_List_all___redArg ()
+#4  0x0000555557155df9 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_partialTypeOK___redArg___lam__2 ()
+#5  0x0000555557155ee6 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_partialTypeOK___redArg___lam__2___boxed ()
+#6  0x000055555a875dcf in lean_apply_1 ()
+#7  0x000055555a77f021 in l_List_all___redArg ()
+#8  0x0000555557156d4c in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#9  0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#10 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#11 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#12 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#13 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#14 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#15 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#16 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#17 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#18 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#19 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#20 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#21 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#22 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#23 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#24 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#25 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#26 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#27 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#28 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#29 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#30 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#31 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#32 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#33 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#34 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#35 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#36 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#37 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#38 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#39 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#40 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#41 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#42 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#43 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#44 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#45 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#46 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#47 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#48 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#49 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#50 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#51 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#52 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#53 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#54 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#55 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#56 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#57 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#58 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#59 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#60 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#61 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#62 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#63 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#64 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#65 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#66 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#67 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#68 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#69 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#70 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#71 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#72 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#73 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#74 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#75 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#76 0x0000555557156c96 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#77 0x00005555571575c6 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_funsClosedAny___lam__3___boxed ()
+#78 0x000055555a87508f in lean_apply_1 ()
+#79 0x00005555571577a0 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_funsClosedAny ()
+#80 0x000055555715e0b6 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_smallLoopFreeCoreSize___boxed ()
+#81 0x000055555a875dac in lean_apply_1 ()
+#82 0x000055555715582b in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_streamSearch___redArg ()
+#83 0x000055555715fc77 in lp_ContextCalculus_ContextCalculus_SRIQN_consistentPartsLoopFreeGeneralN___at___00ContextCalculus_OWLFrontend_sroiqGeneralSelfParts_spec__0___lam__1 ()
+#84 0x000055555715fce0 in lp_ContextCalculus_ContextCalculus_SRIQN_consistentPartsLoopFreeGeneralN___at___00ContextCalculus_OWLFrontend_sroiqGeneralSelfParts_spec__0___lam__1___boxed ()
+#85 0x000055555a875a17 in lean_apply_1 ()
+#86 0x000055555a77eef1 in l_List_any___redArg ()
+#87 0x0000555557160586 in lp_ContextCalculus_ContextCalculus_OWLFrontend_sroiqGeneralSelfParts ()
+#88 0x0000555557160f9e in lp_ContextCalculus_ContextCalculus_OWLFrontend_owlGeneralSelfCoreOn ()
+#89 0x000055555a876759 in lean_apply_2 ()
+#90 0x000055555a876759 in lean_apply_2 ()
+#91 0x0000555557175a45 in lp_ContextCalculus_ContextCalculus_OWLFrontend_RankedGeneral_first ()
+#92 0x000055555a876759 in lean_apply_2 ()
+#93 0x0000555557175a45 in lp_ContextCalculus_ContextCalculus_OWLFrontend_RankedGeneral_first ()
+#94 0x000055555a876759 in lean_apply_2 ()
+#95 0x0000555557151138 in lp_ContextCalculus_ContextCalculus_OWLFrontend_rowG ()
+#96 0x000055555a87245b in lean_obj_once_cold ()
+#97 0x00005555564db3c9 in lp_ContextCalculus_GeneralRuleQueryTests_main ()
+#98 0x00005555564dbc50 in run_main ()
+#99 0x000055555a82a427 in std::__1::__function::__func<lean_run_main::$_0, std::__1::allocator<lean_run_main::$_0>, void ()>::operator()() ()
+
+Thread 2 (Thread 0x7ffff7cae6c0 (LWP 3047166) "km-general-rule"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e426ad in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7ec3a5d in epoll_pwait () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a8967ed in uv.io_poll ()
+#5  0x000055555a891dfb in uv_run ()
+#6  0x000055555a8ab4ed in lean::event_loop_run_loop(lean::event_loop_t*) ()
+#7  0x000055555a82a925 in lean::lthread::imp::_main(void*) ()
+#8  0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ffff7caf800 (LWP 3047161) "km-general-rule"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e42c8c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7e47774 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a829be7 in lean_run_main ()
+#5  0x00005555564dbce1 in main ()

@@ -1,0 +1,66 @@
+Temporary breakpoint 1 at 0xf79090
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Temporary breakpoint 1, 0x00005555564cd090 in main ()
+[New Thread 0x7ffff7cae6c0 (LWP 3062933)]
+[New Thread 0x7fffaffff6c0 (LWP 3062934)]
+
+Thread 1 "FreshSelfNomina" received signal SIGINT, Interrupt.
+0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7fffaffff6c0 (LWP 3062934) "FreshSelfNomina"):
+#0  0x000055555a700b02 in l_List_elem___redArg ()
+#1  0x00005555570efae8 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_forceTrueB___redArg___lam__0___boxed ()
+#2  0x000055555a7f964f in lean_apply_1 ()
+#3  0x000055555a702961 in l_List_all___redArg ()
+#4  0x00005555570efea4 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_forceTrueB___redArg___lam__1 ()
+#5  0x00005555570f01dd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_forceTrueB___redArg___lam__1___boxed ()
+#6  0x000055555a7f96e7 in lean_apply_1 ()
+#7  0x000055555a702831 in l_List_any___redArg ()
+#8  0x00005555570f0485 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_forceTrueB___boxed ()
+#9  0x000055555a7f96e7 in lean_apply_1 ()
+#10 0x000055555a701f7b in l_List_find_x3f___redArg ()
+#11 0x00005555570f08ba in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#12 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#13 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#14 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#15 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#16 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#17 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#18 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#19 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#20 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#21 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#22 0x00005555570f0746 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#23 0x00005555570f1076 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_funsClosedAny___lam__3___boxed ()
+#24 0x000055555a7f890f in lean_apply_1 ()
+#25 0x00005555570f1250 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_funsClosedAny ()
+#26 0x000055555a895496 in l_ContextCalculus_SRIQN_Proc_nominalLoopFreeCoreSize___boxed ()
+#27 0x000055555a7f962c in lean_apply_1 ()
+#28 0x00005555570ef2db in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_streamSearch___redArg ()
+#29 0x00005555564cb33b in l_report ()
+#30 0x000055555a7adcb7 in std::__1::__function::__func<lean_run_main::$_0, std::__1::allocator<lean_run_main::$_0>, void ()>::operator()() ()
+#31 0x000055555a7ae1b5 in lean::lthread::imp::_main(void*) ()
+#32 0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#33 0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 2 (Thread 0x7ffff7cae6c0 (LWP 3062933) "FreshSelfNomina"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e426ad in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7ec3a5d in epoll_pwait () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a81a06d in uv.io_poll ()
+#5  0x000055555a81567b in uv_run ()
+#6  0x000055555a82ed6d in lean::event_loop_run_loop(lean::event_loop_t*) ()
+#7  0x000055555a7ae1b5 in lean::lthread::imp::_main(void*) ()
+#8  0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ffff7caf800 (LWP 3062928) "FreshSelfNomina"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e42c8c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7e47774 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a7ad477 in lean_run_main ()
+#5  0x00005555564cd0e1 in main ()
