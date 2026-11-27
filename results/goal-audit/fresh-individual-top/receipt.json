@@ -1,0 +1,2815 @@
+{
+  "status": "new leaf modules directly compiled; no Java/runtime restoration or release claim",
+  "dependency_commit": "fd676bb5237df0d13557cf979f9401513a9a96da",
+  "dependency_build": "12,826-job URI/CFG root build; 73,361-declaration aggregate audit, recorded by parent",
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "modules": [
+    {
+      "source": "lean/ContextCalculus/OWL/FreshIndividual.lean",
+      "sha256": "31bf3503765cf86b3fed05fac2b685aa657497fbc1b8f1cf9400f90a4da83ce2",
+      "log": "results/goal-audit/fresh-individual-top/FreshIndividual.log",
+      "log_sha256": "0454895ba285ad7bde0f9ac79962b41ca05f64c627fb3a49d4b8f7d8fdff2d1f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/FreshIndividual.olean",
+      "olean_sha256": "b41e0c81b0fc43fe2809e16976cd4f5e4ddc053fe78a1382b8e694e5e36feb29",
+      "audits": [
+        "ContextCalculus.OWL.FreshIndividual.ext_reassign",
+        "ContextCalculus.OWL.FreshIndividual.sat_reassign",
+        "ContextCalculus.OWL.FreshIndividual.rule_reassign",
+        "ContextCalculus.OWL.FreshIndividual.modelR_reassign"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/OWLFrontend/FreshIndividualTop.lean",
+      "sha256": "d5b4411ab1f80f5613e99042329ea5bbb166fc495ac92d76609f6623c68f2847",
+      "log": "results/goal-audit/fresh-individual-top/FreshIndividualTop.log",
+      "log_sha256": "2387b073871d242866a74ccc47316b71cf19e14ee9e440ade1c3bef723042afe",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FreshIndividualTop.olean",
+      "olean_sha256": "de0f9cfa290564c16a42439cfb040b8c73da7f1596fb4565fd12629228a18bc4",
+      "audits": [
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.entails_type_iff_top",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.entails_named_type_iff_top",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.ordinary_entails_type_iff_top",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.typedQuery_top_sound",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.typedQuery_top_false_iff",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.complete_top_bits",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.checked_classification_top_bits",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.checked_top_claim",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.entails_top_iff_equivalent"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/OWLFrontend/FreshIndividualTopTests.lean",
+      "sha256": "8ac5d537374d5079fca304245e9c71617eb3ad78d264a7231010e2e4df890095",
+      "log": "results/goal-audit/fresh-individual-top/FreshIndividualTopTests.log",
+      "log_sha256": "343f0b35a97f7850e2ebb319279d074c9de58df161e230e224f410d469d5e2f3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FreshIndividualTopTests.olean",
+      "olean_sha256": "d3e40f0f9167bbd3fa28dc02fb09a7e4f7f683f56120e699da7e60cc1b65641a",
+      "audits": [
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.source_freshness_is_necessary",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.expression_freshness_is_necessary",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.empty_named_rule_does_not_entail_top",
+        "ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.declaring_probe_changes_rule_scope"
+      ]
+    }
+  ],
+  "dependency_sources": [
+    {
+      "path": "lean/ContextCalculus/ALCCommonSourceRecognizer.lean",
+      "sha256": "181e7faa97622e465e43e9fe85a9e4b44bf848f84526200d8f31335aa6e4aa5e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ALCCommonSourceRecognizer.olean",
+      "olean_sha256": "f55fbd887ab438bf6859c0dc226589eaac779147c250e947eeb3c5d99ab9d73b"
+    },
+    {
+      "path": "lean/ContextCalculus/ALCReferenceSaturation.lean",
+      "sha256": "efe554c79af95f9b568cf160a5f6c29252d7fe3138f50e448bcc8427c2e9d2aa",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ALCReferenceSaturation.olean",
+      "olean_sha256": "2d7d0d17aa3725b99310f47c679e13ccbc1e60f4299556f735c1384e1199f342"
+    },
+    {
+      "path": "lean/ContextCalculus/Basic.lean",
+      "sha256": "fff24391f2d68b7dc6a8c95f6fb09e46f4fe687d30b5cfd93dfe3f1303b0ee3c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/Basic.olean",
+      "olean_sha256": "501b95bee99b2452d3b827c9cd2f333c5f79683eb50bb4ad24e5f87bad38aa0a"
+    },
+    {
+      "path": "lean/ContextCalculus/CBALCEncoding.lean",
+      "sha256": "0ea91c2814f3657a950ad9117d656f88345c0933eb84d06ddc5aab5a8f59e44d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBALCEncoding.olean",
+      "olean_sha256": "919ab4e9d6d4eb0588266400da978e9eb51dfcfdaea3615f6eeec5727cd7859f"
+    },
+    {
+      "path": "lean/ContextCalculus/CBBlockedCarrierWire.lean",
+      "sha256": "f20bbd07d6337606ed9bfe2329b8ae0de3d8f12bc872f02dfd13793b57e9efc7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBBlockedCarrierWire.olean",
+      "olean_sha256": "d215bfd0d19911a7423266951f9a88f5fefa2aaee09bf3c5ca2e1131bbbbf1fb"
+    },
+    {
+      "path": "lean/ContextCalculus/CBBlockedGroundSaturationWire.lean",
+      "sha256": "2962ae4cf61de2cacb29eb11ab608f33c23ddc2e42b9cff3ec33cc020f3f2ca9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBBlockedGroundSaturationWire.olean",
+      "olean_sha256": "bea0e47fa48cad298bf18e203f56539f5a7c8aa2855d9748fe6597f528acd494"
+    },
+    {
+      "path": "lean/ContextCalculus/CBBlockedTaxonomyCountermodel.lean",
+      "sha256": "eb76bc110baf4a1211aacc949abc38913e70e87d8a504a76f447376589b00422",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBBlockedTaxonomyCountermodel.olean",
+      "olean_sha256": "a2f25a49c73346e0ef8bf3bffb5bc912baae9270f0f83d37ff560e44940b5b7a"
+    },
+    {
+      "path": "lean/ContextCalculus/CBBlockedTaxonomyCountermodelWire.lean",
+      "sha256": "e7a44227d74e37aa7cdd4a9f464ec734e7a961f0dd468fdde7861058527108c8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBBlockedTaxonomyCountermodelWire.olean",
+      "olean_sha256": "44137293570e93e3b4e2ddb1785d7205e6a8bfe69c6d46668a8a5df66e4bde72"
+    },
+    {
+      "path": "lean/ContextCalculus/CBClauseShape.lean",
+      "sha256": "2e72af8f977c0bb9af235bd1b25d5f48002310b16e88040880c73877c80b5ab0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBClauseShape.olean",
+      "olean_sha256": "6a55472ceeeb1600e17037abde13c33d2d3cee07e17bce06515c2a6a479f1e28"
+    },
+    {
+      "path": "lean/ContextCalculus/CBEqEncoding.lean",
+      "sha256": "f5dcd415d193195b98483e03481122cc3169d1027d7691ebd891be240dcd0aef",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBEqEncoding.olean",
+      "olean_sha256": "fb26e88b63f9a812b37e00e5be866277bdf479ef2b2459c04610a1a71cd89522"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFiniteAtomEncoding.lean",
+      "sha256": "1388dbd49a3d1ef916329dd4703019241c92c4a2df4a8d2dbc260506b1b75561",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFiniteAtomEncoding.olean",
+      "olean_sha256": "3572ad73d42cfb1b669bac296fb14860611f6a5ec5cf54baa1093c5d7088771d"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFiniteLiteralOrderWire.lean",
+      "sha256": "c1f8cb206d67fc529c905622198fd48734fc7477f735a8bb64ad85ef084df6e1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFiniteLiteralOrderWire.olean",
+      "olean_sha256": "212eb199cc5dc14dc17ed78ec6ed3490785bdf4f2a24eb5d91709456bb0da934"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFiniteModel.lean",
+      "sha256": "cb042465de53b9b99ccd7b6486de61ed06e31f6e7a7d2e9d550ddf3f90859efb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFiniteModel.olean",
+      "olean_sha256": "77996d8567812b0becc53f592cd0cc2bb6ea5a1cac14e7246b2659ae61d9fadf"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFiniteModelWire.lean",
+      "sha256": "b6149adc5063f4643addd6b5f411e65ea6945d8cc85dea1022b16001befc69f6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFiniteModelWire.olean",
+      "olean_sha256": "eda0d4b06f9a4227e49a6a6447b5cbafae21fb29122684b987d7c4853aa106ef"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFiniteOrderAdmissibilityWire.lean",
+      "sha256": "6086c4ba20ffb8ecbc8540c20176dc68f547dd0a82314998f4bca7b218daec89",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFiniteOrderAdmissibilityWire.olean",
+      "olean_sha256": "0116ba683f3dddeb184f76c4ae7eb0ed33d48ab52a65aa13cfe9940b86f52f07"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFiniteTermOrderWire.lean",
+      "sha256": "5deb91212536f41b83844e154a219947f1c3539342d6ee5bea7ae3340bf58314",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFiniteTermOrderWire.olean",
+      "olean_sha256": "43ba52298e15b902afb120f60a88d86b5e926c9d5b02fa15d59206a77237e005"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFunctionAllocationWire.lean",
+      "sha256": "04ed9ee8d303b08a843a71d8dce47c72b2c0021a30eefd2577e2a21dc46c29ac",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFunctionAllocationWire.olean",
+      "olean_sha256": "97d02b82c83bdb01fb00b473481ba6fe56de6d14a927d00946c6e7c044c86aa9"
+    },
+    {
+      "path": "lean/ContextCalculus/CBFunctionRenaming.lean",
+      "sha256": "8cbec5ebb0a0759e0176c75a7fe914d1ecf644d71a57e58b935a231119886dc4",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBFunctionRenaming.olean",
+      "olean_sha256": "35dffed50a73c0dfa456be3eabf6fd27ac799a6d0f97613fb05fb9f61ffaea7a"
+    },
+    {
+      "path": "lean/ContextCalculus/CBGlobalClosureWire.lean",
+      "sha256": "9e65b3e5174e219e9cee2a2b1f1daea1c2ade76827416ce0357528b7d79cd953",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBGlobalClosureWire.olean",
+      "olean_sha256": "8553035ae810a99e7c878bf46455c018db261ee57a86615ca20e097c53e06e56"
+    },
+    {
+      "path": "lean/ContextCalculus/CBGlobalModelWire.lean",
+      "sha256": "4cf498247e6ce6ba4452979b8004c68b00865b552dd8d32bbab7ceb3a212347a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBGlobalModelWire.olean",
+      "olean_sha256": "9574278302687bf11e3e2d5934e818371f8fc47a4cbc128128dfbc8ebca7892a"
+    },
+    {
+      "path": "lean/ContextCalculus/CBGroundEqualityBridge.lean",
+      "sha256": "3a9745f004c7f10efae547831cea0a69fe57aa6bcaef763da23481745e792aab",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBGroundEqualityBridge.olean",
+      "olean_sha256": "9117510312b8c97be251a81ba693028230b86f103b4d56f92d66f867ce969730"
+    },
+    {
+      "path": "lean/ContextCalculus/CBHyperClosure.lean",
+      "sha256": "a72c5fe9db9f02f93fa9a68783cf7d2a68ab9b16eccbd1114626899f0c6ccb9b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBHyperClosure.olean",
+      "olean_sha256": "97c761d444d0c43eb01604a62bd482c5efb9292c6ba03f0f59e7f629bb7b4b9d"
+    },
+    {
+      "path": "lean/ContextCalculus/CBHyperClosureWire.lean",
+      "sha256": "3a32e67d65fb18aa15de8ccdfa72229de384ce59bc77cf0451f9bc13ca8deec7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBHyperClosureWire.olean",
+      "olean_sha256": "c03345c879ef7c5bba7b7f2ad6f5070962932036ed7a13c034a1b3833926aa63"
+    },
+    {
+      "path": "lean/ContextCalculus/CBInterContext.lean",
+      "sha256": "825d97fe6fae10710be46b26e170b0d045c6af4adcf5f5182fcf00a7c725a67f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBInterContext.olean",
+      "olean_sha256": "75944da011639be88051c39e37b1799b2939a7e8001f475c08a13ec64109f1e7"
+    },
+    {
+      "path": "lean/ContextCalculus/CBInterContextWire.lean",
+      "sha256": "2e4bb755ffefbdd0493ac8f50a93fa4501b0a69f72c91fc57bce9a397461bb1f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBInterContextWire.olean",
+      "olean_sha256": "4b6493101a8be6e5099ddadec4e448a9af3e284cf133f5a126daddce66f95e7d"
+    },
+    {
+      "path": "lean/ContextCalculus/CBJoin3Closure.lean",
+      "sha256": "61f94ef94387e7bb3f9464b8371b0b4bc939584d3fff05702a2fb55f9b751851",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBJoin3Closure.olean",
+      "olean_sha256": "148f13acd4a1d0fa0d9250b26bd46b720108ccc759434e4de4a6fe132b40e5d0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBJoin3ClosureWire.lean",
+      "sha256": "2a5eb36d3e4f0cb3edd5cdc4e45cfb9bf6691a8fd2d3b05e4ac8dffd8f8b0e9c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBJoin3ClosureWire.olean",
+      "olean_sha256": "1d3b926cb0446d3f73cf8e14ad64079b6932dd5cf420efdcb46b241f7567eac5"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLiveExactTaxonomyPublication.lean",
+      "sha256": "ffc077ca1bb792895b6fab85564a5c2f49fab228428a162038b133d481183509",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLiveExactTaxonomyPublication.olean",
+      "olean_sha256": "ec4a115aeb3cbccc234bcbc7bd88b82fcc307626b2faf73c64a31378067d2df0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLiveInsertionDerivation.lean",
+      "sha256": "44a38159116766078424ebab11b853f03d8e5f4050c82ffb5c86f6f7f955e805",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLiveInsertionDerivation.olean",
+      "olean_sha256": "3c0e1f54c806901941aa91740fdca27d264e02328766c210d84c2b3d36a2a1c7"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLiveStateWire.lean",
+      "sha256": "f273516929b7ff0a2d8c0d4e2bbabb6161fae183694d5fd90d34fbd3e75c4764",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLiveStateWire.olean",
+      "olean_sha256": "5446d4fadc8e1feb74a69861454c76afdd7bcb70f6cb50e5c3663778939effee"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLiveTaxonomyPublication.lean",
+      "sha256": "f1df22b96e3fcbc721655a61bf0b50675f4c1ba894367bb5c9eeb70ce7d4046c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLiveTaxonomyPublication.olean",
+      "olean_sha256": "1ef5d0a0a63bb69513aef9c6d8f97e08b29b7afc4793a729449f19ec7c62b9d5"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLocalEqClosureWire.lean",
+      "sha256": "87c1f95b590acb89e4ffa1981e270f233d22e9949970d31360f392ecfa50de25",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLocalEqClosureWire.olean",
+      "olean_sha256": "262743b23562dbd9293ddeb762556673e52b3fcb163d239702b18c5d0e5daf70"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLocalEqEnumeration.lean",
+      "sha256": "efc5309d4a8d2d666bd3aa6e8547d54ba3a273ccf7390b4ed21f445f5fc8f96d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLocalEqEnumeration.olean",
+      "olean_sha256": "ab20fda79a3c79c10f7a0f844eb87b79f4808a0dded3cfb6ec3508d3544e9316"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLocalFactorClosureWire.lean",
+      "sha256": "016f57e9bb0c749c247c72e4e3d2f70120fa2b8f6578daa1f81d3e3e75234553",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLocalFactorClosureWire.olean",
+      "olean_sha256": "962343ae9b82bd64329c3ae321221515af73820c762c5d652c3c338098ee1e0b"
+    },
+    {
+      "path": "lean/ContextCalculus/CBLocalResolutionClosureWire.lean",
+      "sha256": "8457752d465733982f8f04bdd3be9882487c62a69c2de4e3e9f6f83d1e0bc018",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBLocalResolutionClosureWire.olean",
+      "olean_sha256": "a5294c303285f1b5ee2c6f536f9328e4d54c1b86ba0b3ffd4fd45c62f9ef2bae"
+    },
+    {
+      "path": "lean/ContextCalculus/CBNamedGroundCompleteness.lean",
+      "sha256": "0b8e49f6ac2d31c0edd8ba5017e8dca0be0ab496f647635b74238800dcf06646",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBNamedGroundCompleteness.olean",
+      "olean_sha256": "614a893b1f695d981acbae77b3111e70daed0b52cefeb36c4c0a15e85110a0db"
+    },
+    {
+      "path": "lean/ContextCalculus/CBNominalAllocationWire.lean",
+      "sha256": "ba0da64c6f4d454781444f93db241bc60d8fd774b5e8578ca3c5a33007afdf6e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBNominalAllocationWire.olean",
+      "olean_sha256": "bb3a08542044eae5c79fb5ab2ba52d17031dc6eb13760ae76b3777b82d66b9c7"
+    },
+    {
+      "path": "lean/ContextCalculus/CBPredEnumeration.lean",
+      "sha256": "688e995e67881c6472d8c8839208dbfbde13e386f54ffa98b4468808a9545ecb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBPredEnumeration.olean",
+      "olean_sha256": "de25b00abaacdf42f5c7b1b9aa4ce6732647a34701acb6d0fe3f3cdc0b50fef5"
+    },
+    {
+      "path": "lean/ContextCalculus/CBPredSendCoverageWire.lean",
+      "sha256": "cfbf156d35691efa602e0044cf8a025a95d538eb677fabee82bc994b36edb54d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBPredSendCoverageWire.olean",
+      "olean_sha256": "c07741b962504781b2dc8f1c41b7f97cfc5814fb4422b845dcbf9b4e4c6848b0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBPredSendEnumeration.lean",
+      "sha256": "adcb889f27b7610027902850b06c1f1d868139bef2b42844691c2a3c72f3c535",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBPredSendEnumeration.olean",
+      "olean_sha256": "db2a4427812053c94b08a3f0c09a38b91efd02f6d001a7d30aace62df048af68"
+    },
+    {
+      "path": "lean/ContextCalculus/CBProductionTrace.lean",
+      "sha256": "654bc4afb34767828d2834afb8d51d396daf0105d2dabae557369436781971d9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBProductionTrace.olean",
+      "olean_sha256": "fc988607f802afbc0a2e181b7430dcc1edc193cdb4fbf2002e6c7d20385ce9c7"
+    },
+    {
+      "path": "lean/ContextCalculus/CBProductionTraceWire.lean",
+      "sha256": "bb364c489e4e132751731779bee6ad11a448d2e61c60fed55258a9f93ce89f43",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBProductionTraceWire.olean",
+      "olean_sha256": "c5f51999a605a60f367b2226fea611620c4bbfd90cce6c9722de593f2f1d37f0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRSuccClosure.lean",
+      "sha256": "8a86990b119a8c11c22badb9b4791ac58c6c7f516f76a66269c637b99fe97d31",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRSuccClosure.olean",
+      "olean_sha256": "4ae94da8dc4928d1b21dafda10a4f349246c45df1ec22d7395ba2c68b4a8159d"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRSuccClosureWire.lean",
+      "sha256": "6c1c5260589c6fcf9d3ed616b0cbaf368fb33795a0e7e500b5ecf376b1ec78f0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRSuccClosureWire.olean",
+      "olean_sha256": "c1e6383342a9da023836fd3050687afc946670b1c614c79852d1b69d7bc2d8a0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularALCCountermodel.lean",
+      "sha256": "a82160a852903a4603ea30d2617c35e0376fca1f6095e294cf018b1be3578c86",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularALCCountermodel.olean",
+      "olean_sha256": "26aa7c6af464b3a4391147c6592507ee2c36af717d0df3b63afb2c516526d7ee"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularALCCountermodelWire.lean",
+      "sha256": "b113f8fa3c67bfc7e0b1aa539f5cfff14e5cecd57af0c96238717fcb302e5959",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularALCCountermodelWire.olean",
+      "olean_sha256": "6ca45c35fd8f7069337a85a2aaa866606713ecfe7e48a438a9c91ed9d73edd59"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularArbitraryChainCountermodel.lean",
+      "sha256": "db9067143a12283d8c18b5f3238f55c32a69fc4eace7b64bd54124c826f720aa",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularArbitraryChainCountermodel.olean",
+      "olean_sha256": "49744bd437b6eecbe24ea6c08ad9bc5e630f9f59894b617790471ed790f0047d"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularArbitraryChainCountermodelWire.lean",
+      "sha256": "a87291f24e1ed5dc4846ee3575ac704ae38bb9fe0212582411fe9a13f0eb1cf8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularArbitraryChainCountermodelWire.olean",
+      "olean_sha256": "7a75be4bb2f347279ff2e8eced6cbd9e4c846773bd59ef3260b81be840e4a90e"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularCardinalityCountermodel.lean",
+      "sha256": "5466c4548fa08ed02f334edba5c01b86bfb3412b3d64fedf0a4ec64e6f87150a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularCardinalityCountermodel.olean",
+      "olean_sha256": "b2a836d0b9c577b714d1a2bf87a2dc0cf535f5eefb00dcfa97ea044b608a755e"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularCardinalityCountermodelWire.lean",
+      "sha256": "4e35d2d3b7ea6b4e0f414c54ee3310915e1e55fc09c84316b671c633bd719c05",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularCardinalityCountermodelWire.olean",
+      "olean_sha256": "63b7fe6aac02e5eb942014c5475daa484ff6ed857170d2cc9c4bb5410d14da05"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularFreshCardinalityCountermodel.lean",
+      "sha256": "a096ff27cdc6f955991705e418ed658e9dedb8ad8a628eb46413ad1fcef8c38e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularFreshCardinalityCountermodel.olean",
+      "olean_sha256": "783cf06e8c8a2035fd4346b0dbe8b0de7d7827c9d660e5145cdac53b5587dbc0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularFreshCardinalityCountermodelWire.lean",
+      "sha256": "36e3c32f00586327ac22f379a05f4021366a457f155b8980c456f5d88464f98a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularFreshCardinalityCountermodelWire.olean",
+      "olean_sha256": "811602ebe71eff0db7511312a8f3bf4098d53440b5f37eca81c9f7206547e938"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularNominalCountermodel.lean",
+      "sha256": "2e25c6365ab2b07bc7f66e9fc16678e638133a24d47e996d98a5d5d06bf367ee",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularNominalCountermodel.olean",
+      "olean_sha256": "e32438362bbfcce5cc1d138273c9e5d5d72aa8fcc7f0c585a01654530e0d17cb"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularNominalCountermodelWire.lean",
+      "sha256": "511e2d6b0350d83bc8f31b9f531c6ad34f0bd9438599160c5e212f344d5f7a8d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularNominalCountermodelWire.olean",
+      "olean_sha256": "10471d4975fbba18f856e190069600d34d7ffa571cdbb75cde37f859c137c48a"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularRoleCountermodel.lean",
+      "sha256": "04f77aa471c77deacb194915d508cda572259b92c1825e1d4d06736458ab4936",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularRoleCountermodel.olean",
+      "olean_sha256": "77cbc7ee8dc4a173c6e49c0a2b89f320bfc1be5ba81627be011630d4cf7f0ed1"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRegularRoleCountermodelWire.lean",
+      "sha256": "1c5797ce8d0a8a87c1e882626029702d0f0ab8674e3c3f4a9ca9543566cc7672",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRegularRoleCountermodelWire.olean",
+      "olean_sha256": "edeef85242417f2fef66174344bc025b81deaad46b71fcc89874a4ff125ef5fe"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRoleChainBinaryDerivation.lean",
+      "sha256": "b1745e663aac4d411925cdf2627e346d51a2ba929445170861792a1e0a00b0e1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRoleChainBinaryDerivation.olean",
+      "olean_sha256": "d6906ab92ed0b56b5757f4806fa66caed5066f42c2b4f05aa3c5889d139ce4cd"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRoleChainBinaryDerivationWire.lean",
+      "sha256": "fb2e8900d0d95304800080774de0d3b8de9cb3ba8793e49896b47828b909d5fc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRoleChainBinaryDerivationWire.olean",
+      "olean_sha256": "41a3d107d6542227e9ae59796e273d17b2e018ff39928d6161982ce99db38bf0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRoleChainEncoding.lean",
+      "sha256": "572829ea38178275e6600b3b29fb8f831aaee232f7d5a4f870d7e8cbc201f3d4",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRoleChainEncoding.olean",
+      "olean_sha256": "3d3d52e158a1f6e52c4a3214c17a54f327ee54e8e7fb9e256db2e79386c65ac8"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRoleChainGroundCompleteness.lean",
+      "sha256": "7b983340c5a9cc2c445f1d0e155d5b94884c2994d2a5e46d5e1d1e14c986e46a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRoleChainGroundCompleteness.olean",
+      "olean_sha256": "c4e46d090fb50aca8ed120c080acdad368231cf50a3508983b8d0c02a18d3ee1"
+    },
+    {
+      "path": "lean/ContextCalculus/CBRootPredSendEnumeration.lean",
+      "sha256": "ac712ba237b4a6b1a49d5b05fa63c1b7f263ccdfd1afa1e544b44f202b5d5ebe",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBRootPredSendEnumeration.olean",
+      "olean_sha256": "a662a15746d23515d4a15e8477c47e512b07b64f0387b2103e568e361330004e"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSaturationCertificate.lean",
+      "sha256": "4e0bdf404f7337667868a7dbea5aff010be2e2201864035704f9b9f1bcb9dc06",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSaturationCertificate.olean",
+      "olean_sha256": "aa74cdca86b38043b6cbf8c4178cbd0cd6078a66fadd73136ee7ce7b6f0afb54"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSaturationWire.lean",
+      "sha256": "7df9179d2aebe4aa688e64c10862c631d81dfc0e71e0af5529eb9dba41ad53a6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSaturationWire.olean",
+      "olean_sha256": "95363ca535c8945226cabecf4df57bcd75d260db156108f40616df2fd8eea6af"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSourceConceptRenaming.lean",
+      "sha256": "0b7e3ca208578f26b512bdc465ab91ed73a92554f48121c51c59a05f11f4a735",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSourceConceptRenaming.olean",
+      "olean_sha256": "ff8e3513703923b0843ef5f9030fdf903062f2dfdbb14f81babf8f5c57c7ac79"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSourceProductionTaxonomyWire.lean",
+      "sha256": "fe6cb7e44247a060e8d392c3527a017d22740beb65eeedee9598ee44e56be46c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSourceProductionTaxonomyWire.olean",
+      "olean_sha256": "eabc35919a47d9775eede4f77273e83c45ae74694d89633aa71aba1db2a588df"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSourceSignatureRenaming.lean",
+      "sha256": "e1967b596713e58fa4a9f9336daf97ba2b5ff70c3562c110652865355fea4725",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSourceSignatureRenaming.olean",
+      "olean_sha256": "f80bb6e27bd7534884bc2d49e3121d0d66c9b87cc5556b8003185ccd6b9c177e"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSourceWire.lean",
+      "sha256": "02c4410d5e7577720f39e3fdfb1153ecd331f492658d0a1c62c8017fcb603b36",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSourceWire.olean",
+      "olean_sha256": "dd3beed08b5cb72f0215a85475de11d72aa04c64579bca53cff07dcfc8d4d49b"
+    },
+    {
+      "path": "lean/ContextCalculus/CBStandaloneContextProofWire.lean",
+      "sha256": "ca8eec7ebc4780fa27b003ed955a2858ff078e48c2aaafd65f3abb4ca24f45d3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBStandaloneContextProofWire.olean",
+      "olean_sha256": "dfd7b7858025384ab52fcc1f54efd4baef69e07efc4e8d4b52a40c538783549e"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSuccClosure.lean",
+      "sha256": "aed70ba8afdecf5d0cb62c87a332c0088403b5e87c7ac44c1a5f12a34fce9b7d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSuccClosure.olean",
+      "olean_sha256": "d2e5312a39166c17580793e720166e9a34c9ef1fd96734cd1da45acf1dae9b67"
+    },
+    {
+      "path": "lean/ContextCalculus/CBSuccClosureWire.lean",
+      "sha256": "12b8b79e8ec50edab9bc19acab07b03dce73935e2d708ea249c08c18d8003dc8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBSuccClosureWire.olean",
+      "olean_sha256": "9344c7671217c208e422c13c47365dc9d6671b6c3cf8b03838abba720b3532c0"
+    },
+    {
+      "path": "lean/ContextCalculus/CBTermDerivationWire.lean",
+      "sha256": "c11b53ebe4a20710b906033bfa212dc055e28c952635c14a09feceecfc4bb08a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBTermDerivationWire.olean",
+      "olean_sha256": "6587b1783cc74ceb1d25ca8d7fb931bacf474ead68f2c903f511d3527c905294"
+    },
+    {
+      "path": "lean/ContextCalculus/CBTerminalStateWire.lean",
+      "sha256": "36edb67f1adc6f805b999717654cf4c98c9a9d2a860c2b19c0d0a3b8ff4d9f00",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBTerminalStateWire.olean",
+      "olean_sha256": "0122fd7911c908ca8fef5874a91edc7d13b913e7b847d69625280905b91b0a37"
+    },
+    {
+      "path": "lean/ContextCalculus/CBTypedRegularArbitraryChainCountermodelWire.lean",
+      "sha256": "25eecd6e0a8b7bbf7915e36eedbcb604139ae573bd318a278615d3deae334cf5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CBTypedRegularArbitraryChainCountermodelWire.olean",
+      "olean_sha256": "a58d8a9eeb47aa564c1ec5c53109c1519c56c6fe62a088d950c61d421ba64ade"
+    },
+    {
+      "path": "lean/ContextCalculus/Certification.lean",
+      "sha256": "2cd9f50b4ca4b8a749a0283172ecef748908c1820671bb495eb9b299dbd98f4e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/Certification.olean",
+      "olean_sha256": "9beb44de183cf6c4bac53876ccd39ff896d5526f59b1dc693210588ad57eda2c"
+    },
+    {
+      "path": "lean/ContextCalculus/CertifiedRouting.lean",
+      "sha256": "1e03e2dcc391c3e9187e9f5c1fd4e9f1c14d01859a3024b2b4fc90290fa0deb1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CertifiedRouting.olean",
+      "olean_sha256": "efc290c571ac53e069ac1c01d95d1ddfce2d7c9546fcbc734213dc0885ff2760"
+    },
+    {
+      "path": "lean/ContextCalculus/Checker.lean",
+      "sha256": "a5f748c4c91a4ffc14efef6bc8a5acafbb3619cd94ddb7d5f62761e8904e226b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/Checker.olean",
+      "olean_sha256": "b1229dfb9c66f9bf0e0e50fcb71b929b84df58d5fbbf242f1f329421846b5187"
+    },
+    {
+      "path": "lean/ContextCalculus/CheckerFO.lean",
+      "sha256": "0e7529aa60dcedbf01437ac092895ae2806a0726d758a3822965fd643ee7d6d6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CheckerFO.olean",
+      "olean_sha256": "8efefb9b11b7a4de61bcf9b79112c8b055828ee5f02cb37c00e33accfd9fbc17"
+    },
+    {
+      "path": "lean/ContextCalculus/CheckerTerm.lean",
+      "sha256": "234167af6ec20f78be2de0f7cb5e791b6562c0643cd6eeffe284c05201dd1df8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CheckerTerm.olean",
+      "olean_sha256": "c8918ef3ebd40f1d2928e136767784d66160cb5b48aafeeafa5ff8bd8457251c"
+    },
+    {
+      "path": "lean/ContextCalculus/CompletenessContext.lean",
+      "sha256": "c6dec3bb4803d0a32cb15dad99df47637978e0705e3533ace087016f238ffa47",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CompletenessContext.olean",
+      "olean_sha256": "da30f52c912874ea81f8247149778581e746cc0259ab035085dbec583ceaa695"
+    },
+    {
+      "path": "lean/ContextCalculus/CompletenessEq.lean",
+      "sha256": "29b20ebb30c0b05eaaccf86bd366d5d885bb942acdcb659606c05c0c81063e88",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CompletenessEq.olean",
+      "olean_sha256": "8975986095ee5607080d0ae689962c20c5166bba2942458f53a8a3a1532ba28a"
+    },
+    {
+      "path": "lean/ContextCalculus/CompletenessOrdered.lean",
+      "sha256": "cadc54841a1b527cc59eff91b27adc1730cc4d08e6f56bce90cc56a043ab4f9f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CompletenessOrdered.olean",
+      "olean_sha256": "9875ce0c2c48c5d1ac62cd871b7a7158ff868be0647b7a7f7fdb249535f8bc43"
+    },
+    {
+      "path": "lean/ContextCalculus/CompletenessOrderedSubsumption.lean",
+      "sha256": "eb0125396a245cc3ae4d8f54756c5560d1854543833313dbf39351c4f6eb77f8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CompletenessOrderedSubsumption.olean",
+      "olean_sha256": "4bdbb0bf348dcb05a39f0219411f445ed6a2a8d6ae7afac8515d02d0f2b778bf"
+    },
+    {
+      "path": "lean/ContextCalculus/CompletenessProp.lean",
+      "sha256": "450283dafe70454e9063b7a4a4326eac316538fa23fa96fd13bb8fcde3a86249",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CompletenessProp.olean",
+      "olean_sha256": "49e0591614a3022293a3a0735a8c0362fa8facabcf8cc3f02d46d0da6eed1bf5"
+    },
+    {
+      "path": "lean/ContextCalculus/CompletenessStrategy.lean",
+      "sha256": "7f6799e8026fb4a15da0f7c99ca0f9412200774696beb834d6ab66ffdbecac7a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/CompletenessStrategy.olean",
+      "olean_sha256": "bd2090e0bd5a2b30666b71eddb6a8289f028f40d1597d86e96007b99a94fc197"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCheckerTermEmbedding.lean",
+      "sha256": "07404ce545154c046cb25c110c21e5acb7c9a89c9d6dffcf605d0d195d1af96e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCheckerTermEmbedding.olean",
+      "olean_sha256": "453f7e7d0afa0e5f39623a380cac26fefb1dba6eee8610c6f0f04a2933fbd521"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCommonSourceRecognizer.lean",
+      "sha256": "3e16250f2edb5ca633fbddda39fe5546601ed23dd2d2a9571b0eb641fee3a82b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCommonSourceRecognizer.olean",
+      "olean_sha256": "7221dfeb9c58527846501ac333b0ce8b7d27b606ac54260e323346aba7e67197"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCommonSourceWire.lean",
+      "sha256": "13f11a4b23ef65728ff91d7d5b56194b7ce24ff7798848b9aa4e42412a57e41f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCommonSourceWire.olean",
+      "olean_sha256": "a0a8ff18c437aef1882cf421a0dfa08afd856489d83e4c540fd60adfde781378"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletion.lean",
+      "sha256": "8c0b8c898f4b8b4d4c44746c8caaf1973221cb3556c3e900c91b1acdc57577ed",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletion.olean",
+      "olean_sha256": "20aee64035f84f1a2aca69e8c73062e430abf0c9fb78d5ed14e1e454071fcc8e"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletionCertificate.lean",
+      "sha256": "c0cd68a5e5627b3e661ee967447d84b7ccbdcce22729ebb289e4ed40f29a1d16",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletionCertificate.olean",
+      "olean_sha256": "8aa9eab48a6fbf2df9e0120799ce6591214515f86fed662535adefb04963c820"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletionExecutablePublication.lean",
+      "sha256": "ea72706259c587ced4f80ac605f8712b57f5aa9d42c7d1a9c844926f78852318",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletionExecutablePublication.olean",
+      "olean_sha256": "c568c785bf7519d96fa498703d2e40cfd4d08bc2fd5d7e7c011f986ed57f6f9c"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletionFastCheck.lean",
+      "sha256": "129bfd0ce78b966b63304f4a12d2c9bdff9ee831045f0a23d4839095820b7020",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletionFastCheck.olean",
+      "olean_sha256": "fcd00335bcdf2d2d7d1a363145cf9c0a1d4c84ed98784abcd111928f5254c14d"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletionPublication.lean",
+      "sha256": "d14364e3cae0326332ddc0e150257ea46302233ed47e59743e633a11df7a6217",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletionPublication.olean",
+      "olean_sha256": "75be58be2df680cbf52a8fdf440a39eda03fe91375a83a45ac62dfe1f74a625f"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletionRefinement.lean",
+      "sha256": "18577ab4ad16284de2440ad95f1de14c985ce1ec9b6e5f12be411fb199a047e5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletionRefinement.olean",
+      "olean_sha256": "d31620466e2551eeeb17411906c933e1205ef8639c1ded733466bac2da4829ac"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletionRelativeRefinement.lean",
+      "sha256": "9a5a4d23790399828e7ca21ad182345896b36ffb8d9ddb3ff40ee591954ffa9a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletionRelativeRefinement.olean",
+      "olean_sha256": "4f1598f2b5266b625d6bbf547934f64b52e71366b784070055a0084272062862"
+    },
+    {
+      "path": "lean/ContextCalculus/ELCompletionWire.lean",
+      "sha256": "7fd61d682bd12ed51576625dffeff18ff0a991d247884dd70166d6307f99ebb1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELCompletionWire.olean",
+      "olean_sha256": "57b4b12675e7a3bb3249e843c5bd951a9a21fe693709f50136778b529a468840"
+    },
+    {
+      "path": "lean/ContextCalculus/ELNormalCheckerTermEmbedding.lean",
+      "sha256": "e40eab12345f6619e976fa0856d4443c932fb45c2584a32ed2246b8b5fe67b17",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELNormalCheckerTermEmbedding.olean",
+      "olean_sha256": "fc43e9da40e5b917aa6f1dfb10cffdc1164a2418389342234f32a429aade7845"
+    },
+    {
+      "path": "lean/ContextCalculus/ELNormalization.lean",
+      "sha256": "743026aac58996b8c643f7911134d67d3a835bd55c11122e24071d4930010917",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELNormalization.olean",
+      "olean_sha256": "efc3781d27a51595b7a8210400462708c8f0d8c99bfa886dd19c71b4578db2d3"
+    },
+    {
+      "path": "lean/ContextCalculus/ELRawNormalization.lean",
+      "sha256": "37b60f35fa97be1bd85d28c4b382ac5aaf29b5e060a5f3db5f6d50e455749126",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELRawNormalization.olean",
+      "olean_sha256": "140d18cbb68f07acec3ddc0f82b9fe5183f1831322bc05206f3dcb4be1431c43"
+    },
+    {
+      "path": "lean/ContextCalculus/ELReferenceSaturation.lean",
+      "sha256": "9d9dfdf6bfe3944af77e4b5d0b49abd60d573403e45aaa70b95e0da76b3894c1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELReferenceSaturation.olean",
+      "olean_sha256": "87448ef5ce8bfd96d3c5a745d9e96c66f4086ecf583abaa7f6e6f04793007392"
+    },
+    {
+      "path": "lean/ContextCalculus/ELRenaming.lean",
+      "sha256": "9138d720fd517ce3bf7080ce3ad9ce9b7a73d435de4719ff6c0a1f8cf34fe2a4",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELRenaming.olean",
+      "olean_sha256": "f30fd35ad46d24594907b092ff6d052c0b3a9dbb3116e83bddf1e9ded4e4f854"
+    },
+    {
+      "path": "lean/ContextCalculus/ELResidualCertificate.lean",
+      "sha256": "6bb12fd2cf662d8b9fc9974d56add10533c1d51874cdb17cc2a3151099254407",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELResidualCertificate.olean",
+      "olean_sha256": "1724f5be9b63e5dacdb6f4b9b6a034f291b2f1919097ce3cece100ff6117f1a6"
+    },
+    {
+      "path": "lean/ContextCalculus/ELResidualCompilation.lean",
+      "sha256": "67cf38e3d40af55ecc8d0420c57c4bb9b303f535a1dca8376eab59e0f55a1b1a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELResidualCompilation.olean",
+      "olean_sha256": "f47b2bdab028cc22bf6c121b35962dba685ea06ef62ec71229b156ca194d0522"
+    },
+    {
+      "path": "lean/ContextCalculus/ELResidualWitness.lean",
+      "sha256": "8ce8f611cbd4eff57d4669377a4983ea5d90cc05101f4c32883a9d307d29ef46",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/ELResidualWitness.olean",
+      "olean_sha256": "152dfad61efa114fbcff11efe4f09c12ae34b89d929cd81c8ca5d09f1b72b010"
+    },
+    {
+      "path": "lean/ContextCalculus/Equivalence.lean",
+      "sha256": "1a47767df0e1ed04eb93dbac9507c84da3fb7a9543e709582578e21c63b5c762",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/Equivalence.olean",
+      "olean_sha256": "92c9406d962c7b027b442da2b33078535b9c5329013990d0543f228fd7200c30"
+    },
+    {
+      "path": "lean/ContextCalculus/HTBundleCardinalityCommonSourceWire.lean",
+      "sha256": "48ec0dc2dfa0de7f07f79eea99f82bea6527bd7cddecfe0763183cf28c8e601d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTBundleCardinalityCommonSourceWire.olean",
+      "olean_sha256": "7c5d32471477c30deebbb04b0a5236d247c18ded78b5c5b6166f6f97c44b6b3c"
+    },
+    {
+      "path": "lean/ContextCalculus/HTBundleCardinalityTaxonomyCommonPublication.lean",
+      "sha256": "1841fc01d5aca4026633ab6773bb453b4e67941423dbd28399c464d38ec83a84",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTBundleCardinalityTaxonomyCommonPublication.olean",
+      "olean_sha256": "f56ebeae7783c580bab3532db9e06ee312d24201cdc171fbf5cd460c117b547b"
+    },
+    {
+      "path": "lean/ContextCalculus/HTBundleCommonSourceWire.lean",
+      "sha256": "4d6d3f7a0f80aebdc4262b4aba637fc52e4af723e1b3ed9e5563058fb7da46ef",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTBundleCommonSourceWire.olean",
+      "olean_sha256": "c955a4de35d9846008e6980ad3dbccb8e7dfdd6a882c04a3eabfd2e3063022fa"
+    },
+    {
+      "path": "lean/ContextCalculus/HTBundleTaxonomyCommonPublication.lean",
+      "sha256": "8d10f5c62867ecb3a13cc61180ad20d5ccd0afbe2ab04d807de304d531759371",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTBundleTaxonomyCommonPublication.olean",
+      "olean_sha256": "8cd8858d51ce9a494302100e33ac3d56f9037ed501bc0829f0f0facbc0e9562b"
+    },
+    {
+      "path": "lean/ContextCalculus/HTCardinalityCheckerTermEmbedding.lean",
+      "sha256": "18b3797525f934cf056615bdc0f229029776cd8820ea392eeb349cf65e598812",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTCardinalityCheckerTermEmbedding.olean",
+      "olean_sha256": "e55d9838c8e5dda041abae7ace2545fedc75b51f0d3cce3ed59b3e1f552c390b"
+    },
+    {
+      "path": "lean/ContextCalculus/HTCheckerTermEmbedding.lean",
+      "sha256": "c92acb9633877ddef80727950f4235a00fd2d3cf635ae15682562e662017aecc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTCheckerTermEmbedding.olean",
+      "olean_sha256": "ff4b3df3048988e9e2c21c38802961667e9d19dad2f2187b61780046aba01a0d"
+    },
+    {
+      "path": "lean/ContextCalculus/HTDirectCardinalityCommonSourceWire.lean",
+      "sha256": "833f6e44bb4741bf988c01f8af03666226b1ee51f905f426b58613278c7f96b5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTDirectCardinalityCommonSourceWire.olean",
+      "olean_sha256": "f17da66cf9179c7a90c8ed25923c2f9dd966439824bfd82b36d54448c2695aaa"
+    },
+    {
+      "path": "lean/ContextCalculus/HTDirectCardinalityTaxonomyCommonPublication.lean",
+      "sha256": "396c8ad86051872fd114741e5242ad0c288a261296cad51cafc72d01b9d0469a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTDirectCardinalityTaxonomyCommonPublication.olean",
+      "olean_sha256": "d41e467260c1c8eff84e16857bc0d09ae9db05c6eb6bab7925f8427a804d117b"
+    },
+    {
+      "path": "lean/ContextCalculus/HTDirectCommonSourceWire.lean",
+      "sha256": "c404ed19456fdaf1dbc46892de19359a1d2c324f5f701dad297864473319b595",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTDirectCommonSourceWire.olean",
+      "olean_sha256": "e344ab8e616b9ad8bdbcb4c27e1c46906b731d6a3d460f675561d41274d7eb28"
+    },
+    {
+      "path": "lean/ContextCalculus/HTDirectTaxonomyCommonPublication.lean",
+      "sha256": "0b3a2302edc8ab1cf56a5d9245af1e814bef0cade6b684584f578a507d7aebc5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTDirectTaxonomyCommonPublication.olean",
+      "olean_sha256": "62aba00cb2fbf78803afbe1cf3d1ab32ca3eee393603a09d03a6a6fd9c7a21c0"
+    },
+    {
+      "path": "lean/ContextCalculus/HTMixedCardinalityCommonSourceWire.lean",
+      "sha256": "237d00fe4360f58f3e1e45cf0a65aede44fb359476474335b462dbf6657cbee3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTMixedCardinalityCommonSourceWire.olean",
+      "olean_sha256": "9bb3efd34043b6cb0098a83c8fa1b52b84bc01895e84eb8036a99fd4ed6bbfa9"
+    },
+    {
+      "path": "lean/ContextCalculus/HTMixedCardinalityTaxonomyCommonPublication.lean",
+      "sha256": "c6be59f1b58155f35956e772dff86d69fd86d5296b548953c46c4ac2bbe309d0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTMixedCardinalityTaxonomyCommonPublication.olean",
+      "olean_sha256": "f1afc23104d1aa61eaa374102c9244c2527fa0df35d7081888abfdc769f1b666"
+    },
+    {
+      "path": "lean/ContextCalculus/HTMixedCommonSourceWire.lean",
+      "sha256": "f816087fa27f2411c0e43353377ee7b0e7d85293ec595e60ba5c980c5d6e1f84",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTMixedCommonSourceWire.olean",
+      "olean_sha256": "980ac8da31a07fd51e2b1bd65398a5a4b7096183ad8701710eb0297ba7c2ae6e"
+    },
+    {
+      "path": "lean/ContextCalculus/HTMixedTaxonomyCommonPublication.lean",
+      "sha256": "a3b053812fe60b2d6b5dca849708dc11ad85f185785fcd2e94c1e6f878280ec2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTMixedTaxonomyCommonPublication.olean",
+      "olean_sha256": "004f2654f914519295e3682c23115b14c8075c096249af3f5ffd1222721420da"
+    },
+    {
+      "path": "lean/ContextCalculus/HTSkolemBundleCheckerTermEmbedding.lean",
+      "sha256": "e5a9910d6dca89d2a4556d9fceca205946a360254a3cc1d478aa74d4c581554f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTSkolemBundleCheckerTermEmbedding.olean",
+      "olean_sha256": "b2489a70a7186a3763de973c4fe54caf3e834149a1a1913d7ab561d17a22b73f"
+    },
+    {
+      "path": "lean/ContextCalculus/HTSkolemPairCheckerTermEmbedding.lean",
+      "sha256": "e26f8fcac80a2a8cd30c37aa210ce75dc4c64b482f2fd5fd7a6733d25055831c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HTSkolemPairCheckerTermEmbedding.olean",
+      "olean_sha256": "077ce3cf4dec7c27f4278f5781fca74df12f9871984b65b49b5a1d15694d43c5"
+    },
+    {
+      "path": "lean/ContextCalculus/Hypertableau.lean",
+      "sha256": "a6afddb1e71a04ac7fbe38073332fe2481fec65005bb2c1a2af7747a083814d1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/Hypertableau.olean",
+      "olean_sha256": "407fb50db0778d4ada9ee6b9ac69d88efa3b47986347b80eaf261592898cf7fd"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAddressRefinement.lean",
+      "sha256": "9e861d0da5e2217bd15b7b93f24465243e8a6efb1ebf1a6b33e17e504f708648",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAddressRefinement.olean",
+      "olean_sha256": "8c596dfb6931fe2643a90a90869b7766d8658300c3ff25cb8cc78ae4e4f927c2"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAddressRefinementWire.lean",
+      "sha256": "74561690ff382297faad8228be1af34d379f517a335f3b254b169e4c63b5aeb9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAddressRefinementWire.olean",
+      "olean_sha256": "2aca35fc2a6caae3dc666ff819b39d7dcd9af236d3242ff8c2b2515c3c530d90"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredCardinality.lean",
+      "sha256": "a76817fc3c6c125a80f1fd4c7c61400cb4dc4ba7088d139ff1e197804b878fdd",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredCardinality.olean",
+      "olean_sha256": "d71d26ddda4039b20d9764ef4f610843381a233d3ed62a389f00c381a473606f"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredCardinalityCertificate.lean",
+      "sha256": "4351f1e3b2fd8fa0e7c5b7788089c1ac625af385e78166facf3d2549032a168f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredCardinalityCertificate.olean",
+      "olean_sha256": "747344ad1afc63b1332e47a6459ece0b20f4579370db30140321dce4a4a9875b"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredCardinalityWire.lean",
+      "sha256": "e544fd0d4c54c70a3ffdd7cf5018beb7400b201d5da35c5e8d5c82fd0b2c6233",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredCardinalityWire.olean",
+      "olean_sha256": "2c9595859fcbe87046be04c8092a6eb570f0995972f1b18991b2b63c8c05c178"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredCertificate.lean",
+      "sha256": "1b1ac71c9dee049295c2e3ea8b54f4905abfbe20d4cd0988bbcf09c357d833df",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredCertificate.olean",
+      "olean_sha256": "d877e5393281251bd61e6926ec7c8443ff111d4e1f4ea43f0b078f0f2a93349d"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredEqualityCertificate.lean",
+      "sha256": "46f0e9239b104a708c352125e1972c98031e9e71c02e2179db819e33da7e1199",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredEqualityCertificate.olean",
+      "olean_sha256": "a0ca3ae7e56ea50cc43e64585d059af949978df5a83a086e72242eb3a7be52ba"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredEqualityWire.lean",
+      "sha256": "aae4f7ca710b6a841c5e0f56fce04a97297af9fb05d1e762210a3242e3d94adf",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredEqualityWire.olean",
+      "olean_sha256": "7c429f63a6e59fadc3155f3d6fd27f4c453aa7973496eb2eb4ad2e1ba2b3fc35"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredUnravelling.lean",
+      "sha256": "c4ed3240fac31fe9e4e4ea4e2237775ac352276e2473a5245fbaa0678270c1dc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredUnravelling.olean",
+      "olean_sha256": "139bf1d22e3d22b8591afc4cd4fdb243e6a945b9d367d8d47494c677f81c9a08"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauAnchoredWire.lean",
+      "sha256": "e3a87cf015c9785fc53009ae653baada65fad541a90f29b74401966f28d7312e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauAnchoredWire.olean",
+      "olean_sha256": "3f92890a79dba5563e84067e4ab8dce584706852d8ed1a001e5e5ea0f80cc514"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauBlockedSearch.lean",
+      "sha256": "c30ad85660246fa3328a50ae12d0c3555c33f841dd2021b6c5d33ec9b650f69a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauBlockedSearch.olean",
+      "olean_sha256": "133a345245cd5dc6900076a15c08c28b5fedc457a8189a9722753ee0086a81ff"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauBlockingCertificate.lean",
+      "sha256": "18ee59db4cf6bfa4a88b05d53d3a9f8bd9d8bef800945dfa255eb58d7d994760",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauBlockingCertificate.olean",
+      "olean_sha256": "fc23c4decfa62316f4cad7ac87420aaa81c746e8b4f55629b4c64caaf4338525"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauBundleCardinalityProjection.lean",
+      "sha256": "1d9e90aff94c105d127d5f1723902b99677df4b2e0b7c91c2babfa184d77b426",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauBundleCardinalityProjection.olean",
+      "olean_sha256": "f5446eb37656d53176d43035decddc1421bd0a1d7945850cafba8797aaee3dc3"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauBundleCardinalityProjectionWire.lean",
+      "sha256": "57a018a7552c721cbbdb30fc7b35432f7c082e1af9bf9ec7eba94f7d8668878a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauBundleCardinalityProjectionWire.olean",
+      "olean_sha256": "b13abe2f7f7e904a2b22c6e04064d9c182119d16094f6e476f0676df7177372b"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauBundleDomainProjection.lean",
+      "sha256": "f2b64f906cbe0944f883710218b31ccc24b6041dfa5398238215b821c6279c22",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauBundleDomainProjection.olean",
+      "olean_sha256": "fc5bec84f106677f330ce2b355e84b95e1d8c249c530cbff009fc29772f7147f"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauBundleProjectionWire.lean",
+      "sha256": "56a63d27924ce4729ee223bcb54275d3c5fe79c59b68585a0018d89c4a5131a7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauBundleProjectionWire.olean",
+      "olean_sha256": "b4d04d2bc51cf3f3f513db5da3b247dd6289e8f2adc1615590b604d6035b4b35"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinality.lean",
+      "sha256": "7519425bfa3452aa23a1a510d6abd7c557cfd9a94a1597890692131dfa9ebc21",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinality.olean",
+      "olean_sha256": "56e0288bd88ae9aa83eb38b8a9dca08a3ecb00b2efcb047a8fbf33eeabccdae0"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityBlockedSearch.lean",
+      "sha256": "f9167d6f515fd7119c10b691ba6205b45a135866dc27c19747d02d453e3c9182",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityBlockedSearch.olean",
+      "olean_sha256": "763e8ade3da076f0b96cf9a6407abe31f8c461b722417ff25b13e4c428e32cd4"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityCertificate.lean",
+      "sha256": "dea2c6e9bbb392e19303df2f95cd750c39ef34d66070813ee4da61f0ca26a3d2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityCertificate.olean",
+      "olean_sha256": "bbef4923f130ba400c0b2fcc5bbc65537c6ef272994e083dcc6698e78fb40ed3"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityDistinct.lean",
+      "sha256": "c26d7bad9c052c6e77fee2f1f5fb89a86bd09c0eb3fa6e4a0cca7b21684d2b52",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityDistinct.olean",
+      "olean_sha256": "3384e85535c8cbe023c5ae0325fd124700ef329acf144c11152d79f2dbe505cd"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityDistinctCertificate.lean",
+      "sha256": "a9c643913d337575689ecb8b8679fd2f60a09c4a4c715251e2fd2032279baa9b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityDistinctCertificate.olean",
+      "olean_sha256": "190dcc08390f585885f37e066f40db08cb4c88704233aad6c14e9de32bea51d5"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityDistinctWire.lean",
+      "sha256": "46f1c3c0a71383c1e3bb9f6b22be2a3725547cbed87e5c374a74dce6e92a25c0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityDistinctWire.olean",
+      "olean_sha256": "fa1610c93c6330a2694d9815d19381261bb71802264a691ccb60c5c21eee4cc7"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityDoublingTraceWire.lean",
+      "sha256": "46cc029dffb3acf5ffe3de4c13ee485815d263d4ae552968f0cfcef41ffdc1d8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityDoublingTraceWire.olean",
+      "olean_sha256": "1224f09b2da5107444ef7a7b0b8830ee6e23dd0efabf1a85e9c1787a7ee959ef"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityFrontierStateWire.lean",
+      "sha256": "8b3b93f57df85fe0f91baaf255090f13ce25f60c456467d712a496314d75fd2b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityFrontierStateWire.olean",
+      "olean_sha256": "cf6a6fee25a16d7e026caae9dafe2c290cf49e9be132c981df00c22fb8eea2f5"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityFrontierWire.lean",
+      "sha256": "85054f14bd7b8cdacaebdf0247c98db2195358a43fc9306c019dd24d5db6d4ad",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityFrontierWire.olean",
+      "olean_sha256": "2a31fd4b6fd8f49e865606e72dcf0b20f59d0632f94cd6e78ec172874581fb02"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityOutcomeWire.lean",
+      "sha256": "2430582d139bef98043c664f800f290782a68265096e5ae4a905086f319ddaa8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityOutcomeWire.olean",
+      "olean_sha256": "2187ad0bcd82c31e1fe6fb8b6e1134ceab9ecae51f092fb8014935b403c56820"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityProductionRunWire.lean",
+      "sha256": "3d72d38ed3f1075889960bdc64e2d9c680fad12a749def3bbdeb3134b85df643",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityProductionRunWire.olean",
+      "olean_sha256": "66aa59b5f6037051f335c69320373b7c5164e05a1e351f479c1a54f2840cb7d6"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityProductionSearch.lean",
+      "sha256": "f8b8a6e1f98434ce35bc773bb135f7efedd6dcbb0bc4dd873bd2a22787a3dd6b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityProductionSearch.olean",
+      "olean_sha256": "b44f5a481f76536b2eff406480529b4d00a32b234075287f0a46cffec8002965"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityProductionWire.lean",
+      "sha256": "8253269a1d55e793494059233ef524af83a8788ba40dc1142af3982786b8355f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityProductionWire.olean",
+      "olean_sha256": "63c731bfa2d4a86106ca84c351f76a7ad63954b4ff057437f813c13b14e3db0a"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityProjection.lean",
+      "sha256": "3dcd464d51a89d4a1de949756967d7c691630a811241d9cde5f0302583f1ddbb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityProjection.olean",
+      "olean_sha256": "19a2ed997b9ca77123ad9a7f94e9977376c1e1fedf1186ea33c2d5195c283bea"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityProjectionWire.lean",
+      "sha256": "42f8281d34cb4d4751b9b9eb181a05e30090fdea40fc41cd85b5f587cbb44b92",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityProjectionWire.olean",
+      "olean_sha256": "9bfdc59f5d80ceca3cf912daf0ce921e69e21ad932f783d3336a374014fbbd0b"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityRefutation.lean",
+      "sha256": "1c6fc35469aeb872ad511738104f54439c0662be47952ee4bd41907c29cca118",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityRefutation.olean",
+      "olean_sha256": "37fb72a2e1ccdcdc8a195c516dfe1476dc4ca28cdb7c464e0fd93e632e9284db"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityRefutationCertificate.lean",
+      "sha256": "b4d91a1db296e5140f538ddfca997ef14e5ae50947576dc3527c6dbe9c8de3c6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityRefutationCertificate.olean",
+      "olean_sha256": "902b4213ba98f29d51d9bf5a3eb109b2ee9101feedb4ef811d21374a62260fbd"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityRefutationWire.lean",
+      "sha256": "ee23b800f6a7265b0ba5a2edeb10f55ead9257c0ca771089de6207831737afd6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityRefutationWire.olean",
+      "olean_sha256": "872ee65eea7fa96b8da030e872b1aa683d9c079dad226dae54dda35e6f65e528"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityRenaming.lean",
+      "sha256": "ef6a389e746dd523ed28677e51d07bdf5fb143d14d8d658e9beb17ad2cd416f4",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityRenaming.olean",
+      "olean_sha256": "cca8e189763649f900c31f17d44e6ed84279cfdaf95845f2a2fbb04a366bbf6c"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityRuntimeSearch.lean",
+      "sha256": "aaef3e5dff63a55157661e89a445561c9fd33a5612202db952f10e92e8115e97",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityRuntimeSearch.olean",
+      "olean_sha256": "965ecd60e268c6882cd06ceaf4208ffc82618d36f4b67e6a3faba0b4d2394b72"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalitySearch.lean",
+      "sha256": "46a40afec347a26b2fd10610ef99f155da369a05b0f04b2d63fd472f2099c3f7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalitySearch.olean",
+      "olean_sha256": "8d41792eac74392297e6dac0c17f5d5d7c1eed8b2f617e7bfd8adfefba0dfd2a"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityTaxonomyProductionRunWire.lean",
+      "sha256": "e1993e42bf517349638897c6a97d4beb76289e905544a511c9c64ee491080b1c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityTaxonomyProductionRunWire.olean",
+      "olean_sha256": "4cecb49b353724b005b1043283415cf3ef9c8a65e5856ebaf67b30eb9cda2e63"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityTaxonomyRunMatrixWire.lean",
+      "sha256": "7b852e90af809efdf5237b83b527c3ad5a5bafbf0d8497eda70b76312237a7aa",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityTaxonomyRunMatrixWire.olean",
+      "olean_sha256": "d65d9433e67fd2df3994cf07b39b086a6d85dcb813951bb2a25dcaa150f4124b"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityTaxonomyWire.lean",
+      "sha256": "f81f36bb08d23aaaab524634bdcd69f87eb1ba9a99335a81f11a6f2bd91f20fa",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityTaxonomyWire.olean",
+      "olean_sha256": "c4eca79d45f4dd0bad2ef03b1f6c8842fe4129cde7f34ece2a2009fa3512077e"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCardinalityWire.lean",
+      "sha256": "ad72997ce154cae60efc6b301b7d3553c2bf825962333d82048c09ee73f53ae2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCardinalityWire.olean",
+      "olean_sha256": "e3957357e49442e027c080372f2ce980e9d1a95d572b7608519bea788b87f2d9"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauCertificate.lean",
+      "sha256": "33309a893f25bfdd0a52ca5f33c8c426cd42ab8d214c086073e0e118449f7f87",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauCertificate.olean",
+      "olean_sha256": "000c091a27fe7048827b7fb89848c40b89b1f4a27119ac531b2a1c09e6c7cab1"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauConceptRenaming.lean",
+      "sha256": "08547081a0044b8fda876b6e6fadca70312f492b2fd77058c234a1a1909ca46c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauConceptRenaming.olean",
+      "olean_sha256": "6976b3596399d3f251882d47361c511561639719a577100127ee7a42f068f1f9"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauDirectCardinalityProjectionWire.lean",
+      "sha256": "787391329226f6bb82a5f751e883a329fe2400a5b7aaef7d186953eb9eeef67f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauDirectCardinalityProjectionWire.olean",
+      "olean_sha256": "f89145f287ef92696c714c822bfdfc649165d9a9a6c57a5a9ae3bb7d50452b83"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauDirectProjectionWire.lean",
+      "sha256": "3a6c7d14acf96c51d774c6af7a8df5acb6905bcaff58f81a18cf550e7a41446e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauDirectProjectionWire.olean",
+      "olean_sha256": "b620c31e727fc99364eb5dae27cf2ec50711274c91d1ec54b42d90148c4bc2b6"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauDomainProjection.lean",
+      "sha256": "1e55c92177a48c8ea3d5c96cd791ef4a6b2e61ac0d082a1a9b1bd4cee28fbd56",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauDomainProjection.olean",
+      "olean_sha256": "982806f02771abad87c326d6689f42a37bd9127a34470c87e3df890fb09a17d4"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauDoublingTraceWire.lean",
+      "sha256": "de822ae31c841fe90c38457dea50c983b048c76f9fb737868f37aeb6740682d2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauDoublingTraceWire.olean",
+      "olean_sha256": "b661fa19d2c3047d7a8a617ce07805038f7f0773ff88b48dc30c629affa33d32"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEndpointRoleEvidence.lean",
+      "sha256": "f5a40ab1d7da1b684b92f168fce916cfcea0fddb665abea573fd505ebe521587",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEndpointRoleEvidence.olean",
+      "olean_sha256": "6fd01116142d35db68326550c9b43f4169eae982ab1d27d621ccb7f7ef365782"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEquality.lean",
+      "sha256": "2fe2830d2498ed6afb68c6bb60bb51c329d990e61dbff00dd8940b3a779dd2a9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEquality.olean",
+      "olean_sha256": "333d3bd3bd15a56999102b84919fe81ec78bf6791843c9e63b087a6c068becf4"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEqualityBlocking.lean",
+      "sha256": "f0e99bd6cd29fdd190d104250a4e8a30d2b1bf9475da75624c5450cf78e0b215",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEqualityBlocking.olean",
+      "olean_sha256": "b83e65701f156bb70905ad78834e31fa2b499ae706e76402b41f51207c3e0237"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEqualityCertificate.lean",
+      "sha256": "716c12da8d73ba3aa3ced89c0c23ed5d47a7213f50ad3e053bf43e439a98d269",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEqualityCertificate.olean",
+      "olean_sha256": "369a3fa595b62d5efa8924cf052eeae875606eeafbb9eb11bfebfee90f0b27b8"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEqualityModel.lean",
+      "sha256": "833a9fb16fedaa75522bf26e881ea3267d782b164ec2033f05a16785d9f2c18f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEqualityModel.olean",
+      "olean_sha256": "5fe24848604fe640f0529cfdacab4d76b49474c1ec400ce6815218b8dbe2779f"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEqualityNormalization.lean",
+      "sha256": "1971f1940fcb76bb022654fc0657ce785bd67fc788a829a5b11337b75ed5a0cc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEqualityNormalization.olean",
+      "olean_sha256": "c18ae516e9f2ea933911db4ef8b6b695fa8d49d0754a20377c6c42d12753249f"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEqualityNormalizationWire.lean",
+      "sha256": "0b2de5dbb73f41ea0826f1cec7a2773fd1ac22147ce928ee217a906fd14d508c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEqualityNormalizationWire.olean",
+      "olean_sha256": "6d6b31cbd5a4b933b025aecf41bcf2ca688e5d3789e5bccb31cba71654ca01db"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEqualityRuntimeSearch.lean",
+      "sha256": "9a956d2038bec120479b775b6444243e0ef95014fd8efcc57656762b2b3fedc0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEqualityRuntimeSearch.olean",
+      "olean_sha256": "7824d453b4ba3bc4605862e2ededa8bcd3e6a756d4785abb50497a914e840e1e"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauEqualityWire.lean",
+      "sha256": "29f45beb0ea0e25fd4c92d202874aca7e3eb74935426280bbccb1271fe38b9c9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauEqualityWire.olean",
+      "olean_sha256": "62b01d9450a96fa549928fb9ec4c45f4e70c39940bd20f712a19386c62f797e7"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauExactCardinalityTaxonomyWire.lean",
+      "sha256": "0f5e835de1c821a9c2ab0740b0d6b0beea28f61b4577fb888c2225f2891fe506",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauExactCardinalityTaxonomyWire.olean",
+      "olean_sha256": "74e25340add495fd62ed059f5b1eabdfce92005ecb32639c9818cd4a43adc1d2"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauFrontierWire.lean",
+      "sha256": "013226e415814243cc0576d9648a6d7a59ea0b5153683d0a97357dfd29a4fd60",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauFrontierWire.olean",
+      "olean_sha256": "aeaf217f8a39d30fdeb69c6ca1e104f9829c9dd52b556950d03b4d365220b8c2"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauMixedCardinalityProjectionWire.lean",
+      "sha256": "ade3018a7ed7ce76d2f641bc1140fa92017200a739dd921eb34122020d197a09",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauMixedCardinalityProjectionWire.olean",
+      "olean_sha256": "082e6cecc8d39eb000d9f24271bb5b84cbe3bd26206bcce6605a5c5c776f8dcd"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauMixedProjectionWire.lean",
+      "sha256": "10575ffa396d71d77a9c7399fbc85a561913eee9a545ecd7ad119bfcb9a0e955",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauMixedProjectionWire.olean",
+      "olean_sha256": "08158b6381c180af2d7e1153900e8fcae743ca1d5a98099518eea23cc6b84f7a"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauMixedTaxonomyWire.lean",
+      "sha256": "057e4a4c5143054b45bbcd52b1495b3e2cfd3df28004fb8e12e8a25ea970d0f9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauMixedTaxonomyWire.olean",
+      "olean_sha256": "c064b541d5e5a1670b41481f4df54c998fd1a76aa7c7931685ec7f5efa8413e9"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauNativeABoxProjection.lean",
+      "sha256": "c6419d1f041ea2b9aef1e6eead86842839336bc418a17eece1696a2b6f02aea9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauNativeABoxProjection.olean",
+      "olean_sha256": "a23a556cb717d20c9b62622e7e9efcea15578cf3fe202edab62fb08518631e91"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauNormalizedTaxonomyWire.lean",
+      "sha256": "947297ac47d3ffe3ac9338957543a344648dd11a3e7f8a005def2b7d239e8dce",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauNormalizedTaxonomyWire.olean",
+      "olean_sha256": "8af184afb55ead7b47a7f72019a91e100ff0e79ce1787397f978efa8bca4e07a"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauNormalizedWire.lean",
+      "sha256": "4ff4593b481d8c1beec3a4dc61f274b4fc94864b404647c04bf6e47400665ce5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauNormalizedWire.olean",
+      "olean_sha256": "be267b38da64e9440cb45e354a51e659e7a92614c53abd18d274d7ea3f1ac150"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauOrdinaryTaxonomyProductionRunWire.lean",
+      "sha256": "e40dfef03e99ed04c6695e6c94825afdc9cb75ef79ed171a278c4c40018f835e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauOrdinaryTaxonomyProductionRunWire.olean",
+      "olean_sha256": "9b0398c2ec177f2985cad8ef5517f2728568e8bd9c538bb99c80e584ec98b251"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauOrdinaryTaxonomyRunMatrixWire.lean",
+      "sha256": "fb1e91c351981eddda5afc9fa2d6e7caa9bb364689b49f7d35ec50e71bc31630",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauOrdinaryTaxonomyRunMatrixWire.olean",
+      "olean_sha256": "b369e93eb37ccb65dfd40c65d35796016d9af912d305a37b4c8dd17366031f93"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauPreprocessing.lean",
+      "sha256": "1f659728182fe7c2b2e349698b2628c779f09f3fea4cea9e301bca29b17e53c7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauPreprocessing.olean",
+      "olean_sha256": "26c4845d56b77fb8309707ccd5cb4dd200d1670e19733ca16ec02297de7451b0"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauPreprocessingWire.lean",
+      "sha256": "105ed09d647b5317db2c7d790dab3a0b8a284aa64906be4458ea106513a65421",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauPreprocessingWire.olean",
+      "olean_sha256": "92c2e3bf9db8c07d2f024dcba7f184094f046b158e4f06f18aca2842f34282b1"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRefutationCertificate.lean",
+      "sha256": "bb45326838419353a9c460f9f2312ad7f5744f599ccab2c78ad1aa03c39139dc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRefutationCertificate.olean",
+      "olean_sha256": "aa56aeaf3da6f964e941899f105f21f03a98044576cd6e811db2be50d7c7c60e"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRegularCardinalityCertificate.lean",
+      "sha256": "4b6ddc4a9f3252d10137c9cbef1ef0d2e1dd2a1b881a11151bdd539ab6139877",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRegularCardinalityCertificate.olean",
+      "olean_sha256": "0884de951150807dab851c9d3ed81663b79e8c286bffdad69b18015e4947c38c"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRegularCardinalityWire.lean",
+      "sha256": "81c1b57da5b914144828772591f221212c71eb2a4655219badaf1f7003225fe5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRegularCardinalityWire.olean",
+      "olean_sha256": "e3e7cd21ee165441a32e83815ff468b471eb15b6c8767788b0c84e9b590b5de5"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRegularCertificate.lean",
+      "sha256": "5d73b35ffbbf68415d7acc8a193355883615067f237b0f3896a4963fba171d2f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRegularCertificate.olean",
+      "olean_sha256": "f454210c2adf7dc7167e5d7c54a51c80862ac2c8158b5429ca3d70fd624c05a1"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRegularDecisionWire.lean",
+      "sha256": "77db59deedbafd38088ba88dd87b4669d1c4a977366f189731020c3cbffe232a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRegularDecisionWire.olean",
+      "olean_sha256": "6165f4992c75c55145f631642a160cb133876b14257cc866f357778cace42942"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRegularProduction.lean",
+      "sha256": "b9cb6862b77c94f46bf12acc79451a26bf589bcdccfcb978ce36cceb6f091a1b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRegularProduction.olean",
+      "olean_sha256": "2cdef32297c9e2d2aec053a16f486125066b31f97d78e21ed373d3dee10e17de"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRegularWire.lean",
+      "sha256": "be9109da92c145907ce05944993e4d5198a37c472d0ac77a813ccc961aed2907",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRegularWire.olean",
+      "olean_sha256": "d58263f75d0c42bd5ea21ad5b661c617841dce486b532edd46a73362029831d5"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRoleBlocking.lean",
+      "sha256": "1dba2893ac0819aff3019a93fa0e749db37ac90d74a191d9d1c47fe8d3dfdf09",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRoleBlocking.olean",
+      "olean_sha256": "b5aefc22f7c1803329cacb7f976a4fef2b190fc13bb6a9c4906a5ec06d599fa0"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRootedCardinalityFrontierWire.lean",
+      "sha256": "fa4cd50651313fa82d684dde9375166bf444b8bb6197b73ccea2773a8de11e67",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRootedCardinalityFrontierWire.olean",
+      "olean_sha256": "4fe3d5d260c28145c59573f79730b231f2034968ef80fec6defa3897af340365"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauRuntimeSearch.lean",
+      "sha256": "a62d18ec277172e5b7842e81a69f62aef01c50476d2c407b3359102aee8b138c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauRuntimeSearch.olean",
+      "olean_sha256": "93a4511aff752effa316aee37d13a569cd050fbc8f8c1b6ec4c3ecb017a50f02"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauSearch.lean",
+      "sha256": "eda61093537eebe75e66290c1ed2e7a44adfc5b888b3ff9ed7deaff323ccf51f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauSearch.olean",
+      "olean_sha256": "6242995a091f402860168a5cd309a541c047d8daa4de90164e823f8b2a80a71a"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauSkolemBundleListProjection.lean",
+      "sha256": "13ee7034b690fd18150df2a1310a2030dc40208d7cad71c1577ccb8ab56979a9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauSkolemBundleListProjection.olean",
+      "olean_sha256": "45d92f7db253bb0a4bd3a113c500093f6569722a0222a2c4064b4e4142c62831"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauSkolemDefinerProjection.lean",
+      "sha256": "9dffa594d69243f1410630910dcef6fde954bf29e22663e7511bc1b85f638db6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauSkolemDefinerProjection.olean",
+      "olean_sha256": "a1fecd06b3e59c5bc2bf2283dc30e9763dc78f7055f5c50ca471a31d95e99381"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauSkolemProjection.lean",
+      "sha256": "61e8a27b5dc1b1a366210a97c58792046a601ad3fc8e1b92761e19ed6408876e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauSkolemProjection.olean",
+      "olean_sha256": "9716d9009d08ab54f1c1aa5447f96e8ea99fc07691e555910090a190d4c57179"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauSourceBoundCardinalityWire.lean",
+      "sha256": "f52d6424296bab1bd14d6fb51e4c1395323877c332a36f98121987219d11794f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauSourceBoundCardinalityWire.olean",
+      "olean_sha256": "6679d944f1543d91b7b3695e05cea1322b0d7c58ad6b43eea59dcf1b684c4e66"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauSourceBoundOrdinaryTaxonomyWire.lean",
+      "sha256": "7f0ad755b198f05207974f241bc0cb97e12363275c7b5ec4f9625488a3c03482",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauSourceBoundOrdinaryTaxonomyWire.olean",
+      "olean_sha256": "62d2866c8227ef605c831c7722eb6398647659b90a0f3c601f265eb7622fcbc1"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauTaxonomyCertificate.lean",
+      "sha256": "e6983bdf27f7e02ca0b833c2dae3b599009fb4a70f40f664cef05c30edc32ea6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauTaxonomyCertificate.olean",
+      "olean_sha256": "873febeaabed659ca9121ab80d6144ad2d05c0808e6b5a421ad333b7c95e04d6"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauTaxonomyWire.lean",
+      "sha256": "77a0e2653c9798a28dea6c0f8375cfc7352bdd1f3d28f73313ef77aef01ee479",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauTaxonomyWire.olean",
+      "olean_sha256": "561d205a3c4ac53729ebb7cd4e8afb2c0609a8973044f30eb19e366788e3640d"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauTerminal.lean",
+      "sha256": "e1764ccc7c3f76cf57d111dd76aa10bac22f82a1027b875908f6a8eefa63673e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauTerminal.olean",
+      "olean_sha256": "9888de831d7e032687f2f67c9e1cb850dac61d3a48ca22a9fade9b5a99a8c871"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauTermination.lean",
+      "sha256": "a2bdd1d1e34b447ef00eb75a726065e4771d5c312623e55cb0a9b9d34aaf6fe8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauTermination.olean",
+      "olean_sha256": "b508940d2c83334d9428cb77d002ea465dfb588668ff957b06a4b688593f7092"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauUnravelling.lean",
+      "sha256": "fd47146af06bc8b57f549f42527977de4199fc250d718c98f70c13a70f5ac40a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauUnravelling.olean",
+      "olean_sha256": "852af9fdc44b69a9795a31ea3c1c62198862974bdd296f6a064af49367551dea"
+    },
+    {
+      "path": "lean/ContextCalculus/HypertableauWire.lean",
+      "sha256": "1921c659c3d8a56a2927250e941e6587d0b04b2a087dbee629a2a7e73e38defd",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/HypertableauWire.olean",
+      "olean_sha256": "e901e1af2329264d1576c679adc793959b54d9f4f4f12027c0b3e42b4f7c420a"
+    },
+    {
+      "path": "lean/ContextCalculus/KMCommonRoutingSource.lean",
+      "sha256": "6a0122f3a66edc6eebde2e47606246479b93f75a609bf96ca0abdbd1887b0bc1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/KMCommonRoutingSource.olean",
+      "olean_sha256": "ca29b83c16dc87602de33d9e78c778288655a75392388af62bc5d54ffcff5377"
+    },
+    {
+      "path": "lean/ContextCalculus/KMConcreteWorkerAdapters.lean",
+      "sha256": "dc8005c99d95e2b892f2a8161628f1aa9d23f772393d67b3dbbab9bccc92d4d3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/KMConcreteWorkerAdapters.olean",
+      "olean_sha256": "9e929d873fb39d1944f42a45a9d94cc912f1878901c1638a5c7744a5857e5276"
+    },
+    {
+      "path": "lean/ContextCalculus/Nominals.lean",
+      "sha256": "42cc8a05fc681f6eadc8ea89def44a9ab2b2b8197b9968dd666e03eaa38b1256",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/Nominals.olean",
+      "olean_sha256": "630f319d8735761c86cd95f1da1748046025337d65b3714cd8b425e22143c8f6"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/Cells.lean",
+      "sha256": "abe72bf31857257a98308b1bbf0503a7bad5ad0b5344d9847697fb3d472d89c9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/Cells.olean",
+      "olean_sha256": "4b9f0d1b662c3cea187e2d5cd519e65780451e8519c2d4937820212c84eb5910"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/CellsEval.lean",
+      "sha256": "b08af3f225803f5c5d545a280179dc5d4f9de3ec815028bcb23272cbcc8c32f4",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/CellsEval.olean",
+      "olean_sha256": "c9a68a49f31febce1f837791bee38a37e130a21eefa4385a12ab87dcafb92570"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/CellsSpec.lean",
+      "sha256": "0fdc54809d88fd0cb5ed27cd78fc5c3fa9fe6d56ffda733b35bc2a305d191921",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/CellsSpec.olean",
+      "olean_sha256": "33db74ee7204cc0f156ea4f033c15a3d90cfe71039c51134d1a7a906ca2771d1"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/FloatOrder.lean",
+      "sha256": "e3feecf04d85906ba5b8d86666287dfa725ae0456a21bc49bb9882c3068c7245",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/FloatOrder.olean",
+      "olean_sha256": "56bc4bf7ac30a60fc7484e66e2bcbba66ae2c2c0bb689fb28a884c44460b73e4"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/Lexical.lean",
+      "sha256": "ed101e796d729a7c35427767ca42f7212786c8232dc5e8fd3d48f183c8925d6a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/Lexical.olean",
+      "olean_sha256": "141b4be1b0e04ef228507db328a5f739192c9b3f379c896a2fc4e6e4a757da06"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/Map.lean",
+      "sha256": "e830e16ed437dc718308b4c086c72d9959576d784db2002a2b49ab1fda76d870",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/Map.olean",
+      "olean_sha256": "6a9d1d6f54d3817d12392bf2df923b7ddf0d290c11ace4261b39dab193980f2c"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/Oracle.lean",
+      "sha256": "a1b3df0f763b9e2817966d1c66a4518a202cd341f23f69b44560371d4f68e1a1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/Oracle.olean",
+      "olean_sha256": "7a928545647ae97bb34c89b07de9dd67b9511c0df5497597e27617249b148471"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringFacetCells.lean",
+      "sha256": "30c25f4992e460c713166224ec4ab14ee7ae2927b1ab9b345ffff735bc09fc53",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringFacetCells.olean",
+      "olean_sha256": "d8b8228f690bb2a9bc2b54d36803819648d522c21805064f46e7eef6dfb75fe2"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean",
+      "sha256": "8684ffbc3349aff3128519c4cdf83fc4e2a3d239e0a5318fe8eea75ce210fb33",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringLanguageScanner.olean",
+      "olean_sha256": "e5afba3df48394fb4b9d91048a35548f9120323be04fbc737e8672f85141e176"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringLengthCells.lean",
+      "sha256": "5c899e57adcf2c7e85a00c1e10cb8f9549196c3127b78efea690e87bb7b54029",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringLengthCells.olean",
+      "olean_sha256": "7d7d687efc4168c1d7e24bcebd85d35e6aa6955c758815889adeb0b91fdff523"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringLengthCounters.lean",
+      "sha256": "63585bc788aebd93900abc74897a6dadf70f58093add80b427394f62d8c59bfc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringLengthCounters.olean",
+      "olean_sha256": "6a948171e9cb147d72c72a13f7bed4bb53a8ea5a9822b6e19edce561dfdd9c30"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringProfileCounts.lean",
+      "sha256": "e194ed15aa886a8dac626e51ebbcffe7a30747a5de07ebe5b09b127551bedc4d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringProfileCounts.olean",
+      "olean_sha256": "245c0d65d29c5e4542091fd2685a69c75db255cea64bf6f7164543725a4b805c"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringRefinement.lean",
+      "sha256": "f404f3529c27f522945ff1f85bab8cd23a4b7221699218b5efca70848938ce64",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringRefinement.olean",
+      "olean_sha256": "5a2a35004f196dc04f25bec5355f712af31eac2e72b1b84e2248b7b3b7a02fa4"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringRefinementCells.lean",
+      "sha256": "e7930d2ad67d18a810083d8b389f30002ef300b2a03e99b1644ed4b78e8527e7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringRefinementCells.olean",
+      "olean_sha256": "0ee7b037bc009ced9d273554554fc3e4d9003c7f85dcde4c7cf8dba87ef42f2e"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringRefinementLength.lean",
+      "sha256": "5c98d374688628ca0735ed9da381dec1a4046fabcff373bc623a643f8a464785",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringRefinementLength.olean",
+      "olean_sha256": "781f3feabd0f35d47a728739e5e33499ca3e12b200b355e751ea3965d44ddb72"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringSimpleLengthCounters.lean",
+      "sha256": "544f8835719799e1e0ef9b677c418a0670bd5a619e076d4c3e5c30ecf46d867b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringSimpleLengthCounters.olean",
+      "olean_sha256": "b107dea94b90776a0eba208ab1a8f6b5db4c7a6ec9132a4f3a3ba6be3f87e8cc"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringTokenScanner.lean",
+      "sha256": "2885876d2fb683b2ba82e05638d8b12e0104448588046bb3752f2b7c64fc8f81",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringTokenScanner.olean",
+      "olean_sha256": "38b7e3175f2d8807a7481baa3af6986b46a32a5a6b7cd6a0ab564d2fd5ce0bbd"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/StringUnicodeCounts.lean",
+      "sha256": "db0b872619d1a52e8a23682335c40d2d343de4674582a866f893ef99a1ba2587",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/StringUnicodeCounts.olean",
+      "olean_sha256": "8144036bc7ffc7eff59ff10b876d089e9541479a955deb1574f800fcbabcd102"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/ValueFacetCells.lean",
+      "sha256": "7668a5b866619d96ac9182f019177708d700acc4ac69f3bb467e4d18b2600673",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/ValueFacetCells.olean",
+      "olean_sha256": "f2dccd2ef2876819453981fd3d9cbaf1e2a833904ab38960c713a0b35abc2e5f"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/ValueLengthBands.lean",
+      "sha256": "37ac89e6b2ab2bec4ef32e2be8b672951a31465ecc5fb954a861b33d61be7a7a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/ValueLengthBands.olean",
+      "olean_sha256": "29f00adaf31088aecb2ddbeaebe4c441fe5ed8404d2ea187a8d1e63dfb1e91e9"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/ValueLengthCells.lean",
+      "sha256": "815749f3c0a86b8e7c4a0418e9db764b2f1058b9c535a4393502e36a5c327c4e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/ValueLengthCells.olean",
+      "olean_sha256": "e00c3509d745f249637b08e9b80fec8729e708062bf6fcaa8a0de94649b1cad6"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/ValueLengthSemantics.lean",
+      "sha256": "230982dced3665959b6ec1df22fb5b17b820addda8893be33ebc5c8b39d63605",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/ValueLengthSemantics.olean",
+      "olean_sha256": "7457bd0212384250dcbb93a0914d48caca5bea7213f66a7dc48208e01a70d399"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Datatypes/WeightedArrayDP.lean",
+      "sha256": "008067bd3ce97d295a243b67074e77183f5c91d12bf9bd2b1a5a2a1c1e0d3406",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Datatypes/WeightedArrayDP.olean",
+      "olean_sha256": "7af8d26ceaeb9ba3c241a7cc170eb11f5aef38a932f3c285b822a5f73bc3fda5"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/DomainEquiv.lean",
+      "sha256": "0f343391be166c01d8167b7fcf6dfb7af9500b87bc777331382c2b4a1860f480",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/DomainEquiv.olean",
+      "olean_sha256": "0f2df2dea9d95e4adeb5b0285f05f79c4ecb558fd190e5cf7eb222f21dbf9113"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/EntailsAt.lean",
+      "sha256": "dfdabc3bd99cefacfb827858e450802020b0c5935cfc3a7a0871e2ef6e5308e0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/EntailsAt.olean",
+      "olean_sha256": "16866f2ddda257ce32906aabe9be630775a9c37af71a27d7a5b1f65f3605fad4"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Fragment.lean",
+      "sha256": "4c9d93b325d83a48e7e1ed4387acf9ff3cf0b67054b4cc45397aca2c6211c135",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Fragment.olean",
+      "olean_sha256": "06220a68cd033262d8600b7f3072699284c1ffbebdea6494fa9393660c8775a1"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/FragmentSHIQ.lean",
+      "sha256": "d5d248534e5b541f21886796d8398879c021a26d64adf854bc247fb397b27097",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/FragmentSHIQ.olean",
+      "olean_sha256": "3babbde7a1dbdbc7f2036a9b2a96a49c62a6f3e8b5e73f302257f8afe5384509"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/FragmentSHIQKB.lean",
+      "sha256": "48692b082df02a331bce34588ef57cddb2f29b9055c08244e0298fd43e5d61ed",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/FragmentSHIQKB.olean",
+      "olean_sha256": "6c755999af526b2b0b8a3896b248cf01ba571474b3a2ca4e6ce58aaebd075c18"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/FragmentSRI.lean",
+      "sha256": "6e60df89ec474763d2bc5f1542f2a488004aef4d5b4fec8e604edda909490b8d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/FragmentSRI.olean",
+      "olean_sha256": "081ca7850d49a370dc21dd0bca2b76831cd8659a27623313dbeddd9b140b0d02"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Names.lean",
+      "sha256": "9987a0fa0c9dfd92d914818c9ca1df1faeded832aabb9c92dd2898068e3878b0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Names.olean",
+      "olean_sha256": "ed289acdfaf99fb3b2945837895653c0fbd1d55d344e5664c9e7ba51060642ff"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Parse.lean",
+      "sha256": "cccd876970a82f7ffe0283256086fe69aa314a892b613379f4dacd0e674f5518",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Parse.olean",
+      "olean_sha256": "f4a3f5a7e18046d8681e05efbd0948b2bcbaae3cd2ba2255145bdebe839190fd"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Rules.lean",
+      "sha256": "3ea0f7e5a6164833d66a41ee88261d6eda96238c985265be9a1bc2f8964c93e1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Rules.olean",
+      "olean_sha256": "b8022cd2cabafba5226bc338a10f3e0f4f0f3ad227b7c673b1edb94b4d89ffd5"
+    },
+    {
+      "path": "lean/ContextCalculus/OWL/Semantics.lean",
+      "sha256": "07ddcf1a9376bb65458149f6fae271c182e45e0154a8b203b6a6dd2b8c429f43",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWL/Semantics.olean",
+      "olean_sha256": "f2be000f09859d18d556f6f9f791c86ba446b33161a9c1a83551f8141c565bdd"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ALCTranslate.lean",
+      "sha256": "2e3f5d22a96f0b1e050345de72675c96a51594b518bcd2490ed4db643261874a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ALCTranslate.olean",
+      "olean_sha256": "9f043ae3d01606cc9cfa8ec74bba8ccb9230d85c7bc12e46d5776c611fd02f71"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ALCTranslateCorrect.lean",
+      "sha256": "f335b74f8c2aecad3d82e35b2f18d08a58bd173aa30a91df97d9b3c3093fa7cc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ALCTranslateCorrect.olean",
+      "olean_sha256": "6b0f4bf1361bfa67161d4fcb0f7a95b304bd9daab19574e05d81629f3cb69238"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/DatatypeDef.lean",
+      "sha256": "a664bc3878df037db29f229539146ebbc31e94dd083e616dfff59bcc61fb509c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/DatatypeDef.olean",
+      "olean_sha256": "3b48ed07ef2e651fa47d9784a383275f44bf45ca7ec5e31ae640b7804d5faf40"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/DisjointUnion.lean",
+      "sha256": "0974a9019e651c89d7d30a1ef95ca560411740ee52e5f7e617b95d86bb148321",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/DisjointUnion.olean",
+      "olean_sha256": "901225a5233cb8e380baf911c3dee49ce3c63df6e271034420802e7efbd27f00"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ELTranslate.lean",
+      "sha256": "c9e408bb94f84ef9e3a980766251b1c89d5605a50e656c8eeafaa72cb9fbbc9a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ELTranslate.olean",
+      "olean_sha256": "1c634513c6b581e3eb80eda234fe04910199f6ce730c8914c3a5f9b7f1f4c43e"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ELTranslateCorrect.lean",
+      "sha256": "c0c272fb7dd906162952ac73ce17a939190042f57d6a7eed883486523a3d6835",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ELTranslateCorrect.olean",
+      "olean_sha256": "63b97e21b449af342ae8fbd367972bf1c8f2fa20f88509f480c7fd2b6d0e1a3f"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/EdgeStrengthen.lean",
+      "sha256": "265bcb5e96abfdea66e6e5498f11dca6810f317ce620e905b03a50d9f48ac729",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/EdgeStrengthen.olean",
+      "olean_sha256": "ae3e73293b78b06fc46d866a682051ed1163f189c5a0fee7d1b988f8c3392018"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteCoverCompleteness.lean",
+      "sha256": "a2678e3fb9ede103eed2d98264d26dc0a2100d5417ab1699bd76ce223f4cf87c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteCoverCompleteness.olean",
+      "olean_sha256": "30e2afbc9ee19adcfa4d26300365df4c13eda014bdb1cd0d5fe0fae1a39b3831"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteCoverDecision.lean",
+      "sha256": "4b4aa5afa8198db92e9e914f173dadfe6d9a32126d1f08b5aeb47ef89bc4797f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteCoverDecision.olean",
+      "olean_sha256": "7a61d3508361366723925a019b850e38ef728502f469ecb9900bd3eb0189e667"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteCoverPublication.lean",
+      "sha256": "0353d92b852b9d913921c69c217294c99c87364cb8bf1cd334c9f93425a8a141",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteCoverPublication.olean",
+      "olean_sha256": "943d4d3204d7da2d834b2619960dec6cd2e4d24a01f13b2e6d1df942be9a728c"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteInterpretation.lean",
+      "sha256": "b1611343eefa0d276f859e9b8393aca9eb2da465b357543cd92ee4f988fae1c1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteInterpretation.olean",
+      "olean_sha256": "d47b988045e3991a81b521b8d46f6bb3f2cd9d242682140bc525106d7e0c7d2b"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteModelCheck.lean",
+      "sha256": "573a38a6621e967522306cb3db80dbffdfdd8c9fe44b95538ade46e377e619f6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteModelCheck.olean",
+      "olean_sha256": "87712739d86cefaf4aa73308319f44ba3222eb1f1add39493e0c7809b6d304ea"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteModelCompleteness.lean",
+      "sha256": "4a8690de1968c7ef7ba8d4e51df15d8aad1c5b3c81b4e15f3df679a5bb0be9e2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteModelCompleteness.olean",
+      "olean_sha256": "1eb501823b13669ecb1b486a9e6b1b0174f8c8d05128f80e2dbd8cef24a81049"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteModelEnumeration.lean",
+      "sha256": "f078287de0ccaa2abc6d23264a6694c64dabb9d9d47bc9bf946ca668c07dcb4b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteModelEnumeration.olean",
+      "olean_sha256": "b0113fec5b5150e75583cf6bc33c0e1879de03f51507b853a60f651d99364854"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/FiniteModelVocabulary.lean",
+      "sha256": "f8c15b5f01e7ad299ec992a005585c0159f55de3698c3636a2abe2c121fd6a94",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/FiniteModelVocabulary.olean",
+      "olean_sha256": "58a636ed661ec6e5757fb0eca2fc5bd0908237e1823f1644cd57d9c5e0d08cad"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralNominalRows.lean",
+      "sha256": "3117ed9ed561348e3c90b62e7a62cb2e62217e3cbd52d09593b4b340ecbbbeda",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralNominalRows.olean",
+      "olean_sha256": "941508d841e1e7f8e7d6320a38e1c57232ee3bda6d2cedf6a434c9735e53c11a"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralPublication.lean",
+      "sha256": "c882c3e138c12e49ff336bd1f1d05074639656f6afeaca22d9c157a730c15602",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralPublication.olean",
+      "olean_sha256": "30c50d0b22eeb6ab9c434ce1d31bf0bde47f7903416f1ced3d28d0a89b6b1a77"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralQueryPublication.lean",
+      "sha256": "fc1e9f36860f05870a3cabbd9415f7fbbd677940edc6846d2425bc2ee17a6be0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralQueryPublication.olean",
+      "olean_sha256": "57904b2c5ff9ec86bee30e49ec4e36f2edcd024c77c8cb1fba06cb3b728bd595"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralRulePublication.lean",
+      "sha256": "3ff88d0a81ebae66ad0c72bca03f583b5cf4ae445bc1c28360952328a5e07ad2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralRulePublication.olean",
+      "olean_sha256": "057ac2d2d16e6d13704cc576d010bac5086242c23d4f925054f58451f07c1e34"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralRuleQueries.lean",
+      "sha256": "b431c0f096df89bcb8b27a86a19f3babb7eec06e6955a48f48bded050eed0656",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralRuleQueries.olean",
+      "olean_sha256": "67c521d765a93274f30f8b0a12e11cb6bf275f9c57ab0dc274c03cabac035b78"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralRuleTypedQueries.lean",
+      "sha256": "193a7a4cac0bc972412027da876548c5ddf54b298b67fe2c00a5b7db699b3ed2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralRuleTypedQueries.olean",
+      "olean_sha256": "12d86a8320997620dcd6bf35f53affd28b4ace4bdbda2c79c3de87611bf5e312"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralSelfReference.lean",
+      "sha256": "26ca15b55edf6fbf410bf9bb33c502935a7052ffea855cb2ab32df606546f59a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralSelfReference.olean",
+      "olean_sha256": "d859e5d12370873c08aec1592290bc0c5a76251c8163272493238066c9edc045"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/GeneralSelfRows.lean",
+      "sha256": "b1b7e429ea0fbf1c0b0557e0d8e57b0c27ad541a6dc693dafe3b9ac8f1440359",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/GeneralSelfRows.olean",
+      "olean_sha256": "067f483d3e7ce5aecf3c86f8d7a013c5ee0068bd70ff9efc6ca8d6785e397d2f"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HasSelfClass.lean",
+      "sha256": "fd8862564b1854c9a84ed7f5b78e49f25ff56287a603976cdc969d6d1d9a7cd3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HasSelfClass.olean",
+      "olean_sha256": "3f9d83d733460dae13b2bb0762d175c9c626ca89626f2b0ebaf8c80aad54c87b"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HintBatch.lean",
+      "sha256": "f2abee4ccf9a0890fd90fe4ca5ec2f20020a23ac93e16f3910482c6ba45a122d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HintBatch.olean",
+      "olean_sha256": "df69a882d00a906393cf9825a63161154a36ce8e6f5e08d9b7fa5ec69163a66a"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HintBuiltin.lean",
+      "sha256": "74a8d3241a41e26bd8d622f570666dc9be659e5e75b8334b6e926e733821ed53",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HintBuiltin.olean",
+      "olean_sha256": "0607156b01bf488c66b49f8da46cf5fe00b73a659b3e104b22f78b5b34213ca7"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HintRoute.lean",
+      "sha256": "7504198c5c272188f028c3b67c823068190b26be937cab241195bb538037f836",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HintRoute.olean",
+      "olean_sha256": "fb7eda677e3fa26c221914312488e22bbbc5fa359ecf4cc747566baaba652f4e"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HintSparse.lean",
+      "sha256": "b1532db1f0c36e05fb5692f3a7858fbf257ef5b84aee49554021252d9fe6a623",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HintSparse.olean",
+      "olean_sha256": "ca26d0248055f6bac96f1b273ff0e1f7008a27b53ee3288b519ec83e984e8fbd"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HintWitness.lean",
+      "sha256": "b4e5a85d949149d743a6c092835cedb993ef6bc77bc3cdff4a3b777f37ec9fc1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HintWitness.olean",
+      "olean_sha256": "9589e004db262063586e7787417604ac2133bc859e9f43d5515a6c5e7d13bc5d"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HintWitnessA.lean",
+      "sha256": "fc0bf345b4c2169cb8f66d96b35afe30b9e3e3cb2b93e429c1546ca577cc4a62",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HintWitnessA.olean",
+      "olean_sha256": "d88d4d2119108123c3247b87552cc2a5985ec51a55e57dbd6e761bcd27456ce6"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/HintWitnessS.lean",
+      "sha256": "9621771981b4a0f83e0abf1da5be1a88c26299bc6dc55fabef558d8694153a6b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/HintWitnessS.olean",
+      "olean_sha256": "f6f60475bfe5e7480583d1bccaefb6d74637bf5c3bc8201d2ca76b404a444162"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/KeyRules.lean",
+      "sha256": "67f91ab74f66e5e60e90afcab579e40af95787dcb9c7d47b7d3e58df54e59f4b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/KeyRules.olean",
+      "olean_sha256": "c9ca54d2bd53bced809fca7fec044e07622832c69bdb4cf6bbe572c8e782024b"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RankedGeneralFallback.lean",
+      "sha256": "f1ae1ba51cbf4711a06215fbb9c0152ab35e6152451e24cd92bc809759ada727",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RankedGeneralFallback.olean",
+      "olean_sha256": "de8a818044ebb8686b111cd6b392819f9fb585de64ad76507658d98e23720b66"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RankedGeneralReference.lean",
+      "sha256": "873aa3d94727f8bf7083bb378eb044d0e05cc0802e659e69997e24075a8da3f8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RankedGeneralReference.olean",
+      "olean_sha256": "40bb0e41d810b2d29abd4a6cab5a097248cafba54d4f4fef6a27a07cc90615df"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RankedGeneralSelfReference.lean",
+      "sha256": "fa08b23e43c1ea6f76a6a70f0d3599db42e37242a6f06c5f2b862f2bf514b308",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RankedGeneralSelfReference.olean",
+      "olean_sha256": "24ef1a23c4a1ca6be59d07b3fa4184c68e83ea1455d9b28cf26c105bc2844a21"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ReadoutAt.lean",
+      "sha256": "017e8684eafdcc3109946e593203c67af60aa324801adb259e3b9f77ed3af6cb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ReadoutAt.olean",
+      "olean_sha256": "a5e395949f12777e1fc5a99572afd12fa61b2c0770dc797426ff01ef7d58303a"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/Reference.lean",
+      "sha256": "750b40a94d26439ca33c2b3c0b199d806c877d35098563432e8d74906df12fa1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/Reference.olean",
+      "olean_sha256": "3ed856c0000bab39921fc00b6fa81f7e2ae827ab9f386a3d43dcf068d082634b"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ReferenceReadout.lean",
+      "sha256": "6642cfad63fa0dcad881af1b11c64a80f1749e74f8b21f747e334cfe956f5c5e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ReferenceReadout.olean",
+      "olean_sha256": "4148b41b59d3d275482466f279c870377f7052e930a6f0ef02fe5afb1a3d346d"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ReferenceSHI.lean",
+      "sha256": "15399f4460408c29aa1dc23f844ca649fafc620e958626f92de4a813a4cba621",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ReferenceSHI.olean",
+      "olean_sha256": "00e9e49dedb998f43a9c690c51c98296be47aa0f53bdfcec22f3df446d74b193"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ReferenceSHIQ.lean",
+      "sha256": "e59cfa3e4b1ecd6634e86f26ad093624b06ec4cff482ffbc981e433d5caf9358",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ReferenceSHIQ.olean",
+      "olean_sha256": "6635c4064e9b73c7c6f9f9483071826ffbff5ae7fe680890a853cf695e590a3e"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RowsG.lean",
+      "sha256": "28164df8aeb484bd3f64851ac722ac153f0603e125314aa5363484e05074bd31",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RowsG.olean",
+      "olean_sha256": "4274a1cadbcdc5003f2db06f2e7137f7587b5b709a4182957314a01342eac707"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RuleGround.lean",
+      "sha256": "c916db0153b7f109e559a91817cae62b423971c6b15dd990b532d3ea4bb049dd",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RuleGround.olean",
+      "olean_sha256": "1b27412274d7ffe11186106438fdd9595326a1c523242881a8ac487d29379edd"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RuleHintRows.lean",
+      "sha256": "7056a60a345ac8c26e97e9df1bfb737ecd0934ee0581e540883524ca79cad06b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RuleHintRows.olean",
+      "olean_sha256": "dbdb300672b76fa6b7494fa3d220de9137611e5f397a0197eaed8f2858eafd25"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RuleQueryTransport.lean",
+      "sha256": "f67e138b0811fd886859e56f53aba7d9fad52bd8a1c13e7dcbd490fcb1c2a466",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RuleQueryTransport.olean",
+      "olean_sha256": "05ba8192f127fa3d23a9516aaf84b1e7f067ce077fb1791e9339df6fa36c3481"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/RuleReservedRoles.lean",
+      "sha256": "3c460569c194eb6a296f3247ca770b38c2c3bffa160d93b58f9bb57064be31c3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/RuleReservedRoles.olean",
+      "olean_sha256": "555ceffc943d2a0efe3e81215473e1286e736d63fc528e16f3a6908491c6e992"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SHOIQC2aReference.lean",
+      "sha256": "e9e0b439e6ee72ae82f4d9ab82b5d57beb8130b3302984cc7682d54705be5f07",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SHOIQC2aReference.olean",
+      "olean_sha256": "3944201bc91bbc48eecb2fbcbab651c62941c4dc515e080f7cc12f47ecfb3644"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SHOIQDC2aReference.lean",
+      "sha256": "fb14e07834bfc130b6f93c6bdeaaa08f711135f0710aa2292793b2d6e70c3341",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SHOIQDC2aReference.olean",
+      "olean_sha256": "6364693ed54cd7061e87a7531fd730b4e1cfa42a7cb97fc00ddbfd4893a348d5"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SHOIQDNom.lean",
+      "sha256": "386d9f25264e5e1fee6f68e7a65e2bbb07dcc1ac7044067378f376bd41a97c34",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SHOIQDNom.olean",
+      "olean_sha256": "c7dd86be1996e848c5553973ee1a6d8244c49d945b72bc9c787455f6a42dce8f"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SHOIQFast.lean",
+      "sha256": "264cb2d437dd4a3d9d426baa97b9153195ecf72ccaa28d2a852020c3384b68f5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SHOIQFast.olean",
+      "olean_sha256": "e916d5128882a20a669576c6f2b08d62666fa023db5c5786e4cc53f1f271cb01"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SHOIQNom.lean",
+      "sha256": "176c329671344cc978081296cbbf858b40ae7712807a965fc5f2323b0053b923",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SHOIQNom.olean",
+      "olean_sha256": "19d56b872afbf51aa7e10ee5153fda955f89d9e79fd7ae044252e7b1cb8de1e7"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIComplete.lean",
+      "sha256": "5761c3e63e6a24ba87df0d977882f5fd52c64ba772c0e41d9c9b4501213e9b1c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIComplete.olean",
+      "olean_sha256": "905f8afeee2fff6a4ec7c2258ae9a9a8ebf035f45fdaece506f6ccb5a210a454"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQComplete.lean",
+      "sha256": "d7c377260746c39d8fcab921476085b6a8dd7dd592e7a68a0aa0c28f15d783c8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQComplete.olean",
+      "olean_sha256": "db8a34d9ceffe5f2bd4b0b875c904cf217715dc7db41a5e7079324f41467747b"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDComplete.lean",
+      "sha256": "7fc21efb5d5466a491796c54af4c8ff8a195cde87dadd6a3800e14ca4213ceeb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDComplete.olean",
+      "olean_sha256": "8606eb02158f6174cdb70d0f7bdd4dde607c4c86316363be88b67b77a604397d"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDCorrect.lean",
+      "sha256": "07c46d3aa040aeb6618f2f9bc95f66f7a19af160bbb592eb395a8c23e9fcc997",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDCorrect.olean",
+      "olean_sha256": "34e08d1534e164d4e0f626dd35ce5af0dc41a378a0cc85cee73e126d0bec6cfc"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDEntries.lean",
+      "sha256": "b2a8b861fcf77c432b305e94ead29bd1d20cb15f241e758b0b72e0705118f7a5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDEntries.olean",
+      "olean_sha256": "8ecde85e9e514b8151d2e8c93edacf1e48b2c772cf2a06e3b09720d901b83c74"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDKBCorrect.lean",
+      "sha256": "df49a00154345752c41b3612f91abc202b30c3a427646a632c2ff597e0bd5ccc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDKBCorrect.olean",
+      "olean_sha256": "9075e68e516a6b64726e95bdd8532afb80f545e0ebb4bef6515248ea3153f2cf"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDKBLemmas.lean",
+      "sha256": "2532f2f1a065fad4c689f7e0d64559e94349dd96cc525ceadc948141d85ca551",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDKBLemmas.olean",
+      "olean_sha256": "17d234225ea93dbb60cf91e2e75b43d3ce78b7a7b6173be3c4eeeb60e4b2b6de"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDKBReference.lean",
+      "sha256": "ca9cf01fca911216796e4a9037e05a15f3e9d45c9e059a439cc5dc328c4ccff2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDKBReference.olean",
+      "olean_sha256": "258ecc2a1c1d4c6dfa724455bc79271abf2354fc4a1156981eb9d156c272577e"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDKBRows.lean",
+      "sha256": "7d17f93d4903c3dc9ddff152fda4a52f3ad34ba520f49b429e4676acf66550d4",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDKBRows.olean",
+      "olean_sha256": "645ffa97c5144a28e18ce51911fd3abfa5ac4d7bc6ea334a098269e9929547a9"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDKBTranslate.lean",
+      "sha256": "d79efa3376b9a060a04174908c5ce429d9e15ee307d5620344753e1a624a2159",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDKBTranslate.olean",
+      "olean_sha256": "8126b9d7231f0b9572a5f179395435572ad3eb6440a53b4c8766828c34332351"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDReference.lean",
+      "sha256": "79a0f88cb0d00ace25d8d1d3ee7cadb4be22bf1a343f39d3d8bdcffa9218279c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDReference.olean",
+      "olean_sha256": "4f02f24504e2c145e96505cef4590e7e7d9f02a808f22e24b6651c4a0f6fe23e"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDTranslate.lean",
+      "sha256": "69f56d107e8ae65ecbca67fc23b395c55d42d02857f9d07b91bd82db12e3b066",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDTranslate.olean",
+      "olean_sha256": "0f1f7fb686f920be5319436488894705726e7d6068ad16b76243bdddd9cf5b32"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQDTranslateCorrect.lean",
+      "sha256": "e5d38ebbf16994968a3fcdf2054f42d33ad701c015ece3253a4abfa382361cc4",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQDTranslateCorrect.olean",
+      "olean_sha256": "bcc444e90dd000614c63db54765ed7a20839700bf5d3f93829c52b69b1ed2005"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQKBReference.lean",
+      "sha256": "7911e173e48833de8ad8112d6f0983692aee59218451cf9a899a97326eb9e8ec",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQKBReference.olean",
+      "olean_sha256": "b62e7fb838c540b9702defe2a17b4b327504812f20d3e74b6facc59fc8e41baf"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQKBTranslate.lean",
+      "sha256": "4f654f5f8890da5d3907f1d23982450559e36a89b72b5a3f4a318f014b4b3188",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQKBTranslate.olean",
+      "olean_sha256": "afe0656936ba24c3daf7c1b1c72db62cb2447450c2512b06079e99021fdb2779"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQKBTranslateCorrect.lean",
+      "sha256": "3c19d1558a73a90f8ec667a4568c09efef84bd6a32795cbd1158719011c131c9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQKBTranslateCorrect.olean",
+      "olean_sha256": "ee695d4be45341233a82cbcdd5d3f7c2647ab73e4b44cb87567822655d97f693"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQModels.lean",
+      "sha256": "c9275ddc98c3853b565cc02a8e637a8ab2127e68bd5131e6642ee37cd2d010e6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQModels.olean",
+      "olean_sha256": "a65e093633a98dc5c77f3f553f97a02665ad3ad3241ee036ce23e93f1be31221"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQReference.lean",
+      "sha256": "2047715215d42da1e09f45c7a46f0a531a8564faa1bc55b6b4574a3efdfb6aa6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQReference.olean",
+      "olean_sha256": "98c865061ac85d85dbbbac0da15dd93ad5980e85fd44f672f59f4795b952ea38"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQTranslate.lean",
+      "sha256": "607afb400cdf60a9e59b63b055f4322b3c9029204fa366742138bed1e758086e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQTranslate.olean",
+      "olean_sha256": "d835bc066f5480ecdcd68bc56b6a62a8a4da5cdf8233e06e205767ccb8b22cd7"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIQTranslateCorrect.lean",
+      "sha256": "5e1fddfed0f0f84f8de699bd9259b880725f3c36b29103f86ba47b9aa30956cb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIQTranslateCorrect.olean",
+      "olean_sha256": "0c12c3a26aad9745dcbffddb840f7fd81717ae9431f3173fa379b0686a8a917a"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRIReference.lean",
+      "sha256": "0cb1fcd91a7959c593120831c04b61bb264253dd98e99f5ff3feb823b75acc94",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRIReference.olean",
+      "olean_sha256": "56be02475cc95b2bc4cef4d1f5298bc8e253edbe7f8743dc890cc3b2e1fd4720"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRITranslate.lean",
+      "sha256": "1e88daab2fc9fbf5c50abb3356ebd0fb845c9c337c87a828620d4c5dcf308627",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRITranslate.olean",
+      "olean_sha256": "cbebd84e19f5d35a1e0b4c0764d6177367c0baef72e854a3af4a721c7dd2c7ac"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SRITranslateCorrect.lean",
+      "sha256": "965b070c288f978f9fa5443907dacdc5336c45a6d2a7c0453e94e266af546d23",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SRITranslateCorrect.olean",
+      "olean_sha256": "13f612853b46584908bfe92eb253f4a4b3bb9ba5d91930d23e10be95f9b6ec4b"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SROIQAnon.lean",
+      "sha256": "21954ab3dbd0e98b4f96e88a33cf2d29720021ac249c08e62a90494261b86abb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SROIQAnon.olean",
+      "olean_sha256": "893b34b69f781f7f1f1b09d1577f23c03002436850f4ecdb61e076a6f9bb54d8"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SROIQDC2aReference.lean",
+      "sha256": "e2be2984d70dc6537f5b307d621aa163f4db54f5b576f5fc41184f9c5cd859c2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SROIQDC2aReference.olean",
+      "olean_sha256": "b5050695e99d059b58cef03d1da49a395b1b65342f7ec3d86af329cf227b3169"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SROIQDNom.lean",
+      "sha256": "94f9e44176cb248c1a317c6c42ee6e7a9702b26983002a384ad0e17a600b54b7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SROIQDNom.olean",
+      "olean_sha256": "8623a70182c38856347062a3b0dd3eecc8716228b94b74d55265e5816ed6740c"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SROIQDSelf.lean",
+      "sha256": "832604c7a521ed8f1cc52b57ef28455d440c91e58c3dadba5af3ce09a2c655db",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SROIQDSelf.olean",
+      "olean_sha256": "5a4b996eaaa07a3bbac5a2464b00fc07ed7d76dbc019c1ec6c2050fd84f241ca"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SROIQDSelfRows.lean",
+      "sha256": "69109acd51315e4db33a0effd6271a6d3c10becb3e6124c0dce546873e94d0be",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SROIQDSelfRows.olean",
+      "olean_sha256": "e0fdc1345ad6e944730fd624bf3945f8f6bb4c6854aed6d631eab8a9c021bcba"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/SROIQGeneralReference.lean",
+      "sha256": "973c86b8299d61332eee41b40160a663f4800779acc8c21443492ab225a1b3b5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/SROIQGeneralReference.olean",
+      "olean_sha256": "a6ca406444eed362b02e5a6861265a14b0a09ae3d854514f7a9632413771f891"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/StrongGeneralFallback.lean",
+      "sha256": "38c12947cc93391e453316ee2470ef8328912f38784436932c0d319bd7aa66c3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/StrongGeneralFallback.olean",
+      "olean_sha256": "7f2ccfad69c486d868c2b537c22e205c35e288e9935a24e49eddc356614bd94e"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/StrongGeneralReference.lean",
+      "sha256": "9c16f9aa4aaec39cdf05e1e4764ac06ad6bbbad8fa05ca0d9f435f6684d7abbe",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/StrongGeneralReference.olean",
+      "olean_sha256": "29cec319c58ca30ebc2b73c457028e1fe6b17e6f9fd93e1d237e4eb7644549c3"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/StrongGeneralSelfReference.lean",
+      "sha256": "f2ac9b65e7600480d83b3f43d619123246d39940b64bacfc283f9ac23616a26a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/StrongGeneralSelfReference.olean",
+      "olean_sha256": "2c72ccc02d6c42d9cbadea0b08e9bd519ce6b27610a0adea78ff8e9a32507aa3"
+    },
+    {
+      "path": "lean/ContextCalculus/OWLFrontend/ZeroRoute.lean",
+      "sha256": "81dc3555633d53778c25204080e54c72f70d75e3377b11d96bda557f391eeca5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/OWLFrontend/ZeroRoute.olean",
+      "olean_sha256": "9c59f1e79017f52612b1f338d0ef3f7ecc167e9c4f8859d4d0f8ea9dfe92cd16"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/Abstract.lean",
+      "sha256": "5526a9f037ca3c7b68c84dcb26b7a1286d7028912b2b685679d6bf8f6e8671bb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/Abstract.olean",
+      "olean_sha256": "c7d97056fe3f837933f635ae342e48a80392967c46124a52ce4fe8df1f24f7fb"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/Completeness.lean",
+      "sha256": "53402a9d8d727a0fc5ed38fad878728cd6a46ccd0da86b980967174152f3e4b3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/Completeness.olean",
+      "olean_sha256": "2fd2465ffd2b242723876b6d2c0ee23b96b72aacf6d0f2890b59d1d299de1e95"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/Fast.lean",
+      "sha256": "59da311cffda9c26bdfe9da8e347a4a3a525a247f5ef9603b7c38f722e7a5d4b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/Fast.olean",
+      "olean_sha256": "6fa6f11325ff1218e83a263e8347132152d01741f000fe4c1d854bcb2b1f8fb9"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/FastTy.lean",
+      "sha256": "c92721e160659409d2f11c3befe2256c50049746b370617c50574eea0c792bdd",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/FastTy.olean",
+      "olean_sha256": "b2ef3dd1b157b13ccf7cc9284d9477efb675e1b78ce28a5c39986fae337eaabe"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/GoodTypes.lean",
+      "sha256": "0b9932d2c5265fe6fbba1141ce2bf40ed15067befc3b3da5d26176d65554ce93",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/GoodTypes.olean",
+      "olean_sha256": "8a801e0f7ddcb58373b6821e0a7ee9a4d0988d8701eb621c638e232cf881f8b1"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/NormalForm.lean",
+      "sha256": "69541b28d6a6a3563502ff6ad5060623b5215e76a5b6a4ca9d9f871a71cdb24e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/NormalForm.olean",
+      "olean_sha256": "0adf0748ff20bd621fc2cb84181c3b6789911e7d68f54b440e43a7dc251ff3db"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/Procedure.lean",
+      "sha256": "4031fa952083f849f2d8c98b43e2c6cc87b0f60ac927e74d52a730992d4bbfa7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/Procedure.olean",
+      "olean_sha256": "f3570cf90984ee9c43271df9a81174b46652258cbcce5a10752e4eed240351c7"
+    },
+    {
+      "path": "lean/ContextCalculus/SRI/Transitivity.lean",
+      "sha256": "392632ccc19bc7efba8aceda3be0f40264e1315a288b0dce7112f003dad23716",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRI/Transitivity.olean",
+      "olean_sha256": "2035067e80dca2cea967ceb7469b7646e67bbce885869e611ac6b969a25a5f2a"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/ABox.lean",
+      "sha256": "d0a8ff73c725a5a00ddd960254fad4f5108201a35062d84fa0bf71ca0e5b9140",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/ABox.olean",
+      "olean_sha256": "5976a5f88e9fa50eb13eee9b1a9d0088eadb7e7eb2781ce4f02ab1e011741e40"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/ABoxProcedure.lean",
+      "sha256": "3937cdc151889132fc0b10ce0020dc0f2db5e73412131a2624d77836d4b6f577",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/ABoxProcedure.olean",
+      "olean_sha256": "c1d7839eda84119c03c8dfe8536e2f58ad93aa0633de52ee408431cb8d42587e"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/FastBasic.lean",
+      "sha256": "e7cd4ccacfada98f8dfb766145c31ed58bebd4c202da1fedfc361c865783801b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/FastBasic.olean",
+      "olean_sha256": "eb85fa43a4992baa629a4938c0245f409f50c5057cfd3f2643bdcb620c439dac"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/FastDefs.lean",
+      "sha256": "d76b06bf4acfd5294ee2dce5c0ed4a508a57377b459271a4af8666684fae6e88",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/FastDefs.olean",
+      "olean_sha256": "84ed77e138f7a97990494e210c7bdf1d9fd167b903036943973389e8291ef74f"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/NormalForm.lean",
+      "sha256": "11e1663597ef95b7796af9260071716d14b5eeb9feba5bb766ca7fc276856b61",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/NormalForm.olean",
+      "olean_sha256": "93561bc6a11aaa3a82a94ded4cbb1954336159f2d28e9263ce657736f012331c"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/Procedure.lean",
+      "sha256": "607e7f6a11bf71f3f56d328a1d8341cccb49c07017066f478cdda768fc433abb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/Procedure.olean",
+      "olean_sha256": "e3a1a01514f6e841e65ac99f67baa9475a502fb7301031968bc5071636be3878"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/Realization.lean",
+      "sha256": "8d9893eae0f758eab44219da3f779fc24c4e116787bd05960a4d22f33a55ef31",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/Realization.olean",
+      "olean_sha256": "4451d72a01f7ae234a41184612e30a66282b8a9dc3f9b6fb47f0c066461ffb7b"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/Stars.lean",
+      "sha256": "9441de10fb690d1084f7c316cd0e360fb71c6725903ee33022bc5ec949b34904",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/Stars.olean",
+      "olean_sha256": "35c024761268b39b3559fc7e6e3a0576422d876a9d5974b0e9399cb8df8076f0"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQ/Transitivity.lean",
+      "sha256": "d390469e4427f061ac4c1aa44167bde99cdcf7c7d25fd08b0e9f8171e028623c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQ/Transitivity.olean",
+      "olean_sha256": "950d5b521c77b44caa5b589821796808c499964ed8d475275f58263e93b7535d"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/ABox.lean",
+      "sha256": "e4b95ef16ad0592be146d0838b566c39c693bade43d4ffc5e1883f393807187e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/ABox.olean",
+      "olean_sha256": "d5320c68880c9cf6be9c6f40fa5e593d204a3b14f974dcae3cbcc8aba6aac02f"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/ABoxProcedure.lean",
+      "sha256": "448135f1b3d1ad3ead42458bca9bd21307ef8ea69246b55c59756f98c0aa4209",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/ABoxProcedure.olean",
+      "olean_sha256": "37a7c3091221455e4c9bd3dccdb283b146ff7c44ab4dffb6951c8c306736e436"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/BadFast.lean",
+      "sha256": "f477f97ffaf4128345b3197feea15b74cb684ff76f8f97fa7f10f49ceaecb92d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/BadFast.olean",
+      "olean_sha256": "8d151f4e177c18a734b0cf92ae382fdbc8655ae1cc6a3831e2683f1b850b8b24"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/CellOracle.lean",
+      "sha256": "ac4d41af30cc97d474a3d0c6cc6a72c506ff477263aa3698d75dbd92df05be95",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/CellOracle.olean",
+      "olean_sha256": "e909a87ab4a7e0181f5917c0b2d5f16ba79c4f50c3daf285a9f29203f8f3ac7a"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/CellParts.lean",
+      "sha256": "9fd17c185e08c3ba34da63bbc8924a48d04df66289ca8981ead5daf69aa18a9f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/CellParts.olean",
+      "olean_sha256": "bdc3efd548405221098d962affad369f3f2c7f90f13f88ef3ad303756787b656"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/CellPartsProc.lean",
+      "sha256": "96953e28ccb002c30e0c880bab64a525e5c1025ae4f34bbcbeb72f9dddbe12b1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/CellPartsProc.olean",
+      "olean_sha256": "e2fd79fcd9233d31dbae459bda51f9ff3c64aef5cc90abae4f336ebfec9b19be"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/KBB.lean",
+      "sha256": "bf6a35b05a4527ee0f15726054766ae88aec6865fdc0f10ec7d9cae5ae4415d7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/KBB.olean",
+      "olean_sha256": "cc4764c783cb858f30dc68db2c51457ae639ccbd4c1868b8d57aa30bf9c97858"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/KBParts.lean",
+      "sha256": "100137e25c5a940d993ff869dcab284fe79d4b8decda4e6000e861acaea1e268",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/KBParts.olean",
+      "olean_sha256": "7b30489ee6c2bdffcf5cb43aef95be530d726f66fc1601acdde100c15ac0fe35"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/KBSub.lean",
+      "sha256": "0a8250535b7884754202c0c307498439961a334a349534662112fdbf6ada5a61",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/KBSub.olean",
+      "olean_sha256": "65cbaf1fd3b6b49559fc44cd3508503c799db2da0d3a4d8cc41ef7b5d954ec4b"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/KBTransitivity.lean",
+      "sha256": "e470853f9c17473ea1d41fda0f25814d5bc2be6d844f17396360569818f14fb5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/KBTransitivity.olean",
+      "olean_sha256": "5af480b4b003d9e1314ea315d73d22f20040627ed878175f0334b51fd6ada37e"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/NormalForm.lean",
+      "sha256": "8c8841050bb9d94492012ed3ccf2ae0871af248ba2afdc095b5e8ad3d04df138",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/NormalForm.olean",
+      "olean_sha256": "91f06a923f3320cfa7f944ccb5449ddbcddbda941099d5a39188e1c90bd1781e"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/OracleB.lean",
+      "sha256": "769dd4277c5c9c13fe1d161a454e50b905c2daaab2cb351a31f78bee224ee0f7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/OracleB.olean",
+      "olean_sha256": "50dbe86f742185c712b0d75e8e66285c79ede83e15925c3d7bcb062d9fc3f297"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/Procedure.lean",
+      "sha256": "e93e963fb04a882b3cabec87314862dac4667b734aa54470ccb425c4a5c78ed6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/Procedure.olean",
+      "olean_sha256": "4d5ce29ae8c41b2cf525e2e7599c6ab7918c08f517079cfe01b5e9b814369a8c"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/SharedDataABox.lean",
+      "sha256": "2b3b981438d3d345a4af70cb51f72bf14c03d232e10161bcdc728f8487237149",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/SharedDataABox.olean",
+      "olean_sha256": "8590e02dea09b71470c4c4df715155fb9f881d53a038d546e6c173596c78cfec"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/SharedDataProcedure.lean",
+      "sha256": "7d642af9fcafc8b2f75c3835a40cc457097fd907495cab98c378838cbbeb2752",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/SharedDataProcedure.olean",
+      "olean_sha256": "3e315d1eac16d8f0eef906d3c70d329fd9c8f7d72dc1d041462f7d761e1eca3b"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/Stars.lean",
+      "sha256": "de55213b90bdc7603a9477b8a149bc637b3bb5179dd385372edc8b974e5d01c1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/Stars.olean",
+      "olean_sha256": "6d36d26a28a028c99b52c7fb11b6948950217025aefc48b7f80dab00394e34b9"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQD/Transitivity.lean",
+      "sha256": "30b0e7c30b683ce38fff1ab0dbccc29fd50dd4e49129c69a9de8d7a743a90973",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQD/Transitivity.olean",
+      "olean_sha256": "5a4085c65196a5c91f7fd5bdacbadd5c224d6f568cb66621737b53693926f438"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/BidirectionalTypes.lean",
+      "sha256": "83675de64622259b61c49f51a389b7da3fea9949674a4eecc1404d68e86c6b8a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/BidirectionalTypes.olean",
+      "olean_sha256": "66c284f9e0e2d4542811182cbf27b5e8bc8784b43f1558f2477ed60501c86072"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/C2a.lean",
+      "sha256": "27428356efcecd92257cf0e67bd25201f6045fb49bcf5a28e59133f7d5532192",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/C2a.olean",
+      "olean_sha256": "4d6d7a4ab82bad34f361c55f2218d45529e4a2f96dd1fa3f28c8248866b125e8"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/C2aLoopFreeBound.lean",
+      "sha256": "1506873b8a5819b6f90b3f4112a003b94973eb71fb62ce9106c27968ceaa29eb",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/C2aLoopFreeBound.olean",
+      "olean_sha256": "996f0f1db84a8a6f7fff8e7e4e7b6040ac3223f95fde1065bf4b64d22b5a1ac9"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/C2aLoopFreeNominalCore.lean",
+      "sha256": "f8a06690427045c7c05c4bd2b68b6af3ba9a6f4a9f470bdf5ebec832f701afa7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/C2aLoopFreeNominalCore.olean",
+      "olean_sha256": "6b517fa7da4510ea0ba98c0b1d6ffc4d5f0505beb6e4a59c20fa2d0122e27b0a"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/C2aLoopFreeSearch.lean",
+      "sha256": "c4dc2d3000e50a5614d5cc81707b9d5c362b33225333ee2d6e558f78cec0c55e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/C2aLoopFreeSearch.olean",
+      "olean_sha256": "ad4eb4763ab1a258e72d6b526d9f7e49916ab225792b033a446aab2596198c4e"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/C2aNominalCoreSearch.lean",
+      "sha256": "a3e0ac2a4b01ea00adf2519acc935163d16a751cca743b27e1fcb11b6bfb7fe3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/C2aNominalCoreSearch.olean",
+      "olean_sha256": "0636fd427b1750f574863356c6c5d38fabed9a637e7d5e7faf8a0ad5e1f45e6a"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/CheckFast.lean",
+      "sha256": "f412b1e2c783fcce9bcb26f1aa49576180972f20f080e4ebe4929cd337732e54",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/CheckFast.olean",
+      "olean_sha256": "ed119afe6d72ec9a96786c45bd764d67fd78f3bc766b9242a23f5ea37f63ecc5"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/Core.lean",
+      "sha256": "f8109b1814419e236328fa1c0a2aff3f051e9194ce73002b2dad1751872f9b7e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/Core.olean",
+      "olean_sha256": "e95644fac2932a7e2089a242d3fbd1cf6fef46db488cc5f03471553ea7319355"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/CountedNeighbours.lean",
+      "sha256": "a68096b477b2231affd19e5d58e2dcff845280ccfcaaa4409a2986d80f4c2af0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/CountedNeighbours.olean",
+      "olean_sha256": "1b0ab371faf45a10c447fdd83ae83bad40bf44197312efb85ded589d9beec95f"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/Data.lean",
+      "sha256": "e3559edaad974bfd5adcd3db8ab3879803c5b7e8aef9e772303a18647b63d322",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/Data.olean",
+      "olean_sha256": "adb95be9a56c4a66d96a1a7c53530db358958c82ab0f343e6796f5c49d21451a"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/DataParts.lean",
+      "sha256": "7e2b29a4076ac1f4562a900b51454214ad0cd3c52429c3b8e1a643103b4b5746",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/DataParts.olean",
+      "olean_sha256": "2698e589ec4c7acb132d361ff77dc7ff48bfe7e0976c8d4266a4518012e7d4a1"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/Forest.lean",
+      "sha256": "9f63d3ac64ae102bd30f6bc89cc907367199bba7afdc0a1aba51158d81a45f7c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/Forest.olean",
+      "olean_sha256": "da0a4373beb3360c82cce797f11dff98ed24c19942f05c219d3c67d1ed580ebc"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralBoundCheck.lean",
+      "sha256": "f5d24276dbda817889c2a87b16f18d5e2106b5a8fbf84ac7836b7bd71e113dc5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralBoundCheck.olean",
+      "olean_sha256": "a81cf98da17db4fb2c2be0e4aea5f531293103a0d7446a477a7affea6f8ceb85"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralDataParts.lean",
+      "sha256": "643223cc91e00d628776227bdae127ae8547b88049b659a171ba69b91ae924be",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralDataParts.olean",
+      "olean_sha256": "0df7956173c14bed859f6a99c221dffdd9b687e1f0dee370c1658efbff9daea2"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralLoopFreeDataParts.lean",
+      "sha256": "766fea0366fd31fabca523aef7cf4c04605525f94b82586da224cc4da9612172",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralLoopFreeDataParts.olean",
+      "olean_sha256": "93882d7a19db713f08f41c0f17eeed18e173240ac22731e237de41ddbec3904b"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralLoopFreeProcedure.lean",
+      "sha256": "1ed0a34a5782e16f9e21bb5fb333b823d13b5c83e0e149b0412d017135c1fb9f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralLoopFreeProcedure.olean",
+      "olean_sha256": "55bbdc58076763a2e4cb2c826a8d32994e525e02aada240fcb60bf2aef9c608a"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralLoopFreeSearchFast.lean",
+      "sha256": "4bc5a0f145f197e6435e235f473d384b9b52cb426e8bdaed41d895c0a55fd896",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralLoopFreeSearchFast.olean",
+      "olean_sha256": "6a35a12e142a911442905c6a896ca4312955bc3cfba1899fc3829fa5805c70c6"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralProcedure.lean",
+      "sha256": "af0a09c4feb15f88607cbbb307aae0e357181532a6c8ce5d7c8daf32135b428a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralProcedure.olean",
+      "olean_sha256": "1dc94908e4088a78374d3ad9a36400e84cb70ed6e022e6491536387bb1f8b517"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralSearchFast.lean",
+      "sha256": "f3304e71c5d53ad67c566496b85681bc0c3b52a18df07981ee0de65201a8ba04",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralSearchFast.olean",
+      "olean_sha256": "d11cd009dd73c21db55160001595cc83b062d987989070750e60f6b45bc566f5"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/GeneralStreaming.lean",
+      "sha256": "5f8c891162ffc2a072247c67e8707b8a652e77af61277b406d403ace84447b6a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/GeneralStreaming.olean",
+      "olean_sha256": "476e1082c323c44c3caf8495ab86892f723e7126ffeb42e8ca1b53c7b8f65354"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/HintCheck.lean",
+      "sha256": "c1bf107ad40e40f71ec38987fdf3d29f0ef11fd5c13b283be1b30f88435411dc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/HintCheck.olean",
+      "olean_sha256": "fe0b439033cee85b6da2a9f7c0877821957e2795c7e821b2d5a7a46bd2947640"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/HintFast.lean",
+      "sha256": "11d572fd31607b7e6a1ac33dd3ddfb36cef95c6da77087f1f149058d83886d2d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/HintFast.olean",
+      "olean_sha256": "581d155bbe729200ae940402a7bfeb8d0424ea29ea1eddebcc5dc8c908f148b1"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/HintModel.lean",
+      "sha256": "759110db92dcba5ef0ac89305435a1fcfa2b0b8166eb37b55e315e36e8448103",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/HintModel.olean",
+      "olean_sha256": "3ec8687bd6a72dd9ce60b965b1cbcc9c517e93c282dabc5c6d4ff8e45e7a7535"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/HintModelD.lean",
+      "sha256": "4b78d597680fd8520d0c36dc95c0411d434eed5a2b60ffd07d84479859083218",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/HintModelD.olean",
+      "olean_sha256": "e24fa1f12da433425ee91cc673588a6dc3c9bdf30a3e6e69fa27c147e04af44e"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/HintModelFlat.lean",
+      "sha256": "58c15d702ca5e3b64d4a6781aedc338a80eba9ab38e562cf8efbb059abb079f8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/HintModelFlat.olean",
+      "olean_sha256": "6786e36bed81dd92cccb67e1cce5e63e6cc79f393cbe8380ddc50242775f84f6"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/HintModelS.lean",
+      "sha256": "f3286214b791e26cc2d017b6349027450f74a12eff22030cfba3909d724160e7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/HintModelS.olean",
+      "olean_sha256": "7eaae19e3b1f9707c4a6beb7673447df832fcd4b6d116968e6c69b916f70b1bc"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/LazyCoreCheck.lean",
+      "sha256": "40202262ffa0a633e45d15577b450530820718e9a82679b851800194f309b835",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/LazyCoreCheck.olean",
+      "olean_sha256": "fae4861d6394ca4e220e0ef05c124e1c77b04430776f4683cf1ec1c90787d3d4"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/LazyCoreLoopFree.lean",
+      "sha256": "22a808f0850bdf53f635e287a5f5d22f7ee1328c167c3ca9caf3cfd9be1c42e8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/LazyCoreLoopFree.olean",
+      "olean_sha256": "5b8a87ae655596adae48ba8d738664733286d1435e5bd9bedff3f5ae0b65ff45"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedCompleteness.lean",
+      "sha256": "46ea648f979a8fbaf597aa99c97fab587e333dcc3416ca9b463c1d3278d7ec25",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedCompleteness.olean",
+      "olean_sha256": "25930026f562be90e5fc53b26a280676c102f832d05fddec3fb9c466919bd8c8"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedExtraction.lean",
+      "sha256": "4cbfb347210ebac571a61af3b80b7787605b4e93a4837309cabf0ab5438a487a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedExtraction.olean",
+      "olean_sha256": "6640ff101a24a0faf2b92865a34eeec69946b61657eefd520ce1dd1eaa110c37"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedFinite.lean",
+      "sha256": "ecf53a6ece73a221e9eee95c24b23620b53ffb4c77943b295cc1ee1e98844fd0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedFinite.olean",
+      "olean_sha256": "13c5d50864a8f166d6c75325217359063ecec1523f1aa97f16cd54c2336bed67"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedInvariant.lean",
+      "sha256": "48e1e2855d969200ad6e5d09550b094a5bdd9fbb5565e6733ebe8841aabd5794",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedInvariant.olean",
+      "olean_sha256": "d0d7132e2cbf2358b5b4fe75bcc6ec146b6d84f0e2cd543d8a22337133885a94"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedLoopFree.lean",
+      "sha256": "fa80e73aa37ca75baf9c03f94ccf96fb45b2cee6aa0224aea636757f247b80b1",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedLoopFree.olean",
+      "olean_sha256": "66fbe76b3c06fe9f817f18fd7336b71c079c53fe28aa5c94b51b49ce3046afe8"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedObstruction.lean",
+      "sha256": "8d94d18b8d744302de08891605bf6a7ac0c83ce5e0b5e31c8baebc07c8a1cf84",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedObstruction.olean",
+      "olean_sha256": "b48425c9384f0132dcd178526d0aefcc95ee13ae1d26b52f6a6fe95a093b9448"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedRecords.lean",
+      "sha256": "8dbfd05cb3cc5f271d5e3715f228f1bb13337a0634c8211d4fdb2276262fecdd",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedRecords.olean",
+      "olean_sha256": "c43f1b4b83af3a65e65f4fdc1fe5e8f1f0581e3b782201b4b3e28f2352f2f867"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedReindex.lean",
+      "sha256": "e1b65ee30296bf34ddfb72fd37578bf031bd436061e55c8024a7cda68699e743",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedReindex.olean",
+      "olean_sha256": "b8428db9c6cf65c199aa542e5d521978c22861e2b32b09488a87c1570ef0f745"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedRun.lean",
+      "sha256": "6a952358bae0bb7336de248c4c5124a7bea7e6f9d106d582ce2140c7b425c852",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedRun.olean",
+      "olean_sha256": "ab15407fdab07cd2c293ae43a02d9fab5b1cd4bba00d2b77289deda2b69ab0e6"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedSlots.lean",
+      "sha256": "301655fc9d0fa28a26945f722cdee40607f11a5c2e7b6997bb82db42ebc5e949",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedSlots.olean",
+      "olean_sha256": "a78f885d41cd1eec3dd7e983e196a5de32dfa2d13a762c2a847ca60eee40e50d"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedStars.lean",
+      "sha256": "7f46aee3d5e7714be885e79bc8cfa3ea7b1fda3013778211274105983184c2f3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedStars.olean",
+      "olean_sha256": "9b5048687ff350bb0614e5719cc79f3ed1c289ae1668d8975587e2ed5dcab64d"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ModelGuidedTermination.lean",
+      "sha256": "5374bd8609257b4b7c23ffe477f36316ffe62d046d890744988d1d86d8d067ec",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ModelGuidedTermination.olean",
+      "olean_sha256": "48e21855d0fd274354b307b7d0c46ad88e9bbb3d88e33947c9bd90a6f2f268aa"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalCoreTypes.lean",
+      "sha256": "febf8cbee19a36fbd95249c420c00d3b86ad88707b014c851601439da879a525",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalCoreTypes.olean",
+      "olean_sha256": "7e019166a84b49553c6213450c7855462d8ad683386dc89a478eeb805d8c46ae"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalFactAugment.lean",
+      "sha256": "868fcf3b60c9843d8d599b8f865645057006b94705f11e3aee04e3316a972bd7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalFactAugment.olean",
+      "olean_sha256": "80a60569b27d2151923a1ac5a7c1b39ec3f4ae789cb46fbb7d804fb29b4cb923"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalFactClosure.lean",
+      "sha256": "e889b2d920db5ba1463c6384debefac3d9591938be496a58810c2a68eb551f9e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalFactClosure.olean",
+      "olean_sha256": "adc462346226b3ae163a4b4b82c8cea20db0f1eb5e121b5e9afdd62e4c8cefab"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalFactPreprocess.lean",
+      "sha256": "14c78301c816c14c9211871aa3acf7b36a2eb848547d039d29962d344645148f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalFactPreprocess.olean",
+      "olean_sha256": "dee5b7f7527e30ebffe47a88b43f3404920ab12b48075e8bf133f26e8997a239"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalFactSemantics.lean",
+      "sha256": "c8fc941ece7d8ab714afc806d05cad2b4f81bf7bac8cd60b23ac71a1395e6e81",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalFactSemantics.olean",
+      "olean_sha256": "8565ca7a6a5727e930d6f7d32b8e5bd754f245ecedf9a9c0fd0efd6934800e4a"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalFamilySearch.lean",
+      "sha256": "bb61611e92117510901b8ff56d932ed886937ed1f3245b8f36853a665cfbf6d0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalFamilySearch.olean",
+      "olean_sha256": "0228735b41b1b6c48b2b9cc614e78dafb5a54883383080d0c8d5aff8278dce60"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalPartition.lean",
+      "sha256": "c05b4e5ccfa79feb84606c7ff8c210325c72dad34308c4c3877615b20fafe2c0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalPartition.olean",
+      "olean_sha256": "ce03c212383004408b0d2f9396a19115fb18c35d7f5ea1d46caf5b21cf70f5db"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NominalPromotionBound.lean",
+      "sha256": "35e6ceff5c16dd798ba993829f3d90e45522e37163e6933754d44b7d1e03e055",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NominalPromotionBound.olean",
+      "olean_sha256": "deda46833c3400ead21960d73c827ced8d406e9932f251cb62119e16abe28822"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/NormalForm.lean",
+      "sha256": "5d54bdda7c5e349b6432a8dc8d1f9dfa05503e19ef32e468bed00ba86d5859de",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/NormalForm.olean",
+      "olean_sha256": "b9022599924e8b07c4b2959dbd433b793a7e353b27f231c03fcc3fe7689d5709"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/Procedure.lean",
+      "sha256": "f6eddc3018bc8a0265aab565d8cdb5d99f69f134fd6a21b577b82e6a626b0c05",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/Procedure.olean",
+      "olean_sha256": "189b9441ae6f6f514c64f6e128fa0865b9cb2b072d3a0bfc4a480af3ea89c383"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/PromotionEnvelope.lean",
+      "sha256": "d3974273f8835e9f616ea2a929aede5da41f38abd6d813dbbf4a9b9b744b6f77",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/PromotionEnvelope.olean",
+      "olean_sha256": "8d877ad1dd150234058050d90c8603747854d5605aae3afb5e202f2d82134006"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/PromotionOperations.lean",
+      "sha256": "24299e7c09761161b5d0c51d044f6cea2fbd3e3841151d0a4bc8b0ad06a2a648",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/PromotionOperations.olean",
+      "olean_sha256": "2210fbacc77fdc98b28dfce28d35f77c0dd3847fef784006c1bb3e7fee757197"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/PromotionTrace.lean",
+      "sha256": "740ad34235b983faa4838e7e8d54a63432b2cc523edd47b5cf2a9a49d817a2b5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/PromotionTrace.olean",
+      "olean_sha256": "f19a6997f740616881bd26e3ac60c6c2dd84869b3f8a1657a332f78f32f3604e"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/PrunedTypes.lean",
+      "sha256": "a8c98bcda6891356fb269ca52c87220747152bd206add93299a45aa1008df619",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/PrunedTypes.olean",
+      "olean_sha256": "a827f727a85f275cb7933eec6f170789f1a821834b4eb733c68e7d4019f57949"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/Rows.lean",
+      "sha256": "686409ac328b0daadd522b82533215947a32ccec2074d7bf1cb24547903d89e0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/Rows.olean",
+      "olean_sha256": "2297ba02c28b988b31664560fabea3ab986ab0e68b0b52d30c9d244f1673c4ff"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/Self.lean",
+      "sha256": "715a5eadd2d8df3319c114528efc5a38b64389cf48375ec59f0573ce18338ab5",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/Self.olean",
+      "olean_sha256": "0df43bfaef2a54f07d0fa9a17df7ca95ae97a7a6097ffaeb6af026bc2d7b0e6b"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/SelfLoop.lean",
+      "sha256": "7f7a8353c412ea9d23b768c37b34ce33f435abbacf7298d97f1be270c3716bfc",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/SelfLoop.olean",
+      "olean_sha256": "25fe896702f3506b9e2cbaf2d08018f727d29e4e484f126ccf67f473738469df"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/SelfLoopFree.lean",
+      "sha256": "ee6dde733906404eb653ed885a528fa32b8305d1602adf588cedfe05a26f645f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/SelfLoopFree.olean",
+      "olean_sha256": "9a370a598b09b6d7a6f61de55f215ee9386dd6f6933251dcf23ca13846f732b4"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/SupportedConcepts.lean",
+      "sha256": "00f7f127d9e29ed7fb9ef0f702dd18dc72297bdbbff49498f301927ff25b8d34",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/SupportedConcepts.olean",
+      "olean_sha256": "9da37294e0218020de21413b8c2f6081141c8273256bcbf3cd6935f726dcb6b2"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/Transitivity.lean",
+      "sha256": "fba4b64cae71cc117ac30a9c7e4bf57d138c4f1bd4bb7d0c0e3ec66b2acc4a40",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/Transitivity.olean",
+      "olean_sha256": "b16914111435ba6c7455a5893ce7a59920f64f34bce69ddc3a5e1abbaa310d47"
+    },
+    {
+      "path": "lean/ContextCalculus/SRIQN/ZeroAtMost.lean",
+      "sha256": "5d379c9a703a1240b2d9d67417268de970ec8749cf39867fd6cbf28fb281ce2b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SRIQN/ZeroAtMost.olean",
+      "olean_sha256": "42c3ed1f25329fe5630e6a9c9f9b9f686517e14c48f622cc8dd14f564ce14b33"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/Automaton.lean",
+      "sha256": "ff6ff43f1f995bb8563d3184c93d60cf45e13bd31b633a88bff057ce58c792a8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/Automaton.olean",
+      "olean_sha256": "96b5333039134da99f4fe562a6cc29e8eccc2950cdcc75bbbcc8133d0b537f3e"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/AutomatonFin.lean",
+      "sha256": "df80a1caf5f525c7600ecaf1fa9ffc2042b7b7b42573fa97d884b624850f562c",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/AutomatonFin.olean",
+      "olean_sha256": "1d98fecc9e6922d5059f2b92a938ac9db971b2c6541383f441a689a1797bc53f"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/AutomatonRankCheck.lean",
+      "sha256": "bf033998b008ec0c20a5a5179ba67efb6fdd94f91eff285e497d1eae37ceebba",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/AutomatonRankCheck.olean",
+      "olean_sha256": "4e40d15c8e9d5060ea892d972f2f7a92b33c646632b717d48a3b10f20da35747"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/AutomatonRankSynthesis.lean",
+      "sha256": "0fea38baee363d7305692fd3ec7f4f94504dd5bfd7ba6fa8777921544a8a9e3a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/AutomatonRankSynthesis.olean",
+      "olean_sha256": "3eef056fc021bc60238652e5eccf771a0cfb4859805959c587491013eac08421"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/AutomatonRanked.lean",
+      "sha256": "e7fe891c992e6dc1c7c29878c2487edc4ceee89a152cf01316c8015a65227185",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/AutomatonRanked.olean",
+      "olean_sha256": "bf5ad24b0869d8b183e9286a17073163885f0f719e33284366b60f5739b7b5d6"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/C2aFast.lean",
+      "sha256": "bc7fe9a3018d079699e9f5c596b883ec2923ac992efd409baa744d13a7196427",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/C2aFast.olean",
+      "olean_sha256": "2461f0222fbc3ea384f3630d96af51031533125ffd3a3255764e3787d3053541"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainEnc.lean",
+      "sha256": "0caa4bfbc1b9d3910f70c8a67f09b122c207a06457804a25e59e07d8cfe8b6d0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainEnc.olean",
+      "olean_sha256": "ba30f1f7bfaa6950d3de7711fbc367b1bfdffa8a04ba11ce92778700f026fc0d"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainEncN.lean",
+      "sha256": "0ae0876e8a36457433b6caec9ba60fe35c054ddc95aea9539e5671a2d1b05291",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainEncN.olean",
+      "olean_sha256": "bcf5c8e80216af61adc5cfe427cad662b9a009e3e43337940e86b03a3d09e680"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainEncodingWithListing.lean",
+      "sha256": "f35ab1457ecdcc1dfe6c2633013a011a8186eceaf913dcace46ddcc4748f627d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainEncodingWithListing.olean",
+      "olean_sha256": "e383b46496d769acd13ca9382f142063c9867a71fd12f87592bedcc9fc6c66a9"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainFast.lean",
+      "sha256": "40ccaf300f8ce71a2a3bdcb1c8a7355cc216b70d140afeb086ff045f296aa54b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainFast.olean",
+      "olean_sha256": "3559f6d831f06cb2a09a6783798a862aad5aaa669c1f2bb53e1d511ed8f8be2b"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainNominalWithListing.lean",
+      "sha256": "af2d977f5667e9b168ea900a2d409134b7ce16cf8dc3c77eb011213c558c8c69",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainNominalWithListing.olean",
+      "olean_sha256": "0a59997131ea528eb3134dab0030472e5db6f67510b7b68e146f904cd201bab5"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainRanked.lean",
+      "sha256": "c4311a15cd2e32b9840e9a31fac112f97639b6804f207f11e0b1496f084b104e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainRanked.olean",
+      "olean_sha256": "3c2bc5df19c48c1b9f3403ade272267cc78824ed3feca6bcca228da7d92f2f78"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainSelf.lean",
+      "sha256": "a93fa4418c71f8f875a872cbe787f24b4a61f50efca7ca71b29c0c8194414cb7",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainSelf.olean",
+      "olean_sha256": "c3028388d41d713cc4a349630c41926201d31b2c72306ef098ce656a53e176ba"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ChainSelfWithListing.lean",
+      "sha256": "1855721450e8638d7059a67cca36da3a5bf8b705259c5285ddc18c61daebb8c8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ChainSelfWithListing.olean",
+      "olean_sha256": "5aec5e14d91b53325ee5cd366b149397dcd2c74432bb99b37e215d226c719b72"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/CoreReach.lean",
+      "sha256": "97bdc9ad193b4951c7ee2fd73edecd01e7703757549cb279b5839241a62d3aaa",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/CoreReach.olean",
+      "olean_sha256": "f3d8723a42aa259225d9e8396e8719210909920087c51ea0d147eab40530b01a"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/FiniteAutomatonEncoding.lean",
+      "sha256": "58f1832f5bb7dc772c21cdae79c81f21b2798a0348694ac47556663ec8cefec0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/FiniteAutomatonEncoding.olean",
+      "olean_sha256": "cc1f1bc4afcb2b3eb19c4e0f8e5d49be06f45f08d4a6e402fd1a62646e5f41f2"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/FiniteAutomatonNumeric.lean",
+      "sha256": "7ff447eaa3180a676f3b0fa89363859109f3b6671066ddfd5013382257aeb2ed",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/FiniteAutomatonNumeric.olean",
+      "olean_sha256": "8abb2f540e64c6cfa6e2edc88884a463ba6d4373361fc941903d87aa36502909"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/FiniteEpsilonCompiler.lean",
+      "sha256": "982cb0a7e6e184458310c58dd1d8e70e7e3ab5f8096f62586103802d006b834d",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/FiniteEpsilonCompiler.olean",
+      "olean_sha256": "f2490b07b01c0ec86810ecd2925b368735df772bed2f0e3527ef411715518e3a"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/ListedRoleAutomaton.lean",
+      "sha256": "9df88276fb63e07d42e6e05a13ab866b6939d22ea8ae9b01b024b9c4e19284de",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/ListedRoleAutomaton.olean",
+      "olean_sha256": "cafc52580c3665f1937d2cb7b4bc4579f617a71d2d4a3e9d56bac70ee0b9df14"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/RankedNominalChain.lean",
+      "sha256": "08ed0b46986836eb010c598269de8c8c8d6ebef6926619ac664c8d358b8fad8b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/RankedNominalChain.olean",
+      "olean_sha256": "ec28f62ba58f573c88073eb0a53729883d8ad2a837866bc71df9b27558ec2f88"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/Regular.lean",
+      "sha256": "90f61d50f73a792f4413277ed047120e4ee9e613ca5b772f7b4cae1dac3e5e0f",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/Regular.olean",
+      "olean_sha256": "da4bc966b757affe9aef0b38ba64fc6a188a05b55b52b8b1ebd94156def8f5c8"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/RegularCheck.lean",
+      "sha256": "d9e5468aadf4f743e66c3077f28340d45e27158ddf5dc60da22dabc2367b981b",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/RegularCheck.olean",
+      "olean_sha256": "6d49a0821112d809883d063c0fd506591d9838ddba13a2a88dadbd57460f50b6"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/RegularLanguageObstacle.lean",
+      "sha256": "a2ab6d3930150f62a05fd8947f545a67764802882acb35ab0a0f614ff8eaae54",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/RegularLanguageObstacle.olean",
+      "olean_sha256": "1c7765b70190d1b0cb37cfe227431ed8ac191d7d6e222b84cf140baaa661e6a9"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/RegularLanguageObstacleDFA.lean",
+      "sha256": "ceffdaa8bd95099624ac52c31adb8aa7981020b8dc01e7c445fe5a7ee40d5b38",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/RegularLanguageObstacleDFA.olean",
+      "olean_sha256": "ae0b7a4cbe6c5c35d7b4f76209fa8897a4f22bbf522944585f4bde2c28a8ed87"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/RoleEquivalenceLanguage.lean",
+      "sha256": "eaf3721843aeb36a41c9c301db92cf04172b0e29506c10c83c4e49973b275edd",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/RoleEquivalenceLanguage.olean",
+      "olean_sha256": "4592db0dd1887278b3d4cab844c86487ce958617e068ac5a0dd58c7c31105b0d"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/RoleEquivalenceNormalize.lean",
+      "sha256": "4065a6771b5ba774e576cd202abcaea496dec1ca0d0d548bd96ab492b453a339",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/RoleEquivalenceNormalize.olean",
+      "olean_sha256": "bbd214bdaa947517a5427ef1a2569a4320a8388fe3ae1a5f6459b34ce2d9273d"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/RoleGrammarSubstitution.lean",
+      "sha256": "2487414cd97b9ef8e84a8a709711ef771b8a8ca983c4aa97206d43b18e8f483a",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/RoleGrammarSubstitution.olean",
+      "olean_sha256": "d5c541c41da7e04a836ea45a2f64be9459c81dafafcd1b811afb117c50f2f8a0"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/StrongRoleCompiler.lean",
+      "sha256": "86e52dc7c69e406dfe9af1c26efad09fdd6b1255ad99b17abaf361932ad87dc8",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/StrongRoleCompiler.olean",
+      "olean_sha256": "78030a3872522452e2588d555da1af11fc6b576e2df06f08b59eb6cb5a2e8fab"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/StrongRoleNominal.lean",
+      "sha256": "8c9c49da4730361a9b88bb14feeda415bc3e511bd4a91e4087847f2f9f64c5b6",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/StrongRoleNominal.olean",
+      "olean_sha256": "30320ac87fa34e9e8953008050b8da5bbec4abbee98003fdfd2e22bb21429478"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/StrongRoleNumeric.lean",
+      "sha256": "b1c4a47ce2bd42efdf0818d659053e6812b8fd824f3078b28cdd0012685ca035",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/StrongRoleNumeric.olean",
+      "olean_sha256": "2a32a278d92569e8edfb5ef048589823ef22cb4e00168fb8569548c4ad1daa91"
+    },
+    {
+      "path": "lean/ContextCalculus/SROIQ/StrongRoleSelf.lean",
+      "sha256": "56100b7cb7d695264948d727fa2001bebb2ddf0113abb4a1476bb3f7a47eb0e0",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SROIQ/StrongRoleSelf.olean",
+      "olean_sha256": "deecf81d27fd82d9f9d49a31ac0c6fd45158bdeb50e969d30643df678ddb1734"
+    },
+    {
+      "path": "lean/ContextCalculus/SparseTaxonomy.lean",
+      "sha256": "bf2eebf4f07e7269efbbbfdfc18bbef0888961bfe5599fdda702ed4a72ed9414",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/SparseTaxonomy.olean",
+      "olean_sha256": "908670bf46050cc658d1e6a1d3cf8e72927436609c461236ed79b8a6e9f667e9"
+    },
+    {
+      "path": "lean/ContextCalculus/Termination.lean",
+      "sha256": "c157613f968e4ce6090ae7d6bb1b076bc08605d90cef654d3dc77a02eb0d784e",
+      "olean": "/mnt/data2/leechuck/km-work/goal-fresh-top-build/lib/lean/ContextCalculus/Termination.olean",
+      "olean_sha256": "3f71350a89c7a8fdf807c46c0177067ef17ef733d91212a2e1ceee582b8a22bd"
+    }
+  ],
+  "guards": 8,
+  "audit_count": 17,
+  "report": {
+    "path": "docs/FRESH-INDIVIDUAL-TOP.md",
+    "sha256": "f08d612c801270b549a03266285c5dfd654557be1258b869910321fe8524fa72"
+  }
+}

@@ -1,0 +1,19 @@
+'ContextCalculus.OWLFrontend.FreshIndividualTop.entails_type_iff_top' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.entails_named_type_iff_top' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.ordinary_entails_type_iff_top' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.typedQuery_top_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.typedQuery_top_false_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.complete_top_bits' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.checked_classification_top_bits' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.checked_top_claim' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.entails_top_iff_equivalent' depends on axioms: [propext, Quot.sound]

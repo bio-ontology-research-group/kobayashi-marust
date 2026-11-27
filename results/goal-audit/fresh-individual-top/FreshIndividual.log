@@ -1,0 +1,4 @@
+'ContextCalculus.OWL.FreshIndividual.ext_reassign' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.FreshIndividual.sat_reassign' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.FreshIndividual.rule_reassign' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.FreshIndividual.modelR_reassign' depends on axioms: [propext, Quot.sound]

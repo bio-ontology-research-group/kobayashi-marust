@@ -1,0 +1,9 @@
+'ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.source_freshness_is_necessary' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.expression_freshness_is_necessary' depends on axioms: [propext,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.empty_named_rule_does_not_entail_top' depends on axioms: [propext,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshIndividualTop.Tests.declaring_probe_changes_rule_scope' depends on axioms: [propext,
+ Quot.sound]
