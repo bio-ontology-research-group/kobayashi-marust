@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/run-hierarchy-maven.py", line 22, in <module>
+    p=subprocess.run(cmd,cwd=dest,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=2400)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/leechuck/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/leechuck/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/leechuck/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 2141, in _communicate
+    self.wait(timeout=self._remaining_time(endtime))
+  File "/home/leechuck/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 1264, in wait
+    return self._wait(timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/leechuck/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/subprocess.py", line 2045, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['/mnt/data2/leechuck/km-work/tools/apache-maven-3.10.2/bin/mvn', '-B', '-o', '-Dkm.bin=/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km-bounded', '-Djava.io.tmpdir=/mnt/data2/leechuck/km-work/java-hierarchy-maven', '-DargLine=-Xmx1g -Djava.io.tmpdir=/mnt/data2/leechuck/km-work/java-hierarchy-maven', 'verify']' timed out after 2399.99998473702 seconds

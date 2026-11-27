@@ -1,0 +1,21 @@
+'ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_eq_ok_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_accepts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_exists_iff_admitted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_result_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_parse_refusal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_admission_refusal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

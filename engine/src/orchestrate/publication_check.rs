@@ -45,6 +45,49 @@ impl Policy {
         Duration::try_from_secs_f64(seconds).map_err(|_| self.decline("invalid checker time budget"))
     }
 
+    /// Run an explicit decision request with no supplied Boolean candidate.
+    /// The decoder must bind the exact source/query and validate the whole wire
+    /// object before any computed result can escape this supervised process.
+    pub(super) fn decide_bound<T>(
+        &self,
+        source: &str,
+        query: &str,
+        decoded: impl FnOnce(&[u8]) -> Option<T>,
+    ) -> Result<T, OrchestrateError> {
+        let checker = self.checker_path()?;
+        let limit = self.budget()?;
+        let source_file = tmpfile::TempPath::new("-decision-source.ofn");
+        let query_file = tmpfile::TempPath::new("-decision-query.ofn");
+        std::fs::write(source_file.path(), source)?;
+        std::fs::write(query_file.path(), query)?;
+        let mut command = crate::lean_checkers::CheckerCommand::new(&checker);
+        let (output, timed_out) = command.arg("--decide")
+            .arg(source_file.path()).arg(query_file.path())
+            .env("LEAN_NUM_THREADS", "1").env("LEAN_STACK_SIZE_KB", "65536")
+            .env("MALLOC_ARENA_MAX", "2").time_limit(Some(limit)).output_timed()
+            .map_err(|source| OrchestrateError::Spawn { bin: checker.display().to_string(), source })?;
+        if timed_out {
+            return Err(OrchestrateError::WorkerTimeout { bin: checker.display().to_string(),
+                stderr: "source query decision interrupted; no answer published".into() });
+        }
+        let value = if output.status.success() { decoded(&output.stdout) } else { None };
+        let size = (source.len() as u64).saturating_add(query.len() as u64);
+        match value {
+            Some(value) => {
+                crate::lean_checkers::record(self.record, &checker,
+                    &query_file.path().display().to_string(), &crate::lean_checkers::Outcome::Accepted, size);
+                Ok(value)
+            }
+            None => {
+                let reason = super::reference_checker_failure_reason(&output.stdout, &output.stderr, &output.status);
+                crate::lean_checkers::record(self.record, &checker,
+                    &query_file.path().display().to_string(),
+                    &crate::lean_checkers::Outcome::Rejected(reason.clone()), size);
+                Err(self.decline(format!("independent decision checker refused: {reason}")))
+            }
+        }
+    }
+
     pub fn accepted_output(&self, bytes: &[u8]) -> bool {
         serde_json::from_slice::<Acceptance>(bytes).is_ok_and(|a|
             a.format == self.acceptance_format && a.accepted)

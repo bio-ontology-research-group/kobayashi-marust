@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-/** Final original-source check of one candidate Boolean entailment answer.
+/** Original-source candidate checking and explicit independent query decisions.
  * Both inputs are complete Functional Syntax documents, not rewritten ontology
  * fragments. This primitive does not certify the wider OWLReasoner interface.
  */
@@ -31,6 +31,24 @@ public final class CheckedQuery {
      * and timeout controls. Its end callback runs before any answer can return.
      */
     public static boolean verify(String source, String query, boolean answer,
+            java.util.function.Consumer<Process> onStart) throws Exception {
+        return request(source, query, answer, onStart);
+    }
+
+    /** Compute the actual Boolean through the independent decision procedure.
+     * No candidate is guessed; refusal or an operational error produces no answer.
+     * This standalone primitive does not enable any broader reasoner API.
+     */
+    public static boolean decide(String source, String query) throws Exception {
+        return decide(source, query, null);
+    }
+
+    public static boolean decide(String source, String query,
+            java.util.function.Consumer<Process> onStart) throws Exception {
+        return request(source, query, null, onStart);
+    }
+
+    private static boolean request(String source, String query, Boolean expectedAnswer,
             java.util.function.Consumer<Process> onStart) throws Exception {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(query, "query");
@@ -52,8 +70,10 @@ public final class CheckedQuery {
             errors = TempFiles.create("checked-query-errors", ".log");
             Files.write(original, source.getBytes(StandardCharsets.UTF_8));
             Files.write(request, query.getBytes(StandardCharsets.UTF_8));
-            ProcessBuilder builder = new ProcessBuilder(KMExecutable.resolve(), "check-query",
-                    original.toString(), request.toString(), "--answer", Boolean.toString(answer));
+            ProcessBuilder builder = expectedAnswer == null
+                    ? new ProcessBuilder(KMExecutable.resolve(), "decide-query", original.toString(), request.toString())
+                    : new ProcessBuilder(KMExecutable.resolve(), "check-query", original.toString(), request.toString(),
+                            "--answer", expectedAnswer.toString());
             builder.environment().put("KM_QUERY_CHECK_BUDGET_S", Double.toString(seconds));
             builder.redirectOutput(output.toFile());
             builder.redirectError(errors.toFile());
@@ -65,7 +85,10 @@ public final class CheckedQuery {
             if (process.exitValue() != 0) {
                 throw new IOException("Original-source query check refused (exit " + process.exitValue() + ")");
             }
-            validate(Files.readString(output, StandardCharsets.UTF_8), source, query, answer);
+            boolean answer = decisionAnswer(Files.readString(output, StandardCharsets.UTF_8), source, query);
+            if (expectedAnswer != null && answer != expectedAnswer) {
+                throw new IOException("Query acceptance Boolean does not match the request");
+            }
             return answer;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -81,7 +104,14 @@ public final class CheckedQuery {
     }
 
     static void validate(String response, String source, String query, boolean answer) throws IOException {
+        if (decisionAnswer(response, source, query) != answer) {
+            throw new IOException("Query acceptance Boolean does not match the request");
+        }
+    }
+
+    static boolean decisionAnswer(String response, String source, String query) throws IOException {
         Set<String> seen = new HashSet<>();
+        Boolean answer = null;
         try (JsonReader reader = new JsonReader(new StringReader(response))) {
             reader.setLenient(false);
             reader.beginObject();
@@ -93,14 +123,17 @@ public final class CheckedQuery {
                     case "source": string(reader, source); break;
                     case "query": string(reader, query); break;
                     case "accepted": bool(reader, true); break;
-                    case "answer": bool(reader, answer); break;
+                    case "answer":
+                        if (reader.peek() != JsonToken.BOOLEAN) throw new IOException("Query answer is not Boolean");
+                        answer = reader.nextBoolean(); break;
                     default: throw new IOException("Unknown query acceptance field");
                 }
             }
             reader.endObject();
-            if (seen.size() != 5 || reader.peek() != JsonToken.END_DOCUMENT) {
+            if (seen.size() != 5 || answer == null || reader.peek() != JsonToken.END_DOCUMENT) {
                 throw new IOException("Incomplete or trailing query acceptance");
             }
+            return answer;
         } catch (IllegalStateException error) {
             throw new IOException("Malformed query acceptance", error);
         }

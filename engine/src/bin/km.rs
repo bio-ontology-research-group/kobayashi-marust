@@ -39,6 +39,7 @@ fn main() {
         Some("classify") => classify_cmd(&args[2..]),
         Some("explain") => explain_cmd(&args[2..]),
         Some("check-query") => check_query_cmd(&args[2..]),
+        Some("decide-query") => decide_query_cmd(&args[2..]),
         Some("finite-cover-model") => finite_cover_model_cmd(&args[2..]),
         // worker subcommands: the orchestrator re-invokes `km <sub>` for these.
         Some("ofn") => cli::run_ofn(&args[2..]),
@@ -72,6 +73,7 @@ fn main() {
             eprintln!("       km explain [OPTIONS] <ontology.ofn> unsatisfiable <CLASS>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> inconsistent");
             eprintln!("       km check-query SOURCE.ofn QUERY.ofn --answer true|false");
+            eprintln!("       km decide-query SOURCE.ofn QUERY.ofn");
             eprintln!("       km features [--format FORMAT] <ontology> ...");
             eprintln!("       km finite-cover-model <ontology.ofn> [nonsub <A> <B> | nontype <C> <a>]");
             eprintln!("       km profile [--format FORMAT] <ontology> ...");
@@ -103,6 +105,28 @@ fn check_query_cmd(rest: &[String]) {
     let query = read(query_path);
     match orchestrate::query_check::verify(&source, &query, answer) {
         Ok(checked) => println!("{}", serde_json::to_string(&checked).expect("checked query serializes")),
+        Err(error) => {
+            eprintln!("{error}");
+            exit(error.exit_code());
+        }
+    }
+}
+
+/// Compute one typed answer through the independent original-source decision
+/// procedure. No caller-supplied Boolean or private candidate producer is used.
+fn decide_query_cmd(rest: &[String]) {
+    let [source_path, query_path] = rest else {
+        eprintln!("usage: km decide-query SOURCE.ofn QUERY.ofn");
+        exit(2);
+    };
+    let read = |path: &str| std::fs::read_to_string(path).unwrap_or_else(|error| {
+        eprintln!("decide-query: {path}: {error}; no answer published");
+        exit(2)
+    });
+    let source = read(source_path);
+    let query = read(query_path);
+    match orchestrate::query_check::decide(&source, &query) {
+        Ok(checked) => println!("{}", serde_json::to_string(&checked).expect("checked decision serializes")),
         Err(error) => {
             eprintln!("{error}");
             exit(error.exit_code());
