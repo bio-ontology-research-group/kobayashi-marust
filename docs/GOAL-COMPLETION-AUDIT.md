@@ -20,13 +20,13 @@ OWL 2 DL/SROIQ(D) surface.
 | Requirement | Evidence | Status | Next work |
 |---|---|---|---|
 | Incremental release | v1.5.2 audited timings | Delivered | Preserve evidence |
-| Publication certification | Optional Rust checks | Incomplete | Prove or enforce bindings |
+| Publication certification | Strict finite-cover mode | Partial | Cover other publications |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
-| Full nominal completeness | C2a restriction | Incomplete | General nominal construction |
+| Full nominal completeness | C2a; general promotion bounds | Incomplete | Finish general construction |
 | Regular role completeness | Total ranked construction; nonregular counterexample | Partial | Resolve admitted role scope |
 | Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
 | Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
-| Finite object-model decisions | Complete exhaustive reference | Verified milestone | Bind production publications |
+| Finite object-model decisions | Reference and checked publication | Verified milestone | Complete wider source scope |
 | Final releases | Earlier tags exist | Unproven for full goal | Exact-source release gates |
 
 ## Incremental milestone: verified existing delivery
@@ -257,3 +257,36 @@ restrictions. The theorem requires neither C2a nor a finite model domain.
 This bounds the number of immediate nominal-introduction promotions, not
 their recursive depth. A full general nominal model-to-certificate
 construction remains necessary.
+
+## 9. Strict finite-cover publication and general promotion bounds
+
+The opt-in `KM_FINITE_COVER_CHECK=1` mode now checks an entire production
+classification against its original plain OFN snapshot before publishing.
+The independent Lean checker validates the complete class signature,
+consistency, every class satisfiability bit, and both present and absent
+inclusion pairs. Missing or failed checkers, source conversion, unsupported
+inputs and additional result families refuse publication without fallback.
+All 78 new integration checks and 72 prior model-export checks pass. Tests
+found and fixed two post-check name substitutions; checked names now survive
+the inconsistent-output and full-IRI rendering paths unchanged. See
+`FINITE-COVER-PUBLICATION.md` and
+`results/goal-audit/finite-cover-publication/`.
+
+This closes production publication binding for the accepted finite-cover
+classification fragment. It does not change the default diagnostic checker
+policy or prove every other production route certified. The source parser
+and native compiler remain trusted.
+
+The general nominal proof now derives a promotion-depth invariant from
+blocking and inherited parent returns, and hence a total core bound for the
+modeled introduction operations. It assumes neither C2a nor a finite model
+domain. The actual forest's reachable quiescent state and extraction remain
+separate obligations; bounded fanout or a finite state space alone does not
+prove them. See `GENERAL-NOMINAL-PROMOTION-PROOF.md` and
+`results/goal-audit/nominal-promotion/`.
+
+The broader axiom audit checks all 67,950 declarations owned by the loaded
+project modules at commit `4b8fc17c`, including private declarations, and
+finds only the three permitted foundational axioms. The retained report is
+`results/goal-audit/project-axioms/`. Later source changes need a fresh audit;
+this count does not cover them or replace the production gates.
