@@ -1,0 +1,35 @@
+{
+  "source_commit": null,
+  "modules": [
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternAutomaton.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternCardinality.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternTests.lean"
+  ],
+  "sources": {
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACardinality.lean": "1922edf6b8d61d46e44d6f9db6e4fcda8af1e9bfb138737ec04a352521310348",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACount.lean": "a5e6d4283f86804a16f1a8e2ce357fdf9ca7307947a6ff80d3111aec3a6dac8d",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternAutomaton.lean": "75db68fe75ba67187dbd9a8afa5f8eaf162fbd00c2d1dff3b5ddaab11496d5ce",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternCardinality.lean": "12e41dd58c880f3f1b93219641141f612ccdff74b9d3f0c2869d8279318e402b",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean": "1c341ff8f19b96260cb81847f95be1d84ee59f677bd3360b9639cbbb5542e821",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternTests.lean": "6a1c4fe0186f5811e11a93114fe5c15bf52d1e971b142718245d3f1c8fd61af6",
+    "lean/ContextCalculus/OWL/Datatypes/Lexical.lean": "ed101e796d729a7c35427767ca42f7212786c8232dc5e8fd3d48f183c8925d6a",
+    "lean/ContextCalculus/OWL/Datatypes/Map.lean": "e830e16ed437dc718308b4c086c72d9959576d784db2002a2b49ab1fda76d870",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinement.lean": "f404f3529c27f522945ff1f85bab8cd23a4b7221699218b5efca70848938ce64",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementCells.lean": "e7930d2ad67d18a810083d8b389f30002ef300b2a03e99b1644ed4b78e8527e7",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementLength.lean": "5c98d374688628ca0735ed9da381dec1a4046fabcff373bc623a643f8a464785",
+    "lean/ContextCalculus/OWL/Parse.lean": "cccd876970a82f7ffe0283256086fe69aa314a892b613379f4dacd0e674f5518",
+    "lean/ContextCalculus/OWL/Semantics.lean": "07ddcf1a9376bb65458149f6fae271c182e45e0154a8b203b6a6dd2b8c429f43",
+    "lean/lake-manifest.json": "fae47a5aaf1cec7e737d190c91f4292fcddc2da57a34ccba1d7c9cd79954f786",
+    "lean/lean-toolchain": "ce4c4e3d87434b9663f46de25ce34b48a0cf0d392e0a320a0787b4674a2d7b61"
+  },
+  "native_cache_inputs": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-reference.rsp": "927b777a02eea63bd282ecb24b8acae8a0d6df8cdff05034c3336fdb757dfe13",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/ir/KMSRIQDProbe.c.o.export.trace": "6be92ff1812200db66da85934e3482dd6406e59f2efc011d467237b9dc09b9cb",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/ir/ContextCalculus/OWL/Datatypes/FiniteDFACardinality.c": "29727825a882bf9b74e1a9e8d6c89db6937166a2a99e8c828e1efcaf7f443a67",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/ir/ContextCalculus/OWL/Datatypes/FiniteDFACount.c": "2ac739b0bd7099d325aade1e4867da78e7611510f54145ce1c8f1d34e68f189e",
+    "/mnt/data2/leechuck/km-work/goal-lean-completeness-cache/packages/mathlib/.lake/build/ir/Mathlib/Computability/DFA.c": "21090e0e1e39a1a738ef1483a61181fe253f55a9dcd56efc8725266823fbc3a8",
+    "/mnt/data2/leechuck/km-work/goal-lean-completeness-cache/packages/mathlib/.lake/build/ir/Mathlib/Computability/Language.c": "9b80d429bca9283efa28b03a18f5bd1179d9d1e5331ad25cb5b3bf836086667c"
+  },
+  "scope": "New parser/matcher and reference cardinality only; no production pattern facets."
+}

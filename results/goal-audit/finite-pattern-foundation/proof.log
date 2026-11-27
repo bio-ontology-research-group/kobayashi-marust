@@ -1,0 +1,79 @@
+'ContextCalculus.OWL.Datatypes.XSDPattern.compile_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.compile_length_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:140:35: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:140:41: warning: This simp argument is unused:
+  hslash
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hbar, h̵s̵l̵a̵s̵h̵,̵ ̵ha] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:143:37: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:143:43: warning: This simp argument is unused:
+  hslash
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hbar, h̵s̵l̵a̵s̵h̵,̵ ̵ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:145:29: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:145:35: warning: This simp argument is unused:
+  hslash
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hbar, h̵s̵l̵a̵s̵h̵,̵ ̵ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:155:53: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha, ih]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.XSDPattern.Expr.compile_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseBranches_sound' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseBranches_complete' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parse_compile_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseMatch_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.referenceSizeWithout_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.compile_no_productive_cycle' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.referenceSizeWithout_isSome' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+finite pattern runtime: unsupported syntax rejected; 64-character Unicode literal and whole-string controls passed
+'ContextCalculus.OWL.Datatypes.XSDPattern.matchB_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+{
+  "exit_code": 0,
+  "stdout": "13 finite-pattern controls passed in 0 ms\n",
+  "stderr": "",
+  "seconds": 0.05867070518434048,
+  "address_limit_bytes": 3221225472,
+  "binary_sha256": "08abd3bfa09262c572e24bab166c4eafb98348e19c446ed442f1228f2c52a3db"
+}

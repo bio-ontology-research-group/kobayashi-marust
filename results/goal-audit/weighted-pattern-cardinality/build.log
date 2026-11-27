@@ -1,0 +1,190 @@
+'ContextCalculus.OWL.Datatypes.XSDPattern.compile_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.compile_length_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:140:35: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:140:41: warning: This simp argument is unused:
+  hslash
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hbar, h̵s̵l̵a̵s̵h̵,̵ ̵ha] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:143:37: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:143:43: warning: This simp argument is unused:
+  hslash
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hbar, h̵s̵l̵a̵s̵h̵,̵ ̵ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:145:29: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:145:35: warning: This simp argument is unused:
+  hslash
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hbar, h̵s̵l̵a̵s̵h̵,̵ ̵ha, hq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean:155:53: warning: This simp argument is unused:
+  hbar
+
+Hint: Omit it from the simp argument list.
+  simp [parseBranches, hb̵a̵r̵,̵ ̵h̵slash, ha, ih]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.XSDPattern.Expr.compile_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseBranches_sound' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseBranches_complete' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parse_compile_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseMatch_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.referenceSizeWithout_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.compile_no_productive_cycle' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.referenceSizeWithout_isSome' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/PatternCharacterPartition.lean:38:15: warning: This simp argument is unused:
+  reduceCtorEq
+
+Hint: Omit it from the simp argument list.
+  simp only [r̵e̵d̵u̵c̵e̵C̵t̵o̵r̵E̵q̵,̵ ̵false_iff]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/PatternCharacterPartition.lean:138:47: warning: This simp argument is unused:
+  Bool.true_eq
+
+Hint: Omit it from the simp argument list.
+  simp only [classify, hm, dite_false, hx, B̵o̵o̵l̵.̵t̵r̵u̵e̵_̵e̵q̵,̵ ̵if_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.XSDPattern.weights_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CharClass.bucketTest_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/DescendingDFA.lean:27:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.frontier_rank`:
+  [Fintype C]
+  [DecidableEq C]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [Fintype C] [DecidableEq C] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/DescendingDFA.lean:43:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.mem_states`:
+  [Fintype C]
+  [DecidableEq C]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [Fintype C] [DecidableEq C] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/DescendingDFA.lean:44:34: warning: This simp argument is unused:
+  Nat.lt_succ_iff
+
+Hint: Omit it from the simp argument list.
+  simp [states, List.mem_flatMap,̵ ̵N̵a̵t̵.̵l̵t̵_̵s̵u̵c̵c̵_̵i̵f̵f̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/DescendingDFA.lean:67:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.decode_encode`:
+  [Fintype C]
+  [DecidableEq C]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [Fintype C] [DecidableEq C] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.step_mem' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.accepts_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FiniteTransitionTable.lean:18:24: warning: This simp argument is unused:
+  Array.getElem?_ofFn
+
+Hint: Omit it from the simp argument list.
+  simp [̵l̵o̵o̵k̵u̵p̵,̵t̵a̵b̵u̵l̵a̵t̵e̵,̵A̵r̵r̵a̵y̵.̵g̵e̵t̵E̵l̵e̵m̵?̵_̵o̵f̵F̵n̵,̵L̵i̵s̵t̵.̵g̵e̵t̵E̵l̵e̵m̵?̵_̵m̵a̵p̵,̵L̵i̵s̵t̵.̵g̵e̵t̵E̵l̵e̵m̵?̵_̵i̵d̵x̵O̵f̵[̲l̲o̲o̲k̲u̲p̲,̲ ̲t̲a̲b̲u̲l̲a̲t̲e̲,̲ ̲L̲i̲s̲t̲.̲g̲e̲t̲E̲l̲e̲m̲?̲_̲m̲a̲p̲,̲ ̲L̲i̲s̲t̲.̲g̲e̲t̲E̲l̲e̲m̲?̲_̲i̲d̲x̲O̲f̲ (complete c)]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FiniteTransitionTable.lean:23:15: warning: This simp argument is unused:
+  Array.getElem?_ofFn
+
+Hint: Omit it from the simp argument list.
+  simp [accept,̵A̵r̵r̵a̵y̵.̵g̵e̵t̵E̵l̵e̵m̵?̵_̵o̵f̵F̵n̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.FiniteTransitionTable.lookup_tabulate' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteTransitionTable.accept_tabulate' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/WeightedCountWindow.lean:35:4: warning: try 'simp' instead of 'simpa'
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/WeightedCountWindow.lean:42:36: warning: This simp argument is unused:
+  List.getElem?_map
+
+Hint: Omit it from the simp argument list.
+  simp [Array.getD_eq_getD_getElem?,L̵i̵s̵t̵.̵g̵e̵t̵E̵l̵e̵m̵?̵_̵m̵a̵p̵,̵ List.getElem?_range, Nat.lt_succ_of_le hi]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/WeightedCountWindow.lean:42:55: warning: This simp argument is unused:
+  List.getElem?_range
+
+Hint: Omit it from the simp argument list.
+  simp [̵A̵r̵r̵a̵y̵.̵g̵e̵t̵D̵_̵e̵q̵_̵g̵e̵t̵D̵_̵g̵e̵t̵E̵l̵e̵m̵?̵,̵L̵i̵s̵t̵.̵g̵e̵t̵E̵l̵e̵m̵?̵_̵m̵a̵p̵,̵ ̵L̵i̵s̵t̵.̵g̵e̵t̵E̵l̵e̵m̵?̵_̵r̵a̵n̵g̵e̵,̵[̲A̲r̲r̲a̲y̲.̲g̲e̲t̲D̲_̲e̲q̲_̲g̲e̲t̲D̲_̲g̲e̲t̲E̲l̲e̲m̲?̲,̲ ̲L̲i̲s̲t̲.̲g̲e̲t̲E̲l̲e̲m̲?̲_̲m̲a̲p̲,̲ Nat.lt_succ_of_le hi]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/WeightedCountWindow.lean:79:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.FiniteDFA.weightedSizeWithoutWindow_eq`:
+  [Fintype A]
+  [DecidableEq C]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [Fintype A] [DecidableEq C] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.OWL.Datatypes.FiniteDFA.countWindow_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.weightedSizeWithoutWindow_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.unicode_accepts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.sizeWithout_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.sizeWithout_eq_reference' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/OWL/Datatypes/FinitePatternCountAPI.lean:25:50: warning: This simp argument is unused:
+  reduceCtorEq
+
+Hint: Omit it from the simp argument list.
+  simp only [Option.some.injEq,̵r̵e̵d̵u̵c̵e̵C̵t̵o̵r̵E̵q̵] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.XSDPattern.parse_supported' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseSizeWithout_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.parseSizeWithout_finite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

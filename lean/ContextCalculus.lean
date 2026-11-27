@@ -481,3 +481,5 @@ import ContextCalculus.SRIQN.BidirectionalTypesTests
 import ContextCalculus.SRIQN.NominalFactClosureTests
 import ContextCalculus.SRIQN.NominalFactAugmentTests
 import ContextCalculus.SRIQN.NominalFactPreprocessTests
+import ContextCalculus.OWL.Datatypes.FinitePatternTests
+import ContextCalculus.OWL.Datatypes.FinitePatternWeightedTests

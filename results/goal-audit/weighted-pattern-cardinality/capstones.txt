@@ -1,0 +1,14 @@
+ContextCalculus.OWL.Datatypes.XSDPattern.weights_correct
+ContextCalculus.OWL.Datatypes.XSDPattern.CharClass.bucketTest_correct
+ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.step_mem
+ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.accepts_correct
+ContextCalculus.OWL.Datatypes.FiniteTransitionTable.lookup_tabulate
+ContextCalculus.OWL.Datatypes.FiniteTransitionTable.accept_tabulate
+ContextCalculus.OWL.Datatypes.FiniteDFA.countWindow_correct
+ContextCalculus.OWL.Datatypes.FiniteDFA.weightedSizeWithoutWindow_eq
+ContextCalculus.OWL.Datatypes.XSDPattern.unicode_accepts
+ContextCalculus.OWL.Datatypes.XSDPattern.sizeWithout_correct
+ContextCalculus.OWL.Datatypes.XSDPattern.sizeWithout_eq_reference
+ContextCalculus.OWL.Datatypes.XSDPattern.parse_supported
+ContextCalculus.OWL.Datatypes.XSDPattern.parseSizeWithout_correct
+ContextCalculus.OWL.Datatypes.XSDPattern.parseSizeWithout_finite

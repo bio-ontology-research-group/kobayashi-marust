@@ -1,0 +1,29 @@
+# Finite Unicode pattern foundation
+
+The new pattern modules provide an executable parser and a proved finite automaton for a deliberately limited XSD regular-expression fragment. They also connect the accepted **actual Unicode strings**, after finite excluded strings, to the existing exact DFA cardinality specification. These modules do not enable production pattern facets or replace the existing arbitrary `pat : … → Prop` parameter.
+
+## Supported syntax and meaning
+
+`XSDPattern.parseMatch source value : Option Bool` returns `none` for unsupported or malformed syntax, and a whole-string matching result for successfully parsed syntax. Supported syntax is concatenation of ordinary XML characters, `|` alternatives (including empty alternatives), `.`, and the XSD single-character escapes. Greek and supplementary Unicode characters are ordinary characters, with no ASCII restriction. `^` and `$` are literals. Dot excludes carriage return and line feed but includes tab. Character classes use the existing XML-character predicate over Lean's Unicode scalar `Char` values; NUL and surrogate code points are not admitted as XML characters.
+
+The parser rejects quantifiers, grouping, bracket classes, category escapes and other syntax outside this fragment. The compositional AST already supports empty language, epsilon, character class, union and concatenation. The character-class AST supports literal, Unicode scalar range, union and subtraction; bracket syntax is not yet parsed. No rejected expression silently becomes a literal or a narrower language.
+
+These choices follow [XSD 1.1 Appendix G](https://www.w3.org/TR/xmlschema11-2/#regexs): whole-string languages, alternative and concatenation grammar, the listed metacharacters, single-character escapes, and dot's exclusion of CR/LF. The [pattern facet definition](https://www.w3.org/TR/xmlschema11-2/#rf-pattern) tests membership in the denoted language. This is a checked implementation of the documented fragment, not a formalization of the entire prose specification or Unicode category database.
+
+## Construction and exact proofs
+
+`FinitePatternAutomaton` lists the suffixes of every fixed-width branch. Its state type is the powerset of that finite suffix set. A transition takes derivatives by dropping a matching first character class, and accepting states contain the empty branch. `initial_subset` and `residual_subset` prove initialization and closure. There is no fixed exploration budget or assumed closure. Executable matching carries the current residual set; it does not enumerate the powerset state space.
+
+`compile_correct` identifies DFA acceptance with branch semantics. `compile_length_le` bounds all accepted word lengths by the largest branch length. `FinitePatternSyntax` proves the compositional AST semantics and `Expr.compile_correct`. `parseBranches_sound` and `parseBranches_complete` relate the executable parser exactly to its inductive supported grammar; `parse_compile_correct` connects a successful parse to the compiled language. `matchB_correct` and `parseMatch_iff` connect executable results to AST semantics.
+
+`FinitePatternCardinality.referenceSizeWithout_correct` proves that the cardinality of the accepted **String** values minus the finite excluded list equals the earlier DFA cardinality result. The proof uses the bijection between strings and lists of Unicode scalar characters. Duplicate excluded strings are counted once by the underlying exact set cardinality. `compile_no_productive_cycle` and `referenceSizeWithout_isSome` prove this finite fragment never has infinite cardinality.
+
+The cardinality bridge is intentionally **noncomputable reference code**: its Unicode enumeration uses `Fintype.ofFinite`. It is not an executable pattern-counting oracle. Directly enumerating all Unicode words and all powerset states would be impractical even for short patterns. General AST concatenation can also expand to exponentially many branches. The flat parser's branch structure avoids that particular expansion, but this is not a broad performance claim.
+
+## Verification and next integration boundary
+
+All four new modules compile directly with Lean 4.30.0-rc2. Eleven printed capstones use only `propext`, `Classical.choice` and `Quot.sound`. Kernel controls cover Unicode literals, XML exclusions, escaping, empty alternatives, whole-string matching, alternation precedence and rejected syntax. Thirteen standalone native controls, including a 64-character Greek literal, passed in 0.071 seconds wall time and about 64 MiB peak resident memory, under a 3 GiB address-space limit. This checks the new parser and matcher, not production ontology decisions.
+
+Reproducible sources, source hashes, proof output and native evidence are in `results/goal-audit/finite-pattern-foundation`. Run `python3 results/goal-audit/finite-pattern-foundation/verify.py --current`; `replay.py` rebuilds only the new modules in a private overlay using the documented existing workstation cache. It does not run Lake or modify shared build artifacts. The receipt records native cache inputs separately from Lean source dependencies. Root import, if desired, is `ContextCalculus.OWL.Datatypes.FinitePatternTests`.
+
+Remaining work is explicit: executable weighted Unicode class counts; a proved compiler for repetition and grouping; complete XSD character-class/category syntax and versioned category semantics; Boolean combinations of pattern languages with datatype and length cells; exact excluded interpreted-value subtraction at the datatype map boundary; and production oracle/parser integration with both positive and contradictory ontology controls. The present finite-fragment implementation can remain a fast path within that larger compiler. No current Cells, Oracle or production admissibility condition changed here.

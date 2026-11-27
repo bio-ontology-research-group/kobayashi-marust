@@ -1,0 +1,70 @@
+{
+  "source_commit": null,
+  "modules": [
+    "lean/ContextCalculus/OWL/Datatypes/PatternCharacterPartition.lean",
+    "lean/ContextCalculus/OWL/Datatypes/DescendingDFA.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteTransitionTable.lean",
+    "lean/ContextCalculus/OWL/Datatypes/WeightedCountWindow.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternWeighted.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternCountAPI.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternWeightedTests.lean"
+  ],
+  "sources": {
+    "lean/ContextCalculus/OWL/Datatypes/DescendingDFA.lean": "4232a02ab95b4cecf2a97b6439a57888ff2dc36f2c5d3963eb6b2df1dd7797e4",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACardinality.lean": "1922edf6b8d61d46e44d6f9db6e4fcda8af1e9bfb138737ec04a352521310348",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACount.lean": "a5e6d4283f86804a16f1a8e2ce357fdf9ca7307947a6ff80d3111aec3a6dac8d",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFAWeighted.lean": "cc71f0372853a7f1b9d8781e39375cd2f4e22169c01009f3f70940ac7e89a071",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternAutomaton.lean": "75db68fe75ba67187dbd9a8afa5f8eaf162fbd00c2d1dff3b5ddaab11496d5ce",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternCardinality.lean": "12e41dd58c880f3f1b93219641141f612ccdff74b9d3f0c2869d8279318e402b",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternCountAPI.lean": "098c5e9558de044769ae6af096c7ff04a402d19c0d73c0d3b49bede72933b3e5",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean": "1c341ff8f19b96260cb81847f95be1d84ee59f677bd3360b9639cbbb5542e821",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternWeighted.lean": "ad2d75e841c5c92317ccab69fe7b629f0bb1104dc96e607c42e1a17f9900200e",
+    "lean/ContextCalculus/OWL/Datatypes/FinitePatternWeightedTests.lean": "9193575d79383ad175c0235fabb29170526f0e4757f623ee0a36de529267a9a5",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteTransitionTable.lean": "2c55c50b2136de4acb4337ad91319729b9907deda32b85622c87a1c4496704ce",
+    "lean/ContextCalculus/OWL/Datatypes/Lexical.lean": "ed101e796d729a7c35427767ca42f7212786c8232dc5e8fd3d48f183c8925d6a",
+    "lean/ContextCalculus/OWL/Datatypes/Map.lean": "e830e16ed437dc718308b4c086c72d9959576d784db2002a2b49ab1fda76d870",
+    "lean/ContextCalculus/OWL/Datatypes/PatternCharacterPartition.lean": "88b90130d95ef118771c72853fcad3679acb05970e1ce4a539d41fd04ba28adc",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinement.lean": "f404f3529c27f522945ff1f85bab8cd23a4b7221699218b5efca70848938ce64",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementCells.lean": "e7930d2ad67d18a810083d8b389f30002ef300b2a03e99b1644ed4b78e8527e7",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementLength.lean": "5c98d374688628ca0735ed9da381dec1a4046fabcff373bc623a643f8a464785",
+    "lean/ContextCalculus/OWL/Datatypes/StringUnicodeCounts.lean": "db0b872619d1a52e8a23682335c40d2d343de4674582a866f893ef99a1ba2587",
+    "lean/ContextCalculus/OWL/Datatypes/WeightedArrayDP.lean": "008067bd3ce97d295a243b67074e77183f5c91d12bf9bd2b1a5a2a1c1e0d3406",
+    "lean/ContextCalculus/OWL/Datatypes/WeightedCountWindow.lean": "90e8260facb9f5d84ab7a92c0459ecafc51381b08acf3f9852a98bae40358802",
+    "lean/ContextCalculus/OWL/Parse.lean": "cccd876970a82f7ffe0283256086fe69aa314a892b613379f4dacd0e674f5518",
+    "lean/ContextCalculus/OWL/Semantics.lean": "07ddcf1a9376bb65458149f6fae271c182e45e0154a8b203b6a6dd2b8c429f43",
+    "lean/lake-manifest.json": "fae47a5aaf1cec7e737d190c91f4292fcddc2da57a34ccba1d7c9cd79954f786",
+    "lean/lean-toolchain": "ce4c4e3d87434b9663f46de25ce34b48a0cf0d392e0a320a0787b4674a2d7b61"
+  },
+  "capstones": [
+    "ContextCalculus.OWL.Datatypes.XSDPattern.weights_correct",
+    "ContextCalculus.OWL.Datatypes.XSDPattern.CharClass.bucketTest_correct",
+    "ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.step_mem",
+    "ContextCalculus.OWL.Datatypes.DescendingDFA.Machine.accepts_correct",
+    "ContextCalculus.OWL.Datatypes.FiniteTransitionTable.lookup_tabulate",
+    "ContextCalculus.OWL.Datatypes.FiniteTransitionTable.accept_tabulate",
+    "ContextCalculus.OWL.Datatypes.FiniteDFA.countWindow_correct",
+    "ContextCalculus.OWL.Datatypes.FiniteDFA.weightedSizeWithoutWindow_eq",
+    "ContextCalculus.OWL.Datatypes.XSDPattern.unicode_accepts",
+    "ContextCalculus.OWL.Datatypes.XSDPattern.sizeWithout_correct",
+    "ContextCalculus.OWL.Datatypes.XSDPattern.sizeWithout_eq_reference",
+    "ContextCalculus.OWL.Datatypes.XSDPattern.parse_supported",
+    "ContextCalculus.OWL.Datatypes.XSDPattern.parseSizeWithout_correct",
+    "ContextCalculus.OWL.Datatypes.XSDPattern.parseSizeWithout_finite"
+  ],
+  "native_binary_sha256": "a7c8a1c09c43939386161fd94d9bd09346dfa438cd3761a2e5177c1f8a4bfeeb",
+  "generated_c_sha256": {
+    "PatternCharacterPartition.c": "c28f344d1ec1e20d9ea30f4a6065e202b76e63a6eda5ade45b85e2855cab652e",
+    "DescendingDFA.c": "93cf73e1daf8b0a270279d6dd438c3d29c75b481fe02c9c480ba3ff2ec944a10",
+    "FiniteTransitionTable.c": "69442afab7fe8db72b33574864cddd1dea69be169421f77bb8523180b842aba8",
+    "WeightedCountWindow.c": "b60c048f4a90278c89265c86573af8f1e0744c13c2843f73706d0f59f3e2f26b",
+    "FinitePatternWeighted.c": "301834850fb7f355d2cdcb1428992d03664163ccff2e09f7e28d84d90518710f",
+    "FinitePatternCountAPI.c": "ef91deb23a52a466a9ea4e0dc76b8487921ae1e4799beeca7a3dd51e5cf4262f",
+    "FinitePatternWeightedTests.c": "f65fb759f401ea75a0f264f83d4fedc9bcc39812c9fe79b6fc55cf93becd9707"
+  },
+  "scope": "Exact Unicode cardinality for existing literal/dot/escape/alternative finite pattern parser; no production pattern facet integration",
+  "integration": {
+    "build_jobs": 12799,
+    "status": "passed",
+    "note": "Aggregate import and registered capstones compile; no new whole-project axiom audit in this receipt."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "exit_code": 0,
+  "stdout": "13 finite-pattern controls passed in 0 ms\n",
+  "stderr": "",
+  "seconds": 0.05867070518434048,
+  "address_limit_bytes": 3221225472,
+  "binary_sha256": "08abd3bfa09262c572e24bab166c4eafb98348e19c446ed442f1228f2c52a3db"
+}

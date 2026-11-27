@@ -1,0 +1,9 @@
+{
+  "exit_code": 0,
+  "stdout": "PASS weighted : 0 ms\nPASS weighted : 0 ms\nPASS weighted a|a: 0 ms\nPASS weighted .: 1 ms\nPASS weighted \u03b1|\ud83d\ude00: 0 ms\nPASS weighted a.|.a: 2 ms\nPASS weighted .|\\n: 0 ms\nPASS weighted \\r|\\n: 1 ms\nPASS weighted ..|a.: 1 ms\nPASS weighted ^$: 1 ms\nPASS weighted a*: 0 ms\nPASS weighted 64-character literal: 10658 ms\n12 weighted Unicode pattern controls passed\n",
+  "stderr": "",
+  "seconds": 10.73369402391836,
+  "address_limit_bytes": 3221225472,
+  "peak_child_rss_kib": 65064,
+  "binary_sha256": "bbfc17ceba24e06c3dcd10c422ece13a16b51aeece074b4e1cc386d8daedc615"
+}

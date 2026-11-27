@@ -247,6 +247,17 @@ trap cleanup_checker EXIT
         ContextCalculus.SRIQN.NominalFactAugmentTests \
         ContextCalculus.SRIQN.NominalFactPreprocess \
         ContextCalculus.SRIQN.NominalFactPreprocessTests \
+        ContextCalculus.OWL.Datatypes.FinitePatternAutomaton \
+        ContextCalculus.OWL.Datatypes.FinitePatternSyntax \
+        ContextCalculus.OWL.Datatypes.FinitePatternCardinality \
+        ContextCalculus.OWL.Datatypes.FinitePatternTests \
+        ContextCalculus.OWL.Datatypes.PatternCharacterPartition \
+        ContextCalculus.OWL.Datatypes.DescendingDFA \
+        ContextCalculus.OWL.Datatypes.FiniteTransitionTable \
+        ContextCalculus.OWL.Datatypes.WeightedCountWindow \
+        ContextCalculus.OWL.Datatypes.FinitePatternWeighted \
+        ContextCalculus.OWL.Datatypes.FinitePatternCountAPI \
+        ContextCalculus.OWL.Datatypes.FinitePatternWeightedTests \
         km-owl-general-query-publication \
         km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
@@ -1034,6 +1045,31 @@ for theorem in \
     SRIQN.NominalFacts.loopFreeConsistent_prepare \
     SRIQN.NominalFacts.noms_prepare \
     SRIQN.NominalFacts.isC2a_prepare \
+    OWL.Datatypes.XSDPattern.compile_correct \
+    OWL.Datatypes.XSDPattern.compile_length_le \
+    OWL.Datatypes.XSDPattern.Expr.compile_correct \
+    OWL.Datatypes.XSDPattern.parseBranches_sound \
+    OWL.Datatypes.XSDPattern.parseBranches_complete \
+    OWL.Datatypes.XSDPattern.parse_compile_correct \
+    OWL.Datatypes.XSDPattern.parseMatch_iff \
+    OWL.Datatypes.XSDPattern.referenceSizeWithout_correct \
+    OWL.Datatypes.XSDPattern.compile_no_productive_cycle \
+    OWL.Datatypes.XSDPattern.referenceSizeWithout_isSome \
+    OWL.Datatypes.XSDPattern.matchB_correct \
+    OWL.Datatypes.XSDPattern.weights_correct \
+    OWL.Datatypes.XSDPattern.CharClass.bucketTest_correct \
+    OWL.Datatypes.DescendingDFA.Machine.step_mem \
+    OWL.Datatypes.DescendingDFA.Machine.accepts_correct \
+    OWL.Datatypes.FiniteTransitionTable.lookup_tabulate \
+    OWL.Datatypes.FiniteTransitionTable.accept_tabulate \
+    OWL.Datatypes.FiniteDFA.countWindow_correct \
+    OWL.Datatypes.FiniteDFA.weightedSizeWithoutWindow_eq \
+    OWL.Datatypes.XSDPattern.unicode_accepts \
+    OWL.Datatypes.XSDPattern.sizeWithout_correct \
+    OWL.Datatypes.XSDPattern.sizeWithout_eq_reference \
+    OWL.Datatypes.XSDPattern.parse_supported \
+    OWL.Datatypes.XSDPattern.parseSizeWithout_correct \
+    OWL.Datatypes.XSDPattern.parseSizeWithout_finite \
     KMOWLGeneralQueryPublication.publish_sound \
     KMOWLGeneralQueryBatchPublication.publish_sound \
     SROIQ.FiniteAutomaton.Numeric.models_upNames \

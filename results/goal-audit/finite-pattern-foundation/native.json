@@ -1,0 +1,9 @@
+{
+  "exit_code": 0,
+  "stdout": "13 finite-pattern controls passed in 1 ms\n",
+  "stderr": "",
+  "seconds": 0.07037119986489415,
+  "address_limit_bytes": 3221225472,
+  "peak_child_rss_kib": 65080,
+  "binary_sha256": "7e82ed35203a7039815506762caba0baabc235452962524dbe94632b45dcca9a"
+}
