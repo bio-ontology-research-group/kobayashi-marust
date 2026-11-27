@@ -240,6 +240,13 @@ trap cleanup_checker EXIT
         ContextCalculus.SRIQN.NominalFamilySearchTests \
         ContextCalculus.SRIQN.BidirectionalTypes \
         ContextCalculus.SRIQN.BidirectionalTypesTests \
+        ContextCalculus.SRIQN.NominalFactSemantics \
+        ContextCalculus.SRIQN.NominalFactClosure \
+        ContextCalculus.SRIQN.NominalFactClosureTests \
+        ContextCalculus.SRIQN.NominalFactAugment \
+        ContextCalculus.SRIQN.NominalFactAugmentTests \
+        ContextCalculus.SRIQN.NominalFactPreprocess \
+        ContextCalculus.SRIQN.NominalFactPreprocessTests \
         km-owl-general-query-publication \
         km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
@@ -1008,6 +1015,25 @@ for theorem in \
     SRIQN.Proc.mem_typeWalkBoth \
     SRIQN.Proc.typeWalkBothAny_eq \
     SRIQN.Proc.typeWalkUnitsAny_eq_both \
+    SRIQN.NominalFacts.pos_gci \
+    SRIQN.NominalFacts.neg_gci \
+    SRIQN.NominalFacts.ex_edge \
+    SRIQN.NominalFacts.atLeast_edge \
+    SRIQN.NominalFacts.all_transfer \
+    SRIQN.NominalFacts.nominal_reverse \
+    SRIQN.NominalFacts.factGCI_sound \
+    SRIQN.NominalFacts.enabled_sound \
+    SRIQN.NominalFacts.closure_sound \
+    SRIQN.NominalFacts.models_augmentFacts \
+    SRIQN.NominalFacts.models_of_augmentFacts \
+    SRIQN.NominalFacts.noms_augmentFacts \
+    SRIQN.NominalFacts.isC2a_augmentFacts \
+    SRIQN.NominalFacts.isALCHOIQ_augmentFacts \
+    SRIQN.NominalFacts.models_prepareWith \
+    SRIQN.NominalFacts.consistent_prepare \
+    SRIQN.NominalFacts.loopFreeConsistent_prepare \
+    SRIQN.NominalFacts.noms_prepare \
+    SRIQN.NominalFacts.isC2a_prepare \
     KMOWLGeneralQueryPublication.publish_sound \
     KMOWLGeneralQueryBatchPublication.publish_sound \
     SROIQ.FiniteAutomaton.Numeric.models_upNames \

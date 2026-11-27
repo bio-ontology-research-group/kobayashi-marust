@@ -1,0 +1,20 @@
+[
+  {
+    "case": "equal",
+    "exit_code": 0,
+    "stdout": "concepts=43 roles=1 dataAtoms=0 noms=[0, 1, 2] support=43\nprepared clauses=51\nprepare_ms=277\nALCHOIQ=true C2a=true\nconsistent=false\nelapsed=0 ms\n",
+    "stderr": "",
+    "seconds": 0.33912151912227273,
+    "address_limit_bytes": 3221225472,
+    "binary_sha256": "3e9b1e184dc508d5c376e98fb058848c80ca028f5e3ff4c94d38a5a902e347aa"
+  },
+  {
+    "case": "fresh",
+    "exit_code": 0,
+    "stdout": "concepts=44 roles=1 dataAtoms=0 noms=[0, 1, 2, 3] support=44\nprepared clauses=122\nprepare_ms=407\nALCHOIQ=true C2a=true\nconsistent=true\nelapsed=89 ms\n",
+    "stderr": "",
+    "seconds": 0.5599427097477019,
+    "address_limit_bytes": 3221225472,
+    "binary_sha256": "3e9b1e184dc508d5c376e98fb058848c80ca028f5e3ff4c94d38a5a902e347aa"
+  }
+]

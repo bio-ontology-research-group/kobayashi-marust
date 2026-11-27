@@ -1,0 +1,11 @@
+# Nominal fact propagation receipt
+
+`verify.py --current` checks exact Lean dependency-source hashes, 19 standard-axiom audits, and the before/after native results. The source commit is unset until the parent commits the reviewed integrated snapshot. No native executable is committed; its SHA-256 is recorded in the manifest and both successful runs.
+
+Both actual key counterexamples use the same typed source encoding, normalization, 3 GiB address-space cap, one CPU and 30-second timeout. The equality counterexample is inconsistent; the fresh-individual counterexample is consistent. Owned nominal search and then bidirectional local unit propagation both timed out on both cases. Adding the proved nominal-fact preparation changes these results to 0.363 seconds and 0.554 seconds respectively. Neither timeout was treated as a semantic answer.
+
+`KeyPreparedRun.lean` contains the exact original ontology and typed queries, and reports the actual 43/44 concept signatures, original nominal lists, zero data atoms, checked ALCHOIQ/C2a conditions, preparation time and decision. This is a normalized-helper validation: the full original-source production query suite is run separately by the parent. The diagnostic zero-atom data oracle is irrelevant for these zero-data fixtures; no broader datatype claim is made.
+
+Semantic and augmentation tests include countermodels showing why universal transfer requires an existing source nominal, existential edge transfer requires a singleton target, and a zero lower bound cannot force an edge. Positive augmentation is guarded by existing nominal membership, negative GCIs preserve C2a, and no nominal names are added. Every finite propagation prefix preserves models; reaching its optimization bound never returns a decision. Only a proved contradiction adds bottom. The complete search remains the final decision procedure.
+
+`proof.log` records the successful Lean compilation/axiom output preceding the initial native link attempt; relinking against the completed parent cache supplied one newly built dependency, then both native runs passed. `replay.py` rebuilds the isolated normalized driver against the existing workstation cache into a project-local overlay, without changing production sources or running Lake. Use a completed, matching parent cache, not one currently being rebuilt.

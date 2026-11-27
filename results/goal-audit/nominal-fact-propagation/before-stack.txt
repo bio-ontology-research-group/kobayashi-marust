@@ -1,0 +1,86 @@
+Temporary breakpoint 1 at 0xf764b0
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Temporary breakpoint 1, 0x00005555564ca4b0 in main ()
+[New Thread 0x7ffff7cae6c0 (LWP 3079430)]
+[New Thread 0x7fffaffff6c0 (LWP 3079432)]
+concepts=43 roles=1 dataAtoms=0 noms=[0, 1, 2] support=43
+ALCHOIQ=true C2a=true
+
+Thread 1 "KeyOwnedRun" received signal SIGINT, Interrupt.
+0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7fffaffff6c0 (LWP 3079432) "KeyOwnedRun"):
+#0  0x000055555a7ec75d in lean_apply_2 ()
+#1  0x000055555a758286 in l_instBEqOfDecidableEq___redArg___lam__0___boxed ()
+#2  0x000055555a7ed301 in lean_apply_2 ()
+#3  0x000055555a6f32e0 in l_List_elem___redArg ()
+#4  0x000055555a887c4a in l_List_filterTR_loop___at___00ContextCalculus_SRIQN_Proc_typesBetweenAny_spec__0 ()
+#5  0x000055555a88835d in l_ContextCalculus_SRIQN_Proc_nominalFamilyAny ()
+#6  0x000055555a888105 in l_ContextCalculus_SRIQN_Proc_nominalFamilyAny___lam__3 ()
+#7  0x000055555a888010 in l_ContextCalculus_SRIQN_Proc_nominalFamilyAny___lam__3___boxed ()
+#8  0x000055555a7ebf9d in lean_apply_1 ()
+#9  0x00005555570e4cc2 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#10 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#11 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#12 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#13 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#14 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#15 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#16 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#17 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#18 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#19 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#20 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#21 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#22 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#23 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#24 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#25 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#26 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#27 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#28 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#29 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#30 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#31 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#32 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#33 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#34 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#35 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#36 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#37 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#38 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#39 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#40 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#41 0x00005555570e4756 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkUnitsAny ()
+#42 0x000055555a88865b in l_ContextCalculus_SRIQN_Proc_funsOwnedNominalAny ()
+#43 0x000055555a8888b2 in l_ContextCalculus_SRIQN_Proc_nominalCoreSize ()
+#44 0x000055555a888976 in l_ContextCalculus_SRIQN_Proc_nominalCoreSize___boxed ()
+#45 0x000055555a7ebef3 in lean_apply_1 ()
+#46 0x00005555570e32eb in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_streamSearch___redArg ()
+#47 0x00005555564c97d1 in l_report ()
+#48 0x000055555a7a0507 in std::__1::__function::__func<lean_run_main::$_0, std::__1::allocator<lean_run_main::$_0>, void ()>::operator()() ()
+#49 0x000055555a7a0a05 in lean::lthread::imp::_main(void*) ()
+#50 0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#51 0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 2 (Thread 0x7ffff7cae6c0 (LWP 3079430) "KeyOwnedRun"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e426ad in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7ec3a5d in epoll_pwait () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a80c8ed in uv.io_poll ()
+#5  0x000055555a807efb in uv_run ()
+#6  0x000055555a8215ed in lean::event_loop_run_loop(lean::event_loop_t*) ()
+#7  0x000055555a7a0a05 in lean::lthread::imp::_main(void*) ()
+#8  0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ffff7caf800 (LWP 3079421) "KeyOwnedRun"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e42c8c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7e47774 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a79fcc7 in lean_run_main ()
+#5  0x00005555564ca501 in main ()

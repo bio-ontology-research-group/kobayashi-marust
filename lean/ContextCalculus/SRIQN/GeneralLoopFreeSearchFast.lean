@@ -25,7 +25,7 @@ theorem coreSizeLoopFreePruned_eq (O : Ontology (Fin n) (Fin m))
   exact funsAny_closedTypes _ _ _
 
 def searchLoopFreeGeneralNFast (O : Ontology (Fin n) (Fin m)) (lam : List (RoleT (Fin m))) : Bool :=
-  if IsALCHOIQ O ∧ IsC2a O then searchC2aLoopFreeNominalCore (Support.restrictSupport O) lam
+  if IsALCHOIQ O ∧ IsC2a O then searchC2aLoopFreeNominalCore (Support.restrictSupport (NominalFacts.prepare O)) lam
   else
     streamSearch (fun j => coreBoundAtLeast O (j + 1)) (coreSizeLoopFreePruned O lam)
       ⟨nominalCoreBound O,fun j => by rw [coreBoundAtLeast_iff]; omega⟩ 0
@@ -35,8 +35,8 @@ theorem searchLoopFreeGeneralNFast_eq (O : Ontology (Fin n) (Fin m)) (lam : List
   unfold searchLoopFreeGeneralNFast
   split_ifs with h
   · apply Bool.eq_iff_iff.2
-    rw [searchC2aLoopFreeNominalCore_iff (Support.isALCHOIQ_restrictSupport h.1)
-      (Support.isC2a_restrictSupport h.2),Support.loopFreeConsistent_restrictSupport,
+    rw [searchC2aLoopFreeNominalCore_iff (Support.isALCHOIQ_restrictSupport (NominalFacts.isALCHOIQ_prepare h.1))
+      (Support.isC2a_restrictSupport (NominalFacts.isC2a_prepare h.2)),Support.loopFreeConsistent_restrictSupport,NominalFacts.loopFreeConsistent_prepare,
       searchLoopFreeGeneralN_iff h.1]
   · rw [show coreSizeLoopFreePruned O lam = coreSizeLoopFree O lam from funext (coreSizeLoopFreePruned_eq O lam)]
     rfl

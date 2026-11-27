@@ -478,3 +478,6 @@ import ContextCalculus.SRIQN.NominalPartitionTests
 import ContextCalculus.SRIQN.NominalCoreTypesTests
 import ContextCalculus.SRIQN.NominalFamilySearchTests
 import ContextCalculus.SRIQN.BidirectionalTypesTests
+import ContextCalculus.SRIQN.NominalFactClosureTests
+import ContextCalculus.SRIQN.NominalFactAugmentTests
+import ContextCalculus.SRIQN.NominalFactPreprocessTests
