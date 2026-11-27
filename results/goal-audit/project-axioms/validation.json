@@ -1,0 +1,25 @@
+{
+  "source_commit": "4b8fc17c4a5cce88558aa3258cfa0eab90592ac4",
+  "lean_tree": "98866922a1111254525f62033d97893875e1a700",
+  "checked_declarations": 67950,
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "scope": "Every loaded constant owned by a ContextCalculus-prefixed module, including private declarations. Imported library dependencies are followed transitively. CLI wrappers are outside this module set.",
+  "command": "lake env lean -j1 -s65536 ../.work/AuditProjectAxioms.lean",
+  "limits": {
+    "cpu": 2,
+    "threads": 1,
+    "stack_kib": 65536
+  },
+  "source_sha256": {
+    "lean/AuditProjectAxioms.lean": "3286747965e55f442ec564ce7d7fecf902c5cca78f8831be3bbb425a854edbf6"
+  },
+  "evidence_sha256": {
+    "audit.log": "dfb41b128a28e5229178c30693ab86a8f77a26d94601da6ffd225fee0b6e489d",
+    "root-build.log": "429ebc6af5b0d68e463f97a2f725a1b41716189e206ffcfb42d2f28d46a30a3b",
+    "audit-source.lean.txt": "32ae462fcb5ab6d0e35871f64b68356ea63e9d514802a10720b73ef794c19a5d"
+  }
+}

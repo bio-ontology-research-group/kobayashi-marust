@@ -39,6 +39,7 @@ trap cleanup_checker EXIT
 (
     cd "$lean_root"
     LEAN_NUM_THREADS="$lean_threads" taskset -c "$lean_cpuset" lake build \
+        ContextCalculus \
         ContextCalculus.CertifiedRouting \
         ContextCalculus.KMAutomaticRouting \
         ContextCalculus.KMAutomaticSupervisor \
@@ -131,6 +132,13 @@ if grep -q 'sorryAx' "$surface_log"; then
     echo "routing certification surface depends on an admitted theorem" >&2
     exit 1
 fi
+
+(
+    cd "$lean_root"
+    LEAN_NUM_THREADS="$lean_threads" taskset -c "$lean_cpuset" \
+        lake env lean -j1 -s65536 AuditProjectAxioms.lean \
+        2>&1 | tee "$artifact_root/project-axiom-audit.log"
+)
 
 for theorem in \
     IncrementalHornActivation.derives_bounded \
