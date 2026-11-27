@@ -1,0 +1,23 @@
+PASS healthy-full-delta-add-delete
+PASS replace-reject-invalidates-session
+PASS replace-wrong-format-invalidates-session
+PASS replace-forged-invalidates-session
+PASS classify-reject-invalidates-session
+PASS classify-wrong-format-invalidates-session
+PASS classify-forged-invalidates-session
+PASS stats-reject-invalidates-session
+PASS stats-wrong-format-invalidates-session
+PASS stats-forged-invalidates-session
+PASS init-reject
+PASS init-wrong-format
+PASS init-forged
+PASS literal-builtin-looking-iri
+PASS inconsistent-complete-signature
+PASS checker-missing-after-init
+PASS checker-timeout-after-init
+PASS unsupported-original-source
+PASS lenient-refused
+PASS mode-off-retained-reuse
+PASS normalized-refused
+PASS legacy-refused
+22/22 incremental publication cases passed

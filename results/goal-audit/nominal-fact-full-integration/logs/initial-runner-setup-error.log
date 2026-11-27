@@ -1,0 +1,7 @@
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/run-nominal-fact-integrated-native.py:47: SyntaxWarning: 'tuple' object is not callable; perhaps you missed a comma?
+  ('loop-free-search',['python3','lean/testdata/general-nominals/check.py',bins['km-general-loop-free-tests'],'--checks','6','--cpu','8'])
+SNAPSHOT_READY /mnt/data2/leechuck/km-work/nominal-fact-integrated-native
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/run-nominal-fact-integrated-native.py", line 47, in <module>
+    ('loop-free-search',['python3','lean/testdata/general-nominals/check.py',bins['km-general-loop-free-tests'],'--checks','6','--cpu','8'])
+TypeError: 'tuple' object is not callable

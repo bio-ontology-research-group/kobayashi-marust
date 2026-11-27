@@ -1,0 +1,89 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+  "binary_sha256": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4",
+  "address_space_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "tests": [
+    {
+      "name": "asserted-loop-self",
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(:r) :a))\\n\",\"source\":\"Prefix(:=<urn:self:>)\\nOntology(ObjectPropertyAssertion(:r :a :a))\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.114
+    },
+    {
+      "name": "asserted-loop-forged-negative",
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.107
+    },
+    {
+      "name": "unasserted-self",
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(:r) :a))\\n\",\"source\":\"Prefix(:=<urn:self:>)\\nOntology()\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.074
+    },
+    {
+      "name": "unasserted-self-forged-positive",
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.074
+    },
+    {
+      "name": "asserted-self",
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(:r) :a))\\n\",\"source\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(:r) :a))\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.074
+    },
+    {
+      "name": "negative-self",
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(:r) :a))\\n\",\"source\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectComplementOf(ObjectHasSelf(:r)) :a))\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.083
+    },
+    {
+      "name": "inverse-self",
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(ObjectInverseOf(:r)) :a))\\n\",\"source\":\"Prefix(:=<urn:self:>)\\nOntology(ObjectPropertyAssertion(:r :a :a))\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.111
+    },
+    {
+      "name": "anonymous-loop-self",
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(:r) _:x))\\n\",\"source\":\"Prefix(:=<urn:self:>)\\nOntology(ObjectPropertyAssertion(:r _:x _:x))\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.106
+    },
+    {
+      "name": "typed-individual-distinction",
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:self:>)\\nOntology(ClassAssertion(ObjectHasSelf(:r) <_:x>))\\n\",\"source\":\"Prefix(:=<urn:self:>)\\nOntology(ObjectPropertyAssertion(:r _:x _:x))\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.308
+    }
+  ]
+}

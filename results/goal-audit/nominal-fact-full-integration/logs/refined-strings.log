@@ -1,0 +1,17 @@
+{"binary": "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-reference", "sha256": "a465f66bb68563f178534bf9f0c135ed356292a45a635853cde86c3aff4276aa", "before": false, "timeout_seconds": 30, "address_limit_bytes": 6442450944}
+{"file": "normalizedString-positive.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.530391, "pass": true}
+{"file": "normalizedString-contradiction.ofn", "expected": "false", "actual": "false", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":false}\n", "stderr": "", "elapsed_seconds": 0.344227, "pass": true}
+{"file": "token-positive.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.429301, "pass": true}
+{"file": "token-contradiction.ofn", "expected": "false", "actual": "false", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":false}\n", "stderr": "", "elapsed_seconds": 0.345097, "pass": true}
+{"file": "NMTOKEN-positive.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.426605, "pass": true}
+{"file": "NMTOKEN-contradiction.ofn", "expected": "false", "actual": "false", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":false}\n", "stderr": "", "elapsed_seconds": 0.343698, "pass": true}
+{"file": "Name-positive.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.415658, "pass": true}
+{"file": "Name-contradiction.ofn", "expected": "false", "actual": "false", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":false}\n", "stderr": "", "elapsed_seconds": 0.321684, "pass": true}
+{"file": "NCName-positive.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.404335, "pass": true}
+{"file": "NCName-contradiction.ofn", "expected": "false", "actual": "false", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":false}\n", "stderr": "", "elapsed_seconds": 0.328485, "pass": true}
+{"file": "old-string.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.41021, "pass": true}
+{"file": "old-boolean.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.415354, "pass": true}
+{"file": "old-integer.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.411976, "pass": true}
+{"file": "old-dateTime.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.414215, "pass": true}
+{"file": "unsupported-length.ofn", "expected": "true", "actual": "true", "exit_code": 0, "stdout": "{\"format\":\"owl-consistency-v1\",\"consistent\":true}\n", "stderr": "", "elapsed_seconds": 0.430907, "pass": true}
+{"binary_unchanged": true}

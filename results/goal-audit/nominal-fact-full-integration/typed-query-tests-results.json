@@ -1,0 +1,890 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+  "binary_sha256": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4",
+  "address_space_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "tests": [
+    {
+      "name": "sub-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/sub-true.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/sub-true.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/sub-true.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nSubClassOf(:A :B)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nSubClassOf(:A :B)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "sub-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/sub-false.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/sub-false.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/sub-false.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nSubClassOf(:A :B)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "forged-sub-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-sub-true.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-sub-true.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-sub-true.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "forged-sub-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-sub-false.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-sub-false.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-sub-false.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "type-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/type-true.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/type-true.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/type-true.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A :a)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "type-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/type-false.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/type-false.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/type-false.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "compound-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/compound-class.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/compound-class.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/compound-class.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(ObjectIntersectionOf(:A :B) :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A :a) ClassAssertion(:B :a)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "builtin-top",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/builtin-top.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/builtin-top.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/builtin-top.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(owl:Thing :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "builtin-bottom",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/builtin-bottom.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/builtin-bottom.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/builtin-bottom.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(owl:Nothing :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "literal-short-nothing",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/literal-short-nothing.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/literal-short-nothing.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/literal-short-nothing.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(<owl:Nothing> :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(<owl:Nothing> :a)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "literal-not-builtin",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/literal-not-builtin.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/literal-not-builtin.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/literal-not-builtin.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(owl:Nothing :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(<owl:Nothing> :a)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "anonymous-identity",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/anonymous-identity.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/anonymous-identity.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/anonymous-identity.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A _:x)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A _:x)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "named-anon-looking-distinct",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/named-anon-looking-distinct.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/named-anon-looking-distinct.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/named-anon-looking-distinct.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A <_:x>)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:A _:x)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "same-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/same-true.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/same-true.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/same-true.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nSameIndividual(:a :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "same-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/same-false.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/same-false.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/same-false.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "different-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/different-true.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/different-true.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/different-true.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nDifferentIndividuals(:a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nDifferentIndividuals(:a :b)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "different-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/different-false.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/different-false.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/different-false.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nDifferentIndividuals(:a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "role-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-true.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-true.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-true.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "role-inverse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-inverse.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-inverse.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-inverse.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nObjectPropertyAssertion(ObjectInverseOf(:r) :b :a)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "role-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-false.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-false.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/role-false.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "negative-role-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/negative-role-true.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/negative-role-true.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/negative-role-true.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nNegativeObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nNegativeObjectPropertyAssertion(:r :a :b)\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "negative-role-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/negative-role-false.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/negative-role-false.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/negative-role-false.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nNegativeObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\n\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "empty-rule-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/empty-rule-domain.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/empty-rule-domain.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/empty-rule-domain.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:B :fresh)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nDLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "named-rule-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/named-rule-domain.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/named-rule-domain.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/named-rule-domain.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:B :o)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nDeclaration(NamedIndividual(:o)) DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.069
+    },
+    {
+      "name": "fresh-outside-rule-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/fresh-outside-rule-domain.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/fresh-outside-rule-domain.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/fresh-outside-rule-domain.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nClassAssertion(:B :fresh)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nDeclaration(NamedIndividual(:o)) DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.087
+    },
+    {
+      "name": "helper-role-capture-avoided",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/helper-role-capture-avoided.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/helper-role-capture-avoided.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/helper-role-capture-avoided.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nObjectPropertyAssertion(<%> <%%%%%%%%> :o)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nDeclaration(NamedIndividual(:o)) DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(owl:Thing Variable(<urn:x>))))\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.069
+    },
+    {
+      "name": "forged-helper-role-edge",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-helper-role-edge.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-helper-role-edge.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-helper-role-edge.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.071
+    },
+    {
+      "name": "object-key-equality",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/object-key-equality.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/object-key-equality.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/object-key-equality.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":true,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nHasKey(owl:Thing () ()) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.34
+    },
+    {
+      "name": "fresh-outside-key-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/fresh-outside-key-domain.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/fresh-outside-key-domain.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/fresh-outside-key-domain.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"accepted\":true,\"answer\":false,\"format\":\"owl-typed-query-publication-v1\",\"query\":\"Prefix(:=<urn:q:>)\\nOntology(\\nSameIndividual(:a :fresh)\\n)\\n\",\"source\":\"Prefix(:=<urn:q:>)\\nOntology(\\nHasKey(owl:Thing () ()) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\\n)\\n\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.573
+    },
+    {
+      "name": "forged-source-binding",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-source-binding.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-source-binding.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-source-binding.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "forged-query-binding",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-query-binding.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-query-binding.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/forged-query-binding.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "source-whitespace-binding",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/source-whitespace-binding.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/source-whitespace-binding.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/source-whitespace-binding.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "query-whitespace-binding",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/query-whitespace-binding.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/query-whitespace-binding.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/query-whitespace-binding.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "typed query publication rejected: source/query binding or Boolean mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "two-query-axioms",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/two-query-axioms.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/two-query-axioms.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/two-query-axioms.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "empty-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/empty-query.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/empty-query.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/empty-query.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "unsupported-builtin-sub",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-builtin-sub.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-builtin-sub.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-builtin-sub.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "unsupported-compound-sub",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-compound-sub.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-compound-sub.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-compound-sub.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "unsupported-query-family",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-query-family.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-query-family.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-query-family.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "unsupported-three-individual-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-three-individual-query.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-three-individual-query.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unsupported-three-individual-query.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes\n",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "data-key-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/data-key-refusal.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/data-key-refusal.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/data-key-refusal.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment\n",
+      "ok": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "unresolved-import",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unresolved-import.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unresolved-import.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unresolved-import.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: out of fragment: Import (imports are not resolved)\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "malformed-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-source.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-source.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-source.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: syntax error: not is not an IRI\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "malformed-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-query.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-query.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-query.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: syntax error: not is not an IRI\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "duplicate-answer",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/duplicate-answer.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/duplicate-answer.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/duplicate-answer.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: offset 189: duplicate candidate field\n",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "escaped-duplicate-answer",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/escaped-duplicate-answer.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/escaped-duplicate-answer.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/escaped-duplicate-answer.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: offset 194: duplicate candidate field\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "duplicate-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/duplicate-source.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/duplicate-source.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/duplicate-source.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: offset 189: duplicate candidate field\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "unknown-field",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unknown-field.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unknown-field.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/unknown-field.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: offset 189: unknown candidate field\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "missing-field",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-field.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-field.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-field.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: offset 104: missing candidate field\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "wrong-boolean-type",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-boolean-type.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-boolean-type.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-boolean-type.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: KMOWLGeneralQueryPublication.WireClaim.answer: Bool expected\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "wrong-source-type",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-source-type.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-source-type.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-source-type.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: KMOWLGeneralQueryPublication.WireClaim.source: String expected\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "wrong-format",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-format.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-format.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/wrong-format.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: unsupported query answer format\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "malformed-json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-json.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-json.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/malformed-json.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: offset 1: unexpected end of input\n",
+      "ok": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "missing-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-source.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-source.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-source.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "typed query publication IO error: no such file or directory (error code: 4294967294)\n  file: /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-source.source.ofn\n",
+      "ok": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "invalid-utf8-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-source.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-source.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-source.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "typed query publication IO error: invalid UTF-8 in /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-source.source.ofn\n",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "missing-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-query.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-query.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-query.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "typed query publication IO error: no such file or directory (error code: 4294967294)\n  file: /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-query.query.ofn\n",
+      "ok": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "invalid-utf8-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-query.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-query.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-query.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "typed query publication IO error: invalid UTF-8 in /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-query.query.ofn\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "missing-candidate",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-candidate.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-candidate.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-candidate.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "typed query publication IO error: no such file or directory (error code: 4294967294)\n  file: /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/missing-candidate.json\n",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "invalid-utf8-candidate",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-candidate.source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-candidate.query.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-candidate.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "typed query publication IO error: invalid UTF-8 in /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/typed-query-tests/invalid-utf8-candidate.json\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "usage",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "usage: km-owl-general-query-publication SOURCE.ofn QUERY.ofn CANDIDATE.json\n",
+      "ok": true,
+      "seconds": 0.058
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+START geometric comparison avoids enormous bound
+PASS geometric comparison avoids enormous bound: true
+START streaming size search erases enormous bound
+PASS streaming size search erases enormous bound: true
+START streaming assignments avoid 2^40 function list
+PASS streaming assignments avoid 2^40 function list: true
+START legacy empty C2a
+PASS legacy empty C2a: true
+START general empty C2a
+PASS general empty C2a: true
+START legacy contradictory C2a
+PASS legacy contradictory C2a: false
+START general contradictory C2a
+PASS general contradictory C2a: false
+START non-C2a infinite-only successor chain
+PASS non-C2a infinite-only successor chain: true
+Runtime: 0.06 seconds; address-space limit: 3 GiB.
+PASS: all 8 bounded runtime regressions.

@@ -1,0 +1,578 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+  "binary_sha256": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1",
+  "tests": [
+    {
+      "name": "empty",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/empty.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/empty.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "empty-wrong-consistency",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/empty-wrong-consistency.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/empty-wrong-consistency.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "declared-only",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/declared-only.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/declared-only.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "missing-source-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-source-class.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-source-class.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "foreign-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/foreign-class.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/foreign-class.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "duplicate-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/duplicate-class.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/duplicate-class.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "self-superclass",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/self-superclass.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/self-superclass.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "foreign-superclass",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/foreign-superclass.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/foreign-superclass.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "declared-unsat-forgery",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/declared-unsat-forgery.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/declared-unsat-forgery.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "unsatisfiable-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/unsatisfiable-class.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/unsatisfiable-class.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "unsatisfiable-as-sat-forgery",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/unsatisfiable-as-sat-forgery.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/unsatisfiable-as-sat-forgery.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "inclusion",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inclusion.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inclusion.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "omitted-inclusion",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/omitted-inclusion.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/omitted-inclusion.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "forged-reverse-inclusion",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/forged-reverse-inclusion.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/forged-reverse-inclusion.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "independent-classes",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/independent-classes.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/independent-classes.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "forged-absent-pair",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/forged-absent-pair.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/forged-absent-pair.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "equivalent-classes",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/equivalent-classes.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/equivalent-classes.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "inconsistent-empty",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-empty.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-empty.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "inconsistent-named",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-named.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-named.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "inconsistent-missing-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-missing-class.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-missing-class.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "inconsistent-wrong-bit",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-wrong-bit.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/inconsistent-wrong-bit.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "anonymous-assertion",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/anonymous-assertion.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/anonymous-assertion.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "named-anon-looking-assertion",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/named-anon-looking-assertion.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/named-anon-looking-assertion.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "builtin-declarations",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/builtin-declarations.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/builtin-declarations.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "full-builtin-declarations",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/full-builtin-declarations.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/full-builtin-declarations.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "ordinary-short-nothing",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/ordinary-short-nothing.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/ordinary-short-nothing.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "ordinary-short-nothing-asserted",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/ordinary-short-nothing-asserted.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/ordinary-short-nothing-asserted.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "ordinary-short-nothing-unsat-forgery",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/ordinary-short-nothing-unsat-forgery.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/ordinary-short-nothing-unsat-forgery.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "short-vs-full-name-forgery",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/short-vs-full-name-forgery.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/short-vs-full-name-forgery.json"
+      ],
+      "expected_exit": 1,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "general publication rejected: signature or answer mismatch\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "builtin-inconsistency",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/builtin-inconsistency.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/builtin-inconsistency.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "source-object-key",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/source-object-key.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/source-object-key.json"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-general-publication-v1\",\"accepted\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "source-data-key-decline",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/source-data-key-decline.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/source-data-key-decline.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general publication declined: source or a required query is outside the admitted fragment\n",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "nonsimple-negative-self-decline",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/nonsimple-negative-self-decline.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/nonsimple-negative-self-decline.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general publication declined: source or a required query is outside the admitted fragment\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "malformed-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/malformed-source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/malformed-source.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general publication declined: syntax error: not is not an IRI\n",
+      "ok": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "malformed-json",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/malformed-json.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/malformed-json.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general publication declined: offset 1: unexpected end of input\n",
+      "ok": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "wrong-wire-format",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/wrong-wire-format.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/wrong-wire-format.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general publication declined: unsupported publication format\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "wrong-boolean-type",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/wrong-boolean-type.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/wrong-boolean-type.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general publication declined: KMOWLGeneralPublication.WirePublication.consistent: Bool expected\n",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "missing-row-array",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-row-array.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-row-array.json"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general publication declined: KMOWLGeneralPublication.WirePublication.rows: expected JSON array, got 'null'\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "missing-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-source.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-source.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "general publication IO error: no such file or directory (error code: 4294967294)\n  file: /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-source.ofn\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "missing-candidate",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-candidate.ofn",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-candidate.json"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "general publication IO error: no such file or directory (error code: 4294967294)\n  file: /mnt/data2/leechuck/km-work/nominal-fact-integrated-native/publication-tests/missing-candidate.json\n",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "usage",
+      "command": [
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "usage: km-owl-general-publication SOURCE.ofn CANDIDATE.json\n",
+      "ok": true,
+      "seconds": 0.06
+    }
+  ]
+}
