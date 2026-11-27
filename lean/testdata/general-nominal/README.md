@@ -42,3 +42,9 @@ refusals, a supplied Self certificate, and unchanged default dispatch.
 Timeouts, resource failures and malformed output fail the suite; they are
 never treated as a negative logical answer. Per-test output and the binary
 hash are recorded under `.work/general-native-tests/results.json`.
+
+The suite also checks a ranked role chain requiring more than the legacy
+64 exploration rounds: the explicit general route admits consistency and
+typed-query checks, while the old C2a route still refuses it. These three
+additional tests check admission only; they do not claim that exhaustive
+model search on this source is practical. The suite has 38 native cases.

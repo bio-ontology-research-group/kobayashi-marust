@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "311520c6b87acde3fd6165b451913572c48171d84f3c28845c5a9e8ae9ce4ddd",
+  "source_sha256": "cc31104bc611a69038afaa8bfc21c38698bc205066078f352c9c1a22dbc337c4",
+  "expected_stdout": "row http://ex/A http://ex/A\n",
+  "timeout_seconds": 30,
+  "address_space_gib": 3,
+  "exit_code": 124,
+  "stdout": "",
+  "stderr": "",
+  "passed": false,
+  "meaning": "resource limit; no semantic result inferred",
+  "seconds": 30.03699176106602
+}

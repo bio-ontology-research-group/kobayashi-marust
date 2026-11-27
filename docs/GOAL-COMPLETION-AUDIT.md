@@ -343,11 +343,15 @@ String `length`, `minLength`, and `maxLength` facets now have exact cell,
 cardinality, evaluation and oracle proofs at `effb1866`. A syntax-derived
 largest bound determines exact-length cells and one infinite tail per lexical
 profile. This has no arbitrary cap, but the cell count grows linearly in
-that bound. The candidate native tests remain pending until the integrated
-build completes. Other unsupported facets, including the arbitrary pattern
+that bound. The integrated build passes. Native tests expose a runtime regression: 26 of
+28 string-length cases pass, while two small satisfiable cases time out after
+30 seconds; the existing refined-string suite also times out on its newly
+admitted maximum-length case. Generated code repeats previous counting layers
+instead of sharing them. An array-layer implementation with an equivalence
+proof is under development; these failures are not semantic decisions. Other unsupported facets, including the arbitrary pattern
 interpretation parameter, remain explicit work.
 
-The next integrated build combines these changes with ranked nominal/data/Self
+The integrated build combines these changes with ranked nominal/data/Self
 role transport. Its fallback preserves the ordinary and Self answers and adds
 automatically ranked roles without the old finite exploration cutoff. Direct
 controls include a 65-step chain that both old routes decline. The ranked
@@ -357,3 +361,8 @@ nonregular-language obstruction or establish unrestricted completeness.
 All five gates are running independently on frozen source `e5fa5ba1`. The
 newer datatype, ranked-dispatch and general-publication integration requires
 its own exact-source gates before a release claim.
+
+The integrated candidate also passes 38 general reference checks, 40 native
+classification publication checks, 31 production publication checks, and 78
+finite-cover preservation checks. Its whole-project axiom audit is running;
+the datatype timeouts still prevent an all-passing validation receipt.

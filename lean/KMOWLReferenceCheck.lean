@@ -21,6 +21,7 @@ import ContextCalculus.OWLFrontend.HintRows
 import ContextCalculus.OWLFrontend.HintRowsD
 import ContextCalculus.OWLFrontend.RefuteRoute
 import ContextCalculus.OWLFrontend.GeneralSelfRows
+import ContextCalculus.OWLFrontend.RankedGeneralFallback
 import ContextCalculus.SRIQN.GeneralNominalHintFast
 
 /-!
@@ -3224,18 +3225,17 @@ def readHint (path : Option String) : IO (Except String (Option RawHint)) := do
 
 /-! ### Explicit general nominal reference (default routes unchanged) -/
 
-/-- Avoid the Self encoding where the proved ordinary general route admits
-this exact source; otherwise use the diagonal-constrained Self route. -/
+/-- Preserve the existing ordinary/Self answers, then try the proved ranked
+role construction when the bounded legacy role listing declines. -/
 def generalNativeConsistent (O : OWL.Ontology) (hint : Option RawHint) : Option Bool :=
-  if generalNominalAdmittedB O then owlGeneralNominalConsistent O hint
-  else owlGeneralSelfConsistent O hint
+  RankedGeneral.consistent O hint
 
-theorem generalNativeConsSound : ConsSound generalNativeConsistent := by
-  intro pat O hint v h
-  unfold generalNativeConsistent at h
-  split at h
-  · exact owlGeneralNominalConsistent_sound pat h
-  · exact owlGeneralSelfConsistent_sound pat h
+theorem generalNativeConsSound : ConsSound generalNativeConsistent :=
+  RankedGeneral.consistent_sound
+
+theorem generalNativeAdmitted_iff (O : OWL.Ontology) (hint : Option RawHint) :
+    RankedGeneral.admittedB O = true ↔ (generalNativeConsistent O hint).isSome = true :=
+  (RankedGeneral.admittedB_iff O).trans (RankedGeneral.consistent_isSome_iff O hint).symm
 
 def generalNativeQuery (O : OWL.Ontology) (q : GeneralNominalQuery)
     (hint : Option RawHint) : Option Bool := queryUsing generalNativeConsistent O q hint
@@ -3245,6 +3245,11 @@ theorem generalNativeQuery_sound (pat : String → String → Prop)
     (h : generalNativeQuery O q hint = some v) :
     v = true ↔ q.entails (OWL.Datatypes.owl2MapP pat) O :=
   queryUsing_sound generalNativeConsSound pat h
+
+theorem generalNativeQueryAdmitted_iff (O : OWL.Ontology) (q : GeneralNominalQuery)
+    (hint : Option RawHint) : RankedGeneral.queryAdmittedB O q = true ↔
+      (generalNativeQuery O q hint).isSome = true :=
+  RankedGeneral.queryAdmittedB_iff O q hint
 
 /-- Bracketed short strings stay literal IRIs, including `<owl:Nothing>`. -/
 def generalIRI (raw : String) : Except String String :=
@@ -3304,9 +3309,8 @@ def runGeneralText (timing : Bool) (args : Args) (hint : Option RawHint) (text :
     | .ok O =>
       if args.checkOnly then
         let admitted := match query with
-          | none => generalNominalAdmittedB O || generalSelfAdmittedB O
-          | some q => generalNominalQueryAdmittedB O (.type q.cls q.ind) ||
-              generalSelfQueryAdmittedB O (.type q.cls q.ind)
+          | none => RankedGeneral.admittedB O
+          | some q => RankedGeneral.queryAdmittedB O (.type q.cls q.ind)
         if admitted then
           IO.println "accepted"
           return 0
@@ -3453,3 +3457,6 @@ def main (args : List String) : IO UInt32 := do
 
 #print axioms KMOWLReferenceCheck.generalNativeConsSound
 #print axioms KMOWLReferenceCheck.generalNativeQuery_sound
+
+#print axioms KMOWLReferenceCheck.generalNativeAdmitted_iff
+#print axioms KMOWLReferenceCheck.generalNativeQueryAdmitted_iff

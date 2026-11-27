@@ -10,7 +10,7 @@ int-eq-decimal.ofn	row http://ex/A unsat
 float-ne-int.ofn	row http://ex/A http://ex/A
 functional-two.ofn	row http://ex/A unsat
 sub-bounds.ofn	row http://ex/A http://ex/A http://ex/B | row http://ex/B http://ex/B
-decline-string-facet.ofn	declined
+decline-string-facet.ofn	row http://ex/A http://ex/A
 free-literal.ofn	row http://ex/A http://ex/A
 datetime-offsets.ofn	row http://ex/A http://ex/A
 rational-nondecimal.ofn	row http://ex/A http://ex/A

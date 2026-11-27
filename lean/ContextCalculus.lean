@@ -456,3 +456,6 @@ import ContextCalculus.SRIQN.GeneralLoopFreeExamples
 import ContextCalculus.OWLFrontend.GeneralSelfRows
 import ContextCalculus.OWL.Datatypes.StringLengthCounterTests
 import ContextCalculus.SRIQN.GeneralNominalHintFast
+import ContextCalculus.OWL.Datatypes.OracleStringLengthTests
+import ContextCalculus.OWLFrontend.RankedGeneralTests
+import ContextCalculus.OWLFrontend.GeneralPublication

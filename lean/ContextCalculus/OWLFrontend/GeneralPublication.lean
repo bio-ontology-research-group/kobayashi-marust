@@ -1,4 +1,4 @@
-import ContextCalculus.OWLFrontend.GeneralSelfRows
+import ContextCalculus.OWLFrontend.RankedGeneralFallback
 import ContextCalculus.OWLFrontend.FiniteCoverPublication
 import ContextCalculus.OWLFrontend.ReadoutAt
 
@@ -10,16 +10,38 @@ namespace ContextCalculus.OWLFrontend.GeneralPublication
 open ContextCalculus.OWL ContextCalculus.OWL.Datatypes
 open FiniteCover (Publication PublicationRow signatureB signatureB_exact)
 
-def consistent (O : Ontology) (hint : Option RawHint) : Option Bool :=
+/-- The frozen pre-ranked selection, retained to state answer preservation. -/
+def legacyConsistent (O : Ontology) (hint : Option RawHint) : Option Bool :=
   if generalNominalAdmittedB O then owlGeneralNominalConsistent O hint
   else owlGeneralSelfConsistent O hint
 
-theorem consistent_sound : ConsSound consistent := by
-  intro pat O hint v h
-  unfold consistent at h
-  split at h
-  · exact owlGeneralNominalConsistent_sound pat h
-  · exact owlGeneralSelfConsistent_sound pat h
+theorem legacyConsistent_eq : legacyConsistent = RankedGeneral.legacy := by
+  funext O hint
+  cases h : owlGeneralNominalConsistent O hint with
+  | none =>
+    have hn : generalNominalAdmittedB O ≠ true := by
+      intro hn
+      have hs := (owlGeneralNominalConsistent_isSome_iff O hint).2
+        ((generalNominalAdmittedB_iff O).1 hn)
+      simp [h] at hs
+    simp [legacyConsistent, RankedGeneral.legacy, RankedGeneral.first, h, hn]
+  | some v =>
+    have hn : generalNominalAdmittedB O = true :=
+      (generalNominalAdmittedB_iff O).2
+        ((owlGeneralNominalConsistent_isSome_iff O hint).1 (by simp [h]))
+    simp [legacyConsistent, RankedGeneral.legacy, RankedGeneral.first, h, hn]
+
+/-- Preserve both legacy branches before trying the finite ranked listings.
+A missing rank remains a refusal, not a negative consistency answer. -/
+def consistent := RankedGeneral.consistent
+
+theorem consistent_sound : ConsSound consistent := RankedGeneral.consistent_sound
+
+/-- Every previously returned Boolean is unchanged, including `false`. -/
+theorem consistent_preserves_legacy {O : Ontology} {hint : Option RawHint} {v : Bool}
+    (h : legacyConsistent O hint = some v) : consistent O hint = some v := by
+  rw [legacyConsistent_eq] at h
+  exact RankedGeneral.consistent_preserves_legacy h
 
 /-- Producer hints may accelerate positive consistency checks but cannot
 change their meaning. Each query has its own hint slot. -/
@@ -237,19 +259,11 @@ theorem checked_unsatisfiable_inclusion (pat : String → String → Prop)
 
 
 /-- Search-free source admission for the fixed ordinary/Self fallback. -/
-def consistentAdmittedB (O : Ontology) : Bool :=
-  generalNominalAdmittedB O || generalSelfAdmittedB O
+def consistentAdmittedB (O : Ontology) : Bool := RankedGeneral.admittedB O
 
 theorem consistent_isSome_iff (O : Ontology) (hint : Option RawHint) :
-    (consistent O hint).isSome = true ↔ consistentAdmittedB O = true := by
-  unfold consistent consistentAdmittedB
-  by_cases hn : generalNominalAdmittedB O = true
-  · rw [if_pos hn, owlGeneralNominalConsistent_isSome_iff]
-    simp only [hn, Bool.true_or]
-    exact ⟨fun _ => trivial, fun _ => (generalNominalAdmittedB_iff O).1 hn⟩
-  · rw [if_neg hn, owlGeneralSelfConsistent_isSome_iff]
-    rw [← generalSelfAdmittedB_iff]
-    simp [hn]
+    (consistent O hint).isSome = true ↔ consistentAdmittedB O = true :=
+  (RankedGeneral.consistent_isSome_iff O hint).trans (RankedGeneral.admittedB_iff O).symm
 
 def extensionAdmittedB (O : Ontology) (L : List Axiom) : Bool :=
   (addAxs O L).noKey && consistentAdmittedB (addAxs O L)
@@ -329,3 +343,6 @@ end ContextCalculus.OWLFrontend.GeneralPublication
 #print axioms ContextCalculus.OWLFrontend.GeneralPublication.checked_unsatisfiable_inclusion
 #print axioms ContextCalculus.OWLFrontend.GeneralPublication.checkPublication_isSome_iff
 #print axioms ContextCalculus.OWLFrontend.GeneralPublication.checkPublication_complete
+
+#print axioms ContextCalculus.OWLFrontend.GeneralPublication.legacyConsistent_eq
+#print axioms ContextCalculus.OWLFrontend.GeneralPublication.consistent_preserves_legacy

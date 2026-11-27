@@ -12,6 +12,7 @@ finite_reference_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-refere
 finite_publication_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-publication"
 general_nominal_bin_path="$lean_root/.lake/build/bin/km-general-nominal-tests"
 general_loop_free_bin_path="$lean_root/.lake/build/bin/km-general-loop-free-tests"
+general_publication_bin_path="$lean_root/.lake/build/bin/km-owl-general-publication"
 owl_fixtures="$engine_root/tests/fixtures/reference_stage"
 work_root="${KM_WORK_ROOT:-$repo_root/.work}"
 target_root="$work_root/target"
@@ -39,6 +40,7 @@ cleanup_checker() {
     [[ ! -e "$finite_publication_bin_path" ]] || unlink "$finite_publication_bin_path"
     [[ ! -e "$general_nominal_bin_path" ]] || unlink "$general_nominal_bin_path"
     [[ ! -e "$general_loop_free_bin_path" ]] || unlink "$general_loop_free_bin_path"
+    [[ ! -e "$general_publication_bin_path" ]] || unlink "$general_publication_bin_path"
 }
 trap cleanup_checker EXIT
 
@@ -158,6 +160,16 @@ trap cleanup_checker EXIT
         ContextCalculus.OWL.Datatypes.StringLengthCells \
         ContextCalculus.OWL.Datatypes.StringLengthCounterTests \
         ContextCalculus.SRIQN.GeneralNominalHintFast \
+        ContextCalculus.OWL.Datatypes.OracleStringLengthTests \
+        ContextCalculus.SROIQ.ChainNominalWithListing \
+        ContextCalculus.SROIQ.ChainSelfWithListing \
+        ContextCalculus.SROIQ.RankedNominalChain \
+        ContextCalculus.OWLFrontend.RankedGeneralReference \
+        ContextCalculus.OWLFrontend.RankedGeneralSelfReference \
+        ContextCalculus.OWLFrontend.RankedGeneralFallback \
+        ContextCalculus.OWLFrontend.RankedGeneralTests \
+        ContextCalculus.OWLFrontend.GeneralPublication \
+        km-owl-general-publication \
         km-general-nominal-tests \
         km-general-loop-free-tests \
         km-automatic-routing-check \
@@ -688,7 +700,55 @@ for theorem in \
     SRIQN.Proc.consistentGeneralDNS_eq_F \
     SRIQN.Proc.consistentLoopFreeGeneralD_eq_F \
     KMOWLReferenceCheck.generalNativeConsSound \
-    KMOWLReferenceCheck.generalNativeQuery_sound
+    KMOWLReferenceCheck.generalNativeQuery_sound \
+    OWL.Datatypes.length_bound_lt \
+    OWL.Datatypes.lengthCellEval_correct \
+    OWL.Datatypes.restCell_strR_iff \
+    OWL.Datatypes.facet_string_length \
+    OWL.Datatypes.cellSpec \
+    OWL.Datatypes.evalCell_correct \
+    OWL.Datatypes.ext_iff_drEval \
+    OWL.Datatypes.oracleSpec_owl \
+    SROIQ.Proc.WithListing.consistentN_encChainN \
+    SROIQ.Proc.WithListing.entailsSubN_encChainN \
+    SROIQ.Proc.WithListing.isALCHOIQ_encChainN \
+    SROIQ.Proc.WithListing.consistentDN_encChainDN \
+    SROIQ.Proc.WithListing.isSHIQD_encChainDN \
+    SROIQ.Proc.WithListing.consistentDS_encChainDN \
+    SROIQ.Ranked.admittedB_iff \
+    SROIQ.Ranked.encodeN_consistent \
+    SROIQ.Ranked.encodeDN_consistent \
+    SROIQ.Ranked.encodeDN_self_consistent \
+    OWLFrontend.sroiqRankedParts_iff \
+    OWLFrontend.owlRankedNominalCore_sound \
+    OWLFrontend.owlRankedNominalCore_isSome_iff \
+    OWLFrontend.owlRankedNominalConsistent_sound \
+    OWLFrontend.owlRankedNominalConsistent_isSome_iff \
+    OWLFrontend.rankedNominalAdmittedB_iff \
+    OWLFrontend.sroiqRankedSelfParts_iff \
+    OWLFrontend.owlRankedSelfConsistent_sound \
+    OWLFrontend.owlRankedSelfConsistent_isSome_iff \
+    OWLFrontend.rankedSelfAdmittedB_iff \
+    OWLFrontend.RankedGeneral.consistent_sound \
+    OWLFrontend.RankedGeneral.consistent_preserves_legacy \
+    OWLFrontend.RankedGeneral.consistent_isSome_iff \
+    OWLFrontend.RankedGeneral.admittedB_iff \
+    OWLFrontend.RankedGeneral.query_sound \
+    OWLFrontend.RankedGeneral.query_isSome_iff \
+    OWLFrontend.RankedGeneral.queryAdmittedB_iff \
+    OWLFrontend.GeneralPublication.unsatisfiable_sound \
+    OWLFrontend.GeneralPublication.rowCheck_exact \
+    OWLFrontend.GeneralPublication.checkPublication_exact \
+    OWLFrontend.GeneralPublication.checkPublication_sound \
+    OWLFrontend.GeneralPublication.checked_inclusion_iff \
+    OWLFrontend.GeneralPublication.checked_unsatisfiable_inclusion \
+    OWLFrontend.GeneralPublication.checkPublication_isSome_iff \
+    OWLFrontend.GeneralPublication.checkPublication_complete \
+    OWLFrontend.GeneralPublication.legacyConsistent_eq \
+    OWLFrontend.GeneralPublication.consistent_preserves_legacy \
+    KMOWLGeneralPublication.publish_sound \
+    KMOWLReferenceCheck.generalNativeAdmitted_iff \
+    KMOWLReferenceCheck.generalNativeQueryAdmitted_iff
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -722,6 +782,19 @@ if [ "$ref_status" -ne 4 ] || ! grep -q '^io error' <<<"$ref_err"; then
     echo "failed stdout write: expected 'io error' with exit 4, got exit $ref_status: $ref_err" >&2
     exit 1
 fi
+
+# General source publication includes every positive and negative row bit.
+python3 "$lean_root/testdata/general-publication/check.py" \
+    --binary "$general_publication_bin_path" --workdir "$artifact_root/general-publication-tests"
+python3 "$lean_root/testdata/string-lengths/check.py" "$owl_bin_path" \
+    | tee "$artifact_root/string-length-tests.jsonl"
+(
+    cd "$lean_root"
+    for admission in Admission RankedAdmission; do
+        LEAN_NUM_THREADS="$lean_threads" taskset -c "$lean_cpuset" \
+            lake env lean -j1 -s65536 "testdata/general-publication/$admission.lean"
+    done
+)
 
 # Original-source general nominal/Self native decisions and refusal bindings.
 python3 "$lean_root/testdata/general-nominal/check.py" \
@@ -831,13 +904,17 @@ fi
     CARGO_TARGET_DIR="$target_root" cargo test --release --test graph_json_cli
     CARGO_TARGET_DIR="$target_root" cargo test --release --lib finite_cover
     CARGO_TARGET_DIR="$target_root" cargo test --release --lib frontend::builtin_aliases::tests
+    CARGO_TARGET_DIR="$target_root" cargo test --release --lib orchestrate::classification_check::tests
     CARGO_TARGET_DIR="$target_root" cargo build --release --bin km
     python3 "$lean_root/testdata/finite-model/check.py" \
         --km "$target_root/release/km" --checker "$finite_model_bin_path" \
         --work-dir "$artifact_root/finite-model-integration"
     python3 "$lean_root/testdata/finite-cover-publication/check.py" \
         --km "$target_root/release/km" --checker "$finite_publication_bin_path" \
-        --work-dir "$artifact_root/finite-cover-publication-tests"
+        --work-dir "$artifact_root/finite-cover-publication-tests"    python3 "$lean_root/testdata/general-publication/production.py" \
+        --km "$target_root/release/km" --checker "$general_publication_bin_path" \
+        --workdir "$artifact_root/general-publication-production"
+
 )
 
 echo "routing certification gate passed"

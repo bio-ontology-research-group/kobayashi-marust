@@ -109,6 +109,16 @@ def main():
     case('self-consistent-with-hint', source=ROOT / 'testdata/sroiq/irreflexive-sat.ofn',
          options=['--hint', str(ROOT / 'testdata/sroiq/irreflexive-sat.hint')],
          expected={'format': 'owl-consistency-v1', 'consistent': True})
+    # The old bounded role listing stops before this finite chain closes.
+    # Check admission only: ranked completeness does not imply practical search.
+    ranked_chain = ('SubObjectPropertyOf(ObjectPropertyChain(' +
+                    ' '.join([':b'] * 65) + ') :a)\n'
+                    'SubClassOf(:A ObjectAllValuesFrom(:a :B))')
+    case('ranked-beyond-legacy-rounds', ranked_chain, ['--check'], expected='accepted')
+    case('ranked-query-beyond-legacy-rounds', ranked_chain,
+         ['--check', '--type', 'owl:Thing', '_:fresh'], expected='accepted')
+    case('legacy-role-rounds-refusal', ranked_chain,
+         ['--procedure', 'sroiq-c2a', '--check'], legacy=True, code=3)
     case('legacy-default', legacy=True, expected={'format': 'owl-sparse-v1'})
     passed = sum(r['ok'] for r in records)
     print(f'{passed}/{len(records)} passed; evidence {work / "results.json"}')

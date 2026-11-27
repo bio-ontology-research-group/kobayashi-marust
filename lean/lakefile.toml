@@ -500,3 +500,7 @@ root = "KMSRIQFastProbe"
 [[lean_exe]]
 name = "km-general-loop-free-tests"
 root = "ContextCalculus.SRIQN.GeneralLoopFreeRuntimeTests"
+
+[[lean_exe]]
+name = "km-owl-general-publication"
+root = "KMOWLGeneralPublication"

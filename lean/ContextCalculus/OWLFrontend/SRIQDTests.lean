@@ -52,11 +52,13 @@ property. -/
 #guard (translateSRIQD ⟨[.datatypeDefinition "dt" (.datatype (xs "int"))]⟩ []).isNone
 #guard (translateSRIQD ⟨[.subClassOf A (.dataSome .top (.datatype (xs "int")))]⟩ ["A"]).isNone
 
-/- `owlCheck` (the full oracle) declines string facets and a free datatype with
-a literal; the route splits the free datatype into parts instead
-(`allSupported` accepts it). -/
+/- Exact string length facets now pass the full oracle. Pattern facets remain
+outside its computable domain. A free datatype with a literal is still split
+into parts by the route (`allSupported` accepts it). -/
 #guard shape ⟨[.subClassOf A (.dataSome p
-  (.restriction (xs "string") [(xs "maxLength", L "3" "integer")]))]⟩ ["A"] = some (1, 5, 6, false)
+  (.restriction (xs "string") [(xs "maxLength", L "3" "integer")]))]⟩ ["A"] = some (1, 5, 6, true)
+#guard shape ⟨[.subClassOf A (.dataSome p
+  (.restriction (xs "string") [(xs "pattern", L "a*" "string")]))]⟩ ["A"] = some (1, 5, 6, false)
 #guard shape ⟨[.subClassOf A (.dataSome p
   (.and [.datatype "http://ex/dt", .oneOf [L "a" "string"]]))]⟩ ["A"] = some (1, 5, 6, false)
 
