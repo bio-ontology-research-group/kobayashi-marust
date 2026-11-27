@@ -1,0 +1,117 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+  "binary_sha256": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+  "binary_after_sha256": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+  "tests": [
+    {
+      "name": "live-wrapper-descendant",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/query.ofn",
+        "--answer",
+        "true"
+      ],
+      "budget_seconds": 0.1,
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/live-wrapper-descendant.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "seconds": 0.11148438695818186,
+      "descendant_terminated": true,
+      "ok": true
+    },
+    {
+      "name": "early-success-wrapper-descendant",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/query.ofn",
+        "--answer",
+        "true"
+      ],
+      "budget_seconds": 0.1,
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/early-success-wrapper-descendant.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "seconds": 0.1107723331078887,
+      "descendant_terminated": true,
+      "ok": true
+    },
+    {
+      "name": "detached-descendant-pipe",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/query.ofn",
+        "--answer",
+        "true"
+      ],
+      "budget_seconds": 0.1,
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/detached-descendant-pipe.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "seconds": 0.11024892842397094,
+      "ok": true
+    },
+    {
+      "name": "startup-retry-budget",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/query.ofn",
+        "--answer",
+        "true"
+      ],
+      "budget_seconds": 0.05,
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/startup-retry-budget.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "seconds": 0.05910487286746502,
+      "ok": true
+    },
+    {
+      "name": "ordinary-success",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/query.ofn",
+        "--answer",
+        "true"
+      ],
+      "budget_seconds": 1.0,
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Ontology()\\n\",\"query\":\"Ontology(ClassAssertion(owl:Thing <urn:a>))\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "seconds": 0.053250035271048546,
+      "ok": true
+    },
+    {
+      "name": "child-completes-before-deadline",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-native-tests/query.ofn",
+        "--answer",
+        "true"
+      ],
+      "budget_seconds": 1.0,
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Ontology()\\n\",\"query\":\"Ontology(ClassAssertion(owl:Thing <urn:a>))\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "seconds": 0.07085391087457538,
+      "ok": true
+    }
+  ]
+}

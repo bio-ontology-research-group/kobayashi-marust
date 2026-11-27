@@ -1,0 +1,1143 @@
+{
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4"
+  },
+  "tests": [
+    {
+      "name": "sub-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSubClassOf(:A :B)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSubClassOf(:A :B)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "sub-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSubClassOf(:A :B)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.143
+    },
+    {
+      "name": "sub-forged-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-forged-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-forged-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "sub-forged-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-forged-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/sub-forged-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.147
+    },
+    {
+      "name": "type-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A :a)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.157
+    },
+    {
+      "name": "type-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "type-forged-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-forged-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-forged-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.145
+    },
+    {
+      "name": "type-forged-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-forged-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/type-forged-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.16
+    },
+    {
+      "name": "same-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "same-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.164
+    },
+    {
+      "name": "same-forged-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-forged-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-forged-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.15
+    },
+    {
+      "name": "same-forged-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-forged-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/same-forged-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.163
+    },
+    {
+      "name": "different-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nDifferentIndividuals(:a :b)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nDifferentIndividuals(:a :b)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.163
+    },
+    {
+      "name": "different-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nDifferentIndividuals(:a :b)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.163
+    },
+    {
+      "name": "different-forged-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-forged-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-forged-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "different-forged-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-forged-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/different-forged-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.156
+    },
+    {
+      "name": "role-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.164
+    },
+    {
+      "name": "role-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.167
+    },
+    {
+      "name": "role-forged-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-forged-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-forged-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.15
+    },
+    {
+      "name": "role-forged-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-forged-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/role-forged-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.163
+    },
+    {
+      "name": "negative-role-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nNegativeObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nNegativeObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.166
+    },
+    {
+      "name": "negative-role-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nNegativeObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "negative-role-forged-true",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-forged-true.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-forged-true.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "negative-role-forged-false",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-forged-false.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/negative-role-forged-false.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication rejected: source/query binding or Boolean mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "compound-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/compound-class.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/compound-class.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A :a) ClassAssertion(:B :a)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(ObjectIntersectionOf(:A :B) :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "inverse-role",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/inverse-role.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/inverse-role.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :b)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nObjectPropertyAssertion(ObjectInverseOf(:r) :b :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.147
+    },
+    {
+      "name": "builtin-top",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/builtin-top.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/builtin-top.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "builtin-bottom",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/builtin-bottom.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/builtin-bottom.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Nothing :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "literal-builtin-looking",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/literal-builtin-looking.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/literal-builtin-looking.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(<owl:Nothing> :a)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(<owl:Nothing> :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.145
+    },
+    {
+      "name": "literal-not-builtin",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/literal-not-builtin.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/literal-not-builtin.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(<owl:Nothing> :a)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Nothing :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.163
+    },
+    {
+      "name": "anonymous",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/anonymous.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/anonymous.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A _:x)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A _:x)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "named-versus-anonymous",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/named-versus-anonymous.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/named-versus-anonymous.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A _:x)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A <_:x>)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "empty-rule-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/empty-rule-domain.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/empty-rule-domain.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nDLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:B :fresh)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.145
+    },
+    {
+      "name": "fresh-outside-rule-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/fresh-outside-rule-domain.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/fresh-outside-rule-domain.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nDeclaration(NamedIndividual(:a)) DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:B :fresh)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.207
+    },
+    {
+      "name": "rule-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/rule-domain.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/rule-domain.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nDeclaration(NamedIndividual(:a)) DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:B :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.186
+    },
+    {
+      "name": "key-equality",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/key-equality.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/key-equality.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nHasKey(owl:Thing () ()) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.766
+    },
+    {
+      "name": "fresh-key-name",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/fresh-key-name.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/fresh-key-name.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nHasKey(owl:Thing () ()) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b))\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nSameIndividual(:a :fresh)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 1.25
+    },
+    {
+      "name": "self-loop",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/self-loop.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/self-loop.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nObjectPropertyAssertion(:r :a :a)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(ObjectHasSelf(:r) :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.264
+    },
+    {
+      "name": "always-check-with-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/always-check-with-mode-off.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/always-check-with-mode-off.query.ofn",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(:A :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.149
+    },
+    {
+      "name": "two-query-axioms",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/two-query-axioms.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/two-query-axioms.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "unsupported-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/unsupported-query.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/unsupported-query.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.146
+    },
+    {
+      "name": "unsupported-builtin-subclass",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/unsupported-builtin-subclass.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/unsupported-builtin-subclass.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.145
+    },
+    {
+      "name": "data-key",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/data-key.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/data-key.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.157
+    },
+    {
+      "name": "source-import",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/source-import.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/source-import.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: unresolved imports; no answer published\n",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "name": "query-import",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/query-import.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/query-import.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: unresolved imports; no answer published\n",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "malformed-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/malformed-source.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/malformed-source.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: invalid source/query document: parse error: unexpected end of input; no answer published\n",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "malformed-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/malformed-query.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/malformed-query.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: syntax error: unexpected not before Ontology (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.144
+    },
+    {
+      "name": "xml-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/xml-source.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/xml-source.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: syntax error: unexpected token before Ontology (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.158
+    },
+    {
+      "name": "invalid-source-utf8",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-source-utf8.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-source-utf8.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "check-query: /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-source-utf8.source.ofn: stream did not contain valid UTF-8; no answer published\n",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "name": "invalid-query-utf8",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-query-utf8.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-query-utf8.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "check-query: /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-query-utf8.query.ofn: stream did not contain valid UTF-8; no answer published\n",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "name": "usage",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "usage: km check-query SOURCE.ofn QUERY.ofn --answer true|false\n",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "missing-file",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/missing",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/missing",
+        "--answer",
+        "false"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "check-query: /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/missing: No such file or directory (os error 2); no answer published\n",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "invalid-boolean",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/missing",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/missing",
+        "--answer",
+        "0"
+      ],
+      "expected_exit": 2,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "usage: km check-query SOURCE.ofn QUERY.ofn --answer true|false\n",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "name": "missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/missing-checker.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/missing-checker.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "invalid-budget",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-budget.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/invalid-budget.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: invalid checker time budget; no answer published\n",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "checker-wrong-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-source.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-source.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"owl-typed-query-publication-v1\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n \", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing  (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "checker-wrong-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-query.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-query.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"owl-typed-query-publication-v1\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing : (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "checker-wrong-answer",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-answer.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-answer.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"owl-typed-query-publication-v1\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing : (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.077
+    },
+    {
+      "name": "checker-wrong-format",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-format.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-wrong-format.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"other\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing :a)\\n)\\n\", \"answer\": true} (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.077
+    },
+    {
+      "name": "checker-not-accepted",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-not-accepted.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-not-accepted.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"owl-typed-query-publication-v1\", \"accepted\": false, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing  (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.08
+    },
+    {
+      "name": "checker-extra-field",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-extra-field.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-extra-field.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"owl-typed-query-publication-v1\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing : (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "checker-missing-field",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-missing-field.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-missing-field.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"owl-typed-query-publication-v1\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"answer\": true} (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "checker-duplicate-field",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-duplicate-field.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-duplicate-field.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"answer\":false,\"format\": \"owl-typed-query-publication-v1\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssert (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "checker-malformed",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-malformed.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-malformed.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: not-json (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.037
+    },
+    {
+      "name": "checker-declined",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-declined.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-declined.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.056
+    },
+    {
+      "name": "checker-nonzero-accepted-response",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-nonzero-accepted-response.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-nonzero-accepted-response.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: {\"format\": \"owl-typed-query-publication-v1\", \"accepted\": true, \"source\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\n\\n)\\n\", \"query\": \"Prefix(:=<urn:query-check:>)\\nOntology(\\nClassAssertion(owl:Thing : (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "checker-timeout",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "check-query",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-timeout.source.ofn",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/checker-timeout.query.ofn",
+        "--answer",
+        "true"
+      ],
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-query-preservation/timeout.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "ok": true,
+      "seconds": 0.032
+    }
+  ]
+}

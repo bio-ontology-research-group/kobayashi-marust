@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/engine/tests/checker_deadline.py", line 106, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/engine/tests/checker_deadline.py", line 85, in main
+    while not gone(pid) and time.monotonic()<end:time.sleep(0.005)
+              ^^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/engine/tests/checker_deadline.py", line 38, in gone
+    return Path(f'/proc/{pid}/stat').read_text().rsplit(')',1)[1].split()[0] in ['Z','X']
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/leechuck/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/pathlib.py", line 1028, in read_text
+    return f.read()
+           ^^^^^^^^
+ProcessLookupError: [Errno 3] No such process

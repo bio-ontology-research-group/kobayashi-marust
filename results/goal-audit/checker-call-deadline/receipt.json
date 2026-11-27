@@ -1,0 +1,29 @@
+{
+  "base_commit": "fd676bb5237df0d13557cf979f9401513a9a96da",
+  "base_engine_tree": "9e7ff36df9b10afc9767aaab12ecd9571214638a",
+  "sources": {
+    "engine/src/lean_checkers.rs": "283aada78b7f23972c9a48aa3c33e9204849ba4f049cd66f81da950b7fa06159",
+    "engine/tests/checker_deadline.py": "08252c4acd9f66af9d96be7f189fd104e00340e917b216ff8813686056a6d6ee",
+    "docs/CHECKERS-ON.md": "ca5b0587319a0e4bbc95b0ee0b941ae4b3158e43bbb4470aace6dddceec4e6a7",
+    "engine/tests/typed_query_publication.py": "dfd5ce070fdc0ea4137bb2c1520299e02cdfe4a6bff3eb46a848b11320f68751",
+    "lean/testdata/general-publication/production.py": "c2e69abb727703f220bfe781175a86d93d1781cd99688fafb5f0ee6d622523a1",
+    "lean/testdata/finite-cover-publication/check.py": "39d62abb05854f7a5a4f514d8d6e9f924a04cb3caa227e010b54f4abd8ab5d58"
+  },
+  "binary": "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+  "binary_sha256": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+  "evidence": {
+    "README.md": "7c0830fb6be38b6116e40fa092178cb23e0f482d8a12ba4c2aafb55b4853ec91",
+    "initial-unit-assumption.log.gz": "045cbf9e9e716689350ed9065be558e5e5cab4c1f1488cca89d44ff73ed0ec08",
+    "native-results.json": "0641729dc07a1dbfe4f6b307891be9eb3eab0d81d7b2cbd9f91943655a7d0e92",
+    "before.json": "a1bf7783682e47e89fe1e700bde446e75c7dee50098c937745aed1b60b8e410b",
+    "sources.tar.gz": "6fe22baff47200bec2439f28edcb923fb0227e1c99a7a88c9cb16f6e86bef679",
+    "finite-cover-results.json": "8841062e47a60dfa197674230331260ba3fa7d96d2abdcbc32a65ca25379d334",
+    "unit.log.gz": "e81430ba08ef47a2a92c69e534bcc43f7ee45ebf6694935eb99046bd556f0689",
+    "preservation-binding.json": "8e9449b32423cf9540439f1371ceb8f45e5605aba1ff2824ff4797358e8efa28",
+    "query-results.json": "304a17f41135fb45e61507d484516603e365bda9755ebaaad3aa69e99fa509d3",
+    "initial-harness-race.log": "91d6ffd961ace87acd0e1efbdb97f849040d9d30f99722f3d0d954fc69b983c0",
+    "classification-results.json": "9b66929f26f418d90fc3a5cc2c2fc4dcc69030993dfcb9693447801e85ad42bd",
+    "final-binding.json": "5584ba0e7f1cc76355bc8fa3ec71b97b0b227a8e4a29d608bddd816ea3addbd2",
+    "build.log.gz": "5259ffaf93cca85b89d9a798ead2ef674d606c48e73479ca26c7faab3cc0d239"
+  }
+}

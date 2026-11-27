@@ -1,0 +1,7 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+  "binary_sha256": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+  "source": "engine/src/lean_checkers.rs",
+  "source_sha256": "283aada78b7f23972c9a48aa3c33e9204849ba4f049cd66f81da950b7fa06159",
+  "test_only_assertion_change_preserved_binary": true
+}

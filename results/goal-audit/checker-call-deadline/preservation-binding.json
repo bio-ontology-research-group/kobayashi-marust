@@ -1,0 +1,68 @@
+{
+  "before": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication": "317b6904ec58a2b702235ba395da69e515d1217f6618cedfbcc7232d89801c0f"
+  },
+  "steps": [
+    {
+      "name": "query",
+      "command": [
+        "python3",
+        "engine/tests/typed_query_publication.py",
+        "--km",
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "--checker",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication",
+        "--workdir",
+        ".work/checker-deadline-query-preservation",
+        "--cpu",
+        "4"
+      ],
+      "exit_code": 0,
+      "seconds": 10.537551152985543
+    },
+    {
+      "name": "classification",
+      "command": [
+        "python3",
+        "lean/testdata/general-publication/production.py",
+        "--km",
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "--checker",
+        "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication",
+        "--workdir",
+        ".work/checker-deadline-classification-preservation",
+        "--cpu",
+        "4"
+      ],
+      "exit_code": 0,
+      "seconds": 4.894176086876541
+    },
+    {
+      "name": "finite-cover",
+      "command": [
+        "taskset",
+        "-c",
+        "4",
+        "python3",
+        "lean/testdata/finite-cover-publication/check.py",
+        "--km",
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "--checker",
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+        "--work-dir",
+        ".work/checker-deadline-finite-cover-preservation"
+      ],
+      "exit_code": 0,
+      "seconds": 7.361043562181294
+    }
+  ],
+  "after": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication": "317b6904ec58a2b702235ba395da69e515d1217f6618cedfbcc7232d89801c0f"
+  }
+}

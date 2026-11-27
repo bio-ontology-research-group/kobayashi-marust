@@ -556,7 +556,8 @@ fn invoke(checker: &Path, document: &Path) -> Outcome {
 // Every checker process KM starts goes through [`CheckerCommand`]: the `main`
 // thread gets a 256 MiB stack unless the caller set `LEAN_STACK_SIZE_KB`
 // (halving the commit charge), and the start-up failure, recognised by its
-// signal and message, is retried with growing pauses (about 5 s in total).
+// signal and message, is retried with growing pauses (about 5 s in total),
+// subject to the same whole-call deadline as all process and pipe collection.
 // Every other exit, including any other abort, is returned unchanged, so a
 // caller that requires success still fails closed.
 
@@ -676,13 +677,22 @@ impl CheckerCommand {
             });
         }
         let limit = self.time_limit.unwrap_or_else(checker_time_limit);
+        let start = std::time::Instant::now();
         let mut attempt = 0;
         loop {
-            let (output, timed_out) = run_with_deadline(&mut self.command, limit)?;
+            let remaining = limit.map(|limit| limit.saturating_sub(start.elapsed()));
+            let (output, timed_out) = run_with_deadline(&mut self.command, remaining)?;
             if timed_out || !startup_thread_failure(&output) || attempt == RETRY_PAUSES_MS.len() {
                 return Ok((output, timed_out));
             }
-            std::thread::sleep(std::time::Duration::from_millis(RETRY_PAUSES_MS[attempt]));
+            let pause = std::time::Duration::from_millis(RETRY_PAUSES_MS[attempt]);
+            let pause = limit.map_or(pause, |limit| pause.min(limit.saturating_sub(start.elapsed())));
+            std::thread::sleep(pause);
+            if limit.is_some_and(|limit| start.elapsed() >= limit) {
+                // The recognized startup failure already has a non-success
+                // status, including for output() callers that discard this bit.
+                return Ok((output, true));
+            }
             attempt += 1;
         }
     }
@@ -708,9 +718,9 @@ impl CheckerCommand {
     }
 }
 
-/// Wall-clock limit of one checker process (`KM_LEAN_CHECK_TIMEOUT_SECS`,
-/// default 900 s, `0` for none). A checker that exceeds it is killed; its
-/// status is then a signal, which every caller treats as no verdict.
+/// Wall-clock limit of a complete checker call (`KM_LEAN_CHECK_TIMEOUT_SECS`,
+/// default 900 s, `0` for none), including pipe collection, startup retries and
+/// backoff. Timeout always has a non-success status and supplies no verdict.
 pub const TIMEOUT_ENV: &str = "KM_LEAN_CHECK_TIMEOUT_SECS";
 const DEFAULT_TIMEOUT_SECS: u64 = 900;
 
@@ -722,46 +732,136 @@ fn checker_time_limit() -> Option<std::time::Duration> {
     (secs > 0).then(|| std::time::Duration::from_secs(secs))
 }
 
-/// `Command::output` with an optional deadline after which the child is
-/// killed.
+/// Collect a checker and its pipes under one deadline. Keep its PID unreaped
+/// until pipe EOF so a wrapper's early exit cannot disable the deadline or
+/// release the process-group identifier before timeout cleanup.
+#[cfg(unix)]
+fn run_with_deadline(
+    command: &mut std::process::Command,
+    limit: Option<std::time::Duration>,
+) -> std::io::Result<(std::process::Output, bool)> {
+    use std::io::{ErrorKind, Read};
+    use std::os::fd::AsRawFd;
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+
+    fn nonblocking(pipe: &impl AsRawFd) -> std::io::Result<()> {
+        let fd = pipe.as_raw_fd();
+        let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+        if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    // Bound each drain batch so even continuous output cannot starve the timer.
+    fn drain<R: Read>(pipe: &mut Option<R>, output: &mut Vec<u8>) -> std::io::Result<bool> {
+        let mut progress = false;
+        let mut bytes = [0; 8192];
+        for _ in 0..16 {
+            let Some(reader) = pipe.as_mut() else { break };
+            match reader.read(&mut bytes) {
+                Ok(0) => { *pipe = None; break; }
+                Ok(n) => { output.extend_from_slice(&bytes[..n]); progress = true; }
+                Err(e) if e.kind() == ErrorKind::WouldBlock => break,
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(progress)
+    }
+
+    command.process_group(0);
+    let start = std::time::Instant::now();
+    let mut child = command.spawn()?;
+    let group = child.id() as libc::pid_t;
+    let mut stdout_pipe = child.stdout.take();
+    let mut stderr_pipe = child.stderr.take();
+    let result = (|| {
+        if let Some(pipe) = &stdout_pipe { nonblocking(pipe)?; }
+        if let Some(pipe) = &stderr_pipe { nonblocking(pipe)?; }
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        loop {
+            if limit.is_some_and(|limit| start.elapsed() >= limit) {
+                // The leader has not been reaped, so this group identifier
+                // cannot have been reused by an unrelated process group.
+                unsafe { libc::kill(-group, libc::SIGKILL); }
+                let _ = child.kill();
+                let _ = child.wait()?;
+                // An early-exiting wrapper may itself have returned zero.
+                // output()/status() callers also must see failure on timeout.
+                return Ok((std::process::Output {
+                    status: std::process::ExitStatus::from_raw(libc::SIGKILL), stdout, stderr,
+                }, true));
+            }
+            let progress = drain(&mut stdout_pipe, &mut stdout)?
+                | drain(&mut stderr_pipe, &mut stderr)?;
+            if stdout_pipe.is_none() && stderr_pipe.is_none() {
+                if let Some(status) = child.try_wait()? {
+                    return Ok((std::process::Output { status, stdout, stderr }, false));
+                }
+            }
+            if !progress {
+                let pause = std::time::Duration::from_millis(20);
+                let pause = limit.map_or(pause, |limit| pause.min(limit.saturating_sub(start.elapsed())));
+                std::thread::sleep(pause);
+            }
+        }
+    })();
+    if result.is_err() {
+        unsafe { libc::kill(-group, libc::SIGKILL); }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    // Dropping nonblocking pipe handles never waits for descendant-held EOF.
+    result
+}
+
+/// Non-Unix fallback: pipe readers report through channels, and are never
+/// joined without a deadline. Unix additionally kills the owned process group
+/// and uses no reader threads, including for descendants that detach themselves.
+#[cfg(not(unix))]
 fn run_with_deadline(
     command: &mut std::process::Command,
     limit: Option<std::time::Duration>,
 ) -> std::io::Result<(std::process::Output, bool)> {
     use std::io::Read;
+    let start = std::time::Instant::now();
     let mut child = command.spawn()?;
     let read_all = |pipe: Option<Box<dyn Read + Send>>| {
+        let (send, receive) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let mut buffer = Vec::new();
-            if let Some(mut pipe) = pipe {
-                let _ = pipe.read_to_end(&mut buffer);
-            }
-            buffer
-        })
+            if let Some(mut pipe) = pipe { let _ = pipe.read_to_end(&mut buffer); }
+            let _ = send.send(buffer);
+        });
+        receive
     };
     let stdout = read_all(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
     let stderr = read_all(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-    let start = std::time::Instant::now();
-    let mut timed_out = false;
-    let status = loop {
+    let (mut out, mut err) = (None, None);
+    loop {
         if limit.is_some_and(|limit| start.elapsed() >= limit) {
-            timed_out = true;
             let _ = child.kill();
-            break child.wait()?;
+            let status = child.wait()?;
+            if status.success() {
+                return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "checker output exceeded its deadline"));
+            }
+            return Ok((std::process::Output { status,
+                stdout: out.unwrap_or_default(), stderr: err.unwrap_or_default() }, true));
         }
-        if let Some(status) = child.try_wait()? {
-            break status;
+        if out.is_none() { out = stdout.try_recv().ok(); }
+        if err.is_none() { err = stderr.try_recv().ok(); }
+        if out.is_some() && err.is_some() {
+            if let Some(status) = child.try_wait()? {
+                return Ok((std::process::Output { status,
+                    stdout: out.unwrap(), stderr: err.unwrap() }, false));
+            }
         }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    };
-    Ok((
-        std::process::Output {
-            status,
-            stdout: stdout.join().unwrap_or_default(),
-            stderr: stderr.join().unwrap_or_default(),
-        },
-        timed_out,
-    ))
+        let pause = std::time::Duration::from_millis(20);
+        let pause = limit.map_or(pause, |limit| pause.min(limit.saturating_sub(start.elapsed())));
+        std::thread::sleep(pause);
+    }
 }
 
 /// Run `checker DOCUMENT` and collect its output.
@@ -1148,6 +1248,90 @@ mod checker_start_tests {
         assert!(timed_out);
         assert!(!output.status.success());
         assert_eq!(output.status.code(), None, "killed by a signal");
+    }
+
+    #[cfg(target_os = "linux")]
+    fn checker_descendant_is_gone(pid: i32) -> bool {
+        std::fs::read_to_string(format!("/proc/{pid}/stat")).map_or(true, |stat|
+            stat.rsplit_once(')').is_some_and(|(_, rest)|
+                matches!(rest.split_whitespace().next(), Some("Z" | "X"))))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn descendant_pipe_timeout(early_exit: bool) {
+        let mut command = CheckerCommand::new("/bin/sh");
+        command.args(["-c", if early_exit {
+            "/bin/sleep 30 & echo $!; exit 0"
+        } else {
+            "/bin/sleep 30 & echo $!; wait"
+        }]).time_limit(Some(std::time::Duration::from_millis(200)));
+        let start = std::time::Instant::now();
+        let (output, timed_out) = command.output_timed().unwrap();
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+        assert!(timed_out && !output.status.success());
+        let pid = String::from_utf8(output.stdout).unwrap().trim().parse::<i32>().unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        while !checker_descendant_is_gone(pid) && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(checker_descendant_is_gone(pid), "checker descendant survived timeout: {pid}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn checker_timeout_kills_descendant_holding_both_pipes() {
+        let _test_env = crate::test_env::write();
+        descendant_pipe_timeout(false);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn checker_early_zero_exit_cannot_disable_pipe_deadline() {
+        let _test_env = crate::test_env::write();
+        descendant_pipe_timeout(true);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn checker_detached_pipe_holder_cannot_block_collection() {
+        let _test_env = crate::test_env::write();
+        let mut command = CheckerCommand::new("/bin/sh");
+        command.args(["-c", "setsid /bin/sleep 30 & echo $!; exit 0"])
+            .time_limit(Some(std::time::Duration::from_millis(200)));
+        let start = std::time::Instant::now();
+        // output() discards the timeout bit, so the status itself must fail.
+        let output = command.output().unwrap();
+        let pid = String::from_utf8(output.stdout).unwrap().trim().parse::<i32>().unwrap();
+        // Deliberately detached children are outside the owned process group.
+        // Clean this test's child explicitly; no blocked reader thread remains.
+        unsafe { libc::kill(pid, libc::SIGKILL); }
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+        assert!(!output.status.success());
+    }
+
+    #[test]
+    fn checker_startup_retries_share_the_fractional_call_budget() {
+        let _test_env = crate::test_env::write();
+        let mut command = CheckerCommand::new("/bin/sh");
+        command.args(["-c", "ulimit -c 0; echo 'failed to create thread' >&2; kill -ABRT $$"])
+            .time_limit(Some(std::time::Duration::from_millis(50)));
+        let start = std::time::Instant::now();
+        let (output, timed_out) = command.output_timed().unwrap();
+        assert!(start.elapsed() < std::time::Duration::from_secs(1));
+        assert!(timed_out && !output.status.success());
+        // The final attempt may itself hit the remaining deadline, yielding
+        // SIGKILL instead of the earlier recognized SIGABRT startup failures.
+    }
+
+    #[test]
+    fn checker_pipe_collection_preserves_large_successful_output() {
+        let _test_env = crate::test_env::write();
+        let (output, timed_out) = CheckerCommand::new("/bin/sh")
+            .args(["-c", "head -c 200000 /dev/zero; head -c 200000 /dev/zero >&2"])
+            .time_limit(Some(std::time::Duration::from_secs(5))).output_timed().unwrap();
+        assert!(!timed_out && output.status.success());
+        assert_eq!(output.stdout, vec![0; 200000]);
+        assert_eq!(output.stderr, vec![0; 200000]);
     }
 
     #[test]

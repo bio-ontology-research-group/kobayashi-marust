@@ -1,0 +1,29 @@
+{
+  "km_sha256": "4f1aefd8323a1875dca25766e4b162840f9e0beac61862ba47938a461aa87c1d",
+  "tests": [
+    {
+      "early_parent_exit": false,
+      "budget_seconds": 0.05,
+      "elapsed_seconds": 2.0429546260274947,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/checker-deadline-probe/waiting.py exceeded its time limit: source certification interrupted; no answer published\n"
+    },
+    {
+      "early_parent_exit": true,
+      "budget_seconds": 0.05,
+      "elapsed_seconds": 2.044594145845622,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Ontology()\\n\",\"query\":\"Ontology(ClassAssertion(owl:Thing <urn:a>))\\n\",\"answer\":true}\n",
+      "stderr": ""
+    },
+    {
+      "recognized_startup_failure": true,
+      "budget_seconds": 0.05,
+      "elapsed_seconds": 5.514246819075197,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: failed to create thread (checker status: signal: 6 (SIGABRT)); no answer published\n"
+    }
+  ]
+}

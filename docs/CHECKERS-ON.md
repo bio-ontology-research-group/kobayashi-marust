@@ -381,9 +381,15 @@ the new one or the new hypothesis is weaker. Results:
 (it replaces `lean_checker::run`, merged from `fix/v155-lean-rules-route`):
 the `main` thread gets a 256 MiB `LEAN_STACK_SIZE_KB` unless the caller set
 one, and the runtime's start-up abort ("failed to create thread", SIGABRT) is
-retried with growing pauses for about 5 s. A checker dies with the thread
-that started it (`PR_SET_PDEATHSIG`) and is killed after
-`KM_LEAN_CHECK_TIMEOUT_SECS` (default 900 s); a killed checker is no
+retried with growing pauses for at most about 5 s, within the remaining
+call budget. `KM_LEAN_CHECK_TIMEOUT_SECS` (default 900 s, zero disables it)
+bounds the whole call, including retries, backoff and output-pipe collection.
+On Linux the checker receives a parent-death signal (`PR_SET_PDEATHSIG`).
+On Unix each checker owns a process group, which is killed on timeout;
+nonblocking pipe collection cannot wait indefinitely for descendant-held EOF.
+A descendant that deliberately starts a separate session is outside that group,
+but cannot delay the caller past its deadline. Timeout always yields a
+non-success status, even if a wrapper already exited zero, and supplies no
 verdict (`cannot_check`). Every other exit is returned unchanged, so a
 rejection still fails closed. The Lean runtime's "INTERNAL PANIC: out of
 memory" (exit status 1) is reported as no verdict, not as a rejection. Every checker spawn in `cli.rs`,
