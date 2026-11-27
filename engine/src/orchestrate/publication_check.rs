@@ -51,6 +51,18 @@ impl Policy {
     }
 
     pub fn verify(&self, source: &str, candidate: &serde_json::Value) -> Result<(), OrchestrateError> {
+        self.verify_bound(source, None, candidate, |bytes| self.accepted_output(bytes))
+    }
+
+    /// Share process supervision while letting a query protocol require exact
+    /// source, query and answer fields in addition to checker acceptance.
+    pub(super) fn verify_bound(
+        &self,
+        source: &str,
+        query: Option<&str>,
+        candidate: &serde_json::Value,
+        accepted: impl FnOnce(&[u8]) -> bool,
+    ) -> Result<(), OrchestrateError> {
         let checker = self.checker_path()?;
         let limit = self.budget()?;
         let source_file = tmpfile::TempPath::new("-publication-source.ofn");
@@ -58,8 +70,14 @@ impl Policy {
         std::fs::write(source_file.path(), source)?;
         let bytes = serde_json::to_vec(candidate)?;
         std::fs::write(candidate_file.path(), &bytes)?;
-        let (output, timed_out) = crate::lean_checkers::CheckerCommand::new(&checker)
-            .arg(source_file.path()).arg(candidate_file.path())
+        let query_file = query.map(|_| tmpfile::TempPath::new("-publication-query.ofn"));
+        let mut command = crate::lean_checkers::CheckerCommand::new(&checker);
+        command.arg(source_file.path());
+        if let (Some(query), Some(path)) = (query, query_file.as_ref()) {
+            std::fs::write(path.path(), query)?;
+            command.arg(path.path());
+        }
+        let (output, timed_out) = command.arg(candidate_file.path())
             .env("LEAN_NUM_THREADS", "1").env("LEAN_STACK_SIZE_KB", "65536")
             .env("MALLOC_ARENA_MAX", "2").time_limit(Some(limit)).output_timed()
             .map_err(|source| OrchestrateError::Spawn { bin: checker.display().to_string(), source })?;
@@ -67,7 +85,7 @@ impl Policy {
             return Err(OrchestrateError::WorkerTimeout { bin: checker.display().to_string(),
                 stderr: "source certification interrupted; no answer published".into() });
         }
-        if !output.status.success() || !self.accepted_output(&output.stdout) {
+        if !output.status.success() || !accepted(&output.stdout) {
             let reason = super::reference_checker_failure_reason(&output.stdout, &output.stderr, &output.status);
             crate::lean_checkers::record(self.record, &checker,
                 &candidate_file.path().display().to_string(),

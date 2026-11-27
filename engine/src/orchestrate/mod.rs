@@ -20,6 +20,7 @@ mod finite_cover;
 mod finite_cover_check;
 pub(crate) mod classification_check;
 mod publication_check;
+pub mod query_check;
 pub use finite_cover::{find_cover_model, CoverModel, CoverQuery};
 pub mod frontend_check;
 pub mod frontend_run;

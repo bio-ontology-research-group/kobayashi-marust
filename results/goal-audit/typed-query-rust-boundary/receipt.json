@@ -1,0 +1,33 @@
+{
+  "base_commit": "05e6130313950b0b27146e57ee590dd7a80aaa8a",
+  "base_engine_tree": "6f98cfd8d84c6b7dedd815df10e1f61ff04fd6a9",
+  "km_path": "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+  "sources": {
+    "engine/src/bin/km.rs": "6c458282dca88052839987fd78d214bd1ee0ff39be60de8c79b0bdfb8a65ae6c",
+    "engine/src/orchestrate/mod.rs": "288e3a61652689f5249c2161f041af8940057d48ebae750ba24ea932aadb12ef",
+    "engine/src/orchestrate/publication_check.rs": "3273b27fce074bc042d2e28be26461bacde93142f9f784637d303c8611220594",
+    "engine/src/orchestrate/query_check.rs": "99005348f6472314c5eea271cbd533217087b2b33bb434f082d9d03fa2231d7a",
+    "engine/tests/typed_query_publication.py": "dfd5ce070fdc0ea4137bb2c1520299e02cdfe4a6bff3eb46a848b11320f68751",
+    "docs/TYPED-QUERY-PUBLICATION.md": "7b4fd36217b0bfc78e9e3ab3bf56c5f992ef6a18827b026f0813c3a55e4b5a77",
+    "lean/testdata/general-publication/production.py": "c2e69abb727703f220bfe781175a86d93d1781cd99688fafb5f0ee6d622523a1",
+    "lean/testdata/finite-cover-publication/check.py": "39d62abb05854f7a5a4f514d8d6e9f924a04cb3caa227e010b54f4abd8ab5d58"
+  },
+  "query_binaries": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "4f1aefd8323a1875dca25766e4b162840f9e0beac61862ba47938a461aa87c1d",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-query-publication": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4"
+  },
+  "classification_binaries": {
+    "km": "4f1aefd8323a1875dca25766e4b162840f9e0beac61862ba47938a461aa87c1d",
+    "checker": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1"
+  },
+  "evidence": {
+    "README.md": "a0e02aa7b33b2b33a9489cc42486c8b953b673adf044ea83d184d86e61fbe7c1",
+    "sources.tar.gz": "d423391b9549e994554b0236862075c7218670353bd47d1653c72a97dfa722c5",
+    "finite-cover-binding.json": "7320191ce7003e258cc2cd7cbc5426c7b736ff4042dad074a5f6a48a2373549a",
+    "finite-cover-results.json": "cc751e8cef1138a9ce5f6705e61d0e9771d098718fcb7c6657cb59f9b6217be7",
+    "unit.log.gz": "7e3aa2ec515b9c323bdfe028fda3de1662766c7362e657776d2855deb3827a55",
+    "query-results.json": "b5ca6f6d18232bac6afa61c0fdcf8d980bf99698a42a103e91b0a32ab50d1c5f",
+    "classification-results.json": "cbe7b784d7ce0f89a16044edf15bdc5e937c999490493c77b8e570602d199dd9",
+    "build.log.gz": "a3e01e56330e5f44cdc6216e85afbca2a101de576ae36bb47a6285bb8c789bf8"
+  }
+}

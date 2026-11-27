@@ -38,6 +38,7 @@ fn main() {
     match args.get(1).map(String::as_str) {
         Some("classify") => classify_cmd(&args[2..]),
         Some("explain") => explain_cmd(&args[2..]),
+        Some("check-query") => check_query_cmd(&args[2..]),
         Some("finite-cover-model") => finite_cover_model_cmd(&args[2..]),
         // worker subcommands: the orchestrator re-invokes `km <sub>` for these.
         Some("ofn") => cli::run_ofn(&args[2..]),
@@ -70,6 +71,7 @@ fn main() {
             eprintln!("       km explain [OPTIONS] <ontology.ofn> subclass <SUB> <SUPER>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> unsatisfiable <CLASS>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> inconsistent");
+            eprintln!("       km check-query SOURCE.ofn QUERY.ofn --answer true|false");
             eprintln!("       km features [--format FORMAT] <ontology> ...");
             eprintln!("       km finite-cover-model <ontology.ofn> [nonsub <A> <B> | nontype <C> <a>]");
             eprintln!("       km profile [--format FORMAT] <ontology> ...");
@@ -78,6 +80,32 @@ fn main() {
             eprintln!("       km incremental-source   (JSONL complete OWL source session)");
             eprintln!("       km ofn|elc|engine|tableau   (worker subcommands)");
             exit(2);
+        }
+    }
+}
+
+/// Check a supplied Boolean candidate, without transforming the original source
+/// or query document. Failure never produces a Boolean answer.
+fn check_query_cmd(rest: &[String]) {
+    let (source_path, query_path, answer) = match rest {
+        [source, query, flag, answer] if flag == "--answer" && (answer == "true" || answer == "false") =>
+            (source, query, answer == "true"),
+        _ => {
+            eprintln!("usage: km check-query SOURCE.ofn QUERY.ofn --answer true|false");
+            exit(2);
+        }
+    };
+    let read = |path: &str| std::fs::read_to_string(path).unwrap_or_else(|error| {
+        eprintln!("check-query: {path}: {error}; no answer published");
+        exit(2)
+    });
+    let source = read(source_path);
+    let query = read(query_path);
+    match orchestrate::query_check::verify(&source, &query, answer) {
+        Ok(checked) => println!("{}", serde_json::to_string(&checked).expect("checked query serializes")),
+        Err(error) => {
+            eprintln!("{error}");
+            exit(error.exit_code());
         }
     }
 }
