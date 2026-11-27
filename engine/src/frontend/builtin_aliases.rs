@@ -23,8 +23,18 @@ const BUILTINS: [(&str, &str, &str); 6] = [
 /// byte-identical.
 pub fn canonicalize(text: &str) -> Result<Cow<'_, str>, String> {
     match canonicalize_builtins(text)? {
-        Cow::Borrowed(t) => canonicalize_entity_spellings(t),
-        Cow::Owned(t) => Ok(Cow::Owned(canonicalize_entity_spellings(&t)?.into_owned())),
+        Cow::Borrowed(t) => canonicalize_entity_spellings(t, false),
+        Cow::Owned(t) => Ok(Cow::Owned(canonicalize_entity_spellings(&t, false)?.into_owned())),
+    }
+}
+
+/// Expand all logical entity names before exporting an interpretation keyed
+/// by full IRIs. This also makes full-IRI query names share source variables.
+/// Existing source-spelling classification keeps using `canonicalize`.
+pub(crate) fn canonicalize_full(text: &str) -> Result<Cow<'_, str>, String> {
+    match canonicalize_builtins(text)? {
+        Cow::Borrowed(t) => canonicalize_entity_spellings(t, true),
+        Cow::Owned(t) => Ok(Cow::Owned(canonicalize_entity_spellings(&t, true)?.into_owned())),
     }
 }
 
@@ -62,7 +72,7 @@ const STANDARD: [(&str, &str); 4] = [
 /// computed once per distinct spelling. A document without a respelling is
 /// returned borrowed, and one with neither a declared prefix nor a standard
 /// prefix in its text is not walked at all.
-fn canonicalize_entity_spellings(text: &str) -> Result<Cow<'_, str>, String> {
+fn canonicalize_entity_spellings(text: &str, full_names: bool) -> Result<Cow<'_, str>, String> {
     use crate::fxhash::{FxHashMap, FxHashSet};
     let mut parser = Parser::new(text);
     let mut prefixes: BTreeMap<String, String> = STANDARD
@@ -165,7 +175,7 @@ fn canonicalize_entity_spellings(text: &str) -> Result<Cow<'_, str>, String> {
     for (&spelling, id) in &seen.spellings {
         let Some(id) = id else { continue };
         let (iri, count) = &seen.iris[*id as usize];
-        if seen.full.contains(spelling) {
+        if full_names || seen.full.contains(spelling) {
             // `<p:x>` is the IRI `p:x`, not the expansion of `p:x`.
             respell.insert(spelling, format!("<{iri}>"));
         } else if let Some((name, ns)) = STANDARD.iter().find(|(_, ns)| iri.starts_with(ns)) {
@@ -402,5 +412,17 @@ DataPropertyAssertion(<urn:d> <urn:i> "escaped \"o:Nothing\"")
         assert!(out.contains("SubClassOf(<urn:t#C> q:D)"), "{out}");
         let consistent = "Prefix(:=<urn:t#>)\nOntology(SubObjectPropertyOf(:r :s))";
         assert!(matches!(canonicalize(consistent).unwrap(), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn finite_model_names_expand_without_reinterpreting_full_iris_or_literals() {
+        let source = "Prefix(:=<urn:test#>) Ontology(SubClassOf(:A <:A>) ClassAssertion(:A :a) AnnotationAssertion(:p :a \":A\"))";
+        let out = canonicalize_full(source).unwrap();
+        assert!(out.contains("SubClassOf(<urn:test#A> <:A>)"), "{out}");
+        assert!(out.contains("ClassAssertion(<urn:test#A> <urn:test#a>)"), "{out}");
+        assert!(out.contains("AnnotationAssertion(:p :a \":A\")"), "{out}");
+        // Ordinary classification still preserves unambiguous source spellings.
+        let single = "Prefix(:=<urn:test#>) Ontology(ClassAssertion(:A :a))";
+        assert!(matches!(canonicalize(single).unwrap(), Cow::Borrowed(_)));
     }
 }

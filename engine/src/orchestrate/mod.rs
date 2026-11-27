@@ -17,6 +17,7 @@ pub mod explain;
 pub mod features;
 mod flat_nf1;
 mod finite_cover;
+pub use finite_cover::{find_cover_model, CoverModel, CoverQuery};
 pub mod frontend_check;
 pub mod frontend_run;
 pub(crate) mod inert_sorts;

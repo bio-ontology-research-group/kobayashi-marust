@@ -38,6 +38,7 @@ fn main() {
     match args.get(1).map(String::as_str) {
         Some("classify") => classify_cmd(&args[2..]),
         Some("explain") => explain_cmd(&args[2..]),
+        Some("finite-cover-model") => finite_cover_model_cmd(&args[2..]),
         // worker subcommands: the orchestrator re-invokes `km <sub>` for these.
         Some("ofn") => cli::run_ofn(&args[2..]),
         Some("elc") => cli::run_elc(),
@@ -70,6 +71,7 @@ fn main() {
             eprintln!("       km explain [OPTIONS] <ontology.ofn> unsatisfiable <CLASS>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> inconsistent");
             eprintln!("       km features [--format FORMAT] <ontology> ...");
+            eprintln!("       km finite-cover-model <ontology.ofn> [nonsub <A> <B> | nontype <C> <a>]");
             eprintln!("       km profile [--format FORMAT] <ontology> ...");
             eprintln!("       km routes [--help]");
             eprintln!("       km incremental   (JSONL exact EL++/CB/direct-HT session)");
@@ -77,6 +79,28 @@ fn main() {
             eprintln!("       km ofn|elc|engine|tableau   (worker subcommands)");
             exit(2);
         }
+    }
+}
+
+fn finite_cover_model_cmd(rest: &[String]) {
+    use orchestrate::CoverQuery;
+    let (path, query) = match rest {
+        [path] => (path, CoverQuery::Consistent),
+        [path, kind, a, b] if kind == "nonsub" => (path, CoverQuery::NonSub(a.clone(), b.clone())),
+        [path, kind, c, a] if kind == "nontype" => (path, CoverQuery::NonType(c.clone(), a.clone())),
+        _ => {
+            eprintln!("usage: km finite-cover-model <ontology.ofn> [nonsub <full-class-IRI> <full-class-IRI> | nontype <full-class-IRI> <full-individual-IRI>]");
+            exit(2);
+        }
+    };
+    let source = std::fs::read_to_string(path).unwrap_or_else(|e| { eprintln!("{path}: {e}"); exit(2) });
+    match orchestrate::find_cover_model(&source, &query) {
+        Ok(Some(model)) => {
+            println!("{}", serde_json::to_string(&model).expect("finite model serializes"));
+            eprintln!("candidate model; verify against the original source with km-owl-finite-model-check");
+        }
+        Ok(None) => { eprintln!("no candidate model found; this is not a certified entailment answer"); exit(3); }
+        Err(reason) => { eprintln!("finite-cover model search declined: {reason}"); exit(2); }
     }
 }
 

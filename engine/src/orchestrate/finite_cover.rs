@@ -1082,9 +1082,120 @@ pub(crate) struct CoverAnswer {
     pub solves: usize,
 }
 
+/// A requested finite witness. Query names are full IRIs (or the standard
+/// `owl:Thing` / `owl:Nothing` spellings for class constants).
+pub enum CoverQuery {
+    Consistent,
+    NonSub(String, String),
+    NonType(String, String),
+}
+
+/// Untrusted SAT witness for the independent source-level Lean model checker.
+/// Absence from a class/role table means false; an absent individual denotes 0.
+#[derive(serde::Serialize)]
+pub struct CoverModel {
+    format: &'static str,
+    domain_size: usize,
+    classes: Vec<ModelClass>,
+    roles: Vec<ModelRole>,
+    individuals: Vec<ModelIndividual>,
+}
+
+#[derive(serde::Serialize)]
+struct ModelClass { iri: String, elements: Vec<usize> }
+#[derive(serde::Serialize)]
+struct ModelRole { iri: String, edges: Vec<[usize; 2]> }
+#[derive(serde::Serialize)]
+struct ModelIndividual { iri: String, element: usize }
+
+impl Grounding<'_> {
+    fn export_model(&self, reg: &IriRegistry) -> CoverModel {
+        let mut classes: Vec<_> = self.class_vars.iter().map(|(name, vars)| ModelClass {
+            iri: reg.full_iri(name),
+            elements: vars.iter().enumerate().filter_map(|(d, &l)| self.solver.model_value(l).then_some(d)).collect(),
+        }).collect();
+        let mut roles: Vec<_> = self.role_vars.iter().map(|(name, vars)| ModelRole {
+            iri: reg.full_iri(name),
+            edges: vars.iter().enumerate().filter_map(|(i, &l)| self.solver.model_value(l).then_some([i / self.m, i % self.m])).collect(),
+        }).collect();
+        let mut individuals: Vec<_> = self.cover_elem.iter().map(|(name, &element)| ModelIndividual {
+            iri: reg.full_iri(name), element,
+        }).collect();
+        individuals.extend(self.ind_vars.iter().map(|(name, vars)| ModelIndividual {
+            iri: reg.full_iri(name),
+            element: vars.iter().position(|&l| self.solver.model_value(l)).expect("exactly-one individual constraint"),
+        }));
+        classes.sort_by(|a, b| a.iri.cmp(&b.iri));
+        roles.sort_by(|a, b| a.iri.cmp(&b.iri));
+        individuals.sort_by(|a, b| a.iri.cmp(&b.iri));
+        CoverModel { format: "km-finite-model-v1", domain_size: self.m, classes, roles, individuals }
+    }
+
+    fn query_lit(&mut self, query: &CoverQuery, reg: &mut IriRegistry) -> Result<Lit, Decline> {
+        let class = |reg: &mut IriRegistry, name: &str| {
+            let raw = name.trim();
+            let full = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')).unwrap_or(raw);
+            // `<owl:Thing>` is an ordinary IRI; only the bare conventional
+            // spelling or the actual OWL namespace IRI denotes the constant.
+            if raw == "owl:Thing" || full == "http://www.w3.org/2002/07/owl#Thing" {
+                Concept::Top
+            } else if raw == "owl:Nothing" || full == "http://www.w3.org/2002/07/owl#Nothing" {
+                Concept::Bottom
+            } else {
+                Concept::Name(reg.short(&format!("<{full}>")))
+            }
+        };
+        match query {
+            CoverQuery::Consistent => Ok(self.lit_true()),
+            CoverQuery::NonSub(a, b) => {
+                let a = class(reg, a);
+                let b = class(reg, b);
+                let mut witnesses = Vec::new();
+                for d in 0..self.m {
+                    let ca = self.eval(&a, d)?;
+                    let cb = self.eval(&b, d)?;
+                    witnesses.push(self.and(&[ca, neg(cb)])?);
+                }
+                self.or(&witnesses)
+            }
+            CoverQuery::NonType(c, a) => {
+                let c = class(reg, c);
+                let a = reg.short(a);
+                let mut witnesses = Vec::new();
+                for (d, at) in self.ind(&a) {
+                    let cd = self.eval(&c, d)?;
+                    witnesses.push(self.and(&[at, neg(cd)])?);
+                }
+                self.or(&witnesses)
+            }
+        }
+    }
+}
+
+enum CoverRun {
+    Classification(CoverAnswer),
+    Model(Option<CoverModel>),
+}
+
+/// Find a candidate model using the production grounding and SAT solver.
+/// `None` is only a search result, never a Lean-certified positive answer.
+pub fn find_cover_model(text: &str, query: &CoverQuery) -> Result<Option<CoverModel>, String> {
+    match run_cover(text, Some(query)).map_err(|e| e.0)? {
+        CoverRun::Model(m) => Ok(m),
+        CoverRun::Classification(_) => unreachable!("model query requested"),
+    }
+}
+
 /// Decide the classification of `text` (functional syntax) for the classes
 /// `classes` (full IRIs), or decline.
 pub(crate) fn classify_cover(text: &str) -> Result<CoverAnswer, Decline> {
+    match run_cover(text, None)? {
+        CoverRun::Classification(a) => Ok(a),
+        CoverRun::Model(_) => unreachable!("classification requested"),
+    }
+}
+
+fn run_cover(text: &str, query: Option<&CoverQuery>) -> Result<CoverRun, Decline> {
     if text.contains("Declaration(Annotation") {
         return decline("annotated declarations");
     }
@@ -1094,8 +1205,11 @@ pub(crate) fn classify_cover(text: &str) -> Result<CoverAnswer, Decline> {
         }
     }
     // The frontend's prefix expansion and builtin spellings, then its parser.
-    let canonical = crate::frontend::builtin_aliases::canonicalize(text)
-        .map_err(|e| Decline(format!("canonicalize: {e}")))?;
+    let canonical = if query.is_some() {
+        crate::frontend::builtin_aliases::canonicalize_full(text)
+    } else {
+        crate::frontend::builtin_aliases::canonicalize(text)
+    }.map_err(|e| Decline(format!("canonicalize: {e}")))?;
     // The parser keeps simple domain and range axioms out of its axiom list
     // (the frontend reads them on its RBox path), so rewrite every one of them
     // into the class inclusion it means before parsing.
@@ -1214,6 +1328,14 @@ pub(crate) fn classify_cover(text: &str) -> Result<CoverAnswer, Decline> {
         for ax in &axioms {
             g.axiom(ax)?;
         }
+        if let Some(query) = query {
+            let witness = g.query_lit(query, &mut reg)?;
+            match g.solver.solve(&[witness], &mut budget) {
+                Outcome::Budget => return decline("conflict budget"),
+                Outcome::Unsat => continue,
+                Outcome::Sat => return Ok(CoverRun::Model(Some(g.export_model(&reg)))),
+            }
+        }
         // Class literals per requested class and element (fresh classes get
         // unconstrained variables).
         let mut lits: Vec<Vec<Lit>> = Vec::with_capacity(nclass);
@@ -1306,7 +1428,11 @@ pub(crate) fn classify_cover(text: &str) -> Result<CoverAnswer, Decline> {
         });
         supers.insert(full.clone(), entry);
     }
-    Ok(CoverAnswer { consistent, supers, partitions: nparts, solves })
+    if query.is_some() {
+        Ok(CoverRun::Model(None))
+    } else {
+        Ok(CoverRun::Classification(CoverAnswer { consistent, supers, partitions: nparts, solves }))
+    }
 }
 
 #[cfg(test)]
