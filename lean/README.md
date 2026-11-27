@@ -12,11 +12,21 @@ composition (`KMSupervisorInstance`) is sound for every source and complete,
 up to resource exhaustion, on the EL and ALC fragments of the common clause
 source, through two executable reference procedures that run after the
 production workers decline (v1.6.0; the earlier completeness premises are
-gone). Completeness outside those fragments (role hierarchies, inverses,
-chains, nominals, cardinalities, data, rules) is not proved. The OWL frontend
-(parsing, IRI identity, normalisation, role-chain encoding) is not modelled,
-and the checkers run only when their environment variables request them. See
-`../docs/CERTIFICATION-ROADMAP.md`.
+gone).
+
+The separate OWL reference path now also formalizes OWL syntax and semantics,
+normalization, SHI and SHIQ(D) procedures, and SROIQ(D) knowledge bases within
+the checked C2a nominal fragment. For example, `OWLFrontend/SRIComplete.lean`
+proves publication on SHI, and `OWLFrontend/SROIQDC2aReference.lean` proves
+exact consistency answers and characterizes publication by the fragment and
+translation checks. Role-automaton closure, simple counting roles, C2a, and
+supported data ranges are explicit conditions; their theorems do not establish
+totality on every legal OWL 2 DL input. Model-hint acceptance can certify some
+inputs outside the complete reference fragments without proving totality of
+the model producer. The Rust frontend and optimized workers are not thereby
+proved equivalent to the Lean procedures, and runtime checks remain optional.
+See `../docs/CERTIFICATION-ROADMAP.md` and `../docs/RELEASE-1.7.0.md` for the
+distinct source and publication boundaries.
 
 Conditional checker tests (for example `source_exact_lean_checker_accepts_real_cb_publication`
 in `engine/tests/cb_live_state.rs`) read the checker path from a `KM_*_TEST_*_CHECKER`

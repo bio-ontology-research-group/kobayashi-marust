@@ -4,6 +4,32 @@ This plan was recorded on 2026-10-27, after the v1.5.4 audit of the Lean
 boundary. The audit report is reproduced in
 `docs/history/LEAN-BOUNDARY-AUDIT-2026-10-27.md`.
 
+## Current source audit (2026-11-27)
+
+The dated sections below preserve the original plan and milestone boundaries;
+their EL/ALC-only and unmodelled-frontend descriptions are historical. At the
+v1.7.0 source, `OWL/Semantics.lean` defines the source semantics and
+`OWLFrontend` includes proved translations and reference decisions for SHI,
+SHIQ(D), and the checked C2a part of SROIQ(D), as well as model-hint checking.
+`ContextCalculus.OWLFrontend.owlSROIQDC2aConsistent_isSome_iff` characterizes
+publication by the source fragment and explicit translation checks. This
+includes substantial work beyond the common-clause EL/ALC supervisor theorem.
+
+Full certification and completeness are still unfinished. In particular, the
+nominal small-model argument requires C2a; the role-chain decision requires a
+closed, bounded automaton exploration; and datatype support has explicit
+restrictions. Runtime checker acceptance and coverage of the actual Rust
+publication paths must be established separately from reference-procedure
+theorems. The v1.7.0 release records 1,618 fully certified inputs among 1,696
+solved inputs in its final checkers-on pool run, leaving 78 solved inputs
+without full certification. A passing theorem build alone cannot discharge
+these obligations.
+
+For the incremental performance milestone, the published v1.5.2 measurements
+have been independently rechecked; see
+`results/goal-audit/incremental-v152/README.md`. This does not recertify that
+release or change the scope of the remaining two releases.
+
 ## What the Lean development proves at v1.5.3/v1.5.4
 
 - Each certification gate proves one thing: if a Lean checker accepts a

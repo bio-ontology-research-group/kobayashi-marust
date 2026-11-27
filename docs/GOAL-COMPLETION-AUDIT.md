@@ -1,0 +1,167 @@
+# Three-release completion audit
+
+Audit date: 2026-11-27. Source baseline: published `v1.7.0`, commit
+`b576a3a8bebe5413dd202f4e6e9d99a9d6e6c769`, inspected in
+`goal/lean-completeness`. This is a source and evidence audit, not a fresh full
+Lean build or a new certification result. Concurrent proof additions must be
+checked separately before changing the statuses below.
+
+The original goal remains three deliveries: benchmark and improve incremental
+reasoning, finish Lean certification, and prove and certify completeness in
+Lean. Existing fragment completeness and accepted-certificate soundness are
+valuable evidence but do not establish completeness for the whole advertised
+OWL 2 DL/SROIQ(D) surface.
+
+| Requirement | Evidence | Status | Next work |
+|---|---|---|---|
+| Incremental release | v1.5.2 audited timings | Delivered | Preserve evidence |
+| Mandatory certification | Optional Rust checks | Incomplete | Cover every publication |
+| OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
+| Full nominal completeness | C2a restriction | Incomplete | General nominal construction |
+| Regular role completeness | Bounded stack exploration | Incomplete | Proved finite construction |
+| Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
+| Rules and query rows | Separate transport theorems | Partial | Finish and audit transport |
+| Final releases | Earlier tags exist | Unproven for full goal | Exact-source release gates |
+
+## Incremental milestone: verified existing delivery
+
+[The reproducible audit](../results/goal-audit/incremental-v152/README.md) verifies
+the v1.5.2 tag, tag-bound manifest, published evidence hashes, and equality of
+the measured implementation and release source trees. Its script recomputes the
+five-pair timing medians. For each of CLI and OWLAPI, all 632 completed update
+cells out of 640 scheduled cells beat candidate fresh classification; all 79
+completed sessions out of 80 scheduled sessions beat candidate fresh sessions.
+One ontology times out in all arms. The 7,110 available answer comparisons record
+no differences, which is an observation and not a general correctness theorem.
+The release contains actual implementation improvements. No additional
+performance change is needed to establish this milestone.
+
+## 1. Certification must cover publication, including failed checks
+
+The actual production behavior is weaker than mandatory per-answer certification:
+
+- `engine/src/lean_checkers.rs:924`, `start_classify`, returns `None` when
+  `KM_LEAN_CHECKERS` is unset. `Run.finish` at line 986 rejects recorded
+  `rejected` events but returns success when evidence is `cannot_check` or no
+  acceptance is recorded. The module documents this behavior at lines 17–23.
+- `engine/src/orchestrate/frontend_check.rs:54`, `enabled`, is opt-in;
+  `gate` at line 82 accepts `Declined` outcomes and rejects only disagreement.
+- `lean/ContextCalculus/KMSupervisorInstance.lean`, `kmSupervisor_sound`, is a
+  theorem about the defined `ConcreteSupervisor` and its typed
+  `KMRequestedExecution`, not an executable refinement theorem for every Rust
+  publication path. Its unconditional coverage theorems concern recognized EL
+  and ALC common-source fragments through reference fallback.
+
+Required evidence: enumerate all final publications (native classification,
+incremental reuse, Java-facing results, consistency and query rows), bind them
+to the exact original input and requested result, and demonstrate an enforced
+accepted-certificate requirement for the certified release surface. Add
+negative integration tests for missing checkers, timeout, unsupported input,
+missing certificates, and wrong input/row bindings. Do not label optional
+diagnostics as universal certification. This audit does not change release
+policy or silently suppress currently supported answers.
+
+## 2. Full nominal completeness is the principal mathematical gap
+
+`lean/ContextCalculus/SRIQN/NormalForm.lean:204`, `IsC2a`, excludes an existential
+or at-least clause on an anonymous subject when its role is below the inverse
+of an at-most role. `SRIQN/C2a.lean:492`, `c2a_complete`, requires that predicate.
+`SRIQN/Procedure.lean:628`, `consistentN_iff`, also requires `IsC2a`.
+
+The OWL theorem `OWLFrontend/SROIQDC2aReference.lean:191`,
+`owlSROIQDC2aConsistent_isSome_iff`, states publication exactly when
+`isSROIQDKB` and `SROIQDC2aChecks` hold. It does not remove the checks.
+The query-row completeness theorems, e.g. `owlSROIQDSubRow_complete` at line
+444, require the checks again on the ontology augmented for that query.
+
+Required work: a model representation and terminating search that handle
+inverse counting involving anonymous nodes and nominal cores, with proved
+model extraction and converse model-to-certificate construction. Lift both to
+OWL consistency and all query reductions; prove the reductions stay within
+the intended complete domain. Simply dropping `IsC2a` is not justified.
+
+`OWLFrontend/HintRoute.lean:426`, `owlHintConsistent_sound`, certifies accepted
+models without C2a. Its header explicitly makes no completeness claim. Better
+Rust hints improve coverage but do not discharge existence or total search.
+
+## 3. Role automata need total construction, not a larger fixed budget
+
+`SROIQ/RegularCheck.lean:313`, `regularB_iff`, proves the regularity check exact.
+`SROIQ/Automaton.lean`, `acc_iff_gen`, connects the machine language to role
+derivations. These pieces already exist.
+
+However, `SROIQ/AutomatonFin.lean:185`, `reachL`, uses `reachIt O 4096 64`.
+The positive result `run_mem` at line 219 requires a supplied set of states
+passing `closedB`. `OWLFrontend/SROIQDC2aReference.lean:36`, `condB`, demands
+that closure for the relevant universal restrictions. `SROIQ/ChainEnc.lean:449`,
+`encChain_correct`, assumes `CondC`; its backward model theorem does too.
+
+Required work: prove a finite automaton/state construction from the regularity
+conditions, prove its language and closure properties, and use a justified
+termination bound or well-founded construction. Derive the chain-elimination
+conditions from the admissible source constraints. Current bounded exploration
+can decline and does not prove totality over arbitrary regular inputs.
+
+## 4. Datatype scope is explicit; free finite cells are already solved
+
+Read the definitions rather than older module headers:
+
+- `OWL/Datatypes/Cells.lean:175`, `supportedKind`, rejects
+  `normalizedString`, `token`, `Name`, `NCName`, and `NMTOKEN`.
+- `OWL/Datatypes/Oracle.lean:164`, `drSupported`, allows restrictions on
+  numeric, floating-point, and date/time kinds. String length/pattern and other
+  nonnumeric/nonfloat/nontime facets remain outside this supported predicate.
+  Date/time bounds are already supported despite the older header text.
+- `OWLFrontend/SRIQDComplete.lean:120`,
+  `owlSHIQDReference_isSome_iff`, has `SHIQDChecks` as a condition.
+  `OWLFrontend/SROIQDC2aReference.lean:108`, `sroiqOK`, likewise explicitly
+  requires every datatype atom to satisfy `drSupported`.
+
+Required work: extend the cell partition, exact value membership/cardinality
+semantics, lexical/facet handling, and translation proofs for the remaining
+advertised datatype forms, then remove only those support guards discharged
+by the new proofs. Keep standard simple-role and source-validity requirements.
+
+Do not redo the free-datatype/finite-cell work: although
+`OWL/Datatypes/OracleObstacle.lean:48`, `no_oracle_free_literal`, disproves a
+single global oracle, current routes split the theory into parts.
+`SRIQN/DataParts.lean:419`, `consistentPartsN_iff`, proves this construction;
+`OWLFrontend/SROIQDC2aReference.lean:121`, `sroiqParts`, uses it, and
+`sroiqParts_iff` connects it to the OWL datatype map.
+
+## 5. Frontend and query transport need a whole-surface audit
+
+The current code has genuine OWL-level semantics and translations; it is not
+limited to a normalized-clause soundness claim. Examples include
+`OWLFrontend/Reference.lean:124`, `owlReference_sound`, and
+`OWLFrontend/SROIQDC2aReference.lean:168`, `owlSROIQDC2aConsistent_sound`.
+The executable `lean/KMOWLReferenceCheck.lean` parses OFN through
+`OWL/Parse.lean:1222`, `parse`, before choosing its procedures. The library
+theorems concern the resulting typed ontology. No general theorem relating all
+Rust frontend transformations or all external syntax/import handling to that
+typed ontology was established by this audit.
+
+Required evidence: a constructor-by-constructor admission/translation matrix
+for the actual production input surface; source binding across prefixes,
+imports, normalization, declarations, annotations, unsupported constructs,
+keys, rules, and datatype definitions; and transport from each checked result
+to the exact published query. Rejecting an unsupported constructor is honest
+but does not complete the original full-scope goal.
+
+`OWLFrontend/RuleGround.lean:1875`, `consistentAtR_rulesOnto`, supplies rule
+translation semantics. `OWLFrontend/HintRows.lean:411`, `hintRefuteMR_sound`,
+handles a checked refutation row with keys/rules. These do not automatically
+cover every other ordinary hint-row executable path. A separate agent owns
+ordinary rule-row transport in this continuation; another owns the chosen
+completeness extension. Neither narrow addition alone closes this matrix.
+
+## Release acceptance still required
+
+Keep the three deliverables distinct. The earlier release tags establish that
+software was published; they do not prove the remaining full-scope obligations.
+Before the certification and completeness releases, run every applicable
+production gate on the exact intended source, inspect the actual theorem
+axiom dependencies and reject `sorryAx`, and test the executable/source/result
+bindings plus the refusal paths. Record the new complete-domain theorem and
+all remaining hypotheses explicitly. Build logs and clean axiom lists without
+that scope check are insufficient.
