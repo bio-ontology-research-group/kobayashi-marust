@@ -449,3 +449,8 @@ import ContextCalculus.SRIQN.PromotionOperations
 import ContextCalculus.OWL.Datatypes.StringRefinementTests
 import ContextCalculus.OWL.Datatypes.OracleStringTests
 import ContextCalculus.SRIQN.ModelGuidedReindex
+import ContextCalculus.SRIQN.GeneralProcedureExamples
+import ContextCalculus.OWLFrontend.GeneralNominalRows
+import ContextCalculus.OWL.Datatypes.StringRefinementLengthTests
+import ContextCalculus.SRIQN.GeneralLoopFreeExamples
+import ContextCalculus.OWLFrontend.GeneralSelfRows

@@ -10,6 +10,8 @@ owl_bin_path="$lean_root/.lake/build/bin/km-owl-reference"
 finite_model_bin_path="$lean_root/.lake/build/bin/km-owl-finite-model-check"
 finite_reference_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-reference"
 finite_publication_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-publication"
+general_nominal_bin_path="$lean_root/.lake/build/bin/km-general-nominal-tests"
+general_loop_free_bin_path="$lean_root/.lake/build/bin/km-general-loop-free-tests"
 owl_fixtures="$engine_root/tests/fixtures/reference_stage"
 work_root="${KM_WORK_ROOT:-$repo_root/.work}"
 target_root="$work_root/target"
@@ -35,6 +37,8 @@ cleanup_checker() {
     [[ ! -e "$finite_model_bin_path" ]] || unlink "$finite_model_bin_path"
     [[ ! -e "$finite_reference_bin_path" ]] || unlink "$finite_reference_bin_path"
     [[ ! -e "$finite_publication_bin_path" ]] || unlink "$finite_publication_bin_path"
+    [[ ! -e "$general_nominal_bin_path" ]] || unlink "$general_nominal_bin_path"
+    [[ ! -e "$general_loop_free_bin_path" ]] || unlink "$general_loop_free_bin_path"
 }
 trap cleanup_checker EXIT
 
@@ -129,6 +133,24 @@ trap cleanup_checker EXIT
         ContextCalculus.SROIQ.ChainRanked \
         ContextCalculus.SROIQ.AutomatonRankedTests \
         ContextCalculus.SROIQ.AutomatonRankSynthesisTests \
+        ContextCalculus.SRIQN.GeneralBoundCheck \
+        ContextCalculus.SRIQN.GeneralStreaming \
+        ContextCalculus.SRIQN.GeneralProcedure \
+        ContextCalculus.SRIQN.GeneralProcedureExamples \
+        ContextCalculus.SRIQN.GeneralDataParts \
+        ContextCalculus.OWLFrontend.SROIQGeneralReference \
+        ContextCalculus.OWLFrontend.GeneralNominalRows \
+        ContextCalculus.SRIQN.ModelGuidedLoopFree \
+        ContextCalculus.SRIQN.SelfLoopFree \
+        ContextCalculus.SRIQN.GeneralLoopFreeProcedure \
+        ContextCalculus.SRIQN.GeneralLoopFreeExamples \
+        ContextCalculus.SRIQN.GeneralLoopFreeDataParts \
+        ContextCalculus.OWLFrontend.GeneralSelfReference \
+        ContextCalculus.OWLFrontend.GeneralSelfRows \
+        ContextCalculus.OWL.Datatypes.StringRefinementLength \
+        ContextCalculus.OWL.Datatypes.StringRefinementLengthTests \
+        km-general-nominal-tests \
+        km-general-loop-free-tests \
         km-automatic-routing-check \
         km-owl-finite-model-check \
         km-owl-finite-cover-reference \
@@ -576,7 +598,55 @@ for theorem in \
     OWL.Datatypes.StringRefinement.signature_kindSem \
     OWL.Datatypes.StringRefinement.selected_encard \
     OWL.Datatypes.StringRefinement.selected_list_encard \
-    OWL.Datatypes.StringRefinement.fiber_encard
+    OWL.Datatypes.StringRefinement.fiber_encard \
+    SRIQN.geometricAtLeast_iff \
+    SRIQN.coreBoundAtLeast_iff \
+    SRIQN.Proc.streamSearch_iff \
+    SRIQN.Proc.searchGeneralN_iff \
+    SRIQN.Proc.consistentGeneralN_iff \
+    SRIQN.Proc.cert_complete_general \
+    SRIQN.Proc.searchUpTo_c2a \
+    SRIQN.GeneralExamples.infiniteChain_no_finite_model \
+    SRIQN.GeneralExamples.infiniteChain_accepted \
+    SRIQN.GeneralExamples.infiniteChain_has_checked_certificate \
+    SRIQN.Proc.consistentGeneralDNS_iffB \
+    SRIQN.consistentPartsGeneralN_iff \
+    OWLFrontend.sroiqGeneralParts_iff \
+    OWLFrontend.owlGeneralNominalCore_sound \
+    OWLFrontend.owlGeneralNominalCore_isSome_iff \
+    OWLFrontend.owlGeneralNominalConsistent_sound \
+    OWLFrontend.owlGeneralNominalConsistent_isSome_iff \
+    OWLFrontend.generalNominalAdmittedB_iff \
+    OWLFrontend.owlGeneralNominalQuery_sound \
+    OWLFrontend.owlGeneralNominalQuery_isSome_iff \
+    OWLFrontend.generalNominalQueryAdmittedB_iff \
+    SRIQN.loopFree_nominal_complete \
+    SRIQN.loopFree_consistent_iff_bounded \
+    SRIQN.encSelf_up_loopFree \
+    SRIQN.encSelf_down_loopFree \
+    SRIQN.consistentDS_iff_encSelf_loopFree \
+    SRIQN.Proc.searchLoopFreeGeneralN_iff \
+    SRIQN.Proc.checkLoopFreeHint_sound \
+    SRIQN.Proc.checkLoopFreeHint_complete \
+    SRIQN.Proc.consistentLoopFreeGeneralN_iff \
+    SRIQN.GeneralLoopFreeExamples.forcedLoop_constrained_refuses \
+    SRIQN.GeneralLoopFreeExamples.infiniteChain_constrained_accepts \
+    SRIQN.loopFree_reduceNB \
+    SRIQN.Proc.consistentLoopFreeGeneralD_iffB \
+    SRIQN.consistentPartsLoopFreeGeneralN_iff \
+    OWLFrontend.sroiqGeneralSelfParts_iff \
+    OWLFrontend.owlGeneralSelfConsistent_sound \
+    OWLFrontend.owlGeneralSelfConsistent_isSome_iff \
+    OWLFrontend.generalSelfAdmittedB_iff \
+    OWLFrontend.owlGeneralSelfQuery_sound \
+    OWLFrontend.owlGeneralSelfQuery_isSome_iff \
+    OWLFrontend.generalSelfQueryAdmittedB_iff \
+    OWL.Datatypes.StringRefinement.Length.weightedDP_concrete \
+    OWL.Datatypes.StringRefinement.Length.unicode_complete \
+    OWL.Datatypes.StringRefinement.Length.fixedCell_remove_encard \
+    OWL.Datatypes.StringRefinement.Length.fixedCell_remove_card \
+    OWL.Datatypes.StringRefinement.Length.fixedCell_layer_card \
+    OWL.Datatypes.StringRefinement.Length.Tests.three_letter_even_count
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -610,6 +680,17 @@ if [ "$ref_status" -ne 4 ] || ! grep -q '^io error' <<<"$ref_err"; then
     echo "failed stdout write: expected 'io error' with exit 4, got exit $ref_status: $ref_err" >&2
     exit 1
 fi
+
+# General nominal search includes infinite models and explicit Self exclusions.
+python3 "$lean_root/testdata/general-nominals/check.py" "$general_nominal_bin_path"
+python3 "$lean_root/testdata/general-nominals/check.py" "$general_loop_free_bin_path" --checks 6
+(
+    cd "$lean_root"
+    for admission in Admission SelfAdmission; do
+        LEAN_NUM_THREADS="$lean_threads" taskset -c "$lean_cpuset" \
+            lake env lean -j1 -s65536 "testdata/general-nominal/$admission.lean"
+    done
+)
 
 # Rule-source negative rows must preserve the original DL-safe named domain.
 python3 "$lean_root/testdata/rule-hint-rows/check.py" "$owl_bin_path"

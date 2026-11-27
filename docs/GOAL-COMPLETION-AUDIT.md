@@ -2,7 +2,7 @@
 
 Audit date: 2026-11-27. Source baseline: published `v1.7.0`, commit
 `b576a3a8bebe5413dd202f4e6e9d99a9d6e6c769`, inspected in
-`goal/lean-completeness`. The subsequent additions have a successful targeted
+`goal/lean-completeness`. The subsequent additions have successful targeted
 Lean builds and native integration tests, recorded in
 `results/goal-audit/2026-11-27/milestone-validation.json`,
 `results/goal-audit/2026-11-27/rule-type-validation.json`, and
@@ -22,7 +22,7 @@ OWL 2 DL/SROIQ(D) surface.
 | Incremental release | v1.5.2 audited timings | Delivered | Preserve evidence |
 | Publication certification | Strict finite-cover mode | Partial | Cover other publications |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
-| Full nominal completeness | General normalized proof | Partial | Search, OWL and Self transport |
+| General nominal completeness | Proof, search, OWL/Self transport | Proved boundary | Native dispatch integration |
 | Regular role completeness | Total ranked construction; nonregular counterexample | Partial | Resolve admitted role scope |
 | Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
 | Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
@@ -83,29 +83,28 @@ entries. Together with the existing forest soundness,
 `consistentN_iff_bounded_realisation` gives completeness at the normalized
 `IsALCHOIQ` boundary. See `MODEL-GUIDED-FOREST-PROOF.md`.
 
-The existing fast procedure and source routes below remain unchanged while
-the general executable search and source transport are connected:
+`GeneralProcedure` now proves exact executable search and certificate
+completeness for every normalized `IsALCHOIQ` ontology. Its runtime streams
+core sizes and assignments and compares against the proved geometric bound
+without constructing that enormous number. Eight compiled checks passed,
+including actual acceptance of a formally proved infinite-only ontology.
+The existing C2a procedure retains its smaller bound.
 
-`lean/ContextCalculus/SRIQN/NormalForm.lean:204`, `IsC2a`, excludes an existential
-or at-least clause on an anonymous subject when its role is below the inverse
-of an at-most role. `SRIQN/C2a.lean:492`, `c2a_complete`, requires that predicate.
-`SRIQN/Procedure.lean:628`, `consistentN_iff`, also requires `IsC2a`.
+`GeneralDataParts`, `SROIQGeneralReference`, and `GeneralNominalRows` lift the
+result to original OWL consistency and six typed query families, retaining
+the explicit role and datatype guards. The separate Self transport now uses
+`ModelGuidedLoopFree`, `SelfLoopFree`, and `GeneralLoopFreeProcedure`: selected
+role diagonals must be absent on every finite core element, including promoted
+anonymous roots. This discharges the semantic gap left by the old C2a loop
+lemma. Six compiled controls pass, including rejection of a looped hint when
+that diagonal is forbidden. The two admission suites contain 34 checks.
 
-The OWL theorem `OWLFrontend/SROIQDC2aReference.lean:191`,
-`owlSROIQDC2aConsistent_isSome_iff`, states publication exactly when
-`isSROIQDKB` and `SROIQDC2aChecks` hold. It does not remove the checks.
-The query-row completeness theorems, e.g. `owlSROIQDSubRow_complete` at line
-444, require the checks again on the ontology augmented for that query.
-
-Required work: connect the general finite-core bound to executable search,
-then lift it to OWL consistency and all query reductions. The existing Self
-encoding has a separate C2a-dependent nominal-loop premise; a general solver
-does not remove that premise. The full role and datatype conditions also
-remain. Simply deleting every C2a guard is not justified.
-
-`OWLFrontend/HintRoute.lean:426`, `owlHintConsistent_sound`, certifies accepted
-models without C2a. Its header explicitly makes no completeness claim. Better
-Rust hints improve coverage but do not discharge existence or total search.
+The complete root plus loop-free native executable build passed 9,910 build
+jobs. These targeted results do not replace all five release gates on the
+new source. Optional native source dispatch is being integrated separately;
+the default production route is unchanged. See
+`GENERAL-NOMINAL-PROCEDURE-PROOF.md`, `GENERAL-NOMINAL-OWL-REFERENCE.md`, and
+`GENERAL-NOMINAL-SELF-REFERENCE.md`.
 
 ## 3. Role automata need total construction, not a larger fixed budget
 
@@ -241,9 +240,9 @@ it succeeds iff a valid rank assignment exists, without supplied annotations.
 Runtime adoption, nominal transport and arbitrary admitted-role coverage
 remain open; see `ROLE-RANK-SYNTHESIS.md`.
 
-These milestones do not finish the two requested Lean releases. General
-nominal completeness, full admitted-role reasoning, remaining datatype
-semantics, and executable publication bindings still require work. The five
+These milestones do not finish the two requested Lean releases. Full admitted-role reasoning, remaining datatype semantics, and executable
+publication bindings still require work; general normalized nominal
+completeness and its guarded OWL/Self transport are now proved. The five
 full release gates are tracked separately from the targeted checks reported
 here.
 
@@ -269,9 +268,8 @@ conformance, Rust SAT refinement, or unrestricted SROIQ completeness.
 `SRIQN/CountedNeighbours` also proves that the counted neighbours of any
 model element form a finite set bounded by the sum of the active upper-number
 restrictions. The theorem requires neither C2a nor a finite model domain.
-This bounds the number of immediate nominal-introduction promotions, not
-their recursive depth. A full general nominal model-to-certificate
-construction remains necessary.
+This was the first fanout bound; the subsequent full general nominal
+model-to-certificate construction is now proved as described in section 2.
 
 ## 9. Strict finite-cover publication and general promotion bounds
 
@@ -295,9 +293,9 @@ and native compiler remain trusted.
 The general nominal proof now derives a promotion-depth invariant from
 blocking and inherited parent returns, and hence a total core bound for the
 modeled introduction operations. It assumes neither C2a nor a finite model
-domain. The actual forest's reachable quiescent state and extraction remain
-separate obligations; bounded fanout or a finite state space alone does not
-prove them. See `GENERAL-NOMINAL-PROMOTION-PROOF.md` and
+domain. The subsequent model-guided proof discharges reachable quiescence and
+certificate extraction through strict finite progress, as described in
+section 2; bounded fanout alone would not establish them. See `GENERAL-NOMINAL-PROMOTION-PROOF.md` and
 `results/goal-audit/nominal-promotion/`.
 
 The broader axiom audit checks all 67,950 declarations owned by the loaded
@@ -305,3 +303,18 @@ project modules at commit `4b8fc17c`, including private declarations, and
 finds only the three permitted foundational axioms. The retained report is
 `results/goal-audit/project-axioms/`. Later source changes need a fresh audit;
 this count does not cover them or replace the production gates.
+
+## 10. Completed historical release gates
+
+All five gates passed for engine/Lean source commit `eaa414b0`: 680 successful
+test executions, zero failed, and two ignored executions. The retained logs
+also contain 2,649 distinct printed permitted-axiom reports. Initial failures
+were missing dependency-cache hash metadata; the affected gates passed after
+metadata repair with no source change. Evidence and an archived-source
+validator are in `results/goal-audit/full-gates-eaa414b0/`.
+
+A later whole-project audit at `3e111b6e` checks all 68,517 loaded project
+declarations, including private ones, and finds only the three permitted
+foundational axioms. Neither receipt covers later source changes. The newest
+executable general nominal/Self additions still need the complete release
+gates; no new release publication follows from the earlier receipts.

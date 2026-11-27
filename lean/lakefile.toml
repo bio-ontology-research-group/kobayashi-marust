@@ -37,6 +37,10 @@ name = "km-owl-finite-cover-publication"
 root = "KMOWLFiniteCoverPublication"
 
 [[lean_exe]]
+name = "km-general-nominal-tests"
+root = "ContextCalculus.SRIQN.GeneralRuntimeTests"
+
+[[lean_exe]]
 name = "cb-cert-check"
 root = "CBCertCheck"
 
@@ -492,3 +496,7 @@ root = "KMSRIQDProbe"
 [[lean_exe]]
 name = "km-sriq-fast-probe"
 root = "KMSRIQFastProbe"
+
+[[lean_exe]]
+name = "km-general-loop-free-tests"
+root = "ContextCalculus.SRIQN.GeneralLoopFreeRuntimeTests"
