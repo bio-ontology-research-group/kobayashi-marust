@@ -1,6 +1,6 @@
 # Nominal fact propagation receipt
 
-`verify.py --current` checks exact Lean dependency-source hashes, 19 standard-axiom audits, and the before/after native results. The source commit is unset until the parent commits the reviewed integrated snapshot. No native executable is committed; its SHA-256 is recorded in the manifest and both successful runs.
+`verify.py --current` checks exact Lean dependency-source hashes, 19 standard-axiom audits, and the before/after native results. The reviewed integrated source is committed as `70fb05332b2446fe45daecdfeb0ee14786a51db8`. No native executable is committed; its SHA-256 is recorded in the manifest and both successful runs.
 
 Both actual key counterexamples use the same typed source encoding, normalization, 3 GiB address-space cap, one CPU and 30-second timeout. The equality counterexample is inconsistent; the fresh-individual counterexample is consistent. Owned nominal search and then bidirectional local unit propagation both timed out on both cases. Adding the proved nominal-fact preparation changes these results to 0.363 seconds and 0.554 seconds respectively. Neither timeout was treated as a semantic answer.
 
