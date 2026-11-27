@@ -1,5 +1,5 @@
 {
-  "source_commit": null,
+  "source_commit": "64a01f9e01169794eefb40b9bfa5b7f4446a1d01",
   "modules": [
     "lean/ContextCalculus/OWL/Datatypes/FinitePatternAutomaton.lean",
     "lean/ContextCalculus/OWL/Datatypes/FinitePatternSyntax.lean",
