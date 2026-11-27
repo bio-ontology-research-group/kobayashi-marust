@@ -170,6 +170,7 @@ impl Config {
     pub(super) fn prepare_classification_worker(&self, command: &mut std::process::Command) {
         if self.checked_source_parent {
             command.env_remove(super::classification_check::ENABLE_ENV);
+            command.env_remove(super::finite_cover_check::ENABLE_ENV);
         }
     }
 
@@ -297,9 +298,9 @@ mod strict_worker_tests {
     use std::ffi::OsStr;
     use std::process::Command;
 
-    fn removed(command: &Command) -> bool {
+    fn removed(command: &Command, flag: &str) -> bool {
         command.get_envs().any(|(key, value)|
-            key == OsStr::new(super::super::classification_check::ENABLE_ENV) && value.is_none())
+            key == OsStr::new(flag) && value.is_none())
     }
 
     #[test]
@@ -308,7 +309,9 @@ mod strict_worker_tests {
         assert!(!cfg.checked_source_parent);
         let mut command = Command::new("unused");
         cfg.prepare_classification_worker(&mut command);
-        assert!(!removed(&command));
+        for flag in ["KM_CLASSIFICATION_CHECK", "KM_FINITE_COVER_CHECK"] {
+            assert!(!removed(&command, flag));
+        }
         assert!(!cfg.refresh_from_env().checked_source_parent);
     }
 
@@ -321,7 +324,9 @@ mod strict_worker_tests {
         std::thread::spawn(move || {
             let mut command = Command::new("unused");
             copied.prepare_classification_worker(&mut command);
-            assert!(removed(&command));
+            for flag in ["KM_CLASSIFICATION_CHECK", "KM_FINITE_COVER_CHECK"] {
+                assert!(removed(&command, flag));
+            }
         }).join().unwrap();
         // A newly created public configuration cannot inherit that obligation.
         assert!(!Config::from_env().checked_source_parent);

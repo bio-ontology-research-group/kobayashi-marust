@@ -2854,6 +2854,10 @@ fn write_error<W: Write>(w: &mut W, op: &str, error: &str) -> std::io::Result<()
 }
 
 pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std::io::Result<()> {
+    if std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1") {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied,
+            "Strict finite-cover checking supports outer classify, not source sessions; no answer published"));
+    }
     let mut session = Session::new();
     let mut checked_revision_source: Option<String> = None;
     // The taxonomy last published in full or as a delta, with its revision.
@@ -4498,5 +4502,22 @@ mod tests {
                 || subs.contains(&json!(["http://example.org/t#A", "http://example.org/t#B"])),
             "unexpected subsumptions: {subs:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod strict_serialized_publication_tests {
+    #[test]
+    fn strict_serialized_publication_current_session_refuses_finite_cover() {
+        let _lock = crate::test_env::write();
+        let _cover = crate::test_env::EnvVar::set("KM_FINITE_COVER_CHECK", "1");
+        for general in ["0", "1"] {
+            let _general = crate::test_env::EnvVar::set("KM_CLASSIFICATION_CHECK", general);
+            let mut output = Vec::new();
+            let input = b"not-json\n";
+            let error = super::run_jsonl_session(&input[..], &mut output).unwrap_err();
+            assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+            assert!(output.is_empty());
+        }
     }
 }

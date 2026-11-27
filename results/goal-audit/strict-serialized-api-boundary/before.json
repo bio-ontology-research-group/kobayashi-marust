@@ -1,0 +1,23 @@
+[
+  {
+    "mode": "normalized",
+    "status": 0,
+    "stdout": "result=Ok(())\n{\"backend\":\"el\",\"clause_ids\":[],\"inconsistent\":false,\"op\":\"init\",\"revision\":0,\"status\":\"ok\",\"total_clauses\":0}\n{\"backend\":\"el\",\"op\":\"classify\",\"result\":{\"dropped\":0,\"inconsistent\":false,\"subsumptions\":{}},\"revision\":0,\"status\":\"ok\"}\n\n",
+    "stderr": "",
+    "seconds": 0.010769591201096773
+  },
+  {
+    "mode": "legacy",
+    "status": 0,
+    "stdout": "result=Ok(())\n{\"op\":\"init\",\"receipt\":null,\"result\":{\"consistent\":true,\"dropped\":0,\"subsumptions\":[],\"unsatisfiable\":[]},\"retained_backend\":true,\"revision\":0,\"route\":\"production_all\",\"status\":\"ok\"}\n{\"op\":\"classify\",\"receipt\":null,\"result\":{\"consistent\":true,\"dropped\":0,\"subsumptions\":[],\"unsatisfiable\":[]},\"retained_backend\":true,\"revision\":0,\"route\":\"production_all\",\"status\":\"ok\"}\n\n",
+    "stderr": "",
+    "seconds": 0.014966401737183332
+  },
+  {
+    "mode": "model",
+    "status": 0,
+    "stdout": "result=Ok(\"model export: the ontology is inconsistent, no model\")\n{\"format\":\"km-model-v1\",\"kind\":\"model\",\"status\":\"inconsistent\"}\n\n",
+    "stderr": "",
+    "seconds": 0.011947807390242815
+  }
+]

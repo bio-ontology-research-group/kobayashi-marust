@@ -59,10 +59,31 @@ def main():
     for sub, standalone in [('engine','kobayashi-marust'), ('elc','elc'), ('tableau','tableau_cli')]:
         payload = json.dumps(dict(clauses=[], concepts=[], roles=[]))
         for form, cmd in [('multicall',[str(km),sub]), ('standalone',[str(km.parent/standalone)])]:
-            run(f'{sub}-{form}-strict-refusal', cmd, payload,
-                {'KM_CLASSIFICATION_CHECKER':str(work/'missing')}, expected_code=3)
-            run(f'{sub}-{form}-refusal-before-parse', cmd, 'not-json', expected_code=3)
+            for flag in ['KM_CLASSIFICATION_CHECK', 'KM_FINITE_COVER_CHECK']:
+                strict = {'KM_CLASSIFICATION_CHECK':'0', 'KM_FINITE_COVER_CHECK':'0', flag:'1',
+                          'KM_CLASSIFICATION_CHECKER':str(work/'missing')}
+                run(f'{sub}-{form}-{flag}-strict-refusal', cmd, payload, strict, expected_code=3)
+                run(f'{sub}-{form}-{flag}-refusal-before-parse', cmd, 'not-json', strict, expected_code=3)
             run(f'{sub}-{form}-mode-off', cmd, payload, {'KM_CLASSIFICATION_CHECK':'0','KM_TAB_STACK_MB':'32'})
+
+    for flag in ['KM_CLASSIFICATION_CHECK', 'KM_FINITE_COVER_CHECK']:
+        strict = {'KM_CLASSIFICATION_CHECK':'0', 'KM_FINITE_COVER_CHECK':'0', flag:'1'}
+        run('normalized-session-'+flag, [str(km),'incremental'], 'not-json', strict, expected_code=3)
+        run('legacy-session-'+flag, [str(km),'incremental-source'], 'not-json',
+            {**strict,'KM_SOURCE_SESSION':'legacy'}, expected_code=3)
+    run('current-source-session-finite-cover', [str(km),'incremental-source'], 'not-json',
+        {'KM_CLASSIFICATION_CHECK':'0','KM_FINITE_COVER_CHECK':'1'}, expected_code=3)
+    def session_result(p):
+        rows = [json.loads(line) for line in p.stdout.splitlines()]
+        assert len(rows) == 2 and all(row['status'] == 'ok' for row in rows), rows
+    for command, payload, overrides in [
+        ('incremental', {'op':'init','clauses':[]}, {}),
+        ('incremental-source', {'op':'init','functional_syntax':'Ontology()'}, {'KM_SOURCE_SESSION':'legacy'}),
+        ('incremental-source', {'op':'init','functional_syntax':'Ontology()'}, {'KM_SOURCE_SESSION':'current'}),
+    ]:
+        run('session-mode-off-'+command+'-'+overrides.get('KM_SOURCE_SESSION','normalized'),
+            [str(km),command], json.dumps(payload)+'\n'+json.dumps({'op':'classify'})+'\n',
+            {'KM_CLASSIFICATION_CHECK':'0','KM_FINITE_COVER_CHECK':'0',**overrides}, verify=session_result)
 
     source = work/'source.ofn'
     source.write_text('Prefix(:=<urn:strict-worker:>)\nOntology(Declaration(Class(:A)) Declaration(Class(:B)) SubClassOf(:A :B))\n')

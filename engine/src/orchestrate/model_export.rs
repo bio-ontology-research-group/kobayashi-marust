@@ -1501,6 +1501,7 @@ pub fn finish_and_write(
     _ont: &Path,
     out: &Path,
 ) -> Result<String, OrchestrateError> {
+    refuse_unchecked_model_publication()?;
     let resolved = resolve_session_model(true);
     let file = std::fs::File::create(out)?;
     let mut w = std::io::BufWriter::with_capacity(1 << 20, file);
@@ -1582,9 +1583,21 @@ fn parse_for_export(
     Ok((meta, input))
 }
 
+// Keep both public writers fail-closed before resolving a retained candidate,
+// reading a source, or creating/truncating the destination.
+fn refuse_unchecked_model_publication() -> Result<(), OrchestrateError> {
+    if super::classification_check::enabled() || super::finite_cover_check::enabled() {
+        return Err(OrchestrateError::OutOfFragment(
+            "Strict classification checking does not certify model export; no answer published".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Write the export of `ont` to `out` standalone (used by unit tests or direct
 /// library callers that did not call `begin_session` before `classify`).
 pub fn export(cfg: &Config, ont: &Path, out: &Path) -> Result<String, OrchestrateError> {
+    refuse_unchecked_model_publication()?;
     if std::env::var_os("KM_EXPORT_MODEL_ROUTE").is_none() {
         let _guard = crate::routing::EnvironmentGuard::capture();
         begin_session(None);
@@ -2265,6 +2278,54 @@ fn write_model<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strict_serialized_publication_model_writers_refuse_without_touching_output() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::remove("KM_CLASSIFICATION_CHECK");
+        let _cover = crate::test_env::EnvVar::remove("KM_FINITE_COVER_CHECK");
+        let cfg = Config::from_env();
+        let source = super::super::tmpfile::TempPath::new("-unread-model-source.ofn");
+        let destination = super::super::tmpfile::TempPath::new("-unwritten-model.jsonl");
+        for flag in ["KM_CLASSIFICATION_CHECK", "KM_FINITE_COVER_CHECK"] {
+            let _enabled = crate::test_env::EnvVar::set(flag, "1");
+            for route in [None, Some("el"), Some("cb"), Some("ht")] {
+                let _route = match route {
+                    Some(route) => crate::test_env::EnvVar::set("KM_EXPORT_MODEL_ROUTE", route),
+                    None => crate::test_env::EnvVar::remove("KM_EXPORT_MODEL_ROUTE"),
+                };
+                for retained in [false, true] {
+                    for existing in [false, true] {
+                        if existing { std::fs::write(destination.path(), "preserved").unwrap(); }
+                        let result = if retained {
+                            finish_and_write(&cfg, source.path(), destination.path())
+                        } else { export(&cfg, source.path(), destination.path()) };
+                        assert!(matches!(result, Err(OrchestrateError::OutOfFragment(ref reason))
+                            if reason.contains("model export") && reason.contains("no answer published")));
+                        if existing {
+                            assert_eq!(std::fs::read_to_string(destination.path()).unwrap(), "preserved");
+                            std::fs::remove_file(destination.path()).unwrap();
+                        } else { assert!(!destination.path().exists()); }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn strict_serialized_publication_mode_off_preserves_model_writer() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::set("KM_CLASSIFICATION_CHECK", "0");
+        let _cover = crate::test_env::EnvVar::set("KM_FINITE_COVER_CHECK", "0");
+        let _route = crate::test_env::EnvVar::set("KM_EXPORT_MODEL_ROUTE", "el");
+        let source = super::super::tmpfile::TempPath::new("-mode-off-model-source.ofn");
+        let destination = super::super::tmpfile::TempPath::new("-mode-off-model.jsonl");
+        std::fs::write(source.path(), "Ontology(SubClassOf(owl:Thing owl:Nothing))").unwrap();
+        export(&Config::from_env(), source.path(), destination.path()).unwrap();
+        let output: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(destination.path()).unwrap()).unwrap();
+        assert_eq!(output["status"], "inconsistent");
+    }
 
     fn render_jsonl(text: &str, route: Option<&str>) -> Vec<serde_json::Value> {
         let _guard = crate::routing::EnvironmentGuard::capture();

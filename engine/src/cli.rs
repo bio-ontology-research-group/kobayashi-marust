@@ -459,11 +459,12 @@ struct ElcOutput {
 }
 
 /// Normalized worker inputs cannot bind an answer to the original OWL source.
-/// Supervised candidate workers have this flag removed explicitly by their
+/// Supervised candidate workers have strict flags removed explicitly by their
 /// source-checking parent, which verifies the final publication independently.
 fn refuse_unchecked_worker() {
-    if crate::orchestrate::classification_check::enabled() {
-        eprintln!("Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published");
+    if crate::orchestrate::classification_check::enabled()
+        || std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1") {
+        eprintln!("Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published");
         exit(3);
     }
 }
@@ -595,8 +596,9 @@ pub fn run_elc() {
 // ---------------------------------------------------------------------------
 
 pub fn run_incremental() {
-    if crate::orchestrate::classification_check::enabled() {
-        eprintln!("Strict source classification checking requires incremental-source; normalized clauses do not retain the original OWL source; no answer published");
+    if crate::orchestrate::classification_check::enabled()
+        || std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1") {
+        eprintln!("Strict classification checking does not certify normalized sessions; normalized clauses do not retain the original OWL source; no answer published");
         exit(3);
     }
     let stdin = std::io::stdin();
@@ -611,6 +613,10 @@ pub fn run_incremental() {
 
 /// Source-level incremental OWL Functional Syntax session used by OWLAPI.
 pub fn run_source_incremental() {
+    if std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1") {
+        eprintln!("Strict finite-cover checking supports outer classify, not source sessions; no answer published");
+        exit(3);
+    }
     if crate::orchestrate::classification_check::enabled()
         && std::env::var("KM_SOURCE_SESSION").is_ok_and(|v| v == "legacy") {
         eprintln!("Strict source classification checking requires the current source session; legacy session publication is unsupported; no answer published");

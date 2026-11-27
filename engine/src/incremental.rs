@@ -1074,8 +1074,15 @@ enum Command {
 ///
 /// Command errors are returned as JSON records and do not terminate the
 /// stream. A rejected init/add/remove/change leaves any preceding session
-/// live. Only transport I/O errors are returned from this function.
+/// live. Transport errors and strict-mode refusal are returned from this function.
 pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std::io::Result<()> {
+    // This public serializer is also callable without the guarded CLI.
+    if ["KM_CLASSIFICATION_CHECK", "KM_FINITE_COVER_CHECK"].iter()
+        .any(|flag| std::env::var(flag).as_deref() == Ok("1"))
+    {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied,
+            "Strict classification checking: normalized clauses do not retain the original OWL source; no answer published"));
+    }
     let mut session: Option<IncrementalClassifier> = None;
     for line in reader.lines() {
         let line = line?;
@@ -1203,4 +1210,41 @@ fn error_response(op: &str, message: impl Into<String>) -> Value {
         "op": op,
         "error": message.into(),
     })
+}
+
+#[cfg(test)]
+mod strict_serialized_publication_tests {
+    #[test]
+    fn strict_serialized_publication_session_refuses_before_read_and_preserves_mode_off() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::remove("KM_CLASSIFICATION_CHECK");
+        let _cover = crate::test_env::EnvVar::remove("KM_FINITE_COVER_CHECK");
+        struct Unreadable;
+        impl std::io::Read for Unreadable {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> { panic!("read before refusal") }
+        }
+        impl std::io::BufRead for Unreadable {
+            fn fill_buf(&mut self) -> std::io::Result<&[u8]> { panic!("read before refusal") }
+            fn consume(&mut self, _: usize) { panic!("read before refusal") }
+        }
+        for flag in ["KM_CLASSIFICATION_CHECK", "KM_FINITE_COVER_CHECK"] {
+            let _enabled = crate::test_env::EnvVar::set(flag, "1");
+            let mut output = Vec::new();
+            let error = super::run_jsonl_session(Unreadable, &mut output).unwrap_err();
+            assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+            assert!(error.to_string().contains("no answer published"));
+            assert!(output.is_empty());
+        }
+        let _general_off = crate::test_env::EnvVar::set("KM_CLASSIFICATION_CHECK", "0");
+        let _cover_off = crate::test_env::EnvVar::set("KM_FINITE_COVER_CHECK", "0");
+        let mut output = Vec::new();
+        let input = b"{\"op\":\"init\",\"clauses\":[]}\n{\"op\":\"classify\"}\n";
+        super::run_jsonl_session(&input[..], &mut output).unwrap();
+        let lines = String::from_utf8(output).unwrap();
+        let records: Vec<serde_json::Value> = lines.lines()
+            .map(|line| serde_json::from_str(line).unwrap()).collect();
+        assert_eq!(records.len(), 2);
+        assert!(records.iter().all(|record| record["status"] == "ok"));
+        assert_eq!(records[1]["op"], "classify");
+    }
 }

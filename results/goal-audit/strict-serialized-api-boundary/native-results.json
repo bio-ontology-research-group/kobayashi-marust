@@ -1,0 +1,634 @@
+{
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "14b6d59e6e1237fcd52a62a0e85b0ea3eadd1bb7901bfe0daa5c12069da97f81",
+    "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-general-publication": "78c1971279cf167542c4b97052dabbd1d0fb9aa93d4ff67cdd722639dfd3400c",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc": "bf72e5a522947034a6d0aeadae5e00795c3cfb4e7a46917b6305b3bd8b87cb37",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust": "d41586d873dc4de662faf78b8a6e62134d804bf2a18746e0e44174d4edd5f2ce",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli": "7fbc420c932e4d53c2bfb92fd9bc93d247bc632eeaa52fee8e9d1bcd3e8c2425"
+  },
+  "tests": [
+    {
+      "name": "engine-multicall-KM_CLASSIFICATION_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "engine-multicall-KM_CLASSIFICATION_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "engine-multicall-KM_FINITE_COVER_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "engine-multicall-KM_FINITE_COVER_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "engine-multicall-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"derived_clauses\":[],\"inconsistent\":false,\"dropped\":0}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "engine-standalone-KM_CLASSIFICATION_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "engine-standalone-KM_CLASSIFICATION_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "engine-standalone-KM_FINITE_COVER_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "engine-standalone-KM_FINITE_COVER_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "engine-standalone-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"derived_clauses\":[],\"inconsistent\":false,\"dropped\":0}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "elc-multicall-KM_CLASSIFICATION_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "elc-multicall-KM_CLASSIFICATION_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "elc-multicall-KM_FINITE_COVER_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "elc-multicall-KM_FINITE_COVER_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "elc-multicall-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"inconsistent\":false,\"dropped\":0}",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "elc-standalone-KM_CLASSIFICATION_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "elc-standalone-KM_CLASSIFICATION_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "name": "elc-standalone-KM_FINITE_COVER_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "elc-standalone-KM_FINITE_COVER_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "elc-standalone-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"inconsistent\":false,\"dropped\":0}",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "tableau-multicall-KM_CLASSIFICATION_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "tableau-multicall-KM_CLASSIFICATION_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "tableau-multicall-KM_FINITE_COVER_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "tableau-multicall-KM_FINITE_COVER_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "tableau-multicall-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\":true,\"unsatisfiable\":[],\"subsumptions\":[]}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "tableau-standalone-KM_CLASSIFICATION_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "tableau-standalone-KM_CLASSIFICATION_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "tableau-standalone-KM_FINITE_COVER_CHECK-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "tableau-standalone-KM_FINITE_COVER_CHECK-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking requires an original-source checked entry point; direct worker input does not retain that source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "tableau-standalone-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\":true,\"unsatisfiable\":[],\"subsumptions\":[]}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "normalized-session-KM_CLASSIFICATION_CHECK",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking does not certify normalized sessions; normalized clauses do not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "legacy-session-KM_CLASSIFICATION_CHECK",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental-source"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires the current source session; legacy session publication is unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "normalized-session-KM_FINITE_COVER_CHECK",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking does not certify normalized sessions; normalized clauses do not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "legacy-session-KM_FINITE_COVER_CHECK",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental-source"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict finite-cover checking supports outer classify, not source sessions; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "current-source-session-finite-cover",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental-source"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict finite-cover checking supports outer classify, not source sessions; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "session-mode-off-incremental-normalized",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"backend\":\"el\",\"clause_ids\":[],\"inconsistent\":false,\"op\":\"init\",\"revision\":0,\"status\":\"ok\",\"total_clauses\":0}\n{\"backend\":\"el\",\"op\":\"classify\",\"result\":{\"dropped\":0,\"inconsistent\":false,\"subsumptions\":{}},\"revision\":0,\"status\":\"ok\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "session-mode-off-incremental-source-legacy",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental-source"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"op\":\"init\",\"receipt\":null,\"result\":{\"consistent\":true,\"dropped\":0,\"subsumptions\":[],\"unsatisfiable\":[]},\"retained_backend\":true,\"revision\":0,\"route\":\"production_all\",\"status\":\"ok\"}\n{\"op\":\"classify\",\"receipt\":null,\"result\":{\"consistent\":true,\"dropped\":0,\"subsumptions\":[],\"unsatisfiable\":[]},\"retained_backend\":true,\"revision\":0,\"route\":\"production_all\",\"status\":\"ok\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "name": "session-mode-off-incremental-source-current",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "incremental-source"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"status\":\"ok\",\"op\":\"init\",\"revision\":1,\"route\":\"auto\",\"retained_backend\":false,\"receipt\":{\"added_axioms\":0,\"added_statements\":0,\"affected_subjects\":0,\"base_revision_statements\":0,\"compiled_locality_axioms\":0,\"cross_revision_compiled_axioms\":0,\"csr_axiom_records\":0,\"csr_conjunctions\":0,\"csr_literal_records\":0,\"fallback_reason\":null,\"index_axioms\":0,\"index_build_calls\":1,\"index_build_failures\":0,\"meaningful_incremental_update\":false,\"module_axioms\":0,\"published_pairs\":0,\"rebuilt_index_axioms\":0,\"reclassified_subjects\":0,\"removed_axioms\":0,\"removed_statements\":0,\"resumed_backend_states\":0,\"reused_complete_answer\":false,\"reused_index_axioms\":0,\"reused_subjects\":0,\"same_update_compiled_axioms\":0,\"seconds\":0.002419403,\"statement_delta_verified\":false,\"strategy\":\"full_classify\",\"told_subjects\":0},\"result\":{\"consistent\":true,\"subsumptions\":[],\"unsatisfiable\":[],\"dropped\":0}}\n{\"status\":\"ok\",\"op\":\"classify\",\"revision\":1,\"route\":\"auto\",\"retained_backend\":true,\"result\":{\"consistent\":true,\"subsumptions\":[],\"unsatisfiable\":[],\"dropped\":0}}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "supervised-engine",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:strict-worker:A\", \"urn:strict-worker:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.116
+    },
+    {
+      "name": "supervised-engine-missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.035
+    },
+    {
+      "name": "supervised-elc",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:strict-worker:A\", \"urn:strict-worker:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.115
+    },
+    {
+      "name": "supervised-elc-missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.034
+    },
+    {
+      "name": "supervised-tableau",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht_general",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:strict-worker:A\", \"urn:strict-worker:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.115
+    },
+    {
+      "name": "supervised-tableau-missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht_general",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.036
+    },
+    {
+      "name": "supervised-wrong-answer-rejected",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.116
+    },
+    {
+      "name": "supervised-checker-malformed",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: not-json (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.039
+    },
+    {
+      "name": "supervised-checker-timeout",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/source.ofn"
+      ],
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-serialized-api/native/checker-timeout.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "ok": true,
+      "seconds": 0.036
+    }
+  ]
+}

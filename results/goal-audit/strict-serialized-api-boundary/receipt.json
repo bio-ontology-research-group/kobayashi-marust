@@ -1,0 +1,49 @@
+{
+  "base_commit": "f0ff91ca8ed360ee07f3ceb30dda603ad1238eef",
+  "base_engine_tree": "45032e5aaa7edeadb00afd375281d758c29f0c58",
+  "sources": {
+    "engine/src/cli.rs": "c3f32739410ca92120d72f0a1746f2d0eaaf5f90bf88b5eceea6f876f80a68bd",
+    "engine/src/incr_session.rs": "825bacce7358899ef56b0cdbe18e9b86e8322c388fd83a79ac2756af49dde0b5",
+    "engine/src/incremental.rs": "a578115f5cc4f47a47a13afe3fcbdf10242fd5a4f1cb3ae3a3c9f5f0413bdd8b",
+    "engine/src/source_incremental.rs": "8958b3bc8d57c8f35ac98d1b1424f940a669a8b3acc5265fdf7a11a3d887320a",
+    "engine/src/orchestrate/config.rs": "f13d3d8f89aeca64b6b48909b84bd7c79875a42325fb905cae44798cc4a2659f",
+    "engine/src/orchestrate/model_export.rs": "473c64bb2a984a8ad90fe0fada43375a51f96df927aa9e71c641b50a9215d5a0",
+    "engine/tests/strict_worker_boundary.py": "4c945f9344ee1d27c9be91efc6474e170fb46eccc35bb854aba4517850560b26",
+    "docs/CERTIFICATION-RELEASE-OBLIGATIONS.md": "a6041ad8b42903f0ee083dd03f4302630e90d4bde2f0c0eb4b385190527be0be",
+    "lean/testdata/finite-cover-publication/check.py": "39d62abb05854f7a5a4f514d8d6e9f924a04cb3caa227e010b54f4abd8ab5d58"
+  },
+  "frozen_binaries": {
+    "/mnt/data2/leechuck/km-work/strict-serialized-api-native/bin/km": "14b6d59e6e1237fcd52a62a0e85b0ea3eadd1bb7901bfe0daa5c12069da97f81",
+    "/mnt/data2/leechuck/km-work/strict-serialized-api-native/bin/elc": "bf72e5a522947034a6d0aeadae5e00795c3cfb4e7a46917b6305b3bd8b87cb37",
+    "/mnt/data2/leechuck/km-work/strict-serialized-api-native/bin/kobayashi-marust": "d41586d873dc4de662faf78b8a6e62134d804bf2a18746e0e44174d4edd5f2ce",
+    "/mnt/data2/leechuck/km-work/strict-serialized-api-native/bin/tableau_cli": "7fbc420c932e4d53c2bfb92fd9bc93d247bc632eeaa52fee8e9d1bcd3e8c2425"
+  },
+  "tests": 13,
+  "refusal_calls": 38,
+  "mode_off_calls": 3,
+  "native_controls": 47,
+  "finite_cover_preservation_controls": 78,
+  "initial_failure": "Finite-cover preservation first pointed to a binary absent from the copied URI snapshot; no test ran. Retry used existing dev-Lake artifact; initial traceback retained.",
+  "finite_cover_checker": {
+    "path": "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+    "sha256": "317b6904ec58a2b702235ba395da69e515d1217f6618cedfbcc7232d89801c0f"
+  },
+  "evidence": {
+    "README.md": "46f95b3ce1399bdbeb3a33e566897f40f07b0b846165bf9aa005ebcbfd583564",
+    "native-results.json": "af6ec171a7ee32b09916f34fe1fc791307fd2537353883730e1154fa5b07649e",
+    "before.json": "b16e62492bfa0d14416bfdfe15c2e5d732235389bd211538c421a9aae5f52f97",
+    "sources.tar.gz": "207f32bff1614fdc83de0163a8289a9de793518bf5dd0a12547f7c9d7f341498",
+    "finite-cover-results.json": "46ac889f2aafbf3a374599288b886289986254b688153a029a76e710b4463837",
+    "model-preservation.log.gz": "885b511861a2efd0f07ab5c23f9ae1d0657d173be91b0fbbd6457f2fdd15aaf6",
+    "run-record.py": "2975131d292bf8c87a938bacf2dbfb2accde9d5703033ade6dd95097ef890b77",
+    "steps.json": "0d22903ef1dd664f6930d3fb35d16161b1b6fa8e1e2690b9c6d986715970ece8",
+    "before-probe.rs": "26f3800bb1e90407c1848b43d00571b43828a4254e6f4cfb2f1716574a50548e",
+    "tests.log.gz": "1ce3bc32b985e7cc859dc461f219be210b45c47ef2f2316886538b7d22290b95",
+    "prior-api.log.gz": "446f477bdc38aae8af5ea1ff8d5377fec624322bda94b5726a3247c0b405f196",
+    "context.log.gz": "0572828b52c4d91331f05e1bf76fc1c43e0d19979174d5a9b23435ab8028d96a",
+    "initial-missing-artifact.log.gz": "f7c4f132971fbe6d8a339605ee24a785e83914c954e16301c22080e446ae042a",
+    "session-preservation.log.gz": "054140bd6d0a1844675728696e4ac2c155ae2fc8aa1f5c5d447687200ff9698c",
+    "build.log.gz": "d92a3e695f00e9d4363f0c8a63926f4de79e7fc9a738536088c1fba987abb70d",
+    "finite-cover.log.gz": "62af97590060f464f4ccf54d46ff26d14bfa05b80d980d34c93e0f157ecd524a"
+  }
+}

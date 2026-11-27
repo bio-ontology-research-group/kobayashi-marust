@@ -1,0 +1,40 @@
+{
+  "active": null,
+  "results": [
+    {
+      "name": "final-unit",
+      "exit": 0,
+      "seconds": 133.3960311776027
+    },
+    {
+      "name": "context",
+      "exit": 0,
+      "seconds": 0.28090109722688794
+    },
+    {
+      "name": "model-preservation",
+      "exit": 0,
+      "seconds": 0.09899014001712203
+    },
+    {
+      "name": "session-preservation",
+      "exit": 0,
+      "seconds": 0.08814902603626251
+    },
+    {
+      "name": "prior-api",
+      "exit": 0,
+      "seconds": 0.08553620800375938
+    },
+    {
+      "name": "build",
+      "exit": 0,
+      "seconds": 96.7925628409721
+    },
+    {
+      "name": "native",
+      "exit": 0,
+      "seconds": 1.830124102998525
+    }
+  ]
+}
