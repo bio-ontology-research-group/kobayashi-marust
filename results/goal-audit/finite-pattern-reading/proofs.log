@@ -1,0 +1,45 @@
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.parseBranches_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.admitted_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.Matches_of_parse' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.reading_of_parse' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.reading_unsupported' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.parseRequirements_admitted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.parseRequirements_meaning' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.rejected_requirement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.map_pattern_of_parse' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.fiber_cover' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.fiber_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.strRSize_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.facet_on_fiber' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.strRSize_rejected' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.SourceReading.strRSize_result' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

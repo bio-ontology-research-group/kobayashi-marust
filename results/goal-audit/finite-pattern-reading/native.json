@@ -1,0 +1,13 @@
+{
+  "exit_code": 0,
+  "stdout": "PASS existing-unnormalized-one: 0 ms\nPASS existing-normalized-not-token-one: 2 ms\nPASS existing-token-not-nmtoken-one: 2 ms\nPASS existing-nmtoken-not-name-one: 1 ms\nPASS existing-name-not-ncname-one: 2 ms\nPASS existing-ncname-not-language-one: 9 ms\nPASS existing-language-one: 3 ms\nPASS source-dot-minus-alpha: 1379 ms\nPASS negative-dot-controls: 10 ms\nPASS escaped-newline: 7 ms\nPASS caret-dollar-ordinary: 195 ms\nPASS empty-branch-token: 28 ms\nPASS empty-branch-language: 46 ms\nPASS supplementary-name: 119 ms\nPASS literal-point-excluded: 120 ms\nPASS duplicate-literal-points: 172 ms\nPASS foreign-points-retained: 116 ms\nPASS tail-excludes-short: 355 ms\nPASS negative-tail-infinite: 18150 ms\nPASS contradictory-row: 292 ms\nPASS unsupported-negative: 0 ms\nPASS unsupported-later: 0 ms\nPASS unknown-escape: 0 ms\nPASS invalid-cell-index: 0 ms\n24 source-bound production-cell refinement controls passed\n",
+  "stderr": "",
+  "binary": "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/finite-pattern-reading-native/FinitePatternReadingRuntime",
+  "sha256": "f78ec0c84b0064a8541874c5777b484a6e54aeb9b4645671367b256cc9c51317",
+  "binary_unchanged": true,
+  "seconds": 21.559817461762577,
+  "max_rss_kib": 68112,
+  "address_limit_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "cpu": 3
+}
