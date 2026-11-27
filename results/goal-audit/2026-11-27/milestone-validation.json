@@ -1,0 +1,131 @@
+{
+  "status": "targeted_milestones_verified_full_goal_incomplete",
+  "implementation_commit": "31c49554a31055cbd2c8f918c870aa66e3a4c45e",
+  "lean_tree": "98b9a02eee1cac089ef5c928bca5b238fb614199",
+  "build": "lean-final-build.log",
+  "build_sha256": "9b52e22f6ae0d8751f4a0b5cc669abbbc2ab59ca5a5fa6b36ce865fe040663ce",
+  "audited_new_theorems": {
+    "ContextCalculus.OWLFrontend.FiniteCover.entails_iff_finite": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.cover_partition_exact": [
+      "Quot.sound"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.exists_domain_equiv": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.model_reduction": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.consistent_iff_finite": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.FiniteCover.entailsSubAt_iff_finite": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.SROIQ.AutomatonClosureObstacle.accepted_regularity": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.SROIQ.AutomatonClosureObstacle.no_closed_list": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.SROIQ.AutomatonClosureObstacle.reachL_not_closed": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWL.Interp.reindex_ext": [
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWL.Interp.reindex_sat": [
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWL.model_reindex": [
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.holdsR_of_models": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.modelR_of_rulesHintSource": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintRowAns_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintRowsB_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonSubC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonSubsC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonTypeC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonTypesC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ]
+  },
+  "baseline_regression": {
+    "available_prior_checker_sha256": "7a1d7818ffd4bb26ffe2b5d28410987d7c87f9dfd9b56df889bd12878224274a",
+    "command": [
+      "/mnt/data1/leechuck/km-work/wt/v170-c1/lean/.lake/build/bin/km-owl-reference",
+      "--procedure",
+      "sroiq-hint",
+      "--row",
+      "nonsub http://example.org/rule-rows/A http://example.org/rule-rows/B",
+      "--check",
+      "lean/testdata/rule-hint-rows/named.ofn"
+    ],
+    "exit_code": 3,
+    "stderr": "rules: rows over an ontology with rules or keys are not done\n"
+  },
+  "new_checker_sha256": "5873ecb6e7352fc9a6bb77724c8c25d473ceac0c301d71f0460677b031bde9cb",
+  "rule_integration": {
+    "status": "passed",
+    "valid_rows": 17,
+    "log": "results/goal-audit/2026-11-27/rule-query-tests.log",
+    "log_sha256": "3d51425f199ba8ed72c2e6e5a19fdeacca3259078b7faa503066f8b7116c7e46"
+  },
+  "scope_limits": [
+    "No full production release gates run.",
+    "Finite cover has no proved Rust SAT-grounding/CDCL refinement yet.",
+    "General nominal, role-automaton, datatype and publication obligations remain.",
+    "No certification or completeness release published."
+  ]
+}

@@ -2,9 +2,10 @@
 
 Audit date: 2026-11-27. Source baseline: published `v1.7.0`, commit
 `b576a3a8bebe5413dd202f4e6e9d99a9d6e6c769`, inspected in
-`goal/lean-completeness`. This is a source and evidence audit, not a fresh full
-Lean build or a new certification result. Concurrent proof additions must be
-checked separately before changing the statuses below.
+`goal/lean-completeness`. The subsequent additions have a successful targeted
+Lean build and native integration tests, recorded in
+`results/goal-audit/2026-11-27/milestone-validation.json`. This is not a full
+release certification result.
 
 The original goal remains three deliveries: benchmark and improve incremental
 reasoning, finish Lean certification, and prove and certify completeness in
@@ -20,7 +21,7 @@ OWL 2 DL/SROIQ(D) surface.
 | Full nominal completeness | C2a restriction | Incomplete | General nominal construction |
 | Regular role completeness | Bounded stack exploration | Incomplete | Proved finite construction |
 | Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
-| Rules and query rows | Separate transport theorems | Partial | Finish and audit transport |
+| Ordinary rule query rows | Proved transport; 17 cases | Verified milestone | Cover remaining rule surfaces |
 | Final releases | Earlier tags exist | Unproven for full goal | Exact-source release gates |
 
 ## Incremental milestone: verified existing delivery
@@ -163,10 +164,20 @@ but does not complete the original full-scope goal.
 
 `OWLFrontend/RuleGround.lean:1875`, `consistentAtR_rulesOnto`, supplies rule
 translation semantics. `OWLFrontend/HintRows.lean:411`, `hintRefuteMR_sound`,
-handles a checked refutation row with keys/rules. These do not automatically
-cover every other ordinary hint-row executable path. A separate agent owns
-ordinary rule-row transport in this continuation; another owns the chosen
-completeness extension. Neither narrow addition alone closes this matrix.
+handles a checked refutation row with keys/rules. The new
+`OWLFrontend/RuleHintRows.lean` now transports all nine ordinary hint-row forms
+through the original rule/key source and includes the OWL built-in class
+corollaries. Its eight theorem audits and 17 valid native query cases pass,
+including tests of false claims, forged models, unsupported data keys,
+requested-row file binding, and mixed batches. The admitted grounding grammar
+and producer completeness remain separate obligations.
+
+`OWL/DomainEquiv.lean` and `OWLFrontend/FiniteCoverCompleteness.lean` also now
+prove full OWL interpretation transport and the finite object-domain
+reduction for nominal covers, with no unique-name assumption. The Rust
+partition enumeration, SAT encoding, solver and publication refinement are
+still required to certify the executable finite-cover route. Neither this
+milestone nor the ordinary rule-query extension closes the full matrix.
 
 ## Release acceptance still required
 

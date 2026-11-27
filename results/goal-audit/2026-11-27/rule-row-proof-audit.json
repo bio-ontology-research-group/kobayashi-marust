@@ -1,0 +1,89 @@
+{
+  "status": "targeted_proof_build_and_rule_query_integration_passed",
+  "integration_tests": {
+    "status": "passed",
+    "valid_rows": 17,
+    "log": "results/goal-audit/2026-11-27/rule-query-tests.log",
+    "log_sha256": "3d51425f199ba8ed72c2e6e5a19fdeacca3259078b7faa503066f8b7116c7e46"
+  },
+  "head_at_validation": "58c295b846eac8ff23fae0121412c1847c23528d",
+  "theorem_axioms": {
+    "ContextCalculus.OWLFrontend.holdsR_of_models": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.modelR_of_rulesHintSource": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintRowAns_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintRowsB_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonSubC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonSubsC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonTypeC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "ContextCalculus.OWLFrontend.rulesHintNonTypesC_sound": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ]
+  },
+  "sha256": {
+    "lean/ContextCalculus/OWLFrontend/RuleHintRows.lean": "7056a60a345ac8c26e97e9df1bfb737ecd0934ee0581e540883524ca79cad06b",
+    "lean/KMOWLReferenceCheck.lean": "f77257bbdd85f72748d933ce060adfb9ffd9b551df9f2fa15b349bf177bf7b6f",
+    "lean/run-routing-certification-gate.sh": "3ad91d14e0b8d3d3bedb7ba963531447c0d2b8ae30eacdca6053f6d0fbab08ae",
+    "lean/ContextCalculus.lean": "4d6f2e235648b6345bac23cb190b64bd39dadfce37dd0347d8abd399a67d9baf",
+    "lean/.lake/build/bin/km-owl-reference": "5873ecb6e7352fc9a6bb77724c8c25d473ceac0c301d71f0460677b031bde9cb"
+  },
+  "build_log": "results/goal-audit/2026-11-27/lean-final-build.log",
+  "build_log_sha256": "9b52e22f6ae0d8751f4a0b5cc669abbbc2ab59ca5a5fa6b36ce865fe040663ce",
+  "scope": "Source-model restriction and ordinary negative query rows for accepted DL-safe rule/object-key encodings; not full reasoner certification or completeness.",
+  "test_input_sha256": {
+    "lean/testdata/rule-hint-rows/README.md": "eb92380042f7790be0b17e64eb3ef368f102af07f66695bf8c9301a8a7cef74f",
+    "lean/testdata/rule-hint-rows/builtin-subs.hint": "e3009d2d71a241d9c4d2dd156d5a7ee4b76576a5d059afc1b8a747b459dd9887",
+    "lean/testdata/rule-hint-rows/check.py": "27f67fa3b853a7b11930eb07987ceed26f4d75961d509f5d6cca70969c2dd823",
+    "lean/testdata/rule-hint-rows/consistent.hint": "0f7c1ac9c56b51b028cc1ee2bf79024dfadf9d654e01dd4a4874f5ba3db053f1",
+    "lean/testdata/rule-hint-rows/data-key.ofn": "96e94343153e777cb6507fc9a8d4329f7c21fa4bd4a70f42425d3123f1e0e424",
+    "lean/testdata/rule-hint-rows/edge-nontype.hint": "e0eaaac5411725c3340392b1d42c356ca6bb242f7d28c836f024f521dde1972a",
+    "lean/testdata/rule-hint-rows/edge.ofn": "d842a554aebe516e348153d359eeb63162928795cba30358157eb9d04eff74c3",
+    "lean/testdata/rule-hint-rows/empty-named-domain.hint": "a548f286712d0422851d2f38e6ecf8425f56eb9d0a265e63857f883770866c77",
+    "lean/testdata/rule-hint-rows/empty-named-domain.ofn": "4d0b02499cc27e16ef83d4808bd5140be1396ef35730bfce91194e44108ea8c1",
+    "lean/testdata/rule-hint-rows/key-nontype.hint": "36e4772645036f3c6f23d42b377560fa9c1c17141be85cd1419ae17c4575d158",
+    "lean/testdata/rule-hint-rows/named.ofn": "a74f1b183f9ad551c50edbaea1ffda5ade972d1ee933f123ba4bfb9184de26da",
+    "lean/testdata/rule-hint-rows/nondiff.hint": "0f7c1ac9c56b51b028cc1ee2bf79024dfadf9d654e01dd4a4874f5ba3db053f1",
+    "lean/testdata/rule-hint-rows/nonnrole.hint": "d406f5402ae50eade909a77a80bed125ecc032495878e9faa37e1fb8f8094724",
+    "lean/testdata/rule-hint-rows/nonrole.hint": "783949bffe5d9b11532c51b1282fb04ca2a1be7cae278e7625e33fd04efd6119",
+    "lean/testdata/rule-hint-rows/nonsame.hint": "0f7c1ac9c56b51b028cc1ee2bf79024dfadf9d654e01dd4a4874f5ba3db053f1",
+    "lean/testdata/rule-hint-rows/nonsub.hint": "b23132769a8b6c3e2245807cbc3267799a2742920cf9b3daeb0a42eb1ef83cbd",
+    "lean/testdata/rule-hint-rows/nonsubs.hint": "d7aadcd78cdaa63c5719c24a887ab34cf604fb11c137c49057e6792595581114",
+    "lean/testdata/rule-hint-rows/nontype.hint": "d406f5402ae50eade909a77a80bed125ecc032495878e9faa37e1fb8f8094724",
+    "lean/testdata/rule-hint-rows/nontypes.hint": "3902f5004b0333772ead93c58e8916a5fc991aaae91a37bbd0f5eb64d711fa3c",
+    "lean/testdata/rule-hint-rows/nothing-target.hint": "97d7b1fade7dc73ae22dd5dda0d4d48c2bb747400a655c77385f5a26176fd0d5",
+    "lean/testdata/rule-hint-rows/nothing-type.hint": "4dd87764c38abf820d114119e4ec23228f61b3ae8cd1d1eb1da9c8bd839002c6",
+    "lean/testdata/rule-hint-rows/nothing-types.hint": "294d637d0a98c1c7c984b7a09a791643d1062166a4bdcf3f1a2d1312c68e0bd7",
+    "lean/testdata/rule-hint-rows/thing-subject.hint": "f25664b7630e441137ba7305cc5caa2daf3f04ae1e56def1959046b8c69fa562"
+  },
+  "committed_source_binding": "31c49554a31055cbd2c8f918c870aa66e3a4c45e",
+  "lean_tree": "98b9a02eee1cac089ef5c928bca5b238fb614199"
+}

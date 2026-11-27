@@ -1,0 +1,9 @@
+'ContextCalculus.SROIQ.AutomatonClosureObstacle.accepted_regularity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.AutomatonClosureObstacle.no_closed_list' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.AutomatonClosureObstacle.reachL_not_closed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

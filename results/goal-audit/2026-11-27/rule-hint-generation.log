@@ -1,0 +1,17 @@
+consistent {"format":"owl-hint-v1","row":"consistent","certified":true}
+nontype {"format":"owl-hint-v1","row":"nontype http://example.org/rule-rows/C http://example.org/rule-rows/a","certified":true}
+nonsame {"format":"owl-hint-v1","row":"nonsame http://example.org/rule-rows/a http://example.org/rule-rows/b","certified":true}
+nonsub {"format":"owl-hint-v1","row":"nonsub http://example.org/rule-rows/A http://example.org/rule-rows/B","certified":true}
+nondiff {"format":"owl-hint-v1","row":"nondiff http://example.org/rule-rows/a http://example.org/rule-rows/a","certified":true}
+nonrole {"format":"owl-hint-v1","row":"nonrole http://example.org/rule-rows/r http://example.org/rule-rows/a http://example.org/rule-rows/b","certified":true}
+nonnrole {"format":"owl-hint-v1","row":"nonnrole http://example.org/rule-rows/s http://example.org/rule-rows/a http://example.org/rule-rows/b","certified":true}
+nonsubs {"format":"owl-hint-v1","row":"nonsubs http://example.org/rule-rows/A http://example.org/rule-rows/B http://example.org/rule-rows/C","certified":true}
+nontypes {"format":"owl-hint-v1","row":"nontypes http://example.org/rule-rows/a http://example.org/rule-rows/C http://example.org/rule-rows/D","certified":true}
+thing-subject {"format":"owl-hint-v1","row":"nonsub http://www.w3.org/2002/07/owl#Thing http://example.org/rule-rows/B","certified":true}
+nothing-target {"format":"owl-hint-v1","row":"nonsub http://example.org/rule-rows/A http://www.w3.org/2002/07/owl#Nothing","certified":true}
+nothing-type {"format":"owl-hint-v1","row":"nontype http://www.w3.org/2002/07/owl#Nothing http://example.org/rule-rows/a","certified":true}
+nothing-types {"format":"owl-hint-v1","row":"nontypes http://example.org/rule-rows/a http://www.w3.org/2002/07/owl#Nothing http://example.org/rule-rows/C","certified":true}
+builtin-subs {"format":"owl-hint-v1","row":"nonsubs http://www.w3.org/2002/07/owl#Thing http://example.org/rule-rows/B http://www.w3.org/2002/07/owl#Nothing","certified":true}
+empty-named-domain {"format":"owl-hint-v1","row":"nonsub http://example.org/rule-rows/A http://example.org/rule-rows/B","certified":true}
+key-nontype {"format":"owl-hint-v1","row":"nontype http://ex/Q http://ex/a","certified":true}
+edge-nontype {"format":"owl-hint-v1","row":"nontype http://example.org/rule-rows/C http://example.org/rule-rows/a","certified":true}
