@@ -1,6 +1,6 @@
 {
   "format": "java-query-reductions-v1",
-  "source_commit": null,
+  "source_commit": "7d76fad0f6f12586ca8d08c96b6afd7b6bd72b3e",
   "parent_commit": "74400653ade78a9f21ed8a8cdb18b5541ed0fe94",
   "sources": [
     {

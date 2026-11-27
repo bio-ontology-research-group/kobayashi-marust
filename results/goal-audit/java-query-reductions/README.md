@@ -15,3 +15,5 @@ Both supported Maven profiles pass targeted `verify`: 51 strict/native/renderer 
 The initial native run failed on an anonymous positive data query because its private counterexample used a syntactically forbidden anonymous negative data assertion. The initial failure is retained; final tests exercise the corrected class-assertion counterexample. No failure is turned into a false entailment answer.
 
 Source snapshots, exact Maven commands and logs, immutable copied Java artifacts, and matching native hashes before/after every run are recorded. Property collections remain guarded. These are targeted package checks; the broader optimized current-source Maven suite and full accepted-input logical completeness remain separate obligations.
+
+The default source check is bound to commit `7d76fad0f6f12586ca8d08c96b6afd7b6bd72b3e`; `--current` checks the live worktree instead.
