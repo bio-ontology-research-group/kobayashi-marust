@@ -454,3 +454,5 @@ import ContextCalculus.OWLFrontend.GeneralNominalRows
 import ContextCalculus.OWL.Datatypes.StringRefinementLengthTests
 import ContextCalculus.SRIQN.GeneralLoopFreeExamples
 import ContextCalculus.OWLFrontend.GeneralSelfRows
+import ContextCalculus.OWL.Datatypes.StringLengthCounterTests
+import ContextCalculus.SRIQN.GeneralNominalHintFast

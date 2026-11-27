@@ -62,6 +62,10 @@ All new source capstones directly compile with only `propext`,
 `lean/testdata/general-nominal/Admission.lean`; they include the prior
 non-C2a refusal and the loop example. No old source file was changed.
 
-Exact-source whole-library/native builds, release registration, and runtime
-dispatch are separate integration steps. These proofs do not certify the
+The later Self lift proves the required core-diagonal condition and is
+documented in `GENERAL-NOMINAL-SELF-REFERENCE.md`. The optional native
+`--procedure sroiq-general` dispatch now selects this ordinary route when
+admitted and the Self route otherwise; default routing remains unchanged.
+Its 35 bounded smoke tests and source/binary-bound evidence are recorded in
+`results/goal-audit/general-dispatch/`. These proofs do not certify the
 production engine's transition system or establish full SROIQ completeness.

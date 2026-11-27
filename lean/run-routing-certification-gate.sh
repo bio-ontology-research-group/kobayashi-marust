@@ -149,6 +149,15 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.GeneralSelfRows \
         ContextCalculus.OWL.Datatypes.StringRefinementLength \
         ContextCalculus.OWL.Datatypes.StringRefinementLengthTests \
+        ContextCalculus.OWL.Datatypes.StringTokenScanner \
+        ContextCalculus.OWL.Datatypes.StringLanguageScanner \
+        ContextCalculus.OWL.Datatypes.StringUnicodeCounts \
+        ContextCalculus.OWL.Datatypes.StringLengthCounters \
+        ContextCalculus.OWL.Datatypes.StringSimpleLengthCounters \
+        ContextCalculus.OWL.Datatypes.StringProfileCounts \
+        ContextCalculus.OWL.Datatypes.StringLengthCells \
+        ContextCalculus.OWL.Datatypes.StringLengthCounterTests \
+        ContextCalculus.SRIQN.GeneralNominalHintFast \
         km-general-nominal-tests \
         km-general-loop-free-tests \
         km-automatic-routing-check \
@@ -646,7 +655,40 @@ for theorem in \
     OWL.Datatypes.StringRefinement.Length.fixedCell_remove_encard \
     OWL.Datatypes.StringRefinement.Length.fixedCell_remove_card \
     OWL.Datatypes.StringRefinement.Length.fixedCell_layer_card \
-    OWL.Datatypes.StringRefinement.Length.Tests.three_letter_even_count
+    OWL.Datatypes.StringRefinement.Length.Tests.three_letter_even_count \
+    OWL.Datatypes.StringRefinement.Length.Token.token_correct \
+    OWL.Datatypes.StringRefinement.Length.Token.xml_token_correct \
+    OWL.Datatypes.StringRefinement.Length.Language.residual_initial \
+    OWL.Datatypes.StringRefinement.Length.Language.language_correct \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.xml_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.normalized_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.start_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.name_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.normalized_nonspace_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.ncstart_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.ncname_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.name_xml \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.alpha_count \
+    OWL.Datatypes.StringRefinement.Length.UnicodeCounts.digit_count \
+    OWL.Datatypes.StringRefinement.Length.token_weights \
+    OWL.Datatypes.StringRefinement.Length.language_weights \
+    OWL.Datatypes.StringRefinement.Length.tokenCount_correct \
+    OWL.Datatypes.StringRefinement.Length.languageCount_correct \
+    OWL.Datatypes.StringRefinement.Length.xml_length_count \
+    OWL.Datatypes.StringRefinement.Length.normalized_length_count \
+    OWL.Datatypes.StringRefinement.Length.nmtoken_length_count \
+    OWL.Datatypes.StringRefinement.Length.name_length_count \
+    OWL.Datatypes.StringRefinement.Length.ncname_length_count \
+    OWL.Datatypes.StringRefinement.Length.profileCount_correct \
+    OWL.Datatypes.StringRefinement.Length.length_one_controls \
+    OWL.Datatypes.StringRefinement.Length.tail_encard \
+    OWL.Datatypes.StringRefinement.Length.fixed_encard \
+    OWL.Datatypes.StringRefinement.Length.Tests.partition_length_two \
+    OWL.Datatypes.StringRefinement.Length.Tests.duplicate_literal_points \
+    SRIQN.Proc.consistentGeneralDNS_eq_F \
+    SRIQN.Proc.consistentLoopFreeGeneralD_eq_F \
+    KMOWLReferenceCheck.generalNativeConsSound \
+    KMOWLReferenceCheck.generalNativeQuery_sound
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -680,6 +722,10 @@ if [ "$ref_status" -ne 4 ] || ! grep -q '^io error' <<<"$ref_err"; then
     echo "failed stdout write: expected 'io error' with exit 4, got exit $ref_status: $ref_err" >&2
     exit 1
 fi
+
+# Original-source general nominal/Self native decisions and refusal bindings.
+python3 "$lean_root/testdata/general-nominal/check.py" \
+    --binary "$owl_bin_path" --workdir "$artifact_root/general-native-tests"
 
 # General nominal search includes infinite models and explicit Self exclusions.
 python3 "$lean_root/testdata/general-nominals/check.py" "$general_nominal_bin_path"

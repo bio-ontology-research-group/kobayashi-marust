@@ -20,6 +20,8 @@ import ContextCalculus.OWLFrontend.HintWitnessA
 import ContextCalculus.OWLFrontend.HintRows
 import ContextCalculus.OWLFrontend.HintRowsD
 import ContextCalculus.OWLFrontend.RefuteRoute
+import ContextCalculus.OWLFrontend.GeneralSelfRows
+import ContextCalculus.SRIQN.GeneralNominalHintFast
 
 /-!
 # Executable OWL reference procedure (`km-owl-reference`)
@@ -36,11 +38,23 @@ km-owl-reference --procedure sriqd <file.ofn>
 km-owl-reference --procedure sriqd-kb [--hint FILE] [--type CLASS INDIVIDUAL] <file.ofn>
 km-owl-reference --procedure shoiq-c2a [--hint FILE] [--type CLASS INDIVIDUAL] <file.ofn>
 km-owl-reference --procedure sroiq-c2a [--hint FILE] [--type CLASS INDIVIDUAL] [--check] <file.ofn>
+km-owl-reference --procedure sroiq-general [--hint FILE] [--type CLASS INDIVIDUAL] [--check] <file.ofn>
 km-owl-reference --procedure sriq-kb|sriqd-kb|shoiq-c2a|sroiq-c2a --print-index <file.ofn>
 km-owl-reference --procedure sroiq-hint --hint FILE [--row ROW] <file.ofn>
 km-owl-reference --procedure sroiq-hint --batch FILE|- <file.ofn>
 km-owl-reference --procedure sroiq-hint --check|--print-index|--print-clauses [--row ROW] <file.ofn>
 ```
+
+`sroiq-general` explicitly selects the general nominal reference, using the
+proved ordinary route first and the diagonal-constrained Self route otherwise.
+It preserves the existing consistency/type JSON formats; type answers add
+`individual_kind` to distinguish named and anonymous identifiers. Class tokens
+are full IRIs with optional angle brackets; bare `owl:Thing`/`owl:Nothing`
+are builtins, while `<owl:Nothing>` is an ordinary literal IRI. Individuals
+use full IRIs or `_:id`; `<_:id>` stays named. `--check` inspects the exact
+source/query admission guards without search. Other row/batch/index modes
+are usage errors. Exhaustive search has no arbitrary completeness cutoff;
+resource failure produces no answer and must never be interpreted as false.
 
 `sroiq-hint` is the hint-only route of stage C5 (`OWLFrontend/HintRoute.lean`,
 `docs/V1.7.0-C5-HINT-ROUTE.md`): the translations of `sroiq-c2a` without the
@@ -1246,6 +1260,8 @@ def parseArgs (acc : Args) : List String → Option Args
     parseArgs { acc with dataRoute := some "sroiq-c2a" } rest
   | "--procedure" :: "sroiq-hint" :: rest =>
     parseArgs { acc with dataRoute := some "sroiq-hint" } rest
+  | "--procedure" :: "sroiq-general" :: rest =>
+    parseArgs { acc with dataRoute := some "sroiq-general" } rest
   | "--procedure" :: "refute" :: rest =>
     parseArgs { acc with dataRoute := some "refute" } rest
   | "--cert" :: f :: rest => parseArgs { acc with cert := some f } rest
@@ -1273,7 +1289,9 @@ def parseArgs (acc : Args) : List String → Option Args
   | "--check" :: rest => parseArgs { acc with checkOnly := true } rest
   | "--type" :: C :: a :: rest => parseArgs { acc with query := some (C, a) } rest
   | arg :: rest =>
-    if arg.startsWith "--procedure=" then
+    if arg == "--procedure=sroiq-general" then
+      parseArgs { acc with dataRoute := some "sroiq-general" } rest
+    else if arg.startsWith "--procedure=" then
       match parseProcedure (arg.drop "--procedure=".length).toString with
       | some p' => parseArgs { acc with procedure := p' } rest
       | none => none
@@ -3204,6 +3222,107 @@ def readHint (path : Option String) : IO (Except String (Option RawHint)) := do
       | .ok h => return .ok (some h)
       | .error reason => return .error s!"bad hint {f}: {reason}"
 
+/-! ### Explicit general nominal reference (default routes unchanged) -/
+
+/-- Avoid the Self encoding where the proved ordinary general route admits
+this exact source; otherwise use the diagonal-constrained Self route. -/
+def generalNativeConsistent (O : OWL.Ontology) (hint : Option RawHint) : Option Bool :=
+  if generalNominalAdmittedB O then owlGeneralNominalConsistent O hint
+  else owlGeneralSelfConsistent O hint
+
+theorem generalNativeConsSound : ConsSound generalNativeConsistent := by
+  intro pat O hint v h
+  unfold generalNativeConsistent at h
+  split at h
+  · exact owlGeneralNominalConsistent_sound pat h
+  · exact owlGeneralSelfConsistent_sound pat h
+
+def generalNativeQuery (O : OWL.Ontology) (q : GeneralNominalQuery)
+    (hint : Option RawHint) : Option Bool := queryUsing generalNativeConsistent O q hint
+
+theorem generalNativeQuery_sound (pat : String → String → Prop)
+    {O : OWL.Ontology} {q : GeneralNominalQuery} {hint : Option RawHint} {v : Bool}
+    (h : generalNativeQuery O q hint = some v) :
+    v = true ↔ q.entails (OWL.Datatypes.owl2MapP pat) O :=
+  queryUsing_sound generalNativeConsSound pat h
+
+/-- Bracketed short strings stay literal IRIs, including `<owl:Nothing>`. -/
+def generalIRI (raw : String) : Except String String :=
+  if raw.isEmpty then .error "empty query name"
+  else if raw.startsWith "<" then
+    if raw.endsWith ">" && raw.length > 2 then .ok ((raw.drop 1).dropEnd 1).toString
+    else .error "malformed bracketed query IRI"
+  else if raw.endsWith ">" then .error "malformed bracketed query IRI"
+  else .ok raw
+
+structure GeneralTypeInput where
+  clsName : String
+  indName : String
+  cls : OWL.ClassExpr
+  ind : OWL.Individual
+
+def generalTypeInput (C a : String) : Except String GeneralTypeInput := do
+  let c ← generalIRI C
+  let c := if C == "owl:Thing" then OWL.Parse.owlThing
+    else if C == "owl:Nothing" then OWL.Parse.owlNothing else c
+  let cls := if c == OWL.Parse.owlThing then OWL.ClassExpr.thing
+    else if c == OWL.Parse.owlNothing then OWL.ClassExpr.nothing else .cls c
+  let i ← generalIRI a
+  if a.startsWith "_:" then
+    if a.length > 2 then return ⟨c, i, cls, .anon (a.drop 2).toString⟩
+    else .error "empty anonymous individual identifier"
+  else return ⟨c, i, cls, .named i⟩
+
+def publishGeneralConsistency (v : Bool) {O : OWL.Ontology} {hint : Option RawHint}
+    (_h : generalNativeConsistent O hint = some v) : IO UInt32 := do
+  IO.println (Json.mkObj [("format", Json.str "owl-consistency-v1"), ("consistent", toJson v)]).compress
+  return 0
+
+def publishGeneralType (q : GeneralTypeInput) (v : Bool) {O : OWL.Ontology} {hint : Option RawHint}
+    (_h : generalNativeQuery O (.type q.cls q.ind) hint = some v) : IO UInt32 := do
+  let kind := match q.ind with | .named _ => "named" | .anon _ => "anonymous"
+  IO.println (Json.mkObj [("format", Json.str "owl-type-v1"), ("class", Json.str q.clsName),
+    ("individual", Json.str q.indName), ("individual_kind", Json.str kind), ("entailed", toJson v)]).compress
+  return 0
+
+def runGeneralText (timing : Bool) (args : Args) (hint : Option RawHint) (text : String) : IO UInt32 := do
+  if args.printIndex || args.printClauses || args.row.isSome || args.batch.isSome ||
+      args.rowFile.isSome || args.explain || args.witness.isSome || args.witnessRoute ||
+      args.out.isSome || args.classes.isSome || args.propertyRows || args.axioms.isSome ||
+      args.countsOnly || args.dataPropertyRows || args.compact || args.cert.isSome || args.empFile.isSome then
+    IO.eprintln "sroiq-general supports only consistency, --type, --check, and --hint"
+    return 2
+  let query ← match args.query with
+    | none => pure (Except.ok none)
+    | some (C,a) => pure ((generalTypeInput C a).map some)
+  match query with
+  | .error err => IO.eprintln err; return 2
+  | .ok query =>
+    let ⟨parsed, _⟩ ← timedPhase timing "parse" (fun _ => OWL.parse text)
+    match parsed with
+    | .error reason => decline s!"parse rejected: {reason}"
+    | .ok O =>
+      if args.checkOnly then
+        let admitted := match query with
+          | none => generalNominalAdmittedB O || generalSelfAdmittedB O
+          | some q => generalNominalQueryAdmittedB O (.type q.cls q.ind) ||
+              generalSelfQueryAdmittedB O (.type q.cls q.ind)
+        if admitted then
+          IO.println "accepted"
+          return 0
+        else decline "general nominal admission failed: syntax, role closure/simple-role, Self or datatype checks"
+      else match query with
+      | none =>
+        let ⟨res, hres⟩ ← timedPhase timing "general-consistency" (fun _ => generalNativeConsistent O hint)
+        match res, hres with
+        | some v, h => publishGeneralConsistency v h.symm
+        | none, _ => decline "general nominal admission failed: syntax, role closure/simple-role, Self or datatype checks"
+      | some q =>
+        let ⟨res, hres⟩ ← timedPhase timing "general-type" (fun _ => generalNativeQuery O (.type q.cls q.ind) hint)
+        match res, hres with
+        | some v, h => publishGeneralType q v h.symm
+        | none, _ => decline "general nominal query admission failed: syntax, role closure/simple-role, Self or datatype checks"
+
 /-- Read the hint file and the input file, then run. Only a failed read
 reports `failed to read` (exit 2, also for a malformed hint file); an IO
 error afterwards reports `io error` (exit 4). -/
@@ -3211,7 +3330,8 @@ def runFile (args : Args) (path : String) : IO UInt32 := do
   -- Older type routes read class IRIs as free names. The rules/key transport
   -- used by sroiq-c2a reads Thing and Nothing through clsOf instead.
   if let some (C, _) := args.query then
-    if C == OWL.Parse.owlThing && args.dataRoute != some "sroiq-c2a" then
+    if C == OWL.Parse.owlThing && args.dataRoute != some "sroiq-c2a" &&
+        args.dataRoute != some "sroiq-general" then
       IO.eprintln "--type: owl:Thing(a) is entailed by every ontology; the query is refused"
       return 2
   let timing ← timingEnabled
@@ -3228,7 +3348,8 @@ def runFile (args : Args) (path : String) : IO UInt32 := do
     return 2
   | .ok text =>
     reportPhase timing "read" t0
-    let run : IO UInt32 := if args.dataRoute == some "refute" then runRefute timing args text
+    let run : IO UInt32 := if args.dataRoute == some "sroiq-general" then runGeneralText timing args hint text
+      else if args.dataRoute == some "refute" then runRefute timing args text
       else if args.dataRoute == some "sroiq-hint" then do
         let ⟨parsed, _⟩ ← timedPhase timing "parse" (fun _ => OWL.parse text)
         match parsed with
@@ -3310,7 +3431,7 @@ def runFile (args : Args) (path : String) : IO UInt32 := do
 end KMOWLReferenceCheck
 
 def main (args : List String) : IO UInt32 := do
-  let usage := "usage: km-owl-reference [--procedure el|sri|el-then-sri|sriq|el-then-sriq|alc|el-then-alc|sriq-kb|sriqd|sriqd-kb|shoiq-c2a|sroiq-c2a|sroiq-hint|refute] [--hint FILE] [--cert FILE] [--batch FILE] [--row ROW] [--check] [--type CLASS INDIVIDUAL] [--print-index] <file.ofn> (default el-then-sri; --hint, --type and --print-index with sriq-kb, sriqd-kb and shoiq-c2a only)"
+  let usage := "usage: km-owl-reference [--procedure el|sri|el-then-sri|sriq|el-then-sriq|alc|el-then-alc|sriq-kb|sriqd|sriqd-kb|shoiq-c2a|sroiq-c2a|sroiq-hint|sroiq-general|refute] [--hint FILE] [--cert FILE] [--batch FILE] [--row ROW] [--check] [--type CLASS INDIVIDUAL] [--print-index] <file.ofn> (default el-then-sri; --hint, --type and --print-index with sriq-kb, sriqd-kb and shoiq-c2a; sroiq-general supports --hint, --type and --check)"
   match KMOWLReferenceCheck.parseArgs {} args with
   | some a =>
     match a.path with
@@ -3319,7 +3440,7 @@ def main (args : List String) : IO UInt32 := do
           a.batch.isSome || a.rowFile.isSome || a.explain || a.witness.isSome || a.witnessRoute) &&
           !((a.procedure == .sriqKB && a.dataRoute.isNone) || a.dataRoute == some "sriqd-kb" ||
             a.dataRoute == some "shoiq-c2a" || a.dataRoute == some "sroiq-c2a" ||
-            a.dataRoute == some "sroiq-hint" || a.dataRoute == some "refute") then
+            a.dataRoute == some "sroiq-hint" || a.dataRoute == some "sroiq-general" || a.dataRoute == some "refute") then
         IO.eprintln usage
         return 2
       else KMOWLReferenceCheck.runFile a path
@@ -3329,3 +3450,6 @@ def main (args : List String) : IO UInt32 := do
   | none =>
     IO.eprintln usage
     return 2
+
+#print axioms KMOWLReferenceCheck.generalNativeConsSound
+#print axioms KMOWLReferenceCheck.generalNativeQuery_sound

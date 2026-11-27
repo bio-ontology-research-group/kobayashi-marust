@@ -82,8 +82,31 @@ nominal forced loops, adding irreflexivity to that example, positive and
 negative Self expressions, typed anonymous queries, all six query forms,
 and retention of the non-simple negative-Self refusal.
 
-Admission tests do not run the potentially enormous exhaustive search or
-establish native result performance. Parent owns full-source builds, native
-integration, and release registration. The independent role-language
-admission limitation remains; this is not full unrestricted SROIQ
-completeness or refinement of the production engine's transitions.
+The optional native `km-owl-reference --procedure sroiq-general` route
+now handles consistency and named-class type queries, with optional hints;
+`--check` evaluates exact source/query admission without search. It first
+uses the ordinary general route when admitted, otherwise the Self route.
+The default remains unchanged and unsupported row modes explicitly refuse.
+Built-in class IRIs are parsed as built-ins, while bracketed short strings
+such as `<owl:Nothing>` remain ordinary IRIs. Anonymous individuals and
+named IRIs with the same spelling remain distinct and output records their
+kind. Published results are tied to exact evaluated source/query equations.
+
+`GeneralNominalHintFast.lean` proves hint-first compiler implementations.
+These avoid constructing all forbidden datatype types before accepting a
+valid supplied certificate; Self certificates still check every controlled
+core diagonal. They preserve the total search definitions and impose no
+arbitrary fuel bound. Resource failures do not publish negative answers.
+
+The rebuilt native target passed 35 of 35 bounded smoke tests in 2.15 seconds
+of combined child wall time. Each process had one CPU, one Lean thread, a
+3 GiB address-space limit and a 45-second timeout. Tests cover actual true
+and false answers, built-in binding, named/anonymous collisions, exact
+admission, refusals, a supplied Self certificate and unchanged default
+selection. Admission controls on larger nominal examples do not establish
+that exhaustive search is practical for them. Source/binary-bound evidence
+and a verifier are in `results/goal-audit/general-dispatch/`.
+
+The independent role-language admission limitation remains; this is not
+full unrestricted SROIQ completeness or refinement of the production
+engine's transitions. Whole-release certification remains a separate gate.

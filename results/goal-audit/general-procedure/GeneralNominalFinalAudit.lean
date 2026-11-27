@@ -1,0 +1,27 @@
+import ContextCalculus.OWLFrontend.GeneralSelfRows
+import ContextCalculus.SRIQN.GeneralLoopFreeExamples
+
+#print axioms ContextCalculus.SRIQN.ModelGuidedSlots.exists_quiescent
+#print axioms ContextCalculus.SRIQN.ModelGuidedSlots.realisation_of_quiescent
+#print axioms ContextCalculus.SRIQN.general_nominal_complete
+#print axioms ContextCalculus.SRIQN.Proc.streamSearch_iff
+#print axioms ContextCalculus.SRIQN.coreBoundAtLeast_iff
+#print axioms ContextCalculus.SRIQN.Proc.searchGeneralN_iff
+#print axioms ContextCalculus.SRIQN.Proc.consistentGeneralN_iff
+#print axioms ContextCalculus.SRIQN.Proc.cert_complete_general
+#print axioms ContextCalculus.SRIQN.Proc.searchLoopFreeGeneralN_iff
+#print axioms ContextCalculus.SRIQN.Proc.checkLoopFreeHint_sound
+#print axioms ContextCalculus.SRIQN.Proc.checkLoopFreeHint_complete
+#print axioms ContextCalculus.SRIQN.Proc.consistentLoopFreeGeneralN_iff
+#print axioms ContextCalculus.SRIQN.consistentDS_iff_encSelf_loopFree
+#print axioms ContextCalculus.SRIQN.consistentPartsGeneralN_iff
+#print axioms ContextCalculus.SRIQN.consistentPartsLoopFreeGeneralN_iff
+#print axioms ContextCalculus.OWLFrontend.owlGeneralNominalConsistent_sound
+#print axioms ContextCalculus.OWLFrontend.owlGeneralNominalQuery_sound
+#print axioms ContextCalculus.OWLFrontend.owlGeneralSelfConsistent_sound
+#print axioms ContextCalculus.OWLFrontend.owlGeneralSelfQuery_sound
+#print axioms ContextCalculus.OWLFrontend.generalSelfQueryAdmittedB_iff
+#print axioms ContextCalculus.SRIQN.GeneralExamples.infiniteChain_no_finite_model
+#print axioms ContextCalculus.SRIQN.GeneralExamples.infiniteChain_accepted
+#print axioms ContextCalculus.SRIQN.GeneralLoopFreeExamples.forcedLoop_constrained_refuses
+#print axioms ContextCalculus.SRIQN.GeneralLoopFreeExamples.infiniteChain_constrained_accepts

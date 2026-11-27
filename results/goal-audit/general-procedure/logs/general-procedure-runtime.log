@@ -1,0 +1,3 @@
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/testdata/general-nominals/Runtime.lean:1:0: error: failed to read file '/home/leechuck/.elan/toolchains/leanprover--lean4---v4.30.0-rc2/lib/lean/Lean/Elab/Tactic/ElabTerm.olean'
+Runtime: 0.38 seconds; address-space limit: 3 GiB.
+FAIL: checker process exited 1; no semantic result inferred.

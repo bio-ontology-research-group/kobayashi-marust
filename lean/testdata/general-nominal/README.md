@@ -22,3 +22,23 @@ lake env lean testdata/general-nominal/Admission.lean
 Development run evidence is `.work/general-nominal-admission.log` (empty
 successful output, exit 0). Parent owns exact-source full build and release
 gate registration.
+
+`SelfAdmission.lean` adds 18 interpreted parsing/admission checks for the
+loop-free Self encoding, including the general nominal example above,
+positive and negative Self, all six typed query forms, and the retained
+simple-role restriction. These checks do not run exhaustive search.
+
+`check.py` runs the opt-in native route after `km-owl-reference` is rebuilt:
+
+```bash
+python3 lean/testdata/general-nominal/check.py --cpu 4
+```
+
+Each native process has a 45-second timeout, a 3 GiB address-space limit,
+one CPU and one Lean thread. The suite checks actual positive and negative
+answers on small sources, built-in class spellings, literal short IRIs,
+anonymous/named individual separation, exact query admission, explicit
+refusals, a supplied Self certificate, and unchanged default dispatch.
+Timeouts, resource failures and malformed output fail the suite; they are
+never treated as a negative logical answer. Per-test output and the binary
+hash are recorded under `.work/general-native-tests/results.json`.

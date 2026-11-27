@@ -1,0 +1,36 @@
+'ContextCalculus.SRIQN.ModelGuidedSlots.exists_quiescent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.realisation_of_quiescent' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.general_nominal_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.streamSearch_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.coreBoundAtLeast_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.searchGeneralN_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentGeneralN_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.cert_complete_general' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.searchLoopFreeGeneralN_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.checkLoopFreeHint_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.checkLoopFreeHint_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentLoopFreeGeneralN_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.consistentDS_iff_encSelf_loopFree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.consistentPartsGeneralN_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.consistentPartsLoopFreeGeneralN_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.owlGeneralNominalConsistent_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.owlGeneralNominalQuery_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.owlGeneralSelfConsistent_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.owlGeneralSelfQuery_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.generalSelfQueryAdmittedB_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.GeneralExamples.infiniteChain_no_finite_model' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.GeneralExamples.infiniteChain_accepted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.GeneralLoopFreeExamples.forcedLoop_constrained_refuses' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.GeneralLoopFreeExamples.infiniteChain_constrained_accepts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
