@@ -99,5 +99,6 @@
     "probe/run-projected-roles.py": "a82047215fcff44c9684ad94825f6d2fe2b1c734dbff488ed3c1ba9c5dba6079",
     "probe/build-probe.py": "66444eda794aff583b2875fa47338818352032538063fc31c49aada6277345e0",
     "probe/run-projected.py": "7b5d2552197b6814023d4a020c28ea56a43218ee944b57c338c40a33de32447d"
-  }
+  },
+  "source_commit": "5bcc17d5612317ad44415266228dc1475657699b"
 }

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Verify captured projection proof/probe evidence; native artifacts are optional."""
 from pathlib import Path
-import argparse,hashlib,json,re
+import argparse,hashlib,json,re,subprocess
 p=argparse.ArgumentParser();p.add_argument('--current',action='store_true');p.add_argument('--artifacts',action='store_true');args=p.parse_args()
 here=Path(__file__).resolve().parent;root=here.parents[2];r=json.loads((here/'receipt.json').read_text())
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 for name,digest in r['evidence'].items():assert sha(here/name)==digest,name
 for name,digest in r['sources'].items():
  assert sha(here/'source'/name)==digest,name
+ assert hashlib.sha256(subprocess.check_output(['git','show',r['source_commit']+':'+name],cwd=root)).hexdigest()==digest,name
  if args.current:assert sha(root/name)==digest,name
 text='\n'.join((here/name).read_text() for name in r['proof_logs'])
 assert 'sorryAx' not in text and ': error:' not in text
