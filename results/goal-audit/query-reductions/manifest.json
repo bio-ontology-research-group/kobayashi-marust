@@ -1,7 +1,7 @@
 {
   "source": "lean/ContextCalculus/OWLFrontend/QueryReductions.lean",
   "source_sha256": "7b43fe7db08fc142c07b2074324bf395a520b6c98f28548141ebbb91a950e8bb",
-  "source_commit": null,
+  "source_commit": "f0ff91ca8ed360ee07f3ceb30dda603ad1238eef",
   "dependency_commit": "2bf1b61086125a1fa2d6cf389ce9cc662f990d21",
   "dependencies": {
     "lean/ContextCalculus/OWLFrontend/FreshIndividualTop.lean": "d5b4411ab1f80f5613e99042329ea5bbb166fc495ac92d76609f6623c68f2847",
