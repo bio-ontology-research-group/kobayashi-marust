@@ -1189,5 +1189,6 @@
     "Anonymous hierarchy and other semantic collections remain refused",
     "Candidate failure can decline an otherwise answerable request",
     "Full accepted-input logical completeness remains a separate unresolved goal"
-  ]
+  ],
+  "source_commit": "c63a778ae27fa3839dea3704133dd0981991e9ab"
 }
