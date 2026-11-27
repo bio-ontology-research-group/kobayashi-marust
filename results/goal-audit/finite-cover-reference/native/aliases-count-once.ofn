@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a :b)) SameIndividual(:a :b) ObjectPropertyAssertion(:r :a :b) ClassAssertion(ObjectExactCardinality(1 :r ObjectOneOf(:a :b)) :a)
+)

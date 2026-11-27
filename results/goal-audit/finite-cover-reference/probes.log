@@ -1,0 +1,63 @@
+warning: batteries: repository '/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/.lake/packages/batteries' has local changes
+PASS no cover rejected
+PASS empty cover inconsistent
+PASS empty cover entails false
+PASS one object consistent
+PASS two distinct objects consistent
+PASS anonymous two objects consistent
+PASS named and anonymous identifiers stay distinct
+PASS anonymous equality not entailed
+PASS fresh anonymous query not fixed to zero
+PASS fresh named query not fixed to zero
+PASS fresh query class not fixed empty
+PASS fresh query role not fixed empty
+PASS top-bottom inclusion false
+PASS bottom-top inclusion true
+PASS one-object role transitive
+PASS two-object unconstrained role not transitive
+PASS source transitivity entails transitivity
+PASS duplicate DifferentIndividuals inconsistent
+PASS duplicate nonempty disjoint class inconsistent
+PASS same names count once
+PASS all object constructors consistent
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS source object axiom entailed
+PASS unsupported source refused
+PASS unsupported query refused
+All finite enumeration checks passed.

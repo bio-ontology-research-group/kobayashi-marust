@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+SubClassOf(:A :B) SubClassOf(:B :A)
+)

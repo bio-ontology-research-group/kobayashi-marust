@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+SameIndividual(:a :fresh)
+)

@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+NegativeObjectPropertyAssertion(owl:topObjectProperty :a :a)
+)

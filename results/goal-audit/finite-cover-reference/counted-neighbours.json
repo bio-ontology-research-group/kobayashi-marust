@@ -1,0 +1,54 @@
+{
+  "created_utc": "2026-11-27T12:16:24.907848+00:00",
+  "base": "f1b76991ed5f8a7625f7bf6ae61f787ea01d65fd",
+  "module": "lean/ContextCalculus/SRIQN/CountedNeighbours.lean",
+  "status": "direct Lean compile passed",
+  "lean_toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "compile_limits": {
+    "threads": 1,
+    "stack_kib": 65536,
+    "cpu": 5
+  },
+  "axioms": {
+    "upper_neighbours_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "counted_neighbours_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "counted_promotions_length": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "counted_promotions_card": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "assumptions": [
+    "SRIQ model",
+    "finite concept and role vocabulary for typeOf/labelOf"
+  ],
+  "not_assumed": [
+    "IsC2a",
+    "finite domain",
+    "named parent or children",
+    "ALCHIQ role-chain restriction"
+  ],
+  "not_proved": [
+    "recursive promotion termination",
+    "promotion depth bound",
+    "full nominal model-to-certificate completeness"
+  ],
+  "sha256": {
+    "lean/ContextCalculus/SRIQN/CountedNeighbours.lean": "a68096b477b2231affd19e5d58e2dcff845280ccfcaaa4409a2986d80f4c2af0",
+    ".work/counted-neighbours-build.log": "bd752aa4fe9b32f31526102df773208c3a53691ff51c8f003cf0fda599566829",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-build/lib/lean/ContextCalculus/SRIQN/CountedNeighbours.olean": "e468c099e1284b61a7430dd7e960f30a5ab479bdc6ef8699832e9c6a7f1b2291"
+  }
+}

@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+ClassAssertion(ObjectExactCardinality(1 :r owl:Thing) :a)
+)

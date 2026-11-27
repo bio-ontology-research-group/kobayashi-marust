@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(_:x _:y)) DifferentIndividuals(_:x _:y) ClassAssertion(ObjectComplementOf(:A) _:y)
+)

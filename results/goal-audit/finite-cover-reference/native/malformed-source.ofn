@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a)) SubClassOf(:A)
+)

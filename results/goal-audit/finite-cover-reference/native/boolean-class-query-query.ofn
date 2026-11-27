@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+ClassAssertion(ObjectIntersectionOf(:A ObjectComplementOf(owl:Nothing)) :a)
+)

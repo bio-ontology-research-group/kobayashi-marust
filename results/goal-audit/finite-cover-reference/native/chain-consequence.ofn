@@ -1,0 +1,4 @@
+Prefix(:=<urn:finite-test#>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a)) ObjectPropertyAssertion(:r :a :a) ObjectPropertyAssertion(:s :a :a) SubObjectPropertyOf(ObjectPropertyChain(:r :s) :t)
+)

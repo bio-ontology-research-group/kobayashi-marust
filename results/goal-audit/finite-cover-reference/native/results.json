@@ -1,0 +1,618 @@
+[
+  {
+    "test": "one-consistent",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1062,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "two-consistent",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1028,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "merge-consistent",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.102,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "contradictory-equality",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0991,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "contradictory-cover",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0992,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "duplicate-different",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0991,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "duplicate-disjoint",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1043,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "source-inclusion",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1036,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"urn:finite-test#A\",\"super\":\"urn:finite-test#B\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-inclusion-counterexample",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1093,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"urn:finite-test#A\",\"super\":\"urn:finite-test#B\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-class-reflexive",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1069,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"urn:finite-test#Fresh\",\"super\":\"urn:finite-test#Fresh\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "asserted-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1074,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"urn:finite-test#A\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-type-counterexample",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1035,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"urn:finite-test#Fresh\",\"individual\":\"urn:finite-test#fresh\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "bracketed-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1017,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"<urn:finite-test#A>\",\"individual\":\"<urn:finite-test#a>\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "query-binding",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1029,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"urn:finite-test#A\",\"individual\":\"urn:finite-test#b\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "full-iri-collision",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1032,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"urn:one#A\",\"super\":\"urn:two#A\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "prefix-versus-full-iri",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.107,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"urn:finite-test#A\",\"super\":\":A\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-top-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1041,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"owl:Thing\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-bottom-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1095,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"owl:Nothing\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-full-top-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1034,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"http://www.w3.org/2002/07/owl#Thing\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-full-bottom-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1027,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"http://www.w3.org/2002/07/owl#Nothing\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-bracketed-top",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1033,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"<http://www.w3.org/2002/07/owl#Thing>\",\"super\":\"owl:Thing\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-bracketed-bottom",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1022,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"owl:Thing\",\"super\":\"<http://www.w3.org/2002/07/owl#Nothing>\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "explicit-owl-nothing-is-named",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.098,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"<owl:Nothing>\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "explicit-owl-thing-is-named",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0989,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"<owl:Thing>\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-top-independent-of-named-alias",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0993,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"owl:Thing\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-bottom-independent-of-named-alias",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0994,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"owl:Nothing\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "anonymous-consistent",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1041,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "anonymous-asserted-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1092,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"urn:finite-test#A\",\"individual\":\"_:x\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "anonymous-negative-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1027,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"urn:finite-test#A\",\"individual\":\"_:y\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-anonymous-query",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1027,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"urn:finite-test#A\",\"individual\":\"_:fresh\",\"kind\":\"type\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "inconsistent-entails-fresh-inclusion",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1025,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"sub\",\"sub\":\"urn:finite-test#Fresh\",\"super\":\"owl:Nothing\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "inconsistent-entails-bottom-type",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0991,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"class\":\"owl:Nothing\",\"individual\":\"urn:finite-test#a\",\"kind\":\"type\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "aliases-count-once",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1024,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "impossible-cardinality",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1024,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"consistent\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "equality-positive",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1026,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "equality-negative",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.102,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nSameIndividual(:a :b)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "anonymous-equality-negative",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1031,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nSameIndividual(_:x _:y)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-anonymous-equality-negative",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.106,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nSameIndividual(:a _:fresh)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-named-equality-negative",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1023,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nSameIndividual(:a :fresh)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "different-positive",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1024,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nDifferentIndividuals(:a :b)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "inverse-property",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1024,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nObjectPropertyAssertion(ObjectInverseOf(:r) :a :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "negative-property",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1025,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nNegativeObjectPropertyAssertion(:r :a :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-property-positive-assertion-false",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1022,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nObjectPropertyAssertion(:fresh :a :a)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "fresh-property-negative-assertion-false",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0992,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nNegativeObjectPropertyAssertion(:fresh :a :a)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "one-object-transitive",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.099,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nTransitiveObjectProperty(:r)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "two-object-transitive-counterexample",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1007,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nTransitiveObjectProperty(:r)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "source-transitive",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1104,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nTransitiveObjectProperty(:r)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "one-object-functional",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1028,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nFunctionalObjectProperty(:r)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "two-object-functional-counterexample",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1015,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nFunctionalObjectProperty(:r)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "source-reflexive",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1061,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nClassAssertion(ObjectHasSelf(:r) :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "chain-consequence",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0982,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nObjectPropertyAssertion(:t :a :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "chain-not-assumed",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1011,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nSubObjectPropertyOf(ObjectPropertyChain(:r :s) :t)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-top-role",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1008,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nReflexiveObjectProperty(owl:topObjectProperty)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-bottom-role",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1059,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nNegativeObjectPropertyAssertion(owl:bottomObjectProperty :a :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "builtin-top-role-negative-false",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1064,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nNegativeObjectPropertyAssertion(owl:topObjectProperty :a :a)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "cardinality-one-object-upper",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1032,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nClassAssertion(ObjectMaxCardinality(1 :r owl:Thing) :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "cardinality-two-objects-upper-false",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1054,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nClassAssertion(ObjectMaxCardinality(1 :r owl:Thing) :a)\\n)\\n\"},\"result\":false}\n",
+    "stderr": ""
+  },
+  {
+    "test": "cardinality-asserted-role-exact",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.1022,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nClassAssertion(ObjectExactCardinality(1 :r owl:Thing) :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "boolean-class-query",
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.103,
+    "stdout": "{\"format\":\"owl-finite-cover-v1\",\"query\":{\"kind\":\"axiom\",\"source\":\"Prefix(:=<urn:finite-test#>)\\nOntology(\\nClassAssertion(ObjectIntersectionOf(:A ObjectComplementOf(owl:Nothing)) :a)\\n)\\n\"},\"result\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "missing-cover",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0993,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: no explicit nominal cover\n"
+  },
+  {
+    "test": "data-source",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.1049,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: unsupported source axiom\n"
+  },
+  {
+    "test": "key-source",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.1015,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: unsupported source axiom\n"
+  },
+  {
+    "test": "unknown-source",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.1022,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: out of fragment: axiom UnknownAxiom\n"
+  },
+  {
+    "test": "malformed-source",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0987,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: syntax error: wrong number of operands for SubClassOf\n"
+  },
+  {
+    "test": "import-source",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.102,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: out of fragment: Import (imports are not resolved)\n"
+  },
+  {
+    "test": "data-query",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.1073,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: unsupported query axiom\n"
+  },
+  {
+    "test": "key-query",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.1007,
+    "stdout": "",
+    "stderr": "finite-cover reference declined: unsupported query axiom\n"
+  },
+  {
+    "test": "unknown-query",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.1026,
+    "stdout": "",
+    "stderr": "query rejected: out of fragment: axiom UnknownAxiom\n"
+  },
+  {
+    "test": "malformed-query",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.1023,
+    "stdout": "",
+    "stderr": "query rejected: syntax error: wrong number of operands for SubClassOf\n"
+  },
+  {
+    "test": "import-query",
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.102,
+    "stdout": "",
+    "stderr": "query rejected: out of fragment: Import (imports are not resolved)\n"
+  },
+  {
+    "test": "two-query-axioms",
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.1025,
+    "stdout": "",
+    "stderr": "query file must contain one axiom, without declarations\n"
+  },
+  {
+    "test": "empty-query",
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.0994,
+    "stdout": "",
+    "stderr": "query file must contain one axiom, without declarations\n"
+  },
+  {
+    "test": "missing-source",
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.1018,
+    "stdout": "",
+    "stderr": "finite-cover reference IO error: no such file or directory (error code: 4294967294)\n  file: .work/native-reference-tests-final/absent-source.ofn\n"
+  },
+  {
+    "test": "missing-query",
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.1024,
+    "stdout": "",
+    "stderr": "finite-cover reference IO error: no such file or directory (error code: 4294967294)\n  file: .work/native-reference-tests-final/absent-query.ofn\n"
+  },
+  {
+    "test": "missing-arguments",
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.1023,
+    "stdout": "",
+    "stderr": "usage: km-owl-finite-cover-reference SOURCE.ofn [--sub A B | --type C a | --entails QUERY.ofn]\nClass/individual arguments are full IRIs; standard OWL class shorthands and _:anonymous IDs are also accepted.\n"
+  },
+  {
+    "test": "incomplete-sub-query",
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.1027,
+    "stdout": "",
+    "stderr": "usage: km-owl-finite-cover-reference SOURCE.ofn [--sub A B | --type C a | --entails QUERY.ofn]\nClass/individual arguments are full IRIs; standard OWL class shorthands and _:anonymous IDs are also accepted.\n"
+  },
+  {
+    "test": "unknown-option",
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.1062,
+    "stdout": "",
+    "stderr": "usage: km-owl-finite-cover-reference SOURCE.ofn [--sub A B | --type C a | --entails QUERY.ofn]\nClass/individual arguments are full IRIs; standard OWL class shorthands and _:anonymous IDs are also accepted.\n"
+  }
+]
