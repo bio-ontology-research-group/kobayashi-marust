@@ -1,0 +1,12 @@
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.token_weights' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.language_weights' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.tokenCount_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.languageCount_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

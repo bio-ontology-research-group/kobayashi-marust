@@ -1,0 +1,49 @@
+ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean:33:47: warning: This simp argument is unused:
+  alnum
+
+Hint: Omit it from the simp argument list.
+  simp [groupOK_zero,̵ ̵a̵l̵n̵u̵m̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean:46:17: warning: This simp argument is unused:
+  Nat.add_assoc
+
+Hint: Omit it from the simp argument list.
+  simp [groupOK, Nat.add_a̵s̵s̵o̵c,̵ ̵N̵a̵t̵.̵a̵d̵d̵_̵c̵omm, Nat.add_left_comm, Bool.and_assoc,
+  ̵  ̵ ̵ ̵Bool.and_left_comm, Bool.and_comm]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean:47:4: warning: This simp argument is unused:
+  Bool.and_left_comm
+
+Hint: Omit it from the simp argument list.
+  simp [groupOK, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm, Bool.and_assoc, B̵o̵o̵l̵.̵a̵n̵d̵_̵l̵e̵f̵t̵_̵c̵o̵m̵m̵,̵ ̵Bool.and_comm]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean:102:40: warning: This simp argument is unused:
+  classify
+
+Hint: Omit it from the simp argument list.
+  simp +decide [continuation, step, c̵l̵a̵s̵s̵i̵f̵y̵,̵ ̵residual_cons_dash]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean:105:48: warning: This simp argument is unused:
+  hd
+
+Hint: Omit it from the simp argument list.
+  simp [continuation, step, classify, ha, h̵d̵,̵ ̵residual_cons_other _ _ _ _ hd, alnum]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean:109:55: warning: This simp argument is unused:
+  hd
+
+Hint: Omit it from the simp argument list.
+  simp [continuation, step, classify, haf, hn, h̵d̵,̵ ̵residual_cons_other _ _ _ _ hd, alnum]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.Language.residual_initial' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.Language.language_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -1,0 +1,6 @@
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.Tests.partition_length_two' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.Tests.duplicate_literal_points' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

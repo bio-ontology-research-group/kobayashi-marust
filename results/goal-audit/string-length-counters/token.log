@@ -1,0 +1,25 @@
+ContextCalculus/OWL/Datatypes/StringTokenScanner.lean:57:42: warning: This simp argument is unused:
+  classify
+
+Hint: Omit it from the simp argument list.
+  simp +decide [continuation, step, c̵l̵a̵s̵s̵i̵f̵y̵,̵ ̵normalizedChar, tailOK, List.getLast?_cons,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲Bool.and_assoc, Bool.and_left_comm, Bool.and_comm]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringTokenScanner.lean:62:10: warning: This simp argument is unused:
+  Bool.and_left_comm
+
+Hint: Omit it from the simp argument list.
+  simp [continuation, step, classify, hn, hc, tailOK, List.getLast?_cons, hs, Bool.and_assoc,
+            Bool.and_l̵e̵f̵t̵_̵comm,̵ ̵B̵o̵o̵l̵.̵a̵n̵d̵_̵c̵o̵m̵m̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringTokenScanner.lean:58:81: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.Token.token_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.Token.xml_token_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

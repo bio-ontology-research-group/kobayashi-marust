@@ -1,0 +1,23 @@
+ContextCalculus/SRIQN/GeneralNominalHintFast.lean:54:87: warning: This simp argument is unused:
+  hc
+
+Hint: Omit it from the simp argument list.
+  simp [consistentLoopFreeGeneralD, consistentLoopFreeGeneralN, checkLoopFreeHint, hc̵,̵ ̵h̵f, hr]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.SRIQN.Proc.consistentGeneralDNS_eq_F' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentLoopFreeGeneralD_eq_F' depends on axioms: [propext, Classical.choice, Quot.sound]
+KMOWLReferenceCheck.lean:1467:10: warning: unused variable `nmap`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+KMOWLReferenceCheck.lean:1674:41: warning: unused variable `L`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+KMOWLReferenceCheck.lean:1675:5: warning: unused variable `E`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+KMOWLReferenceCheck.lean:2585:5: warning: unused variable `hs`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+'KMOWLReferenceCheck.generalNativeConsSound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KMOWLReferenceCheck.generalNativeQuery_sound' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,6 @@
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.tail_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.fixed_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

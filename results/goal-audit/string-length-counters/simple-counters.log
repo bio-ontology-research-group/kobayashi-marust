@@ -1,0 +1,25 @@
+ContextCalculus/OWL/Datatypes/StringSimpleLengthCounters.lean:97:6: warning: This simp argument is unused:
+  and_left_comm
+
+Hint: Omit it from the simp argument list.
+  simp [isNCNameX, isNameX, headTail, List.all_eq_true, forall_and, and_assoc, a̵n̵d̵_̵l̵e̵f̵t̵_̵c̵o̵m̵m̵,̵ ̵and_comm]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/StringSimpleLengthCounters.lean:97:31: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.xml_length_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.normalized_length_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.nmtoken_length_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.name_length_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.ncname_length_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

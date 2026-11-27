@@ -1,0 +1,6 @@
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.profileCount_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.length_one_controls' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
