@@ -11,6 +11,7 @@ import ContextCalculus.OWLFrontend.HasSelfClass
 import ContextCalculus.OWLFrontend.DatatypeDef
 import ContextCalculus.OWLFrontend.HintBatch
 import ContextCalculus.OWLFrontend.RuleGround
+import ContextCalculus.OWLFrontend.RuleHintRows
 import ContextCalculus.OWLFrontend.KeyRules
 import ContextCalculus.OWLFrontend.EdgeStrengthen
 import ContextCalculus.SRIQN.HintExplain
@@ -2750,17 +2751,22 @@ def checkC2a (O : OWL.Ontology) : IO UInt32 := do
       for l in ws.take 20 do IO.eprintln s!"why: {l}"
     decline (sroiqDeclineS (anonOff [] O))
 
-/-- Print a certified consistency of an ontology with rules
-(`owlKeysHint_sound`). -/
-def publishHintRules {O : OWL.OntologyR} {hint : RawHint}
-    (_h : owlKeysHint O hint = some true) : IO UInt32 := do
+/-- Publish an ordinary row for the original rules and object keys. The proof
+argument is accepted by `rulesHintRowAns_sound`, for every built-in reading.
+For class-valued rows, `parseRow` enforces the guards of
+`rulesHintNonSubC_sound`, `rulesHintNonSubsC_sound`, `rulesHintNonTypeC_sound`,
+and `rulesHintNonTypesC_sound`, which give Thing/Nothing their OWL meaning. -/
+def publishHintRuleRow (row : String) {R : OWL.OntologyR} {r : HintRowSpec} {hint : RawHint}
+    (_h : rulesHintRowAns R r hint = some true) : IO UInt32 := do
   let out ← IO.getStdout
-  out.putStrLn "{\"format\":\"owl-hint-v1\",\"row\":\"consistent\",\"certified\":true}"
+  out.putStrLn ("{\"format\":\"owl-hint-v1\",\"row\":" ++ (Json.str row).compress ++
+    ",\"certified\":true}")
   out.flush
   return 0
 
-/-- The hint route on an ontology with rules: the consistency row only; the
-indices and checks are those of the encoding (`rulesOnto`). -/
+/-- Rules are encoded over the original named individuals before a row adds
+counterexample witnesses. `rulesHintRowAns_sound` transports each accepted
+ordinary row to the source, and `rulesHintRowsB_eq` covers batched checking. -/
 def runHintRules (timing : Bool) (args : Args) (R : OWL.OntologyR) : IO UInt32 := do
   if args.witness.isSome || args.witnessRoute then
     match rulesOntoK R with
@@ -2771,58 +2777,42 @@ def runHintRules (timing : Bool) (args : Args) (R : OWL.OntologyR) : IO UInt32 :
       if args.printIndex then return ← printIndexW O' req
       if args.printClauses then return ← printClausesW O' req
       if args.checkOnly then return ← checkW O' req
-  let rowWs := (args.row.map wordsOf).getD []
-  if !(rowWs.isEmpty || rowWs == ["consistent"]) then
-    return ← decline "rules: rows over an ontology with rules or keys are not done"
-  match rulesOntoK R with
+  let rowWs ← match args.rowFile with
+    | some f => pure (wordsOf (← IO.FS.readFile f))
+    | none => pure ((args.row.map wordsOf).getD [])
+  match hsource : rulesHintSource R with
   | none => decline (rulesDeclineR R)
   | some O' =>
-    -- `owlKeysHint R h` is `owlHintConsistent O' h`; with asymmetric or disjoint
-    -- properties the strengthening `edgeOff O'` (`model_of_edgeOff`)
-    let O' := if hasEdgeAx O' then edgeOff O' else O'
-    if args.printIndex then return ← printIndexHint O' []
-    if args.printClauses then return ← printClausesHint O' []
-    if args.checkOnly then return ← checkHint O' []
+    if args.printIndex then return ← printIndexHint O' rowWs
+    if args.printClauses then return ← printClausesHint O' rowWs
+    if args.checkOnly then return ← checkHint O' rowWs
     match args.batch with
     | some f =>
       let text ← if f == "-" then (do let stdin ← IO.getStdin; stdin.readToEnd) else IO.FS.readFile f
       match parseBatch text with
       | .error e => IO.eprintln e; return 2
       | .ok pairs =>
-        let out ← IO.getStdout
-        let idx := (List.range pairs.length).zip pairs
-        let mine := idx.filter fun p => p.2.1.isEmpty || p.2.1 == ["consistent"]
-        -- `owlKeysHint R h = (rulesOntoK R).bind (owlHintConsistent · h)`, and
-        -- `hintPB O' hs = hs.map (hintP O')` (`hintPB_eq`)
-        let ⟨rs, _⟩ ← timedPhase timing "hint-batch" (fun _ => hintPB O' (mine.map (·.2.2)))
-        let res : Std.HashMap Nat String := (mine.zip rs).foldl (fun m (p, v) =>
-          m.insert p.1 (match v with
-            | some true => "\"certified\""
-            | some false => "\"rejected\""
-            | none => "\"declined\"")) {}
-        for (i, (rw, _)) in idx do
-          let t := res.getD i "\"declined\",\"reason\":\"rows over an ontology with rules are not done\""
-          out.putStrLn ("{\"format\":\"owl-hint-batch-v1\",\"pair\":" ++ toString i ++ ",\"row\":" ++
-            (Json.str (rowText rw)).compress ++ ",\"result\":" ++ t ++ "}")
-        out.flush
-        return 0
+        -- The existing grouped batch checker is `hintRowsB` on O'. Its
+        -- accepted rows are `rulesHintRowAns R` by `rulesHintRowsB_eq`,
+        -- hence have original-source meaning by `rulesHintRowAns_sound`.
+        runHintBatch timing O' pairs args.explain
     | none =>
-      match args.hint with
-      | none => IO.eprintln "sroiq-hint: --hint FILE or --batch FILE is required"; return 2
-      | some f =>
-        match RawHint.parseHint (← IO.FS.readFile f) with
-        | .error e => IO.eprintln s!"bad hint {f}: {e}"; return 2
-        | .ok hint =>
-          let ⟨res, hres⟩ ← timedPhase timing "hint" (fun _ => owlKeysHint R hint)
-          match res, hres with
-          | some true, h => publishHintRules h.symm
-          | _, _ =>
-            -- with asymmetric or disjoint properties: `owlHintConsistent_sound` on
-            -- `edgeOff O'`, then `model_of_edgeOff` and `consistentAtR_rulesOntoK`
-            if owlHintConsistent O' hint == some true then do
-              IO.println "{\"format\":\"owl-hint-v1\",\"row\":\"consistent\",\"certified\":true}"
-              return 0
-            else decline "hint: rejected (an index outside the translation, or the check fails)"
+      match parseRow rowWs with
+      | .error e => IO.eprintln e; return 2
+      | .ok r =>
+        match args.hint with
+        | none => IO.eprintln "sroiq-hint: --hint FILE or --batch FILE is required"; return 2
+        | some f =>
+          match RawHint.parseHint (← IO.FS.readFile f) with
+          | .error e => IO.eprintln s!"bad hint {f}: {e}"; return 2
+          | .ok hint =>
+            let ⟨res, hres⟩ ← timedPhase timing "hint-rule-row" (fun _ => hintRowAns O' r hint)
+            match res, hres with
+            | some true, h => do
+              have hh : rulesHintRowAns R r hint = some true := by
+                simpa [rulesHintRowAns, hsource] using h.symm
+              publishHintRuleRow (rowText rowWs) hh
+            | _, _ => decline "hint: rejected or outside the checked fragment"
 
 /-! ### The refutation route (`--procedure refute`, task inc1) -/
 

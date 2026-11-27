@@ -427,5 +427,6 @@ import ContextCalculus.OWLFrontend.HintRowsD
 import ContextCalculus.OWLFrontend.FreshDefR
 import ContextCalculus.OWLFrontend.SHOIQFast
 
+import ContextCalculus.OWLFrontend.RuleHintRows
 
 import ContextCalculus.OWLFrontend.FiniteCoverCompleteness

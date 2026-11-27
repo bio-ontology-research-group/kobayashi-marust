@@ -101,6 +101,7 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.ALCTranslateTests \
         ContextCalculus.OWLFrontend.Reference \
         ContextCalculus.OWLFrontend.ReferenceReadout \
+        ContextCalculus.OWLFrontend.RuleHintRows \
         ContextCalculus.OWLFrontend.FiniteCoverCompleteness \
         km-automatic-routing-check \
         km-el-reference \
@@ -452,6 +453,14 @@ for theorem in \
     OWLFrontend.owlReference_sound \
     OWLFrontend.owlReference_complete \
     OWLFrontend.owlReadout_exact \
+    OWLFrontend.holdsR_of_models \
+    OWLFrontend.modelR_of_rulesHintSource \
+    OWLFrontend.rulesHintRowAns_sound \
+    OWLFrontend.rulesHintRowsB_eq \
+    OWLFrontend.rulesHintNonSubC_sound \
+    OWLFrontend.rulesHintNonSubsC_sound \
+    OWLFrontend.rulesHintNonTypeC_sound \
+    OWLFrontend.rulesHintNonTypesC_sound \
     OWLFrontend.FiniteCover.exists_domain_equiv \
     OWLFrontend.FiniteCover.cover_partition_exact \
     OWLFrontend.FiniteCover.model_reduction \
@@ -494,6 +503,8 @@ if [ "$ref_status" -ne 4 ] || ! grep -q '^io error' <<<"$ref_err"; then
     exit 1
 fi
 
+# Rule-source negative rows must preserve the original DL-safe named domain.
+python3 "$lean_root/testdata/rule-hint-rows/check.py" "$owl_bin_path"
 
 # km-owl-reference: an EL answer and an SHI answer (the v1.6.3 default
 # el-then-sri) in owl-sparse-v1, the ALC route on request, a decline

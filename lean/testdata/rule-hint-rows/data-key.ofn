@@ -1,0 +1,5 @@
+Prefix(:=<http://example.org/rule-rows/>)
+Ontology(
+ HasKey(:P () (:id))
+ ClassAssertion(:P :a)
+)

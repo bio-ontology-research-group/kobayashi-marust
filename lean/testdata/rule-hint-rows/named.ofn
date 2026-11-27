@@ -1,0 +1,14 @@
+Prefix(:=<http://example.org/rule-rows/>)
+Ontology(
+ Declaration(Class(:A))
+ Declaration(Class(:B))
+ Declaration(Class(:C))
+ Declaration(Class(:D))
+ Declaration(ObjectProperty(:r))
+ ClassAssertion(:A :a)
+ DifferentIndividuals(:a :b)
+ ObjectPropertyAssertion(:s :a :b)
+ DLSafeRule(
+  Body(ClassAtom(:A Variable(<urn:swrl#x>)))
+  Head(ClassAtom(:B Variable(<urn:swrl#x>))))
+)

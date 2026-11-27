@@ -1,0 +1,9 @@
+Prefix(:=<http://example.org/rule-rows/>)
+Ontology(
+ ClassAssertion(:A :a)
+ AsymmetricObjectProperty(:r)
+ ObjectPropertyAssertion(:r :a :b)
+ DLSafeRule(
+  Body(ClassAtom(:A Variable(<urn:swrl#x>)))
+  Head(ClassAtom(:B Variable(<urn:swrl#x>))))
+)
