@@ -1,0 +1,24 @@
+ContextCalculus/SRIQN/ModelGuidedRecords.lean:22:8: warning: automatically included section variable(s) unused in theorem `ContextCalculus.SRIQN.ModelGuidedSlots.branchRec_type`:
+  [DecidableEq CName]
+  [DecidableEq Role]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq CName] [DecidableEq Role] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+ContextCalculus/SRIQN/ModelGuidedRecords.lean:26:8: warning: automatically included section variable(s) unused in theorem `ContextCalculus.SRIQN.ModelGuidedSlots.branchRec_parent`:
+  [DecidableEq CName]
+  [DecidableEq Role]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq CName] [DecidableEq Role] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+ContextCalculus/SRIQN/ModelGuidedRecords.lean:34:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.SRIQN.ModelGuidedSlots.pattern_representative`:
+  [DecidableEq CName]
+  [DecidableEq Role]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq CName] [DecidableEq Role] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.SRIQN.ModelGuidedSlots.record_representative' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

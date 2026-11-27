@@ -1,0 +1,18 @@
+'ContextCalculus.SRIQN.ModelGuidedSlots.projection_promote' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.wellFormed_promote' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.run_projection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.run_core_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.quiescent_coreLabel_uncounted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.run_preserves_nominals' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.quiescent_tree_star' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.quiescent_root_star' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.finite_reachable_states' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.removed_obstructed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.step_progress_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.ModelGuidedSlots.exists_quiescent' depends on axioms: [propext, Classical.choice, Quot.sound]

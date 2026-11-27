@@ -1,0 +1,197 @@
+{
+  "created_utc": "2026-11-27T13:11:35.852902+00:00",
+  "source_commit": "3e111b6e99b33a3ab04ff9ca97192f21b2a39977",
+  "lean_tree": "2017070cf2d29ec3b4f50d0ba10d202e4f1aaa7a",
+  "source_sha256": {
+    "lean/ContextCalculus/SRIQN/ModelGuidedCompleteness.lean": "46ea648f979a8fbaf597aa99c97fab587e333dcc3416ca9b463c1d3278d7ec25",
+    "lean/ContextCalculus/SRIQN/ModelGuidedExtraction.lean": "4cbfb347210ebac571a61af3b80b7787605b4e93a4837309cabf0ab5438a487a",
+    "lean/ContextCalculus/SRIQN/ModelGuidedFinite.lean": "ecf53a6ece73a221e9eee95c24b23620b53ffb4c77943b295cc1ee1e98844fd0",
+    "lean/ContextCalculus/SRIQN/ModelGuidedInvariant.lean": "48e1e2855d969200ad6e5d09550b094a5bdd9fbb5565e6733ebe8841aabd5794",
+    "lean/ContextCalculus/SRIQN/ModelGuidedObstruction.lean": "8d94d18b8d744302de08891605bf6a7ac0c83ce5e0b5e31c8baebc07c8a1cf84",
+    "lean/ContextCalculus/SRIQN/ModelGuidedRecords.lean": "8dbfd05cb3cc5f271d5e3715f228f1bb13337a0634c8211d4fdb2276262fecdd",
+    "lean/ContextCalculus/SRIQN/ModelGuidedReindex.lean": "e1b65ee30296bf34ddfb72fd37578bf031bd436061e55c8024a7cda68699e743",
+    "lean/ContextCalculus/SRIQN/ModelGuidedRun.lean": "6a952358bae0bb7336de248c4c5124a7bea7e6f9d106d582ce2140c7b425c852",
+    "lean/ContextCalculus/SRIQN/ModelGuidedSlots.lean": "301655fc9d0fa28a26945f722cdee40607f11a5c2e7b6997bb82db42ebc5e949",
+    "lean/ContextCalculus/SRIQN/ModelGuidedStars.lean": "7f46aee3d5e7714be885e79bc8cfa3ea7b1fda3013778211274105983184c2f3",
+    "lean/ContextCalculus/SRIQN/ModelGuidedTermination.lean": "5374bd8609257b4b7c23ffe477f36316ffe62d046d890744988d1d86d8d067ec"
+  },
+  "root_build": {
+    "jobs": 8896,
+    "status": "passed",
+    "distinct_printed_axiom_audits": 2581,
+    "all_permitted": true
+  },
+  "new_axiom_audits": {
+    "ContextCalculus.SRIQN.ModelGuidedSlots.projection_promote": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.projection_expandCore": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.wellFormed_promote": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.wellFormed_expandRoot": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.wellFormed_expandChild": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.wellFormed_expandCore": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.run_projection": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.run_core_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.quiescent_coreLabel_uncounted": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.run_preserves_nominals": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.wellFormed_node_depth": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.exists_run_universe": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.finite_reachable_states": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.quiescent_tree_star": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.quiescent_root_star": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.tree_neighbour_separation": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.removed_obstructed": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.step_obstructed_mono": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.step_observed_mono": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.record_representative": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.step_progress_lt": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.exists_quiescent": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.liveRecords_selfSupp": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.ModelGuidedSlots.realisation_of_quiescent": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.model_has_bounded_realisation": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.consistentN_iff_bounded_realisation": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.RealisationN.reindex": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.general_nominal_complete": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "proved": [
+    "model-guided reachable quiescent forest",
+    "actual RealisationN extraction",
+    "syntax-bounded nonempty core without C2a",
+    "Fin k reindexing preserving entry multiplicity",
+    "consistency equivalence on normalized IsALCHOIQ"
+  ],
+  "not_assumed": [
+    "finite semantic domain",
+    "C2a",
+    "fuel",
+    "termination or saturation premise",
+    "supplied support table or realisation",
+    "unique nominal names"
+  ],
+  "remaining": [
+    "general executable search integration",
+    "OWL query transport",
+    "general Self translation",
+    "admitted role-language completeness",
+    "remaining datatypes and production refinement",
+    "release gates on final source"
+  ],
+  "evidence_sha256": {
+    "model-guided-reindex.log": "8a10da847b91f632764fd03acef35cf8d10645855fddf5ab960a094adcb18e6c",
+    "model-guided-joint-axioms.log": "0cd6b2d0b0b3d981c6c942c18b0067947a29833cb7ba185bfbd0ce8e58b87fc4",
+    "model-guided-extraction.log": "12ec24974a918f98cf5b942cfbc084c89621d795c6a4ceff7101cdf9599e0cbb",
+    "model-guided-records.log": "f4eb21cb9bf5ab4ceb706b050706eea4859ca6016290281c9916e2919cc7ed26",
+    "model-guided-completeness.log": "254bc543785f235d161765aee8edb2863dfbd87c8a65d06590ec3a430773b55b",
+    "root-build.log.gz": "6b32355cd11aacd59d96283bc900c9f31476532fe2c4d92097193d105864d470"
+  }
+}
