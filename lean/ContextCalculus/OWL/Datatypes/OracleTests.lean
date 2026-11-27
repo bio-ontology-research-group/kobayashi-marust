@@ -65,9 +65,10 @@ def free1 : Fin 2 → DataRange := ![.datatype "http://example.org/dt", .datatyp
 def free2 : Fin 2 → DataRange := ![.datatype "http://example.org/dt", .oneOf [L "a" "string"]]
 #guard !owlCheck free2
 
-/-- Declined: `xsd:token` and string facets. -/
+/-- Refined string membership is accepted; string facets remain declined. -/
 def tok : Fin 1 → DataRange := ![.datatype (xs "token")]
-#guard !owlCheck tok
+#guard owlCheck tok
+#guard owlCard tok {0} = none
 def strLen : Fin 1 → DataRange := ![.restriction (xs "string") [(xs "maxLength", L "3" "integer")]]
 #guard !owlCheck strLen
 

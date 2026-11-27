@@ -102,6 +102,8 @@ trap cleanup_checker EXIT
         ContextCalculus.OWL.Parse \
         ContextCalculus.OWL.Names \
         ContextCalculus.OWL.ParseTests \
+        ContextCalculus.OWL.Datatypes.StringRefinementTests \
+        ContextCalculus.OWL.Datatypes.OracleStringTests \
         ContextCalculus.OWLFrontend.ELTranslateCorrect \
         ContextCalculus.OWLFrontend.ELTranslateTests \
         ContextCalculus.OWLFrontend.ALCTranslateCorrect \
@@ -556,7 +558,17 @@ for theorem in \
     SRIQN.promotionRun_core_bound \
     SRIQN.nominal_promotion_bound \
     SRIQN.promotionRun_nominalIntroduction \
-    SRIQN.countedEdge_of_witness
+    SRIQN.countedEdge_of_witness \
+    OWL.Datatypes.StringRefinement.language_ncname \
+    OWL.Datatypes.StringRefinement.signature_profile \
+    OWL.Datatypes.StringRefinement.mask_injective \
+    OWL.Datatypes.StringRefinement.witness_profile \
+    OWL.Datatypes.StringRefinement.witness_xml \
+    OWL.Datatypes.StringRefinement.witness_injective \
+    OWL.Datatypes.StringRefinement.signature_kindSem \
+    OWL.Datatypes.StringRefinement.selected_encard \
+    OWL.Datatypes.StringRefinement.selected_list_encard \
+    OWL.Datatypes.StringRefinement.fiber_encard
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -594,6 +606,8 @@ fi
 # Rule-source negative rows must preserve the original DL-safe named domain.
 python3 "$lean_root/testdata/rule-hint-rows/check.py" "$owl_bin_path"
 python3 "$lean_root/testdata/rule-type-rows/check.py" "$owl_bin_path"
+python3 "$lean_root/testdata/refined-strings/check.py" \
+    "$owl_bin_path" | tee "$artifact_root/refined-string-tests.jsonl"
 python3 "$lean_root/testdata/finite-cover-reference/check.py" \
     --reference "$finite_reference_bin_path" \
     --work-dir "$artifact_root/finite-cover-reference-tests"

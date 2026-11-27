@@ -1,0 +1,31 @@
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:320:18: warning: unused variable `hP`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:415:28: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1184:24: warning: 'split_ifs' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1184:38: warning: 'simp_all' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1191:24: warning: 'split_ifs' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1191:38: warning: 'simp_all' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1184:24: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1184:38: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1191:24: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+ContextCalculus/OWL/Datatypes/CellsSpec.lean:1191:38: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+'ContextCalculus.OWL.Datatypes.cellSpec' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,16 @@
+# file	expected consistency	class
+normalizedString-positive.ofn	true	new
+normalizedString-contradiction.ofn	false	new
+token-positive.ofn	true	new
+token-contradiction.ofn	false	new
+NMTOKEN-positive.ofn	true	new
+NMTOKEN-contradiction.ofn	false	new
+Name-positive.ofn	true	new
+Name-contradiction.ofn	false	new
+NCName-positive.ofn	true	new
+NCName-contradiction.ofn	false	new
+old-string.ofn	true	old
+old-boolean.ofn	true	old
+old-integer.ofn	true	old
+old-dateTime.ofn	true	old
+unsupported-length.ofn	declined	declined

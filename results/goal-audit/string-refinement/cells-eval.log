@@ -1,0 +1,9 @@
+ContextCalculus/OWL/Datatypes/CellsEval.lean:350:22: warning: This simp argument is unused:
+  offOK
+
+Hint: Omit it from the simp argument list.
+  simp_all [kindRest, ← StringRefinement.signature_profile, StringRefinement.signature,
+        isDecimalQ_iff,̵ ̵o̵f̵f̵O̵K̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.evalCell_correct' depends on axioms: [propext, Classical.choice, Quot.sound]

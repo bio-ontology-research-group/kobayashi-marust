@@ -12,12 +12,11 @@ with the values of the map, atom `p` holds at `v` iff `v` lies in
 A data range of the supported sub-language (`drSupported`) is a Boolean
 combination of base atoms (`OWL/Datatypes/Cells.lean`) and free datatypes:
 `drEval` evaluates it from the base atoms and the free datatypes that
-hold (`ext_iff_drEval`). Declined (`drSupported` is `false`): the kinds
-that `supportedKind` declines (`xsd:normalizedString`,
-`xsd:token`, `xsd:Name`, `xsd:NCName`, `xsd:NMTOKEN`) and facet
-restrictions on the datatypes of the map other than the numeric ones and
-`xsd:double`, `xsd:float` (`xsd:string` length facets, `xsd:pattern`,
-`rdf:langRange`, `xsd:dateTime` bounds). Restrictions on numeric types
+hold (`ext_iff_drEval`). All datatype kinds, including the five refined
+string kinds, are supported. Declined (`drSupported` is `false`): facet
+restrictions on the datatypes of the map other than the numeric ones,
+`xsd:double`, `xsd:float`, and the dateTime kinds (for example string length,
+`xsd:pattern`, and `rdf:langRange`). Restrictions on numeric types
 with facets other than the four bounds, or with facet values that are not
 numbers, are empty in the map, and are supported as such; the same holds
 for `xsd:double` and `xsd:float` with facet values that are not floats of

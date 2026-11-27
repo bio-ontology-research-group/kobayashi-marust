@@ -1,0 +1,17 @@
+'ContextCalculus.OWL.Datatypes.ext_iff_drEval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.oracleSpec_owl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.owlE_eq_F' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.selected_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.selected_list_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.fiber_encard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Tests.witness_controls' depends on axioms: [propext]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Tests.every_cell_survives_literal_removal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Tests.impossible_fiber' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

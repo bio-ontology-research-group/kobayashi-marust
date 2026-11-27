@@ -1,4 +1,5 @@
 import ContextCalculus.OWL.Datatypes.FloatOrder
+import ContextCalculus.OWL.Datatypes.StringRefinement
 import ContextCalculus.SRIQD.CellOracle
 import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.Data.Nat.Log
@@ -22,8 +23,7 @@ values of each cell (`OWL/Datatypes/CellsSpec.lean` proves the cells exact,
   derived from it, `xsd:double`, `xsd:float`, `xsd:string`,
   `rdf:PlainLiteral`, `xsd:boolean`, `xsd:hexBinary`, `xsd:base64Binary`,
   `xsd:anyURI`, `xsd:dateTime`, `xsd:dateTimeStamp`, `rdf:XMLLiteral`,
-  `rdfs:Literal`, `owl:rational`, `xsd:language`. Declined
-  (`supportedKind`): `xsd:normalizedString`, `xsd:token`, `xsd:Name`,
+  `rdfs:Literal`, `owl:rational`, `xsd:language`, `xsd:normalizedString`, `xsd:token`, `xsd:Name`,
   `xsd:NCName`, `xsd:NMTOKEN`.
 * `numR k bs`: a numeric datatype (`owl:real`, `owl:rational`,
   `xsd:decimal`, an integer type) with bound facets `bs` (minimum or maximum, strict or not, a
@@ -48,9 +48,9 @@ values of each cell (`OWL/Datatypes/CellsSpec.lean` proves the cells exact,
   (NaN), `fA d p` (the floats of index `p`, an index of a point; only a
   signed zero can be one), `fI d lo hi` (the floats with index strictly
   between two neighbouring point indices, `∓(N + 1)` at the ends);
-* the rest of each other value space (`langR` for the
-  strings without a tag that are language tags (`xsd:language`), `strR` for
-  the other strings without a tag, `tagR` with a tag, `uriR`, `hexR`, `b64R`, `xmlR`,
+* seven `strR level` cells for untagged XML-valid strings, classified by
+  normalizedString, token, NMTOKEN, Name, NCName, and language membership;
+* the rest of each other value space (`tagR` with a tag, `uriR`, `hexR`, `b64R`, `xmlR`,
   `timeTz`, `timeLoc`), and `other` for the values outside every value
   space of the supported datatypes.
 
@@ -173,7 +173,6 @@ def BAtom.sem : BAtom → Val → Prop
 
 /-- The kinds of the supported sub-theory. -/
 def supportedKind : Kind → Bool
-  | .normalizedString | .token | .name | .ncName | .nmToken => false
   | _ => true
 
 /-- The numeric kinds with bound facets in the sub-theory. -/
@@ -262,8 +261,8 @@ inductive Cell where
   | tA (tz : Bool) (p : ℚ)
   /-- The valid `dateTime` values with timezone flag `tz` strictly between `lo` and `hi`. -/
   | tI (tz : Bool) (lo hi : Option ℚ)
-  | strR
-  | langR
+  /-- The seven exact untagged string membership profiles. -/
+  | strR (level : Fin 7)
   | tagR
   | uriR
   | hexR
@@ -297,7 +296,7 @@ def gapPairs (P : List ℚ) : List (Option ℚ × Option ℚ) :=
 
 /-- The rest cells. -/
 def restCells : List Cell :=
-  [.strR, .langR, .tagR, .uriR, .hexR, .b64R, .xmlR, .other]
+  (List.finRange 7).map .strR ++ [.tagR, .uriR, .hexR, .b64R, .xmlR, .other]
 
 /-! ### Float cells -/
 
@@ -546,11 +545,14 @@ def boundGapT (b : Bool × Bool) (tz' : Bool) (y : ℚ × Option Int) (lo hi : O
 /-- A kind on one of the rest cells. -/
 def kindRest : Kind → Cell → Bool
   | .literal, _ => true
-  | .string, .strR => true
-  | .string, .langR => true
-  | .language, .langR => true
-  | .plainLiteral, .strR => true
-  | .plainLiteral, .langR => true
+  | .string, .strR _ => true
+  | .normalizedString, .strR level => StringRefinement.mask level 0
+  | .token, .strR level => StringRefinement.mask level 1
+  | .nmToken, .strR level => StringRefinement.mask level 2
+  | .name, .strR level => StringRefinement.mask level 3
+  | .ncName, .strR level => StringRefinement.mask level 4
+  | .language, .strR level => StringRefinement.mask level 5
+  | .plainLiteral, .strR _ => true
   | .plainLiteral, .tagR => true
   | .anyURI, .uriR => true
   | .hexBinary, .hexR => true
@@ -611,7 +613,7 @@ def restCell : Val → Cell
   | .dbl _ => .fN true
   | .flt _ => .fN false
   | .str s none =>
-    if xmlString s then (if Parse.isLanguageTag s.toList then .langR else .strR) else .other
+    if xmlString s then (.strR (StringRefinement.profile s.toList)) else .other
   | .str s (some t) => if xmlString s && langTagOK t.toList && lowerTag t == t then .tagR else .other
   | .bool _ => .other
   | .hex _ => .hexR

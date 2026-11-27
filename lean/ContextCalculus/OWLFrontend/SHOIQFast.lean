@@ -235,8 +235,7 @@ instance instHashableCell : Hashable Datatypes.Cell where
     | .fN d => mixHash 3 (hash d)
     | .fA d p => mixHash 4 (mixHash (hash d) (hash p))
     | .fI d lo hi => mixHash 5 (mixHash (hash d) (mixHash (hash lo) (hash hi)))
-    | .strR => 6
-    | .langR => 7
+    | .strR level => mixHash 6 (hash level.val)
     | .tagR => 8
     | .uriR => 9
     | .hexR => 10

@@ -346,7 +346,8 @@ theorem kindRest_correct {k : Kind} (hk : supportedKind k = true) {v : Val}
   all_goals try exact absurd rfl (ht _ _)
   all_goals cases k <;> simp [supportedKind] at hk <;>
     simp only [kindSem, restCell, strSem] <;> (try split_ifs) <;>
-    simp_all [kindRest, isDecimalQ_iff, offOK]
+    simp_all [kindRest, ← StringRefinement.signature_profile, StringRefinement.signature,
+      isDecimalQ_iff, offOK]
 
 theorem kindSem_invalid_time {k : Kind} (hk : supportedKind k = true) {t : ℚ} {z : Option Int}
     (hok : ¬ (decQ t && offOK z) = true) :

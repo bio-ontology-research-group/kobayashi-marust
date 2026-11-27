@@ -1,0 +1,6 @@
+Prefix(:=<http://example.org/refined/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+DataPropertyRange(:p xsd:NCName)
+DataPropertyAssertion(:p :a "a"^^xsd:string)
+)

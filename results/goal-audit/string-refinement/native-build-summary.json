@@ -1,0 +1,8 @@
+{
+  "full_build_log": ".work/refined-string-native-build.log",
+  "full_build_log_sha256": "554d5e5896645791f4f1f00a56641686c4242f2bd9b6d0436d449bcf2b54146f",
+  "terminal": "Build completed successfully (12550 jobs).",
+  "baseline_cases_passed": 15,
+  "candidate_cases_passed": 15,
+  "native_candidate_sha256": "ee626bb140e6a49368beb182fc3ce418d42ec0cd67250b5bd10e00eeab037464"
+}
