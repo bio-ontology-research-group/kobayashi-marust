@@ -1,0 +1,6 @@
+Prefix(:=<http://example.org/length/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+DataPropertyRange(:p DatatypeRestriction(xsd:language xsd:length "2"^^xsd:integer))
+DataPropertyAssertion(:p :a "a"^^xsd:string)
+)

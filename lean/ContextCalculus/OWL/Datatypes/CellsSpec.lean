@@ -1,4 +1,4 @@
-import ContextCalculus.OWL.Datatypes.Cells
+import ContextCalculus.OWL.Datatypes.StringFacetCells
 
 /-!
 # The cells of the OWL 2 value space are exact (v1.7.0 stage C4, part C)
@@ -366,7 +366,7 @@ section CellOf
 variable {as : List BAtom}
 
 theorem others_not_num {a : BAtom} {w : ValOf ℚ} (h : w ∈ a.others) (q : ℚ) : w ≠ .num q := by
-  rcases a with k | ⟨k, bs⟩ | _ | w' | ⟨k, bs⟩ | ⟨k, bs⟩
+  rcases a with k | ⟨k, bs⟩ | _ | w' | ⟨k, bs⟩ | ⟨k, bs⟩ | ⟨k, bs⟩
   all_goals simp only [BAtom.others, List.not_mem_nil] at h
   · cases w' <;> simp_all
   · rintro rfl
@@ -398,23 +398,23 @@ theorem num_pt_iff {x : ℝ} : (∃ w ∈ allPts as, toVal w = .num x) ↔ ∃ q
   · rintro ⟨q, hq, rfl⟩
     exact ⟨.num q, List.mem_append_left _ (List.mem_map_of_mem hq), rfl⟩
 
-theorem restCell_ne_pt (v : Val) (w : ValOf ℚ) : restCell v ≠ .pt w := by
+theorem restCell_ne_pt (v : Val) (w : ValOf ℚ) : restCell as v ≠ .pt w := by
   rcases v with x | x | x | ⟨s, _ | t⟩ | b | bs | bs | s | ⟨t, z⟩ | s | n <;>
     simp only [restCell] <;> (try split_ifs) <;> simp
 
-theorem restCell_ne_gap (v : Val) (lo hi : Option ℚ) (c : Fin 4) : restCell v ≠ .gap lo hi c := by
+theorem restCell_ne_gap (v : Val) (lo hi : Option ℚ) (c : Fin 4) : restCell as v ≠ .gap lo hi c := by
   rcases v with x | x | x | ⟨s, _ | t⟩ | b | bs | bs | s | ⟨t, z⟩ | s | n <;>
     simp only [restCell] <;> (try split_ifs) <;> simp
 
 theorem restCell_mem {v : Val} (hf : ∀ x, v ≠ .dbl x) (hg : ∀ x, v ≠ .flt x) :
-    restCell v ∈ restCells := by
+    restCell as v ∈ restCells as := by
   rcases v with x | x | x | ⟨s, _ | t⟩ | b | bs | bs | s | ⟨t, z⟩ | s | n
   all_goals first
     | exact absurd rfl (hf _)
     | exact absurd rfl (hg _)
     | (simp only [restCell] <;> (try split_ifs) <;> simp [restCells])
 
-theorem restCell_float_not_mem {v : Val} (h : restCell v ∈ restCells) :
+theorem restCell_float_not_mem {v : Val} (h : restCell as v ∈ restCells as) :
     (∀ x, v ≠ .dbl x) ∧ ∀ x, v ≠ .flt x := by
   refine ⟨?_, ?_⟩ <;> rintro x rfl <;> simp [restCell, restCells] at h
 
@@ -427,7 +427,7 @@ theorem fCell_ne_gap (d : Bool) (as : List BAtom) (b : Bool) (z : Int) (lo hi : 
   unfold fCell; split_ifs <;> simp
 
 theorem fCell_not_rest (d : Bool) (as : List BAtom) (b : Bool) (z : Int) :
-    fCell d as b z ∉ restCells := by
+    fCell d as b z ∉ restCells as := by
   unfold fCell; split_ifs <;> simp [restCells]
 
 def isValidTime : Val → Bool
@@ -445,7 +445,7 @@ theorem tCell_ne_gap (as : List BAtom) (tz : Bool) (t : ℚ) (lo hi : Option ℚ
   unfold tCell; split_ifs <;> simp
 
 theorem tCell_not_rest (as : List BAtom) (tz : Bool) (t : ℚ) :
-    tCell as tz t ∉ restCells := by
+    tCell as tz t ∉ restCells as := by
   classical
   unfold tCell; split_ifs <;> simp [restCells]
 
@@ -508,7 +508,7 @@ theorem cellOf_time {t : ℚ} {z : Option Int} (hv : ¬ ∃ w ∈ allPts as, toV
 
 theorem cellOf_rest {v : Val} (hv : ¬ ∃ w ∈ allPts as, toVal w = v) (hn : ∀ x, v ≠ .num x)
     (hf : ∀ x, v ≠ .dbl x) (hg : ∀ x, v ≠ .flt x) (ht : isValidTime v = false) :
-    cellOf as v = restCell v := by
+    cellOf as v = restCell as v := by
   classical
   unfold cellOf
   rw [dif_neg hv]
@@ -1056,9 +1056,9 @@ theorem encard_range_float {e m : Nat} (mk : FloatV e m → Val) (hmk : Function
 
 /-- The values of a rest cell `c` are the values off the points whose
 `restCell` is `c`. -/
-theorem cellOf_eq_rest_iff {v : Val} {c : Cell} (hc : c ∈ restCells) :
+theorem cellOf_eq_rest_iff {v : Val} {c : Cell} (hc : c ∈ restCells as) :
     cellOf as v = c ↔
-      (¬ ∃ w ∈ allPts as, toVal w = v) ∧ restCell v = c ∧ (∀ x, v ≠ .num x) ∧ isValidTime v = false := by
+      (¬ ∃ w ∈ allPts as, toVal w = v) ∧ restCell as v = c ∧ (∀ x, v ≠ .num x) ∧ isValidTime v = false := by
   classical
   constructor
   · intro h
@@ -1135,20 +1135,39 @@ theorem decQ_nat (n : Nat) : decQ (n : ℚ) = true := by
 
 
 /-- Every rest cell has its size. -/
-theorem encard_rest {c : Cell} (hc : c ∈ restCells) :
+theorem encard_rest {c : Cell} (hc : c ∈ restCells as) :
     {v | cellOf as v = c}.encard = toE (cellSize as c) := by
-  have key : ∀ (f : ℕ → Val), Function.Injective f → (∀ n, restCell (f n) = c) →
+  have key : ∀ (f : ℕ → Val), Function.Injective f → (∀ n, restCell as (f n) = c) →
       (∀ n x, f n ≠ .num x) → (∀ n, isValidTime (f n) = false) → {v | cellOf as v = c}.encard = ⊤ :=
     fun f hf hr hn ht =>
       encard_top_of_inj f hf fun n hp => (cellOf_eq_rest_iff hc).2 ⟨hp, hr n, hn n, ht n⟩
-  simp only [restCells, List.mem_append, List.mem_map, List.mem_finRange, true_and] at hc
-  rcases hc with ⟨level, rfl⟩ | hc
-  · exact key (fun n => .str (String.ofList (StringRefinement.witness level n)) none)
-      (fun n n' h => StringRefinement.witness_injective level
-        (String.ofList_injective (by simpa using h)))
-      (fun n => by simp [restCell, StringRefinement.witness_xml,
-        String.toList_ofList, StringRefinement.witness_profile])
-      (by intro n x h; cases h) (fun _ => rfl)
+  have hmem := hc
+  simp only [restCells, List.mem_append, List.mem_flatMap, List.mem_map,
+    List.mem_finRange, true_and] at hc
+  rcases hc with ⟨level, len, hlen, rfl⟩ | hc
+  · have hset : {v | cellOf as v = .strR level len} =
+        {v : Val | ∃ s, v = .str s none ∧ xmlString s = true ∧
+          StringRefinement.profile s.toList = level ∧ lengthCell as s.length = len ∧
+          ¬ ∃ w ∈ otherPts as, toVal w = v} := by
+      ext v
+      rw [Set.mem_setOf_eq, cellOf_eq_rest_iff hmem]
+      simp only [restCell_strR_iff, Set.mem_setOf_eq]
+      constructor
+      · rintro ⟨hp, ⟨s, rfl, hx, hprofile, hl⟩, -⟩
+        exact ⟨s, rfl, hx, hprofile, hl, by simpa only [string_allPts_iff] using hp⟩
+      · rintro ⟨s, rfl, hx, hprofile, hl, hp⟩
+        exact ⟨by simpa only [string_allPts_iff] using hp,
+          ⟨s, rfl, hx, hprofile, hl⟩, (by intro x h; cases h), rfl⟩
+    rw [hset]
+    cases len with
+    | some n =>
+      have hn : n < lengthLimit as := by simpa [lengthCells] using hlen
+      simpa only [lengthCell_some, hn, and_true, cellSize, toE] using
+        StringRefinement.Length.fixed_encard (otherPts as) level n
+    | none =>
+      simpa only [lengthCell_none, Set.mem_image, Set.mem_setOf_eq, cellSize, toE] using
+        StringRefinement.Length.tail_encard level (lengthLimit as)
+          (toVal '' {w | w ∈ otherPts as}) ((List.finite_toSet _).image _)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
   · exact key (fun n => .str (String.ofList (List.replicate n 'a')) (some "en"))

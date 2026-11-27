@@ -1,5 +1,5 @@
 import ContextCalculus.OWL.Datatypes.FloatOrder
-import ContextCalculus.OWL.Datatypes.StringRefinement
+import ContextCalculus.OWL.Datatypes.StringLengthCells
 import ContextCalculus.SRIQD.CellOracle
 import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.Data.Nat.Log
@@ -48,15 +48,17 @@ values of each cell (`OWL/Datatypes/CellsSpec.lean` proves the cells exact,
   (NaN), `fA d p` (the floats of index `p`, an index of a point; only a
   signed zero can be one), `fI d lo hi` (the floats with index strictly
   between two neighbouring point indices, `∓(N + 1)` at the ends);
-* seven `strR level` cells for untagged XML-valid strings, classified by
+* `strR level len` cells for untagged XML-valid strings, classified by
   normalizedString, token, NMTOKEN, Name, NCName, and language membership;
+  `some n` records an exact length and `none` the tail beyond all facet bounds;
 * the rest of each other value space (`tagR` with a tag, `uriR`, `hexR`, `b64R`, `xmlR`,
   `timeTz`, `timeLoc`), and `other` for the values outside every value
   space of the supported datatypes.
 
 Sizes: a point has one value; integers between two bounds are counted;
 the float cells are counted through the index (`FloatV.encard_ord`: one
-float per index, two at `0`); every other cell is infinite.
+float per index, two at `0`); fixed-length string cells use exact Unicode
+counts minus distinct matching literal points; the remaining cells are infinite.
 -/
 
 namespace ContextCalculus.OWL.Datatypes
@@ -154,6 +156,8 @@ inductive BAtom where
   /-- `xsd:dateTime` or `xsd:dateTimeStamp` with bound facets whose values
   are `dateTime` values. -/
   | timeB (k : Kind) (bs : List ((Bool × Bool) × (ℚ × Option Int)))
+  /-- Untagged string datatype with length, minimum-length or maximum-length facets. -/
+  | strL (k : Kind) (bs : List (Fin 3 × Nat))
 deriving DecidableEq, Repr
 
 /-- A bound facet with a float value `y` on a value. -/
@@ -161,6 +165,15 @@ def fltSem (b : Bool × Bool) : ValOf ℚ → Val → Prop
   | .dbl y, v => ∃ x, v = .dbl x ∧ floatRel b x y
   | .flt y, v => ∃ x, v = .flt x ∧ floatRel b x y
   | _, _ => False
+
+/-- The supported untagged string kinds for length facets. -/
+def stringLengthKind : Kind → Bool
+  | .string | .normalizedString | .token | .nmToken | .name | .ncName | .language => true
+  | _ => false
+
+/-- Executable length comparison, in the same order as `lengthRel`. -/
+def lengthRelB (b : Fin 3) (n m : Nat) : Bool :=
+  if b = 0 then n == m else if b = 1 then decide (m ≤ n) else decide (n ≤ m)
 
 /-- The meaning of a base atom in the map. -/
 def BAtom.sem : BAtom → Val → Prop
@@ -170,6 +183,7 @@ def BAtom.sem : BAtom → Val → Prop
   | .lit w => fun v => v = toVal w
   | .fltB k bs => fun v => kindSem k v ∧ ∀ b ∈ bs, fltSem b.1 b.2 v
   | .timeB k bs => fun v => kindSem k v ∧ ∀ b ∈ bs, ∃ t' z', v = .time t' z' ∧ timeRel b.1 (t', z') b.2
+  | .strL k bs => fun v => kindSem k v ∧ ∃ s, v = .str s none ∧ ∀ b ∈ bs, lengthRel b.1 s.length b.2
 
 /-- The kinds of the supported sub-theory. -/
 def supportedKind : Kind → Bool
@@ -196,6 +210,7 @@ def BAtom.supported : BAtom → Bool
   | .numR k _ => numKind k
   | .fltB k _ => fltKind k
   | .timeB k _ => timeKind k
+  | .strL k _ => stringLengthKind k
   | _ => true
 
 /-! ## Points -/
@@ -245,6 +260,23 @@ def otherPts (as : List BAtom) : List (ValOf ℚ) :=
 /-- All points. -/
 def allPts (as : List BAtom) : List (ValOf ℚ) := (numPts as).map .num ++ otherPts as
 
+/-- All length bounds mentioned by an atom. -/
+def BAtom.lengths : BAtom → List Nat
+  | .strL _ bs => bs.map Prod.snd
+  | _ => []
+
+/-- The first tail length, above every syntactic length bound; zero without bounds. -/
+def lengthLimit (as : List BAtom) : Nat :=
+  ((as.flatMap BAtom.lengths).map Nat.succ).foldr max 0
+
+/-- Exact lengths followed by the unbounded tail. -/
+def lengthCells (as : List BAtom) : List (Option Nat) :=
+  (List.range (lengthLimit as)).map some ++ [none]
+
+/-- The length component of a string cell. -/
+def lengthCell (as : List BAtom) (n : Nat) : Option Nat :=
+  if n < lengthLimit as then some n else none
+
 /-! ## Cells -/
 
 /-- The cells (see the module docstring). -/
@@ -262,7 +294,7 @@ inductive Cell where
   /-- The valid `dateTime` values with timezone flag `tz` strictly between `lo` and `hi`. -/
   | tI (tz : Bool) (lo hi : Option ℚ)
   /-- The seven exact untagged string membership profiles. -/
-  | strR (level : Fin 7)
+  | strR (level : Fin 7) (len : Option Nat)
   | tagR
   | uriR
   | hexR
@@ -295,8 +327,8 @@ def gapPairs (P : List ℚ) : List (Option ℚ × Option ℚ) :=
     fun x => gapOK P x.1 x.2
 
 /-- The rest cells. -/
-def restCells : List Cell :=
-  (List.finRange 7).map .strR ++ [.tagR, .uriR, .hexR, .b64R, .xmlR, .other]
+def restCells (as : List BAtom) : List Cell :=
+  ((List.finRange 7).flatMap fun level => (lengthCells as).map (.strR level)) ++ [.tagR, .uriR, .hexR, .b64R, .xmlR, .other]
 
 /-! ### Float cells -/
 
@@ -377,7 +409,7 @@ def isTimeAt (tz : Bool) (p : ℚ) : ValOf ℚ → Bool
 def cellsOf (as : List BAtom) : List Cell :=
   ((allPts as).map Cell.pt ++
     (gapPairs (numPts as)).flatMap (fun x : Option ℚ × Option ℚ => [0, 1, 2, 3].map (Cell.gap x.1 x.2)) ++
-    (restCells ++ fCells true as ++ fCells false as ++ tCells true as ++ tCells false as)).dedup
+    (restCells as ++ fCells true as ++ fCells false as ++ tCells true as ++ tCells false as)).dedup
 
 def isDbl : ValOf ℚ → Bool
   | .dbl _ => true
@@ -396,6 +428,7 @@ def cellSize (as : List BAtom) : Cell → Option Nat
   | .fA d p => some ((if p = 0 then 2 else 1) - ((otherPts as).filter fun w => fpOrd d w == some p).length)
   | .fI _ lo hi => some ((hi - lo - 1).toNat + if lo < 0 ∧ 0 < hi then 1 else 0)
   | .tA tz p => some (if decQ p then (if tz then 1681 else 1) - ((otherPts as).filter (isTimeAt tz p)).length else 0)
+  | .strR level (some n) => some (StringRefinement.Length.fixedSize (otherPts as) level n)
   | _ => none
 
 /-- `cellSize` with the non-numeric points given. -/
@@ -407,6 +440,7 @@ def cellSizeWith (opts : List (ValOf ℚ)) : Cell → Option Nat
   | .fA d p => some ((if p = 0 then 2 else 1) - (opts.filter fun w => fpOrd d w == some p).length)
   | .fI _ lo hi => some ((hi - lo - 1).toNat + if lo < 0 ∧ 0 < hi then 1 else 0)
   | .tA tz p => some (if decQ p then (if tz then 1681 else 1) - (opts.filter (isTimeAt tz p)).length else 0)
+  | .strR level (some n) => some (StringRefinement.Length.fixedSize opts level n)
   | _ => none
 
 /-- `cellSize` with `otherPts as` computed once. -/
@@ -510,6 +544,14 @@ def evalPt : BAtom → ValOf ℚ → Bool
   | .timeB k bs, w => kindPt k w && (match w with
       | .time t' z' => bs.all fun b => timeRelB b.1 z'.isSome t' b.2
       | _ => false)
+  | .strL k bs, w => kindPt k w && (match w with
+      | .str s none => bs.all fun b => lengthRelB b.1 s.length b.2
+      | _ => false)
+
+/-- Evaluate length facets on an exact cell or the tail (all bounds lie below it). -/
+def lengthCellEval (bs : List (Fin 3 × Nat)) : Option Nat → Bool
+  | some n => bs.all fun b => lengthRelB b.1 n b.2
+  | none => bs.all fun b => b.1 == 1
 
 /-- The point `p` lies below the gap whose lower end is `lo`. -/
 def ptBelow (lo : Option ℚ) (p : ℚ) : Bool :=
@@ -545,20 +587,25 @@ def boundGapT (b : Bool × Bool) (tz' : Bool) (y : ℚ × Option Int) (lo hi : O
 /-- A kind on one of the rest cells. -/
 def kindRest : Kind → Cell → Bool
   | .literal, _ => true
-  | .string, .strR _ => true
-  | .normalizedString, .strR level => StringRefinement.mask level 0
-  | .token, .strR level => StringRefinement.mask level 1
-  | .nmToken, .strR level => StringRefinement.mask level 2
-  | .name, .strR level => StringRefinement.mask level 3
-  | .ncName, .strR level => StringRefinement.mask level 4
-  | .language, .strR level => StringRefinement.mask level 5
-  | .plainLiteral, .strR _ => true
+  | .string, .strR _ _ => true
+  | .normalizedString, .strR level _ => StringRefinement.mask level 0
+  | .token, .strR level _ => StringRefinement.mask level 1
+  | .nmToken, .strR level _ => StringRefinement.mask level 2
+  | .name, .strR level _ => StringRefinement.mask level 3
+  | .ncName, .strR level _ => StringRefinement.mask level 4
+  | .language, .strR level _ => StringRefinement.mask level 5
+  | .plainLiteral, .strR _ _ => true
   | .plainLiteral, .tagR => true
   | .anyURI, .uriR => true
   | .hexBinary, .hexR => true
   | .base64Binary, .b64R => true
   | .xmlLiteral, .xmlR => true
   | _, _ => false
+
+/-- A string length atom on a rest cell. -/
+def strCellEval (k : Kind) (bs : List (Fin 3 × Nat)) : Cell → Bool
+  | c@(.strR _ len) => kindRest k c && lengthCellEval bs len
+  | _ => false
 
 /-- **An atom on a cell.** -/
 def evalCell (a : BAtom) : Cell → Bool
@@ -596,6 +643,7 @@ def evalCell (a : BAtom) : Cell → Bool
   | c =>
     match a with
     | .kind k => kindRest k c
+    | .strL k bs => strCellEval k bs c
     | _ => false
 
 /-! ## The cell of a value -/
@@ -608,12 +656,12 @@ noncomputable def numClass (x : ℝ) : Fin 4 := by
     else if ∃ q : ℚ, x = q then 2 else 3
 
 /-- The rest cell of a non-numeric value outside the points. -/
-def restCell : Val → Cell
+def restCell (as : List BAtom) : Val → Cell
   | .num _ => .other
   | .dbl _ => .fN true
   | .flt _ => .fN false
   | .str s none =>
-    if xmlString s then (.strR (StringRefinement.profile s.toList)) else .other
+    if xmlString s then (.strR (StringRefinement.profile s.toList) (lengthCell as s.length)) else .other
   | .str s (some t) => if xmlString s && langTagOK t.toList && lowerTag t == t then .tagR else .other
   | .bool _ => .other
   | .hex _ => .hexR
@@ -632,7 +680,7 @@ noncomputable def cellOf (as : List BAtom) (v : Val) : Cell := by
     | .dbl x => fCell true as (decide (x = .nan)) x.ord
     | .flt x => fCell false as (decide (x = .nan)) x.ord
     | .time t z => if decQ t && offOK z then tCell as z.isSome t else .other
-    | v => restCell v
+    | v => restCell as v
 
 end ContextCalculus.OWL.Datatypes
 

@@ -65,12 +65,12 @@ def free1 : Fin 2 → DataRange := ![.datatype "http://example.org/dt", .datatyp
 def free2 : Fin 2 → DataRange := ![.datatype "http://example.org/dt", .oneOf [L "a" "string"]]
 #guard !owlCheck free2
 
-/-- Refined string membership is accepted; string facets remain declined. -/
+/-- Refined string membership and the three string length facets are accepted. -/
 def tok : Fin 1 → DataRange := ![.datatype (xs "token")]
 #guard owlCheck tok
 #guard owlCard tok {0} = none
 def strLen : Fin 1 → DataRange := ![.restriction (xs "string") [(xs "maxLength", L "3" "integer")]]
-#guard !owlCheck strLen
+#guard owlCheck strLen
 
 /-- Section 4.7: the same instant with offsets `+01:00` and `Z` gives two
 values; `Z` and `+00:00` give one. -/

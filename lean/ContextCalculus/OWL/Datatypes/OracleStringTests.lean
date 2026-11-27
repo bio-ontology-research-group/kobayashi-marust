@@ -46,8 +46,8 @@ def refinedLiteralPoints : Fin 2 → DataRange := ![
 #guard owlCard refinedLiteralPoints {1} = some 2
 #guard owlCard refinedLiteralPoints {0} = none
 
--- Empty facet lists mean membership, whereas a length facet stays outside scope.
+-- Empty facet lists mean membership; length facets are also supported.
 #guard drSupported (.restriction (xs "Name") [])
-#guard !drSupported (.restriction (xs "token") [(xs "maxLength", L "3" "integer")])
+#guard drSupported (.restriction (xs "token") [(xs "maxLength", L "3" "integer")])
 
 end ContextCalculus.OWL.Datatypes.OracleStringTests

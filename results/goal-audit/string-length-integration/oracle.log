@@ -1,0 +1,15 @@
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:35: warning: 'split_ifs' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:49: warning: 'rfl' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:35: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:49: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+'ContextCalculus.OWL.Datatypes.ext_iff_drEval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.oracleSpec_owl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.owlE_eq_F' depends on axioms: [propext, Classical.choice, Quot.sound]

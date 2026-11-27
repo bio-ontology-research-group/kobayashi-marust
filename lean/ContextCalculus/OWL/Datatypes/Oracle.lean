@@ -13,10 +13,10 @@ A data range of the supported sub-language (`drSupported`) is a Boolean
 combination of base atoms (`OWL/Datatypes/Cells.lean`) and free datatypes:
 `drEval` evaluates it from the base atoms and the free datatypes that
 hold (`ext_iff_drEval`). All datatype kinds, including the five refined
-string kinds, are supported. Declined (`drSupported` is `false`): facet
-restrictions on the datatypes of the map other than the numeric ones,
-`xsd:double`, `xsd:float`, and the dateTime kinds (for example string length,
-`xsd:pattern`, and `rdf:langRange`). Restrictions on numeric types
+string kinds, are supported. Length, minLength, and maxLength are supported
+for the seven untagged string kinds. Pattern, language-range, tagged-string,
+URI, and binary length restrictions remain declined. Numeric, floating-point,
+and dateTime bounds retain their prior semantics. Restrictions on numeric types
 with facets other than the four bounds, or with facet values that are not
 numbers, are empty in the map, and are supported as such; the same holds
 for `xsd:double` and `xsd:float` with facet values that are not floats of
@@ -59,6 +59,17 @@ def timeBound (f : IRI × Literal) : Option ((Bool × Bool) × (ℚ × Option In
   | some b, some (.time t z) => some (b, (t, z))
   | _, _ => none
 
+/-- Only the three length facets enter the string-length sub-language. -/
+def stringLengthFacet (f : IRI × Literal) : Bool :=
+  (boundFacet f.1).isNone && (lengthFacet f.1).isSome
+
+/-- A nonnegative integral length facet value; ill-typed values yield no predicate. -/
+def lengthBound (f : IRI × Literal) : Option (Fin 3 × Nat) :=
+  match lengthFacet f.1, litVal f.2 with
+  | some b, some (.num q) =>
+    if q.den = 1 ∧ 0 ≤ q.num then some (b, q.num.toNat) else none
+  | _, _ => none
+
 /-- Evaluate a data range from the base atoms `bv` and the free datatypes
 `fv` that hold at a value. -/
 def drEval (bv : BAtom → Bool) (fv : IRI → Bool) : DataRange → Bool
@@ -88,6 +99,10 @@ def drEval (bv : BAtom → Bool) (fv : IRI → Bool) : DataRange → Bool
         else if timeKind k then
           match fs.mapM timeBound with
           | some bs => bv (.timeB k bs)
+          | none => false
+        else if stringLengthKind k then
+          match fs.mapM lengthBound with
+          | some bs => bv (.strL k bs)
           | none => false
         else
           match fs.mapM facetBound with
@@ -125,6 +140,10 @@ def drBases : DataRange → List BAtom
         else if timeKind k then
           match fs.mapM timeBound with
           | some bs => [.timeB k bs]
+          | none => []
+        else if stringLengthKind k then
+          match fs.mapM lengthBound with
+          | some bs => [.strL k bs]
           | none => []
         else
           match fs.mapM facetBound with
@@ -176,7 +195,8 @@ def drSupported : DataRange → Bool
       | none => true
     else
       match kindOf t with
-      | some k => numKind k || fltKind k || timeKind k
+      | some k => numKind k || fltKind k || timeKind k ||
+          (stringLengthKind k && fs.all stringLengthFacet)
       | none => true
 termination_by r => sizeOf r
 decreasing_by
@@ -263,6 +283,24 @@ theorem facet_time {t : IRI} {k : Kind} (h : kindOf t = some k) (hk : timeKind k
     rcases hlf : lengthFacet f.1 with _ | L <;>
     (try rcases w with q | x | x | ⟨s, _ | t⟩ | b | bs | bs | s | ⟨t, z⟩ | s | n) <;>
     simp_all [numeric, stringish] <;> rfl
+
+theorem facet_string_length {t : IRI} {k : Kind} (h : kindOf t = some k)
+    (hk : stringLengthKind k = true) (f : IRI × Literal) (hf : stringLengthFacet f = true) :
+    (owl2MapP pat).facet t f.1 f.2 =
+      (lengthBound f).map fun b => fun v => ∃ s, strPart v = some s ∧ lengthRel b.1 s.length b.2 := by
+  show (match kindOf t with
+    | some k => facetSem pat k f.1 (litVal f.2)
+    | none => none) = _
+  rw [h]
+  have hstring : stringish k = true := by cases k <;> simp_all [stringLengthKind, stringish]
+  simp only [stringLengthFacet, Bool.and_eq_true] at hf
+  have hbf : boundFacet f.1 = none := by simpa using hf.1
+  obtain ⟨L, hlf⟩ : ∃ L, lengthFacet f.1 = some L := Option.isSome_iff_exists.1 hf.2
+  unfold facetSem lengthBound
+  rw [hbf, hlf]
+  rcases hl : litVal f.2 with _ | w
+  · rfl
+  · cases w <;> simp [hstring] <;> split_ifs <;> rfl
 
 theorem facet_free {t : IRI} (h : kindOf t = none) (f : IRI) (l : Literal) :
     (owl2MapP pat).facet t f l = none := by
@@ -498,7 +536,43 @@ theorem ext_iff_drEval : ∀ (dr : DataRange), drSupported dr = true →
             · rintro ⟨bq, hbq, hpv⟩
               exact ⟨_, by rw [hbq]; rfl, hpv⟩
         rw [if_neg htk]
-        replace hs : numKind k = true := by simpa [hfk, htk] using hs
+        by_cases hsk : stringLengthKind k = true
+        · rw [if_pos hsk]
+          have hnk : numKind k = false := by cases k <;> simp_all [stringLengthKind, numKind]
+          have hfacets : fs.all stringLengthFacet = true := by simpa [hfk, htk, hsk, hnk] using hs
+          have hfacet := fun f hf => facet_string_length pat hk hsk f (List.all_eq_true.1 hfacets f hf)
+          rcases hm : fs.mapM lengthBound with _ | bs
+          · simp only [Bool.false_eq_true, iff_false]
+            rintro ⟨-, h⟩
+            obtain ⟨f, hf, hnone⟩ := mapM_none' hm
+            obtain ⟨p, hp, -⟩ := h f hf
+            rw [hfacet f hf, hnone] at hp
+            cases hp
+          · have hbm := hb (.strL k bs) (by
+              rw [drBases, if_neg hfs, hk]
+              simp only [hfk, htk, if_false, Bool.false_eq_true, hsk, if_true, hm]
+              exact List.mem_singleton_self _)
+            simp only at hbm ⊢
+            rw [← hbm, BAtom.sem]
+            refine and_congr_right fun hkind => ?_
+            obtain ⟨s, rfl, -⟩ := stringLengthKind_shape hsk hkind
+            simp only [ValOf.str.injEq, and_true, exists_eq_left']
+            rw [← mapM_all hm (fun b => lengthRel b.1 s.length b.2)]
+            refine forall₂_congr fun f hf => ?_
+            rw [hfacet f hf]
+            rcases hfb : lengthBound f with _ | b
+            · simp
+            · constructor
+              · rintro ⟨p, hp, hpv⟩
+                have hp' := Option.some_inj.1 hp
+                rw [← hp'] at hpv
+                exact ⟨b, rfl, by simpa [strPart] using hpv⟩
+              · rintro ⟨bq, hbq, h⟩
+                have he := Option.some_inj.1 hbq
+                subst bq
+                exact ⟨_, rfl, s, rfl, h⟩
+        rw [if_neg hsk]
+        replace hs : numKind k = true := by simpa [hfk, htk, hsk] using hs
         have hfacet := facet_numeric pat hk hs
         rcases hm : fs.mapM facetBound with _ | bs
         · simp only [Bool.false_eq_true, iff_false]
@@ -508,7 +582,7 @@ theorem ext_iff_drEval : ∀ (dr : DataRange), drSupported dr = true →
           rw [hfacet f, hnone] at hp
           cases hp
         · have hbm := hb (.numR k bs) (by
-            rw [drBases, if_neg hfs, hk]; simp only [hfk, htk, if_false, Bool.false_eq_true, hm]
+            rw [drBases, if_neg hfs, hk]; simp only [hfk, htk, hsk, if_false, Bool.false_eq_true, hm]
             exact List.mem_singleton_self _)
           simp only at hbm ⊢
           rw [← hbm, BAtom.sem]
@@ -597,11 +671,19 @@ theorem supported_of_drBases : ∀ (dr : DataRange), drSupported dr = true →
               subst ha
               exact htk
           · rw [if_neg htk] at ha
-            rcases hm : fs.mapM facetBound with _ | bs <;> rw [hm] at ha
-            · simp at ha
-            · rw [List.mem_singleton] at ha
-              subst ha
-              simpa [hfk, htk] using hs
+            by_cases hsk : stringLengthKind k = true
+            · rw [if_pos hsk] at ha
+              rcases hm : fs.mapM lengthBound with _ | bs <;> rw [hm] at ha
+              · simp at ha
+              · rw [List.mem_singleton] at ha
+                subst ha
+                exact hsk
+            · rw [if_neg hsk] at ha
+              rcases hm : fs.mapM facetBound with _ | bs <;> rw [hm] at ha
+              · simp at ha
+              · rw [List.mem_singleton] at ha
+                subst ha
+                simpa [hfk, htk, hsk] using hs
 termination_by dr => sizeOf dr
 decreasing_by
   all_goals simp_wf
@@ -670,6 +752,10 @@ def compileDR : DataRange → CExpr
         else if timeKind k then
           match fs.mapM timeBound with
           | some bs => .atom (.timeB k bs)
+          | none => .const false
+        else if stringLengthKind k then
+          match fs.mapM lengthBound with
+          | some bs => .atom (.strL k bs)
           | none => .const false
         else
           match fs.mapM facetBound with
@@ -761,9 +847,10 @@ theorem evalCE_compileDR (bv : BAtom → Bool) (fv : IRI → Bool) :
       | none => rfl
       | some k =>
         dsimp only
-        split_ifs with hfk htk
+        split_ifs with hfk htk hsk
         · cases fs.mapM (floatBound k) <;> rfl
         · cases fs.mapM timeBound <;> rfl
+        · cases fs.mapM lengthBound <;> rfl
         · cases fs.mapM facetBound <;> rfl
 termination_by dr => sizeOf dr
 decreasing_by

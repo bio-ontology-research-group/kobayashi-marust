@@ -203,6 +203,15 @@ theorem evalPt_correct {a : BAtom} (hs : a.supported = true) (w : ValOf ℚ) :
       exfalso
       exact kindT_not_time hs (by intro t' z' h; cases h) ((kindPt_correct k _).2 hk)
 
+  | strL k bs =>
+    simp only [BAtom.sem, evalPt, Bool.and_eq_true]
+    rw [kindPt_correct]
+    refine and_congr_right fun hk => ?_
+    obtain ⟨s, he, -⟩ := stringLengthKind_shape hs ((kindPt_correct k w).2 hk)
+    have hw : w = .str s none := toVal_injective he
+    subst hw
+    simp [toVal, ValOf.map, List.all_eq_true, lengthRelB_correct]
+
 /-! ## Gaps -/
 
 section GapEval
@@ -334,10 +343,13 @@ end GapEval
 
 /-! ## The rest cells -/
 
+variable {as : List BAtom}
+
+
 theorem kindRest_correct {k : Kind} (hk : supportedKind k = true) {v : Val}
     (hn : ∀ x, v ≠ .num x) (hb : ∀ b, v ≠ .bool b) (hf : ∀ x, v ≠ .dbl x) (hg : ∀ x, v ≠ .flt x)
     (ht : ∀ t z, v ≠ .time t z) :
-    kindSem k v ↔ kindRest k (restCell v) = true := by
+    kindSem k v ↔ kindRest k (restCell as v) = true := by
   rcases v with x | x | x | ⟨s, _ | t⟩ | b | bs | bs | s | ⟨t, z⟩ | s | n
   · exact absurd rfl (hn x)
   · exact absurd rfl (hf x)
@@ -357,13 +369,14 @@ theorem kindSem_invalid_time {k : Kind} (hk : supportedKind k = true) {t : ℚ} 
     simp_all [kindSem, kindRest, strSem, offOK]
 
 theorem evalCell_restCell (a : BAtom) {v : Val} (hf : ∀ x, v ≠ .dbl x) (hg : ∀ x, v ≠ .flt x) :
-    evalCell a (restCell v) = match a with
-      | .kind k => kindRest k (restCell v)
+    evalCell a (restCell as v) = match a with
+      | .kind k => kindRest k (restCell as v)
+      | .strL k bs => strCellEval k bs (restCell as v)
       | _ => false := by
-  have h1 := restCell_ne_pt v
-  have h2 := restCell_ne_gap v
-  have h3 := restCell_mem hf hg
-  generalize restCell v = c at h1 h2 h3 ⊢
+  have h1 := restCell_ne_pt (as := as) v
+  have h2 := restCell_ne_gap (as := as) v
+  have h3 := restCell_mem (as := as) hf hg
+  generalize restCell as v = c at h1 h2 h3 ⊢
   cases c with
   | pt w => exact absurd rfl (h1 w)
   | gap lo hi k => exact absurd rfl (h2 lo hi k)
@@ -373,6 +386,28 @@ theorem evalCell_restCell (a : BAtom) {v : Val} (hf : ∀ x, v ≠ .dbl x) (hg :
   | tA tz p => simp [restCells] at h3
   | tI tz lo hi => simp [restCells] at h3
   | _ => cases a <;> rfl
+
+theorem strL_rest_correct {k : Kind} {bs : List (Fin 3 × Nat)}
+    (ha : BAtom.strL k bs ∈ as) (hs : stringLengthKind k = true) {v : Val}
+    (hn : ∀ x, v ≠ .num x) (hb : ∀ b, v ≠ .bool b) (hf : ∀ x, v ≠ .dbl x)
+    (hg : ∀ x, v ≠ .flt x) (ht : ∀ t z, v ≠ .time t z) :
+    (BAtom.strL k bs).sem v ↔ strCellEval k bs (restCell as v) = true := by
+  have hk := kindRest_correct (as := as) (k := k) rfl hn hb hf hg ht
+  simp only [BAtom.sem]
+  rw [hk]
+  rcases v with x | x | x | ⟨s, _ | t⟩ | b | bytes | bytes | s | ⟨t, z⟩ | s | n
+  · exact absurd rfl (hn x)
+  · exact absurd rfl (hf x)
+  · exact absurd rfl (hg x)
+  · simp only [restCell]
+    split_ifs with hx
+    · simp only [strCellEval, Bool.and_eq_true, ValOf.str.injEq, and_true, exists_eq_left']
+      exact and_congr_right fun _ => lengthCellEval_correct ha s.length
+    · cases k <;> simp_all [stringLengthKind, kindRest, strCellEval]
+  all_goals try exact absurd rfl (hb _)
+  all_goals try exact absurd rfl (ht _ _)
+  all_goals cases k <;> simp [stringLengthKind] at hs <;>
+    simp only [restCell] <;> (try split_ifs) <;> simp [kindRest, strCellEval]
 
 /-- A bound facet at an index off the points is a bound on its interval. -/
 theorem boundI_gap {P : List Int} {N y z : Int} (hy : y ∈ P) (hzP : z ∉ P) (hz : -N ≤ z ∧ z ≤ N)
@@ -467,6 +502,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem, evalCell, Bool.false_eq_true, iff_false]
         rintro ⟨h1, -⟩
         exact kindT_not_time hs (by intro t z h; cases h) h1
+      | strL k bs => simp [BAtom.sem, evalCell]
     | dbl x =>
       rw [cellOf_dbl hv]
       cases a with
@@ -520,6 +556,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem]
         unfold fCell; split_ifs <;> simp only [evalCell, Bool.false_eq_true, iff_false] <;>
           exact fun h => kindT_not_time hs (by intro t z h; cases h) h.1
+      | strL k bs => unfold fCell; split_ifs <;> simp [BAtom.sem, evalCell]
     | flt x =>
       rw [cellOf_flt hv]
       cases a with
@@ -573,6 +610,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem]
         unfold fCell; split_ifs <;> simp only [evalCell, Bool.false_eq_true, iff_false] <;>
           exact fun h => kindT_not_time hs (by intro t z h; cases h) h.1
+      | strL k bs => unfold fCell; split_ifs <;> simp [BAtom.sem, evalCell]
     | time t z =>
       by_cases hok : (decQ t && offOK z) = true
       · rw [cellOf_time hv hok]
@@ -609,6 +647,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
             have hy : timeThresh z.isSome b.1.1 b.2 ∈ timePts as :=
               List.mem_dedup.2 (List.mem_flatMap.2 ⟨_, ha, timeThresh_mem_times hb z.isSome⟩)
             exact boundGapT_correct hy hx
+        | strL k bs => unfold tCell; split_ifs <;> simp [BAtom.sem, evalCell]
       · have hht : isValidTime (.time t z) = false := Bool.eq_false_iff.2 hok
         rw [cellOf_rest hv (by intro x h; cases h) (by intro x h; cases h) (by intro x h; cases h) hht]
         simp only [restCell]
@@ -637,6 +676,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
           have hk : supportedKind k = true := by cases k <;> simp_all [timeKind, supportedKind]
           have hf := (kindSem_invalid_time hk hok).1 h1
           cases k <;> simp [timeKind] at hs <;> simp [kindRest] at hf
+        | strL k bs => simp [BAtom.sem, evalCell, strCellEval]
     | _ =>
       rw [cellOf_rest hv (by intro x h; cases h) (by intro x h; cases h) (by intro x h; cases h) rfl,
         evalCell_restCell _ (by intro x h; cases h) (by intro x h; cases h)]
@@ -667,6 +707,10 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem, Bool.false_eq_true, iff_false]
         rintro ⟨h1, -⟩
         exact kindT_not_time hs (by intro t z h; cases h) h1
+      | strL k bs =>
+        exact strL_rest_correct ha hs
+          (by intro x h; cases h) (by intro b hb; exact hv ⟨.bool b, bool_pt b, by rw [hb]; rfl⟩)
+          (by intro x h; cases h) (by intro x h; cases h) (by intro t z h; cases h)
 
 end Main
 

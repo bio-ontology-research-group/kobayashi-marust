@@ -235,7 +235,7 @@ instance instHashableCell : Hashable Datatypes.Cell where
     | .fN d => mixHash 3 (hash d)
     | .fA d p => mixHash 4 (mixHash (hash d) (hash p))
     | .fI d lo hi => mixHash 5 (mixHash (hash d) (mixHash (hash lo) (hash hi)))
-    | .strR level => mixHash 6 (hash level.val)
+    | .strR level len => mixHash 6 (mixHash (hash level.val) (hash len))
     | .tagR => 8
     | .uriR => 9
     | .hexR => 10
@@ -312,7 +312,7 @@ def cellsOfF (as : List Datatypes.BAtom) : List Datatypes.Cell :=
   dedupHS ((npts.map Datatypes.ValOf.num ++ opts).map Datatypes.Cell.pt ++
     (Datatypes.gapPairs npts).flatMap
       (fun x : Option ℚ × Option ℚ => [0, 1, 2, 3].map (Datatypes.Cell.gap x.1 x.2)) ++
-    (Datatypes.restCells ++ fcT ++ fcF ++ tcT ++ tcF))
+    (Datatypes.restCells as ++ fcT ++ fcF ++ tcT ++ tcF))
 
 @[csimp] theorem cellsOf_eq_F : @Datatypes.cellsOf = @cellsOfF := by
   funext as

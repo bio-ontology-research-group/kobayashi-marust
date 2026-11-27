@@ -13,4 +13,4 @@ old-string.ofn	true	old
 old-boolean.ofn	true	old
 old-integer.ofn	true	old
 old-dateTime.ofn	true	old
-unsupported-length.ofn	declined	declined
+unsupported-length.ofn	true	new
