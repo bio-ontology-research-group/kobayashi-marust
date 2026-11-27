@@ -291,6 +291,17 @@ trap cleanup_checker EXIT
         ContextCalculus.OWL.Datatypes.FinitePatternMembershipTests \
         ContextCalculus.OWLFrontend.QueryReductions \
         ContextCalculus.OWLFrontend.GeneralQueryDecision \
+        ContextCalculus.SRIQD.DataSubjectProjection \
+        ContextCalculus.SRIQN.NominalFactShared \
+        ContextCalculus.SRIQN.NominalFactRoleClosure \
+        ContextCalculus.SRIQN.NominalFactSharedSearch \
+        ContextCalculus.SRIQN.ProjectedDataReduction \
+        ContextCalculus.SRIQN.ProjectedDataRuntime \
+        ContextCalculus.SRIQN.ProjectedDataReductionTests \
+        ContextCalculus.OWL.Datatypes.FinitePatternReading \
+        ContextCalculus.OWL.Datatypes.FinitePatternFacetAdapter \
+        ContextCalculus.OWL.Datatypes.FinitePatternCellRefinement \
+        ContextCalculus.OWL.Datatypes.FinitePatternReadingTests \
         ContextCalculus.OWLFrontend.FreshRoleQueries \
         ContextCalculus.OWLFrontend.FreshRoleQueriesTests \
         ContextCalculus.OWL.Datatypes.StringCharacterPartition \
@@ -328,6 +339,40 @@ fi
 )
 
 for theorem in \
+    SRIQD.Proc.DataProjection.dataSat_projection \
+    SRIQD.Proc.DataProjection.models_reduce_eq_old \
+    SRIQN.NominalFacts.stepCached_eq \
+    SRIQN.NominalFacts.prepareCached_eq \
+    SRIQN.NominalFacts.roleEnabled_sound \
+    SRIQN.NominalFacts.models_prepareRolesWith \
+    SRIQN.NominalFacts.loopFreeConsistent_prepareRoles \
+    SRIQN.Proc.consistentGeneralNShared_eq \
+    SRIQN.Proc.consistentLoopFreeGeneralNShared_eq \
+    SRIQN.Proc.consistentGeneralNWithRoles_eq \
+    SRIQN.Proc.consistentLoopFreeGeneralNWithRoles_eq \
+    SRIQN.Proc.DataProjection.models_reduce_iff \
+    SRIQN.Proc.DataProjection.loopFree_reduce_iff \
+    SRIQN.Proc.consistentGeneralDNSProjected_eq \
+    SRIQN.Proc.consistentLoopFreeGeneralDProjected_eq \
+    SRIQN.consistentPartsGeneralNProjected_eq \
+    SRIQN.consistentPartsLoopFreeGeneralNProjected_eq \
+    SRIQN.consistentPartsGeneralN_eq_projected \
+    SRIQN.consistentPartsLoopFreeGeneralN_eq_projected \
+    OWL.Datatypes.XSDPattern.SourceReading.parseBranches_iff \
+    OWL.Datatypes.XSDPattern.SourceReading.admitted_iff \
+    OWL.Datatypes.XSDPattern.SourceReading.Matches_of_parse \
+    OWL.Datatypes.XSDPattern.SourceReading.reading_of_parse \
+    OWL.Datatypes.XSDPattern.SourceReading.reading_unsupported \
+    OWL.Datatypes.XSDPattern.SourceReading.parseRequirements_admitted \
+    OWL.Datatypes.XSDPattern.SourceReading.parseRequirements_meaning \
+    OWL.Datatypes.XSDPattern.SourceReading.rejected_requirement \
+    OWL.Datatypes.XSDPattern.SourceReading.map_pattern_of_parse \
+    OWL.Datatypes.XSDPattern.SourceReading.fiber_cover \
+    OWL.Datatypes.XSDPattern.SourceReading.fiber_disjoint \
+    OWL.Datatypes.XSDPattern.SourceReading.strRSize_correct \
+    OWL.Datatypes.XSDPattern.SourceReading.facet_on_fiber \
+    OWL.Datatypes.XSDPattern.SourceReading.strRSize_rejected \
+    OWL.Datatypes.XSDPattern.SourceReading.strRSize_result \
     OWLFrontend.GeneralQueryDecision.decide_eq_ok_iff \
     OWLFrontend.GeneralQueryDecision.decide_accepts \
     OWLFrontend.GeneralQueryDecision.decide_sound \

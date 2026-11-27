@@ -2,6 +2,7 @@ import ContextCalculus.OWLFrontend.SROIQDC2aReference
 import ContextCalculus.OWLFrontend.SROIQAnon
 import ContextCalculus.OWLFrontend.DisjointUnion
 import ContextCalculus.SRIQN.GeneralDataParts
+import ContextCalculus.SRIQN.ProjectedDataRuntime
 
 /-!
 General nominal OWL reference consistency. This removes the C2a solver

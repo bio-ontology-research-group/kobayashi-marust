@@ -495,3 +495,6 @@ import ContextCalculus.OWLFrontend.FreshRoleQueries
 import ContextCalculus.OWLFrontend.FreshRoleQueriesTests
 import ContextCalculus.OWL.Datatypes.StringProfilePatternTests
 import ContextCalculus.OWLFrontend.GeneralQueryDecision
+import ContextCalculus.SRIQN.ProjectedDataRuntime
+import ContextCalculus.SRIQN.ProjectedDataReductionTests
+import ContextCalculus.OWL.Datatypes.FinitePatternReadingTests
