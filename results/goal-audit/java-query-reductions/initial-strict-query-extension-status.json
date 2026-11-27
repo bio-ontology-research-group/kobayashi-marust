@@ -1,0 +1,24 @@
+{
+  "runs": [
+    {
+      "label": "protocol",
+      "exit": 0
+    },
+    {
+      "label": "native",
+      "exit": 1
+    }
+  ],
+  "binary_hashes_before": {
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km": "4f1aefd8323a1875dca25766e4b162840f9e0beac61862ba47938a461aa87c1d",
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km-bounded": "49d0ffe3640bba9319a56fcda2c9a1f3259ce119d14c7f0e69e15286d0361842",
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km-owl-general-publication": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1",
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km-owl-general-query-publication": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4"
+  },
+  "binary_hashes_after": {
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km": "4f1aefd8323a1875dca25766e4b162840f9e0beac61862ba47938a461aa87c1d",
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km-bounded": "49d0ffe3640bba9319a56fcda2c9a1f3259ce119d14c7f0e69e15286d0361842",
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km-owl-general-publication": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1",
+    "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km-owl-general-query-publication": "682af5b0ebbb193702565a129746004e81c29c5f07a75101891bd3753148cde4"
+  }
+}

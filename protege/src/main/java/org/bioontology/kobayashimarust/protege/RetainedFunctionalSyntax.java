@@ -415,11 +415,15 @@ class RetainedFunctionalSyntax {
     }
 
     static String renderAxiom(OWLOntology ontology, OWLAxiom axiom) {
+        return renderObject(ontology, axiom);
+    }
+
+    static String renderObject(OWLOntology ontology, OWLObject object) {
         StringWriter output = new StringWriter();
         FunctionalSyntaxObjectRenderer renderer = new FunctionalSyntaxObjectRenderer(
                 ontology, new FunctionalSyntaxDocumentFormat(), output);
         fullIri(renderer);
-        axiom.accept(renderer);
+        object.accept(renderer);
         return output.toString();
     }
 

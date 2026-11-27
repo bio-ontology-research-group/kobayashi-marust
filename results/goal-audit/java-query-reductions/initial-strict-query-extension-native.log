@@ -1,0 +1,18 @@
+JUnit version 4.13.2
+..E...
+Time: 75.568
+There was 1 failure:
+1) anonymousDataSubjectsAndBufferedChangesKeepIdentity(org.bioontology.kobayashimarust.protege.StrictQueryReductionNativeTest)
+java.lang.RuntimeException: Kobayashi-MaRust query candidate failed (exit 2):
+invalid OWL 2 DL input: anonymous individual _:reducedAnon is forbidden in NegativeDataPropertyAssertion
+	at org.bioontology.kobayashimarust.protege.Classifier.oneShot(Classifier.java:770)
+	at org.bioontology.kobayashimarust.protege.Classifier.checkedReduction(Classifier.java:1034)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.lambda$strictEntailed$7(KMReasoner.java:1523)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.runTask(KMReasoner.java:258)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.strictEntailed(KMReasoner.java:1518)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.isEntailed(KMReasoner.java:1309)
+	at org.bioontology.kobayashimarust.protege.StrictQueryReductionNativeTest.anonymousDataSubjectsAndBufferedChangesKeepIdentity(StrictQueryReductionNativeTest.java:42)
+
+FAILURES!!!
+Tests run: 5,  Failures: 1
+

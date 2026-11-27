@@ -229,6 +229,42 @@ public class StrictReasonerBoundaryTest {
         assertTrue(reasoner.getTopClassNode().contains(a));
         assertTrue(reasoner.getCommittedOntologySnapshot().containsAxiom(top));
     }
+    @Test public void additionalBooleanShapesCheckCanonicalAssertionsOnOriginalBytes() throws Exception {
+        assertTrue(reasoner.isConsistent());Files.delete(log);
+        OWLDataProperty p=df.getOWLDataProperty(IRI.create("urn:strict:p"));
+        OWLNamedIndividual queryOnly=df.getOWLNamedIndividual(IRI.create("urn:strict:queryOnly"));
+        List<OWLAxiom> added=Arrays.asList(
+            df.getOWLDataPropertyAssertionAxiom(p,x,df.getOWLLiteral("value")),
+            df.getOWLNegativeDataPropertyAssertionAxiom(p,x,df.getOWLLiteral("value")),
+            df.getOWLSubClassOfAxiom(df.getOWLThing(),a),
+            df.getOWLSubClassOfAxiom(a,df.getOWLObjectComplementOf(a)),
+            df.getOWLSubClassOfAxiom(df.getOWLObjectOneOf(queryOnly),df.getOWLObjectOneOf(x)));
+        for(String bit:Arrays.asList("true","false")) {
+            Files.writeString(mode,bit);
+            for(OWLAxiom q:added)assertEquals(Boolean.parseBoolean(bit),reasoner.isEntailed(q));
+        }
+        List<String> checked=Files.readAllLines(log);assertEquals(10,checked.size());
+        String original=Files.readString(source);
+        assertFalse(original.contains("queryOnly"));
+        for(int i=0;i<checked.size();i++) {
+            com.google.gson.JsonObject row=com.google.gson.JsonParser.parseString(checked.get(i)).getAsJsonObject();
+            assertEquals(original,row.get("source").getAsString());
+            String query=row.get("query").getAsString();
+            assertTrue(query.contains("ClassAssertion("));assertFalse(query.contains("SubClassOf("));
+            assertFalse(query.contains("DataPropertyAssertion("));
+            OWLOntology parsed=OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(
+                    new org.semanticweb.owlapi.io.StringDocumentSource(query));
+            OWLClassAssertionAxiom assertion=parsed.getAxioms(AxiomType.CLASS_ASSERTION).iterator().next();
+            if(i%5>=2) {
+                assertFalse(ontology.getIndividualsInSignature().contains(assertion.getIndividual()));
+                assertNotEquals(queryOnly,assertion.getIndividual());
+            }
+        }
+        Files.writeString(mode,"refuse");
+        assertThrows(ReasonerInternalException.class,()->reasoner.isEntailed(added.get(0)));
+        Files.writeString(mode,"forged");
+        assertThrows(ReasonerInternalException.class,()->reasoner.isEntailed(added.get(2)));
+    }
     @Test public void unsupportedShapesAndPublicSemanticCollectionsRefuseBeforeShortcuts() throws Exception {
         assertFalse(reasoner.isEntailmentCheckingSupported(AxiomType.EQUIVALENT_CLASSES));
         assertTrue(reasoner.isEntailmentCheckingSupported(AxiomType.CLASS_ASSERTION));
@@ -245,8 +281,9 @@ public class StrictReasonerBoundaryTest {
         assertThrows(UnsupportedOperationException.class,()->reasoner.getTopDataPropertyNode());
         assertThrows(UnsupportedOperationException.class,()->reasoner.createExplanationGenerator());
         assertThrows(UnsupportedOperationException.class,()->new KMExplanationGeneratorFactory().createExplanationGenerator(ontology));
-        assertThrows(UnsupportedEntailmentTypeException.class,()->reasoner.isEntailed(df.getOWLSubClassOfAxiom(df.getOWLThing(),a)));
-        assertThrows(UnsupportedEntailmentTypeException.class,()->reasoner.isEntailed(df.getOWLSubClassOfAxiom(a,df.getOWLObjectComplementOf(b))));
+        assertTrue(reasoner.isEntailmentCheckingSupported(AxiomType.DATA_PROPERTY_ASSERTION));
+        assertTrue(reasoner.isEntailmentCheckingSupported(AxiomType.NEGATIVE_DATA_PROPERTY_ASSERTION));
+        assertThrows(UnsupportedEntailmentTypeException.class,()->reasoner.isEntailed(df.getOWLEquivalentClassesAxiom(a,b)));
         assertThrows(UnsupportedEntailmentTypeException.class,()->reasoner.isEntailed(df.getOWLDeclarationAxiom(a)));
         Set<OWLAxiom> mixed=new LinkedHashSet<>(Arrays.asList(df.getOWLSubClassOfAxiom(a,b),df.getOWLDeclarationAxiom(a)));
         assertThrows(UnsupportedEntailmentTypeException.class,()->reasoner.isEntailed(mixed));

@@ -1429,7 +1429,9 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
                 || axiomType == AxiomType.CLASS_ASSERTION || axiomType == AxiomType.SAME_INDIVIDUAL
                 || axiomType == AxiomType.DIFFERENT_INDIVIDUALS
                 || axiomType == AxiomType.OBJECT_PROPERTY_ASSERTION
-                || axiomType == AxiomType.NEGATIVE_OBJECT_PROPERTY_ASSERTION;
+                || axiomType == AxiomType.NEGATIVE_OBJECT_PROPERTY_ASSERTION
+                || axiomType == AxiomType.DATA_PROPERTY_ASSERTION
+                || axiomType == AxiomType.NEGATIVE_DATA_PROPERTY_ASSERTION;
         return axiomType != null;
     }
 
@@ -1438,23 +1440,27 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
                 "Strict original-source checking does not yet certify " + surface);
     }
 
-    /** Match the native one-axiom query schema before any asserted/cached return. */
+    /** Select proved direct or reduced query shapes before any asserted/cached return. */
     private void requireStrictQuery(OWLAxiom axiom) {
         OWLAxiom plain = axiom.getAxiomWithoutAnnotations();
         boolean supported = plain instanceof OWLClassAssertionAxiom
                 || plain instanceof OWLObjectPropertyAssertionAxiom
-                || plain instanceof OWLNegativeObjectPropertyAssertionAxiom;
-        if (plain instanceof OWLSubClassOfAxiom) {
-            OWLSubClassOfAxiom sub = (OWLSubClassOfAxiom) plain;
-            supported = !sub.getSubClass().isAnonymous() && !sub.getSuperClass().isAnonymous()
-                    && !sub.getSubClass().isOWLThing() && !sub.getSubClass().isOWLNothing()
-                    && !sub.getSuperClass().isOWLThing() && !sub.getSuperClass().isOWLNothing();
-        } else if (plain instanceof OWLSameIndividualAxiom) {
+                || plain instanceof OWLNegativeObjectPropertyAssertionAxiom
+                || plain instanceof OWLDataPropertyAssertionAxiom
+                || plain instanceof OWLNegativeDataPropertyAssertionAxiom
+                || plain instanceof OWLSubClassOfAxiom;
+        if (plain instanceof OWLSameIndividualAxiom) {
             supported = ((OWLSameIndividualAxiom) plain).getIndividuals().size() == 2;
         } else if (plain instanceof OWLDifferentIndividualsAxiom) {
             supported = ((OWLDifferentIndividualsAxiom) plain).getIndividuals().size() == 2;
         }
         if (!supported) throw new UnsupportedEntailmentTypeException(axiom);
+    }
+
+    private static boolean ordinaryNamedSubclass(OWLSubClassOfAxiom sub) {
+        return !sub.getSubClass().isAnonymous() && !sub.getSuperClass().isAnonymous()
+                && !sub.getSubClass().isOWLThing() && !sub.getSubClass().isOWLNothing()
+                && !sub.getSuperClass().isOWLThing() && !sub.getSuperClass().isOWLNothing();
     }
 
     private boolean strictEntailed(OWLAxiom axiom) {
@@ -1463,9 +1469,24 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         OWLAxiom plain = axiom.getAxiomWithoutAnnotations();
         OWLOntology snapshot = querySnapshot();
         List<OWLAxiom> counterexample = new ArrayList<>();
+        OWLAxiom canonical = plain;
+        String reducedQuery = null;
         if (plain instanceof OWLSubClassOfAxiom) {
             OWLSubClassOfAxiom sub = (OWLSubClassOfAxiom) plain;
-            OWLNamedIndividual witness = df.getOWLNamedIndividual(new ExtendedRun.Fresh(snapshot).next("query"));
+            ExtendedRun.Fresh fresh = new ExtendedRun.Fresh(snapshot);
+            OWLNamedIndividual witness;
+            do {
+                witness = df.getOWLNamedIndividual(fresh.next("query"));
+            } while (strictCommittedSource.contains(witness.getIRI().toString())
+                    || plain.getIndividualsInSignature().contains(witness));
+            if (!ordinaryNamedSubclass(sub)) {
+                // Keep two operands even if they are equal: OWLAPI's set-based
+                // union constructor would serialize a forbidden unary union.
+                reducedQuery = "Ontology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf("
+                        + RetainedFunctionalSyntax.renderObject(snapshot, sub.getSubClass()) + ") "
+                        + RetainedFunctionalSyntax.renderObject(snapshot, sub.getSuperClass()) + ") "
+                        + RetainedFunctionalSyntax.renderObject(snapshot, witness) + ")\n)";
+            }
             counterexample.add(df.getOWLClassAssertionAxiom(sub.getSubClass(), witness));
             counterexample.add(df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(sub.getSuperClass()), witness));
         } else if (plain instanceof OWLClassAssertionAxiom) {
@@ -1478,18 +1499,32 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         } else if (plain instanceof OWLObjectPropertyAssertionAxiom) {
             OWLObjectPropertyAssertionAxiom role = (OWLObjectPropertyAssertionAxiom) plain;
             counterexample.add(df.getOWLNegativeObjectPropertyAssertionAxiom(role.getProperty(), role.getSubject(), role.getObject()));
-        } else {
+        } else if (plain instanceof OWLNegativeObjectPropertyAssertionAxiom) {
             OWLNegativeObjectPropertyAssertionAxiom role = (OWLNegativeObjectPropertyAssertionAxiom) plain;
             counterexample.add(df.getOWLObjectPropertyAssertionAxiom(role.getProperty(), role.getSubject(), role.getObject()));
+        } else if (plain instanceof OWLDataPropertyAssertionAxiom) {
+            OWLDataPropertyAssertionAxiom data = (OWLDataPropertyAssertionAxiom) plain;
+            OWLClassExpression value = df.getOWLDataHasValue(data.getProperty(), data.getObject());
+            canonical = df.getOWLClassAssertionAxiom(value, data.getSubject());
+            // Class assertions also allow anonymous subjects; OWL 2 syntax
+            // forbids them in negative data-property assertion axioms.
+            counterexample.add(df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(value), data.getSubject()));
+        } else {
+            OWLNegativeDataPropertyAssertionAxiom data = (OWLNegativeDataPropertyAssertionAxiom) plain;
+            canonical = df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(
+                    df.getOWLDataHasValue(data.getProperty(), data.getObject())), data.getSubject());
+            counterexample.add(df.getOWLClassAssertionAxiom(
+                    df.getOWLDataHasValue(data.getProperty(), data.getObject()), data.getSubject()));
         }
+        final String checkedDocument = reducedQuery != null ? reducedQuery
+                : "Ontology(\n" + RetainedFunctionalSyntax.renderAxiom(snapshot, canonical) + "\n)";
         final boolean[] result = new boolean[1];
         runTask(CHECKING_ENTAILMENT, () -> {
             try {
-                String query = "Ontology(\n" + RetainedFunctionalSyntax.renderAxiom(snapshot, plain) + "\n)";
                 String candidate = ExtendedRun.extend(strictCommittedSource, df, counterexample);
                 // Candidate reductions are not trusted, including changes to
                 // rule grounding. Only exact original-source acceptance returns.
-                result[0] = Classifier.checkedReduction(strictCommittedSource, query, candidate, nativeHook());
+                result[0] = Classifier.checkedReduction(strictCommittedSource, checkedDocument, candidate, nativeHook());
             } catch (RuntimeException error) {
                 throw error;
             } catch (Exception error) {
