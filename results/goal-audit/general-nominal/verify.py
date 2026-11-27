@@ -20,4 +20,5 @@ assert len(audits) == m["root_build"]["distinct_printed_axiom_audits"]
 assert all(set(a) <= {"propext", "Classical.choice", "Quot.sound"} for a in audits.values())
 assert all(audits[n] == a for n, a in m["new_axiom_audits"].items())
 assert "ContextCalculus.SRIQN.general_nominal_complete" in m["new_axiom_audits"]
+assert "checked=68517 allowed=[propext, Quot.sound, Classical.choice]" in (here / "project-axiom-audit.log").read_text()
 print(f"Verified 11 modules, full root build and {len(m['new_axiom_audits'])} new permitted-axiom reports")

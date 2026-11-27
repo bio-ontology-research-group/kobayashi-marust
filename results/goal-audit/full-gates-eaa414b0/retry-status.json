@@ -1,0 +1,29 @@
+{
+  "source_commit": "eaa414b07f750239062e9e7531e20c93f4d63ba0",
+  "started_utc": "2026-11-27T12:57:41.260643+00:00",
+  "reason": "Retry after absent dependency hash metadata repaired without package source changes",
+  "gates": [
+    {
+      "gate": "elc",
+      "status": "passed",
+      "started_utc": "2026-11-27T12:57:41.260676+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T12:57:54.743538+00:00"
+    },
+    {
+      "gate": "cb",
+      "status": "passed",
+      "started_utc": "2026-11-27T12:57:54.743820+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T13:07:32.383385+00:00"
+    },
+    {
+      "gate": "ht",
+      "status": "passed",
+      "started_utc": "2026-11-27T13:07:32.383620+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T13:11:47.268172+00:00"
+    }
+  ],
+  "finished_utc": "2026-11-27T13:11:47.268417+00:00"
+}

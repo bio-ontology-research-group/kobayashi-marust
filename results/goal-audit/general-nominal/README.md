@@ -9,6 +9,8 @@ successful run, support table or unique-name assumption.
 The full aggregate build passes (8,896 targets); every printed theorem audit
 uses only `propext`, `Classical.choice`, and `Quot.sound`. The compressed full
 log, direct extraction logs, source hashes and exact commit are retained here.
+A separate audit of all 68,517 loaded project-owned declarations, including
+private constants, also passes with only the same three axioms.
 This reuses pinned cached dependencies and is not a clean bootstrap.
 
 `consistentN_iff_bounded_realisation` gives both directions under the existing
