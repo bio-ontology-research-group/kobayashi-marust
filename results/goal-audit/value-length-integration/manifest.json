@@ -1,5 +1,5 @@
 {
-  "source_commit": null,
+  "source_commit": "fd676bb5237df0d13557cf979f9401513a9a96da",
   "status": "full12826-job build and37before+80after native controls passed; new aggregate axiom audit separate",
   "sources": {
     "lean/ContextCalculus/ALCCommonSourceRecognizer.lean": "181e7faa97622e465e43e9fe85a9e4b44bf848f84526200d8f31335aa6e4aa5e",
