@@ -31,9 +31,9 @@ address space and a 45-second timeout. Large admitted searches may still be
 impractical. Neither resource exhaustion nor a refusal is a false answer.
 
 Production results additionally record the Rust executable hash and all 31
-supervisor-level checks. The parent owns binding that new Rust source to a
-committed snapshot; this receipt marks that binding pending. It must not be
-used to claim a completed Rust source/release certification.
+supervisor-level checks. The engine source is bound to commit `71e1d7c3`, and all 78 existing
+finite-cover checks passed after sharing the protocol implementation.
+These targeted results do not replace the complete release gates.
 
 The role-language/simple-role/datatype admission boundary remains explicit.
 This is a source-bound classification checker milestone, not a proof of the

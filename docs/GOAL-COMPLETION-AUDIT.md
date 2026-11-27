@@ -20,11 +20,11 @@ OWL 2 DL/SROIQ(D) surface.
 | Requirement | Evidence | Status | Next work |
 |---|---|---|---|
 | Incremental release | v1.5.2 audited timings | Delivered | Preserve evidence |
-| Publication certification | Strict finite-cover mode | Partial | Cover other publications |
+| Publication certification | General strict classification mode | Partial | Integrated gates; other result families |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
 | General nominal completeness | Proof, search, OWL/Self transport | Proved boundary | Native dispatch integration |
 | Regular role completeness | Total ranked construction; nonregular counterexample | Partial | Resolve admitted role scope |
-| Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
+| Full datatype completeness | String length oracle proved | Incomplete | Candidate tests; other facets |
 | Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
 | Finite object-model decisions | Reference and checked publication | Verified milestone | Complete wider source scope |
 | Final releases | Earlier tags exist | Unproven for full goal | Exact-source release gates |
@@ -318,3 +318,42 @@ declarations, including private ones, and finds only the three permitted
 foundational axioms. Neither receipt covers later source changes. The newest
 executable general nominal/Self additions still need the complete release
 gates; no new release publication follows from the earlier receipts.
+
+## 11. General classification publication and integrated candidate
+
+The new `KM_CLASSIFICATION_CHECK=1` mode checks ordinary classification
+candidates against an immutable copy of the original Functional Syntax input.
+The producer receives a separate copy with expanded entity IRIs. Acceptance
+requires the complete source class signature, exact consistency and class
+satisfiability, and every present or absent nonreflexive named inclusion.
+The checked rows supply the final output names; no later source reread or
+IRI expansion can substitute different names. Missing or failed checkers,
+timeouts, approximate candidates and unsupported result families publish
+nothing. This is an optional checked classification mode; incremental
+reuse and every extended query family are not thereby certified.
+
+The initial general checker passed 40 native controls, its production
+integration passed 31 checks, and all 78 existing finite-cover controls
+passed after sharing the checker protocol. The Rust source is committed
+at `71e1d7c3`. The independent native proof receipt binds baseline `e5fa5ba1`
+plus its two source modules; it does not claim validation of later changes.
+See `results/goal-audit/general-publication/`.
+
+String `length`, `minLength`, and `maxLength` facets now have exact cell,
+cardinality, evaluation and oracle proofs at `effb1866`. A syntax-derived
+largest bound determines exact-length cells and one infinite tail per lexical
+profile. This has no arbitrary cap, but the cell count grows linearly in
+that bound. The candidate native tests remain pending until the integrated
+build completes. Other unsupported facets, including the arbitrary pattern
+interpretation parameter, remain explicit work.
+
+The next integrated build combines these changes with ranked nominal/data/Self
+role transport. Its fallback preserves the ordinary and Self answers and adds
+automatically ranked roles without the old finite exploration cutoff. Direct
+controls include a 65-step chain that both old routes decline. The ranked
+domain still excludes some accepted role hierarchies; it does not resolve the
+nonregular-language obstruction or establish unrestricted completeness.
+
+All five gates are running independently on frozen source `e5fa5ba1`. The
+newer datatype, ranked-dispatch and general-publication integration requires
+its own exact-source gates before a release claim.
