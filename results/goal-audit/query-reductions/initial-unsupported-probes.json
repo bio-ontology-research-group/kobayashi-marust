@@ -1,0 +1,177 @@
+{
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/checker-deadline-native/bin/km": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+    "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-general-query-publication": "ecff83547dfbd200b753d903ff95329ee75d2302e39d11579a13644df4a241c4"
+  },
+  "tests": [
+    {
+      "name": "positive-alias",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nDataPropertyAssertion(:p :a \"01\"^^xsd:integer)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(DataHasValue(:p \"1\"^^xsd:integer) :a)\n)\n",
+      "expected": true,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nDataPropertyAssertion(:p :a \\\"01\\\"^^xsd:integer)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(DataHasValue(:p \\\"1\\\"^^xsd:integer) :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.3966752630658448
+    },
+    {
+      "name": "positive-absent",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(DataHasValue(:p \"1\"^^xsd:integer) :a)\n)\n",
+      "expected": false,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(DataHasValue(:p \\\"1\\\"^^xsd:integer) :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.11071094125509262
+    },
+    {
+      "name": "negative-absent",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectComplementOf(DataHasValue(:p \"1\"^^xsd:integer)) :a)\n)\n",
+      "expected": false,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectComplementOf(DataHasValue(:p \\\"1\\\"^^xsd:integer)) :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.1339157670736313
+    },
+    {
+      "name": "negative-explicit",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nNegativeDataPropertyAssertion(:p :a \"1\"^^xsd:integer)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectComplementOf(DataHasValue(:p \"1\"^^xsd:integer)) :a)\n)\n",
+      "expected": true,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nNegativeDataPropertyAssertion(:p :a \\\"1\\\"^^xsd:integer)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectComplementOf(DataHasValue(:p \\\"1\\\"^^xsd:integer)) :a)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.17264519492164254
+    },
+    {
+      "name": "positive-refuted",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nNegativeDataPropertyAssertion(:p :a \"1\"^^xsd:integer)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(DataHasValue(:p \"1\"^^xsd:integer) :a)\n)\n",
+      "expected": false,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nNegativeDataPropertyAssertion(:p :a \\\"1\\\"^^xsd:integer)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(DataHasValue(:p \\\"1\\\"^^xsd:integer) :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.11382248112931848
+    },
+    {
+      "name": "negative-refuted",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nDataPropertyAssertion(:p :a \"01\"^^xsd:integer)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectComplementOf(DataHasValue(:p \"1\"^^xsd:integer)) :a)\n)\n",
+      "expected": false,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nDataPropertyAssertion(:p :a \\\"01\\\"^^xsd:integer)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectComplementOf(DataHasValue(:p \\\"1\\\"^^xsd:integer)) :a)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.674932237714529
+    },
+    {
+      "name": "top-data",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(DataHasValue(owl:topDataProperty \"1\"^^xsd:integer) :a)\n)\n",
+      "expected": true,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment (checker status: exit status: 3); no answer published\n",
+      "ok": false,
+      "error": "out of fragment: km check-query: independent checker refused: typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment (checker status: exit status: 3); no answer published\n",
+      "seconds": 0.06929220585152507
+    },
+    {
+      "name": "bottom-data",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(DataHasValue(owl:bottomDataProperty \"1\"^^xsd:integer) :a)\n)\n",
+      "expected": false,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment (checker status: exit status: 3); no answer published\n",
+      "ok": false,
+      "error": "out of fragment: km check-query: independent checker refused: typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment (checker status: exit status: 3); no answer published\n",
+      "seconds": 0.07153808372095227
+    },
+    {
+      "name": "bottom-negative",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectComplementOf(DataHasValue(owl:bottomDataProperty \"1\"^^xsd:integer)) :a)\n)\n",
+      "expected": true,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km check-query: independent checker refused: typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment (checker status: exit status: 3); no answer published\n",
+      "ok": false,
+      "error": "out of fragment: km check-query: independent checker refused: typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment (checker status: exit status: 3); no answer published\n",
+      "seconds": 0.06904932903125882
+    },
+    {
+      "name": "anonymous-alias",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nDataPropertyAssertion(:p _:b \"01\"^^xsd:integer)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(DataHasValue(:p \"1\"^^xsd:integer) _:b)\n)\n",
+      "expected": true,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nDataPropertyAssertion(:p _:b \\\"01\\\"^^xsd:integer)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(DataHasValue(:p \\\"1\\\"^^xsd:integer) _:b)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.3730926909483969
+    },
+    {
+      "name": "subclass-entailed",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nSubClassOf(:A :B)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) :B) :fresh)\n)\n",
+      "expected": true,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nSubClassOf(:A :B)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) :B) :fresh)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.07255693478509784
+    },
+    {
+      "name": "subclass-not-entailed",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) :B) :fresh)\n)\n",
+      "expected": false,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) :B) :fresh)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.07148216664791107
+    },
+    {
+      "name": "subclass-top",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) owl:Thing) :fresh)\n)\n",
+      "expected": true,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) owl:Thing) :fresh)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.07299703825265169
+    },
+    {
+      "name": "subclass-bottom",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Nothing) :B) :fresh)\n)\n",
+      "expected": true,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Nothing) :B) :fresh)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.07195150712504983
+    },
+    {
+      "name": "subclass-compound",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nSubClassOf(:A ObjectIntersectionOf(:B :C))\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) ObjectIntersectionOf(:B :C)) :fresh)\n)\n",
+      "expected": true,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nSubClassOf(:A ObjectIntersectionOf(:B :C))\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(:A) ObjectIntersectionOf(:B :C)) :fresh)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.0894579361192882
+    }
+  ],
+  "binaries_unchanged": true
+}

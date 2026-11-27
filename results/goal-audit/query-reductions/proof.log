@@ -1,0 +1,17 @@
+'ContextCalculus.OWLFrontend.QueryReductions.data_assertion_iff' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.QueryReductions.negative_data_assertion_iff' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.QueryReductions.subclass_iff_top' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.QueryReductions.subclass_iff_fresh_type' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.QueryReductions.checked_data_assertion' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.QueryReductions.checked_negative_data_assertion' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.QueryReductions.checked_subclass' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
