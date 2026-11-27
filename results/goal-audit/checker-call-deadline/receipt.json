@@ -25,5 +25,8 @@
     "classification-results.json": "9b66929f26f418d90fc3a5cc2c2fc4dcc69030993dfcb9693447801e85ad42bd",
     "final-binding.json": "5584ba0e7f1cc76355bc8fa3ec71b97b0b227a8e4a29d608bddd816ea3addbd2",
     "build.log.gz": "5259ffaf93cca85b89d9a798ead2ef674d606c48e73479ca26c7faab3cc0d239"
-  }
+  },
+  "source_commit": "141646df091265c6583a37550d890f7a76e16b93",
+  "engine_tree": "45032e5aaa7edeadb00afd375281d758c29f0c58",
+  "frozen_binary": "/mnt/data2/leechuck/km-work/checker-deadline-native/bin/km"
 }

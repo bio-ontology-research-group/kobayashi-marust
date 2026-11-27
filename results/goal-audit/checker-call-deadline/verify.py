@@ -12,6 +12,9 @@ with tarfile.open(here/'sources.tar.gz') as t:
         assert sha(t.extractfile(path).read())==digest,path
         if a.current:assert sha((root/path).read_bytes())==digest,path
 assert subprocess.check_output(['git','rev-parse',r['base_commit']+':engine'],cwd=root).decode().strip()==r['base_engine_tree']
+assert subprocess.check_output(['git','rev-parse',r['source_commit']+':engine'],cwd=root).decode().strip()==r['engine_tree']
+for path,digest in r['sources'].items():
+    assert sha(subprocess.check_output(['git','show',r['source_commit']+':'+path],cwd=root))==digest,path
 unit=gzip.decompress((here/'unit.log.gz').read_bytes()).decode()
 assert '8 passed; 0 failed' in unit
 build=gzip.decompress((here/'build.log.gz').read_bytes()).decode();assert 'Finished `dev` profile' in build
