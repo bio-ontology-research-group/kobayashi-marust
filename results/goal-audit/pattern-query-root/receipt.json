@@ -1,0 +1,12 @@
+{
+  "source_commit": "de9e30c41fc1664ec298dc9bd79ac76832d0e66f",
+  "build_target": "ContextCalculus",
+  "build_jobs": 9045,
+  "project_declarations": 73707,
+  "evidence": {
+    "build-status.json": "31a64d0bfc139da983b8350adf7d8bac12eef358ddda3226ce8c0bfacf24e355",
+    "project-axioms.log.gz": "b4f18755a066626e9ab3a66d259d3128adb544f4df6cc8371fafefcde7195d29",
+    "full-build.log.gz": "2fd4daafff40ba05e2e39078947aebda2998be8076e7edd02d2e4dbec7644aee",
+    "run-root-build.py": "e7979a9d0eeb03991fe0545623b3a98304bea9188f86a9d18ec78d919ca30271"
+  }
+}

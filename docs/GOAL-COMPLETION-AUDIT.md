@@ -10,6 +10,13 @@ classification/incremental/output controls. The Rust source is `ddc1bad1`,
 including the whole-call deadline repair. Exact source, executable hashes and
 results are retained in `results/goal-audit/value-length-full-integration/`.
 
+A subsequent proof-root build at `de9e30c4` passes 9,045 jobs and audits all
+73,707 project declarations with the same three permitted axioms. It registers
+original-source fresh-individual top extraction, Boolean finite-pattern cells
+and data-assertion/compound-subclass query reductions. This root-only checkpoint
+is retained in `results/goal-audit/pattern-query-root/`; it does not rebuild
+native executables or replace the full release gates.
+
 All five gates passed on the older frozen `e5fa5ba1` baseline: 681 successful
 Rust test executions, two ignored executions, 2,820 distinct printed axiom
 audits and 69,432 declarations in the whole-project audit. The verified receipt
@@ -21,10 +28,14 @@ answers against the original input. Direct unsupervised workers and unfinished
 extended APIs now refuse strict-mode publication. A public six-family typed
 query boundary checks both Boolean polarities, and Java checks its supported
 Boolean queries against the committed original source without lenient flags.
-Java hierarchy/collection surfaces remain guarded pending their extraction and
-complete-universe proofs; original-source top extraction is in progress.
+Java now checks every top-equivalence bit and restores named-class hierarchy
+answers. Other collections remain guarded; the Java serializer/signature and
+hierarchy extraction remain explicit trusted boundaries, not proved Java
+refinement. The adapter cancellation leak exposed by top probing is repaired.
 Safe refusal fixes are not completion of the original full-output certification
 goal. The shared checker deadline now covers inherited pipes and startup retries.
+Both strict flags also refuse unsupervised JSONL/model output boundaries;
+finite-cover incremental and Java modes refuse until independently supported.
 
 The completeness scope question is now explicit: either strengthen role
 admission to standard SROIQ(D) and target a complete terminating decision
