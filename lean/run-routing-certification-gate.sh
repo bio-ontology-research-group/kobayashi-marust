@@ -284,6 +284,12 @@ trap cleanup_checker EXIT
         ContextCalculus.OWL.FreshIndividual \
         ContextCalculus.OWLFrontend.FreshIndividualTop \
         ContextCalculus.OWLFrontend.FreshIndividualTopTests \
+        ContextCalculus.OWL.Datatypes.FiniteDFABoolean \
+        ContextCalculus.OWL.Datatypes.FiniteDFAStringValues \
+        ContextCalculus.OWL.Datatypes.FinitePatternCells \
+        ContextCalculus.OWL.Datatypes.FinitePatternMembershipCells \
+        ContextCalculus.OWL.Datatypes.FinitePatternMembershipTests \
+        ContextCalculus.OWLFrontend.QueryReductions \
         km-owl-general-query-publication \
         km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
@@ -312,6 +318,25 @@ fi
 )
 
 for theorem in \
+    OWL.Datatypes.FiniteDFA.Machine.test_combine \
+    OWL.Datatypes.FiniteDFA.Machine.test_lengths \
+    OWL.Datatypes.FiniteDFA.Machine.sizeWithout_correct \
+    OWL.Datatypes.FiniteDFA.Machine.valueSize_correct \
+    OWL.Datatypes.XSDPattern.CellCompiler.pattern_correct \
+    OWL.Datatypes.XSDPattern.CellCompiler.compile_correct \
+    OWL.Datatypes.XSDPattern.CellCompiler.size_correct \
+    OWL.Datatypes.XSDPattern.CellCompiler.membershipCell_correct \
+    OWL.Datatypes.XSDPattern.CellCompiler.membershipSize_correct \
+    OWL.Datatypes.XSDPattern.CellCompiler.parseRequirements_supported \
+    OWL.Datatypes.XSDPattern.CellCompiler.saturated_lengths \
+    OWL.Datatypes.XSDPattern.CellCompiler.parsedSize_correct \
+    OWLFrontend.QueryReductions.data_assertion_iff \
+    OWLFrontend.QueryReductions.negative_data_assertion_iff \
+    OWLFrontend.QueryReductions.subclass_iff_top \
+    OWLFrontend.QueryReductions.subclass_iff_fresh_type \
+    OWLFrontend.QueryReductions.checked_data_assertion \
+    OWLFrontend.QueryReductions.checked_negative_data_assertion \
+    OWLFrontend.QueryReductions.checked_subclass \
     OWL.FreshIndividual.ext_reassign \
     OWL.FreshIndividual.sat_reassign \
     OWL.FreshIndividual.rule_reassign \

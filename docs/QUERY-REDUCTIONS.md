@@ -22,7 +22,7 @@ top/bottom **data properties** are correctly refused by the existing admission
 boundary. Their initial unmet acceptance expectations are retained alongside
 the subsequent explicit-refusal checks; they are not counted as answers.
 
-The proof is a new leaf module, `OWLFrontend.QueryReductions`. This slice changes
+The proof module `OWLFrontend.QueryReductions` is registered in the root and axiom gate. This slice changes
 no parser, Java API or production admission rule. Java can use these reductions
 once its exact serialization, freshness, final checking and refusal paths are
 integrated and tested. The native query document still contains the canonical

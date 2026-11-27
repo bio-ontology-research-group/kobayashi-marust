@@ -1,6 +1,6 @@
 # Boolean finite-pattern value cells
 
-This foundation counts Boolean pattern-membership cells of untagged XML strings, with length facets and finite interpreted-value exclusions. It does not enable a new production datatype or assign an implementation to the arbitrary `pat` argument in the datatype map. The five modules are initially unimported by the production root.
+This foundation counts Boolean pattern-membership cells of untagged XML strings, with length facets and finite interpreted-value exclusions. It does not enable a new production datatype or assign an implementation to the arbitrary `pat` argument in the datatype map. The five modules are registered in the proof root and axiom gate; production datatype admission is unchanged.
 
 `CellCompiler.parsedSize sources bounds points` is executable. Each source has a positive or negative membership bit. The existing finite-fragment parser must accept every source, including negative requirements. The outer `none` means parser refusal; `some none` means an infinite cell; `some (some n)` is its exact finite cardinality, including zero.
 
@@ -29,6 +29,6 @@ The length boundary is the maximum numeral in the supplied facets, with zero for
 
 If `S` is the product state count and `C` the number of character classes, transition construction uses `S*C` entries. The exact finite/infinite count examines lengths below `2*S`; dynamic counting takes roughly `S²*C` arithmetic operations, with arbitrary-precision integer costs in addition. State products can grow exponentially in the number of patterns, and the length monitor grows linearly in the largest explicit bound. This foundation has no claim of practical performance on large products or enormous numerals.
 
-The parser still covers finite alternatives of fixed-width literal, dot, and supported escaped characters. Grouping, repetition, general character classes, Unicode categories, and the full XSD regex interpretation remain outstanding. Shared character refinement and scanners for the other six untagged string kinds, tagged strings, nonstring pattern rules, Boolean datatype-cell integration, and a proof tying the production pattern parameter to the parser/compiler are also outstanding. Neither `Cells`, `Oracle`, production root imports, nor the certification gate is changed by this slice.
+The parser still covers finite alternatives of fixed-width literal, dot, and supported escaped characters. Grouping, repetition, general character classes, Unicode categories, and the full XSD regex interpretation remain outstanding. Shared character refinement and scanners for the other six untagged string kinds, tagged strings, nonstring pattern rules, Boolean datatype-cell integration, and a proof tying the production pattern parameter to the parser/compiler are also outstanding. Neither `Cells` nor `Oracle` admission changes; root and gate registration only make the proofs mandatory checks.
 
 The companion receipt records the private compiler checks, axiom audits and bounded native controls. No native binary is committed.
