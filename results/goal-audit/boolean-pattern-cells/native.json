@@ -1,0 +1,13 @@
+{
+  "exit_code": 0,
+  "stdout": "PASS xml-one: 0 ms\nPASS xml-empty: 0 ms\nPASS xml-tail: 1 ms\nPASS dot-minus-literal: 27 ms\nPASS negative-dot-length-one: 3 ms\nPASS negative-literal-tail: 8 ms\nPASS contradictory-polarities: 24 ms\nPASS contradictory-lengths: 9 ms\nPASS unicode-overlap: 32 ms\nPASS duplicate-exclusion: 4 ms\nPASS foreign-values-do-not-remove: 2 ms\nPASS invalid-xml-does-not-remove: 3 ms\nPASS negative-empty-excluded: 2 ms\nPASS supplementary-scalar: 4 ms\nPASS positive-pattern-tail-empty: 6 ms\nPASS unbounded-complement: 3 ms\nPASS unsupported-negative: 0 ms\nPASS unsupported-later: 0 ms\n18 Boolean pattern value-cell controls passed\n",
+  "stderr": "",
+  "binary": "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/boolean-pattern-native/BooleanPatternRuntime",
+  "sha256": "b259576e1ef8f7b46ab6895006666b2c2b2d91271703d1c2f6b9df98be7903cd",
+  "binary_unchanged": true,
+  "seconds": 0.717160037253052,
+  "max_rss_kib": 61152,
+  "address_limit_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "cpu": 3
+}

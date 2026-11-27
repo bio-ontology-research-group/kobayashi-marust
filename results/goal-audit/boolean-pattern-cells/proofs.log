@@ -1,0 +1,34 @@
+'ContextCalculus.OWL.Datatypes.FiniteDFA.Machine.test_combine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.Machine.test_lengths' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.Machine.sizeWithout_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.Machine.valueSize_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.pattern_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.compile_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.size_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.membershipCell_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.membershipSize_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.parseRequirements_supported' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.saturated_lengths' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.XSDPattern.CellCompiler.parsedSize_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
