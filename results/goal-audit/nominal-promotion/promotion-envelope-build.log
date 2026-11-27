@@ -1,0 +1,3 @@
+'ContextCalculus.SRIQN.mem_promotionEnvelope' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.card_promotionEnvelope' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.promotion_roots_bound' depends on axioms: [propext, Classical.choice, Quot.sound]

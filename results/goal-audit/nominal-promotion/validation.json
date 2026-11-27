@@ -1,0 +1,113 @@
+{
+  "created_utc": "2026-11-27T12:46:06.473253+00:00",
+  "base": "517decf3bc826ec1606da82dc08e51496dac9f60",
+  "status": "all four direct Lean compilations passed",
+  "toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "limits": {
+    "threads": 1,
+    "cpu": 5,
+    "stack_kib": 65536
+  },
+  "axioms_allowed": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "proved": [
+    "exact finite-depth counted envelopes",
+    "blocking-derived introduction depth invariant",
+    "total core bound for promotion traces",
+    "initial nominal roots, aliasing allowed",
+    "composite NI update with arbitrary return pruning",
+    "witness-label counting transport"
+  ],
+  "not_proved": [
+    "concrete forest transition refinement",
+    "forest termination or saturation",
+    "general model-to-RealisationN completeness"
+  ],
+  "sha256": {
+    "lean/ContextCalculus/SRIQN/PromotionEnvelope.lean": "d3974273f8835e9f616ea2a929aede5da41f38abd6d813dbbf4a9b9b744b6f77",
+    "lean/ContextCalculus/SRIQN/PromotionTrace.lean": "740ad34235b983faa4838e7e8d54a63432b2cc523edd47b5cf2a9a49d817a2b5",
+    "lean/ContextCalculus/SRIQN/NominalPromotionBound.lean": "35e6ceff5c16dd798ba993829f3d90e45522e37163e6933754d44b7d1e03e055",
+    "lean/ContextCalculus/SRIQN/PromotionOperations.lean": "24299e7c09761161b5d0c51d044f6cea2fbd3e3841151d0a4bc8b0ad06a2a648",
+    ".work/promotion-envelope-build.log": "f006729deeefab106777207eca46bbbe73425b820d127e88bc92fc5631294dfe",
+    ".work/promotion-trace-build.log": "88c08dbd44a981c1a452bfbd9e9b1831d6a082af1e9af1125902f8c6a4884a97",
+    ".work/nominal-promotion-build.log": "749ca6ce93aba35736dbd611628da64ea15a92b9c671e286debb29d4d35bfcdb",
+    ".work/promotion-operations-build.log": "d09223cd61b8f52ff30698cc0d05d94c50793ed3543f03c70e261b1e5ad8d790",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-build/lib/lean/ContextCalculus/SRIQN/PromotionEnvelope.olean": "c370970182c3f0f9da2d4b1f9af31357533cc7d67a38634e57485d4a3f58a2eb",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-build/lib/lean/ContextCalculus/SRIQN/PromotionTrace.olean": "0edf4015425b17e6074c9efe69accd276c4589fba6930e076ab8d8d57e7a8c35",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-build/lib/lean/ContextCalculus/SRIQN/NominalPromotionBound.olean": "27d9584b3b7904114d6a4a056ddda19709ee126ba7fcf3a9794190d120439183",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-build/lib/lean/ContextCalculus/SRIQN/PromotionOperations.olean": "bf7087835175d95894101c01b1075cfd13a515a635ba582555d5f84d86f19eae"
+  },
+  "source_sha256": {
+    "lean/ContextCalculus/SRIQN/PromotionEnvelope.lean": "d3974273f8835e9f616ea2a929aede5da41f38abd6d813dbbf4a9b9b744b6f77",
+    "lean/ContextCalculus/SRIQN/PromotionTrace.lean": "740ad34235b983faa4838e7e8d54a63432b2cc523edd47b5cf2a9a49d817a2b5",
+    "lean/ContextCalculus/SRIQN/NominalPromotionBound.lean": "35e6ceff5c16dd798ba993829f3d90e45522e37163e6933754d44b7d1e03e055",
+    "lean/ContextCalculus/SRIQN/PromotionOperations.lean": "24299e7c09761161b5d0c51d044f6cea2fbd3e3841151d0a4bc8b0ad06a2a648"
+  },
+  "evidence_sha256": {
+    "promotion-envelope-build.log": "f006729deeefab106777207eca46bbbe73425b820d127e88bc92fc5631294dfe",
+    "promotion-trace-build.log": "88c08dbd44a981c1a452bfbd9e9b1831d6a082af1e9af1125902f8c6a4884a97",
+    "nominal-promotion-build.log": "749ca6ce93aba35736dbd611628da64ea15a92b9c671e286debb29d4d35bfcdb",
+    "promotion-operations-build.log": "d09223cd61b8f52ff30698cc0d05d94c50793ed3543f03c70e261b1e5ad8d790",
+    "lake-build.log": "533ed2b95cf9a4b641b83b259913057db86616fd802db62d2297fa11413bdb58"
+  },
+  "axiom_audits": {
+    "ContextCalculus.SRIQN.mem_promotionEnvelope": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.card_promotionEnvelope": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.promotion_roots_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.PromotionBranch.unblocked_depth": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.promotionInvariant_step": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.promotionRun_depth": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.promotionRun_core_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.nominal_roots": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.nominal_promotion_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.countedEdge_of_witness": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "ContextCalculus.SRIQN.promotionRun_nominalIntroduction": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  }
+}

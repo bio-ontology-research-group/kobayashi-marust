@@ -1,0 +1,95 @@
+warning: batteries: repository '/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/.lake/packages/batteries' has local changes
+ℹ [709/774] Replayed ContextCalculus.SRI.GoodTypes
+info: ContextCalculus/SRI/GoodTypes.lean:194:0: 'ContextCalculus.SRI.canon_models' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRI/GoodTypes.lean:195:0: 'ContextCalculus.SRI.type_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/GoodTypes.lean:196:0: 'ContextCalculus.SRI.entailsSub_iff_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/GoodTypes.lean:197:0: 'ContextCalculus.SRI.unsat_iff_no_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [710/774] Replayed ContextCalculus.SRIQ.NormalForm
+info: ContextCalculus/SRIQ/NormalForm.lean:194:0: 'ContextCalculus.SRIQ.entailsSub_ofSRI' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRIQ/NormalForm.lean:195:0: 'ContextCalculus.SRIQ.roleLe_sound' depends on axioms: [propext, Quot.sound]
+ℹ [715/774] Replayed ContextCalculus.SRIQ.Stars
+info: ContextCalculus/SRIQ/Stars.lean:625:0: 'ContextCalculus.SRIQ.type_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/Stars.lean:626:0: 'ContextCalculus.SRIQ.unravel_models' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/Stars.lean:627:0: 'ContextCalculus.SRIQ.entailsSub_iff_star' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/Stars.lean:628:0: 'ContextCalculus.SRIQ.unsat_iff_no_star' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [720/774] Replayed ContextCalculus.SRI.Procedure
+warning: ContextCalculus/SRI/Procedure.lean:141:5: unused variable `h`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: ContextCalculus/SRI/Procedure.lean:168:5: unused variable `h`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: ContextCalculus/SRI/Procedure.lean:575:36: unused variable `hT`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+info: ContextCalculus/SRI/Procedure.lean:729:0: 'ContextCalculus.SRI.Proc.alive_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/Procedure.lean:730:0: 'ContextCalculus.SRI.Proc.subset_alive' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/Procedure.lean:731:0: 'ContextCalculus.SRI.Proc.guided_mem_branches' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRI/Procedure.lean:732:0: 'ContextCalculus.SRI.Proc.Gstar_augment' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [723/774] Replayed ContextCalculus.SRIQ.Procedure
+warning: ContextCalculus/SRIQ/Procedure.lean:361:5: unused variable `h`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+info: ContextCalculus/SRIQ/Procedure.lean:546:0: 'ContextCalculus.SRIQ.support_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/Procedure.lean:547:0: 'ContextCalculus.SRIQ.Proc.good_iff_mem_alive' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/Procedure.lean:548:0: 'ContextCalculus.SRIQ.Proc.entailsQ_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/Procedure.lean:549:0: 'ContextCalculus.SRIQ.Proc.satQ_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/Procedure.lean:550:0: 'ContextCalculus.SRIQ.Proc.classifyQ_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [724/774] Replayed ContextCalculus.SRIQN.NormalForm
+info: ContextCalculus/SRIQN/NormalForm.lean:218:0: 'ContextCalculus.SRIQN.models_iff' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRIQN/NormalForm.lean:219:0: 'ContextCalculus.SRIQN.entailsSubN_ofSRIQ' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRIQN/NormalForm.lean:220:0: 'ContextCalculus.SRIQN.satClause_mapN' depends on axioms: [propext, Quot.sound]
+ℹ [731/774] Replayed ContextCalculus.SRI.Transitivity
+info: ContextCalculus/SRI/Transitivity.lean:365:0: 'ContextCalculus.SRI.Proc.encTrans_isALCHI' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRI/Transitivity.lean:366:0: 'ContextCalculus.SRI.Proc.encTrans_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [732/774] Replayed ContextCalculus.SRIQ.Transitivity
+info: ContextCalculus/SRIQ/Transitivity.lean:160:0: 'ContextCalculus.SRIQ.Proc.encTransQ_isALCHIQ' depends on axioms: [propext, Quot.sound]
+info: ContextCalculus/SRIQ/Transitivity.lean:161:0: 'ContextCalculus.SRIQ.Proc.encTransQ_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [737/774] Replayed ContextCalculus.SRIQ.ABox
+info: ContextCalculus/SRIQ/ABox.lean:904:0: 'ContextCalculus.SRIQ.entailsSubKB_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/ABox.lean:905:0: 'ContextCalculus.SRIQ.consistentKB_iff_realisation' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/ABox.lean:906:0: 'ContextCalculus.SRIQ.Proc.consistentKB_encTransQ' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQ/ABox.lean:907:0: 'ContextCalculus.SRIQ.Proc.entailsSubKB_encTransQ' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [738/774] Replayed ContextCalculus.SRIQN.Core
+warning: ContextCalculus/SRIQN/Core.lean:117:0: automatically included section variable(s) unused in theorem `ContextCalculus.SRIQN.upClosed_flipL`:
+  [DecidableEq CName]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq CName] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+warning: ContextCalculus/SRIQN/Core.lean:122:0: automatically included section variable(s) unused in theorem `ContextCalculus.SRIQN.edgeOK_flip`:
+  [DecidableEq CName]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq CName] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+info: ContextCalculus/SRIQN/Core.lean:219:0: 'ContextCalculus.SRIQN.gSN' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/Core.lean:220:0: 'ContextCalculus.SRIQN.models_of_starLists'' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [739/774] Replayed ContextCalculus.SRIQN.CountedNeighbours
+info: ContextCalculus/SRIQN/CountedNeighbours.lean:113:0: 'ContextCalculus.SRIQN.upper_neighbours_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/CountedNeighbours.lean:114:0: 'ContextCalculus.SRIQN.counted_neighbours_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/CountedNeighbours.lean:115:0: 'ContextCalculus.SRIQN.counted_promotions_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/CountedNeighbours.lean:117:0: 'ContextCalculus.SRIQN.counted_promotions_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [771/774] Built ContextCalculus.SRIQN.PromotionEnvelope (2.4s)
+info: ContextCalculus/SRIQN/PromotionEnvelope.lean:114:0: 'ContextCalculus.SRIQN.mem_promotionEnvelope' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/PromotionEnvelope.lean:115:0: 'ContextCalculus.SRIQN.card_promotionEnvelope' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/PromotionEnvelope.lean:116:0: 'ContextCalculus.SRIQN.promotion_roots_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [772/774] Built ContextCalculus.SRIQN.PromotionTrace (2.7s)
+warning: ContextCalculus/SRIQN/PromotionTrace.lean:167:0: automatically included section variable(s) unused in theorem `ContextCalculus.SRIQN.promotionRun_invariant`:
+  [DecidableEq CName]
+  [DecidableEq Role]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq CName] [DecidableEq Role] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+info: ContextCalculus/SRIQN/PromotionTrace.lean:191:0: 'ContextCalculus.SRIQN.PromotionBranch.unblocked_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/PromotionTrace.lean:192:0: 'ContextCalculus.SRIQN.promotionInvariant_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/PromotionTrace.lean:193:0: 'ContextCalculus.SRIQN.promotionRun_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/PromotionTrace.lean:194:0: 'ContextCalculus.SRIQN.promotionRun_core_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [773/774] Built ContextCalculus.SRIQN.PromotionOperations (1.0s)
+info: ContextCalculus/SRIQN/PromotionOperations.lean:72:0: 'ContextCalculus.SRIQN.countedEdge_of_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/PromotionOperations.lean:73:0: 'ContextCalculus.SRIQN.promotionRun_nominalIntroduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [774/774] Built ContextCalculus.SRIQN.NominalPromotionBound (2.1s)
+info: ContextCalculus/SRIQN/NominalPromotionBound.lean:80:0: 'ContextCalculus.SRIQN.nominal_roots' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextCalculus/SRIQN/NominalPromotionBound.lean:81:0: 'ContextCalculus.SRIQN.nominal_promotion_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (774 jobs).

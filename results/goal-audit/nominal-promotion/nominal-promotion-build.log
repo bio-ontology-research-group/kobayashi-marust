@@ -1,0 +1,2 @@
+'ContextCalculus.SRIQN.nominal_roots' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.nominal_promotion_bound' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,11 @@
+ContextCalculus/SRIQN/PromotionTrace.lean:167:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.SRIQN.promotionRun_invariant`:
+  [DecidableEq CName]
+  [DecidableEq Role]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq CName] [DecidableEq Role] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.SRIQN.PromotionBranch.unblocked_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.promotionInvariant_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.promotionRun_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.promotionRun_core_bound' depends on axioms: [propext, Classical.choice, Quot.sound]

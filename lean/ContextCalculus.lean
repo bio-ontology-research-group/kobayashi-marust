@@ -443,3 +443,5 @@ import ContextCalculus.OWLFrontend.FiniteCoverDecision
 import ContextCalculus.SROIQ.RegularLanguageObstacleDFA
 import ContextCalculus.SRIQN.CountedNeighbours
 import ContextCalculus.SROIQ.AutomatonRankSynthesisTests
+import ContextCalculus.SRIQN.NominalPromotionBound
+import ContextCalculus.SRIQN.PromotionOperations
