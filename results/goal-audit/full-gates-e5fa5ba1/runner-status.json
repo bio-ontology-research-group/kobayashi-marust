@@ -1,0 +1,61 @@
+{
+  "source_commit": "e5fa5ba12f9c83050356d1d05b7eb2804adc900c",
+  "source_trees": {
+    "engine": "c009ff22df84aa8fb31bd14ec11956e192bfad23",
+    "lean": "d6935c9fea07a60f82105bac80e8c77079463b36"
+  },
+  "started_utc": "2026-11-27T13:36:11.310985+00:00",
+  "environment": {
+    "KM_WORK_ROOT": "/mnt/data2/leechuck/km-work/goal-certification-general",
+    "KM_MIN_FREE_GIB": "5",
+    "KM_CERT_KEEP_NATIVE_CHECKERS": "1",
+    "KM_CERT_LEAN_THREADS": "1",
+    "KM_CERT_LEAN_CPUSET": "4",
+    "LEAN_NUM_THREADS": "1",
+    "LEAN_STACK_SIZE_KB": "65536",
+    "MALLOC_ARENA_MAX": "2",
+    "CARGO_BUILD_JOBS": "1",
+    "CARGO_INCREMENTAL": "0",
+    "CARGO_PROFILE_DEV_DEBUG": "0",
+    "CARGO_PROFILE_TEST_DEBUG": "0",
+    "CARGO_TARGET_DIR": "/mnt/data2/leechuck/km-work/goal-certification-general/target"
+  },
+  "gates": [
+    {
+      "gate": "elc",
+      "status": "passed",
+      "started_utc": "2026-11-27T13:36:11.327585+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T14:29:57.323180+00:00"
+    },
+    {
+      "gate": "cb",
+      "status": "passed",
+      "started_utc": "2026-11-27T14:29:57.342267+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T14:34:49.376491+00:00"
+    },
+    {
+      "gate": "ht",
+      "status": "passed",
+      "started_utc": "2026-11-27T14:34:49.395695+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T14:37:24.310893+00:00"
+    },
+    {
+      "gate": "routing",
+      "status": "passed",
+      "started_utc": "2026-11-27T14:37:24.330195+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T14:54:21.492008+00:00"
+    },
+    {
+      "gate": "rules",
+      "status": "passed",
+      "started_utc": "2026-11-27T14:54:21.509916+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-27T15:05:53.608372+00:00"
+    }
+  ],
+  "finished_utc": "2026-11-27T15:05:53.608990+00:00"
+}
