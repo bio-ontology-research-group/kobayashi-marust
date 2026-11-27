@@ -439,3 +439,6 @@ import ContextCalculus.SROIQ.AutomatonRankCheck
 import ContextCalculus.SROIQ.ChainEncodingWithListing
 import ContextCalculus.SROIQ.ChainRanked
 import ContextCalculus.SROIQ.AutomatonRankedTests
+import ContextCalculus.OWLFrontend.FiniteCoverDecision
+import ContextCalculus.SROIQ.RegularLanguageObstacleDFA
+import ContextCalculus.SRIQN.CountedNeighbours

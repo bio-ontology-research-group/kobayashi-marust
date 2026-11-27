@@ -29,6 +29,10 @@ name = "km-owl-finite-model-check"
 root = "KMOWLFiniteModelCheck"
 
 [[lean_exe]]
+name = "km-owl-finite-cover-reference"
+root = "KMOWLFiniteCoverReference"
+
+[[lean_exe]]
 name = "cb-cert-check"
 root = "CBCertCheck"
 

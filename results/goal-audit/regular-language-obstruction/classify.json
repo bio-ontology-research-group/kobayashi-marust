@@ -1,0 +1,22 @@
+{
+  "utc": "2026-11-27T12:21:45.161175+00:00",
+  "argv": [
+    "taskset",
+    "-c",
+    "6",
+    "/mnt/data2/leechuck/km-work/goal-rust-target/debug/km",
+    "classify",
+    "--lines",
+    "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/testdata/regular-language-obstruction.ofn"
+  ],
+  "cpu": 6,
+  "address_space_bytes_per_process": 3221225472,
+  "timeout_seconds": 30,
+  "elapsed_seconds": 0.018336,
+  "returncode": 0,
+  "timed_out": false,
+  "binary": "/mnt/data2/leechuck/km-work/goal-rust-target/debug/km",
+  "binary_sha256": "2bb7a6365157a06bc9ac5bd594c0b0ce9a10e014aaf81906a481599bd8ae73c2",
+  "fixture_sha256": "48f7623af370754590eeaa9532485eba8a1df57e9fe0713e74b9926c85aeeef1",
+  "source_binding": "Existing binary only; no assertion that this binary was built from the isolated worktree HEAD."
+}

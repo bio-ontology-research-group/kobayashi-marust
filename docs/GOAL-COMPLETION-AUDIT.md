@@ -23,10 +23,10 @@ OWL 2 DL/SROIQ(D) surface.
 | Publication certification | Optional Rust checks | Incomplete | Prove or enforce bindings |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
 | Full nominal completeness | C2a restriction | Incomplete | General nominal construction |
-| Regular role completeness | Total ranked construction | Partial | Cover arbitrary regular roles |
+| Regular role completeness | Total ranked construction; nonregular counterexample | Partial | Resolve admitted role scope |
 | Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
 | Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
-| Finite object-model certificates | Exact evaluator; 14 SAT witnesses | Verified milestone | Certify positive finite-cover answers |
+| Finite object-model decisions | Complete exhaustive reference | Verified milestone | Bind production publications |
 | Final releases | Earlier tags exist | Unproven for full goal | Exact-source release gates |
 
 ## Incremental milestone: verified existing delivery
@@ -106,11 +106,14 @@ passing `closedB`. `OWLFrontend/SROIQDC2aReference.lean:36`, `condB`, demands
 that closure for the relevant universal restrictions. `SROIQ/ChainEnc.lean:449`,
 `encChain_correct`, assumes `CondC`; its backward model theorem does too.
 
-Required work: prove a finite automaton/state construction from the regularity
-conditions, prove its language and closure properties, and use a justified
-termination bound or well-founded construction. Derive the chain-elimination
-conditions from the admissible source constraints. Current bounded exploration
-can decline and does not prove totality over arbitrary regular inputs.
+Required work: resolve the admitted role scope before choosing the complete
+construction. A new checked counterexample proves that the current regularity
+predicate admits a nonregular word language; a universal exact finite-word
+automaton theorem for this predicate is therefore false. This does not prove
+reasoning undecidability. The comparison with the printed W3C restrictions and
+the stronger ordering in HKS 2006 is recorded in
+`REGULAR-LANGUAGE-OBSTRUCTION.md`. Current bounded exploration can decline and
+does not prove totality over arbitrary admitted role hierarchies.
 
 The continuation has now proved a stronger obstruction in
 `SROIQ/AutomatonClosureObstacle.lean`: one hierarchy accepted by `regularB`
@@ -221,8 +224,34 @@ unchanged. This supplies a proved total construction on the explicit ranked
 domain, while automatic rank synthesis, runtime adoption, nominal transport
 and arbitrary regular-role coverage remain open.
 
-These milestones do not finish the two requested Lean releases. Finite table
-enumeration/refutation certification, general nominal completeness, the full
-regular-role construction, remaining datatype semantics, and executable
-publication bindings still require work. The five full release gates are
-tracked separately from the targeted checks reported here.
+These milestones do not finish the two requested Lean releases. General
+nominal completeness, full admitted-role reasoning, remaining datatype
+semantics, and executable publication bindings still require work. The five
+full release gates are tracked separately from the targeted checks reported
+here.
+
+## 8. Complete finite-cover reference and remaining general obligations
+
+`FiniteModelVocabulary`, `FiniteModelEnumeration`, and `FiniteCoverDecision`
+now prove and implement a complete object-only nominal-cover reference
+decision procedure. It enumerates every interpretation on domain sizes from
+one through the explicit cover length. The vocabulary includes source and
+query-only symbols, anonymous individuals, and repeated names without a
+unique-name assumption. Empty covers are handled explicitly. Consistency and
+entailment of every supported object axiom are exact; the search has no
+arbitrary fuel. Unsupported inputs are declined before enumeration.
+
+The native reference passes 77 checks (59 decisions and 18 refusals/errors),
+and 61 interpreted probes cover the supported constructor families. The
+general query interface retains its exact query document with a proof that
+it parses to the axiom being decided. The evidence is retained in
+`results/goal-audit/finite-cover-reference/`. These results concern the parsed
+direct-semantics ontology; they do not establish OWL 2 DL global syntactic
+conformance, Rust SAT refinement, or unrestricted SROIQ completeness.
+
+`SRIQN/CountedNeighbours` also proves that the counted neighbours of any
+model element form a finite set bounded by the sum of the active upper-number
+restrictions. The theorem requires neither C2a nor a finite model domain.
+This bounds the number of immediate nominal-introduction promotions, not
+their recursive depth. A full general nominal model-to-certificate
+construction remains necessary.

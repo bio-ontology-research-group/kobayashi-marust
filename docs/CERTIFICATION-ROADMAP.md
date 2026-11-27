@@ -17,8 +17,11 @@ includes substantial work beyond the common-clause EL/ALC supervisor theorem.
 
 Full certification and completeness are still unfinished. In particular, the
 nominal small-model argument requires C2a; the role-chain decision requires a
-closed, bounded automaton exploration; and datatype support has explicit
-restrictions. Runtime checker acceptance and coverage of the actual Rust
+closed automaton exploration, while a checked counterexample now rules out
+exact finite-word automata for every hierarchy admitted by the current role
+predicate; and datatype support has explicit restrictions. The new complete
+object-only finite-cover reference removes the search-bound gap on that
+explicit finite-domain fragment. Runtime checker acceptance and coverage of the actual Rust
 publication paths must be established separately from reference-procedure
 theorems. The v1.7.0 release records 1,618 fully certified inputs among 1,696
 solved inputs in its final checkers-on pool run, leaving 78 solved inputs

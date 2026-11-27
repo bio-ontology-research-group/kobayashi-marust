@@ -8,6 +8,7 @@ bin_path="$lean_root/.lake/build/bin/km-automatic-routing-check"
 ref_bin_path="$lean_root/.lake/build/bin/km-el-reference"
 owl_bin_path="$lean_root/.lake/build/bin/km-owl-reference"
 finite_model_bin_path="$lean_root/.lake/build/bin/km-owl-finite-model-check"
+finite_reference_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-reference"
 owl_fixtures="$engine_root/tests/fixtures/reference_stage"
 work_root="${KM_WORK_ROOT:-$repo_root/.work}"
 target_root="$work_root/target"
@@ -31,6 +32,7 @@ cleanup_checker() {
     [[ ! -e "$ref_bin_path" ]] || unlink "$ref_bin_path"
     [[ ! -e "$owl_bin_path" ]] || unlink "$owl_bin_path"
     [[ ! -e "$finite_model_bin_path" ]] || unlink "$finite_model_bin_path"
+    [[ ! -e "$finite_reference_bin_path" ]] || unlink "$finite_reference_bin_path"
 }
 trap cleanup_checker EXIT
 
@@ -108,6 +110,9 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.RuleQueryTransport \
         ContextCalculus.OWLFrontend.FiniteModelCheck \
         ContextCalculus.OWLFrontend.FiniteModelCompleteness \
+        ContextCalculus.OWLFrontend.FiniteCoverDecision \
+        ContextCalculus.SROIQ.RegularLanguageObstacleDFA \
+        ContextCalculus.SRIQN.CountedNeighbours \
         ContextCalculus.SROIQ.AutomatonClosureObstacle \
         ContextCalculus.SROIQ.AutomatonRanked \
         ContextCalculus.SROIQ.AutomatonRankCheck \
@@ -116,6 +121,7 @@ trap cleanup_checker EXIT
         ContextCalculus.SROIQ.AutomatonRankedTests \
         km-automatic-routing-check \
         km-owl-finite-model-check \
+        km-owl-finite-cover-reference \
         km-el-reference \
         km-owl-reference 2>&1 | tee "$surface_log"
 )
@@ -507,7 +513,22 @@ for theorem in \
     SROIQ.Ranked.rankCheck_iff \
     SROIQ.Ranked.checked_listing \
     SROIQ.Ranked.encode_correct \
-    SROIQ.Ranked.Tests.obstacle_no_rank
+    SROIQ.Ranked.Tests.obstacle_no_rank \
+    OWLFrontend.FiniteCover.anyFunction_exact \
+    OWLFrontend.FiniteCover.anyInterpretation_exact \
+    OWLFrontend.FiniteCover.consistentB_exact \
+    OWLFrontend.FiniteCover.entailsB_exact \
+    OWLFrontend.FiniteCover.decide_consistency_exact \
+    OWLFrontend.FiniteCover.decide_entailment_exact \
+    SROIQ.RegularLanguageObstacle.accepted_regularity \
+    SROIQ.RegularLanguageObstacle.gen_slice_iff \
+    SROIQ.RegularLanguageObstacle.no_finite_dfa \
+    SROIQ.RegularLanguageObstacle.language_not_regular \
+    SROIQ.RegularLanguageObstacle.accepted_nonregular_language \
+    SRIQN.upper_neighbours_bound \
+    SRIQN.counted_neighbours_bound \
+    SRIQN.counted_promotions_length \
+    SRIQN.counted_promotions_card
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -545,6 +566,14 @@ fi
 # Rule-source negative rows must preserve the original DL-safe named domain.
 python3 "$lean_root/testdata/rule-hint-rows/check.py" "$owl_bin_path"
 python3 "$lean_root/testdata/rule-type-rows/check.py" "$owl_bin_path"
+python3 "$lean_root/testdata/finite-cover-reference/check.py" \
+    --reference "$finite_reference_bin_path" \
+    --work-dir "$artifact_root/finite-cover-reference-tests"
+(
+    cd "$lean_root"
+    LEAN_NUM_THREADS="$lean_threads" taskset -c "$lean_cpuset" \
+        lake env lean -j1 -s65536 testdata/finite-cover-reference/Probe.lean
+)
 
 # km-owl-reference: an EL answer and an SHI answer (the v1.6.3 default
 # el-then-sri) in owl-sparse-v1, the ALC route on request, a decline

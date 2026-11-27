@@ -1,0 +1,5 @@
+'ContextCalculus.SROIQ.RegularLanguageObstacle.accepted_regularity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.RegularLanguageObstacle.gen_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.RegularLanguageObstacle.gen_slice_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

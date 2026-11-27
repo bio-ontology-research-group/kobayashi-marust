@@ -1,0 +1,45 @@
+{
+  "baseline": "f1b76991ed5f8a7625f7bf6ae61f787ea01d65fd",
+  "toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "mathlib_revision": "5450b53e5ddc75d46418fabb605edbf36bd0beb6",
+  "compile_flags": [
+    "taskset",
+    "-c",
+    "6",
+    "lean",
+    "+leanprover/lean4:v4.30.0-rc2",
+    "-j1",
+    "-s65536"
+  ],
+  "theorems": {
+    "RegularLanguageObstacle": [
+      "ContextCalculus.SROIQ.RegularLanguageObstacle.accepted_regularity",
+      "ContextCalculus.SROIQ.RegularLanguageObstacle.gen_weight",
+      "ContextCalculus.SROIQ.RegularLanguageObstacle.gen_slice_iff"
+    ],
+    "RegularLanguageObstacleDFA": [
+      "ContextCalculus.SROIQ.RegularLanguageObstacle.prefix_states_injective",
+      "ContextCalculus.SROIQ.RegularLanguageObstacle.no_finite_dfa",
+      "ContextCalculus.SROIQ.RegularLanguageObstacle.language_not_regular",
+      "ContextCalculus.SROIQ.RegularLanguageObstacle.accepted_nonregular_language"
+    ]
+  },
+  "sha256": {
+    "docs/REGULAR-LANGUAGE-OBSTRUCTION.md": "69d2799a045f5d0db8055ff0e4035691666045432b520500d86c3268e90283c8",
+    "lean/testdata/regular-language-obstruction.ofn": "48f7623af370754590eeaa9532485eba8a1df57e9fe0713e74b9926c85aeeef1",
+    "lean/lean-toolchain": "ce4c4e3d87434b9663f46de25ce34b48a0cf0d392e0a320a0787b4674a2d7b61",
+    "lean/lake-manifest.json": "fae47a5aaf1cec7e737d190c91f4292fcddc2da57a34ccba1d7c9cd79954f786",
+    "lean/ContextCalculus/SROIQ/Regular.lean": "90f61d50f73a792f4413277ed047120e4ee9e613ca5b772f7b4cae1dac3e5e0f",
+    "lean/ContextCalculus/SROIQ/RegularCheck.lean": "d9e5468aadf4f743e66c3077f28340d45e27158ddf5dc60da22dabc2367b981b",
+    "engine/src/frontend/conformance/roles.rs": "ed3b4dff95cf2aceecab808f70db25945e6cce5f7c2221cee79c02742d45d88b",
+    "lean/ContextCalculus/SROIQ/RegularLanguageObstacle.lean": "a2ab6d3930150f62a05fd8947f545a67764802882acb35ab0a0f614ff8eaae54",
+    "lean/ContextCalculus/SROIQ/RegularLanguageObstacleDFA.lean": "ceffdaa8bd95099624ac52c31adb8aa7981020b8dc01e7c445fe5a7ee40d5b38",
+    "results/goal-audit/regular-language-obstruction/README.md": "541bc2b35d0d01587f1d8a1a427e69878ca2b2b7b4f0aa30537b67aa0fff6722",
+    "results/goal-audit/regular-language-obstruction/RegularLanguageObstacle.log": "fb664423c5f8e06bb58c4214d8503d0d1177cd13c97188dbb67fc5f03f80199c",
+    "results/goal-audit/regular-language-obstruction/RegularLanguageObstacleDFA.log": "6614977fbd06db2ed3f05e4629532e33de9ce4cd8bde73f4f764175dac5f8358",
+    "results/goal-audit/regular-language-obstruction/classify.json": "9dc38290a72ce90ab9cc415db69b629d09f67f0c64812dc06fbdb2b273b932db",
+    "results/goal-audit/regular-language-obstruction/classify.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/goal-audit/regular-language-obstruction/classify.stdout": "1df3064ffca67c113df9d256aaa0266fcfccd5ed8823d34125437f800c6a2516",
+    "results/goal-audit/regular-language-obstruction/verify.py": "85925c97fc0af5db3c1881d93c244b1fab312358733ce2bf72b36dee63a9c387"
+  }
+}
