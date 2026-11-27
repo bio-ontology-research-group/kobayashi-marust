@@ -18,6 +18,8 @@ pub mod features;
 mod flat_nf1;
 mod finite_cover;
 mod finite_cover_check;
+mod classification_check;
+mod publication_check;
 pub use finite_cover::{find_cover_model, CoverModel, CoverQuery};
 pub mod frontend_check;
 pub mod frontend_run;
@@ -2050,6 +2052,13 @@ fn classify_with_evidence_mode(
     ont: &Path,
     retain_grouped_output: bool,
 ) -> Result<ClassificationEvidence, OrchestrateError> {
+    // Capture the original source before any producer transformation. Keep
+    // the snapshot alive until the final result has passed its independent check.
+    let checked_source = if CLASSIFY_DEPTH.with(|d| d.get()) == 0 && classification_check::enabled() {
+        Some(classification_check::Snapshot::prepare(ont)?)
+    } else { None };
+    let ont = checked_source.as_ref().map_or(ont, |source| source.producer_path());
+    let retain_grouped_output = retain_grouped_output && checked_source.is_none();
     let depth = CLASSIFY_DEPTH.with(|d| { let v = d.get(); d.set(v + 1); v });
     if depth == 0 {
         UNCARRIED_DATA_ASSERTIONS.with(|u| u.set(0));
@@ -2175,6 +2184,9 @@ fn classify_with_evidence_mode(
         } else if let Ok(evidence) = &mut result {
             unescape_classification_evidence(evidence);
         }
+    }
+    if let (Some(source), Ok(evidence)) = (&checked_source, &mut result) {
+        source.verify(evidence)?;
     }
     result
 }

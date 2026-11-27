@@ -1,0 +1,506 @@
+name = "ContextCalculus"
+defaultTargets = ["ContextCalculus", "Validation"]
+weakLeanArgs = ["-j2", "-s65536"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.30.0-rc2"
+
+[[lean_lib]]
+name = "ContextCalculus"
+
+[[lean_lib]]
+name = "Validation"
+
+[[lean_lib]]
+name = "SRIQFast"
+
+[[lean_exe]]
+name = "elc-cert-check"
+root = "ELCertCheck"
+
+[[lean_exe]]
+name = "km-automatic-routing-check"
+root = "KMAutomaticRoutingCheck"
+
+[[lean_exe]]
+name = "km-owl-finite-model-check"
+root = "KMOWLFiniteModelCheck"
+
+[[lean_exe]]
+name = "km-owl-finite-cover-reference"
+root = "KMOWLFiniteCoverReference"
+
+[[lean_exe]]
+name = "km-owl-finite-cover-publication"
+root = "KMOWLFiniteCoverPublication"
+
+[[lean_exe]]
+name = "km-general-nominal-tests"
+root = "ContextCalculus.SRIQN.GeneralRuntimeTests"
+
+[[lean_exe]]
+name = "cb-cert-check"
+root = "CBCertCheck"
+
+[[lean_exe]]
+name = "cb-term-cert-check"
+root = "CBTermCertCheck"
+
+[[lean_exe]]
+name = "cb-taxonomy-cert-check"
+root = "CBTaxonomyCertCheck"
+
+[[lean_exe]]
+name = "cb-source-taxonomy-cert-check"
+root = "CBSourceTaxonomyCertCheck"
+
+[[lean_exe]]
+name = "cb-source-check"
+root = "CBSourceCheck"
+
+[[lean_exe]]
+name = "cb-standalone-context-proof-check"
+root = "CBStandaloneContextProofCheck"
+
+[[lean_exe]]
+name = "cb-source-production-taxonomy-check"
+root = "CBSourceProductionTaxonomyCheck"
+
+[[lean_exe]]
+name = "cb-nominal-allocation-check"
+root = "CBNominalAllocationCheck"
+
+[[lean_exe]]
+name = "cb-inter-context-check"
+root = "CBInterContextCheck"
+
+[[lean_exe]]
+name = "cb-pred-coverage-check"
+root = "CBPredCoverageCheck"
+
+[[lean_exe]]
+name = "cb-pred-send-coverage-check"
+root = "CBPredSendCoverageCheck"
+
+[[lean_exe]]
+name = "cb-terminal-state-check"
+root = "CBTerminalStateCheck"
+
+[[lean_exe]]
+name = "cb-local-resolution-closure-check"
+root = "CBLocalResolutionClosureCheck"
+
+[[lean_exe]]
+name = "cb-local-factor-closure-check"
+root = "CBLocalFactorClosureCheck"
+
+[[lean_exe]]
+name = "cb-finite-term-order-check"
+root = "CBFiniteTermOrderCheck"
+
+[[lean_exe]]
+name = "cb-finite-literal-order-check"
+root = "CBFiniteLiteralOrderCheck"
+
+[[lean_exe]]
+name = "cb-local-eq-closure-check"
+root = "CBLocalEqClosureCheck"
+
+[[lean_exe]]
+name = "cb-finite-order-admissibility-check"
+root = "CBFiniteOrderAdmissibilityCheck"
+
+[[lean_exe]]
+name = "cb-blocked-carrier-check"
+root = "CBBlockedCarrierCheck"
+
+[[lean_exe]]
+name = "cb-blocked-ground-saturation-check"
+root = "CBBlockedGroundSaturationCheck"
+
+[[lean_exe]]
+name = "cb-hyper-closure-wire-check"
+root = "CBHyperClosureWireCheck"
+
+[[lean_exe]]
+name = "cb-join3-closure-wire-check"
+root = "CBJoin3ClosureWireCheck"
+
+[[lean_exe]]
+name = "cb-succ-closure-wire-check"
+root = "CBSuccClosureWireCheck"
+
+[[lean_exe]]
+name = "cb-rsucc-closure-wire-check"
+root = "CBRSuccClosureWireCheck"
+
+[[lean_exe]]
+name = "cb-global-closure-check"
+root = "CBGlobalClosureCheck"
+
+[[lean_exe]]
+name = "cb-global-model-check"
+root = "CBGlobalModelCheck"
+
+[[lean_exe]]
+name = "cb-production-bound-global-model-check"
+root = "CBProductionBoundGlobalModelCheck"
+
+[[lean_exe]]
+name = "cb-live-insertion-derivation-check"
+root = "CBLiveInsertionDerivationCheck"
+
+[[lean_exe]]
+name = "cb-source-live-insertion-derivation-check"
+root = "CBSourceLiveInsertionDerivationCheck"
+
+[[lean_exe]]
+name = "cb-source-local-closure-check"
+root = "CBSourceLocalClosureCheck"
+
+[[lean_exe]]
+name = "cb-source-hyper-closure-check"
+root = "CBSourceHyperClosureCheck"
+
+[[lean_exe]]
+name = "cb-source-join3-closure-check"
+root = "CBSourceJoin3ClosureCheck"
+
+[[lean_exe]]
+name = "cb-source-succ-closure-check"
+root = "CBSourceSuccClosureCheck"
+
+[[lean_exe]]
+name = "cb-source-eq-closure-check"
+root = "CBSourceEqClosureCheck"
+
+[[lean_exe]]
+name = "cb-source-ordinary-pred-closure-check"
+root = "CBSourceOrdinaryPredClosureCheck"
+
+[[lean_exe]]
+name = "cb-source-root-pred-closure-check"
+root = "CBSourceRootPredClosureCheck"
+
+[[lean_exe]]
+name = "cb-source-canonical-closure-check"
+root = "CBSourceCanonicalClosureCheck"
+
+[[lean_exe]]
+name = "cb-live-taxonomy-publication-check"
+root = "CBLiveTaxonomyPublicationCheck"
+
+[[lean_exe]]
+name = "cb-live-exact-taxonomy-publication-check"
+root = "CBLiveExactTaxonomyPublicationCheck"
+
+[[lean_exe]]
+name = "cb-regular-arbitrary-chain-countermodel-check"
+root = "CBRegularArbitraryChainCountermodelCheck"
+
+[[lean_exe]]
+name = "cb-typed-regular-arbitrary-chain-countermodel-check"
+root = "CBTypedRegularArbitraryChainCountermodelCheck"
+
+[[lean_exe]]
+name = "ht-cert-check"
+root = "HTCertCheck"
+
+[[lean_exe]]
+name = "ht-projection-cert-check"
+root = "HTProjectionCertCheck"
+
+[[lean_exe]]
+name = "ht-frontier-check"
+root = "HTFrontierCheck"
+
+[[lean_exe]]
+name = "ht-address-refinement-check"
+root = "HTAddressRefinementCheck"
+
+[[lean_exe]]
+name = "ht-production-blocking-check"
+root = "HTProductionBlockingCheck"
+
+[[lean_exe]]
+name = "ht-equality-production-blocking-check"
+root = "HTEqualityProductionBlockingCheck"
+
+[[lean_exe]]
+name = "ht-equality-production-trace-check"
+root = "HTEqualityProductionTraceCheck"
+
+[[lean_exe]]
+name = "ht-equality-production-terminal-check"
+root = "HTEqualityProductionTerminalCheck"
+
+[[lean_exe]]
+name = "ht-regular-production-terminal-check"
+root = "HTRegularProductionTerminalCheck"
+
+[[lean_exe]]
+name = "ht-finite-production-terminal-check"
+root = "HTFiniteProductionTerminalCheck"
+
+[[lean_exe]]
+name = "ht-production-trace-check"
+root = "HTProductionTraceCheck"
+
+[[lean_exe]]
+name = "ht-doubling-trace-check"
+root = "HTDoublingTraceCheck"
+
+[[lean_exe]]
+name = "ht-cardinality-doubling-trace-check"
+root = "HTCardinalityDoublingTraceCheck"
+
+[[lean_exe]]
+name = "ht-cardinality-production-run-check"
+root = "HTCardinalityProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-rooted-cardinality-production-run-check"
+root = "HTRootedCardinalityProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-rooted-ordinary-production-run-check"
+root = "HTRootedOrdinaryProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-rooted-ordinary-taxonomy-production-run-check"
+root = "HTRootedOrdinaryTaxonomyProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-rooted-cardinality-taxonomy-production-run-check"
+root = "HTRootedCardinalityTaxonomyProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-rooted-cardinality-doubling-trace-check"
+root = "HTRootedCardinalityDoublingTraceCheck"
+
+[[lean_exe]]
+name = "ht-ordinary-production-run-check"
+root = "HTOrdinaryProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-ordinary-unsat-production-run-check"
+root = "HTOrdinaryUnsatProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-cardinality-frontier-check"
+root = "HTCardinalityFrontierCheck"
+
+[[lean_exe]]
+name = "ht-rooted-cardinality-frontier-check"
+root = "HTRootedCardinalityFrontierCheck"
+
+[[lean_exe]]
+name = "ht-eq-cert-check"
+root = "HTEqCertCheck"
+
+[[lean_exe]]
+name = "ht-cardinality-cert-check"
+root = "HTCardinalityCertCheck"
+
+[[lean_exe]]
+name = "ht-regular-cert-check"
+root = "HTRegularCertCheck"
+
+[[lean_exe]]
+name = "ht-cover-obstruction-check"
+root = "HTCoverObstructionCheck"
+
+[[lean_exe]]
+name = "ht-endpoint-role-evidence-check"
+root = "HTEndpointRoleEvidenceCheck"
+
+[[lean_exe]]
+name = "ht-cover-refinement-check"
+root = "HTCoverRefinementCheck"
+
+[[lean_exe]]
+name = "ht-regular-cardinality-cert-check"
+root = "HTRegularCardinalityCertCheck"
+
+[[lean_exe]]
+name = "ht-regular-decision-cert-check"
+root = "HTRegularDecisionCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-decision-cert-check"
+root = "HTNativeABoxDecisionCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-source-decision-cert-check"
+root = "HTNativeABoxSourceDecisionCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-taxonomy-cert-check"
+root = "HTNativeABoxTaxonomyCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-taxonomy-matrix-cert-check"
+root = "HTNativeABoxTaxonomyMatrixCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-taxonomy-source-cert-check"
+root = "HTNativeABoxTaxonomySourceCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-cardinality-taxonomy-cert-check"
+root = "HTNativeABoxCardinalityTaxonomyCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-cardinality-taxonomy-decision-check"
+root = "HTNativeABoxCardinalityTaxonomyDecisionCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-cardinality-taxonomy-run-matrix-check"
+root = "HTNativeABoxCardinalityTaxonomyRunMatrixCheck"
+
+[[lean_exe]]
+name = "ht-cardinality-taxonomy-production-run-check"
+root = "HTCardinalityTaxonomyProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-cardinality-taxonomy-run-matrix-check"
+root = "HTCardinalityTaxonomyRunMatrixCheck"
+
+[[lean_exe]]
+name = "ht-ordinary-taxonomy-production-run-check"
+root = "HTOrdinaryTaxonomyProductionRunCheck"
+
+[[lean_exe]]
+name = "ht-ordinary-taxonomy-run-matrix-check"
+root = "HTOrdinaryTaxonomyRunMatrixCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-ordinary-taxonomy-check"
+root = "HTSourceBoundOrdinaryTaxonomyCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-ordinary-global-check"
+root = "HTSourceBoundOrdinaryGlobalCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-cardinality-global-check"
+root = "HTSourceBoundCardinalityGlobalCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-cardinality-taxonomy-check"
+root = "HTSourceBoundCardinalityTaxonomyCheck"
+
+[[lean_exe]]
+name = "ht-cardinality-common-taxonomy-check"
+root = "HTCardinalityCommonTaxonomyCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-native-abox-global-check"
+root = "HTSourceBoundNativeABoxGlobalCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-native-abox-cardinality-global-check"
+root = "HTSourceBoundNativeABoxCardinalityGlobalCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-native-abox-taxonomy-check"
+root = "HTSourceBoundNativeABoxTaxonomyCheck"
+
+[[lean_exe]]
+name = "ht-source-bound-native-abox-cardinality-taxonomy-check"
+root = "HTSourceBoundNativeABoxCardinalityTaxonomyCheck"
+
+[[lean_exe]]
+name = "ht-executable-publication-check"
+root = "HTExecutablePublicationCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-taxonomy-run-matrix-check"
+root = "HTNativeABoxTaxonomyRunMatrixCheck"
+
+[[lean_exe]]
+name = "ht-direct-native-abox-cardinality-taxonomy-cert-check"
+root = "HTDirectNativeABoxCardinalityTaxonomyCertCheck"
+
+[[lean_exe]]
+name = "ht-mixed-native-abox-cardinality-taxonomy-cert-check"
+root = "HTMixedNativeABoxCardinalityTaxonomyCertCheck"
+
+[[lean_exe]]
+name = "ht-native-abox-cardinality-taxonomy-source-cert-check"
+root = "HTNativeABoxCardinalityTaxonomySourceCertCheck"
+
+[[lean_exe]]
+name = "ht-joint-native-abox-classification-cert-check"
+root = "HTJointNativeABoxClassificationCertCheck"
+
+[[lean_exe]]
+name = "ht-anchored-premises-check"
+root = "HTAnchoredPremisesCheck"
+
+[[lean_exe]]
+name = "ht-anchored-eq-cert-check"
+root = "HTAnchoredEqCertCheck"
+
+[[lean_exe]]
+name = "ht-anchored-cardinality-cert-check"
+root = "HTAnchoredCardinalityCertCheck"
+
+[[lean_exe]]
+name = "ht-taxonomy-cert-check"
+root = "HTTaxonomyCertCheck"
+
+[[lean_exe]]
+name = "rules-inert-sort-release-check"
+root = "RulesInertSortReleaseCheck"
+
+[[lean_exe]]
+name = "nominal-cb-input-check"
+root = "NominalCBInputCheck"
+
+[[lean_exe]]
+name = "rules-cert-check"
+root = "RulesCertCheck"
+
+[[lean_exe]]
+name = "ht-subset-unravelling-check"
+root = "HTSubsetUnravellingCheck"
+
+[[lean_exe]]
+name = "km-el-reference"
+root = "KMELReferenceCheck"
+
+
+[[lean_exe]]
+name = "km-owl-parse"
+root = "KMOWLParse"
+
+[[lean_exe]]
+name = "km-owl-reference"
+root = "KMOWLReferenceCheck"
+
+[[lean_exe]]
+name = "km-sri-probe"
+root = "KMSRIProbe"
+
+[[lean_exe]]
+name = "km-sriq-probe"
+root = "KMSRIQProbe"
+
+[[lean_exe]]
+name = "km-sriqd-probe"
+root = "KMSRIQDProbe"
+
+[[lean_exe]]
+name = "km-sriq-fast-probe"
+root = "KMSRIQFastProbe"
+
+[[lean_exe]]
+name = "km-general-loop-free-tests"
+root = "ContextCalculus.SRIQN.GeneralLoopFreeRuntimeTests"
+
+[[lean_exe]]
+name = "km-owl-general-publication"
+root = "KMOWLGeneralPublication"

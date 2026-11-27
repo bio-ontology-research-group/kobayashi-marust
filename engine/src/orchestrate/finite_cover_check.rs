@@ -3,101 +3,36 @@
 //! against the same original source snapshot, including all negative bits.
 //! A missing checker, disagreement, decline or interruption publishes nothing.
 
-use std::path::{Path, PathBuf};
-use std::time::Duration;
-
-use super::{finite_cover, tmpfile, Classification, ClassificationEvidence, OrchestrateError};
+use std::path::Path;
+use super::{finite_cover, Classification, ClassificationEvidence, OrchestrateError};
+use super::publication_check::Policy;
 
 pub(super) const ENABLE_ENV: &str = "KM_FINITE_COVER_CHECK";
-const CHECKER_ENV: &str = "KM_FINITE_COVER_CHECKER";
-const BUDGET_ENV: &str = "KM_FINITE_COVER_CHECK_BUDGET_S";
-const CHECKER: &str = "km-owl-finite-cover-publication";
+const POLICY: Policy = Policy {
+    enable_env: ENABLE_ENV,
+    checker_env: "KM_FINITE_COVER_CHECKER",
+    budget_env: "KM_FINITE_COVER_CHECK_BUDGET_S",
+    binary: "km-owl-finite-cover-publication",
+    acceptance_format: "owl-finite-cover-publication-v1",
+    record: "finite-cover-source",
+};
 
 pub(super) fn enabled() -> bool {
     std::env::var(ENABLE_ENV).as_deref() == Ok("1")
 }
 
 fn decline(reason: impl Into<String>) -> OrchestrateError {
-    OrchestrateError::OutOfFragment(format!("{ENABLE_ENV}: {}; no answer published", reason.into()))
+    POLICY.decline(reason)
 }
 
-fn checker_path() -> Result<PathBuf, OrchestrateError> {
-    if let Some(path) = std::env::var_os(CHECKER_ENV).filter(|p| !p.is_empty()) {
-        let path = PathBuf::from(path);
-        return path.is_file().then_some(path).ok_or_else(|| decline("configured checker is missing"));
-    }
-    if let Some(dir) = std::env::var_os(crate::lean_checkers::DIR_ENV).filter(|p| !p.is_empty()) {
-        let path = PathBuf::from(dir).join(CHECKER);
-        return path.is_file().then_some(path).ok_or_else(|| decline("checker missing from KM_LEAN_CHECKERS"));
-    }
-    let relative = PathBuf::from("lean/.lake/build/bin").join(CHECKER);
-    if relative.is_file() {
-        return Ok(relative);
-    }
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).parent()
-        .expect("engine manifest has repository parent").join(relative);
-    path.is_file().then_some(path).ok_or_else(|| decline("independent Lean checker is missing"))
-}
-
-fn budget() -> Result<Duration, OrchestrateError> {
-    let seconds = match std::env::var(BUDGET_ENV) {
-        Ok(raw) => raw.parse::<f64>().map_err(|_| decline("invalid checker time budget"))?,
-        Err(_) => 300.0,
-    };
-    Duration::try_from_secs_f64(seconds).map_err(|_| decline("invalid checker time budget"))
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Acceptance {
-    format: String,
-    accepted: bool,
-}
-
+#[cfg(test)]
 fn accepted_output(bytes: &[u8]) -> bool {
-    serde_json::from_slice::<Acceptance>(bytes).is_ok_and(|a|
-        a.format == "owl-finite-cover-publication-v1" && a.accepted)
-}
-
-fn candidate(answer: &finite_cover::CoverAnswer) -> serde_json::Value {
-    serde_json::json!({
-        "format": "km-finite-cover-classification-v1",
-        "consistent": answer.consistent,
-        "rows": answer.supers.iter().map(|(iri, supers)|
-            serde_json::json!({"iri": iri, "supers": supers})).collect::<Vec<_>>()
-    })
+    POLICY.accepted_output(bytes)
 }
 
 fn verify(source: &str, answer: &finite_cover::CoverAnswer) -> Result<(), OrchestrateError> {
-    let checker = checker_path()?;
-    let limit = budget()?;
-    let source_file = tmpfile::TempPath::new("-finite-cover-source.ofn");
-    let candidate_file = tmpfile::TempPath::new("-finite-cover-candidate.json");
-    // Both producers consume this exact in-memory source. No second read of
-    // the user's path and no normalized clauses are substituted for it.
-    std::fs::write(source_file.path(), source)?;
-    let bytes = serde_json::to_vec(&candidate(answer))?;
-    std::fs::write(candidate_file.path(), &bytes)?;
-    let (output, timed_out) = crate::lean_checkers::CheckerCommand::new(&checker)
-        .arg(source_file.path()).arg(candidate_file.path())
-        .env("LEAN_NUM_THREADS", "1").env("LEAN_STACK_SIZE_KB", "65536")
-        .env("MALLOC_ARENA_MAX", "2").time_limit(Some(limit)).output_timed()
-        .map_err(|source| OrchestrateError::Spawn { bin: checker.display().to_string(), source })?;
-    if timed_out {
-        return Err(OrchestrateError::WorkerTimeout {
-            bin: checker.display().to_string(),
-            stderr: "finite-cover certification interrupted; no answer published".into(),
-        });
-    }
-    if !output.status.success() || !accepted_output(&output.stdout) {
-        let reason = super::reference_checker_failure_reason(&output.stdout, &output.stderr, &output.status);
-        crate::lean_checkers::record("finite-cover-source", &checker,
-            &candidate_file.path().display().to_string(),
-            &crate::lean_checkers::Outcome::Rejected(reason.clone()), bytes.len() as u64);
-        return Err(decline(format!("independent checker refused: {reason}")));
-    }
-    crate::lean_checkers::record("finite-cover-source", &checker,
-        &candidate_file.path().display().to_string(), &crate::lean_checkers::Outcome::Accepted, bytes.len() as u64);
+    let candidate = super::publication_check::candidate(answer.consistent, &answer.supers);
+    POLICY.verify(source, &candidate)?;
     eprintln!("{ENABLE_ENV} accepted original-source classification ({} classes)", answer.supers.len());
     Ok(())
 }
