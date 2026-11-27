@@ -1,0 +1,9 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a :b)) DifferentIndividuals(:a :b)
+      ClassAssertion(<http://one.example/A> :a)
+      ClassAssertion(ObjectComplementOf(<http://two.example/A>) :a)
+      ObjectPropertyAssertion(<http://one.example/r> :a :b)
+      NegativeObjectPropertyAssertion(<http://two.example/r> :a :b)
+    
+)

@@ -1,0 +1,4 @@
+Prefix(:=<http://example.org/>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a :b)) SameIndividual(:a :b) SubClassOf(owl:Thing owl:Nothing)
+)

@@ -1,0 +1,5 @@
+Prefix(:=<urn:publication#>)
+
+Ontology(
+Declaration(Class(:A))
+)

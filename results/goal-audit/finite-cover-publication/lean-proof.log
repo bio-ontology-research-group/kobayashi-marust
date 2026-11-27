@@ -1,0 +1,9 @@
+'ContextCalculus.OWLFrontend.FiniteCover.signatureB_exact' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.FiniteCover.rowB_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.FiniteCover.checkPrepared_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.FiniteCover.checkPublication_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FiniteCover.checked_inclusion_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

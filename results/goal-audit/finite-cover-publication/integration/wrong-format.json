@@ -1,0 +1,1 @@
+{"format": "wrong", "consistent": true, "rows": [{"iri": "urn:publication#A", "supers": ["urn:publication#B"]}, {"iri": "urn:publication#B", "supers": []}, {"iri": "urn:publication#U", "supers": null}]}

@@ -1,0 +1,5 @@
+Prefix(:=<urn:publication#>)
+Prefix(o:=<http://www.w3.org/2002/07/owl#>)
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a)) Declaration(Class(o:Thing)) Declaration(Class(o:Nothing))
+)

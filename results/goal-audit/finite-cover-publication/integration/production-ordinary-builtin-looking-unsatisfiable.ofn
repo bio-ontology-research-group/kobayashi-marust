@@ -1,0 +1,5 @@
+Prefix(:=<urn:publication#>)
+
+Ontology(
+SubClassOf(owl:Thing ObjectOneOf(:a)) Declaration(Class(<owl:Nothing>)) SubClassOf(<owl:Nothing> owl:Nothing)
+)
