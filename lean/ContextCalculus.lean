@@ -486,3 +486,6 @@ import ContextCalculus.OWL.Datatypes.FinitePatternWeightedTests
 import ContextCalculus.OWL.Datatypes.OracleValueLengthTests
 import ContextCalculus.SROIQ.CFGReductionTests
 import ContextCalculus.SROIQ.CFGNormalizerRegularity
+import ContextCalculus.OWL.FreshIndividual
+import ContextCalculus.OWLFrontend.FreshIndividualTop
+import ContextCalculus.OWLFrontend.FreshIndividualTopTests

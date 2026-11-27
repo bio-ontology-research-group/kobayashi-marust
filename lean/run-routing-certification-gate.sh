@@ -281,6 +281,9 @@ trap cleanup_checker EXIT
         ContextCalculus.SROIQ.CFGNormalizerTranslation \
         ContextCalculus.SROIQ.CFGNormalizerCoverage \
         ContextCalculus.SROIQ.CFGNormalizerRegularity \
+        ContextCalculus.OWL.FreshIndividual \
+        ContextCalculus.OWLFrontend.FreshIndividualTop \
+        ContextCalculus.OWLFrontend.FreshIndividualTopTests \
         km-owl-general-query-publication \
         km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
@@ -309,6 +312,23 @@ fi
 )
 
 for theorem in \
+    OWL.FreshIndividual.ext_reassign \
+    OWL.FreshIndividual.sat_reassign \
+    OWL.FreshIndividual.rule_reassign \
+    OWL.FreshIndividual.modelR_reassign \
+    OWLFrontend.FreshIndividualTop.entails_type_iff_top \
+    OWLFrontend.FreshIndividualTop.entails_named_type_iff_top \
+    OWLFrontend.FreshIndividualTop.ordinary_entails_type_iff_top \
+    OWLFrontend.FreshIndividualTop.typedQuery_top_sound \
+    OWLFrontend.FreshIndividualTop.typedQuery_top_false_iff \
+    OWLFrontend.FreshIndividualTop.complete_top_bits \
+    OWLFrontend.FreshIndividualTop.checked_classification_top_bits \
+    OWLFrontend.FreshIndividualTop.checked_top_claim \
+    OWLFrontend.FreshIndividualTop.entails_top_iff_equivalent \
+    OWLFrontend.FreshIndividualTop.Tests.source_freshness_is_necessary \
+    OWLFrontend.FreshIndividualTop.Tests.expression_freshness_is_necessary \
+    OWLFrontend.FreshIndividualTop.Tests.empty_named_rule_does_not_entail_top \
+    OWLFrontend.FreshIndividualTop.Tests.declaring_probe_changes_rule_scope \
     IncrementalHornActivation.derives_bounded \
     IncrementalHornActivation.transfer_inactive_removed \
     IncrementalHornActivation.inactive_delta_preserves_closure \
