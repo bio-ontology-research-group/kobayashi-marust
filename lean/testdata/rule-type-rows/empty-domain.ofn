@@ -1,0 +1,4 @@
+Prefix(:=<http://example.org/rule-types/>)
+Ontology(
+ DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))
+)

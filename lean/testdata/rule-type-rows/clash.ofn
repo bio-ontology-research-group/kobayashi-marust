@@ -1,0 +1,5 @@
+Prefix(:=<http://example.org/rule-types/>)
+Ontology(
+ ClassAssertion(owl:Nothing :a)
+ DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(owl:Nothing Variable(<urn:x>))))
+)

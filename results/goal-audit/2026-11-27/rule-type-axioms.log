@@ -1,0 +1,6 @@
+warning: batteries: repository '/mnt/data1/leechuck/km-work/wt/goal-lean-completeness/lean/.lake/packages/batteries' has local changes
+'ContextCalculus.OWLFrontend.model_extension_encRules' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.model_extension_rulesOnto' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.model_extension_rulesOntoK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.entailsType_rulesOntoK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.owlRulesType_sound' depends on axioms: [propext, Classical.choice, Quot.sound]

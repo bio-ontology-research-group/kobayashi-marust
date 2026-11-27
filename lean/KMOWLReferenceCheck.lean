@@ -12,6 +12,7 @@ import ContextCalculus.OWLFrontend.DatatypeDef
 import ContextCalculus.OWLFrontend.HintBatch
 import ContextCalculus.OWLFrontend.RuleGround
 import ContextCalculus.OWLFrontend.RuleHintRows
+import ContextCalculus.OWLFrontend.RuleQueryTransport
 import ContextCalculus.OWLFrontend.KeyRules
 import ContextCalculus.OWLFrontend.EdgeStrengthen
 import ContextCalculus.SRIQN.HintExplain
@@ -2729,6 +2730,38 @@ def publishConsistentR (v : Bool) {O : OWL.OntologyR} {hint : Option RawHint}
   out.flush
   return 0
 
+/-- A typed verdict is bound to the original rules and keys, with class IRIs
+read through the OWL built-in class interpretation (`owlRulesType_sound`). -/
+def publishTypeR (C a : OWL.IRI) (v : Bool) {R : OWL.OntologyR} {hint : Option RawHint}
+    (_h : owlRulesType R C a hint = some v) : IO UInt32 := do
+  let out ← IO.getStdout
+  out.putStrLn ("{\"format\":\"owl-type-v1\",\"class\":" ++ (Json.str C).compress ++
+    ",\"individual\":" ++ (Json.str a).compress ++ ",\"entailed\":" ++
+    (if v then "true" else "false") ++ "}")
+  out.flush
+  return 0
+
+def runOntologyR (timing : Bool) (hint : Option RawHint)
+    (query : Option (OWL.IRI × OWL.IRI)) (R : OWL.OntologyR) : IO UInt32 := do
+  match query with
+  | some (C, a) =>
+    let ⟨res, hres⟩ ← timedPhase timing "type" (fun _ => owlRulesType R C a hint)
+    match res, hres with
+    | some v, h => publishTypeR C a v h.symm
+    | none, _ => decline (rulesDeclineR R)
+  | none =>
+    let ⟨res, hres⟩ ← timedPhase timing "consistency" (fun _ => owlKeysC2a R hint)
+    match res, hres with
+    | some v, h => publishConsistentR v h.symm
+    | none, _ => decline (rulesDeclineR R)
+
+/-- Inspection uses the same post-grounding query extension as the decision. -/
+def rulesQuerySource (R : OWL.OntologyR) (query : Option (OWL.IRI × OWL.IRI)) :
+    Option OWL.Ontology := (rulesOntoK R).map fun O =>
+  match query with
+  | none => O
+  | some (C, a) => addAxs O [.classAssertion (.not (clsOf C)) (.named a)]
+
 /-- The fragment checks of `sroiq-c2a` on an ontology. -/
 def checkC2a (O : OWL.Ontology) : IO UInt32 := do
   let O := duOff ((dtUnfold O).getD O)
@@ -3175,11 +3208,10 @@ def readHint (path : Option String) : IO (Except String (Option RawHint)) := do
 reports `failed to read` (exit 2, also for a malformed hint file); an IO
 error afterwards reports `io error` (exit 4). -/
 def runFile (args : Args) (path : String) : IO UInt32 := do
-  -- `--type owl:Thing a`: the type routes read the class IRI as a free name,
-  -- while owl:Thing(a) always holds; refused (owl:Nothing keeps its meaning:
-  -- a free name holds at a exactly when the ontology is inconsistent)
+  -- Older type routes read class IRIs as free names. The rules/key transport
+  -- used by sroiq-c2a reads Thing and Nothing through clsOf instead.
   if let some (C, _) := args.query then
-    if C == OWL.Parse.owlThing then
+    if C == OWL.Parse.owlThing && args.dataRoute != some "sroiq-c2a" then
       IO.eprintln "--type: owl:Thing(a) is entailed by every ontology; the query is refused"
       return 2
   let timing ← timingEnabled
@@ -3214,16 +3246,16 @@ def runFile (args : Args) (path : String) : IO UInt32 := do
             | none => decline s!"parse rejected: {reason}"
             | some (.error e) => decline s!"parse rejected: {e}"
             | some (.ok R) =>
-              match rulesOntoK R with
+              match rulesQuerySource R args.query with
               | none => decline (rulesDeclineR R)
               | some O' => checkC2a O'
           else decline s!"parse rejected: {reason}"
         | .ok O =>
           if args.dataRoute == some "sroiq-c2a" then
-            if O.noKey then checkC2a O
+            if O.noKey && !(args.query.any fun q => q.1 == OWL.Parse.owlThing) then checkC2a O
             else
               let R : OWL.OntologyR := ⟨O, []⟩
-              match rulesOntoK R with
+              match rulesQuerySource R args.query with
               | none => decline (rulesDeclineR R)
               | some O' => checkC2a O'
           else
@@ -3236,8 +3268,21 @@ def runFile (args : Args) (path : String) : IO UInt32 := do
           | none => decline (shoiqDecline O)
       else if args.printIndex then do
         match OWL.parse text with
-        | .error reason => decline s!"parse rejected: {reason}"
-        | .ok O => printIndex (args.dataRoute.getD "sriq-kb") O
+        | .error reason =>
+          match args.dataRoute == some "sroiq-c2a", parseRules? text reason with
+          | true, some (.ok R) =>
+            match rulesQuerySource R args.query with
+            | some O => printIndex "sroiq-c2a" O
+            | none => decline (rulesDeclineR R)
+          | _, _ => decline s!"parse rejected: {reason}"
+        | .ok O =>
+          if args.dataRoute == some "sroiq-c2a" &&
+              (!O.noKey || args.query.any fun q => q.1 == OWL.Parse.owlThing) then
+            let R : OWL.OntologyR := ⟨O, []⟩
+            match rulesQuerySource R args.query with
+            | some O' => printIndex "sroiq-c2a" O'
+            | none => decline (rulesDeclineR R)
+          else printIndex (args.dataRoute.getD "sriq-kb") O
       else match args.dataRoute with
       | some route => do
         let ⟨parsed, _⟩ ← timedPhase timing "parse" (fun _ => OWL.parse text)
@@ -3245,21 +3290,13 @@ def runFile (args : Args) (path : String) : IO UInt32 := do
         | .error reason =>
           match route == "sroiq-c2a", parseRules? text reason with
           | true, some (.ok R) =>
-            if args.query.isSome then decline "rules: rows over an ontology with rules or keys are not done"
-            else
-              let ⟨res, hres⟩ ← timedPhase timing "consistency" (fun _ => owlKeysC2a R hint)
-              match res, hres with
-              | some v, h => publishConsistentR v h.symm
-              | none, _ => decline (rulesDeclineR R)
+            runOntologyR timing hint args.query R
           | true, some (.error e) => decline s!"parse rejected: {e}"
           | _, _ => decline s!"parse rejected: {reason}"
         | .ok O =>
-          if route == "sroiq-c2a" && !O.noKey && args.query.isNone then
-            let R : OWL.OntologyR := ⟨O, []⟩
-            let ⟨res, hres⟩ ← timedPhase timing "consistency" (fun _ => owlKeysC2a R hint)
-            match res, hres with
-            | some v, h => publishConsistentR v h.symm
-            | none, _ => decline (rulesDeclineR R)
+          if route == "sroiq-c2a" &&
+              (!O.noKey || args.query.any fun q => q.1 == OWL.Parse.owlThing) then
+            runOntologyR timing hint args.query ⟨O, []⟩
           else runOntologyD timing route hint args.query O
       | none => runText timing args.procedure hint args.query text
     let code ← match ← run.toBaseIO with

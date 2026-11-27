@@ -1,0 +1,8 @@
+passed empty-domain.ofn: http://example.org/rule-types/B(http://example.org/rule-types/fresh) = False
+passed empty-domain.ofn: http://www.w3.org/2002/07/owl#Thing(http://example.org/rule-types/fresh) = True
+passed empty-domain.ofn: http://www.w3.org/2002/07/owl#Nothing(http://example.org/rule-types/fresh) = False
+passed named.ofn: http://example.org/rule-rows/C(http://example.org/rule-rows/a) = False
+passed key-one.ofn: http://ex/Q(http://ex/a) = False
+passed clash.ofn: http://www.w3.org/2002/07/owl#Nothing(http://example.org/rule-types/a) = True
+passed ordinary.ofn: http://www.w3.org/2002/07/owl#Thing(http://example.org/rule-types/fresh) = True
+passed query inspection and unsupported data-key refusal

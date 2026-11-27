@@ -1,0 +1,75 @@
+{
+  "created_utc": "2026-11-27T11:53:53.922340+00:00",
+  "head": "d5900c32841d75a7768f27e80411c5f156d5ee32",
+  "dirty_worktree": true,
+  "scope": "Exact type-decision transport for supported DL-safe rules and object keys; actual Thing/Nothing semantics; original named scope retained",
+  "exact_source_build": {
+    "target": "km-owl-reference",
+    "jobs": 7312,
+    "status": "passed"
+  },
+  "axioms": {
+    "model_extension_encRules": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "model_extension_rulesOnto": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "model_extension_rulesOntoK": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "entailsType_rulesOntoK": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "owlRulesType_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "tests": {
+    "status": "passed",
+    "type_verdicts": 7,
+    "additional_checks": [
+      "post-grounding query check",
+      "query individual in index",
+      "unsupported data-key refusal"
+    ],
+    "per_process_address_space_bytes": 3221225472,
+    "per_process_timeout_seconds": 15
+  },
+  "limits": [
+    "Does not establish all queries terminate or receive an answer",
+    "Larger unhinted named-rule and key C2a searches exceeded test memory limit",
+    "Full production release gates not run by this task",
+    "Default Rust publication certification not claimed"
+  ],
+  "sha256": {
+    "lean/ContextCalculus/OWLFrontend/RuleQueryTransport.lean": "f67e138b0811fd886859e56f53aba7d9fad52bd8a1c13e7dcbd490fcb1c2a466",
+    "lean/KMOWLReferenceCheck.lean": "ef00a0b2c34ed78dc8437c587279aa6bbcb306d16e6e3f1668bf22c8c75d4faa",
+    "docs/RULE-TYPE-ROWS.md": "390f8bc364cdbe40a2d0dff03781b896cfa1028f0155698797c7b23064246d38",
+    "lean/.lake/build/bin/km-owl-reference": "0d78a72527957c68439539fbdcb699b7b6f0380c9b70b7024e3c694d331ed296",
+    "lean/testdata/rule-type-rows/README.md": "9b0d11c5ccdc6b608896f04f91a2bde0151980b423840611e68121ebbcbff6bf",
+    "lean/testdata/rule-type-rows/clash.ofn": "01d57ac8671acef09ffd8bfbd8660127a95dc3ce49b89d454638ac5b5662407f",
+    "lean/testdata/rule-type-rows/ordinary.ofn": "ffdddf6303aaec6022c21f525fdfc5a3eca82619d5117c04d43b923c65141949",
+    "lean/testdata/rule-type-rows/check.py": "a7835cad8f81cdbca7741b957e794baf395566f25193163ba30be1dd0cddbe6b",
+    "lean/testdata/rule-type-rows/empty-domain.ofn": "e8a06a5b50558cf9638910a862a2bd18afecfa1bc63d3cc8caa3a9012fb47fd2",
+    "results/goal-audit/2026-11-27/rule-type-native-final.log": "e989a5a022099d7c5c7cb46649d9380b665426f64ec4c60307adcb066e8be753",
+    "results/goal-audit/2026-11-27/rule-type-tests.log": "ee14dffc6afef7c0be485b10b123befbf03f9b8b368ff4d70672382a0a913934",
+    "results/goal-audit/2026-11-27/rule-hint-regression.log": "3d51425f199ba8ed72c2e6e5a19fdeacca3259078b7faa503066f8b7116c7e46"
+  },
+  "regression": {
+    "suite": "rule-hint-rows/check.py",
+    "status": "passed",
+    "per_process_address_space_bytes": 3221225472,
+    "workers": 1
+  }
+}
