@@ -1,0 +1,13 @@
+{
+  "exit_code": 124,
+  "stdout": "PASS unnormalized-one: 14 ms\nPASS normalized-not-token-one: 58 ms\nPASS token-not-nmtoken-one: 128 ms\nPASS nmtoken-not-name-one: 61 ms\nPASS name-not-ncname-one: 58 ms\nPASS ncname-not-language-one: 2382 ms\nPASS language-one: 261 ms\nPASS token-empty: 47 ms\nPASS language-empty: 116 ms\nPASS negative-dot-unnormalized: 194 ms\nPASS dot-unnormalized: 88 ms\n",
+  "stderr": "",
+  "binary": "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/string-profile-pattern-native/StringProfilePatternRuntime",
+  "sha256": "338396017a8ce282debc3e3d3670b71dde4de083c1a8ce90be3e08ed249463f5",
+  "binary_unchanged": true,
+  "seconds": 45.5208210432902,
+  "max_rss_kib": 65900,
+  "address_limit_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "cpu": 3
+}

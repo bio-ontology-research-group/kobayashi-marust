@@ -1,0 +1,15 @@
+# Shared string-profile pattern cells: private proof/native receipt
+
+Seven new Lean modules connect the finite pattern compiler to the existing seven untagged string profiles. Their exact cardinality includes Boolean pattern requirements, string length facets and interpreted-value exclusions; with no pattern and an exact length it equals the existing production count. No production pattern acceptance or full-XSD semantics claim is made.
+
+The source slice is committed as `74400653`. All existing dependency sources match `c15a2350` byte for byte; the seven new leaves are also archived in `new-sources.tar.gz`. The manifest binds every recursive local Lean source, build metadata, 17 standard-axiom capstones, the native executable hash and two 24-control native runs. No native binary or compiled Lean artifact is included.
+
+The first exploratory full-state-bound implementation timed out at 45 seconds after 11 controls. That observation, including its different executable hash, remains in `initial-timeout.json`; it is not passing evidence or a source-bound replay of the final implementation. The final implementation derives an upper length bound from an actual positive finite pattern or length/maxLength facet and proves its bounded count equals the original total DFA count. Missing bounds retain the general procedure. Both final runs use the same 3 GiB address limit, one CPU and 45-second timeout. The first successful pre-freeze run took 4.90 seconds and about 65 MiB; the final frozen measurements are in `native.json` and `native-replay.json`.
+
+`generated-sharing.txt.gz` is a lossless excerpt of the bounded counter's generated C, and actual specialized profile call path, with both complete generated-file hashes: transition and acceptance arrays are allocated before lookup closures, and the shared count window receives the syntax-derived bound.
+
+Run `python3 results/goal-audit/string-profile-pattern-cells/verify.py --current` to check current sources; omit `--current` for archived/committed source verification. `check-proofs.py` recompiles only these seven modules in the private one-CPU cache, without Lake or production-cache writes. Its current-source preflight rejects drift before compiling.
+
+For an isolated native rebuild, verify current sources and use a completed parent cache matching the bound dependency sources. Copy `StringProfilePatternRuntime.lean` to `.work/StringProfilePatternRuntime.lean`, then run `build-native.py` and `run-native.py` from the repository root. These local workstation scripts use a separate cache and bounded execution; paths require adjustment on other machines. They do not change existing source or rebuild production modules.
+
+The later root import is `ContextCalculus.OWL.Datatypes.StringProfilePatternTests`; the manifest lists exact module and capstone names. [Scope and remaining semantic bridge](../../../docs/STRING-PROFILE-PATTERN-CELLS.md) explains why full XSD grammar, the arbitrary-pattern-parameter bridge, other value domains and production oracle admission remain open.
