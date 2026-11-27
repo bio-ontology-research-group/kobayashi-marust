@@ -20,10 +20,13 @@ worker runner does not remove the strict flag.
 
 The CLI currently refuses realization, object/data property hierarchies, top
 classes, values, different-individual rows and model export under this mode.
-That refusal protects the CLI; the public Rust `realize::classify_extended`
-result and `explain` result still need their own final contracts. Checking a
-classification of an extended ontology or each explanation subset does not by
-itself prove the final query extraction or explanation minimality.
+The public Rust `realize`, `realize::classify_extended` and `explain` APIs also
+refuse either strict classification mode before reading input or producing a
+candidate. These APIs still need result-specific final contracts before they can
+be enabled. Checking a classification of an extended ontology or each explanation
+subset does not by itself prove the final query extraction or explanation
+minimality. Mode-off behavior remains available and is not advertised as covered
+by these strict original-source checks.
 
 ## Java / OWLAPI findings (not fixed by worker refusal)
 

@@ -1451,6 +1451,13 @@ pub fn classify_extended(
     values: bool,
     different: bool,
 ) -> Result<Extended, OrchestrateError> {
+    // Classifying a probe extension does not certify the final extracted rows
+    // against the original source. Keep the library boundary as strict as the CLI.
+    if super::classification_check::enabled() || super::finite_cover_check::enabled() {
+        return Err(OrchestrateError::OutOfFragment(
+            "Strict classification checking does not certify extended-result extraction; use class classification or an explicit checked query; no answer published".into(),
+        ));
+    }
     let route = std::env::var("KM_ROUTE").unwrap_or_default();
     if route != crate::routing::Route::Auto.as_str()
         && std::env::var_os(ANY_ROUTE_ENV).is_none()
@@ -2126,6 +2133,51 @@ impl Realization {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strict_publication_api_refuses_every_extended_family_before_input() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::remove("KM_CLASSIFICATION_CHECK");
+        let _cover = crate::test_env::EnvVar::remove("KM_FINITE_COVER_CHECK");
+        let cfg = Config::from_env();
+        let missing = tmpfile::TempPath::new("-never-read-extended.ofn");
+        for flag in ["KM_CLASSIFICATION_CHECK", "KM_FINITE_COVER_CHECK"] {
+            let _enabled = crate::test_env::EnvVar::set(flag, "1");
+            for (mode, properties, top, data, values, different) in [
+                (Some(TypeMode::All), false, false, false, false, false),
+                (Some(TypeMode::Direct), false, false, false, false, false),
+                (None, true, false, false, false, false),
+                (None, false, true, false, false, false),
+                (None, false, false, true, false, false),
+                (None, false, false, false, true, false),
+                (None, false, false, false, false, true),
+                (None, false, false, false, false, false),
+            ] {
+                let error = classify_extended(&cfg, missing.path(), mode,
+                    properties, top, data, values, different).unwrap_err();
+                assert!(matches!(error, OrchestrateError::OutOfFragment(ref reason)
+                    if reason.contains("extended-result extraction") && reason.contains("no answer published")));
+            }
+            for mode in [TypeMode::All, TypeMode::Direct] {
+                assert!(matches!(realize(&cfg, missing.path(), mode),
+                    Err(OrchestrateError::OutOfFragment(reason)) if reason.contains("extended-result extraction")));
+            }
+        }
+    }
+
+    #[test]
+    fn strict_publication_api_mode_off_preserves_realization() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::set("KM_CLASSIFICATION_CHECK", "0");
+        let _cover = crate::test_env::EnvVar::set("KM_FINITE_COVER_CHECK", "0");
+        let _route = crate::test_env::EnvVar::set("KM_ROUTE", "auto");
+        let file = tmpfile::TempPath::new("-mode-off-realization.ofn");
+        std::fs::write(file.path(), "Ontology()\n").unwrap();
+        let answer = realize(&Config::from_env(), file.path(), TypeMode::All).unwrap();
+        assert!(answer.classification.consistent);
+        assert!(answer.types.is_empty() && answer.same.is_empty());
+    }
+
 
     #[test]
     fn collects_individuals_in_every_individual_position() {

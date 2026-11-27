@@ -619,6 +619,13 @@ pub fn explain(
     options: &Options,
     requested_route: Route,
 ) -> Result<Report, ExplainError> {
+    // A checked classification of each subset does not certify extraction,
+    // minimality or enumeration of the final explanation result.
+    if super::classification_check::enabled() || super::finite_cover_check::enabled() {
+        return Err(ExplainError::Classify(OrchestrateError::OutOfFragment(
+            "Strict classification checking does not certify explanation results; no answer published".into(),
+        )));
+    }
     // Check before reading the source or creating any candidate. A library
     // caller must not be able to bypass the CLI's production-oracle boundary.
     if !requested_route.is_explanation_safe() {
@@ -752,6 +759,39 @@ pub fn explain(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strict_publication_api_refuses_explanations_before_input() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::remove("KM_CLASSIFICATION_CHECK");
+        let _cover = crate::test_env::EnvVar::remove("KM_FINITE_COVER_CHECK");
+        let cfg = Config::from_env();
+        let missing = TempPath::new("-never-read-explanation.ofn");
+        for flag in ["KM_CLASSIFICATION_CHECK", "KM_FINITE_COVER_CHECK"] {
+            let _enabled = crate::test_env::EnvVar::set(flag, "1");
+            for query in [Query::Inconsistent, Query::Unsatisfiable { class_iri: "urn:A".into() },
+                Query::SubClass { sub_class: "urn:A".into(), super_class: "urn:B".into() }] {
+                let error = explain(&cfg, missing.path(), query, &Options::default(), Route::Auto).unwrap_err();
+                assert!(matches!(error, ExplainError::Classify(OrchestrateError::OutOfFragment(reason))
+                    if reason.contains("explanation results") && reason.contains("no answer published")));
+            }
+        }
+    }
+
+    #[test]
+    fn strict_publication_api_mode_off_preserves_explanation() {
+        let _lock = crate::test_env::write();
+        let _general = crate::test_env::EnvVar::set("KM_CLASSIFICATION_CHECK", "0");
+        let _cover = crate::test_env::EnvVar::set("KM_FINITE_COVER_CHECK", "0");
+        let file = TempPath::new("-mode-off-explanation.ofn");
+        std::fs::write(file.path(), "Ontology()\n").unwrap();
+        let answer = explain(&Config::from_env(), file.path(), Query::Inconsistent,
+            &Options::default(), Route::Auto).unwrap();
+        assert!(matches!(answer.status, Status::NotEntailed));
+        assert!(answer.justifications.is_empty());
+        assert_eq!(answer.classification_checks, 1);
+    }
+
 
     #[test]
     fn source_document_round_trip_keeps_axioms_and_literal_suffixes() {

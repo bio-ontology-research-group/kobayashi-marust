@@ -1,0 +1,16 @@
+{
+  "base_commit": "22f899618e837b1ac2ceacd24625462cc1c2ef39",
+  "sources": {
+    "engine/src/orchestrate/realize.rs": "e34e54a15f087156f37aa30a2e4753522974719cde3b000b9c438af6df79b14e",
+    "engine/src/orchestrate/explain.rs": "c82ffc0a3c4008176af15f3503618a8db88b35da0a177c1aa009ed4136461c70",
+    "docs/STRICT-PUBLICATION-SURFACE.md": "a5e8c97c1a15743232534052c6f7f78828927867ed9d14ab6737cb9d15f51234"
+  },
+  "test_binary_sha256": "8e65f2e685f3c8dceab61125f0b46e5ec5cecb6ca8ed053baf00c3d57493817d",
+  "tests": 4,
+  "refusal_calls": 26,
+  "mode_off_calls": 2,
+  "evidence": {
+    "sources.tar.gz": "ab1b8a8e82074a3e0ab8effd6cef084f86d19cf538a6deaabec0d735985bec92",
+    "tests.log.gz": "5618f311f5afff740dfc02b94685f2a8d9418dc74423cbb6e1b390eb3733e5e3"
+  }
+}
