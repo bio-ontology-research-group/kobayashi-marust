@@ -1,0 +1,185 @@
+[
+  {
+    "name": "overlap",
+    "terminals": 2,
+    "nonterminals": 2,
+    "rules": [
+      [
+        0,
+        [
+          [
+            "t",
+            0
+          ]
+        ]
+      ],
+      [
+        1,
+        [
+          [
+            "t",
+            0
+          ]
+        ]
+      ]
+    ],
+    "starts": [
+      0,
+      1
+    ]
+  },
+  {
+    "name": "disjoint",
+    "terminals": 2,
+    "nonterminals": 2,
+    "rules": [
+      [
+        0,
+        [
+          [
+            "t",
+            0
+          ]
+        ]
+      ],
+      [
+        1,
+        [
+          [
+            "t",
+            1
+          ]
+        ]
+      ]
+    ],
+    "starts": [
+      0,
+      1
+    ]
+  },
+  {
+    "name": "epsilon-unit",
+    "terminals": 1,
+    "nonterminals": 3,
+    "rules": [
+      [
+        0,
+        [
+          [
+            "n",
+            1
+          ]
+        ]
+      ],
+      [
+        1,
+        [
+          [
+            "n",
+            2
+          ]
+        ]
+      ],
+      [
+        2,
+        []
+      ]
+    ],
+    "starts": [
+      0,
+      2
+    ]
+  },
+  {
+    "name": "nonlinear-recursion",
+    "terminals": 2,
+    "nonterminals": 1,
+    "rules": [
+      [
+        0,
+        [
+          [
+            "t",
+            0
+          ],
+          [
+            "n",
+            0
+          ],
+          [
+            "n",
+            0
+          ],
+          [
+            "t",
+            1
+          ]
+        ]
+      ],
+      [
+        0,
+        []
+      ]
+    ],
+    "starts": [
+      0,
+      0
+    ]
+  },
+  {
+    "name": "empty-terminal-alphabet",
+    "terminals": 0,
+    "nonterminals": 2,
+    "rules": [
+      [
+        0,
+        []
+      ],
+      [
+        1,
+        []
+      ]
+    ],
+    "starts": [
+      0,
+      1
+    ]
+  },
+  {
+    "name": "mutual-recursion-empty",
+    "terminals": 2,
+    "nonterminals": 2,
+    "rules": [
+      [
+        0,
+        [
+          [
+            "n",
+            1
+          ],
+          [
+            "n",
+            0
+          ]
+        ]
+      ],
+      [
+        1,
+        [
+          [
+            "n",
+            0
+          ],
+          [
+            "n",
+            1
+          ]
+        ]
+      ]
+    ],
+    "starts": [
+      0,
+      1
+    ]
+  }
+]

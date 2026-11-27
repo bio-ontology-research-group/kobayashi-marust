@@ -1,0 +1,7 @@
+{
+  "status": "stopped slow optional kernel text-equality diagnostic; no theorem or semantic answer inferred",
+  "time_utc": "2026-11-27T16:34:59.878968+00:00",
+  "command": "/home/leechuck/.elan/toolchains/leanprover--lean4---v4.30.0-rc2/bin/lean -j1 -s65536 -o /mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/testdata/cfg-source/TextControls.olean testdata/cfg-source/TextControls.lean ",
+  "source_sha256": "b114a7f95e6a323c01551eb9ee89ca9e73b4ef46481b98a5372c437efe7bddcc",
+  "replacement_evidence": "All 12 evaluated parser/normalizer controls and all six Rust conformance controls passed separately; universal AST source theorem is independent."
+}

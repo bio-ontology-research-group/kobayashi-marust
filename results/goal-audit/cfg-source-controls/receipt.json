@@ -1,0 +1,33 @@
+{
+  "status": "six Rust frontend controls and twelve evaluated Lean parser/normalizer controls passed",
+  "sources": {
+    "lean/testdata/cfg-source/epsilon-unit.ofn": "c6af13b2f4a3575b005773f0428f397e907205c1630b1eae8ee8c9d7c65039e6",
+    "lean/testdata/cfg-source/overlap.ofn": "9c9bb581b91ac4cfb608028af62d88c1fdcd460dca5e2a4d95cd9fbe746dd879",
+    "lean/testdata/cfg-source/mutual-recursion-empty.ofn": "c812552ab72b0a11aa543acbab313c06ba12668f918c0995be290ed5d56ccf79",
+    "lean/testdata/cfg-source/nonlinear-recursion.ofn": "d2ff316cc54cee2a5594fcf2094cf796ba46ff54f145d2a56598df39ba81b6e5",
+    "lean/testdata/cfg-source/empty-terminal-alphabet.ofn": "2d0b4b71900faa5a8897b87e5760a55fc4aa11915990c75317313c2eedcf916a",
+    "lean/testdata/cfg-source/disjoint.ofn": "227016617d9765b3afa8f6bca51660b59a00cb19581b6e4817a2af1df7794507",
+    "lean/testdata/cfg-source/cases.json": "b52784fea2d2397e2b097059bc0af0e16b2a4fcdf8be17c5a76ad7df751beb4f",
+    "lean/testdata/cfg-source/EvaluatedTextControls.lean": "2cf48a3c47c0e3f82bb76c009d18a7ebe2d424fa364abac866668ad8d0107021"
+  },
+  "lean_source_base": "bd7b25d4",
+  "production_dependency_source": "64a01f9e",
+  "rust_source": "2eea8915",
+  "note": "Evaluated parser representations agree with the exact reduced source AST, and normalizedRegular returns true. These finite controls are not a universal text-parser or Rust refinement theorem. Separate optional kernel equality attempt was stopped after about23 minutes and is preserved, not counted.",
+  "evaluated_compile_exit_code": 0,
+  "evaluated_olean_sha256": "9b179525f35f33a824ba8e8d327df7da1f30543bde61e75a10dfa8b8bea0065c",
+  "evidence": {
+    "README.md": "29d5c0ef969758074f1646501d5e0eaf71ac7430bf23f58a50a2f5690dfe339f",
+    "disjoint-normalized.json": "e26fe12d0992dfe927a3123c262368c856c77ab0d8efaf7da4b9511985fc33d8",
+    "mutual-recursion-empty-normalized.json": "0109378ca0e8786560c486aa048a88e2192216fe2d2c094a07e99f03d125fe38",
+    "KernelTextEqualityAttempt.lean": "b114a7f95e6a323c01551eb9ee89ca9e73b4ef46481b98a5372c437efe7bddcc",
+    "kernel-attempt-status.json": "f73943b60c04f83adbcdd88fdf968b6049bea1ce069f3f32c39ffc7f54398ef7",
+    "empty-terminal-alphabet-normalized.json": "c4d91430ffb1f63d7f9e0a2de6dbb8e658df0fb3c92d55a4734e51bf823be11a",
+    "lean-evaluated.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "generate-original.py": "723399031314dc6b0a22c4173d5f8a125364632e94fa92fb5ff0adb91d9d789b",
+    "rust-results.json": "fcc36ea2dee14316c679ef327838f6ad3cf0f2aede9b88e8b16cc8ec4d8bca67",
+    "epsilon-unit-normalized.json": "6c1e010b64a215b9dd5cbf287e0b42790efe0c96b6479666366a4aa44d09e918",
+    "overlap-normalized.json": "0ea08b785a6842e8d22aeaf3713035b67bdeba70cf8ed7074cf9625dad70c64b",
+    "nonlinear-recursion-normalized.json": "133392ab81bf96d2738cc0cb3da02e3a9f6d54882ffb3db5483033c0ee2a0cde"
+  }
+}
