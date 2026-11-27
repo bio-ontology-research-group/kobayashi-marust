@@ -7,6 +7,7 @@ engine_root="$repo_root/engine"
 bin_path="$lean_root/.lake/build/bin/km-automatic-routing-check"
 ref_bin_path="$lean_root/.lake/build/bin/km-el-reference"
 owl_bin_path="$lean_root/.lake/build/bin/km-owl-reference"
+finite_model_bin_path="$lean_root/.lake/build/bin/km-owl-finite-model-check"
 owl_fixtures="$engine_root/tests/fixtures/reference_stage"
 work_root="${KM_WORK_ROOT:-$repo_root/.work}"
 target_root="$work_root/target"
@@ -29,6 +30,7 @@ cleanup_checker() {
     [[ ! -e "$bin_path" ]] || unlink "$bin_path"
     [[ ! -e "$ref_bin_path" ]] || unlink "$ref_bin_path"
     [[ ! -e "$owl_bin_path" ]] || unlink "$owl_bin_path"
+    [[ ! -e "$finite_model_bin_path" ]] || unlink "$finite_model_bin_path"
 }
 trap cleanup_checker EXIT
 
@@ -103,8 +105,17 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.ReferenceReadout \
         ContextCalculus.OWLFrontend.RuleHintRows \
         ContextCalculus.OWLFrontend.FiniteCoverCompleteness \
+        ContextCalculus.OWLFrontend.RuleQueryTransport \
+        ContextCalculus.OWLFrontend.FiniteModelCheck \
+        ContextCalculus.OWLFrontend.FiniteModelCompleteness \
         ContextCalculus.SROIQ.AutomatonClosureObstacle \
+        ContextCalculus.SROIQ.AutomatonRanked \
+        ContextCalculus.SROIQ.AutomatonRankCheck \
+        ContextCalculus.SROIQ.ChainEncodingWithListing \
+        ContextCalculus.SROIQ.ChainRanked \
+        ContextCalculus.SROIQ.AutomatonRankedTests \
         km-automatic-routing-check \
+        km-owl-finite-model-check \
         km-el-reference \
         km-owl-reference 2>&1 | tee "$surface_log"
 )
@@ -472,7 +483,31 @@ for theorem in \
     OWL.model_reindex \
     SROIQ.AutomatonClosureObstacle.accepted_regularity \
     SROIQ.AutomatonClosureObstacle.no_closed_list \
-    SROIQ.AutomatonClosureObstacle.reachL_not_closed
+    SROIQ.AutomatonClosureObstacle.reachL_not_closed \
+    OWLFrontend.model_extension_encRules \
+    OWLFrontend.model_extension_rulesOnto \
+    OWLFrontend.model_extension_rulesOntoK \
+    OWLFrontend.entailsType_rulesOntoK \
+    OWLFrontend.owlRulesType_sound \
+    OWLFrontend.FiniteCover.FiniteInterpretation.evalAxiom_exact \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_exact \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_sound \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_sound \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkNonType_sound \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_not_entails \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkNonType_not_entails \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkModel_ofMeaning \
+    OWLFrontend.FiniteCover.FiniteInterpretation.checkNonSub_ofMeaning \
+    OWLFrontend.FiniteCover.consistent_iff_checked \
+    OWLFrontend.FiniteCover.not_entailsSubAt_iff_checked \
+    SROIQ.Ranked.Tree.step \
+    SROIQ.Ranked.states_spec \
+    SROIQ.Ranked.init_total \
+    SROIQ.Ranked.closed_total \
+    SROIQ.Ranked.rankCheck_iff \
+    SROIQ.Ranked.checked_listing \
+    SROIQ.Ranked.encode_correct \
+    SROIQ.Ranked.Tests.obstacle_no_rank
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -509,6 +544,7 @@ fi
 
 # Rule-source negative rows must preserve the original DL-safe named domain.
 python3 "$lean_root/testdata/rule-hint-rows/check.py" "$owl_bin_path"
+python3 "$lean_root/testdata/rule-type-rows/check.py" "$owl_bin_path"
 
 # km-owl-reference: an EL answer and an SHI answer (the v1.6.3 default
 # el-then-sri) in owl-sparse-v1, the ALC route on request, a decline
@@ -587,6 +623,12 @@ fi
     CARGO_TARGET_DIR="$target_root" cargo test --release --lib orchestrate::tests::graph_json
     CARGO_TARGET_DIR="$target_root" cargo test --release --lib orchestrate::tests::reachability_graph_json
     CARGO_TARGET_DIR="$target_root" cargo test --release --test graph_json_cli
+    CARGO_TARGET_DIR="$target_root" cargo test --release --lib finite_cover
+    CARGO_TARGET_DIR="$target_root" cargo test --release --lib frontend::builtin_aliases::tests
+    CARGO_TARGET_DIR="$target_root" cargo build --release --bin km
+    python3 "$lean_root/testdata/finite-model/check.py" \
+        --km "$target_root/release/km" --checker "$finite_model_bin_path" \
+        --work-dir "$artifact_root/finite-model-integration"
 )
 
 echo "routing certification gate passed"

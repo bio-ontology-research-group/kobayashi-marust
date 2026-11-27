@@ -3,9 +3,13 @@
 Audit date: 2026-11-27. Source baseline: published `v1.7.0`, commit
 `b576a3a8bebe5413dd202f4e6e9d99a9d6e6c769`, inspected in
 `goal/lean-completeness`. The subsequent additions have a successful targeted
-Lean build and native integration tests, recorded in
-`results/goal-audit/2026-11-27/milestone-validation.json`. This is not a full
-release certification result.
+Lean builds and native integration tests, recorded in
+`results/goal-audit/2026-11-27/milestone-validation.json`,
+`results/goal-audit/2026-11-27/rule-type-validation.json`, and
+`results/goal-audit/finite-model-certificates/validation.json`. The ranked role
+construction has a separate source-preservation receipt in
+`results/goal-audit/role-ranked-totality/`. These are not a full release
+certification result.
 
 The original goal remains three deliveries: benchmark and improve incremental
 reasoning, finish Lean certification, and prove and certify completeness in
@@ -19,9 +23,10 @@ OWL 2 DL/SROIQ(D) surface.
 | Publication certification | Optional Rust checks | Incomplete | Prove or enforce bindings |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
 | Full nominal completeness | C2a restriction | Incomplete | General nominal construction |
-| Regular role completeness | Bounded stack exploration | Incomplete | Proved finite construction |
+| Regular role completeness | Total ranked construction | Partial | Cover arbitrary regular roles |
 | Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
-| Ordinary rule query rows | Proved transport; 17 cases | Verified milestone | Cover remaining rule surfaces |
+| Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
+| Finite object-model certificates | Exact evaluator; 14 SAT witnesses | Verified milestone | Certify positive finite-cover answers |
 | Final releases | Earlier tags exist | Unproven for full goal | Exact-source release gates |
 
 ## Incremental milestone: verified existing delivery
@@ -189,3 +194,35 @@ axiom dependencies and reject `sorryAx`, and test the executable/source/result
 bindings plus the refusal paths. Record the new complete-domain theorem and
 all remaining hypotheses explicitly. Build logs and clean axiom lists without
 that scope check are insufficient.
+
+## 7. Further checked milestones in this continuation
+
+The finite-cover producer now emits actual production SAT assignments, and
+`km-owl-finite-model-check` checks them against the original parsed source.
+Exact class and axiom evaluation, cardinality counting, model acceptance, and
+negative inclusion/type witnesses are proved. A separate theorem connects
+nominal covers to bounded Boolean models. The native interoperability suite
+passes 72 production/check/rejection checks, including 14 accepted SAT models;
+13 existing finite-cover tests and 9 prefix-canonicalization tests also pass.
+The integration review found and fixed source-prefix and builtin-looking-IRI
+binding errors before this milestone was committed.
+
+`RuleQueryTransport` extends the prior rule-row work to type decisions over
+supported rules and object keys. Source rule grounding precedes query-name
+addition, and class/individual interpretations are preserved by model
+extension. Seven native type verdicts and the 17 prior hint-row cases pass.
+Larger unhinted C2a searches remain resource-limited; these tests do not show
+practical total search over arbitrary rule inputs.
+
+The new ranked role construction provides a finite closed listing from checked
+transition ranks, and its chain-encoding theorem uses a shared model proof.
+All 14 legacy encoding definitions and 22 legacy theorem statements remain
+unchanged. This supplies a proved total construction on the explicit ranked
+domain, while automatic rank synthesis, runtime adoption, nominal transport
+and arbitrary regular-role coverage remain open.
+
+These milestones do not finish the two requested Lean releases. Finite table
+enumeration/refutation certification, general nominal completeness, the full
+regular-role construction, remaining datatype semantics, and executable
+publication bindings still require work. The five full release gates are
+tracked separately from the targeted checks reported here.

@@ -431,3 +431,11 @@ import ContextCalculus.OWLFrontend.RuleHintRows
 
 import ContextCalculus.OWLFrontend.FiniteCoverCompleteness
 import ContextCalculus.SROIQ.AutomatonClosureObstacle
+import ContextCalculus.OWLFrontend.RuleQueryTransport
+import ContextCalculus.OWLFrontend.FiniteModelCheck
+import ContextCalculus.OWLFrontend.FiniteModelCompleteness
+import ContextCalculus.SROIQ.AutomatonRanked
+import ContextCalculus.SROIQ.AutomatonRankCheck
+import ContextCalculus.SROIQ.ChainEncodingWithListing
+import ContextCalculus.SROIQ.ChainRanked
+import ContextCalculus.SROIQ.AutomatonRankedTests

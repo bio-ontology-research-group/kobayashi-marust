@@ -131,11 +131,11 @@ fi
 
 (
     cd "$lean_root"
-    LEAN_NUM_THREADS=4 lake build
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build
     # The default Lake facets build the libraries, not every native checker.
     # Build the exact executables consumed below so an old binary can never
     # make a cross-language certification test pass or fail spuriously.
-    LEAN_NUM_THREADS=4 lake build "${checkers[@]}"
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build "${checkers[@]}"
 )
 
 # Build the release theorem surface separately and retain its axiom report.
@@ -143,14 +143,14 @@ fi
 # not silently disappear on incremental builds.
 (
     cd "$lean_root"
-    LEAN_NUM_THREADS=4 lake build ContextCalculus.HypertableauCertificationSurface \
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build ContextCalculus.HypertableauCertificationSurface \
         2>&1 | tee "$surface_log"
 )
 
 # Subset-blocked production terminals (docs/HYBRID-CB-HT.md section 9).
 (
     cd "$lean_root"
-    LEAN_NUM_THREADS=4 lake build ContextCalculus.HypertableauSubsetUnravelling \
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build ContextCalculus.HypertableauSubsetUnravelling \
         2>&1 | tee -a "$surface_log"
 )
 for theorem in SubsetUnravelling.check_sound SubsetUnravelling.check_not_unsatisfiable \

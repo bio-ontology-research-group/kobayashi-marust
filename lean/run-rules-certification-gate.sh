@@ -73,13 +73,13 @@ trap cleanup_native_checker EXIT
 
 (
     cd "$lean_root"
-    LEAN_NUM_THREADS=4 lake build
-    LEAN_NUM_THREADS=4 lake build rules-inert-sort-release-check
-    LEAN_NUM_THREADS=4 lake build rules-cert-check
-    LEAN_NUM_THREADS=4 lake build nominal-cb-input-check
-    LEAN_NUM_THREADS=4 lake build ContextCalculus.RulesInertSortRelease 2>&1 | tee "$surface_log"
-    LEAN_NUM_THREADS=4 lake build ContextCalculus.RulesRouteCertificate 2>&1 | tee "$route_surface_log"
-    LEAN_NUM_THREADS=4 lake build ContextCalculus.UniversalDefinerElimination 2>&1 | tee "$cb_input_surface_log"
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build rules-inert-sort-release-check
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build rules-cert-check
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build nominal-cb-input-check
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build ContextCalculus.RulesInertSortRelease 2>&1 | tee "$surface_log"
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build ContextCalculus.RulesRouteCertificate 2>&1 | tee "$route_surface_log"
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build ContextCalculus.UniversalDefinerElimination 2>&1 | tee "$cb_input_surface_log"
 )
 
 # Part 1: rule-route answers.

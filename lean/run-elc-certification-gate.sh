@@ -27,9 +27,9 @@ trap cleanup_native_checker EXIT
 
 (
     cd "$lean_root"
-    LEAN_NUM_THREADS=4 lake build
-    LEAN_NUM_THREADS=4 lake build elc-cert-check
-    LEAN_NUM_THREADS=4 lake build \
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build elc-cert-check
+    LEAN_NUM_THREADS="${KM_CERT_LEAN_THREADS:-4}" lake build \
         ContextCalculus.ELCompletionExecutablePublication \
         ContextCalculus.ELNormalCheckerTermEmbedding \
         ContextCalculus.ELCommonSourceWire \
