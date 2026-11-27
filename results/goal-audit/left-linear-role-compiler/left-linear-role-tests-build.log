@@ -1,0 +1,4 @@
+'ContextCalculus.SROIQ.LeftLinear.Tests.omitted_admitted' depends on axioms: [propext]
+'ContextCalculus.SROIQ.LeftLinear.Tests.omitted_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.Tests.reflexive_admitted' depends on axioms: [propext]
+'ContextCalculus.SROIQ.LeftLinear.Tests.aliases_admitted' depends on axioms: [propext]

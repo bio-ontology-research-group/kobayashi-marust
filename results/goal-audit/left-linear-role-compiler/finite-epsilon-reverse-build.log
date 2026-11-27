@@ -1,0 +1,12 @@
+ContextCalculus/SROIQ/FiniteEpsilonReverse.lean:41:8: warning: automatically included section variable(s) unused in theorem `_private.ContextCalculus.SROIQ.FiniteEpsilonReverse.0.ContextCalculus.SROIQ.FiniteAutomaton.path_reverse`:
+  [DecidableEq State]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq State] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.SROIQ.FiniteAutomaton.EpsilonFamily.reverseFlip_path' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.FiniteAutomaton.EpsilonFamily.reverseFlip_exact' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

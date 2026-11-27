@@ -1,0 +1,53 @@
+{
+  "baseline": "a2f60d56e983c5bdc2621a877cd924133d4d8f9b",
+  "status": "PASS",
+  "modules": [
+    {
+      "module": "lean/ContextCalculus/SROIQ/FiniteEpsilonReverse.lean",
+      "sha256": "7d4fc3910de683938dc4f2875c77b1e7faa1b50185577b9efa7c6a08c500b311",
+      "log": ".work/finite-epsilon-reverse-build.log",
+      "log_sha256": "cd580605cdaccede31d7aa5e953bd45df9d4b1b986f6e0b5e6f0d50cf6274e1f",
+      "capstones": [
+        "ContextCalculus.SROIQ.FiniteAutomaton.EpsilonFamily.reverseFlip_path",
+        "ContextCalculus.SROIQ.FiniteAutomaton.EpsilonFamily.reverseFlip_exact"
+      ]
+    },
+    {
+      "module": "lean/ContextCalculus/SROIQ/LeftLinearRoleCompiler.lean",
+      "sha256": "defaab334f7ea27563597c553f89e78655f10e095ace21b8da4cf1873dfa0083",
+      "log": ".work/left-linear-role-build.log",
+      "log_sha256": "58c62a285ee436e99396a40e74168d3f71dddb247fb619028a22f38ceb62aefb",
+      "capstones": [
+        "ContextCalculus.SROIQ.LeftLinear.chain_shape",
+        "ContextCalculus.SROIQ.LeftLinear.hierarchy_forward",
+        "ContextCalculus.SROIQ.LeftLinear.base_sound",
+        "ContextCalculus.SROIQ.LeftLinear.gen_path",
+        "ContextCalculus.SROIQ.LeftLinear.base_exact",
+        "ContextCalculus.SROIQ.LeftLinear.family_exact",
+        "ContextCalculus.SROIQ.LeftLinear.compiled_exact",
+        "ContextCalculus.SROIQ.LeftLinear.compiled_certificate",
+        "ContextCalculus.SROIQ.LeftLinear.languages_regular",
+        "ContextCalculus.SROIQ.LeftLinear.encode_correct",
+        "ContextCalculus.SROIQ.LeftLinear.model_exists_iff"
+      ]
+    },
+    {
+      "module": "lean/ContextCalculus/SROIQ/LeftLinearRoleTests.lean",
+      "sha256": "0bc0c3047dcdfbfb15d6a9747b641a41b01c6f367138a629cfd94d843aa4d1b5",
+      "log": ".work/left-linear-role-tests-build.log",
+      "log_sha256": "548e79c638cbad645f3550b247042872190008839c9d5e17c36bc6c5c7df873c",
+      "capstones": [
+        "ContextCalculus.SROIQ.LeftLinear.Tests.omitted_admitted",
+        "ContextCalculus.SROIQ.LeftLinear.Tests.omitted_exact",
+        "ContextCalculus.SROIQ.LeftLinear.Tests.reflexive_admitted",
+        "ContextCalculus.SROIQ.LeftLinear.Tests.aliases_admitted"
+      ]
+    }
+  ],
+  "audits": 17,
+  "evaluated_controls": 33,
+  "toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "report": "docs/ONE-SIDED-ROLE-COMPILER.md",
+  "report_sha256": "2f577bdc3653840bac63f2adc291e339bc490716d47fdf286767efb12ecb0d6c",
+  "build": "Direct Lean -j1 -s65536, CPU 5, isolated output; no runtime/root/gate edits"
+}

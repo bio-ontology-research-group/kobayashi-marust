@@ -1,0 +1,26 @@
+ContextCalculus/SROIQ/LeftLinearRoleCompiler.lean:73:32: warning: try 'simp' instead of 'simpa'
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+ContextCalculus/SROIQ/LeftLinearRoleCompiler.lean:73:32: warning: Try `simp at hf` instead of `simpa using hf`
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+ContextCalculus/SROIQ/LeftLinearRoleCompiler.lean:73:32: warning: Try `simp at hf` instead of `simpa using hf`
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+ContextCalculus/SROIQ/LeftLinearRoleCompiler.lean:73:32: warning: try 'simp' instead of 'simpa'
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+ContextCalculus/SROIQ/LeftLinearRoleCompiler.lean:217:16: warning: try 'simp' instead of 'simpa'
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+'ContextCalculus.SROIQ.LeftLinear.chain_shape' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.hierarchy_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.base_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.gen_path' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.base_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.family_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.compiled_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.compiled_certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.languages_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.encode_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.LeftLinear.model_exists_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
