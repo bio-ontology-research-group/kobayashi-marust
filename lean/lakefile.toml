@@ -504,3 +504,11 @@ root = "ContextCalculus.SRIQN.GeneralLoopFreeRuntimeTests"
 [[lean_exe]]
 name = "km-owl-general-publication"
 root = "KMOWLGeneralPublication"
+
+[[lean_exe]]
+name = "km-general-rule-query-tests"
+root = "GeneralRuleQueryTests"
+
+[[lean_exe]]
+name = "km-owl-general-rule-publication"
+root = "KMOWLGeneralRulePublication"

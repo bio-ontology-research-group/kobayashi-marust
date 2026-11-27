@@ -1,0 +1,7 @@
+array counter runtime: exact length-three counts and length-sixteen positive controls passed
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.tokenArrayRuntime_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.languageArrayRuntime_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

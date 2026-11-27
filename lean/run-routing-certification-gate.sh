@@ -13,6 +13,8 @@ finite_publication_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-publ
 general_nominal_bin_path="$lean_root/.lake/build/bin/km-general-nominal-tests"
 general_loop_free_bin_path="$lean_root/.lake/build/bin/km-general-loop-free-tests"
 general_publication_bin_path="$lean_root/.lake/build/bin/km-owl-general-publication"
+general_rule_bin_path="$lean_root/.lake/build/bin/km-general-rule-query-tests"
+general_rule_publication_bin_path="$lean_root/.lake/build/bin/km-owl-general-rule-publication"
 owl_fixtures="$engine_root/tests/fixtures/reference_stage"
 work_root="${KM_WORK_ROOT:-$repo_root/.work}"
 target_root="$work_root/target"
@@ -41,6 +43,8 @@ cleanup_checker() {
     [[ ! -e "$general_nominal_bin_path" ]] || unlink "$general_nominal_bin_path"
     [[ ! -e "$general_loop_free_bin_path" ]] || unlink "$general_loop_free_bin_path"
     [[ ! -e "$general_publication_bin_path" ]] || unlink "$general_publication_bin_path"
+    [[ ! -e "$general_rule_bin_path" ]] || unlink "$general_rule_bin_path"
+    [[ ! -e "$general_rule_publication_bin_path" ]] || unlink "$general_rule_publication_bin_path"
 }
 trap cleanup_checker EXIT
 
@@ -169,6 +173,25 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.RankedGeneralFallback \
         ContextCalculus.OWLFrontend.RankedGeneralTests \
         ContextCalculus.OWLFrontend.GeneralPublication \
+        ContextCalculus.OWL.Datatypes.WeightedArrayDP \
+        ContextCalculus.OWL.Datatypes.WeightedArrayDPTests \
+        ContextCalculus.OWL.Datatypes.FiniteDFACount \
+        ContextCalculus.OWL.Datatypes.FiniteDFACardinality \
+        ContextCalculus.OWL.Datatypes.FiniteDFAWeighted \
+        ContextCalculus.OWL.Datatypes.FiniteDFACountTests \
+        ContextCalculus.OWL.Datatypes.ValueLengthCells \
+        ContextCalculus.OWL.Datatypes.ValueLengthCellsTests \
+        ContextCalculus.SROIQ.ReflexiveRoleCollapse \
+        ContextCalculus.SROIQ.ReflexiveRoleLanguage \
+        ContextCalculus.SROIQ.FiniteAutomatonEncoding \
+        ContextCalculus.SROIQ.RoleGrammarCongruence \
+        ContextCalculus.SROIQ.ReflexiveAutomatonEncoding \
+        ContextCalculus.OWLFrontend.GeneralRuleQueries \
+        ContextCalculus.OWLFrontend.RuleReservedRoles \
+        ContextCalculus.OWLFrontend.GeneralRuleTypedQueries \
+        ContextCalculus.OWLFrontend.GeneralRulePublication \
+        km-general-rule-query-tests \
+        km-owl-general-rule-publication \
         km-owl-general-publication \
         km-general-nominal-tests \
         km-general-loop-free-tests \
@@ -748,7 +771,86 @@ for theorem in \
     OWLFrontend.GeneralPublication.consistent_preserves_legacy \
     KMOWLGeneralPublication.publish_sound \
     KMOWLReferenceCheck.generalNativeAdmitted_iff \
-    KMOWLReferenceCheck.generalNativeQueryAdmitted_iff
+    KMOWLReferenceCheck.generalNativeQueryAdmitted_iff \
+    OWL.Datatypes.StringRefinement.Length.weightedDPArray_correct \
+    OWL.Datatypes.StringRefinement.Length.weightedDP_eq_array \
+    OWL.Datatypes.StringRefinement.Length.tokenArrayRuntime_eq \
+    OWL.Datatypes.StringRefinement.Length.languageArrayRuntime_eq \
+    OWL.Datatypes.FiniteDFA.finite_encard \
+    OWL.Datatypes.FiniteDFA.infiniteB_correct \
+    OWL.Datatypes.FiniteDFA.languageSize_correct \
+    OWL.Datatypes.FiniteDFA.languageSizeWithout_correct \
+    OWL.Datatypes.FiniteDFA.infinite_iff_productiveCycle \
+    OWL.Datatypes.FiniteDFA.length_lt_of_no_cycle \
+    OWL.Datatypes.FiniteDFA.cycle_iff_bounded_long \
+    OWL.Datatypes.FiniteDFA.weightedFixedCount_correct \
+    OWL.Datatypes.FiniteDFA.weightedSize_correct \
+    OWL.Datatypes.FiniteDFA.weightedSizeWithout_correct \
+    OWL.Datatypes.FiniteDFA.Tests.exact_actual_word_cardinality \
+    OWL.Datatypes.FiniteDFA.Tests.duplicate_excluded_words \
+    OWL.Datatypes.FiniteDFA.Tests.empty_class_weight \
+    OWL.Datatypes.ValueLength.bytesOfLength_card \
+    OWL.Datatypes.ValueLength.binary_fixed_encard \
+    OWL.Datatypes.ValueLength.binary_tail_encard \
+    OWL.Datatypes.ValueLength.uri_fixed_encard \
+    OWL.Datatypes.ValueLength.uri_tail_encard \
+    OWL.Datatypes.ValueLength.Tests.binary_disjoint_dedup \
+    OWL.Datatypes.ValueLength.Tests.uri_unicode_points \
+    OWL.Datatypes.ValueLength.Tests.decoded_literal_dedup \
+    SROIQ.ReflexiveRoleCollapse.models_cycle_iff \
+    SROIQ.ReflexiveRoleCollapse.models_replace \
+    SROIQ.ReflexiveRoleCollapse.Example.original_not_ranked \
+    SROIQ.ReflexiveRoleCollapse.Example.replacement_ranked \
+    SROIQ.ReflexiveRoleCollapse.Example.model_equivalence \
+    SROIQ.ReflexiveRoleCollapse.models_collapseIf_iff \
+    SROIQ.ReflexiveRoleCollapse.entailsSub_collapseIf_iff \
+    SROIQ.ReflexiveRoleCollapse.Example.original_no_rank \
+    SROIQ.ReflexiveRoleCollapse.Example.rewrite_computes \
+    SROIQ.ReflexiveRoleCollapse.Example.rewritten_ranked \
+    SROIQ.ReflexiveRoleCollapse.Example.gen_iff_forward \
+    SROIQ.ReflexiveRoleCollapse.Example.automaton_exact \
+    SROIQ.ReflexiveRoleCollapse.Example.language_regular \
+    SROIQ.FiniteAutomaton.encode_isALCHIQ \
+    SROIQ.FiniteAutomaton.models_up \
+    SROIQ.FiniteAutomaton.down_rt_simple \
+    SROIQ.FiniteAutomaton.models_down \
+    SROIQ.FiniteAutomaton.model_exists_iff \
+    SROIQ.FiniteAutomaton.encode_correct \
+    SROIQ.FiniteAutomaton.finite_names \
+    SROIQ.FiniteAutomaton.counting_preserved \
+    SROIQ.gen_of_chains \
+    SROIQ.gen_iff_of_chains \
+    SROIQ.ReflexiveAutomatonEncoding.exact_source \
+    SROIQ.ReflexiveAutomatonEncoding.encoded_size \
+    SROIQ.ReflexiveAutomatonEncoding.encoded_shape \
+    SROIQ.ReflexiveAutomatonEncoding.model_exists_iff \
+    SROIQ.ReflexiveAutomatonEncoding.subsumption_iff \
+    SROIQ.ReflexiveAutomatonEncoding.encoded_entails \
+    SROIQ.ReflexiveAutomatonEncoding.encoded_has_model \
+    OWLFrontend.GeneralRules.consistent_sound \
+    OWLFrontend.GeneralRules.consistent_isSome_iff \
+    OWLFrontend.GeneralRules.entails_rulesOntoK \
+    OWLFrontend.GeneralRules.query_sound \
+    OWLFrontend.GeneralRules.query_isSome_iff \
+    OWLFrontend.RuleReservedRoles.reserve_named \
+    OWLFrontend.RuleReservedRoles.modelR_reserve \
+    OWLFrontend.RuleReservedRoles.extension_encode \
+    OWLFrontend.RuleReservedRoles.entails_encode \
+    OWLFrontend.GeneralRules.typedSource_entails \
+    OWLFrontend.GeneralRules.typedQuery_sound \
+    OWLFrontend.GeneralRules.typedQuery_isSome_iff \
+    OWLFrontend.GeneralRules.typedQuery_result_iff \
+    OWLFrontend.GeneralRulePublication.signatureB_exact \
+    OWLFrontend.GeneralRulePublication.unsatisfiable_transport \
+    OWLFrontend.GeneralRulePublication.unsatisfiable_sound \
+    OWLFrontend.GeneralRulePublication.rowCheck_exact \
+    OWLFrontend.GeneralRulePublication.checkPublication_exact \
+    OWLFrontend.GeneralRulePublication.checkPublication_sound \
+    OWLFrontend.GeneralRulePublication.checked_inclusion_iff \
+    OWLFrontend.GeneralRulePublication.checked_unsatisfiable_inclusion \
+    OWLFrontend.GeneralRulePublication.checkPublication_isSome_iff \
+    OWLFrontend.GeneralRulePublication.checkPublication_complete \
+    KMOWLGeneralRulePublication.publish_sound
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -782,6 +884,19 @@ if [ "$ref_status" -ne 4 ] || ! grep -q '^io error' <<<"$ref_err"; then
     echo "failed stdout write: expected 'io error' with exit 4, got exit $ref_status: $ref_err" >&2
     exit 1
 fi
+
+# Original-rule-domain preservation and full source classification candidates.
+python3 "$lean_root/testdata/general-rules/check.py" \
+    --binary "$general_rule_bin_path" --workdir "$artifact_root/general-rule-query-tests"
+python3 "$lean_root/testdata/general-rules/publication_check.py" \
+    --binary "$general_rule_publication_bin_path" --workdir "$artifact_root/general-rule-publication-tests"
+(
+    cd "$lean_root"
+    for admission in Admission Publication; do
+        LEAN_NUM_THREADS="$lean_threads" taskset -c "$lean_cpuset" \
+            lake env lean -j1 -s65536 "testdata/general-rules/$admission.lean"
+    done
+)
 
 # General source publication includes every positive and negative row bit.
 python3 "$lean_root/testdata/general-publication/check.py" \
@@ -911,9 +1026,13 @@ fi
         --work-dir "$artifact_root/finite-model-integration"
     python3 "$lean_root/testdata/finite-cover-publication/check.py" \
         --km "$target_root/release/km" --checker "$finite_publication_bin_path" \
-        --work-dir "$artifact_root/finite-cover-publication-tests"    python3 "$lean_root/testdata/general-publication/production.py" \
+        --work-dir "$artifact_root/finite-cover-publication-tests"
+    python3 "$lean_root/testdata/general-publication/production.py" \
         --km "$target_root/release/km" --checker "$general_publication_bin_path" \
         --workdir "$artifact_root/general-publication-production"
+    python3 "$lean_root/testdata/general-publication/rendering.py" \
+        --km "$target_root/release/km" --checker "$general_publication_bin_path" \
+        --workdir "$artifact_root/general-publication-rendering"
 
 )
 

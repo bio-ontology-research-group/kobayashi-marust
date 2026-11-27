@@ -1,0 +1,9 @@
+'ContextCalculus.OWL.Datatypes.ValueLength.Tests.binary_disjoint_dedup' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.Tests.uri_unicode_points' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.Tests.decoded_literal_dedup' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

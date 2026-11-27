@@ -1,0 +1,14 @@
+START ordinary checker accepts harmless looped hint
+PASS ordinary checker accepts harmless looped hint: true
+START loop-free checker refuses excluded diagonal
+PASS loop-free checker refuses excluded diagonal: false
+START same looped hint accepted without exclusion
+PASS same looped hint accepted without exclusion: true
+START loop-free checker accepts empty diagonal
+PASS loop-free checker accepts empty diagonal: true
+START forced nominal self-loop ordinarily consistent
+PASS forced nominal self-loop ordinarily consistent: true
+START forced nominal self-loop conflicts with exclusion
+PASS forced nominal self-loop conflicts with exclusion: false
+Runtime: 0.06 seconds; address-space limit: 3 GiB.
+PASS: all 6 bounded runtime regressions.

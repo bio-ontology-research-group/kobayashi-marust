@@ -1,0 +1,16 @@
+ContextCalculus/OWL/Datatypes/FiniteDFACardinality.lean:106:6: warning: `push_neg` has been deprecated. Prefer using `push Not` instead.
+If you'd rather continue using `push_neg` in your project, you can implement it as follows:
+```
+open Lean.Parser.Tactic in
+macro "push_neg" cfg:optConfig loc:(location)? : tactic =>
+  `(tactic| push $cfg:optConfig Not $[$loc]?)
+```
+'ContextCalculus.OWL.Datatypes.FiniteDFA.infinite_iff_productiveCycle' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.length_lt_of_no_cycle' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.cycle_iff_bounded_long' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -459,3 +459,9 @@ import ContextCalculus.SRIQN.GeneralNominalHintFast
 import ContextCalculus.OWL.Datatypes.OracleStringLengthTests
 import ContextCalculus.OWLFrontend.RankedGeneralTests
 import ContextCalculus.OWLFrontend.GeneralPublication
+import ContextCalculus.OWL.Datatypes.WeightedArrayDPTests
+import ContextCalculus.OWL.Datatypes.FiniteDFACountTests
+import ContextCalculus.OWL.Datatypes.ValueLengthCellsTests
+import ContextCalculus.SROIQ.ReflexiveAutomatonEncoding
+import ContextCalculus.OWLFrontend.GeneralRuleTypedQueries
+import ContextCalculus.OWLFrontend.GeneralRulePublication

@@ -1,0 +1,128 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-general-rule-query-tests",
+  "binary_sha256": "b8f80701c48b3b443f25b940379f7e64b0a4e3780dd94f7a097261d908434046",
+  "address_space_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "tests": [
+    {
+      "name": "empty-consistent",
+      "exit_code": 0,
+      "stdout": "PASS empty-consistent: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.079
+    },
+    {
+      "name": "empty-fresh-type",
+      "exit_code": 0,
+      "stdout": "PASS empty-fresh-type: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.067
+    },
+    {
+      "name": "empty-anonymous-type",
+      "exit_code": 0,
+      "stdout": "PASS empty-anonymous-type: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "empty-top",
+      "exit_code": 0,
+      "stdout": "PASS empty-top: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "empty-bottom",
+      "exit_code": 0,
+      "stdout": "PASS empty-bottom: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "named-rule-type",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 3.053
+    },
+    {
+      "name": "fresh-not-in-rule-domain",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 3.0
+    },
+    {
+      "name": "anonymous-not-in-rule-domain",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 2.717
+    },
+    {
+      "name": "helper-capture-control",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 3.284
+    },
+    {
+      "name": "helper-capture-avoided",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 2.537
+    },
+    {
+      "name": "fresh-self-role",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 1.091
+    },
+    {
+      "name": "object-key-equality",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 1.092
+    },
+    {
+      "name": "object-key-fresh-outside-domain",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "ok": false,
+      "error": "exit 1: INTERNAL PANIC: out of memory\n",
+      "seconds": 1.15
+    },
+    {
+      "name": "data-key-refused",
+      "exit_code": 0,
+      "stdout": "PASS data-key-refused: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    }
+  ]
+}

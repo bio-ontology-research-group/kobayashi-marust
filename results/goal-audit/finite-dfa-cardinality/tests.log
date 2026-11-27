@@ -1,0 +1,9 @@
+'ContextCalculus.OWL.Datatypes.FiniteDFA.Tests.exact_actual_word_cardinality' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.Tests.duplicate_excluded_words' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.Tests.empty_class_weight' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

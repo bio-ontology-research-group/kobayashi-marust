@@ -1,3 +1,4 @@
+import ContextCalculus.OWL.Datatypes.WeightedArrayDP
 import ContextCalculus.OWL.Datatypes.StringTokenScanner
 import ContextCalculus.OWL.Datatypes.StringLanguageScanner
 import ContextCalculus.OWL.Datatypes.StringUnicodeCounts

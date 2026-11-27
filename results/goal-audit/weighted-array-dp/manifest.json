@@ -1,0 +1,21 @@
+{
+  "source_commit": null,
+  "sources": {
+    "lean/ContextCalculus/OWL/Datatypes/Lexical.lean": "ed101e796d729a7c35427767ca42f7212786c8232dc5e8fd3d48f183c8925d6a",
+    "lean/ContextCalculus/OWL/Datatypes/Map.lean": "e830e16ed437dc718308b4c086c72d9959576d784db2002a2b49ab1fda76d870",
+    "lean/ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean": "8684ffbc3349aff3128519c4cdf83fc4e2a3d239e0a5318fe8eea75ce210fb33",
+    "lean/ContextCalculus/OWL/Datatypes/StringLengthCounters.lean": "63585bc788aebd93900abc74897a6dadf70f58093add80b427394f62d8c59bfc",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinement.lean": "f404f3529c27f522945ff1f85bab8cd23a4b7221699218b5efca70848938ce64",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementCells.lean": "e7930d2ad67d18a810083d8b389f30002ef300b2a03e99b1644ed4b78e8527e7",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementLength.lean": "5c98d374688628ca0735ed9da381dec1a4046fabcff373bc623a643f8a464785",
+    "lean/ContextCalculus/OWL/Datatypes/StringTokenScanner.lean": "2885876d2fb683b2ba82e05638d8b12e0104448588046bb3752f2b7c64fc8f81",
+    "lean/ContextCalculus/OWL/Datatypes/StringUnicodeCounts.lean": "db0b872619d1a52e8a23682335c40d2d343de4674582a866f893ef99a1ba2587",
+    "lean/ContextCalculus/OWL/Datatypes/WeightedArrayDP.lean": "008067bd3ce97d295a243b67074e77183f5c91d12bf9bd2b1a5a2a1c1e0d3406",
+    "lean/ContextCalculus/OWL/Datatypes/WeightedArrayDPTests.lean": "42d9a93d429c7faf2634f997dfea5b4a31ea16901417589fcc1d22fec774b9c2",
+    "lean/ContextCalculus/OWL/Parse.lean": "cccd876970a82f7ffe0283256086fe69aa314a892b613379f4dacd0e674f5518",
+    "lean/ContextCalculus/OWL/Semantics.lean": "07ddcf1a9376bb65458149f6fae271c182e45e0154a8b203b6a6dd2b8c429f43",
+    "lean/lake-manifest.json": "fae47a5aaf1cec7e737d190c91f4292fcddc2da57a34ccba1d7c9cd79954f786",
+    "lean/lean-toolchain": "ce4c4e3d87434b9663f46de25ce34b48a0cf0d392e0a320a0787b4674a2d7b61"
+  },
+  "toolchain": "leanprover/lean4:v4.30.0-rc2"
+}

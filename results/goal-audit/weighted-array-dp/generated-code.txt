@@ -1,0 +1,132 @@
+/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/ir/ContextCalculus/OWL/Datatypes/StringLengthCounters.c
+SHA256 2903b59955ab8c4b16a5e026d6148b8f9473e5730395e8cadf41dcb64c04ec39
+
+279: LEAN_EXPORT lean_object* lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDP___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_languageCount_spec__0(lean_object* v_m_108_, lean_object* v_weights_109_, lean_object* v_step_110_, lean_object* v_accept_111_, lean_object* v_x_112_, lean_object* v_a_113_){
+280: _start:
+281: {
+282: lean_object* v_zero_114_; uint8_t v_isZero_115_; 
+283: v_zero_114_ = lean_unsigned_to_nat(0u);
+284: v_isZero_115_ = lean_nat_dec_eq(v_x_112_, v_zero_114_);
+285: if (v_isZero_115_ == 1)
+286: {
+287: lean_object* v___x_116_; uint8_t v___x_117_; 
+288: lean_dec_ref(v_step_110_);
+289: lean_dec_ref(v_weights_109_);
+290: lean_dec(v_m_108_);
+291: v___x_116_ = lean_apply_1(v_accept_111_, v_a_113_);
+292: v___x_117_ = lean_unbox(v___x_116_);
+293: if (v___x_117_ == 0)
+294: {
+295: return v_zero_114_;
+296: }
+297: else
+298: {
+299: lean_object* v___x_118_; 
+300: v___x_118_ = lean_unsigned_to_nat(1u);
+301: return v___x_118_;
+302: }
+303: }
+304: else
+305: {
+306: lean_object* v___x_119_; lean_object* v_one_120_; lean_object* v_n_121_; lean_object* v___f_122_; lean_object* v_values_123_; lean_object* v___x_124_; 
+307: v___x_119_ = lean_unsigned_to_nat(4u);
+308: v_one_120_ = lean_unsigned_to_nat(1u);
+309: v_n_121_ = lean_nat_sub(v_x_112_, v_one_120_);
+310: lean_inc(v_m_108_);
+311: v___f_122_ = lean_alloc_closure((void*)(lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDP___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_languageCount_spec__0___lam__1), 7, 6);
+312: lean_closure_set(v___f_122_, 0, v_weights_109_);
+313: lean_closure_set(v___f_122_, 1, v_step_110_);
+314: lean_closure_set(v___f_122_, 2, v_m_108_);
+315: lean_closure_set(v___f_122_, 3, v_accept_111_);
+316: lean_closure_set(v___f_122_, 4, v_n_121_);
+317: lean_closure_set(v___f_122_, 5, v___x_119_);
+318: v_values_123_ = l_Array_ofFn___redArg(v_m_108_, v___f_122_);
+319: v___x_124_ = lean_array_fget(v_values_123_, v_a_113_);
+320: lean_dec(v_a_113_);
+321: lean_dec_ref(v_values_123_);
+322: return v___x_124_;
+323: }
+324: }
+325: }
+326: LEAN_EXPORT lean_object* lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDP___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_languageCount_spec__0___lam__0(lean_object* v_weights_125_, lean_object* v_step_126_, lean_object* v_s_127_, lean_object* v_m_128_, lean_object* v_accept_129_, lean_object* v_n_130_, lean_object* v_c_131_){
+327: _start:
+328: {
+329: lean_object* v___x_132_; lean_object* v___x_133_; lean_object* v___x_134_; lean_object* v___x_135_; 
+330: lean_inc_ref(v_weights_125_);
+331: lean_inc(v_c_131_);
+332: v___x_132_ = lean_apply_1(v_weights_125_, v_c_131_);
+333: lean_inc_ref(v_step_126_);
+334: v___x_133_ = lean_apply_2(v_step_126_, v_s_127_, v_c_131_);
+335: v___x_134_ = lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDP___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_languageCount_spec__0(v_m_128_, v_weights_125_, v_step_126_, v_accept_129_, v_n_130_, v___x_133_);
+336: v___x_135_ = lean_nat_mul(v___x_132_, v___x_134_);
+337: lean_dec(v___x_134_);
+338: lean_dec(v___x_132_);
+339: return v___x_135_;
+.work/WeightedArrayDPTests.c
+SHA256 a8ac37b3a1287b6d219e1519318ce79735a521bb40b366067f1553a8e3212611
+
+85: LEAN_EXPORT lean_object* l_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedLayers___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_tokenArrayRuntime_spec__0_spec__0___lam__1(lean_object* v_weights_7_, lean_object* v_step_8_, lean_object* v_q_9_, lean_object* v_previous_10_, lean_object* v_c_11_){
+86: _start:
+87: {
+88: lean_object* v___x_12_; lean_object* v___x_13_; lean_object* v___x_14_; uint8_t v___x_15_; 
+89: lean_inc(v_c_11_);
+90: v___x_12_ = lean_apply_1(v_weights_7_, v_c_11_);
+91: v___x_13_ = lean_apply_2(v_step_8_, v_q_9_, v_c_11_);
+92: v___x_14_ = lean_array_get_size(v_previous_10_);
+93: v___x_15_ = lean_nat_dec_lt(v___x_13_, v___x_14_);
+94: if (v___x_15_ == 0)
+95: {
+96: lean_object* v___x_16_; 
+97: lean_dec(v___x_13_);
+98: lean_dec(v___x_12_);
+99: v___x_16_ = lean_unsigned_to_nat(0u);
+100: return v___x_16_;
+101: }
+102: else
+103: {
+104: lean_object* v___x_17_; lean_object* v___x_18_; 
+105: v___x_17_ = lean_array_fget_borrowed(v_previous_10_, v___x_13_);
+106: lean_dec(v___x_13_);
+107: v___x_18_ = lean_nat_mul(v___x_12_, v___x_17_);
+108: lean_dec(v___x_12_);
+109: return v___x_18_;
+110: }
+111: }
+112: }
+136: LEAN_EXPORT lean_object* l_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedLayers___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_tokenArrayRuntime_spec__0_spec__0(lean_object* v_m_33_, lean_object* v_weights_34_, lean_object* v_step_35_, lean_object* v_accept_36_, lean_object* v_x_37_){
+137: _start:
+138: {
+139: lean_object* v_zero_38_; uint8_t v_isZero_39_; 
+140: v_zero_38_ = lean_unsigned_to_nat(0u);
+141: v_isZero_39_ = lean_nat_dec_eq(v_x_37_, v_zero_38_);
+142: if (v_isZero_39_ == 1)
+143: {
+144: lean_object* v___f_40_; lean_object* v___x_41_; 
+145: lean_dec_ref(v_step_35_);
+146: lean_dec_ref(v_weights_34_);
+147: v___f_40_ = lean_alloc_closure((void*)(l_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedLayers___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_tokenArrayRuntime_spec__0_spec__0___lam__0), 2, 1);
+148: lean_closure_set(v___f_40_, 0, v_accept_36_);
+149: v___x_41_ = l_Array_ofFn___redArg(v_m_33_, v___f_40_);
+150: return v___x_41_;
+151: }
+152: else
+153: {
+154: lean_object* v___x_42_; lean_object* v_one_43_; lean_object* v_n_44_; lean_object* v_previous_45_; lean_object* v___f_46_; lean_object* v___x_47_; 
+155: v___x_42_ = lean_unsigned_to_nat(3u);
+156: v_one_43_ = lean_unsigned_to_nat(1u);
+157: v_n_44_ = lean_nat_sub(v_x_37_, v_one_43_);
+158: lean_inc_ref(v_step_35_);
+159: lean_inc_ref(v_weights_34_);
+160: lean_inc(v_m_33_);
+161: v_previous_45_ = l_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedLayers___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_tokenArrayRuntime_spec__0_spec__0(v_m_33_, v_weights_34_, v_step_35_, v_accept_36_, v_n_44_);
+162: lean_dec(v_n_44_);
+163: v___f_46_ = lean_alloc_closure((void*)(l_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedLayers___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_tokenArrayRuntime_spec__0_spec__0___lam__2), 5, 4);
+164: lean_closure_set(v___f_46_, 0, v_weights_34_);
+165: lean_closure_set(v___f_46_, 1, v_step_35_);
+166: lean_closure_set(v___f_46_, 2, v_previous_45_);
+167: lean_closure_set(v___f_46_, 3, v___x_42_);
+168: v___x_47_ = l_Array_ofFn___redArg(v_m_33_, v___f_46_);
+169: return v___x_47_;
+170: }
+171: }
+172: }

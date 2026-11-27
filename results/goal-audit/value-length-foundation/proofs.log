@@ -1,0 +1,18 @@
+ContextCalculus/OWL/Datatypes/ValueLengthCells.lean:34:23: warning: This simp argument is unused:
+  Fintype.card_fun
+
+Hint: Omit it from the simp argument list.
+  simp [bytesOfLength,̵ ̵F̵i̵n̵t̵y̵p̵e̵.̵c̵a̵r̵d̵_̵f̵u̵n̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.ValueLength.bytesOfLength_card' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.binary_fixed_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.binary_tail_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.uri_fixed_encard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.uri_tail_encard' depends on axioms: [propext, Classical.choice, Quot.sound]

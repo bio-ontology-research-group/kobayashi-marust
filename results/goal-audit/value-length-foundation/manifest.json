@@ -1,0 +1,26 @@
+{
+  "source_commit": null,
+  "modules": [
+    "lean/ContextCalculus/OWL/Datatypes/ValueLengthCells.lean",
+    "lean/ContextCalculus/OWL/Datatypes/ValueLengthCellsTests.lean"
+  ],
+  "toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "sources": {
+    "lean/ContextCalculus/OWL/Datatypes/Lexical.lean": "ed101e796d729a7c35427767ca42f7212786c8232dc5e8fd3d48f183c8925d6a",
+    "lean/ContextCalculus/OWL/Datatypes/Map.lean": "e830e16ed437dc718308b4c086c72d9959576d784db2002a2b49ab1fda76d870",
+    "lean/ContextCalculus/OWL/Datatypes/StringLanguageScanner.lean": "8684ffbc3349aff3128519c4cdf83fc4e2a3d239e0a5318fe8eea75ce210fb33",
+    "lean/ContextCalculus/OWL/Datatypes/StringLengthCells.lean": "5c899e57adcf2c7e85a00c1e10cb8f9549196c3127b78efea690e87bb7b54029",
+    "lean/ContextCalculus/OWL/Datatypes/StringLengthCounters.lean": "abb63a7942afbc4d411151b0f12a00a6c5d508a813dba2569e4b091d0ab85dc9",
+    "lean/ContextCalculus/OWL/Datatypes/StringProfileCounts.lean": "e194ed15aa886a8dac626e51ebbcffe7a30747a5de07ebe5b09b127551bedc4d",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinement.lean": "f404f3529c27f522945ff1f85bab8cd23a4b7221699218b5efca70848938ce64",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementCells.lean": "e7930d2ad67d18a810083d8b389f30002ef300b2a03e99b1644ed4b78e8527e7",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementLength.lean": "5c98d374688628ca0735ed9da381dec1a4046fabcff373bc623a643f8a464785",
+    "lean/ContextCalculus/OWL/Datatypes/StringSimpleLengthCounters.lean": "544f8835719799e1e0ef9b677c418a0670bd5a619e076d4c3e5c30ecf46d867b",
+    "lean/ContextCalculus/OWL/Datatypes/StringTokenScanner.lean": "2885876d2fb683b2ba82e05638d8b12e0104448588046bb3752f2b7c64fc8f81",
+    "lean/ContextCalculus/OWL/Datatypes/StringUnicodeCounts.lean": "db0b872619d1a52e8a23682335c40d2d343de4674582a866f893ef99a1ba2587",
+    "lean/ContextCalculus/OWL/Datatypes/ValueLengthCells.lean": "815749f3c0a86b8e7c4a0418e9db764b2f1058b9c535a4393502e36a5c327c4e",
+    "lean/ContextCalculus/OWL/Datatypes/ValueLengthCellsTests.lean": "7df54086577bc5ea605645be510f0095c7c4553fcc57e3eb2d659dfaac6925c2",
+    "lean/ContextCalculus/OWL/Parse.lean": "cccd876970a82f7ffe0283256086fe69aa314a892b613379f4dacd0e674f5518",
+    "lean/ContextCalculus/OWL/Semantics.lean": "07ddcf1a9376bb65458149f6fae271c182e45e0154a8b203b6a6dd2b8c429f43"
+  }
+}

@@ -1,0 +1,48 @@
+ContextCalculus/OWL/Datatypes/FiniteDFACount.lean:17:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.FiniteDFA.mem_fixedWords`:
+  [DecidableEq A]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq A] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+ContextCalculus/OWL/Datatypes/FiniteDFACount.lean:31:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.FiniteDFA.fixedWords_card`:
+  [DecidableEq A]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq A] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+ContextCalculus/OWL/Datatypes/FiniteDFACount.lean:43:47: warning: This simp argument is unused:
+  and_left_comm
+
+Hint: Omit it from the simp argument list.
+  simp [prefixWords, mem_fixedWords, and_comm,̵ ̵a̵n̵d̵_̵l̵e̵f̵t̵_̵c̵o̵m̵m̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/FiniteDFACount.lean:76:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.FiniteDFA.fixedCount_pos`:
+  [Fintype S]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [Fintype S] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.OWL.Datatypes.FiniteDFA.finite_encard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.infiniteB_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.languageSize_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.languageSizeWithout_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+ContextCalculus/OWL/Datatypes/FiniteDFAWeighted.lean:27:0: warning: automatically included section variable(s) unused in theorem `ContextCalculus.OWL.Datatypes.FiniteDFA.weightedFixedCount_correct`:
+  [DecidableEq A]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [DecidableEq A] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.OWL.Datatypes.FiniteDFA.weightedFixedCount_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.weightedSize_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.FiniteDFA.weightedSizeWithout_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

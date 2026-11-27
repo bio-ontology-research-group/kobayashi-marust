@@ -1,0 +1,24 @@
+{
+  "source_commit": null,
+  "modules": [
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACardinality.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACount.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFAWeighted.lean",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACountTests.lean"
+  ],
+  "toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "sources": {
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACardinality.lean": "1922edf6b8d61d46e44d6f9db6e4fcda8af1e9bfb138737ec04a352521310348",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACount.lean": "a5e6d4283f86804a16f1a8e2ce357fdf9ca7307947a6ff80d3111aec3a6dac8d",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFACountTests.lean": "def14e2dcd9a269bd5c1c8fe80a02b7b513a8244e0002e5baaba1409ac1cba43",
+    "lean/ContextCalculus/OWL/Datatypes/FiniteDFAWeighted.lean": "cc71f0372853a7f1b9d8781e39375cd2f4e22169c01009f3f70940ac7e89a071",
+    "lean/ContextCalculus/OWL/Datatypes/Lexical.lean": "ed101e796d729a7c35427767ca42f7212786c8232dc5e8fd3d48f183c8925d6a",
+    "lean/ContextCalculus/OWL/Datatypes/Map.lean": "e830e16ed437dc718308b4c086c72d9959576d784db2002a2b49ab1fda76d870",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinement.lean": "f404f3529c27f522945ff1f85bab8cd23a4b7221699218b5efca70848938ce64",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementCells.lean": "e7930d2ad67d18a810083d8b389f30002ef300b2a03e99b1644ed4b78e8527e7",
+    "lean/ContextCalculus/OWL/Datatypes/StringRefinementLength.lean": "5c98d374688628ca0735ed9da381dec1a4046fabcff373bc623a643f8a464785",
+    "lean/ContextCalculus/OWL/Datatypes/WeightedArrayDP.lean": "008067bd3ce97d295a243b67074e77183f5c91d12bf9bd2b1a5a2a1c1e0d3406",
+    "lean/ContextCalculus/OWL/Parse.lean": "cccd876970a82f7ffe0283256086fe69aa314a892b613379f4dacd0e674f5518",
+    "lean/ContextCalculus/OWL/Semantics.lean": "07ddcf1a9376bb65458149f6fae271c182e45e0154a8b203b6a6dd2b8c429f43"
+  }
+}

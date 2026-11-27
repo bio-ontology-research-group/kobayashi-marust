@@ -1,0 +1,15 @@
+PASS empty-consistent
+PASS empty-fresh-type
+PASS empty-anonymous-type
+PASS empty-top
+PASS empty-bottom
+FAIL named-rule-type
+FAIL fresh-not-in-rule-domain
+FAIL anonymous-not-in-rule-domain
+FAIL helper-capture-control
+FAIL helper-capture-avoided
+FAIL fresh-self-role
+FAIL object-key-equality
+FAIL object-key-fresh-outside-domain
+PASS data-key-refused
+6/14 passed; evidence /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/repaired-native/rule-query-tests/results.json

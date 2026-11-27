@@ -1,0 +1,6 @@
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.weightedDPArray_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.StringRefinement.Length.weightedDP_eq_array' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
