@@ -1,0 +1,15 @@
+PASS empty-consistent
+PASS empty-fresh-type
+PASS empty-anonymous-type
+PASS empty-top
+PASS empty-bottom
+PASS named-rule-type
+PASS fresh-not-in-rule-domain
+PASS anonymous-not-in-rule-domain
+PASS helper-capture-control
+PASS helper-capture-avoided
+PASS fresh-self-role
+PASS object-key-equality
+PASS object-key-fresh-outside-domain
+PASS data-key-refused
+14/14 passed; evidence /mnt/data2/leechuck/km-work/value-length-lean-native/rule-query-tests/results.json

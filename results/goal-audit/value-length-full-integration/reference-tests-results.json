@@ -1,0 +1,729 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+  "binary_sha256": "e59c4c4fd9f8db9db914272e02274066a43e47da1d990cc9f2e8db7255cbd641",
+  "tests": [
+    {
+      "name": "empty",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/empty.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\":true,\"format\":\"owl-consistency-v1\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "inconsistent",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/inconsistent.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\":false,\"format\":\"owl-consistency-v1\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "builtin-Thing-prefix",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "owl:Thing",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/builtin-Thing-prefix.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"http://www.w3.org/2002/07/owl#Thing\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "builtin-Thing-full",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "http://www.w3.org/2002/07/owl#Thing",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/builtin-Thing-full.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"http://www.w3.org/2002/07/owl#Thing\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "builtin-Thing-bracketed",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "<http://www.w3.org/2002/07/owl#Thing>",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/builtin-Thing-bracketed.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"http://www.w3.org/2002/07/owl#Thing\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "builtin-Nothing-prefix",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "owl:Nothing",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/builtin-Nothing-prefix.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"http://www.w3.org/2002/07/owl#Nothing\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "builtin-Nothing-full",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "http://www.w3.org/2002/07/owl#Nothing",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/builtin-Nothing-full.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"http://www.w3.org/2002/07/owl#Nothing\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "builtin-Nothing-bracketed",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "<http://www.w3.org/2002/07/owl#Nothing>",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/builtin-Nothing-bracketed.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"http://www.w3.org/2002/07/owl#Nothing\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "fresh-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "urn:ex:Fresh",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/fresh-class.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"urn:ex:Fresh\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "asserted-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "<urn:ex:A>",
+        "<urn:ex:a>",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/asserted-class.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"urn:ex:A\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "ordinary-short-nothing",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "<owl:Nothing>",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/ordinary-short-nothing.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"owl:Nothing\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "ordinary-short-not-builtin",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "owl:Nothing",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/ordinary-short-not-builtin.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"http://www.w3.org/2002/07/owl#Nothing\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "ordinary-short-thing-not-builtin",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "<owl:Thing>",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/ordinary-short-thing-not-builtin.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"owl:Thing\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "anonymous-asserted",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "urn:ex:A",
+        "_:x",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/anonymous-asserted.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"urn:ex:A\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"_:x\",\"individual_kind\":\"anonymous\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "named-same-spelling-unforced",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "urn:ex:A",
+        "<_:x>",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/named-same-spelling-unforced.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"urn:ex:A\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"_:x\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "named-same-spelling-asserted",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "urn:ex:A",
+        "<_:x>",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/named-same-spelling-asserted.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"urn:ex:A\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"_:x\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "anonymous-same-spelling-unforced",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "urn:ex:A",
+        "_:x",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/anonymous-same-spelling-unforced.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"urn:ex:A\",\"entailed\":false,\"format\":\"owl-type-v1\",\"individual\":\"_:x\",\"individual_kind\":\"anonymous\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "inconsistent-type",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "urn:ex:Fresh",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/inconsistent-type.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"class\":\"urn:ex:Fresh\",\"entailed\":true,\"format\":\"owl-type-v1\",\"individual\":\"urn:ex:a\",\"individual_kind\":\"named\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "empty-admission",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/empty-admission.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "self-admission",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/self-admission.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.067
+    },
+    {
+      "name": "self-query-admission",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "--type",
+        "owl:Thing",
+        "_:x",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/self-query-admission.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "general-nominal-self-admission",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/general-nominal-self-admission.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "nonsimple-negative-self",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/nonsimple-negative-self.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general nominal admission failed: syntax, role closure/simple-role, Self or datatype checks\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "key-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/key-refusal.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general nominal admission failed: syntax, role closure/simple-role, Self or datatype checks\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "query-key-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "--type",
+        "urn:ex:A",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/query-key-refusal.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general nominal admission failed: syntax, role closure/simple-role, Self or datatype checks\n",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "parse-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/parse-refusal.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "parse rejected: syntax error: not is not an IRI\n",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "row-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--row",
+        "consistent",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/row-refusal.ofn"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "sroiq-general supports only consistency, --type, --check, and --hint\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "index-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--print-index",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/index-refusal.ofn"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "sroiq-general supports only consistency, --type, --check, and --hint\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "bad-query-bracket",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "<urn:ex:A",
+        "urn:ex:a",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/bad-query-bracket.ofn"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "malformed bracketed query IRI\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "empty-anonymous-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--type",
+        "urn:ex:A",
+        "_:",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/empty-anonymous-query.ofn"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "empty anonymous individual identifier\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "missing-hint",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--hint",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/missing.hint",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/missing-hint.ofn"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "failed to read hint /mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/missing.hint: no such file or directory (error code: 4294967294)\n  file: /mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/missing.hint\n",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "malformed-hint",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--hint",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/bad.hint",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/malformed-hint.ofn"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "bad hint /mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/bad.hint: unknown directive: not\n",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "missing-source",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/missing.ofn"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "failed to read /mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/missing.ofn: no such file or directory (error code: 4294967294)\n  file: /mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/missing.ofn\n",
+      "ok": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "self-consistent-with-hint",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--hint",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/testdata/sroiq/irreflexive-sat.hint",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/testdata/sroiq/irreflexive-sat.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"consistent\":true,\"format\":\"owl-consistency-v1\"}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.067
+    },
+    {
+      "name": "ranked-beyond-legacy-rounds",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/ranked-beyond-legacy-rounds.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.606
+    },
+    {
+      "name": "ranked-query-beyond-legacy-rounds",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "--type",
+        "owl:Thing",
+        "_:fresh",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/ranked-query-beyond-legacy-rounds.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.596
+    },
+    {
+      "name": "legacy-role-rounds-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-c2a",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/legacy-role-rounds-refusal.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "not simple or not closed: a number restriction over a role with a chain or reflexive role below it, or a role automaton that does not close\n",
+      "ok": true,
+      "seconds": 0.855
+    },
+    {
+      "name": "strong-alias-admission",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/strong-alias-admission.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "strong-alias-thing-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "--type",
+        "owl:Thing",
+        "_:c",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/strong-alias-thing-query.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "strong-alias-nothing-query",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "--type",
+        "owl:Nothing",
+        "_:c",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/strong-alias-nothing-query.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.069
+    },
+    {
+      "name": "legacy-alias-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-c2a",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/legacy-alias-refusal.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "not regular: the role hierarchy violates the OWL 2 regularity condition\n",
+      "ok": true,
+      "seconds": 0.068
+    },
+    {
+      "name": "strong-alias-unsafe-count",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/strong-alias-unsafe-count.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general nominal admission failed: syntax, role closure/simple-role, Self or datatype checks\n",
+      "ok": true,
+      "seconds": 0.07
+    },
+    {
+      "name": "strong-alias-unsafe-self",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/strong-alias-unsafe-self.ofn"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "general nominal admission failed: syntax, role closure/simple-role, Self or datatype checks\n",
+      "ok": true,
+      "seconds": 0.072
+    },
+    {
+      "name": "strong-alias-safe-self",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "--procedure",
+        "sroiq-general",
+        "--check",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/strong-alias-safe-self.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "accepted\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.161
+    },
+    {
+      "name": "legacy-default",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-reference",
+        "/mnt/data2/leechuck/km-work/value-length-lean-native/reference-tests/legacy-default.ofn"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-sparse-v1\",\"procedure\":\"el\",\"inconsistent\":false,\"unsat\":[],\"rows\":[]}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.066
+    }
+  ]
+}

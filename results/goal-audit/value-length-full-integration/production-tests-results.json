@@ -1,0 +1,552 @@
+{
+  "binary_sha256": {
+    "km": "b5933025de0fce5090eeadd1350c607028292e5a68cfd5e975bf02fbd154b521",
+    "checker": "78c1971279cf167542c4b97052dabbd1d0fb9aa93d4ff67cdd722639dfd3400c"
+  },
+  "tests": [
+    {
+      "name": "ordinary-inclusion-without-cover",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/ordinary-inclusion-without-cover.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.076
+    },
+    {
+      "name": "full-iri-output",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--iris",
+        "full",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/full-iri-output.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.076
+    },
+    {
+      "name": "empty",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/empty.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (0 classes)\n",
+      "ok": true,
+      "seconds": 0.074
+    },
+    {
+      "name": "unsatisfiable-class",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/unsatisfiable-class.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.074
+    },
+    {
+      "name": "inconsistent",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/inconsistent.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:checked:A\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.075
+    },
+    {
+      "name": "ordinary-builtin-looking-name",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--iris",
+        "full",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/ordinary-builtin-looking-name.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.094
+    },
+    {
+      "name": "declared-rule-class-empty-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/declared-rule-class-empty-domain.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.076
+    },
+    {
+      "name": "declared-rule-class-named-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/declared-rule-class-named-domain.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.099
+    },
+    {
+      "name": "rule-empty-domain-not-inconsistent",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/rule-empty-domain-not-inconsistent.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (0 classes)\n",
+      "ok": true,
+      "seconds": 0.076
+    },
+    {
+      "name": "rule-named-domain-inconsistent",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/rule-named-domain-inconsistent.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (0 classes)\n",
+      "ok": true,
+      "seconds": 0.099
+    },
+    {
+      "name": "ordinary-inclusion-plus-rule",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/ordinary-inclusion-plus-rule.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.079
+    },
+    {
+      "name": "object-key-empty-domain",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/object-key-empty-domain.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (1 classes)\n",
+      "ok": true,
+      "seconds": 0.077
+    },
+    {
+      "name": "data-key-refused",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/data-key-refused.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: general publication declined: source or a required query is outside the admitted fragment (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.078
+    },
+    {
+      "name": "mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/mode-off.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\":A\", \":B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/missing-checker.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "invalid-budget",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/invalid-budget.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: invalid checker time budget; no answer published\n",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "conflicting-check-modes",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/conflicting-check-modes.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: cannot combine the two independent classification-check modes; no answer published\n",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "name": "lenient-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/lenient-refusal.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: lenient source rewriting is not supported; no answer published\n",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "checker-malformed",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/checker-malformed.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: not json (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.032
+    },
+    {
+      "name": "checker-declined",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/checker-declined.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "checker-rejected",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/checker-rejected.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.029
+    },
+    {
+      "name": "checker-wrong-format",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/checker-wrong-format.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: {\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true} (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.029
+    },
+    {
+      "name": "checker-negative",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/checker-negative.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: {\"format\":\"owl-general-publication-v1\",\"accepted\":false} (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.033
+    },
+    {
+      "name": "checker-extra-field",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/checker-extra-field.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: {\"format\":\"owl-general-publication-v1\",\"accepted\":true,\"extra\":1} (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.035
+    },
+    {
+      "name": "checker-timeout",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/checker-timeout.ofn"
+      ],
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data2/leechuck/km-work/value-length-production/production-tests/timeout.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "ok": true,
+      "seconds": 0.029
+    },
+    {
+      "name": "candidate-missing-row",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/candidate-missing-row.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.094
+    },
+    {
+      "name": "candidate-missing-inclusion",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/candidate-missing-inclusion.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.095
+    },
+    {
+      "name": "candidate-false-inclusion",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/candidate-false-inclusion.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.095
+    },
+    {
+      "name": "candidate-false-unsatisfiable",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/candidate-false-unsatisfiable.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.095
+    },
+    {
+      "name": "original-source-bytes",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/original-source-bytes.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.095
+    },
+    {
+      "name": "user-path-changed-after-snapshot",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/mutable-original.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:checked:A\", \"urn:checked:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.093
+    },
+    {
+      "name": "refuses-realize",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--realize",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/refuses-realize.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "refuses-properties",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--properties",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/refuses-properties.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "refuses-top",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--top",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/refuses-top.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "refuses-data-properties",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--data-properties",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/refuses-data-properties.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "refuses-values",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--values",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/refuses-values.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "refuses-different",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--different",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/refuses-different.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "refuses-model-export",
+      "command": [
+        "/mnt/data2/leechuck/km-work/value-length-production/bin/km",
+        "classify",
+        "--export-model",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/model.json",
+        "/mnt/data2/leechuck/km-work/value-length-production/production-tests/refuses-model-export.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-general-rule-query-tests",
+  "binary_sha256": "39f8ffb3a92cb322580864579cf652d00b129977de006ca9e72a45606b4c3e4e",
+  "address_space_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "tests": [
+    {
+      "name": "empty-consistent",
+      "exit_code": 0,
+      "stdout": "PASS empty-consistent: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.063
+    },
+    {
+      "name": "empty-fresh-type",
+      "exit_code": 0,
+      "stdout": "PASS empty-fresh-type: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.065
+    },
+    {
+      "name": "empty-anonymous-type",
+      "exit_code": 0,
+      "stdout": "PASS empty-anonymous-type: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.067
+    },
+    {
+      "name": "empty-top",
+      "exit_code": 0,
+      "stdout": "PASS empty-top: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.067
+    },
+    {
+      "name": "empty-bottom",
+      "exit_code": 0,
+      "stdout": "PASS empty-bottom: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    },
+    {
+      "name": "named-rule-type",
+      "exit_code": 0,
+      "stdout": "PASS named-rule-type: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.075
+    },
+    {
+      "name": "fresh-not-in-rule-domain",
+      "exit_code": 0,
+      "stdout": "PASS fresh-not-in-rule-domain: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.088
+    },
+    {
+      "name": "anonymous-not-in-rule-domain",
+      "exit_code": 0,
+      "stdout": "PASS anonymous-not-in-rule-domain: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09
+    },
+    {
+      "name": "helper-capture-control",
+      "exit_code": 0,
+      "stdout": "PASS helper-capture-control: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.072
+    },
+    {
+      "name": "helper-capture-avoided",
+      "exit_code": 0,
+      "stdout": "PASS helper-capture-avoided: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.075
+    },
+    {
+      "name": "fresh-self-role",
+      "exit_code": 0,
+      "stdout": "PASS fresh-self-role: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.821
+    },
+    {
+      "name": "object-key-equality",
+      "exit_code": 0,
+      "stdout": "PASS object-key-equality: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.368
+    },
+    {
+      "name": "object-key-fresh-outside-domain",
+      "exit_code": 0,
+      "stdout": "PASS object-key-fresh-outside-domain: false\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.617
+    },
+    {
+      "name": "data-key-refused",
+      "exit_code": 0,
+      "stdout": "PASS data-key-refused: true\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.064
+    }
+  ]
+}

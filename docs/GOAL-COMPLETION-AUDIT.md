@@ -1,5 +1,48 @@
 # Three-release completion audit
 
+Current checkpoint: Lean source `fd676bb5` integrates URI character lengths,
+decoded binary octet lengths, all current role-normalization obstruction proofs,
+and the earlier nominal fact propagation. The full Lean build passes 12,826
+jobs, and the aggregate audit checks 73,361 project declarations with only the
+three standard axioms. All 509 integrated native controls pass: 309 Lean
+query/rule/search/publication controls, 80 datatype controls and 120 Rust
+classification/incremental/output controls. The Rust source is `ddc1bad1`,
+including the whole-call deadline repair. Exact source, executable hashes and
+results are retained in `results/goal-audit/value-length-full-integration/`.
+
+All five gates passed on the older frozen `e5fa5ba1` baseline: 681 successful
+Rust test executions, two ignored executions, 2,820 distinct printed axiom
+audits and 69,432 declarations in the whole-project audit. The verified receipt
+is `results/goal-audit/full-gates-e5fa5ba1/`. These passes do not certify the
+later changes or complete either outstanding release.
+
+Strict classification and retained source-session publication check complete
+answers against the original input. Direct unsupervised workers and unfinished
+extended APIs now refuse strict-mode publication. A public six-family typed
+query boundary checks both Boolean polarities, and Java checks its supported
+Boolean queries against the committed original source without lenient flags.
+Java hierarchy/collection surfaces remain guarded pending their extraction and
+complete-universe proofs; original-source top extraction is in progress.
+Safe refusal fixes are not completion of the original full-output certification
+goal. The shared checker deadline now covers inherited pipes and startup retries.
+
+The completeness scope question is now explicit: either strengthen role
+admission to standard SROIQ(D) and target a complete terminating decision
+procedure, or retain the broader inputs and target refutational completeness,
+where consistent inputs may run forever. No answer has been received, and no
+role admission policy has changed. Undecidability alone does not rule out
+refutational completeness; an always-terminating guarantee was stronger than
+the user's original unqualified word “completeness.”
+
+`CFG-SOURCE-NORMALIZATION.md` records a universal Lean theorem connecting every
+finite grammar-pair encoding to the actual source normalizer's current regularity
+check and original OWL semantics. Consistency is exactly grammar-language
+disjointness for every fixed datatype map. Together with the external classical
+undecidability theorem, this rules out a computable always-terminating complete
+consistency decision procedure on that boundary. Six actual textual encodings
+also pass the Rust conformance frontend. The universal textual parser/Rust
+refinement and internal formalization of undecidability are not claimed.
+
 Audit date: 2026-11-27. Source baseline: published `v1.7.0`, commit
 `b576a3a8bebe5413dd202f4e6e9d99a9d6e6c769`, inspected in
 `goal/lean-completeness`. The subsequent additions have successful targeted
@@ -20,11 +63,11 @@ OWL 2 DL/SROIQ(D) surface.
 | Requirement | Evidence | Status | Next work |
 |---|---|---|---|
 | Incremental release | v1.5.2 audited timings | Delivered | Preserve evidence |
-| Publication certification | General strict classification mode | Partial | Integrated gates; other result families |
+| Publication certification | Strict classification and retained source sessions | Partial | Integrated gates; other result families |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
-| General nominal completeness | Proof, search, OWL/Self transport | Proved boundary | Native dispatch integration |
-| Regular role completeness | Total ranked construction; nonregular counterexample | Partial | Resolve admitted role scope |
-| Full datatype completeness | String length oracle proved | Incomplete | Candidate tests; other facets |
+| General nominal completeness | Proof and integrated ordinary/Self search | Proved boundary | Wider source admission |
+| Regular role completeness | Ranked compiler; CFG reduction through actual normalizer | Scope decision | Total versus refutational target |
+| Full datatype completeness | String and URI/binary lengths verified; finite DFA counts | Incomplete | Other facets and pattern integration |
 | Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
 | Finite object-model decisions | Reference and checked publication | Verified milestone | Complete wider source scope |
 | Final releases | Earlier tags exist | Unproven for full goal | Exact-source release gates |
@@ -145,8 +188,10 @@ Read the definitions rather than older module headers:
   `NMTOKEN`. Their seven exact string cells and cardinalities are proved;
   all 15 paired native controls pass. See `REFINED-STRING-COMPLETENESS.md`.
 - `OWL/Datatypes/Oracle.lean:164`, `drSupported`, allows restrictions on
-  numeric, floating-point, and date/time kinds. String length/pattern and other
-  nonnumeric/nonfloat/nontime facets remain outside this supported predicate.
+  numeric, floating-point, and date/time kinds, plus length/minLength/maxLength
+  on the seven supported string profiles, URI character strings and decoded
+  binary octets. Pattern and other unsupported facets remain outside this
+  supported predicate.
   Date/time bounds are already supported despite the older header text.
 - `OWLFrontend/SRIQDComplete.lean:120`,
   `owlSHIQDReference_isSome_iff`, has `SHIQDChecks` as a condition.
@@ -329,8 +374,9 @@ satisfiability, and every present or absent nonreflexive named inclusion.
 The checked rows supply the final output names; no later source reread or
 IRI expansion can substitute different names. Missing or failed checkers,
 timeouts, approximate candidates and unsupported result families publish
-nothing. This is an optional checked classification mode; incremental
-reuse and every extended query family are not thereby certified.
+nothing. This is an optional checked classification mode. Its later retained-source
+integration checks complete answers before full/delta/cache publication; every
+extended query family is not thereby certified.
 
 The initial general checker passed 40 native controls, its production
 integration passed 31 checks, and all 78 existing finite-cover controls
@@ -358,7 +404,7 @@ controls include a 65-step chain that both old routes decline. The ranked
 domain still excludes some accepted role hierarchies; it does not resolve the
 nonregular-language obstruction or establish unrestricted completeness.
 
-All five gates are running independently on frozen source `e5fa5ba1`. The
+All five gates subsequently passed on frozen source `e5fa5ba1`. The
 newer datatype, ranked-dispatch and general-publication integration requires
 its own exact-source gates before a release claim.
 
@@ -366,3 +412,33 @@ The integrated candidate also passes 38 general reference checks, 40 native
 classification publication checks, 31 production publication checks, and 78
 finite-cover preservation checks. Its whole-project axiom audit is running;
 the datatype timeouts still prevent an all-passing validation receipt.
+
+## 12. Runtime integration and retained publication
+
+The array-backed counter repair is proved equivalent and integrated. All 28
+string-length controls and all 15 refined-string controls now pass; former
+30-second consistency timeouts finish in 1.20 and 1.12 seconds. The full root and
+native build passes 12,685 build jobs. The separate legacy classification probe still
+exceeds 30 seconds in that snapshot. A further proved table-sharing wrapper
+reduces the exact probe to 0.17 seconds in isolated compiled tests; production
+imports are prepared and require the next complete build.
+
+The newly integrated rule-source proofs compile, but native validation exposes
+memory failures: rule queries pass 6 of 14 cases and rule publication 35 of 37 cases under a 3 GiB
+address limit. These are resource failures, not semantic answers. Diagnostics
+locate eager enumeration of all types and all alive records; exact pruned/lazy
+replacements are under construction. The full earlier snapshot, including all
+failures, is retained in `results/goal-audit/array-runtime-integration/`.
+
+Engine version `2eea8915` checks every complete current source-session result against the
+original request bytes before full results, deltas and cached reads. Canonical
+producer names retain exact original-source checking. Failed final checks clear
+saved answers and the delta base. All 22 incremental publication, 31 ordinary and
+60 route/output controls pass, with normal-mode reuse preserved. This optional
+mode adds independent checking cost; it is not a Rust refinement proof or a new
+incremental benchmark. See `results/goal-audit/incremental-publication/`.
+
+The automatic strongly regular role compiler, exact single-query and ordered
+batch-query publication proofs are additional frozen modules. They still need
+full integration and native checks. Broader role, datatype and output coverage,
+all exact-final-source release gates and two completed releases remain open.

@@ -1,0 +1,10 @@
+PASS asserted-loop-self
+PASS asserted-loop-forged-negative
+PASS unasserted-self
+PASS unasserted-self-forged-positive
+PASS asserted-self
+PASS negative-self
+PASS inverse-self
+PASS anonymous-loop-self
+PASS typed-individual-distinction
+9/9 passed; evidence /mnt/data2/leechuck/km-work/value-length-lean-native/self-query-tests/results.json
