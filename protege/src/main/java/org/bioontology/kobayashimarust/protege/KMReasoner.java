@@ -45,6 +45,9 @@ import java.util.*;
  */
 public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasonerBase {
 
+    private final boolean strictChecking = Classifier.strictMode();
+    /** Exact successful serialized revision, before any producer transformation. */
+    private String strictCommittedSource;
     private final OWLDataFactory df;
     private final OWLClass owlThing;
     private final OWLClass owlNothing;
@@ -224,6 +227,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
             // a stop and does not remember it as a failure of the ontology.
             try {
                 work.run();
+                if (strictChecking && stopRequested()) throw stopped();
             } catch (RuntimeException failure) {
                 throw translate(failure);
             }
@@ -252,6 +256,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
             }
             try {
                 work.run();
+                if (strictChecking && stopRequested()) throw stopped();
             } catch (RuntimeException failure) {
                 throw translate(failure);
             }
@@ -394,9 +399,9 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         } catch (Exception error) {
             throw new ReasonerInternalException(error);
         }
-        ForestABoxRollup rollup = ForestABoxRollup.tryBuild(ont, df, candidateSource);
+        ForestABoxRollup rollup = strictChecking ? null : ForestABoxRollup.tryBuild(ont, df, candidateSource);
         String pregrounded = null;
-        if (rollup == null && added == null && removed == null
+        if (!strictChecking && rollup == null && added == null && removed == null
                 && ont.getImportsClosure().size() == 1
                 && !ont.getAxioms(AxiomType.SWRL_RULE).isEmpty()) {
             pregrounded = ForestABoxRollup.tryPregroundRules(ont, df);
@@ -443,6 +448,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         // The native transaction has succeeded. Commit the retained source
         // state now; preparation and native refusal never mutate this cache.
         serialized.commit(prepared);
+        if (strictChecking) strictCommittedSource = candidateSource;
         committedImports = prepared.imports;
         activeRollup = rollup;
         committedRows = session.rows();
@@ -585,7 +591,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
             Integer uId = idByClass.get(u);
             if (uId != null) unionId(uId, nothingId);
         }
-        if (consistent) {
+        if (consistent && !strictChecking) {
             unionTopEquivalents(n, sessionSource);
         }
         for (int i = 0; i < n; i++) findId(i);
@@ -871,6 +877,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     // ---- class hierarchy queries ---------------------------------------
 
     @Override public synchronized Node<OWLClass> getTopClassNode() {
+        requireCertifiedSurface("getTopClassNode");
         checkPreConditions();
         return nodeOfId(repId[thingId]);
     }
@@ -895,6 +902,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized Node<OWLClass> getEquivalentClasses(OWLClassExpression ce) {
+        requireCertifiedSurface("getEquivalentClasses");
         checkPreConditions();
         if (ce.isAnonymous()) return equivalentsOfExpression(ce);
         if (isFresh(ce)) return new OWLClassNode(Collections.singleton(ce.asOWLClass()));
@@ -915,6 +923,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLClass> getSuperClasses(OWLClassExpression ce, boolean direct) {
+        requireCertifiedSurface("getSuperClasses");
         checkPreConditions();
         if (ce.isAnonymous()) return supersOfExpression(ce, direct);
         OWLClassNodeSet ns = new OWLClassNodeSet();
@@ -942,6 +951,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLClass> getSubClasses(OWLClassExpression ce, boolean direct) {
+        requireCertifiedSurface("getSubClasses");
         checkPreConditions();
         if (ce.isAnonymous()) return subsOfExpression(ce, direct);
         OWLClassNodeSet ns = new OWLClassNodeSet();
@@ -1019,6 +1029,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized boolean isSatisfiable(OWLClassExpression ce) {
+        if (strictChecking && ce.isAnonymous()) requireCertifiedSurface("anonymous class satisfiability");
         checkPreConditions();
         // An anonymous expression: CE is unsatisfiable iff the fresh Q ≡ CE is.
         if (ce.isAnonymous()) return !classAnswer(ce, false).unsat;
@@ -1058,6 +1069,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
      * {@link #flush()} succeeds.
      */
     public synchronized ExplanationGenerator<OWLAxiom> createExplanationGenerator() {
+        requireCertifiedSurface("createExplanationGenerator");
         return new KMExplanationGeneratorFactory().createExplanationGenerator(this);
     }
 
@@ -1081,6 +1093,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized void precomputeInferences(InferenceType... types) {
+        if (strictChecking && types.length != 0) requireCertifiedSurface("inference precomputation");
         checkPreConditions();
         // checkPreConditions has classified. Individual inferences, property
         // hierarchies and object property assertions run lazily on first query
@@ -1114,6 +1127,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public boolean isPrecomputed(InferenceType inferenceType) {
+        if (strictChecking) return false;
         if (!consistent) return false;
         if (inferenceType == InferenceType.CLASS_HIERARCHY) return classified;
         if (inferenceType == InferenceType.CLASS_ASSERTIONS
@@ -1143,6 +1157,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
      * inference types.
      */
     @Override public Set<InferenceType> getPrecomputableInferenceTypes() {
+        if (strictChecking) return Collections.emptySet();
         Set<InferenceType> types = new HashSet<>(Arrays.asList(
                 InferenceType.CLASS_HIERARCHY,
                 InferenceType.OBJECT_PROPERTY_HIERARCHY,
@@ -1251,6 +1266,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     // ---- entailment ----------------------------------------------------
 
     @Override public synchronized boolean isEntailed(OWLAxiom axiom) {
+        if (strictChecking) return strictEntailed(axiom);
         checkPreConditions();
         // Declarations and annotation axioms have no model-theoretic content, so
         // every ontology entails them (HermiT answers true for them too).
@@ -1342,6 +1358,14 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized boolean isEntailed(Set<? extends OWLAxiom> axioms) {
+        if (strictChecking) {
+            // Validate every request before a false earlier answer can hide an
+            // unsupported family; each published bit still gets its own check.
+            for (OWLAxiom axiom : axioms) requireStrictQuery(axiom);
+            checkPreConditions();
+            for (OWLAxiom axiom : axioms) if (!strictEntailed(axiom)) return false;
+            return true;
+        }
         checkPreConditions();
         // HermiT's EntailmentChecker.entails(Set) skips non-logical axioms
         // (annotations, declarations); they hold in every ontology.
@@ -1361,7 +1385,78 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
      * throws {@link UnsupportedEntailmentTypeException} at check time.
      */
     private boolean entailmentSupported(AxiomType<?> axiomType) {
+        if (strictChecking) return axiomType == AxiomType.SUBCLASS_OF
+                || axiomType == AxiomType.CLASS_ASSERTION || axiomType == AxiomType.SAME_INDIVIDUAL
+                || axiomType == AxiomType.DIFFERENT_INDIVIDUALS
+                || axiomType == AxiomType.OBJECT_PROPERTY_ASSERTION
+                || axiomType == AxiomType.NEGATIVE_OBJECT_PROPERTY_ASSERTION;
         return axiomType != null;
+    }
+
+    private void requireCertifiedSurface(String surface) {
+        if (strictChecking) throw new UnsupportedOperationException(
+                "Strict original-source checking does not yet certify " + surface);
+    }
+
+    /** Match the native one-axiom query schema before any asserted/cached return. */
+    private void requireStrictQuery(OWLAxiom axiom) {
+        OWLAxiom plain = axiom.getAxiomWithoutAnnotations();
+        boolean supported = plain instanceof OWLClassAssertionAxiom
+                || plain instanceof OWLObjectPropertyAssertionAxiom
+                || plain instanceof OWLNegativeObjectPropertyAssertionAxiom;
+        if (plain instanceof OWLSubClassOfAxiom) {
+            OWLSubClassOfAxiom sub = (OWLSubClassOfAxiom) plain;
+            supported = !sub.getSubClass().isAnonymous() && !sub.getSuperClass().isAnonymous()
+                    && !sub.getSubClass().isOWLThing() && !sub.getSubClass().isOWLNothing()
+                    && !sub.getSuperClass().isOWLThing() && !sub.getSuperClass().isOWLNothing();
+        } else if (plain instanceof OWLSameIndividualAxiom) {
+            supported = ((OWLSameIndividualAxiom) plain).getIndividuals().size() == 2;
+        } else if (plain instanceof OWLDifferentIndividualsAxiom) {
+            supported = ((OWLDifferentIndividualsAxiom) plain).getIndividuals().size() == 2;
+        }
+        if (!supported) throw new UnsupportedEntailmentTypeException(axiom);
+    }
+
+    private boolean strictEntailed(OWLAxiom axiom) {
+        requireStrictQuery(axiom);
+        checkPreConditions();
+        OWLAxiom plain = axiom.getAxiomWithoutAnnotations();
+        OWLOntology snapshot = querySnapshot();
+        List<OWLAxiom> counterexample = new ArrayList<>();
+        if (plain instanceof OWLSubClassOfAxiom) {
+            OWLSubClassOfAxiom sub = (OWLSubClassOfAxiom) plain;
+            OWLNamedIndividual witness = df.getOWLNamedIndividual(new ExtendedRun.Fresh(snapshot).next("query"));
+            counterexample.add(df.getOWLClassAssertionAxiom(sub.getSubClass(), witness));
+            counterexample.add(df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(sub.getSuperClass()), witness));
+        } else if (plain instanceof OWLClassAssertionAxiom) {
+            OWLClassAssertionAxiom type = (OWLClassAssertionAxiom) plain;
+            counterexample.add(df.getOWLClassAssertionAxiom(df.getOWLObjectComplementOf(type.getClassExpression()), type.getIndividual()));
+        } else if (plain instanceof OWLSameIndividualAxiom) {
+            counterexample.add(df.getOWLDifferentIndividualsAxiom(((OWLSameIndividualAxiom) plain).getIndividuals()));
+        } else if (plain instanceof OWLDifferentIndividualsAxiom) {
+            counterexample.add(df.getOWLSameIndividualAxiom(((OWLDifferentIndividualsAxiom) plain).getIndividuals()));
+        } else if (plain instanceof OWLObjectPropertyAssertionAxiom) {
+            OWLObjectPropertyAssertionAxiom role = (OWLObjectPropertyAssertionAxiom) plain;
+            counterexample.add(df.getOWLNegativeObjectPropertyAssertionAxiom(role.getProperty(), role.getSubject(), role.getObject()));
+        } else {
+            OWLNegativeObjectPropertyAssertionAxiom role = (OWLNegativeObjectPropertyAssertionAxiom) plain;
+            counterexample.add(df.getOWLObjectPropertyAssertionAxiom(role.getProperty(), role.getSubject(), role.getObject()));
+        }
+        final boolean[] result = new boolean[1];
+        runTask(CHECKING_ENTAILMENT, () -> {
+            try {
+                String query = "Ontology(\n" + RetainedFunctionalSyntax.renderAxiom(snapshot, plain) + "\n)";
+                String candidate = ExtendedRun.extend(strictCommittedSource, df, counterexample);
+                // Candidate reductions are not trusted, including changes to
+                // rule grounding. Only exact original-source acceptance returns.
+                result[0] = Classifier.checkedReduction(strictCommittedSource, query, candidate, nativeHook());
+            } catch (RuntimeException error) {
+                throw error;
+            } catch (Exception error) {
+                throw new ReasonerInternalException(error);
+            }
+        });
+        return result[0];
     }
 
     // ---- individuals (from km classify --realize) -----------------------
@@ -1502,6 +1597,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLClass> getTypes(OWLNamedIndividual ind, boolean direct) {
+        requireCertifiedSurface("getTypes");
         checkPreConditions();
         OWLClassNodeSet ns = new OWLClassNodeSet();
         Realized data = ensureRealized();
@@ -1517,6 +1613,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLNamedIndividual> getInstances(OWLClassExpression ce, boolean direct) {
+        requireCertifiedSurface("getInstances");
         OWLNamedIndividualNodeSet ns = new OWLNamedIndividualNodeSet();
         ensureClassified();
         // HermiT checks the preconditions only when the ontology has individuals.
@@ -1549,6 +1646,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized Node<OWLNamedIndividual> getSameIndividuals(OWLNamedIndividual ind) {
+        requireCertifiedSurface("getSameIndividuals");
         checkPreConditions();
         Realized data = ensureRealized();
         Integer c = consistent ? data.componentOf.get(ind) : null;
@@ -1854,12 +1952,14 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLClass> getObjectPropertyDomains(OWLObjectPropertyExpression pe, boolean direct) {
+        requireCertifiedSurface("getObjectPropertyDomains");
         checkPreConditions();
         ObjectPropertyModel model = ensureProperties();
         int code = model.code(pe);
         return classNodeSet(domainReps(model, code), direct, model.isEmpty(code));
     }
     @Override public synchronized NodeSet<OWLClass> getObjectPropertyRanges(OWLObjectPropertyExpression pe, boolean direct) {
+        requireCertifiedSurface("getObjectPropertyRanges");
         checkPreConditions();
         ObjectPropertyModel model = ensureProperties();
         // The range of r is the domain of its inverse.
@@ -1881,6 +1981,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     // disjointness axioms and the whole TBox, so it needs the engine.
 
     @Override public synchronized NodeSet<OWLClass> getDisjointClasses(OWLClassExpression ce) {
+        requireCertifiedSurface("getDisjointClasses");
         checkPreConditions();
         if (ce.isAnonymous()) return disjointClassesOf(ce);
         OWLClassNodeSet ns = new OWLClassNodeSet();
@@ -1900,6 +2001,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLClass> getDataPropertyDomains(OWLDataProperty pe, boolean direct) {
+        requireCertifiedSurface("getDataPropertyDomains");
         checkPreConditions();
         DataPropertyModel model = ensureDataProperties();
         if (model.isEmpty(pe)) {
@@ -1929,35 +2031,43 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized Node<OWLObjectPropertyExpression> getTopObjectPropertyNode() {
+        requireCertifiedSurface("getTopObjectPropertyNode");
         checkPreConditions();
         return ensureProperties().topNode();
     }
     @Override public synchronized Node<OWLObjectPropertyExpression> getBottomObjectPropertyNode() {
+        requireCertifiedSurface("getBottomObjectPropertyNode");
         checkPreConditions();
         return ensureProperties().bottomNode();
     }
     @Override public synchronized Node<OWLDataProperty> getTopDataPropertyNode() {
+        requireCertifiedSurface("getTopDataPropertyNode");
         checkPreConditions();
         return ensureDataProperties().topNode();
     }
     @Override public synchronized Node<OWLDataProperty> getBottomDataPropertyNode() {
+        requireCertifiedSurface("getBottomDataPropertyNode");
         checkPreConditions();
         return ensureDataProperties().bottomNode();
     }
 
     @Override public synchronized NodeSet<OWLObjectPropertyExpression> getSubObjectProperties(OWLObjectPropertyExpression pe, boolean direct) {
+        requireCertifiedSurface("getSubObjectProperties");
         checkPreConditions();
         return ensureProperties().subs(pe, direct);
     }
     @Override public synchronized NodeSet<OWLObjectPropertyExpression> getSuperObjectProperties(OWLObjectPropertyExpression pe, boolean direct) {
+        requireCertifiedSurface("getSuperObjectProperties");
         checkPreConditions();
         return ensureProperties().supers(pe, direct);
     }
     @Override public synchronized Node<OWLObjectPropertyExpression> getEquivalentObjectProperties(OWLObjectPropertyExpression pe) {
+        requireCertifiedSurface("getEquivalentObjectProperties");
         checkPreConditions();
         return ensureProperties().equivalents(pe);
     }
     @Override public synchronized NodeSet<OWLObjectPropertyExpression> getDisjointObjectProperties(OWLObjectPropertyExpression pe) {
+        requireCertifiedSurface("getDisjointObjectProperties");
         checkPreConditions();
         ObjectPropertyModel model = ensureProperties();
         int code = model.code(pe);
@@ -1971,6 +2081,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
     /** HermiT answers {@code getEquivalentObjectProperties(pe^-)} (Reasoner.getInverseObjectProperties). */
     @Override public synchronized Node<OWLObjectPropertyExpression> getInverseObjectProperties(OWLObjectPropertyExpression pe) {
+        requireCertifiedSurface("getInverseObjectProperties");
         checkPreConditions();
         return ensureProperties().equivalents(pe.getInverseProperty());
     }
@@ -2031,23 +2142,28 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLNamedIndividual> getObjectPropertyValues(OWLNamedIndividual ind, OWLObjectPropertyExpression pe) {
+        requireCertifiedSurface("getObjectPropertyValues");
         checkPreConditions();
         return computeObjectPropertyValues(ind, pe);
     }
 
     @Override public synchronized NodeSet<OWLDataProperty> getSubDataProperties(OWLDataProperty pe, boolean direct) {
+        requireCertifiedSurface("getSubDataProperties");
         checkPreConditions();
         return ensureDataProperties().subs(pe, direct);
     }
     @Override public synchronized NodeSet<OWLDataProperty> getSuperDataProperties(OWLDataProperty pe, boolean direct) {
+        requireCertifiedSurface("getSuperDataProperties");
         checkPreConditions();
         return ensureDataProperties().supers(pe, direct);
     }
     @Override public synchronized Node<OWLDataProperty> getEquivalentDataProperties(OWLDataProperty pe) {
+        requireCertifiedSurface("getEquivalentDataProperties");
         checkPreConditions();
         return ensureDataProperties().equivalents(pe);
     }
     @Override public synchronized NodeSet<OWLDataProperty> getDisjointDataProperties(OWLDataPropertyExpression pe) {
+        requireCertifiedSurface("getDisjointDataProperties");
         checkPreConditions();
         DataPropertyModel model = ensureDataProperties();
         OWLDataProperty named = pe.asOWLDataProperty();
@@ -2056,11 +2172,13 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         return disjointDataProperties(model, named);
     }
     @Override public synchronized Set<OWLLiteral> getDataPropertyValues(OWLNamedIndividual ind, OWLDataProperty pe) {
+        requireCertifiedSurface("getDataPropertyValues");
         checkPreConditions();
         return computeDataPropertyValues(ind, pe);
     }
 
     @Override public synchronized NodeSet<OWLNamedIndividual> getDifferentIndividuals(OWLNamedIndividual ind) {
+        requireCertifiedSurface("getDifferentIndividuals");
         checkPreConditions();
         return computeDifferentIndividuals(ind);
     }

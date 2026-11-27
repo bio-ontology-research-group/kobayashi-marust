@@ -1,0 +1,2442 @@
+{
+  "status": "narrow strict Java surface validated; full Java certification remains incomplete",
+  "source_base": "ac3b6f0aea94acb43794fe1b2919acea7c7d50d1",
+  "sources": [
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/CheckedQuery.java",
+      "sha256": "215581d26a84963992b4beabecbdd20a439287029f5e75e1940b61bc32f95306"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/Classifier.java",
+      "sha256": "e8fa9fa45afdc5a2c5a313d0b54b60c0e7a4074c5d2ec06a17f1ae8c5f41004e"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/DataPropertyModel.java",
+      "sha256": "493fcd8a3283bb7bce25cf2114faff5443d287a20394bfef031ef62f8e1adac8"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/DataValues.java",
+      "sha256": "89eb8524efccac610caf4429a7bba934650dd39381cd1fe47925571500d5090f"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/ExtendedRun.java",
+      "sha256": "e382500571c44652ff95900d53fbad21c174c4d7176c4ab3a52a084a37855589"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/FlattenedOntology.java",
+      "sha256": "31367afe0b1ff0fc14a7b5aea1451e28c495d5785a6d8b6714ca7df931daf5db"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/ForestABoxRollup.java",
+      "sha256": "0a0ce057bc999aadaf3097838950ab0a9ccfb3cfab7d356337df041b21390266"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExecutable.java",
+      "sha256": "735de08948b6adc94a6d5ff3920ab05e20f77aebd93425c651bb677062334a7a"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationConfiguration.java",
+      "sha256": "3c1fdca3073d1d1ec818b0e9b39a70ce21fd02e0494260453269b55b4435acd9"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationController.java",
+      "sha256": "67771d15064c48617bcb7ce3b0d6520599de68d2fd78e0827bf40e65d041b484"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationGenerator.java",
+      "sha256": "663f46c57de6b66bc9c256709fdb87228122694c78342a4f7a85f06c16abb419"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationGeneratorFactory.java",
+      "sha256": "a4ae336960bdbc98c9b68c4b78ed43a7eb737084800ec33a7e39fea8d3abc28f"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationRun.java",
+      "sha256": "c8f3651e548d23685bd5c0b92888a4632f82357f43abebf7ab7cd06106b8dace"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult.java",
+      "sha256": "037228c2147955223ffc3a49844e664ffa17aa3f7112d9183aa7c56415331d94"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMNativeExplanationService.java",
+      "sha256": "78916cd18489fc1548c3133de3d5be760bdc555471324abd079893792dd33413"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMReasoner.java",
+      "sha256": "a6b9725d86061ec302d6f274e183dee624e0ea1f5b6d908dda77655e5debad7c"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMReasonerFactory.java",
+      "sha256": "18809a0e914aefd97b67e9220e78de74c11b907249c27f4bda70946994336e28"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMReasonerInfo.java",
+      "sha256": "a29e21bde7140a516f92f00673d5eae41337ad872bd46aeff32030c29554463e"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/NativeProcessTree.java",
+      "sha256": "9264df8d253af56bd52c99890b4b785315fd5e23f93a0755f4878eea84cba3d3"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/ObjectPropertyModel.java",
+      "sha256": "efd9294fc9d6dd9de864f28a826348f2b50497e6ff1583a08b31cb7d18a745c2"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax.java",
+      "sha256": "dd5b728a4a8be9a47e13eb47320c0ef7cd8e73ff4b1cc641b7798ec4e58a001c"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/TempFiles.java",
+      "sha256": "54392561f2bf5cbd07ac1db0da4d131c140ebd425ef1cbba1c0541e75aa940fd"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/BatchRunTest.java",
+      "sha256": "a04912c8dddee78713de847063c5a610639f67e0dedd03741f79ad491ffd2129"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ChainAnonFuzz.java",
+      "sha256": "3bae619b72035248c2e9445c09ba316e68b0cff4d554f82995312c02121321ac"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ChainAnonValuesTest.java",
+      "sha256": "e06a6bb871b47672a0e0f30946f3725d0a296f7ba1edab8d4f095b7535e69626"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/CheckedQueryNativeTest.java",
+      "sha256": "880676a16223e3202381b13ecfda77ef4c77ce69d635bf44dc8ff6d8a0b0b179"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/CheckedQueryTest.java",
+      "sha256": "7fdd71f488ef4e0a8e0069b50a19039d11b0f9024ac61735fa0cf8a424eed436"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ConventionsTest.java",
+      "sha256": "47f44078751ec28ba34ce764e712b039477e2a7b6a704398036f882e52e6ce2f"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest.java",
+      "sha256": "a00da8df4396a8a187eb91142e231b26020828f6d108652686dddbb378405944"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/FunctionalDataValueTest.java",
+      "sha256": "168097a5bf61d5a4a6e2a4f214c575868d583cf48cce597b9d27ef72c184a4a7"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/HermitDifferentialTest.java",
+      "sha256": "242ad82294d724c365922def9b348c7f4c8c59129df89da76a50c786e17e1a39"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/IndividualsTest.java",
+      "sha256": "4f5cf52bef8bb96e8af58bad3730bd21c29f6237428fa589bc54c07cca850e97"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/IntegerFacetValuesTest.java",
+      "sha256": "b377add769819e3b0821f623af026739d6badebd52ed7dc72cad7ea1145aeb20"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest.java",
+      "sha256": "050c8e26b1aa53e640bc86aa0db4e189c3c6f5f428bf4c49c5ec43c196de23d9"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/KMExecutableTest.java",
+      "sha256": "d9e9912dd91bda8507451f74a9676f988bc770a10e6f239d3cf812d230bdb65e"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest.java",
+      "sha256": "f25a55c2ad89f9d8931a4f78c24e5d24501f4abec86615c1fd3e29ee14d43bf7"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/LenientInputTest.java",
+      "sha256": "5d34d9e2631187a4f0b2c5b10e7be638d3f731e1ac70ebdb19f1854a430bc610"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/NativeOrphanTest.java",
+      "sha256": "c8cc4e6efe63927beba3ef295e6ec717477a29680c454ebdf5f64cffdef3dd45"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/NativeProcessTreeTest.java",
+      "sha256": "732df6afa3c9d76f3f259739a2272ab8b148e4e50c044c4c20a9e9669beb961d"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PluginBehaviourTest.java",
+      "sha256": "146e5d79b75133d051d2a9108672451848c5a012d25c4bdbecd28fb5504a53e9"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PluginRegistrationTest.java",
+      "sha256": "bed9f9400df6a9f142e5ee180cb96e15e76ec760ef6f8d66d6711b0e151b29e1"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PluginValues.java",
+      "sha256": "b6d4e5ae50455419ff8d474cdd070240686a154e9c1575a63786e0e0f9d124eb"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PropertiesTest.java",
+      "sha256": "ff228805a753148705dacf370bdd699d3c24d796a67703893d5c92082f991058"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RandomDifferentialTest.java",
+      "sha256": "3ccfdc764fb057ebe2a71afbd31483ecd26c882b647bc1ff12e67c08e7a51f49"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator.java",
+      "sha256": "2ce25dd8fcd05794b97dd916bab381ffacd72304f9bf6d4de8648306c0d37536"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ReasonerTest.java",
+      "sha256": "8611a8e3db6c9c6b88199be262afba85e4851a8a98ce8b2fb4bb5975168d7a5c"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ReductionsTest.java",
+      "sha256": "7c964f172a5e46e263e22989f4268bdbf7e3f3cae3479b479dec344a01df0c36"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxNativeTest.java",
+      "sha256": "0116e67325d5d03b302f6f1a796b23b7b1db966940f3677f3a76c4e95dcec747"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest.java",
+      "sha256": "0f48834191435b61c1c13320a8768ee3bde627907ba0818779ff7b4776b3a8ec"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RollupAnonValuesTest.java",
+      "sha256": "65aa0ff3c1185b0b78b4a4c277c91b7a130cc387a0005e1e61e99a6f2b89c612"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RowDeltaProtocolTest.java",
+      "sha256": "6c75121b54376a4819c6bbf6b68c9e10f0ed495ca9eec233abac037b87ab50c9"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/StrictReasonerBoundaryTest.java",
+      "sha256": "1b3eca2d0c692c40e1c6885c8d1f1a4b0a17a1d90e4f8960403d0b83d1b6e02e"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/StrictReasonerNativeTest.java",
+      "sha256": "32446d3b01fc5b800675b7f17dc36ae662a4448969c64fdad39a503524d80eca"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/SuppliedDeltaTest.java",
+      "sha256": "64fefbe3ca73199cf7639381444bf9b523a78829291cb3ebf3806effcefbf680"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/TempFilesTest.java",
+      "sha256": "b7033da62c89c0e1475f45f1d52b3bb71d465fdb44ec889d1459d3af1c8439cc"
+    }
+  ],
+  "logs": [
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java-compile.log",
+      "sha256": "4eee3b1dc365de55a822305c44e31f01a3749a8a9fd1a3768fe9a4af00278d66"
+    },
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java6-compile.log",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239"
+    },
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java-tests-compile.log",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239"
+    },
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java-boundary-tests.log",
+      "sha256": "e674813d794103c6bbe72b5eecc55696a6ac0849411ab11f5437d83246a5783d"
+    },
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java-native-tests.log",
+      "sha256": "30ab5b2e05a2424f83f55651a10f5090821b7aa40af7a7eb827f7f23e314eb12"
+    },
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java-native-frozen-tests.log",
+      "sha256": "d8cb826b8826c0e3a7712390a42c67cbea054fb0f5218e963dd974ea0f19dc80"
+    },
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java-mode-off-tests.log",
+      "sha256": "5398fe04d2aeab5c469b45ce462b5b931b2872f96e9b0606e180af028c461aee"
+    },
+    {
+      "path": "results/goal-audit/java-strict-queries/strict-java-mode-off-fixture-rerun.log",
+      "sha256": "80d88979a46b33db1840165f2fa2c573703c6efe4e2963c043eabfedc227260d"
+    }
+  ],
+  "report": {
+    "path": "docs/JAVA-STRICT-QUERIES.md",
+    "sha256": "37a18ea0af66c5b787a99737240e77c3160ddc24acd323c96b68d6011dd5918e"
+  },
+  "native_run": {
+    "path": "results/goal-audit/java-strict-queries/native-run.json",
+    "sha256": "2c063e2aa8019ec412a70c10cd65fe4f99d574371f4101099ec555ff4caa0c95"
+  },
+  "artifacts": [
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/SelectedJUnit.class",
+      "sha256": "e8571c31e0f278d510c12ef9a6080ba79e7176760d1453b5554ab05b76e47d4f"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/BatchRunTest.class",
+      "sha256": "9b34d022790488afa055ea340dcf5081de88fac84eb514191d75fb0977d11346"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ChainAnonFuzz.class",
+      "sha256": "50482bc7e94475f733e503170b1f443deb659c5a00a21088cdb6897c30c64465"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ChainAnonValuesTest.class",
+      "sha256": "cbf3cc5f4bfb2f892c639348494214ad13728673b00c88c28f0f5c205a32c59d"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/CheckedQuery.class",
+      "sha256": "c844937dcc2a04597da3ebb2ae926fd15eeece4e05958d40c9d298a2897740ee"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/CheckedQueryNativeTest.class",
+      "sha256": "9836df1b9c3f8aefe57b58f7ad07cc7b641fc8933809e250c5f0384d7037d403"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/CheckedQueryTest.class",
+      "sha256": "f4933435680f0fc2b875430b0f7395e9fcbb0d901848143aec7af7b8e3ef5f1e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$DataProperties.class",
+      "sha256": "1360b1dbac43ac1708d0ed262360ef3c91ba268888ae11623b7d3b083c6ce813"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$IncrementalReceipt.class",
+      "sha256": "0d989507b64fcc3709aad5a4aa5722abe320b4f26bb12c5813814f089fd0d7a9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$InvalidWireJsonException.class",
+      "sha256": "d1f40f6ad3c406faa80a5db869dc6ea399a7565a85aaaa7e09ce37fc8c19d7e3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$Properties.class",
+      "sha256": "66377db4db164f052ebf4645274617d7f70f28729cbe95f0132869bfb1b315b1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$Realization.class",
+      "sha256": "f915d0df8ab67a588fcde37d05b223c28d4feb837cb0782fd7670b62bd1db609"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$Result.class",
+      "sha256": "91967ae1394caaa901d0412baa87fc00ab1c697dd0b5699115f0f2669f53c06e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$Session.class",
+      "sha256": "fea38cafd2d91e03ae6d30ca08690e8421c41b58a99a5b69eb98d44de56a399b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$Values.class",
+      "sha256": "88a74ccffd3d0e91a828ffe0949fefe88ec927af7a9cea622579ee0981759d11"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$WireResponse.class",
+      "sha256": "96c24f34fad4565f46aa52d1e3fdce153815923724fdf9d35c3ce9f44be93dad"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$WireResult.class",
+      "sha256": "e2b6c12229f378bc4689c3222542a839ccdabdcad69e75412b52fb7037a7adb4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier$WireRow.class",
+      "sha256": "b0f21a7fc5d0cb14bbf2ffac68426dc3629b183aff844795922da14cd5e35bb3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/Classifier.class",
+      "sha256": "34a30930a0d58bcc2acd4ef8fd97b9e2b10dc0bf5327f39f92f8433df0d5b1ad"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ConventionsTest$Query.class",
+      "sha256": "f0b9166cbbe7fe5b51698f894265d6df199d61254eef1d7c36415daa69840206"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ConventionsTest.class",
+      "sha256": "b2ca9a1238ca79fd08f0431936a420781b54e683c3e1a942a3b27e964f20de16"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/DataPropertyModel$Taxonomy.class",
+      "sha256": "dbd9bb9bf8d977d8dbdc83df9c54df0145f54ba59ded1c53125dba447d29c4f6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/DataPropertyModel.class",
+      "sha256": "08b320c13a0b4fd3474fa9fd2b3e527c6eadb820821b5434fcde17090070701a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/DataValues$Candidates.class",
+      "sha256": "bd407a1b8785336a7bcf03c3288a75b702a5891f634dc6b4af8371d2ebea3bce"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/DataValues.class",
+      "sha256": "235e4a68c533eeebe62b461d54719fcb5eb7b6cdfb11a61032c0232928668aeb"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest$1.class",
+      "sha256": "0f86abb3baf7721a125cf53fe15fad7fd32fdfe776b4865fd8a2a7e7f8ce4224"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest.class",
+      "sha256": "55826f5540e88ad3528111c3a8f049ee6e113ee9c006bd8916e388fb9e699359"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Answer.class",
+      "sha256": "53321cf39534352f420635bd2cb7d80642b9d8a73f24961031e05024518ed799"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Fresh.class",
+      "sha256": "71bd114c0659ef7dbf81f2eae2bbfc44ad2a026d1f263717a83e37b409cd3b73"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ExtendedRun.class",
+      "sha256": "d974ff5ec69bd1db190e9ac562c5e1551b98305924555bd56104bbe722ab64c4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/FlattenedOntology.class",
+      "sha256": "aa8dea6baa73ac5351b3c09833752a757446140d78271d842441c4df31d36152"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ForestABoxRollup.class",
+      "sha256": "e848cae7b501cb2630a7b69b75a50aba19eb514e790dcf6aa29551dbd6a17309"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/FunctionalDataValueTest.class",
+      "sha256": "0a5f795c2f8ac989ace6ba767ba94b1b66da7646fbec915fc1ef4d67ef400df3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/HermitDifferentialTest.class",
+      "sha256": "741660aeecf9528944548b90a4b5ba7903d3f9536048ec48c00b07433f77da19"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/IndividualsTest.class",
+      "sha256": "ab0709dc1d82cf1e2b68713baefdba645310c475fc67f49edc66a23b0d843c24"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/IntegerFacetValuesTest.class",
+      "sha256": "168e202c0351108da114f1a6fe13d8303840bb5b891b3c9c615e1a1aad798620"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest$Query.class",
+      "sha256": "4968d46fbc01f4f91505dc4504b7bd5d5c3c997b9000b0199968ac95c9f2daa5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest.class",
+      "sha256": "89c6f36762c143a14198c3137808ef2edd7fcaae0debb3897c8c68e8d22b2e71"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExecutable$Resources.class",
+      "sha256": "9a44b74896c5286b9c2bf28e9b58827cdc0201fe021d9bf6806e99ece8a3992e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExecutable.class",
+      "sha256": "6253ad44c90772807428fed96f68ab7971dec8abbb7f500e87ac15e0b8f31f1f"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExecutableTest.class",
+      "sha256": "1942b61eeba979d7b93ca85b99638bfcbcaf44cd7235294314585955962ff197"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationConfiguration.class",
+      "sha256": "e5e25ab553e4d185509201d765d8b4f5a1301d166e45d0aeaeca5f7dbe2d57fd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$1.class",
+      "sha256": "9604170d05a291389cad80ae8b20d9dde54ec493c7734c6701bc7187b39c4555"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$GenerationTask.class",
+      "sha256": "45da91f27144c74f663bd54c9f1c7c59ca561a7315f7c64f34309aa8a1d77794"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Listener.class",
+      "sha256": "5987ce8d99e8e3da739f3b9d9278ee34c290dc218a6a4fd8012d6c2d189584f9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Request.class",
+      "sha256": "12bf3b153d72db0fc50643ade79e5aa51797be54875aca1976dd242ed72f1580"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationController.class",
+      "sha256": "8dbbbeb1136d5741ffe8ecef49089abcdc74c680bcba7a08436d5303a0c0b8a9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest$1.class",
+      "sha256": "1966840cd6ac77bbaa9d371a5782b0b776709c321705146f27e7317ef9d1ac70"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest$2.class",
+      "sha256": "2715174bd389b8ee39276adc496285491ed0110108ef323cd7dfc6fff8044f14"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest.class",
+      "sha256": "7993ad8a5cceba21f07655fffcdf87a052619da55a55b125d091e0f6ee16a969"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeAxiom.class",
+      "sha256": "beb2e57d1815aa83b948424499de66e34e56437dfd32396bfc8efe5ee6161a01"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeJustification.class",
+      "sha256": "72fd3b561ad2f775cd025c717ed4962d242beb0d5b9faac30dd5ed2fff6bdec1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeReport.class",
+      "sha256": "99e2d101d5cd3d41fbd131f315de24a7e3cb59e5ac382aa89a7688639d885f6b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator.class",
+      "sha256": "40fda65da60cf6462dde631dcc8a17589cd7be5769eea50a1d44141a079f77a4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationGeneratorFactory.class",
+      "sha256": "163bcdadbc2aba0b50ed42712ebb31ffb10fcb40a43ee6eeca39b18a3820ffd1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMExplanationRun.class",
+      "sha256": "91011c2e2e1838e0ff9ab98b0a2b3b6a1850cf00561ea6f7351db230db7c09b1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult$1.class",
+      "sha256": "0a1674fba966bca90c99b1e4b64356b14e5fd03d878e241ad6af9be26c1f4037"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult.class",
+      "sha256": "a28a5a6e7659b7b3eff394f686f6b17b4ef3d80490a2d41df3443a505666d61e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationService.class",
+      "sha256": "9bf3a7b94e92ac8ba3c4d5b62d62a0e227a1745b2f65d8c4ba6de37bdebcb1a2"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasoner$1.class",
+      "sha256": "4e897432e398aeb860279a9e090dc8c35480b276d2770b86fdee99ae24b58cc6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasoner$Batch.class",
+      "sha256": "ad5284aba1377c5f657b36e869509677f8ff525af465b3bb024e2ebe57d6630c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasoner$ClassAnswer.class",
+      "sha256": "d9882026d1a35265b9da049d394d57c08cf483156b45acebeb6bdfbd6e1652cf"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasoner$FlushContext.class",
+      "sha256": "9a141c13acc9ee264b746781e7a06860832c8139e3122cf2ace82ef2e18f2fd3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasoner$NativeWork.class",
+      "sha256": "f954573a01cc0142cd897d6e2997551f09188f1d0c7ddb0b4c8cb265d3913596"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasoner$Realized.class",
+      "sha256": "bf8074401ade4a9dcb6b5496017aaf32a325ba8b04034a1302b7a368e09c4f95"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasoner.class",
+      "sha256": "e563b4eb00300b7464973beea1554fb21f35ca7fcff887b28150ae22eede48cf"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasonerFactory.class",
+      "sha256": "f8b9d0bdbd24e025c6520b19fda14f45c6a569e01d6ad4044b560c5c17323774"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/KMReasonerInfo.class",
+      "sha256": "f4043e084cc5655795c52eaf84bc694d9ebd68688e1bbd2170b3deb34cba97c6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/LenientInputTest.class",
+      "sha256": "0cd0609d6aca0b17bd9bd1c1cfbf8b6c5532016ae077f081ac2d31493efc946f"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/NativeOrphanTest$OrphanChild.class",
+      "sha256": "9b9c083cc1bccafc6aa305de35895e7ec0992d8c16d74f9f02c861983195bd86"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/NativeOrphanTest.class",
+      "sha256": "b7d23fd0eb9496bd93296b90e64574df3d0a49fd5302852d74280e3f09128397"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/NativeProcessTree.class",
+      "sha256": "a3aa9a873940851843f8c68363610de7dc9340969170e01d9856b7eebfbf456b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/NativeProcessTreeTest.class",
+      "sha256": "91c214871cc21f6aca2fc1af0bb19c84369dc7693d64816f873a412deed60757"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ObjectPropertyModel.class",
+      "sha256": "4465cdca2bab4903bc5c3aeab9a028cdbba5e42a91f0dcc61a19f64f512083fe"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$Query.class",
+      "sha256": "cab65e9751a1f4defa8b87de72215622f08d63ea88ea72070ae10ee8145be9f4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$RecordingMonitor.class",
+      "sha256": "fd916d192378553198c54b248553181a773dc60de3ae8507653feeac41a3c94d"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$SilentKm.class",
+      "sha256": "4560650a9c913188de30f41bbb9f900293d96510f74416cec8724c9f3f08b057"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest.class",
+      "sha256": "5e8b99b7374c6b24b60a49cdd32c9cc796cb9c5923cf400a1ec9b5d8232f704e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/PluginRegistrationTest.class",
+      "sha256": "465034b93b17e70f2befd12ff0a8079da13ee9e017070c6f51d0cb0d8fcbac49"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/PluginValues.class",
+      "sha256": "1ec257fc76b0784a9f2b963c984ff15a1c52e9be37367a1c8ca3f12f13a719ab"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/PropertiesTest.class",
+      "sha256": "5ad6bb8f835a92659da0b040ddc4843c5ee045c15275ecdbfca9aa36ff160324"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RandomDifferentialTest$ComparisonSummary.class",
+      "sha256": "10e85ba8c6c51e368eb3fdced93b5c48ea06283c5a90b972b9cd0c5ae54035bd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RandomDifferentialTest.class",
+      "sha256": "4beb80413168bd049227863913717481cc528414ac3a8b1856cf4ae3866ade0d"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator$GeneratedOntology.class",
+      "sha256": "8f5cdb55991d141e75e514d5766121836c3ff28596617568cfe60a9936b606cb"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator.class",
+      "sha256": "7ee60b1d1e4a6f969f367f0d726c149ef42dcb76a81639bffc757845c5942474"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ReasonerTest.class",
+      "sha256": "1650c1ba2c206b9b39a65876e2e724dff891a51f18318d8052b01aedbaffe971"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/ReductionsTest.class",
+      "sha256": "0bee7ac10e1039e12bd8f0b2648fba38bc244d29f6f11ddb2ababad76999631d"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Capture.class",
+      "sha256": "c256fd095a810c1332b8607b73e9c5d20842130f2cf6e3a9b626b6908f7d5828"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$CaptureIneligible.class",
+      "sha256": "87562ccc2399d28a8b529cd858463205628018d99accff33c17b7a075dfe1594"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Origin.class",
+      "sha256": "e614172a75aa70db8d9c31eb8ee8fc47f252215b719f0e63b8476f804382b538"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Prepared.class",
+      "sha256": "a238a99033d189cff37d5bd9a7afb5b4e43b7ad36b49329d389a4fe6663c76cc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Span.class",
+      "sha256": "b46a5c7f4eb8b86af96898fc07f1f3c8632ed9f5519469573112145929e256be"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$State.class",
+      "sha256": "ba8b3f79de8ce5b7edf1069435ef84dfa5db16f4ba862da1e5ba7b4dd1faf49a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax.class",
+      "sha256": "25a3869bed17d13faad6a0b592bb35c9799a64aaa90030b58f3fb28e182eadcb"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxNativeTest.class",
+      "sha256": "170b76eac89a3bc7149ee6acfa8c0353ad2756fa282308de020b48ef0a614ee7"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest$1.class",
+      "sha256": "b85c5e24225ba559b4b4d2b76b4012be1de6d8bc3effe6b2de563c7fc539ceef"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest$CountingSerializer.class",
+      "sha256": "4ee02c25e55212ab509582d2f7245281770d9f25dfd5628ce36962d578f6c9ef"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest.class",
+      "sha256": "67cf9a91c9f330e50c6b7470115bf169f598118f5c32c52fafcf472eb9c0e88f"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RollupAnonValuesTest.class",
+      "sha256": "03cced5d9828bf2a21d702a5683f60a4f2af237c419ecfbbb03b372ef5f4c5a7"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/RowDeltaProtocolTest.class",
+      "sha256": "1336f6ae6dae78253cf7b9baa7b71b19a26fe23759957a684a594bc11bc468b5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/StrictReasonerBoundaryTest.class",
+      "sha256": "c3886e6c17cf1c4ef9fc624ea24075e53942d039e5bb2c7c599b0e07a8a5aaa7"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/StrictReasonerNativeTest.class",
+      "sha256": "5abde85fc410034a60e9a0ad09ac16853d877a10df4c15d74059e3c0481bd66e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/SuppliedDeltaTest.class",
+      "sha256": "b0543ec164a894364dd7a1113f07d8066720be5030b3823caced622d7d3412f9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/TempFiles.class",
+      "sha256": "618e69e2034c4023473e64171c92580b1009de6ac77dc290887268fd3e8ad219"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java-classes/org/bioontology/kobayashimarust/protege/TempFilesTest.class",
+      "sha256": "5e03ea13f0b0d320f567921237abff8df916943bf54f04ab3c6e0fe75d120922"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/CheckedQuery.class",
+      "sha256": "c844937dcc2a04597da3ebb2ae926fd15eeece4e05958d40c9d298a2897740ee"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$DataProperties.class",
+      "sha256": "1360b1dbac43ac1708d0ed262360ef3c91ba268888ae11623b7d3b083c6ce813"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$IncrementalReceipt.class",
+      "sha256": "0d989507b64fcc3709aad5a4aa5722abe320b4f26bb12c5813814f089fd0d7a9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$InvalidWireJsonException.class",
+      "sha256": "d1f40f6ad3c406faa80a5db869dc6ea399a7565a85aaaa7e09ce37fc8c19d7e3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$Properties.class",
+      "sha256": "66377db4db164f052ebf4645274617d7f70f28729cbe95f0132869bfb1b315b1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$Realization.class",
+      "sha256": "f915d0df8ab67a588fcde37d05b223c28d4feb837cb0782fd7670b62bd1db609"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$Result.class",
+      "sha256": "91967ae1394caaa901d0412baa87fc00ab1c697dd0b5699115f0f2669f53c06e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$Session.class",
+      "sha256": "fea38cafd2d91e03ae6d30ca08690e8421c41b58a99a5b69eb98d44de56a399b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$Values.class",
+      "sha256": "88a74ccffd3d0e91a828ffe0949fefe88ec927af7a9cea622579ee0981759d11"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$WireResponse.class",
+      "sha256": "96c24f34fad4565f46aa52d1e3fdce153815923724fdf9d35c3ce9f44be93dad"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$WireResult.class",
+      "sha256": "e2b6c12229f378bc4689c3222542a839ccdabdcad69e75412b52fb7037a7adb4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier$WireRow.class",
+      "sha256": "b0f21a7fc5d0cb14bbf2ffac68426dc3629b183aff844795922da14cd5e35bb3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/Classifier.class",
+      "sha256": "34a30930a0d58bcc2acd4ef8fd97b9e2b10dc0bf5327f39f92f8433df0d5b1ad"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/DataPropertyModel$Taxonomy.class",
+      "sha256": "dbd9bb9bf8d977d8dbdc83df9c54df0145f54ba59ded1c53125dba447d29c4f6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/DataPropertyModel.class",
+      "sha256": "488f76eca489b43e011f6fe8783a91b82433fa89957197c66454243815e2ee81"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/DataValues$Candidates.class",
+      "sha256": "bd407a1b8785336a7bcf03c3288a75b702a5891f634dc6b4af8371d2ebea3bce"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/DataValues.class",
+      "sha256": "5f0e117652c9b4dac183a13e93b35c90dabcbf139b8d5bce3a347398cce97d58"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Answer.class",
+      "sha256": "53321cf39534352f420635bd2cb7d80642b9d8a73f24961031e05024518ed799"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Fresh.class",
+      "sha256": "71bd114c0659ef7dbf81f2eae2bbfc44ad2a026d1f263717a83e37b409cd3b73"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/ExtendedRun.class",
+      "sha256": "d974ff5ec69bd1db190e9ac562c5e1551b98305924555bd56104bbe722ab64c4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/FlattenedOntology.class",
+      "sha256": "ce907720ea88e1442985d89aa661a831ee2e15decf86eade33c1a385ada2b3dd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/ForestABoxRollup.class",
+      "sha256": "b3d1e5c0fdaa873870ca7daace13cc7fb17211d7b8b557e2481b85c1140d6cc9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExecutable$Resources.class",
+      "sha256": "9a44b74896c5286b9c2bf28e9b58827cdc0201fe021d9bf6806e99ece8a3992e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExecutable.class",
+      "sha256": "6253ad44c90772807428fed96f68ab7971dec8abbb7f500e87ac15e0b8f31f1f"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationConfiguration.class",
+      "sha256": "e5e25ab553e4d185509201d765d8b4f5a1301d166e45d0aeaeca5f7dbe2d57fd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$1.class",
+      "sha256": "9604170d05a291389cad80ae8b20d9dde54ec493c7734c6701bc7187b39c4555"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$GenerationTask.class",
+      "sha256": "45da91f27144c74f663bd54c9f1c7c59ca561a7315f7c64f34309aa8a1d77794"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Listener.class",
+      "sha256": "5987ce8d99e8e3da739f3b9d9278ee34c290dc218a6a4fd8012d6c2d189584f9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Request.class",
+      "sha256": "12bf3b153d72db0fc50643ade79e5aa51797be54875aca1976dd242ed72f1580"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationController.class",
+      "sha256": "8dbbbeb1136d5741ffe8ecef49089abcdc74c680bcba7a08436d5303a0c0b8a9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeAxiom.class",
+      "sha256": "beb2e57d1815aa83b948424499de66e34e56437dfd32396bfc8efe5ee6161a01"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeJustification.class",
+      "sha256": "72fd3b561ad2f775cd025c717ed4962d242beb0d5b9faac30dd5ed2fff6bdec1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeReport.class",
+      "sha256": "99e2d101d5cd3d41fbd131f315de24a7e3cb59e5ac382aa89a7688639d885f6b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator.class",
+      "sha256": "40fda65da60cf6462dde631dcc8a17589cd7be5769eea50a1d44141a079f77a4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationGeneratorFactory.class",
+      "sha256": "5fa216e3efca57e4f0e73cd4730706229b51fcaaf5fed4ab308b2e27efd7c5e1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMExplanationRun.class",
+      "sha256": "91011c2e2e1838e0ff9ab98b0a2b3b6a1850cf00561ea6f7351db230db7c09b1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult$1.class",
+      "sha256": "0a1674fba966bca90c99b1e4b64356b14e5fd03d878e241ad6af9be26c1f4037"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult.class",
+      "sha256": "a9a0ec2d76aa61cafd110ed6739c9f9b946d445cab3ca593d369e2b19528d16d"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationService.class",
+      "sha256": "9bf3a7b94e92ac8ba3c4d5b62d62a0e227a1745b2f65d8c4ba6de37bdebcb1a2"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasoner$1.class",
+      "sha256": "4e897432e398aeb860279a9e090dc8c35480b276d2770b86fdee99ae24b58cc6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasoner$Batch.class",
+      "sha256": "ad5284aba1377c5f657b36e869509677f8ff525af465b3bb024e2ebe57d6630c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasoner$ClassAnswer.class",
+      "sha256": "d9882026d1a35265b9da049d394d57c08cf483156b45acebeb6bdfbd6e1652cf"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasoner$FlushContext.class",
+      "sha256": "9a141c13acc9ee264b746781e7a06860832c8139e3122cf2ace82ef2e18f2fd3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasoner$NativeWork.class",
+      "sha256": "f954573a01cc0142cd897d6e2997551f09188f1d0c7ddb0b4c8cb265d3913596"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasoner$Realized.class",
+      "sha256": "bf8074401ade4a9dcb6b5496017aaf32a325ba8b04034a1302b7a368e09c4f95"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasoner.class",
+      "sha256": "438fc2e1a093c8d0bca891cf13bdfaf0cede3d663705629062f00dff3cb2ac92"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasonerFactory.class",
+      "sha256": "f8b9d0bdbd24e025c6520b19fda14f45c6a569e01d6ad4044b560c5c17323774"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/KMReasonerInfo.class",
+      "sha256": "f4043e084cc5655795c52eaf84bc694d9ebd68688e1bbd2170b3deb34cba97c6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/NativeProcessTree.class",
+      "sha256": "a3aa9a873940851843f8c68363610de7dc9340969170e01d9856b7eebfbf456b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/ObjectPropertyModel.class",
+      "sha256": "0fbb0b3e6284f53af106f917eb8f33363bba7e2883e6c6810021bbf9926ef6f4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Capture.class",
+      "sha256": "c256fd095a810c1332b8607b73e9c5d20842130f2cf6e3a9b626b6908f7d5828"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$CaptureIneligible.class",
+      "sha256": "87562ccc2399d28a8b529cd858463205628018d99accff33c17b7a075dfe1594"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Origin.class",
+      "sha256": "e614172a75aa70db8d9c31eb8ee8fc47f252215b719f0e63b8476f804382b538"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Prepared.class",
+      "sha256": "a238a99033d189cff37d5bd9a7afb5b4e43b7ad36b49329d389a4fe6663c76cc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Span.class",
+      "sha256": "b46a5c7f4eb8b86af96898fc07f1f3c8632ed9f5519469573112145929e256be"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$State.class",
+      "sha256": "ba8b3f79de8ce5b7edf1069435ef84dfa5db16f4ba862da1e5ba7b4dd1faf49a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax.class",
+      "sha256": "63913ea629e2d668e466f146399495b62d11bace54384f031669e90072facdc1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/strict-reasoner-java6-classes/org/bioontology/kobayashimarust/protege/TempFiles.class",
+      "sha256": "618e69e2034c4023473e64171c92580b1009de6ac77dc290887268fd3e8ad219"
+    }
+  ],
+  "libraries": [
+    {
+      "path": "/home/leechuck/.m2/repository/com/sun/xml/bind/jaxb-impl/2.3.9/jaxb-impl-2.3.9.jar",
+      "sha256": "3ba42e1fe670bc9d04409f2493f5482dc96cac21caa11adb27b897e57386fef6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/sun/xml/bind/jaxb-core/2.3.0.1/jaxb-core-2.3.0.1.jar",
+      "sha256": "d2ecba63615f317a11fb55c6468f6a9480f6411c10951d9881bafd9a9a8d0467"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/sun/activation/jakarta.activation/1.2.2/jakarta.activation-1.2.2.jar",
+      "sha256": "02156773e4ae9d048d14a56ad35d644bee9f1052a791d072df3ded3c656e6e1a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/sun/activation/javax.activation/1.2.0/javax.activation-1.2.0.jar",
+      "sha256": "993302b16cd7056f21e779cc577d175a810bb4900ef73cd8fbf2b50f928ba9ce"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.16.1/jackson-databind-2.16.1.jar",
+      "sha256": "baf8a8ebee8f45ef68cdd5e2dd3923b3e296c0937b96ec0b4806aa3a31bccd1d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.16.1/jackson-core-2.16.1.jar",
+      "sha256": "f5f8ef90609e64fec82eb908e497dc7d81b2eb983fe509b870292a193cde4dfb"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.16.1/jackson-annotations-2.16.1.jar",
+      "sha256": "a4730771e6a495dd3793a42cdb8ce6bddb96c77e15f40c98fd8d9a7ae09e7286"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/j2objc/j2objc-annotations/2.8/j2objc-annotations-2.8.jar",
+      "sha256": "f02a95fa1a5e95edb3ed859fd0fb7df709d121a35290eff8b74dce2ab7f4d6ed"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/guava/guava/33.0.0-jre/guava-33.0.0-jre.jar",
+      "sha256": "f4d85c3e4d411694337cb873abea09b242b664bb013320be6105327c45991537"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar",
+      "sha256": "b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar",
+      "sha256": "8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/errorprone/error_prone_annotations/2.27.0/error_prone_annotations-2.27.0.jar",
+      "sha256": "24c923372c58e35d0b9f16a028929bb9aedc77521867c274f2bd0735df5ba1f5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/errorprone/error_prone_annotations/2.23.0/error_prone_annotations-2.23.0.jar",
+      "sha256": "ec6f39f068b6ff9ac323c68e28b9299f8c0a80ca512dccb1d4a70f40ac3ec054"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar",
+      "sha256": "57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar",
+      "sha256": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/google/code/findbugs/jsr305/1.3.9/jsr305-1.3.9.jar",
+      "sha256": "905721a0eea90a81534abb7ee6ef4ea2e5e645fa1def0a5cd88402df1b46c9ed"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/thoughtworks/qdox/qdox/2.0.3/qdox-2.0.3.jar",
+      "sha256": "ff70c10165714fe9546c418a65d74ecd5d57623ba408cecde9428f0a609b5d1c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/thoughtworks/qdox/qdox/2.2.0/qdox-2.2.0.jar",
+      "sha256": "c260c3230b2340af97d54bf01f7f67ebc57c901922736c881bb11cb981302be2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/github/luben/zstd-jni/1.5.5-11/zstd-jni-1.5.5-11.jar",
+      "sha256": "d75b2ced6059f81ad23e021c554259b906b6c4f2991cb772409827569ead4c1a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/github/spotbugs/spotbugs-annotations/4.8.6/spotbugs-annotations-4.8.6.jar",
+      "sha256": "4548b74a815ed44f5480ca4f06204a8b00809dc7e5f6a825a9edf18f40377b65"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/github/vsonnier/hppcrt/0.7.5/hppcrt-0.7.5.jar",
+      "sha256": "f3cfbd511d0bd5a29b72bcca97fcaa81889cf6698f045c5f658744829c8784b9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/github/jsonld-java/jsonld-java/0.13.6/jsonld-java-0.13.6.jar",
+      "sha256": "ac158c23504fa76dc1a5f43436df2cb34b4b435b79b38c9b941d1c75e2efbe90"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/github/ben-manes/caffeine/caffeine/2.9.3/caffeine-2.9.3.jar",
+      "sha256": "1e0a7bbef1dd791653143f3f05d0e489934bf5481e58a87c9e619cd46b68729b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.1.8/caffeine-3.1.8.jar",
+      "sha256": "7dd15f9df1be238ffaa367ce6f556737a88031de4294dad18eef57c474ddf1d3"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/googlecode/javaewah/JavaEWAH/1.2.3/JavaEWAH-1.2.3.jar",
+      "sha256": "d65226949713c4c61a784f41c51167e7b0316f93764398ebba9e4336b3d954c2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/googlecode/mdock/mdock/2.0.1/mdock-2.0.1.jar",
+      "sha256": "d5c0e956ce467feeb2031f1428d4accb10b7d098c4a71752d2db09ac7f191699"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/com/googlecode/mdock/mdock/2.0.2/mdock-2.0.2.jar",
+      "sha256": "f2ce88022b646ba5ff924e2c2003e5e4d34c3ebe04f4c0899c1b0f8f6ac9a673"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/no/hasmac/hasmac-json-ld/0.9.0/hasmac-json-ld-0.9.0.jar",
+      "sha256": "72782170501af33f4af0d7964cac6fe0e296c37915bbb6b67adbddd1d05fec89"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/gnu/getopt/java-getopt/1.0.13/java-getopt-1.0.13.jar",
+      "sha256": "f09dc6369ffc4fe4362cbd49b6ac6c4a7471375ac5d884c71b0a625a889c38c4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-codec/commons-codec/1.15/commons-codec-1.15.jar",
+      "sha256": "b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-codec/commons-codec/1.11/commons-codec-1.11.jar",
+      "sha256": "e599d5318e97aa48f42136a2927e6dfa4e8881dff0e6c8e3109ddbbff51d7b7d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-codec/commons-codec/1.16.1/commons-codec-1.16.1.jar",
+      "sha256": "ec87bfb55f22cbd1b21e2190eeda28b2b312ed2a431ee49fbdcc01812d04a5e4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/jakarta/json/jakarta.json-api/2.0.1/jakarta.json-api-2.0.1.jar",
+      "sha256": "6152cdc29c3e99ad4bfb367d43464c9fe97ac800ddc1952b2452c5e0c21f89fd"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.2/jakarta.xml.bind-api-4.0.2.jar",
+      "sha256": "0d6bcfe47763e85047acf7c398336dc84ff85ebcad0a7cb6f3b9d3e981245406"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.3/jakarta.activation-api-2.1.3.jar",
+      "sha256": "01b176d718a169263e78290691fc479977186bcc6b333487325084d6586f4627"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/dom4j/dom4j/1.1/dom4j-1.1.jar",
+      "sha256": "50bd5c21b5fbd27b8bbb5f8050544b53f49a4480fd347ce9c46d55c706015156"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-digester/commons-digester/1.8/commons-digester-1.8.jar",
+      "sha256": "05662373044f3dff112567b7bb5dfa1174e91e074c0c727b4412788013f49d56"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/oro/oro/2.0.8/oro-2.0.8.jar",
+      "sha256": "e00ccdad5df7eb43fdee44232ef64602bf63807c2d133a7be83ba09fd49af26e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-beanutils/commons-beanutils/1.7.0/commons-beanutils-1.7.0.jar",
+      "sha256": "24bcaa20ccbdc7c856ce0c0aea144566943403e2e9f27bd9779cda1d76823ef4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-chain/commons-chain/1.1/commons-chain-1.1.jar",
+      "sha256": "e408f72da5ed4c5db6ae19e8c3b7ee36259c36c05f7a77f15509a014bfe7bcaa"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/aopalliance/aopalliance/1.0/aopalliance-1.0.jar",
+      "sha256": "0addec670fedcd3f113c5c8091d783280d23f75e3acb841b61a9cdb079376a08"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/javax/enterprise/cdi-api/1.0/cdi-api-1.0.jar",
+      "sha256": "1f10b2204cc77c919301f20ff90461c3df1b6e6cb148be1c2d22107f4851d423"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/javax/inject/javax.inject/1/javax.inject-1.jar",
+      "sha256": "91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/javax/annotation/jsr250-api/1.0/jsr250-api-1.0.jar",
+      "sha256": "a1a922d0d9b6d183ed3800dfac01d1e1eb159f0e8c6f94736931c1def54a941f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/javax/xml/bind/jaxb-api/2.3.1/jaxb-api-2.3.1.jar",
+      "sha256": "88b955a0df57880a26a74708bc34f74dcaf8ebf4e78843a28b50eae945732b06"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/javax/activation/javax.activation-api/1.2.0/javax.activation-api-1.2.0.jar",
+      "sha256": "43fdef0b5b6ceb31b0424b208b930c74ab58fac2ceeb7b3f6fd3aeb8b5ca4393"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-editor-core/5.6.6/protege-editor-core-5.6.6.jar",
+      "sha256": "957d4115e07997ae53ee71602cf5a41bf0809bc985cf8473dac970624374a3e5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-launcher/5.6.6/protege-launcher-5.6.6.jar",
+      "sha256": "7e698e49ae7e2ec05bac9e17ac6da70ca5935a317a6aca4c1e14b4d4b3669d38"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-common/5.6.6/protege-common-5.6.6.jar",
+      "sha256": "643393454462dd4199e3b46b021b04a4d47de05afc9f0d703422e62f5c8bd5b2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-editor-owl/5.6.6/protege-editor-owl-5.6.6.jar",
+      "sha256": "504fc4607633ba713f12d709bb96dd21ac7d9ca03ca86782d5bf275516bcadde"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/jaxen/jaxen/1.1.4/jaxen-1.1.4.jar",
+      "sha256": "5da6c3bfc2aaf0fd7d43dc76829164a815fb9a9567eca9b7ccf67998fa70e3b5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-io/commons-io/2.15.1/commons-io-2.15.1.jar",
+      "sha256": "a58af12ee1b68cfd2ebb0c27caef164f084381a00ec81a48cc275fd7ea54e154"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar",
+      "sha256": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-io/commons-io/2.6/commons-io-2.6.jar",
+      "sha256": "f877d304660ac2a142f3865badfc971dec7ed73c747c7f8d5d2f5139ca736513"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-parsers/4.5.29/owlapi-parsers-4.5.29.jar",
+      "sha256": "ffaf3a49ad5b063e3c471b9713af7055f47c635f3e044c1de95620e927f7d211"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-compatibility/4.5.29/owlapi-compatibility-4.5.29.jar",
+      "sha256": "b394090b316bef17266601010b6c6e74f63e3d8e1f8dca916436dd1b6fe2b682"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-rio/4.5.29/owlapi-rio-4.5.29.jar",
+      "sha256": "b4e68e682383ed5ac8e3e0e7b044292a24eda047cc3921c6251fc4c6fd22755e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-impl/4.5.29/owlapi-impl-4.5.29.jar",
+      "sha256": "dcb02874f5b403f8b2978cb1e809b3d7f4a22745653053f0f28e3628348624d6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-tools/4.5.29/owlapi-tools-4.5.29.jar",
+      "sha256": "df2bb5de74b55632d66a73b2148b440373fe885d04ba7d915ecc5e6f4cb5020a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-oboformat/4.5.29/owlapi-oboformat-4.5.29.jar",
+      "sha256": "b015c7337d26092aa03bf8ca2c17e2ef5d3c5b7c382d0156bdf8ce04bbef5adc"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-distribution/4.5.29/owlapi-distribution-4.5.29.jar",
+      "sha256": "ee76c7af67c1c4a54bf8348434d0fb35532da2ae025a7546c12089023b8b8789"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/org.semanticweb.hermit/1.4.3.456/org.semanticweb.hermit-1.4.3.456.jar",
+      "sha256": "4a402a3d6f35c57b2dc67228db3db7775bb027b45029bcbaec32e6c907e3a409"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-fixers/4.5.29/owlapi-fixers-4.5.29.jar",
+      "sha256": "a883736d06340e19f82c91e1915275bf2a21e636100a4e97f58cc4c076ecaca2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-osgidistribution/4.5.29/owlapi-osgidistribution-4.5.29.jar",
+      "sha256": "90856a7763f2b875c79acbd71d5884a9caca8eba0c6b6e5dc0091f219bd22d13"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/telemetry/2.0.0/telemetry-2.0.0.jar",
+      "sha256": "aeb0bec28bbcd9f081d2bde223f87da16040b0fc41833ccc29509c6c7ba47047"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-api/4.5.29/owlapi-api-4.5.29.jar",
+      "sha256": "f196bc3221f5f6104adb44aaa911798aafd7924fb1f290642d8f5ef565e3c4d6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-apibinding/4.5.29/owlapi-apibinding-4.5.29.jar",
+      "sha256": "fd1bece711f2d39d6e7f02f84e18918dc72ee50d249fb1775160f99c55ab5da7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlexplanation/2.0.1/owlexplanation-2.0.1.jar",
+      "sha256": "078973682fa5632ce50946cf25c55ee15189dea45fa56808ea1b731dcf04e2ac"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sf/trove4j/trove4j/3.0.3/trove4j-3.0.3.jar",
+      "sha256": "3c8616203d61a12a7e3487e8b34f3c198c2b5ba9e90da0c7ea32d99cd4958012"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-logging/commons-logging/1.2/commons-logging-1.2.jar",
+      "sha256": "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-logging/commons-logging/1.1.3/commons-logging-1.1.3.jar",
+      "sha256": "70903f6fc82e9908c8da9f20443f61d90f0870a312642991fe8462a0b9391784"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-logging/commons-logging/1.3.0/commons-logging-1.3.0.jar",
+      "sha256": "66d3c980470b99b0c511dad3dfc0ae7b265ec1fb144e96bc0253a8a175fd34d9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/junit/junit/4.13.2/junit-4.13.2.jar",
+      "sha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/junit/junit/3.8.1/junit-3.8.1.jar",
+      "sha256": "b58e459509e190bed737f3592bc1950485322846cf10e78ded1d065153012d70"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-collections/commons-collections/3.2/commons-collections-3.2.jar",
+      "sha256": "093fea360752de55afcb80cf713403eb1a66cb7dc0d529955b6f4a96f975df5c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-collections/commons-collections/3.2.2/commons-collections-3.2.2.jar",
+      "sha256": "eeeae917917144a68a741d4c0dff66aa5c5c5fd85593ff217bced3fc8ca783b8"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/ch/qos/logback/logback-classic/1.2.13/logback-classic-1.2.13.jar",
+      "sha256": "937afb220b91d8a394d78befdbf587c71aeed289d582e2a91e72a7d92172371d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/ch/qos/logback/logback-core/1.2.13/logback-core-1.2.13.jar",
+      "sha256": "07b1586faf220c05821d0f3ed8e2e417e214c83f40641f76e8a90b134c31ff6b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/dk/brics/automaton/automaton/1.11-8/automaton-1.11-8.jar",
+      "sha256": "a24475f6ccfe1cc7a4fe9e34e05ce687b0ce0c6e8cb781e0eced3b186482c61e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/biz/aQute/bnd/biz.aQute.bndlib/6.3.1/biz.aQute.bndlib-6.3.1.jar",
+      "sha256": "6e44092ecd67a3b4a1b3bd6e5ea61133991d9ddf179c72eae39692d2a8c33bf6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/biz/aQute/bnd/biz.aQute.bnd.util/6.3.1/biz.aQute.bnd.util-6.3.1.jar",
+      "sha256": "96c90979333e3dd085a8d901304eca9bd073b38d4c2114849e2dbe1375bf02fe"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar",
+      "sha256": "48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/jdom/jdom/1.1/jdom-1.1.jar",
+      "sha256": "3c167654499436ee9c19674b519d04e7364085533f6facada1bf90b16ad34897"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/jgit/org.eclipse.jgit/6.6.1.202309021850-r/org.eclipse.jgit-6.6.1.202309021850-r.jar",
+      "sha256": "bb9bb14a7dd480cc119b94d6e6d01fd15ab353be62dcdd88a7e7ff7baba575b0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/equinox/org.eclipse.equinox.registry/3.5.101/org.eclipse.equinox.registry-3.5.101.jar",
+      "sha256": "294b7c05d5034d199ad79488798968aaea84ccafaebcfc73b1f8859138c131d1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/equinox/org.eclipse.equinox.common/3.6.0.v20100503/org.eclipse.equinox.common-3.6.0.v20100503.jar",
+      "sha256": "fa816ceb8eb7027badf733dbee5f6f1f9a6cdf706a193d2413676c245e40c51c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/sisu/org.eclipse.sisu.plexus/0.9.0.M4/org.eclipse.sisu.plexus-0.9.0.M4.jar",
+      "sha256": "b90579bc652eac7331436e0a25533fce14130b9c6e015f2dd3a3d4bb07e942b7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/sisu/org.eclipse.sisu.plexus/0.0.0.M5/org.eclipse.sisu.plexus-0.0.0.M5.jar",
+      "sha256": "ea8e63f336673f6a6e6f0b837e69578c151417c1113a578568f5e99a5a165f29"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/sisu/org.eclipse.sisu.inject/0.0.0.M5/org.eclipse.sisu.inject-0.0.0.M5.jar",
+      "sha256": "a591bd6b63e54639ae70f8eada0944ce9bdbeca0760162c7f2bf09a1edf20e6c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/aether/aether-util/1.0.0.v20140518/aether-util-1.0.0.v20140518.jar",
+      "sha256": "aff0951639837c4e3a4699a421fa79f410032f603f5c6a5bba435e98531f3984"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/aether/aether-util/0.9.0.M2/aether-util-0.9.0.M2.jar",
+      "sha256": "7d62b0fdef90196ec4b2947f5973d750bfd3935785244e77cc06780131c404e9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/aether/aether-impl/0.9.0.M2/aether-impl-0.9.0.M2.jar",
+      "sha256": "637f5fb07d9b03957bc5f1a57b77a8202ba0a44f52a0d2c30e5d59b65e89ce48"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/aether/aether-spi/0.9.0.M2/aether-spi-0.9.0.M2.jar",
+      "sha256": "b7b78090d4e708ccbc42b039c8c36c8efb19296146584a14d5bb3e66935ddfe4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/aether/aether-api/1.0.0.v20140518/aether-api-1.0.0.v20140518.jar",
+      "sha256": "84b98521684ab22f9528470fa6d8ab68a230e1b211623c989ba7016c306eb773"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/aether/aether-api/0.9.0.M2/aether-api-0.9.0.M2.jar",
+      "sha256": "e220097cffad96c2963ab12652ff8833ec6f40143d509f0a2ea59d22209b6ecd"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/osgi/org.eclipse.osgi/3.6.0.v20100517/org.eclipse.osgi-3.6.0.v20100517.jar",
+      "sha256": "0f7bb96eceea79416c46048f43745cfb937cfaab20619c02d57be022c7468339"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-common-io/5.0.2/rdf4j-common-io-5.0.2.jar",
+      "sha256": "2268c55e5c7f968020fba63b1c917c87955624c691ad827485a2d2b9e444b05e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-jsonld/3.7.7/rdf4j-rio-jsonld-3.7.7.jar",
+      "sha256": "ddf7689d2f4b47ca9368d297537c9cce27dda7f8d102445e1d7a8be57ff113be"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-jsonld/5.0.2/rdf4j-rio-jsonld-5.0.2.jar",
+      "sha256": "e11b682c8688ccd6be62a519a8f4d86c438f76497ed64b7910f328d7edd1bbab"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-common-annotation/5.0.2/rdf4j-common-annotation-5.0.2.jar",
+      "sha256": "8860c175c0ac1ac7aa2e195b4895502a15060c44bc1092ece7a59db24d2423c5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-nquads/3.7.7/rdf4j-rio-nquads-3.7.7.jar",
+      "sha256": "26cec9ca3a517db0eb4443d1ef9e533d4e5721062e7985464c327bd94f81ba48"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-nquads/5.0.2/rdf4j-rio-nquads-5.0.2.jar",
+      "sha256": "e8c0612c6c1750dd5123378909d8e7e4a4f79e5271a78a37493a37c3feee96d1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-turtle/3.7.7/rdf4j-rio-turtle-3.7.7.jar",
+      "sha256": "cfe478b916f16c01ed0556ccd7be1665c7aa23efcb603e5061bb63e6324a49c4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-turtle/5.0.2/rdf4j-rio-turtle-5.0.2.jar",
+      "sha256": "68b5f3b70ebbcf6505bda7f10a0febf45e2da17daa98b0ae0ec5730894ea97d4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-rdfjson/3.7.7/rdf4j-rio-rdfjson-3.7.7.jar",
+      "sha256": "15e1dc9021e45ba03d176e7c9f3db91b9a3dc461b18abc61db0f394dc8cbc79b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-rdfjson/5.0.2/rdf4j-rio-rdfjson-5.0.2.jar",
+      "sha256": "0e923f6f2003ac8d1fd1e10c758fe14a767782a43ce45a8e6257008a90751ac3"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-n3/3.7.7/rdf4j-rio-n3-3.7.7.jar",
+      "sha256": "eccc8f093447ac62adc7c105c473b5ef44da1fba694157af8f96d27494ee8a48"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-n3/5.0.2/rdf4j-rio-n3-5.0.2.jar",
+      "sha256": "9d13afdc134eb460a5199163c10fa2d701cf4ba90775f470c940c1d57767a853"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-util/3.7.7/rdf4j-util-3.7.7.jar",
+      "sha256": "27b0e3ff5b77f32c1b2700751d7043131218da6470d24d82fa2e57be7999ff48"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-trig/3.7.7/rdf4j-rio-trig-3.7.7.jar",
+      "sha256": "c7f2f32338a6cc1f9f4f73bd278c7858d38f62587da07bc7aa5f8c86401d2cab"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-trig/5.0.2/rdf4j-rio-trig-5.0.2.jar",
+      "sha256": "1958859b71979e5e3e09ee82821a1bc7d41bb2725ac873e115e279f89fd7c208"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-common-iterator/5.0.2/rdf4j-common-iterator-5.0.2.jar",
+      "sha256": "cf53dce94ca08c24e3f3a6ef0a23c3d21b5baeafd482139c8a00155891c65c8f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-binary/3.7.7/rdf4j-rio-binary-3.7.7.jar",
+      "sha256": "1a8d169d51a2e62153871a706084d65ee838c2a42677c3f91242d2a451e2abe5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-binary/5.0.2/rdf4j-rio-binary-5.0.2.jar",
+      "sha256": "92095b0e5e967693f678792703fad5822c13dc13c01ffb84b3e60847b37f3d33"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-common-exception/5.0.2/rdf4j-common-exception-5.0.2.jar",
+      "sha256": "ae5aa914291b4cebeb5fd3657cb0fd4097bfc7df43cb4aeeed36343b94c5eca9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-trix/3.7.7/rdf4j-rio-trix-3.7.7.jar",
+      "sha256": "039bc43b58f2c919ff0f5ed3ad37d1946e9243cac4a5a48ce343d22b3a4b9ed9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-trix/5.0.2/rdf4j-rio-trix-5.0.2.jar",
+      "sha256": "ee4b4337a80a86d226398750952d2352ba19fcf9f6074d1a2cfc99038ab8e716"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-rdfxml/3.7.7/rdf4j-rio-rdfxml-3.7.7.jar",
+      "sha256": "096a7db2ab40c88f0092bee14141f04b60f8d47411397d7ac5869dad5e1c0b60"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-rdfxml/5.0.2/rdf4j-rio-rdfxml-5.0.2.jar",
+      "sha256": "fcd8ee30ae466ad44843308bce39173af1a71a3c8523bcd4678a696e3a4b64b2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-languages/3.7.7/rdf4j-rio-languages-3.7.7.jar",
+      "sha256": "8b95d06ababc8ddb3fbfba0e69d8024f4ad1964fc4805137d05d497d5647528d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-languages/5.0.2/rdf4j-rio-languages-5.0.2.jar",
+      "sha256": "10de37ce1a132ab9ed6cb735c2be7a2fda9eb7289e83b0695aa2af6af93749d2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-common-xml/5.0.2/rdf4j-common-xml-5.0.2.jar",
+      "sha256": "f908c335f4127a395ab33bc5a463842cdde0cf944029bd8908c5b8eaa42fd56d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-model-vocabulary/3.7.7/rdf4j-model-vocabulary-3.7.7.jar",
+      "sha256": "f7c6423939e4704967e8abe12c31b4d8729ee8e0c9c61e69663f2b8637f40263"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-model-vocabulary/5.0.2/rdf4j-model-vocabulary-5.0.2.jar",
+      "sha256": "b44d8d219a01377cb6b20b96baea4ba3e7549041112023117a183d40e8968ebf"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-common-order/5.0.2/rdf4j-common-order-5.0.2.jar",
+      "sha256": "c3f43a907aaac7446fbac6b95f9e60d0c3a2a645798a7ee3f9a9d657afa57e73"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-ntriples/3.7.7/rdf4j-rio-ntriples-3.7.7.jar",
+      "sha256": "185316c85d27bcb5866264c4ba2e480fd5a807dfb86c9c56aed10a2d531e72c7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-ntriples/5.0.2/rdf4j-rio-ntriples-5.0.2.jar",
+      "sha256": "4b774744a461d6939de98f3e37aff8faeac99cf233328f95933d0df8b5eb92ad"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-model/3.7.7/rdf4j-model-3.7.7.jar",
+      "sha256": "f4668fce5f5e4f2e236e557610f43695df210d4333a79b6bee69f6a3c94e063b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-model/5.0.2/rdf4j-model-5.0.2.jar",
+      "sha256": "c56becf8915a8e27d74ed6accc391d4cd6d231844766b07101aebae0c5eeab71"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-datatypes/3.7.7/rdf4j-rio-datatypes-3.7.7.jar",
+      "sha256": "dac5b3db4f4119494c907894e1a1b2f4cd8c22e305373d1dfe39da0a9219ec63"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-datatypes/5.0.2/rdf4j-rio-datatypes-5.0.2.jar",
+      "sha256": "44bdaa515ea28c962d036560a44530f24aea7cd10b4966053c3dee933bbcbf03"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-model-api/3.7.7/rdf4j-model-api-3.7.7.jar",
+      "sha256": "c8b713be97b889f4baf2578878c70e23698b19d52b41f6a104b88ee4c24fb63a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-model-api/5.0.2/rdf4j-model-api-5.0.2.jar",
+      "sha256": "9e13d31c4e090aa9f0af912ba2da0f46d0018414a8413e161dbbc208538e2029"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-hdt/5.0.2/rdf4j-rio-hdt-5.0.2.jar",
+      "sha256": "5afa049723e69fe70aae7575ab44bd52ee2aef11ab323285aa360f8d2dc26605"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-common-text/5.0.2/rdf4j-common-text-5.0.2.jar",
+      "sha256": "4e37650e9f124ab13dd5a5464630c83539ea6b70f4f7f024d60174853e57595b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-api/3.7.7/rdf4j-rio-api-3.7.7.jar",
+      "sha256": "5f747c4c9fbea5632565f72b3dd4278cd48f25fe1c201d42921318e0e3592750"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/eclipse/rdf4j/rdf4j-rio-api/5.0.2/rdf4j-rio-api-5.0.2.jar",
+      "sha256": "7a4c190d974c2090f6d88b78427934b453dff34ad90ff520283df7f4adc82951"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/tukaani/xz/1.9/xz-1.9.jar",
+      "sha256": "211b306cfc44f8f96df3a0a3ddaf75ba8c5289eed77d60d72f889bb855f535e5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/commons/commons-text/1.12.0/commons-text-1.12.0.jar",
+      "sha256": "de023257ff166044a56bd1aa9124e843cd05dac5806cc705a9311f3556d5a15f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/commons/commons-lang3/3.8.1/commons-lang3-3.8.1.jar",
+      "sha256": "dac807f65b07698ff39b1b07bfef3d87ae3fd46d91bbf8a2bc02b2a831616f68"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/commons/commons-lang3/3.4/commons-lang3-3.4.jar",
+      "sha256": "734c8356420cc8e30c795d64fd1fcd5d44ea9d90342a2cc3262c5158fbc6d98b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar",
+      "sha256": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/commons/commons-compress/1.26.1/commons-compress-1.26.1.jar",
+      "sha256": "27bb5d40f37c3bb7205b4a0540247df057715e9f6cbbd97d626ab8b50318bb04"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/commons/commons-compress/1.20/commons-compress-1.20.jar",
+      "sha256": "0aeb625c948c697ea7b205156e112363b59ed5e2551212cd4e460bdb72c7c06e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/commons/commons-rdf-api/0.5.0/commons-rdf-api-0.5.0.jar",
+      "sha256": "360fd9197008502cbc3fd09afe2ad45d8c8c905e21f42e7cd5b2aa1c39742b5e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-artifact/3.3.9/maven-artifact-3.3.9.jar",
+      "sha256": "1f702928f2233c6ecdf308fbd8f2932ea287c7062183d3c8364b0db7e9c4445d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-artifact/3.1.1/maven-artifact-3.1.1.jar",
+      "sha256": "d0d8b67c283c804e792001bd063b1dc62418f7cf8524dbae401ba3fffd55238b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-plugin-api/3.1.1/maven-plugin-api-3.1.1.jar",
+      "sha256": "21955fd1f1f4527a9d6d2d23e3c1255333257db9f95ae6d47ddfe9aa90ed48bc"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-model/3.1.1/maven-model-3.1.1.jar",
+      "sha256": "e71bad235af182c43dfcaa9b649032352cf859f9d09f79e1f537268384176de1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-shared-utils/3.3.3/maven-shared-utils-3.3.3.jar",
+      "sha256": "44a60c610f4e31524b03d81a698b1ecceba116320ea510babf859575b2ea7233"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-shared-utils/3.4.2/maven-shared-utils-3.4.2.jar",
+      "sha256": "b613357e1bad4dfc1dead801691c9460f9585fe7c6b466bc25186212d7d18487"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-shared-utils/3.3.4/maven-shared-utils-3.3.4.jar",
+      "sha256": "7925d9c5a0e2040d24b8fae3f612eb399cbffe5838b33ba368777dc7bddf6dda"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-filtering/3.5.0/maven-filtering-3.5.0.jar",
+      "sha256": "7adb0e46b5fff4fc03aab4baafbdee0b29e444cffe4478858c63082d497220bf"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-filtering/3.3.1/maven-filtering-3.3.1.jar",
+      "sha256": "b12663187d9ffc6a1ee76139c0ef497fe9400efbe2ebe01616fe2703656fb4f0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-artifact-transfer/0.13.1/maven-artifact-transfer-0.13.1.jar",
+      "sha256": "1ac88accde99ed71e65253bd130868c0e654f940f01ade073b895eb2f817cf06"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-dependency-analyzer/1.14.1/maven-dependency-analyzer-1.14.1.jar",
+      "sha256": "88493689e519f1d2cee10d4e143d1001849c7d62db3746e98ce0c6f6facc4a2a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-common-artifact-filters/3.4.0/maven-common-artifact-filters-3.4.0.jar",
+      "sha256": "931a77aa9dad6c91f10fcfafa70adc7608c004576b4924c74ecbffb27568a880"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-common-artifact-filters/3.3.2/maven-common-artifact-filters-3.3.2.jar",
+      "sha256": "2be8b810cf0937ff4bb7bef8ce78a8faad17ca2182751055ac7df54d5510b908"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-common-artifact-filters/3.1.1/maven-common-artifact-filters-3.1.1.jar",
+      "sha256": "4a8eea7663992e49206d9f928138f334a835ad3fbbc40929342ef007ccf5471b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-dependency-tree/3.3.0/maven-dependency-tree-3.3.0.jar",
+      "sha256": "a3353f6a82feb950d5e7e64b0cd4ceadea7eb62112e447172e34974a510316f4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-dependency-tree/3.0/maven-dependency-tree-3.0.jar",
+      "sha256": "53150e9b638a45958a8d0c6821502f4b932dfe305ce49732affc808d5c5ab2f0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/shared/maven-shared-incremental/1.1/maven-shared-incremental-1.1.jar",
+      "sha256": "61988e54486a5dc38f06c70fdae5b108556c63bd433697b9f4305fcdb30fa40e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-model-builder/3.1.1/maven-model-builder-3.1.1.jar",
+      "sha256": "a4edbd8a8c0a6724c25200f71df3407a0b400a4f15c4999d058ee6aaac04ec73"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-aether-provider/3.1.1/maven-aether-provider-3.1.1.jar",
+      "sha256": "db89b9a2738d42ee05ec2279c2114bfe4f7e33b3aae3a6ca9bfe4fe9196f9ad8"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-settings-builder/3.1.1/maven-settings-builder-3.1.1.jar",
+      "sha256": "cdc8e2653971b0303dbbfce0c1d1b3a7591c128cd7d6fda9f18831f1a2bd5d0b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-repository-metadata/3.1.1/maven-repository-metadata-3.1.1.jar",
+      "sha256": "820e45f0fd150a02ea02a6fc246852e61c725fd69bdac8f6186bb00f19dc7640"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/resolver/maven-resolver-api/1.4.1/maven-resolver-api-1.4.1.jar",
+      "sha256": "33dc67306cc95da14e5444e8b494d967924abf1d01bae1894676164cbd3f6112"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/resolver/maven-resolver-api/1.9.27/maven-resolver-api-1.9.27.jar",
+      "sha256": "a895d222283666a7320ddc76615e2e93a41fabd93ce9a6bf9ddee39272bb87b4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/resolver/maven-resolver-util/1.4.1/maven-resolver-util-1.4.1.jar",
+      "sha256": "6b2184872fa7cc2ef5a90481b56af9711c15b371e69ab52f0f31bf24e910dd82"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/resolver/maven-resolver-util/1.9.27/maven-resolver-util-1.9.27.jar",
+      "sha256": "74a12548f0d6aad13c728666288c1e81201c24bd05bb4e4ec8c1558517b379a7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-core/3.1.1/maven-core-3.1.1.jar",
+      "sha256": "40e7f78eecf682a4d395dab14049e7a948c58268aee97248d0a0a0332de668e9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/reporting/maven-reporting-api/3.1.1/maven-reporting-api-3.1.1.jar",
+      "sha256": "25be6603c97d28fa3dcd122073054271c8fcaf667d220dce7a26a61a6f3cffd1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/reporting/maven-reporting-api/3.0/maven-reporting-api-3.0.jar",
+      "sha256": "498949e5576b022559d1622e534c18e052f94dec883924b67e0a4e8676c07b17"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/reporting/maven-reporting-impl/3.2.0/maven-reporting-impl-3.2.0.jar",
+      "sha256": "28f42c2f49f11dcba6d14ab3e365375442a9ed78ca2ec588e3e1f43455a4a14d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-shared-utils/3.2.5/surefire-shared-utils-3.2.5.jar",
+      "sha256": "edbbbe4e9feee89b864e02cfc377963af6a3d6c3f0b7d860ebf99778d6886579"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-shared-utils/3.6.0-M1/surefire-shared-utils-3.6.0-M1.jar",
+      "sha256": "ce8cc10ffb0e848a8078acc9ddfd447ff69e308f82f431c6311af50c43404c6b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-logger-api/3.2.5/surefire-logger-api-3.2.5.jar",
+      "sha256": "da275c04bd08355403f987d83f6ecef1afa54e92864cb73ca6ec89cc062ed50d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-logger-api/3.6.0-M1/surefire-logger-api-3.6.0-M1.jar",
+      "sha256": "ec626ebeb4bf4df5c5b369ef8ffe41defbd17fe9111ebdd0267965b4faecae2e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-api/3.2.5/surefire-api-3.2.5.jar",
+      "sha256": "20a4b458d9f6d93223d6bb906c61032fa66925f9e867a0d6762d35bc0b528bb9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-api/3.6.0-M1/surefire-api-3.6.0-M1.jar",
+      "sha256": "f0586ff86e99c75eecc44e719b4ca3007f582001d9e7c58e4a97361ef0c008ee"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-extensions-spi/3.2.5/surefire-extensions-spi-3.2.5.jar",
+      "sha256": "af522c12a77f967e83cf243f9cfbb86217f01df66ebaa4690ad3cec1036d4c18"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-extensions-spi/3.6.0-M1/surefire-extensions-spi-3.6.0-M1.jar",
+      "sha256": "f8c5cd4f66f730ac6e23227998b7e24fda87dd467ae79cab9ea17daf9a61fc5e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-booter/3.2.5/surefire-booter-3.2.5.jar",
+      "sha256": "830ff373fad31d246ef5162333f3153d28c744fd95b05a572eb3be4cfb463e96"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-booter/3.6.0-M1/surefire-booter-3.6.0-M1.jar",
+      "sha256": "29ac6951aa67ea8628ceef452658a9919ff93c1a1612bd62d08a5fd781baf0e5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/common-junit3/3.2.5/common-junit3-3.2.5.jar",
+      "sha256": "f00efdd7aab567892638726be74efcea1304c1ff159bad60393fd4c970bfd5fe"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-extensions-api/3.2.5/surefire-extensions-api-3.2.5.jar",
+      "sha256": "549cfb25613c0756d23ab15227f30f0f290af359fc2d21b4123f40c440b34209"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-extensions-api/3.6.0-M1/surefire-extensions-api-3.6.0-M1.jar",
+      "sha256": "500f062bfe8d5a01ade8db4c0172b25489791435917408441e63cbe85d204faa"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/common-junit4/3.2.5/common-junit4-3.2.5.jar",
+      "sha256": "6d26d0e0427560c9b2499009f4d9a2d729d81ac833f08ab0b6e61f0e34168bdf"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-junit-platform/3.6.0-M1/surefire-junit-platform-3.6.0-M1.jar",
+      "sha256": "7421c4c8512964b900df33753df001b1b999c8da6b7aa211eee7853887700b68"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/common-java5/3.2.5/common-java5-3.2.5.jar",
+      "sha256": "feadf94df4eae79457b3612f21d96fc2a1b37072d352bc6e994352b8fe571f58"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/common-java5/3.6.0-M1/common-java5-3.6.0-M1.jar",
+      "sha256": "3edab49b845b97dfee73c010bf43378aa3b81efb946a53d02685c2b0a02ee9a0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/surefire-junit4/3.2.5/surefire-junit4-3.2.5.jar",
+      "sha256": "ce67b5aacd4094212e260d9198b83bbf2b0e02b67c685b632feed832db800b9c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/maven-surefire-common/3.2.5/maven-surefire-common-3.2.5.jar",
+      "sha256": "00c66c89a5a303c665db30da3d95edfa993660c85a778f27af73af63e6972685"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/surefire/maven-surefire-common/3.6.0-M1/maven-surefire-common-3.6.0-M1.jar",
+      "sha256": "6f80d3466b0dd2711679683b0bc27f460d8557dd049c7597a8930f872eece653"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-skin-model/1.11.1/doxia-skin-model-1.11.1.jar",
+      "sha256": "5337efbe45413d24b71422d145062f84bde96271dab9f3a5caa3fab461974bf4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-module-xdoc/1.0/doxia-module-xdoc-1.0.jar",
+      "sha256": "a29daf6fc6a29db301b2df5b0c8715c86ff5c08fe00bbef2a14e3bdbb15d31f8"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-integration-tools/1.11.1/doxia-integration-tools-1.11.1.jar",
+      "sha256": "eee789dcb86f37f290c6c22198ea56bf529edf21590294e549a77a490ed21dbe"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-module-fml/1.0/doxia-module-fml-1.0.jar",
+      "sha256": "50fa72ddfdd176d02736e8f435e244882c7351d9397a27816b140f52a5d091ef"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-logging-api/1.12.0/doxia-logging-api-1.12.0.jar",
+      "sha256": "985306162c0a9f4c309d46109447f30f02bf6fc9bc16a3e039d59e1dabd0192f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-sink-api/1.0/doxia-sink-api-1.0.jar",
+      "sha256": "1cd68e9b4cf427a2b6b9a943a9bef6da879d25702334ea5addb0d153bb8f8911"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-sink-api/1.12.0/doxia-sink-api-1.12.0.jar",
+      "sha256": "5dca6aaaa9e70d8a0766e143ddcf9db09de5fde0fbcc78cb635d74e764dfcca5"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-site-renderer/1.0/doxia-site-renderer-1.0.jar",
+      "sha256": "590288e8f5bd89ec0500a299879f004c200f9296b21cfaebb770c387429cabde"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-site-renderer/1.11.1/doxia-site-renderer-1.11.1.jar",
+      "sha256": "f279a087910d3e0728daad9114da8f3211cfb49b5e8457d05ee9ee5f04284527"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-module-xhtml5/1.11.1/doxia-module-xhtml5-1.11.1.jar",
+      "sha256": "3583ae17f9ae97db41da038dc67552a386e7a9f850f45fa6fdb0d2b9ef36a31c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-module-xhtml/1.0/doxia-module-xhtml-1.0.jar",
+      "sha256": "bbd4aecfdbb825c256c0a2901197f853cde368ca167681aff84675f85c677d8c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-module-xhtml/1.11.1/doxia-module-xhtml-1.11.1.jar",
+      "sha256": "3d298e2da1e11dba952cf4e5d750fafc41713470767b57c4f6969123c0892a23"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-core/1.0/doxia-core-1.0.jar",
+      "sha256": "26a90faef53a1346795d9e3a3ab24111e149b59e80408263747c9441ed966154"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-core/1.11.1/doxia-core-1.11.1.jar",
+      "sha256": "d79801594566bdd7168b1adf927c3cc40cf17a95dd4480b4151e45eb30128cd7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-module-apt/1.0/doxia-module-apt-1.0.jar",
+      "sha256": "8180ea21cc240abac7a0422f394ec01860306f7964b8148614cceea0dd3302f2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-decoration-model/1.0/doxia-decoration-model-1.0.jar",
+      "sha256": "ec95e400c9b272b87254327ec408ef50f0252a5a8edf331f00902371c733fc00"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/doxia/doxia-decoration-model/1.11.1/doxia-decoration-model-1.11.1.jar",
+      "sha256": "411fc167774f2e3573f280c57a278fbe7bae677ee596a8ad24bd6c6bb2c5bbce"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-settings/3.1.1/maven-settings-3.1.1.jar",
+      "sha256": "7fa1eb820cae20961a818650899b72cc79e76d560aa7aeef8b2259d3d639202f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/maven-archiver/3.5.2/maven-archiver-3.5.2.jar",
+      "sha256": "8d0a075ba6662041287b6807a8ea14b66b5e1b7da7db96ea322849672c536ca2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-install-plugin/3.1.4/maven-install-plugin-3.1.4.jar",
+      "sha256": "130c4b4ab3c81c5c2f6d0307091bcd363c1a266c4b20dd01c808ff2c15cb8350"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-install-plugin/4.0.0-beta-3/maven-install-plugin-4.0.0-beta-3.jar",
+      "sha256": "04f179840e1f80f31d8195fe1c26ebbb7820dc9685ed80c7e15da7af864b6c09"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-install-plugin/4.0.0-beta-2/maven-install-plugin-4.0.0-beta-2.jar",
+      "sha256": "b338fb29943ba2fd8598b330acea0aec071cc194377b04d0e3b44fc89e61fa99"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-install-plugin/4.0.0-beta-1/maven-install-plugin-4.0.0-beta-1.jar",
+      "sha256": "87df0200938831fcd624e4a408fc20aefd8b9b5ca4d946b57eda9b5ad5016e31"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-install-plugin/3.2.0/maven-install-plugin-3.2.0.jar",
+      "sha256": "6fd9d26eb6f473d123f6138bf54d5bae80466a84dab95ab5017590c010621e35"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-antrun-plugin/3.1.0/maven-antrun-plugin-3.1.0.jar",
+      "sha256": "8ae8f570b8f4ea46fa7f3df27f22ce4c6b6c1f387a6eaeefae6c896aebae1455"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-dependency-plugin/3.7.0/maven-dependency-plugin-3.7.0.jar",
+      "sha256": "1df0207e5473782bceabb6ea1725e95706946027d349129c34972890a2f8900f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-deploy-plugin/3.1.4/maven-deploy-plugin-3.1.4.jar",
+      "sha256": "3be1d369703884116300b57abda1c46b8c712faf9a3778960d21dd27af73b650"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-deploy-plugin/4.0.0-beta-3/maven-deploy-plugin-4.0.0-beta-3.jar",
+      "sha256": "acc87ff22ebf0b882a7e979314fb8add7e924224f27a3aba5ee74004dc67c1e4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-deploy-plugin/4.0.0-beta-2/maven-deploy-plugin-4.0.0-beta-2.jar",
+      "sha256": "779c007e61b86cdc0fcee5b4ca1c8fb892e2777a82ce843fbebf6538c1d42087"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-deploy-plugin/4.0.0-beta-1/maven-deploy-plugin-4.0.0-beta-1.jar",
+      "sha256": "381dba23a610033f0ba3b6968834bca23082f34108b526a7252eb45a3460d821"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-deploy-plugin/3.2.0/maven-deploy-plugin-3.2.0.jar",
+      "sha256": "7e467636a998a377c76163e2891b79d274b7d6886834a29f74089aade68af4aa"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-assembly-plugin/3.7.1/maven-assembly-plugin-3.7.1.jar",
+      "sha256": "1d65f810ae5de6141ff73c659dae6f9db6bad83c76b811d977eb3798a6dc1d0f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-resources-plugin/3.5.0/maven-resources-plugin-3.5.0.jar",
+      "sha256": "2c923c63a197565a3e78f2b16d762d0f49bb83250dd2b1e6286704ea0f447060"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-resources-plugin/3.3.1/maven-resources-plugin-3.3.1.jar",
+      "sha256": "eb4069c7fe50a313b3f5295ccd214f30402f63971c26f443f7f3e798be8cc2a7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-resources-plugin/4.0.0-beta-1/maven-resources-plugin-4.0.0-beta-1.jar",
+      "sha256": "046544c01404bfb5743dac9645a241624d2801d300d9ede2dc842272e1a4c971"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-surefire-plugin/3.2.5/maven-surefire-plugin-3.2.5.jar",
+      "sha256": "e35a8d2114b4c0166c3bf8e40ac63dd4608734347d7294555b6160a661294a92"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-surefire-plugin/3.6.0-M1/maven-surefire-plugin-3.6.0-M1.jar",
+      "sha256": "1eecb89230b387bc0506f5569bd520d96b671558db193908db0037117ec687c9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-clean-plugin/3.2.0/maven-clean-plugin-3.2.0.jar",
+      "sha256": "b657bef2e1eb11e029a70cd688bde6adad29e4e99dacb18516bf651ecca32435"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-compiler-plugin/3.13.0/maven-compiler-plugin-3.13.0.jar",
+      "sha256": "6f819947a2a773792dc91d17f906e22113bfb2fefb6b64dec836175715d7402a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-compiler-plugin/4.0.0-beta-3/maven-compiler-plugin-4.0.0-beta-3.jar",
+      "sha256": "eaccaf46d6c31b66820ab35caa8eef00dc24d5260ce61dbebc571e74f63fc113"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-compiler-plugin/3.15.0/maven-compiler-plugin-3.15.0.jar",
+      "sha256": "6ea0ca0558ccf248c514aa94908d1f895a92e9b4e4604c1bb29f7a4ab1b833f0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-compiler-plugin/4.0.0-beta-2/maven-compiler-plugin-4.0.0-beta-2.jar",
+      "sha256": "176e7bc01103742dd689afa2ccee286029fb52145b9a5c1cdc90a0c7f6c479e8"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-compiler-plugin/4.0.0-beta-1/maven-compiler-plugin-4.0.0-beta-1.jar",
+      "sha256": "e965d65a245d0e09a069a2b90787fafa16134c802f5c65a9e3b41b7cac2e5c17"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-compiler-plugin/4.0.0-beta-4/maven-compiler-plugin-4.0.0-beta-4.jar",
+      "sha256": "bc9f6924a0a67630e30e056701cde403ecc4ff4c7ec8e7f5312653bd72c377c7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/maven/plugins/maven-site-plugin/3.12.1/maven-site-plugin-3.12.1.jar",
+      "sha256": "f7bd8e943977ca85022e1252d52575b769d12d49565375550251d2f471aa350c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/james/apache-mime4j-core/0.7.2/apache-mime4j-core-0.7.2.jar",
+      "sha256": "4d7434c68f94b81a253c12f28e6bbb4d6239c361d6086a46e22e594bb43ac660"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/ant/ant-launcher/1.10.12/ant-launcher-1.10.12.jar",
+      "sha256": "42a7ca7e7bb777fe7ee75a5ed4cc529c766bc43486367fdaad0ab4a32ee9c249"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/ant/ant/1.10.12/ant-1.10.12.jar",
+      "sha256": "5c6a438c3ebe7a306eba452b09fa307b0e60314926177920bca896c4a504eaf6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/servicemix/bundles/org.apache.servicemix.bundles.javax-inject/1_3/org.apache.servicemix.bundles.javax-inject-1_3.jar",
+      "sha256": "69e2e0e824a1b66a4356642eed892dec96c9c1510618a91fb9bcad71d56d07d3"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/geronimo/specs/geronimo-activation_1.1_spec/1.1/geronimo-activation_1.1_spec-1.1.jar",
+      "sha256": "3910d9f8b331b2ae573e16591ac246058e088cac97f3ec064f46b10a8801fcb9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/geronimo/specs/geronimo-javamail_1.4_spec/1.7.1/geronimo-javamail_1.4_spec-1.7.1.jar",
+      "sha256": "6f1e85d9c66135f5a9dbc9f78cbf8132e52f8a85884d618ccf0dbe9344c5a330"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/geronimo/specs/geronimo-stax-api_1.0_spec/1.0.1/geronimo-stax-api_1.0_spec-1.0.1.jar",
+      "sha256": "124235815fba376b0c20ed37f79d691fa26b4e00297a4ab27b6ca05ceb591348"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpclient-osgi/4.5.13/httpclient-osgi-4.5.13.jar",
+      "sha256": "e18dd56f0719dec4fdea58fe79c178770fc09fee9a5b481ccd3eea4c07978e1e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/fluent-hc/4.5.13/fluent-hc-4.5.13.jar",
+      "sha256": "f883b6b027d5e05c53e48e4fe3548715c52dbd590ffa3f52d039574f1a4d0728"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar",
+      "sha256": "c8bc7e1c51a6d4ce72f40d2ebbabf1c4b68bfe76e732104b04381b493478e9d6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar",
+      "sha256": "6fe9026a566c6a5001608cf3fc32196641f6c1e5e1986d1037ccdbd5f31ef743"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpcore-nio/4.4.14/httpcore-nio-4.4.14.jar",
+      "sha256": "88c695f7342ba76dafd4035fa9bebbf82837c573de0d81324ba7921b4e14f5c8"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpclient-cache/4.5.14/httpclient-cache-4.5.14.jar",
+      "sha256": "5324d2cbc2d311c9f91b82bcbc746ec2a29f1f5b744395a50ff3afb873db1cee"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpclient-cache/4.5.13/httpclient-cache-4.5.13.jar",
+      "sha256": "66cefdee7475985256af680bf3ae7cd5d7d42e8fdeb939a6277922e1bdeed43a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpmime/4.5.13/httpmime-4.5.13.jar",
+      "sha256": "06e754d99245b98dcc2860dcb43d20e737d650da2bf2077a105f68accbd5c5cc"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpcore/4.4.13/httpcore-4.4.13.jar",
+      "sha256": "e06e89d40943245fcfa39ec537cdbfce3762aecde8f9c597780d2b00c2b43424"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar",
+      "sha256": "6c9b3dd142a09dc468e23ad39aad6f75a0f2b85125104469f026e52a474e464f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpcore/4.4.14/httpcore-4.4.14.jar",
+      "sha256": "f956209e450cb1d0c51776dfbd23e53e9dd8db9a1298ed62b70bf0944ba63b28"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/httpcomponents/httpcore-osgi/4.4.14/httpcore-osgi-4.4.14.jar",
+      "sha256": "b4f97b82f7385a0bb224b091ee5e93bf9c013a104e2ea03f510702f527d06982"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/felix/org.apache.felix.main/7.0.5/org.apache.felix.main-7.0.5.jar",
+      "sha256": "20852d551de327804a53b20e50f2fbbf77b62b03f426e6e95e7606d3a58f8e98"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/felix/org.apache.felix.utils/1.6.0/org.apache.felix.utils-1.6.0.jar",
+      "sha256": "03dc4ee75332284f4ba4b187c8c946c07f0c822b09e02f8821d85c8d8f46ccfa"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/felix/org.apache.felix.bundlerepository/1.6.6/org.apache.felix.bundlerepository-1.6.6.jar",
+      "sha256": "6759ca9b14032623096706be4cf8a85cc1345be4c3c08d95b745b9ad672c7599"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/felix/maven-bundle-plugin/5.1.9/maven-bundle-plugin-5.1.9.jar",
+      "sha256": "d5379a3b8dd9b898c2953a1efea780cb5dc06029399ac492bbca13d65aa28eaf"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/felix/org.apache.felix.framework/7.0.5/org.apache.felix.framework-7.0.5.jar",
+      "sha256": "aba72932c5ffe52d1ae9fb735415474bc8305fd04f050e851f3a8f67da1834fd"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/velocity/velocity-tools/2.0/velocity-tools-2.0.jar",
+      "sha256": "b174eb36bc48c25dce10571c7d3d5dca4e4c1b3e2e31a92b9ed68fe9dea688d9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/velocity/velocity/1.5/velocity-1.5.jar",
+      "sha256": "e06403f9cd69033e523bec43195a2a1b6106e28c5d7d053b569ae771e9e49a62"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/velocity/velocity/1.7/velocity-1.7.jar",
+      "sha256": "ec92dae810034f4b46dbb16ef4364a4013b0efb24a8c5dd67435cae46a290d8e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/ws/commons/axiom/axiom-impl/1.2.14/axiom-impl-1.2.14.jar",
+      "sha256": "cfafc9dab48292b86932b29b1e3c08b4dd2fa1f1e2a7bc9cd0f0f88868edf222"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/ws/commons/axiom/axiom-dom/1.2.14/axiom-dom-1.2.14.jar",
+      "sha256": "7f3aaf83dfbcfbec5d5ad915f77349d884323f6a28134e1a11e28de0d1792bb1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/ws/commons/axiom/axiom-api/1.2.14/axiom-api-1.2.14.jar",
+      "sha256": "c17b35199ff938240ac18f70e0750888269432375029e15d8e5d49ce294a654d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apache/ws/commons/axiom/axiom-c14n/1.2.14/axiom-c14n-1.2.14.jar",
+      "sha256": "082da81c99890e2007452c6231483120c6c7d0374fcb4b8bfcc61ba858833a87"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm-commons/7.3.1/asm-commons-7.3.1.jar",
+      "sha256": "87cd8bb3c6bf6bcbb33fca48060c5065f66ebf6a3d7de9bf18bff51bcf156ebc"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm-analysis/9.1/asm-analysis-9.1.jar",
+      "sha256": "81a88041b1b8beda5a8a99646098046c48709538270c49def68abff25ac3be34"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm-util/9.1/asm-util-9.1.jar",
+      "sha256": "380e2ecd16f7cc0f1a76ba9ba049179b5760a57b282a87a4c653caeff2cd5bd6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm-tree/9.1/asm-tree-9.1.jar",
+      "sha256": "fd00afa49e9595d7646205b09cecb4a776a8ff0ba06f2d59b8f7bf9c704b4a73"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm/9.7/asm-9.7.jar",
+      "sha256": "adf46d5e34940bdf148ecdd26a9ee8eea94496a72034ff7141066b3eea5c4e9d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm/9.6/asm-9.6.jar",
+      "sha256": "3c6fac2424db3d4a853b669f4e3d1d9c3c552235e19a319673f887083c2303a1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm/9.1/asm-9.1.jar",
+      "sha256": "cda4de455fab48ff0bcb7c48b4639447d4de859a7afc30a094a986f0936beba2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/ow2/asm/asm/9.9.1/asm-9.9.1.jar",
+      "sha256": "6f3828a215c920059a5efa2fb55c233d6c54ec5cadca99ce1b1bdd10077c7ddd"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/easymock/easymock/2.4/easymock-2.4.jar",
+      "sha256": "7c48d8ba6e070409f65a45afc4904824b7702598ab0bec273cdd0ce6f4c2c64f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/external/management-api/3.2.3/management-api-3.2.3.jar",
+      "sha256": "4d1a8f09fe7d6907048cf29c6e6c4ef35ce1fe3d2476220f91d94908d134c66f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/corba/glassfish-corba-orb/4.2.5/glassfish-corba-orb-4.2.5.jar",
+      "sha256": "541ef74be5874d55915dcbeaad38fe0894e02e2df39bb8760d484fede378aca3"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/corba/exception-annotation-processor/4.2.5/exception-annotation-processor-4.2.5.jar",
+      "sha256": "41473ef734f3b746f19f1792bd15b40eb9e24489d9aed5ac73b14baed114bcf6"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/corba/glassfish-corba-internal-api/4.2.5/glassfish-corba-internal-api-4.2.5.jar",
+      "sha256": "4d9ef8efc9b6abdd1e2f8692d71596a55eaeef8e08fbec8c501f514328b0cd98"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/corba/glassfish-corba-csiv2-idl/4.2.5/glassfish-corba-csiv2-idl-4.2.5.jar",
+      "sha256": "888a9c162361f8fa945aaead7206c3c5bf55eb8ac3c0264417ed69b3d57e17f7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/corba/glassfish-corba-omgapi/4.2.5/glassfish-corba-omgapi-4.2.5.jar",
+      "sha256": "25ed65894264ffedfc3aada1da7ace3323672ea6b9ca2e3c9931309818bf2eed"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/jakarta.json/2.0.1/jakarta.json-2.0.1.jar",
+      "sha256": "52539b39498b86ca9910b0eacc608a8c78de8db3842caa84bc87169372202cc0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/pfl/pfl-tf/4.1.2/pfl-tf-4.1.2.jar",
+      "sha256": "cc0e822738b5839849da39807ac2d2985e532b735e135ee594b6409fc76a410c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/pfl/pfl-tf-tools/4.1.2/pfl-tf-tools-4.1.2.jar",
+      "sha256": "a86c5ee4ef089b0775d63930c3fd5a5c6590a5b1629c38c3c16f1db1af6c422d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/pfl/pfl-basic-tools/4.1.2/pfl-basic-tools-4.1.2.jar",
+      "sha256": "c8908b28927dbde0335720960f11904be268ffebe19853bd9768831011aba42c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/pfl/pfl-dynamic/4.1.2/pfl-dynamic-4.1.2.jar",
+      "sha256": "b70e2f7cf373d0fa4fa678efb8985a8d3c86f02d84245d9d0f5fecdeb6b1776d"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/pfl/pfl-basic/4.1.2/pfl-basic-4.1.2.jar",
+      "sha256": "868504023cc17f51482586b0d6113d7f0e5eb350b52633b5bdb1b64b323fe84a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/glassfish/gmbal/gmbal/4.0.3/gmbal-4.0.3.jar",
+      "sha256": "c45abe749c657e79749d0f2b016d7fb54023a1168a1fbbc531fdd839c92113a1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/mojo/animal-sniffer-annotations/1.9/animal-sniffer-annotations-1.9.jar",
+      "sha256": "cd96feeb47f34b2559704715db7b179a03a3721f9dc4092c345c718e29b42de4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-compiler-api/2.15.0/plexus-compiler-api-2.15.0.jar",
+      "sha256": "d31d744eb69f77dffd3722dca4094758e0f90e79918a7b3b9fdc37ce49b60342"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-compiler-api/2.16.2/plexus-compiler-api-2.16.2.jar",
+      "sha256": "db34d13c8d688063a946922f4de448c909ba43fec355ea15514495f33072b031"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-component-annotations/2.0.0/plexus-component-annotations-2.0.0.jar",
+      "sha256": "405eef6fc9188241ec88579c3e473f5c8997455c69bcd62e142492aca15106bc"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-component-annotations/1.6/plexus-component-annotations-1.6.jar",
+      "sha256": "2b3a6ca5f19a9ad490bc233f45e68d3093c8c01b4acc3c1d14bad4ca7c7ff438"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-i18n/1.0-beta-10/plexus-i18n-1.0-beta-10.jar",
+      "sha256": "b87f25b512ffafcafbf4a05ab943812e9c6915291370c6b46016eb3836886c41"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-i18n/1.0-beta-7/plexus-i18n-1.0-beta-7.jar",
+      "sha256": "fff07392dc6b29ef90c435ab004671a715f0aa36653e53b44c358eb842ce67d9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-build-api/1.2.0/plexus-build-api-1.2.0.jar",
+      "sha256": "570ae55a95e1887c3004882d30dc4e9035d2a46ba8d58b991de04175f141d88f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-compiler-javac/2.15.0/plexus-compiler-javac-2.15.0.jar",
+      "sha256": "89603334988453b9cf4d7ec404d4b54f140de28b678d6a8e8edc448240dd0e90"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-compiler-javac/2.16.2/plexus-compiler-javac-2.16.2.jar",
+      "sha256": "e48141c146d6cb96619aafb07b2e10e1ac08f339e96ae4067ddd9c2d0f626672"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-velocity/1.2/plexus-velocity-1.2.jar",
+      "sha256": "b4c4a0dbeacad54306a1ae230eff5ab45d58e3ab88c86ab7245d3a0772be57ab"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-velocity/1.1.7/plexus-velocity-1.1.7.jar",
+      "sha256": "1c9c994fbcd31526d451797072d7afb19f9b1962e710f3088f54fd1267b45fae"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-java/1.5.2/plexus-java-1.5.2.jar",
+      "sha256": "1e6a4298e145c1e23af430b04ac53d76dc11077e0f3d36ef9c027ce790d96505"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-java/1.2.0/plexus-java-1.2.0.jar",
+      "sha256": "4d2d63cdcad46feba432110ef64bcdc8f8fad48538fda5cd2253686b45a94304"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-compiler-manager/2.15.0/plexus-compiler-manager-2.15.0.jar",
+      "sha256": "c13b12c32a18b00e457de9b93cfc3d5593bfa1fb992b2c46a3498be1a77c4889"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-compiler-manager/2.16.2/plexus-compiler-manager-2.16.2.jar",
+      "sha256": "99630ac196571a2754baa143a12723795b13020631902a6dff18dfb997e59b0e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-archiver/4.9.2/plexus-archiver-4.9.2.jar",
+      "sha256": "a837bd7d73291564dc8e8c826de0fede75896527a35bdcddb77b0545ee656a4c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-archiver/4.2.7/plexus-archiver-4.2.7.jar",
+      "sha256": "5e0c49de4c56a25aa242e2de2b5fea1c0368826c2a8ab73764a0c91d3631633b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-interpolation/1.29/plexus-interpolation-1.29.jar",
+      "sha256": "088d444dbcedfb384630d8686697ece3c401d6f33c8f8b3aa7259ea1c6996878"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-interpolation/1.26/plexus-interpolation-1.26.jar",
+      "sha256": "b3b5412ce17889103ea564bcdfcf9fb3dfa540344ffeac6b538a73c9d7182662"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-io/3.4.2/plexus-io-3.4.2.jar",
+      "sha256": "6ba7fb0db6bfa348c248df3f983ae31318e9c14f35a86a932af5ffd7450aa62a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-io/3.2.0/plexus-io-3.2.0.jar",
+      "sha256": "15cf8cbd9e014b7156482bbb48e515613158bdd9b4b908d21e6b900f7876f6ff"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/3.3.0/plexus-utils-3.3.0.jar",
+      "sha256": "76d174792540e2775af94d03d10fb2d3c776e2cd0ac0ebf427d3e570072bb9ce"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/4.0.1/plexus-utils-4.0.1.jar",
+      "sha256": "96b9cc44439191d2d0635974e2d44e768736b4fb2abcb65f94cd95e41912fa8b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/3.6.0/plexus-utils-3.6.0.jar",
+      "sha256": "27ef130e32c236090e408fb5498d94cb9ea26d14070fb1c8985d607b62d098d1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/4.0.2/plexus-utils-4.0.2.jar",
+      "sha256": "8957274e75fe2c278b1428dd16a0daeee1dd38152cb6eff816177ac28fccb697"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/3.4.1/plexus-utils-3.4.1.jar",
+      "sha256": "52d85e04b3918722af11d12855b4a8257df96a0e76c8f4e3852e6faa851f357b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/4.0.0/plexus-utils-4.0.0.jar",
+      "sha256": "270cd703b48c6e5c8c691f1875f22d62d22cfe072c73ae2f5814d83d68c1da0b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/3.5.1/plexus-utils-3.5.1.jar",
+      "sha256": "86e0255d4c879c61b4833ed7f13124e8bb679df47debb127326e7db7dd49a07b"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-utils/3.0.22/plexus-utils-3.0.22.jar",
+      "sha256": "0f31c44b275f87e56d46a582ce96d03b9e2ab344cf87c4e268b34d3ad046beab"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-container-default/1.0-alpha-30/plexus-container-default-1.0-alpha-30.jar",
+      "sha256": "ef5fa49aeb90df9cac923435577dc9c2701a18ba29191b6e407e7870795eea35"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-classworlds/2.5.1/plexus-classworlds-2.5.1.jar",
+      "sha256": "de9ce33b29088c2db7c3f55ddc061c2a7a72f9c93c28faad62cc15aee26b6888"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-xml/3.0.1/plexus-xml-3.0.1.jar",
+      "sha256": "c1a510a87a62bd2d74ac1472dd31c3f9e9b0b8b8568f37d77c0f135415bebd05"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/plexus/plexus-xml/3.0.0/plexus-xml-3.0.0.jar",
+      "sha256": "d2622dc9339b16f5b8c9cad2add440e965831d0e16f19ae1de24e1202b0de536"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/woodstox/stax2-api/3.1.1/stax2-api-3.1.1.jar",
+      "sha256": "850bbbbaaa1e7ecc4ebecdb8a283ff36d1f2451c6797b0175bc40ae2ad9b31c4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/codehaus/woodstox/woodstox-core-asl/4.1.4/woodstox-core-asl-4.1.4.jar",
+      "sha256": "d24cf82fa3f2b30a847036ff4c198dde397e43c4599aef9e93fcbe1e49186bc2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/sonatype/sisu/sisu-guice/3.1.0/sisu-guice-3.1.0-no_aop.jar",
+      "sha256": "4b76079f35407e5682aac1ecbe67afd5f430ae619044a9d6a413666a45750c25"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/sonatype/plexus/plexus-cipher/1.4/plexus-cipher-1.4.jar",
+      "sha256": "5a15fdba22669e0fdd06e10dcce6320879e1f7398fbc910cd0677b50672a78c4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/sonatype/plexus/plexus-build-api/0.0.7/plexus-build-api-0.0.7.jar",
+      "sha256": "934171640fbd3d2495c50b79b0d9adb11e2c83e65bad157df8fe34bcac0ff798"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/sonatype/plexus/plexus-sec-dispatcher/1.3/plexus-sec-dispatcher-1.3.jar",
+      "sha256": "3b0559bb8432f28937efe6ca193ef54a8506d0075d73fd7406b9b116c6a11063"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/iq80/snappy/snappy/0.4/snappy-0.4.jar",
+      "sha256": "46a0c87d504ce9d6063e1ff6e4d20738feb49d8abf85b5071a7d18df4f11bac9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/junit/platform/junit-platform-commons/1.14.4/junit-platform-commons-1.14.4.jar",
+      "sha256": "55c8a0c069ac1bc4e1f8bbb26b5eae95cbd10e4ff1b23248441ab61a607381e1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/junit/platform/junit-platform-engine/1.14.4/junit-platform-engine-1.14.4.jar",
+      "sha256": "3c7f3f84a6747aef0db6bd5fdd2a6c8fe37132e653c939bd67387377af66d91c"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/junit/platform/junit-platform-launcher/1.14.4/junit-platform-launcher-1.14.4.jar",
+      "sha256": "768d62f1b2a523713b702db53609c230af62bbd645fc2c07a7d794df4da32228"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/junit/vintage/junit-vintage-engine/5.14.4/junit-vintage-engine-5.14.4.jar",
+      "sha256": "76317ecb621922d4c1430342285e4f7a75f0bf93e2528a8cf5004964fe5f8f8f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/checkerframework/checker-qual/3.37.0/checker-qual-3.37.0.jar",
+      "sha256": "e4ce1376cc2735e1dde220b62ad0913f51297704daad155a33f386bc5db0d9f7"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/checkerframework/checker-qual/3.41.0/checker-qual-3.41.0.jar",
+      "sha256": "2f9f245bf68e4259d610894f2406dc1f6363dc639302bd566e8272e4f4541172"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar",
+      "sha256": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.util.promise/1.2.0/org.osgi.util.promise-1.2.0.jar",
+      "sha256": "fef86e64f584d012a16a0306160764f6179663b90988a226c4641b920f3a4b36"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.core/6.0.0/org.osgi.core-6.0.0.jar",
+      "sha256": "1c1bb435eb34cbf1f743653da38f604d45d53fbc95979053768cd3fc293cb931"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.framework/1.8.0/org.osgi.framework-1.8.0.jar",
+      "sha256": "ec194b7871af27681716ff05259319a5c3c9b9727e8000e9e832499b93484b4e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.util.tracker/1.5.4/org.osgi.util.tracker-1.5.4.jar",
+      "sha256": "7d78c2cc9bcb6421c24f17aa097866ce8d9115c219a4f8d6cc753bc4dfb97efa"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.compendium/4.2.0/org.osgi.compendium-4.2.0.jar",
+      "sha256": "c1310c4186ccc17a0d7089d83f96dc940c4eccb98d5edfd58819393c29c31655"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.service.log/1.3.0/org.osgi.service.log-1.3.0.jar",
+      "sha256": "ff6710c4856d32684cf3ebdc45248f41036ff734f2b03bbc08c4609a61fecfa0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.resource/1.0.0/org.osgi.resource-1.0.0.jar",
+      "sha256": "81fc50f1f1d38a4af28e131907d4afe213249aab05060484edca0e60c4af9b4a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.util.function/1.2.0/org.osgi.util.function-1.2.0.jar",
+      "sha256": "208819c7c71690c15a6bb8b187474e7f9d0147946b680182a62b9f222ae014ec"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.dto/1.0.0/org.osgi.dto-1.0.0.jar",
+      "sha256": "cb75f3c7e48e5a31a31df22e26873346f5bf659e2dcab2369e031e4850d2ff43"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/org.osgi.service.repository/1.1.0/org.osgi.service.repository-1.1.0.jar",
+      "sha256": "c5553e95b459529192433486d4c4cc22ff45a2eae4968484f9f717319264a532"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/osgi/osgi.annotation/8.0.1/osgi.annotation-8.0.1.jar",
+      "sha256": "a0e8a4c362bd3600812f37b0ea45fba966c7bc049d01fed56a09ecc74082759e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar",
+      "sha256": "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/slf4j/jul-to-slf4j/1.7.36/jul-to-slf4j-1.7.36.jar",
+      "sha256": "9e641fb142c5f0b0623d6222c09ea87523a41bf6bed48ac79940724010b989de"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/slf4j/log4j-over-slf4j/1.7.36/log4j-over-slf4j-1.7.36.jar",
+      "sha256": "0a7e032bf5bcdd5b2bf8bf2e5cf02c5646f2aa6fee66933b8150dbe84e651e8a"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+      "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-lang/commons-lang/2.1/commons-lang-2.1.jar",
+      "sha256": "2ded7343dc8e57decd5e6302337139be020fdd885a2935925e8d575975e480b9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/commons-lang/commons-lang/2.4/commons-lang-2.4.jar",
+      "sha256": "2c73b940c91250bc98346926270f13a6a10bb6e29d2c9316a70d134e382c873e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-editor-core/6.0.0-alpha-1/protege-editor-core-6.0.0-alpha-1.jar",
+      "sha256": "94dab4257604f5bff318588e30806af55870e2f20c94066a446f514013cc521f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-launcher/6.0.0-alpha-1/protege-launcher-6.0.0-alpha-1.jar",
+      "sha256": "d1c7c8dd07bf9bcde53a69528ff48eaa3f71b11d8cc5b6c2bee36b1510181fd8"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-common/6.0.0-alpha-1/protege-common-6.0.0-alpha-1.jar",
+      "sha256": "ce762721b40cc794b68498f4ae364971ae6453e02b52a12813718fe3eb279d11"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/edu/stanford/protege/protege-editor-owl/6.0.0-alpha-1/protege-editor-owl-6.0.0-alpha-1.jar",
+      "sha256": "83784998f8f46e078683e6e4a800ede02160c98d5d8cd6b0ef9eff18f2337045"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-parsers/5.5.1/owlapi-parsers-5.5.1.jar",
+      "sha256": "59dd6c8c8f594add489ffb80b037a2e893d33c6d09be9bdfd3fe9c85d9f118a1"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-compatibility/5.5.1/owlapi-compatibility-5.5.1.jar",
+      "sha256": "e87ea83a7502d7dd6d60f92a12343152d4da915236ad9508195e1c4155a1a882"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-rio/5.5.1/owlapi-rio-5.5.1.jar",
+      "sha256": "3198df9bac194df528c575244dcfde29f980e4c95d7236a37cd7390c6c6c0353"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-impl/5.5.1/owlapi-impl-5.5.1.jar",
+      "sha256": "843780c9536823c017d650c2dc74d37c7669d2276a56b022b169bd0afce8edea"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-tools/5.5.1/owlapi-tools-5.5.1.jar",
+      "sha256": "c8ea9bd5cc646542070dbde7ef6496e053abb5ed9048f00bda2a4ad292ebf7a9"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-oboformat/5.5.1/owlapi-oboformat-5.5.1.jar",
+      "sha256": "df62e774e15fbb2fa968f7d35903144e3a4780c758615ed43ac522b7bbd5e4d2"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-distribution/5.5.1/owlapi-distribution-5.5.1.jar",
+      "sha256": "747b1a5269fee2992487dcde946f16dfbc14aa458d50854994a0485cf263ce07"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/org.semanticweb.hermit/1.4.5.519/org.semanticweb.hermit-1.4.5.519.jar",
+      "sha256": "722e79b4d1e11dd08ecc90b1bf65a7c7342cd25ca7ec2664e3a18235bfc6f278"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-osgidistribution/5.5.1/owlapi-osgidistribution-5.5.1.jar",
+      "sha256": "f17baaf746a33ec77eb852c99b8653451c1883b99737ca9f0f8ab6133c4dba65"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/telemetry/5.0.0/telemetry-5.0.0.jar",
+      "sha256": "d03722a58b775ea54c5dc6ea5c368f2b4b545c88207db730d35d821799dd103f"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-api/5.5.1/owlapi-api-5.5.1.jar",
+      "sha256": "fdf7e310bb75c70b35ae74944e53fa3e6ab78514fbcf72388de8b4074f2d642e"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlapi-apibinding/5.5.1/owlapi-apibinding-5.5.1.jar",
+      "sha256": "07c63d21b6e9f72f7102eaca3fa0734a53603d330e3692cd7b7885a1169dd537"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/net/sourceforge/owlapi/owlexplanation/5.0.1/owlexplanation-5.0.1.jar",
+      "sha256": "67c870411ab79a0034ebb21d7769c622d9d3c5d7671e96ef61b88aed76764ba4"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/slf4j/jcl-over-slf4j/2.0.11/jcl-over-slf4j-2.0.11.jar",
+      "sha256": "55e96f9830d732c81f0709e9090f308798381be7dc5aa67dd423c02831b5b4bb"
+    },
+    {
+      "path": "/home/leechuck/.m2/repository/org/slf4j/slf4j-api/2.0.11/slf4j-api-2.0.11.jar",
+      "sha256": "ce0e71d673acb9036bb55d0244b261cf033f8e4c1245f14f931dfb1937dd4c95"
+    }
+  ],
+  "validation": {
+    "strict_boundary_junit": 11,
+    "native_junit": 6,
+    "native_query_controls": 32,
+    "mode_off_tests": 48,
+    "initial_mode_off_fixture_failures": 2,
+    "fixture_rerun_passes": 2,
+    "profiles_compiled": [
+      "OWLAPI4.5.29 / Protege5.6.6",
+      "OWLAPI5.5.1 / Protege6.0.0-alpha-1"
+    ],
+    "runtime_profile": "OWLAPI4.5.29 / Protege5.6.6"
+  },
+  "scope": "Original committed serialized source classification, consistency/named satisfiability/bottom node, six finally checked Boolean entailment families. Top hierarchy, other collections, anonymous satisfiability and explanations explicitly refuse. No full completeness, Maven release build, or release-gate claim."
+}

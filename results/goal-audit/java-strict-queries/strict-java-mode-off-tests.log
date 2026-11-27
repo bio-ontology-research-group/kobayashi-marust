@@ -1,0 +1,33 @@
+JUnit version 4.13.2
+....................Kobayashi-MaRust Protege plugin: using lenient input mode (--lenient --unknown-datatypes=free) for OWL API / HermiT compatibility
+.........E.E..................
+Time: 109.38
+There were 2 failures:
+1) aFailedPropertyRunIsRememberedToo(org.bioontology.kobayashimarust.protege.ConventionsTest)
+java.nio.file.NoSuchFileException: target/stub-runs5773688743490891281.log
+	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111)
+	at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:261)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+	at java.base/java.nio.file.Files.createFile(Files.java:658)
+	at java.base/java.nio.file.TempFileHelper.create(TempFileHelper.java:136)
+	at java.base/java.nio.file.TempFileHelper.createTempFile(TempFileHelper.java:159)
+	at java.base/java.nio.file.Files.createTempFile(Files.java:879)
+	at org.bioontology.kobayashimarust.protege.ConventionsTest.aFailedPropertyRunIsRememberedToo(ConventionsTest.java:599)
+2) aFailedClassificationIsRethrownWithoutANewRunUntilTheOntologyChangesOrFlushRuns(org.bioontology.kobayashimarust.protege.ConventionsTest)
+java.nio.file.NoSuchFileException: target/stub-runs323060344011981824.log
+	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111)
+	at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:261)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+	at java.base/java.nio.file.Files.createFile(Files.java:658)
+	at java.base/java.nio.file.TempFileHelper.create(TempFileHelper.java:136)
+	at java.base/java.nio.file.TempFileHelper.createTempFile(TempFileHelper.java:159)
+	at java.base/java.nio.file.Files.createTempFile(Files.java:879)
+	at org.bioontology.kobayashimarust.protege.ConventionsTest.aFailedClassificationIsRethrownWithoutANewRunUntilTheOntologyChangesOrFlushRuns(ConventionsTest.java:540)
+
+FAILURES!!!
+Tests run: 48,  Failures: 2
+

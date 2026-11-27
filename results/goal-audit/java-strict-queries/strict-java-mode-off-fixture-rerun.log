@@ -1,0 +1,3 @@
+Kobayashi-MaRust Protege plugin: using lenient input mode (--lenient --unknown-datatypes=free) for OWL API / HermiT compatibility
+aFailedClassificationIsRethrownWithoutANewRunUntilTheOntologyChangesOrFlushRuns: 1 run, 0 failures
+aFailedPropertyRunIsRememberedToo: 1 run, 0 failures

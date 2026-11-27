@@ -49,6 +49,7 @@ public final class KMExplanationGenerator implements ExplanationGenerator<OWLAxi
             OWLOntology ontology,
             ExplanationProgressMonitor<OWLAxiom> progressMonitor,
             KMExplanationConfiguration configuration) {
+        Classifier.requireUncheckedSurface("explanation generation");
         try {
             // Bind enumeration to one source revision even if the caller later
             // mutates the live OWLAPI ontology.
@@ -106,6 +107,7 @@ public final class KMExplanationGenerator implements ExplanationGenerator<OWLAxi
 
     /** Exact entailment surface advertised to OWLAPI and Protégé callers. */
     public static boolean supportsEntailment(OWLAxiom entailment) {
+        if (Classifier.strictMode()) return false;
         try {
             queryArguments(entailment);
             return true;

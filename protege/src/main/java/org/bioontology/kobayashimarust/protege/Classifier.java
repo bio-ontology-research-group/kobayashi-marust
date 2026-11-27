@@ -43,6 +43,20 @@ import java.util.concurrent.Future;
  */
 public final class Classifier {
 
+    static boolean strictMode() {
+        return "1".equals(System.getenv("KM_CLASSIFICATION_CHECK"));
+    }
+
+    static void requireUncheckedSurface(String surface) {
+        if (strictMode()) throw new UnsupportedOperationException(
+                "Strict original-source checking does not yet certify " + surface);
+    }
+
+    private static void strictEnvironment(ProcessBuilder builder) {
+        builder.environment().remove("KM_LENIENT");
+        builder.environment().remove("KM_UNKNOWN_DATATYPES");
+    }
+
     /** Parsed classification result, in terms of complete class IRIs. */
     public static final class Result {
         public boolean consistent = true;
@@ -59,6 +73,7 @@ public final class Classifier {
     private static volatile String lastLoggedModeNote;
 
     static void logLenientModeOnFirstUse() {
+        if (strictMode()) return;
         if (LENIENT_MODE_LOGGED.compareAndSet(false, true)) {
             String note = "Kobayashi-MaRust Protege plugin: using lenient input mode "
                     + "(--lenient --unknown-datatypes=free) for OWL API / HermiT compatibility";
@@ -151,6 +166,7 @@ public final class Classifier {
         private Result result;
         private IncrementalReceipt receipt;
         private volatile boolean closed;
+        private final boolean strict = strictMode();
 
         public Session(OWLOntology ontology) throws Exception {
             this(FlattenedOntology.functionalSyntax(ontology));
@@ -171,8 +187,10 @@ public final class Classifier {
             this.kmBin = KMExecutable.resolve();
             this.timeoutSeconds = parseTimeout();
             this.log = TempFiles.create("incremental", ".log");
-            ProcessBuilder builder = new ProcessBuilder(
-                    kmBin, "incremental-source", "--lenient", "--unknown-datatypes=free");
+            ProcessBuilder builder = strict
+                    ? new ProcessBuilder(kmBin, "incremental-source", "--lenient=false", "--unknown-datatypes=strict")
+                    : new ProcessBuilder(kmBin, "incremental-source", "--lenient", "--unknown-datatypes=free");
+            if (strict) strictEnvironment(builder);
             builder.redirectError(log.toFile());
             this.process = NativeProcessTree.start(builder);
             this.input = new BufferedWriter(new OutputStreamWriter(
@@ -348,8 +366,8 @@ public final class Classifier {
             if (source != null) command.addProperty("functional_syntax", source);
             if (baseRevision != null) command.addProperty("base_revision", baseRevision);
             if ("init".equals(op) || "replace".equals(op)) {
-                command.addProperty("lenient", true);
-                command.addProperty("unknown_datatypes", "free");
+                command.addProperty("lenient", !strict);
+                command.addProperty("unknown_datatypes", strict ? "strict" : "free");
             }
             // Stream the request: same bytes as toJson(command), without a second
             // copy of the whole source as an intermediate String.
@@ -674,6 +692,17 @@ public final class Classifier {
      */
     static List<String> oneShot(String functionalSyntax, String[] flags, String label,
                                         java.util.function.Consumer<Process> onStart) throws Exception {
+        return oneShot(functionalSyntax, flags, label, onStart, false);
+    }
+
+    // This private producer can clear strict checking only for the checked
+    // reduction below. It never publishes an OWLReasoner answer by itself.
+    private static List<String> oneShot(String functionalSyntax, String[] flags, String label,
+            java.util.function.Consumer<Process> onStart, boolean candidateOnly) throws Exception {
+        boolean strict = strictMode();
+        if (strict && !candidateOnly && flags.length != 0) {
+            throw new UnsupportedOperationException("Strict classification does not certify extended row families");
+        }
         logLenientModeOnFirstUse();
         String kmBin = KMExecutable.resolve();
         long timeout = parseTimeout();
@@ -686,8 +715,13 @@ public final class Classifier {
             command.add(kmBin);
             command.add("classify");
             command.add("--lines");
-            command.add("--lenient");
-            command.add("--unknown-datatypes=free");
+            if (strict) {
+                command.add("--lenient=false");
+                command.add("--unknown-datatypes=strict");
+            } else {
+                command.add("--lenient");
+                command.add("--unknown-datatypes=free");
+            }
             for (String flag : flags) {
                 if (!"--lenient".equals(flag) && !"--unknown-datatypes=free".equals(flag)) {
                     command.add(flag);
@@ -697,6 +731,8 @@ public final class Classifier {
             command.add("functional");
             command.add(tmp.toString());
             ProcessBuilder pb = new ProcessBuilder(command);
+            if (strict) strictEnvironment(pb);
+            if (candidateOnly) pb.environment().remove("KM_CLASSIFICATION_CHECK");
             pb.redirectErrorStream(true);
             pb.redirectOutput(log.toFile());
             Process proc = NativeProcessTree.start(pb);
@@ -956,6 +992,16 @@ public final class Classifier {
         return top;
     }
 
+    /** Only the final, original-source checked Boolean leaves this producer. */
+    static boolean checkedReduction(String original, String query, String counterexample,
+            java.util.function.Consumer<Process> onStart) throws Exception {
+        List<String> lines = oneShot(counterexample, new String[0], "query candidate", onStart, true);
+        if (approximate(lines) != null || droppedRow(lines) != 0) {
+            throw new IllegalStateException("Query candidate is incomplete or approximate");
+        }
+        return CheckedQuery.verify(original, query, !consistentRow(lines), onStart);
+    }
+
     public static Result classify(OWLOntology ontology) throws Exception {
         logLenientModeOnFirstUse();
         String kmBin = KMExecutable.resolve();
@@ -970,10 +1016,12 @@ public final class Classifier {
             log = TempFiles.create("classify", ".log");
             FlattenedOntology.save(ontology, tmp);
 
+            boolean strict = strictMode();
             ProcessBuilder pb = new ProcessBuilder(
-                    kmBin, "classify", "--lines", "--lenient", "--unknown-datatypes=free",
-                    "--format", "functional",
-                    tmp.toString());
+                    kmBin, "classify", "--lines", strict ? "--lenient=false" : "--lenient",
+                    strict ? "--unknown-datatypes=strict" : "--unknown-datatypes=free",
+                    "--format", "functional", tmp.toString());
+            if (strict) strictEnvironment(pb);
             pb.redirectErrorStream(true);
             pb.redirectOutput(log.toFile());
             Process proc = NativeProcessTree.start(pb);
