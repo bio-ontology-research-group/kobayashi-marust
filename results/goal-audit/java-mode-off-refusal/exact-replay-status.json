@@ -1,0 +1,36 @@
+[
+  {
+    "label": "current-frozen-debug",
+    "command": [
+      "/mnt/data2/leechuck/km-work/strict-java-native-snapshot/km",
+      "classify",
+      "--lines",
+      "--lenient",
+      "--unknown-datatypes=free",
+      "--format",
+      "functional",
+      "/mnt/data2/leechuck/km-work/java-random-diagnostic/current-frozen-debug/0.capture.ofn"
+    ],
+    "exit": 3,
+    "source_sha256": "2eb1e7fc17e1e4312b345450a1f90317e03dfade16afec7a99511c9e9b30e0c3",
+    "binary_sha256_before": "4f1aefd8323a1875dca25766e4b162840f9e0beac61862ba47938a461aa87c1d",
+    "binary_sha256_after": "4f1aefd8323a1875dca25766e4b162840f9e0beac61862ba47938a461aa87c1d"
+  },
+  {
+    "label": "preexisting-optimized-baseline",
+    "command": [
+      "/mnt/data2/leechuck/km-work/java-random-diagnostic/km-baseline-optimized",
+      "classify",
+      "--lines",
+      "--lenient",
+      "--unknown-datatypes=free",
+      "--format",
+      "functional",
+      "/mnt/data2/leechuck/km-work/java-random-diagnostic/current-frozen-debug/0.capture.ofn"
+    ],
+    "exit": 3,
+    "source_sha256": "2eb1e7fc17e1e4312b345450a1f90317e03dfade16afec7a99511c9e9b30e0c3",
+    "binary_sha256_before": "eadaa998aff307746370d94d0d425df844c41f3406dbd7ff14651cb2ac96aacf",
+    "binary_sha256_after": "eadaa998aff307746370d94d0d425df844c41f3406dbd7ff14651cb2ac96aacf"
+  }
+]

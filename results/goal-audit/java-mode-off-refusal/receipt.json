@@ -1,0 +1,55 @@
+{
+  "seed": 20261117,
+  "index": 2,
+  "family": "dlsafe_swrl_rules",
+  "original_java_call": "getTopObjectPropertyNode",
+  "source_snapshot": "Java mode-off generated case; native original-source classification succeeds",
+  "observed": "Both binaries refuse the exact same generated inverse-existential property reduction with exit3",
+  "baseline_warning": "The preexisting optimized executable is comparison-only, not a current-source release artifact",
+  "files": [
+    {
+      "path": "RandomCaseProbe.java",
+      "sha256": "200acee6d3c8d74e8b4062efcecdd69331d0b741d1338a6dab01c8a77108f6b1"
+    },
+    {
+      "path": "baseline-exact-replay.log",
+      "sha256": "6e88c06f19f44f57b067004d55f491bba639659303fbe964e2e752b7c7302960"
+    },
+    {
+      "path": "baseline-java-probe.log",
+      "sha256": "2f700a7965c9181a42556fac4fa73fd75e217ad25c251a15cdf79d18b93cd3bc"
+    },
+    {
+      "path": "debug-exact-replay.log",
+      "sha256": "6e88c06f19f44f57b067004d55f491bba639659303fbe964e2e752b7c7302960"
+    },
+    {
+      "path": "debug-java-probe.log",
+      "sha256": "2f700a7965c9181a42556fac4fa73fd75e217ad25c251a15cdf79d18b93cd3bc"
+    },
+    {
+      "path": "exact-replay-status.json",
+      "sha256": "58d5738f57ee1429e8ad28c06bb8a6ec7f6b774404b157b5f20b2064f11f2659"
+    },
+    {
+      "path": "inverse-probe-reduction.ofn",
+      "sha256": "2eb1e7fc17e1e4312b345450a1f90317e03dfade16afec7a99511c9e9b30e0c3"
+    },
+    {
+      "path": "java-probe-status.json",
+      "sha256": "72994e682b5c31634f4f04b1ddb95736e8cb06fd9466f332e3cfcb56d8abdb20"
+    },
+    {
+      "path": "replay.py",
+      "sha256": "ec0ab6062991a7ae8b45def3b2c3e48c5112924c82e473544b936834c14ccfc3"
+    },
+    {
+      "path": "run.py",
+      "sha256": "3cd88ac240d72b7bfefd63c46480df8e198806959eb0e94b279c5d78fa9c0a4c"
+    },
+    {
+      "path": "seed-20261117-index-2.ofn",
+      "sha256": "9dd2b8ae665efa4d1223dd32559a62b8e2905091c27343afe0f87deb2d8c211e"
+    }
+  ]
+}

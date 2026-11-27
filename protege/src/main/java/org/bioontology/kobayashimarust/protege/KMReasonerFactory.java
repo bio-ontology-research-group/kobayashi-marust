@@ -11,21 +11,25 @@ public class KMReasonerFactory implements OWLReasonerFactory {
 
     @Override
     public OWLReasoner createReasoner(OWLOntology ontology) {
+        Classifier.requireSupportedMode();
         return new KMReasoner(ontology, new SimpleConfiguration(), BufferingMode.BUFFERING);
     }
 
     @Override
     public OWLReasoner createReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
+        Classifier.requireSupportedMode();
         return new KMReasoner(ontology, config, BufferingMode.BUFFERING);
     }
 
     @Override
     public OWLReasoner createNonBufferingReasoner(OWLOntology ontology) {
+        Classifier.requireSupportedMode();
         return new KMReasoner(ontology, new SimpleConfiguration(), BufferingMode.NON_BUFFERING);
     }
 
     @Override
     public OWLReasoner createNonBufferingReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
+        Classifier.requireSupportedMode();
         return new KMReasoner(ontology, config, BufferingMode.NON_BUFFERING);
     }
 }

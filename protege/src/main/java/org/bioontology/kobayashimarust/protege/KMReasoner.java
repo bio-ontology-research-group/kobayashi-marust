@@ -445,6 +445,35 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         } finally {
             sessionBusy = false;
         }
+        // Complete top bits before committing any Java revision. The fresh probe
+        // occurs only in the query, so original DL-safe grounding stays fixed.
+        Set<String> checkedTop = Collections.emptySet();
+        if (strictChecking && session.consistent()) {
+            try {
+                OWLOntology snapshot = FlattenedOntology.snapshot(ont);
+                ExtendedRun.Fresh fresh = new ExtendedRun.Fresh(snapshot);
+                OWLNamedIndividual probe;
+                do {
+                    probe = df.getOWLNamedIndividual(fresh.next("top"));
+                } while (candidateSource.contains(probe.getIRI().toString()));
+                Map<String, String> queries = new TreeMap<>();
+                for (OWLClass cls : prepared.classes) {
+                    if (cls.isOWLThing() || cls.isOWLNothing()) continue;
+                    String query = "Ontology(\n" + RetainedFunctionalSyntax.renderAxiom(snapshot,
+                            df.getOWLClassAssertionAxiom(cls, probe)) + "\n)";
+                    queries.put(cls.getIRI().toString(), query);
+                }
+                checkedTop = Classifier.checkedTopClasses(candidateSource, queries, nativeHook());
+                if (stopRequested()) throw stopped();
+            } catch (Exception failure) {
+                // The native session advanced but Java did not: discard it,
+                // retaining the old hierarchy and source for buffered answers.
+                incrementalSession.close();
+                incrementalSession = null;
+                if (failure instanceof RuntimeException) throw (RuntimeException) failure;
+                throw new ReasonerInternalException(failure);
+            }
+        }
         // The native transaction has succeeded. Commit the retained source
         // state now; preparation and native refusal never mutate this cache.
         serialized.commit(prepared);
@@ -480,10 +509,10 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
             classes.add(owlThing); classes.add(owlNothing);
         }
         boolean classSetChanged = lastClasses == null || (classes != lastClasses && !lastClasses.equals(classes));
-        if (!hierarchyBuilt || answerChanged || classSetChanged) {
-            boolean incremental = hierarchyBuilt && !classSetChanged && session.lastDeltaSubjects() != null;
+        if (strictChecking || !hierarchyBuilt || answerChanged || classSetChanged) {
+            boolean incremental = !strictChecking && hierarchyBuilt && !classSetChanged && session.lastDeltaSubjects() != null;
             hierarchyBuilt = false;
-            rebuildHierarchy(session, classes, incremental, sessionSource);
+            rebuildHierarchy(session, classes, incremental, sessionSource, checkedTop);
             lastPreparedClasses = prepared.classes;
             lastClasses = classes;
             hierarchyBuilt = true;
@@ -515,7 +544,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     private void rebuildHierarchy(Classifier.Session session, Set<OWLClass> classes,
-                                  boolean incremental, String sessionSource) {
+                                  boolean incremental, String sessionSource, Set<String> checkedTop) {
         subsByRep = null;
         consistent = session.consistent();
         dropped = session.dropped();
@@ -591,8 +620,16 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
             Integer uId = idByClass.get(u);
             if (uId != null) unionId(uId, nothingId);
         }
-        if (consistent && !strictChecking) {
-            unionTopEquivalents(n, sessionSource);
+        if (consistent) {
+            if (strictChecking) {
+                for (String iri : checkedTop) {
+                    Integer id = idByIri.get(iri);
+                    if (id == null) throw new IllegalStateException("Checked top class missing from signature");
+                    unionId(id, thingId);
+                }
+            } else {
+                unionTopEquivalents(n, sessionSource);
+            }
         }
         for (int i = 0; i < n; i++) findId(i);
 
@@ -877,7 +914,6 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     // ---- class hierarchy queries ---------------------------------------
 
     @Override public synchronized Node<OWLClass> getTopClassNode() {
-        requireCertifiedSurface("getTopClassNode");
         checkPreConditions();
         return nodeOfId(repId[thingId]);
     }
@@ -902,7 +938,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized Node<OWLClass> getEquivalentClasses(OWLClassExpression ce) {
-        requireCertifiedSurface("getEquivalentClasses");
+        if (strictChecking && ce.isAnonymous()) requireCertifiedSurface("anonymous class hierarchy");
         checkPreConditions();
         if (ce.isAnonymous()) return equivalentsOfExpression(ce);
         if (isFresh(ce)) return new OWLClassNode(Collections.singleton(ce.asOWLClass()));
@@ -923,7 +959,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLClass> getSuperClasses(OWLClassExpression ce, boolean direct) {
-        requireCertifiedSurface("getSuperClasses");
+        if (strictChecking && ce.isAnonymous()) requireCertifiedSurface("anonymous class hierarchy");
         checkPreConditions();
         if (ce.isAnonymous()) return supersOfExpression(ce, direct);
         OWLClassNodeSet ns = new OWLClassNodeSet();
@@ -951,7 +987,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized NodeSet<OWLClass> getSubClasses(OWLClassExpression ce, boolean direct) {
-        requireCertifiedSurface("getSubClasses");
+        if (strictChecking && ce.isAnonymous()) requireCertifiedSurface("anonymous class hierarchy");
         checkPreConditions();
         if (ce.isAnonymous()) return subsOfExpression(ce, direct);
         OWLClassNodeSet ns = new OWLClassNodeSet();
@@ -1093,7 +1129,11 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public synchronized void precomputeInferences(InferenceType... types) {
-        if (strictChecking && types.length != 0) requireCertifiedSurface("inference precomputation");
+        if (strictChecking) {
+            for (InferenceType type : types) {
+                if (type != InferenceType.CLASS_HIERARCHY) requireCertifiedSurface("inference precomputation");
+            }
+        }
         checkPreConditions();
         // checkPreConditions has classified. Individual inferences, property
         // hierarchies and object property assertions run lazily on first query
@@ -1127,7 +1167,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
     }
 
     @Override public boolean isPrecomputed(InferenceType inferenceType) {
-        if (strictChecking) return false;
+        if (strictChecking && inferenceType != InferenceType.CLASS_HIERARCHY) return false;
         if (!consistent) return false;
         if (inferenceType == InferenceType.CLASS_HIERARCHY) return classified;
         if (inferenceType == InferenceType.CLASS_ASSERTIONS
@@ -1157,7 +1197,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
      * inference types.
      */
     @Override public Set<InferenceType> getPrecomputableInferenceTypes() {
-        if (strictChecking) return Collections.emptySet();
+        if (strictChecking) return Collections.singleton(InferenceType.CLASS_HIERARCHY);
         Set<InferenceType> types = new HashSet<>(Arrays.asList(
                 InferenceType.CLASS_HIERARCHY,
                 InferenceType.OBJECT_PROPERTY_HIERARCHY,

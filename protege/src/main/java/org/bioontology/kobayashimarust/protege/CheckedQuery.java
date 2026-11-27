@@ -67,6 +67,9 @@ public final class CheckedQuery {
             }
             validate(Files.readString(output, StandardCharsets.UTF_8), source, query, answer);
             return answer;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
         } finally {
             if (process != null) NativeProcessTree.terminateAndWait(process);
             TempFiles.delete(original);

@@ -1,0 +1,18 @@
+seed=20261117 index=2 archetype=dlsafe_swrl_rules
+Kobayashi-MaRust Protege plugin: using lenient input mode (--lenient --unknown-datatypes=free) for OWL API / HermiT compatibility
+consistent=true
+Exception in thread "main" java.lang.UnsupportedOperationException: Kobayashi-MaRust object property hierarchy failed (exit 3):
+unsupported: DL-safe rules reach class queries through a nominal, and the rule-aware taxonomy would omit 0 clause(s) and 1 fenced construct(s) of the rule worker input (inverse+number(SHIQ)); a taxonomy without them would be incomplete
+	at org.bioontology.kobayashimarust.protege.Classifier.oneShot(Classifier.java:762)
+	at org.bioontology.kobayashimarust.protege.Classifier.oneShot(Classifier.java:703)
+	at org.bioontology.kobayashimarust.protege.ExtendedRun.runSource(ExtendedRun.java:151)
+	at org.bioontology.kobayashimarust.protege.ExtendedRun.run(ExtendedRun.java:128)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.extendedRun(KMReasoner.java:2839)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.extendedRun(KMReasoner.java:2823)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.propertiesByExistentialProbes(KMReasoner.java:1917)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.propertiesNow(KMReasoner.java:1794)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.lambda$ensureProperties$12(KMReasoner.java:1740)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.runTask(KMReasoner.java:258)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.ensureProperties(KMReasoner.java:1740)
+	at org.bioontology.kobayashimarust.protege.KMReasoner.getTopObjectPropertyNode(KMReasoner.java:2076)
+	at org.bioontology.kobayashimarust.protege.RandomCaseProbe.main(RandomCaseProbe.java:10)

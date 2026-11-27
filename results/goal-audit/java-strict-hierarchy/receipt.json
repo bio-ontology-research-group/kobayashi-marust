@@ -1,0 +1,1193 @@
+{
+  "format": "java-strict-hierarchy-v1",
+  "parent_source": "de9e30c41fc1664ec298dc9bd79ac76832d0e66f",
+  "proof_commit": "e81426ab",
+  "proof_receipt": {
+    "path": "results/goal-audit/fresh-individual-top/receipt.json",
+    "sha256": "3b07cd79a5315549b1aa06cf4ab464bdbaca289c1a0ec167b8c39a330621e231"
+  },
+  "sources": [
+    {
+      "path": "protege/src/main/filtered-resources/org/bioontology/kobayashimarust/protege/km-plugin.properties",
+      "sha256": "24c3e0ebed44d3e3369fe9511811e78984fd02d928f5af51cf4510700916a497"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/CheckedQuery.java",
+      "sha256": "9fff2df872d28e46da345389710757f6589c83d79d7bbdbe4da34b4fbb37ccdd"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/Classifier.java",
+      "sha256": "f9780a58c6348e2d81832ed37bfb79ff3a8f89d4e38373d3b345227f92a42451"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/DataPropertyModel.java",
+      "sha256": "493fcd8a3283bb7bce25cf2114faff5443d287a20394bfef031ef62f8e1adac8"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/DataValues.java",
+      "sha256": "89eb8524efccac610caf4429a7bba934650dd39381cd1fe47925571500d5090f"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/ExtendedRun.java",
+      "sha256": "e382500571c44652ff95900d53fbad21c174c4d7176c4ab3a52a084a37855589"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/FlattenedOntology.java",
+      "sha256": "31367afe0b1ff0fc14a7b5aea1451e28c495d5785a6d8b6714ca7df931daf5db"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/ForestABoxRollup.java",
+      "sha256": "0a0ce057bc999aadaf3097838950ab0a9ccfb3cfab7d356337df041b21390266"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExecutable.java",
+      "sha256": "735de08948b6adc94a6d5ff3920ab05e20f77aebd93425c651bb677062334a7a"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationConfiguration.java",
+      "sha256": "3c1fdca3073d1d1ec818b0e9b39a70ce21fd02e0494260453269b55b4435acd9"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationController.java",
+      "sha256": "67771d15064c48617bcb7ce3b0d6520599de68d2fd78e0827bf40e65d041b484"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationGenerator.java",
+      "sha256": "663f46c57de6b66bc9c256709fdb87228122694c78342a4f7a85f06c16abb419"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationGeneratorFactory.java",
+      "sha256": "a4ae336960bdbc98c9b68c4b78ed43a7eb737084800ec33a7e39fea8d3abc28f"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMExplanationRun.java",
+      "sha256": "c8f3651e548d23685bd5c0b92888a4632f82357f43abebf7ab7cd06106b8dace"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult.java",
+      "sha256": "037228c2147955223ffc3a49844e664ffa17aa3f7112d9183aa7c56415331d94"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMNativeExplanationService.java",
+      "sha256": "78916cd18489fc1548c3133de3d5be760bdc555471324abd079893792dd33413"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMReasoner.java",
+      "sha256": "d380852d71302faa9b53a3ff3d924cb4aad7e51699f82c90d9cd8641eac326d5"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMReasonerFactory.java",
+      "sha256": "c3adb1f3cc96a2110a9ac63003e728cd7f1d64d91ab48d6f44f5ded8252fb1e5"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/KMReasonerInfo.java",
+      "sha256": "a29e21bde7140a516f92f00673d5eae41337ad872bd46aeff32030c29554463e"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/NativeProcessTree.java",
+      "sha256": "9264df8d253af56bd52c99890b4b785315fd5e23f93a0755f4878eea84cba3d3"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/ObjectPropertyModel.java",
+      "sha256": "efd9294fc9d6dd9de864f28a826348f2b50497e6ff1583a08b31cb7d18a745c2"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax.java",
+      "sha256": "dd5b728a4a8be9a47e13eb47320c0ef7cd8e73ff4b1cc641b7798ec4e58a001c"
+    },
+    {
+      "path": "protege/src/main/java/org/bioontology/kobayashimarust/protege/TempFiles.java",
+      "sha256": "54392561f2bf5cbd07ac1db0da4d131c140ebd425ef1cbba1c0541e75aa940fd"
+    },
+    {
+      "path": "protege/src/main/resources/META-INF/services/org.semanticweb.owl.explanation.api.ExplanationGeneratorFactory",
+      "sha256": "7fa222195ac1558dcdc7055f95c50587765f707242e17ec672bfe3e370b03a57"
+    },
+    {
+      "path": "protege/src/main/resources/plugin.xml",
+      "sha256": "dd47ec4ec7fe831e2ef0a6857160460f15fc754566d105b77f0113d44c1ceb3c"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/BatchRunTest.java",
+      "sha256": "a04912c8dddee78713de847063c5a610639f67e0dedd03741f79ad491ffd2129"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/CandidateProcessOwnershipTest.java",
+      "sha256": "5f814b868b19924a93836d65fcff4abb55d01ca3455583e2063c9da2436cd895"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ChainAnonFuzz.java",
+      "sha256": "3bae619b72035248c2e9445c09ba316e68b0cff4d554f82995312c02121321ac"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ChainAnonValuesTest.java",
+      "sha256": "e06a6bb871b47672a0e0f30946f3725d0a296f7ba1edab8d4f095b7535e69626"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/CheckedQueryNativeTest.java",
+      "sha256": "880676a16223e3202381b13ecfda77ef4c77ce69d635bf44dc8ff6d8a0b0b179"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/CheckedQueryTest.java",
+      "sha256": "7fdd71f488ef4e0a8e0069b50a19039d11b0f9024ac61735fa0cf8a424eed436"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ConventionsTest.java",
+      "sha256": "47f44078751ec28ba34ce764e712b039477e2a7b6a704398036f882e52e6ce2f"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest.java",
+      "sha256": "a00da8df4396a8a187eb91142e231b26020828f6d108652686dddbb378405944"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/FiniteCoverJavaBoundaryTest.java",
+      "sha256": "68938724c3ad9ae1b80eaed1fb68b9330887102636dab0c5abfe29403eb579b7"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/FunctionalDataValueTest.java",
+      "sha256": "168097a5bf61d5a4a6e2a4f214c575868d583cf48cce597b9d27ef72c184a4a7"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/HermitDifferentialTest.java",
+      "sha256": "242ad82294d724c365922def9b348c7f4c8c59129df89da76a50c786e17e1a39"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/IndividualsTest.java",
+      "sha256": "4f5cf52bef8bb96e8af58bad3730bd21c29f6237428fa589bc54c07cca850e97"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/IntegerFacetValuesTest.java",
+      "sha256": "b377add769819e3b0821f623af026739d6badebd52ed7dc72cad7ea1145aeb20"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest.java",
+      "sha256": "050c8e26b1aa53e640bc86aa0db4e189c3c6f5f428bf4c49c5ec43c196de23d9"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/KMExecutableTest.java",
+      "sha256": "d9e9912dd91bda8507451f74a9676f988bc770a10e6f239d3cf812d230bdb65e"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest.java",
+      "sha256": "f25a55c2ad89f9d8931a4f78c24e5d24501f4abec86615c1fd3e29ee14d43bf7"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/LenientInputTest.java",
+      "sha256": "5d34d9e2631187a4f0b2c5b10e7be638d3f731e1ac70ebdb19f1854a430bc610"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/NativeOrphanTest.java",
+      "sha256": "c8cc4e6efe63927beba3ef295e6ec717477a29680c454ebdf5f64cffdef3dd45"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/NativeProcessTreeTest.java",
+      "sha256": "732df6afa3c9d76f3f259739a2272ab8b148e4e50c044c4c20a9e9669beb961d"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PluginBehaviourTest.java",
+      "sha256": "146e5d79b75133d051d2a9108672451848c5a012d25c4bdbecd28fb5504a53e9"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PluginRegistrationTest.java",
+      "sha256": "bed9f9400df6a9f142e5ee180cb96e15e76ec760ef6f8d66d6711b0e151b29e1"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PluginValues.java",
+      "sha256": "b6d4e5ae50455419ff8d474cdd070240686a154e9c1575a63786e0e0f9d124eb"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/PropertiesTest.java",
+      "sha256": "ff228805a753148705dacf370bdd699d3c24d796a67703893d5c92082f991058"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RandomDifferentialTest.java",
+      "sha256": "3ccfdc764fb057ebe2a71afbd31483ecd26c882b647bc1ff12e67c08e7a51f49"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator.java",
+      "sha256": "2ce25dd8fcd05794b97dd916bab381ffacd72304f9bf6d4de8648306c0d37536"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ReasonerTest.java",
+      "sha256": "8611a8e3db6c9c6b88199be262afba85e4851a8a98ce8b2fb4bb5975168d7a5c"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/ReductionsTest.java",
+      "sha256": "7c964f172a5e46e263e22989f4268bdbf7e3f3cae3479b479dec344a01df0c36"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxNativeTest.java",
+      "sha256": "0116e67325d5d03b302f6f1a796b23b7b1db966940f3677f3a76c4e95dcec747"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest.java",
+      "sha256": "0f48834191435b61c1c13320a8768ee3bde627907ba0818779ff7b4776b3a8ec"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RollupAnonValuesTest.java",
+      "sha256": "65aa0ff3c1185b0b78b4a4c277c91b7a130cc387a0005e1e61e99a6f2b89c612"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/RowDeltaProtocolTest.java",
+      "sha256": "6c75121b54376a4819c6bbf6b68c9e10f0ed495ca9eec233abac037b87ab50c9"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/StrictReasonerBoundaryTest.java",
+      "sha256": "cde325fe912567830efb85ea6315a3731b86e60eaba4a88d7ea33f1b92cbef51"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/StrictReasonerNativeTest.java",
+      "sha256": "f7112f0661f6a1eadb862dbd578a4d929299910628d1d4d9606636290c521a09"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/SuppliedDeltaTest.java",
+      "sha256": "64fefbe3ca73199cf7639381444bf9b523a78829291cb3ebf3806effcefbf680"
+    },
+    {
+      "path": "protege/src/test/java/org/bioontology/kobayashimarust/protege/TempFilesTest.java",
+      "sha256": "b7033da62c89c0e1475f45f1d52b3bb71d465fdb44ec889d1459d3af1c8439cc"
+    },
+    {
+      "path": "protege/src/test/resources/w3c/food.rdf",
+      "sha256": "64af31d99ee62f58b7daa18977bbb27973c67a717d5d6317f42400bd53504184"
+    },
+    {
+      "path": "protege/src/test/resources/w3c/wine.rdf",
+      "sha256": "bb1666593f9d7ba2ec9cb06dd4fcc17751ac8d523dc33ce22bcee6beeda778eb"
+    },
+    {
+      "path": "protege/pom.xml",
+      "sha256": "0ec3781a6c067bd05995f68df4096f487b69ba82d99fdf87bbd2a4dc41a2f3ae"
+    },
+    {
+      "path": "docs/JAVA-STRICT-QUERIES.md",
+      "sha256": "de155b3bc2b94feced23731f3b31078cf80c8b4502f5b73f90340a23fd5cb89c"
+    }
+  ],
+  "logs": [
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/hierarchy-maven-ownership-status.json",
+      "sha256": "a065cd107262a30f8463e0771e106f134932a8effa78c1b5b3ca8ecefb4b509a"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/run-hierarchy-maven-ownership.py",
+      "sha256": "6bb49d93936beb027ddc45da62de88d7f09003d247d55061f53588ce892a674a"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/hierarchy-maven-ownership-protege5-strict.log",
+      "sha256": "470479249c92ee2b1e90021880c32c1add049ef5283b9164f200377fee286790"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/hierarchy-maven-ownership-protege5-finite-only.log",
+      "sha256": "da9afc0800c8c3d9ff7300be84cad6f9db28f6b181d53e6ba35fdab96368083d"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/hierarchy-maven-ownership-protege5-both-flags.log",
+      "sha256": "755059f722e3fd6c34bc036ea591a5ea2976ef7f5727ac888aaf6bc1619b540e"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/hierarchy-maven-ownership-protege6-strict.log",
+      "sha256": "c22fc644f6ba31cc8af4dd2853b833063b83ae1ebf5eb59ae0a374a8a7b99d60"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/hierarchy-maven-ownership-protege6-finite-only.log",
+      "sha256": "768daa0c8149817433d6cc7535af07d6d582505f65b76dc932234b227f14f6fa"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/hierarchy-maven-ownership-protege6-both-flags.log",
+      "sha256": "23daa7dd343ddbf7b5e0c6a1ae4b9671de565625ec6461023c35aaf137b73060"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/candidate-ownership-before-fix.json",
+      "sha256": "f98e9174265e261984a63fffcd4eda537515a9e5f08d876032f822ccfe9283c5"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/TopInterruptProbe.java",
+      "sha256": "490849bee7fb14bc17a12763e73eba709819b68c07d360e3d0b89b3b55c4c11d"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/candidate-ownership-before-fix.java",
+      "sha256": "574208da6e44288c7a9bcc0e139f64937ba4170192cf1eb935378f205adf4ac2"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/preliminary-full-protege5-prefix.log",
+      "sha256": "d8185d870e0928c981085adbea96862aef59338851e2ba765fee048d45587b5f"
+    },
+    {
+      "path": "results/goal-audit/java-strict-hierarchy/preliminary-full-source-hashes.json",
+      "sha256": "40c0ac7dd685cbfd0c9e9ede46bf06cdbc8ed5642e0630df1df218de46af1bb9"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExecutable.class",
+      "sha256": "9d166487102a321bbef06ff1f6a15a9b8c8feef143c31b3826bdeff64f32fbb3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeAxiom.class",
+      "sha256": "7042f1dc8e75699754ecb553627afde409f7c9fba13221102873e3beafa28e8a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$InvalidWireJsonException.class",
+      "sha256": "6b3ae3d217a4a4c85d35aee59cb63e3ee8b0e5d40fb10da1b96d854cb3afce0f"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasonerFactory.class",
+      "sha256": "fb2b012c6eb05e858bade85a6da7538b5800a0ceecda10330387b81f59cb0190"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeJustification.class",
+      "sha256": "87f9922e4217611dd25d67bb765b9a0f67323ecd47a84ad9d59ccfda67c35096"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$WireResult.class",
+      "sha256": "7925a0d7933bb39977741e96a07e19a9a4662c50b15112a6e084095cdb5682b8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExecutable$Resources.class",
+      "sha256": "9a44b74896c5286b9c2bf28e9b58827cdc0201fe021d9bf6806e99ece8a3992e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Answer.class",
+      "sha256": "bfdf66020a0f0a37a6880eba6e3502572d907faee315a499b79eedc33e13da61"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$WireRow.class",
+      "sha256": "044c19c06a0756239115ba0ebfb534f1968da3d1762b3324ff9a7ff769ca4fc6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasoner$1.class",
+      "sha256": "996ab22fd19513c8638e3f2460d130bd430be955fa06ef306a61dc1fb71a353a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasoner$FlushContext.class",
+      "sha256": "ec8533073fefddb85d797b44fce84f4ceba13293b4c4f1c92dd40b51ebdbd702"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasoner$Realized.class",
+      "sha256": "10d051663026ea1da1b1107ba07e3f807bf42e8d52c384c59b1f938edbd23253"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$WireResponse.class",
+      "sha256": "fb311943b5916e1cafe2a2c0a450a08674cbaee514f24f0e006aed15e0831358"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$State.class",
+      "sha256": "abbe20b03d79c23554ff7ddf5da9f613d7110b49d8daebf567e7318a857675a1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasonerInfo.class",
+      "sha256": "becd01f801c90af1d8db5984b8c859cd4ada0782fb7f9c2835722241d6ba6c01"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$1.class",
+      "sha256": "eca99904bf92d25ce2ca11b1676c7bb4fdd3a94ab5057b8941e2974ab6838a77"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/DataPropertyModel.class",
+      "sha256": "a92d6c80f21a0c8125914dc986a94067837ed1b30406bde927745f2e364d1b53"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasoner$ClassAnswer.class",
+      "sha256": "d6bf6dbbabb5edab0ca17653953f81e58d68e44f8597a9bafa9a2b5d3e56fb23"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$Result.class",
+      "sha256": "2903fec8adb4133da0a68e33f216ebb73143eec5ad3b2e56d13656d7a1e5b1ce"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/TempFiles.class",
+      "sha256": "5631175c504f9eac991a10c306122a5ef1485c743cf047a7979bcb44bfdb34e5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$Properties.class",
+      "sha256": "2427bc92f43d4da3d22c335542d81694f63238e11c371072b9acc656731009b2"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$Values.class",
+      "sha256": "6774fdbf726c20eb33aa71c97969fc91128d2ed9734671cb109219ba7d851f79"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Prepared.class",
+      "sha256": "548326e201ea4210ecd713ab7a4207fc69c0b209614ee4ecf4c5960ec4066cb1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$DataProperties.class",
+      "sha256": "88230b14234f5a43bf5b55dcb52aaa1b54f48f33229a98045a3b0115c3af8eea"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasoner$NativeWork.class",
+      "sha256": "f954573a01cc0142cd897d6e2997551f09188f1d0c7ddb0b4c8cb265d3913596"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/NativeProcessTree.class",
+      "sha256": "a76838c328cfc5f62a62ad553c550df13d1af2ae177b9492dc3a3cea547d388c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/ObjectPropertyModel.class",
+      "sha256": "c5e003b5cb58c0d09000179448f5833c00e449aec5368a70c60c15d80c2feb66"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$IncrementalReceipt.class",
+      "sha256": "5576adfc2e707971d689f82096ec054a81e36b91bedcc1bee8105218fc3c954a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationConfiguration.class",
+      "sha256": "d577acf97e3c11ac905403e79425d6e41ee77c55573728b70316e1f54815c2ea"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult$1.class",
+      "sha256": "7d62a2548c5bd88381dbc3fd671d1410f2b413d1c9b9f1add033e52535686f0a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Request.class",
+      "sha256": "a5758f1bf9d5c4f2eee6952cc0daed1df7e16ace9424f0b007d6a1b5075ec525"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/DataValues.class",
+      "sha256": "4a834c98cdf3c6487827403536245298c26494810b74304e27cb6ed60f8ec665"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationController.class",
+      "sha256": "941afd4781c85a05c3c8ef7648b11176b24b15ec7397b8fe123b7b231e1014bd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$CaptureIneligible.class",
+      "sha256": "436f5447ae1283cc3a701210e3fe41a5fc2a4bafe9f076397ab5f98a41e6a456"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Capture.class",
+      "sha256": "8b237a88c1dca1a1b44ecbe9db1185f52cf948d19f0817096e81b3947d925d58"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$Realization.class",
+      "sha256": "dfaee1b953674f49900dc852611028d4a8be5fe5674385dcd2988e5a34cd45dc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationRun.class",
+      "sha256": "6f07efcbecb4c8ed2988afc6e33cd69ee41c58c732c2bb28acc0481ad73d08aa"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Listener.class",
+      "sha256": "5987ce8d99e8e3da739f3b9d9278ee34c290dc218a6a4fd8012d6c2d189584f9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationService.class",
+      "sha256": "2d81632728c045c0dbccb1f90230d424ab6ab629fb536c89ce16849646881e8e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/DataValues$Candidates.class",
+      "sha256": "74f1586674f15ba8de9ef59083f9326bac2901187fdd1940c1598e4c607abff9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasoner$Batch.class",
+      "sha256": "f679c51da1e95a4454c69efb6dcfc1dd29edc30433a56bb21fdccc844c51ca2a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$GenerationTask.class",
+      "sha256": "45da91f27144c74f663bd54c9f1c7c59ca561a7315f7c64f34309aa8a1d77794"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeReport.class",
+      "sha256": "6783843bfe6dd2a67198a53dd2b921fbb5dcd5f24ea0c9d98682630c6d31fcfc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator.class",
+      "sha256": "478a548c666d63f140babb092949bc2c238123ee3745ce09d009385c3550c04e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Fresh.class",
+      "sha256": "d19c650bf49db1088df32dbbd54f039c9124402a52e1c4f8c51cbe9873635c4a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax.class",
+      "sha256": "178cd79f61f945eb4e3a2b04113193b65d874ea28797449100836a9420b8e98c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/FlattenedOntology.class",
+      "sha256": "dcd863a4f4349f875a75f118368cd1867458a38487fd03e75ee305b2a12ad698"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/CheckedQuery.class",
+      "sha256": "7a90c79863ef18b74365d3c8352ac89597245249acc61267812f214020dae2bc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/ExtendedRun.class",
+      "sha256": "b6eb9045d2ff37eca5801752c32b4b56186b6c4076b8184db9d86bcf5a319805"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMExplanationGeneratorFactory.class",
+      "sha256": "2fd1c6a638242a8c611d37eb48873ec24070a85c452b3d60f9ed09ad08528e1c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Span.class",
+      "sha256": "156084d0cb09388ab4ea8779d1fbd317673472b3e83fab97322d4c4eb3f443de"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Origin.class",
+      "sha256": "798f9b868becca2d48e8921a73cf349b6e7b79cd31a2f91fbb4127dc143a99a3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier$Session.class",
+      "sha256": "10184d46db7d1a3c166fd251e020c88b47b8a9e7618d9b59672dbf53220cbfb6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/DataPropertyModel$Taxonomy.class",
+      "sha256": "dbd9bb9bf8d977d8dbdc83df9c54df0145f54ba59ded1c53125dba447d29c4f6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/Classifier.class",
+      "sha256": "0f8a49dbc78aa8705fdb8a7715fa82f16a5cd702bfb882779d6102a52fc1833a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMReasoner.class",
+      "sha256": "3d60826d30cd6c8f8a1af593d0069eb4340a453808a9415c024c349612778824"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult.class",
+      "sha256": "9bd705cc9d3914d50f526945fa1ee5fb967ffc60ec39821867abfcb49ec4963e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/classes/org/bioontology/kobayashimarust/protege/ForestABoxRollup.class",
+      "sha256": "312831de16111eec0e006af023d1c7952ca4a0630b5d44fea3475e995d0133a8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/CandidateProcessOwnershipTest.class",
+      "sha256": "2dcee19852bacedfa009ca78e7689c3653eb47a64369a374b4bebc5839d09e17"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/SuppliedDeltaTest.class",
+      "sha256": "d707c91aec5176616b5d2f41cddb733451073274be89080e204244e3c6dcda4d"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RowDeltaProtocolTest.class",
+      "sha256": "1982225fe0ca4daf942d78d0a7caf55d0ba2a135f3a5ea487535933088eef830"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/CheckedQueryNativeTest.class",
+      "sha256": "30c3b9cd717736a7aaa93b07330df7b668d7a1bb2d0141f1d5f023946e052238"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/PropertiesTest.class",
+      "sha256": "51f17f2dfe841cf1781d68c6c9d0b06ba84e5a44c525ec42dab2a67f34e6d88b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RandomDifferentialTest$ComparisonSummary.class",
+      "sha256": "24e8fd31d81479b8f6797b9bb07702c7205dc9d3ee701f2d4129ab22e7adc8ad"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest$Query.class",
+      "sha256": "4968d46fbc01f4f91505dc4504b7bd5d5c3c997b9000b0199968ac95c9f2daa5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxNativeTest.class",
+      "sha256": "0fa26531e1ff8c199a4aed515c75f6c0e5c39419b5035b37a0513df1c1fbf813"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/CheckedQueryTest.class",
+      "sha256": "2090243711c8ee809395daadb0ac14e990265c062daacc1e535e216d8a7a1cd3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest.class",
+      "sha256": "7417347306ef37396cd8c6955b7fdedddff51981817f7a0e320e3091f4f2551b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/BatchRunTest.class",
+      "sha256": "e815ede463011c1c763fc3ed43d411d9e578f059fa8cbf4f69b825210b643c75"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ReductionsTest.class",
+      "sha256": "8493288b460e9561bd360ebbd77e8b93ade0266638e8beddb22b2303143a0361"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest$2.class",
+      "sha256": "722173997103234c906297d56dc08614f3930c9766cc73951153a04915a17e46"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest$1.class",
+      "sha256": "a0d07ca4dc53ce965961f628e93fed1c8989f40491b31f1219a92cadebf97ea3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/NativeOrphanTest$OrphanChild.class",
+      "sha256": "5e65b2dd43b0078ff59c91569d1e1b1c061582fc01addce45d8521f23a35a554"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$Query.class",
+      "sha256": "cab65e9751a1f4defa8b87de72215622f08d63ea88ea72070ae10ee8145be9f4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ReasonerTest.class",
+      "sha256": "7314ec5f533261bb83ab99f6eea73be98f8c34a89b546728ca17eaf1615ccddc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/StrictReasonerNativeTest.class",
+      "sha256": "9db726d498b8b5d1574a3964320767703f89bd0bb78331193e8a35ea9831b115"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RandomDifferentialTest.class",
+      "sha256": "8a5901724bf963e47722b5a85484c1eed3d4bc0c98abb6627441714e41a68745"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/NativeProcessTreeTest.class",
+      "sha256": "5db016fc85ffae15516b05ec88742db5c21cf9854993fb77e8750fc68f7a1120"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/PluginValues.class",
+      "sha256": "b21431c63ac604cc4dfeb0dddc8981656111e1a085a780f626a24bf7cc6b6182"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/FiniteCoverJavaBoundaryTest.class",
+      "sha256": "ea0d83fc300e455ef0ac96afe065de3f83bb7cba44f16eca2be4a4a7cd83f1e0"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest$1.class",
+      "sha256": "7f7f61c4a978f87ac6f942dd748a82d4faa33ae344b784fe19f235da609af7a8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/IntegerFacetValuesTest.class",
+      "sha256": "2856b868147466daf8c523eacde81eeb98f0bc17a970cd536aa841e48d826138"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ConventionsTest$Query.class",
+      "sha256": "f0b9166cbbe7fe5b51698f894265d6df199d61254eef1d7c36415daa69840206"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest.class",
+      "sha256": "a1850bf434d0ebf69c503906b91697e1f0e772598e018c3d70a00adf5ec79bac"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$SilentKm.class",
+      "sha256": "7e6d233be73ef79f7fc5eb33088a185cec91eb1acc52bb9e85b3b07d94577aa2"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator.class",
+      "sha256": "97a4c1d43c10cdf79a8fd6f2934267e3e39ee6722f1fcadbc0f3ef92a9be7ac5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest.class",
+      "sha256": "d61ca3d9ff7bf3b77c115c46ae73745a92ef2bb04bca7116b1cbdd44b4fff717"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/StrictReasonerBoundaryTest.class",
+      "sha256": "a6424b46d43d297e1e04acff7de1b332a2d56a1c08b776f4e449d305244d1037"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/TempFilesTest.class",
+      "sha256": "81c1e00e200aea5188fe30d69242c3a13dea7653328420c46dd7e4376d7dc805"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ConventionsTest.class",
+      "sha256": "c2a291dbd23547eaa7430bd3a727cea3cd40c821e2b363b644e292ce120597a6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest.class",
+      "sha256": "58c9e17942e35c4413fd1db445893b27d5004ec76460e06d87ad0459ec02cfbd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator$GeneratedOntology.class",
+      "sha256": "8582b281b5b89e04c3ec5d616b9faae603618bc69a4e3cc5f1ece6824b6d4001"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/HermitDifferentialTest.class",
+      "sha256": "f5083751e747f889aa89368758c130f7b5ff863cb3de8b978f16602508047f10"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RollupAnonValuesTest.class",
+      "sha256": "acc307bcb7b4355efaa8941e0bd324e6c39158097829fb21cda1c51c89e50763"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/NativeOrphanTest.class",
+      "sha256": "787bff2eff8b8d1ea5fc38e78cae88a1b857258ffe994f414f14b682cf605868"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/LenientInputTest.class",
+      "sha256": "c1a01dbbfdd5230742c795ca0c98384bea502d01ab1db88b8e4e90af2240c260"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/FunctionalDataValueTest.class",
+      "sha256": "f969ffbe818e6192b7619b2f198ccac00ebbd74c1bc7bde8525e783c96e49a22"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest$CountingSerializer.class",
+      "sha256": "501b1ea204c7c256d6b843747bf425c952790cf90fab3739417de86226f6c477"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/PluginRegistrationTest.class",
+      "sha256": "45ad3f4a6f7a1b426667f4f83d7928b26f03e8ed2ec26605a1dbcb2911f3939a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/IndividualsTest.class",
+      "sha256": "8f5d27c920a09fad3af02b39b7bf9c7d62afd9246f55fc55433d99fc57520720"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest$1.class",
+      "sha256": "b9ae96fb9814b98a6860f75c3525f852224e3adaf9d970888f6afe59cc33e687"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ChainAnonFuzz.class",
+      "sha256": "f9a68236e7179df9fa8fd33fdfaf6be530782efda603ab111bb3e1b25c025b52"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest.class",
+      "sha256": "4cfdeb1bd095b0cae383d040d72da364db192cbe056ea96c9c164aa06afe36f1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/KMExecutableTest.class",
+      "sha256": "1037364bb4d4389c42038cd9b582acfc50926e0303a62d4fcd3b7e7f7fdddb93"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/ChainAnonValuesTest.class",
+      "sha256": "4903500e3a1d4c4b8018186503b828479de433c28a263838c972e6b5886418c8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$RecordingMonitor.class",
+      "sha256": "50af5b911b3f012d962ad30e52817c153b2898d8e8cae8c651c34ea3659733cb"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege5/kobayashi-marust-protege5-1.7.0.jar",
+      "sha256": "a312d85834f30e9a1bb0a08ecef3c626721ef5cf2c7e0d32c3540c744a001bc8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExecutable.class",
+      "sha256": "9d166487102a321bbef06ff1f6a15a9b8c8feef143c31b3826bdeff64f32fbb3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeAxiom.class",
+      "sha256": "7042f1dc8e75699754ecb553627afde409f7c9fba13221102873e3beafa28e8a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$InvalidWireJsonException.class",
+      "sha256": "6b3ae3d217a4a4c85d35aee59cb63e3ee8b0e5d40fb10da1b96d854cb3afce0f"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasonerFactory.class",
+      "sha256": "fb2b012c6eb05e858bade85a6da7538b5800a0ceecda10330387b81f59cb0190"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeJustification.class",
+      "sha256": "87f9922e4217611dd25d67bb765b9a0f67323ecd47a84ad9d59ccfda67c35096"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$WireResult.class",
+      "sha256": "7925a0d7933bb39977741e96a07e19a9a4662c50b15112a6e084095cdb5682b8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExecutable$Resources.class",
+      "sha256": "9a44b74896c5286b9c2bf28e9b58827cdc0201fe021d9bf6806e99ece8a3992e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Answer.class",
+      "sha256": "bfdf66020a0f0a37a6880eba6e3502572d907faee315a499b79eedc33e13da61"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$WireRow.class",
+      "sha256": "044c19c06a0756239115ba0ebfb534f1968da3d1762b3324ff9a7ff769ca4fc6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasoner$1.class",
+      "sha256": "996ab22fd19513c8638e3f2460d130bd430be955fa06ef306a61dc1fb71a353a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasoner$FlushContext.class",
+      "sha256": "ec8533073fefddb85d797b44fce84f4ceba13293b4c4f1c92dd40b51ebdbd702"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasoner$Realized.class",
+      "sha256": "10d051663026ea1da1b1107ba07e3f807bf42e8d52c384c59b1f938edbd23253"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$WireResponse.class",
+      "sha256": "fb311943b5916e1cafe2a2c0a450a08674cbaee514f24f0e006aed15e0831358"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$State.class",
+      "sha256": "abbe20b03d79c23554ff7ddf5da9f613d7110b49d8daebf567e7318a857675a1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasonerInfo.class",
+      "sha256": "becd01f801c90af1d8db5984b8c859cd4ada0782fb7f9c2835722241d6ba6c01"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$1.class",
+      "sha256": "eca99904bf92d25ce2ca11b1676c7bb4fdd3a94ab5057b8941e2974ab6838a77"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/DataPropertyModel.class",
+      "sha256": "adedcc14f4de1f4130e195de859f4716eb74a8a397748133382ba583e0708ea6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasoner$ClassAnswer.class",
+      "sha256": "d6bf6dbbabb5edab0ca17653953f81e58d68e44f8597a9bafa9a2b5d3e56fb23"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$Result.class",
+      "sha256": "2903fec8adb4133da0a68e33f216ebb73143eec5ad3b2e56d13656d7a1e5b1ce"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/TempFiles.class",
+      "sha256": "5631175c504f9eac991a10c306122a5ef1485c743cf047a7979bcb44bfdb34e5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$Properties.class",
+      "sha256": "2427bc92f43d4da3d22c335542d81694f63238e11c371072b9acc656731009b2"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$Values.class",
+      "sha256": "6774fdbf726c20eb33aa71c97969fc91128d2ed9734671cb109219ba7d851f79"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Prepared.class",
+      "sha256": "548326e201ea4210ecd713ab7a4207fc69c0b209614ee4ecf4c5960ec4066cb1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$DataProperties.class",
+      "sha256": "88230b14234f5a43bf5b55dcb52aaa1b54f48f33229a98045a3b0115c3af8eea"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasoner$NativeWork.class",
+      "sha256": "f954573a01cc0142cd897d6e2997551f09188f1d0c7ddb0b4c8cb265d3913596"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/NativeProcessTree.class",
+      "sha256": "a76838c328cfc5f62a62ad553c550df13d1af2ae177b9492dc3a3cea547d388c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/ObjectPropertyModel.class",
+      "sha256": "c4fb8eb46f4d0c6c75818a4c933cc1b89bfce56c0d9d47108b7158a966b0d941"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$IncrementalReceipt.class",
+      "sha256": "5576adfc2e707971d689f82096ec054a81e36b91bedcc1bee8105218fc3c954a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationConfiguration.class",
+      "sha256": "d577acf97e3c11ac905403e79425d6e41ee77c55573728b70316e1f54815c2ea"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult$1.class",
+      "sha256": "7d62a2548c5bd88381dbc3fd671d1410f2b413d1c9b9f1add033e52535686f0a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Request.class",
+      "sha256": "a5758f1bf9d5c4f2eee6952cc0daed1df7e16ace9424f0b007d6a1b5075ec525"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/DataValues.class",
+      "sha256": "38a5238efe2df55e6d3d95be22a12c9030da83e0694ee8ee446e5d3012b8d45c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationController.class",
+      "sha256": "941afd4781c85a05c3c8ef7648b11176b24b15ec7397b8fe123b7b231e1014bd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$CaptureIneligible.class",
+      "sha256": "436f5447ae1283cc3a701210e3fe41a5fc2a4bafe9f076397ab5f98a41e6a456"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Capture.class",
+      "sha256": "8b237a88c1dca1a1b44ecbe9db1185f52cf948d19f0817096e81b3947d925d58"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$Realization.class",
+      "sha256": "dfaee1b953674f49900dc852611028d4a8be5fe5674385dcd2988e5a34cd45dc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationRun.class",
+      "sha256": "6f07efcbecb4c8ed2988afc6e33cd69ee41c58c732c2bb28acc0481ad73d08aa"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$Listener.class",
+      "sha256": "5987ce8d99e8e3da739f3b9d9278ee34c290dc218a6a4fd8012d6c2d189584f9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationService.class",
+      "sha256": "2d81632728c045c0dbccb1f90230d424ab6ab629fb536c89ce16849646881e8e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/DataValues$Candidates.class",
+      "sha256": "74f1586674f15ba8de9ef59083f9326bac2901187fdd1940c1598e4c607abff9"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasoner$Batch.class",
+      "sha256": "f679c51da1e95a4454c69efb6dcfc1dd29edc30433a56bb21fdccc844c51ca2a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationController$GenerationTask.class",
+      "sha256": "45da91f27144c74f663bd54c9f1c7c59ca561a7315f7c64f34309aa8a1d77794"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator$NativeReport.class",
+      "sha256": "6783843bfe6dd2a67198a53dd2b921fbb5dcd5f24ea0c9d98682630c6d31fcfc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationGenerator.class",
+      "sha256": "478a548c666d63f140babb092949bc2c238123ee3745ce09d009385c3550c04e"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/ExtendedRun$Fresh.class",
+      "sha256": "d19c650bf49db1088df32dbbd54f039c9124402a52e1c4f8c51cbe9873635c4a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax.class",
+      "sha256": "89f2a0198fbcdd03c7065948376c3aebfd2f39371ee14824e8ac81f5bc558bcb"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/FlattenedOntology.class",
+      "sha256": "31adc4bc49d3abb8f7fba502d2f2f37816f6eeb3eeafc95ce2b17b04c13d2e53"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/CheckedQuery.class",
+      "sha256": "7a90c79863ef18b74365d3c8352ac89597245249acc61267812f214020dae2bc"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/ExtendedRun.class",
+      "sha256": "b6eb9045d2ff37eca5801752c32b4b56186b6c4076b8184db9d86bcf5a319805"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMExplanationGeneratorFactory.class",
+      "sha256": "d53b855352d65e604cd58ad4dcfedc695adc07242ffc59f50e878dff494992b1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Span.class",
+      "sha256": "156084d0cb09388ab4ea8779d1fbd317673472b3e83fab97322d4c4eb3f443de"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntax$Origin.class",
+      "sha256": "798f9b868becca2d48e8921a73cf349b6e7b79cd31a2f91fbb4127dc143a99a3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier$Session.class",
+      "sha256": "10184d46db7d1a3c166fd251e020c88b47b8a9e7618d9b59672dbf53220cbfb6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/DataPropertyModel$Taxonomy.class",
+      "sha256": "dbd9bb9bf8d977d8dbdc83df9c54df0145f54ba59ded1c53125dba447d29c4f6"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/Classifier.class",
+      "sha256": "0f8a49dbc78aa8705fdb8a7715fa82f16a5cd702bfb882779d6102a52fc1833a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMReasoner.class",
+      "sha256": "ecf38dabf3f6cddf7fd22a3248e125250a5896a43d7db0e892828981701a31e1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/KMNativeExplanationResult.class",
+      "sha256": "c5b03ea746e4ed5777a6d3adb4d0cf0d1549b7f1b3768d6bf39f43709f6d855b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/classes/org/bioontology/kobayashimarust/protege/ForestABoxRollup.class",
+      "sha256": "6227c21bdef09fcd57beba7095258fc81a9bae8803313fe26f6f5c58e566675c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/CandidateProcessOwnershipTest.class",
+      "sha256": "2dcee19852bacedfa009ca78e7689c3653eb47a64369a374b4bebc5839d09e17"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/SuppliedDeltaTest.class",
+      "sha256": "8c35d906e1a3dce837db598d1cd0a8d0cd03734a8da11e2e3d636d1d806d55c5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RowDeltaProtocolTest.class",
+      "sha256": "1982225fe0ca4daf942d78d0a7caf55d0ba2a135f3a5ea487535933088eef830"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/CheckedQueryNativeTest.class",
+      "sha256": "30c3b9cd717736a7aaa93b07330df7b668d7a1bb2d0141f1d5f023946e052238"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/PropertiesTest.class",
+      "sha256": "ced9681e579046593fe84650a470392ebd503b694bba562aae205220553b0acd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RandomDifferentialTest$ComparisonSummary.class",
+      "sha256": "24e8fd31d81479b8f6797b9bb07702c7205dc9d3ee701f2d4129ab22e7adc8ad"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest$Query.class",
+      "sha256": "4968d46fbc01f4f91505dc4504b7bd5d5c3c997b9000b0199968ac95c9f2daa5"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxNativeTest.class",
+      "sha256": "bb710f50507bccfc4c4a4e4e57ec18945fd617d9c98a38217edc0cbc235c9fa1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/CheckedQueryTest.class",
+      "sha256": "2090243711c8ee809395daadb0ac14e990265c062daacc1e535e216d8a7a1cd3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest.class",
+      "sha256": "7417347306ef37396cd8c6955b7fdedddff51981817f7a0e320e3091f4f2551b"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/BatchRunTest.class",
+      "sha256": "e815ede463011c1c763fc3ed43d411d9e578f059fa8cbf4f69b825210b643c75"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ReductionsTest.class",
+      "sha256": "247a90613b3ade9a2ba3eae1a4943c2acbc7d3aa9d21c2ae50ff0771b03e4f1c"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest$2.class",
+      "sha256": "722173997103234c906297d56dc08614f3930c9766cc73951153a04915a17e46"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest$1.class",
+      "sha256": "a0d07ca4dc53ce965961f628e93fed1c8989f40491b31f1219a92cadebf97ea3"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/NativeOrphanTest$OrphanChild.class",
+      "sha256": "5e65b2dd43b0078ff59c91569d1e1b1c061582fc01addce45d8521f23a35a554"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$Query.class",
+      "sha256": "cab65e9751a1f4defa8b87de72215622f08d63ea88ea72070ae10ee8145be9f4"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ReasonerTest.class",
+      "sha256": "73449eca2e52a80d59558e56a31a3a141599125fd1c6e47d3abda53631fb72c1"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/StrictReasonerNativeTest.class",
+      "sha256": "5ba00999947719d2604dfb8298714c4dea39cf3b2c4655ce23df303252d93385"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RandomDifferentialTest.class",
+      "sha256": "d68a15b765c7ef477e905876ef1704adfb1b3d9fde6ae741c5045bbce9bd56cd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/NativeProcessTreeTest.class",
+      "sha256": "5db016fc85ffae15516b05ec88742db5c21cf9854993fb77e8750fc68f7a1120"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/PluginValues.class",
+      "sha256": "b21431c63ac604cc4dfeb0dddc8981656111e1a085a780f626a24bf7cc6b6182"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/FiniteCoverJavaBoundaryTest.class",
+      "sha256": "ea0d83fc300e455ef0ac96afe065de3f83bb7cba44f16eca2be4a4a7cd83f1e0"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest$1.class",
+      "sha256": "7f7f61c4a978f87ac6f942dd748a82d4faa33ae344b784fe19f235da609af7a8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/IntegerFacetValuesTest.class",
+      "sha256": "2856b868147466daf8c523eacde81eeb98f0bc17a970cd536aa841e48d826138"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ConventionsTest$Query.class",
+      "sha256": "f0b9166cbbe7fe5b51698f894265d6df199d61254eef1d7c36415daa69840206"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest.class",
+      "sha256": "a1850bf434d0ebf69c503906b91697e1f0e772598e018c3d70a00adf5ec79bac"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$SilentKm.class",
+      "sha256": "7e6d233be73ef79f7fc5eb33088a185cec91eb1acc52bb9e85b3b07d94577aa2"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator.class",
+      "sha256": "83d43d565e48eb227ed7629e8e4462a57456ee25700e74d8fa6f0a80f1e8cb30"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ExplanationGeneratorTest.class",
+      "sha256": "83559bc0dfe28553a3acff0439a61c7694680121dffd334bb480cd2d9b02fda7"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/StrictReasonerBoundaryTest.class",
+      "sha256": "cc217d387671883305e805db8b879c62179901b159abb41a40beb78fe07fc716"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/TempFilesTest.class",
+      "sha256": "81c1e00e200aea5188fe30d69242c3a13dea7653328420c46dd7e4376d7dc805"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ConventionsTest.class",
+      "sha256": "fe6dd0a97406a5a182a9f5e41f00c96b0c33c3ae13ebdbeea8c0f3ef68b92e89"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/InterruptRecoveryTest.class",
+      "sha256": "58c9e17942e35c4413fd1db445893b27d5004ec76460e06d87ad0459ec02cfbd"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RandomOntologyGenerator$GeneratedOntology.class",
+      "sha256": "8582b281b5b89e04c3ec5d616b9faae603618bc69a4e3cc5f1ece6824b6d4001"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/HermitDifferentialTest.class",
+      "sha256": "8cf0978c5c45e4198c087c819ce821e66dd42e93eb94e3c6c405d79159b7b8ab"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RollupAnonValuesTest.class",
+      "sha256": "acc307bcb7b4355efaa8941e0bd324e6c39158097829fb21cda1c51c89e50763"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/NativeOrphanTest.class",
+      "sha256": "787bff2eff8b8d1ea5fc38e78cae88a1b857258ffe994f414f14b682cf605868"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/LenientInputTest.class",
+      "sha256": "c1a01dbbfdd5230742c795ca0c98384bea502d01ab1db88b8e4e90af2240c260"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/FunctionalDataValueTest.class",
+      "sha256": "f969ffbe818e6192b7619b2f198ccac00ebbd74c1bc7bde8525e783c96e49a22"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest$CountingSerializer.class",
+      "sha256": "501b1ea204c7c256d6b843747bf425c952790cf90fab3739417de86226f6c477"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/PluginRegistrationTest.class",
+      "sha256": "45ad3f4a6f7a1b426667f4f83d7928b26f03e8ed2ec26605a1dbcb2911f3939a"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/IndividualsTest.class",
+      "sha256": "8f5d27c920a09fad3af02b39b7bf9c7d62afd9246f55fc55433d99fc57520720"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/KMExplanationControllerTest$1.class",
+      "sha256": "b9ae96fb9814b98a6860f75c3525f852224e3adaf9d970888f6afe59cc33e687"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ChainAnonFuzz.class",
+      "sha256": "f9a68236e7179df9fa8fd33fdfaf6be530782efda603ab111bb3e1b25c025b52"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/RetainedFunctionalSyntaxTest.class",
+      "sha256": "08066ffeab27447d03dc8f4dcdb017bc059d20b02260693ef3067414e81bfe39"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/KMExecutableTest.class",
+      "sha256": "1037364bb4d4389c42038cd9b582acfc50926e0303a62d4fcd3b7e7f7fdddb93"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/ChainAnonValuesTest.class",
+      "sha256": "4903500e3a1d4c4b8018186503b828479de433c28a263838c972e6b5886418c8"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/test-classes/org/bioontology/kobayashimarust/protege/PluginBehaviourTest$RecordingMonitor.class",
+      "sha256": "50af5b911b3f012d962ad30e52817c153b2898d8e8cae8c651c34ea3659733cb"
+    },
+    {
+      "path": "/mnt/data2/leechuck/km-work/java-hierarchy-verified-artifacts/protege6/kobayashi-marust-protege6-1.7.0.jar",
+      "sha256": "c4748275c14f675f34568fa7da863c846ce14613728815eb9adde5ad9791ff03"
+    }
+  ],
+  "maven_profiles": [
+    "protege5",
+    "protege6"
+  ],
+  "strict_tests_per_profile": 26,
+  "finite_mode_refusal_tests_per_profile": 6,
+  "preliminary_full_mode_off": "Unfiltered earlier snapshot run is ongoing/failing; retained prefix is not a final result or a successful full verification. Complete source snapshot hashes retained. Current optimized full verification remains outstanding.",
+  "limitations": [
+    "Prepared.classes/source AST universe binding is trusted serializer integration",
+    "Java taxonomy extraction is integration-tested, not kernel-verified",
+    "Anonymous hierarchy and other semantic collections remain refused",
+    "Candidate failure can decline an otherwise answerable request",
+    "Full accepted-input logical completeness remains a separate unresolved goal"
+  ]
+}

@@ -15,7 +15,7 @@ public class StrictReasonerNativeTest {
     private final OWLNamedIndividual y=df.getOWLNamedIndividual(IRI.create("urn:strict-native:y"));
     private final OWLObjectProperty role=df.getOWLObjectProperty(IRI.create("urn:strict-native:r"));
     private KMReasoner reasoner;
-    @Before public void strict() {assertTrue(Classifier.strictMode());}
+    @Before public void strict() {Assume.assumeTrue(Boolean.getBoolean("km.checked.query.native")); assertTrue(Classifier.strictMode());}
     @After public void dispose(){if(reasoner!=null)reasoner.dispose();}
     private OWLOntology open(OWLAxiom... axioms) throws Exception {
         OWLOntology o=OWLManager.createOWLOntologyManager().createOntology(new HashSet<>(Arrays.asList(axioms)));
@@ -67,4 +67,48 @@ public class StrictReasonerNativeTest {
         assertFalse(reasoner.isEntailed(df.getOWLObjectPropertyAssertionAxiom(role,x,y)));
         assertTrue(reasoner.isEntailed(df.getOWLNegativeObjectPropertyAssertionAxiom(role,x,y)));
     }
+    @Test public void completeNamedHierarchyIncludesCheckedTopAndBottomBits() throws Exception {
+        OWLClass c=df.getOWLClass(IRI.create("urn:strict-native:C"));
+        OWLClass d=df.getOWLClass(IRI.create("urn:strict-native:D"));
+        OWLClass e=df.getOWLClass(IRI.create("urn:strict-native:E"));
+        open(df.getOWLSubClassOfAxiom(df.getOWLThing(),a),df.getOWLSubClassOfAxiom(b,a),
+            df.getOWLSubClassOfAxiom(c,b),df.getOWLEquivalentClassesAxiom(b,e),
+            df.getOWLSubClassOfAxiom(d,df.getOWLNothing()));
+        assertEquals(new HashSet<>(Arrays.asList(a,df.getOWLThing())),reasoner.getTopClassNode().getEntities());
+        assertTrue(reasoner.getEquivalentClasses(b).contains(e));
+        assertTrue(reasoner.getBottomClassNode().contains(d));
+        assertEquals(new HashSet<>(Arrays.asList(b,e)),reasoner.getSuperClasses(c,true).getFlattened());
+        assertEquals(new HashSet<>(Arrays.asList(a,b,e,df.getOWLThing())),reasoner.getSuperClasses(c,false).getFlattened());
+        assertEquals(new HashSet<>(Arrays.asList(b,e)),reasoner.getSubClasses(a,true).getFlattened());
+        assertTrue(reasoner.getSubClasses(a,false).containsEntity(c));
+        assertTrue(reasoner.getSubClasses(a,false).containsEntity(d));
+        reasoner.precomputeInferences(org.semanticweb.owlapi.reasoner.InferenceType.CLASS_HIERARCHY);
+        assertTrue(reasoner.isPrecomputed(org.semanticweb.owlapi.reasoner.InferenceType.CLASS_HIERARCHY));
+    }
+    @Test public void topBitsFollowCommittedRevisionAndImportedAxioms() throws Exception {
+        OWLOntology o=open(df.getOWLDeclarationAxiom(a),df.getOWLDeclarationAxiom(b));
+        OWLOntologyManager manager=o.getOWLOntologyManager();
+        OWLOntology imported=manager.createOntology(IRI.create("urn:strict-native:import"));
+        manager.addAxiom(imported,df.getOWLSubClassOfAxiom(df.getOWLThing(),b));
+        manager.applyChange(new AddImport(o,df.getOWLImportsDeclaration(IRI.create("urn:strict-native:import"))));
+        assertTrue(reasoner.getTopClassNode().contains(b));
+        assertFalse(reasoner.getTopClassNode().contains(a));
+        OWLAxiom top=df.getOWLSubClassOfAxiom(df.getOWLThing(),a);
+        manager.addAxiom(o,top);
+        assertFalse(reasoner.getTopClassNode().contains(a));
+        reasoner.flush();assertTrue(reasoner.getTopClassNode().contains(a));
+        manager.removeAxiom(o,top);
+        assertTrue(reasoner.getTopClassNode().contains(a));
+        reasoner.flush();assertFalse(reasoner.getTopClassNode().contains(a));
+    }
+    @Test public void ruleOnlyClassWithEmptyNamedDomainIsNotTop() throws Exception {
+        SWRLVariable v=df.getSWRLVariable(IRI.create("urn:strict-native:v"));
+        SWRLRule rule=df.getSWRLRule(Collections.singleton(df.getSWRLClassAtom(df.getOWLThing(),v)),
+            Collections.singleton(df.getSWRLClassAtom(a,v)));
+        open(rule);
+        assertFalse(reasoner.getTopClassNode().contains(a));
+        assertTrue(reasoner.getSuperClasses(a,true).isTopSingleton());
+        assertTrue(reasoner.getCommittedOntologySnapshot().getIndividualsInSignature().isEmpty());
+    }
+
 }

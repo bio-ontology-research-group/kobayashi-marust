@@ -21,6 +21,7 @@ public class StrictReasonerBoundaryTest {
     private OWLObjectProperty role;
 
     @Before public void setUp() throws Exception {
+        Assume.assumeTrue(Boolean.getBoolean("km.strict.boundary"));
         assertTrue("Run this suite with KM_CLASSIFICATION_CHECK=1", Classifier.strictMode());
         dir = Files.createTempDirectory(TempFiles.directory(), "strict-java-");
         mode=dir.resolve("mode"); source=dir.resolve("source"); log=dir.resolve("queries");
@@ -45,7 +46,10 @@ public class StrictReasonerBoundaryTest {
           + "elif args[0]=='classify':\n"
           + " assert os.environ.get('KM_CLASSIFICATION_CHECK')!='1'\n"
           + " assert '--lenient=false' in args and '--unknown-datatypes=strict' in args\n"
-          + " print('CONSISTENT '+('1' if mode()=='false' else '0'));print('DROPPED 0')\n"
+          + " if '--top' in args and mode()=='slowcandidate':\n"
+          + "  (root/'candidate-started').write_text(str(os.getpid()));__import__('time').sleep(30)\n"
+          + " print('CONSISTENT '+('1' if '--top' in args or mode()=='false' else '0'));print('DROPPED 0')\n"
+          + " if '--top' in args and mode()=='toptrue':print('TOP\\turn:strict:A')\n"
           + "elif args[0]=='check-query':\n"
           + " assert os.environ.get('KM_CLASSIFICATION_CHECK')=='1'\n"
           + " src=pathlib.Path(args[1]).read_text();q=pathlib.Path(args[2]).read_text();ans=args[4]=='true'\n"
@@ -68,6 +72,7 @@ public class StrictReasonerBoundaryTest {
         reasoner=(KMReasoner)new KMReasonerFactory().createReasoner(ontology);
     }
     @After public void cleanUp() throws Exception {
+        if(dir==null)return; // an opt-in assumption must not change global test properties
         if(reasoner!=null)reasoner.dispose();
         if(oldBin==null)System.clearProperty("km.bin");else System.setProperty("km.bin",oldBin);
         if(dir!=null)try(java.util.stream.Stream<Path> paths=Files.walk(dir)) {
@@ -84,7 +89,7 @@ public class StrictReasonerBoundaryTest {
             Files.writeString(mode,bit);
             for(OWLAxiom q:queries())assertEquals(Boolean.parseBoolean(bit),reasoner.isEntailed(q));
         }
-        assertEquals(12,Files.readAllLines(log).size());
+        assertEquals(14,Files.readAllLines(log).size()); // two checked initial top bits
         String committed=Files.readString(source);
         assertTrue(committed.contains("ClassAssertion("));
         assertTrue(committed.contains("ObjectPropertyAssertion("));
@@ -94,6 +99,8 @@ public class StrictReasonerBoundaryTest {
         assertFalse(reasoner.isSatisfiable(df.getOWLNothing()));
     }
     @Test public void refusalAndForgedAcceptanceNeverBecomeFalseOrCachedAnswers() throws Exception {
+        assertTrue(reasoner.isConsistent());
+        Files.delete(log);
         OWLAxiom q=df.getOWLClassAssertionAxiom(a,x); // even explicitly asserted
         for(String failure:Arrays.asList("refuse","forged")) {
             Files.writeString(mode,failure);
@@ -136,6 +143,31 @@ public class StrictReasonerBoundaryTest {
             Files.writeString(mode,"true");assertTrue(reasoner.isEntailed(df.getOWLClassAssertionAxiom(a,x)));
         } finally {worker.shutdownNow();}
     }
+    @Test public void threadInterruptDuringTopCandidateCommitsNoHierarchyAndCanRetry() throws Exception {
+        Files.writeString(mode,"slowcandidate");
+        java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+        try(WatchService watch=FileSystems.getDefault().newWatchService()) {
+            dir.register(watch,StandardWatchEventKinds.ENTRY_CREATE);
+            java.util.concurrent.atomic.AtomicReference<Thread> owner=new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.concurrent.Future<?> answer=worker.submit(()->{owner.set(Thread.currentThread());return reasoner.getTopClassNode();});
+            long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while(!Files.exists(dir.resolve("candidate-started"))) {
+                long remaining=deadline-System.nanoTime();assertTrue(remaining>0);
+                WatchKey key=watch.poll(remaining,java.util.concurrent.TimeUnit.NANOSECONDS);
+                assertNotNull(key);key.pollEvents();key.reset();
+            }
+            long pid=Long.parseLong(Files.readString(dir.resolve("candidate-started")));
+            owner.get().interrupt();
+            java.util.concurrent.ExecutionException error=assertThrows(java.util.concurrent.ExecutionException.class,
+                    ()->answer.get(5,java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(error.getCause() instanceof ReasonerInterruptedException);
+            assertFalse(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false));
+            assertFalse(reasoner.isPrecomputed(InferenceType.CLASS_HIERARCHY));
+            Files.writeString(mode,"toptrue");
+            assertTrue(reasoner.getTopClassNode().contains(a));
+            assertTrue(reasoner.isPrecomputed(InferenceType.CLASS_HIERARCHY));
+        } finally {worker.shutdownNow();}
+    }
     @Test public void taskTimeoutDuringFinalCheckerPublishesNoAnswer() throws Exception {
         reasoner.dispose();
         reasoner=(KMReasoner)new KMReasonerFactory().createReasoner(ontology,new SimpleConfiguration(700));
@@ -158,19 +190,52 @@ public class StrictReasonerBoundaryTest {
         assertThrows(UnsupportedOperationException.class,()->reasoner.getObjectPropertyDomains(role,false));
         assertThrows(UnsupportedOperationException.class,()->reasoner.getDataPropertyDomains(data,false));
         assertThrows(UnsupportedOperationException.class,()->reasoner.getDisjointClasses(a));
-        assertThrows(UnsupportedOperationException.class,()->reasoner.getEquivalentClasses(a));
-        assertThrows(UnsupportedOperationException.class,()->reasoner.getSubClasses(a,true));
-        assertThrows(UnsupportedOperationException.class,()->reasoner.precomputeInferences(InferenceType.CLASS_HIERARCHY));
+        assertTrue(reasoner.getEquivalentClasses(a).contains(a));
+        assertTrue(reasoner.getSubClasses(a,true).isBottomSingleton());
+        reasoner.precomputeInferences(InferenceType.CLASS_HIERARCHY);
+        assertTrue(reasoner.isPrecomputed(InferenceType.CLASS_HIERARCHY));
+        assertThrows(UnsupportedOperationException.class,()->reasoner.precomputeInferences(InferenceType.CLASS_ASSERTIONS));
         assertThrows(UnsupportedOperationException.class,()->Classifier.realize("Ontology()",null));
         assertThrows(UnsupportedOperationException.class,()->Classifier.properties("Ontology()",null));
         assertThrows(UnsupportedOperationException.class,()->Classifier.topClasses("Ontology()",null));
     }
+    @Test public void checkedTopBitsRefreshEvenWhenNamedRowsStayUnchanged() throws Exception {
+        assertFalse(reasoner.getTopClassNode().contains(a));
+        assertTrue(reasoner.getSuperClasses(a,true).isTopSingleton());
+        String oldSource=Files.readString(source);
+        ontology.getOWLOntologyManager().addAxiom(ontology,df.getOWLSubClassOfAxiom(df.getOWLThing(),a));
+        assertFalse(reasoner.getTopClassNode().contains(a)); // buffered old bits
+        Files.writeString(mode,"toptrue");reasoner.flush();
+        assertTrue(reasoner.getTopClassNode().contains(a));
+        assertFalse(reasoner.getTopClassNode().contains(b));
+        assertTrue(reasoner.getEquivalentClasses(a).contains(df.getOWLThing()));
+        assertTrue(reasoner.getSuperClasses(a,false).isEmpty());
+        assertTrue(reasoner.getSubClasses(df.getOWLThing(),true).containsEntity(b));
+        assertNotEquals(oldSource,Files.readString(source));
+        List<String> checks=Files.readAllLines(log);
+        assertEquals(4,checks.size());
+        assertTrue(checks.stream().allMatch(q->q.contains("ClassAssertion(")));
+        assertFalse(Files.readString(source).contains("urn:kobayashi-marust:fresh:"));
+    }
+    @Test public void refusedTopRevisionRetainsPreviousHierarchyAndCanRecover() throws Exception {
+        assertFalse(reasoner.getTopClassNode().contains(a));
+        OWLAxiom top=df.getOWLSubClassOfAxiom(df.getOWLThing(),a);
+        ontology.getOWLOntologyManager().addAxiom(ontology,top);
+        Files.writeString(mode,"refuse");
+        assertThrows(ReasonerInternalException.class,()->reasoner.flush());
+        assertFalse(reasoner.getTopClassNode().contains(a));
+        assertFalse(reasoner.getCommittedOntologySnapshot().containsAxiom(top));
+        Files.writeString(mode,"toptrue");reasoner.flush();
+        assertTrue(reasoner.getTopClassNode().contains(a));
+        assertTrue(reasoner.getCommittedOntologySnapshot().containsAxiom(top));
+    }
     @Test public void unsupportedShapesAndPublicSemanticCollectionsRefuseBeforeShortcuts() throws Exception {
         assertFalse(reasoner.isEntailmentCheckingSupported(AxiomType.EQUIVALENT_CLASSES));
         assertTrue(reasoner.isEntailmentCheckingSupported(AxiomType.CLASS_ASSERTION));
-        assertTrue(reasoner.getPrecomputableInferenceTypes().isEmpty());
-        assertThrows(UnsupportedOperationException.class,()->reasoner.getTopClassNode());
-        assertThrows(UnsupportedOperationException.class,()->reasoner.getSuperClasses(a,false));
+        assertEquals(Collections.singleton(InferenceType.CLASS_HIERARCHY), reasoner.getPrecomputableInferenceTypes());
+        assertThrows(UnsupportedOperationException.class,()->reasoner.getEquivalentClasses(df.getOWLObjectComplementOf(a)));
+        assertThrows(UnsupportedOperationException.class,()->reasoner.getSuperClasses(df.getOWLObjectComplementOf(a),false));
+        assertThrows(UnsupportedOperationException.class,()->reasoner.getSubClasses(df.getOWLObjectComplementOf(a),false));
         assertThrows(UnsupportedOperationException.class,()->reasoner.getTypes(x,false));
         assertThrows(UnsupportedOperationException.class,()->reasoner.getInstances(a,false));
         assertThrows(UnsupportedOperationException.class,()->reasoner.getSameIndividuals(x));

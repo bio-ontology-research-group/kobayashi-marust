@@ -43,7 +43,15 @@ import java.util.concurrent.Future;
  */
 public final class Classifier {
 
+    static void requireSupportedMode() {
+        if ("1".equals(System.getenv("KM_FINITE_COVER_CHECK"))) {
+            throw new UnsupportedOperationException("Java does not yet certify finite-cover publication; "
+                    + "use the general original-source checking mode instead");
+        }
+    }
+
     static boolean strictMode() {
+        requireSupportedMode();
         return "1".equals(System.getenv("KM_CLASSIFICATION_CHECK"));
     }
 
@@ -736,14 +744,19 @@ public final class Classifier {
             pb.redirectErrorStream(true);
             pb.redirectOutput(log.toFile());
             Process proc = NativeProcessTree.start(pb);
-            if (onStart != null) onStart.accept(proc);
             try {
+                if (onStart != null) onStart.accept(proc);
                 if (!proc.waitFor(timeout, TimeUnit.SECONDS)) {
-                    NativeProcessTree.terminateAndWait(proc);
                     throw new RuntimeException(
                             "Kobayashi-MaRust " + label + " timed out after " + timeout + " seconds");
                 }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw interrupted;
             } finally {
+                // Own the process even when the start hook or waiting thread
+                // fails; unregister only after termination and reaping.
+                NativeProcessTree.terminateAndWait(proc);
                 if (onStart != null) onStart.accept(null);
             }
             int rc = proc.exitValue();
@@ -990,6 +1003,29 @@ public final class Classifier {
             if (f.length == 2 && f[0].equals("TOP")) top.add(f[1]);
         }
         return top;
+    }
+
+    /** Every top bit, including absent candidates, is checked against unchanged source bytes. */
+    static Set<String> checkedTopClasses(String original, Map<String, String> queries,
+            java.util.function.Consumer<Process> onStart) throws Exception {
+        if (queries.isEmpty()) return Collections.emptySet();
+        List<String> lines = oneShot(original, new String[]{"--top"}, "top candidates", onStart, true);
+        if (!consistentRow(lines) || approximate(lines) != null || droppedRow(lines) != 0) {
+            throw new IllegalStateException("Top candidates are inconsistent, incomplete or approximate");
+        }
+        Set<String> candidates = new java.util.HashSet<>();
+        for (String line : lines) {
+            String[] fields = line.split("\t");
+            if (fields.length == 2 && fields[0].equals("TOP")) {
+                candidates.add(ExtendedRun.strip(fields[1]));
+            }
+        }
+        Set<String> checked = new java.util.HashSet<>();
+        for (Map.Entry<String, String> query : queries.entrySet()) {
+            boolean bit = candidates.contains(query.getKey());
+            if (CheckedQuery.verify(original, query.getValue(), bit, onStart)) checked.add(query.getKey());
+        }
+        return checked;
     }
 
     /** Only the final, original-source checked Boolean leaves this producer. */
