@@ -1,5 +1,5 @@
 import ContextCalculus.SRIQN.SelfLoopFree
-import ContextCalculus.SRIQN.GeneralLoopFreeProcedure
+import ContextCalculus.SRIQN.GeneralLoopFreeSearchFast
 
 /-! Datatype reduction for the loop-free encoded Self model. The object
 part is already ALCHIQ, so no transitive-closure operation can introduce

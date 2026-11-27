@@ -1,0 +1,11 @@
+{
+  "exit_code": 0,
+  "stdout": "five 43-concept lazy-core controls passed in 0 ms\n",
+  "stderr": "",
+  "seconds": 0.07213881192728877,
+  "address_limit_bytes": 3221225472,
+  "cpu": 3,
+  "timeout_seconds": 30,
+  "binary_sha256": "8e847346e59258ac0e970959993cf1fa20fdf25c81c7124eb180c90d52da8840",
+  "peak_child_rss_kib": 64552
+}

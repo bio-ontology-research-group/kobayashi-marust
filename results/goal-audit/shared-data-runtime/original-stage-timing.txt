@@ -1,0 +1,184 @@
+START translate
+DONE translate: true
+TIME translate: 0ms
+START supported
+DONE supported: true
+TIME supported: 0ms
+START encoding
+DONE encoding: fresh=0 clauses=6
+TIME encoding: 0ms
+START bases
+DONE bases: 1
+TIME bases: 0ms
+START cells
+DONE cells: 53
+TIME cells: 0ms
+START size 0 other
+DONE size 0 other: some 1
+TIME size 0 other: 0ms
+START size 1 other
+DONE size 1 other: some 1
+TIME size 1 other: 0ms
+START size 2 other
+DONE size 2 other: none
+TIME size 2 other: 0ms
+START size 3 other
+DONE size 3 other: none
+TIME size 3 other: 0ms
+START size 4 other
+DONE size 4 other: none
+TIME size 4 other: 0ms
+START size 5 other
+DONE size 5 other: none
+TIME size 5 other: 0ms
+START size 6 string level=0 length=(some 0)
+DONE size 6 string level=0 length=(some 0): some 0
+TIME size 6 string level=0 length=(some 0): 0ms
+START size 7 string level=0 length=(some 1)
+DONE size 7 string level=0 length=(some 1): some 3
+TIME size 7 string level=0 length=(some 1): 0ms
+START size 8 string level=0 length=(some 2)
+DONE size 8 string level=0 length=(some 2): some 6672189
+TIME size 8 string level=0 length=(some 2): 0ms
+START size 9 string level=0 length=(some 3)
+DONE size 9 string level=0 length=(some 3): some 11129526512937
+TIME size 9 string level=0 length=(some 3): 0ms
+START size 10 string level=0 length=none
+DONE size 10 string level=0 length=none: none
+TIME size 10 string level=0 length=none: 0ms
+START size 11 string level=1 length=(some 0)
+DONE size 11 string level=1 length=(some 0): some 0
+TIME size 11 string level=1 length=(some 0): 0ms
+START size 12 string level=1 length=(some 1)
+DONE size 12 string level=1 length=(some 1): some 1
+TIME size 12 string level=1 length=(some 1): 0ms
+START size 13 string level=1 length=(some 2)
+DONE size 13 string level=1 length=(some 2): some 2224059
+TIME size 13 string level=1 length=(some 2): 0ms
+START size 14 string level=1 length=(some 3)
+DONE size 14 string level=1 length=(some 3): some 2473220329770
+TIME size 14 string level=1 length=(some 3): 0ms
+START size 15 string level=1 length=none
+DONE size 15 string level=1 length=none: none
+TIME size 15 string level=1 length=none: 0ms
+START size 16 string level=2 length=(some 0)
+DONE size 16 string level=2 length=(some 0): some 1
+TIME size 16 string level=2 length=(some 0): 0ms
+START size 17 string level=2 length=(some 1)
+DONE size 17 string level=2 length=(some 1): some 140396
+TIME size 17 string level=2 length=(some 1): 0ms
+START size 18 string level=2 length=(some 2)
+DONE size 18 string level=2 length=(some 2): some 292537810152
+TIME size 18 string level=2 length=(some 2): 0ms
+START size 19 string level=2 length=(some 3)
+DONE size 19 string level=2 length=(some 3): some 457855513222404093
+TIME size 19 string level=2 length=(some 3): 0ms
+START size 20 string level=2 length=none
+DONE size 20 string level=2 length=none: none
+TIME size 20 string level=2 length=none: 0ms
+START size 21 string level=3 length=(some 0)
+DONE size 21 string level=3 length=(some 0): some 0
+TIME size 21 string level=3 length=(some 0): 0ms
+START size 22 string level=3 length=(some 1)
+DONE size 22 string level=3 length=(some 1): some 127
+TIME size 22 string level=3 length=(some 1): 0ms
+START size 23 string level=3 length=(some 2)
+DONE size 23 string level=3 length=(some 2): some 123397391
+TIME size 23 string level=3 length=(some 2): 0ms
+START size 24 string level=3 length=(some 3)
+DONE size 24 string level=3 length=(some 3): some 119896977209503
+TIME size 24 string level=3 length=(some 3): 0ms
+START size 25 string level=3 length=none
+DONE size 25 string level=3 length=none: none
+TIME size 25 string level=3 length=none: 0ms
+START size 26 string level=4 length=(some 0)
+DONE size 26 string level=4 length=(some 0): some 0
+TIME size 26 string level=4 length=(some 0): 0ms
+START size 27 string level=4 length=(some 1)
+DONE size 27 string level=4 length=(some 1): some 1
+TIME size 27 string level=4 length=(some 1): 0ms
+START size 28 string level=4 length=(some 2)
+DONE size 28 string level=4 length=(some 2): some 1943138
+TIME size 28 string level=4 length=(some 2): 0ms
+START size 29 string level=4 length=(some 3)
+DONE size 29 string level=4 length=(some 3): some 2831962350514
+TIME size 29 string level=4 length=(some 3): 0ms
+START size 30 string level=4 length=none
+DONE size 30 string level=4 length=none: none
+TIME size 30 string level=4 length=none: 0ms
+START size 31 string level=5 length=(some 0)
+DONE size 31 string level=5 length=(some 0): some 0
+TIME size 31 string level=5 length=(some 0): 0ms
+START size 32 string level=5 length=(some 1)
+DONE size 32 string level=5 length=(some 1): some 971453
+TIME size 32 string level=5 length=(some 1): 0ms
+START size 33 string level=5 length=(some 2)
+DONE size 33 string level=5 length=(some 2): some 943945343456
+TIME size 33 string level=5 length=(some 2): 0ms
+START size 34 string level=5 length=(some 3)
+DONE size 34 string level=5 length=(some 3): some 917167504579989288
+TIME size 34 string level=5 length=(some 3): 0ms
+START size 35 string level=5 length=none
+DONE size 35 string level=5 length=none: none
+TIME size 35 string level=5 length=none: 0ms
+START size 36 string level=6 length=(some 0)
+DONE size 36 string level=6 length=(some 0): some 0
+TIME size 36 string level=6 length=(some 0): 0ms
+START size 37 string level=6 length=(some 1)
+DONE size 37 string level=6 length=(some 1): some 52
+TIME size 37 string level=6 length=(some 1): 0ms
+START size 38 string level=6 length=(some 2)
+DONE size 38 string level=6 length=(some 2): some 2704
+TIME size 38 string level=6 length=(some 2): 0ms
+START size 39 string level=6 length=(some 3)
+DONE size 39 string level=6 length=(some 3): some 143832
+TIME size 39 string level=6 length=(some 3): 0ms
+START size 40 string level=6 length=none
+DONE size 40 string level=6 length=none: none
+TIME size 40 string level=6 length=none: 0ms
+START size 41 other
+DONE size 41 other: none
+TIME size 41 other: 0ms
+START size 42 other
+DONE size 42 other: none
+TIME size 42 other: 0ms
+START size 43 other
+DONE size 43 other: none
+TIME size 43 other: 0ms
+START size 44 other
+DONE size 44 other: none
+TIME size 44 other: 0ms
+START size 45 other
+DONE size 45 other: none
+TIME size 45 other: 0ms
+START size 46 other
+DONE size 46 other: none
+TIME size 46 other: 0ms
+START size 47 other
+DONE size 47 other: some 1
+TIME size 47 other: 0ms
+START size 48 other
+DONE size 48 other: some 18437736874454810626
+TIME size 48 other: 1ms
+START size 49 other
+DONE size 49 other: some 1
+TIME size 49 other: 0ms
+START size 50 other
+DONE size 50 other: some 4278190082
+TIME size 50 other: 0ms
+START size 51 other
+DONE size 51 other: none
+TIME size 51 other: 0ms
+START size 52 other
+DONE size 52 other: none
+TIME size 52 other: 0ms
+START part bound
+DONE part bound: 1
+TIME part bound: 0ms
+START split cells
+DONE split cells: 0
+TIME split cells: 0ms
+START parts
+DONE parts: 1
+TIME parts: 0ms
+START alive

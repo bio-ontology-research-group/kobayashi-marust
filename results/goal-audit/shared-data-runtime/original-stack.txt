@@ -1,0 +1,242 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+[New Thread 0x7ffff7cae6c0 (LWP 2927135)]
+[New Thread 0x7fffaffff6c0 (LWP 2927137)]
+START translate
+DONE translate: true
+TIME translate: 0ms
+START supported
+DONE supported: true
+TIME supported: 0ms
+START encoding
+DONE encoding: fresh=0 clauses=6
+TIME encoding: 0ms
+START bases
+DONE bases: 1
+TIME bases: 0ms
+START cells
+DONE cells: 53
+TIME cells: 0ms
+START size 0 other
+DONE size 0 other: some 1
+TIME size 0 other: 0ms
+START size 1 other
+DONE size 1 other: some 1
+TIME size 1 other: 0ms
+START size 2 other
+DONE size 2 other: none
+TIME size 2 other: 0ms
+START size 3 other
+DONE size 3 other: none
+TIME size 3 other: 0ms
+START size 4 other
+DONE size 4 other: none
+TIME size 4 other: 0ms
+START size 5 other
+DONE size 5 other: none
+TIME size 5 other: 0ms
+START size 6 string level=0 length=(some 0)
+DONE size 6 string level=0 length=(some 0): some 0
+TIME size 6 string level=0 length=(some 0): 0ms
+START size 7 string level=0 length=(some 1)
+DONE size 7 string level=0 length=(some 1): some 3
+TIME size 7 string level=0 length=(some 1): 0ms
+START size 8 string level=0 length=(some 2)
+DONE size 8 string level=0 length=(some 2): some 6672189
+TIME size 8 string level=0 length=(some 2): 0ms
+START size 9 string level=0 length=(some 3)
+DONE size 9 string level=0 length=(some 3): some 11129526512937
+TIME size 9 string level=0 length=(some 3): 0ms
+START size 10 string level=0 length=none
+DONE size 10 string level=0 length=none: none
+TIME size 10 string level=0 length=none: 0ms
+START size 11 string level=1 length=(some 0)
+DONE size 11 string level=1 length=(some 0): some 0
+TIME size 11 string level=1 length=(some 0): 0ms
+START size 12 string level=1 length=(some 1)
+DONE size 12 string level=1 length=(some 1): some 1
+TIME size 12 string level=1 length=(some 1): 0ms
+START size 13 string level=1 length=(some 2)
+DONE size 13 string level=1 length=(some 2): some 2224059
+TIME size 13 string level=1 length=(some 2): 0ms
+START size 14 string level=1 length=(some 3)
+DONE size 14 string level=1 length=(some 3): some 2473220329770
+TIME size 14 string level=1 length=(some 3): 0ms
+START size 15 string level=1 length=none
+DONE size 15 string level=1 length=none: none
+TIME size 15 string level=1 length=none: 0ms
+START size 16 string level=2 length=(some 0)
+DONE size 16 string level=2 length=(some 0): some 1
+TIME size 16 string level=2 length=(some 0): 0ms
+START size 17 string level=2 length=(some 1)
+DONE size 17 string level=2 length=(some 1): some 140396
+TIME size 17 string level=2 length=(some 1): 0ms
+START size 18 string level=2 length=(some 2)
+DONE size 18 string level=2 length=(some 2): some 292537810152
+TIME size 18 string level=2 length=(some 2): 0ms
+START size 19 string level=2 length=(some 3)
+DONE size 19 string level=2 length=(some 3): some 457855513222404093
+TIME size 19 string level=2 length=(some 3): 0ms
+START size 20 string level=2 length=none
+DONE size 20 string level=2 length=none: none
+TIME size 20 string level=2 length=none: 0ms
+START size 21 string level=3 length=(some 0)
+DONE size 21 string level=3 length=(some 0): some 0
+TIME size 21 string level=3 length=(some 0): 0ms
+START size 22 string level=3 length=(some 1)
+DONE size 22 string level=3 length=(some 1): some 127
+TIME size 22 string level=3 length=(some 1): 0ms
+START size 23 string level=3 length=(some 2)
+DONE size 23 string level=3 length=(some 2): some 123397391
+TIME size 23 string level=3 length=(some 2): 0ms
+START size 24 string level=3 length=(some 3)
+DONE size 24 string level=3 length=(some 3): some 119896977209503
+TIME size 24 string level=3 length=(some 3): 0ms
+START size 25 string level=3 length=none
+DONE size 25 string level=3 length=none: none
+TIME size 25 string level=3 length=none: 0ms
+START size 26 string level=4 length=(some 0)
+DONE size 26 string level=4 length=(some 0): some 0
+TIME size 26 string level=4 length=(some 0): 0ms
+START size 27 string level=4 length=(some 1)
+DONE size 27 string level=4 length=(some 1): some 1
+TIME size 27 string level=4 length=(some 1): 0ms
+START size 28 string level=4 length=(some 2)
+DONE size 28 string level=4 length=(some 2): some 1943138
+TIME size 28 string level=4 length=(some 2): 0ms
+START size 29 string level=4 length=(some 3)
+DONE size 29 string level=4 length=(some 3): some 2831962350514
+TIME size 29 string level=4 length=(some 3): 0ms
+START size 30 string level=4 length=none
+DONE size 30 string level=4 length=none: none
+TIME size 30 string level=4 length=none: 0ms
+START size 31 string level=5 length=(some 0)
+DONE size 31 string level=5 length=(some 0): some 0
+TIME size 31 string level=5 length=(some 0): 0ms
+START size 32 string level=5 length=(some 1)
+DONE size 32 string level=5 length=(some 1): some 971453
+TIME size 32 string level=5 length=(some 1): 1ms
+START size 33 string level=5 length=(some 2)
+DONE size 33 string level=5 length=(some 2): some 943945343456
+TIME size 33 string level=5 length=(some 2): 0ms
+START size 34 string level=5 length=(some 3)
+DONE size 34 string level=5 length=(some 3): some 917167504579989288
+TIME size 34 string level=5 length=(some 3): 0ms
+START size 35 string level=5 length=none
+DONE size 35 string level=5 length=none: none
+TIME size 35 string level=5 length=none: 0ms
+START size 36 string level=6 length=(some 0)
+DONE size 36 string level=6 length=(some 0): some 0
+TIME size 36 string level=6 length=(some 0): 0ms
+START size 37 string level=6 length=(some 1)
+DONE size 37 string level=6 length=(some 1): some 52
+TIME size 37 string level=6 length=(some 1): 0ms
+START size 38 string level=6 length=(some 2)
+DONE size 38 string level=6 length=(some 2): some 2704
+TIME size 38 string level=6 length=(some 2): 0ms
+START size 39 string level=6 length=(some 3)
+DONE size 39 string level=6 length=(some 3): some 143832
+TIME size 39 string level=6 length=(some 3): 0ms
+START size 40 string level=6 length=none
+DONE size 40 string level=6 length=none: none
+TIME size 40 string level=6 length=none: 0ms
+START size 41 other
+DONE size 41 other: none
+TIME size 41 other: 0ms
+START size 42 other
+DONE size 42 other: none
+TIME size 42 other: 0ms
+START size 43 other
+DONE size 43 other: none
+TIME size 43 other: 0ms
+START size 44 other
+DONE size 44 other: none
+TIME size 44 other: 0ms
+START size 45 other
+DONE size 45 other: none
+TIME size 45 other: 0ms
+START size 46 other
+DONE size 46 other: none
+TIME size 46 other: 0ms
+START size 47 other
+DONE size 47 other: some 1
+TIME size 47 other: 0ms
+START size 48 other
+DONE size 48 other: some 18437736874454810626
+TIME size 48 other: 0ms
+START size 49 other
+DONE size 49 other: some 1
+TIME size 49 other: 0ms
+START size 50 other
+DONE size 50 other: some 4278190082
+TIME size 50 other: 0ms
+START size 51 other
+DONE size 51 other: none
+TIME size 51 other: 0ms
+START size 52 other
+DONE size 52 other: none
+TIME size 52 other: 0ms
+START part bound
+DONE part bound: 1
+TIME part bound: 0ms
+START split cells
+DONE split cells: 0
+TIME split cells: 0ms
+START parts
+DONE parts: 1
+TIME parts: 0ms
+START alive
+
+Thread 1 "DatatypeLengthT" received signal SIGINT, Interrupt.
+0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7fffaffff6c0 (LWP 2927137) "DatatypeLengthT"):
+#0  0x000055555a8043ed in lean_apply_2 ()
+#1  0x000055555a72681d in l_Fin_induction_go___redArg ()
+#2  0x000055555a72681d in l_Fin_induction_go___redArg ()
+#3  0x000055555709f0e8 in lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_languageWeights___boxed ()
+#4  0x000055555a801edf in lean_apply_1 ()
+#5  0x000055555709f163 in lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedLayers___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_tokenCount_spec__0_spec__0___lam__1 ()
+#6  0x000055555709f2c9 in lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedLayers___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_tokenCount_spec__0_spec__0___lam__1___boxed ()
+#7  0x000055555a802fac in lean_apply_1 ()
+#8  0x00005555569b3e6e in lp_mathlib_List_mapTR_loop___at___00Multiset_map_spec__0___redArg ()
+#9  0x0000555556d2299f in lp_mathlib_Finset_sum___at___00finFunctionFinEquiv_spec__0___redArg ()
+#10 0x000055555a802fac in lean_apply_1 ()
+#11 0x000055555a6be0cd in l___private_Init_Data_Array_Basic_0__Array_ofFn_go___redArg ()
+#12 0x000055555709f85c in lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_weightedDPArray___at___00ContextCalculus_OWL_Datatypes_StringRefinement_Length_languageCount_spec__0 ()
+#13 0x000055555709ffd4 in lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_profileCount ()
+#14 0x00005555570a087c in lp_ContextCalculus_ContextCalculus_OWL_Datatypes_StringRefinement_Length_fixedSize ()
+#15 0x00005555570a97fe in lp_ContextCalculus_ContextCalculus_OWL_Datatypes_cellSizeWith ()
+#16 0x000055555a803034 in lean_apply_1 ()
+#17 0x000055555710f3bb in lp_ContextCalculus_List_mapTR_loop___at___00ContextCalculus_SRIQD_partCard_spec__0___redArg ()
+#18 0x000055555710f68f in lp_ContextCalculus_ContextCalculus_SRIQD_partCard___boxed ()
+#19 0x000055555a8030e0 in lean_apply_1 ()
+#20 0x00005555570bb772 in lp_ContextCalculus_ContextCalculus_SRIQD_cardOK___redArg ()
+#21 0x00005555570bbb96 in lp_ContextCalculus_ContextCalculus_SRIQD_instDecidableDDown___redArg___lam__2___boxed ()
+#22 0x000055555a802ff3 in lean_apply_1 ()
+#23 0x000055555a70a691 in l_List_decidableBAll___redArg ()
+#24 0x00005555570bc529 in lp_ContextCalculus_ContextCalculus_SRIQD_instDecidableDDown___redArg ()
+#25 0x00005555570bce8b in lp_ContextCalculus_ContextCalculus_SRIQD_instDecidableDOK___redArg ()
+#26 0x00005555570bdca4 in lp_ContextCalculus_ContextCalculus_SRIQD_Proc_instDecidableDataSatS___lam__0___boxed ()
+#27 0x000055555a80309d in lean_apply_1 ()
+
+Thread 2 (Thread 0x7ffff7cae6c0 (LWP 2927135) "DatatypeLengthT"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e426ad in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7ec3a5d in epoll_pwait () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a8239ed in uv.io_poll ()
+#5  0x000055555a81effb in uv_run ()
+#6  0x000055555a8386ed in lean::event_loop_run_loop(lean::event_loop_t*) ()
+#7  0x000055555a7b7b25 in lean::lthread::imp::_main(void*) ()
+#8  0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ffff7caf800 (LWP 2927131) "DatatypeLengthT"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e42c8c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7e47774 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a7b6de7 in lean_run_main ()
+#5  0x00005555564d0ae1 in main ()
+[Inferior 1 (process 2927131) killed]

@@ -119,6 +119,24 @@ def main():
          ['--check', '--type', 'owl:Thing', '_:fresh'], expected='accepted')
     case('legacy-role-rounds-refusal', ranked_chain,
          ['--procedure', 'sroiq-c2a', '--check'], legacy=True, code=3)
+    # Alias normalization admits this finite role language beyond the old union.
+    strong_alias = ('EquivalentObjectProperties(:r :s)\n'
+                    'SubObjectPropertyOf(ObjectPropertyChain(:r :r) :s)\n'
+                    'ObjectPropertyAssertion(:r :a :b)\n'
+                    'ObjectPropertyAssertion(:r :b _:c)')
+    case('strong-alias-admission', strong_alias, ['--check'], expected='accepted')
+    case('strong-alias-thing-query', strong_alias,
+         ['--check', '--type', 'owl:Thing', '_:c'], expected='accepted')
+    case('strong-alias-nothing-query', strong_alias,
+         ['--check', '--type', 'owl:Nothing', '_:c'], expected='accepted')
+    case('legacy-alias-refusal', strong_alias,
+         ['--procedure', 'sroiq-c2a', '--check'], legacy=True, code=3)
+    case('strong-alias-unsafe-count', strong_alias+' SubClassOf(owl:Thing ObjectMaxCardinality(1 :r owl:Thing))',
+         ['--check'], code=3)
+    case('strong-alias-unsafe-self', strong_alias+' SubClassOf(:A ObjectComplementOf(ObjectHasSelf(:r)))',
+         ['--check'], code=3)
+    case('strong-alias-safe-self', strong_alias+' SubClassOf(:A ObjectHasSelf(:t))',
+         ['--check'], expected='accepted')
     case('legacy-default', legacy=True, expected={'format': 'owl-sparse-v1'})
     passed = sum(r['ok'] for r in records)
     print(f'{passed}/{len(records)} passed; evidence {work / "results.json"}')

@@ -1,4 +1,4 @@
-import ContextCalculus.OWLFrontend.RankedGeneralFallback
+import ContextCalculus.OWLFrontend.StrongGeneralFallback
 import ContextCalculus.OWLFrontend.RuleQueryTransport
 
 /-! Exact general nominal/ranked decisions over source DL-safe rules and
@@ -10,7 +10,7 @@ variable {DM : DatatypeMap}
 
 /-- Rules and object keys are encoded before any query extension. -/
 def consistent (R : OntologyR) (hint : Option RawHint) : Option Bool :=
-  (rulesOntoK R).bind fun O => RankedGeneral.consistent O hint
+  (rulesOntoK R).bind fun O => StrongGeneral.consistent O hint
 
 theorem consistent_sound (pat : String → String → Prop) (bi : BuiltIns (owl2MapP pat))
     {R : OntologyR} {hint : Option RawHint} {v : Bool}
@@ -18,9 +18,9 @@ theorem consistent_sound (pat : String → String → Prop) (bi : BuiltIns (owl2
     v = true ↔ ConsistentAtR (owl2MapP pat) bi R := by
   obtain ⟨O,hO,hv⟩ := Option.bind_eq_some_iff.1 h
   rw [consistentAtR_rulesOntoK bi hO]
-  exact RankedGeneral.consistent_sound pat O hint v hv
+  exact StrongGeneral.consistent_sound pat O hint v hv
 
-def admittedB (R : OntologyR) : Bool := (rulesOntoK R).any RankedGeneral.admittedB
+def admittedB (R : OntologyR) : Bool := (rulesOntoK R).any StrongGeneral.admittedB
 
 theorem consistent_isSome_iff (R : OntologyR) (hint : Option RawHint) :
     (consistent R hint).isSome = true ↔ admittedB R = true := by
@@ -28,7 +28,7 @@ theorem consistent_isSome_iff (R : OntologyR) (hint : Option RawHint) :
   cases h : rulesOntoK R with
   | none => simp [h]
   | some O =>
-    simpa [h] using (RankedGeneral.consistent_isSome_iff O hint).trans (RankedGeneral.admittedB_iff O).symm
+    simpa [h] using (StrongGeneral.consistent_isSome_iff O hint).trans (StrongGeneral.admittedB_iff O).symm
 
 /-- Atomic class and identity queries need only the already proved class/
 individual model preservation. Type class IRIs include exact OWL built-ins;
@@ -87,7 +87,7 @@ theorem entails_rulesOntoK [Nonempty DM.Val] (bi : BuiltIns DM)
       simpa [Query.ordinary, GeneralNominalQuery.entails, Interp.sat, hi] using he D J hJ
 
 def query (R : OntologyR) (q : Query) (hint : Option RawHint) : Option Bool :=
-  (rulesOntoK R).bind fun O => RankedGeneral.query O q.ordinary hint
+  (rulesOntoK R).bind fun O => StrongGeneral.query O q.ordinary hint
 
 theorem query_sound (pat : String → String → Prop) (bi : BuiltIns (owl2MapP pat))
     {R : OntologyR} {q : Query} {hint : Option RawHint} {v : Bool}
@@ -95,17 +95,17 @@ theorem query_sound (pat : String → String → Prop) (bi : BuiltIns (owl2MapP 
     v = true ↔ q.entails (owl2MapP pat) bi R := by
   obtain ⟨O,hO,hv⟩ := Option.bind_eq_some_iff.1 h
   rw [entails_rulesOntoK bi hO]
-  exact RankedGeneral.query_sound pat hv
+  exact StrongGeneral.query_sound pat hv
 
 def queryAdmittedB (R : OntologyR) (q : Query) : Bool :=
-  (rulesOntoK R).any fun O => RankedGeneral.queryAdmittedB O q.ordinary
+  (rulesOntoK R).any fun O => StrongGeneral.queryAdmittedB O q.ordinary
 
 theorem query_isSome_iff (R : OntologyR) (q : Query) (hint : Option RawHint) :
     (query R q hint).isSome = true ↔ queryAdmittedB R q = true := by
   unfold query queryAdmittedB
   cases h : rulesOntoK R with
   | none => simp [h]
-  | some O => simpa [h] using (RankedGeneral.queryAdmittedB_iff O q.ordinary hint).symm
+  | some O => simpa [h] using (StrongGeneral.queryAdmittedB_iff O q.ordinary hint).symm
 
 end ContextCalculus.OWLFrontend.GeneralRules
 #print axioms ContextCalculus.OWLFrontend.GeneralRules.consistent_sound

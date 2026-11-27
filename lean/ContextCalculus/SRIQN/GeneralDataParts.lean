@@ -1,5 +1,5 @@
 import ContextCalculus.SRIQN.DataParts
-import ContextCalculus.SRIQN.GeneralProcedure
+import ContextCalculus.SRIQN.GeneralSearchFast
 
 /-! Datatype-cell and transitivity reductions with the proved general
 nominal solver. Existing C2a procedures remain unchanged. -/

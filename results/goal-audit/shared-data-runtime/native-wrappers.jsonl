@@ -1,0 +1,5 @@
+{"binary_sha256": "b7ed8536b3ea0febcfa4f1188f6710a79ee2a712b542e09518fbddbe462d86b0", "cpu": 3, "timeout_seconds": 30, "address_limit_bytes": 6442450944}
+{"file": "lean/testdata/sriqd/decline-string-facet.ofn", "exit_code": 0, "stdout": "alive_parts=1 records=[390]\n", "stderr": "elapsed_ms=92\n", "seconds": 0.169743524864316, "source_sha256": "cc31104bc611a69038afaa8bfc21c38698bc205066078f352c9c1a22dbc337c4"}
+{"file": "lean/testdata/refined-strings/unsupported-length.ofn", "exit_code": 0, "stdout": "consistent=true\n", "stderr": "elapsed_ms=357\n", "seconds": 0.41806574910879135, "source_sha256": "3840b7d0f6b06a1e6929c25c7c86c6e4869aaf63d3f9dbe742aac8e813caa89e"}
+{"file": "lean/testdata/string-lengths/range-positive.ofn", "exit_code": 0, "stdout": "consistent=true\n", "stderr": "elapsed_ms=371\n", "seconds": 0.43445568811148405, "source_sha256": "afd6c91660e98b260d8123a3fe6ad04f604d34ec150794f88a077685a750d042"}
+{"file": "lean/testdata/string-lengths/min-tail.ofn", "exit_code": 0, "stdout": "consistent=true\n", "stderr": "elapsed_ms=363\n", "seconds": 0.4252516161650419, "source_sha256": "e545cb2b251adf20d6fb7438706dd6f2d05cfc92f84ce36c5eac74cf6ef9bc58"}

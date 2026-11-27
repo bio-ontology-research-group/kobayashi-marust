@@ -1,0 +1,3 @@
+'ContextCalculus.SRIQD.Proc.makeCardTable_read' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQD.Proc.aliveDShared_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQD.Proc.aliveD_eq_shared' depends on axioms: [propext, Classical.choice, Quot.sound]

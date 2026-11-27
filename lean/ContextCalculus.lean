@@ -465,3 +465,9 @@ import ContextCalculus.OWL.Datatypes.ValueLengthCellsTests
 import ContextCalculus.SROIQ.ReflexiveAutomatonEncoding
 import ContextCalculus.OWLFrontend.GeneralRuleTypedQueries
 import ContextCalculus.OWLFrontend.GeneralRulePublication
+import ContextCalculus.SROIQ.FiniteRoleCompilerTests
+import ContextCalculus.OWLFrontend.GeneralQueryBatchPublication
+import ContextCalculus.OWLFrontend.StrongGeneralTests
+import ContextCalculus.SRIQN.PrunedTypesTests
+import ContextCalculus.SRIQN.LazyCoreLoopFreeTests
+import ContextCalculus.SRIQN.C2aLoopFreeSearchTests

@@ -15,6 +15,8 @@ general_loop_free_bin_path="$lean_root/.lake/build/bin/km-general-loop-free-test
 general_publication_bin_path="$lean_root/.lake/build/bin/km-owl-general-publication"
 general_rule_bin_path="$lean_root/.lake/build/bin/km-general-rule-query-tests"
 general_rule_publication_bin_path="$lean_root/.lake/build/bin/km-owl-general-rule-publication"
+general_query_bin_path="$lean_root/.lake/build/bin/km-owl-general-query-publication"
+general_query_batch_bin_path="$lean_root/.lake/build/bin/km-owl-general-query-batch-publication"
 owl_fixtures="$engine_root/tests/fixtures/reference_stage"
 work_root="${KM_WORK_ROOT:-$repo_root/.work}"
 target_root="$work_root/target"
@@ -45,6 +47,8 @@ cleanup_checker() {
     [[ ! -e "$general_publication_bin_path" ]] || unlink "$general_publication_bin_path"
     [[ ! -e "$general_rule_bin_path" ]] || unlink "$general_rule_bin_path"
     [[ ! -e "$general_rule_publication_bin_path" ]] || unlink "$general_rule_publication_bin_path"
+    [[ ! -e "$general_query_bin_path" ]] || unlink "$general_query_bin_path"
+    [[ ! -e "$general_query_batch_bin_path" ]] || unlink "$general_query_batch_bin_path"
 }
 trap cleanup_checker EXIT
 
@@ -190,6 +194,38 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.RuleReservedRoles \
         ContextCalculus.OWLFrontend.GeneralRuleTypedQueries \
         ContextCalculus.OWLFrontend.GeneralRulePublication \
+        ContextCalculus.SROIQ.FiniteEpsilonCompiler \
+        ContextCalculus.SROIQ.ListedRoleAutomaton \
+        ContextCalculus.SROIQ.RoleEquivalenceNormalize \
+        ContextCalculus.SROIQ.RoleGrammarSubstitution \
+        ContextCalculus.SROIQ.RoleEquivalenceLanguage \
+        ContextCalculus.SROIQ.StrongRoleCompiler \
+        ContextCalculus.SROIQ.FiniteRoleCompilerTests \
+        ContextCalculus.SRIQD.SharedDataProcedure \
+        ContextCalculus.SRIQD.SharedDataABox \
+        ContextCalculus.OWLFrontend.GeneralQueryPublication \
+        ContextCalculus.OWLFrontend.GeneralQueryBatchPublication \
+        ContextCalculus.SROIQ.FiniteAutomatonNumeric \
+        ContextCalculus.SROIQ.StrongRoleNumeric \
+        ContextCalculus.SROIQ.StrongRoleNominal \
+        ContextCalculus.SROIQ.StrongRoleSelf \
+        ContextCalculus.OWLFrontend.StrongGeneralReference \
+        ContextCalculus.OWLFrontend.StrongGeneralSelfReference \
+        ContextCalculus.OWLFrontend.StrongGeneralFallback \
+        ContextCalculus.OWLFrontend.StrongGeneralTests \
+        ContextCalculus.SRIQN.PrunedTypes \
+        ContextCalculus.SRIQN.PrunedTypesTests \
+        ContextCalculus.SRIQN.LazyCoreCheck \
+        ContextCalculus.SRIQN.LazyCoreCheckTests \
+        ContextCalculus.SRIQN.LazyCoreLoopFree \
+        ContextCalculus.SRIQN.LazyCoreLoopFreeTests \
+        ContextCalculus.SRIQN.GeneralSearchFast \
+        ContextCalculus.SRIQN.GeneralLoopFreeSearchFast \
+        ContextCalculus.SRIQN.C2aLoopFreeBound \
+        ContextCalculus.SRIQN.C2aLoopFreeSearch \
+        ContextCalculus.SRIQN.C2aLoopFreeSearchTests \
+        km-owl-general-query-publication \
+        km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
         km-owl-general-rule-publication \
         km-owl-general-publication \
@@ -850,7 +886,120 @@ for theorem in \
     OWLFrontend.GeneralRulePublication.checked_unsatisfiable_inclusion \
     OWLFrontend.GeneralRulePublication.checkPublication_isSome_iff \
     OWLFrontend.GeneralRulePublication.checkPublication_complete \
-    KMOWLGeneralRulePublication.publish_sound
+    KMOWLGeneralRulePublication.publish_sound \
+    SROIQ.FiniteAutomaton.EpsilonFamily.close_correct \
+    SROIQ.FiniteAutomaton.EpsilonFamily.subsets_complete \
+    SROIQ.FiniteAutomaton.EpsilonFamily.compile_exact \
+    SROIQ.FiniteAutomaton.EpsilonFamily.exact_of_language \
+    SROIQ.ListedRoleAutomaton.family_exact \
+    SROIQ.ListedRoleAutomaton.synthesized_closed \
+    SROIQ.ListedRoleAutomaton.compiled_exact \
+    SROIQ.ListedRoleAutomaton.compiled_certificate \
+    SROIQ.RoleEquivalenceNormalize.representative_eqv \
+    SROIQ.RoleEquivalenceNormalize.representative_eq \
+    SROIQ.RoleEquivalenceNormalize.models_normalize_iff \
+    SROIQ.RoleEquivalenceNormalize.roleLe_normalize_iff \
+    SROIQ.gen_substitute \
+    SROIQ.gen_of_derived_chains \
+    SROIQ.RoleEquivalenceNormalize.gen_normalize_iff \
+    SROIQ.RoleEquivalenceNormalize.simple_normalize_iff \
+    SROIQ.RoleEquivalenceNormalize.simpleCounts_normalize \
+    SROIQ.StrongRoleCompiler.synthesis_of_strong \
+    SROIQ.StrongRoleCompiler.compiled_exact \
+    SROIQ.StrongRoleCompiler.compiled_from_strong \
+    SROIQ.StrongRoleCompiler.model_exists_iff \
+    SROIQ.StrongRoleCompiler.encode_correct \
+    SROIQ.StrongRoleCompiler.Tests.mixed_strong \
+    SROIQ.StrongRoleCompiler.Tests.mixed_raw_rank_rejected \
+    SROIQ.StrongRoleCompiler.Tests.mixed_compiler_accepted \
+    SROIQ.StrongRoleCompiler.Tests.mixed_language_exact \
+    SROIQ.StrongRoleCompiler.admitted_languages_regular \
+    SROIQ.StrongRoleCompiler.Tests.nonregular_rejected \
+    SROIQ.FiniteRoleCompilerTests.epsilon_cycle_closed \
+    SROIQ.FiniteRoleCompilerTests.epsilon_cycle_accepts_empty \
+    SROIQ.FiniteRoleCompilerTests.epsilon_cycle_accepts_letters \
+    SROIQ.FiniteRoleCompilerTests.epsilon_cycle_rejects_inverse \
+    SROIQ.FiniteRoleCompilerTests.source_compiler_accepts_letter \
+    SROIQ.FiniteRoleCompilerTests.source_compiler_rejects_empty \
+    SROIQ.FiniteRoleCompilerTests.source_compiler_rejects_inverse \
+    SRIQD.Proc.makeCardTable_read \
+    SRIQD.Proc.aliveDShared_correct \
+    SRIQD.Proc.aliveD_eq_shared \
+    SRIQD.Proc.consistentKBDShared_correct \
+    SRIQD.Proc.consistentKBD_eq_shared \
+    OWLFrontend.GeneralQueryPublication.prepare_sound \
+    OWLFrontend.GeneralQueryPublication.checkClaim_true_iff \
+    OWLFrontend.GeneralQueryPublication.checkPublication_sound \
+    OWLFrontend.GeneralQueryPublication.checkPublication_complete \
+    OWLFrontend.GeneralQueryPublication.decodeQuery_sound \
+    OWLFrontend.GeneralQueryPublication.parseQuery_sound \
+    OWLFrontend.GeneralQueryPublication.checkPublication_parsed_sound \
+    OWLFrontend.GeneralQueryBatchPublication.checkAnswers_true_iff \
+    OWLFrontend.GeneralQueryBatchPublication.checkPublication_true_iff \
+    OWLFrontend.GeneralQueryBatchPublication.checkPublication_sound \
+    OWLFrontend.GeneralQueryBatchPublication.checkPublication_length \
+    OWLFrontend.GeneralQueryBatchPublication.checkPublication_at \
+    OWLFrontend.GeneralQueryBatchPublication.checkPublication_complete \
+    KMOWLGeneralQueryPublication.publish_sound \
+    KMOWLGeneralQueryBatchPublication.publish_sound \
+    SROIQ.FiniteAutomaton.Numeric.models_upNames \
+    SROIQ.FiniteAutomaton.Numeric.models_downNames \
+    SROIQ.FiniteAutomaton.Numeric.models_up \
+    SROIQ.FiniteAutomaton.Numeric.models_down \
+    SROIQ.FiniteAutomaton.Numeric.encode_shape \
+    SROIQ.FiniteAutomaton.Numeric.encode_correct \
+    SROIQ.StrongRoleCompiler.Numeric.encChain_isALCHIQ \
+    SROIQ.StrongRoleCompiler.Numeric.models_upC \
+    SROIQ.StrongRoleCompiler.Numeric.models_downC \
+    SROIQ.StrongRoleCompiler.Numeric.downC_rt_simple \
+    SROIQ.StrongRoleCompiler.Numeric.consistentN_encChainN \
+    SROIQ.StrongRoleCompiler.Numeric.entailsSubN_encChainN \
+    SROIQ.StrongRoleCompiler.Numeric.isALCHOIQ_encChainN \
+    SROIQ.StrongRoleCompiler.Numeric.consistentDN_encChainDN \
+    SROIQ.StrongRoleCompiler.Numeric.isSHIQD_encChainDN \
+    SROIQ.StrongRoleCompiler.Numeric.consistentDS_encChainDN \
+    OWLFrontend.sroiqStrongParts_iff \
+    OWLFrontend.owlStrongNominalCore_sound \
+    OWLFrontend.owlStrongNominalCore_isSome_iff \
+    OWLFrontend.owlStrongNominalConsistent_sound \
+    OWLFrontend.owlStrongNominalConsistent_isSome_iff \
+    OWLFrontend.strongNominalAdmittedB_iff \
+    OWLFrontend.sroiqStrongSelfParts_iff \
+    OWLFrontend.owlStrongSelfConsistent_sound \
+    OWLFrontend.owlStrongSelfConsistent_isSome_iff \
+    OWLFrontend.strongSelfAdmittedB_iff \
+    OWLFrontend.StrongGeneral.consistent_sound \
+    OWLFrontend.StrongGeneral.consistent_preserves_ranked \
+    OWLFrontend.StrongGeneral.consistent_isSome_iff \
+    OWLFrontend.StrongGeneral.admittedB_iff \
+    OWLFrontend.StrongGeneral.query_sound \
+    OWLFrontend.StrongGeneral.query_isSome_iff \
+    OWLFrontend.StrongGeneral.queryAdmittedB_iff \
+    OWLFrontend.StrongGeneral.consistent_true_iff \
+    OWLFrontend.StrongGeneral.query_true_iff \
+    OWLFrontend.StrongGeneral.Tests.source_consistent \
+    OWLFrontend.StrongGeneral.Tests.source_entails \
+    OWLFrontend.StrongGeneral.Tests.source_answer \
+    OWLFrontend.StrongGeneral.Tests.source_query_answer \
+    SRIQN.Proc.partialTypeOK_self \
+    SRIQN.Proc.mem_typeWalk \
+    SRIQN.Proc.closedTypes_exact \
+    SRIQN.Proc.funsAny_closedTypes \
+    SRIQN.Proc.typeWalkUnitsAny_eq \
+    SRIQN.Proc.funsClosedAny_eq \
+    SRIQN.Proc.supBlkN_core_iff \
+    SRIQN.Proc.tyCheckLazy_eq \
+    SRIQN.Proc.tyCheckLoopFreeLazy_eq \
+    SRIQN.Proc.coreSizePruned_eq \
+    SRIQN.Proc.searchGeneralNFast_eq \
+    SRIQN.Proc.consistentGeneralN_eq_fast \
+    SRIQN.Proc.coreSizeLoopFreePruned_eq \
+    SRIQN.Proc.searchLoopFreeGeneralNFast_eq \
+    SRIQN.Proc.consistentLoopFreeGeneralN_eq_fast \
+    SRIQN.c2a_loopFree_complete \
+    SRIQN.loopFree_consistent_iff_c2a_bounded \
+    SRIQN.Proc.smallLoopFreeCoreSize_eq \
+    SRIQN.Proc.searchLoopFreeSmall_iff
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -884,6 +1033,25 @@ if [ "$ref_status" -ne 4 ] || ! grep -q '^io error' <<<"$ref_err"; then
     echo "failed stdout write: expected 'io error' with exit 4, got exit $ref_status: $ref_err" >&2
     exit 1
 fi
+
+# Explicit satisfiable and unsatisfiable Self counterexamples.
+python3 "$lean_root/testdata/general-query-self/check.py" \
+    --binary "$general_query_bin_path" --workdir "$artifact_root/general-query-self-tests"
+
+# Exact source/query bindings for single and ordered batch requests.
+python3 "$lean_root/testdata/general-query-publication/check.py" \
+    --binary "$general_query_bin_path" --workdir "$artifact_root/general-query-publication-tests"
+python3 "$lean_root/testdata/general-query-batch-publication/check.py" \
+    --binary "$general_query_batch_bin_path" --workdir "$artifact_root/general-query-batch-tests"
+(
+    cd "$lean_root"
+    for suite in general-query-publication general-query-batch-publication; do
+        for check in Binding Wire; do
+            LEAN_NUM_THREADS="$lean_threads" taskset -c "$lean_cpuset" \
+                lake env lean -j1 -s65536 "testdata/$suite/$check.lean"
+        done
+    done
+)
 
 # Original-rule-domain preservation and full source classification candidates.
 python3 "$lean_root/testdata/general-rules/check.py" \
@@ -1033,6 +1201,9 @@ fi
     python3 "$lean_root/testdata/general-publication/rendering.py" \
         --km "$target_root/release/km" --checker "$general_publication_bin_path" \
         --workdir "$artifact_root/general-publication-rendering"
+    python3 "$lean_root/testdata/general-publication/incremental.py" \
+        --km "$target_root/release/km" --checker "$general_publication_bin_path" \
+        --workdir "$artifact_root/general-publication-incremental"
 
 )
 

@@ -1,0 +1,2 @@
+'ContextCalculus.SRIQD.Proc.consistentKBDShared_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQD.Proc.consistentKBD_eq_shared' depends on axioms: [propext, Classical.choice, Quot.sound]

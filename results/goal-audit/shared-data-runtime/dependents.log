@@ -1,0 +1,6 @@
+'ContextCalculus.OWLFrontend.owlSHIQDReference_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWLFrontend.owlSHIQReference_sound_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQD.Proc.consistentKB_encTransQD' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQD.Proc.entailsSubKB_encTransQD' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQD.Proc.consistentKBDS_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQD.Proc.classifyKBDS_spec' depends on axioms: [propext, Classical.choice, Quot.sound]

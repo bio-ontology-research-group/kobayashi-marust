@@ -1,4 +1,4 @@
-import ContextCalculus.OWLFrontend.RankedGeneralFallback
+import ContextCalculus.OWLFrontend.StrongGeneralFallback
 import ContextCalculus.OWLFrontend.FiniteCoverPublication
 import ContextCalculus.OWLFrontend.ReadoutAt
 
@@ -31,17 +31,17 @@ theorem legacyConsistent_eq : legacyConsistent = RankedGeneral.legacy := by
         ((owlGeneralNominalConsistent_isSome_iff O hint).1 (by simp [h]))
     simp [legacyConsistent, RankedGeneral.legacy, RankedGeneral.first, h, hn]
 
-/-- Preserve both legacy branches before trying the finite ranked listings.
-A missing rank remains a refusal, not a negative consistency answer. -/
-def consistent := RankedGeneral.consistent
+/-- Preserve the legacy/ranked union before automatic strong-order compilation.
+An unsupported role language remains a refusal, not a negative answer. -/
+def consistent := StrongGeneral.consistent
 
-theorem consistent_sound : ConsSound consistent := RankedGeneral.consistent_sound
+theorem consistent_sound : ConsSound consistent := StrongGeneral.consistent_sound
 
 /-- Every previously returned Boolean is unchanged, including `false`. -/
 theorem consistent_preserves_legacy {O : Ontology} {hint : Option RawHint} {v : Bool}
     (h : legacyConsistent O hint = some v) : consistent O hint = some v := by
   rw [legacyConsistent_eq] at h
-  exact RankedGeneral.consistent_preserves_legacy h
+  exact StrongGeneral.consistent_preserves_ranked (RankedGeneral.consistent_preserves_legacy h)
 
 /-- Producer hints may accelerate positive consistency checks but cannot
 change their meaning. Each query has its own hint slot. -/
@@ -259,11 +259,11 @@ theorem checked_unsatisfiable_inclusion (pat : String → String → Prop)
 
 
 /-- Search-free source admission for the fixed ordinary/Self fallback. -/
-def consistentAdmittedB (O : Ontology) : Bool := RankedGeneral.admittedB O
+def consistentAdmittedB (O : Ontology) : Bool := StrongGeneral.admittedB O
 
 theorem consistent_isSome_iff (O : Ontology) (hint : Option RawHint) :
     (consistent O hint).isSome = true ↔ consistentAdmittedB O = true :=
-  (RankedGeneral.consistent_isSome_iff O hint).trans (RankedGeneral.admittedB_iff O).symm
+  (StrongGeneral.consistent_isSome_iff O hint).trans (StrongGeneral.admittedB_iff O).symm
 
 def extensionAdmittedB (O : Ontology) (L : List Axiom) : Bool :=
   (addAxs O L).noKey && consistentAdmittedB (addAxs O L)

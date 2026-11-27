@@ -37,7 +37,7 @@ theorem typedSource_entails (DM : DatatypeMap) [Nonempty DM.Val] (bi : BuiltIns 
   exact RuleReservedRoles.entails_encode bi h (queryAxiom q) (fun _ hr => hr)
 
 def typedQuery (R : OntologyR) (q : GeneralNominalQuery) (hint : Option RawHint) : Option Bool :=
-  (typedSource R q).bind fun O => RankedGeneral.query O q hint
+  (typedSource R q).bind fun O => StrongGeneral.query O q hint
 
 theorem typedQuery_sound (pat : String → String → Prop) (bi : BuiltIns (owl2MapP pat))
     {R : OntologyR} {q : GeneralNominalQuery} {hint : Option RawHint} {v : Bool}
@@ -45,10 +45,10 @@ theorem typedQuery_sound (pat : String → String → Prop) (bi : BuiltIns (owl2
     v = true ↔ typedEntails (owl2MapP pat) bi R q := by
   obtain ⟨O,hO,hv⟩ := Option.bind_eq_some_iff.1 h
   rw [typedSource_entails (owl2MapP pat) bi hO]
-  exact RankedGeneral.query_sound pat hv
+  exact StrongGeneral.query_sound pat hv
 
 def typedQueryAdmittedB (R : OntologyR) (q : GeneralNominalQuery) : Bool :=
-  (typedSource R q).any fun O => RankedGeneral.queryAdmittedB O q
+  (typedSource R q).any fun O => StrongGeneral.queryAdmittedB O q
 
 /-- Exact search-free admission of the actual reserved/grounded source and
 its actual typed counterexample. Source grounding restrictions still apply. -/
@@ -57,7 +57,7 @@ theorem typedQuery_isSome_iff (R : OntologyR) (q : GeneralNominalQuery) (hint : 
   unfold typedQuery typedQueryAdmittedB
   cases h : typedSource R q with
   | none => simp [h]
-  | some O => simpa [h] using (RankedGeneral.queryAdmittedB_iff O q hint).symm
+  | some O => simpa [h] using (StrongGeneral.queryAdmittedB_iff O q hint).symm
 
 /-- Completeness and exactness for both positive and negative answers.
 The only domain premise is the executable transformed-source admission. -/
