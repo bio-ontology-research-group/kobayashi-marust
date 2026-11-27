@@ -1,0 +1,380 @@
+{
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "4a5011d3f8bd305f14272dd482e29ce516ae25e994517910d8c61a9a209b41d3",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc": "816cc81100e5b157fd390e1c95a61e4117bcce36eb4aea92f7b00e5797c9d849",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust": "3cdbecf6f428253773690f34899933b3a04525298c40c4fc9deaf3240d8c14d2",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli": "3f1ecf71290a1f18665332e198cd6a091dc5555c2914d7efbd985b954c97e09d"
+  },
+  "tests": [
+    {
+      "name": "engine-multicall-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "engine-multicall-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "engine-multicall-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "engine"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"derived_clauses\":[],\"inconsistent\":false,\"dropped\":0}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "engine-standalone-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "engine-standalone-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "engine-standalone-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"derived_clauses\":[],\"inconsistent\":false,\"dropped\":0}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "elc-multicall-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "elc-multicall-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "elc-multicall-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "elc"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"inconsistent\":false,\"dropped\":0}",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "elc-standalone-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "elc-standalone-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "elc-standalone-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"subsumptions\":{},\"inconsistent\":false,\"dropped\":0}",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "name": "tableau-multicall-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "name": "tableau-multicall-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "name": "tableau-multicall-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "tableau"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\":true,\"unsatisfiable\":[],\"subsumptions\":[]}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.011
+    },
+    {
+      "name": "tableau-standalone-strict-refusal",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "tableau-standalone-refusal-before-parse",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published\n",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "name": "tableau-standalone-mode-off",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\":true,\"unsatisfiable\":[],\"subsumptions\":[]}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "name": "supervised-engine",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:strict-worker:A\", \"urn:strict-worker:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.125
+    },
+    {
+      "name": "supervised-engine-missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.043
+    },
+    {
+      "name": "supervised-elc",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:strict-worker:A\", \"urn:strict-worker:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.124
+    },
+    {
+      "name": "supervised-elc-missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "elc",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.043
+    },
+    {
+      "name": "supervised-tableau",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht_general",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 0,
+      "exit_code": 0,
+      "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:strict-worker:A\", \"urn:strict-worker:B\"]], \"unsatisfiable\": [], \"dropped\": 0}\n",
+      "stderr": "KM_CLASSIFICATION_CHECK accepted original-source classification (2 classes)\n",
+      "ok": true,
+      "seconds": 0.118
+    },
+    {
+      "name": "supervised-tableau-missing-checker",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "ht_general",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.038
+    },
+    {
+      "name": "supervised-wrong-answer-rejected",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: general publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n",
+      "ok": true,
+      "seconds": 0.116
+    },
+    {
+      "name": "supervised-checker-malformed",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 3,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "unsupported: KM_CLASSIFICATION_CHECK: independent checker refused: not-json (checker status: exit status: 0); no answer published\n",
+      "ok": true,
+      "seconds": 0.037
+    },
+    {
+      "name": "supervised-checker-timeout",
+      "command": [
+        "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+        "classify",
+        "--route",
+        "cb_plain1",
+        "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/source.ofn"
+      ],
+      "expected_exit": 124,
+      "exit_code": 124,
+      "stdout": "",
+      "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/strict-worker-tests/checker-timeout.py exceeded its time limit: source certification interrupted; no answer published\n",
+      "ok": true,
+      "seconds": 0.038
+    }
+  ]
+}

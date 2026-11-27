@@ -883,7 +883,8 @@ fn run_atomic_elc(
         };
     }
     let (program, prefix) = cfg.elc_cmd();
-    let res = engine_run::run_engine(
+    let res = engine_run::run_engine_supervised(
+        cfg,
         &program,
         &prefix,
         clauses_path,
@@ -922,7 +923,8 @@ fn run_atomic_elc(
 fn run_atomic_cb(cfg: &Config, clauses_path: &Path) -> Result<EngineOut, OrchestrateError> {
     let (program, prefix) = cfg.engine_cmd();
     let threads = cfg.threads.map(|n| n.to_string());
-    let res = engine_run::run_engine(
+    let res = engine_run::run_engine_supervised(
+        cfg,
         &program,
         &prefix,
         clauses_path,
@@ -2057,6 +2059,12 @@ fn classify_with_evidence_mode(
     let checked_source = if CLASSIFY_DEPTH.with(|d| d.get()) == 0 && classification_check::enabled() {
         Some(classification_check::Snapshot::prepare(ont)?)
     } else { None };
+    let supervised_cfg = checked_source.as_ref().map(|_| {
+        let mut cfg = initial_cfg.clone();
+        cfg.checked_source_parent = true;
+        cfg
+    });
+    let initial_cfg = supervised_cfg.as_ref().unwrap_or(initial_cfg);
     let ont = checked_source.as_ref().map_or(ont, |source| source.producer_path());
     let retain_grouped_output = retain_grouped_output && checked_source.is_none();
     let depth = CLASSIFY_DEPTH.with(|d| { let v = d.get(); d.set(v + 1); v });
@@ -2442,7 +2450,7 @@ fn classify_with_evidence_inner(
         // native budget; the external supervisor still enforces its wall cap.
         std::env::set_var("KM_BRIDGE_PROBE_BUDGET_S", "180");
         let counters = PublicationCounters::capture();
-        let mut evidence = match classify_with_evidence_mode(&Config::from_env(), input.path(), false) {
+        let mut evidence = match classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false) {
             Ok(evidence) => evidence,
             Err(_) if grounded.source_rules > 0
                 && std::env::var_os("KM_NO_BRIDGE_OBJECT_GUARD").is_none()
@@ -2450,7 +2458,7 @@ fn classify_with_evidence_inner(
             {
                 counters.restore();
                 std::env::set_var(crate::frontend::object_guard::ENV, "1");
-                classify_with_evidence_mode(&Config::from_env(), input.path(), false)?
+                classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false)?
             }
             Err(error) => return Err(error),
         };
@@ -2552,7 +2560,7 @@ fn classify_with_evidence_inner(
                 if mode == "native" {
                     crate::routing::Route::HtBridge.apply_environment();
                     std::env::set_var("KM_ROUTE", "manual");
-                    classify_with_evidence_mode(&Config::from_env(), ont, retain_grouped_output)
+                    classify_with_evidence_mode(&initial_cfg.refresh_from_env(), ont, retain_grouped_output)
                 } else {
                     std::env::set_var(mode, "1");
                     classify_with_evidence_mode(initial_cfg, ont, retain_grouped_output)
@@ -2728,7 +2736,7 @@ fn classify_with_evidence_inner(
                             crate::routing::Route::HtBridge.apply_environment();
                             std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
                             std::env::set_var("KM_BRIDGE_PUBLIC_SUBJECT_FILE", no_subjects.path());
-                            let bridge_cfg = Config::from_env();
+                            let bridge_cfg = initial_cfg.refresh_from_env();
                             let attempt = classify_with_evidence_mode(&bridge_cfg, data_free.path(), false);
                             std::env::remove_var("KM_ABOX_QUOTIENT_ACTIVE");
                             attempt
@@ -3075,7 +3083,7 @@ fn classify_with_evidence_inner(
                 if object_guard {
                     std::env::set_var(crate::frontend::object_guard::ENV, "1");
                 }
-                let bridge_cfg = Config::from_env();
+                let bridge_cfg = initial_cfg.refresh_from_env();
                 classify_with_evidence_mode(&bridge_cfg, ont, retain_grouped_output)
             };
             let label = match (convert_data_assertions, object_guard) {
@@ -3163,7 +3171,7 @@ fn classify_with_evidence_inner(
             let _probe_environment = crate::routing::EnvironmentGuard::capture();
             crate::routing::Route::HtBridge.apply_environment();
             std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
-            let bridge_cfg = Config::from_env();
+            let bridge_cfg = initial_cfg.refresh_from_env();
             classify_with_evidence_mode(&bridge_cfg, ont, retain_grouped_output)
         };
         match bridge_attempt {
@@ -3186,7 +3194,7 @@ fn classify_with_evidence_inner(
                             crate::routing::Route::HtBridge.apply_environment();
                             std::env::set_var("KM_ROUTE", crate::routing::Route::HtBridge.as_str());
                             std::env::set_var("KM_DATA_ASSERTION_AS_CLASS", "1");
-                            let bridge_cfg = Config::from_env();
+                            let bridge_cfg = initial_cfg.refresh_from_env();
                             classify_with_evidence_mode(&bridge_cfg, ont, retain_grouped_output)
                         };
                         match data_class_attempt {
@@ -3252,7 +3260,7 @@ fn classify_with_evidence_inner(
                 std::env::set_var("KM_HT_PAR", "4");
             }
             std::env::set_var("KM_ROUTE", crate::routing::Route::HtGeneral.as_str());
-            let ht_cfg = Config::from_env();
+            let ht_cfg = initial_cfg.refresh_from_env();
             classify_with_evidence_mode(&ht_cfg, ont, retain_grouped_output)
         };
         match ht_attempt {
@@ -3307,7 +3315,7 @@ fn classify_with_evidence_inner(
             production_route.apply_environment();
             std::env::set_var("KM_ROUTE", production_route.as_str());
             std::env::set_var("KM_EL_ABOX_CHECK", "1");
-            let production_cfg = Config::from_env();
+            let production_cfg = initial_cfg.refresh_from_env();
             classify_with_evidence_mode(&production_cfg, ont, retain_grouped_output)
         };
         match production_attempt {
@@ -3611,7 +3619,7 @@ fn classify_with_evidence_inner(
         // as the route bundle itself.
         crate::routing::cap_worker_threads_to_available_cpus();
         std::env::set_var("KM_ROUTE", "manual");
-        Some(Config::from_env())
+        Some(initial_cfg.refresh_from_env())
     };
     let cfg = routed_cfg.as_ref().unwrap_or(initial_cfg);
     // The typed frontend handoff benefits only an EL implementation that
@@ -4012,7 +4020,7 @@ fn classify_with_evidence_inner(
             // coverage by rerunning the established absorbed production route.
             crate::routing::Route::ProductionAll.apply_environment();
             std::env::set_var("KM_ROUTE", crate::routing::Route::ProductionAll.as_str());
-            let fallback_cfg = Config::from_env();
+            let fallback_cfg = initial_cfg.refresh_from_env();
             return classify_with_evidence_mode(&fallback_cfg, ont, retain_grouped_output);
         }
         Err(_error) if automatic_requested => {
@@ -4031,7 +4039,7 @@ fn classify_with_evidence_inner(
             };
             fallback.apply_environment();
             std::env::set_var("KM_ROUTE", fallback.as_str());
-            let fallback_cfg = Config::from_env();
+            let fallback_cfg = initial_cfg.refresh_from_env();
             return classify_with_evidence_mode(&fallback_cfg, ont, retain_grouped_output);
         }
         Err(error) => return Err(error),
@@ -4112,7 +4120,8 @@ fn classify_with_evidence_inner(
                 && elc_source_publication_safe(&meta.profile)
             {
                 // bare elc: it decides EL-membership itself (exit 3 ⇒ not EL).
-                let res = engine_run::run_engine(
+                let res = engine_run::run_engine_supervised(
+                    cfg,
                     &elc_prog,
                     &elc_pre,
                     elc_input_path,
@@ -4137,7 +4146,8 @@ fn classify_with_evidence_inner(
                     // to CB. Recovers EL-safe giants 15803, 6212 (240s/18GB timeout →
                     // ~25s/82s at 1.2GB, gold-clean) while leaving the pure-EL giants
                     // (no residual, solved on the first attempt) untouched.
-                    let res = engine_run::run_engine(
+                    let res = engine_run::run_engine_supervised(
+                        cfg,
                         &elc_prog,
                         &elc_pre,
                         elc_input_path,
@@ -4156,7 +4166,8 @@ fn classify_with_evidence_inner(
                 // completeness certificate lets it answer, and a failing attempt can
                 // be arbitrarily expensive, so bound it by wall clock + RSS. Hitting
                 // either bound falls through to the CB engine exactly like exit 3.
-                let res = engine_run::run_engine(
+                let res = engine_run::run_engine_supervised(
+                    cfg,
                     &elc_prog,
                     &elc_pre,
                     clauses_path.path(),
@@ -5892,6 +5903,7 @@ fn rules_consistency(
     // The worker's stderr is kept so that a failure reports its reason.
     let err_path = tmpfile::TempPath::new(".rulescons.err");
     let mut cmd = engine_run::worker_command(&tab_prog, &tab_pre, None, true);
+    cfg.prepare_classification_worker(&mut cmd);
     cmd.stdin(Stdio::piped())
         .stdout(File::create(out_path.path())?)
         .stderr(File::create(err_path.path())?)

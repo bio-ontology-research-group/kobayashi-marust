@@ -39,6 +39,8 @@ impl Mechanism {
 
 #[derive(Clone)]
 pub struct Config {
+    /// Set only by the outer source-publication checker; never read from the environment.
+    pub(super) checked_source_parent: bool,
     /// path of the running multi-call binary (for sibling-worker resolution)
     pub self_exe: PathBuf,
     pub ofn_bin_override: Option<PathBuf>,
@@ -156,6 +158,21 @@ fn env_f64(key: &str, default: f64) -> f64 {
 }
 
 impl Config {
+    /// Preserve the final-source checking obligation across internal route refreshes.
+    pub(super) fn refresh_from_env(&self) -> Self {
+        let mut cfg = Self::from_env();
+        cfg.checked_source_parent = self.checked_source_parent;
+        cfg
+    }
+
+    /// A raw worker produces an unchecked candidate. Only a parent holding the
+    /// original source snapshot may lift its direct-publication refusal.
+    pub(super) fn prepare_classification_worker(&self, command: &mut std::process::Command) {
+        if self.checked_source_parent {
+            command.env_remove(super::classification_check::ENABLE_ENV);
+        }
+    }
+
     pub fn from_env() -> Config {
         let self_exe = std::env::current_exe()
             .ok()
@@ -173,6 +190,7 @@ impl Config {
             })
             .unwrap_or_else(|| PathBuf::from("km"));
         Config {
+            checked_source_parent: false,
             self_exe,
             ofn_bin_override: std::env::var_os("KM_OFN_BIN").map(PathBuf::from),
             elc_bin_override: std::env::var_os("KM_ELC_BIN").map(PathBuf::from),
@@ -270,5 +288,42 @@ impl Config {
     /// always resolves — the `KM_TAB_BIN` override, else `km tableau`.
     pub fn tab_cmd(&self) -> (PathBuf, Vec<String>) {
         self.worker_cmd(&self.tab_bin_override, "tableau")
+    }
+}
+
+#[cfg(test)]
+mod strict_worker_tests {
+    use super::Config;
+    use std::ffi::OsStr;
+    use std::process::Command;
+
+    fn removed(command: &Command) -> bool {
+        command.get_envs().any(|(key, value)|
+            key == OsStr::new(super::super::classification_check::ENABLE_ENV) && value.is_none())
+    }
+
+    #[test]
+    fn unsupervised_configuration_keeps_worker_refusal() {
+        let cfg = Config::from_env();
+        assert!(!cfg.checked_source_parent);
+        let mut command = Command::new("unused");
+        cfg.prepare_classification_worker(&mut command);
+        assert!(!removed(&command));
+        assert!(!cfg.refresh_from_env().checked_source_parent);
+    }
+
+    #[test]
+    fn checked_parent_context_survives_route_refresh_and_thread_clone() {
+        let mut cfg = Config::from_env();
+        cfg.checked_source_parent = true;
+        let cfg = cfg.refresh_from_env();
+        let copied = cfg.clone();
+        std::thread::spawn(move || {
+            let mut command = Command::new("unused");
+            copied.prepare_classification_worker(&mut command);
+            assert!(removed(&command));
+        }).join().unwrap();
+        // A newly created public configuration cannot inherit that obligation.
+        assert!(!Config::from_env().checked_source_parent);
     }
 }

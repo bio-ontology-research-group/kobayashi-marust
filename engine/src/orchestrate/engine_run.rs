@@ -331,6 +331,36 @@ pub fn run_engine(
     extra_env: &[(&str, &str)],
     nice: bool,
 ) -> Result<EngineResult, OrchestrateError> {
+    run_engine_with_context(None, program, prefix, clauses_path, threads, rss_cap_gb, time_cap_s, extra_env, nice)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn run_engine_supervised(
+    cfg: &Config,
+    program: &Path,
+    prefix: &[String],
+    clauses_path: &Path,
+    threads: Option<&str>,
+    rss_cap_gb: Option<f64>,
+    time_cap_s: Option<f64>,
+    extra_env: &[(&str, &str)],
+    nice: bool,
+) -> Result<EngineResult, OrchestrateError> {
+    run_engine_with_context(Some(cfg), program, prefix, clauses_path, threads, rss_cap_gb, time_cap_s, extra_env, nice)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_engine_with_context(
+    cfg: Option<&Config>,
+    program: &Path,
+    prefix: &[String],
+    clauses_path: &Path,
+    threads: Option<&str>,
+    rss_cap_gb: Option<f64>,
+    time_cap_s: Option<f64>,
+    extra_env: &[(&str, &str)],
+    nice: bool,
+) -> Result<EngineResult, OrchestrateError> {
     let bin_name = program
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
@@ -361,6 +391,9 @@ pub fn run_engine(
     }
     for (k, v) in extra_env {
         cmd.env(k, v);
+    }
+    if let Some(cfg) = cfg {
+        cfg.prepare_classification_worker(&mut cmd);
     }
     if std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some() {
         let mut model_out = stdout_tmp.path().as_os_str().to_os_string();
@@ -465,7 +498,8 @@ pub fn run_engine_adaptive(
     }
     // First attempt: the resolved thread count, RSS cap, and a wall cap only
     // when the central strategy is active.
-    let mut proc = run_engine(
+    let mut proc = run_engine_supervised(
+        cfg,
         &engine,
         &engine_pre,
         clauses_path,
@@ -489,7 +523,8 @@ pub fn run_engine_adaptive(
             if let Some(q) = queries {
                 env2.push(("KM_QUERIES", q));
             }
-            proc = run_engine(
+            proc = run_engine_supervised(
+                cfg,
                 &engine,
                 &engine_pre,
                 clauses_path,
@@ -501,7 +536,8 @@ pub fn run_engine_adaptive(
             )?;
         } else if first.as_deref() != Some("1") {
             // explicit legacy run: single-threaded retry
-            proc = run_engine(
+            proc = run_engine_supervised(
+                cfg,
                 &engine,
                 &engine_pre,
                 clauses_path,

@@ -1,0 +1,30 @@
+{
+  "base_commit": "1ffb6939e210c1e765839a0645ef000c51b388b2",
+  "base_engine_tree": "32016bcfe76e6df067e58facde1bd84b03fa5bb0",
+  "sources": {
+    "engine/src/cli.rs": "421d9695b8ca28e1e476444bf2c03c457147e8b14eac5d930296abcb3d2127fe",
+    "engine/src/orchestrate/config.rs": "58868ecc54deb8b6907ba10c6f47109716f5dae60c8375986794ea9fdaa1bcca",
+    "engine/src/orchestrate/engine_run.rs": "a93f2118c861d1dd8869c781b4f24ef0a5e7159e1ec498915b2b6a5bc1460931",
+    "engine/src/orchestrate/mod.rs": "9619bfec6bd8b6bdd0a52455e3b0075758bd7ab15eac079f4e5078ebc859909d",
+    "engine/src/orchestrate/race.rs": "77e4d1773265300b602b71e3961b8c8cdae6384d00af1e91b617ee5b83f42cf2",
+    "engine/tests/strict_worker_boundary.py": "a4e3ff16c5596d4d06983715cfd5a2f554033659973bb5d953dc7b6ff051e345",
+    "docs/STRICT-PUBLICATION-SURFACE.md": "97bef31373f76322852ca606593ac22ef0e07fccf0cfedbb8150277ecbdd2e2f"
+  },
+  "evidence": {
+    "README.md": "750f13facb6c1c2642050763f74a34039cc8354c1b34be64c1b5973755e91ae5",
+    "native-results.json": "9434cc761568e0569568e0cbf22a040c1ad2f60911be3a9cfe89b3157d57410d",
+    "build.log": "deedc5d425002fa970de9041988d39befc05e949c6f086aca42ba9b68ea3c9b1",
+    "sources.tar.gz": "cf92ae5c69bd431bbb6e18dfe96feabcbfe610f6501c57f1cd4718e8309814a1",
+    "unit.log": "1b28e913b44cfdb25a630bc83b7b82a04ed367261697f81b42fd335743118dac",
+    "runner-tests.log": "647f10738719ecde8a619b7cdcf9b115a02caa7d255e72b674739bea229225ea",
+    "initial-harness-results.json": "7bdb631312465b1591200911aef41c643ac32e4acd36a42b748ed27bb34d876e"
+  },
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km": "4a5011d3f8bd305f14272dd482e29ce516ae25e994517910d8c61a9a209b41d3",
+    "/mnt/data2/leechuck/km-work/nominal-fact-integrated-native/bin/km-owl-general-publication": "4b72b8e43e1f245eab2b1b5ac2cba7861ecbd1a3cea63ebf234b5fc9ee005fe1",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/elc": "816cc81100e5b157fd390e1c95a61e4117bcce36eb4aea92f7b00e5797c9d849",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/kobayashi-marust": "3cdbecf6f428253773690f34899933b3a04525298c40c4fc9deaf3240d8c14d2",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/tableau_cli": "3f1ecf71290a1f18665332e198cd6a091dc5555c2914d7efbd985b954c97e09d"
+  },
+  "scope": "Private checked-source worker context and direct strict refusal only; no Lean proof or Java coverage claim."
+}

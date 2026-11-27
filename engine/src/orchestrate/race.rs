@@ -246,6 +246,7 @@ fn spawn_tableau(
     }
     let out_path = super::tmpfile::TempPath::new(".tabrace.json");
     let mut cmd = engine_run::worker_command(&tab_prog, &tab_pre, cfg.tab_race_nice.then_some("19"), true);
+    cfg.prepare_classification_worker(&mut cmd);
     cmd.stdin(Stdio::piped())
         .stdout(File::create(out_path.path()).ok()?)
         .stderr(Stdio::null())
@@ -396,7 +397,8 @@ pub fn race_absorbed_plain(
         if let Some(plain) = frontend_run::run_ofn_plain(cfg, ont, false) {
             let threads = engine_threads.get().map(|t| t.to_string());
             let (engine_prog, engine_pre) = cfg.engine_cmd();
-            let res = engine_run::run_engine(
+            let res = engine_run::run_engine_supervised(
+                cfg,
                 &engine_prog,
                 &engine_pre,
                 plain.path(),
@@ -464,6 +466,7 @@ fn spawn_elc_cert(
     let cert = std::env::var("KM_ELC_CERT").unwrap_or_else(|_| "2".to_string());
     let (elc_prog, elc_pre) = cfg.elc_cmd();
     let mut cmd = engine_run::worker_command(&elc_prog, &elc_pre, (nice && cfg.tab_race_nice).then_some("19"), false);
+    cfg.prepare_classification_worker(&mut cmd);
     cmd.env("KM_ELC_OUTPUT_BINARY", "1");
     cmd.stdin(File::open(clauses_path).ok()?)
         .stdout(File::create(out_path.path()).ok()?)
@@ -570,7 +573,8 @@ fn sequential_elc_then_residue(
                 let queries = names.join(",");
                 let threads = engine_threads.get().map(|t| t.to_string());
                 let (engine_prog, engine_pre) = cfg.engine_cmd();
-                let residue = engine_run::run_engine(
+                let residue = engine_run::run_engine_supervised(
+                    cfg,
                     &engine_prog,
                     &engine_pre,
                     clauses_path,
@@ -690,7 +694,8 @@ pub fn race_adaptive_vs_elc(
                                 // KM_THREADS; we pass it explicitly for the same effect.
                                 let ts = residue_budget.get().map(|t| t.to_string());
                                 let (engine_prog, engine_pre) = cfg.engine_cmd();
-                                let r = engine_run::run_engine(
+                                let r = engine_run::run_engine_supervised(
+                                    cfg,
                                     &engine_prog,
                                     &engine_pre,
                                     clauses_path,
@@ -2677,6 +2682,7 @@ fn prepare_ht_with_input(
     // a light nice keeps HT from preempting CB on the onts CB finishes quickly.
     let ht_nice = (cfg.ht_nice != "0" && !cfg.ht_nice.is_empty()).then_some(cfg.ht_nice.as_str());
     let mut cmd = engine_run::worker_command(&tab_prog, &tab_pre, ht_nice, true);
+    cfg.prepare_classification_worker(&mut cmd);
     cmd.stdin(Stdio::piped())
         .stdout(File::create(out_path.path()).ok()?);
     // stderr: inherit when stats/trace requested (diagnostic). Under

@@ -458,7 +458,18 @@ struct ElcOutput {
     unresolved: Vec<String>,
 }
 
+/// Normalized worker inputs cannot bind an answer to the original OWL source.
+/// Supervised candidate workers have this flag removed explicitly by their
+/// source-checking parent, which verifies the final publication independently.
+fn refuse_unchecked_worker() {
+    if crate::orchestrate::classification_check::enabled() {
+        eprintln!("Strict source classification checking requires classify or incremental-source; direct worker input does not retain the original OWL source; no answer published");
+        exit(3);
+    }
+}
+
 pub fn run_elc() {
+    refuse_unchecked_worker();
     die_with_supervisor();
     use crate::elcomplete;
     use std::time::Instant;
@@ -652,6 +663,7 @@ pub fn run_source_incremental() {
 // engine — the consequence-based disjunctive context saturation reasoner
 // ---------------------------------------------------------------------------
 pub fn run_engine() {
+    refuse_unchecked_worker();
     die_with_supervisor();
     use crate::reasoner::Reasoner;
     maybe_enable_debug();
@@ -7927,6 +7939,7 @@ mod cb_derivation_candidate_tests {
 // tableau — the ALC(HOQ) hypertableau (TInput on stdin -> TOutput on stdout)
 // ---------------------------------------------------------------------------
 pub fn run_tableau() {
+    refuse_unchecked_worker();
     // Run the model build on a deep stack. The QO/tableau saturation and
     // consistency check recurse proportional to role-chain depth and overflow
     // the default 8 MB main stack on deep ontologies (e.g. transitive-chain
