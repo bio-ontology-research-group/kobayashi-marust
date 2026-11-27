@@ -741,11 +741,23 @@ fn classify_cmd(rest: &[String]) {
         eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] <ontology>");
         exit(2);
     };
+    if std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1")
+        && (realize.is_some() || properties || top || data_properties || values || different
+            || export_model.is_some())
+    {
+        eprintln!("KM_FINITE_COVER_CHECK certifies class classification only; extended rows and model export are unsupported; no answer published");
+        exit(3);
+    }
     // `--iris full`: every printed entity name as its full IRI
     // (`orchestrate::output_names`, docs/INPUT-FORMATS.md, "Entity names in output"). Read before
     // classification so a malformed prefix header fails at once.
     let full_iris = match iris {
         orchestrate::output_names::IriMode::Source => None,
+        // Checked finite-cover output already contains complete source IRIs.
+        // Expanding again would reinterpret an ordinary IRI such as the
+        // bracketed source `<owl:Nothing>` as an OWL shorthand.
+        orchestrate::output_names::IriMode::Full
+            if std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1") => None,
         orchestrate::output_names::IriMode::Full => {
             match orchestrate::output_names::FullIris::for_input(Path::new(ontology)) {
                 Ok(names) => Some(names),

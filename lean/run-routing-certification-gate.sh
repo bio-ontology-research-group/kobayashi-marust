@@ -9,6 +9,7 @@ ref_bin_path="$lean_root/.lake/build/bin/km-el-reference"
 owl_bin_path="$lean_root/.lake/build/bin/km-owl-reference"
 finite_model_bin_path="$lean_root/.lake/build/bin/km-owl-finite-model-check"
 finite_reference_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-reference"
+finite_publication_bin_path="$lean_root/.lake/build/bin/km-owl-finite-cover-publication"
 owl_fixtures="$engine_root/tests/fixtures/reference_stage"
 work_root="${KM_WORK_ROOT:-$repo_root/.work}"
 target_root="$work_root/target"
@@ -33,6 +34,7 @@ cleanup_checker() {
     [[ ! -e "$owl_bin_path" ]] || unlink "$owl_bin_path"
     [[ ! -e "$finite_model_bin_path" ]] || unlink "$finite_model_bin_path"
     [[ ! -e "$finite_reference_bin_path" ]] || unlink "$finite_reference_bin_path"
+    [[ ! -e "$finite_publication_bin_path" ]] || unlink "$finite_publication_bin_path"
 }
 trap cleanup_checker EXIT
 
@@ -112,6 +114,7 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.FiniteModelCheck \
         ContextCalculus.OWLFrontend.FiniteModelCompleteness \
         ContextCalculus.OWLFrontend.FiniteCoverDecision \
+        ContextCalculus.OWLFrontend.FiniteCoverPublication \
         ContextCalculus.SROIQ.RegularLanguageObstacleDFA \
         ContextCalculus.SRIQN.CountedNeighbours \
         ContextCalculus.SRIQN.NominalPromotionBound \
@@ -126,6 +129,7 @@ trap cleanup_checker EXIT
         km-automatic-routing-check \
         km-owl-finite-model-check \
         km-owl-finite-cover-reference \
+        km-owl-finite-cover-publication \
         km-el-reference \
         km-owl-reference 2>&1 | tee "$surface_log"
 )
@@ -531,6 +535,11 @@ for theorem in \
     OWLFrontend.FiniteCover.entailsB_exact \
     OWLFrontend.FiniteCover.decide_consistency_exact \
     OWLFrontend.FiniteCover.decide_entailment_exact \
+    OWLFrontend.FiniteCover.signatureB_exact \
+    OWLFrontend.FiniteCover.rowB_exact \
+    OWLFrontend.FiniteCover.checkPrepared_exact \
+    OWLFrontend.FiniteCover.checkPublication_sound \
+    OWLFrontend.FiniteCover.checked_inclusion_iff \
     SROIQ.RegularLanguageObstacle.accepted_regularity \
     SROIQ.RegularLanguageObstacle.gen_slice_iff \
     SROIQ.RegularLanguageObstacle.no_finite_dfa \
@@ -677,6 +686,9 @@ fi
     python3 "$lean_root/testdata/finite-model/check.py" \
         --km "$target_root/release/km" --checker "$finite_model_bin_path" \
         --work-dir "$artifact_root/finite-model-integration"
+    python3 "$lean_root/testdata/finite-cover-publication/check.py" \
+        --km "$target_root/release/km" --checker "$finite_publication_bin_path" \
+        --work-dir "$artifact_root/finite-cover-publication-tests"
 )
 
 echo "routing certification gate passed"

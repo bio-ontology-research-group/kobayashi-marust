@@ -17,6 +17,7 @@ pub mod explain;
 pub mod features;
 mod flat_nf1;
 mod finite_cover;
+mod finite_cover_check;
 pub use finite_cover::{find_cover_model, CoverModel, CoverQuery};
 pub mod frontend_check;
 pub mod frontend_run;
@@ -2061,7 +2062,17 @@ fn classify_with_evidence_mode(
     // The route the caller asked for, read before any internal rewrite of
     // KM_ROUTE. Only the outermost call can be forced.
     let forced_route = if depth == 0 { forced_route_request() } else { None };
-    let mut result = classify_with_evidence_inner(initial_cfg, ont, retain_grouped_output);
+    let checked_cover = depth == 0 && finite_cover_check::enabled();
+    let mut result = if checked_cover {
+        if forced_route.is_some() {
+            Err(OrchestrateError::OutOfFragment(
+                "KM_FINITE_COVER_CHECK requires the automatic route; no answer published".into()))
+        } else {
+            finite_cover_check::classify(ont)
+        }
+    } else {
+        classify_with_evidence_inner(initial_cfg, ont, retain_grouped_output)
+    };
     // Any race inside the completed (or declined) inner classification has
     // already joined its worker threads. Clear the global cancel flag so an
     // outer classification that falls through after a declined probe can spawn
@@ -2069,6 +2080,7 @@ fn classify_with_evidence_mode(
     engine_run::reset_cancel();
     CLASSIFY_DEPTH.with(|d| d.set(depth));
     if depth == 0
+        && !checked_cover
         && forced_route.is_none()
         && result.is_err()
         && std::env::var("KM_REFERENCE_STAGE").as_deref() != Ok("0")
@@ -2121,8 +2133,10 @@ fn classify_with_evidence_mode(
             } else {
                 evidence.classification.subsumptions.clear();
                 evidence.grouped_subsumptions = None;
-                if let Ok(classes) = inconsistent_unsatisfiable_classes(ont) {
-                    evidence.classification.unsatisfiable = classes;
+                if !checked_cover {
+                    if let Ok(classes) = inconsistent_unsatisfiable_classes(ont) {
+                        evidence.classification.unsatisfiable = classes;
+                    }
                 }
             }
             if std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some() {

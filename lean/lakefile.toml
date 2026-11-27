@@ -33,6 +33,10 @@ name = "km-owl-finite-cover-reference"
 root = "KMOWLFiniteCoverReference"
 
 [[lean_exe]]
+name = "km-owl-finite-cover-publication"
+root = "KMOWLFiniteCoverPublication"
+
+[[lean_exe]]
 name = "cb-cert-check"
 root = "CBCertCheck"
 

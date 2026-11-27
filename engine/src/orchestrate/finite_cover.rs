@@ -1180,7 +1180,7 @@ enum CoverRun {
 /// Find a candidate model using the production grounding and SAT solver.
 /// `None` is only a search result, never a Lean-certified positive answer.
 pub fn find_cover_model(text: &str, query: &CoverQuery) -> Result<Option<CoverModel>, String> {
-    match run_cover(text, Some(query)).map_err(|e| e.0)? {
+    match run_cover(text, Some(query), true).map_err(|e| e.0)? {
         CoverRun::Model(m) => Ok(m),
         CoverRun::Classification(_) => unreachable!("model query requested"),
     }
@@ -1189,14 +1189,26 @@ pub fn find_cover_model(text: &str, query: &CoverQuery) -> Result<Option<CoverMo
 /// Decide the classification of `text` (functional syntax) for the classes
 /// `classes` (full IRIs), or decline.
 pub(crate) fn classify_cover(text: &str) -> Result<CoverAnswer, Decline> {
-    match run_cover(text, None)? {
+    match run_cover(text, None, false)? {
         CoverRun::Classification(a) => Ok(a),
         CoverRun::Model(_) => unreachable!("classification requested"),
     }
 }
 
-fn run_cover(text: &str, query: Option<&CoverQuery>) -> Result<CoverRun, Decline> {
-    if text.contains("Declaration(Annotation") {
+/// Candidate for independent source certification: every source class is
+/// retained and every public name is the complete IRI, never a local alias.
+pub(crate) fn classify_cover_full(text: &str) -> Result<CoverAnswer, Decline> {
+    match run_cover(text, None, true)? {
+        CoverRun::Classification(a) => Ok(a),
+        CoverRun::Model(_) => unreachable!("classification requested"),
+    }
+}
+
+fn run_cover(text: &str, query: Option<&CoverQuery>, full_names: bool) -> Result<CoverRun, Decline> {
+    // Preserve the existing classifier and single-model exporter behavior;
+    // only the new checked classification uses the complete source signature.
+    let checked_signature = full_names && query.is_none();
+    if !checked_signature && text.contains("Declaration(Annotation") {
         return decline("annotated declarations");
     }
     for head in UNSUPPORTED_HEADS {
@@ -1205,7 +1217,7 @@ fn run_cover(text: &str, query: Option<&CoverQuery>) -> Result<CoverRun, Decline
         }
     }
     // The frontend's prefix expansion and builtin spellings, then its parser.
-    let canonical = if query.is_some() {
+    let canonical = if full_names {
         crate::frontend::builtin_aliases::canonicalize_full(text)
     } else {
         crate::frontend::builtin_aliases::canonicalize(text)
@@ -1215,7 +1227,14 @@ fn run_cover(text: &str, query: Option<&CoverQuery>) -> Result<CoverRun, Decline
     // into the class inclusion it means before parsing.
     let canonical = desugar_domain_range(&canonical)?;
     let mut reg = IriRegistry::new();
-    let ontology = parse::parse_axioms(&mut reg, &canonical).map_err(|e| Decline(format!("parse: {}", e.0)))?;
+    let mut source_names = crate::frontend::profile::SourceProfileBuilder::new();
+    let ontology = if checked_signature {
+        // Collect before simplification, including declaration-only classes,
+        // annotations on declarations, and names in tautological axioms.
+        parse::parse_axioms_observed(&mut reg, &canonical, |node| source_names.observe(node))
+    } else {
+        parse::parse_axioms(&mut reg, &canonical)
+    }.map_err(|e| Decline(format!("parse: {}", e.0)))?;
     if !ontology.dropped_source_axioms().is_empty() {
         return decline("dropped source axioms");
     }
@@ -1286,7 +1305,12 @@ fn run_cover(text: &str, query: Option<&CoverQuery>) -> Result<CoverRun, Decline
             }
         }
     }
-    for token in declared_classes(&canonical) {
+    let extra_names: Vec<String> = if checked_signature {
+        source_names.class_names().into_iter().map(str::to_owned).collect()
+    } else {
+        declared_classes(&canonical)
+    };
+    for token in extra_names {
         let short = reg.short(&token);
         if short != "owl:Thing" && short != "owl:Nothing" {
             class_set.insert(short);
