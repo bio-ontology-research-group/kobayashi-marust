@@ -1,0 +1,71 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication",
+  "binary_sha256": "16532657a85959c3ff1ce0ff79687f3d5dabf26dd967138b2c8a8c30086b4d34",
+  "address_space_bytes": 3221225472,
+  "timeout_seconds": 45,
+  "tests": [
+    {
+      "name": "asserted-loop-self",
+      "expected_exit": 0,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-loop-self.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-loop-self.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-loop-self.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.05
+    },
+    {
+      "name": "asserted-loop-forged-negative",
+      "expected_exit": 1,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-loop-forged-negative.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-loop-forged-negative.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-loop-forged-negative.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    },
+    {
+      "name": "unasserted-self",
+      "expected_exit": 0,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/unasserted-self.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/unasserted-self.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/unasserted-self.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    },
+    {
+      "name": "unasserted-self-forged-positive",
+      "expected_exit": 1,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/unasserted-self-forged-positive.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/unasserted-self-forged-positive.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/unasserted-self-forged-positive.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    },
+    {
+      "name": "asserted-self",
+      "expected_exit": 0,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-self.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-self.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/asserted-self.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    },
+    {
+      "name": "negative-self",
+      "expected_exit": 0,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/negative-self.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/negative-self.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/negative-self.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    },
+    {
+      "name": "inverse-self",
+      "expected_exit": 0,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/inverse-self.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/inverse-self.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/inverse-self.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    },
+    {
+      "name": "anonymous-loop-self",
+      "expected_exit": 0,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/anonymous-loop-self.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/anonymous-loop-self.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/anonymous-loop-self.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    },
+    {
+      "name": "typed-individual-distinction",
+      "expected_exit": 0,
+      "ok": false,
+      "error": "Command '['/mnt/data2/leechuck/km-work/strong-fast-independent-native/bin/km-owl-general-query-publication', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/typed-individual-distinction.source.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/typed-individual-distinction.query.ofn', '/mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/typed-individual-distinction.candidate.json']' timed out after 45 seconds",
+      "seconds": 45.047
+    }
+  ]
+}

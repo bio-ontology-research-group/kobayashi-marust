@@ -1,0 +1,10 @@
+FAIL asserted-loop-self
+FAIL asserted-loop-forged-negative
+FAIL unasserted-self
+FAIL unasserted-self-forged-positive
+FAIL asserted-self
+FAIL negative-self
+FAIL inverse-self
+FAIL anonymous-loop-self
+FAIL typed-individual-distinction
+0/9 passed; evidence /mnt/data2/leechuck/km-work/strong-fast-independent-native/query-self-tests/results.json
