@@ -101,6 +101,7 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.ALCTranslateTests \
         ContextCalculus.OWLFrontend.Reference \
         ContextCalculus.OWLFrontend.ReferenceReadout \
+        ContextCalculus.OWLFrontend.FiniteCoverCompleteness \
         km-automatic-routing-check \
         km-el-reference \
         km-owl-reference 2>&1 | tee "$surface_log"
@@ -450,7 +451,15 @@ for theorem in \
     OWLFrontend.owlALCReference_sound \
     OWLFrontend.owlReference_sound \
     OWLFrontend.owlReference_complete \
-    OWLFrontend.owlReadout_exact
+    OWLFrontend.owlReadout_exact \
+    OWLFrontend.FiniteCover.exists_domain_equiv \
+    OWLFrontend.FiniteCover.cover_partition_exact \
+    OWLFrontend.FiniteCover.model_reduction \
+    OWLFrontend.FiniteCover.consistent_iff_finite \
+    OWLFrontend.FiniteCover.entailsSubAt_iff_finite \
+    OWLFrontend.FiniteCover.entails_iff_finite \
+    OWL.Interp.reindex_sat \
+    OWL.model_reindex
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
@@ -484,6 +493,7 @@ if [ "$ref_status" -ne 4 ] || ! grep -q '^io error' <<<"$ref_err"; then
     echo "failed stdout write: expected 'io error' with exit 4, got exit $ref_status: $ref_err" >&2
     exit 1
 fi
+
 
 # km-owl-reference: an EL answer and an SHI answer (the v1.6.3 default
 # el-then-sri) in owl-sparse-v1, the ALC route on request, a decline
