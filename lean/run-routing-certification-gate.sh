@@ -290,6 +290,15 @@ trap cleanup_checker EXIT
         ContextCalculus.OWL.Datatypes.FinitePatternMembershipCells \
         ContextCalculus.OWL.Datatypes.FinitePatternMembershipTests \
         ContextCalculus.OWLFrontend.QueryReductions \
+        ContextCalculus.OWLFrontend.FreshRoleQueries \
+        ContextCalculus.OWLFrontend.FreshRoleQueriesTests \
+        ContextCalculus.OWL.Datatypes.StringCharacterPartition \
+        ContextCalculus.OWL.Datatypes.StringPatternPartition \
+        ContextCalculus.OWL.Datatypes.StringKindAutomata \
+        ContextCalculus.OWL.Datatypes.FiniteDFABoundedValues \
+        ContextCalculus.OWL.Datatypes.FinitePatternLengthBound \
+        ContextCalculus.OWL.Datatypes.StringProfilePatternCells \
+        ContextCalculus.OWL.Datatypes.StringProfilePatternTests \
         km-owl-general-query-publication \
         km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
@@ -318,6 +327,29 @@ fi
 )
 
 for theorem in \
+    OWLFrontend.FreshRoleQueries.ext_valueClass \
+    OWLFrontend.FreshRoleQueries.ext_inclusionClass \
+    OWLFrontend.FreshRoleQueries.singleton_role_axiom \
+    OWLFrontend.FreshRoleQueries.inclusion_iff_fresh_type \
+    OWLFrontend.FreshRoleQueries.checked_inclusion \
+    OWLFrontend.FreshRoleQueries.Tests.distinct_names_are_necessary \
+    OWL.Datatypes.StringRefinement.CharacterPartition.classify_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.weights_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.letterWeights_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.patternLetter_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.cumulativeMachine_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.profileMachine_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.cumulativeMachine_kindSem \
+    OWL.Datatypes.StringRefinement.CharacterPartition.xmlMachine_kindSem \
+    OWL.Datatypes.FiniteDFA.Machine.boundedSizeWithout_correct \
+    OWL.Datatypes.FiniteDFA.Machine.boundedSizeWithout_eq \
+    OWL.Datatypes.FiniteDFA.Machine.boundedValueSize_eq \
+    OWL.Datatypes.XSDPattern.CellCompiler.finiteBound_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.compileProfile_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.profileSize_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.profileSize_fixed \
+    OWL.Datatypes.StringRefinement.CharacterPartition.parsedProfileSize_correct \
+    OWL.Datatypes.StringRefinement.CharacterPartition.profileSize_eq \
     OWL.Datatypes.FiniteDFA.Machine.test_combine \
     OWL.Datatypes.FiniteDFA.Machine.test_lengths \
     OWL.Datatypes.FiniteDFA.Machine.sizeWithout_correct \

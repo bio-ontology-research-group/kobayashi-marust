@@ -491,3 +491,6 @@ import ContextCalculus.OWLFrontend.FreshIndividualTop
 import ContextCalculus.OWLFrontend.FreshIndividualTopTests
 import ContextCalculus.OWL.Datatypes.FinitePatternMembershipTests
 import ContextCalculus.OWLFrontend.QueryReductions
+import ContextCalculus.OWLFrontend.FreshRoleQueries
+import ContextCalculus.OWLFrontend.FreshRoleQueriesTests
+import ContextCalculus.OWL.Datatypes.StringProfilePatternTests
