@@ -1,0 +1,15 @@
+{
+  "baseline": "d5900c32841d75a7768f27e80411c5f156d5ee32",
+  "sha256": {
+    "docs/ROLE-AUTOMATON-TOTALITY.md": "7aec0607588def18089f4d4f9fd7213145aa97de786d4505a1ff8a36cc96cff0",
+    "lean/ContextCalculus/SROIQ/AutomatonRanked.lean": "e7fe891c992e6dc1c7c29878c2487edc4ceee89a152cf01316c8015a65227185",
+    "lean/ContextCalculus/SROIQ/AutomatonRankCheck.lean": "bf033998b008ec0c20a5a5179ba67efb6fdd94f91eff285e497d1eae37ceebba",
+    "lean/ContextCalculus/SROIQ/ChainEncodingWithListing.lean": "f35ab1457ecdcc1dfe6c2633013a011a8186eceaf913dcace46ddcc4748f627d",
+    "lean/ContextCalculus/SROIQ/ChainEnc.lean": "0caa4bfbc1b9d3910f70c8a67f09b122c207a06457804a25e59e07d8cfe8b6d0",
+    "lean/ContextCalculus/SROIQ/ChainRanked.lean": "c4311a15cd2e32b9840e9a31fac112f97639b6804f207f11e0b1496f084b104e",
+    "lean/ContextCalculus/SROIQ/AutomatonRankedTests.lean": "b4a4fb15b1aecada5636c53e04152e462eb0a594e3fbee9f1a0681f6e5ed6743",
+    "results/goal-audit/role-ranked-totality/checked-theorems.log": "4db4ea020eda00c9320477652c10760015d29ebccf28a451bdc5cf97a55998b6",
+    "results/goal-audit/role-ranked-totality/verify.py": "6a566dbd8e9513d29c4901e5c6c5232fe9d2d260dc31e0bf8233f0c33aae176e",
+    "results/goal-audit/role-ranked-totality/README.md": "03357c90a23968122de637db13b27bbac62266edef3c857409cf34f7210aedc6"
+  }
+}

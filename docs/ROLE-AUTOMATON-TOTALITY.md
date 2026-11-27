@@ -68,58 +68,81 @@ that construction was a pen proof. The new Lean result makes the obstruction
 precise. Changing `regularB` to reject the example would narrow admission and
 would not establish the original full completeness goal.
 
-## Next implementable construction
+## Implemented total construction for an explicit sufficient domain
 
-Add a separate sufficient predicate and total constructor while retaining the
-existing guarded path. Avoid modifying the meaning of `Regular`.
+The new construction keeps `Regular`, `regularB`, `reachL`, and the published
+chain encoding's executable definitions unchanged. It introduces a distinct
+ranked domain; membership is sufficient for this construction and is **not**
+claimed equivalent to OWL 2 regularity.
 
-1. Define `StackRank O rank` for `rank : RoleT (Fin m) → Nat`. Require
-   strict descent for each child actually pushed by a transition:
-   a strict hierarchy call from S to a rule head R; each ordinary body
-   member when its head is equivalent to S; each member of `dropLast` for
-   right recursion; and each member of `tail` for left recursion. No descent
-   is required for owner continuations, transitivity loops, letters, or pops.
-   This follows the actual `Move` constructors, including inverse rules.
+* `AutomatonRanked.StackRank` requires strict descent for every child actually
+  pushed by `Move`: a strict hierarchy call to a rule head, an ordinary chain
+  body, the nonrecursive prefix of a right-recursive chain, or the nonrecursive
+  suffix of a left-recursive chain. These conditions inspect equivalent heads
+  and inverse rules too. The positive width bounds one push; it is not a run
+  limit. Owner continuations, transitivity loops, letters, and pops need no
+  strict descent.
+* `AutomatonRanked.Tree` represents a continuation owner below at most `width`
+  child computations. Each child has smaller rank than its owner; empty
+  children represent completed calls. `Tree.step` proves all eight existing
+  raw-stack move constructors preserve this invariant. `move_split` and
+  `forest_step` isolate the active child without changing its pending suffix.
+* `AutomatonRanked.states` is an executable enumeration by well-founded
+  recursion on rank. `states_spec` proves membership exactly equivalent to
+  the structured invariant. `init_total` and `closed_total` establish an
+  initial-containing, closed finite list for any checked rank. The list is a
+  **superset** of reachable stacks, which is sufficient for chain elimination.
+  Neither the 64-round limit nor the 4096-state cap occurs in this construction.
+* `AutomatonRankCheck.rankCheck` validates supplied natural-number annotations
+  against all finitely many role terms and rules. `rankCheck_iff` proves it
+  equivalent to `StackRank`; `checked_listing` supplies both listing obligations.
+  Ranks are untrusted input, not a theorem assumption hidden inside execution.
+* `ChainEncodingWithListing` generalizes the existing chain proof to an
+  arbitrary list per start role. Its down direction explicitly requires initial
+  membership, closure, and simple counting roles. `ChainEnc` retains the exact
+  legacy definitions and exported theorem statements, specializing this shared
+  proof to `reachL`; the proof bodies are not duplicated.
+* `ChainRanked.encode_correct` connects the total ranked listing to that shared
+  proof: a successful rank check and simple counting roles preserve subsumption
+  between all old concept names. `encode_isALCHIQ` proves the result has only
+  unary role inclusions, connecting it to the existing target calculus.
 
-2. Compute that finite dependency graph on the `2*m` role terms. Its
-   acyclicity supplies a rank: the number of strict predecessors gives a
-   strictly increasing natural rank along each dependency. Prove the Boolean
-   check equivalent to rank existence. It must reject the mixed cycle above
-   and accept the left/right/transitive fixtures. A cyclic graph does not
-   itself prove that no alternative finite language automaton exists.
+`AutomatonRankedTests` uses kernel reduction to accept ordinary right recursion,
+left recursion plus transitivity, and hierarchy calls. It rejects zero ranks,
+zero width, and insufficient push width. More strongly, `obstacle_no_rank`
+proves the accepted-regular counterexample has **no** `StackRank` at any natural
+rank assignment or width, using its no-finite-closed-list theorem;
+`obstacle_refused` derives rejection by the checker for every annotation.
+Positive closure tests use the proved construction rather than evaluating a
+large state enumeration.
 
-3. Replace the informal stack argument by a structured configuration with an
-   active item and continuation frames. A frame stores an owner item and a
-   suffix of its rule body. All child items have smaller rank than the owner;
-   owner ranks increase toward the bottom of the frame stack. Define
-   `flatten` into the existing `Stack` type and prove each raw `Move` from a
-   well-formed flattened configuration has a corresponding structured move.
-   Calls/expansions push frames, right/left continuations resume their owner,
-   letters/transitivity change the active flag, and pops resume a sibling or
-   owner. The empty stack represents acceptance.
+## Verification and practical limits
 
-4. If the largest push-body length is B and the largest rank is H, this
-   invariant yields at most H continuation frames and a conservative raw
-   length bound `1 + (B+1)*H`. Prove the bound, then enumerate all valid
-   configurations (or all raw stacks below the proved bound). The resulting
-   finite set supplies a terminating closure calculation with no arbitrary
-   fuel/cap. Required endpoint:
+The new modules and the legacy chain specialization were compiled directly
+with Lean 4.30.0-rc2, one thread. The central invariance, enumeration, checker,
+encoding, and domain-separation theorems report only `propext`,
+`Classical.choice`, and `Quot.sound`, with no `sorryAx` or native decision axiom.
+The detailed compile record is in `results/goal-audit/role-ranked-totality/`.
 
-   ```text
-   closed_total : StackRank O rank →
-     closedB O (reachTotal O rank S) = true
-   init_total : [(S,false)] ∈ reachTotal O rank S
-   ```
+The constructor is total mathematically, but exhaustive tree enumeration can
+be very large and includes duplicates. It has not been advertised as a fast
+production path, and no large enumeration benchmark was run. The existing
+production encoder still uses its original guarded list. No arbitrary limit
+was enlarged and no additional regular input was silently rejected.
 
-5. Parameterize the chain encoding by a state listing with initial-membership
-   and closure proofs, or add a separately named total encoding. Transport
-   `models_upC`, `models_downC`, and the nominal/data wrappers to this listing.
-   Preserve the existing language theorem `acc_iff_gen`. Prove semantics and
-   total publication for this domain; do not merely substitute a larger cap.
+Remaining work, in order:
 
-These steps remove resource-independent closure refusals on the rankable
-domain. **They do not complete all currently `Regular` inputs.** For the larger
-domain, a further theorem giving an exact finite language quotient/compiler
-or a different complete decision construction is required. The counterexample
-rules out the attempted raw-stack proof but does not supply that missing
-theorem. Report the distinction in any completeness release.
+1. Compute ranks from an acyclic finite dependency graph, with a proof that
+   the synthesis succeeds whenever a `StackRank` exists. This implementation
+   checks supplied ranks; it does not yet synthesize them automatically.
+2. Optimize the proved finite listing (for example deduplicated reachable
+   search inside the invariant) while preserving its closure and initial-state
+   proofs. Add practical allocation measurements before runtime adoption.
+3. Transport the ranked construction through nominal, self-role, datatype,
+   and frontend wrappers, then connect it to a mandatory production check.
+   Existing wrappers compile against the unchanged legacy interface; they
+   have not yet been generalized to the ranked listing.
+4. For **all currently `Regular` inputs**, prove an exact finite language
+   quotient/compiler or provide another complete decision construction. The
+   mixed-cycle counterexample excludes a finite raw-stack proof for that
+   domain, and the ranked-domain result does not close this gap.
