@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the frozen universal source-normalization proof evidence."""
 from pathlib import Path
-import argparse, hashlib, json, re
+import argparse, hashlib, json, re, subprocess
 parser=argparse.ArgumentParser()
 parser.add_argument('--artifacts', action='store_true', help='verify external private .olean artifacts')
 parser.add_argument('--dependencies', action='store_true', help='require captured project import sources to remain current')
@@ -33,6 +33,11 @@ for key in ['report','compiler_helper','prior_reduction_receipt']:
     check_record(receipt[key])
 for item in receipt['configuration']:
     check_record(item)
+if receipt.get('source_commit'):
+    for item in receipt['project_import_sources']:
+        raw=subprocess.check_output(['git','show',receipt['source_commit']+':'+item['path']],cwd=root)
+        if hashlib.sha256(raw).hexdigest()!=item['sha256']:
+            raise SystemExit('Historical dependency mismatch: '+item['path'])
 if args.dependencies:
     for item in receipt['project_import_sources']:
         check_record(item)

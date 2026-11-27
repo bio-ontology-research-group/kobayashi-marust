@@ -1510,5 +1510,6 @@
     "build_status": "results/goal-audit/weighted-pattern-cardinality/integration-status.json",
     "capstone_compile_local": "2026-11-27 19:16:30 +0300",
     "note": "Original dependency capture ran after unrelated URI source edits and added two unbuilt imports. It is retained as dependency-capture-attempt1.json. Closure was reconstructed from committed source_base plus the seventeen frozen CFG source modules, and every existing source hash matches the full weighted-pattern build snapshot. No imported production object was rebuilt by the CFG compiler helper."
-  }
+  },
+  "source_commit": "bd7b25d41d97d0a8de32cd7436917dd04530daf1"
 }
