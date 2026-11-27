@@ -1288,6 +1288,10 @@ python3 "$lean_root/testdata/general-publication/check.py" \
     --binary "$general_publication_bin_path" --workdir "$artifact_root/general-publication-tests"
 python3 "$lean_root/testdata/string-lengths/check.py" "$owl_bin_path" \
     | tee "$artifact_root/string-length-tests.jsonl"
+# URI character lengths and decoded binary octet lengths, including exclusions.
+python3 "$lean_root/testdata/value-lengths/check.py" "$owl_bin_path" \
+    --cpu "$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')" \
+    | tee "$artifact_root/value-length-tests.jsonl"
 (
     cd "$lean_root"
     for admission in Admission RankedAdmission; do
@@ -1405,7 +1409,23 @@ fi
     CARGO_TARGET_DIR="$target_root" cargo test --release --lib finite_cover
     CARGO_TARGET_DIR="$target_root" cargo test --release --lib frontend::builtin_aliases::tests
     CARGO_TARGET_DIR="$target_root" cargo test --release --lib orchestrate::classification_check::tests
-    CARGO_TARGET_DIR="$target_root" cargo build --release --bin km
+    # Direct API guards and exact typed-query bindings complement CLI controls.
+    CARGO_TARGET_DIR="$target_root" cargo test --release --lib strict_publication_api
+    CARGO_TARGET_DIR="$target_root" cargo test --release --lib orchestrate::query_check::tests
+    CARGO_TARGET_DIR="$target_root" cargo test --release --lib orchestrate::config::strict_worker_tests
+    CARGO_TARGET_DIR="$target_root" cargo test --release --lib lean_checkers::checker_start_tests
+    # Standalone workers must be rebuilt from the same source as the supervisor.
+    CARGO_TARGET_DIR="$target_root" cargo build --release \
+        --bin km --bin elc --bin kobayashi-marust --bin tableau_cli
+    python3 "$engine_root/tests/typed_query_publication.py" \
+        --km "$target_root/release/km" --checker "$general_query_bin_path" \
+        --workdir "$artifact_root/typed-query-publication-tests"
+    python3 "$engine_root/tests/strict_worker_boundary.py" \
+        --km "$target_root/release/km" --checker "$general_publication_bin_path" \
+        --workdir "$artifact_root/strict-worker-boundary-tests"
+    python3 "$engine_root/tests/checker_deadline.py" \
+        --km "$target_root/release/km" \
+        --workdir "$artifact_root/checker-deadline-tests"
     python3 "$lean_root/testdata/finite-model/check.py" \
         --km "$target_root/release/km" --checker "$finite_model_bin_path" \
         --work-dir "$artifact_root/finite-model-integration"
