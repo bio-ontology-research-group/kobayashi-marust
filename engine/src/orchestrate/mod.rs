@@ -18,7 +18,7 @@ pub mod features;
 mod flat_nf1;
 mod finite_cover;
 mod finite_cover_check;
-mod classification_check;
+pub(crate) mod classification_check;
 mod publication_check;
 pub use finite_cover::{find_cover_model, CoverModel, CoverQuery};
 pub mod frontend_check;

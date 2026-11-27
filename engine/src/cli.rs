@@ -584,6 +584,10 @@ pub fn run_elc() {
 // ---------------------------------------------------------------------------
 
 pub fn run_incremental() {
+    if crate::orchestrate::classification_check::enabled() {
+        eprintln!("Strict source classification checking requires incremental-source; normalized clauses do not retain the original OWL source; no answer published");
+        exit(3);
+    }
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let reader = std::io::BufReader::new(stdin.lock());
@@ -596,6 +600,11 @@ pub fn run_incremental() {
 
 /// Source-level incremental OWL Functional Syntax session used by OWLAPI.
 pub fn run_source_incremental() {
+    if crate::orchestrate::classification_check::enabled()
+        && std::env::var("KM_SOURCE_SESSION").is_ok_and(|v| v == "legacy") {
+        eprintln!("Strict source classification checking requires the current source session; legacy session publication is unsupported; no answer published");
+        exit(3);
+    }
     for arg in std::env::args().skip(2) {
         match arg.as_str() {
             "--unknown-datatypes=strict" => std::env::remove_var("KM_UNKNOWN_DATATYPES"),

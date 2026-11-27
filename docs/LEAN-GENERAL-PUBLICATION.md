@@ -85,3 +85,35 @@ supported datatype checks remain in force. Exhaustive search may be
 impractical on admitted inputs. This is a broader independent publication
 checker, not a claim of unrestricted SROIQ completeness or final release
 certification.
+
+## Checked retained source sessions
+
+With `KM_CLASSIFICATION_CHECK=1`, the current `km incremental-source` JSONL
+session now checks the complete final taxonomy against the exact requested
+original source before every full result or row delta. This also applies to
+exact cache reuse and the `classify`/`stats` operations that return answers.
+The producer uses a separate full-IRI source spelling so its locality names
+agree with checked result names; the original request bytes are retained for
+checking, including later cached reads.
+
+A final check failure publishes an error without a result and clears the
+session's saved answers and delta base. A later request must initialize a new
+checked session. Low-level normalized-clause sessions and the legacy source
+adapter explicitly refuse this mode because their publication boundaries are
+not connected to the original-source checker. With the mode disabled, normal
+retained computation and source-name rendering remain unchanged.
+
+This is an optional independent check of each complete published taxonomy.
+It does not prove the Rust reuse algorithms, JSON serialization or row-delta
+application implementation. It can add substantial recomputation cost. The
+existing incremental performance results concern the normal mode. Rule/query
+publication proofs and their new native programs are separate integration work.
+
+The first native run caught a vocabulary mismatch between full-IRI checked
+rows and prefixed retained locality names; canonicalizing only the producer
+copy fixes that mismatch while preserving original-byte checking. The corrected
+22-case native suite passes, including add/delete/delta reconstruction, cache
+reads, missing/failed/timed-out checkers, forged candidates, builtin-looking
+literal IRIs, inconsistent signatures and clean recovery. All31 ordinary production controls and60 route/output controls also pass after
+the change, as does the isolated existing session-protocol regression test.
+Evidence is retained in `results/goal-audit/incremental-publication/`.

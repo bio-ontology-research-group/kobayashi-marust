@@ -308,6 +308,26 @@ struct Taxonomy {
 }
 
 impl Taxonomy {
+    /// Check the complete final relation against the exact requested revision,
+    /// before any full result or row delta reaches the client.
+    fn check_publication(&self, original: &str) -> Result<(), String> {
+        if !crate::orchestrate::classification_check::enabled() { return Ok(()); }
+        if !self.lenient.is_empty() {
+            return Err("strict classification checking refuses lenient retained answers".into());
+        }
+        let candidate = crate::orchestrate::Classification {
+            consistent: self.consistent,
+            dropped: self.dropped,
+            approximate: None,
+            unsatisfiable: self.unsat.iter().map(|&i| self.iris[i as usize].to_string()).collect(),
+            subsumptions: self.rows.iter().enumerate().flat_map(|(i,row)|
+                row.iter().flat_map(move |supers| supers.iter().map(move |&j|
+                    [self.iris[i].to_string(),self.iris[j as usize].to_string()]))).collect(),
+        };
+        crate::orchestrate::classification_check::verify_exact_classification(original, &candidate)
+            .map_err(|e| e.to_string())
+    }
+
     fn empty() -> Self {
         Taxonomy {
             consistent: true,
@@ -2835,6 +2855,7 @@ fn write_error<W: Write>(w: &mut W, op: &str, error: &str) -> std::io::Result<()
 
 pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std::io::Result<()> {
     let mut session = Session::new();
+    let mut checked_revision_source: Option<String> = None;
     // The taxonomy last published in full or as a delta, with its revision.
     let mut published: Option<(u64, Arc<Taxonomy>)> = None;
     for line in reader.lines() {
@@ -2885,8 +2906,40 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
                     _ => None,
                 };
                 stage("request parsed", request_started);
-                match session.update(functional_syntax) {
+                let checked_original = crate::orchestrate::classification_check::enabled()
+                    .then(|| functional_syntax.clone());
+                // Retained locality names and checked full-IRI rows must use
+                // the same vocabulary. Keep the original bytes separately.
+                let producer = if checked_original.is_some() {
+                    match crate::frontend::builtin_aliases::canonicalize_full(&functional_syntax) {
+                        Ok(text) => text.into_owned(),
+                        Err(error) => {
+                            session = Session::new();
+                            published = None;
+                            checked_revision_source = None;
+                            write_error(&mut writer, op, &error.to_string())?;
+                            writer.write_all(b"\n")?;
+                            writer.flush()?;
+                            continue;
+                        }
+                    }
+                } else { functional_syntax };
+                match session.update(producer) {
                     Ok((tax, receipt)) => {
+                        if let Some(original) = &checked_original {
+                            if let Err(error) = tax.check_publication(original) {
+                                // The producer may have updated memoized state. None of
+                                // it may escape through a later classify or delta request.
+                                session = Session::new();
+                                published = None;
+                                checked_revision_source = None;
+                                write_error(&mut writer, op, &error)?;
+                                writer.write_all(b"\n")?;
+                                writer.flush()?;
+                                continue;
+                            }
+                        }
+                        checked_revision_source = checked_original;
                         stage("update returned", request_started);
                         session.revision += 1;
                         write!(writer, "{{\"status\":\"ok\",\"op\":\"{op}\",\"revision\":{},\"route\":\"auto\",\"retained_backend\":{},\"receipt\":",
@@ -2937,6 +2990,16 @@ pub fn run_jsonl_session<R: BufRead, W: Write>(reader: R, mut writer: W) -> std:
             Ok(Command::Classify) | Ok(Command::Stats) => match session.current {
                 Some(i) => {
                     let tax = session.memo[i].taxonomy.clone();
+                    let source = checked_revision_source.as_deref().unwrap_or(&session.memo[i].text);
+                    if let Err(error) = tax.check_publication(source) {
+                        session = Session::new();
+                        published = None;
+                        checked_revision_source = None;
+                        write_error(&mut writer, "classify", &error)?;
+                        writer.write_all(b"\n")?;
+                        writer.flush()?;
+                        continue;
+                    }
                     write!(writer, "{{\"status\":\"ok\",\"op\":\"classify\",\"revision\":{},\"route\":\"auto\",\"retained_backend\":true,\"result\":", session.revision)?;
                     tax.publish(&mut writer)?;
                     writer.write_all(b"}")?;

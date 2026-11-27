@@ -15,11 +15,11 @@ const POLICY: Policy = Policy {
     record: "general-classification-source",
 };
 
-pub(super) fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     std::env::var(ENABLE_ENV).as_deref() == Ok("1")
 }
 
-pub(super) struct Snapshot {
+pub(crate) struct Snapshot {
     original: String,
     producer: tmpfile::TempPath,
     names: BTreeSet<String>,
@@ -43,6 +43,10 @@ fn source_names(canonical: &str) -> Result<BTreeSet<String>, OrchestrateError> {
 
 impl Snapshot {
     pub fn prepare(ontology: &Path) -> Result<Self, OrchestrateError> {
+        Self::from_source(std::fs::read_to_string(ontology)?)
+    }
+
+    pub fn from_source(original: String) -> Result<Self, OrchestrateError> {
         if super::finite_cover_check::enabled() {
             return Err(POLICY.decline("cannot combine the two independent classification-check modes"));
         }
@@ -52,7 +56,6 @@ impl Snapshot {
         if std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some() {
             return Err(POLICY.decline("this classification checker does not export models"));
         }
-        let original = std::fs::read_to_string(ontology)?;
         if crate::frontend::conformance::has_imports(&original).map_err(OrchestrateError::from_conformance)? {
             return Err(POLICY.decline("unresolved imports"));
         }
@@ -68,15 +71,23 @@ impl Snapshot {
     pub fn producer_path(&self) -> &Path { self.producer.path() }
 
     pub fn verify(&self, evidence: &mut ClassificationEvidence) -> Result<(), OrchestrateError> {
-        let c = &evidence.classification;
-        if c.approximate.is_some() || c.dropped != 0 || evidence.grouped_subsumptions.is_some() {
+        if evidence.grouped_subsumptions.is_some() {
             return Err(POLICY.decline("candidate is approximate, incomplete, or not an expanded classification"));
+        }
+        evidence.classification = self.checked(&evidence.classification)?;
+        evidence.consistency_certified = true;
+        Ok(())
+    }
+
+    fn checked(&self, c: &super::Classification) -> Result<super::Classification, OrchestrateError> {
+        if c.approximate.is_some() || c.dropped != 0 {
+            return Err(POLICY.decline("candidate is approximate or incomplete"));
         }
         let rows = candidate_rows(&self.names, c)?;
         POLICY.verify(&self.original, &publication_check::candidate(c.consistent, &rows))?;
         // Publish the exact checked row representation. Never re-expand names
         // or reread the user path after acceptance, including inconsistency.
-        let c = &mut evidence.classification;
+        let mut c = c.clone();
         c.subsumptions.clear();
         c.unsatisfiable.clear();
         for (a, supers) in rows {
@@ -85,10 +96,28 @@ impl Snapshot {
                 Some(supers) => c.subsumptions.extend(supers.into_iter().map(|b| [a.clone(), b])),
             }
         }
-        evidence.consistency_certified = true;
         eprintln!("{ENABLE_ENV} accepted original-source classification ({} classes)", self.names.len());
-        Ok(())
+        Ok(c)
     }
+}
+
+/// Retained clients keep their own rows and render caches. Require those exact
+/// answer sets to equal the checked canonical publication, including the full
+/// unsatisfiable signature on an inconsistent source. No cache is certified by
+/// checking just a recomputed module or just the nonempty delta rows.
+pub(crate) fn verify_exact_classification(original: &str, candidate: &super::Classification)
+    -> Result<(), OrchestrateError> {
+    let source = Snapshot::from_source(original.to_owned())?;
+    let checked = source.checked(candidate)?;
+    let normalize = |mut c: super::Classification| {
+        c.subsumptions.sort(); c.subsumptions.dedup();
+        c.unsatisfiable.sort(); c.unsatisfiable.dedup();
+        c
+    };
+    if normalize(checked) != normalize(candidate.clone()) {
+        return Err(POLICY.decline("retained publication differs from the complete checked rows"));
+    }
+    Ok(())
 }
 
 fn candidate_rows(names: &BTreeSet<String>, c: &super::Classification)
