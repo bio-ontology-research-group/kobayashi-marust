@@ -473,6 +473,8 @@ import ContextCalculus.SRIQN.LazyCoreLoopFreeTests
 import ContextCalculus.SRIQN.C2aLoopFreeSearchTests
 import ContextCalculus.SROIQ.LeftLinearRoleTests
 import ContextCalculus.SROIQ.StrongRoleScope
+import ContextCalculus.SROIQ.HKSRegularity
+import ContextCalculus.OWLFrontend.HKSCompleteness
 import ContextCalculus.SRIQN.SupportedConceptsTests
 import ContextCalculus.SRIQN.NominalPartitionTests
 import ContextCalculus.SRIQN.NominalCoreTypesTests

@@ -37,11 +37,12 @@ goal. The shared checker deadline now covers inherited pipes and startup retries
 Both strict flags also refuse unsupervised JSONL/model output boundaries;
 finite-cover incremental and Java modes refuse until independently supported.
 
-The completeness scope question is now explicit: either strengthen role
-admission to standard SROIQ(D) and target a complete terminating decision
-procedure, or retain the broader inputs and target refutational completeness,
-where consistent inputs may run forever. No answer has been received, and no
-role admission policy has changed. Undecidability alone does not rule out
+Scope decision (Robert, 2026-11-27): role admission is restricted to the
+SROIQ regularity condition of HKS 2006, and the target is a complete,
+always-terminating decision procedure. `HKS-ROLE-COMPLETENESS.md` records the
+proved result: every SROIQ-regular hierarchy passes the strong compiler. On
+that domain, the general nominal procedure decides OWL 2 consistency. The
+remaining release obligations are also listed there. Undecidability alone does not rule out
 refutational completeness; an always-terminating guarantee was stronger than
 the user's original unqualified word “completeness.”
 
@@ -77,7 +78,7 @@ OWL 2 DL/SROIQ(D) surface.
 | Publication certification | Strict classification and retained source sessions | Partial | Integrated gates; other result families |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
 | General nominal completeness | Proof and integrated ordinary/Self search | Proved boundary | Wider source admission |
-| Regular role completeness | Ranked compiler; CFG reduction through actual normalizer | Scope decision | Total versus refutational target |
+| Regular role completeness | HKS-regular hierarchies proved inside strong compiler; total decision theorem | Proved for HKS scope | Production admission; OWL-syntax statement |
 | Full datatype completeness | String and URI/binary lengths verified; finite DFA counts | Incomplete | Other facets and pattern integration |
 | Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
 | Finite object-model decisions | Reference and checked publication | Verified milestone | Complete wider source scope |
