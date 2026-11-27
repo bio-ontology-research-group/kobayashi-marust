@@ -1,0 +1,165 @@
+{
+  "binary_sha256": {
+    "/mnt/data2/leechuck/km-work/strict-serialized-api-native/bin/km": "14b6d59e6e1237fcd52a62a0e85b0ea3eadd1bb7901bfe0daa5c12069da97f81",
+    "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-general-query-publication": "ecff83547dfbd200b753d903ff95329ee75d2302e39d11579a13644df4a241c4"
+  },
+  "tests": [
+    {
+      "name": "inclusion-true",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nSubObjectPropertyOf(:r :s)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:s :freshB)) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nSubObjectPropertyOf(:r :s)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:s :freshB)) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.5776948258280754
+    },
+    {
+      "name": "inclusion-absent",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:s :freshB)) :freshA)\n)\n",
+      "expected": false,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:s :freshB)) :freshA)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.0893422900699079
+    },
+    {
+      "name": "reverse-absent",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nSubObjectPropertyOf(:r :s)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:s :freshB)) ObjectHasValue(:r :freshB)) :freshA)\n)\n",
+      "expected": false,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nSubObjectPropertyOf(:r :s)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:s :freshB)) ObjectHasValue(:r :freshB)) :freshA)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09284511813893914
+    },
+    {
+      "name": "inverse-true",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nInverseObjectProperties(:r :s)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(ObjectInverseOf(:r) :freshB)) ObjectHasValue(:s :freshB)) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nInverseObjectProperties(:r :s)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(ObjectInverseOf(:r) :freshB)) ObjectHasValue(:s :freshB)) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.6165645071305335
+    },
+    {
+      "name": "reflexive-inclusion",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:r :freshB)) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:r :freshB)) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09304619394242764
+    },
+    {
+      "name": "into-top",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) owl:Thing) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) owl:Thing) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.0934856478124857
+    },
+    {
+      "name": "from-bottom",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Nothing) ObjectHasValue(:r :freshB)) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Nothing) ObjectHasValue(:r :freshB)) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09160621697083116
+    },
+    {
+      "name": "from-top-absent",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Thing) ObjectHasValue(:r :freshB)) :freshA)\n)\n",
+      "expected": false,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Thing) ObjectHasValue(:r :freshB)) :freshA)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09153269976377487
+    },
+    {
+      "name": "into-bottom-absent",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) owl:Nothing) :freshA)\n)\n",
+      "expected": false,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) owl:Nothing) :freshA)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09367823414504528
+    },
+    {
+      "name": "top-into-bottom",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Thing) owl:Nothing) :freshA)\n)\n",
+      "expected": false,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Thing) owl:Nothing) :freshA)\\n)\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09000125899910927
+    },
+    {
+      "name": "bottom-into-top",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\n\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Nothing) owl:Thing) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\n\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(owl:Nothing) owl:Thing) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.08991276705637574
+    },
+    {
+      "name": "empty-role",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nSubClassOf(ObjectSomeValuesFrom(:r owl:Thing) owl:Nothing)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) owl:Nothing) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nSubClassOf(ObjectSomeValuesFrom(:r owl:Thing) owl:Nothing)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) owl:Nothing) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.09120079735293984
+    },
+    {
+      "name": "inconsistent",
+      "source": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nSubClassOf(owl:Thing owl:Nothing)\n)\n",
+      "query": "Prefix(:=<urn:query-reductions:>)\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\nOntology(\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:s :freshB)) :freshA)\n)\n",
+      "expected": true,
+      "expected_code": 0,
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nSubClassOf(owl:Thing owl:Nothing)\\n)\\n\",\"query\":\"Prefix(:=<urn:query-reductions:>)\\nPrefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)\\nOntology(\\nClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(:r :freshB)) ObjectHasValue(:s :freshB)) :freshA)\\n)\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.08991542877629399
+    }
+  ],
+  "binaries_unchanged": true
+}

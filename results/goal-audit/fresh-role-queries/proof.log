@@ -1,0 +1,11 @@
+'ContextCalculus.OWLFrontend.FreshRoleQueries.ext_valueClass' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.FreshRoleQueries.ext_inclusionClass' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshRoleQueries.singleton_role_axiom' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.OWLFrontend.FreshRoleQueries.inclusion_iff_fresh_type' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWLFrontend.FreshRoleQueries.checked_inclusion' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
