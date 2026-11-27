@@ -5,10 +5,14 @@ import gzip
 import hashlib
 import json
 import re
+import subprocess
 
 here = Path(__file__).resolve().parent
 root = here.parents[2]
 m = json.loads((here / "validation.json").read_text())
+for name, digest in m["archived_source_sha256"].items():
+    source = subprocess.check_output(["git", "show", m["source_commit"] + ":" + name], cwd=root)
+    assert hashlib.sha256(source).hexdigest() == digest, name
 for base, field in [(root, "source_sha256"), (here, "evidence_sha256")]:
     for name, digest in m[field].items():
         assert hashlib.sha256((base / name).read_bytes()).hexdigest() == digest, name

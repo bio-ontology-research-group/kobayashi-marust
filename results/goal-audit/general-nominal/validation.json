@@ -14,7 +14,6 @@
     "lean/ContextCalculus/SRIQN/ModelGuidedSlots.lean": "301655fc9d0fa28a26945f722cdee40607f11a5c2e7b6997bb82db42ebc5e949",
     "lean/ContextCalculus/SRIQN/ModelGuidedStars.lean": "7f46aee3d5e7714be885e79bc8cfa3ea7b1fda3013778211274105983184c2f3",
     "lean/ContextCalculus/SRIQN/ModelGuidedTermination.lean": "5374bd8609257b4b7c23ffe477f36316ffe62d046d890744988d1d86d8d067ec",
-    "lean/ContextCalculus.lean": "f2bf66fb64acd1be9482fb92d0a02b09b93a71c63da29cab4c297c8ccf5a77ac",
     "lean/AuditProjectAxioms.lean": "3286747965e55f442ec564ce7d7fecf902c5cca78f8831be3bbb425a854edbf6"
   },
   "root_build": {
@@ -202,5 +201,8 @@
     "status": "passed",
     "source_commit": "3e111b6e99b33a3ab04ff9ca97192f21b2a39977",
     "scope": "All loaded ContextCalculus-owned declarations including private constants"
+  },
+  "archived_source_sha256": {
+    "lean/ContextCalculus.lean": "f2bf66fb64acd1be9482fb92d0a02b09b93a71c63da29cab4c297c8ccf5a77ac"
   }
 }
