@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "389c0369c69ce741c54cbda9c62a98e4188fce770b9897eb4ce6ba526bddadbd",
+  "tests": [
+    {
+      "name": "r0-sub-r1",
+      "answer": true,
+      "timeout": true,
+      "stdout": "concepts=132 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=132 dataSubjects=[6, 7]\nContextCalculus.SRIQD.Clause.dEx 6 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.04979306599125
+    }
+  ]
+}

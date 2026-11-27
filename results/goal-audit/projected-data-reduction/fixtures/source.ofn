@@ -1,0 +1,62 @@
+
+
+Ontology(<http://example.org/rand#ont2>
+
+Declaration(Class(<http://example.org/rand#C0>))
+Declaration(Class(<http://example.org/rand#C1>))
+Declaration(Class(<http://example.org/rand#C2>))
+Declaration(Class(<http://example.org/rand#C3>))
+Declaration(ObjectProperty(<http://example.org/rand#r0>))
+Declaration(ObjectProperty(<http://example.org/rand#r1>))
+Declaration(DataProperty(<http://example.org/rand#p0>))
+Declaration(NamedIndividual(<http://example.org/rand#i0>))
+Declaration(NamedIndividual(<http://example.org/rand#i1>))
+Declaration(NamedIndividual(<http://example.org/rand#i2>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://example.org/rand#r0> (<http://example.org/rand#r0>)
+
+SubObjectPropertyOf(<http://example.org/rand#r0> <http://example.org/rand#r1>)
+FunctionalObjectProperty(<http://example.org/rand#r0>)
+ObjectPropertyDomain(<http://example.org/rand#r0> <http://example.org/rand#C0>)
+ObjectPropertyRange(<http://example.org/rand#r0> <http://example.org/rand#C1>)
+
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://example.org/rand#C0> (<http://example.org/rand#C0>)
+
+DisjointClasses(<http://example.org/rand#C0> <http://example.org/rand#C1>)
+
+# Class: <http://example.org/rand#C2> (<http://example.org/rand#C2>)
+
+SubClassOf(<http://example.org/rand#C2> <http://example.org/rand#C3>)
+
+# Class: <http://example.org/rand#C3> (<http://example.org/rand#C3>)
+
+SubClassOf(<http://example.org/rand#C3> ObjectOneOf(<http://example.org/rand#i0> <http://example.org/rand#i1>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://example.org/rand#i0> (<http://example.org/rand#i0>)
+
+ClassAssertion(<http://example.org/rand#C0> <http://example.org/rand#i0>)
+ObjectPropertyAssertion(<http://example.org/rand#r0> <http://example.org/rand#i0> <http://example.org/rand#i1>)
+DataPropertyAssertion(<http://example.org/rand#p0> <http://example.org/rand#i0> "s0")
+
+# Individual: <http://example.org/rand#i1> (<http://example.org/rand#i1>)
+
+ClassAssertion(<http://example.org/rand#C1> <http://example.org/rand#i1>)
+
+
+DLSafeRule(Body(ClassAtom(<http://example.org/rand#C0> Variable(<http://example.org/rand#x>)) ClassAtom(<http://example.org/rand#C1> Variable(<http://example.org/rand#y>)) ObjectPropertyAtom(<http://example.org/rand#r0> Variable(<http://example.org/rand#x>) Variable(<http://example.org/rand#y>)))Head(ClassAtom(<http://example.org/rand#C2> Variable(<http://example.org/rand#x>))))
+)

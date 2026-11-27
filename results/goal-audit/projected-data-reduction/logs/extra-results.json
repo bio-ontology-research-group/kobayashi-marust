@@ -1,0 +1,18 @@
+[
+  {
+    "name": "top-r0-no-builtin",
+    "answer": false,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "INTERNAL PANIC: out of memory\n",
+    "seconds": 4.257096087094396
+  },
+  {
+    "name": "empty-r0-no-builtin",
+    "answer": false,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "INTERNAL PANIC: out of memory\n",
+    "seconds": 3.203878398053348
+  }
+]

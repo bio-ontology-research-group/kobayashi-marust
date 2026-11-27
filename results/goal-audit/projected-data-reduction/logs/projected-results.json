@@ -1,0 +1,61 @@
+{
+  "binary_sha256": "fac2ca467deac1beebadac693173987724df7c3a6b3868d539d24b67d43abbef",
+  "tests": [
+    {
+      "name": "r0-sub-r1",
+      "answer": true,
+      "timeout": true,
+      "stdout": "concepts=132 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=132 dataSubjects=[6, 7]\nContextCalculus.SRIQD.Clause.dEx 6 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.0445603672415
+    },
+    {
+      "name": "r1-sub-r0",
+      "answer": false,
+      "timeout": true,
+      "stdout": "concepts=132 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=132 dataSubjects=[6, 7]\nContextCalculus.SRIQD.Clause.dEx 6 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.05157705582678
+    },
+    {
+      "name": "inverse-r0-sub-r0",
+      "answer": false,
+      "timeout": true,
+      "stdout": "concepts=132 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=132 dataSubjects=[6, 7]\nContextCalculus.SRIQD.Clause.dEx 6 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.05217466596514
+    },
+    {
+      "name": "r0-domain-C0",
+      "answer": true,
+      "timeout": true,
+      "stdout": "concepts=131 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=131 dataSubjects=[5, 6]\nContextCalculus.SRIQD.Clause.dEx 5 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 6 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.01240658434108
+    },
+    {
+      "name": "r0-range-C1",
+      "answer": true,
+      "timeout": true,
+      "stdout": "concepts=130 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=130 dataSubjects=[5, 6]\nContextCalculus.SRIQD.Clause.dEx 5 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 6 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.05256609292701
+    },
+    {
+      "name": "top-r0-no-builtin",
+      "answer": false,
+      "timeout": true,
+      "stdout": "concepts=129 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=129 dataSubjects=[6, 7]\nContextCalculus.SRIQD.Clause.dEx 6 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.051812975201756
+    },
+    {
+      "name": "empty-r0-no-builtin",
+      "answer": false,
+      "timeout": true,
+      "stdout": "concepts=130 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=130 dataSubjects=[6, 7]\nContextCalculus.SRIQD.Clause.dEx 6 0 [0] []\nContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]\n",
+      "ok": false,
+      "seconds": 45.047315855976194
+    }
+  ]
+}

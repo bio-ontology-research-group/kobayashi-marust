@@ -1,0 +1,1 @@
+Ontology(ClassAssertion(ObjectUnionOf(ObjectComplementOf(ObjectHasValue(owl:topObjectProperty <urn:km-review:fresh-b>)) ObjectHasValue(<http://example.org/rand#r0> <urn:km-review:fresh-b>)) <urn:km-review:fresh-a>))

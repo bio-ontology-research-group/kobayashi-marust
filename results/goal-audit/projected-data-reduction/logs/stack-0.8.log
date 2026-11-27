@@ -1,0 +1,62 @@
+Temporary breakpoint 1 at 0xf946c0
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Temporary breakpoint 1, 0x00005555564e86c0 in main ()
+[New Thread 0x7ffff7cae6c0 (LWP 3302958)]
+[New Thread 0x7fffaffff6c0 (LWP 3302959)]
+
+Thread 1 "km-owl-general-" received signal SIGINT, Interrupt.
+0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7fffaffff6c0 (LWP 3302959) "km-owl-general-"):
+#0  0x000055555a8c3150 in lean_array_push ()
+#1  0x00005555564ee5ac in lp_batteries___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00List_sublistsFast_spec__0___redArg ()
+#2  0x00005555564ee6ff in lp_batteries___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00List_foldrTR___at___00List_sublistsFast_spec__1_spec__1___redArg ()
+#3  0x00005555564ee7ca in lp_batteries_List_sublistsFast___redArg ()
+#4  0x000055555712eaae in lp_ContextCalculus_ContextCalculus_SRIQD_Proc_allTypes ()
+#5  0x0000555557140c81 in lp_ContextCalculus_ContextCalculus_SRIQD_Proc_badQF ()
+#6  0x000055555714147b in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_reduceNQ ()
+#7  0x0000555557195264 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_consistentGeneralDNS ()
+#8  0x00005555571957ed in lp_ContextCalculus_ContextCalculus_SRIQN_consistentPartsGeneralN___at___00ContextCalculus_OWLFrontend_sroiqGeneralParts_spec__0___lam__1 ()
+#9  0x0000555557195846 in lp_ContextCalculus_ContextCalculus_SRIQN_consistentPartsGeneralN___at___00ContextCalculus_OWLFrontend_sroiqGeneralParts_spec__0___lam__1___boxed ()
+#10 0x000055555a8c71de in lean_apply_1 ()
+#11 0x000055555a7d0461 in l_List_any___redArg ()
+#12 0x0000555557195efc in lp_ContextCalculus_ContextCalculus_OWLFrontend_sroiqGeneralParts ()
+#13 0x0000555557196332 in lp_ContextCalculus_ContextCalculus_OWLFrontend_owlGeneralNominalCore ()
+#14 0x000055555a8c7cd9 in lean_apply_2 ()
+#15 0x00005555571b1845 in lp_ContextCalculus_ContextCalculus_OWLFrontend_RankedGeneral_first ()
+#16 0x000055555a8c7cd9 in lean_apply_2 ()
+#17 0x00005555571b1845 in lp_ContextCalculus_ContextCalculus_OWLFrontend_RankedGeneral_first ()
+#18 0x000055555a8c7cd9 in lean_apply_2 ()
+#19 0x00005555571b1845 in lp_ContextCalculus_ContextCalculus_OWLFrontend_RankedGeneral_first ()
+#20 0x000055555a8c7cd9 in lean_apply_2 ()
+#21 0x0000555557182868 in lp_ContextCalculus_ContextCalculus_OWLFrontend_rowG ()
+#22 0x00005555571cafb2 in lp_ContextCalculus_ContextCalculus_OWLFrontend_GeneralQueryPublication_checkClaim ()
+#23 0x00005555571cb2e3 in lp_ContextCalculus_ContextCalculus_OWLFrontend_GeneralQueryPublication_checkPublication ()
+#24 0x00005555564e7cc8 in lp_ContextCalculus_KMOWLGeneralQueryPublication_main ()
+#25 0x00005555564e8680 in run_main ()
+#26 0x000055555a87b997 in std::__1::__function::__func<lean_run_main::$_0, std::__1::allocator<lean_run_main::$_0>, void ()>::operator()() ()
+#27 0x000055555a87be95 in lean::lthread::imp::_main(void*) ()
+#28 0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#29 0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 2 (Thread 0x7ffff7cae6c0 (LWP 3302958) "km-owl-general-"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e426ad in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7ec3a5d in epoll_pwait () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a8e7d6d in uv.io_poll ()
+#5  0x000055555a8e337b in uv_run ()
+#6  0x000055555a8fca6d in lean::event_loop_run_loop(lean::event_loop_t*) ()
+#7  0x000055555a87be95 in lean::lthread::imp::_main(void*) ()
+#8  0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ffff7caf800 (LWP 3302953) "km-owl-general-"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e42c8c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7e47774 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a87b157 in lean_run_main ()
+#5  0x00005555564e8711 in main ()

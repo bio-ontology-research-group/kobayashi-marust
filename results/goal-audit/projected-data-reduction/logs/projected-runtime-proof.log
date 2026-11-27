@@ -1,0 +1,4 @@
+'ContextCalculus.SRIQN.consistentPartsGeneralN_eq_projected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.consistentPartsLoopFreeGeneralN_eq_projected' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -1,0 +1,1 @@
+Ontology(ClassAssertion(ObjectUnionOf(ObjectAllValuesFrom(<http://example.org/rand#r0> owl:Nothing) <http://example.org/rand#C0>) <urn:km-review:fresh-a>))

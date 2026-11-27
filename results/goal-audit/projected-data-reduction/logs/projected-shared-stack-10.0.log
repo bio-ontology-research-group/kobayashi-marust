@@ -1,0 +1,80 @@
+Temporary breakpoint 1 at 0xf8ff70
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Temporary breakpoint 1, 0x00005555564e3f70 in main ()
+[New Thread 0x7ffff7cae6c0 (LWP 3342068)]
+[New Thread 0x7fffaffff6c0 (LWP 3342069)]
+concepts=132 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=132 dataSubjects=[6, 7]
+ContextCalculus.SRIQD.Clause.dEx 6 0 [0] []
+ContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]
+
+Thread 1 "ProjectedQueryP" received signal SIGINT, Interrupt.
+0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7fffaffff6c0 (LWP 3342069) "ProjectedQueryP"):
+#0  0x000055555a8899c6 in lean_apply_2 ()
+#1  0x000055555a7f48c6 in l_instBEqOfDecidableEq___redArg___lam__0___boxed ()
+#2  0x000055555a8899c1 in lean_apply_2 ()
+#3  0x000055555a78f860 in l_List_elem___redArg ()
+#4  0x00005555571708f7 in lp_ContextCalculus_List_filterTR_loop___at___00ContextCalculus_SRIQN_Proc_typesBetweenAny_spec__0 ()
+#5  0x000055555717104d in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_nominalFamilyAny ()
+#6  0x0000555557170df5 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_nominalFamilyAny___lam__3 ()
+#7  0x0000555557170d00 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_nominalFamilyAny___lam__3___boxed ()
+#8  0x000055555a88865d in lean_apply_1 ()
+#9  0x0000555557170325 in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#10 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#11 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#12 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#13 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#14 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#15 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#16 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#17 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#18 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#19 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#20 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#21 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#22 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#23 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#24 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#25 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#26 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#27 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#28 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#29 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#30 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#31 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#32 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#33 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#34 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#35 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#36 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#37 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#38 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#39 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#40 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#41 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#42 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#43 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+#44 0x000055555716ffbd in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_typeWalkBothAny ()
+
+Thread 2 (Thread 0x7ffff7cae6c0 (LWP 3342068) "ProjectedQueryP"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e426ad in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7ec3a5d in epoll_pwait () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a8a8fad in uv.io_poll ()
+#5  0x000055555a8a45bb in uv_run ()
+#6  0x000055555a8bdcad in lean::event_loop_run_loop(lean::event_loop_t*) ()
+#7  0x000055555a83d0f5 in lean::lthread::imp::_main(void*) ()
+#8  0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ffff7caf800 (LWP 3342063) "ProjectedQueryP"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e42c8c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7e47774 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a83c3b7 in lean_run_main ()
+#5  0x00005555564e3fc1 in main ()

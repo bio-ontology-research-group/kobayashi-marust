@@ -1,0 +1,39 @@
+'ContextCalculus.SRIQD.Proc.DataProjection.dataSat_projection' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQD.Proc.DataProjection.models_reduce_eq_old' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/SRIQN/NominalFactShared.lean:37:67: warning: try 'simp' instead of 'simpa'
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/lean/ContextCalculus/SRIQN/NominalFactShared.lean:37:117: warning: try 'simp' instead of 'simpa'
+
+Note: This linter can be disabled with `set_option linter.unnecessarySimpa false`
+'ContextCalculus.SRIQN.NominalFacts.stepCached_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.NominalFacts.prepareCached_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.NominalFacts.roleEnabled_sound' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.SRIQN.NominalFacts.models_prepareRolesWith' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.NominalFacts.loopFreeConsistent_prepareRoles' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentGeneralNShared_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentLoopFreeGeneralNShared_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentGeneralNWithRoles_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentLoopFreeGeneralNWithRoles_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.Proc.DataProjection.models_reduce_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.DataProjection.loopFree_reduce_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentGeneralDNSProjected_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.Proc.consistentLoopFreeGeneralDProjected_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SRIQN.consistentPartsGeneralNProjected_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SRIQN.consistentPartsLoopFreeGeneralNProjected_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

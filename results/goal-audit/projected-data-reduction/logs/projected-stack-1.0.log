@@ -1,0 +1,63 @@
+Temporary breakpoint 1 at 0xf8f770
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Temporary breakpoint 1, 0x00005555564e3770 in main ()
+[New Thread 0x7ffff7cae6c0 (LWP 3325890)]
+[New Thread 0x7fffaffff6c0 (LWP 3325898)]
+concepts=132 roles=3 dataProperties=1 dataAtoms=1 encodedConcepts=132 dataSubjects=[6, 7]
+ContextCalculus.SRIQD.Clause.dEx 6 0 [0] []
+ContextCalculus.SRIQD.Clause.dAll 7 0 [(0, false)]
+
+Thread 1 "ProjectedQueryP" received signal SIGINT, Interrupt.
+0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7fffaffff6c0 (LWP 3325898) "ProjectedQueryP"):
+#0  0x000055555a7f3e0e in l_instBEqOfDecidableEq___redArg___lam__0___boxed ()
+#1  0x000055555a888f01 in lean_apply_2 ()
+#2  0x000055555a78eda0 in l_List_elem___redArg ()
+#3  0x0000555557172b09 in lp_ContextCalculus_ContextCalculus_SRIQN_NominalFacts_negativeSet___lam__0___boxed ()
+#4  0x000055555a887aac in lean_apply_1 ()
+#5  0x000055555699ff56 in lp_mathlib_Multiset_filter___redArg___lam__0___boxed ()
+#6  0x000055555a887b34 in lean_apply_1 ()
+#7  0x000055555a792154 in l_List_filterTR_loop___redArg ()
+#8  0x000055555717599e in lp_ContextCalculus_ContextCalculus_SRIQN_NominalFacts_enabled ()
+#9  0x0000555557176c86 in lp_ContextCalculus_ContextCalculus_SRIQN_NominalFacts_step___lam__0___boxed ()
+#10 0x000055555a887aac in lean_apply_1 ()
+#11 0x000055555699ff56 in lp_mathlib_Multiset_filter___redArg___lam__0___boxed ()
+#12 0x000055555a887b34 in lean_apply_1 ()
+#13 0x000055555a792154 in l_List_filterTR_loop___redArg ()
+#14 0x0000555557177157 in lp_ContextCalculus_ContextCalculus_SRIQN_NominalFacts_step ()
+#15 0x0000555557177296 in lp_ContextCalculus_ContextCalculus_SRIQN_NominalFacts_iterate ()
+#16 0x0000555557178242 in lp_ContextCalculus_ContextCalculus_SRIQN_NominalFacts_prepareWith ()
+#17 0x00005555571789bc in lp_ContextCalculus_ContextCalculus_SRIQN_Proc_searchGeneralNFast ()
+#18 0x00005555564ddb8d in l_ContextCalculus_SRIQN_consistentPartsGeneralNProjected___at___00projectedParts_spec__0___lam__1 ()
+#19 0x00005555564ddbe6 in l_ContextCalculus_SRIQN_consistentPartsGeneralNProjected___at___00projectedParts_spec__0___lam__1___boxed ()
+#20 0x000055555a88795e in lean_apply_1 ()
+#21 0x000055555a790c01 in l_List_any___redArg ()
+#22 0x00005555564de117 in l_projectedParts ()
+#23 0x00005555564e2e84 in _lean_main ()
+#24 0x000055555a83c137 in std::__1::__function::__func<lean_run_main::$_0, std::__1::allocator<lean_run_main::$_0>, void ()>::operator()() ()
+#25 0x000055555a83c635 in lean::lthread::imp::_main(void*) ()
+#26 0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#27 0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 2 (Thread 0x7ffff7cae6c0 (LWP 3325890) "ProjectedQueryP"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e426ad in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7ec3a5d in epoll_pwait () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a8a84ed in uv.io_poll ()
+#5  0x000055555a8a3afb in uv_run ()
+#6  0x000055555a8bd1ed in lean::event_loop_run_loop(lean::event_loop_t*) ()
+#7  0x000055555a83c635 in lean::lthread::imp::_main(void*) ()
+#8  0x00007ffff7e45b7b in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007ffff7ec37f8 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ffff7caf800 (LWP 3325885) "ProjectedQueryP"):
+#0  0x00007ffff7e4d9ee in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ffff7e42668 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ffff7e42c8c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#3  0x00007ffff7e47774 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#4  0x000055555a83b8f7 in lean_run_main ()
+#5  0x00005555564e37c1 in main ()

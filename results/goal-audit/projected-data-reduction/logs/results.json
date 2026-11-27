@@ -1,0 +1,71 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-general-query-publication",
+  "binary_sha256": "ecff83547dfbd200b753d903ff95329ee75d2302e39d11579a13644df4a241c4",
+  "source_sha256": "9dd2b8ae665efa4d1223dd32559a62b8e2905091c27343afe0f87deb2d8c211e",
+  "tests": [
+    {
+      "name": "r0-sub-r1",
+      "answer": true,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "seconds": 3.9576976909302175
+    },
+    {
+      "name": "r1-sub-r0",
+      "answer": false,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "seconds": 3.275476321578026
+    },
+    {
+      "name": "top-sub-r0",
+      "answer": false,
+      "exit": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment\n",
+      "seconds": 0.06697718985378742
+    },
+    {
+      "name": "top-sub-r1",
+      "answer": false,
+      "exit": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment\n",
+      "seconds": 0.06721811695024371
+    },
+    {
+      "name": "r0-sub-bottom",
+      "answer": false,
+      "exit": 3,
+      "stdout": "",
+      "stderr": "typed query publication declined: source or typed query is outside the admitted rules/key/role/datatype fragment\n",
+      "seconds": 0.06695440830662847
+    },
+    {
+      "name": "inverse-r0-sub-r0",
+      "answer": false,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "seconds": 1.6962038991041481
+    },
+    {
+      "name": "r0-domain-C0",
+      "answer": true,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "seconds": 2.613063811324537
+    },
+    {
+      "name": "r0-range-C1",
+      "answer": true,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "INTERNAL PANIC: out of memory\n",
+      "seconds": 1.631720029283315
+    }
+  ]
+}
