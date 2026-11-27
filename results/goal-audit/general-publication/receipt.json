@@ -422,11 +422,24 @@
     "native-results.json": "5d3580ffa942013e9651ca192bc7c660fb8e64959ea26398e289034e908a0f3b",
     "logs/production-tests.log": "8ef235f7a11fa5dc5df80cdc972c7ad0017ffab542111652559e3936f120f090",
     "production-results.json": "4826eccc1c9d4e89ec694cfd77ae23dda9098976d7b1bf127532557cd48faac6",
-    "logs/rust-build.log": "ded6b39d3594b074fcf22724b95c84df73a2e0026b561e12b32b7a7e53ad3bdc"
+    "logs/rust-build.log": "ded6b39d3594b074fcf22724b95c84df73a2e0026b561e12b32b7a7e53ad3bdc",
+    "logs/finite-cover-preservation.log": "49bccb950ccd5348f2e46f43ed2096dd1980ae70e8b0ebf8c32110f54663dc97",
+    "finite-cover-preservation.json": "9ad35d84d1ff5ff1ffc90bc2100cabef1937c0301666937dd4b07887b679c025"
   },
   "production": {
     "status": "31 integration checks passed; Rust source commit binding owned by parent and pending",
     "results": "production-results.json",
     "rust_source_binding_complete": false
-  }
+  },
+  "rust_source_commit": "71e1d7c3945338ab701c845c89f3aca7a6a0799b",
+  "rust_engine_tree": "a708ada2c47c5a733e48f0492846f6da10a15d47",
+  "rust_source_sha256": {
+    "engine/src/bin/km.rs": "46ecb1823e0d75bc6570fde12138a7205e0744b3d0f30fee548cf611c164b45e",
+    "engine/src/orchestrate/mod.rs": "d3ac192aa8c8725b309d750a140cef2d102c2ed49d5260d0dda18a9bf9bdc161",
+    "engine/src/orchestrate/finite_cover_check.rs": "6d60bbd544a979830ccc86192d128a58fa5a746babdcc877c006dfbb48d53b24",
+    "engine/src/orchestrate/publication_check.rs": "a27b9b0b8c21bc5a5bcd5943318c181d38c6ea2cd21b232252cd4730347a932a",
+    "engine/src/orchestrate/classification_check.rs": "e512425f6d6568e101bc0f151a3cd6bd9c0957b672f5bea908e5522604f6c728",
+    "lean/testdata/general-publication/production.py": "b121148ce12c408fbbb38457f08a13a8982a4bbd447df18e8dde81442af6c0c7"
+  },
+  "rust_binding_status": "Exact engine source tree at recorded commit; binary hash and production results retained; four focused unit checks and 78 finite-cover preservation checks passed."
 }

@@ -28,6 +28,17 @@ for path, entry in r['overlays'].items():
     check(here/entry['archive'],entry['sha256'])
     if a.current: check(a.repo/path,entry['sha256'])
 for path, sha in r['evidence'].items(): check(here/path,sha)
+if subprocess.check_output(['git','rev-parse',r['rust_source_commit']+':engine'],cwd=a.repo,text=True).strip()!=r['rust_engine_tree']:
+    errors.append('Rust engine tree mismatch')
+for path, sha in r['rust_source_sha256'].items():
+    if digest(subprocess.check_output(['git','show',r['rust_source_commit']+':'+path],cwd=a.repo))!=sha:
+        errors.append('Rust/source harness mismatch: '+path)
+preservation=json.loads((here/'finite-cover-preservation.json').read_text())
+if len(preservation)!=78 or any(row.get('exit_code')!=row['expected_exit'] for row in preservation if 'expected_exit' in row):
+    errors.append('Finite-cover preservation checks failed')
+converted=[row for row in preservation if row.get('test')=='production-refuses-converted-input']
+if len(converted)!=1 or converted[0]['exit_code']==0 or converted[0]['stdout'].strip():
+    errors.append('Converted-source refusal failed')
 if a.binary: check(a.binary,r['binary_sha256'])
 log=(here/'logs/direct-compile.log').read_text()
 if 'error:' in log or 'sorryAx' in log: errors.append('Failed direct proof audit')
@@ -53,4 +64,4 @@ if errors: raise SystemExit('\n'.join(errors))
 print(f'PASS: {len(r["baseline_sources"])} baseline files, {len(r["overlays"])} archived source overlays, nine standard-axiom capstones and forty native controls')
 print('Source snapshot:',r['baseline_commit'],'+ archived overlays; integrated release source not claimed')
 print('Live sources checked:',a.current,'; retained exact binary checked:',bool(a.binary))
-print('Production: 31 checked integration cases; Rust source commit binding pending')
+print('Production: 31 checked integration cases, 78 preservation checks; Rust source:',r['rust_source_commit'])

@@ -1,5 +1,5 @@
 {
-  "source_commit": null,
+  "source_commit": "effb1866d68d06990670b9b9ffa6bb143c34d1e6",
   "toolchain": "leanprover/lean4:v4.30.0-rc2",
   "compile_modules": [
     "lean/ContextCalculus/OWL/Datatypes/Cells.lean",

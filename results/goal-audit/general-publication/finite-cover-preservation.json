@@ -1,0 +1,1018 @@
+[
+  {
+    "test": "complete-positive-and-negative-rows",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0692,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "wrong-consistency",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/wrong-consistency.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/wrong-consistency.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.066,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "missing-positive-inclusion",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing-positive-inclusion.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing-positive-inclusion.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0685,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "false-positive-absent-inclusion",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/false-positive-absent-inclusion.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/false-positive-absent-inclusion.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0574,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "false-unsatisfiable-class",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/false-unsatisfiable-class.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/false-unsatisfiable-class.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0568,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "false-satisfiable-class",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/false-satisfiable-class.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/false-satisfiable-class.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0573,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "missing-source-class-row",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing-source-class-row.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing-source-class-row.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0565,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "extra-class-row",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/extra-class-row.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/extra-class-row.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0563,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "duplicate-class-row",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/duplicate-class-row.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/duplicate-class-row.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0562,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "foreign-superclass",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/foreign-superclass.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/foreign-superclass.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0561,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "self-superclass",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/self-superclass.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/self-superclass.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0566,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "local-name-misbinding",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/local-name-misbinding.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/local-name-misbinding.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0559,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "signature-order-independent",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/signature-order-independent.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/signature-order-independent.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.056,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "changed-source-inclusion",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/changed-source-inclusion.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/changed-source-inclusion.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.058,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "changed-source-signature",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/changed-source-signature.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/changed-source-signature.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.057,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "changed-source-inconsistency",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/changed-source-inconsistency.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/changed-source-inconsistency.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0556,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "declaration-only-satisfiable",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-only-satisfiable.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-only-satisfiable.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0561,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "declaration-unsatisfiable",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-unsatisfiable.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-unsatisfiable.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0557,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "standard-full-builtin-declarations",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/standard-full-builtin-declarations.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/standard-full-builtin-declarations.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0571,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "standard-aliased-builtin-declarations",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/standard-aliased-builtin-declarations.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/standard-aliased-builtin-declarations.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0568,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "ordinary-builtin-looking-declaration",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/ordinary-builtin-looking-declaration.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/ordinary-builtin-looking-declaration.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0566,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "ordinary-builtin-looking-unsatisfiable",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/ordinary-builtin-looking-unsatisfiable.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/ordinary-builtin-looking-unsatisfiable.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0565,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "declaration-aliases",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-aliases.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-aliases.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0553,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "declaration-whitespace",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-whitespace.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/declaration-whitespace.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0515,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "annotated-declaration",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/annotated-declaration.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/annotated-declaration.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.052,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "annotation-does-not-add-class",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/annotation-does-not-add-class.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/annotation-does-not-add-class.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0523,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "tautology-retains-source-class",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/tautology-retains-source-class.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/tautology-retains-source-class.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0525,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "inconsistent-complete-signature",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/inconsistent-complete-signature.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/inconsistent-complete-signature.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0529,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "inconsistent-missing-signature-rejected",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/inconsistent-missing-signature-rejected.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/inconsistent-missing-signature-rejected.json"
+    ],
+    "expected_exit": 1,
+    "exit_code": 1,
+    "seconds": 0.0531,
+    "stdout": "",
+    "stderr": "finite-cover publication rejected: signature or answer mismatch\n"
+  },
+  {
+    "test": "inconsistent-source-with-no-classes",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/inconsistent-source-with-no-classes.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/inconsistent-source-with-no-classes.json"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0525,
+    "stdout": "{\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true}\n",
+    "stderr": ""
+  },
+  {
+    "test": "wrong-format",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/wrong-format.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/wrong-format.json"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0527,
+    "stdout": "",
+    "stderr": "finite-cover publication declined: unsupported finite-cover publication format\n"
+  },
+  {
+    "test": "unsupported-source",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/unsupported-source.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/unsupported-source.json"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0541,
+    "stdout": "",
+    "stderr": "finite-cover publication declined: unsupported source axiom\n"
+  },
+  {
+    "test": "missing-cover",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing-cover.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing-cover.json"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0517,
+    "stdout": "",
+    "stderr": "finite-cover publication declined: no explicit nominal cover\n"
+  },
+  {
+    "test": "missing-source-file",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.json"
+    ],
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.0526,
+    "stdout": "",
+    "stderr": "finite-cover publication IO error: no such file or directory (error code: 4294967294)\n  file: /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing.ofn\n"
+  },
+  {
+    "test": "missing-candidate-file",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing.json"
+    ],
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.0544,
+    "stdout": "",
+    "stderr": "finite-cover publication IO error: no such file or directory (error code: 4294967294)\n  file: /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/missing.json\n"
+  },
+  {
+    "test": "malformed-candidate",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/malformed.json"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.053,
+    "stdout": "",
+    "stderr": "finite-cover publication declined: offset 1: unexpected end of input\n"
+  },
+  {
+    "test": "wrong-argument-count",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake/build/bin/km-owl-finite-cover-publication",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 2,
+    "exit_code": 2,
+    "seconds": 0.0543,
+    "stdout": "",
+    "stderr": "usage: km-owl-finite-cover-publication SOURCE.ofn CANDIDATE.json\n"
+  },
+  {
+    "test": "production-complete",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0749,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [[\"urn:publication#A\", \"urn:publication#B\"]], \"unsatisfiable\": [\"urn:publication#U\"], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (3 classes)\n"
+  },
+  {
+    "test": "production-opt-in-off-preserves-default",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0109,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [[\":A\", \":B\"]], \"unsatisfiable\": [\":U\"], \"dropped\": 0}\n",
+    "stderr": ""
+  },
+  {
+    "test": "production-declaration-only-satisfiable",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-declaration-only-satisfiable.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0718,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-declaration-unsatisfiable",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-declaration-unsatisfiable.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0705,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"urn:publication#A\"], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-standard-full-builtin-declarations",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-standard-full-builtin-declarations.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0736,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (0 classes)\n"
+  },
+  {
+    "test": "production-standard-aliased-builtin-declarations",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-standard-aliased-builtin-declarations.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0741,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (0 classes)\n"
+  },
+  {
+    "test": "production-ordinary-builtin-looking-declaration",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-ordinary-builtin-looking-declaration.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0744,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-ordinary-builtin-looking-unsatisfiable",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-ordinary-builtin-looking-unsatisfiable.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0741,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-full-iri-output-preserves-ordinary-builtin-name",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--iris",
+      "full",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-full-iri-output.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0736,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [\"owl:Nothing\"], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-declaration-aliases",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-declaration-aliases.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0739,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-declaration-whitespace",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-declaration-whitespace.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0735,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-annotated-declaration",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-annotated-declaration.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0737,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-annotation-does-not-add-class",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-annotation-does-not-add-class.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0711,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (0 classes)\n"
+  },
+  {
+    "test": "production-tautology-retains-source-class",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-tautology-retains-source-class.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.0711,
+    "stdout": "{\"consistent\": true, \"subsumptions\": [], \"unsatisfiable\": [], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-inconsistent",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-inconsistent.ofn"
+    ],
+    "expected_exit": 0,
+    "exit_code": 0,
+    "seconds": 0.074,
+    "stdout": "{\"consistent\": false, \"subsumptions\": [], \"unsatisfiable\": [\"urn:publication#A\"], \"dropped\": 0}\n",
+    "stderr": "KM_FINITE_COVER_CHECK accepted original-source classification (1 classes)\n"
+  },
+  {
+    "test": "production-no-cover",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-no-cover.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.008,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: no cover axiom; no answer published\n"
+  },
+  {
+    "test": "production-unsupported",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/production-unsupported.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0068,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: unsupported construct DataPropertyAssertion(; no answer published\n"
+  },
+  {
+    "test": "production-missing-checker",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0098,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent Lean checker is missing; no answer published\n"
+  },
+  {
+    "test": "production-forced-route-refused",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0075,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK requires the automatic route; no answer published\n"
+  },
+  {
+    "test": "production-invalid-time-budget-refused",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0081,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: invalid checker time budget; no answer published\n"
+  },
+  {
+    "test": "production-lenient-refused",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0082,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: lenient source rewriting is not supported; no answer published\n"
+  },
+  {
+    "test": "production-malformed-checker-output",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0336,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: not-json (checker status: exit status: 0); no answer published\n"
+  },
+  {
+    "test": "production-checker-declined",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0337,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 3); no answer published\n"
+  },
+  {
+    "test": "production-checker-rejected",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0317,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: km-el-reference exited non-zero (checker status: exit status: 1); no answer published\n"
+  },
+  {
+    "test": "production-checker-negative-acceptance",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0353,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: {\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":false} (checker status: exit status: 0); no answer published\n"
+  },
+  {
+    "test": "production-checker-wrong-format",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.034,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: {\"format\":\"other\",\"accepted\":true} (checker status: exit status: 0); no answer published\n"
+  },
+  {
+    "test": "production-checker-extra-field",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0329,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: {\"format\":\"owl-finite-cover-publication-v1\",\"accepted\":true,\"extra\":1} (checker status: exit status: 0); no answer published\n"
+  },
+  {
+    "test": "production-checker-timeout",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 124,
+    "exit_code": 124,
+    "seconds": 0.0312,
+    "stdout": "",
+    "stderr": "worker /mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/timeout.py exceeded its time limit: source certification interrupted; no answer published\n"
+  },
+  {
+    "test": "production-candidate-missing-row",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0961,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: finite-cover publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n"
+  },
+  {
+    "test": "production-candidate-missing-inclusion",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0916,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: finite-cover publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n"
+  },
+  {
+    "test": "production-candidate-false-inclusion",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0948,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: finite-cover publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n"
+  },
+  {
+    "test": "production-candidate-extra-row",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.097,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: finite-cover publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n"
+  },
+  {
+    "test": "production-source-snapshot-tampered",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0915,
+    "stdout": "",
+    "stderr": "unsupported: KM_FINITE_COVER_CHECK: independent checker refused: finite-cover publication rejected: signature or answer mismatch (checker status: exit status: 1); no answer published\n"
+  },
+  {
+    "test": "production-refuses-realize",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--realize",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0071,
+    "stdout": "",
+    "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n"
+  },
+  {
+    "test": "production-refuses-properties",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--properties",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0059,
+    "stdout": "",
+    "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n"
+  },
+  {
+    "test": "production-refuses-top",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--top",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0054,
+    "stdout": "",
+    "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n"
+  },
+  {
+    "test": "production-refuses-data-properties",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--data-properties",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0055,
+    "stdout": "",
+    "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n"
+  },
+  {
+    "test": "production-refuses-values",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--values",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0058,
+    "stdout": "",
+    "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n"
+  },
+  {
+    "test": "production-refuses-different",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--different",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0053,
+    "stdout": "",
+    "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n"
+  },
+  {
+    "test": "production-refuses-model-export",
+    "command": [
+      "/mnt/data2/leechuck/km-work/goal-finite-enumeration-rust-target/debug/km",
+      "classify",
+      "--export-model",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/model.json",
+      "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration/.work/general-finite-cover-preservation/complete-positive-and-negative-rows.ofn"
+    ],
+    "expected_exit": 3,
+    "exit_code": 3,
+    "seconds": 0.0059,
+    "stdout": "",
+    "stderr": "Strict classification checking certifies class classification only; extended rows and model export are unsupported; no answer published\n"
+  },
+  {
+    "test": "production-refuses-converted-input",
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "invalid OWL 2 DL input:  --> 1:1\n  |\n1 | <?xml version=\"1.0\"?><Ontology xmlns=\"http://www.w3.org/2002/07/owl#\"><SubClassOf><Class IRI=\"http://www.w3.org/2002/07/owl#Thing\"/><ObjectOneOf><NamedIndividual IRI=\"urn:a\"/></ObjectOneOf></SubClassOf></Ontology>\n  | ^---\n  |\n  = expected OntologyDocument\n"
+  }
+]
