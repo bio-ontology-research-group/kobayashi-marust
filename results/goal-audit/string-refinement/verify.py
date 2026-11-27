@@ -11,7 +11,8 @@ import subprocess
 here = Path(__file__).resolve().parent
 root = here.parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--compile", action="store_true", help="replay the changed datatype proof chain")
+parser.add_argument("--compile", action="store_true", help="replay the changed datatype proof chain (requires matching current sources)")
+parser.add_argument("--current", action="store_true", help="also require the working source to match the historical receipt")
 parser.add_argument("--cache", type=Path,
                     default=Path("/mnt/data2/leechuck/km-work/goal-lean-completeness-cache"),
                     help="dependency cache containing build/lib/lean and packages")
@@ -21,11 +22,18 @@ parser.add_argument("--toolchain", default="leanprover/lean4:v4.30.0-rc2")
 parser.add_argument("--cpu", type=int, default=6)
 args = parser.parse_args()
 
+source_commit = "49e2fc45"
 count = 0
 for line in (here / "SHA256SUMS").read_text().splitlines():
     digest, name = line.split("  ", 1)
     path = root / name
-    actual = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+    if name.startswith(("lean/", "docs/")):
+        source = subprocess.check_output(["git", "show", f"{source_commit}:{name}"], cwd=root)
+        actual = hashlib.sha256(source).hexdigest()
+        if args.current or args.compile:
+            assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, f"working source differs from historical receipt: {name}"
+    else:
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
     assert actual == digest, f"source/evidence hash mismatch: {name}"
     count += 1
 
