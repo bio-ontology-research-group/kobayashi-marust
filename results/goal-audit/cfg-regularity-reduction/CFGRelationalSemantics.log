@@ -1,0 +1,3 @@
+'ContextCalculus.SROIQ.CFG.derivation_sound' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.SROIQ.CFG.generated_sound' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.SROIQ.CFG.word_model' depends on axioms: [propext, Quot.sound]

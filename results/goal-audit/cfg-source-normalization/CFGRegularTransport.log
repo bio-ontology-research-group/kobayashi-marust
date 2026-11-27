@@ -1,0 +1,1 @@
+'ContextCalculus.SROIQ.CFG.regularB_decode' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,2 @@
+'ContextCalculus.SROIQ.CFG.reduction_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.consistency_iff_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]

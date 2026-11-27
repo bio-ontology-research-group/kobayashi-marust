@@ -1,0 +1,137 @@
+{
+  "status": "direct-compile validated; production integration not performed",
+  "source_base": "8b9a35437383775b5e3a8abbc65c848926d80707",
+  "toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "compiler_command": "python3 .work/compile-ranked.py ContextCalculus/SROIQ/MODULE.lean",
+  "compiler_helper_sha256": "cfcc3da5a637832ebd26a8c13aa7db476223fe82640b0efd7820d515f0010ebc",
+  "modules": [
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGRoleAlphabet.lean",
+      "sha256": "95b10293c6faffc13047a63569e684650aad25da728a000da9fd768fa47be7ef",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGRoleAlphabet.log",
+      "log_sha256": "13290b2ea445c5c0865633cd011efdefcc2af42a322e6e99fa91ee1594b6daca",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGRoleAlphabet.olean",
+      "olean_sha256": "06e80be93db2b7529afe5bd76fd45704b44e312796c9e693806b670a896437be",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.code_injective",
+        "ContextCalculus.SROIQ.CFG.role_injective"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGRelationalSemantics.lean",
+      "sha256": "e264012982c729e29502e18b1eea3b48aa4d8cd9a73489fa822e049defff843e",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGRelationalSemantics.log",
+      "log_sha256": "2c6e72d8874005c1ee0b6744dfc948def14e53b2f9a14f520e2805e754feec34",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGRelationalSemantics.olean",
+      "olean_sha256": "d6b1cc5983361aa6622fa3b9ca271fae31f71b7ee9b3dcf9e531edbabdbb5cb2",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.derivation_sound",
+        "ContextCalculus.SROIQ.CFG.generated_sound",
+        "ContextCalculus.SROIQ.CFG.word_model"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGRoleOrder.lean",
+      "sha256": "38eef901b607634991340df32d358dbf6391c3a6df11d8070f15bc38e60b4c89",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGRoleOrder.log",
+      "log_sha256": "43b956fd022b3e3392353f65dbcb9c85030263b0206b1a34c0ccd4519b503e48",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGRoleOrder.olean",
+      "olean_sha256": "26e0de70d86397b89a75766fcee869a718ff41bfa30b00262feb331aa5bd8a35",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.high_successors",
+        "ContextCalculus.SROIQ.CFG.shaped_order",
+        "ContextCalculus.SROIQ.CFG.shaped_regularB"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGRoleEncoding.lean",
+      "sha256": "ca1fccb3a56de7982ba4d7d3c5072497940a84d7c69a70b84fef7a25a77ea0c6",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGRoleEncoding.log",
+      "log_sha256": "e999a168b316676667db80d2a128c3266052e4ec6fa7c567cea2ff88499ef053",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGRoleEncoding.olean",
+      "olean_sha256": "146b4eaa48ac9d780a2c4123f39927a4f4dbfea1c09de4e773dac57c0f5c80a9",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.roleOntology_regular",
+        "ContextCalculus.SROIQ.CFG.encoded_grammar_model",
+        "ContextCalculus.SROIQ.CFG.wordInterp_models"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGConsistencyReduction.lean",
+      "sha256": "3a585340cc0f698a612d63b7a4f0cdcac6e40a649dcd355b9b13ca05bd878b61",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGConsistencyReduction.log",
+      "log_sha256": "b9ab6103b95da794373c81ae8a678bda6fae5c6c5fd466f7a6b240230cec6443",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGConsistencyReduction.olean",
+      "olean_sha256": "e01d3b3f4a37f4f53b06834d16c72d36a7827149111e06d6dd1ccc0f019eeb5a",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.reduction_regular",
+        "ContextCalculus.SROIQ.CFG.consistency_iff_disjoint"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGGrammarPair.lean",
+      "sha256": "f3c0a471307e8b2c2d1922c6720242d4f319458b41fb0ca686ff0c9fe74d519d",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGGrammarPair.log",
+      "log_sha256": "9f2e142b720e719d1dcb96af71e954439a148143bf5bfa7575597ea0e3a5dbb9",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGGrammarPair.olean",
+      "olean_sha256": "646cde2409f522318612eda50157239a33a2453fb6e30691d0661f06d7cced0a",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.pair_left_language",
+        "ContextCalculus.SROIQ.CFG.pair_right_language",
+        "ContextCalculus.SROIQ.CFG.pair_consistency_iff"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGOWLSource.lean",
+      "sha256": "c3a1d33f0bd94a69c4a921510083e9a8dfc9165843b84ac55f42fa562a8ce150",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGOWLSource.log",
+      "log_sha256": "cf41aa8d8689374ffaf27c208aae8361d9db06448537f26c42c8457fef8128d2",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGOWLSource.olean",
+      "olean_sha256": "bca460f60306bac09cb9c3914f30727651c47fbb9bfc0eb1bb9c1dcd07349baa",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.Source.name_injective",
+        "ContextCalculus.SROIQ.CFG.Source.source_consistency_iff",
+        "ContextCalculus.SROIQ.CFG.Source.cfg_source_iff"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGSourceAdmission.lean",
+      "sha256": "889379df76c9772f6a322d2c7fd5cbe42bd22a65bf21434146f8b156ee750ea8",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGSourceAdmission.log",
+      "log_sha256": "d6085ddddd7534bcbba94b01bd28301afb5cc73e321c804fa38cdfd82dba9625",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGSourceAdmission.olean",
+      "olean_sha256": "71abedbc28997a3961e0124a6600e1ab808b776af91f7147158b54a351094546",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.Source.ontology_allowed",
+        "ContextCalculus.SROIQ.CFG.Source.pair_source_iff",
+        "ContextCalculus.SROIQ.CFG.Source.disjointViaSource_correct",
+        "ContextCalculus.SROIQ.CFG.Source.pair_declared_source_iff"
+      ]
+    },
+    {
+      "source": "lean/ContextCalculus/SROIQ/CFGReductionTests.lean",
+      "sha256": "171a3d30b30152fe930046d6e85f3eb27e01ead6e5330133bb10f4e67c695211",
+      "log": "results/goal-audit/cfg-regularity-reduction/CFGReductionTests.log",
+      "log_sha256": "a8d905406834a3b142f3eb74b628b5c1b24011905d81d9dd34e10d33fbdb8ef3",
+      "olean": "/mnt/data2/leechuck/km-work/goal-ranked-general-build/lib/lean/ContextCalculus/SROIQ/CFGReductionTests.olean",
+      "olean_sha256": "cfe3d611d80e4193814221f522bb08cf3902b8e03ca76060635e21801f32959e",
+      "audits": [
+        "ContextCalculus.SROIQ.CFG.Tests.same_unsatisfiable",
+        "ContextCalculus.SROIQ.CFG.Tests.separate_satisfiable",
+        "ContextCalculus.SROIQ.CFG.Tests.epsilonUnit_generates"
+      ]
+    }
+  ],
+  "evaluated_controls": 17,
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "scope": "Effective finite-CFG pair reduction to consistency for exact current normalized regularB and source OWL models at every fixed datatype map. External classical undecidability, not internal computability theorem; no universal production-normalizer admission theorem.",
+  "audit_count": 26,
+  "report": {
+    "path": "docs/CFG-REGULARITY-REDUCTION.md",
+    "sha256": "2befd293bcb3215cd7c8ec0ebaa96588b8436348898aad31f42c701a2512401d"
+  }
+}

@@ -1,0 +1,32 @@
+ContextCalculus/SROIQ/CFGSourceAdmission.lean:16:29: warning: This simp argument is unused:
+  disjunction
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵o̵n̵j̵u̵n̵c̵t̵i̵o̵n̵,̵d̵i̵s̵j̵u̵n̵c̵t̵i̵o̵n̵,̵O̵W̵L̵.̵C̵l̵a̵s̵s̵E̵x̵p̵r̵.̵i̵s̵A̵L̵C̵O̵I̵Q̵D̵]̵[̲c̲o̲n̲j̲u̲n̲c̲t̲i̲o̲n̲,̲ ̲O̲W̲L̲.̲C̲l̲a̲s̲s̲E̲x̲p̲r̲.̲i̲s̲A̲L̲C̲O̲I̲Q̲D̲]̲
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/SROIQ/CFGSourceAdmission.lean:19:31: warning: This simp argument is unused:
+  disjunction
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵o̵n̵j̵u̵n̵c̵t̵i̵o̵n̵,̵d̵i̵s̵j̵u̵n̵c̵t̵i̵o̵n̵,̵O̵W̵L̵.̵C̵l̵a̵s̵s̵E̵x̵p̵r̵.̵i̵s̵A̵L̵C̵O̵I̵Q̵D̵]̵[̲c̲o̲n̲j̲u̲n̲c̲t̲i̲o̲n̲,̲ ̲O̲W̲L̲.̲C̲l̲a̲s̲s̲E̲x̲p̲r̲.̲i̲s̲A̲L̲C̲O̲I̲Q̲D̲]̲
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/SROIQ/CFGSourceAdmission.lean:24:17: warning: This simp argument is unused:
+  conjunction
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵o̵n̵j̵u̵n̵c̵t̵i̵o̵n̵,̵d̵i̵s̵j̵u̵n̵c̵t̵i̵o̵n̵,̵O̵W̵L̵.̵C̵l̵a̵s̵s̵E̵x̵p̵r̵.̵i̵s̵A̵L̵C̵O̵I̵Q̵D̵]̵[̲d̲i̲s̲j̲u̲n̲c̲t̲i̲o̲n̲,̲ ̲O̲W̲L̲.̲C̲l̲a̲s̲s̲E̲x̲p̲r̲.̲i̲s̲A̲L̲C̲O̲I̲Q̲D̲]̲
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/SROIQ/CFGSourceAdmission.lean:27:19: warning: This simp argument is unused:
+  conjunction
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵o̵n̵j̵u̵n̵c̵t̵i̵o̵n̵,̵d̵i̵s̵j̵u̵n̵c̵t̵i̵o̵n̵,̵O̵W̵L̵.̵C̵l̵a̵s̵s̵E̵x̵p̵r̵.̵i̵s̵A̵L̵C̵O̵I̵Q̵D̵]̵[̲d̲i̲s̲j̲u̲n̲c̲t̲i̲o̲n̲,̲ ̲O̲W̲L̲.̲C̲l̲a̲s̲s̲E̲x̲p̲r̲.̲i̲s̲A̲L̲C̲O̲I̲Q̲D̲]̲
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.SROIQ.CFG.Source.ontology_allowed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Source.pair_source_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Source.disjointViaSource_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Source.pair_declared_source_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

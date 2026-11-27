@@ -1,0 +1,3 @@
+'ContextCalculus.SROIQ.CFG.Normalizer.nominal_decode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.roleOfL_decode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.extracted_roles_decode' depends on axioms: [propext, Classical.choice, Quot.sound]

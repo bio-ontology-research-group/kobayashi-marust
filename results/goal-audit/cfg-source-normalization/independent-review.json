@@ -1,0 +1,34 @@
+{
+  "checked_utc": "2026-11-27T16:18:50.194009+00:00",
+  "files": {
+    "lean/ContextCalculus/SROIQ/CFGNormalizerRegularity.lean": "74673f3b18cb64262de70e24cfc859a324566eda2efac403cc584f3672ecd673",
+    "lean/ContextCalculus/SROIQ/CFGNormalizerCoverage.lean": "7ee8c2fd2249e9ac58dddabde5cf3bec28f98198688e640103a92ceb8d451228",
+    "lean/ContextCalculus/SROIQ/CFGNormalizerProvenance.lean": "a4b689590f62d8dbf29912245b61e1e0aeb7fadec53726f159ae2b8cd6883e13",
+    "lean/ContextCalculus/SROIQ/CFGSourceAdmission.lean": "889379df76c9772f6a322d2c7fd5cbe42bd22a65bf21434146f8b156ee750ea8",
+    "lean/ContextCalculus/SROIQ/CFGGrammarPair.lean": "f3c0a471307e8b2c2d1922c6720242d4f319458b41fb0ca686ff0c9fe74d519d",
+    "lean/ContextCalculus/SROIQ/CFGConsistencyReduction.lean": "3a585340cc0f698a612d63b7a4f0cdcac6e40a649dcd355b9b13ca05bd878b61",
+    "lean/ContextCalculus/SROIQ/CFGRoleEncoding.lean": "ca1fccb3a56de7982ba4d7d3c5072497940a84d7c69a70b84fef7a25a77ea0c6",
+    "lean/ContextCalculus/SROIQ/CFGRelationalSemantics.lean": "e264012982c729e29502e18b1eea3b48aa4d8cd9a73489fa822e049defff843e",
+    "lean/ContextCalculus/SROIQ/CFGRoleOrder.lean": "38eef901b607634991340df32d358dbf6391c3a6df11d8070f15bc38e60b4c89",
+    "lean/ContextCalculus/SROIQ/CFGRoleAlphabet.lean": "95b10293c6faffc13047a63569e684650aad25da728a000da9fd768fa47be7ef",
+    "lean/ContextCalculus/SROIQ/CFGOWLSource.lean": "c3a1d33f0bd94a69c4a921510083e9a8dfc9165843b84ac55f42fa562a8ce150",
+    "lean/ContextCalculus/SROIQ/CFGNormalizerTranslation.lean": "f781dac365157951cd7cc343b6856471101fc2b29006d61d9c9bd129b1dd351e",
+    "lean/ContextCalculus/SROIQ/CFGNormalizerData.lean": "f2b8031d886ba0dafb9da316a6da2752f2002712ca8b19f951c2ab6ef849e799",
+    "lean/ContextCalculus/SROIQ/CFGNormalizerSource.lean": "6990ed21163598d333a2f7a3e50cde370112cd34d96dccc1e9404061305efb20",
+    "lean/ContextCalculus/SROIQ/CFGNormalizerDecoder.lean": "e2932b3ed23aa74749c24401ab93910a0bb8c9b2adce7fcc50b682169d697a10",
+    "lean/ContextCalculus/SROIQ/CFGRegularTransport.lean": "36365b0a11bf593e2befc75d1fe24ecfec35ccfc6eb9b0ddfbe958a1d90985d5"
+  },
+  "review": [
+    "Capstone universally quantifies independent finite grammar lists and start nonterminals, with no finite-domain/fuel/lookup/translation witness premise.",
+    "Actual normalizedRegular definition invokes translateSHOIQD, roleCls, dosnC, dbase, objPart and Proc.regularB.",
+    "Role-clause provenance permits only original role clauses and self-identity inclusions; source order is transported through decoded role identities.",
+    "Noncomputable decodeIRI is only a proof witness for a finite role order; grammar encoding and source normalizer remain executable.",
+    "Coverage proof obtains translator names from retained role identity inclusions, establishing actual lookups succeed.",
+    "Combined source boundary includes original OWL.Model equivalence for every fixed datatype map, separate from later StrongGeneral admission."
+  ],
+  "limits": [
+    "No formal Rust conformance refinement or universal text serializer/parser round trip.",
+    "Undecidability of grammar disjointness is an external published theorem, not an added Lean axiom.",
+    "No impossibility claim for the strictly smaller StrongGeneral.Admitted predicate."
+  ]
+}

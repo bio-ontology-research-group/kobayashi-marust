@@ -1,0 +1,31 @@
+ContextCalculus/SROIQ/CFGOWLSource.lean:123:12: warning: This simp argument is unused:
+  down
+
+Hint: Omit it from the simp argument list.
+  simp [d̵o̵w̵n̵,̵up, ̲clsName, ̲(name_injective "urn:cfg:class:").eq_iff]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/SROIQ/CFGOWLSource.lean:123:17: warning: This simp argument is unused:
+  up
+
+Hint: Omit it from the simp argument list.
+  simp [down,u̵p̵,̵ ̲clsName, ̲(name_injective "urn:cfg:class:").eq_iff]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/SROIQ/CFGOWLSource.lean:126:12: warning: This simp argument is unused:
+  down
+
+Hint: Omit it from the simp argument list.
+  simp [d̵o̵w̵n̵,̵up, ̲roleName, ̲(name_injective "urn:cfg:role:").eq_iff]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/SROIQ/CFGOWLSource.lean:126:17: warning: This simp argument is unused:
+  up
+
+Hint: Omit it from the simp argument list.
+  simp [down,u̵p̵,̵ ̲roleName, ̲(name_injective "urn:cfg:role:").eq_iff]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.SROIQ.CFG.Source.name_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Source.source_consistency_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Source.cfg_source_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

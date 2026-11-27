@@ -1,0 +1,3 @@
+'ContextCalculus.SROIQ.CFG.roleOntology_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.encoded_grammar_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.wordInterp_models' depends on axioms: [propext, Classical.choice, Quot.sound]

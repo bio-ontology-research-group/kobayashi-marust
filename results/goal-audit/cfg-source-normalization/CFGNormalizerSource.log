@@ -1,0 +1,20 @@
+ContextCalculus/SROIQ/CFGNormalizerSource.lean:12:8: warning: automatically included section variable(s) unused in theorem `_private.ContextCalculus.SROIQ.CFGNormalizerSource.0.ContextCalculus.SROIQ.CFG.Normalizer.off_identity`:
+  [NeZero m]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [NeZero m] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+ContextCalculus/SROIQ/CFGNormalizerSource.lean:41:8: warning: automatically included section variable(s) unused in theorem `_private.ContextCalculus.SROIQ.CFGNormalizerSource.0.ContextCalculus.SROIQ.CFG.Normalizer.off_declareClass`:
+  [NeZero m]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [NeZero m] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+ContextCalculus/SROIQ/CFGNormalizerSource.lean:48:8: warning: automatically included section variable(s) unused in theorem `_private.ContextCalculus.SROIQ.CFGNormalizerSource.0.ContextCalculus.SROIQ.CFG.Normalizer.off_declareRole`:
+  [NeZero m]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [NeZero m] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+'ContextCalculus.SROIQ.CFG.Normalizer.source_off_shape' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.objectTBox_shape' depends on axioms: [propext, Classical.choice, Quot.sound]

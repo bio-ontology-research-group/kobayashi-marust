@@ -1,0 +1,3 @@
+'ContextCalculus.SROIQ.CFG.Normalizer.translated_chain_decode' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -1,0 +1,9 @@
+'ContextCalculus.SROIQ.CFG.Normalizer.source_normalized_regular' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.grammar_pair_normalized_regular' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.grammar_pair_source_boundary' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

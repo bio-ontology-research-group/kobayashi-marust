@@ -1,0 +1,4 @@
+'ContextCalculus.SROIQ.CFG.Normalizer.run_provenance' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.shape_nominal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.shape_data' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.shape_kb' depends on axioms: [propext, Quot.sound]

@@ -1,0 +1,3 @@
+'ContextCalculus.SROIQ.CFG.high_successors' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.shaped_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.shaped_regularB' depends on axioms: [propext, Classical.choice, Quot.sound]

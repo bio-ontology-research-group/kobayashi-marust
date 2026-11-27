@@ -1,0 +1,2 @@
+'ContextCalculus.SROIQ.CFG.Normalizer.nominal_coverage' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.CFG.Normalizer.roleCls_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
