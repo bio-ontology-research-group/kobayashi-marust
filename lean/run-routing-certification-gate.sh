@@ -290,6 +290,7 @@ trap cleanup_checker EXIT
         ContextCalculus.OWL.Datatypes.FinitePatternMembershipCells \
         ContextCalculus.OWL.Datatypes.FinitePatternMembershipTests \
         ContextCalculus.OWLFrontend.QueryReductions \
+        ContextCalculus.OWLFrontend.GeneralQueryDecision \
         ContextCalculus.OWLFrontend.FreshRoleQueries \
         ContextCalculus.OWLFrontend.FreshRoleQueriesTests \
         ContextCalculus.OWL.Datatypes.StringCharacterPartition \
@@ -327,6 +328,13 @@ fi
 )
 
 for theorem in \
+    OWLFrontend.GeneralQueryDecision.decide_eq_ok_iff \
+    OWLFrontend.GeneralQueryDecision.decide_accepts \
+    OWLFrontend.GeneralQueryDecision.decide_sound \
+    OWLFrontend.GeneralQueryDecision.decide_exists_iff_admitted \
+    OWLFrontend.GeneralQueryDecision.decide_result_iff \
+    OWLFrontend.GeneralQueryDecision.decide_parse_refusal \
+    OWLFrontend.GeneralQueryDecision.decide_admission_refusal \
     OWLFrontend.FreshRoleQueries.ext_valueClass \
     OWLFrontend.FreshRoleQueries.ext_inclusionClass \
     OWLFrontend.FreshRoleQueries.singleton_role_axiom \
@@ -1232,6 +1240,7 @@ for theorem in \
     SROIQ.CFG.Normalizer.grammar_pair_normalized_regular \
     SROIQ.CFG.Normalizer.grammar_pair_source_boundary \
     KMOWLGeneralQueryPublication.publish_sound \
+    KMOWLGeneralQueryPublication.publishDecision_sound \
     KMOWLGeneralQueryBatchPublication.publish_sound \
     SROIQ.FiniteAutomaton.Numeric.models_upNames \
     SROIQ.FiniteAutomaton.Numeric.models_downNames \
