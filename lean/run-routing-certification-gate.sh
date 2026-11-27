@@ -121,6 +121,7 @@ trap cleanup_checker EXIT
         ContextCalculus.SRIQN.CountedNeighbours \
         ContextCalculus.SRIQN.NominalPromotionBound \
         ContextCalculus.SRIQN.PromotionOperations \
+        ContextCalculus.SRIQN.ModelGuidedReindex \
         ContextCalculus.SROIQ.AutomatonClosureObstacle \
         ContextCalculus.SROIQ.AutomatonRanked \
         ContextCalculus.SROIQ.AutomatonRankCheck \
@@ -559,6 +560,13 @@ for theorem in \
     SRIQN.nominal_promotion_bound \
     SRIQN.promotionRun_nominalIntroduction \
     SRIQN.countedEdge_of_witness \
+    SRIQN.ModelGuidedSlots.exists_quiescent \
+    SRIQN.ModelGuidedSlots.quiescent_coreLabel_uncounted \
+    SRIQN.ModelGuidedSlots.realisation_of_quiescent \
+    SRIQN.model_has_bounded_realisation \
+    SRIQN.consistentN_iff_bounded_realisation \
+    SRIQN.RealisationN.reindex \
+    SRIQN.general_nominal_complete \
     OWL.Datatypes.StringRefinement.language_ncname \
     OWL.Datatypes.StringRefinement.signature_profile \
     OWL.Datatypes.StringRefinement.mask_injective \

@@ -448,3 +448,4 @@ import ContextCalculus.SRIQN.NominalPromotionBound
 import ContextCalculus.SRIQN.PromotionOperations
 import ContextCalculus.OWL.Datatypes.StringRefinementTests
 import ContextCalculus.OWL.Datatypes.OracleStringTests
+import ContextCalculus.SRIQN.ModelGuidedReindex

@@ -22,7 +22,7 @@ OWL 2 DL/SROIQ(D) surface.
 | Incremental release | v1.5.2 audited timings | Delivered | Preserve evidence |
 | Publication certification | Strict finite-cover mode | Partial | Cover other publications |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
-| Full nominal completeness | C2a; general promotion bounds | Incomplete | Finish general construction |
+| Full nominal completeness | General normalized proof | Partial | Search, OWL and Self transport |
 | Regular role completeness | Total ranked construction; nonregular counterexample | Partial | Resolve admitted role scope |
 | Full datatype completeness | Supported-range predicate | Incomplete | Extend cell semantics |
 | Rule query rows and types | Transport; native regression tests | Verified milestone | Cover remaining rule surfaces |
@@ -71,7 +71,20 @@ defect if an independent executable refinement proves the same guarantee.
 This audit does not change release policy or silently suppress currently
 supported answers.
 
-## 2. Full nominal completeness is the principal mathematical gap
+## 2. General normalized nominal completeness is now proved
+
+`SRIQN/ModelGuidedReindex.general_nominal_complete` now proves that every
+nominal model has an actual finite-core realisation on `Fin k`, bounded
+solely by the ontology and finite vocabulary. It uses no C2a, finite-domain,
+fuel, successful-run or supplied-certificate premise. The model-guided
+forest proves termination through strictly increasing finite progress;
+certificate extraction preserves neighbour multiplicity and uncounted core
+entries. Together with the existing forest soundness,
+`consistentN_iff_bounded_realisation` gives completeness at the normalized
+`IsALCHOIQ` boundary. See `MODEL-GUIDED-FOREST-PROOF.md`.
+
+The existing fast procedure and source routes below remain unchanged while
+the general executable search and source transport are connected:
 
 `lean/ContextCalculus/SRIQN/NormalForm.lean:204`, `IsC2a`, excludes an existential
 or at-least clause on an anonymous subject when its role is below the inverse
@@ -84,11 +97,11 @@ The OWL theorem `OWLFrontend/SROIQDC2aReference.lean:191`,
 The query-row completeness theorems, e.g. `owlSROIQDSubRow_complete` at line
 444, require the checks again on the ontology augmented for that query.
 
-Required work: a model representation and terminating search that handle
-inverse counting involving anonymous nodes and nominal cores, with proved
-model extraction and converse model-to-certificate construction. Lift both to
-OWL consistency and all query reductions; prove the reductions stay within
-the intended complete domain. Simply dropping `IsC2a` is not justified.
+Required work: connect the general finite-core bound to executable search,
+then lift it to OWL consistency and all query reductions. The existing Self
+encoding has a separate C2a-dependent nominal-loop premise; a general solver
+does not remove that premise. The full role and datatype conditions also
+remain. Simply deleting every C2a guard is not justified.
 
 `OWLFrontend/HintRoute.lean:426`, `owlHintConsistent_sound`, certifies accepted
 models without C2a. Its header explicitly makes no completeness claim. Better
@@ -128,8 +141,10 @@ transition systems. Neither increasing the fuel nor silently narrowing
 
 Read the definitions rather than older module headers:
 
-- `OWL/Datatypes/Cells.lean:175`, `supportedKind`, rejects
-  `normalizedString`, `token`, `Name`, `NCName`, and `NMTOKEN`.
+- `OWL/Datatypes/Cells.lean`, `supportedKind`, now supports all existing base
+  kinds, including `normalizedString`, `token`, `Name`, `NCName`, and
+  `NMTOKEN`. Their seven exact string cells and cardinalities are proved;
+  all 15 paired native controls pass. See `REFINED-STRING-COMPLETENESS.md`.
 - `OWL/Datatypes/Oracle.lean:164`, `drSupported`, allows restrictions on
   numeric, floating-point, and date/time kinds. String length/pattern and other
   nonnumeric/nonfloat/nontime facets remain outside this supported predicate.
