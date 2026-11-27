@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import ContextCalculus.OWLFrontend.GeneralQueryPublication
+import ContextCalculus.OWLFrontend.GeneralQueryDecision
 import ContextCalculus.SRIQN.GeneralNominalHintFast
 
 open Lean ContextCalculus.OWL
@@ -71,8 +72,35 @@ theorem publish_sound (pat : String → String → Prop) (bi : BuiltIns (Datatyp
           (Datatypes.owl2MapP pat) bi R q) :=
   checkPublication_sound pat bi h
 
+/-- The decision branch has no candidate input; the actual computed Boolean
+is connected to the same publication contract by a kernel-checked equation. -/
+def publishDecision {source query : String} (p : Claim)
+    (h : ContextCalculus.OWLFrontend.GeneralQueryDecision.decide source query = .ok p) : IO UInt32 :=
+  publish p (ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_accepts h)
+
+theorem publishDecision_sound (pat : String → String → Prop) (bi : BuiltIns (Datatypes.owl2MapP pat))
+    {source query : String} {p : Claim}
+    (h : ContextCalculus.OWLFrontend.GeneralQueryDecision.decide source query = .ok p) :
+    p.source = source ∧ p.query = query ∧
+      ∃ R q, ContextCalculus.OWL.parseR source = .ok R ∧ parseQuery query = .ok q ∧
+        (p.answer = true ↔ ContextCalculus.OWLFrontend.GeneralRules.typedEntails
+          (Datatypes.owl2MapP pat) bi R q) :=
+  ContextCalculus.OWLFrontend.GeneralQueryDecision.decide_sound pat bi h
+
 def main (args : List String) : IO UInt32 := do
   match args with
+  | ["--decide",sourcePath,queryPath] =>
+    try
+      let source ← readUTF8 sourcePath
+      let query ← readUTF8 queryPath
+      match h : ContextCalculus.OWLFrontend.GeneralQueryDecision.decide source query with
+      | .ok p => publishDecision p h
+      | .error reason =>
+          IO.eprintln s!"typed query decision declined: {reason}"
+          return (3 : UInt32)
+    catch e =>
+      IO.eprintln s!"typed query decision IO error: {e}"
+      return (2 : UInt32)
   | [sourcePath,queryPath,candidatePath] =>
     try
       let source ← readUTF8 sourcePath
@@ -93,9 +121,11 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"typed query publication IO error: {e}"
       return (2 : UInt32)
   | _ =>
-    IO.eprintln "usage: km-owl-general-query-publication SOURCE.ofn QUERY.ofn CANDIDATE.json"
+    IO.eprintln "usage: km-owl-general-query-publication SOURCE.ofn QUERY.ofn CANDIDATE.json | --decide SOURCE.ofn QUERY.ofn"
     return (2 : UInt32)
 end KMOWLGeneralQueryPublication
 
 def main := KMOWLGeneralQueryPublication.main
 #print axioms KMOWLGeneralQueryPublication.publish_sound
+
+#print axioms KMOWLGeneralQueryPublication.publishDecision_sound
