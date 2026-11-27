@@ -1,0 +1,12 @@
+{
+  "binary": "/mnt/data2/leechuck/km-work/query-decision-native/km",
+  "sha256": "8687904c3e898af468170bbafb6612deb4e13025fab931f85c2d30a683c708ed",
+  "sources": {
+    "engine/src/bin/km.rs": "4134028c9eef6c7fb92ce6b25f1df74842945888c2844c055f141cf2d88744b9",
+    "engine/src/orchestrate/publication_check.rs": "52b92e6a530747e83036cd28c5a80448a87fa25e3104c2c4e88a75ec58dc6f5f",
+    "engine/src/orchestrate/query_check.rs": "006b9741409567ab121cab07e9e09caca26e6dbc3e61f54ca07e5299a80a26a2",
+    "engine/Cargo.toml": "d7121af00042eba1ead1deb3e82a2dde15bb3b366ee35cf6cb0d9d06d08cd86f",
+    "engine/Cargo.lock": "91f53945401d5e11459c20a69d298c2afb891701afee1f278a9a3ef3b558ad05"
+  },
+  "build_log": ".work/query-decision-rust-build.log"
+}

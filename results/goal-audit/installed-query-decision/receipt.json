@@ -1,0 +1,18 @@
+{
+  "scope": "query-only installation smoke; not complete release bundle or final-source gates",
+  "runtime_source_commit": "b560578df7ee25b40e6c9b0178e17155ebce132c",
+  "lean_source_commit": "d6f48599a7a03bcadbebd9ec30d589b5113a84df",
+  "tests": 7,
+  "artifacts": {
+    "/mnt/data2/leechuck/km-work/query-decision-installed-smoke/bundle/libexec/km": "8687904c3e898af468170bbafb6612deb4e13025fab931f85c2d30a683c708ed",
+    "/mnt/data2/leechuck/km-work/query-decision-installed-smoke/bundle/libexec/km-owl-general-query-publication": "8cb3290e327879311b97c722a2ac175be75ee8178c6c9336bfb322cfa14af4e3"
+  },
+  "evidence": {
+    "km-query": "a4b53548085ffc820d2de33ac77b0787d195c626430618232d921a07241cb480",
+    "lean-native-manifest.json": "0e1e00b5bc3c8cb78b83ed972d93ebb53ad060872b38862208e8a60572d9471d",
+    "results.json": "15019b60172c2058fec394cf5fc627dea91324f805976b32cb1fc922efa42071",
+    "run-smoke.py": "f2234102786be636040cfd4db6bc7a1e43a27935e5fb456ba6b8601c63edad22",
+    "runtime-source-receipt.json": "28dafeb28705448011ef63cb318d5e2525dfca76ae628c7ecdf33dfc0b297ffe",
+    "rust-native-manifest.json": "9456a0babcc283e903b51f54052a96edfb5df198a6cc479a2330c5a452012e33"
+  }
+}

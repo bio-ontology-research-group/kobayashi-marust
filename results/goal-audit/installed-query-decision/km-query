@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export KM_QUERY_CHECKER="$base/libexec/km-owl-general-query-publication"
+exec "$base/libexec/km" decide-query "$@"

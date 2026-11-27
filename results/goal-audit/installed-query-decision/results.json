@@ -1,0 +1,143 @@
+{
+  "created_utc": "2026-11-27T17:58:59.267848+00:00",
+  "scope": "query-only installation smoke; not final release bundle or final-source five gates",
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "HOME": "/mnt/data2/leechuck/km-work/query-decision-installed-smoke/home",
+    "TMPDIR": "/mnt/data2/leechuck/km-work/query-decision-installed-smoke/tmp",
+    "LEAN_NUM_THREADS": "1",
+    "LEAN_STACK_SIZE_KB": "65536",
+    "MALLOC_ARENA_MAX": "2",
+    "KM_QUERY_CHECK_BUDGET_S": "10"
+  },
+  "hidden_development_paths": [
+    "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake",
+    "/mnt/data2/leechuck/km-work/goal-lean-completeness-cache",
+    "/home/leechuck/.elan"
+  ],
+  "command_prefix": [
+    "bwrap",
+    "--die-with-parent",
+    "--unshare-pid",
+    "--ro-bind",
+    "/",
+    "/",
+    "--bind",
+    "/mnt/data2/leechuck/km-work/query-decision-installed-smoke",
+    "/mnt/data2/leechuck/km-work/query-decision-installed-smoke",
+    "--dev-bind",
+    "/dev",
+    "/dev",
+    "--proc",
+    "/proc",
+    "--tmpfs",
+    "/mnt/data1/leechuck/km-work/wt/goal-finite-enumeration",
+    "--tmpfs",
+    "/mnt/data2/leechuck/km-work/goal-finite-enumeration-lake",
+    "--tmpfs",
+    "/mnt/data2/leechuck/km-work/goal-lean-completeness-cache",
+    "--tmpfs",
+    "/home/leechuck/.elan",
+    "--chdir",
+    "/mnt/data2/leechuck/km-work/query-decision-installed-smoke/home"
+  ],
+  "binaries": {
+    "/mnt/data2/leechuck/km-work/query-decision-installed-smoke/bundle/libexec/km": "8687904c3e898af468170bbafb6612deb4e13025fab931f85c2d30a683c708ed",
+    "/mnt/data2/leechuck/km-work/query-decision-installed-smoke/bundle/libexec/km-owl-general-query-publication": "8cb3290e327879311b97c722a2ac175be75ee8178c6c9336bfb322cfa14af4e3"
+  },
+  "launcher_sha256": "a4b53548085ffc820d2de33ac77b0787d195c626430618232d921a07241cb480",
+  "system_dependencies": {
+    "km": "\tlinux-vdso.so.1 (0x00007f53365b6000)\n\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007f533656b000)\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007f533647b000)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f533200c000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007f53365b8000)\n",
+    "km-owl-general-query-publication": "\tlinux-vdso.so.1 (0x00007f548aefb000)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f548540c000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007f548aefd000)\n\tlibpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0 (0x00007f548aed8000)\n\tlibdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2 (0x00007f548aed3000)\n\tlibrt.so.1 => /lib/x86_64-linux-gnu/librt.so.1 (0x00007f548aece000)\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007f548addc000)\n"
+  },
+  "tests": [
+    {
+      "name": "inclusion-true",
+      "source": "Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\n",
+      "query": "Ontology(SubClassOf(<urn:A> <urn:B>))\n",
+      "expected_answer": true,
+      "checker_sha256": "8cb3290e327879311b97c722a2ac175be75ee8178c6c9336bfb322cfa14af4e3",
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\\n\",\"query\":\"Ontology(SubClassOf(<urn:A> <urn:B>))\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.105124665889889
+    },
+    {
+      "name": "inclusion-false",
+      "source": "Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\n",
+      "query": "Ontology(SubClassOf(<urn:B> <urn:A>))\n",
+      "expected_answer": false,
+      "checker_sha256": "8cb3290e327879311b97c722a2ac175be75ee8178c6c9336bfb322cfa14af4e3",
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\\n\",\"query\":\"Ontology(SubClassOf(<urn:B> <urn:A>))\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.08232160285115242
+    },
+    {
+      "name": "source-rule-domain-preserved",
+      "source": "Ontology(Declaration(NamedIndividual(<urn:a>)) DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(<urn:A> Variable(<urn:x>)))))\n",
+      "query": "Ontology(ClassAssertion(<urn:A> <urn:fresh>))\n",
+      "expected_answer": false,
+      "checker_sha256": "8cb3290e327879311b97c722a2ac175be75ee8178c6c9336bfb322cfa14af4e3",
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Ontology(Declaration(NamedIndividual(<urn:a>)) DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(<urn:A> Variable(<urn:x>)))))\\n\",\"query\":\"Ontology(ClassAssertion(<urn:A> <urn:fresh>))\\n\",\"answer\":false}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.12155462615191936
+    },
+    {
+      "name": "unsupported-refuses",
+      "source": "Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\n",
+      "query": "Ontology(TransitiveObjectProperty(<urn:r>))\n",
+      "expected_answer": null,
+      "checker_sha256": "8cb3290e327879311b97c722a2ac175be75ee8178c6c9336bfb322cfa14af4e3",
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km decide-query: independent decision checker refused: typed query decision declined: query must contain exactly one supported typed axiom; subsumption requires ordinary named classes (checker status: exit status: 3); no answer published\n",
+      "ok": true,
+      "seconds": 0.09924946492537856
+    },
+    {
+      "name": "missing-installed-checker-refuses",
+      "source": "Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\n",
+      "query": "Ontology(SubClassOf(<urn:A> <urn:B>))\n",
+      "expected_answer": null,
+      "checker_sha256": null,
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km decide-query: independent Lean checker is missing; no answer published\n",
+      "ok": true,
+      "seconds": 0.016193709336221218
+    },
+    {
+      "name": "old-candidate-only-checker-refuses",
+      "source": "Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\n",
+      "query": "Ontology(SubClassOf(<urn:A> <urn:B>))\n",
+      "expected_answer": null,
+      "checker_sha256": "ecff83547dfbd200b753d903ff95329ee75d2302e39d11579a13644df4a241c4",
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "out of fragment: km decide-query: independent decision checker refused: typed query publication IO error: no such file or directory (error code: 4294967294) (checker status: exit status: 2); no answer published\n",
+      "ok": true,
+      "seconds": 0.10116577986627817
+    },
+    {
+      "name": "restored-checker-accepts",
+      "source": "Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\n",
+      "query": "Ontology(SubClassOf(<urn:A> <urn:B>))\n",
+      "expected_answer": true,
+      "checker_sha256": "8cb3290e327879311b97c722a2ac175be75ee8178c6c9336bfb322cfa14af4e3",
+      "exit_code": 0,
+      "stdout": "{\"format\":\"owl-typed-query-publication-v1\",\"accepted\":true,\"source\":\"Ontology(Declaration(Class(<urn:A>)) Declaration(Class(<urn:B>)) SubClassOf(<urn:A> <urn:B>))\\n\",\"query\":\"Ontology(SubClassOf(<urn:A> <urn:B>))\\n\",\"answer\":true}\n",
+      "stderr": "",
+      "ok": true,
+      "seconds": 0.08314364589750767
+    }
+  ],
+  "stale_checker_source": "/mnt/data2/leechuck/km-work/value-length-lean-native/bin/km-owl-general-query-publication",
+  "stale_checker_sha256": "ecff83547dfbd200b753d903ff95329ee75d2302e39d11579a13644df4a241c4",
+  "binaries_unchanged": true
+}

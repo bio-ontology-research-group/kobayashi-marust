@@ -1506,6 +1506,9 @@ fi
     python3 "$engine_root/tests/typed_query_publication.py" \
         --km "$target_root/release/km" --checker "$general_query_bin_path" \
         --workdir "$artifact_root/typed-query-publication-tests"
+    python3 "$engine_root/tests/typed_query_decision.py" \
+        --km "$target_root/release/km" --checker "$general_query_bin_path" \
+        --workdir "$artifact_root/typed-query-decision-tests"
     python3 "$engine_root/tests/strict_worker_boundary.py" \
         --km "$target_root/release/km" --checker "$general_publication_bin_path" \
         --workdir "$artifact_root/strict-worker-boundary-tests"

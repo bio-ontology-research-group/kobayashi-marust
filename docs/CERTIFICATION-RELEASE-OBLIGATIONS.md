@@ -35,11 +35,15 @@ Strict complete class classification and retained source-session publication are
 checked against original source. Explicit typed Boolean requests cover six
 families, including both answer polarities and original rule/key grounding.
 The batch proof checks exactly the requested list, not all implicitly possible
-queries. Java currently guards other hierarchy/collection surfaces; fresh-name
-top extraction is being integrated separately.
+queries. Java now checks every named-class top bit against the unchanged source
+and combines those bits with the checked class matrix for named hierarchies.
+Positive/negative data assertions and arbitrary subclass expressions use the
+proved class-assertion reductions. Java class-signature enumeration, serialization
+and hierarchy extraction remain explicit trusted integration code; there is no
+Lean refinement theorem for those Java operations.
 
 Remaining contracts include complete realization/identity/value collections and
-their absent rows; direct or minimal hierarchy extraction; property hierarchy,
+their absent rows; executable refinement of direct/minimal hierarchy extraction; property hierarchy,
 domain/range/disjointness; explanation validity/minimality/enumeration; model
 export; and unsupported source/query features. Each needs a result-specific
 original-source theorem and enforced final publication check, or an executable

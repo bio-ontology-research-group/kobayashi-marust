@@ -1,0 +1,21 @@
+{
+  "source_commit": "d6f48599a7a03bcadbebd9ec30d589b5113a84df",
+  "targets": [
+    "ContextCalculus",
+    "km-owl-general-query-publication"
+  ],
+  "scope": "proof root and query executable only; not a full production executable rebuild or final-source five-gate claim",
+  "build_jobs": 12793,
+  "project_declarations": 73997,
+  "candidate_controls": 59,
+  "harness_source": "lean/testdata/general-query-publication/check.py",
+  "harness_sha256": "a6e59c854625d116ffca463c6d8d7790483c06b0af15ced60d22af5848dc6e3e",
+  "evidence": {
+    "binary-manifest.json": "0e1e00b5bc3c8cb78b83ed972d93ebb53ad060872b38862208e8a60572d9471d",
+    "build-status.json": "63d176c1dc22803fdd799433e6b6d38ba645c2b274c9bfde4b05c2d1134f8f0a",
+    "candidate-preservation.json": "b0819f74504df105d2e73dbce45c7b2c0b1db91806a757f6f5b4216caeedf5a4",
+    "project-axiom-audit.log.gz": "ee09ba239894f76e86708c9aa66f0082d692df0b44094d5f6e643d9fcb2a0f35",
+    "root-and-query-native-build.log.gz": "87bb66a51bf9110e3abb4b04a988bf08d0aa33e470c133562f4b39addd10c651",
+    "run-integration.py": "13427f31ced51836f1b6a75dfe42f030dbaaca3fdf55c7de67c1115ac24c0ac6"
+  }
+}

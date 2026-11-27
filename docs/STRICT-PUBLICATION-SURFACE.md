@@ -28,28 +28,38 @@ subset does not by itself prove the final query extraction or explanation
 minimality. Mode-off behavior remains available and is not advertised as covered
 by these strict original-source checks.
 
-## Java / OWLAPI findings (not fixed by worker refusal)
+## Java / OWLAPI integration and remaining boundary
 
-`Classifier.Session`, its one-shot fallback and compatibility classification
-currently pass `--lenient --unknown-datatypes=free`. The original-source strict
-checker refuses lenient input. This is a safe failure, not a working certified
-Java path. Removing these flags alone does not fix the semantic boundary:
+The original audit found lenient source flags, rollup and pregrounded-source
+substitution, asserted-axiom shortcuts, and locally reconstructed collections
+that bypassed a final original-source check. Those findings motivated the
+subsequent Java integration; they are not a description of the current strict
+path.
 
-* `KMReasoner` can substitute `ForestABoxRollup.rolledSource` or pregrounded rule
-  source for the serialized original revision before launching KM.
-* `activeRollup.buildRealization(committedRows)` reconstructs answers in Java.
-* `extendedRun` selects reduced TBox/raw query sources and adds query axioms.
-* `isEntailed` has early asserted-axiom returns, held-taxonomy lookups, compound
-  axiom decompositions and reduction results. Several bypass a final checker.
-* Types, instances, same/different individuals and property values may return
-  cached or locally rebuilt rows. Caches must bind the committed source revision
-  and exact request, including false answers and complete requested universes.
+The strict path now retains the original serialized source for each committed
+revision and checks supported Boolean queries against that source. It checks
+all named-class top bits, including false bits, before committing a hierarchy;
+failed preflight closes the advanced native session and retains the previously
+committed source and hierarchy. Candidate-process interruption and callback
+failure terminate and reap the owned process. Both finite-cover-only and
+combined classification flags are refused before unsupported Java shortcuts.
 
-The smallest safe Java integration needs an original serialized source per
-committed revision, final typed Boolean checks for supported requests, explicit
-refusal for other semantic families, and verification after transformations or
-fallbacks. Merely disabling rollup leaves the other query reductions unchecked.
-No Java source was changed by this audit.
+The checked named class matrix and top bits support named class hierarchy
+requests. Positive/negative data assertions and arbitrary subclass expressions
+use proved class-assertion reductions; their native response binds the canonical
+query, with a semantic theorem connecting it to the original axiom. The Java
+serializer, class-signature enumeration and direct/equivalent hierarchy
+extraction remain trusted code, not a Lean executable-refinement theorem.
+Anonymous hierarchies, other semantic collections and explanations still refuse
+strict mode. Supported candidate production can also decline; refusal supplies
+no Boolean answer.
+
+Both supported Maven profiles pass the targeted hierarchy, Boolean-query and
+process-ownership checks. The unfiltered Java suite still has an independently
+reproduced property-query admission failure, so these receipts are not a full
+suite pass. Exact committed sources and observations are retained in
+[the hierarchy receipt](../results/goal-audit/java-strict-hierarchy/README.md) and
+[the Boolean reduction receipt](../results/goal-audit/java-query-reductions/README.md).
 
 ## Existing typed checker and exact publication mapping
 
