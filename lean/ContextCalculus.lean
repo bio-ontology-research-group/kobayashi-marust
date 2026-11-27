@@ -442,3 +442,4 @@ import ContextCalculus.SROIQ.AutomatonRankedTests
 import ContextCalculus.OWLFrontend.FiniteCoverDecision
 import ContextCalculus.SROIQ.RegularLanguageObstacleDFA
 import ContextCalculus.SRIQN.CountedNeighbours
+import ContextCalculus.SROIQ.AutomatonRankSynthesisTests

@@ -221,8 +221,10 @@ The new ranked role construction provides a finite closed listing from checked
 transition ranks, and its chain-encoding theorem uses a shared model proof.
 All 14 legacy encoding definitions and 22 legacy theorem statements remain
 unchanged. This supplies a proved total construction on the explicit ranked
-domain, while automatic rank synthesis, runtime adoption, nominal transport
-and arbitrary regular-role coverage remain open.
+domain. Automatic rank synthesis is now proved exact for that same domain:
+it succeeds iff a valid rank assignment exists, without supplied annotations.
+Runtime adoption, nominal transport and arbitrary admitted-role coverage
+remain open; see `ROLE-RANK-SYNTHESIS.md`.
 
 These milestones do not finish the two requested Lean releases. General
 nominal completeness, full admitted-role reasoning, remaining datatype

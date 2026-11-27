@@ -1,0 +1,33 @@
+{
+  "baseline": "45d6107f3472bca308bdd724ad8209aad189c636",
+  "toolchain": "leanprover/lean4:v4.30.0-rc2",
+  "theorems": {
+    "AutomatonRankSynthesis": [
+      "ContextCalculus.SROIQ.Ranked.synthesis_complete",
+      "ContextCalculus.SROIQ.Ranked.synthesisCheck_iff",
+      "ContextCalculus.SROIQ.Ranked.synthesized_listing",
+      "ContextCalculus.SROIQ.Ranked.synthesized_encode_correct"
+    ],
+    "AutomatonRankSynthesisTests": [
+      "ContextCalculus.SROIQ.Ranked.SynthesisTests.right_accepted",
+      "ContextCalculus.SROIQ.Ranked.SynthesisTests.hierarchy_accepted",
+      "ContextCalculus.SROIQ.Ranked.SynthesisTests.nonregular_language_refused",
+      "ContextCalculus.SROIQ.Ranked.SynthesisTests.right_closed"
+    ]
+  },
+  "sha256": {
+    "docs/ROLE-RANK-SYNTHESIS.md": "633b91e116fda276e0750c9e32dd4e1757bd67a893e4352b9ece38c42100cd64",
+    "lean/lean-toolchain": "ce4c4e3d87434b9663f46de25ce34b48a0cf0d392e0a320a0787b4674a2d7b61",
+    "lean/lake-manifest.json": "fae47a5aaf1cec7e737d190c91f4292fcddc2da57a34ccba1d7c9cd79954f786",
+    "lean/ContextCalculus/SROIQ/AutomatonRankSynthesis.lean": "0fea38baee363d7305692fd3ec7f4f94504dd5bfd7ba6fa8777921544a8a9e3a",
+    "lean/ContextCalculus/SROIQ/AutomatonRankSynthesisTests.lean": "f26d6d44e47567de1a36dc9b31046c57c4a2bd33ade67a3cc1eabe37f86b2623",
+    "lean/ContextCalculus/SROIQ/RegularCheck.lean": "d9e5468aadf4f743e66c3077f28340d45e27158ddf5dc60da22dabc2367b981b",
+    "lean/ContextCalculus/SROIQ/AutomatonRanked.lean": "e7fe891c992e6dc1c7c29878c2487edc4ceee89a152cf01316c8015a65227185",
+    "lean/ContextCalculus/SROIQ/AutomatonRankCheck.lean": "bf033998b008ec0c20a5a5179ba67efb6fdd94f91eff285e497d1eae37ceebba",
+    "lean/ContextCalculus/SROIQ/ChainRanked.lean": "c4311a15cd2e32b9840e9a31fac112f97639b6804f207f11e0b1496f084b104e",
+    "results/goal-audit/rank-synthesis/AutomatonRankSynthesis.log": "b31551c7db51e7c0ec2a02255077b36b03de74c7fb59a527fee51c337c9cca93",
+    "results/goal-audit/rank-synthesis/AutomatonRankSynthesisTests.log": "5dcafe53af26bebe7a5a3811b331cc80f7640cc26a5eda10ac11bb5114fc7334",
+    "results/goal-audit/rank-synthesis/README.md": "5fcd9049e7aa534b2bdfd12090ad1294fe99e16dd9ae10f53e785a9a30967cb7",
+    "results/goal-audit/rank-synthesis/verify.py": "32bc684b6d3bd81f11e762cccabf0aec894e5f09bf40864ce67f9e0542e27677"
+  }
+}

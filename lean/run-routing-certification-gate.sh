@@ -119,6 +119,7 @@ trap cleanup_checker EXIT
         ContextCalculus.SROIQ.ChainEncodingWithListing \
         ContextCalculus.SROIQ.ChainRanked \
         ContextCalculus.SROIQ.AutomatonRankedTests \
+        ContextCalculus.SROIQ.AutomatonRankSynthesisTests \
         km-automatic-routing-check \
         km-owl-finite-model-check \
         km-owl-finite-cover-reference \
@@ -528,7 +529,11 @@ for theorem in \
     SRIQN.upper_neighbours_bound \
     SRIQN.counted_neighbours_bound \
     SRIQN.counted_promotions_length \
-    SRIQN.counted_promotions_card
+    SRIQN.counted_promotions_card \
+    SROIQ.Ranked.synthesis_complete \
+    SROIQ.Ranked.synthesisCheck_iff \
+    SROIQ.Ranked.synthesized_listing \
+    SROIQ.Ranked.synthesized_encode_correct
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2

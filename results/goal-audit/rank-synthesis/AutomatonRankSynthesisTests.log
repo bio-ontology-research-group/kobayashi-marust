@@ -1,0 +1,8 @@
+'ContextCalculus.SROIQ.Ranked.SynthesisTests.right_accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.SROIQ.Ranked.SynthesisTests.hierarchy_accepted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.Ranked.SynthesisTests.nonregular_language_refused' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.SROIQ.Ranked.SynthesisTests.right_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
