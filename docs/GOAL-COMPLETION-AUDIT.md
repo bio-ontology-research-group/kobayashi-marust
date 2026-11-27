@@ -15,7 +15,7 @@ OWL 2 DL/SROIQ(D) surface.
 | Requirement | Evidence | Status | Next work |
 |---|---|---|---|
 | Incremental release | v1.5.2 audited timings | Delivered | Preserve evidence |
-| Mandatory certification | Optional Rust checks | Incomplete | Cover every publication |
+| Publication certification | Optional Rust checks | Incomplete | Prove or enforce bindings |
 | OWL semantic connection | Proved fragment translators | Partial | Audit whole input surface |
 | Full nominal completeness | C2a restriction | Incomplete | General nominal construction |
 | Regular role completeness | Bounded stack exploration | Incomplete | Proved finite construction |
@@ -38,7 +38,7 @@ performance change is needed to establish this milestone.
 
 ## 1. Certification must cover publication, including failed checks
 
-The actual production behavior is weaker than mandatory per-answer certification:
+The actual production behavior does not establish per-answer certification:
 
 - `engine/src/lean_checkers.rs:924`, `start_classify`, returns `None` when
   `KM_LEAN_CHECKERS` is unset. `Run.finish` at line 986 rejects recorded
@@ -54,12 +54,16 @@ The actual production behavior is weaker than mandatory per-answer certification
 
 Required evidence: enumerate all final publications (native classification,
 incremental reuse, Java-facing results, consistency and query rows), bind them
-to the exact original input and requested result, and demonstrate an enforced
-accepted-certificate requirement for the certified release surface. Add
+to the exact original input and requested result. Discharge this by proving
+the executable refinement or by enforcing accepted certificates on the
+certified release surface; the user did not require a particular mechanism
+or a change to the default mode. For the latter approach, add
 negative integration tests for missing checkers, timeout, unsupported input,
 missing certificates, and wrong input/row bindings. Do not label optional
-diagnostics as universal certification. This audit does not change release
-policy or silently suppress currently supported answers.
+diagnostics as universal certification. Optional checking alone is not a
+defect if an independent executable refinement proves the same guarantee.
+This audit does not change release policy or silently suppress currently
+supported answers.
 
 ## 2. Full nominal completeness is the principal mathematical gap
 
@@ -101,6 +105,15 @@ conditions, prove its language and closure properties, and use a justified
 termination bound or well-founded construction. Derive the chain-elimination
 conditions from the admissible source constraints. Current bounded exploration
 can decline and does not prove totality over arbitrary regular inputs.
+
+The continuation has now proved a stronger obstruction in
+`SROIQ/AutomatonClosureObstacle.lean`: one hierarchy accepted by `regularB`
+has no finite closed raw-stack state list. Therefore an unbounded breadth-first
+search of the same stack representation cannot discharge the obligation.
+`ROLE-AUTOMATON-TOTALITY.md` records the checked example, the distinction from
+the language semantics, and a proposed separate construction for rankable
+transition systems. Neither increasing the fuel nor silently narrowing
+`Regular` completes the original scope.
 
 ## 4. Datatype scope is explicit; free finite cells are already solved
 

@@ -430,3 +430,4 @@ import ContextCalculus.OWLFrontend.SHOIQFast
 import ContextCalculus.OWLFrontend.RuleHintRows
 
 import ContextCalculus.OWLFrontend.FiniteCoverCompleteness
+import ContextCalculus.SROIQ.AutomatonClosureObstacle

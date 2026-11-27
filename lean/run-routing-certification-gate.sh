@@ -103,6 +103,7 @@ trap cleanup_checker EXIT
         ContextCalculus.OWLFrontend.ReferenceReadout \
         ContextCalculus.OWLFrontend.RuleHintRows \
         ContextCalculus.OWLFrontend.FiniteCoverCompleteness \
+        ContextCalculus.SROIQ.AutomatonClosureObstacle \
         km-automatic-routing-check \
         km-el-reference \
         km-owl-reference 2>&1 | tee "$surface_log"
@@ -468,7 +469,10 @@ for theorem in \
     OWLFrontend.FiniteCover.entailsSubAt_iff_finite \
     OWLFrontend.FiniteCover.entails_iff_finite \
     OWL.Interp.reindex_sat \
-    OWL.model_reindex
+    OWL.model_reindex \
+    SROIQ.AutomatonClosureObstacle.accepted_regularity \
+    SROIQ.AutomatonClosureObstacle.no_closed_list \
+    SROIQ.AutomatonClosureObstacle.reachL_not_closed
 do
     grep -q "$theorem" "$surface_log" || {
         echo "missing routing certification-surface axiom audit: $theorem" >&2
