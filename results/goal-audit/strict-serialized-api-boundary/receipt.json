@@ -45,5 +45,7 @@
     "session-preservation.log.gz": "054140bd6d0a1844675728696e4ac2c155ae2fc8aa1f5c5d447687200ff9698c",
     "build.log.gz": "d92a3e695f00e9d4363f0c8a63926f4de79e7fc9a738536088c1fba987abb70d",
     "finite-cover.log.gz": "62af97590060f464f4ccf54d46ff26d14bfa05b80d980d34c93e0f157ecd524a"
-  }
+  },
+  "source_commit": "b1884d169fb75c6cd88372e3d7c376ee6127a893",
+  "engine_tree": "d58787d9ce334b9d55eeae3909249b3e4699fe5a"
 }

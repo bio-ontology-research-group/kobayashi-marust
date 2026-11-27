@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify archived direct API regression evidence; --current also checks sources."""
-import argparse,gzip,hashlib,json,tarfile
+import argparse,gzip,hashlib,json,tarfile,subprocess
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('--current',action='store_true');p.add_argument('--artifacts',action='store_true');a=p.parse_args()
 here=Path(__file__).resolve().parent;root=here.parents[2]
@@ -11,6 +11,9 @@ with tarfile.open(here/'sources.tar.gz') as archive:
     for path,digest in r['sources'].items():
         assert sha(archive.extractfile(path).read())==digest,path
         if a.current:assert sha((root/path).read_bytes())==digest,path
+assert subprocess.check_output(['git','rev-parse',r['source_commit']+':engine'],cwd=root).decode().strip()==r['engine_tree']
+for path,digest in r['sources'].items():
+    assert sha(subprocess.check_output(['git','show',r['source_commit']+':'+path],cwd=root))==digest,path
 log=gzip.decompress((here/'tests.log.gz').read_bytes()).decode()
 assert '5 passed; 0 failed' in log
 assert log.count('strict_serialized_publication_')>=5
