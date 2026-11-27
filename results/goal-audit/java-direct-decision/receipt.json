@@ -1,6 +1,6 @@
 {
   "format": "java-direct-decision-v1",
-  "source_commit": null,
+  "source_commit": "4df1689bfbd09f9c85ff0d1151db89fa3504f140",
   "parent_commit": "702d759bd880d74a18ac345ec2875315ce4a23f3",
   "sources": {
     "protege/src/main/resources/plugin.xml": "dd47ec4ec7fe831e2ef0a6857160460f15fc754566d105b77f0113d44c1ceb3c",
