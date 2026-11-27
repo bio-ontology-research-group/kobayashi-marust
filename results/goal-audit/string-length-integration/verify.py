@@ -47,6 +47,15 @@ def audit(text):
 
 
 audit('\n'.join(p.read_text() for p in here.glob('*.log')))
+attempt = here / 'native-after-attempt1.jsonl'
+if attempt.exists():
+    rows = [json.loads(line) for line in attempt.read_text().splitlines()]
+    cases = [r for r in rows if 'pass' in r]
+    assert len(cases) == 28 and sum(r['pass'] for r in cases) == 26
+    failed = [r for r in cases if not r['pass']]
+    assert {r['file'] for r in failed} == {'range-positive.ofn', 'min-tail.ofn'}
+    assert all(r['actual'] == 'failure' and 'timed out' in r['error'] for r in failed)
+    assert rows[-1]['binary_unchanged']
 labels = []
 for label in ['before', 'after']:
     path = here / f'native-{label}.jsonl'

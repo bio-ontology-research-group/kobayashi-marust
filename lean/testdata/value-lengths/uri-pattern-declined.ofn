@@ -1,0 +1,5 @@
+Prefix(:=<http://example.org/value-length/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+DataPropertyRange(:p DatatypeRestriction(xsd:anyURI xsd:pattern "a"^^xsd:string))
+)

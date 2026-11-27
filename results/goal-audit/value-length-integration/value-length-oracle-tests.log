@@ -1,0 +1,23 @@
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:35: warning: 'split_ifs' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:49: warning: 'rfl' tactic does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:35: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+ContextCalculus/OWL/Datatypes/Oracle.lean:303:49: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+'ContextCalculus.OWL.Datatypes.ext_iff_drEval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.oracleSpec_owl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.owlE_eq_F' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.string_length_atom_preserved' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.facet_value_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.encard_uriRest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.encard_binaryRest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.cellSpec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.evalCell_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.ext_iff_drEval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.oracleSpec_owl' depends on axioms: [propext, Classical.choice, Quot.sound]

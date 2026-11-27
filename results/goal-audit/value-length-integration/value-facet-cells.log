@@ -1,0 +1,18 @@
+ContextCalculus/OWL/Datatypes/ValueFacetCells.lean:41:83: warning: This simp argument is unused:
+  exists_and_left
+
+Hint: Omit it from the simp argument list.
+  simp [̵a̵l̵l̵P̵t̵s̵,̵L̵i̵s̵t̵.̵m̵e̵m̵_̵a̵p̵p̵e̵n̵d̵,̵L̵i̵s̵t̵.̵m̵e̵m̵_̵m̵a̵p̵,̵t̵o̵V̵a̵l̵,̵V̵a̵l̵O̵f̵.̵m̵a̵p̵,̵o̵r̵_̵a̵n̵d̵_̵r̵i̵g̵h̵t̵,̵e̵x̵i̵s̵t̵s̵_̵o̵r̵,̵e̵x̵i̵s̵t̵s̵_̵a̵n̵d̵_̵l̵e̵f̵t̵]̵[̲a̲l̲l̲P̲t̲s̲,̲ ̲L̲i̲s̲t̲.̲m̲e̲m̲_̲a̲p̲p̲e̲n̲d̲,̲ ̲L̲i̲s̲t̲.̲m̲e̲m̲_̲m̲a̲p̲,̲ ̲t̲o̲V̲a̲l̲,̲ ̲V̲a̲l̲O̲f̲.̲m̲a̲p̲,̲ ̲o̲r̲_̲a̲n̲d̲_̲r̲i̲g̲h̲t̲,̲ ̲e̲x̲i̲s̲t̲s̲_̲o̲r̲]̲
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ContextCalculus/OWL/Datatypes/ValueFacetCells.lean:48:29: warning: This simp argument is unused:
+  exists_and_left
+
+Hint: Omit it from the simp argument list.
+  simp [ValueLength.binaryVal, ̲allPts, ̲List.mem_append, ̲List.mem_map, ̲toVal, ̲ValOf.map,
+        or_and_right, ̲exists_or,̵e̵x̵i̵s̵t̵s̵_̵a̵n̵d̵_̵l̵e̵f̵t̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.restCell_uriR_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.restCell_binary_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.binary_allPts_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

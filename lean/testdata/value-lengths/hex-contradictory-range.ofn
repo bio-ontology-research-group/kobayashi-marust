@@ -1,0 +1,6 @@
+Prefix(:=<http://example.org/value-length/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+DataPropertyRange(:p DatatypeRestriction(xsd:hexBinary xsd:minLength "2"^^xsd:integer xsd:maxLength "1"^^xsd:integer))
+DataPropertyAssertion(:p :a "0A"^^xsd:hexBinary)
+)

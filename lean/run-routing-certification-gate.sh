@@ -258,6 +258,29 @@ trap cleanup_checker EXIT
         ContextCalculus.OWL.Datatypes.FinitePatternWeighted \
         ContextCalculus.OWL.Datatypes.FinitePatternCountAPI \
         ContextCalculus.OWL.Datatypes.FinitePatternWeightedTests \
+        ContextCalculus.OWL.Datatypes.ValueLengthSemantics \
+        ContextCalculus.OWL.Datatypes.ValueLengthLiteralBridge \
+        ContextCalculus.OWL.Datatypes.ValueLengthLiteralBridgeTests \
+        ContextCalculus.OWL.Datatypes.ValueLengthBands \
+        ContextCalculus.OWL.Datatypes.ValueFacetCells \
+        ContextCalculus.OWL.Datatypes.OracleValueLengthTests \
+        ContextCalculus.SROIQ.CFGRoleAlphabet \
+        ContextCalculus.SROIQ.CFGRelationalSemantics \
+        ContextCalculus.SROIQ.CFGRoleOrder \
+        ContextCalculus.SROIQ.CFGRoleEncoding \
+        ContextCalculus.SROIQ.CFGConsistencyReduction \
+        ContextCalculus.SROIQ.CFGGrammarPair \
+        ContextCalculus.SROIQ.CFGOWLSource \
+        ContextCalculus.SROIQ.CFGSourceAdmission \
+        ContextCalculus.SROIQ.CFGReductionTests \
+        ContextCalculus.SROIQ.CFGRegularTransport \
+        ContextCalculus.SROIQ.CFGNormalizerProvenance \
+        ContextCalculus.SROIQ.CFGNormalizerDecoder \
+        ContextCalculus.SROIQ.CFGNormalizerSource \
+        ContextCalculus.SROIQ.CFGNormalizerData \
+        ContextCalculus.SROIQ.CFGNormalizerTranslation \
+        ContextCalculus.SROIQ.CFGNormalizerCoverage \
+        ContextCalculus.SROIQ.CFGNormalizerRegularity \
         km-owl-general-query-publication \
         km-owl-general-query-batch-publication \
         km-general-rule-query-tests \
@@ -1070,6 +1093,67 @@ for theorem in \
     OWL.Datatypes.XSDPattern.parse_supported \
     OWL.Datatypes.XSDPattern.parseSizeWithout_correct \
     OWL.Datatypes.XSDPattern.parseSizeWithout_finite \
+    OWL.Datatypes.valueLength_exists \
+    OWL.Datatypes.lengthValueSem_all_iff \
+    OWL.Datatypes.facetSem_length_value \
+    OWL.Datatypes.ValueLength.uri_literal_value \
+    OWL.Datatypes.ValueLength.binary_literal_fixed_encard \
+    OWL.Datatypes.ValueLength.uri_literal_fixed_encard \
+    OWL.Datatypes.ValueLength.Tests.uri_identity_and_scalar_length \
+    OWL.Datatypes.ValueLength.Tests.binary_decoding_before_length \
+    OWL.Datatypes.ValueLength.Tests.interpreted_exclusions_are_distinct \
+    OWL.Datatypes.ValueLength.binary_band_encard \
+    OWL.Datatypes.ValueLength.uri_band_encard \
+    OWL.Datatypes.restCell_uriR_iff \
+    OWL.Datatypes.restCell_binary_iff \
+    OWL.Datatypes.binary_allPts_iff \
+    OWL.Datatypes.string_length_atom_preserved \
+    OWL.Datatypes.facet_value_length \
+    OWL.Datatypes.encard_uriRest \
+    OWL.Datatypes.encard_binaryRest \
+    SROIQ.CFG.code_injective \
+    SROIQ.CFG.role_injective \
+    SROIQ.CFG.derivation_sound \
+    SROIQ.CFG.generated_sound \
+    SROIQ.CFG.word_model \
+    SROIQ.CFG.high_successors \
+    SROIQ.CFG.shaped_order \
+    SROIQ.CFG.shaped_regularB \
+    SROIQ.CFG.roleOntology_regular \
+    SROIQ.CFG.encoded_grammar_model \
+    SROIQ.CFG.wordInterp_models \
+    SROIQ.CFG.reduction_regular \
+    SROIQ.CFG.consistency_iff_disjoint \
+    SROIQ.CFG.pair_left_language \
+    SROIQ.CFG.pair_right_language \
+    SROIQ.CFG.pair_consistency_iff \
+    SROIQ.CFG.Source.name_injective \
+    SROIQ.CFG.Source.source_consistency_iff \
+    SROIQ.CFG.Source.cfg_source_iff \
+    SROIQ.CFG.Source.ontology_allowed \
+    SROIQ.CFG.Source.pair_source_iff \
+    SROIQ.CFG.Source.disjointViaSource_correct \
+    SROIQ.CFG.Source.pair_declared_source_iff \
+    SROIQ.CFG.Tests.same_unsatisfiable \
+    SROIQ.CFG.Tests.separate_satisfiable \
+    SROIQ.CFG.Tests.epsilonUnit_generates \
+    SROIQ.CFG.regularB_decode \
+    SROIQ.CFG.Normalizer.run_provenance \
+    SROIQ.CFG.Normalizer.shape_nominal \
+    SROIQ.CFG.Normalizer.shape_data \
+    SROIQ.CFG.Normalizer.shape_kb \
+    SROIQ.CFG.Normalizer.translated_chain_decode \
+    SROIQ.CFG.Normalizer.source_off_shape \
+    SROIQ.CFG.Normalizer.objectTBox_shape \
+    SROIQ.CFG.Normalizer.data_translation_chain_origin \
+    SROIQ.CFG.Normalizer.nominal_decode \
+    SROIQ.CFG.Normalizer.roleOfL_decode \
+    SROIQ.CFG.Normalizer.extracted_roles_decode \
+    SROIQ.CFG.Normalizer.nominal_coverage \
+    SROIQ.CFG.Normalizer.roleCls_exists \
+    SROIQ.CFG.Normalizer.source_normalized_regular \
+    SROIQ.CFG.Normalizer.grammar_pair_normalized_regular \
+    SROIQ.CFG.Normalizer.grammar_pair_source_boundary \
     KMOWLGeneralQueryPublication.publish_sound \
     KMOWLGeneralQueryBatchPublication.publish_sound \
     SROIQ.FiniteAutomaton.Numeric.models_upNames \

@@ -21,8 +21,8 @@ min-tail.ofn	true	new
 negative-bound.ofn	parse-rejected	old
 fractional-bound.ofn	parse-rejected	old
 mixed-pattern.ofn	declined	declined
-uri-length.ofn	declined	declined
-binary-length.ofn	declined	declined
+uri-length.ofn	true	new
+binary-length.ofn	true	new
 old-string.ofn	true	old
 old-boolean.ofn	true	old
 old-integer.ofn	true	old

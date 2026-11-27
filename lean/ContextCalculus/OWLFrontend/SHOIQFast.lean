@@ -237,9 +237,9 @@ instance instHashableCell : Hashable Datatypes.Cell where
     | .fI d lo hi => mixHash 5 (mixHash (hash d) (mixHash (hash lo) (hash hi)))
     | .strR level len => mixHash 6 (mixHash (hash level.val) (hash len))
     | .tagR => 8
-    | .uriR => 9
-    | .hexR => 10
-    | .b64R => 11
+    | .uriR len => mixHash 9 (hash len)
+    | .hexR len => mixHash 10 (hash len)
+    | .b64R len => mixHash 11 (hash len)
     | .xmlR => 12
     | .tA tz p => mixHash 13 (mixHash (hash tz) (hash p))
     | .tI tz lo hi => mixHash 14 (mixHash (hash tz) (mixHash (hash lo) (hash hi)))

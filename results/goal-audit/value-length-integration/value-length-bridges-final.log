@@ -1,0 +1,13 @@
+'ContextCalculus.OWL.Datatypes.ValueLength.Tests.uri_identity_and_scalar_length' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.Tests.binary_decoding_before_length' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.Tests.interpreted_exclusions_are_distinct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.binary_band_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.uri_band_encard' depends on axioms: [propext, Classical.choice, Quot.sound]

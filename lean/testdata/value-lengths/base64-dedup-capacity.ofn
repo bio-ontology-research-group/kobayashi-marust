@@ -1,0 +1,5 @@
+Prefix(:=<http://example.org/value-length/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+ClassAssertion(DataMinCardinality(255 :p DataIntersectionOf(DatatypeRestriction(xsd:base64Binary xsd:length "1"^^xsd:integer) DataComplementOf(DataOneOf("AQ=="^^xsd:base64Binary "A Q = ="^^xsd:base64Binary)))) :a)
+)

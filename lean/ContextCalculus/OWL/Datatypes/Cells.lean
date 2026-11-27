@@ -1,5 +1,7 @@
 import ContextCalculus.OWL.Datatypes.FloatOrder
 import ContextCalculus.OWL.Datatypes.StringLengthCells
+import ContextCalculus.OWL.Datatypes.ValueLengthSemantics
+import ContextCalculus.OWL.Datatypes.ValueLengthBands
 import ContextCalculus.SRIQD.CellOracle
 import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.Data.Nat.Log
@@ -51,14 +53,16 @@ values of each cell (`OWL/Datatypes/CellsSpec.lean` proves the cells exact,
 * `strR level len` cells for untagged XML-valid strings, classified by
   normalizedString, token, NMTOKEN, Name, NCName, and language membership;
   `some n` records an exact length and `none` the tail beyond all facet bounds;
-* the rest of each other value space (`tagR` with a tag, `uriR`, `hexR`, `b64R`, `xmlR`,
-  `timeTz`, `timeLoc`), and `other` for the values outside every value
-  space of the supported datatypes.
+* `uriR len`, `hexR len`, and `b64R len` use the same exact-length/tail
+  index, counting Unicode characters for URI and decoded octets for binary values;
+* the remaining rest spaces (`tagR` with a tag, `xmlR`), and `other` for
+  values outside every supported datatype.
 
 Sizes: a point has one value; integers between two bounds are counted;
 the float cells are counted through the index (`FloatV.encard_ord`: one
 float per index, two at `0`); fixed-length string cells use exact Unicode
-counts minus distinct matching literal points; the remaining cells are infinite.
+counts minus distinct matching literal points. URI and binary exact lengths use
+closed power counts with interpreted-point subtraction; their tails are infinite.
 -/
 
 namespace ContextCalculus.OWL.Datatypes
@@ -156,7 +160,7 @@ inductive BAtom where
   /-- `xsd:dateTime` or `xsd:dateTimeStamp` with bound facets whose values
   are `dateTime` values. -/
   | timeB (k : Kind) (bs : List ((Bool × Bool) × (ℚ × Option Int)))
-  /-- Untagged string datatype with length, minimum-length or maximum-length facets. -/
+  /-- String, URI or binary datatype with length, minimum-length or maximum-length facets. -/
   | strL (k : Kind) (bs : List (Fin 3 × Nat))
 deriving DecidableEq, Repr
 
@@ -183,7 +187,7 @@ def BAtom.sem : BAtom → Val → Prop
   | .lit w => fun v => v = toVal w
   | .fltB k bs => fun v => kindSem k v ∧ ∀ b ∈ bs, fltSem b.1 b.2 v
   | .timeB k bs => fun v => kindSem k v ∧ ∀ b ∈ bs, ∃ t' z', v = .time t' z' ∧ timeRel b.1 (t', z') b.2
-  | .strL k bs => fun v => kindSem k v ∧ ∃ s, v = .str s none ∧ ∀ b ∈ bs, lengthRel b.1 s.length b.2
+  | .strL k bs => fun v => kindSem k v ∧ ∃ n, valueLength v = some n ∧ ∀ b ∈ bs, lengthRel b.1 n b.2
 
 /-- The kinds of the supported sub-theory. -/
 def supportedKind : Kind → Bool
@@ -210,7 +214,7 @@ def BAtom.supported : BAtom → Bool
   | .numR k _ => numKind k
   | .fltB k _ => fltKind k
   | .timeB k _ => timeKind k
-  | .strL k _ => stringLengthKind k
+  | .strL k _ => valueLengthKind k
   | _ => true
 
 /-! ## Points -/
@@ -273,7 +277,7 @@ def lengthLimit (as : List BAtom) : Nat :=
 def lengthCells (as : List BAtom) : List (Option Nat) :=
   (List.range (lengthLimit as)).map some ++ [none]
 
-/-- The length component of a string cell. -/
+/-- The length component of a string, URI or binary cell. -/
 def lengthCell (as : List BAtom) (n : Nat) : Option Nat :=
   if n < lengthLimit as then some n else none
 
@@ -296,9 +300,9 @@ inductive Cell where
   /-- The seven exact untagged string membership profiles. -/
   | strR (level : Fin 7) (len : Option Nat)
   | tagR
-  | uriR
-  | hexR
-  | b64R
+  | uriR (len : Option Nat)
+  | hexR (len : Option Nat)
+  | b64R (len : Option Nat)
   | xmlR
   | other
 deriving DecidableEq, Repr
@@ -328,7 +332,9 @@ def gapPairs (P : List ℚ) : List (Option ℚ × Option ℚ) :=
 
 /-- The rest cells. -/
 def restCells (as : List BAtom) : List Cell :=
-  ((List.finRange 7).flatMap fun level => (lengthCells as).map (.strR level)) ++ [.tagR, .uriR, .hexR, .b64R, .xmlR, .other]
+  ((List.finRange 7).flatMap fun level => (lengthCells as).map (.strR level)) ++
+  ((lengthCells as).flatMap fun len => [.uriR len, .hexR len, .b64R len]) ++
+  [.tagR, .xmlR, .other]
 
 /-! ### Float cells -/
 
@@ -429,6 +435,9 @@ def cellSize (as : List BAtom) : Cell → Option Nat
   | .fI _ lo hi => some ((hi - lo - 1).toNat + if lo < 0 ∧ 0 < hi then 1 else 0)
   | .tA tz p => some (if decQ p then (if tz then 1681 else 1) - ((otherPts as).filter (isTimeAt tz p)).length else 0)
   | .strR level (some n) => some (StringRefinement.Length.fixedSize (otherPts as) level n)
+  | .uriR len => ValueLength.uriBandSize (otherPts as) len
+  | .hexR len => ValueLength.binaryBandSize true (otherPts as) len
+  | .b64R len => ValueLength.binaryBandSize false (otherPts as) len
   | _ => none
 
 /-- `cellSize` with the non-numeric points given. -/
@@ -441,6 +450,9 @@ def cellSizeWith (opts : List (ValOf ℚ)) : Cell → Option Nat
   | .fI _ lo hi => some ((hi - lo - 1).toNat + if lo < 0 ∧ 0 < hi then 1 else 0)
   | .tA tz p => some (if decQ p then (if tz then 1681 else 1) - (opts.filter (isTimeAt tz p)).length else 0)
   | .strR level (some n) => some (StringRefinement.Length.fixedSize opts level n)
+  | .uriR len => ValueLength.uriBandSize (opts) len
+  | .hexR len => ValueLength.binaryBandSize true (opts) len
+  | .b64R len => ValueLength.binaryBandSize false (opts) len
   | _ => none
 
 /-- `cellSize` with `otherPts as` computed once. -/
@@ -544,9 +556,8 @@ def evalPt : BAtom → ValOf ℚ → Bool
   | .timeB k bs, w => kindPt k w && (match w with
       | .time t' z' => bs.all fun b => timeRelB b.1 z'.isSome t' b.2
       | _ => false)
-  | .strL k bs, w => kindPt k w && (match w with
-      | .str s none => bs.all fun b => lengthRelB b.1 s.length b.2
-      | _ => false)
+  | .strL k bs, w => kindPt k w && (valueLength w).any fun n =>
+      bs.all fun b => lengthRelB b.1 n b.2
 
 /-- Evaluate length facets on an exact cell or the tail (all bounds lie below it). -/
 def lengthCellEval (bs : List (Fin 3 × Nat)) : Option Nat → Bool
@@ -596,15 +607,16 @@ def kindRest : Kind → Cell → Bool
   | .language, .strR level _ => StringRefinement.mask level 5
   | .plainLiteral, .strR _ _ => true
   | .plainLiteral, .tagR => true
-  | .anyURI, .uriR => true
-  | .hexBinary, .hexR => true
-  | .base64Binary, .b64R => true
+  | .anyURI, .uriR _ => true
+  | .hexBinary, .hexR _ => true
+  | .base64Binary, .b64R _ => true
   | .xmlLiteral, .xmlR => true
   | _, _ => false
 
-/-- A string length atom on a rest cell. -/
+/-- A supported value-length atom on a rest cell. -/
 def strCellEval (k : Kind) (bs : List (Fin 3 × Nat)) : Cell → Bool
-  | c@(.strR _ len) => kindRest k c && lengthCellEval bs len
+  | c@(.strR _ len) | c@(.uriR len) | c@(.hexR len) | c@(.b64R len) =>
+    kindRest k c && lengthCellEval bs len
   | _ => false
 
 /-- **An atom on a cell.** -/
@@ -664,9 +676,9 @@ def restCell (as : List BAtom) : Val → Cell
     if xmlString s then (.strR (StringRefinement.profile s.toList) (lengthCell as s.length)) else .other
   | .str s (some t) => if xmlString s && langTagOK t.toList && lowerTag t == t then .tagR else .other
   | .bool _ => .other
-  | .hex _ => .hexR
-  | .b64 _ => .b64R
-  | .uri s => if xmlString s then .uriR else .other
+  | .hex bs => .hexR (lengthCell as bs.length)
+  | .b64 bs => .b64R (lengthCell as bs.length)
+  | .uri s => if xmlString s then .uriR (lengthCell as s.length) else .other
   | .time _ _ => .other
   | .xml s => if xmlString s then .xmlR else .other
   | .extra _ => .other

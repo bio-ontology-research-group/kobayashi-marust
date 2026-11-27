@@ -12,6 +12,16 @@ candidate native run. The baseline binary SHA-256 and all actual outputs are in
 parent rebuild. This receipt does not mistake parser rejection or startup failure
 for a consistency result.
 
+The first candidate attempt is preserved as `native-after-attempt1.jsonl`:
+26 of 28 cases passed; `range-positive.ofn` and `min-tail.ofn` exceeded the
+30-second limit. This is a failed runtime check, not a consistency answer or
+a completed candidate validation. Generated C showed that the old function-valued
+weighted counter rebuilt preceding arrays recursively for each queried state.
+A later proved array-valued implementation resolves both timeouts; all 28 controls
+pass in the separate nominal-fact-full-integration receipt and the subsequent
+value-length-integration receipt. This historical receipt retains the first
+failed attempt rather than relabeling it as a pass.
+
 The logs record eight production capstone axiom audits, the expanded Oracle
 capstones, the existing and new oracle regression modules, and the changed fast
 frontend correctness lemmas. They contain only the standard axioms `propext`,

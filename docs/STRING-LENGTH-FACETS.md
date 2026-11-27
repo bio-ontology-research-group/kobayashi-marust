@@ -3,8 +3,16 @@
 The production datatype oracle now has a partition for `length`, `minLength`,
 and `maxLength` on `xsd:string`, `xsd:normalizedString`, `xsd:token`,
 `xsd:NMTOKEN`, `xsd:Name`, `xsd:NCName`, and `xsd:language`. The source extension
-is undergoing proof and native regression validation; this document records its
-design, not a completed native certification claim.
+has passed proof and native regression validation, including all 28 string-length
+controls. The later URI/binary extension preserves these controls.
+
+The first native candidate passed 26 of 28 cases. The language interval and
+minimum-only tail cases timed out after 30 seconds. Generated C exposed repeated
+rebuilding of the function-valued weighted counter's preceding arrays; a separate
+array-valued runtime replacement was subsequently proved and validated. The failed outputs are retained
+and no semantic result is inferred from either timeout. The successful integrated
+results are retained in `results/goal-audit/nominal-fact-full-integration` and
+`results/goal-audit/value-length-integration`.
 
 ## Meaning and partition
 

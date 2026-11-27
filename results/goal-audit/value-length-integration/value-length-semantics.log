@@ -1,0 +1,10 @@
+ContextCalculus/OWL/Datatypes/ValueLengthSemantics.lean:64:38: warning: This simp argument is unused:
+  lengthValueSem
+
+Hint: Omit it from the simp argument list.
+  simp only [̵f̵a̵c̵e̵t̵S̵e̵m̵,̵h̵b̵,̵h̵l̵,̵i̵f̵_̵p̵o̵s̵ ̵h̵q̵,̵l̵e̵n̵g̵t̵h̵V̵a̵l̵u̵e̵S̵e̵m̵]̵[̲f̲a̲c̲e̲t̲S̲e̲m̲,̲ ̲h̲b̲,̲ ̲h̲l̲,̲ ̲i̲f̲_̲p̲o̲s̲ ̲h̲q̲]̲
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'ContextCalculus.OWL.Datatypes.valueLength_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.lengthValueSem_all_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.facetSem_length_value' depends on axioms: [propext, Classical.choice, Quot.sound]

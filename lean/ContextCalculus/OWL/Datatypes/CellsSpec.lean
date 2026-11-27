@@ -1,4 +1,4 @@
-import ContextCalculus.OWL.Datatypes.StringFacetCells
+import ContextCalculus.OWL.Datatypes.ValueFacetCells
 
 /-!
 # The cells of the OWL 2 value space are exact (v1.7.0 stage C4, part C)
@@ -1134,6 +1134,53 @@ theorem decQ_nat (n : Nat) : decQ (n : ℚ) = true := by
   simp [decQ]
 
 
+theorem encard_uriRest {len : Option Nat} (hlen : len ∈ lengthCells as) :
+    {v | cellOf as v = .uriR len}.encard = toE (cellSize as (.uriR len)) := by
+  have hm : Cell.uriR len ∈ restCells as := (uriR_mem_restCells as len).2 hlen
+  have hset : {v | cellOf as v = .uriR len} =
+      {v : Val | ∃ s, v = .uri s ∧ xmlString s = true ∧
+        ValueLength.Band (lengthLimit as) len s.length ∧
+        ¬ ∃ w ∈ otherPts as, toVal w = v} := by
+    ext v
+    rw [Set.mem_setOf_eq,cellOf_eq_rest_iff hm]
+    simp only [restCell_uriR_iff,Set.mem_setOf_eq]
+    constructor
+    · rintro ⟨hp,⟨s,rfl,hx,hl⟩,-⟩
+      exact ⟨s,rfl,hx,(lengthCell_band as _ _).1 hl,by simpa only [uri_allPts_iff] using hp⟩
+    · rintro ⟨s,rfl,hx,hl,hp⟩
+      exact ⟨by simpa only [uri_allPts_iff] using hp,
+        ⟨s,rfl,hx,(lengthCell_band as _ _).2 hl⟩,(by intro x h; cases h),rfl⟩
+  rw [hset]
+  have hi : ∀ n ∈ len, n < lengthLimit as := by
+    cases len <;> simpa [lengthCells] using hlen
+  have hcard := ValueLength.uri_band_encard (otherPts as) (lengthLimit as) len hi
+  cases len <;> simpa [cellSize,ValueLength.uriBandSize,toE] using hcard
+
+theorem encard_binaryRest (hex : Bool) {len : Option Nat} (hlen : len ∈ lengthCells as) :
+    {v | cellOf as v = binaryRestCell hex len}.encard =
+      toE (cellSize as (binaryRestCell hex len)) := by
+  have hm : binaryRestCell hex len ∈ restCells as := (binaryRestCell_mem as hex len).2 hlen
+  have hset : {v | cellOf as v = binaryRestCell hex len} =
+      {v : Val | ∃ bs, v = ValueLength.binaryVal hex bs ∧
+        ValueLength.Band (lengthLimit as) len bs.length ∧
+        ¬ ∃ w ∈ otherPts as, toVal w = v} := by
+    ext v
+    rw [Set.mem_setOf_eq,cellOf_eq_rest_iff hm]
+    simp only [restCell_binary_iff,Set.mem_setOf_eq]
+    constructor
+    · rintro ⟨hp,⟨bs,rfl,hl⟩,-⟩
+      exact ⟨bs,rfl,(lengthCell_band as _ _).1 hl,by simpa only [binary_allPts_iff] using hp⟩
+    · rintro ⟨bs,rfl,hl,hp⟩
+      refine ⟨by simpa only [binary_allPts_iff] using hp,
+        ⟨bs,rfl,(lengthCell_band as _ _).2 hl⟩,?_,?_⟩
+      · cases hex <;> intro x h <;> cases h
+      · cases hex <;> rfl
+  rw [hset]
+  have hi : ∀ n ∈ len, n < lengthLimit as := by
+    cases len <;> simpa [lengthCells] using hlen
+  have hcard := ValueLength.binary_band_encard hex (otherPts as) (lengthLimit as) len hi
+  cases hex <;> cases len <;> simpa [binaryRestCell,cellSize,ValueLength.binaryBandSize,toE] using hcard
+
 /-- Every rest cell has its size. -/
 theorem encard_rest {c : Cell} (hc : c ∈ restCells as) :
     {v | cellOf as v = c}.encard = toE (cellSize as c) := by
@@ -1144,7 +1191,7 @@ theorem encard_rest {c : Cell} (hc : c ∈ restCells as) :
   have hmem := hc
   simp only [restCells, List.mem_append, List.mem_flatMap, List.mem_map,
     List.mem_finRange, true_and] at hc
-  rcases hc with ⟨level, len, hlen, rfl⟩ | hc
+  rcases hc with (⟨level, len, hlen, rfl⟩ | hc) | hc
   · have hset : {v | cellOf as v = .strR level len} =
         {v : Val | ∃ s, v = .str s none ∧ xmlString s = true ∧
           StringRefinement.profile s.toList = level ∧ lengthCell as s.length = len ∧
@@ -1168,21 +1215,20 @@ theorem encard_rest {c : Cell} (hc : c ∈ restCells as) :
       simpa only [lengthCell_none, Set.mem_image, Set.mem_setOf_eq, cellSize, toE] using
         StringRefinement.Length.tail_encard level (lengthLimit as)
           (toVal '' {w | w ∈ otherPts as}) ((List.finite_toSet _).image _)
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
+  · obtain ⟨len,hlen,hc⟩ := hc
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hc
+    rcases hc with rfl | rfl | rfl
+    · exact encard_uriRest hlen
+    · exact encard_binaryRest true hlen
+    · exact encard_binaryRest false hlen
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hc
+  rcases hc with rfl | rfl | rfl
   · exact key (fun n => .str (String.ofList (List.replicate n 'a')) (some "en"))
       (fun n n' h => rep_inj (by simpa using h))
       (fun n => by
         simp only [restCell, xmlString_rep, Bool.true_and]
         rw [if_pos (by decide)])
       (by intro n x h; cases h) (fun _ => rfl)
-  · exact key (fun n => .uri (String.ofList (List.replicate n 'a')))
-      (fun n n' h => rep_inj (by simpa using h)) (fun n => by simp [restCell, xmlString_rep])
-      (by intro n x h; cases h) (fun _ => rfl)
-  · exact key (fun n => .hex (List.replicate n 0)) (fun n n' h => by simpa using h)
-      (fun n => rfl) (by intro n x h; cases h) (fun _ => rfl)
-  · exact key (fun n => .b64 (List.replicate n 0)) (fun n n' h => by simpa using h)
-      (fun n => rfl) (by intro n x h; cases h) (fun _ => rfl)
   · exact key (fun n => .xml (String.ofList (List.replicate n 'a')))
       (fun n n' h => rep_inj (by simpa using h)) (fun n => by simp [restCell, xmlString_rep])
       (by intro n x h; cases h) (fun _ => rfl)

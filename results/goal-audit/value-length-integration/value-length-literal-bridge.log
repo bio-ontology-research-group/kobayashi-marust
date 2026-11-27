@@ -1,0 +1,7 @@
+'ContextCalculus.OWL.Datatypes.ValueLength.uri_literal_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.binary_literal_fixed_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ContextCalculus.OWL.Datatypes.ValueLength.uri_literal_fixed_encard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

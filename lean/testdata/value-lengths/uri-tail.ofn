@@ -1,0 +1,5 @@
+Prefix(:=<http://example.org/value-length/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+ClassAssertion(DataSomeValuesFrom(:p DatatypeRestriction(xsd:anyURI xsd:minLength "3"^^xsd:integer)) :a)
+)

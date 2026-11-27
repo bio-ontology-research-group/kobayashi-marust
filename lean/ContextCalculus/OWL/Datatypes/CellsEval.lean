@@ -204,13 +204,9 @@ theorem evalPt_correct {a : BAtom} (hs : a.supported = true) (w : ValOf ℚ) :
       exact kindT_not_time hs (by intro t' z' h; cases h) ((kindPt_correct k _).2 hk)
 
   | strL k bs =>
-    simp only [BAtom.sem, evalPt, Bool.and_eq_true]
+    simp only [BAtom.sem,evalPt,Bool.and_eq_true,valueLength_toVal]
     rw [kindPt_correct]
-    refine and_congr_right fun hk => ?_
-    obtain ⟨s, he, -⟩ := stringLengthKind_shape hs ((kindPt_correct k w).2 hk)
-    have hw : w = .str s none := toVal_injective he
-    subst hw
-    simp [toVal, ValOf.map, List.all_eq_true, lengthRelB_correct]
+    simp [Option.any_eq_true,List.all_eq_true,← lengthRelB_correct]
 
 /-! ## Gaps -/
 
@@ -388,7 +384,7 @@ theorem evalCell_restCell (a : BAtom) {v : Val} (hf : ∀ x, v ≠ .dbl x) (hg :
   | _ => cases a <;> rfl
 
 theorem strL_rest_correct {k : Kind} {bs : List (Fin 3 × Nat)}
-    (ha : BAtom.strL k bs ∈ as) (hs : stringLengthKind k = true) {v : Val}
+    (ha : BAtom.strL k bs ∈ as) (hs : valueLengthKind k = true) {v : Val}
     (hn : ∀ x, v ≠ .num x) (hb : ∀ b, v ≠ .bool b) (hf : ∀ x, v ≠ .dbl x)
     (hg : ∀ x, v ≠ .flt x) (ht : ∀ t z, v ≠ .time t z) :
     (BAtom.strL k bs).sem v ↔ strCellEval k bs (restCell as v) = true := by
@@ -401,13 +397,24 @@ theorem strL_rest_correct {k : Kind} {bs : List (Fin 3 × Nat)}
   · exact absurd rfl (hg x)
   · simp only [restCell]
     split_ifs with hx
-    · simp only [strCellEval, Bool.and_eq_true, ValOf.str.injEq, and_true, exists_eq_left']
+    · simp only [strCellEval,Bool.and_eq_true,valueLength,Option.some.injEq,exists_eq_left']
       exact and_congr_right fun _ => lengthCellEval_correct ha s.length
-    · cases k <;> simp_all [stringLengthKind, kindRest, strCellEval]
-  all_goals try exact absurd rfl (hb _)
-  all_goals try exact absurd rfl (ht _ _)
-  all_goals cases k <;> simp [stringLengthKind] at hs <;>
-    simp only [restCell] <;> (try split_ifs) <;> simp [kindRest, strCellEval]
+    · cases k <;> simp_all [valueLengthKind,kindRest,strCellEval]
+  · cases k <;> simp [valueLengthKind] at hs <;>
+      simp only [restCell] <;> (try split_ifs) <;> simp [kindRest,strCellEval]
+  · exact absurd rfl (hb b)
+  · simp only [restCell,strCellEval,Bool.and_eq_true,valueLength,Option.some.injEq,exists_eq_left']
+    exact and_congr_right fun _ => lengthCellEval_correct ha bytes.length
+  · simp only [restCell,strCellEval,Bool.and_eq_true,valueLength,Option.some.injEq,exists_eq_left']
+    exact and_congr_right fun _ => lengthCellEval_correct ha bytes.length
+  · simp only [restCell]
+    split_ifs with hx
+    · simp only [strCellEval,Bool.and_eq_true,valueLength,Option.some.injEq,exists_eq_left']
+      exact and_congr_right fun _ => lengthCellEval_correct ha s.length
+    · cases k <;> simp_all [valueLengthKind,kindRest,strCellEval]
+  · exact absurd rfl (ht t z)
+  all_goals cases k <;> simp [valueLengthKind] at hs <;>
+    simp only [restCell] <;> (try split_ifs) <;> simp [kindRest,strCellEval]
 
 /-- A bound facet at an index off the points is a bound on its interval. -/
 theorem boundI_gap {P : List Int} {N y z : Int} (hy : y ∈ P) (hzP : z ∉ P) (hz : -N ≤ z ∧ z ≤ N)
@@ -487,7 +494,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
           cases hx'
           exact hr
         · intro h; exact ⟨x, rfl, h⟩
-      | empty => simp [BAtom.sem, evalCell]
+      | empty => simp [BAtom.sem, valueLength, evalCell]
       | lit w =>
         simp only [BAtom.sem, evalCell, Bool.false_eq_true, iff_false]
         intro he
@@ -502,7 +509,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem, evalCell, Bool.false_eq_true, iff_false]
         rintro ⟨h1, -⟩
         exact kindT_not_time hs (by intro t z h; cases h) h1
-      | strL k bs => simp [BAtom.sem, evalCell]
+      | strL k bs => simp [BAtom.sem, valueLength, evalCell]
     | dbl x =>
       rw [cellOf_dbl hv]
       cases a with
@@ -515,7 +522,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem]
         unfold fCell; split_ifs <;> simp only [evalCell, Bool.false_eq_true, iff_false] <;>
           exact fun h => by obtain ⟨y, hy⟩ := kindSem_num_of hs h.1; cases hy
-      | empty => unfold fCell; split_ifs <;> simp [BAtom.sem, evalCell]
+      | empty => unfold fCell; split_ifs <;> simp [BAtom.sem, valueLength, evalCell]
       | lit w =>
         have hno : ¬ (ValOf.dbl x = toVal w) := fun he => hv ⟨w, lit_pt ha, he.symm⟩
         simp only [BAtom.sem]
@@ -556,7 +563,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem]
         unfold fCell; split_ifs <;> simp only [evalCell, Bool.false_eq_true, iff_false] <;>
           exact fun h => kindT_not_time hs (by intro t z h; cases h) h.1
-      | strL k bs => unfold fCell; split_ifs <;> simp [BAtom.sem, evalCell]
+      | strL k bs => unfold fCell; split_ifs <;> simp [BAtom.sem, valueLength, evalCell]
     | flt x =>
       rw [cellOf_flt hv]
       cases a with
@@ -569,7 +576,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem]
         unfold fCell; split_ifs <;> simp only [evalCell, Bool.false_eq_true, iff_false] <;>
           exact fun h => by obtain ⟨y, hy⟩ := kindSem_num_of hs h.1; cases hy
-      | empty => unfold fCell; split_ifs <;> simp [BAtom.sem, evalCell]
+      | empty => unfold fCell; split_ifs <;> simp [BAtom.sem, valueLength, evalCell]
       | lit w =>
         have hno : ¬ (ValOf.flt x = toVal w) := fun he => hv ⟨w, lit_pt ha, he.symm⟩
         simp only [BAtom.sem]
@@ -610,7 +617,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
         simp only [BAtom.sem]
         unfold fCell; split_ifs <;> simp only [evalCell, Bool.false_eq_true, iff_false] <;>
           exact fun h => kindT_not_time hs (by intro t z h; cases h) h.1
-      | strL k bs => unfold fCell; split_ifs <;> simp [BAtom.sem, evalCell]
+      | strL k bs => unfold fCell; split_ifs <;> simp [BAtom.sem, valueLength, evalCell]
     | time t z =>
       by_cases hok : (decQ t && offOK z) = true
       · rw [cellOf_time hv hok]
@@ -624,7 +631,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
           simp only [BAtom.sem]
           unfold tCell; split_ifs <;> simp only [evalCell, Bool.false_eq_true, iff_false] <;>
             exact fun h => by obtain ⟨y, hy⟩ := kindSem_num_of hs h.1; cases hy
-        | empty => unfold tCell; split_ifs <;> simp [BAtom.sem, evalCell]
+        | empty => unfold tCell; split_ifs <;> simp [BAtom.sem, valueLength, evalCell]
         | lit w =>
           have hno : ¬ (ValOf.time t z = toVal w) := fun he => hv ⟨w, lit_pt ha, he.symm⟩
           simp only [BAtom.sem]
@@ -647,7 +654,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
             have hy : timeThresh z.isSome b.1.1 b.2 ∈ timePts as :=
               List.mem_dedup.2 (List.mem_flatMap.2 ⟨_, ha, timeThresh_mem_times hb z.isSome⟩)
             exact boundGapT_correct hy hx
-        | strL k bs => unfold tCell; split_ifs <;> simp [BAtom.sem, evalCell]
+        | strL k bs => unfold tCell; split_ifs <;> simp [BAtom.sem, valueLength, evalCell]
       · have hht : isValidTime (.time t z) = false := Bool.eq_false_iff.2 hok
         rw [cellOf_rest hv (by intro x h; cases h) (by intro x h; cases h) (by intro x h; cases h) hht]
         simp only [restCell]
@@ -659,7 +666,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
           rintro ⟨h1, -⟩
           obtain ⟨x, hx⟩ := kindSem_num_of hs h1
           cases hx
-        | empty => simp [BAtom.sem, evalCell]
+        | empty => simp [BAtom.sem, valueLength, evalCell]
         | lit w =>
           simp only [BAtom.sem, evalCell, Bool.false_eq_true, iff_false]
           intro he
@@ -676,7 +683,7 @@ theorem evalCell_correct {a : BAtom} (ha : a ∈ as) (hs : a.supported = true) (
           have hk : supportedKind k = true := by cases k <;> simp_all [timeKind, supportedKind]
           have hf := (kindSem_invalid_time hk hok).1 h1
           cases k <;> simp [timeKind] at hs <;> simp [kindRest] at hf
-        | strL k bs => simp [BAtom.sem, evalCell, strCellEval]
+        | strL k bs => simp [BAtom.sem, valueLength, evalCell, strCellEval]
     | _ =>
       rw [cellOf_rest hv (by intro x h; cases h) (by intro x h; cases h) (by intro x h; cases h) rfl,
         evalCell_restCell _ (by intro x h; cases h) (by intro x h; cases h)]

@@ -65,8 +65,8 @@ def fractional : Fin 1 → DataRange := ![
 #guard !drSupported (.restriction (xs "token") [(xs "pattern", L "a" "string")])
 #guard !drSupported (.restriction (xs "token") [(xs "length", L "1" "integer"),
   (xs "pattern", L "a" "string")])
-#guard !drSupported (.restriction (xs "anyURI") [(xs "length", L "1" "integer")])
-#guard !drSupported (.restriction (xs "hexBinary") [(xs "length", L "1" "integer")])
+#guard drSupported (.restriction (xs "anyURI") [(xs "length", L "1" "integer")])
+#guard drSupported (.restriction (xs "hexBinary") [(xs "length", L "1" "integer")])
 
 end ContextCalculus.OWL.Datatypes.OracleStringLengthTests
 

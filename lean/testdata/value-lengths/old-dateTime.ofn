@@ -1,0 +1,6 @@
+Prefix(:=<http://example.org/refined/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+DataPropertyRange(:p xsd:dateTime)
+DataPropertyAssertion(:p :a "2008-07-08T19:44:11Z"^^xsd:dateTime)
+)

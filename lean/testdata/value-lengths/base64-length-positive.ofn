@@ -1,0 +1,6 @@
+Prefix(:=<http://example.org/value-length/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(
+DataPropertyRange(:p DatatypeRestriction(xsd:base64Binary xsd:length "1"^^xsd:integer))
+DataPropertyAssertion(:p :a "AQ=="^^xsd:base64Binary)
+)

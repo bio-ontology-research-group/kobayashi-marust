@@ -483,3 +483,6 @@ import ContextCalculus.SRIQN.NominalFactAugmentTests
 import ContextCalculus.SRIQN.NominalFactPreprocessTests
 import ContextCalculus.OWL.Datatypes.FinitePatternTests
 import ContextCalculus.OWL.Datatypes.FinitePatternWeightedTests
+import ContextCalculus.OWL.Datatypes.OracleValueLengthTests
+import ContextCalculus.SROIQ.CFGReductionTests
+import ContextCalculus.SROIQ.CFGNormalizerRegularity
