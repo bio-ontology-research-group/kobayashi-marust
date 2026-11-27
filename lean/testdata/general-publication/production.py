@@ -76,14 +76,14 @@ def main():
     rule='DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(:B Variable(<urn:x>))))'
     clash='DLSafeRule(Body(ClassAtom(owl:Thing Variable(<urn:x>))) Head(ClassAtom(owl:Nothing Variable(<urn:x>))))'
     empty_result=dict(consistent=True,subsumptions=[],unsatisfiable=[],dropped=0)
-    run('rule-only-class-empty-domain',body=rule,expected=empty_result)
-    run('rule-only-class-named-domain',body='Declaration(NamedIndividual(:a)) '+rule,expected=empty_result)
+    run('declared-rule-class-empty-domain',body='Declaration(Class(:B)) '+rule,expected=empty_result)
+    run('declared-rule-class-named-domain',body='Declaration(Class(:B)) Declaration(NamedIndividual(:a)) '+rule,expected=empty_result)
     run('rule-empty-domain-not-inconsistent',body=clash,expected=empty_result)
     run('rule-named-domain-inconsistent',body='Declaration(NamedIndividual(:a)) '+clash,
         expected=dict(consistent=False,subsumptions=[],unsatisfiable=[],dropped=0))
     run('ordinary-inclusion-plus-rule',body=BODY+' '+rule)
-    run('object-key-empty-domain',body='HasKey(:A () ())',expected=empty_result)
-    run('data-key-refused',body='HasKey(:A () (:d))',code=3)
+    run('object-key-empty-domain',body='Declaration(Class(:A)) Declaration(ObjectProperty(:r)) HasKey(:A (:r) ())',expected=empty_result)
+    run('data-key-refused',body='Declaration(Class(:A)) Declaration(DataProperty(:d)) HasKey(:A () (:d))',code=3)
     run('mode-off',overrides={'KM_CLASSIFICATION_CHECK':'0','KM_CLASSIFICATION_CHECKER':str(work/'missing')},
         expected=dict(consistent=True,subsumptions=[[':A',':B']],unsatisfiable=[],dropped=0))
     run('missing-checker',overrides={'KM_CLASSIFICATION_CHECKER':str(work/'missing')},code=3)
