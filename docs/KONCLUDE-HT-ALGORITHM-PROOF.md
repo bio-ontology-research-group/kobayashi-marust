@@ -1,6 +1,13 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status: work in progress (branch `goal/konclude-ht-algorithm`). This file
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`): soundness,
+completeness, termination and classification exactness are proved for the
+**SHI TBox core** of the bridge's input language (named and inverse roles,
+role hierarchy, transitive roles, all Boolean constructors, `∃`, `∀`), for
+the tableau search under several blocking statuses (including Konclude's
+optimized subset blocking with fair priorities) and for the saturation
+pre-pass. The bridge admits more (number restrictions, nominals, `Self`,
+role chains, datatypes, ABoxes); those parts are not yet modelled (section 6). This file
 records what the Lean development under `lean/ContextCalculus/KoncludeHT/`
 proves about the hypertableau algorithm of KM's Konclude port
 (`engine/src/konclude_ht/`), under which assumptions, what remains open, and
@@ -249,9 +256,16 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 6. What remains (algorithm level)
 
-* Complex role inclusions (role chains; Konclude's automata beyond
-  transitivity, `CCAQALL`/`CCAQSOME`); qualified number restrictions with merging and
-  pairwise blocking; nominals and the ABox; `Self`; datatypes.
+* Admitted by the bridge but not modelled: qualified number restrictions
+  and functionality (`≥`/`≤` rules, merging, the cardinality conditions of
+  optimized blocking, B3–B5 in `PORT.md`; the folded model then has to be
+  replaced by an unravelling); nominals and the ABox (NN rule, native
+  nominal path); `∃R.Self` (loops; a blocked child folded onto its own
+  parent creates a loop that must respect `¬∃R.Self`); complex role
+  inclusions (role chains; Konclude's automata beyond transitivity,
+  `CCAQALL`/`CCAQSOME`); datatypes; the universal role.
+* So the proved fragment is a strict subset of the admitted one: on an
+  admitted input outside SHI the theorems say nothing.
 * Anywhere blockers: `Fair.lean` covers any blocking status that blocks at
   least what optimized *ancestor* blocking blocks (an anywhere search finds
   the ancestor candidates too), but that the port's anywhere search always
