@@ -1,9 +1,10 @@
 import ContextCalculus.ELKMClausifyTotal
 import ContextCalculus.ELRoleMarkers
-import ContextCalculus.ELRoleAutomatonBuild
+import ContextCalculus.ELRoleAutomatonComplete
 import ContextCalculus.ELFrontendPasses
 import ContextCalculus.ELSparseHornNominal
 import ContextCalculus.ELSparseHornUnion
+import ContextCalculus.ELSparseHornABox
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELEmptyTaxonomy
 
@@ -124,6 +125,26 @@ def sh₀ : ELSparseHorn.SH where
 
 example : ELSparseHorn.WF sh₀ ∧ (ELSparseHorn.sparseHorn sh₀).isSome = true := by
   refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, by decide⟩ <;> simp [ELSparseHorn.InV, sh₀]
+
+/-- `sparseHornABox_consistent`, `sparseHornABox_exact`: the reader answers
+on `sh₀` with the assertion `i : 1`, whose closure is `{1}`; with the C5
+input (`i : 0`, `i : 1`, `0 ⊓ 1 ⊑ 2`, `2 ⊓ 0 ⊑ ⊥`, inconsistent) it declines,
+because the closure now contains `2`. -/
+example : (ELSparseHorn.sparseHornABox sh₀ ⟨[(9, 1)], []⟩).isSome = true := by decide
+
+def shC5 : ELSparseHorn.SH where
+  V := [0, 1, 2]
+  E := []
+  ex := []
+  horn := [([0, 1], some 2), ([2, 0], none)]
+  exr := []
+  mixed := []
+  trans := []
+
+example : ELSparseHorn.WF shC5 ∧
+    (ELSparseHorn.sparseHornABox shC5 ⟨[(9, 0), (9, 1)], []⟩).isNone = true ∧
+    (ELSparseHorn.sparseHorn shC5).isSome = true := by
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, by decide, by decide⟩ <;> simp [ELSparseHorn.InV, shC5]
 
 /-- `sparseUnion_exact`: a union fragment on which the reader answers and adds
 a common-super edge (`2 ≡ 0 ⊔ 1`, `0 ⊑ 3`, `1 ⊑ 3`). -/
@@ -288,6 +309,85 @@ example : (roleNFA tab₀ 3 0).moves.length = 4 := by decide
 
 example (c : Nat × Nat) : RunSound RB₀ ⟨roleNFA tab₀ 3 0, 0, c, []⟩ :=
   unfold_runSound tab₀_ok 3 0 c []
+
+/-- `unfold_complete` and `unfold_runSound'` on the C10 input: `u ≡ v`
+(roles `0`, `1`, two inclusions), `u ∘ p ⊑ u`, `v ∘ q ⊑ v` (`p = 2`,
+`q = 3`). Over the representative `0` of `{0, 1}` the tables are complete
+and sound, the unfolding is not cut off, and the word `u p q` is accepted. -/
+def RC : Ontology (Nat × Nat) Nat := [.nf6 0 1, .nf6 1 0, .nf7 0 2 0, .nf7 1 3 1]
+
+def ρC (r : Nat) : Nat := if r = 1 then 0 else r
+
+def tabC : RoleTables Nat :=
+  ⟨fun _ => [], fun u => if u = 0 then [(0, 2), (0, 3)] else [], fun u => u = 0 || u = 1,
+    fun _ => false⟩
+
+theorem rc_subStar {x y : Nat} (h : SubStar RC x y) : x = 0 ∨ x = 1 → y = 0 ∨ y = 1 := by
+  induction h with
+  | refl => exact id
+  | step h6 _ ih =>
+      intro _
+      apply ih
+      simp only [RC, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq,
+        Clause.nf6.injEq] at h6
+      omega
+
+theorem tabC_complete : TablesComplete tabC RC ρC where
+  rep t := by
+    by_cases h : t = 1
+    · subst h; exact SubStar.step (t := 0) (by simp [RC]) (SubStar.refl _)
+    · simp only [ρC, h, if_false]; exact SubStar.refl _
+  simple r h := by
+    intro r' s u h7 hs
+    have hr : ¬ (r = 0 ∨ r = 1) := by
+      intro hr; rcases hr with rfl | rfl <;> simp [ρC, tabC] at h
+    simp only [RC, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, false_or,
+      Clause.nf7.injEq] at h7
+    exact hr (rc_subStar hs (by rcases h7 with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> simp))
+  sub r s h6 hne _ := by
+    simp only [RC, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq,
+      Clause.nf6.injEq] at h6
+    rcases h6 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [ρC] at hne
+  chain r s t h7 _ := by
+    simp only [RC, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, false_or,
+      Clause.nf7.injEq] at h7
+    rcases h7 with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> simp [ρC, tabC]
+  trans r s t h7 h1 h2 := by
+    simp only [RC, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, false_or,
+      Clause.nf7.injEq] at h7
+    rcases h7 with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> simp [ρC] at h1 h2
+
+theorem tabC_sound : TablesSound tabC RC := by
+  intro D top bot I hI
+  have h01 := hI _ (show Clause.nf6 0 1 ∈ RC by simp [RC])
+  have h10 := hI _ (show Clause.nf6 1 0 ∈ RC by simp [RC])
+  have h020 := hI _ (show Clause.nf7 0 2 0 ∈ RC by simp [RC])
+  have h131 := hI _ (show Clause.nf7 1 3 1 ∈ RC by simp [RC])
+  simp only [satClause] at h01 h10 h020 h131
+  refine ⟨fun u v hv => by simp [tabC] at hv, fun u r s hrs => ?_, fun u hu => by simp [tabC] at hu⟩
+  by_cases hu : u = 0
+  · subst hu
+    simp only [tabC, if_true, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hrs
+    rcases hrs with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact h020
+    · exact fun x z y h1 h2 => h10 x y (h131 x z y (h01 x z h1) h2)
+  · simp [tabC, hu] at hrs
+
+theorem tabC_noCut : NoCut tabC 3 [] (ρC 0) := by
+  simp [NoCut, tabC, ρC]
+
+example : Below RC [0, 2, 3] 0 ∧ AccO RC (roleNFA tabC 3 (ρC 0)) 0 [0, 2, 3] 1 := by
+  have hb : Below RC [0, 2, 3] 0 :=
+    Below.sub (show Clause.nf6 1 0 ∈ RC by simp [RC])
+      (Below.chain (w1 := [0, 2]) (w2 := [3]) (show Clause.nf7 1 3 1 ∈ RC by simp [RC])
+        (Below.sub (show Clause.nf6 0 1 ∈ RC by simp [RC])
+          (Below.chain (w1 := [0]) (w2 := [2]) (show Clause.nf7 0 2 0 ∈ RC by simp [RC])
+            (Below.base 0) (Below.base 2)))
+        (Below.base 3))
+  exact ⟨hb, unfold_complete tabC_complete tabC_noCut hb⟩
+
+example (c : Nat × Nat) : RunSound RC ⟨roleNFA tabC 3 (ρC 0), ρC 0, c, []⟩ :=
+  unfold_runSound' tabC_sound 3 (ρC 0) c []
 
 /-- `elideWriteOnly_entailsSub_iff`: role `9` (the top role) occurs only as the
 super-role of `1 ⊑ 9`. -/

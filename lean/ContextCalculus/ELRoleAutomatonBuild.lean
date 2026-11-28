@@ -78,6 +78,22 @@ def TablesOf (R : RoleTables Rol) (O : Ontology Con Rol) : Prop :=
     (∀ u r s, (r, s) ∈ R.chains u → Clause.nf7 r s u ∈ O) ∧
     (∀ u, R.trans u = true → Clause.nf7 u u u ∈ O)
 
+/-- The tables are sound in every model of `O`: a listed sub-role, chain or
+transitivity holds as a relation inclusion. Weaker than `TablesOf`; it also
+covers tables over representatives of equivalent roles. -/
+def TablesSound (R : RoleTables Rol) (O : Ontology Con Rol) : Prop :=
+  ∀ {D : Type} {top bot : Con} (I : Interp D Con Rol top bot), models I O →
+    (∀ u v, v ∈ R.subs u → ∀ x y, I.role v x y → I.role u x y) ∧
+    (∀ u r s, (r, s) ∈ R.chains u → ∀ x z y, I.role r x z → I.role s z y → I.role u x y) ∧
+    (∀ u, R.trans u = true → ∀ x z y, I.role u x z → I.role u z y → I.role u x y)
+
+theorem tablesSound_of_tablesOf {R : RoleTables Rol} {O : Ontology Con Rol} (h : TablesOf R O) :
+    TablesSound R O := by
+  intro D top bot I hI
+  obtain ⟨h6, h7, htr⟩ := h
+  exact ⟨fun u v hv => hI _ (h6 u v hv), fun u r s hrs => hI _ (h7 u r s hrs),
+    fun u hu => hI _ (htr u hu)⟩
+
 section Sound
 
 variable {D : Type} {top bot : Con} (I : Interp D Con Rol top bot)
@@ -109,7 +125,7 @@ variable {O : Ontology Con Rol} {R : RoleTables Rol}
 /-- The main invariant: unfolding `role` from `fr` to `to` where the labels
 already absorb a `role`-edge (`role ∘ T to ⊆ T fr`) extends a closed labelling
 to a closed labelling of the result. -/
-theorem unfold_ext (hI : models I O) (hR : TablesOf R O) :
+theorem unfold_ext (hI : models I O) (hR : TablesSound R O) :
     ∀ (fuel : Nat) (stack : List Rol) (role : Rol) (fr to : Nat) (st : St Rol)
       (T : Nat → D → D → Prop), Good I st T → fr < st.n → to < st.n →
       (∀ x z y, I.role role x z → T to z y → T fr x y) →
@@ -119,7 +135,7 @@ theorem unfold_ext (hI : models I O) (hR : TablesOf R O) :
   | zero => intro stack role fr to st T hg _ _ _; exact ⟨T, fun _ _ => rfl, hg, Nat.le_refl _⟩
   | succ fuel ih =>
     intro stack role fr to st T hg hfr hto hc
-    obtain ⟨h6, h7, htr⟩ := hR
+    obtain ⟨h6, h7, htr⟩ := hR I hI
     -- labels of the two fresh states
     let Opt : D → D → Prop := fun x z => ∀ p, I.role role p x → I.role role p z
     let Lopt : D → D → Prop := fun x z => ∀ p, I.role role z p → I.role role x p
@@ -194,7 +210,7 @@ theorem unfold_ext (hI : models I O) (hR : TablesOf R O) :
       · refine step v a b st' hp ha1 hb1 ?_
         intro T' hT' x z y hr ht
         rw [pa T' hT']; rw [pb T' hT'] at ht
-        exact mv x z y (hI _ (h6 role v hv) x z hr) ht
+        exact mv x z y (h6 role v hv x z hr) ht
       · exact hp
     -- chains
     have p3 : P ((R.chains role).foldl (fun st p =>
@@ -220,7 +236,7 @@ theorem unfold_ext (hI : models I O) (hR : TablesOf R O) :
         intro T' hT' x z y hs ht
         rw [pb T' hT'] at ht ⊢
         obtain ⟨w, ho, ht⟩ := ht
-        exact ⟨w, fun p hp' => ho p (hI _ h7' p x z hp' hs), ht⟩
+        exact ⟨w, fun p hp' => ho p (h7' p x z hp' hs), ht⟩
       split
       · -- `r ∘ role ⊑ role`: `r` loops at `a`
         rename_i _ hs
@@ -229,7 +245,7 @@ theorem unfold_ext (hI : models I O) (hR : TablesOf R O) :
         intro T' hT' x z y hr ht
         rw [pa T' hT'] at ht ⊢
         obtain ⟨z1, z2, hl, hrz, hb⟩ := ht
-        exact ⟨z1, z2, fun p hp' => hI _ h7' x z p hr (hl p hp'), hrz, hb⟩
+        exact ⟨z1, z2, fun p hp' => h7' x z p hr (hl p hp'), hrz, hb⟩
       · -- `r` from `a` to a fresh `mid`, then `s` from `mid` to `b`
         obtain ⟨T', hT', hg', hle⟩ := hp
         let mid := st'.n
@@ -252,7 +268,7 @@ theorem unfold_ext (hI : models I O) (hR : TablesOf R O) :
             rw [hmid] at ht
             rw [(hTm1 a ha1).trans T1a]
             obtain ⟨w, hs, hb⟩ := ht
-            exact mv x w y (hI _ h7' x z w hr hs) hb)
+            exact mv x w y (h7' x z w hr hs) hb)
         -- second operand
         have hle2' : st'.n + 1 ≤ (unfold R fuel (role :: stack) r a mid stm).n := hle2
         have hT21 : ∀ q < st1.n, T2 q = T1 q := fun q hq =>
@@ -278,7 +294,7 @@ theorem unfold_ext (hI : models I O) (hR : TablesOf R O) :
         · dsimp only at ht ⊢
           rw [pb T' hT']; rw [pa T' hT'] at ht
           obtain ⟨z1, z2, hl, hr, w, ho, ht⟩ := ht
-          exact ⟨w, fun p hp => ho p (hI _ h77 p x z2 hp (hl z2 hr)), ht⟩
+          exact ⟨w, fun p hp => ho p (h77 p x z2 hp (hl z2 hr)), ht⟩
         · exact ge e he x y ht
       · intro e he
         rcases List.mem_cons.mp he with rfl | he
@@ -298,10 +314,10 @@ theorem run_label {st : St Rol} {T : Nat → D → D → Prop} (hg : Good I st T
 
 end Sound
 
-/-- **Rust's unfolding is sound.** If the role tables are read off `O`, every
+/-- **Rust's unfolding is sound.** If the role tables are sound for `O`, every
 run of the automaton for `t` from the start to the final state is a `t`-edge
 in every model of `O`, for every fuel and consumer. -/
-theorem unfold_runSound {O : Ontology Con Rol} {R : RoleTables Rol} (hR : TablesOf R O)
+theorem unfold_runSound' {O : Ontology Con Rol} {R : RoleTables Rol} (hR : TablesSound R O)
     (fuel : Nat) (t : Rol) (c : Con) (ds : List Con) :
     RunSound O ⟨roleNFA R fuel t, t, c, ds⟩ := by
   intro D top bot I hI x y hrun
@@ -318,6 +334,13 @@ theorem unfold_runSound {O : Ontology Con Rol} {R : RoleTables Rol} (hR : Tables
   rw [h0] at this
   exact this
 
+/-- **Rust's unfolding is sound**, for tables read off `O` literally. -/
+theorem unfold_runSound {O : Ontology Con Rol} {R : RoleTables Rol} (hR : TablesOf R O)
+    (fuel : Nat) (t : Rol) (c : Con) (ds : List Con) :
+    RunSound O ⟨roleNFA R fuel t, t, c, ds⟩ :=
+  unfold_runSound' (tablesSound_of_tablesOf hR) fuel t c ds
+
+#print axioms unfold_runSound'
 #print axioms unfold_runSound
 
 end ContextCalculus.ELRoleAutomaton

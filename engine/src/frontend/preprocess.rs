@@ -926,26 +926,101 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
             })
     };
 
+    // C10 (docs/EL-ALGORITHM-PROOF.md): roles equivalent through a cycle of
+    // role inclusions have one language, but an unfolding that meets such a
+    // role again on its stack keeps only its letter and loses the chain
+    // loops of the other members (`u ≡ v`, `u∘p ⊑ u`, `v∘q ⊑ v` lost
+    // `u p q`). The automaton is therefore built over one representative
+    // per class (its least name): the representative unfolds the sub-roles
+    // and chains of every member, mapped to representatives, and a chain
+    // whose three roles fall into one class is transitivity. Its letter
+    // reads every member through the kept role inclusions. After the
+    // collapse a role meets its stack again only through a chain operand
+    // (C8), the one cut-off that fails closed.
+    let rep: HashMap<&str, &str> = {
+        let mut down: HashMap<&str, HashSet<&str>> = HashMap::default();
+        for &role in &non_simple {
+            let mut seen: HashSet<&str> = HashSet::default();
+            let mut stack = vec![role];
+            while let Some(u) = stack.pop() {
+                if !seen.insert(u) {
+                    continue;
+                }
+                for &sub in sub_roles.get(u).map(Vec::as_slice).unwrap_or(&[]) {
+                    if non_simple.contains(sub) {
+                        stack.push(sub);
+                    }
+                }
+            }
+            down.insert(role, seen);
+        }
+        let mut rep: HashMap<&str, &str> = HashMap::default();
+        for (&role, below) in &down {
+            let least = below
+                .iter()
+                .copied()
+                .filter(|&u| down.get(u).is_some_and(|d| d.contains(role)))
+                .min()
+                .unwrap_or(role);
+            rep.insert(role, least);
+        }
+        rep
+    };
+    fn rep_ref<'a>(rep: &HashMap<&'a str, &'a str>, r: &'a str) -> &'a str {
+        rep.get(r).copied().unwrap_or(r)
+    }
+    let mut c_sub_roles: HashMap<&str, Vec<&str>> = HashMap::default();
+    let mut c_chains_into: HashMap<&str, Vec<(&str, &str)>> = HashMap::default();
+    let mut c_trans: HashSet<&str> = HashSet::default();
+    for (&sup, subs) in &sub_roles {
+        let rs = rep_ref(&rep, sup);
+        for &sub in subs {
+            let ru = rep_ref(&rep, sub);
+            if ru != rs {
+                c_sub_roles.entry(rs).or_default().push(ru);
+            }
+        }
+    }
+    for subs in c_sub_roles.values_mut() {
+        subs.sort_unstable();
+        subs.dedup();
+    }
+    for (&t, pairs) in &chains_into {
+        let rt = rep_ref(&rep, t);
+        for &(r, s) in pairs {
+            let (rr, rs) = (rep_ref(&rep, r), rep_ref(&rep, s));
+            if rr == rt && rs == rt {
+                c_trans.insert(rt);
+            } else {
+                c_chains_into.entry(rt).or_default().push((rr, rs));
+            }
+        }
+    }
+    for pairs in c_chains_into.values_mut() {
+        pairs.sort_unstable();
+        pairs.dedup();
+    }
+    for &t in &trans {
+        c_trans.insert(rep_ref(&rep, t));
+    }
+
     struct Nfa<'a> {
         states: usize,
         moves: Vec<(usize, &'a str, usize)>,
         epsilon: Vec<(usize, usize)>,
-        // Some unfolding met a role of the stack again through a chain
-        // operand (see `build`); the automaton may then miss words.
+        // Some unfolding met a role of the stack again (through a chain
+        // operand, see `build`); the automaton may then miss words.
         recursive: bool,
     }
     // Each unfolding gets its own entry and exit states, joined to its
     // context by ε-transitions, so loops of a sub-language stay local to it.
-    // A stack entry records whether the unfolding was entered as a chain
-    // operand (`true`) or as a sub-role (`false`).
     #[allow(clippy::too_many_arguments)]
     fn build<'a>(
         role: &'a str,
-        via_chain: bool,
         from: usize,
         to: usize,
         nfa: &mut Nfa<'a>,
-        stack: &mut Vec<(&'a str, bool)>,
+        stack: &mut Vec<&'a str>,
         sub_roles: &HashMap<&'a str, Vec<&'a str>>,
         chains_into: &HashMap<&'a str, Vec<(&'a str, &'a str)>>,
         non_simple: &HashSet<&'a str>,
@@ -956,21 +1031,21 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
         nfa.epsilon.push((from, a));
         nfa.epsilon.push((b, to));
         nfa.moves.push((a, role, b));
-        if let Some(i) = stack.iter().position(|&(r, _)| r == role) {
-            // Reached only through sub-roles: an equivalent role, whose words
-            // the enclosing unfolding produces. Reached through a chain
-            // operand (possible under the OWL 2 order, e.g. `a∘b ⊑ x`,
-            // `x ⊑ c`, `c∘d ⊑ y`, `y ⊑ a`), the language is recursive
-            // through this occurrence, which only the letter stands for here.
-            if via_chain || stack[i + 1..].iter().any(|&(_, chain)| chain) {
-                nfa.recursive = true;
-            }
+        if stack.contains(&role) {
+            // Over representatives of equivalent roles (C10) a role is met
+            // again only through a chain operand (possible under the OWL 2
+            // order, e.g. `a∘b ⊑ x`, `x ⊑ c`, `c∘d ⊑ y`, `y ⊑ a`): the
+            // language is recursive through this occurrence, which only the
+            // letter stands for here (C8). Fail closed on every cut-off: the
+            // automaton is proved complete when none occurs
+            // (`ELRoleAutomatonComplete.unfold_complete`).
+            nfa.recursive = true;
             return;
         }
-        stack.push((role, via_chain));
+        stack.push(role);
         for &sub in sub_roles.get(role).map(Vec::as_slice).unwrap_or(&[]) {
             if non_simple.contains(sub) {
-                build(sub, false, a, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                build(sub, a, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
             }
         }
         for &(r, s) in chains_into.get(role).map(Vec::as_slice).unwrap_or(&[]) {
@@ -978,15 +1053,15 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
                 continue;
             } else if r == role {
                 // L(role) L(s)*
-                build(s, true, b, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                build(s, b, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
             } else if s == role {
                 // L(r)* L(role)
-                build(r, true, a, a, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                build(r, a, a, nfa, stack, sub_roles, chains_into, non_simple, trans);
             } else {
                 let mid = nfa.states;
                 nfa.states += 1;
-                build(r, true, a, mid, nfa, stack, sub_roles, chains_into, non_simple, trans);
-                build(s, true, mid, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                build(r, a, mid, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                build(s, mid, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
             }
         }
         if trans.contains(role) {
@@ -1027,7 +1102,7 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> (Vec<D
         let nfa = automata.entry(t).or_insert_with(|| {
             let mut nfa = Nfa { states: 2, moves: Vec::new(), epsilon: Vec::new(), recursive: false };
             let mut stack = Vec::new();
-            build(t, false, 0, 1, &mut nfa, &mut stack, &sub_roles, &chains_into, &non_simple, &trans);
+            build(rep_ref(&rep, t), 0, 1, &mut nfa, &mut stack, &c_sub_roles, &c_chains_into, &non_simple, &c_trans);
             nfa.moves.sort_unstable();
             nfa.moves.dedup();
             nfa.epsilon.sort_unstable();
@@ -2988,6 +3063,84 @@ mod tests {
         let (ria, unencoded) = regular_role_automaton_clauses(&tbox, &info);
         assert_eq!(unencoded, 0);
         assert!(!ria.is_empty());
+    }
+
+    /// C10 (docs/EL-ALGORITHM-PROOF.md): `u ≡ v` (two inclusions),
+    /// `u∘p ⊑ u`, `v∘q ⊑ v` entail `u p q ⊑ u`, so `∃u.∃p.∃q.C ⊑ D` follows
+    /// from the consumer `∃u.C ⊑ D`. Unfolding `u`, then `v`, then cutting
+    /// `u` off at its letter kept `(u|v) q* p*` and lost `u p q`. Over one
+    /// representative per class of equivalent roles the automaton accepts
+    /// it. Checked by evaluating the marker clauses on the path
+    /// `0 -u-> 1 -p-> 2 -q-> 3` with `C(3)` and the kept inclusions.
+    #[test]
+    fn equivalent_roles_keep_every_member_chain() {
+        let _test_env = crate::test_env::read();
+        let x = var_x();
+        let y = var_y();
+        let z = Term::Var("z".to_string());
+        let chain = |r: &str, s: &str, t: &str| {
+            clause([role(r, x.clone(), y.clone()), role(s, y.clone(), z.clone())], [role(t, x.clone(), z.clone())])
+        };
+        let sub = |r: &str, s: &str| clause([role(r, x.clone(), y.clone())], [role(s, x.clone(), y.clone())]);
+        for consumer_role in ["u", "v"] {
+            let tbox = vec![
+                sub("u", "v"),
+                sub("v", "u"),
+                chain("u", "p", "u"),
+                chain("v", "q", "v"),
+                clause(
+                    [role(consumer_role, x.clone(), y.clone()), Atom::Concept("C".into(), y.clone())],
+                    [Atom::Concept("D".into(), x.clone())],
+                ),
+            ];
+            let info = detect_role_chains(&tbox);
+            let (ria, unencoded) = regular_role_automaton_clauses(&tbox, &info);
+            assert_eq!(unencoded, 0, "{ria:?}");
+            // Facts over nodes 0..4; the rules are the marker clauses and
+            // the two kept inclusions.
+            let mut concepts: HashSet<(String, usize)> = HashSet::default();
+            let mut roles: HashSet<(String, usize, usize)> = HashSet::default();
+            concepts.insert(("C".into(), 3));
+            for (r, a, b) in [("u", 0, 1), ("p", 1, 2), ("q", 2, 3)] {
+                roles.insert((r.into(), a, b));
+            }
+            let rules: Vec<DLClause> = ria.iter().cloned().chain([sub("u", "v"), sub("v", "u")]).collect();
+            loop {
+                let before = (concepts.len(), roles.len());
+                for c in &rules {
+                    for vx in 0..4usize {
+                        for vy in 0..4usize {
+                            let val = |t: &Term| if *t == x { vx } else { vy };
+                            let holds = c.body.iter().all(|atom| match atom {
+                                Atom::Concept(n, t) => concepts.contains(&(n.clone(), val(t))),
+                                Atom::Role(n, s, t) => roles.contains(&(n.clone(), val(s), val(t))),
+                                _ => false,
+                            });
+                            if holds {
+                                for atom in &c.head {
+                                    match atom {
+                                        Atom::Concept(n, t) => {
+                                            concepts.insert((n.clone(), val(t)));
+                                        }
+                                        Atom::Role(n, s, t) => {
+                                            roles.insert((n.clone(), val(s), val(t)));
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (concepts.len(), roles.len()) == before {
+                    break;
+                }
+            }
+            assert!(
+                concepts.contains(&("D".to_string(), 0)),
+                "consumer on {consumer_role} must fire along u p q: {ria:?}"
+            );
+        }
     }
 
     #[test]
