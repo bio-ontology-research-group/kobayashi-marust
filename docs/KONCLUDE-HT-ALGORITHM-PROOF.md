@@ -1145,6 +1145,32 @@ Refinement obligations (not proved; each is a precise statement):
     folded as in `QOpt`.  Then exact consistency, subsumption and
     classification against OWL follow from `owl_bport_exact_of_model` with
     `P = KPI`.
+  - Follow-up request (after the first ninth-pass report): nominal exactness,
+    then disjoint data with counts.  Not started in this session (context
+    budget); file-level plan for the next pass, from the declarations of
+    `QOpt.lean` (SHIQ, subset blocking) and `NModel.lean` (nominals, pairwise):
+    1. `NOFinal T G cb` on `NGraph`: `NFinal`'s nominal fields (`ind_node`,
+       `lat_tree`, `root_out`, the NN/`≤`-at-nominal saturation used by
+       `n_atMost`) plus `OFinal`'s blocking fields with `KTestN` in place of
+       `KTest` (`rep` an alive, unblocked, length-≥2 node; `cb` the c-path
+       nodes).
+    2. `NOPath`: `NPath`'s nominal roots `[(o, o)]` and lateral jumps to
+       nominals, plus `OPath`'s steps (a tree child; an a-blocked child jumps to
+       its blocker; a c-blocked child folds).  `NODom := {p // NOPath G cb p}`;
+       edges `NOE` = `OE` (tree, folded) ∪ `NE`'s lateral and loop edges.
+    3. Port `QOpt`'s satisfaction lemmas one by one (`o_all`, `o_allTrans`,
+       `o_domain`, `o_parent`, `o_children`, `o_atLeast`, `o_atMost`), adding
+       the lateral and loop cases from `NModel` (`graph_img`, `n_atLeast`,
+       `n_atMost`, `lat_not_parent`); B3a/B4 now count `ONbr` (lateral
+       nominals included), which is exactly the neighbour set of the
+       blocker's copy under the blocked node's parent.  Then `notab : QTab`
+       and `nomodel_of_final` as `opt_model`/`nmodel_of_final`.
+    4. `kportN_final`: a final clash-free `KPStepN` state with `NInv` gives
+       `NOFinal (S.toNG …)` with `B`'s blockers (as `KAny.bfinal_of_final`;
+       needs a validity hypothesis like `BValid` for anywhere blockers, and
+       the shallowest-generating-node argument of `pcomplete_of_final`).
+    5. `owl_bport_exact_of_model` with `P = KPI` gives exact consistency,
+       then subsumption/classification as in `NRExact`.
   - Disjoint data properties with value counts: **not started** (context
     budget).  Finding while reading `DCount`: the witness lists `WL x n P` are
     per data role and capped at `cap P = min |vl P| M`; a single list per
