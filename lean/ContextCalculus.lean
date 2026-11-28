@@ -510,3 +510,4 @@ import ContextCalculus.KoncludeHT.QKTest
 import ContextCalculus.KoncludeHT.QAbsorb
 import ContextCalculus.KoncludeHT.QTab
 import ContextCalculus.KoncludeHT.QOpt
+import ContextCalculus.KoncludeHT.NModel

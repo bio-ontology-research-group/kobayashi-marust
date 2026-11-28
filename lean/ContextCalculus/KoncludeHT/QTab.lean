@@ -19,19 +19,24 @@ at the neighbours.
 
 namespace ContextCalculus.KoncludeHT
 
-/-- No nominal and no automaton concept at top level (SHIQ plus `Self`). -/
-def XS.NoNomW (s : XS) : Prop :=
+/-- No automaton concept at top level (SHOIQ plus `Self`). -/
+def XS.NoW (s : XS) : Prop :=
   match s.c with
-  | .nom _ => False
   | .allw _ _ => False
   | _ => True
 
 structure QTab (T : XTerm) (D : Type) where
   L : D → Finset XS
   E : D → Role → D → Prop
+  /-- The element of each individual (nominal nodes of the graph). -/
+  ind : Nat → D
   symm : ∀ p r q, E p r q → E q r.inverse p
   mono : ∀ p r s q, SubRole T.rias r s → E p r q → E p s q
-  nomw : ∀ p, ∀ s ∈ L p, s.NoNomW
+  noW : ∀ p, ∀ s ∈ L p, s.NoW
+  /-- `{i}` holds only at the element of `i`. -/
+  nomPos : ∀ p i, (⟨.nom i, false⟩ : XS) ∈ L p → p = ind i
+  /-- `¬{i}` never holds at the element of `i`. -/
+  nomNeg : ∀ p i, (⟨.nom i, true⟩ : XS) ∈ L p → p ≠ ind i
   /-- `∃R.Self` is a loop edge. -/
   selfPos : ∀ p r, (⟨.self r, false⟩ : XS) ∈ L p → E p r p
   /-- `¬∃R.Self`: no loop edge, on a simple role (OWL's global restriction). -/
@@ -78,7 +83,7 @@ theorem TC.swap {p q : D} {r : Role} (h : U.TC q r p) : U.TC p r.inverse q := by
 def interp (p₀ : D) : XInterp D where
   atom a p := (⟨.atom a, false⟩ : XS) ∈ U.L p
   role n p q := U.TC p ⟨n, false⟩ q
-  ind _ := p₀
+  ind := U.ind
 
 theorem interp_rel {p₀ : D} (r : Role) (p q : D) : (U.interp p₀).rel r p q ↔ U.TC p r q := by
   rcases r with ⟨n, b⟩
@@ -122,8 +127,8 @@ theorem all_canon (p q : D) {s f : XS} {S : Role} (hs : s ∈ U.L p)
 theorem truth (p₀ : D) (c : XC) : ∀ p : D,
     ((⟨c, false⟩ : XS) ∈ U.L p → (U.interp p₀).sat c p) ∧
     ((⟨c, true⟩ : XS) ∈ U.L p → ¬ (U.interp p₀).sat c p) := by
-  have shq : ∀ (p : D) {b : Bool} {c : XC}, (⟨c, b⟩ : XS) ∈ U.L p → XS.NoNomW ⟨c, b⟩ :=
-    fun p _ _ h => U.nomw p _ h
+  have shq : ∀ (p : D) {b : Bool} {c : XC}, (⟨c, b⟩ : XS) ∈ U.L p → XS.NoW ⟨c, b⟩ :=
+    fun p _ _ h => U.noW p _ h
   -- the `≤` bound in the model
   have bound : ∀ (p : D) {s : XS} (hs : s ∈ U.L p) {n : Nat} {r : Role} {c : XC}
       (hp : s.atMostPart = some (n, r, c))
@@ -142,7 +147,7 @@ theorem truth (p₀ : D) (c : XC) : ∀ p : D,
   | top => intro p; exact ⟨fun _ => trivial, fun h _ => (U.clash p).2.2.1 h⟩
   | bottom => intro p; exact ⟨fun h => (U.clash p).2.1 h, fun _ h => h⟩
   | atom a => intro p; exact ⟨fun h => h, fun h h' => (U.clash p).1 _ ⟨h', h⟩⟩
-  | nom i => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
+  | nom i => intro p; exact ⟨fun h => U.nomPos p i h, fun h => U.nomNeg p i h⟩
   | self r =>
       intro p
       constructor
@@ -255,5 +260,22 @@ theorem qtab_model {T : XTerm} {D : Type} (U : QTab T D) {O : XTBox} (hch : T.ch
     ∃ I : XInterp D, I.modelsTBox O ∧ (∀ s ∈ U.L p, I.satS s p) ∧
       ∀ a, I.sat (.atom a) p ↔ (⟨.atom a, false⟩ : XS) ∈ U.L p :=
   ⟨U.interp p, hcomp _ _ (U.modelsPosTerm hch p), fun _ hs => U.truthS p p hs, fun _ => Iff.rfl⟩
+
+/-- **Model existence from a SHOIQ tableau with an ABox.**  When the
+elements of the individuals carry their asserted types, are linked by their
+asserted roles and are distinct for `different` assertions, the canonical
+model satisfies TBox and ABox, and every label. -/
+theorem qtab_abox_model {T : XTerm} {D : Type} (U : QTab T D) {O : XTBox} {A : XABox}
+    (hch : T.chains = [])
+    (hcomp : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O)
+    (htypes : ∀ p ∈ A.types, (⟨p.2, false⟩ : XS) ∈ U.L (U.ind p.1))
+    (hroles : ∀ p ∈ A.roles, U.E (U.ind p.2.1) p.1 (U.ind p.2.2))
+    (hdiff : ∀ p ∈ A.diff, U.ind p.1 ≠ U.ind p.2) (p₀ : D) :
+    (U.interp p₀).modelsTBox O ∧ (U.interp p₀).modelsABox A ∧
+      (∀ p, ∀ s ∈ U.L p, (U.interp p₀).satS s p) := by
+  refine ⟨hcomp _ _ (U.modelsPosTerm hch p₀), ⟨?_, ?_, ?_⟩, fun p _ hs => U.truthS p₀ p hs⟩
+  · intro p hp; simpa using U.truthS p₀ _ (htypes p hp)
+  · intro p hp; exact (U.interp_rel _ _ _).2 (Or.inl (hroles p hp))
+  · intro p hp; exact hdiff p hp
 
 end ContextCalculus.KoncludeHT

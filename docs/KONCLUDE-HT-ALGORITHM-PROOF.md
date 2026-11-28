@@ -79,6 +79,7 @@ published by the bridge.
 | `KoncludeHT/QKTest.lean` | Konclude's optimized blocking test `KTest` (B1, B2, c-path B3c+B5, a-path B3a+B4) as a predicate on graphs; generating descriptors `genPart` |
 | `KoncludeHT/QTab.lean` | SHIQ tableaux (Horrocks–Sattler–Tobies style local conditions over an arbitrary domain and edge relation) and their canonical model: truth lemma `QTab.truth`, `qtab_model` |
 | `KoncludeHT/QOpt.lean` | Konclude's optimized SHIQ blocking B1–B5 (`OFinal`: c-path B3c+B5 or a-path B3a+B4 per blocked node, anywhere blockers) and the mixed unravelling/folding tableau `otab`; `opt_model` |
+| `KoncludeHT/NModel.lean` | SHOIQ completeness core: finished nominal forests (`NFinal`: nominal nodes at depth 1, blockable trees below, lateral edges with a nominal end, pairwise blocking, NN condition) and their model with ABox (`nmodel_of_final`) |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
@@ -222,6 +223,23 @@ SHIQ absorption and known subsumers (`QAbsorb.lean`):
   sound and complete chain-free encoding with a SHIQ closure;
   `qanswerA_exact`/`qanswerA_exists` (absorbed terminology) and
   `qanswerTop_exact` (TOP encoding) against OWL semantics.
+
+SHOIQ model construction (`QTab.lean`, `NModel.lean`):
+
+* `QTab` now has an element per individual (`ind`) and nominal conditions
+  (`{i}` only at `ind i`, `¬{i}` never there); `qtab_abox_model` — a tableau
+  whose individual elements carry the asserted types, role assertions and
+  `different` assertions is a model of TBox and ABox.
+* `nmodel_of_final` — a finished clash-free SHOIQ graph (`NFinal`) has a
+  model of TBox and ABox in which every unblocked node's label holds (named
+  classes exact). The graph is a forest under the nominal nodes (depth 1:
+  individuals and NN-created nominals); lateral edges (ABox roles, edges
+  into nominals) have a nominal end and never double a tree edge; blocking
+  is pairwise with blockable parents; the NN condition: at a nominal with
+  `≤n R.C`, every blockable lateral `R`-neighbour carries `¬C`. The model
+  unravels the blockable trees and keeps each nominal one element; the NN
+  condition is what keeps the `≤` bound at nominals (`n_atMost`), since
+  copies of a blocked subtree share their lateral edges.
 
 Konclude's optimized SHIQ blocking (`QTab.lean`, `QOpt.lean`):
 
