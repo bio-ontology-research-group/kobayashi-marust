@@ -2569,6 +2569,102 @@ supers (`sk3`, `sk4`), the inverse form (`sk5`, `sk6`), a ground-only use of
 `nominals` route on `sk7` takes 69 s (over the 60 s probe limit), same
 answer.
 
+### 4.33 `PushOK` from KM's r-Succ rule; delivery from Pred provenance; ground premises with bodies (`CBAlg/GroundPush.lean`, `GroundHyper.lean`, `NVGroundPush.lean`, `NVGroundHyper.lean`, additions to `GroundReal.lean`)
+
+Added 2026-11-28 (twenty-first session). Work items 1, 2 (delivery) and 3.
+
+**`PushOK` is not what KM does** (finding). KM's r-Succ scan (engine.rs, the
+`root_succ_form` branch of the Succ scan) pushes every maximal ground atom
+`a` of a receiver clause `c` to the ground context unless (*) blocks it
+(`rsucc_blocked`) or the exchange cut covers it (`rsucc_covered`,
+docs/PER-CONTEXT-ORDERING.md section 14.2: a ground clause `e` with `a`
+maximal, head inside `c`'s head, body pushed and inside `c`'s body). In the
+covered case `a` can be true in the receiver, occur in a ground-clause body,
+and not be pushed, so `PushOK` fails on such states (`nv_root_ground_rsucc`:
+the receiver holds `→ B(o)` verbatim, the ground context `B(o) → C(o)`).
+The consequences of `a` reach the receiver through Join with `e`, under
+`e`'s pushed body.
+
+* `CutCover`, `PushCut`: a true announced body atom is pushed, or covered by a
+  ground clause whose body is pushed and true and whose other head atoms are
+  false. `pushCut_of_pushOK`: weaker than `PushOK`.
+* **`iface_sat_cut`**: `JoinCl`, `KMDeliver` and `PushCut` give that the
+  receiver's model satisfies every announced ground clause (induction on the
+  number of unpushed body atoms: Join with a cover replaces one unpushed atom
+  by pushed ones). **`root_ground_cut_rank`**, **`root_ground_cut`**: the root
+  side of section 4.31 with `PushCut`.
+* `RSuccPushCl`: the r-Succ rule as a closure condition on the final state
+  (each announced maximal ground atom of a receiver clause is pushed, blocked
+  by (*), or covered). **`pushCut_of_rsucc`**: `PushCut` from `RSuccPushCl`,
+  supports of the receiver's true announced ground atoms (as the receiver's
+  candidate model has, `produced_suppG`), and no true equality literal.
+  **`root_ground_rsucc`**, **`root_groundX_rsucc`**: the root side with
+  `PushOK` replaced by these.
+* `nv_root_ground_rsucc`: every hypothesis holds on a covered state where
+  `PushOK` fails. `nv_rsucc_needed`: on the instance of `nv_push_needed`
+  (no model of the ground clauses agrees with the receiver) `RSuccPushCl`
+  fails, so the engine rule is what excludes it.
+
+What stays for item 1, in plain words: (i) that the final state meets
+`RSuccPushCl` although the cut is decided when the clause is scanned and the
+covering clause may later be replaced by a stronger one (not argued in Lean);
+(ii) merge hypotheses `K(o)` as cover bodies (the bridge case of
+`rsucc_covered`) are not modelled, which is inside restriction (H3);
+(iii) the receiver's valuation must support its true ground atoms, true for
+the candidate model of the query context but not part of `posnom_model`'s
+`hroot` (which asks supports of non-ground atoms only).
+
+**Delivery from Pred provenance** (`GroundReal`). `CoversG` now lets a body
+atom of the covering clause be read directly in the parent clause's body
+(the ground body atoms Pred copies verbatim); `deliverG` is proved for the
+weaker form. `PredOrig`: the parent clause with `R(f_i(x), o)` maximal weakens
+the Pred image of a child clause `d` in which `R(x, o)` is maximal, with
+premises whose atoms lie below `R(f_i(x), o)`. **`coversG_of_pred`**,
+**`deliverCl_of_pred`**: `PredOrig` gives `DeliverCl` (`upB_injOn`: the Pred
+substitution is injective on KM's interface). `nv_deliverCl_pred`: the
+instance of section 4.32, where `d` is the child's `→ r(x, o)` that Join with
+the ground context derives. Open: that every parent clause with
+`R(f_i(x), o)` maximal has this provenance in a closed KM state (Pred is the
+only rule that creates `R(f_i(x), o)`, calc.rs `is_succ_trigger`, but the
+child clause with `R(x, o)` *maximal* exists only after the ground atoms
+above it in the child were refuted; section 4.32's `nv_no_supp_c1`).
+
+**Ground premises with bodies** (`GroundHyper`, item 3). `HyperFull`: Hyper
+in the ground context with every body atom of the instance resolved,
+ground atoms against ground clauses with any body (engine.rs Hyper with
+`z ↦ o`; no hypothesis `B(o) → B(o)` needed). `GSupp`: a ground support of
+a true ground atom in the ground context. **`inv_full`**: at an element that
+is good for its clauses and makes no equality literal true, r-Succ,
+`HyperFull` and r-Pred give the inverse instance, provided each true ground
+body atom has a ground support (its body and other head atoms travel back
+through r-Pred as ground atoms and are decided by the ground model).
+**`inv_of_rulesB_full`**, **`realOK_of_forest_full`**,
+**`posnom_model_full`**: `RealOK.inv`, `realOK_of_forest` and `posnom_model`
+with `HyperFull` and `GSupp` in place of `HyperCl IsGB`. `hyperCl_of_full`:
+`HyperFull` plus hypothesis clauses gives the old `HyperCl`, so the old
+condition is the case of pushed atoms. `nv_inv_full`, `nv_not_hyperCl`: an
+unpushed `B(o)` with the ground clause `C(o) → B(o)`; `inv_full` applies and
+`HyperCl` fails. `GSupp` holds for the ground model of `root_ground_cut`
+on the atoms it produces; on the announced atoms it holds when they were
+pushed (the hypothesis clause) or covered (the covering clause), which
+`RSuccPushCl` gives; this link is not written in Lean.
+
+**Probes** (`tools/cb_differential/push_probes/pp1`–`pp9`, binary
+`/mnt/data1/leechuck/km-work/cb-algorithm-target/release/km`, engine
+unchanged, log `$HOME/tmp/cb-algorithm/s21/probes*.log`, against HermiT
+1.4.6 through `oracle/Oracle.class`): a ground atom `B(o)` that the ground
+context derives only under the query's pushed `C(o)` through a second
+individual (`C ⊑ ∀s.E`, `s(o, p)`, `∃s.E ⊑ B`), read back by an inverse
+universal at `o` (`pp1`, `pp2` both declaration orders), through a
+disjunction (`pp3`; control `pp4` with one branch missing, no subsumption),
+an ABox label delivered verbatim and read through a second individual
+(`pp5`), one level below the query (`pp6`), refuted by the query's own
+`∃t.({p} ⊓ ¬K)` (`pp7`), under a disjunction at the query (`pp8`), and
+across two individuals in both directions (`pp9`). Default, `nominals` and
+`ht_full` routes agree with HermiT on all nine. Not checked: whether the
+exchange cut actually skipped a push on these runs (`KM_DIAG_CUT` prints
+only the pushes it did not skip).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -2933,6 +3029,24 @@ numbers.
    composed theorem; then `x ≈ o` atoms and merge hypotheses, number
    restrictions, Eq and Nom in the ground context.
 
+20. Twenty-first session: done are the root side from KM's r-Succ rule
+   instead of `PushOK` (`root_ground_rsucc`: pushed, blocked by (*), or
+   covered by the exchange cut; KM does not meet `PushOK` itself, because
+   the cut skips covered pushes, and the weaker `PushCut` suffices), delivery
+   for `R(x, o)` from Pred provenance (`deliverCl_of_pred`), and ground
+   premises with bodies in the ground context's Hyper (`inv_full`,
+   `posnom_model_full`), section 4.33; nine probes agree with HermiT.
+   **Still open, first in the work plan**: that a closed state meets
+   `RSuccPushCl` after later subsumption in the ground context; the
+   provenance `PredOrig` and the ground supports `GSupp` from engine.rs (and
+   the link `RSuccPushCl` ⇒ `GSupp` on announced atoms); the refinement of
+   `LocClB`, `RSuccCl`, `RPredCl` and the demand gate; the receiver's
+   supports of ground atoms in `posnom_model`'s root hypothesis; the
+   structural fields (H4), the iff readout and the positive route in the
+   composed theorem (which needs a source-level frontend for positive
+   nominals over `XB`); then `x ≈ o` atoms and merge hypotheses, number
+   restrictions, Eq and Nom in the ground context.
+
 ## 7. Building and checking
 
 ```bash
@@ -3031,6 +3145,8 @@ Eighteenth session (file `$HOME/tmp/cb-algorithm/ax18.lean`, log `$HOME/tmp/cb-a
 Nineteenth session (file `$HOME/tmp/cb-algorithm/ax19.lean`, log `$HOME/tmp/cb-algorithm/s19/ax19.log`): `sat_mapC`, `closedMaximal_of_join`, `iface_sat`, `root_ground_rank`, `root_ground`, `root_ground_paper`, `rootV_good`, `root_forest`, `root_groundX`, `join_SG`, `nv_root_ground`, `nv_push_needed`: `[propext, Classical.choice, Quot.sound]`; `ann_down`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9143 jobs).
 
 Twentieth session (file `$HOME/tmp/cb-algorithm/ax20.lean`, log `$HOME/tmp/cb-algorithm/s20/ax20.log`): `ground_stepG`, `ground_forestG`, `rootG_good`, `ground_forestB`, `root_forestB`, `loc_of_clB`, `inv_of_rulesB`, `realOK_of_forest`, `forest_model`, `forest_sat`, `deliverG`, `ground_forestD`, `posnom_model`, `nv_old_not_lower`, `nv_no_supp_c1`, `nv_root_forestB`, `nv_realOK`, `nv_forest_sat`, `nv_posnom_model`, `nv_deliverCl`, `nv_deliver`: `[propext, Classical.choice, Quot.sound]`; `termMajor_of_lv`, `ifcX_not_lower`: `[propext, Quot.sound]`; `ifcB_lower`, `real_gnd_ifc`, `upB_ng`: `[propext]`. `lake build ContextCalculus` completes (9147 jobs, log `$HOME/tmp/cb-algorithm/s20/full20.log`).
+
+Twenty-first session (file `$HOME/tmp/cb-algorithm/ax21.lean`, log `$HOME/tmp/cb-algorithm/s21/ax21.log`): `iface_sat_cut`, `root_ground_cut_rank`, `root_ground_cut`, `pushCut_of_rsucc`, `pushCut_of_pushOK`, `root_ground_rsucc`, `root_groundX_rsucc`, `nv_root_ground_rsucc`, `nv_rsucc_needed`, `deliverG`, `coversG_of_pred`, `deliverCl_of_pred`, `posnom_model`, `nv_deliverCl`, `nv_deliver`, `nv_deliverCl_pred`, `inv_full`, `hyperCl_of_full`, `inv_of_rulesB_full`, `realOK_of_forest_full`, `posnom_model_full`, `nv_inv_full`, `nv_not_hyperCl`: `[propext, Classical.choice, Quot.sound]`; `upB_injOn`: `[propext]`. `lake build ContextCalculus` completes (9151 jobs, log `$HOME/tmp/cb-algorithm/s21/full21.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
