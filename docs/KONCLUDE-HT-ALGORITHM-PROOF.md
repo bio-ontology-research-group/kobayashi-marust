@@ -89,7 +89,8 @@ published by the bridge.
 | `KoncludeHT/NLoop.lean` | an infinite run of the strategy-free SHOIQ search through clash states (`nnext_not_acc`) |
 | `KoncludeHT/NReq.lean` | the requirement invariant of the SHOIQ search: satisfied generating and NN requirements survive every step into a clash-free state (`NStep.req_keep`, `NStep.nreq_keep`); fired rules establish them (`gen_req`, `nn_nreq`) |
 | `KoncludeHT/NExact.lean` | the clash-free relation `NNextC`; dichotomy wherever it terminates (`n_decide`); exact OWL consistency over the fragment given termination (`owl_frag_exact`) |
-| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input) |
+| `KoncludeHT/NSubsume.lean` | concept satisfiability and subsumption through a fresh individual `j` (`aTest j C`): `n_unsat_exact`, `n_subsumption_exact`, given termination |
+| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous` |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
@@ -367,6 +368,18 @@ SHOIQ + Self search: fragment, termination status, requirement invariant
   NN rule at most once per (nominal, `≤` descriptor).  Witness:
   `req_keep_nonvacuous` (a real two-step run).
 * `NStep.label_keep` — labels of surviving nodes only grow.
+* `merge_nreq_target`, `NStep.nreq_moves` — when a nominal is merged into
+  another, its NN requirement and its `≤m R.C` move to the target; so an NN
+  requirement, once met, is met at the nominal or its merge target after
+  every clash-free step.  Witness: `nreq_moves_nonvacuous`.
+* `n_unsat_exact`, `n_subsumption_exact` (`NSubsume.lean`) — a concept `C`
+  (in the fragment, not mentioning the nominal `j`) is tested on the ABox
+  `C(j)` for an individual `j` no GCI mentions: given termination from the
+  initial state, the search closes exactly when `C` is unsatisfiable
+  w.r.t. the TBox; `A ⊑ B` is the case `C = A ⊓ ¬B`.  Semantics: the
+  `XInterp` semantics of the TBox (the OWL version needs monotonicity of
+  OWL entailment under added ABox axioms, which depends on the named
+  individuals of the ontology; not done).  Witness: `unsat_exact_nonvacuous`.
 * `n_decide`, `owl_frag_exact` (`NExact.lean`) — the clash-free relation
   `NNextC` (a rule applies only to a state that does not clash): from every
   state where it terminates (`Acc`) the search closes or reaches a complete
@@ -609,10 +622,15 @@ Refinement obligations (not proved; each is a precise statement):
     strategy-free relation terminates is not settled (no clash-free
     infinite run found).  Also needed: the NN requirement moves to the merge
     target when a nominal is merged (`merge_nreq` covers surviving nodes
-    only).
-    (b) done modulo (a): `n_decide`, `owl_frag_exact` assume `Acc` of
-    `NNextC` at the initial state; subsumption `A ⊑ B` is consistency of
-    the ABox `(A ⊓ ¬B)(a)` with a fresh individual (not yet stated).
+    only) — done: `NStep.nreq_moves`.
+    Coordinator decision (2026-11-28): prove (a) for an explicit strategy
+    restriction with Horrocks–Sattler's priorities (nominal rule, NN rule
+    and `≤` at nominals before generating rules) and nominal levels, as
+    `Fair.lean` does for SHI, instead of a strategy-free proof.  Not
+    started: the restricted relation, the level bookkeeping in the state,
+    and the measure.
+    (b) done modulo (a): `n_decide`, `owl_frag_exact`, `n_unsat_exact`,
+    `n_subsumption_exact` assume `Acc` of `NNextC` at the initial state.
     (c) done (`NFrag`).
     (d) classification over the SHOIQ search: needs (b).
   - Role chains: done at the tableau level — `ctab_model` (automaton
