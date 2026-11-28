@@ -18,8 +18,9 @@ use std::io::{self, BufRead, BufReader};
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::flatcore::flat_buf_put;
 use crate::sparsecore::{
-    sh_saturate, SparseExistential, SparseExistentialRule, SparseGraph, SparseHornRule,
+    sh_saturate, sh_type, SparseExistential, SparseExistentialRule, SparseGraph, SparseHornRule,
     SparseMixedRule,
 };
 
@@ -1050,9 +1051,9 @@ struct SparseRedundantNominal {
 }
 
 /// The sparse-Horn rounds as written before `sparsecore` (all rule kinds,
-/// including unions). Used for union definitions, which are declined
-/// together with every other rule kind, and by the differential test of
-/// `sparsecore::sh_saturate`. `false` on a clash.
+/// including unions). Kept as the reference of the differential tests of
+/// `sparsecore::sh_saturate` and `sparse_union_rounds`. `false` on a clash.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn sparse_rounds_legacy(
     outgoing: &mut [Vec<u32>],
@@ -1196,6 +1197,44 @@ fn sparse_rounds_legacy(
     true
 }
 
+/// The union rounds of the sparse-Horn reader through the proved
+/// `sparsecore::sh_saturate`: `D ≡ A1 ⊔ … ⊔ An` adds `D ⊑ X` for every `X`
+/// that every `Ai` reaches and `D` does not, which on the reversed graph is
+/// the conjunctive rule `A1 ⊓ … ⊓ An ⊑ D` (`X` reaches every `Ai`, not `D`).
+/// So the adjacency is passed swapped (`pred` = the forward lists) with one
+/// conjunctive rule per union and no other rule; Lean:
+/// `FlatCore.union_rows_exact`. No headless rule, so no clash. Returns the
+/// forward lists.
+fn sparse_union_rounds(
+    outgoing: Vec<Vec<u32>>,
+    incoming: Vec<Vec<u32>>,
+    union_rules: &[SparseUnionRule],
+) -> Vec<Vec<u32>> {
+    debug_assert!(union_rules.iter().all(|rule| !rule.alternatives.is_empty()));
+    let rules: Vec<SparseHornRule> = union_rules
+        .iter()
+        .map(|rule| SparseHornRule { body: rule.alternatives.clone(), head: Some(rule.defined) })
+        .collect();
+    let n = outgoing.len();
+    let mut reversed = SparseAdjacency { outgoing: incoming, incoming: outgoing };
+    let (mut common, mut tmp, mut ft) = (vec![false; n], vec![false; n], vec![false; n]);
+    let mut stack: Vec<u32> = Vec::new();
+    let answered = sh_saturate(
+        &mut reversed,
+        &[],
+        &[],
+        &rules,
+        &[],
+        &[],
+        &mut common,
+        &mut tmp,
+        &mut ft,
+        &mut stack,
+    );
+    debug_assert!(answered, "union rounds have no headless rule");
+    reversed.incoming
+}
+
 /// The class graph of the sparse-Horn reader behind `sparsecore::SparseGraph`
 /// (trusted, see docs/EL-RUST-REFINEMENT.md section 10): `incoming` is the
 /// reversal of `outgoing`, and `commit` adds every pair to both.
@@ -1221,6 +1260,7 @@ impl SparseGraph for SparseAdjacency {
     }
 }
 
+#[cfg(test)]
 fn reverse_reach(target: u32, incoming: &[Vec<u32>]) -> Vec<bool> {
     let mut found = vec![false; incoming.len()];
     let mut stack = vec![target];
@@ -1234,6 +1274,7 @@ fn reverse_reach(target: u32, incoming: &[Vec<u32>]) -> Vec<bool> {
     found
 }
 
+#[cfg(test)]
 fn close_downward(found: &mut [bool], incoming: &[Vec<u32>], seeds: impl IntoIterator<Item = u32>) {
     let mut stack: Vec<u32> = seeds.into_iter().collect();
     while let Some(concept) = stack.pop() {
@@ -1245,6 +1286,7 @@ fn close_downward(found: &mut [bool], incoming: &[Vec<u32>], seeds: impl IntoIte
     }
 }
 
+#[cfg(test)]
 fn forward_reach(source: u32, outgoing: &[Vec<u32>]) -> Vec<bool> {
     let mut found = vec![false; outgoing.len()];
     let mut stack = vec![source];
@@ -1817,21 +1859,11 @@ fn classify_sparse_horn_reader<R: BufRead>(
         outgoing = graph.outgoing;
     } else {
         // Union definitions (declined above together with any conjunctive,
-        // mixed or existential-left rule): the common-super rounds, not part
-        // of the proved core.
-        if !sparse_rounds_legacy(
-            &mut outgoing,
-            &mut incoming,
-            names.len(),
-            &horn_rules,
-            &existentials,
-            &existential_rules,
-            &mixed_rules,
-            &union_rules,
-            &transitive_roles,
-        ) {
-            return Ok(None);
-        }
+        // mixed or existential-left rule): the common-super rounds are the
+        // conjunctive rounds of the proved `sh_saturate` on the reversed
+        // graph (docs/EL-RUST-REFINEMENT.md, section 11).
+        debug_assert!(horn_rules.is_empty() && mixed_rules.is_empty() && existential_rules.is_empty());
+        outgoing = sparse_union_rounds(outgoing, incoming, &union_rules);
     }
     for supers in &mut outgoing {
         supers.sort_unstable();
@@ -1842,44 +1874,20 @@ fn classify_sparse_horn_reader<R: BufRead>(
         for (individual, class) in &assertions {
             by_individual.entry(individual.clone()).or_default().push(*class);
         }
+        let mut types = vec![false; names.len()];
+        let mut stack: Vec<u32> = Vec::new();
         for classes in by_individual.into_values() {
             // Close the individual's types under the graph AND the
             // conjunctive rules: `i : A`, `i : B`, `A ⊓ B ⊑ C` makes `i : C`
             // even though no class reaches both `A` and `B` (C5).
-            let mut types = vec![false; names.len()];
-            let mut stack = classes;
-            loop {
-                while let Some(class) = stack.pop() {
-                    if types[class as usize] {
-                        continue;
-                    }
-                    types[class as usize] = true;
-                    stack.extend(outgoing[class as usize].iter().copied());
-                }
-                for rule in &horn_rules {
-                    if let Some(head) = rule.head {
-                        if !types[head as usize]
-                            && rule.body.iter().all(|operand| types[*operand as usize])
-                        {
-                            stack.push(head);
-                        }
-                    }
-                }
-                for rule in &mixed_rules {
-                    if rule.existential.is_empty()
-                        && !types[rule.head as usize]
-                        && rule.named.iter().all(|operand| types[*operand as usize])
-                    {
-                        stack.push(rule.head);
-                    }
-                }
-                if stack.is_empty() {
-                    break;
-                }
+            // `sparsecore::sh_type`, proved in `FlatCore.type_spec`
+            // (docs/EL-RUST-REFINEMENT.md, section 11).
+            types.fill(false);
+            let sp = classes.len();
+            for (at, &class) in classes.iter().enumerate() {
+                flat_buf_put(&mut stack, at, class);
             }
-            if horn_rules.iter().any(|rule| {
-                rule.head.is_none() && rule.body.iter().all(|operand| types[*operand as usize])
-            }) {
+            if !sh_type(&outgoing, &horn_rules, &mixed_rules, &mut types, &mut stack, sp) {
                 return Ok(None);
             }
         }
@@ -2356,6 +2364,183 @@ mod tests {
             }
         }
         assert!(answered > 100, "too few answered cases: {answered}");
+    }
+
+    /// The union rounds through `sh_saturate` on the reversed graph
+    /// (`sparse_union_rounds`) against the legacy union rounds: same final
+    /// graph on random graphs with random union definitions.
+    #[test]
+    fn union_rounds_on_the_reversed_graph_match_the_legacy_union_rounds() {
+        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = |bound: u32| -> u32 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % u64::from(bound)) as u32
+        };
+        let mut grew = 0;
+        for case in 0..400 {
+            let n = 2 + next(14);
+            let mut outgoing = vec![Vec::new(); n as usize];
+            for _ in 0..next(2 * n) {
+                let (a, b) = (next(n), next(n));
+                if a != b {
+                    outgoing[a as usize].push(b);
+                }
+            }
+            let union_rules: Vec<SparseUnionRule> = (0..1 + next(4))
+                .map(|_| SparseUnionRule {
+                    defined: next(n),
+                    alternatives: (0..2 + next(2)).map(|_| next(n)).collect(),
+                })
+                .collect();
+            // The reader's start graph holds `Ai ⊑ D` for `Ai ≠ D`.
+            for rule in &union_rules {
+                for &a in &rule.alternatives {
+                    if a != rule.defined {
+                        outgoing[a as usize].push(rule.defined);
+                    }
+                }
+            }
+            for supers in &mut outgoing {
+                supers.sort_unstable();
+                supers.dedup();
+            }
+            let mut incoming = vec![Vec::new(); n as usize];
+            for (sub, supers) in outgoing.iter().enumerate() {
+                for &sup in supers {
+                    incoming[sup as usize].push(sub as u32);
+                }
+            }
+            let before: usize = outgoing.iter().map(Vec::len).sum();
+            let (mut out_a, mut in_a) = (outgoing.clone(), incoming.clone());
+            assert!(sparse_rounds_legacy(
+                &mut out_a,
+                &mut in_a,
+                n as usize,
+                &[],
+                &[],
+                &[],
+                &[],
+                &union_rules,
+                &HashSet::new(),
+            ));
+            let mut out_b = sparse_union_rounds(outgoing, incoming, &union_rules);
+            for supers in out_a.iter_mut().chain(out_b.iter_mut()) {
+                supers.sort_unstable();
+                supers.dedup();
+            }
+            assert_eq!(out_a, out_b, "case {case}: final graph");
+            if out_a.iter().map(Vec::len).sum::<usize>() > before {
+                grew += 1;
+            }
+        }
+        assert!(grew > 40, "too few cases where the union rule fired: {grew}");
+    }
+
+    /// The ABox typing loop as written before `sparsecore::sh_type`: the
+    /// closed type, or `None` when a headless rule fires.
+    fn legacy_type(
+        outgoing: &[Vec<u32>],
+        horn_rules: &[SparseHornRule],
+        mixed_rules: &[SparseMixedRule],
+        classes: Vec<u32>,
+    ) -> Option<Vec<bool>> {
+        let mut types = vec![false; outgoing.len()];
+        let mut stack = classes;
+        loop {
+            while let Some(class) = stack.pop() {
+                if types[class as usize] {
+                    continue;
+                }
+                types[class as usize] = true;
+                stack.extend(outgoing[class as usize].iter().copied());
+            }
+            for rule in horn_rules {
+                if let Some(head) = rule.head {
+                    if !types[head as usize] && rule.body.iter().all(|o| types[*o as usize]) {
+                        stack.push(head);
+                    }
+                }
+            }
+            for rule in mixed_rules {
+                if rule.existential.is_empty()
+                    && !types[rule.head as usize]
+                    && rule.named.iter().all(|o| types[*o as usize])
+                {
+                    stack.push(rule.head);
+                }
+            }
+            if stack.is_empty() {
+                break;
+            }
+        }
+        if horn_rules
+            .iter()
+            .any(|rule| rule.head.is_none() && rule.body.iter().all(|o| types[*o as usize]))
+        {
+            return None;
+        }
+        Some(types)
+    }
+
+    /// `sparsecore::sh_type` (proved) against the former typing loop on
+    /// random graphs, rules and asserted classes, with reused buffers.
+    #[test]
+    fn sh_type_matches_the_legacy_abox_typing_loop() {
+        let mut state: u64 = 0x1234_5678_9abc_def1;
+        let mut next = |bound: u32| -> u32 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % u64::from(bound)) as u32
+        };
+        let (mut clashes, mut grew) = (0, 0);
+        let mut stack: Vec<u32> = vec![3; 5];
+        for case in 0..600 {
+            let n = 2 + next(14);
+            let mut outgoing = vec![Vec::new(); n as usize];
+            for _ in 0..next(2 * n) {
+                let (a, b) = (next(n), next(n));
+                if a != b {
+                    outgoing[a as usize].push(b);
+                }
+            }
+            let horn_rules: Vec<SparseHornRule> = (0..next(5))
+                .map(|_| SparseHornRule {
+                    body: (0..2 + next(2)).map(|_| next(n)).collect(),
+                    head: if next(5) == 0 { None } else { Some(next(n)) },
+                })
+                .collect();
+            let mixed_rules: Vec<SparseMixedRule> = (0..next(3))
+                .map(|_| SparseMixedRule {
+                    named: (0..1 + next(2)).map(|_| next(n)).collect(),
+                    existential: (0..next(2)).map(|_| (0, next(n))).collect(),
+                    head: next(n),
+                })
+                .collect();
+            let classes: Vec<u32> = (0..1 + next(3)).map(|_| next(n)).collect();
+            let want = legacy_type(&outgoing, &horn_rules, &mixed_rules, classes.clone());
+            let mut types = vec![false; n as usize];
+            for (at, &class) in classes.iter().enumerate() {
+                flat_buf_put(&mut stack, at, class);
+            }
+            let ok = sh_type(&outgoing, &horn_rules, &mixed_rules, &mut types, &mut stack, classes.len());
+            match want {
+                None => {
+                    assert!(!ok, "case {case}: clash missed");
+                    clashes += 1;
+                }
+                Some(want) => {
+                    assert!(ok, "case {case}: spurious clash");
+                    assert_eq!(want, types, "case {case}: type");
+                    if want.iter().filter(|&&b| b).count() > classes.len() {
+                        grew += 1;
+                    }
+                }
+            }
+        }
+        assert!(clashes > 20 && grew > 100, "too few interesting cases: {clashes} {grew}");
     }
 
     fn source(declarations: usize, tail: &str) -> String {

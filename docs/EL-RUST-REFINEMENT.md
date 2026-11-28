@@ -16,6 +16,13 @@ sparse-Horn reader's rule rounds** (`engine/src/sparsecore.rs`,
 the model `ELSparseHorn` itself: the flat-route models now compile inside
 `lean-aeneas`, so the join to the algorithm-level theorems is a Lean theorem
 (`sparse_rows_exact`, `row_iff_reached`), not a shared set description.
+Since the fifth session (section 11) **the bare EL route runs the proved
+serial loop by default** (the context-parallel engine is opt-in,
+`KM_ELC_PAR_AUTO=1`; on the panel it was tuned on, serial loses no answer
+and is 1.2% slower in total, section 8), and **the sparse-Horn reader's
+union rounds and ABox typing loop are proved too** (`union_rows_exact`,
+`type_spec`, `sparse_abox_exact`).
+
 `ELCore.core_init_exact` (`lean-aeneas/ELCore/Init.lean`) is a Lean theorem
 about the Aeneas translation of three functions of `engine/src/elcore.rs`, run
 in sequence on an empty store: `core_seed_labels` (`C ⊑ C`, `C ⊑ ⊤`),
@@ -63,7 +70,9 @@ The chosen shape:
 * `run_inner` calls `run_core` (that is, `elcore::core_saturate`) unless the
   fresh-witness allocator is on (certificate modes), `KM_ELC_PAR_NF4` (frontier
   batch), `KM_ELC_PROFILE` (per-rule counters) or `KM_ELC_LEGACY_LOOP` is set.
-  The old loop stays for those modes.
+  The old loop stays for those modes. The context-parallel engine runs only
+  on request (`KM_ELC_PAR_CTX=<n>`, or `KM_ELC_PAR_AUTO=1` for the former
+  profile-tuned schedule; `orchestrate::elc_context_parallel_setting`).
 * `verify/elcore-charon/` is a stand-alone crate that includes the same file
   by path; `charon cargo --preset=aeneas` turns it into `elcore.llbc`, and
   `aeneas -backend lean` into Lean (`lean-aeneas/ELCore/`).
@@ -104,6 +113,13 @@ The chosen shape:
   reader's `HashSet` of transitive roles to a `Vec`, and the reader's
   publication of `outgoing` (read by `flat_reach_row` through the
   `Vec<Vec<u32>>` impl of `FlatGraph`, as in section 9).
+* Union rounds and ABox typing (section 11): the reader's start graph is
+  the model's `baseGraph` (named edges and `Ai ⊑ D`), the conversion of
+  each union to the conjunctive rule `(alternatives, Some(defined))`, the
+  swapped `SparseAdjacency` (same twelve-line impl, fields exchanged), the
+  per-individual driver (grouping the assertions, filling the stack with
+  the individual's classes), and the reader's ABox guards (C5/C7 declines,
+  hypotheses `hexs`, `hmix` of `sparse_abox_exact`).
 * The Aeneas library axioms are not used: `#print axioms` shows none.
 * One edit to the local Aeneas checkout: `AeneasMeta/Async.lean` no longer
   imports the test module `AeneasMeta.Async.Test` (it needs about 200
@@ -121,7 +137,8 @@ The chosen shape:
 3. Unseeded `⊥` context: the proof's closure statement is over the seeded
    contexts; `⊥` needs no seed unless it is an NF3 filler (C4).
 4. Frontier batch, context-parallel engine, fresh witnesses: outside the
-   proved loop (they run the old loop or the parallel engine).
+   proved loop (they run the old loop or the parallel engine). Since the
+   fifth session the context-parallel engine is off by default.
 5. Hash sets versus lists: the trait contracts are the abstraction function.
 
 ## 4. Proof status
@@ -210,17 +227,19 @@ comparison.
    `positive_abox_empty_taxonomy_screen`: pure line grammar over strings,
    which Aeneas does not model; the model `ELEmptyTaxonomy.screenAxiom` is
    over parsed axioms, so a proof needs a verified line parser first), the
-   sparse-Horn reader's union rounds (`sparse_rounds_legacy`, used only when
-   a union definition is present; unions decline together with every other
-   rule kind, so they are the only rules then; model `ELSparseHornUnion`),
-   its ABox typing loop and nominal check (models `ELSparseHornABox`,
-   `ELSparseHornNominal`), the reversal of the graph for the disjointness
+   sparse-Horn reader's nominal check (model `ELSparseHornNominal`), the
+   per-individual driver of the ABox typing (grouping the assertions by
+   individual, filling the stack), the reversal of the graph for the disjointness
    screen (`incoming`, five lines), the per-subject driver loops
    (generation threading, sort, emit). The frontend EL clausification and
    the context-parallel engine (`run_context_parallel`, see section 8)
-   remain outside the proof. The parallel engine is not idle: under the
-   default routing policy it saturates 15 of the 33 large `elc`-routed
-   corpus files (section 8); forcing the serial loop there costs 0.5%.
+   remain outside the proof. The parallel engine no longer answers by
+   default (fifth session, section 8): it runs only under
+   `KM_ELC_PAR_CTX=<n>` or `KM_ELC_PAR_AUTO=1`. Since the fifth session the
+   union rounds and the ABox typing loop are proved (section 11); the
+   nominal check (`redundant_nominals`: a string comparison of each
+   enumerated individual's explicit types, model `ELSparseHornNominal`)
+   is not.
 6. The `chain_consumer_automaton_clauses` refuse condition: moved to the
    frontend-automata work (another branch).
 7. The proof lives on Lean 4.36.0; the main project is on 4.30.0-rc2. The
@@ -351,9 +370,40 @@ interleaved runs, cores 12-23):
 Outputs byte-identical on all 15. On this corpus the parallel engine buys
 nothing (0.5% in total), so routing these files through the proved serial
 loop would make every `elc` answer of the corpus come from proved code at
-no measurable cost. Not changed here: the gate is another branch's policy,
-tuned on a panel that is not in this corpus (where it may avoid timeouts);
-the decision is left open (section 5).
+no measurable cost. Not changed in the fourth session: the gate is
+another branch's policy, tuned on a panel that is not in this corpus.
+
+**Decided in the fifth session: the proved serial loop is the default.**
+The gate's evidence is `results/benchmarks/2026-09-03-v14-elc-context-parallel.md`
+and `…-elc-context-parallel-routing/` (IBEX, Xeon Gold 6248, 480 s: 18
+ontologies, serial against 2, 4, 8 workers; geometric-mean wall ratio 0.858
+at 8 workers, four "strict recoveries" against the external targets) plus
+`…-elc-wide-role-routing/` (ore_ont_7567). Those 19 files are all in
+`v150-corpus/files`. Rerun here (release `km` from 7855b677, cores 12-23,
+120 s limit, `tools/bench_flat.py`, arms `KM_ELC_PAR_CTX=0` and the
+default; two interleaved runs per arm, the 11 files where the default armed
+the parallel engine rerun twice more): every run of both arms answered
+(exit 0, at most 5.1 s), outputs byte-identical (md5) on all 19. Under the
+current default policy only 11 of the 19 still run the parallel engine (2
+run the serial loop, 6 answer before the completion: the flat routes now
+take them).
+
+| | forced serial (proved) | former default |
+|---|---|---|
+| 19 panel files, sum of best walls | 56.7 s | 56.0 s (serial +1.2%) |
+| sum of median walls | 58.8 s | 58.1 s (+1.3%) |
+| the 11 files that ran the parallel engine | 40.8 s | 40.6 s (+0.5%) |
+| per file (best of runs) | ratio serial/default 0.97-1.09 | |
+
+The largest per-file ratios (1.09) are on files that never reach the
+completion (both arms run the same code: noise of this size). The gate's
+8-worker gain of 14% on IBEX was in whole-process wall at 1.5-4.2 s; here
+the completion is a small share of the wall and the gain does not show.
+Serial loses no answer within 120 s and costs 1.2% in total (below the 10%
+bound set for the decision), so the bare EL route now runs the proved loop
+unless `KM_ELC_PAR_AUTO=1` (the former schedule) or `KM_ELC_PAR_CTX=<n>` is
+set (section 11). Raw runs: `$HOME/tmp/el-refine/bench-panel.jsonl`,
+`bench-panel2.jsonl`; engine per file: `logs/panel-engine.txt`.
 
 Sparse-Horn rounds (2026-11-28, fourth session): release `km classify`,
 old binary built from d74bca5c, new from 6007c592 (first version) and
@@ -525,3 +575,59 @@ used for unions). Differential unit test
 `sparsecore_rounds_match_the_legacy_rounds_on_random_rule_sets` (400 random
 rule sets with transitive roles, headless rules and mixed rules; same clash
 verdict and the same final graph); the existing sparse-Horn unit tests pass.
+
+## 11. Fifth session: proved serial default, union rounds, ABox typing
+
+**Serial loop by default.** Published bare-EL answers now come from the
+proved loop: without a request `orchestrate::elc_context_parallel_setting`
+returns `None` (serial), `KM_ELC_PAR_AUTO=1` restores the profile-tuned
+schedule, and an explicit `KM_ELC_PAR_CTX=<n>` still wins. Unit test
+`the_bare_el_route_runs_the_proved_serial_loop_by_default`; numbers in
+section 8 (panel of the gate).
+
+**Union rounds** (`flat_nf1::sparse_union_rounds`). With a union definition
+the reader has no conjunctive, mixed or existential-left rule (it declines
+otherwise), and a round adds `D ⊑ X` for every `X` that every alternative
+reaches and `D` does not. On the reversed graph that is the conjunctive rule
+`A1 ⊓ … ⊓ An ⊑ D` (`X` reaches every `Ai` there, not `D`). So the reader now
+calls the proved `sh_saturate` on the swapped adjacency (`pred` = the
+forward lists) with one conjunctive rule per union and nothing else; no
+new Rust core code. `FlatCore.union_rows_exact` (`FlatCore/SparseUnion.lean`):
+if that call answers, the forward graph (swap of the final edge list) has
+rows whose reading `a = b ∨ (b ≠ a ∧ a →⁺ b)` is exactly
+`ELSparseHornUnion.Entails`. Soundness by the complement model (`¬ M.c X x`
+turns every union model into a model of the reversed conjunctive rules, the
+start edges reversed); completeness by the model's own `counter_sat`. The
+former loop (`sparse_rounds_legacy`) is now test-only, the reference of
+`union_rounds_on_the_reversed_graph_match_the_legacy_union_rounds` (400
+random graphs with unions: same final graph).
+
+**ABox typing** (`sparsecore::sh_type`, with `sh_all_marked`,
+`sh_type_push`, `sh_type_horn`, `sh_type_mixed`, `sh_type_heads`,
+`sh_type_clash`; one function per rule kind because Aeneas could not join
+the borrow contexts of the inline form). From a table without marks and the
+asserted classes on the stack: close under the forward graph (`sh_close` on
+the `Vec<Vec<u32>>` `FlatGraph`), push the heads of fired conjunctive rules
+and existential-free mixed rules, repeat while something was pushed, then
+check the headless rules. `FlatCore/SparseType.lean`:
+
+| theorem (`FlatCore.`) | plain statement |
+|---|---|
+| `all_marked_spec` | `sh_all_marked` is "every class of the list is marked" |
+| `type_heads_spec` | the scan pushes heads below `n`; if it pushes nothing, every conjunctive rule with a head and every existential-free mixed rule is satisfied by the marks |
+| `type_clash_spec` | `false` only when no headless rule has its body marked |
+| `type_spec` | **`sh_type`** (partial correctness): if it returns `true`, the marks contain the asserted classes, are closed under the graph and the rules, and no headless rule fires (`TypePost`) |
+| `type_tyClosed` | such a table is the model's `TyClosed` type without clash (on successor lists of the final graph `E`) |
+| `sparse_abox_exact` | after the proved rounds (`SatPost`), with a `TypePost` table for every individual with a class assertion: the rule set with the ABox has the model `aboxModel` of `ELSparseHornABox` (so `consistent: true` is right), and the published reading of the rows is exactly `EntailsA` |
+
+Hypotheses as in section 10, plus: rule classes below `n` (`TRulesOK`) and
+`sp + #rules + edges + n < usize::MAX`. Differential test
+`sh_type_matches_the_legacy_abox_typing_loop` (600 random cases, reused
+buffers, clash and non-clash). Not covered: termination of `sh_type`'s outer
+loop (partial correctness; it terminates because every pushed head is
+unmarked and is marked by the next closure).
+
+No `sorry`, no new axiom, no `native_decide`; `#print axioms`
+(`FlatCore/Axioms.lean`, now 34 theorems): `propext`, `Classical.choice`,
+`Quot.sound`.
+

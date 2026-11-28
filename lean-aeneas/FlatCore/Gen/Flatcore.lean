@@ -1198,4 +1198,266 @@ def sparsecore.sh_saturate
   sparsecore.sh_saturate_loop SparseGraphInst g ex trans horn exr mixed common
     tmp ft stack (alloc.vec.Vec.new (Std.U32 × Std.U32))
 
+/-- [flatcore::sparsecore::sh_all_marked]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 378:4-385:1
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_all_marked_loop.body
+  (t : Slice Bool) (l : Slice Std.U32) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len l
+  if i < i1
+  then
+    let i2 ← Slice.index_usize l i
+    let i3 ← lift (UScalar.cast .Usize i2)
+    let b ← Slice.index_usize t i3
+    if b
+    then let i4 ← i + 1#usize
+         ok (cont i4)
+    else ok (done false)
+  else ok (done true)
+
+/-- [flatcore::sparsecore::sh_all_marked]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 378:4-385:1
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_all_marked_loop
+  (t : Slice Bool) (l : Slice Std.U32) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => sparsecore.sh_all_marked_loop.body t l i1)
+    i
+
+/-- [flatcore::sparsecore::sh_all_marked]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 376:0-385:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_all_marked
+  (t : Slice Bool) (l : Slice Std.U32) : Result Bool := do
+  sparsecore.sh_all_marked_loop t l 0#usize
+
+/-- [flatcore::sparsecore::sh_type_push]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 389:0-396:1
+    Visibility: public -/
+def sparsecore.sh_type_push
+  (t : Slice Bool) (body : Slice Std.U32) (head : Std.U32)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32))
+  := do
+  let i ← lift (UScalar.cast .Usize head)
+  let b ← Slice.index_usize t i
+  if b
+  then ok (k, stack)
+  else
+    let b1 ← sparsecore.sh_all_marked t body
+    if b1
+    then
+      let stack1 ← flatcore.flat_buf_put stack k head
+      let k1 ← k + 1#usize
+      ok (k1, stack1)
+    else ok (k, stack)
+
+/-- [flatcore::sparsecore::sh_type_horn]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 399:0-404:1
+    Visibility: public -/
+def sparsecore.sh_type_horn
+  (t : Slice Bool) (rule : sparsecore.SparseHornRule)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32))
+  := do
+  match rule.head with
+  | none => ok (k, stack)
+  | some head =>
+    let s := alloc.vec.Vec.deref rule.body
+    sparsecore.sh_type_push t s head stack k
+
+/-- [flatcore::sparsecore::sh_type_mixed]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 407:0-413:1
+    Visibility: public -/
+def sparsecore.sh_type_mixed
+  (t : Slice Bool) (rule : sparsecore.SparseMixedRule)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32))
+  := do
+  let i := alloc.vec.Vec.len rule.existential
+  if i = 0#usize
+  then
+    let s := alloc.vec.Vec.deref rule.named
+    sparsecore.sh_type_push t s rule.head stack k
+  else ok (k, stack)
+
+/-- [flatcore::sparsecore::sh_type_heads]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 427:4-430:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_type_heads_loop0.body
+  (t : Slice Bool) (horn : Slice sparsecore.SparseHornRule)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize × Std.Usize)
+    ((alloc.vec.Vec Std.U32) × Std.Usize))
+  := do
+  let i1 := Slice.len horn
+  if i < i1
+  then
+    let shr ← Slice.index_usize horn i
+    let (k1, stack1) ← sparsecore.sh_type_horn t shr stack k
+    let i2 ← i + 1#usize
+    ok (cont (stack1, k1, i2))
+  else ok (done (stack, k))
+
+/-- [flatcore::sparsecore::sh_type_heads]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 427:4-430:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_type_heads_loop0
+  (t : Slice Bool) (horn : Slice sparsecore.SparseHornRule)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) (i : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U32) × Std.Usize)
+  := do
+  loop
+    (fun (stack1, k1, i1) => sparsecore.sh_type_heads_loop0.body t horn stack1
+      k1 i1)
+    (stack, k, i)
+
+/-- [flatcore::sparsecore::sh_type_heads]: loop body 1:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 432:4-435:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_type_heads_loop1.body
+  (t : Slice Bool) (mixed : Slice sparsecore.SparseMixedRule)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize × Std.Usize)
+    (Std.Usize × (alloc.vec.Vec Std.U32)))
+  := do
+  let i := Slice.len mixed
+  if j < i
+  then
+    let smr ← Slice.index_usize mixed j
+    let (k1, stack1) ← sparsecore.sh_type_mixed t smr stack k
+    let j1 ← j + 1#usize
+    ok (cont (stack1, k1, j1))
+  else ok (done (k, stack))
+
+/-- [flatcore::sparsecore::sh_type_heads]: loop 1:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 432:4-435:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_type_heads_loop1
+  (t : Slice Bool) (mixed : Slice sparsecore.SparseMixedRule)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) (j : Std.Usize) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (stack1, k1, j1) => sparsecore.sh_type_heads_loop1.body t mixed stack1
+      k1 j1)
+    (stack, k, j)
+
+/-- [flatcore::sparsecore::sh_type_heads]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 419:0-437:1
+    Visibility: public -/
+def sparsecore.sh_type_heads
+  (t : Slice Bool) (horn : Slice sparsecore.SparseHornRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (stack : alloc.vec.Vec Std.U32) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32))
+  := do
+  let (stack1, k) ←
+    sparsecore.sh_type_heads_loop0 t horn stack 0#usize 0#usize
+  sparsecore.sh_type_heads_loop1 t mixed stack1 k 0#usize
+
+/-- [flatcore::sparsecore::sh_type_clash]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 442:4-455:1
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_type_clash_loop.body
+  (t : Slice Bool) (horn : Slice sparsecore.SparseHornRule) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len horn
+  if i < i1
+  then
+    let rule ← Slice.index_usize horn i
+    match rule.head with
+    | none =>
+      let s := alloc.vec.Vec.deref rule.body
+      let b ← sparsecore.sh_all_marked t s
+      if b
+      then ok (done true)
+      else let i2 ← i + 1#usize
+           ok (cont i2)
+    | some _ => let i2 ← i + 1#usize
+                ok (cont i2)
+  else ok (done false)
+
+/-- [flatcore::sparsecore::sh_type_clash]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 442:4-455:1
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_type_clash_loop
+  (t : Slice Bool) (horn : Slice sparsecore.SparseHornRule) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => sparsecore.sh_type_clash_loop.body t horn i1)
+    i
+
+/-- [flatcore::sparsecore::sh_type_clash]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 440:0-455:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_type_clash
+  (t : Slice Bool) (horn : Slice sparsecore.SparseHornRule) : Result Bool := do
+  sparsecore.sh_type_clash_loop t horn 0#usize
+
+/-- [flatcore::sparsecore::sh_type]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 471:4-474:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_type_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (horn : Slice sparsecore.SparseHornRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (t : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × (alloc.vec.Vec Std.U32) × Std.Usize)
+    ((Slice Bool) × (alloc.vec.Vec Std.U32)))
+  := do
+  if k > 0#usize
+  then
+    let (t1, stack1) ← sparsecore.sh_close flatcoreFlatGraphInst g t stack k
+    let (k1, stack2) ← sparsecore.sh_type_heads t1 horn mixed stack1
+    ok (cont (t1, stack2, k1))
+  else ok (done (t, stack))
+
+/-- [flatcore::sparsecore::sh_type]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 471:4-474:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_type_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (horn : Slice sparsecore.SparseHornRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (t : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) (k : Std.Usize) :
+  Result ((Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (t1, stack1, k1) => sparsecore.sh_type_loop.body flatcoreFlatGraphInst
+      g horn mixed t1 stack1 k1)
+    (t, stack, k)
+
+/-- [flatcore::sparsecore::sh_type]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 461:0-476:1
+    Visibility: public -/
+def sparsecore.sh_type
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (horn : Slice sparsecore.SparseHornRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (t : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) (sp : Std.Usize) :
+  Result (Bool × (Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  let (t1, stack1) ← sparsecore.sh_close flatcoreFlatGraphInst g t stack sp
+  let (k, stack2) ← sparsecore.sh_type_heads t1 horn mixed stack1
+  let (t2, stack3) ←
+    sparsecore.sh_type_loop flatcoreFlatGraphInst g horn mixed t1 stack2 k
+  let b ← sparsecore.sh_type_clash t2 horn
+  ok (¬ b, t2, stack3)
+
 end flatcore

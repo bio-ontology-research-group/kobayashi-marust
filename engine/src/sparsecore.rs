@@ -371,3 +371,106 @@ pub fn sh_saturate<G: SparseGraph>(
         g.commit(&mut adds);
     }
 }
+
+/// Whether every class of `l` is marked in `t`.
+pub fn sh_all_marked(t: &[bool], l: &[u32]) -> bool {
+    let mut i = 0;
+    while i < l.len() {
+        if !t[l[i] as usize] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Push `head` at depth `k` when `body` is marked in `t` and `head` is not;
+/// returns the new depth.
+pub fn sh_type_push(t: &[bool], body: &[u32], head: u32, stack: &mut Vec<u32>, k: usize) -> usize {
+    if !t[head as usize] && sh_all_marked(t, body) {
+        flat_buf_put(stack, k, head);
+        k + 1
+    } else {
+        k
+    }
+}
+
+/// One conjunctive rule of the typing scan (`sh_type_heads`).
+pub fn sh_type_horn(t: &[bool], rule: &SparseHornRule, stack: &mut Vec<u32>, k: usize) -> usize {
+    match rule.head {
+        None => k,
+        Some(head) => sh_type_push(t, &rule.body, head, stack, k),
+    }
+}
+
+/// One mixed rule of the typing scan (only those without existential operands).
+pub fn sh_type_mixed(t: &[bool], rule: &SparseMixedRule, stack: &mut Vec<u32>, k: usize) -> usize {
+    if rule.existential.len() == 0 {
+        sh_type_push(t, &rule.named, rule.head, stack, k)
+    } else {
+        k
+    }
+}
+
+/// ABox typing, one scan: push onto `stack[0..]` the head of every
+/// conjunctive rule with a head and of every mixed rule without existential
+/// operands whose body is marked in `t` and whose head is not; returns the
+/// depth.
+pub fn sh_type_heads(
+    t: &[bool],
+    horn: &[SparseHornRule],
+    mixed: &[SparseMixedRule],
+    stack: &mut Vec<u32>,
+) -> usize {
+    let mut k = 0;
+    let mut i = 0;
+    while i < horn.len() {
+        k = sh_type_horn(t, &horn[i], stack, k);
+        i += 1;
+    }
+    let mut j = 0;
+    while j < mixed.len() {
+        k = sh_type_mixed(t, &mixed[j], stack, k);
+        j += 1;
+    }
+    k
+}
+
+/// Whether a headless conjunctive rule (disjointness) has its body marked.
+pub fn sh_type_clash(t: &[bool], horn: &[SparseHornRule]) -> bool {
+    let mut i = 0;
+    while i < horn.len() {
+        let rule = &horn[i];
+        match rule.head {
+            None => {
+                if sh_all_marked(t, &rule.body) {
+                    return true;
+                }
+            }
+            Some(_) => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+/// ABox typing of one individual: from the asserted classes `stack[..sp]`
+/// and a table `t` without marks, close `t` under the (forward) graph `g`,
+/// the conjunctive rules with a head and the mixed rules without existential
+/// operands; `false` when a headless rule fires on the closed type.
+pub fn sh_type<F: FlatGraph>(
+    g: &F,
+    horn: &[SparseHornRule],
+    mixed: &[SparseMixedRule],
+    t: &mut [bool],
+    stack: &mut Vec<u32>,
+    sp: usize,
+) -> bool {
+    sh_close(g, t, stack, sp);
+    let mut k = sh_type_heads(t, horn, mixed, stack);
+    while k > 0 {
+        sh_close(g, t, stack, k);
+        k = sh_type_heads(t, horn, mixed, stack);
+    }
+    !sh_type_clash(t, horn)
+}

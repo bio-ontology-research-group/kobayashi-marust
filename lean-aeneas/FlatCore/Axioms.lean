@@ -2,6 +2,7 @@ import FlatCore.Row
 import FlatCore.SparseLink
 import FlatCore.Link
 import FlatCore.SparseTotal
+import FlatCore.SparseType
 
 /-! `#print axioms` for every theorem of `FlatCore` (expected: at most
 `propext`, `Classical.choice`, `Quot.sound`). -/
@@ -29,3 +30,14 @@ import FlatCore.SparseTotal
 #print axioms FlatCore.sparse_consistent
 #print axioms FlatCore.row_iff_reached
 #print axioms FlatCore.saturate_total_spec
+
+-- union rounds (sh_saturate on the reversed graph), joined to ELSparseHornUnion
+#print axioms FlatCore.union_rows_exact
+
+-- ABox typing (sh_type), joined to ELSparseHornABox
+#print axioms FlatCore.all_marked_spec
+#print axioms FlatCore.type_heads_spec
+#print axioms FlatCore.type_clash_spec
+#print axioms FlatCore.type_spec
+#print axioms FlatCore.type_tyClosed
+#print axioms FlatCore.sparse_abox_exact
