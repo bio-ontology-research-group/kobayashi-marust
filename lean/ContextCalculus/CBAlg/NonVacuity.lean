@@ -788,11 +788,16 @@ open EqGlobal EqProc
 the root `false` is the query context of `A`; the pay-as-you-go strategy
 sends every trigger to the context `true` with empty core. -/
 def eP : SetupE EF (Fin 1) (Fin 1) Bool :=
-  ⟨eO, efr, fun _ => elr, ecore, fun v => v = false, fun _ _ _ _ => true⟩
+  ⟨eO, efr, fun _ c a => PMax elr c a, fun _ c l => EqPred.IsMax elr c l, ecore, fun v => v = false,
+    fun _ _ _ _ => true⟩
+
+/-- The rank `elr` is compatible with the run's maximality (here the rank
+itself). -/
+theorem eP_compat : Compat eP (fun _ => elr) := ⟨fun _ _ _ h => h, fun _ _ _ h => h⟩
 
 theorem eP_wf : eP.WF := by
-  refine ⟨eO_guarded, Fin.val_injective, fun _ => elr_ord, fun v a ha => ?_, fun v hv a ha => ?_,
-    fun _ _ _ _ => by simp [eP, ecore], fun _ _ _ _ => by simp [eP]⟩
+  refine ⟨eO_guarded, Fin.val_injective, fun _ _ _ h => h.1, fun _ _ _ h => h.1, fun v a ha => ?_,
+    fun v hv a ha => ?_, fun _ _ _ _ => by simp [eP, ecore], fun _ _ _ _ => by simp [eP]⟩
   · cases v <;> simp [eP, ecore] at ha
     subst ha
     exact ⟨trivial, fun q' t h => by simp only [EqPred.MA.p.injEq] at h; obtain ⟨rfl, rfl⟩ := h; simp [SelfP]⟩
@@ -809,14 +814,14 @@ attribute [local irreducible] saturateE runE
 
 theorem nv_kmE_unsat : PClause.bot ∉ saturateE eP false := by
   intro hb
-  have hun : UnsatE eO 0 := (kmE_unsat_iff eP_wf eO_ineq eP_root eP_core).2 hb
+  have hun : UnsatE eO 0 := (kmE_unsat_iff eP_wf eP_compat (fun _ => elr_ord) eO_ineq eP_root eP_core).2 hb
   have := nv_unsatE.1 hun
   simp [est, eS, PClause.bot, eU, eE, eA] at this
 
 /-- `kmE_entails_iff` applies to the run: `A ⊑ A`, so the saturated query
 context of `A` holds the unit `→ A(x)`. -/
 theorem nv_kmE_entails : unitG (.p (.c 0) none) ∈ saturateE eP false := by
-  have h := (kmE_entails_iff eP_wf eO_ineq eP_root (B := 0) eP_core
+  have h := (kmE_entails_iff eP_wf eP_compat (fun _ => elr_ord) eO_ineq eP_root (B := 0) eP_core
     (fun C hC => absurd (Subsingleton.elim C 0) hC)).1 (fun _ _ _ _ hA => hA)
   exact h.resolve_left nv_kmE_unsat
 

@@ -16,7 +16,10 @@ Proved:
 
 * `saturateE_fixed`: the saturated state (after (contexts) × (clauses)
   rounds) is a fixed point;
-* `closedE_of_fixed`: a fixed point is closed (`EqGlobal.ClosedE`);
+* `closedE_of_fixed`: a fixed point is closed (`EqGlobal.ClosedE`) for every
+  literal rank compatible with the engine's maximality (`Compat`: premises
+  are chosen by any partial order, e.g. the engine's, and the rank is a linear
+  extension of it), so one run is closed for many ranks at once;
 * `validE_run`: every derived clause is valid for the core of its context
   (soundness of every rule, equality read as identity);
 * `shapeE_run`: the shape conditions `EqGlobal.ShapeE` hold for every root
@@ -49,7 +52,12 @@ structure SetupE (F Con Rol Ctx : Type) where
   O : List (OClauseE F Con Rol)
   /-- Ranks of the function symbols (the engine's term ids). -/
   fr : F → ℕ
-  lr : Ctx → Bool × GA F Con Rol → ℕ
+  /-- The engine's maximality of a head atom in a clause (Hyper, Succ, Pred
+  premises); any partial order, e.g. calc.rs `lteq` with concepts over `x`
+  incomparable. -/
+  mx : Ctx → GC F Con Rol → GA F Con Rol → Prop
+  /-- Maximality of a literal (Eq and Factor premises). -/
+  mxl : Ctx → GC F Con Rol → Bool × GA F Con Rol → Prop
   core : Ctx → Finset (GA F Con Rol)
   isRoot : Ctx → Prop
   /-- `strat u i facts triggers`, both sets in successor coordinates. -/
@@ -59,7 +67,8 @@ structure SetupE (F Con Rol Ctx : Type) where
 structure SetupE.WF (P : SetupE F Con Rol Ctx) : Prop where
   guarded : ∀ oc ∈ P.O, GuardedE oc
   frInj : Function.Injective P.fr
-  ord : ∀ v, OrdOK (trk P.fr) (P.lr v)
+  mxMem : ∀ v c a, P.mx v c a → a ∈ c.pos
+  mxlMem : ∀ v c l, P.mxl v c l → l ∈ mlits c
   coreI : ∀ v, ∀ a ∈ P.core v, IsI a ∧ ∀ q' t, a = .p q' t → ¬ SelfP q' t
   rootCoreNoY : ∀ v, P.isRoot v → ∀ a ∈ P.core v, ¬ MentionsY a
   stratCore : ∀ u i K T, P.core (P.strat u i K T) ⊆ K
@@ -68,15 +77,16 @@ structure SetupE.WF (P : SetupE F Con Rol Ctx) : Prop where
 /-- One step of the equality rules in one context (engine.rs
 `eq_from_equation`, `eq_from_pred`, `factor_with_evidence`, and Ineq for a
 trivial inequation produced by Eq). -/
-def EqStep (tr : EqGlobal.LT F → ℕ) (lr : Bool × GA F Con Rol → ℕ) (S : Finset (GC F Con Rol))
+def EqStep (tr : EqGlobal.LT F → ℕ) (m : GC F Con Rol → Bool × GA F Con Rol → Prop)
+    (S : Finset (GC F Con Rol))
     (c : GC F Con Rol) : Prop :=
-  (∃ c₀ ∈ S, ∃ c₁ ∈ S, ∃ s t u, IsMax lr c₀ (true, .e s t) ∧ IsMax lr c₁ (true, .e s u) ∧
+  (∃ c₀ ∈ S, ∃ c₁ ∈ S, ∃ s t u, m c₀ (true, .e s t) ∧ m c₁ (true, .e s u) ∧
     u ≠ t ∧ c = supP tr c₀ c₁ s t u) ∨
-  (∃ c₀ ∈ S, ∃ c₁ ∈ S, ∃ s t u, IsMax lr c₀ (true, .e s t) ∧ IsMax lr c₁ (false, .e s u) ∧
+  (∃ c₀ ∈ S, ∃ c₁ ∈ S, ∃ s t u, m c₀ (true, .e s t) ∧ m c₁ (false, .e s u) ∧
     c = supN tr c₀ c₁ s t u) ∨
-  (∃ c₁ ∈ S, ∃ s t t', IsMax lr c₁ (true, .e s t) ∧ MA.e s t' ∈ c₁.pos ∧ t' ≠ t ∧
+  (∃ c₁ ∈ S, ∃ s t t', m c₁ (true, .e s t) ∧ MA.e s t' ∈ c₁.pos ∧ t' ≠ t ∧
     c = fact tr c₁ s t t') ∨
-  (∃ c₀ ∈ S, ∃ c₁ ∈ S, ∃ s t q, IsMax lr c₀ (true, .e s t) ∧ IsMax lr c₁ (true, .p q s) ∧
+  (∃ c₀ ∈ S, ∃ c₁ ∈ S, ∃ s t q, m c₀ (true, .e s t) ∧ m c₁ (true, .p q s) ∧
     c = supR c₀ c₁ s t q)
 
 variable [Fintype F] [Fintype Con] [Fintype Rol]
@@ -97,7 +107,7 @@ open Classical in
 /-- All triggers over `f_i(x)` of `u`, in successor coordinates. -/
 noncomputable def trigE (S : St) (u : Ctx) (i : F) : Finset (GA F Con Rol) :=
   Finset.univ.filter fun a => ∃ q, a = downA (.p q (some (.f i))) ∧
-    ∃ c ∈ S u, PMax (P.lr u) c (.p q (some (.f i)))
+    ∃ c ∈ S u, P.mx u c (.p q (some (.f i)))
 
 open Classical in
 noncomputable def succE (S : St) (u : Ctx) (i : F) : Option Ctx :=
@@ -110,16 +120,16 @@ noncomputable def stateE (S : St) : CS F Con Rol Ctx := ⟨S, succE P S, P.core�
 def StepE (S : St) (v : Ctx) (c : GC F Con Rol) : Prop :=
   (∃ a ∈ P.core v, c = unitG a) ∨
   (∃ oc ∈ P.O, ∃ (σ : ℕ → NT F) (prem : GA F Con Rol → GC F Con Rol),
-    (∀ a ∈ bodyA σ oc, prem a ∈ S v ∧ PMax (P.lr v) (prem a) a) ∧
+    (∀ a ∈ bodyA σ oc, prem a ∈ S v ∧ P.mx v (prem a) a) ∧
     (∀ p ∈ oc.heq, ¬ Triv σ p) ∧ c = hyperG P.fr σ oc prem) ∨
-  EqStep (trk P.fr) (P.lr v) (S v) c ∨
-  (∃ u, ∃ c' ∈ S u, ∃ (i : F), ∃ q, PMax (P.lr u) c' (.p q (some (.f i))) ∧
+  EqStep (trk P.fr) (P.mxl v) (S v) c ∨
+  (∃ u, ∃ c' ∈ S u, ∃ (i : F), ∃ q, P.mx u c' (.p q (some (.f i))) ∧
     succE P S u i = some v ∧ c = hypC (downA (.p q (some (.f i))))) ∨
-  (∃ u, ∃ c' ∈ S u, ∃ B, PMax (P.lr u) c' (.p (.c B) none) ∧
+  (∃ u, ∃ c' ∈ S u, ∃ B, P.mx u c' (.p (.c B) none) ∧
     ∃ i, succE P S u i = some v ∧ c = hypC (.p (.c B) (some .y))) ∨
   (∃ (i : F) (w : Ctx), succE P S v i = some w ∧ ∃ c' ∈ S w, (∀ a ∈ c'.neg ∪ c'.pos, IsI a) ∧
     ∃ prem : GA F Con Rol → GC F Con Rol,
-    (∀ a ∈ c'.neg ∪ P.core w, prem a ∈ S v ∧ PMax (P.lr v) (prem a) (upA i a)) ∧
+    (∀ a ∈ c'.neg ∪ P.core w, prem a ∈ S v ∧ P.mx v (prem a) (upA i a)) ∧
     c = predG i c' (P.core w) prem)
 
 open Classical in
@@ -163,40 +173,52 @@ theorem succE_some {S : Ctx → Finset (GC F Con Rol)} {u v : Ctx} {i : F}
   split_ifs at h
   exact (Option.some.inj h).symm
 
-/-- **A fixed point is closed under the rules.** -/
-theorem closedE_of_fixed (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hfix : roundE P S = S) :
-    ClosedE P.O (stateE P S) P.fr P.lr := by
+/-- A literal rank is compatible with the engine's maximality: every
+rank-maximal premise is maximal for the engine (the rank is a linear
+extension of the engine's order). -/
+structure Compat (P : SetupE F Con Rol Ctx) (lr : Ctx → Bool × GA F Con Rol → ℕ) : Prop where
+  mx : ∀ v c a, PMax (lr v) c a → P.mx v c a
+  mxl : ∀ v c l, IsMax (lr v) c l → P.mxl v c l
+
+/-- **A fixed point is closed under the rules**, for every rank compatible
+with the engine's maximality. -/
+theorem closedE_of_fixed (hwf : P.WF) {lr : Ctx → Bool × GA F Con Rol → ℕ} (hc : Compat P lr)
+    {S : Ctx → Finset (GC F Con Rol)} (hfix : roundE P S = S) :
+    ClosedE P.O (stateE P S) P.fr lr := by
   classical
   refine ⟨?_, ?_, fun v => ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · intro v a ha
     exact subsE_self (stepE_mem hfix (Or.inl ⟨a, ha, rfl⟩))
   · intro v oc hoc σ prem hprem _ htr
-    exact subsE_self (stepE_mem hfix (Or.inr (Or.inl ⟨oc, hoc, σ, prem, hprem, htr, rfl⟩)))
+    exact subsE_self (stepE_mem hfix (Or.inr (Or.inl ⟨oc, hoc, σ, prem,
+      fun a ha => ⟨(hprem a ha).1, hc.mx _ _ _ (hprem a ha).2⟩, htr, rfl⟩)))
   · intro c₀ h₀ c h s t u hM₀ hM hne
     exact subsE_self (stepE_mem hfix (Or.inr (Or.inr (Or.inl
-      (Or.inl ⟨c₀, h₀, c, h, s, t, u, hM₀, hM, hne, rfl⟩)))))
+      (Or.inl ⟨c₀, h₀, c, h, s, t, u, hc.mxl _ _ _ hM₀, hc.mxl _ _ _ hM, hne, rfl⟩)))))
   · intro c₀ h₀ c h s t u hM₀ hM
     exact subsE_self (stepE_mem hfix (Or.inr (Or.inr (Or.inl
-      (Or.inr (Or.inl ⟨c₀, h₀, c, h, s, t, u, hM₀, hM, rfl⟩))))))
+      (Or.inr (Or.inl ⟨c₀, h₀, c, h, s, t, u, hc.mxl _ _ _ hM₀, hc.mxl _ _ _ hM, rfl⟩))))))
   · intro c h s t t' hM ht' hne
     exact subsE_self (stepE_mem hfix (Or.inr (Or.inr (Or.inl
-      (Or.inr (Or.inr (Or.inl ⟨c, h, s, t, t', hM, ht', hne, rfl⟩)))))))
+      (Or.inr (Or.inr (Or.inl ⟨c, h, s, t, t', hc.mxl _ _ _ hM, ht', hne, rfl⟩)))))))
   · intro c₀ h₀ c h s t q hM₀ hM
     exact subsE_self (stepE_mem hfix (Or.inr (Or.inr (Or.inl
-      (Or.inr (Or.inr (Or.inr ⟨c₀, h₀, c, h, s, t, q, hM₀, hM, rfl⟩)))))))
-  · intro u c hc i q hmax
+      (Or.inr (Or.inr (Or.inr ⟨c₀, h₀, c, h, s, t, q, hc.mxl _ _ _ hM₀, hc.mxl _ _ _ hM, rfl⟩)))))))
+  · intro u c hc' i q hmax
+    have hmax' := hc.mx _ _ _ hmax
     have hmem : downA (.p q (some (.f i))) ∈ trigE P S u i :=
-      Finset.mem_filter.2 ⟨Finset.mem_univ _, q, rfl, c, hc, hmax⟩
+      Finset.mem_filter.2 ⟨Finset.mem_univ _, q, rfl, c, hc', hmax'⟩
     have hs : succE P S u i = some (P.strat u i (factsE S u i) (trigE P S u i)) := by
       unfold succE; rw [if_pos ⟨_, hmem⟩]
     exact ⟨_, hs, subsE_self (stepE_mem hfix
-      (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc, i, q, hmax, hs, rfl⟩)))))⟩
-  · intro u c hc B hmax i v hs
+      (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc', i, q, hmax', hs, rfl⟩)))))⟩
+  · intro u c hc' B hmax i v hs
     exact subsE_self (stepE_mem hfix
-      (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc, B, hmax, i, hs, rfl⟩))))))
-  · intro u i v hs c hc hI prem hprem _
+      (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc', B, hc.mx _ _ _ hmax, i, hs, rfl⟩))))))
+  · intro u i v hs c hc' hI prem hprem _
     exact subsE_self (stepE_mem hfix
-      (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨i, v, hs, c, hc, hI, prem, hprem, rfl⟩))))))
+      (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨i, v, hs, c, hc', hI, prem,
+        fun a ha => ⟨(hprem a ha).1, hc.mx _ _ _ (hprem a ha).2⟩, rfl⟩))))))
   · intro u i v hs a ha
     have hv := succE_some hs
     subst hv
@@ -553,7 +575,7 @@ theorem csh_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P 
   · -- Hyper
     obtain ⟨-, hguard, hguardE⟩ := hwf.guarded oc hoc
     have hbodyOK : ∀ a ∈ bodyA σ oc, AtOK P v a := fun a ha =>
-      (hS v _ (hprem a ha).1).2 a (hprem a ha).2.1
+      (hS v _ (hprem a ha).1).2 a (hwf.mxMem _ _ _ (hprem a ha).2)
     have hσ : P.isRoot v → ∀ j, (∃ g ∈ oc.body, g.guards j) → σ j ≠ .y := by
       rintro hr j ⟨g, hg, hgj⟩
       refine guard_noY hgj ((hbodyOK _ ?_).1 hr)
@@ -600,8 +622,8 @@ theorem csh_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P 
     rcases h with ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, hut, rfl⟩ |
       ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
       ⟨c₀, h₀, c₁, h₁, s, t, q, hM₀, hM₁, rfl⟩
-    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
-      have he₁ := (hS v c₁ h₁).2 _ ((EqPred.mem_mlits.1 hM₁.1).resolve_right (by simp)).2
+    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₀)).resolve_right (by simp)).2
+      have he₁ := (hS v c₁ h₁).2 _ ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₁)).resolve_right (by simp)).2
       obtain ⟨-, ht, -, hty⟩ := atOK_e he₀
       obtain ⟨-, hu, -, huy⟩ := atOK_e he₁
       refine ⟨fun b hb => ?_, fun b hb => ?_⟩
@@ -613,8 +635,8 @@ theorem csh_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P 
         · rcases Finset.mem_insert.1 h with rfl | h
           · exact atOK_ori hwf.frInj ht hu (Ne.symm hut) (fun hr => ⟨(hty hr).2, (huy hr).2⟩)
           · exact (hS v c₁ h₁).2 b (Finset.mem_of_mem_erase h)
-    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
-      have he₁ := ((hS v c₁ h₁).1 _ ((EqPred.mem_mlits.1 hM₁.1).resolve_left (by simp)).2).1
+    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₀)).resolve_right (by simp)).2
+      have he₁ := ((hS v c₁ h₁).1 _ ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₁)).resolve_left (by simp)).2).1
       obtain ⟨-, ht, -, hty⟩ := atOK_e he₀
       obtain ⟨-, hu, -, huy⟩ := atOK_e he₁
       refine ⟨fun b hb => ?_, fun b hb => ?_⟩
@@ -629,7 +651,7 @@ theorem csh_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P 
       · rcases Finset.mem_union.1 hb with h | h
         · exact (hS v c₀ h₀).2 b (Finset.mem_of_mem_erase h)
         · exact (hS v c₁ h₁).2 b h
-    · have he := (hS v c₁ h₁).2 _ ((EqPred.mem_mlits.1 hM₁.1).resolve_right (by simp)).2
+    · have he := (hS v c₁ h₁).2 _ ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₁)).resolve_right (by simp)).2
       have he' := (hS v c₁ h₁).2 _ ht'
       obtain ⟨-, ht, -, hty⟩ := atOK_e he
       obtain ⟨-, ht2, -, ht2y⟩ := atOK_e he'
@@ -638,7 +660,7 @@ theorem csh_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P 
       · exact ⟨atOK_ori hwf.frInj ht ht2 (Ne.symm hne) (fun hr => ⟨(hty hr).2, (ht2y hr).2⟩),
           negOK_e _ _⟩
       · exact (hS v c₁ h₁).1 b h
-    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₀)).resolve_right (by simp)).2
       obtain ⟨-, ht, -, hty⟩ := atOK_e he₀
       refine ⟨fun b hb => ?_, fun b hb => ?_⟩
       · rcases Finset.mem_union.1 hb with h | h
@@ -692,13 +714,13 @@ theorem valid_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv 
       ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
       ⟨c₀, h₀, c₁, h₁, s, t, q, hM₀, hM₁, rfl⟩
     · exact supP_valid _ (hV v c₀ h₀) (hV v c₁ h₁)
-        ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
-        ((EqPred.mem_mlits.1 hM₁.1).resolve_right (by simp)).2
+        ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₀)).resolve_right (by simp)).2
+        ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₁)).resolve_right (by simp)).2
     · exact supN_valid _ (hV v c₀ h₀) (hV v c₁ h₁)
-        ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+        ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₀)).resolve_right (by simp)).2
     · exact fact_valid _ (hV v c₁ h₁) ht' hne
     · exact supR_valid (hV v c₀ h₀) (hV v c₁ h₁)
-        ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+        ((EqPred.mem_mlits.1 (hwf.mxlMem _ _ _ hM₀)).resolve_right (by simp)).2
   · exact hypC_valid _ _
   · exact hypC_valid _ _
   · refine predG_valid i prem (hV w c' hc') (fun a ha => ⟨hI a ha, ?_⟩)
@@ -722,8 +744,9 @@ theorem validE_run (hwf : P.WF) (n : ℕ) : ∀ v, ∀ c ∈ runE P n v, ValidG 
 /-- The shape conditions of the completeness proof hold at every root
 without the empty clause. -/
 theorem shapeE_of (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P S) {q : Ctx}
-    (hq : P.isRoot q) (hbot : PClause.bot ∉ S q) : ShapeE (stateE P S) P.fr P.lr q := by
-  refine ⟨hwf.frInj, hwf.ord, fun u i h => ?_, hbot, fun c hc q' t hm => ?_, fun c hc a ha => ?_,
+    (hq : P.isRoot q) (hbot : PClause.bot ∉ S q) {lr : Ctx → Bool × GA F Con Rol → ℕ}
+    (hord : ∀ v, OrdOK (trk P.fr) (lr v)) : ShapeE (stateE P S) P.fr lr q := by
+  refine ⟨hwf.frInj, hord, fun u i h => ?_, hbot, fun c hc q' t hm => ?_, fun c hc a ha => ?_,
     fun v _ c hc q' t hm => ?_, fun v _ a ha => hwf.coreI v a ha, fun v c hc s t hm => ?_,
     fun v c hc q' t hm => ?_⟩
   · exact succE_notRoot hwf h hq
@@ -755,28 +778,30 @@ def ConsistentE (O : List (OClauseE F Con Rol)) : Prop :=
 For a guarded ontology with equality that meets `IneqOK`, `A` is
 unsatisfiable iff the saturated query context of `A` holds the empty
 clause. -/
-theorem kmE_unsat_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q) {A : Con}
+theorem kmE_unsat_iff (hwf : P.WF) {lr : Ctx → Bool × GA F Con Rol → ℕ} (hc : Compat P lr)
+    (hord : ∀ v, OrdOK (trk P.fr) (lr v)) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q) {A : Con}
     (hcore : P.core q = {.p (.c A) none}) :
     UnsatE P.O A ↔ PClause.bot ∈ saturateE P q :=
-  unsatE_iff (st := stateE P (saturateE P)) (closedE_of_fixed hwf saturateE_fixed)
-    (fun hb => shapeE_of hwf (shInv_run hwf _) hq hb) hwf.guarded hineq hcore
+  unsatE_iff (st := stateE P (saturateE P)) (closedE_of_fixed hwf hc saturateE_fixed)
+    (fun hb => shapeE_of hwf (shInv_run hwf _) hq hb hord) hwf.guarded hineq hcore
     (validE_run hwf _ q)
 
 /-- **Subsumption with equality, end to end at the procedure level.** For a
 concept `B` whose atom `B(x)` lies below every other concept atom over `x`
 in the root's order: `A ⊑ B` iff the saturated query context of `A` holds
 the empty clause or the unit `→ B(x)`. -/
-theorem kmE_entails_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q) {A B : Con}
-    (hcore : P.core q = {.p (.c A) none})
-    (hB : ∀ C, C ≠ B → P.lr q (true, .p (.c B) none) < P.lr q (true, .p (.c C) none)) :
+theorem kmE_entails_iff (hwf : P.WF) {lr : Ctx → Bool × GA F Con Rol → ℕ} (hc : Compat P lr)
+    (hord : ∀ v, OrdOK (trk P.fr) (lr v)) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q)
+    {A B : Con} (hcore : P.core q = {.p (.c A) none})
+    (hB : ∀ C, C ≠ B → lr q (true, .p (.c B) none) < lr q (true, .p (.c C) none)) :
     EntailsE P.O A B ↔
       PClause.bot ∈ saturateE P q ∨ unitG (.p (.c B) none) ∈ saturateE P q := by
   by_cases hb : PClause.bot ∈ saturateE P q
   · refine iff_of_true (fun D I hm d hA => ?_) (Or.inl hb)
-    exact absurd hA ((kmE_unsat_iff hwf hineq hq hcore).2 hb D I hm d)
+    exact absurd hA ((kmE_unsat_iff hwf hc hord hineq hq hcore).2 hb D I hm d)
   have hS := shInv_run hwf (P := P) (Fintype.card Ctx * Fintype.card (GC F Con Rol))
-  have hsh := shapeE_of hwf hS hq hb
-  rw [entailsE_iff (st := stateE P (saturateE P)) (closedE_of_fixed hwf saturateE_fixed) hsh
+  have hsh := shapeE_of hwf hS hq hb hord
+  rw [entailsE_iff (st := stateE P (saturateE P)) (closedE_of_fixed hwf hc saturateE_fixed) hsh
     hwf.guarded hineq hcore (validE_run hwf _ q)]
   · simp only [hb, false_or]; rfl
   · intro c hc a ha hne
@@ -789,18 +814,19 @@ theorem kmE_entails_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRo
         · exact absurd rfl hs
         · exact absurd rfl (hsy hq).1
         · simp [trk]
-      exact (hwf.ord q).pe true true s t (.c B) none hlt
+      exact (hord q).pe true true s t (.c B) none hlt
     · rcases t with _ | _ | j
       · cases q' with
         | c C => exact hB C (fun h => hne (by rw [h]))
         | o R => exact absurd (by simp [SelfP]) (hat.2.2 _ _ rfl)
         | i R => exact absurd (by simp [SelfP]) (hat.2.2 _ _ rfl)
       · exact absurd (by simp [MentionsY]) (hat.1 hq)
-      · exact (hwf.ord q).pp true true (.c B) q' none (some (.f j)) (by simp [trk])
+      · exact (hord q).pp true true (.c B) q' none (some (.f j)) (by simp [trk])
 
 /-- **Consistency with equality, end to end at the procedure level** (the
 `⊤` context: a root with empty core). -/
-theorem kmE_consistent_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q)
+theorem kmE_consistent_iff (hwf : P.WF) {lr : Ctx → Bool × GA F Con Rol → ℕ} (hc : Compat P lr)
+    (hord : ∀ v, OrdOK (trk P.fr) (lr v)) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q)
     (hcore : P.core q = ∅) :
     ConsistentE P.O ↔ PClause.bot ∉ saturateE P q := by
   constructor
@@ -810,7 +836,7 @@ theorem kmE_consistent_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.i
     simp [PClause.bot] at hx
   · intro hb
     obtain ⟨D, I, d, hm, -, -⟩ := completenessE (st := stateE P (saturateE P))
-      (closedE_of_fixed hwf saturateE_fixed) (shapeE_of hwf (shInv_run hwf _) hq hb)
+      (closedE_of_fixed hwf hc saturateE_fixed) (shapeE_of hwf (shInv_run hwf _) hq hb hord)
       hwf.guarded hineq
     exact ⟨D, I, hm, ⟨d⟩⟩
 

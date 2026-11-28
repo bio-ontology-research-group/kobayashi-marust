@@ -330,28 +330,34 @@ procedure with equality on KM's interned clause set (a literal order meeting
 over `x`: `A ⊑ B` iff the saturated query context holds the empty clause or
 the unit `→ B(x)`. -/
 theorem km_q_entails_iff (hO : P.O = kmClausesQ intro O rs X) (hwf : P.WF)
+    {lr : Ctx → Bool × GA (QF intro O rs X) (QC intro O rs X) (QR intro O rs X) → ℕ} (hc : Compat P lr)
+    (hord : ∀ v, EqPred.OrdOK (trk P.fr) (lr v))
     (hcov : Covers O rs) (hneg : NegCover intro O) {q : Ctx} (hq : P.isRoot q) (A B : CN)
     (hcore : P.core q = {.p (.c (cname intro O rs X A)) none})
     (hB : ∀ C, C ≠ cname intro O rs X B →
-      P.lr q (true, .p (.c (cname intro O rs X B)) none) < P.lr q (true, .p (.c C) none)) :
+      lr q (true, .p (.c (cname intro O rs X B)) none) < lr q (true, .p (.c C) none)) :
     (PClause.bot ∈ saturateE P q ∨ unitG (.p (.c (cname intro O rs X B)) none) ∈ saturateE P q) ↔
       QEntails O X A B := by
-  rw [← kmE_entails_iff hwf (by rw [hO]; exact kmClausesQ_ineq) hq hcore hB, hO,
+  rw [← kmE_entails_iff hwf hc hord (by rw [hO]; exact kmClausesQ_ineq) hq hcore hB, hO,
     entails_kmClausesQ hcov hneg]
 
 /-- **End to end with number restrictions, unsatisfiable classes.** -/
 theorem km_q_unsat_iff (hO : P.O = kmClausesQ intro O rs X) (hwf : P.WF)
+    {lr : Ctx → Bool × GA (QF intro O rs X) (QC intro O rs X) (QR intro O rs X) → ℕ} (hc : Compat P lr)
+    (hord : ∀ v, EqPred.OrdOK (trk P.fr) (lr v))
     (hcov : Covers O rs) (hneg : NegCover intro O) {q : Ctx} (hq : P.isRoot q) (A : CN)
     (hcore : P.core q = {.p (.c (cname intro O rs X A)) none}) :
     PClause.bot ∈ saturateE P q ↔ QUnsat O X A := by
-  rw [← kmE_unsat_iff hwf (by rw [hO]; exact kmClausesQ_ineq) hq hcore, hO, unsat_kmClausesQ hcov hneg]
+  rw [← kmE_unsat_iff hwf hc hord (by rw [hO]; exact kmClausesQ_ineq) hq hcore, hO, unsat_kmClausesQ hcov hneg]
 
 /-- **End to end with number restrictions, consistency** (the `⊤` context). -/
 theorem km_q_consistent_iff (hO : P.O = kmClausesQ intro O rs X) (hwf : P.WF)
+    {lr : Ctx → Bool × GA (QF intro O rs X) (QC intro O rs X) (QR intro O rs X) → ℕ} (hc : Compat P lr)
+    (hord : ∀ v, EqPred.OrdOK (trk P.fr) (lr v))
     (hcov : Covers O rs) (hneg : NegCover intro O) {q : Ctx} (hq : P.isRoot q)
     (hcore : P.core q = ∅) :
     PClause.bot ∉ saturateE P q ↔ QConsistent O X := by
-  rw [← kmE_consistent_iff hwf (by rw [hO]; exact kmClausesQ_ineq) hq hcore, hO,
+  rw [← kmE_consistent_iff hwf hc hord (by rw [hO]; exact kmClausesQ_ineq) hq hcore, hO,
     consistent_kmClausesQ hcov hneg]
 
 end EndToEndQ
