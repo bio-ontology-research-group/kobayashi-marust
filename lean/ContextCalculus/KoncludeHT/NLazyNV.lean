@@ -147,10 +147,26 @@ end LazyNV
 
 open LazyNV
 
-/-- **Non-vacuity of the lazy new-nominal step.** -/
-theorem lazyNN_nonvacuous : ∃ S S' : NS,
-    Relation.ReflTransGen (NNext tW clW) (NS.init aW [0, 1]) S ∧ NInv clW [0, 1] aW S ∧
-    PStep tW clW S [S'] ∧ ¬ S'.Clash tW.rias ∧ nomC S' = nomC S + 1 := by
+/-- A clash-free step that only extends the state and keeps the nominal
+positions, or a nominal-rule merge (the steps the restricted relation of
+`NStrat` shares with `NStep`). -/
+def BaseOrNom (T : XTerm) (cl : List XS) (S S' : NS) : Prop :=
+  ¬ S.Clash T.rias ∧
+    ((∃ Gs, NStep T cl S Gs ∧ S' ∈ Gs ∧ ∀ S'' ∈ Gs, NExt S S'' ∧ nomC S'' = nomC S) ∨
+      ∃ x i, x ∈ S.alive ∧ ¬ S.Ind x ∧ (⟨.nom i, false⟩ : XS) ∈ S.label x ∧
+        S.ind i ∈ S.alive ∧ x ≠ S.ind i ∧ S' = S.merge x (S.ind i))
+
+theorem BaseOrNom.nnext {T : XTerm} {cl : List XS} {S S' : NS} (h : BaseOrNom T cl S S') :
+    NNext T cl S S' := by
+  rcases h.2 with ⟨Gs, hs, hm, -⟩ | ⟨x, i, hx, hi, hn, hia, hne, rfl⟩
+  · exact ⟨Gs, hs, hm⟩
+  · exact ⟨_, NStep.nom hx hi hn hia hne, List.mem_singleton_self _⟩
+
+/-- **Non-vacuity of the lazy new-nominal step**, with the run before it
+made of clash-free extension steps and one nominal-rule merge. -/
+theorem lazyNN_nonvacuous' : ∃ S S' : NS,
+    Relation.ReflTransGen (BaseOrNom tW clW) (NS.init aW [0, 1]) S ∧ NInv clW [0, 1] aW S ∧
+    ¬ S.Clash tW.rias ∧ PStep tW clW S [S'] ∧ ¬ S'.Clash tW.rias ∧ nomC S' = nomC S + 1 := by
   have hcl := clW_closed
   have hI0 : NInv clW [0, 1] aW (NS.init aW [0, 1]) :=
     NInv.init (by intro p hp _; simp [aW] at hp
@@ -306,21 +322,45 @@ theorem lazyNN_nonvacuous : ∃ S S' : NS,
     have : i = 0 := by omega
     have : j = 0 := by omega
     subst_vars; rfl
+  have h1 : PosNoNeq S1 := pos_mkN init_pos (hsing _ _ _) (by simp [clPos, cC])
+  have h2 : PosNoNeq S2 := pos_addLabel h1 (by simp [clPos])
+  have h3 : PosNoNeq S3 := pos_mkN h2 (hsing _ _ _) (by simp [clPos, cN])
+  have h4 : PosNoNeq S4 := pos_addLabel h3 (by simp [clPos])
+  have h5 : PosNoNeq S5 := pos_merge h4 (self_pos hI4)
   have hpos : PosNoNeq S6 := by
-    have h1 : PosNoNeq S1 := pos_mkN init_pos (hsing _ _ _) (by simp [clPos, cC])
-    have h2 : PosNoNeq S2 := pos_addLabel h1 (by simp [clPos])
-    have h3 : PosNoNeq S3 := pos_mkN h2 (hsing _ _ _) (by simp [clPos, cN])
-    have h4 : PosNoNeq S4 := pos_addLabel h3 (by simp [clPos])
-    have h5 : PosNoNeq S5 := pos_merge h4 (self_pos hI4)
     have hlab := hI5.labels o ho5 dM hdM5
     have hI5' := hI5.mkN (r := ⟨1, true⟩) (fl := ⟨cC, false⟩) (ps := [q]) ho5 (by simpa using hqc)
       (hcl.choose _ hlab 1 ⟨1, true⟩ cC (by simp [dM, XS.atMostPart])).1
       (hcl.selfAtMost _ hlab 1 ⟨1, true⟩ cC (by simp [dM, XS.atMostPart]))
       (by intro v hv; simp at hv; subst hv; exact Or.inr hq1)
     exact pos_merge (pos_mkN h5 (by simp) (by simp [clPos, cC])) (self_pos hI5')
-  refine ⟨S5, S6, ?_, hI5, hst6, no_clash_pos hpos, convert_nomC hq1 hqc⟩
-  exact (((((Relation.ReflTransGen.single ⟨_, hst1, by simp⟩).tail ⟨_, hst2, by simp⟩).tail
-    ⟨_, hst3, by simp⟩).tail ⟨_, hst4, by simp⟩).tail ⟨_, hst5, by simp⟩)
+  refine ⟨S5, S6, ?_, hI5, no_clash_pos h5, hst6, no_clash_pos hpos, convert_nomC hq1 hqc⟩
+  have hgl : ∀ (x : QNode) (k g : Nat), x ≠ [] → ∀ v ∈ genPosG x k g 1, v.length ≠ 1 := by
+    intro x k g hx v hv
+    obtain ⟨i, _, rfl⟩ := NS.genPosG_mem.1 hv
+    have := List.length_pos_of_ne_nil hx
+    simp; omega
+  have hb : ∀ {S S' : NS}, ¬ S.Clash tW.rias → NStep tW clW S [S'] → NExt S S' →
+      nomC S' = nomC S → BaseOrNom tW clW S S' := by
+    intro S S' hc hs he hn
+    exact ⟨hc, Or.inl ⟨_, hs, List.mem_singleton_self _, fun S'' h => by
+      simp at h; subst h; exact ⟨he, hn⟩⟩⟩
+  have hn1 : nomC S1 = nomC S0 :=
+    congrArg Finset.card (nomC_union (hgl _ _ _ (by simp [p, indPos])) S0.created)
+  have hn3 : nomC S3 = nomC S2 :=
+    congrArg Finset.card (nomC_union (hgl _ _ _ (by simp [y1])) S2.created)
+  exact (((((Relation.ReflTransGen.single (hb (no_clash_pos init_pos) hst1 hE1 hn1)).tail
+    (hb (no_clash_pos h1) hst2 hE2 rfl)).tail (hb (no_clash_pos h2) hst3 hE3 hn3)).tail
+    (hb (no_clash_pos h3) hst4 hE4 rfl)).tail
+    ⟨no_clash_pos h4, Or.inr ⟨y2, 0, by simpa [S4, NS.addLabel] using hy2a, hni S4,
+      by simp [S4, NS.addLabel], hind ▸ ho4, hind ▸ hy2o, by rw [hind]⟩⟩)
+
+/-- **Non-vacuity of the lazy new-nominal step.** -/
+theorem lazyNN_nonvacuous : ∃ S S' : NS,
+    Relation.ReflTransGen (NNext tW clW) (NS.init aW [0, 1]) S ∧ NInv clW [0, 1] aW S ∧
+    PStep tW clW S [S'] ∧ ¬ S'.Clash tW.rias ∧ nomC S' = nomC S + 1 := by
+  obtain ⟨S, S', hr, hI, -, h⟩ := lazyNN_nonvacuous'
+  exact ⟨S, S', hr.mono fun _ _ h => h.nnext, hI, h⟩
 
 end
 
