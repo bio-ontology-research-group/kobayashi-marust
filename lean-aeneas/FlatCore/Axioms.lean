@@ -1,4 +1,5 @@
 import FlatCore.Row
+import FlatCore.SparseLink
 
 /-! `#print axioms` for every theorem of `FlatCore` (expected: at most
 `propext`, `Classical.choice`, `Quot.sound`). -/
@@ -11,3 +12,16 @@ import FlatCore.Row
 #print axioms FlatCore.next_gen_spec
 #print axioms FlatCore.reach_row_spec
 #print axioms FlatCore.common_reach_spec
+
+-- sparse-Horn rounds (sparsecore.rs), joined to ELSparseHorn
+#print axioms FlatCore.close_spec
+#print axioms FlatCore.reach_to_spec
+#print axioms FlatCore.seed_spec
+#print axioms FlatCore.emit_spec
+#print axioms FlatCore.has_target_spec
+#print axioms FlatCore.reach_all_spec
+#print axioms FlatCore.round_horn_loop_spec
+#print axioms FlatCore.round_spec
+#print axioms FlatCore.saturate_spec
+#print axioms FlatCore.sparse_rows_exact
+#print axioms FlatCore.sparse_consistent
