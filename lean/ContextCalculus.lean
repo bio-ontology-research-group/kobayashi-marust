@@ -104,6 +104,8 @@ import ContextCalculus.CBAlg.ComposedX
 import ContextCalculus.CBAlg.NVComposedX
 import ContextCalculus.CBAlg.HyperSelf
 import ContextCalculus.CBAlg.DataSing
+import ContextCalculus.CBAlg.FrontSRIQXL
+import ContextCalculus.CBAlg.NVFrontSRIQXL
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
 import ContextCalculus.CBAlg.DL8Inert
