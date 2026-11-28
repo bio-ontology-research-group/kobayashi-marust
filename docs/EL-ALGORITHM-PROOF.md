@@ -310,11 +310,23 @@ general, and the completeness half whenever no unfolding is cut off. Cut-offs:
   Rust's "not recursive" is then exactly `NoCut`, so every automaton Rust
   emits is covered by `unfold_complete` and `unfold_runSound'`.
 
-Not proved: the forward (`F_q`) and inverse-letter markers of
-`chain_consumer_automaton_clauses`, which the EL route does not need for
-backward consumers (forward consumers are ranges, declined on `--route elc`).
-That builder keeps the old sub-role cut-off rule; the probes of its range,
-domain and `∀` consumers in section 3 (C10) answered correctly.
+`chain_consumer_automaton_clauses` (forward `F_q` and inverse-letter
+markers; ranges, `∀`, consumers over inverse proxies; never on
+`--route elc`, which declines them) is not proved in Lean. It now fails
+closed (counted as dropped `RoleChainConsumer`) on every cut-off that may
+lose words: through a chain operand (C8), and through sub-roles only
+(`lossy_cut`, C10) unless the class of equivalent letters adds words only at
+its highest stacked member `top` (chains and transitivity only on `top`, or
+transitivity on `top` covering the others), or exactly one member has
+chains, none is transitive, and no other member has a non-simple sub-role
+outside the class. Argument (not formalized): every member's unfolding
+contains every letter of the class as a single path, and `top`'s unfolding
+contains every member's full unfolding, so under those conditions the
+nesting of loops loses no word. Consumers it leaves to the
+same-orientation encodings are complete by `unfold_complete`. Unit test
+`chain_consumer_markers_fail_closed_on_equivalent_role_cut_offs`; the two
+inverse tests (an inverse proxy of a chain target, a transitive inverse
+pair) keep their markers.
 
 ### 2.12 Default frontend passes on the EL route (inventory)
 
@@ -624,6 +636,15 @@ answer before and after (`A` unsatisfiable, or `A ⊑ D`); every earlier probe
 (the 37 chain probes, `a2`–`a5`, `b1`–`b7`) gives the same output as before
 the fix, so the C8 drops (`a2`, `a3`, `a5`) are unchanged.
 
+After the second builder fails closed (`lossy_cut`; outputs in
+`docs/el-probes-c10b-2026-11-28.txt`): the same answers everywhere, but the
+range, `∀` and domain consumers over the C10 roles (`l4`–`l7`, `m4`, and
+`b6`, a domain consumer over right-recursive equivalent roles) now report
+`dropped: 1`, and `--route elc` refuses `l5` and `b6`. Their answers were
+right, but no proof covers them; a domain consumer needs only first letters,
+which a narrower condition could use (not done). Every other probe is
+unchanged.
+
 Test note: `cargo test --lib orchestrate::` shows 7 failures in `abox_rows`
 and `realize` (JSON parse of a worker's output); they fail identically
 without this branch's changes (checked on
@@ -679,8 +700,9 @@ and complete; the sparse-Horn ABox typing check is proved
 (`sparseHornABox_consistent`, `_exact`). Open:
 
 - the forward and inverse-letter markers of `chain_consumer_automaton_clauses`
-  (not needed for backward consumers on the EL route; its sub-role cut-off
-  rule is unchanged, probes of its consumers answered correctly);
+  are not proved in Lean; the builder now fails closed on every cut-off that
+  may lose words (2.8b), with an informal argument for the cut-offs it keeps;
+  it serves ranges, `∀` and inverse proxies on the default route only;
 - narrowing the C8 drop (handoff item 3, not done): after the C10 fix the
   drop condition is exactly the proved condition (`NoCut`); a narrower one
   needs a language argument per consumer kind (e.g. domain consumers need
@@ -769,9 +791,11 @@ with a unit test.
 
 Fourth follow-up: `frontend/preprocess.rs` (`regular_role_automaton_clauses`
 builds its automata over representatives of equivalent roles and fails
-closed on every cut-off, C10), unit test
-`equivalent_roles_keep_every_member_chain`; the 33 `frontend::preprocess`
-tests pass.
+closed on every cut-off; `chain_consumer_automaton_clauses` fails closed on
+lossy sub-role cut-offs, `lossy_cut`; C10), unit tests
+`equivalent_roles_keep_every_member_chain` and
+`chain_consumer_markers_fail_closed_on_equivalent_role_cut_offs`; all 485
+`frontend::` library tests pass.
 
 ## 8. Files
 
