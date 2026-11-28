@@ -281,6 +281,26 @@ is not done either. Eight new probes (`sync_probes/sy1`–`sy8`, among them
 `A ⊑ ∃r.({o} ⊓ (B ⊔ C))` with `C(o)`, where `A ⊑ ∃r.C` holds only because
 the successor is `o`) agree with HermiT on both routes.
 
+Seventeenth session (2026-11-28, section 4.29): **the redirected model is
+built and proved a model.** Over an abstract realisation (elements with
+extended valuations, redirections and children, plus the ground model),
+the interpretation that makes every successor placed in `{o}` the
+individual `o` is a model of KM's normal-form clauses without number
+restrictions, with `{o}` denoting exactly `o` (`redirect_model`); no
+name-uniformity is used. Its local obligations are reduced to the
+engine's closure: the instances at an element follow from a closed context
+with a `Good` model and Eq on `f(x) ≈ o` (`loc_of_closed`), the instances at
+an individual with the element as neighbour from closure under r-Succ,
+ground Hyper and r-Pred (`inv_of_closed`), and the instances with an
+individual as neighbour from Hyper with `z ↦ o` (`locO_of_closed`). Still
+assumed: that every element reads ground atoms as the ground model does,
+with supports (the paper's global choice of ground atoms, plan step R2), and
+that the engine's r-Succ/r-Pred reach the stated closure; so the readouts
+for positive nominals are not yet unconditional. Eight new probes
+(`redirect_probes/rd1`–`rd8`: inverse universals at nominals, ground facts
+read by senders, two senders, a ground successor in a nominal) agree with
+HermiT on both routes.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -2067,6 +2087,97 @@ the successor (`sy7`: `A ⊑ ∃r.(C ⊓ B)`), and a nominal two steps down
 (`sy8`). Default and `nominals` routes agree with `ht_full` and HermiT 1.4
 on all eight.
 
+### 4.29 The redirected model; the local obligations from closure (`CBAlg/Redirect.lean`, `RedirectLoc.lean`, `RedirectInv.lean`, `NVRedirect.lean`, `NVRedirectInv.lean`)
+
+Added 2026-11-28 (seventeenth session). Plan steps R4 (done, over an
+abstract realisation), R3 (reduced to closure conditions), R2 (reduced, not
+discharged).
+
+**The model** (`Redirect`). A realisation (`Real`) is a type of elements
+with, for each element, an extended valuation `V e` over the atoms `XA` of
+section 4.28, a redirection `ρ e` (`f_i ↦ o`), children `next e i`, the
+individuals `ind o`, and a ground model `gc`, `gr`. The interpretation
+`Real.interp`: `B` holds at `e` iff `V e (B(x))`; `f_i(e)` is `ind o` when
+`ρ e i = some o` and `next e i` otherwise; `R(a, b)` holds iff the parent's
+`R(x, f_i(x))` / `R(f_i(x), x)` says so towards a non-redirected child, or the
+non-individual end has the ground role atom `R(x, o)` / `R(o, x)`.
+**`redirect_model`**: for clauses of shape `RShape` (guarded, one
+neighbour variable, one body role atom, no Skolem head next to a neighbour:
+KM's normal form without number restrictions, the ∀, ∃-left, role-inclusion
+and existential clauses) and a realisation meeting `RealOK`, the
+interpretation is a model of the clauses, `{o}` denotes exactly `ind o`, and
+the individuals carry the ground model. No name-uniformity is used; the
+successor in `{o}` **is** `o`. `RealOK` lists the obligations:
+
+| field | content | from the engine's rules |
+|---|---|---|
+| `gnd`, `rootC`, `rootRo`, `rootRi` | every element reads ground atoms in the ground model; individuals carry it | R2, open |
+| `ifc` | a child's `x`/`y` atoms are the parent's view | Succ/Pred, as in `Forest.lean` |
+| `nomExact`, `nonRoot` | the ground model merges no individuals; no non-individual element is in a nominal | open (Eq between individuals; merge clauses of query contexts) |
+| `loc` | instances with the centre at the element, the neighbour at `y`, a non-redirected `f_i(x)` or an individual | `loc_of_closed` + `locO_of_closed` |
+| `inv` | instances with the centre at an individual and the neighbour at the element | `inv_of_closed` |
+
+**`loc` from closure** (`RedirectLoc`). `inst_sat_redir`: Hyper closure and
+the supports of a `Good` model `J` give every instance with an interface
+body in any valuation `W` that satisfies the context's clauses and agrees with
+`J` on interface atoms, if interface atoms lie below successor atoms in the
+order (true for calc.rs `lteq`, which compares terms first, `f(x) ≻ x ≻ y`).
+With `W = V ∘ rwA ρ` (which satisfies the clauses by `redir_sat`) this gives
+the neighbour-free instances read at `o` (`A(x) → B(f(x)) ∨ C(f(x))` with
+`f(x)` redirected). `loc_of`, **`loc_of_closed`**: `RealOK.loc` at an element
+realised by a closed context with a `Good` model, from `ClosedG`,
+`EqDL8Cl`, `AgreeX`, `V ⊨ SE`, and the individual-neighbour instances.
+
+**`inv` and the individual-neighbour instances from closure**
+(`RedirectInv`). `hyper_sat_gen`: generic hyperresolution over any atom type
+with a set of free atoms kept in the resolvent's body. `InvCl`: the extended
+clauses of a context subsume the resolvent of every inverse instance (centre
+`o`, neighbour the element) against supporting premises, ground body atoms
+kept (the composite of r-Succ of `R(x, o)` / `R(o, x)`, Hyper in the ground
+context with the centre at `o`, and r-Pred, which copies ground body atoms
+verbatim). **`inv_of_closed`**: `InvCl`, `V ⊨ SE` and supports of the true
+non-ground atoms give `RealOK.inv`. `LocOCl`, **`locO_of_closed`**: the same
+for Hyper in the context with `z ↦ o` (engine.rs `unify` binds a neighbour
+variable to any term of a maximal head atom, individuals included); here
+ground body atoms need premises (Join, r-Pred with `n = 0`).
+
+**What is still assumed, in plain words.** (a) Ground agreement (R2): every
+element's extended valuation reads ground atoms as the ground model does,
+and every true ground atom an element uses has a supporting clause in its
+context. The paper gets this by deciding all ground atoms from the query
+context's model (`Γ_o = Ω ∩ R_c`) and pushing ground heads up by Pred
+(ground atoms are predecessor triggers), with r-Pred (`n = 0`) copying root
+clauses into every context; KM restricts the copy by the announcement guard
+and the demand-gated offers (docs/NOMINALS-CB.md sections 9, 14), whose
+completeness is argued there, not proved. (b) The combined closure steps
+`InvCl` and `LocOCl` are statements about the extended clause set; the
+engine reaches them through r-Succ (with condition (*) and the coverage
+check `rsucc_covered`), so a refinement proof that it does is open.
+(c) An instantiation of `Real` with the forest of a closed state (elements =
+non-redirected paths of `Forest.lean`, `V` = local model plus ground model)
+is not written: it needs (a). (d) Eq between individuals and `nonRoot` for
+query contexts with merge clauses (deviation (i) of section 4.26).
+
+**Non-vacuity.** `nv_redirect_model` (`NVRedirect`): the `sy6` pattern
+(`A ⊑ ∃r.({o} ⊓ (B ⊔ C))`, `C(o)`) with `{o} ⊑ ∀r⁻.D`; the element's own
+valuation chooses `B` at the successor (so `SyncOK` fails), every hypothesis
+of `redirect_model` holds, the successor is `o` (in `C`, not in `B`), and the
+element is in `D` through `RealOK.inv`. `nv_inv_closed` (`NVRedirectInv`):
+the same element's extended clauses (units, `{o}(o) → D(x)`, `A(o) → ⊥`)
+meet `InvCl`, and `inv_of_closed` derives the inverse obligation.
+
+**Probes** (`tools/cb_differential/redirect_probes/rd1`–`rd8`, binary
+`/mnt/data1/leechuck/km-work/cb-algorithm-target/release/km`, engine
+unchanged, log `$HOME/tmp/cb-algorithm/s17/probes.log`): `∀r⁻.(B ⊔ C)` at a
+nominal reached by an existential (`rd1`), a ground fact read by the sender
+through `∃r.F ⊑ E` (`rd2`, the `LocOCl` step), two senders constraining the
+same nominal (`rd3`), disjunctive names at the nominal with inverse
+universals (`rd4`), two ABox senders forcing contradictory names at `o`
+(`rd5`, inconsistent), an inverse through a role inclusion (`rd6`), a nominal
+two steps down with a double inverse universal (`rd7`), and a ground
+successor in a nominal (`rd8`, the redirection at an individual). Default and
+`nominals` routes agree with `ht_full` and HermiT 1.4 on all eight.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -2358,6 +2469,23 @@ numbers.
    (item 4; adding it under `SyncOK` would compose a hypothesis that
    engine states do not meet, so it waits for R2–R4).
 
+16. Seventeenth session: done are R4 over an abstract realisation
+   (`redirect_model`: the redirected interpretation is a model with the exact
+   nominal semantics, no `SyncOK`), the local obligation `loc` from a closed
+   context (`loc_of_closed`, through `redir_sat` and `inst_sat_redir`), and
+   the inverse obligation and the individual-neighbour instances from closure
+   conditions of the extended clause set (`inv_of_closed`, `locO_of_closed`)
+   (section 4.29). **Still open, first in the work plan**: (R2) ground
+   agreement with supports for ground atoms (the paper's `Γ_o` from the query
+   context's model, ground heads pushed up by Pred, r-Pred with `n = 0`),
+   which is what an instantiation of `Real` with the forest of a closed state
+   needs; a refinement statement that the engine's r-Succ/r-Pred (with (*),
+   the announcement guard and the demand-gated offers) reach `InvCl` and
+   `LocOCl`; then the readouts for positive nominals without `SyncOK`. Not
+   started: KM's query contexts with merge hypotheses, number restrictions,
+   Eq between individuals and Nom in the ground context, the positive route in
+   the composed statement.
+
 ## 7. Building and checking
 
 ```bash
@@ -2451,7 +2579,7 @@ Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
 `nv_inert`: `[propext, Quot.sound]`; `guard_consumer`, `der_inv`,
 `der_drop`, `der_no_eq`, `nv_quot`: `[propext]`. Thirteenth session: `rmodel_copy`, `copy_modelS`, `nsriD_consistent_iff`, `nsriD_entails_iff`, `km_nsriD_run_consistent`, `km_nsriD_run_entails`, `nv_nsriD_bot`, `nv_nsriD_free`, `nv_raw_closure`, `stateP_entails_iff`, `stateP_unsat_iff`, `groundP_consistent_iff`, `groundP_entailsA_iff`, `km_composed_consistent`, `km_composed_entails`, `nv_composed_tbox`, `nv_composed_ground`, `nv_nom1_nonuniform`: `[propext, Classical.choice, Quot.sound]`; `nv_raw_unit`, `rbox_closure`, `rawG_valid`, `gext_quot`, `quot_model`, `merge_modelN`, `posnom_consistent_iff`, `posnom_entails_iff`, `nv_nom1_8`: `[propext, Quot.sound]`; `nv_nom1_entails`: `[propext]` (file `$HOME/tmp/cb-algorithm/ax13.lean`). Fourteenth session (file `$HOME/tmp/cb-algorithm/ax14.lean`): `nv_aUniform_strict`, `pos_fconsistentI`, `pos_fentailsI`, `km_composedI_consistent`, `km_composedI_entails`, `nv_composedI_skip`, `nv_composedI_tbox`: `[propext, Classical.choice, Quot.sound]`; `quot_modelS`, `merge_modelNS`, `posnomS_consistent_iff`, `posnomS_entails_iff`, `nv_nom1_8A`, `nv_nom1_not_aUniform`, `fconsistentI_iff`, `fentailsI_iff`: `[propext, Quot.sound]`; `gext_quot_bool`, `nv_nom1_shallow`: `[propext]`. `lake build ContextCalculus` completes (9126 jobs, log `$HOME/tmp/cb-algorithm/full14.log`). Fifteenth session (file `$HOME/tmp/cb-algorithm/ax15.lean`, log `$HOME/tmp/cb-algorithm/s15/full15.log`): `forest_names`, `forest_aUni`, `sync_ctx_of_clauses`, `ground_complete_uni`, `model8A_of_clauses`, `clauses_of_N`, `validN_of_validG`, `posnom_ground_consistent_iff`, `entailsN_iff_fresh`, `posnom_ground_entails_iff`, `gsat_consistentU_iff`, `consistentAU_iff_N`, `nv_ground_uni`, `nv_sync_fails`, `nv_collapsed`, `nv_repN`, `nv_merged_entails`: `[propext, Classical.choice, Quot.sound]`; `fconsistentN_iff`, `fentailsN_iff`, `singleton_consistent_iff`, `singleton_entails_iff`, `nv_not_repOK`, `nv_singleton`: `[propext, Quot.sound]`; `collapsed_diff_inconsistent`, `collapsed_diff_entails`, `forced_singleton`: no axioms. `lake build ContextCalculus` completes (9131 jobs).
 Sixteenth session (file `$HOME/tmp/cb-algorithm/ax16.lean`, log `$HOME/tmp/cb-algorithm/s16/full16.log`): `redir_sat`, `redir_conc`, `agree_of_residue`, `nv_sync_not_derivable`, `nv_redir`, `nv_redir_conc`, `nv_agree_residue`: `[propext, Classical.choice, Quot.sound]`. `lake build ContextCalculus` completes (9132 jobs).
-`lake build ContextCalculus` completes.
+Seventeenth session (file `$HOME/tmp/cb-algorithm/ax17.lean`, log `$HOME/tmp/cb-algorithm/s17/full17.log`): `redirect_model`, `inst_sat_redir`, `loc_of`, `loc_of_closed`, `nv_redirect_model`, `inv_of_closed`, `locO_of_closed`, `hyper_sat_gen`, `nv_inv_closed`: `[propext, Classical.choice, Quot.sound]`; `okN`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9137 jobs).
 
 ## 8. Cover check on real runs (2026-11-28)
 
