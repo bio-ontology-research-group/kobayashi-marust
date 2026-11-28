@@ -26,11 +26,45 @@ open ContextCalculus.KoncludeHT.Cert
 
 namespace KMHTRef
 
-def key (f : Fact) : String := reprStr f
+/-- Structural hash of facts (the producer's duplicate test; a collision can
+only make the search miss a proof, the checker re-checks every step). -/
+def hObj : ObjProp → UInt64
+  | .named r => mixHash 1 (hash r)
+  | .inv r => mixHash 2 (hash r)
+  | .top => 3
+  | .bot => 4
+
+def hInd : Individual → UInt64
+  | .named a => mixHash 5 (hash a)
+  | .anon a => mixHash 6 (hash a)
+
+partial def hCE : ClassExpr → UInt64
+  | .cls a => mixHash 7 (hash a)
+  | .thing => 8
+  | .nothing => 9
+  | .and cs => cs.foldl (fun h c => mixHash h (hCE c)) 10
+  | .or cs => cs.foldl (fun h c => mixHash h (hCE c)) 11
+  | .not c => mixHash 12 (hCE c)
+  | .some r c => mixHash 13 (mixHash (hObj r) (hCE c))
+  | .all r c => mixHash 14 (mixHash (hObj r) (hCE c))
+  | .oneOf is => is.foldl (fun h i => mixHash h (hInd i)) 15
+  | .hasValue r i => mixHash 16 (mixHash (hObj r) (hInd i))
+  | .hasSelf r => mixHash 17 (hObj r)
+  | .min n r c => mixHash 18 (mixHash (hash n) (mixHash (hObj r) (hCE c)))
+  | .max n r c => mixHash 19 (mixHash (hash n) (mixHash (hObj r) (hCE c)))
+  | .exact n r c => mixHash 20 (mixHash (hash n) (mixHash (hObj r) (hCE c)))
+  | c => mixHash 21 (hash (reprStr c))
+
+def key : Fact → UInt64
+  | .mem x c pos => mixHash 30 (mixHash (hash x) (mixHash (hCE c) (if pos then 1 else 2)))
+  | .edge r x y => mixHash 31 (mixHash (hObj r) (mixHash (hash x) (hash y)))
+  | .eq x y => mixHash 32 (mixHash (hash x) (hash y))
+  | .neq x y => mixHash 33 (mixHash (hash x) (hash y))
+  | .ind a x => mixHash 34 (mixHash (hInd a) (hash x))
 
 structure St where
   fs : Array Fact := #[]
-  keys : Std.HashSet String := {}
+  keys : Std.HashSet UInt64 := {}
   cur : Nat := 0
   next : Nat := 1
   byVar : Std.HashMap Nat (Array Nat) := {}
@@ -228,7 +262,7 @@ def gciAll (cfg : Cfg) (st : St) (acc : Array Step) (x : Nat) : St × Array Step
     (st, acc) := det st acc (.gci k x) [.mem x cfg.tbox[k]! true]
   return (st, acc)
 
-def labelKey (st : St) (x : Nat) : List String :=
+def labelKey (st : St) (x : Nat) : List UInt64 :=
   ((st.byVar.getD x #[]).toList.filterMap fun j => match st.fact j with
     | f@(.mem x' _ _) => if x' == x then some (key (f.rename fun _ => 0)) else none
     | _ => none).eraseDups.mergeSort (· ≤ ·)
@@ -493,7 +527,8 @@ def main (args : List String) : IO UInt32 := do
         | some pr => sub := sub.insert (a, b) pr
         | none => missing := missing.push s!"sub {a} {b}"
       let cert : PosCert := { incons, unsat := (unsat.get? ·), sub := fun a b => sub.get? (a, b),
-                              via := fun a b => via.get? (a, b) }
+                              via := fun a b => via.get? (a, b),
+                              direct := direct.filter (sub.contains ·) }
       let ok := checkPos O cert p
       let steps := (incons.map proofSize).getD 0 + (unsat.toList.map (proofSize ·.2)).foldl (· + ·) 0 +
         (sub.toList.map (proofSize ·.2)).foldl (· + ·) 0

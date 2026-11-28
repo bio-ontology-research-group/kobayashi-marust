@@ -931,6 +931,9 @@ structure PosCert where
   `m ⊑ b` are proved (directly or split again). Lets the producer prove only
   the transitive reduction of the published taxonomy. -/
   via : IRI → IRI → Option IRI := fun _ _ => none
+  /-- Pairs whose `sub` proof is checked once up front; the splits then look
+  them up in a hash set instead of replaying the proof at every use. -/
+  direct : List (IRI × IRI) := []
 
 def okIncons (O : Ontology) (c : PosCert) : Bool :=
   match c.incons with
@@ -947,25 +950,28 @@ def okSub (O : Ontology) (c : PosCert) (a b : IRI) : Bool :=
     | some p => check O (subGoal a b) p
     | none => false
 
-/-- `okSub`, or a split at `c.via a b` whose halves pass with depth `n`. -/
-def okSubN (O : Ontology) (c : PosCert) : Nat → IRI → IRI → Bool
-  | 0, a, b => okSub O c a b
-  | n + 1, a, b => okSub O c a b || match c.via a b with
-    | some m => okSubN O c n a m && okSubN O c n m b
+/-- A pre-checked pair (in `t`, the hash set of `c.direct`), `okSub`, or a
+split at `c.via a b` whose halves pass with depth `n`. -/
+def okSubN (O : Ontology) (c : PosCert) (t : Std.HashSet (IRI × IRI)) : Nat → IRI → IRI → Bool
+  | 0, a, b => t.contains (a, b) || okSub O c a b
+  | n + 1, a, b => t.contains (a, b) || okSub O c a b || match c.via a b with
+    | some m => okSubN O c t n a m && okSubN O c t n m b
     | none => false
 
 /-- Depth of the splits: enough for a chain through every row. -/
 def viaDepth (p : Publication) : Nat := p.rows.length + 1
 
-def rowPosB (O : Ontology) (c : PosCert) (p : Publication) (row : PublicationRow) : Bool :=
+def rowPosB (O : Ontology) (c : PosCert) (t : Std.HashSet (IRI × IRI)) (p : Publication)
+    (row : PublicationRow) : Bool :=
   match row.supers with
   | none => okUnsat O c row.iri
-  | some supers => supers.all (okSubN O c (viaDepth p) row.iri)
+  | some supers => supers.all (okSubN O c t (viaDepth p) row.iri)
 
 /-- The positive half: inconsistency if published, every published
 unsatisfiable class, every published superclass. -/
 def checkPos (O : Ontology) (c : PosCert) (p : Publication) : Bool :=
-  (p.consistent || okIncons O c) && p.rows.all (rowPosB O c p)
+  (p.consistent || okIncons O c) && c.direct.all (fun d => okSub O c d.1 d.2) &&
+    p.rows.all (rowPosB O c (Std.HashSet.ofList c.direct) p)
 
 def PosExact (O : Ontology) (p : Publication) : Prop :=
   (p.consistent = false → Inconsistent O) ∧
@@ -996,25 +1002,41 @@ theorem okSub_sound {O : Ontology} {c : PosCert} {a b : IRI} (h : okSub O c a b 
     · exact check_sub h
     · exact absurd h (by simp)
 
-theorem okSubN_sound {O : Ontology} {c : PosCert} :
-    ∀ {n : Nat} {a b : IRI}, okSubN O c n a b = true → EntailsSub O a b
-  | 0, _, _, h => okSub_sound h
+theorem okTable_sound {O : Ontology} {c : PosCert}
+    (hd : c.direct.all (fun d => okSub O c d.1 d.2) = true) {a b : IRI}
+    (h : (Std.HashSet.ofList c.direct).contains (a, b) = true) : EntailsSub O a b := by
+  rw [Std.HashSet.contains_ofList, List.contains_iff_mem] at h
+  exact okSub_sound (List.all_eq_true.1 hd _ h)
+
+theorem okSubN_sound {O : Ontology} {c : PosCert}
+    (hd : c.direct.all (fun d => okSub O c d.1 d.2) = true) :
+    ∀ {n : Nat} {a b : IRI}, okSubN O c (Std.HashSet.ofList c.direct) n a b = true →
+      EntailsSub O a b
+  | 0, _, _, h => by
+    unfold okSubN at h
+    rcases Bool.or_eq_true_iff.1 h with h | h
+    · exact okTable_sound hd h
+    · exact okSub_sound h
   | n + 1, a, b, h => by
     unfold okSubN at h
     rcases Bool.or_eq_true_iff.1 h with h | h
-    · exact okSub_sound h
+    · rcases Bool.or_eq_true_iff.1 h with h | h
+      · exact okTable_sound hd h
+      · exact okSub_sound h
     · split at h
       · rw [Bool.and_eq_true] at h
-        have h1 := okSubN_sound (n := n) h.1
-        have h2 := okSubN_sound (n := n) h.2
+        have h1 := okSubN_sound hd (n := n) h.1
+        have h2 := okSubN_sound hd (n := n) h.2
         intro D Δ _ I hM x hx
         exact h2 D Δ I hM x (h1 D Δ I hM x hx)
       · exact absurd h (by simp)
 
 theorem checkPos_sound {O : Ontology} {c : PosCert} {p : Publication}
     (h : checkPos O c p = true) : PosExact O p := by
-  simp only [checkPos, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨hc, hrows⟩ := h
+  unfold checkPos at h
+  rw [Bool.and_eq_true, Bool.and_eq_true] at h
+  obtain ⟨⟨hc, hd⟩, hrows⟩ := h
+  rw [List.all_eq_true] at hrows
   refine ⟨fun hf => ?_, fun row hrow => ?_⟩
   · rw [hf, Bool.false_or] at hc; exact okIncons_sound hc
   · have hr := hrows row hrow
@@ -1022,7 +1044,7 @@ theorem checkPos_sound {O : Ontology} {c : PosCert} {p : Publication}
     refine ⟨fun hn => ?_, fun supers hs b hb => ?_⟩
     · rw [hn] at hr; exact okUnsat_sound hr
     · rw [hs] at hr
-      exact okSubN_sound (List.all_eq_true.1 hr b hb)
+      exact okSubN_sound hd (List.all_eq_true.1 hr b hb)
 
 end ContextCalculus.KoncludeHT.Cert
 
