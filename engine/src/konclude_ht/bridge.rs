@@ -3144,10 +3144,15 @@ fn cell_literals_and_requirement<'a>(
             match concept {
                 SourceConcept::Not(operand) => successors(operand),
                 SourceConcept::And(items) | SourceConcept::Or(items) => items.iter().map(successors).sum(),
-                SourceConcept::Exists(_, filler) => 1 + successors(filler),
-                SourceConcept::AtLeast(n, _, filler) | SourceConcept::AtMost(n, _, filler) =>
-                    (*n).max(1) as u128 + successors(filler),
-                SourceConcept::Forall(_, filler) => successors(filler),
+                // `DTypeDisj`'s `qBound`: every data quantifier occurrence,
+                // whatever its polarity (`¬∀p.D` forces one witness, `¬≤n`
+                // forces `n + 1`): `∃`/`∀` 1, `≥n` `n`, `≤n` `n + 1`.
+                // Counting `∀` as 0 made `d17` (ten disjoint data roles,
+                // `A ⊑ ¬∀pᵢ.string`, `integer[1,9]`) satisfiable.
+                SourceConcept::Exists(_, filler) | SourceConcept::Forall(_, filler) =>
+                    1 + successors(filler),
+                SourceConcept::AtLeast(n, _, filler) => (*n).max(1) as u128 + successors(filler),
+                SourceConcept::AtMost(n, _, filler) => *n as u128 + 1 + successors(filler),
                 _ => 0,
             }
         }

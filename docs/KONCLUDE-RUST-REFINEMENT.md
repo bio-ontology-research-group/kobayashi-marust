@@ -7,9 +7,13 @@ covered by machine-checked theorems.
 
 Status (2026-11-28, first session, branch `goal/konclude-refine`): method
 chosen (section 1); the **model certificate** for the negative half of a
-published classification is proved and runs end to end (section 3); the
+published classification is proved and runs end to end (section 3): on 300
+generated nominal/number-restriction inputs it certifies 237 of the 260
+consistent answered inputs, and on the pre-fix binary it rejects both known
+wrong answers exactly at the missing subsumption (section 6). The
 refutation certificate for the positive half is designed, not built
-(section 4).
+(section 4). The datatype counterexamples `d16`/`d17` of the algorithm
+agent are fixed (section 7).
 
 ## 1. Method and why
 
@@ -108,10 +112,16 @@ Rust (producer, untrusted):
 * New: `KM_HT_CERT_DIR=<dir>` makes the port write every clash-free
   fixpoint of a completion task (`completion/u02.rs` hook,
   `bridge::ht_cert_write_fixpoint`) as `fix-<pid>-<n>.jsonl`: elements =
-  nodes neither merged, purged nor indirectly blocked; directly blocked
-  nodes folded onto their blocker; classes = positive named concepts of the
-  label; individuals from `__nom__` concepts; edges = node links, Self
-  loops, closed under the RBox rows of the bridge.
+  nodes neither merged, purged nor indirectly blocked; a directly blocked
+  node is one unravelling step (an element with its blocker's label and its
+  blocker's links to successors and nominal nodes, besides its own link to
+  its parent); classes = positive named concepts of the label; individuals
+  from `__nom__` concepts; edges = node links and Self loops, closed under
+  the RBox rows of the bridge; names mapped to source names by the
+  frontend's `iri_map`.
+* Certificate mode is `KM_HT_NO_SATURATION=1`: subjects the saturation
+  pre-pass answers have no completion fixpoint to write. On the 300 inputs
+  below the published answers with and without the flag are identical.
 
 Results: section 6.
 
@@ -156,22 +166,103 @@ Not built yet. The plan, so that the next session can start:
 | absorption faithful | negative half: not needed (source is checked). Positive half: terminology link (section 4) | partly |
 | KP-set output shape | negative half: checked (`checkNeg`); positive half: open | half |
 | datatype gate; value-count cells | the model checker refuses data axioms | open |
+| O-B1 (rules applied only where pairwise ancestor blocking does not block), O-B2 (other rules are `RStep`s), O-B3 (port blockers give a model at a final state) of the proof doc's seventh pass | O-B1/O-B2: termination and completeness only, not needed for a checked answer; O-B3: exactly what a model certificate checks per final graph (accepted ⇒ the written structure is a model); the uncovered case "subset blocking with nominals" shows up as rejected structures | O-B3 checked per run where accepted |
 | port-fixes points (side candidate, level+1, functional arm) | termination/completeness only; a wrong decision there shows up as a missing subsumption, which the model certificate catches | covered per run for answers |
 
 ## 6. Results
 
-(see below; updated as runs finish)
+Corpus: 300 inputs of `tests/konclude-ht-nn/gen.py` (seed 1; nominals,
+`≤`/`≥` over inverse roles, functional and inverse-functional roles, ABox),
+`km classify --route ht_bridge`, 30 s, `KM_HT_NO_SATURATION=1`, checker on
+all fixpoint files.
 
-## 7. Counterexamples
+| outcome | inputs |
+|---|---|
+| certificate accepted (consistency, satisfiable classes and every non-subsumption proved) | 237 |
+| rejected: a class published satisfiable or a pair published unrelated has no witness in any structure that is a model | 23 |
+| published inconsistent (positive claim; nothing for a model certificate to check) | 28 |
+| bridge does not take the input (exit 3) | 12 |
 
-(none yet)
+In all 23 rejections the separating element exists in a written structure
+that fails a source axiom (`scripts`: `unsep.py`), and 15 of them have no
+structure that is a model at all. The failing axioms are counting ones
+(`≤`/`≥`, functional, inverse functional) where the one-step unravelling adds
+predecessors, nominal bounds `{o} ⊑ ≤n s⁻.C` with copies of blockers linked
+to `o`, and unprocessed nominal nodes of individuals the test never reached
+(empty label, so `⊤ ⊑ B` fails there). Some inputs (for example
+`⊤ ⊑ ≥3 r.D` with `r` inverse functional) have no finite model, so no
+finite structure can certify them: they need the tableau certificate of
+section 4b. HermiT agrees with every one of the 300 published answers
+(`tests/konclude-ht-nn/results-2026-11-28/batch1-after`).
+
+Without `KM_HT_NO_SATURATION`: 153 accepted, 107 rejected (86 of them a
+class answered by the saturation pre-pass with no fixpoint). The existing
+`--export-model` writer gives 126 accepted; 100 of its exports fail a source
+axiom (it merges harvested components and drops edges), and on 4 inputs it
+panics (`model_export.rs:1920`, an edge index past the element list; only
+with `--export-model`).
+
+**The certificate catches the known wrong answers.** Pre-fix binary
+(`02287e2a`, the NN probe-root bug of `docs/KONCLUDE-PORT-FIXES.md`) with the
+writer cherry-picked:
+
+| input | pre-fix | fixed |
+|---|---|---|
+| `wrong-1738-min-noinv` | rejected: `A` not published below `B` is unseparated; 9 of 16 finished graphs are not models | accepted (10 of 11) |
+| `wrong-1738-min` | rejected, same pair | accepted |
+| `wrong-nn-3-1157-min` | rejected: `B` not published below `A` unseparated | accepted |
+
+So a run that publishes a missing subsumption cannot get a certificate,
+and the rejected graphs are exactly the finished graphs that were not
+finished in the Lean sense (obligation 2).
+
+### 4b. Next: tableau certificates for inputs without a finite model
+
+`NFinal` (`NModel.lean`) is a finite description of a possibly infinite
+model (pairwise blocking, unravelling). A Bool checker for `NFinal` over a
+written graph (lists of nodes, labels as `XS` lists, edges, `rep`, `blk`),
+with `check = true → NFinal T G` and then `nmodel_of_final` and the OWL link,
+certifies the inputs the finite structures cannot. It needs the port's
+terminology `T` (positive half's terminology link, section 4) and pairwise
+blocking at the written blocked nodes (the port blocks by optimized subset
+blocking; obligation O-B3 of the proof doc says this is not covered with
+nominals, so the writer must recheck pairwise equality and report).
+
+## 7. Counterexamples and fixes
+
+**Disjoint data properties, `d16`/`d17` (found by the algorithm agent,
+proof doc section 7).** Ten pairwise disjoint data roles each forced to one
+value in `integer[1,9]`: `A` is unsatisfiable, but the bridge (`d17`) and
+the default route (`d16`, `d17`) said satisfiable. Fixed in two places,
+matching the proved conditions (`DTypeDisj`'s `qBound`, `DCountPol`):
+
+* `bridge.rs` `cell_literals_and_requirement`, `successors`: `∀` (either
+  polarity) counts 1, `≤n` counts `n + 1` (was 0 and `n`).
+* `frontend/literal_profiles.rs` `data_count_bound`: with disjoint data
+  roles, single forced witnesses (positive `∃`/`≥1`, negative `∀`/`≤0`) are
+  added to the sum, so `integer[1,9]` gets an exact cover.
+
+After the fix neither route gives a wrong answer on `d16`/`d17`; both run
+out of budget instead (the bridge defers after its 60 s budget, the default
+route did not finish within 20 minutes): the exact cover turns the input
+into a pigeonhole search (ten nodes, nine values) that the tableau does not
+finish. HermiT answers at once. `d18` (nine roles, satisfiable) and
+`d1`–`d15` agree with HermiT on both routes. Tests:
+`engine/tests/bridge_disjoint_data_values.rs` (fixtures with HermiT
+answers; `d16`/`d17`: no wrong answer within 15 s on either route, `d18`:
+exact on both), unit test
+`count_bound_counts_single_witnesses_on_disjoint_data_roles`.
+
+No other answer-changing difference was found: all 300 corpus answers agree
+with HermiT and every certificate rejection is explained above.
 
 ## 8. Reproducing
 
 ```
 # checker
 cd lean && lake build km-ht-model-cert-check
-# producer
-KM_HT_CERT_DIR=$D km classify --route ht_bridge --iris full --export-model $D/export.jsonl IN.ofn > $D/cl.json
-lean/.lake/build/bin/km-ht-model-cert-check IN.ofn $D/export.jsonl $D/cl.json $D/fix-*.jsonl
+# producer (certificate mode)
+KM_HT_NO_SATURATION=1 KM_HT_CERT_DIR=$D km classify --route ht_bridge --iris full IN.ofn > $D/cl.json
+echo '{"kind":"model","format":"km-model-v1","status":"none"}' > $D/none.jsonl
+lean/.lake/build/bin/km-ht-model-cert-check IN.ofn $D/none.jsonl $D/cl.json $D/fix-*.jsonl
 ```

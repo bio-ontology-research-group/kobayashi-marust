@@ -1,0 +1,9 @@
+{
+  "ontology": "d16.ofn",
+  "consistent": true,
+  "subsumptions": [],
+  "unsatisfiable": [
+    "A",
+    "Z"
+  ]
+}
