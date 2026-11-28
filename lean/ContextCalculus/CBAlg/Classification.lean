@@ -50,7 +50,7 @@ theorem validInv_round (hwf : P.WF) {S : Ctx → Finset (PClause (LA F Con Rol))
   rcases Finset.mem_union.1 hc with hc | hc
   · exact hS v c hc
   · rcases (Finset.mem_filter.1 hc).2 with ⟨b, hb, rfl⟩ | ⟨oc, hoc, σ, prem, hprem, rfl⟩ |
-        ⟨u, c', -, i, b, -, -, -, rfl⟩ | ⟨u, c', -, B, -, i, -, rfl⟩ |
+        ⟨u, c', -, i, b, -, -, -, rfl⟩ | ⟨-, u, c', -, B, -, i, -, rfl⟩ |
         ⟨i, w, -, c', hc', hneg, hpos, prem, hprem, rfl⟩
     · exact unit_valid _ hb
     · exact hyper_valid hoc σ prem (fun a ha => hS v _ (hprem a ha).1)
@@ -130,9 +130,13 @@ theorem exists_root_rank (ho : OrdSpec P) (r : Ctx) (W : LA F Con Rol → Prop)
   exact exists_rank_extending_lower (rootLt P r) (fun a h => ho.irrefl r a h.1)
     (fun a b c h1 h2 => ⟨ho.trans r a b c h1.1 h2.1, h1.2.1, h2.2.2⟩) W hW
 
+/-- The offer may be off only when the ontology has no backward role atom
+(engine.rs `clause_enables_rsucc`) and no core holds `R(x,y)`. -/
+def OfferOK (P : Setup F Con Rol Ctx) : Prop := P.offer = false → NoOfferOK P
+
 /-- The saturated state's model, for a root `r` and a set `W` of root atoms
 that is downward closed for the root order. -/
-theorem saturate_model (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r)
+theorem saturate_model (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx} (hr : P.isRoot r)
     (hbot : PClause.bot ∉ saturate P r) (W : LA F Con Rol → Prop)
     (hW : ∀ a b, rootLt P r a b → W b → W a) :
     ∃ rkr : LA F Con Rol → ℕ, Function.Injective rkr ∧ LowerSet rkr W ∧
@@ -145,7 +149,6 @@ theorem saturate_model (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r)
   refine ⟨rkr, hinj, hlow, ?_⟩
   let S := saturate P
   have hfix := saturate_fixed P
-  have hcl : Closed P.O (stateOf P S) P.ord := closed_of_fixed hwf hfix
   have hsh := shapeInv_run hwf (P := P) (bound (F := F) (Con := Con) (Rol := Rol) (Ctx := Ctx))
   let rk : Ctx → LA F Con Rol → ℕ := fun v => if v = r then rkr else rankV ho v
   have hshape : Shape (stateOf P S) P.ord rk r := by
@@ -175,7 +178,18 @@ theorem saturate_model (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r)
     · intro v hvr
       simp only [rk, hvr, if_false]
       exact (rankV_spec ho v).2.2
-  obtain ⟨D, I, d, hm, hcore, hread⟩ := completeness hcl hshape (hwf.guarded)
+  obtain ⟨D, I, d, hm, hcore, hread⟩ : ∃ (D : Type) (I : Interp F Con Rol D) (d : D),
+      Model I P.O ∧ (∀ A, LA.cx A ∈ (stateOf P S).core r → I.conc A d) ∧
+      ∀ B, (∀ c ∈ (stateOf P S).S r, ∀ a ∈ c.pos, a ≠ .cx B → rk r (.cx B) < rk r a) →
+        unitC (.cx B) ∉ (stateOf P S).S r → ¬ I.conc B d := by
+    by_cases hoff : P.offer = true
+    · exact completeness (closed_of_fixed hwf hoff hfix) hshape hwf.guarded
+    · have hoff' : P.offer = false := by simpa using hoff
+      have hinv := noOfferInv_run hwf hoff' (hok hoff')
+        (bound (F := F) (Con := Con) (Rol := Rol) (Ctx := Ctx))
+      exact completeness0 (closed0_of_fixed hwf hfix) hshape
+        ⟨fun v c hc a ha => (hinv v c hc a ha).1, fun v c hc a ha => (hinv v c hc a ha).2⟩
+        hwf.guarded (hok hoff').1
   refine ⟨D, I, d, hm, hcore, fun B hmin hunit => hread B ?_ hunit⟩
   intro c hc a ha hne
   have : rk r = rkr := by simp [rk]
@@ -183,23 +197,23 @@ theorem saturate_model (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r)
   exact hmin c hc a ha hne
 
 /-- **Completeness, unsatisfiability.** -/
-theorem complete_unsat (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r) {A : Con}
+theorem complete_unsat (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx} (hr : P.isRoot r) {A : Con}
     (hcore : P.core r = {.cx A}) (hU : Unsat P.O A) : PClause.bot ∈ saturate P r := by
   by_contra hbot
   obtain ⟨-, -, -, D, I, d, hm, hc, -⟩ :=
-    saturate_model hwf ho hr hbot (fun _ => False) (fun _ _ _ h => h)
+    saturate_model hwf ho hok hr hbot (fun _ => False) (fun _ _ _ h => h)
   exact hU D I hm d (hc A (by rw [hcore]; exact Finset.mem_singleton_self _))
 
 /-- **Completeness, consistency.** -/
-theorem complete_consistent (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r)
+theorem complete_consistent (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx} (hr : P.isRoot r)
     (hbot : PClause.bot ∉ saturate P r) : Consistent P.O := by
   obtain ⟨-, -, -, D, I, d, hm, -, -⟩ :=
-    saturate_model hwf ho hr hbot (fun _ => False) (fun _ _ _ h => h)
+    saturate_model hwf ho hok hr hbot (fun _ => False) (fun _ _ _ h => h)
   exact ⟨D, I, ⟨d⟩, hm⟩
 
 /-- **Completeness, subsumption**, for a concept that is minimal among the
 root atoms without `y`. -/
-theorem complete_sub (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r) {A B : Con}
+theorem complete_sub (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx} (hr : P.isRoot r) {A B : Con}
     (hcore : P.core r = {.cx A})
     (hmin : ∀ a, a.isY = false → ¬ P.ord r a (.cx B))
     (hE : Entails P.O A B) :
@@ -209,7 +223,7 @@ theorem complete_sub (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r) {
   push Not at hno
   obtain ⟨hbot, hunit⟩ := hno
   obtain ⟨rkr, hinj, hlow, D, I, d, hm, hc, hread⟩ :=
-    saturate_model hwf ho hr hbot (fun a => a = .cx B)
+    saturate_model hwf ho hok hr hbot (fun a => a = .cx B)
       (fun a b h hb => by
         subst hb
         exact absurd h.1 (hmin a h.2.1))
@@ -223,12 +237,12 @@ theorem complete_sub (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r) {
 /-! ## Classification exactness -/
 
 /-- **Exact unsatisfiability readout.** -/
-theorem unsat_iff (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r) {A : Con}
+theorem unsat_iff (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx} (hr : P.isRoot r) {A : Con}
     (hcore : P.core r = {.cx A}) : PClause.bot ∈ saturate P r ↔ Unsat P.O A :=
-  ⟨sound_unsat hwf hcore, complete_unsat hwf ho hr hcore⟩
+  ⟨sound_unsat hwf hcore, complete_unsat hwf ho hok hr hcore⟩
 
 /-- **Exact subsumption readout.** -/
-theorem entails_iff (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r) {A B : Con}
+theorem entails_iff (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx} (hr : P.isRoot r) {A B : Con}
     (hcore : P.core r = {.cx A}) (hmin : ∀ a, a.isY = false → ¬ P.ord r a (.cx B)) :
     (PClause.bot ∈ saturate P r ∨ unitC (.cx B) ∈ saturate P r) ↔ Entails P.O A B := by
   constructor
@@ -236,11 +250,11 @@ theorem entails_iff (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r) {A
     · intro D I hm d hA
       exact absurd hA (sound_unsat hwf hcore h D I hm d)
     · exact sound_sub hwf hcore h
-  · exact complete_sub hwf ho hr hcore hmin
+  · exact complete_sub hwf ho hok hr hcore hmin
 
 /-- **Exact consistency readout.** -/
-theorem consistent_iff (hwf : P.WF) (ho : OrdSpec P) {r : Ctx} (hr : P.isRoot r)
+theorem consistent_iff (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx} (hr : P.isRoot r)
     (hcore : P.core r = ∅) : PClause.bot ∉ saturate P r ↔ Consistent P.O :=
-  ⟨complete_consistent hwf ho hr, fun hc hbot => sound_inconsistent hwf hcore hbot hc⟩
+  ⟨complete_consistent hwf ho hok hr, fun hc hbot => sound_inconsistent hwf hcore hbot hc⟩
 
 end ContextCalculus.CBAlg

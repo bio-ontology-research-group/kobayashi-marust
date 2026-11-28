@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (five modules, about 1,900 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (six modules, about 2,600 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -157,6 +157,11 @@ supported, `inst_sat` (Hyper) that every local ontology instance holds,
 `agree` that local and global values coincide, and `model_sat` that the
 unfolding is a model.
 
+`completeness0` (`CBAlg/NoOffer.lean`): the same conclusion from the
+closure conditions without the label offer (`Closed0`), for ontologies
+without backward role atoms (`OClause.NoInn`) and states whose clause heads
+never hold `R(f(x),x)` or `R(x,y)` (`NoOfferShape`).
+
 ### 4.3 The procedure (`CBAlg/Procedure.lean`)
 
 `Setup` (ontology, orders, cores, root predicate, strategy) with `Setup.WF`
@@ -169,12 +174,14 @@ a context whose core lies in the fact triggers and which is not a root).
 * `closed_of_fixed`: a fixed point is `Closed`.
 * `shapeInv_run`: bodies of successor contexts are interface atoms; root
   clauses have empty bodies and no atom about a predecessor.
+* `closed0_of_fixed`, `noOfferInv_run`: the same for runs without the offer.
 * `hyper_valid`, `pred_valid`: rule soundness.
 
 ### 4.4 Exactness (`CBAlg/Classification.lean`)
 
 With `OrdSpec P` (each order is a strict partial order in which interface
-atoms are downward closed):
+atoms are downward closed) and `OfferOK P` (the offer is off only for
+ontologies without backward role atoms and cores without `R(x,y)`):
 
 * `unsat_iff`: `⊥ ∈ saturate P r ↔ Unsat P.O A` for a root `r` with core
   `{A(x)}`;
@@ -193,7 +200,9 @@ source, target, iri), for any trigger bits, term ranks and role ranks.
 condition when nothing lies below `B` in the concept tie. `centralSetup`
 (successor keyed by fact-trigger core and remaining triggers, engine.rs
 `central_successor_for_key`) and `perFSetup` (`successor_for`) satisfy
-`Setup.WF` (`centralSetup_wf`, `perFSetup_wf`).
+`Setup.WF` (`centralSetup_wf`, `perFSetup_wf`) and `OfferOK`
+(`centralSetup_offerOK`, `perFSetup_offerOK`), with the offer switched on
+exactly when the ontology has a backward role atom, as in the engine.
 
 Final statements, for the central strategy with the engine's order (`kmRun`):
 `km_unsat_iff`, `km_entails_iff`, `km_consistent_iff`, and the two regimes
@@ -213,10 +222,13 @@ a refinement proof can go through.
    predecessor no role atom is in that clause, so the successor resolved it
    itself. Not proved.
 2. **The predecessor-label offer is on only when some clause has a backward
-   role** (`clause_enables_rsucc`), and `rsucc_labels_only` can turn central
-   labels off. The model always offers. Argument: without backward roles no
-   clause ever contains `R(x,y)`, so no ontology instance at a successor uses
-   `y`, and the labels are never resolved. Not proved.
+   role** (`clause_enables_rsucc`). **Proved**: the model's offer follows the
+   same condition (`Setup.offer`, `hasInnB`), and `completeness0`
+   (`CBAlg/NoOffer.lean`) shows that without backward role atoms the offer is
+   not needed: no clause head then holds `R(f(x),x)` or `R(x,y)`
+   (`noOfferInv_run`), so every ontology instance that sends a neighbour
+   variable to `y` has a false guard. Still open: `rsucc_labels_only`, which
+   turns central labels off while the offer is on.
 3. **Trigger skip** (`trigskip`, default on): a concept trigger `C(f(x))` is
    not pushed when the current successor already holds `→ C(x)`. Argument:
    later successors along the same edge have larger cores and keep the unit

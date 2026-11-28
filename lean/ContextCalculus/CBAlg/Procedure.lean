@@ -1,4 +1,4 @@
-import ContextCalculus.CBAlg.Completeness
+import ContextCalculus.CBAlg.NoOffer
 
 /-!
 # The CB saturation procedure: rounds, termination, invariants, soundness
@@ -45,6 +45,8 @@ structure Setup (F Con Rol Ctx : Type) where
   isRoot : Ctx → Prop
   /-- `strat u i facts triggers`, both sets in successor coordinates. -/
   strat : Ctx → F → Finset (LA F Con Rol) → Finset (LA F Con Rol) → Ctx
+  /-- Whether the predecessor-label offer runs (engine.rs `sig.rsucc`). -/
+  offer : Bool
 
 /-- Conditions on the setup. -/
 structure Setup.WF (P : Setup F Con Rol Ctx) : Prop where
@@ -88,8 +90,8 @@ def Step (S : St) (v : Ctx) (c : PClause (LA F Con Rol)) : Prop :=
     (∀ a ∈ instBody σ oc, prem a ∈ S v ∧ MaxIn (P.ord v) (prem a) a) ∧ c = hyperRes σ oc prem) ∨
   (∃ u, ∃ c' ∈ S u, ∃ (i : F) (b : LA F Con Rol), b.isF i = true ∧ MaxIn (P.ord u) c' b ∧
     succS P S u i = some v ∧ c = hyp (down b)) ∨
-  (∃ u, ∃ c' ∈ S u, ∃ B, MaxIn (P.ord u) c' (.cx B) ∧ ∃ i, succS P S u i = some v ∧
-    c = hyp (.cn B .y)) ∨
+  (P.offer = true ∧ ∃ u, ∃ c' ∈ S u, ∃ B, MaxIn (P.ord u) c' (.cx B) ∧
+    ∃ i, succS P S u i = some v ∧ c = hyp (.cn B .y)) ∨
   (∃ (i : F) (w : Ctx), succS P S v i = some w ∧ ∃ c' ∈ S w, (∀ a ∈ c'.neg, a.isV = true) ∧
     (∀ a ∈ c'.pos, a.isV = true) ∧ ∃ prem : LA F Con Rol → PClause (LA F Con Rol),
     (∀ a ∈ c'.neg ∪ P.core w, prem a ∈ S v ∧ MaxIn (P.ord v) (prem a) (up i a)) ∧
@@ -200,7 +202,8 @@ theorem subsumed_self {c : PClause (LA F Con Rol)} {S : Finset (PClause (LA F Co
     (h : c ∈ S) : Subsumed c S := ⟨c, h, subset_rfl, subset_rfl⟩
 
 /-- **The fixed point is closed under the rules.** -/
-theorem closed_of_fixed (hwf : P.WF) {S : Ctx → Finset (PClause (LA F Con Rol))}
+theorem closed_of_fixed (hwf : P.WF) (hoff : P.offer = true)
+    {S : Ctx → Finset (PClause (LA F Con Rol))}
     (hfix : round P S = S) : Closed P.O (stateOf P S) P.ord := by
   classical
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -220,7 +223,38 @@ theorem closed_of_fixed (hwf : P.WF) {S : Ctx → Finset (PClause (LA F Con Rol)
         (Or.inr (Or.inr (Or.inl ⟨u, c, hc, i, a, hai, hmax, hs, rfl⟩))))
   · intro u c hc B hmax i v hs
     exact subsumed_self (step_mem hfix
-      (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc, B, hmax, i, hs, rfl⟩)))))
+      (Or.inr (Or.inr (Or.inr (Or.inl ⟨hoff, u, c, hc, B, hmax, i, hs, rfl⟩)))))
+  · intro u i v hs c hc hneg hpos prem hprem _
+    exact subsumed_self (step_mem hfix
+      (Or.inr (Or.inr (Or.inr (Or.inr ⟨i, v, hs, c, hc, hneg, hpos, prem, hprem, rfl⟩)))))
+  · intro u i v hs a ha
+    have hv : v = P.strat u i (facts S u i) (trig P S u i) := by
+      have hs' : succS P S u i = some v := hs
+      unfold succS at hs'
+      split_ifs at hs' with h
+      · exact (Option.some.inj hs').symm
+    subst hv
+    have := hwf.stratCore u i _ _ ha
+    obtain ⟨b, hb, rfl, hunit⟩ := (Finset.mem_filter.1 this).2
+    rw [up_down hb]
+    exact subsumed_self hunit
+
+/-- Without the offer, a fixed point is closed under the other rules. -/
+theorem closed0_of_fixed (hwf : P.WF) {S : Ctx → Finset (PClause (LA F Con Rol))}
+    (hfix : round P S = S) : Closed0 P.O (stateOf P S) P.ord := by
+  classical
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro v a ha
+    exact subsumed_self (step_mem hfix (Or.inl ⟨a, ha, rfl⟩))
+  · intro v oc hoc σ prem hprem _
+    exact subsumed_self (step_mem hfix (Or.inr (Or.inl ⟨oc, hoc, σ, prem, hprem, rfl⟩)))
+  · intro u c hc i a hai hmax
+    have hmem : down a ∈ trig P S u i :=
+      Finset.mem_filter.2 ⟨Finset.mem_univ _, a, hai, rfl, c, hc, hmax⟩
+    have hs : succS P S u i = some (P.strat u i (facts S u i) (trig P S u i)) := by
+      unfold succS; rw [if_pos ⟨_, hmem⟩]
+    exact ⟨_, hs, subsumed_self (step_mem hfix
+      (Or.inr (Or.inr (Or.inl ⟨u, c, hc, i, a, hai, hmax, hs, rfl⟩))))⟩
   · intro u i v hs c hc hneg hpos prem hprem _
     exact subsumed_self (step_mem hfix
       (Or.inr (Or.inr (Or.inr (Or.inr ⟨i, v, hs, c, hc, hneg, hpos, prem, hprem, rfl⟩)))))
@@ -322,7 +356,7 @@ theorem shapeInv_round (hwf : P.WF) {S : Ctx → Finset (PClause (LA F Con Rol))
     · exact hS.1 v hv c hc a ha
     · have hstep := (Finset.mem_filter.1 hc).2
       rcases hstep with ⟨b, -, rfl⟩ | ⟨oc, -, σ, prem, hprem, rfl⟩ |
-          ⟨u, c', -, i, b, hb, -, -, rfl⟩ | ⟨u, c', -, B, -, i, -, rfl⟩ |
+          ⟨u, c', -, i, b, hb, -, -, rfl⟩ | ⟨-, u, c', -, B, -, i, -, rfl⟩ |
           ⟨i, w, -, c', -, -, -, prem, hprem, rfl⟩
       · simp [unitC] at ha
       · obtain ⟨x, hx, hax⟩ := Finset.mem_biUnion.1 ha
@@ -336,7 +370,7 @@ theorem shapeInv_round (hwf : P.WF) {S : Ctx → Finset (PClause (LA F Con Rol))
     · exact hS.2 v hv c hc
     · have hstep := (Finset.mem_filter.1 hc).2
       rcases hstep with ⟨b, hb, rfl⟩ | ⟨oc, hoc, σ, prem, hprem, rfl⟩ |
-          ⟨u, c', -, i, b, -, -, hs, rfl⟩ | ⟨u, c', -, B, -, i, hs, rfl⟩ |
+          ⟨u, c', -, i, b, -, -, hs, rfl⟩ | ⟨-, u, c', -, B, -, i, hs, rfl⟩ |
           ⟨i, w, hs, c', -, -, hpos, prem, hprem, rfl⟩
       · refine ⟨rfl, fun a ha => ?_⟩
         simp only [unitC, Finset.mem_singleton] at ha; rw [ha]
@@ -377,6 +411,101 @@ theorem shapeInv_run (hwf : P.WF) (n : ℕ) : ShapeInv P (run P n) := by
   | succ n ih => rw [run_succ]; exact shapeInv_round hwf ih
 
 end Invariants
+
+/-! ## Invariants of runs without the offer -/
+
+section NoOfferInv
+
+variable {P : Setup F Con Rol Ctx}
+
+/-- Conditions under which the offer may be off: no backward role atom in the
+ontology and no core atom `R(x,y)`. -/
+def NoOfferOK (P : Setup F Con Rol Ctx) : Prop :=
+  (∀ oc ∈ P.O, oc.NoInn) ∧ ∀ v, ∀ a ∈ P.core v, isOutY a = false
+
+/-- No clause head holds `R(f(x),x)` or `R(x,y)`. -/
+def NoOfferInv (S : Ctx → Finset (PClause (LA F Con Rol))) : Prop :=
+  ∀ v, ∀ c ∈ S v, ∀ a ∈ c.pos, isInnF a = false ∧ isOutY a = false
+
+theorem noOfferInv_round (hwf : P.WF) (hoff : P.offer = false) (hok : NoOfferOK P)
+    {S : Ctx → Finset (PClause (LA F Con Rol))} (hS : NoOfferInv S) :
+    NoOfferInv (round P S) := by
+  classical
+  intro v c hc a ha
+  rcases Finset.mem_union.1 hc with hc | hc
+  · exact hS v c hc a ha
+  rcases (Finset.mem_filter.1 hc).2 with ⟨b, hb, rfl⟩ | ⟨oc, hoc, σ, prem, hprem, rfl⟩ |
+      ⟨u, c', hc', i, b, hbi, hmax, -, rfl⟩ | ⟨hon, -⟩ |
+      ⟨i, w, -, c', hc', -, hpos, prem, hprem, rfl⟩
+  · simp only [unitC, Finset.mem_singleton] at ha
+    subst ha
+    refine ⟨?_, hok.2 v _ hb⟩
+    have := hwf.coreV v _ hb
+    cases a with
+    | inn R n => cases n <;> simp_all [LA.isV, isInnF]
+    | _ => rfl
+  · rcases Finset.mem_union.1 ha with ha | ha
+    · obtain ⟨x, hx, hax⟩ := Finset.mem_biUnion.1 ha
+      exact hS v _ (hprem x hx).1 a (Finset.mem_of_mem_erase hax)
+    · simp only [instHead, List.mem_toFinset, List.mem_map] at ha
+      obtain ⟨b, hb, rfl⟩ := ha
+      have hbn := hok.1 oc hoc b (List.mem_append_right _ hb)
+      cases b with
+      | cx _ => exact ⟨rfl, rfl⟩
+      | cn _ _ => exact ⟨rfl, rfl⟩
+      | inn R t => exact absurd rfl (hbn R t)
+      | out R t =>
+        refine ⟨rfl, ?_⟩
+        cases t with
+        | f _ => rfl
+        | z j =>
+          cases hσ : σ j with
+          | f _ => simp [inst, instT, hσ, isOutY]
+          | y =>
+            exfalso
+            obtain ⟨g, hgb, hgj⟩ := (hwf.guarded oc hoc).2 _ (List.mem_append_right _ hb) j rfl
+            cases g with
+            | cx _ => exact hgj.elim
+            | cn _ _ => exact hgj.elim
+            | inn R' t' => exact hok.1 oc hoc _ (List.mem_append_left _ hgb) R' t' rfl
+            | out R' t' =>
+              cases t' with
+              | f _ => exact hgj.elim
+              | z k =>
+                have hk : k = j := hgj
+                subst hk
+                have hmem : inst σ (.out R' (.z k)) ∈ instBody σ oc := by
+                  simp only [instBody, List.mem_toFinset, List.mem_map]; exact ⟨_, hgb, rfl⟩
+                have := (hS v _ (hprem _ hmem).1 _ (hprem _ hmem).2.1).2
+                simp [inst, instT, hσ, isOutY] at this
+  · simp only [hyp, Finset.mem_singleton] at ha
+    subst ha
+    have hb := hS u c' hc' b hmax.1
+    cases b with
+    | cx _ => simp [LA.isF] at hbi
+    | cn B n => cases n <;> simp_all [LA.isF, down, isInnF, isOutY]
+    | out R n => cases n <;> simp_all [LA.isF, down, isInnF, isOutY]
+    | inn R n => cases n <;> simp_all [LA.isF, down, isInnF, isOutY]
+  · rw [hoff] at hon; exact Bool.noConfusion hon
+  · rcases Finset.mem_union.1 ha with ha | ha
+    · obtain ⟨x, hx, hax⟩ := Finset.mem_biUnion.1 ha
+      exact hS v _ (hprem x hx).1 a (Finset.mem_of_mem_erase hax)
+    · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.1 ha
+      have hbV := hpos b hb
+      have hbo := (hS w c' hc' b hb).2
+      cases b with
+      | cx _ => exact ⟨rfl, rfl⟩
+      | cn B n => cases n <;> simp_all [LA.isV, up, isInnF, isOutY]
+      | out R n => cases n <;> simp_all [LA.isV, up, isInnF, isOutY]
+      | inn R n => cases n <;> simp_all [LA.isV, up, isInnF, isOutY]
+
+theorem noOfferInv_run (hwf : P.WF) (hoff : P.offer = false) (hok : NoOfferOK P) (n : ℕ) :
+    NoOfferInv (run P n) := by
+  induction n with
+  | zero => intro v c hc; simp [run] at hc
+  | succ n ih => rw [run_succ]; exact noOfferInv_round hwf hoff hok ih
+
+end NoOfferInv
 
 /-! ## Soundness -/
 

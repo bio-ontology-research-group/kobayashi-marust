@@ -28,7 +28,8 @@ The strategies: the central strategy (engine.rs `central_successor_for_key`,
 default) keys the successor by the fact triggers (its core) and the
 conditional triggers; the pay-as-you-go strategy (`successor_for`,
 `KM_NO_CENTRAL`) uses one empty-core context per function symbol.  Both meet
-`Setup.WF`.
+`Setup.WF`.  In both, the predecessor-label offer runs iff the ontology has a
+backward role atom (`clause_enables_rsucc`), as in the engine.
 -/
 
 namespace ContextCalculus.CBAlg
@@ -224,47 +225,76 @@ section Strategies
 
 variable [Fintype F] [Fintype Con] [Fintype Rol]
 
-/-- Successor keys of the central strategy: a core of interface atoms and the
-conditional triggers. -/
-def CentralKey (F Con Rol : Type) [DecidableEq F] [DecidableEq Con] [DecidableEq Rol] :=
-  {p : Finset (LA F Con Rol) × Finset (LA F Con Rol) // ∀ a ∈ p.1, a.isV = true}
+/-- The ontology has a backward role atom `R(z,x)` (engine.rs
+`clause_enables_rsucc`, which switches on the predecessor-label offer). -/
+def OA.isInnB : OA F Con Rol → Bool
+  | .inn _ _ => true
+  | _ => false
+
+def hasInnB (O : List (OClause F Con Rol)) : Bool :=
+  O.any fun oc => (oc.body ++ oc.head).any OA.isInnB
+
+theorem noInn_of_hasInnB {O : List (OClause F Con Rol)} (h : hasInnB O = false) :
+    ∀ oc ∈ O, oc.NoInn := by
+  intro oc hoc a ha R t hat
+  subst hat
+  have : hasInnB O = true := by
+    unfold hasInnB
+    rw [List.any_eq_true]
+    exact ⟨oc, hoc, List.any_eq_true.2 ⟨_, ha, rfl⟩⟩
+  rw [h] at this; exact Bool.noConfusion this
+
+/-- Admissible successor cores: interface atoms, and without the offer no
+atom `R(x,y)` (no such fact trigger exists then). -/
+def CoreOK (off : Bool) (a : LA F Con Rol) : Prop := a.isV = true ∧ (off = true ∨ isOutY a = false)
+
+instance (off : Bool) (a : LA F Con Rol) : Decidable (CoreOK off a) := by
+  unfold CoreOK; infer_instance
+
+/-- Successor keys of the central strategy: a core and the conditional
+triggers. -/
+def CentralKey (F Con Rol : Type) [DecidableEq F] [DecidableEq Con] [DecidableEq Rol] (off : Bool) :=
+  {p : Finset (LA F Con Rol) × Finset (LA F Con Rol) // ∀ a ∈ p.1, CoreOK off a}
 
 /-- Contexts of the central strategy: query contexts (`none` = the `⊤`
 context of the consistency test) and successor contexts. -/
-abbrev CentralCtx (F Con Rol : Type) [DecidableEq F] [DecidableEq Con] [DecidableEq Rol] :=
-  Option Con ⊕ CentralKey F Con Rol
+abbrev CentralCtx (F Con Rol : Type) [DecidableEq F] [DecidableEq Con] [DecidableEq Rol]
+    (off : Bool) :=
+  Option Con ⊕ CentralKey F Con Rol off
 
-instance : Fintype (CentralKey F Con Rol) := by unfold CentralKey; infer_instance
-instance : DecidableEq (CentralKey F Con Rol) := by unfold CentralKey; infer_instance
+instance (off : Bool) : Fintype (CentralKey F Con Rol off) := by unfold CentralKey; infer_instance
+instance (off : Bool) : DecidableEq (CentralKey F Con Rol off) := by
+  unfold CentralKey; infer_instance
 
 /-- Cores: `{A(x)}` for the query context of `A`, `∅` for `⊤`, the key's
 core for successors. -/
-def centralCore : CentralCtx F Con Rol → Finset (LA F Con Rol)
+def centralCore {off : Bool} : CentralCtx F Con Rol off → Finset (LA F Con Rol)
   | .inl (some A) => {.cx A}
   | .inl none => ∅
   | .inr k => k.1.1
 
-/-- The central strategy: core = interface fact triggers, key extra =
-the remaining (conditional) triggers. -/
-def centralStrat (_u : CentralCtx F Con Rol) (_i : F) (K T : Finset (LA F Con Rol)) :
-    CentralCtx F Con Rol :=
-  .inr ⟨(K.filter (fun a => a.isV = true), T \ K), fun a ha => (Finset.mem_filter.1 ha).2⟩
+/-- The central strategy: core = admissible fact triggers, key extra = the
+remaining triggers. -/
+def centralStrat {off : Bool} (_u : CentralCtx F Con Rol off) (_i : F)
+    (K T : Finset (LA F Con Rol)) : CentralCtx F Con Rol off :=
+  .inr ⟨(K.filter (CoreOK off), T \ K), fun a ha => (Finset.mem_filter.1 ha).2⟩
 
-/-- The run of the central strategy with order `ord`. -/
+/-- The run of the central strategy with order `ord`; the offer is on iff the
+ontology has a backward role atom. -/
 def centralSetup (O : List (OClause F Con Rol))
-    (ord : CentralCtx F Con Rol → LA F Con Rol → LA F Con Rol → Prop) :
-    Setup F Con Rol (CentralCtx F Con Rol) :=
-  ⟨O, ord, centralCore, fun v => v.isLeft = true, centralStrat⟩
+    (ord : CentralCtx F Con Rol (hasInnB O) → LA F Con Rol → LA F Con Rol → Prop) :
+    Setup F Con Rol (CentralCtx F Con Rol (hasInnB O)) :=
+  ⟨O, ord, centralCore, fun v => v.isLeft = true, centralStrat, hasInnB O⟩
 
 theorem centralSetup_wf {O : List (OClause F Con Rol)} (hg : ∀ oc ∈ O, oc.Guarded)
-    (ord : CentralCtx F Con Rol → LA F Con Rol → LA F Con Rol → Prop) :
+    (ord : CentralCtx F Con Rol (hasInnB O) → LA F Con Rol → LA F Con Rol → Prop) :
     (centralSetup O ord).WF := by
   refine ⟨hg, ?_, ?_, ?_, ?_⟩
   · intro v a ha
     rcases v with (_ | A) | k
     · simp [centralSetup, centralCore] at ha
     · simp only [centralSetup, centralCore, Finset.mem_singleton] at ha; subst ha; rfl
-    · exact k.2 a ha
+    · exact (k.2 a ha).1
   · intro v hv a ha
     rcases v with (_ | A) | k
     · simp [centralSetup, centralCore] at ha
@@ -273,6 +303,19 @@ theorem centralSetup_wf {O : List (OClause F Con Rol)} (hg : ∀ oc ∈ O, oc.Gu
   · intro u i K T a ha
     exact (Finset.mem_filter.1 ha).1
   · intro u i K T; simp [centralSetup, centralStrat]
+
+theorem centralSetup_offerOK {O : List (OClause F Con Rol)}
+    (ord : CentralCtx F Con Rol (hasInnB O) → LA F Con Rol → LA F Con Rol → Prop) :
+    OfferOK (centralSetup O ord) := by
+  intro hoff
+  refine ⟨noInn_of_hasInnB hoff, ?_⟩
+  intro v a ha
+  rcases v with (_ | A) | k
+  · simp [centralSetup, centralCore] at ha
+  · simp only [centralSetup, centralCore, Finset.mem_singleton] at ha; subst ha; rfl
+  · rcases (k.2 a ha).2 with h | h
+    · simp only [centralSetup] at hoff; rw [hoff] at h; exact Bool.noConfusion h
+    · exact h
 
 /-- Contexts of the pay-as-you-go strategy: one empty-core successor per
 function symbol. -/
@@ -286,7 +329,7 @@ def perFCore : PerFCtx F Con → Finset (LA F Con Rol)
 def perFSetup (O : List (OClause F Con Rol))
     (ord : PerFCtx F Con → LA F Con Rol → LA F Con Rol → Prop) :
     Setup F Con Rol (PerFCtx F Con) :=
-  ⟨O, ord, perFCore, fun v => v.isLeft = true, fun _ i _ _ => .inr i⟩
+  ⟨O, ord, perFCore, fun v => v.isLeft = true, fun _ i _ _ => .inr i, hasInnB O⟩
 
 theorem perFSetup_wf {O : List (OClause F Con Rol)} (hg : ∀ oc ∈ O, oc.Guarded)
     (ord : PerFCtx F Con → LA F Con Rol → LA F Con Rol → Prop) :
@@ -305,6 +348,17 @@ theorem perFSetup_wf {O : List (OClause F Con Rol)} (hg : ∀ oc ∈ O, oc.Guard
   · intro u i K T a ha; simp [perFSetup, perFCore] at ha
   · intro u i K T; simp [perFSetup]
 
+theorem perFSetup_offerOK {O : List (OClause F Con Rol)}
+    (ord : PerFCtx F Con → LA F Con Rol → LA F Con Rol → Prop) :
+    OfferOK (perFSetup O ord) := by
+  intro hoff
+  refine ⟨noInn_of_hasInnB hoff, ?_⟩
+  intro v a ha
+  rcases v with (_ | A) | k
+  · simp [perFSetup, perFCore] at ha
+  · simp only [perFSetup, perFCore, Finset.mem_singleton] at ha; subst ha; rfl
+  · simp [perFSetup, perFCore] at ha
+
 end Strategies
 
 /-! ## The engine's classification, central strategy, engine order -/
@@ -316,7 +370,7 @@ variable (O : List (OClause F Con Rol)) (fr : F → ℕ) (rr : Rol → ℕ) (bwd
   (ctie : Con → Con → Prop)
 
 /-- The run that mirrors the default engine: central strategy, engine order. -/
-noncomputable def kmRun : CentralCtx F Con Rol → Finset (PClause (LA F Con Rol)) :=
+noncomputable def kmRun : CentralCtx F Con Rol (hasInnB O) → Finset (PClause (LA F Con Rol)) :=
   saturate (centralSetup O (fun _ => rustLt fr rr bwd fwd ctie))
 
 variable {O fr rr bwd fwd ctie}
@@ -325,7 +379,7 @@ variable {O fr rr bwd fwd ctie}
 theorem km_unsat_iff (hg : ∀ oc ∈ O, oc.Guarded) (hc1 : ∀ A, ¬ ctie A A)
     (hc2 : ∀ A B C, ctie A B → ctie B C → ctie A C) (A : Con) :
     PClause.bot ∈ kmRun O fr rr bwd fwd ctie (.inl (some A)) ↔ Unsat O A :=
-  unsat_iff (centralSetup_wf hg _) (rust_ordSpec _ rfl hc1 hc2) (r := .inl (some A)) rfl rfl
+  unsat_iff (centralSetup_wf hg _) (rust_ordSpec _ rfl hc1 hc2) (centralSetup_offerOK _) (r := .inl (some A)) rfl rfl
 
 /-- **Subsumptions are read off exactly** for every concept with nothing
 below it in the concept tie. -/
@@ -333,14 +387,14 @@ theorem km_entails_iff (hg : ∀ oc ∈ O, oc.Guarded) (hc1 : ∀ A, ¬ ctie A A
     (hc2 : ∀ A B C, ctie A B → ctie B C → ctie A C) (A B : Con) (hB : ∀ C, ¬ ctie C B) :
     (PClause.bot ∈ kmRun O fr rr bwd fwd ctie (.inl (some A)) ∨
       unitC (.cx B) ∈ kmRun O fr rr bwd fwd ctie (.inl (some A))) ↔ Entails O A B :=
-  entails_iff (centralSetup_wf hg _) (rust_ordSpec _ rfl hc1 hc2) (r := .inl (some A)) rfl rfl
+  entails_iff (centralSetup_wf hg _) (rust_ordSpec _ rfl hc1 hc2) (centralSetup_offerOK _) (r := .inl (some A)) rfl rfl
     (fun a ha => rust_readout_min hB a ha)
 
 /-- **Consistency is read off exactly** from the `⊤` context. -/
 theorem km_consistent_iff (hg : ∀ oc ∈ O, oc.Guarded) (hc1 : ∀ A, ¬ ctie A A)
     (hc2 : ∀ A B C, ctie A B → ctie B C → ctie A C) :
     PClause.bot ∉ kmRun O fr rr bwd fwd ctie (.inl none) ↔ Consistent O :=
-  consistent_iff (centralSetup_wf hg _) (rust_ordSpec _ rfl hc1 hc2) (r := .inl none) rfl rfl
+  consistent_iff (centralSetup_wf hg _) (rust_ordSpec _ rfl hc1 hc2) (centralSetup_offerOK _) (r := .inl none) rfl rfl
 
 /-- The default incomparable regime: every subsumption is read off exactly. -/
 theorem km_default_entails_iff (hg : ∀ oc ∈ O, oc.Guarded) (A B : Con) :
