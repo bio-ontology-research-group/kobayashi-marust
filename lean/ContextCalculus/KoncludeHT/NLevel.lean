@@ -592,6 +592,98 @@ theorem LInv.convertW (hcl : NClosed T cl) (hL : LInv cl inds T.rias S) (hI : NI
     (fun h => by omega) (fun _ => Or.inl hp1) (fun h => by omega) (fun h => by omega)
     (fun _ _ _ _ => by omega) hnq
 
+
+/-! ## Every restricted step keeps the level invariant -/
+
+theorem canMerge_H1 {x y z : QNode} (h : CanMerge x y z) : 2 ≤ z.length → z.length ≤ y.length := by
+  have hd := len_dropLast
+  rcases h with ⟨-, h⟩ | ⟨-, h⟩ | ⟨h1, rfl⟩ | ⟨h1, h2, h3, h4 | h4⟩
+  · omega
+  · omega
+  · intro; have := hd y; omega
+  · intro; have := hd y; have := hd z; rw [h3] at *; rw [h4] at *; omega
+  · intro; have := hd y; have := hd x; rw [h3] at *; rw [h4] at *; omega
+
+theorem merge_H3 {H : List RIA} (hI : NInv cl inds A S) (hL : LInv cl inds H S) {x y z : QNode}
+    {r : Role} (hny : S.Nbr H x r y) (hnz : S.Nbr H x r z)
+    (hres : x.length = 1 → 2 ≤ y.length → y.dropLast = x) (hyz : y ≠ z) (h3 : 3 ≤ y.length)
+    (hz1 : z.length = 1) (hzd : z ≠ y.dropLast) (htr : ¬ TreeRel y.dropLast z) :
+    y.length - 1 + nlvl z ≤ nDepth cl := by
+  have hxa := hny.1
+  have hxn : x.length ≠ 0 := by
+    intro h; exact hI.nilA (List.eq_nil_of_length_eq_zero h ▸ hxa)
+  have hx2 : 2 ≤ x.length := by
+    by_contra hc
+    have := hres (by omega) (by omega)
+    have := len_dropLast y; rw [‹y.dropLast = x›] at this; omega
+  -- `y` is a tree neighbour of `x` or `x` itself
+  have hy : (y.dropLast = x ∧ y.length = x.length + 1) ∨ (x.dropLast = y ∧ y.length + 1 = x.length)
+      ∨ y = x := by
+    obtain ⟨-, hya, hc⟩ := hny
+    rcases hc with ⟨k, rfl, -⟩ | ⟨k, rfl, -⟩ | ⟨t, ht, -⟩ | ⟨rfl, -⟩
+    · exact Or.inl ⟨by simp, by simp⟩
+    · exact Or.inr (Or.inl ⟨by simp, by simp⟩)
+    · have := (hI.latShape x hxa y hya t ht).1; omega
+    · exact Or.inr (Or.inr rfl)
+  obtain ⟨-, hza, hc⟩ := hnz
+  rcases hc with ⟨k, rfl, -⟩ | ⟨k, rfl, -⟩ | ⟨t, ht, -⟩ | ⟨rfl, -⟩
+  · simp only [List.length_append, List.length_singleton] at hz1; omega
+  · exfalso
+    have hxd : (z ++ [k]).dropLast = z := by simp
+    rcases hy with ⟨h1, -⟩ | ⟨h1, -⟩ | rfl
+    · apply htr; rw [h1]; exact Or.inr ⟨hx2, hxd.symm⟩
+    · exact hyz (h1.symm.trans hxd)
+    · exact hzd hxd.symm
+  · have := hL.latD x hxa z hza t ht hx2
+    rcases hy with ⟨-, h1⟩ | ⟨-, h1⟩ | rfl <;> omega
+  · omega
+
+theorem RStep.linv (hcl : NClosed T cl) (hI : NInv cl inds A S) (hD : NDepthOK cl S)
+    (hL : LInv cl inds T.rias S) (hnc : ¬ S.Clash T.rias) {Gs : List NS} (h : RStep T cl S Gs)
+    (hS' : S' ∈ Gs) (hnc' : ¬ S'.Clash T.rias) : LInv cl inds T.rias S' := by
+  cases h with
+  | base h hk =>
+      rcases h.base_shape hI hk hS' with ⟨v, p, rfl⟩ | ⟨x, r, f, ps, -, hps, rfl⟩
+      · exact hL.addLabel v p
+      · exact hL.mkN_tree hI.toInv0 hps
+  | @merge x s n r c ys Gs hx hi hs hp hnd hl hall hres hex hcov honly =>
+      obtain ⟨y, hy, z, hz, hyz, hn, hcm, hdir, rfl⟩ := honly S' hS'
+      obtain ⟨h1, h2, h3⟩ := canMerge_ok hyz hcm
+      exact hL.merge hI (hall y hy).1.2.1 (hall z hz).1.2.1 h1 h2 h3 (canMerge_H1 hcm) hdir
+        (fun hy3 hz1 hzd htr => merge_H3 hI hL (hall y hy).1 (hall z hz).1
+          (fun hx1 hy2 => hres hx1 y hy hy2) hyz hy3 hz1 hzd htr) hn
+  | @nom x i hx hi hn hia hne =>
+      simp at hS'; subst hS'
+      have hii : i ∈ inds := by
+        by_contra h; rw [hI.indN i h] at hia; exact hI.nilA hia
+      have hl := (hI.indA i hii).2.1
+      have hxn : x ≠ [] := fun h => hI.nilA (h ▸ hx)
+      have hyw : ¬ x <+: S.ind i := fun hp => hne (prefix_short hxn hl hp)
+      have hnq : ¬ S.Neq x (S.ind i) := by
+        intro hq
+        apply hnc'
+        have h' := merge_neq_of (y := x) (w := S.ind i) hq
+        unfold redirect at h'
+        rw [if_pos rfl, if_neg (Ne.symm hne)] at h'
+        refine ⟨S.ind i, merge_alive.2 ⟨hia, hyw⟩, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ?_))))⟩
+        exact h'.elim id id
+      exact hL.merge hI hx hia hyw (fun _ => hl) (fun _ => Or.inl hl) (fun h => by omega)
+        (fun _ => by rw [hL.indL i hii]; omega)
+        (fun _ _ _ _ => by rw [hL.indL i hii]; have := hD x hx; omega) hnq
+  | @ni x y s n r c i ms ws hx hl hs hp hnb hy2 hyx hc hms hws hpc =>
+      rcases List.mem_append.1 hS' with hS' | hS'
+      · obtain ⟨z, hz, rfl⟩ := List.mem_map.1 hS'
+        obtain ⟨hz', hnq⟩ := (hms z).1 hz
+        obtain ⟨t, ht⟩ := lat_of_lateral hnb hl hy2 hyx
+        have hyD := hL.latD y hnb.2.1 x hx t.inverse (hI.latSym _ _ _ ht) hy2
+        have hz1 := hz'.2.2.1
+        have hzl := hz'.2.2.2
+        exact hL.merge hI hnb.2.1 hz'.1.2.1 (fun hpre => by have := hpre.length_le; omega)
+          (fun h => by omega) (fun _ => Or.inl hz1) (fun h => by omega) (fun h => by omega)
+          (fun _ _ _ _ => by omega) hnq
+      · simp at hS'; subst hS'
+        exact hL.convertW hcl hI hnc hx hl hs hp hnb hy2 hyx hws hpc
+
 theorem Neq.symm' {a b : QNode} (h : S.Neq a b) : S.Neq b a := h.elim Or.inr Or.inl
 
 end
