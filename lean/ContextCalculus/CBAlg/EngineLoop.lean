@@ -387,6 +387,36 @@ theorem root_ground_gsupp [Fintype α] (lt : α → α → Prop) [DecidableRel l
   exact produced_suppG rk SG (Ann A inds) _ lt hirr
     (fun c _ a _ b _ hab => hext a b hab) hA hGa
 
+/-- **Ground supports along an atom map** (the ground context over
+`Con × Ind` seen in the element language). -/
+theorem gsupp_mapC {lt : α → α → Prop} {ltr : β → β → Prop} {isG : β → Prop} {emb : α → β}
+    (hg : ∀ a, isG (emb a))
+    (hltr : ∀ a b, ltr (emb a) (emb b) → lt a b)
+    {SG : Finset (PClause α)} {G : α → Prop} {V : β → Prop} (hV : ∀ a, V (emb a) ↔ G a)
+    {a : α} (h : GSupp (fun _ => True) lt SG G a) :
+    GSupp isG ltr (SG.image (mapC emb)) V (emb a) := by
+  obtain ⟨e, he, hm, -, hn, hp⟩ := h
+  refine ⟨mapC emb e, Finset.mem_image_of_mem _ he, ⟨Finset.mem_image_of_mem _ hm.1, ?_⟩,
+    fun b hb => ?_, fun b hb => ?_, fun b hb hba => ?_⟩
+  · intro y hy
+    obtain ⟨b, hb, rfl⟩ := Finset.mem_image.1 hy
+    exact fun h => hm.2 b hb (hltr a b h)
+  · rcases mem_lits.1 hb with h | h <;>
+    · obtain ⟨b', -, rfl⟩ := Finset.mem_image.1 h; exact hg b'
+  · obtain ⟨b', hb', rfl⟩ := Finset.mem_image.1 hb; exact (hV b').2 (hn b' hb')
+  · obtain ⟨b', hb', rfl⟩ := Finset.mem_image.1 hb
+    exact fun h => hp b' hb' (fun h' => hba (h' ▸ rfl)) ((hV b').1 h)
+
+/-- **The receiver's supports of ground atoms** (item (iii) of section 4.33):
+the candidate model of a context without interface (the query context)
+supports every true atom, ground atoms included. -/
+theorem root_suppQ (rk : β → ℕ) (SQ : Finset (PClause β)) (J0 : β → Prop) {ltq : β → β → Prop}
+    (hirr : ∀ a, ¬ ltq a a)
+    (hord : ∀ c ∈ SQ, ∀ a ∈ c.pos, ∀ b ∈ c.pos, ltq a b → rk a < rk b) :
+    ∀ a, ItrueOver rk SQ (fun _ => False) J0 a →
+      SuppA ltq SQ (ItrueOver rk SQ (fun _ => False) J0) a :=
+  fun _ ha => produced_suppG rk SQ (fun _ => False) J0 ltq hirr hord (fun h => h) ha
+
 end Gen
 
 variable {F Con Rol Ind : Type} [DecidableEq F] [DecidableEq Con] [DecidableEq Rol]
@@ -515,5 +545,60 @@ theorem posnom_model_fullS {E : Type} {O : List (OClause F Con Rol)} {nom : Ind 
     hrootRo hrootRi hindInj hchildNR hnomExact hnonRoot hloc hirrr hrs hhy hrp hneq hgs
   obtain ⟨h1, h2, h3, -⟩ := GroundReal.forest_model hO hok
   exact ⟨h1, h2, h3, (hVr e0 _).2 hQ⟩
+
+/-- The ground concept atoms in the element language. -/
+def embGB : Con × Ind → XB F Con Rol Ind := fun p => .a (.g p.1 p.2)
+
+theorem embGB_inj : Function.Injective (embGB : Con × Ind → XB F Con Rol Ind) := by
+  rintro ⟨B, o⟩ ⟨B', o'⟩ h
+  simp only [embGB, XB.a.injEq, XA.g.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  rfl
+
+/-- **`posnom_model_full`'s ground supports from the root side.**  With the
+ground context of the element taken as the image of the ground context over
+`Con × Ind`, and the element reading the ground atoms off `G`, every true
+ground atom has a ground support (`hgs`), given the support property of
+`root_ground_gsupp`. -/
+theorem hgs_of_root {lt : Con × Ind → Con × Ind → Prop}
+    {ltr : XB F Con Rol Ind → XB F Con Rol Ind → Prop}
+    (hltr : ∀ a b, ltr (embGB a) (embGB b) → lt a b)
+    {SG : Finset (PClause (Con × Ind))} {G : Con × Ind → Prop} {V : XB F Con Rol Ind → Prop}
+    (hV : ∀ B o, V (.a (.g B o)) ↔ G (B, o))
+    (hG : ∀ a, G a → GSupp (fun _ => True) lt SG G a) :
+    ∀ a, IsGB a → V a → GSupp IsGB ltr (SG.image (mapC embGB)) V a := by
+  intro a ha hVa
+  rcases a with (a | ⟨B, o⟩ | _ | _ | _) | _ | _ <;> simp only [IsGB] at ha
+  exact gsupp_mapC (emb := embGB) (fun _ => trivial) hltr (fun p => hV p.1 p.2)
+    (hG (B, o) ((hV B o).1 hVa))
+
+/-! ## The readout of the counter-model -/
+
+/-- Every nominal concept denotes exactly one element. -/
+def NomOK {D : Type} (I : Interp F Con Rol D) (nom : Ind → Con) : Prop :=
+  ∀ o, ∃ d, ∀ e, I.conc (nom o) e ↔ e = d
+
+/-- `O ⊨ A ⊑ B` over the models in which every nominal is a singleton. -/
+def EntailsNom (O : List (OClause F Con Rol)) (nom : Ind → Con) (A B : Con) : Prop :=
+  ∀ (D : Type) (I : Interp F Con Rol D), Model I O → NomOK I nom → ∀ d, I.conc A d → I.conc B d
+
+/-- `O` has a model in which every nominal is a singleton. -/
+def ConsistentNom (O : List (OClause F Con Rol)) (nom : Ind → Con) : Prop :=
+  ∃ (D : Type) (I : Interp F Con Rol D), Model I O ∧ NomOK I nom
+
+/-- **Readout of a non-subsumption.**  The conclusion of
+`posnom_model_fullS` (or `posnom_model_full`) and a query valuation in which
+`B(x)` is false refute `O ⊨ Q ⊑ B` (nominal semantics); the model also shows
+`O` consistent. -/
+theorem posnom_readout {E : Type} {O : List (OClause F Con Rol)} {nom : Ind → Con}
+    {r : Real F Con Rol Ind E} {VB : E → XB F Con Rol Ind → Prop}
+    (hVr : ∀ e a, r.V e a ↔ VB e (.a a)) {e0 : E} {Q B : Con}
+    (hfull : Model r.interp O ∧ (∀ o e, r.interp.conc (nom o) e ↔ e = r.ind o) ∧
+      (∀ B o, r.interp.conc B (r.ind o) ↔ r.gc B o) ∧ r.interp.conc Q e0)
+    (hB : ¬ VB e0 (.a (.l (.cx B)))) :
+    ¬ EntailsNom O nom Q B ∧ ConsistentNom O nom := by
+  have hnom : NomOK r.interp nom := fun o => ⟨r.ind o, hfull.2.1 o⟩
+  refine ⟨fun h => hB ?_, ⟨E, r.interp, hfull.1, hnom⟩⟩
+  exact (hVr e0 _).1 (h E r.interp hfull.1 hnom e0 hfull.2.2.2)
 
 end ContextCalculus.CBAlg.EngineLoop

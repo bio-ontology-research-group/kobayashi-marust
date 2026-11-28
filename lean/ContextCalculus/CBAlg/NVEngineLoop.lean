@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.EngineLoop
+import ContextCalculus.CBAlg.NVGroundReal
 
 /-!
 # Non-vacuity of the loop model (`EngineLoop.lean`)
@@ -12,6 +13,8 @@ import ContextCalculus.CBAlg.EngineLoop
   later deletes for its strengthening `C(o) →`.  The scan-time cover is gone
   from the final state, yet `rsuccPushCl_of_run` gives `RSuccPushCl`: r-Pred
   delivered `C(o) →` to the receiver, where it blocks the push.
+* `nv_posnom_readout`: the end-to-end model of `NVGroundReal` read out:
+  `1 ⊑ {o}` is not entailed and the clauses are consistent.
 -/
 
 namespace ContextCalculus.CBAlg.NVEngineLoop
@@ -172,5 +175,16 @@ theorem nv_cover_replaced :
           by simp [eC, dR], by simp [eC, dR], fun b hb => ?_, fun _ _ _ h => by simp at h⟩)⟩
         simpa [eC, PP] using hb
       · exact absurd hmax.1 (by simp [eS]))⟩
+
+/-! ## The readout -/
+
+/-- **Non-vacuity of `posnom_readout`** on the instance of
+`NVGroundReal.nv_posnom_model`: the query element (concept `1`) does not make
+the nominal concept `0` true, so `1 ⊑ 0` is not entailed. -/
+theorem nv_posnom_readout :
+    ¬ EntailsNom NVGroundReal.O (fun _ : Unit => (0 : Fin 3)) 1 0 ∧
+      ConsistentNom NVGroundReal.O (fun _ : Unit => (0 : Fin 3)) :=
+  posnom_readout (r := NVGroundReal.r) (VB := NVGroundReal.VB) (fun _ _ => Iff.rfl)
+    NVGroundReal.nv_posnom_model (by simp [NVGroundReal.VB])
 
 end ContextCalculus.CBAlg.NVEngineLoop
