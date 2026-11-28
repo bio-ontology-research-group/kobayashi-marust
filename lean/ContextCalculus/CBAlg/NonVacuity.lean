@@ -2,6 +2,7 @@ import ContextCalculus.CBAlg.Deviations
 import ContextCalculus.CBAlg.Equality
 import ContextCalculus.CBAlg.Rename
 import ContextCalculus.CBAlg.NoOffer
+import ContextCalculus.CBAlg.EqLayer
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -295,6 +296,36 @@ example : ValidE ([] : List (OClauseE Unit Bool Unit)) ∅
     (supPos .y .y ⟨∅, {.e .y .y}⟩ ⟨∅, {.e .y .y}⟩ (.e .y .y)) :=
   supPos_valid (by simp) (fun _ _ _ _ _ _ _ => ⟨.e .y .y, by simp, rfl⟩)
     (fun _ _ _ _ _ _ _ => ⟨.e .y .y, by simp, rfl⟩)
+
+/-! ## The equational layer -/
+
+/-- A closed layer: `{s ≈ t₀}` and `{s ≉ t₁, s ≈ t₀}` over two terms with
+different values, ranked with equations below inequations. -/
+def lork : EqLayer.Occ (Fin 2) → ℕ := fun o => (if o.1 then 0 else 2) + o.2
+
+def lR : Finset (Finset (EqLayer.Occ (Fin 2))) := {{(true, 0)}, {(false, 1), (true, 0)}}
+
+theorem lR_closed : EqLayer.Closed (fun t : Fin 2 => t) lork lR where
+  ne := by intro C hC; simp [lR] at hC; rcases hC with rfl | rfl <;> simp
+  sup := by
+    intro C₀ hC₀ C hC m₀ hm₀ m hm hpos hmax₀ hmax hcase
+    exfalso
+    simp only [lR, Finset.mem_insert, Finset.mem_singleton] at hC₀ hC
+    rcases hC₀ with rfl | rfl <;> rcases hC with rfl | rfl <;>
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hm₀ hm <;>
+      rcases hm₀ with rfl | rfl <;> (try rcases hm with rfl | rfl) <;>
+      simp [lork] at hpos hcase hmax hmax₀
+  factor := by
+    intro C hC m hm o ho hmp hop hne hv _
+    simp only [lR, Finset.mem_insert, Finset.mem_singleton] at hC
+    rcases hC with rfl | rfl <;> simp only [Finset.mem_insert, Finset.mem_singleton] at hm ho <;>
+      rcases hm with rfl | rfl <;> (try rcases ho with rfl | rfl) <;> simp_all
+
+theorem lR_ord : EqLayer.OrdOK lork :=
+  ⟨by unfold lork; decide, by intro t u; unfold lork; simp; omega⟩
+
+example : ∃ τ : Option (Fin 2), ∀ C ∈ lR, ∃ o ∈ C, EqLayer.OTrue (fun t => t) τ o :=
+  EqLayer.layer_choice _ lork lR lR_ord lR_closed
 
 /-! ## The end-to-end ALCHI theorems -/
 

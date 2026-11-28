@@ -377,10 +377,20 @@ What is known about the engine's order:
   to depend on the inequations; no proof has been found.
 * Differential test against KM's hypertableau route `ht_full` (section 8).
 
-Two ways forward: prove completeness for the engine's order with a new model
-construction, or change `lteq` so that an inequation lies above every
-equation with the same larger side (two lines; then the paper's construction
-applies to the equality layer). Neither is done here.
+**Engine change (2026-11-28, second session).** `lteq` now orders
+equations and inequations as the paper does: with the same larger side,
+every inequation lies above every equation, and within one kind the order is
+by the smaller side (calc.rs, unit test
+`equation_order_tests::inequation_above_equations_with_the_same_larger_side`).
+The paper's construction then applies. Its equational step is proved in
+`CBAlg/EqLayer.lean`: `layer_choice` shows that for residues closed under
+the engine's Eq and Factor, with every positive occurrence below every
+negative one, some value of `s` (a lower normal form or a new value) makes
+every residue true. The choice is the value of the maximal equation of the
+pure-positive residue with the least maximum; a violated residue with the
+least maximum yields, by Eq with that residue, a smaller violated residue.
+The rest of the model construction (production of predicate atoms, the
+unfolding with merged successors) is not yet formalised.
 
 ### 4.11 Non-vacuity (`CBAlg/NonVacuity.lean`)
 

@@ -593,10 +593,17 @@ pub fn lteq(o1: &Lit, o2: &Lit, root: bool, sig: &Sig) -> bool {
         }
     }
     match (o1, o2) {
+        // Equations and inequations: the multiset extension of the term order
+        // reading `s ≈ t` as {s, t} and `s ≉ t` as {s, s, t, t}
+        // (arXiv:1805.01396, section 2; Bate et al. 2016). With the same
+        // larger side `s`, every inequation lies above every equation; the
+        // completeness proof (rewrite-system model) needs this. Sequoia's
+        // lexicographic order put `s ≉ u` below `s ≈ t` for `u < t`
+        // (docs/CB-ALGORITHM-PROOF.md section 4.10).
         (Eq { s: l1, t: r1 }, Eq { s: l2, t: r2 })
-        | (Eq { s: l1, t: r1 }, Ineq { s: l2, t: r2 })
         | (Ineq { s: l1, t: r1 }, Ineq { s: l2, t: r2 }) => l1 < l2 || (l1 == l2 && r1 <= r2),
-        (Ineq { s: l1, t: r1 }, Eq { s: l2, t: r2 }) => l1 < l2 || (l1 == l2 && r1 < r2),
+        (Eq { s: l1, .. }, Ineq { s: l2, .. }) => l1 <= l2,
+        (Ineq { s: l1, .. }, Eq { s: l2, .. }) => l1 < l2,
 
         // equation vs predicate
         (eqn @ (Eq { .. } | Ineq { .. }), P(p)) => {
@@ -1179,6 +1186,31 @@ fn pred_lteq_base(p1: &Pred, p2: &Pred, root: bool, sig: &Sig) -> bool {
         (Pred::Concept { iri: i1, .. }, Pred::Concept { iri: i2, .. }) => i1 <= i2,
         (Pred::Role { .. }, Pred::Concept { .. }) => false,
         (Pred::Concept { .. }, Pred::Role { .. }) => true,
+    }
+}
+
+#[cfg(test)]
+mod equation_order_tests {
+    use super::*;
+
+    /// The literal order on (in)equations is the multiset extension of the
+    /// term order with `s ≉ t` read as {s, s, t, t}: with the same larger
+    /// side, an inequation lies above every equation, also one with a
+    /// larger smaller side (docs/CB-ALGORITHM-PROOF.md section 4.10).
+    #[test]
+    fn inequation_above_equations_with_the_same_larger_side() {
+        let _test_env = crate::test_env::read();
+        let sig = Sig::default();
+        let (s, t, u) = (fterm(3), fterm(2), Y);
+        let lt = |a: &Lit, b: &Lit| lteq(a, b, false, &sig) && !lteq(b, a, false, &sig);
+        // s ≈ t < s ≉ u although u < t (the lexicographic order had the reverse).
+        assert!(lt(&Lit::eq(s, t), &Lit::ineq(s, u)));
+        assert!(lt(&Lit::eq(s, u), &Lit::eq(s, t)));
+        assert!(lt(&Lit::ineq(s, u), &Lit::ineq(s, t)));
+        assert!(lt(&Lit::eq(s, t), &Lit::ineq(s, t)));
+        // A smaller larger side is below regardless of kind.
+        assert!(lt(&Lit::ineq(t, u), &Lit::eq(s, u)));
+        assert!(lt(&Lit::eq(t, u), &Lit::ineq(s, u)));
     }
 }
 
