@@ -536,9 +536,33 @@ a transitive role). `trans_marker_sound` and `forall_marker_sound`: in every
 model of the source clause in which `T` is transitive (and `L ⊆ T ⊆ R`),
 the marker can be interpreted (`∃T.⋀C`, `∀T.(¬⋀D ⊔ ⋁C)`) so that the marker
 clauses hold and nothing else changes. So the encoding adds no unsound
-answer. Not proved: the converse (no answer lost; a model of the encoded
-clauses turned into one with `T` transitive by transitive closure), role
-chains (`__chain__`), and inverse literals in the marker clauses.
+answer.
+
+The converse (fourth session): **dropping the transitivity axioms loses no
+answer** for clause sets of the shapes KM's preprocessing produces.
+`closeI 𝒯 I` replaces every role of a set `𝒯` (the transitive roles and
+their inverse copies) by its transitive closure. `AdmC` lists the admitted
+shapes: clauses with no body atom over a role of `𝒯` (heads may contain
+such roles, they only grow); existential consumers `Γ(x) ∧ T(x,y) ∧ ⋀C(y) →
+Δ(x)` with their `__trans__` clauses `T(x,y) ∧ ⋀C(y) → P(x)`,
+`T(x,y) ∧ P(y) → P(x)` and `Γ(x) ∧ P(x) → Δ(x)` (the marker clauses are
+themselves consumers of this kind); inclusions `T(x,y) → S(x,y)` and inverse
+bridges `T(x,y) → S(y,x)` between roles of `𝒯`; universals
+`Γ(x) ∧ L(x,y) ∧ ⋀D(y) → ⋁C(y)` with `Γ(x) → M(x)`, the propagation
+`M(x) ∧ L(x,y) → M(y)` and `M(x) ∧ L(x,y) ∧ ⋀D(y) → ⋁C(y)`. `close_model`:
+the closure of any model of such a clause set is a model, every role of `𝒯`
+is transitive in it, concepts are unchanged (markers propagate backwards and
+forwards along the chain, `marker_back`, `marker_fwd`). `entails_trans_iff`,
+`unsat_trans_iff`: over concept names the clause set has the same
+consequences with and without transitivity of the roles of `𝒯`. Together
+with the marker soundness above, KM's encoded clause set and the source
+ontology with its transitivity axioms give the same answers, provided every
+clause has an admitted shape. Not covered: super-roles of a transitive role
+that are not themselves transitive (an inclusion `T ⊑ R` with `R ∉ 𝒯` is not
+admitted: the closure of `T` would have to be added to `R`, and consumers
+over `R` then need KM's chain markers), role chains (`__chain__`), and
+consumers with more than one role atom. Non-vacuity: `tO_adm`,
+`nv_entails_trans` (an encoded consumer `A ⊓ ∃T.C ⊑ B` with its marker).
 Probes: six small ontologies aimed at the encodings (a consumer over a
 non-transitive super-role of a transitive role, inverses, a universal over a
 super-role, a two-step hierarchy, a symmetric super-role;
@@ -717,8 +741,9 @@ numbers.
    datatypes, keys.
 4. The frontend beyond ALCHI: cardinalities (per-definer meaning and side
    conditions done, section 4.12; whole-ontology composition open),
-   transitivity (soundness of the markers done; completeness open), role
-   chains, n-ary connectives, sharing details of `q`, the absorption options (the polarity
+   transitivity (soundness of the markers and no answer lost for the admitted
+   shapes done, section 4.12; non-transitive super-roles of transitive roles
+   open), role chains, n-ary connectives, sharing details of `q`, the absorption options (the polarity
    pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
@@ -769,8 +794,10 @@ Quot.sound]`. Third session: `EqFlat.step`, `pred_model`, `nv_pred_model`,
 `kmE_consistent_iff`, `trQ_entails_iff`, `trQ_unsat_iff`,
 `trQ_consistent_iff`, `entailsE_map`, `km_q_entails_iff`, `km_q_unsat_iff`,
 `km_q_consistent_iff`: `[propext, Classical.choice, Quot.sound]`;
-`trQ_guarded`, `trQ_ineq`: `[propext, Quot.sound]`. `lake build
-ContextCalculus` completes.
+`trQ_guarded`, `trQ_ineq`: `[propext, Quot.sound]`; `close_model`,
+`entails_trans_iff`, `unsat_trans_iff`, `nv_entails_trans`, `eP_wf`,
+`nv_kmE_unsat`, `nv_kmE_entails`: `[propext, Classical.choice,
+Quot.sound]`. `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
 
