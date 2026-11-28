@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: SHOIQ + Self model construction with ABox (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -80,6 +80,9 @@ published by the bridge.
 | `KoncludeHT/QTab.lean` | SHIQ tableaux (Horrocks–Sattler–Tobies style local conditions over an arbitrary domain and edge relation) and their canonical model: truth lemma `QTab.truth`, `qtab_model` |
 | `KoncludeHT/QOpt.lean` | Konclude's optimized SHIQ blocking B1–B5 (`OFinal`: c-path B3c+B5 or a-path B3a+B4 per blocked node, anywhere blockers) and the mixed unravelling/folding tableau `otab`; `opt_model` |
 | `KoncludeHT/NModel.lean` | SHOIQ + Self completeness core: finished nominal forests (`NFinal`: nominal nodes at depth 1, blockable trees below, lateral edges with a nominal end, pairwise blocking, NN condition) and their model with ABox (`nmodel_of_final`) |
+| `KoncludeHT/NSearch.lean` | the SHOIQ + Self search: nominal forest states (nominal nodes at depth 1, tree edges, symmetric lateral edges, node of each individual), edges filed by `addE` (parent–child as tree edge, else lateral), rules incl. the nominal rule, the NN rule and forest-keeping `≤` merges (`CanMerge`), merges into the parent turning the edge into `Self` loops; soundness with ABox (`n_inconsistent_of_closes`) |
+| `KoncludeHT/NDecide.lean` | extraction: a complete clash-free state is an `NFinal` forest (`nfinal_of_complete`) and has a model of TBox and ABox (`nmodel_of_complete`) |
+| `KoncludeHT/NInvStep.lean` | the state invariant `NInv` holds initially and after every rule (`NInv.init`, `NStep.ninv`) under closure conditions `NClosed`; `n_consistent_of_complete` |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
@@ -257,6 +260,51 @@ SHOIQ + Self model construction (`QTab.lean`, `NModel.lean`):
   against OWL: a finished graph over the TOP encoding whose individual nodes
   carry the ABox certifies OWL consistency of TBox plus ABox, and every
   non-subsumption shown at an unblocked node is correct.
+
+SHOIQ + Self search (`NSearch.lean`, `NDecide.lean`, `NInvStep.lean`):
+
+* **Bug fixed in `NFinal`** (found 2026-11-28): `rep_node` lacked the guard
+  `x ≠ []`; with a nominal node `[k]` it forced `2 ≤ length [k]`, so no
+  graph satisfied `NFinal` and `nmodel_of_final`, `owl_shoiq_consistent`,
+  `owl_shoiq_nonsubsumption` were vacuous.  The guard is added (the proofs
+  only ever used it for non-root parents); `nfinal_of_complete` now shows
+  that real graphs satisfy `NFinal`.
+* The state (`NS`): alive/created positions, labels, tree edge roles
+  (`erole`), symmetric lateral edges (`lat`), inequalities, the node of each
+  individual (`ind`).  ABox individuals sit at `indPos i = [pair 0 i]`, NN
+  nominals at depth 1, tree nodes below.  Generating rules and the NN rule
+  pick a fresh *generation* `g` for their positions (`genPosG`, `nnPos`),
+  so a non-applicable generating rule means its requirement holds.
+* Rules: the SHIQ rules over tree, lateral and `Self`-loop neighbours; the
+  nominal rule (`{i}` at `x` merges `x` into `ind i`); the NN rule at a
+  nominal with `≤n R.C` and a blockable lateral `R`-neighbour with `C`
+  (alternatives `m = 1..n`: `m` new pairwise unequal nominals with `C`,
+  `≤m R.C`); the `≤` merge restricted to merges that keep the forest
+  (`CanMerge`: blockable into nominal, nominal into nominal, a node into its
+  parent — the tree edge becomes `∃R.Self` in the parent's label — or a
+  child into a sibling or into its grandparent).  Generating requirements
+  at a nominal count only children and nominals (`RNbr`), since blockable
+  lateral neighbours can become blocked.
+* `NStep.sound`, `n_inconsistent_of_closes` — a closed search over the
+  initial state of an ABox (any list of individuals) proves TBox + ABox
+  have no model.
+* `no_lat_C` — in a complete clash-free state no nominal with `≤n R.C` has
+  a blockable lateral `R`-neighbour with `C`: the NN rule has fired, so
+  `≤m R.C` and `m` unequal nominal neighbours with `C` exist, and the
+  neighbour merges into one of them or clashes.  `pair_merge`: every other
+  pair of neighbours is mergeable in some direction.
+* `nfinal_of_complete`, `nmodel_of_complete` — a complete clash-free state
+  satisfying the invariant is an `NFinal` graph (lateral edges kept between
+  unblocked nodes) and has a model of TBox and ABox in which every
+  unblocked node's label holds.
+* `NInv.init`, `NStep.ninv`, `n_consistent_of_complete` — the invariant
+  (forest shape, lateral edges with a nominal end and never parallel to a
+  tree edge, individuals at alive nominal nodes carrying their nominal and
+  ABox facts, labels in the closure, `Self` concepts of edge roles in the
+  closure) holds in every reachable state, given `NClosed` (the SHIQ
+  closure conditions, the `≤m R.C` of the NN rule, `∃R.Self`/`∃R⁻.Self` for
+  every generating or `≤` role).  So: a reachable complete clash-free state
+  certifies that TBox + ABox have a model.
 
 Role chains (`QChain.lean`):
 
@@ -470,24 +518,29 @@ Refinement obligations (not proved; each is a precise statement):
   the port's blocking decision, re-tested on change, coincides with
   `QS.BlockedBy` on the states where rules are applied.
 * Status of the goal list (2026-11-28, second pass):
-  - SHOIQ: done at the model-construction level — `nmodel_of_final`
-    (finished nominal forests with the NN condition, pairwise blocking,
-    ABox), `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption`; the NN rule
-    is sound (`XStep.nn`). Open: a SHOIQ *search* (forest state with
-    lateral edges, merges into nominal nodes, the NN rule, pruning) with
-    the extraction of an `NFinal` graph from a complete state, and its
-    termination (Horrocks–Sattler's bound on NN-generated nominals). The
-    SHIQ search files (`QSearch`–`QDecide`) are the template; the state
-    needs a lateral edge relation and depth-1 nominal positions.
+  - SHOIQ + Self: the search is built and sound (`NSearch`), and every
+    complete clash-free reachable state gives a model (`NDecide`,
+    `NInvStep`). Open, in order: (a) termination of the SHOIQ search
+    (Horrocks–Sattler's bound on NN-generated nominals; needs the
+    requirement invariant through merges, as `QReq` for SHIQ, and a
+    measure that tolerates the free generation counters — e.g. the
+    number of times each (node, descriptor) fired, bounded by the
+    requirement invariant); (b) the dichotomy (closes or reaches a complete
+    clash-free state) and the exact decision, which follow from (a) as in
+    `QDecide`; (c) a closure construction satisfying `NClosed` plus the
+    side conditions of `n_consistent_of_complete` (extend `xcl` with the
+    `≤m` and `Self` concepts); (d) OWL-level corollaries via `xtoOWL_modelA`
+    and classification over the SHOIQ search.
   - Role chains: done at the tableau level — `ctab_model` (automaton
     states as words, roles as the least relation closed under hierarchy,
     transitivity and chains). Open: a search producing `CTab`s; with word
     states it terminates only for non-recursive regular chains, so the
     general case needs automaton states as a new concept constructor
     (Konclude's `CCAQALL` states), which touches every `XC` match.
-  - Self: done in the graph construction of the SHOIQ forest (`Loop` in
-    `NNbr`; `nmodel_of_final` covers SHOIQ + Self). Open: Self in the SHIQ
-    search (`QS`), which needs loop roles in its neighbour relation.
+  - Self: in the SHOIQ + Self search (`NSearch`: `Self` loops are
+    neighbours; merging a node into its parent records the loop as
+    `∃R.Self`); a SHIQ + Self input is the SHOIQ search without nominals.
+    The SHIQ search `QS` itself still has no loops.
   - `CCEQ`: done — `lazy_model`, `cceq_refutes`. Hypotheses to check in
     the port (refinement): host atoms occur in no positive rule trigger
     except their own unfolding (`HostFree`), and the labels are closed
