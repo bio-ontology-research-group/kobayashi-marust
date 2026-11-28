@@ -176,4 +176,152 @@ theorem ReqInv.gen {H : List RIA} (hI : QInv cl S) (hc : CInv cl S) (hr : ReqInv
       rw [hj] at this
       have := congrArg List.length this; simp at this
 
+/-! ## Merging -/
+
+theorem merge_label_sub (S : QS) (w y z v : QNode) : S.label v ⊆ (S.merge w y z).label v := by
+  simp only [QS.merge]
+  by_cases h : v = z
+  · subst h; simp only [Function.update_self]; exact Finset.subset_union_left
+  · rw [Function.update_of_ne h]
+
+theorem merge_erole_sub (S : QS) (w y z v : QNode) : S.erole v ⊆ (S.merge w y z).erole v := by
+  simp only [QS.merge]
+  split_ifs
+  · by_cases h : v = z
+    · subst h; simp only [Function.update_self]; exact Finset.subset_union_left
+    · rw [Function.update_of_ne h]
+  · by_cases h : v = w
+    · subst h; simp only [Function.update_self]; exact Finset.subset_union_left
+    · rw [Function.update_of_ne h]
+
+theorem CInv.merge (hc : CInv cl S) (w y z : QNode) : CInv cl (S.merge w y z) where
+  ctree := hc.ctree
+  cgen := by
+    intro u k i hv
+    obtain ⟨t, ht, htc, hk⟩ := hc.cgen u k i hv
+    exact ⟨t, merge_label_sub S w y z u ht, htc, hk⟩
+
+theorem ReqInv.merge {H : List RIA} (hI : QInv cl S) (hc : CInv cl S) (hr : ReqInv H cl S)
+    {w y z : QNode} {j : Nat} (hyw : y = w ++ [j]) (hyz : y ≠ z) (hnq : ¬ S.Neq y z)
+    {r₀ : Role} (hz : S.Nbr H w r₀ z) : ReqInv H cl (S.merge w y z) := by
+  classical
+  intro x' hx' s' hs' n r f hp ⟨v, hv, hvc⟩
+  simp only [QS.merge, Finset.mem_filter] at hx'
+  obtain ⟨hx'a, hx'y⟩ := hx'
+  -- the descriptor was already in the old label
+  have hs'c : s' ∈ cl := by
+    by_cases h : x' = z
+    · subst h
+      simp only [QS.merge, Function.update_self, Finset.mem_union] at hs'
+      rcases hs' with h | h <;> exact hI.labels _ _ h
+    · simp only [QS.merge, Function.update_of_ne h] at hs'; exact hI.labels _ _ hs'
+  obtain ⟨i, rfl⟩ := genPos_cgen hv
+  obtain ⟨t, ht, htc, hk⟩ := hc.cgen x' _ i hvc
+  have := idxOf_inj htc hs'c hk
+  subst this
+  obtain ⟨zs, hnd, hlen, hall, hneq⟩ := hr x' hx'a t ht n r f hp ⟨_, hv, hvc⟩
+  have hzl : z.length < y.length ∨ (∃ j', z = w ++ [j']) := by
+    rcases hz.shape with ⟨k, hk⟩ | ⟨k, hk⟩
+    · exact Or.inr ⟨k, hk⟩
+    · left; rw [hyw, hk]; simp
+  have hza : z ∈ S.alive := hz.2.1
+  have hzy : ¬ y <+: z := by
+    intro h
+    rcases hzl with hl | ⟨j', hj'⟩
+    · have := h.length_le; omega
+    · apply hyz
+      exact h.eq_of_length (by rw [hyw, hj']; simp)
+  let σ : QNode → QNode := fun v => if v = y then z else v
+  -- elements of `zs` other than `y` survive
+  have hsurv : ∀ v ∈ zs, v ≠ y → ¬ y <+: v := by
+    intro v hv hvy hyv
+    rcases (hall v hv).1.shape with ⟨k, hk⟩ | ⟨k, hk⟩
+    · rw [hk] at hyv
+      rcases (List.prefix_concat_iff).1 hyv with h | h
+      · exact hvy (hk.trans h.symm)
+      · exact hx'y h
+    · exact hx'y (hyv.trans (hk ▸ List.prefix_append _ _))
+  have hyw' : y ∈ zs → x' = w := by
+    intro hy
+    rcases (hall y hy).1.shape with ⟨k, hk⟩ | ⟨k, hk⟩
+    · rw [hyw] at hk; exact ((List.append_inj' hk rfl).1).symm
+    · exact absurd (hk ▸ List.prefix_append _ _) hx'y
+  have hzz : y ∈ zs → z ∉ zs := by
+    intro hy hzs
+    exact hnq (hneq y hy z hzs hyz)
+  refine ⟨zs.map σ, ?_, by simp [hlen], ?_, ?_⟩
+  · apply List.Nodup.map_on _ hnd
+    intro a ha b hb hab
+    simp only [σ] at hab
+    split_ifs at hab with h1 h2 h2
+    · rw [h1, h2]
+    · subst h1; subst hab; exact absurd hb (hzz ha)
+    · subst h2; subst hab; exact absurd ha (hzz hb)
+    · exact hab
+  · intro v' hv'
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hv'
+    simp only [σ]
+    split_ifs with hvy
+    · rw [hvy] at hv
+      have hx'w := hyw' hv
+      subst hx'w
+      obtain ⟨⟨_, _, hc'⟩, hf⟩ := hall _ hv
+      have hr' : ∃ r' ∈ S.erole y, SubRole H r' r := by
+        rcases hc' with ⟨k, _, r', h2, h3⟩ | ⟨k, hk, _⟩
+        · exact ⟨r', h2, h3⟩
+        · exfalso; rw [hyw] at hk; have := congrArg List.length hk; simp at this
+      obtain ⟨r', hr'e, hr's⟩ := hr'
+      refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+      · simp only [QS.merge, Finset.mem_filter]; exact ⟨hx'a, hx'y⟩
+      · simp only [QS.merge, Finset.mem_filter]; exact ⟨hza, hzy⟩
+      · rcases hzl with hl | ⟨j', hj'⟩
+        · -- `z` is the parent of `x'`
+          rcases hz.shape with ⟨k, hk⟩ | ⟨k, hk⟩
+          · rw [hk, hyw] at hl; simp at hl
+          · right
+            refine ⟨k, hk, r'.inverse, ?_, by simpa using hr's⟩
+            have hc : z.dropLast ≠ x' := by
+              intro h; rw [hk] at h; have := congrArg List.length h; simp at this
+            simp only [QS.merge, hc, if_false, Function.update_self, Finset.mem_union,
+              Finset.mem_image]
+            exact Or.inr ⟨r', hr'e, rfl⟩
+        · left
+          refine ⟨j', hj', r', ?_, hr's⟩
+          have hc : z.dropLast = x' := by rw [hj']; simp
+          simp only [QS.merge, hc, if_true, Function.update_self, Finset.mem_union]
+          exact Or.inr hr'e
+      · simp only [QS.merge, Function.update_self, Finset.mem_union]; exact Or.inr hf
+    · obtain ⟨⟨h1, h2, hc'⟩, hf⟩ := hall v hv
+      refine ⟨⟨?_, ?_, ?_⟩, merge_label_sub S w y z v hf⟩
+      · simp only [QS.merge, Finset.mem_filter]; exact ⟨hx'a, hx'y⟩
+      · simp only [QS.merge, Finset.mem_filter]; exact ⟨h2, hsurv v hv hvy⟩
+      · rcases hc' with ⟨k, h3, r', h4, h5⟩ | ⟨k, h3, r', h4, h5⟩
+        · exact Or.inl ⟨k, h3, r', merge_erole_sub S w y z _ h4, h5⟩
+        · exact Or.inr ⟨k, h3, r', merge_erole_sub S w y z _ h4, h5⟩
+  · intro a' ha' b' hb' hab'
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.1 ha'
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hb'
+    have hab : a ≠ b := fun h => hab' (by rw [h])
+    have hn := hneq a ha b hb hab
+    simp only [σ] at hab' ⊢
+    have sub : ∀ p ∈ S.neq, p ∈ (S.merge w y z).neq := fun p hp => by
+      simp only [QS.merge]; exact Finset.mem_union_left _ (Finset.mem_union_left _ hp)
+    split_ifs with h1 h2 h2
+    · exact absurd (h1.trans h2.symm) hab
+    · subst h1
+      rcases hn with h | h
+      · left; simp only [QS.merge, Finset.mem_union, Finset.mem_image, Finset.mem_filter]
+        exact Or.inl (Or.inr ⟨_, ⟨h, rfl⟩, rfl⟩)
+      · right; simp only [QS.merge, Finset.mem_union, Finset.mem_image, Finset.mem_filter]
+        exact Or.inr ⟨_, ⟨h, rfl⟩, rfl⟩
+    · subst h2
+      rcases hn with h | h
+      · left; simp only [QS.merge, Finset.mem_union, Finset.mem_image, Finset.mem_filter]
+        exact Or.inr ⟨_, ⟨h, rfl⟩, rfl⟩
+      · right; simp only [QS.merge, Finset.mem_union, Finset.mem_image, Finset.mem_filter]
+        exact Or.inl (Or.inr ⟨_, ⟨h, rfl⟩, rfl⟩)
+    · rcases hn with h | h
+      · exact Or.inl (sub _ h)
+      · exact Or.inr (sub _ h)
+
 end ContextCalculus.KoncludeHT
