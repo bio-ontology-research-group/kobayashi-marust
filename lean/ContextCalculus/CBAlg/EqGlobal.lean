@@ -1211,4 +1211,80 @@ end Check
 
 end Model
 
+/-! ## Exact readouts -/
+
+section Readout
+
+variable {D : Type} (I : Interp F Con Rol D)
+
+/-- Value of a local term when `y` denotes `p` and `x` denotes `d`. -/
+def evG (p d : D) : LT F → D
+  | none => d
+  | some .y => p
+  | some (.f i) => I.fn i d
+
+/-- Value of a local atom. -/
+def holdsG (p d : D) : GA F Con Rol → Prop
+  | .e s t => evG I p d s = evG I p d t
+  | .p (.c B) t => I.conc B (evG I p d t)
+  | .p (.o R) t => I.role R d (evG I p d t)
+  | .p (.i R) t => I.role R (evG I p d t) d
+
+end Readout
+
+/-- A context clause is valid for the core `K`. -/
+def ValidG (O : List (OClauseE F Con Rol)) (K : Finset (GA F Con Rol)) (c : GC F Con Rol) : Prop :=
+  ∀ (D : Type) (I : Interp F Con Rol D), ModelE I O →
+    ∀ p d : D, (∀ a ∈ K, holdsG I p d a) → c.sat (holdsG I p d)
+
+def EntailsE (O : List (OClauseE F Con Rol)) (A B : Con) : Prop :=
+  ∀ (D : Type) (I : Interp F Con Rol D), ModelE I O → ∀ d, I.conc A d → I.conc B d
+
+def UnsatE (O : List (OClauseE F Con Rol)) (A : Con) : Prop :=
+  ∀ (D : Type) (I : Interp F Con Rol D), ModelE I O → ∀ d, ¬ I.conc A d
+
+section Exact
+
+variable [Fintype F] {O : List (OClauseE F Con Rol)} {st : CS F Con Rol Ctx} {fr : F → ℕ}
+  {lr : Ctx → Bool × GA F Con Rol → ℕ} {q : Ctx}
+
+/-- **Exact subsumption readout with equality.** For the query context `q`
+of `A` (core `{A(x)}`), whose clauses are sound, and a concept `B` whose atom
+is rank-least among the root's head atoms: `A ⊑ B` iff the unit `→ B(x)` is
+in the root. -/
+theorem entailsE_iff (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q)
+    (hg : ∀ oc ∈ O, GuardedE oc) (hineq : IneqOK O) {A B : Con}
+    (hcore : st.core q = {.p (.c A) none}) (hsound : ∀ c ∈ st.S q, ValidG O (st.core q) c)
+    (hmin : ∀ c ∈ st.S q, ∀ a ∈ c.pos, a ≠ .p (.c B) none →
+      rk (lr q) (.p (.c B) none) < rk (lr q) a) :
+    EntailsE O A B ↔ unitG (.p (.c B) none) ∈ st.S q := by
+  constructor
+  · intro hent
+    by_contra hno
+    obtain ⟨D, I, d, hm, hA, hB⟩ := completenessE hcl hsh hg hineq
+    exact hB B hmin hno (hent D I hm d (hA A (by rw [hcore]; simp)))
+  · intro hu D I hm d hA
+    obtain ⟨x, hx, hxt⟩ := hsound _ hu D I hm d d (fun a ha => by
+      rw [hcore, Finset.mem_singleton] at ha; subst ha; exact hA) (fun b hb => by simp [unitG] at hb)
+    simp only [unitG, Finset.mem_singleton] at hx
+    subst hx
+    exact hxt
+
+/-- **Exact unsatisfiability readout with equality.** -/
+theorem unsatE_iff (hcl : ClosedE O st fr lr) (hsh : PClause.bot ∉ st.S q → ShapeE st fr lr q)
+    (hg : ∀ oc ∈ O, GuardedE oc) (hineq : IneqOK O) {A : Con}
+    (hcore : st.core q = {.p (.c A) none}) (hsound : ∀ c ∈ st.S q, ValidG O (st.core q) c) :
+    UnsatE O A ↔ PClause.bot ∈ st.S q := by
+  constructor
+  · intro hun
+    by_contra hno
+    obtain ⟨D, I, d, hm, hA, -⟩ := completenessE hcl (hsh hno) hg hineq
+    exact hun D I hm d (hA A (by rw [hcore]; simp))
+  · intro hb D I hm d hA
+    obtain ⟨x, hx, -⟩ := hsound _ hb D I hm d d (fun a ha => by
+      rw [hcore, Finset.mem_singleton] at ha; subst ha; exact hA) (fun b hb => by simp [PClause.bot] at hb)
+    simp [PClause.bot] at hx
+
+end Exact
+
 end ContextCalculus.CBAlg.EqGlobal
