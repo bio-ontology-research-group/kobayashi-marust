@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.FrontSRIQXL
+import ContextCalculus.CBAlg.ComposedXL
 import ContextCalculus.CBAlg.NVSRIQ
 
 /-!
@@ -10,6 +11,10 @@ role, are closed under the (absent) inclusions and bridges, and exclude the
 counted role `s`; every hypothesis of `km_sriqgx_src_entails_iff` holds and
 the run reads off `A ⊑ C`.  Before this file such an input needed the
 clause-level `LoopOK` as a hypothesis.
+
+As a source of the union (`lsx`) the instance goes to the Self route
+(`nv_routeXL`), meets `SelfHypS` (`nv_selfHypS`) and entails `A ⊑ C`
+(`nv_fentailsXL`), so `km_composedXL_entails` applies to it.
 -/
 
 namespace ContextCalculus.CBAlg.FrontSRIQXL.NV
@@ -98,5 +103,37 @@ theorem nv_sriqgx_src_entails :
           (.inl (some (gxname lIntro lO lRs lX lEncs lXs 0))) :=
   (km_sriqgx_src_entails_iff l_loopSrc (fid_inj _) (fid_inj _) l_cov l_neg l_cg l_ng l_trAdm l_enc
     l_mirror (fun p hp => by simp [lRb] at hp) l_card l_inv l_self 0 2).2 l_entails
+
+/-! ## In the router -/
+
+open Composed ComposedI ComposedX ComposedXL
+
+def lsx : SrcX C3 R2 Unit := ⟨⟨⟨lO, lX, lRb, ⟨[], []⟩, [], [], []⟩, []⟩, lXs⟩
+
+theorem nv_routeXL : routeX lsx = .self := by
+  have h1 : lsx.selfs ≠ [] := by simp [lsx, lXs]
+  have h2 : TBoxOnly lsx.src.base ∧ lsx.src.sames = [] := ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
+  unfold routeX
+  rw [if_neg h1, if_pos h2]
+
+theorem nv_selfHypS :
+    SelfHypS (intro := lIntro) (rs := lRs) (encs := lEncs) lsx ⟨fid _, fid _⟩ where
+  fr := fid_inj _
+  rid := fid_inj _
+  cov := l_cov
+  neg := l_neg
+  cg := l_cg
+  ng := l_ng
+  tr := l_trAdm
+  enc := l_enc
+  mir := l_mirror
+  subT := fun p hp => by simp [lsx, lRb] at hp
+  card := l_card
+  inv := l_inv
+  self := l_self
+  loop := ⟨lLr, l_loopSrc⟩
+
+theorem nv_fentailsXL (nom : Unit → C3) : FEntailsX nom lsx 0 2 :=
+  (fentailsX_self nom ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩ 0 2).2 l_entails
 
 end ContextCalculus.CBAlg.FrontSRIQXL.NV
