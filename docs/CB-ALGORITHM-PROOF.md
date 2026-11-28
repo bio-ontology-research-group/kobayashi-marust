@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (sixteen modules, about 8,700 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (eighteen modules, about 9,400 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -497,6 +497,44 @@ the ALCHI ontology `A ⊑ ∃r⁻.(B ⊓ ∀r.A)`. The procedure-level theorems
 (`km_*_iff`) need only guardedness, which `tr_guarded` gives for every
 ALCHI ontology.
 
+### 4.12 Frontend: cardinalities and transitivity (`CBAlg/FrontCard.lean`, `CBAlg/FrontTrans.lean`)
+
+Added 2026-11-28 (third session).
+
+**Number restrictions and functional roles** (`FrontCard`), modelling the
+default cardinality cases of `Clausifier::define` (normalise.rs; no native
+cardinality rules, no colouring) for a definer `q`, a role `R` and a filler
+name `C`: the forward clauses of `q ⊑ ≥ n R.C` (`q(x) → R(x,f_i(x))`,
+`q(x) → C(f_i(x))`, head inequations `f_i(x) ≉ f_j(x)`), the recognition
+clause of `≥ n R.C ⊑ q`, the clause of `q ⊑ ≤ n R.C`, and the
+functionality clause. Proved: `atLeast_sound` (the forward clauses force
+`n` distinct successors), `atLeast_skolem` (an interpretation satisfying
+`q ⊑ ≥ n R.C` becomes a model of the forward clauses by choosing the Skolem
+values, nothing else changed), `atLeastRec_iff`, `atMost_iff`,
+`functional_iff` (each clause holds exactly when the restriction does), and
+the side conditions of `completenessE`: `GuardedE` for every clause and
+`IneqOK` for the `≥` clauses (`atLeastCl_ineq`: each inequation's Skolem
+terms are created by `q(x) → R(x,f_i(x))` under the same body). Not done:
+composing these per-definer facts into a theorem for whole ontologies with
+cardinalities (the analogue of `tr_entails_iff`, section 4.6), and the
+options `KM_NATIVE_CARD`-style rules and colouring.
+
+**Transitivity** (`FrontTrans`): KM drops `T(x,y) ∧ T(y,z) → T(x,z)` and adds
+marker clauses (`transitivity_clauses`, `__trans__T__C` for existential
+consumers; `forall_transitivity_clauses` for universals over super-roles of
+a transitive role). `trans_marker_sound` and `forall_marker_sound`: in every
+model of the source clause in which `T` is transitive (and `L ⊆ T ⊆ R`),
+the marker can be interpreted (`∃T.⋀C`, `∀T.(¬⋀D ⊔ ⋁C)`) so that the marker
+clauses hold and nothing else changes. So the encoding adds no unsound
+answer. Not proved: the converse (no answer lost; a model of the encoded
+clauses turned into one with `T` transitive by transitive closure), role
+chains (`__chain__`), and inverse literals in the marker clauses.
+Probes: six small ontologies aimed at the encodings (a consumer over a
+non-transitive super-role of a transitive role, inverses, a universal over a
+super-role, a two-step hierarchy, a symmetric super-role;
+`tools/cb_differential/trans_probes/`): route `cb_plain1` and `ht_full` give
+the same subsumptions on all six (binary of 171324c2).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -605,8 +643,10 @@ numbers.
    core only).
 3. `R(x,x)` atoms (Self, reflexive, irreflexive roles), data properties,
    datatypes, keys.
-4. The frontend beyond ALCHI: transitivity and role chains, n-ary
-   connectives, sharing details of `q`, the absorption options (the polarity
+4. The frontend beyond ALCHI: cardinalities (per-definer meaning and side
+   conditions done, section 4.12; whole-ontology composition open),
+   transitivity (soundness of the markers done; completeness open), role
+   chains, n-ary connectives, sharing details of `q`, the absorption options (the polarity
    pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
@@ -647,8 +687,12 @@ session) also `supPos_valid`, `supNeg_valid`, `factor_valid`, `ineq_valid`,
 `[propext]`; `layer_choice`, `flat_model`: `[propext, Classical.choice,
 Quot.sound]`. Third session: `EqFlat.step`, `pred_model`, `nv_pred_model`,
 `node_facts`, `modelE_sat`, `completenessE`, `entailsE_iff`, `unsatE_iff`,
-`nv_completenessE`, `nv_entailsE`, `nv_unsatE`:
-`[propext, Classical.choice, Quot.sound]`.
+`nv_completenessE`, `nv_entailsE`, `nv_unsatE`, `atLeast_skolem`,
+`atLeastRec_iff`, `atMost_iff`, `nv_atLeast`, `nv_trans_marker`,
+`nv_forall_marker`: `[propext, Classical.choice, Quot.sound]`;
+`atLeast_sound`, `atLeastCl_ineq`, `trans_marker_sound`,
+`forall_marker_sound`: `[propext, Quot.sound]`; `functional_iff`:
+`[propext]`. `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
 
