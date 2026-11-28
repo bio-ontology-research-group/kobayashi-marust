@@ -232,6 +232,12 @@ Konclude's optimized SHIQ blocking (`QTab.lean`, `QOpt.lean`):
   fixed path of the blocker (`dp`). Konclude's accept condition is exactly
   (c-path ∨ a-path) after B1, B2: the code returns early on `cBlocked`
   (B3c ∧ B5) and otherwise requires the B3 counts and B4.
+* `QFinal.toOFinal` — on a finished graph every pairwise-blocked node passes
+  the a-path, so Konclude's test accepts at least the pairs pairwise
+  blocking accepts.
+* `opt_nonsubsumption_owl` — hence a non-subsumption read off a finished
+  graph under Konclude's blocking (absorbed terminology `xabsorb`) is
+  correct under OWL semantics.
 
 Optimized blocking under the port's priorities (`Fair.lean`):
 
@@ -370,10 +376,12 @@ Refinement obligations (not proved; each is a precise statement):
   accepts some blocker on every long branch; it is a dynamic property (the
   test reads `w'`'s successors and the reapply queues at test time, and
   Konclude re-tests on change), so it needs the fair-strategy argument of
-  `Fair.lean` extended to cardinalities. A first step would be: on a
-  finished graph, every pairwise-blocked pair passes the a-path (B1, B2,
-  B3a, B4 follow from label equality with the blocker's predecessor and
-  saturation of the blocker).
+  `Fair.lean` extended to cardinalities. On finished graphs
+  pairwise blocking implies Konclude's a-path (`QFinal.toOFinal`), so a
+  search that blocks pairwise *or* by Konclude's test terminates by the
+  `QTerm` argument; the remaining gap is the port blocking a node by
+  Konclude's test on an unfinished graph and that test failing later
+  (Konclude re-tests blocked nodes; refinement obligation).
 * Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
   (`XSoundness`: nominal merge, ABox initial graph, Self loops,
   role-automaton propagation); completeness and termination are not (NN

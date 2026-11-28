@@ -1,5 +1,6 @@
 import ContextCalculus.KoncludeHT.QTab
 import ContextCalculus.KoncludeHT.QDecide
+import ContextCalculus.KoncludeHT.QAbsorb
 
 /-!
 # Konclude's optimized SHIQ blocking (B1–B5) suffices for model construction
@@ -674,5 +675,98 @@ theorem opt_model {O : XTBox} (hG : OFinal T G cb) (hch : T.chains = [])
       (∀ a, I.sat (.atom a) x ↔ (⟨.atom a, false⟩ : XS) ∈ G.label []) := by
   obtain ⟨I, hI, hx, hat⟩ := qtab_model (otab hG) hch hcomp ⟨_, OPath.root⟩
   exact ⟨_, I, hI, _, hx, hat⟩
+
+/-! ## Pairwise blocking passes Konclude's test
+
+On a finished graph, every pairwise-blocked node passes the a-path of
+Konclude's optimized blocking test: `QFinal` graphs are `OFinal` graphs with
+no c-blocked node.  So the optimized test accepts at least the pairs that
+pairwise blocking accepts, on finished graphs. -/
+
+theorem QFinal.toOFinal {G : QGraph} (hG : QFinal T G) : OFinal T G (fun _ => False) := by
+  have upar : ∀ x k, G.DB x k → ∃ u j, G.rep (x ++ [k]) = u ++ [j] ∧ G.label u = G.label x ∧
+      G.erole (G.rep (x ++ [k])) = G.erole (x ++ [k]) ∧ G.label (G.rep (x ++ [k])) = G.label (x ++ [k]) ∧
+      G.rep (x ++ [k]) ∈ G.nodes ∧ ¬ G.blk (G.rep (x ++ [k])) := by
+    intro x k ⟨hx, hy, hb⟩
+    obtain ⟨hn, hub, hne⟩ := hG.rep_node x k hx hy
+    obtain ⟨h1, h2, h3⟩ := hG.pairwise x k hx hy hb
+    refine ⟨(G.rep (x ++ [k])).dropLast, (G.rep (x ++ [k])).getLast hne,
+      (List.dropLast_append_getLast hne).symm, h2, h3, h1, hn, hub⟩
+  have wact : ∀ w, w ∈ G.nodes → ¬ G.blk w → G.Active w := fun w h1 h2 => ⟨h1, Or.inl h2⟩
+  refine ⟨hG.root, hG.tree, hG.root_unb, hG.down,
+    fun x k h => (upar x k h).choose_spec.choose_spec.2.2.2.2, hG.rep_self, fun _ h => h.elim,
+    fun x k h => by rw [(upar x k h).choose_spec.choose_spec.2.2.2.1], ?_,
+    fun _ _ _ h => h.elim, fun _ _ _ h => h.elim, ?_, ?_,
+    hG.shiq, hG.clash, hG.not, hG.and, hG.or, hG.rule, hG.domain, hG.all, hG.allTrans, hG.ex,
+    hG.atLeast, hG.atMost⟩
+  · intro x k h s hs S f hf r' hr'
+    obtain ⟨u, j, hw, hlu, her, -, hn, hub⟩ := upar x k h
+    have hu : u ∈ G.nodes := hG.tree u j (hw ▸ hn)
+    have hr'' : r' ∈ G.erole (G.rep (x ++ [k])) := her ▸ hr'
+    refine ⟨fun hsub => ?_, fun R htr h1 h2 => ?_⟩
+    · rw [← hlu]
+      exact hG.all _ (wact _ hn hub) s hs S f hf u ⟨hn, hu, Or.inr ⟨j, hw, r', hr'', hsub⟩⟩
+    · rw [← hlu]
+      exact hG.allTrans _ (wact _ hn hub) s hs S f hf R htr h2 u ⟨hn, hu, Or.inr ⟨j, hw, r', hr'', h1⟩⟩
+  · intro x k h _ s hs n S c hp r' hr' hsub
+    obtain ⟨u, j, hw, hlu, her, -, hn, hub⟩ := upar x k h
+    have hu : u ∈ G.nodes := hG.tree u j (hw ▸ hn)
+    have hnb : G.Nbr T.rias (G.rep (x ++ [k])) S u := ⟨hn, hu, Or.inr ⟨j, hw, r', her ▸ hr', hsub⟩⟩
+    obtain ⟨-, hch, hbound⟩ := hG.atMost _ hn hub s hs n S c hp
+    rcases hch u hnb with hc | hc
+    · right
+      intro ys hys hall
+      have hnot : u ∉ ys := by
+        intro hm
+        obtain ⟨-, k', hk', -⟩ := (hall u hm).1
+        have := congrArg List.length hk'; rw [hw] at this; simp at this
+      have := hbound (u :: ys) (List.nodup_cons.2 ⟨hnot, hys⟩) (by
+        intro z hz
+        rcases List.mem_cons.1 hz with rfl | hz
+        · exact ⟨hnb, hc⟩
+        · obtain ⟨⟨hzn, k', hk', r'', h1, h2⟩, hzc⟩ := hall z hz
+          exact ⟨⟨hn, hzn, Or.inl ⟨k', hk', r'', h1, h2⟩⟩, hzc⟩)
+      simp at this; omega
+    · left; rw [← hlu]; exact hc
+  · intro x k h _ s hs n S f hg
+    obtain ⟨u, j, hw, hlu, her, -, hn, hub⟩ := upar x k h
+    -- the witnesses of the blocker
+    obtain ⟨ys, hys, hlen, hall⟩ : ∃ ys : List QNode, ys.Nodup ∧ ys.length = n ∧
+        ∀ z ∈ ys, G.Nbr T.rias (G.rep (x ++ [k])) S z ∧ f ∈ G.label z := by
+      unfold XS.genPart at hg
+      split at hg
+      · rename_i r₀ f₀ he
+        cases hg
+        obtain ⟨z, hz, hfz⟩ := hG.ex _ hn hub s hs S f he
+        exact ⟨[z], by simp, rfl, by simpa using ⟨hz, hfz⟩⟩
+      · exact hG.atLeast _ hn hub s hs n S f hg
+    by_cases hu : u ∈ ys
+    · left
+      obtain ⟨⟨-, -, h1 | ⟨j', hj', r'', h2, h3⟩⟩, hfu⟩ := hall u hu
+      · exfalso
+        obtain ⟨k', hk', -⟩ := h1
+        have := congrArg List.length hk'; rw [hw] at this; simp at this
+      · exact ⟨r'', her ▸ h2, h3, hlu ▸ hfu⟩
+    · right
+      refine ⟨ys, hys, hlen, fun z hz => ?_⟩
+      obtain ⟨⟨-, hzn, h1 | ⟨j', hj', r'', h2, h3⟩⟩, hfz⟩ := hall z hz
+      · obtain ⟨k', hk', r'', h2, h3⟩ := h1
+        exact ⟨⟨hzn, k', hk', r'', h2, h3⟩, hfz⟩
+      · exfalso; apply hu
+        have : z = u := by
+          rw [hw] at hj'; exact ((List.append_inj' hj' rfl).1).symm
+        exact this ▸ hz
+
+/-- **Non-subsumption read-off under Konclude's optimized blocking, against
+OWL**, for the absorbed terminology of any chain-free TBox. -/
+theorem opt_nonsubsumption_owl {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn)
+    (hrn : Function.Injective rn) (hinm : Function.Injective inm) {O : XTBox} (hO : O.chains = [])
+    {G : QGraph} {cb : QNode → Prop} (hG : OFinal (xabsorb O) G cb) {a b : Nat}
+    (ha : (⟨.atom a, false⟩ : XS) ∈ G.label []) (hb : (⟨.atom b, false⟩ : XS) ∉ G.label []) :
+    ¬ OWL.EntailsSub (O.toOWL cn rn inm ⟨[], [], []⟩) (cn a) (cn b) := by
+  obtain ⟨D, I, hI, x, hx, hat⟩ := opt_model hG (by simp [xabsorb, hO]) (xabsorb_complete O)
+  intro h
+  have := (x_entails_iff_owl hcn hrn hinm O a b).2 h D I hI x (by simpa using hx _ ha)
+  exact hb ((hat b).1 this)
 
 end ContextCalculus.KoncludeHT
