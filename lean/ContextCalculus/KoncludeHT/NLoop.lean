@@ -94,7 +94,7 @@ theorem loop_round (cl : List XS) {S : NS} (hP : LoopP S) :
   have hrule : ∀ (S' : NS) (y : QNode), y ∈ S'.alive → y.length = 2 → S'.label y = {f} →
       NStep tLoop cl S' [S'.addLabel y nomO] := by
     intro S' y hy hl hlab
-    exact NStep.rule (ρ := ⟨[f], nomO⟩) hy (not_ind_of_not_blk (not_blk_short (by omega)))
+    exact NStep.rule (ρ := ⟨[f], nomO⟩) hy trivial
       (by simp [tLoop, f, nomO]) (by simp [hlab]) (by rw [hlab]; simpa using hfn)
   set S2 := S1.addLabel y1 nomO
   set S3 := S2.addLabel y2 nomO
@@ -114,7 +114,7 @@ theorem loop_round (cl : List XS) {S : NS} (hP : LoopP S) :
   set S4 := S3.merge y1 (S3.ind 0)
   have hS4 : NStep tLoop cl S3 [S4] :=
     NStep.nom ((a3 y1).2 ((a1 y1).2 (Or.inr (Or.inl rfl))))
-      (not_ind_of_not_blk (not_blk_short (by omega))) (hlab3 y1 (Or.inl rfl))
+      trivial (hlab3 y1 (Or.inl rfl))
       (by rw [i3, a3, a1]; exact Or.inl ho) (by rw [i3]; exact hy1o)
   have i4 : S4.ind 0 = o := by
     simp only [S4, NS.merge, NS.addE, NS.merge0, redirect, i3, if_neg (Ne.symm hy1o)]
@@ -127,7 +127,7 @@ theorem loop_round (cl : List XS) {S : NS} (hP : LoopP S) :
     exact ⟨(a3 o).2 ((a1 o).2 (Or.inl ho)), not_prefix_longer (by rw [hl1, ho_def, indPos_length]; omega)⟩
   set S5 := S4.merge y2 (S4.ind 0)
   have hS5 : NStep tLoop cl S4 [S5] := by
-    refine NStep.nom hy2a4 (not_ind_of_not_blk (not_blk_short (by omega))) ?_
+    refine NStep.nom hy2a4 trivial ?_
       (by rw [i4]; exact hoa4) (by rw [i4]; exact hy2o)
     rw [merge_label, if_neg (by rw [i3]; exact hy2o)]
     exact hlab3 y2 (Or.inr rfl)

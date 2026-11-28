@@ -153,7 +153,7 @@ positions, or a nominal-rule merge (the steps the restricted relation of
 def BaseOrNom (T : XTerm) (cl : List XS) (S S' : NS) : Prop :=
   ¬ S.Clash T.rias ∧
     ((∃ Gs, NStep T cl S Gs ∧ S' ∈ Gs ∧ ∀ S'' ∈ Gs, NExt S S'' ∧ nomC S'' = nomC S) ∨
-      ∃ x i, x ∈ S.alive ∧ ¬ S.Ind x ∧ (⟨.nom i, false⟩ : XS) ∈ S.label x ∧
+      ∃ x i, x ∈ S.alive ∧ S.Act x ∧ (⟨.nom i, false⟩ : XS) ∈ S.label x ∧
         S.ind i ∈ S.alive ∧ x ≠ S.ind i ∧ S' = S.merge x (S.ind i))
 
 theorem BaseOrNom.nnext {T : XTerm} {cl : List XS} {S S' : NS} (h : BaseOrNom T cl S S') :
@@ -207,7 +207,7 @@ theorem lazyNN_nonvacuous' : ∃ S S' : NS,
   set S2 := S1.addLabel y1 dEs
   have hst2 : NStep tW clW S1 [S2] :=
     NStep.rule (ρ := ⟨[⟨cC, false⟩], dEs⟩) hy1a
-      (NS.not_ind_of_not_blk (NS.not_blk_short (by omega)))
+      trivial
       (by simp [tW]) (by rw [mkN_label hy1]; simp)
       (by rw [mkN_label hy1]; simp [dEs, cC])
   have hI2 := hst2.ninv hcl hI1 S2 (by simp)
@@ -250,7 +250,7 @@ theorem lazyNN_nonvacuous' : ∃ S S' : NS,
   -- step 4: N → {o} at y2
   set S4 := S3.addLabel y2 ⟨.nom 0, false⟩
   have hst4 : NStep tW clW S3 [S4] :=
-    NStep.rule (ρ := ⟨[⟨cN, false⟩], ⟨.nom 0, false⟩⟩) hy2a (hni S3)
+    NStep.rule (ρ := ⟨[⟨cN, false⟩], ⟨.nom 0, false⟩⟩) hy2a trivial
       (by simp [tW]) (by rw [mkN_label hy2]; simp)
       (by rw [mkN_label hy2]; simp [cN])
   have hI4 := hst4.ninv hcl hI3 S4 (by simp)
@@ -263,7 +263,7 @@ theorem lazyNN_nonvacuous' : ∃ S S' : NS,
   set S5 := S4.merge y2 o
   have hst5 : NStep tW clW S4 [S5] := by
     have := NStep.nom (T := tW) (cl := clW) (S := S4) (i := 0) (x := y2)
-      (by simpa [S4, NS.addLabel] using hy2a) (hni S4) (by simp [S4, NS.addLabel])
+      (by simpa [S4, NS.addLabel] using hy2a) trivial (by simp [S4, NS.addLabel])
       (hind ▸ ho4) (hind ▸ hy2o)
     rwa [hind] at this
   have hI5 := hst5.ninv hcl hI4 S5 (by simp)
@@ -352,7 +352,7 @@ theorem lazyNN_nonvacuous' : ∃ S S' : NS,
   exact (((((Relation.ReflTransGen.single (hb (no_clash_pos init_pos) hst1 hE1 hn1)).tail
     (hb (no_clash_pos h1) hst2 hE2 rfl)).tail (hb (no_clash_pos h2) hst3 hE3 hn3)).tail
     (hb (no_clash_pos h3) hst4 hE4 rfl)).tail
-    ⟨no_clash_pos h4, Or.inr ⟨y2, 0, by simpa [S4, NS.addLabel] using hy2a, hni S4,
+    ⟨no_clash_pos h4, Or.inr ⟨y2, 0, by simpa [S4, NS.addLabel] using hy2a, trivial,
       by simp [S4, NS.addLabel], hind ▸ ho4, hind ▸ hy2o, by rw [hind]⟩⟩)
 
 /-- **Non-vacuity of the lazy new-nominal step.** -/

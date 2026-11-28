@@ -194,7 +194,7 @@ noncomputable def nmergeAlts (S : NS) (x : QNode) (ys : List QNode) : List NS :=
 
 theorem NS.neq_symm {y z : QNode} (h : S.Neq y z) : S.Neq z y := h.symm
 
-theorem nmerge_applicable {x : QNode} (hx : x ∈ S.alive) (hi : ¬ S.Ind x) {s : XS}
+theorem nmerge_applicable {x : QNode} (hx : x ∈ S.alive) (hi : S.Act x) {s : XS}
     (hs : s ∈ S.label x) {n : Nat} {r : Role} {c : XC} (hp : s.atMostPart = some (n, r, c))
     {ys : List QNode} (hnd : ys.Nodup) (hlen : ys.length = n + 1)
     (hall : ∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y)
@@ -289,7 +289,7 @@ theorem no_lat_C (hcomp : NComplete T cl S) (hnc : ¬ S.Clash T.rias) {x : QNode
     (hx : x ∈ S.alive) (hxl : x.length = 1) {s : XS} (hs : s ∈ S.label x) {n : Nat} {r : Role}
     {c : XC} (hp : s.atMostPart = some (n, r, c)) {t : QNode} (ht : S.Nbr T.rias x r t)
     (htl : 2 ≤ t.length) (htd : t.dropLast ≠ x) (hc : (⟨c, false⟩ : XS) ∈ S.label t) : False := by
-  have hi : ¬ S.Ind x := NS.not_ind_of_not_blk (NS.not_blk_short (by omega))
+  have hi : S.Act x := trivial
   by_cases hsat : ∃ m, 1 ≤ m ∧ m ≤ n ∧ (⟨.atMost m r c, false⟩ : XS) ∈ S.label x ∧
       S.NReq T.rias x m r c
   · obtain ⟨m, _, _, hm, zs, hnd, hlen, hall, hneq⟩ := hsat
@@ -337,7 +337,7 @@ theorem nfinal_of_complete (hI : NInv cl inds A S) (hcomp : NComplete T cl S)
     NFinal T (S.toNG inds i₀) := by
   classical
   have nclash : ∀ x ∈ S.alive, _ := fun x hx => fun hcx => hnc ⟨x, hx, hcx⟩
-  have ni : ∀ {x}, ¬ S.Blk x → ¬ S.Ind x := fun h => NS.not_ind_of_not_blk h
+  have ni : ∀ {x}, ¬ S.Blk x → S.Act x := fun _ => trivial
   refine
     { root_out := hI.nilA
       tree := hI.tree

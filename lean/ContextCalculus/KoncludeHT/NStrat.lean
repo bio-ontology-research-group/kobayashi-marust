@@ -119,7 +119,7 @@ inductive RStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
       RStep T cl S Gs
   /-- The `≤` merge, without blockable lateral candidates at a nominal, and
   merging a nominal only into a nominal of no higher level. -/
-  | merge {x s n r c} {ys : List QNode} {Gs : List NS} : x ∈ S.alive → ¬ S.Ind x →
+  | merge {x s n r c} {ys : List QNode} {Gs : List NS} : x ∈ S.alive → S.Act x →
       s ∈ S.label x → s.atMostPart = some (n, r, c) → ys.Nodup → ys.length = n + 1 →
       (∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y) →
       (x.length = 1 → ∀ y ∈ ys, 2 ≤ y.length → y.dropLast = x) →
@@ -131,7 +131,7 @@ inductive RStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
         (y.length = 1 → nlvl z ≤ nlvl y) ∧ S' = S.merge y z) →
       RStep T cl S Gs
   /-- The nominal rule (its target is an individual, level 0). -/
-  | nom {x i} : x ∈ S.alive → ¬ S.Ind x → (⟨.nom i, false⟩ : XS) ∈ S.label x →
+  | nom {x i} : x ∈ S.alive → S.Act x → (⟨.nom i, false⟩ : XS) ∈ S.label x →
       S.ind i ∈ S.alive → x ≠ S.ind i → RStep T cl S [S.merge x (S.ind i)]
   /-- The restricted new-nominal step. -/
   | ni {x y s n r c i} {ms ws : List QNode} : x ∈ S.alive → x.length = 1 → s ∈ S.label x →
@@ -154,7 +154,7 @@ inductive RCloses (T : XTerm) (cl : List XS) : NS → Prop
 
 /-- The `≤` merge and the nominal rule of `RStep` are `NStep`s. -/
 theorem RStep.merge_nstep {x s n r c} {ys : List QNode} {Gs : List NS} (hx : x ∈ S.alive)
-    (hi : ¬ S.Ind x) (hs : s ∈ S.label x) (hp : s.atMostPart = some (n, r, c)) (hnd : ys.Nodup)
+    (hi : S.Act x) (hs : s ∈ S.label x) (hp : s.atMostPart = some (n, r, c)) (hnd : ys.Nodup)
     (hl : ys.length = n + 1) (hall : ∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y)
     (hex : ∃ y ∈ ys, ∃ z ∈ ys, y ≠ z ∧ ¬ S.Neq y z)
     (hcov : ∀ y ∈ ys, ∀ z ∈ ys, y ≠ z → ¬ S.Neq y z →
