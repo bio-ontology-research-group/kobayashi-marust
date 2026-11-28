@@ -2,6 +2,7 @@ import ContextCalculus.ELKMClausifyTotal
 import ContextCalculus.ELRoleMarkers
 import ContextCalculus.ELRoleAutomatonBuild
 import ContextCalculus.ELFrontendPasses
+import ContextCalculus.ELSparseHornNominal
 import ContextCalculus.ELSparseHornUnion
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELEmptyTaxonomy
@@ -294,6 +295,13 @@ example : ELFrontendPasses.WriteOnly ([.nf6 1 9, .nf4 1 2 3, .nf3 2 1 3] : Ontol
   intro cl hcl hU
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hcl
   rcases hcl with rfl | rfl | rfl <;> simp_all [ELFrontendPasses.rolesOf, ELFrontendPasses.intoRole]
+
+/-- `nominal_inert`: an existential-free rule set `0 ⊑ 1`, `0 ⊓ 1 ⊑ 2` with
+the nominal class `0`, whose closure fires no headless rule. -/
+example : ELSparseHorn.NoEx ⟨[0, 1, 2], [(0, 1)], [], [([0, 1], some 2)], [], [], []⟩ ∧
+    ¬ ELSparseHorn.Clash ⟨[0, 1, 2], [(0, 1)], [], [([0, 1], some 2)], [], [], []⟩
+      (ELSparseHorn.cl ⟨[0, 1, 2], [(0, 1)], [], [([0, 1], some 2)], [], [], []⟩ (· = 0)) :=
+  ⟨⟨rfl, rfl, by simp⟩, by simp [ELSparseHorn.Clash]⟩
 
 end Automaton
 
