@@ -398,12 +398,46 @@ rank-decreasing normal-form map. The proof goes up the term order; at each
 term the residues of the active clauses are closed (`resSet_closed`, the
 bridge from the clause-level rules to `layer_choice`), and the chosen value
 keeps every earlier clause true. This is the equational core of the
-per-context model. Still to do for equality completeness: adding predicate
-atoms to the per-context model (production over normal forms, Eq into
-predicate atoms), the unfolding with merged successors (a Skolem term whose
-normal form is `y` or another `f_j(x)` points to that node), exact readouts,
-and the frontend for cardinalities; the per-context theorem also needs the
-interface (atoms over `x` and `y` fixed by the parent).
+per-context model.
+
+**Per-context model with predicate atoms (2026-11-28, third session,
+`CBAlg/EqPred.lean`).** `pred_model` is the whole per-context model. A
+context clause is ground over the terms `y < x < f_1(x) < …` (the engine's
+term ids); every engine atom has one rewritable term (`B(t)`, `R(x,t)`,
+`R(t,x)`, and `B(x)` with the term `x`), so a predicate atom is a symbol and
+a term (`MA.p`), an equality atom a pair of terms (`MA.e`). The literal
+order (`OrdOK`) is the engine's `lteq` since 171324c2: term-major, and for
+one term `s`: equations < inequations < predicate atoms over `s`.
+Hypotheses: `S` is closed modulo subsumption under the engine's Eq into
+equations, inequations and predicate atoms (`supR`, engine.rs
+`eq_from_equation` with a predicate target) and Factor, on rank-maximal
+literals of the premises (implied by maximality in the engine's partial
+order for any linear extension); negative predicate atoms lie in the
+interface (terms of rank below `k₀`; bodies of successor contexts are
+function-free); the interface values `J₀` (given by the parent) satisfy
+every clause over the interface. Conclusion: a normal-form map `nf`
+(idempotent, rank-decreasing, the identity on the interface) and a predicate
+valuation `J` read at normal forms (equal to `J₀` on the interface) satisfy
+every clause, and every true predicate atom over an irreducible
+non-interface term has a productive clause (`Supp`: rank-strict maximum,
+true body, other head atoms false), which is what Hyper needs. Proof: up the
+term order; at each term `s` the equational layer is `EqFlat.step` on the
+clauses whose predicate atoms lie below `s` and are false (`flatSet`;
+`EqFlat` now takes the closure only at the current term, `ClosedAt`, and
+`step` returns the productive clause of a reduced term, from a strengthened
+`EqLayer.layer_choice`); the predicate atoms over an irreducible `s` come
+from the candidate model (`ItrueOver`); over a reducible `s` they are copied
+from its normal form, and a false clause is refuted by Eq with the
+productive clause of `s` (induction on the number of atoms over `s`).
+Non-vacuity: `nv_pred_model` (clauses `→ f ≈ y`, `→ B(f)`, `→ B(y)`; the
+model sends `f` to `y` and makes `B(y)` true).
+
+Still to do for equality completeness: the unfolding with merged successors
+(a Skolem term whose normal form is `y` or another `f_j(x)` points to that
+node; an inequation head `f_i ≉ f_j` needs both terms to denote nodes, which
+holds when every such head comes with clauses creating `f_i` and `f_j` under
+the same body), the translation between the engine's clauses (`EA`) and
+`MA`, exact readouts, and the frontend for cardinalities.
 
 ### 4.11 Non-vacuity (`CBAlg/NonVacuity.lean`)
 
