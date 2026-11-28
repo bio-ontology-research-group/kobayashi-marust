@@ -256,6 +256,49 @@ exact on both), unit test
 No other answer-changing difference was found: all 300 corpus answers agree
 with HermiT and every certificate rejection is explained above.
 
+## 7b. Eighth-pass Rust checks (blocking, candidate hash, scheduler)
+
+1. **Stale blocks when a blocker's children change** (merge, prune; B3a/B4
+   read them; no retest trigger found by the algorithm agent). New
+   diagnostic `KM_HT_BLOCK_RETEST_ALWAYS=1` (`completion/u19.rs`): every
+   blocked-status check retests as if the blocker had changed. Differential
+   over 700 generated inputs (300 of seed 1, 400 of seed 7 `hard`, forced
+   bridge, 30 s): published answers identical with and without the switch in
+   all 700. No input found where a stale block changes an answer; not proved
+   absent. Per run, a stale block that yields a non-model is caught by the
+   model certificate (the structure is dropped and the pair stays
+   unseparated).
+2. **Every label addition registers the node in the linked-candidate hash.**
+   Pass. The only production insertion primitive is
+   `insert_concepts_to_individual_concept_set` (`u36.rs`); its four callers
+   (`add_concept_to_individual`, `add_concept_to_individual_return_concept_descriptor`,
+   `add_one_concept_to_individual_concept_set`, `u04.rs`
+   `add_concept_to_individual_with_skip_function`) each call
+   `add_blocking_core_concept` for a newly inserted descriptor, which adds
+   the node under the descriptor in `blocking_individual_node_linked_candidate_hash`
+   when the concept is a core blocking concept. Nominal nodes are not
+   registered (they are never blockers). Other `insert_concept_get_clash*`
+   uses are in tests.
+3. **Scheduler priorities: does not match `KPStep.gen` literally.**
+   `conf_strict_indi_node_processing = true` (`u31.rs`): the next node is the
+   shallowest one with pending work (`le_priority`: depth first, then concept
+   priority), and within a node concepts go by operator priority
+   (`strategy.rs`: atoms 14, `⊓` 13, …, `≥n` 5 (5.0 for unqualified `n ≤ 2`),
+   `∃` 4, `≤n` 3 (5.5 for unqualified `n ≤ 1`), `¬≥`
+   3). Two deviations from the guard "no non-generating rule applicable
+   anywhere, no generating rule at a proper ancestor":
+   (a) a shallow node's `∃`/`≥` runs while deeper or sibling nodes still have
+   pending deterministic rules (ancestors first holds, "generating last
+   globally" does not); (b) within a node, a qualified or `n ≥ 2` `≤` merge
+   (and `¬≥`) runs after `∃`/`≥`. Neither changes answers (every theorem is
+   strategy-free for soundness and for exactness given termination); they
+   leave the termination proof of `KPrio` inapplicable as stated. What the
+   port does guarantee: when a node generates, all its ancestors have empty
+   queues. Not changed in the Rust (it is Konclude's order; changing it
+   affects performance everywhere); the algorithm side would need a
+   `KPStep` variant with the guard "ancestors saturated, ≤ at the node may
+   follow".
+
 ## 8. Reproducing
 
 ```

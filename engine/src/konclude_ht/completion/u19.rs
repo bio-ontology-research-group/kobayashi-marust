@@ -1369,6 +1369,15 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         {
             return true;
         } else {
+            if super::block_retest_always_enabled() {
+                calc_alg_context
+                    .process_context_mut()
+                    .node_mut(test_indi)
+                    .add_processing_restriction_flags(
+                        IndividualProcessNode::PRF_BLOCKINGRETESTDUEBLOCKERMODIFIED
+                            | IndividualProcessNode::PRF_BLOCKINGRETESTDUEINDIRECTBLOCKERLOSS,
+                    );
+            }
             if !calc_alg_context
                 .process_context()
                 .node(test_indi)
