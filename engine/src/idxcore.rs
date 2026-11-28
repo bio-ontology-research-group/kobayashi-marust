@@ -201,7 +201,7 @@ pub fn ix_seg2<'a>(off: &[u32], data: &'a [[u32; 2]], k: usize) -> &'a [[u32; 2]
 /// The NF1 conclusions of `d`.
 pub fn ix_nf1_sups(ix: &IxCore, d: u32) -> &[u32] {
     let k = d as usize;
-    if k + 1 < ix.off1.len() {
+    if k < ix.bottom.len() {
         &ix.sups[ix.off1[k] as usize..ix.off1[k + 1] as usize]
     } else {
         &ix.sups[0..0]

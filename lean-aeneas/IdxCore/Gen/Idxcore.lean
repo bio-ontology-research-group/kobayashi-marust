@@ -650,20 +650,20 @@ def idxcore.ix_seg2
 def idxcore.ix_nf1_sups
   (ix : idxcore.IxCore) (d : Std.U32) : Result (Slice Std.U32) := do
   let k ← lift (UScalar.cast .Usize d)
-  let i ← k + 1#usize
-  let i1 := alloc.vec.Vec.len ix.off1
-  if i < i1
+  let i := alloc.vec.Vec.len ix.bottom
+  if k < i
   then
-    let i2 ←
+    let i1 ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
         ix.off1 k
-    let i3 ← lift (UScalar.cast .Usize i2)
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← k + 1#usize
     let i4 ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        ix.off1 i
+        ix.off1 i3
     let i5 ← lift (UScalar.cast .Usize i4)
     alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U32)
-      ix.sups { start := i3, «end» := i5 }
+      ix.sups { start := i2, «end» := i5 }
   else
     alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U32)
       ix.sups { start := 0#usize, «end» := 0#usize }
