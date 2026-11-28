@@ -67,12 +67,13 @@ theorem exists_max {ork : Occ T → ℕ} {C : Finset (Occ T)} (h : C.Nonempty) :
 /-- **The layer step.** -/
 theorem layer_choice (v : T → V) (ork : Occ T → ℕ) (R : Finset (Finset (Occ T)))
     (hord : OrdOK ork) (hcl : Closed v ork R) :
-    ∃ τ : Option V, ∀ C ∈ R, ∃ o ∈ C, OTrue v τ o := by
+    ∃ τ : Option V, (τ = none ∨ ∃ C ∈ R, ∃ o ∈ C, τ = some (v o.2)) ∧
+      ∀ C ∈ R, ∃ o ∈ C, OTrue v τ o := by
   classical
   -- pure positive residues
   let Pi := R.filter (fun C => ∀ o ∈ C, o.1 = true)
   by_cases hPi : Pi = ∅
-  · refine ⟨none, fun C hC => ?_⟩
+  · refine ⟨none, Or.inl rfl, fun C hC => ?_⟩
     have : ¬ ∀ o ∈ C, o.1 = true := by
       intro h
       have : C ∈ Pi := Finset.mem_filter.2 ⟨hC, h⟩
@@ -121,7 +122,7 @@ theorem layer_choice (v : T → V) (ork : Occ T → ℕ) (R : Finset (Finset (Oc
     obtain ⟨m', hm', hk', -⟩ := key_mem C' (hcl.ne C' hC')
     have := strict hmax₀ m' (hsub hm')
     omega
-  refine ⟨some a₀, ?_⟩
+  refine ⟨some a₀, Or.inr ⟨C₀, hC₀R, m₀, hm₀, rfl⟩, ?_⟩
   -- a violated residue
   let Viol : Finset (Occ T) → Prop := fun C =>
     ∀ o ∈ C, (o.1 = true → v o.2 ≠ a₀) ∧ (o.1 = false → v o.2 = a₀)

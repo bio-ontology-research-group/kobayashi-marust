@@ -3,6 +3,7 @@ import ContextCalculus.CBAlg.Equality
 import ContextCalculus.CBAlg.Rename
 import ContextCalculus.CBAlg.NoOffer
 import ContextCalculus.CBAlg.EqLayer
+import ContextCalculus.CBAlg.EqFlat
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -325,7 +326,56 @@ theorem lR_ord : EqLayer.OrdOK lork :=
   ⟨by unfold lork; decide, by intro t u; unfold lork; simp; omega⟩
 
 example : ∃ τ : Option (Fin 2), ∀ C ∈ lR, ∃ o ∈ C, EqLayer.OTrue (fun t => t) τ o :=
-  EqLayer.layer_choice _ lork lR lR_ord lR_closed
+  let ⟨τ, _, h⟩ := EqLayer.layer_choice _ lork lR lR_ord lR_closed
+  ⟨τ, h⟩
+
+/-! ## Flat equational clauses -/
+
+/-- `→ f₂ ≈ f₁`, `f₂ ≉ f₀ →` (head inequation), `f₁ ≉ f₀ →`, over three
+terms ranked `0 < 1 < 2`; closed under Eq and Factor. -/
+def fS : Finset (EqFlat.Cl (Fin 3)) := {⟨∅, {(2, 1)}⟩, ⟨{(2, 0)}, ∅⟩, ⟨{(1, 0)}, ∅⟩}
+
+def flr : EqFlat.Lit (Fin 3) → ℕ := fun l => 10 * l.2.1 + (if l.1 then 0 else 5) + l.2.2
+
+theorem fS_ord : EqFlat.OrdOK (fun t : Fin 3 => (t : ℕ)) flr := by
+  refine ⟨Fin.val_injective, by unfold flr; decide, fun σ τ a b h => ?_, fun s t u => ?_⟩
+  · unfold flr; dsimp only; have := a.2.isLt; have := b.2.isLt; split_ifs <;> omega
+  · unfold flr; simp; have := t.isLt; omega
+
+theorem fS_pos {c : EqFlat.Cl (Fin 3)} (hc : c ∈ fS) {a : EqFlat.At (Fin 3)} (ha : a ∈ c.pos) :
+    a = (2, 1) ∧ c = ⟨∅, {(2, 1)}⟩ := by
+  simp only [fS, Finset.mem_insert, Finset.mem_singleton] at hc
+  rcases hc with rfl | rfl | rfl <;> simp at ha
+  exact ⟨ha, rfl⟩
+
+theorem fS_closed : EqFlat.Closed (fun t : Fin 3 => (t : ℕ)) flr fS := by
+  refine ⟨?_, ?_, ?_, by decide⟩
+  · intro c₀ h₀ c h s t u hM₀ hM hne
+    have e₀ := fS_pos h₀ (by simpa [EqFlat.mem_lits] using hM₀.1)
+    have e := fS_pos h (by simpa [EqFlat.mem_lits] using hM.1)
+    simp only [Prod.mk.injEq] at e₀ e
+    exact absurd (e.1.2.trans e₀.1.2.symm) hne
+  · intro c₀ h₀ c h s t u hM₀ hM
+    obtain ⟨e₀, rfl⟩ := fS_pos h₀ (by simpa [EqFlat.mem_lits] using hM₀.1)
+    simp only [Prod.mk.injEq] at e₀
+    obtain ⟨rfl, rfl⟩ := e₀
+    have hn : (2, u) ∈ c.neg := by simpa [EqFlat.mem_lits] using hM.1
+    simp only [fS, Finset.mem_insert, Finset.mem_singleton] at h
+    rcases h with rfl | rfl | rfl <;> simp at hn
+    subst hn
+    exact ⟨⟨{(1, 0)}, ∅⟩, by simp [fS], by decide, by simp⟩
+  · intro c h s t t' hM ht' hne
+    have e := fS_pos h (by simpa [EqFlat.mem_lits] using hM.1)
+    have e' := fS_pos h ht'
+    simp only [Prod.mk.injEq] at e e'
+    exact absurd (e'.1.2.trans e.1.2.symm) hne
+
+example : ∃ nf : Fin 3 → Fin 3, ∀ c ∈ fS, c.sat (EqFlat.tv nf) :=
+  let ⟨nf, _, _, h⟩ := EqFlat.flat_model fS_ord (by
+    intro c hc a ha
+    simp only [fS, Finset.mem_insert, Finset.mem_singleton] at hc
+    rcases hc with rfl | rfl | rfl <;> simp at ha <;> subst ha <;> decide) fS_closed
+  ⟨nf, h⟩
 
 /-! ## The end-to-end ALCHI theorems -/
 
