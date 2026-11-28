@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the strategy-restricted new-nominal step (`NStrat`, `RStep`: soundness, invariant, measure, finished states complete, exact OWL consistency given termination, termination given a nominal bound; witness `ni_nonvacuous`); the conversion bound itself is still open, with a worked-out invariant (section 6); before that: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -93,6 +93,8 @@ published by the bridge.
 | `KoncludeHT/NTerm.lean` | termination of the clash-free SHOIQ + Self search: measure (created nominal positions, weighted node sum `nμ`), depth bound `n_depth`; `nnextB_acc` (runs within a nominal budget), `nnextC_acc_of_bound`, `nnextC_acc_noAtMost`; the fragment without number restrictions (`XC.NoCount`, `nclFrag_noAtMost`) with `owl_frag_exact_noCount`, `n_subsumption_exact_noCount` |
 | `KoncludeHT/NLazy.lean` | the port's lazy new-nominal step (`NS.convert`: a fresh nominal `r`-neighbour of `x` with `C`, then the candidate merged into it) and the port's rule relation `PStep` (`NStep` without the HS NN rule, plus `lazyNN`); `PStep.sound`, `p_inconsistent_of_closes`, `PStep.ninv`, `pcomplete_ncomplete`, `p_decide`, strategies (`PStrategy`, `strat_acc`, `strat_decide`), `PStep.measure`, `pnextB_acc`, `pnextC_acc_of_bound`, `pnextC_acc_noAtMost`, `owl_port_exact`, `owl_port_exact_noCount` |
 | `KoncludeHT/NLazyNV.lean` | `lazyNN_nonvacuous`: a reachable state (five steps from the initial state of `(≤1 s⁻.C)(o)`, `(∃r.C)(p)`, `C ⊑ ∃s.N`, `N ⊑ {o}`) meeting the invariant where the lazy step fires into a clash-free state with one more nominal |
+| `KoncludeHT/NStrat.lean` | the strategy-restricted relation `RStep` (NI-style new-nominal step `ni` with canonical positions `niPos` and levels `nlvl`; `≤` merges without lateral candidates at nominals; nominal merges to no higher level): `RStep.sound`, `r_inconsistent_of_closes`, `RStep.ninv`, `merge_mu`, `RStep.measure`, `rnextC_acc_of_bound`, `rcomplete_ncomplete`, `r_decide`, `owl_rport_exact` |
+| `KoncludeHT/NStratNV.lean` | `ni_nonvacuous`: the NI step applies at the reachable state of `NLazyNV`, its conversion branch adds one nominal |
 | `KoncludeHT/NSubOWL.lean` | subsumption with respect to TBox *and ABox* through a fresh individual (`aAdd A j (A ⊓ ¬B)`, `XABox.FreshInd`): `n_subsumption_exactA`, against OWL `owl_n_subsumption_exact`; unconditional without number restrictions `owl_n_subsumption_exact_noCount`, classification `owl_n_classify_noCount` |
 | `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous`; `noCount_nonvacuous` (TBox `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`, ABox `A₀(a₀)`: termination and exact consistency); `subOWL_nonvacuous` (same TBox and ABox, test individual `1`: termination and exact OWL subsumption) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
@@ -603,6 +605,35 @@ Against the OWL 2 direct semantics (`OWL/Semantics.lean`):
   ontology.
 * `owl_consistency_exact` — the TOP test closes iff `OWL.Inconsistent`.
 
+Strategy-restricted new-nominal step (`NStrat.lean`, `NStratNV.lean`):
+
+* `RStep` — the port relation the changed port should follow.  Rules of
+  `NStep` that neither merge nor create nominals (`base`); the `≤` merge,
+  but at a nominal never on a blockable lateral candidate (that goes to the
+  NI step) and a nominal only into a nominal of no higher level; the
+  nominal rule; and the NI step `ni` (Motik–Shearer–Horrocks' NI rule in
+  lazy form): at a nominal `x` with `≤n r.c` and a blockable lateral
+  `r`-neighbour `y` with `c`, branch over merging `y` into each nominal
+  `r`-neighbour `z` of `x` with `c` of level at most `level x + 1` (not
+  known to differ from `y`), or converting `y` into a fresh nominal at the
+  canonical position `niPos x k i`, made unequal to all those `z`.  Levels
+  are read off positions (`nlvl`: individuals 0, `niPos x k i` one above
+  `x`).
+* `RStep.sound`, `RCloses.no_realization`, `r_inconsistent_of_closes` —
+  a closed restricted search proves inconsistency.
+* `RStep.ninv` — reachable states meet `NInv`.
+* `RStep.measure`, `rnextC_acc_of_bound` — every clash-free step either
+  creates one nominal position or lowers the `NTerm` measure, so
+  termination is again exactly a bound on created nominal positions.
+* `rcomplete_ncomplete` — a state where no restricted rule applies is
+  complete for `NStep` (wherever the HS NN rule or a `≤` merge on a lateral
+  candidate applies, the NI step applies; any other merge has a
+  level-respecting instance).  Hence `r_decide` and `owl_rport_exact`:
+  exact SHOIQ + Self consistency against OWL given termination.
+* `ni_nonvacuous` — on the `NLazyNV` input the NI step applies at a state
+  reachable from the initial one, and its conversion branch creates one
+  nominal position.
+
 ## 4. Assumptions
 
 * The semantics is the standard DL semantics on `Interp`; the source TBox
@@ -715,7 +746,49 @@ Refinement obligations (not proved; each is a precise statement):
     once per (nominal, `≤` restriction); the next proof step is
     termination for that changed strategy (HS level argument), which then
     discharges `Acc` in `owl_port_exact` and the subsumption and
-    classification theorems.  Not started.
+    classification theorems.  Started (2026-11-28, `NStrat`): the
+    restricted relation `RStep` is defined and has everything except the
+    bound (section 3).  Why this form and not the literal "convert at most
+    once per (nominal, `≤`)": after that one conversion a later blockable
+    candidate of `x` with `c` is neither converted nor merged (the `≤` merge
+    needs `n + 1` neighbours), so a finished state can keep a blockable
+    lateral `r`-neighbour of a nominal with `≤n r.c`, which `NComplete` (and
+    the model construction) excludes; the unravelled model can then give
+    `x` too many `r`-neighbours.  The fix that keeps completeness is to
+    merge later candidates into the nominals already made for `(x, ≤)` or
+    to make a new one unequal to them (`RStep.ni`); then more than `n`
+    conversions at `(x, ≤)` clash.  Why the level restrictions: Horrocks–
+    Sattler's bound (their termination proof, property 6) uses that a
+    blockable node lateral to a level-`ℓ` nominal has depth at most
+    `λ − ℓ`; a `≤` merge at `x` of a lateral candidate into an arbitrary
+    nominal neighbour `z` of `x` (allowed by the unrestricted port) breaks
+    this when `z` has a high level, and a nominal merged into one of higher
+    level carries its blockable lateral neighbours up.  HS define the level
+    as graph distance to a nominal of the input, which avoids the first
+    problem but makes their counting argument (positions created at a level
+    vs. positions that later drop to it) informal; levels read off canonical
+    positions avoid that.
+    Remaining for the bound (plan; invariant `LInv` on reachable states):
+    (L1) every created nominal position is an individual position or
+    `niPos x k i` with `x` a created nominal position, `k < |cl|`,
+    `level ≤ nDepth`; (L2) every alive blockable `u` with a lateral edge to
+    an alive nominal `v` has `u.length + nlvl v ≤ nDepth cl`, and there are
+    no lateral edges between two blockable nodes (already `latShape`);
+    (L3) `S.ind i` has level 0; (L4) for an alive nominal `x` and closure
+    index `k` of `≤n r.c`, the created positions `niPos x k i` number at
+    most the size of a pairwise-unequal list of nominal `r`-neighbours of
+    `x` with `c` of level ≤ `level x + 1` (so at most `n + 1` in a reachable
+    state, as `n + 1` clash).  From (L1)–(L4) the created nominal positions
+    lie in a finite set fixed by the input (at most
+    `|inds| · Σ_{ℓ≤nDepth} (|cl|·(N+2))^ℓ`), which discharges
+    `rnextC_acc_of_bound`.  (L2) is preserved case by case: the NI merge
+    and the conversion put the parent of `y` (one shorter) next to a nominal
+    of level ≤ `level x + 1`; the nominal rule puts it next to a level-0
+    node; a `≤` merge at a blockable node keeps or shortens depths; nominal
+    merges go to no higher level.  The proof of the case analysis (lateral
+    edges through `mergeE`/`addE`) and the counting are not done.  The
+    generating-rule priority (NN before generating rules at the same node)
+    is not needed by this argument; the merge restrictions are.
     - Model: done as a separate relation `PStep` (`NStep` without the HS
       NN rule, plus `lazyNN`; a conversion is `NS.convert`: `mkN` of one
       fresh nominal, then `merge` of the candidate into it), so no `cases`
