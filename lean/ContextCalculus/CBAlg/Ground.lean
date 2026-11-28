@@ -37,9 +37,9 @@ the ground context in that setting, without equality.
   the TBox is nominal-free and guarded).
 -/
 
-namespace ContextCalculus.CBAlg
+namespace ContextCalculus.CBAlg.Ground
 
-open ContextCalculus.PropRes ContextCalculus.Exchange
+open ContextCalculus.CBAlg ContextCalculus.PropRes ContextCalculus.Exchange
 
 /-- Ground terms: an individual `o` or a Skolem successor `f_k(o)`. -/
 inductive GT (F Ind : Type) where
@@ -835,4 +835,4 @@ theorem unsatA_iff (hg : ∀ oc ∈ O, oc.Guarded) (B : Con) :
 
 end Union
 
-end ContextCalculus.CBAlg
+end ContextCalculus.CBAlg.Ground
