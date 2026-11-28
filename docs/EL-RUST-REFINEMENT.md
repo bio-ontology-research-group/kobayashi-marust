@@ -179,8 +179,11 @@ comparison.
    and `LinksOK W`: trusted (hash sets).
 4. `to_nf` against `ELCommonSourceRecognizer` (the Lean recognizer of the
    common clause source): compared by hand, shape by shape (its table of
-   accepted clauses), and probed with seven small clause sets; one mismatch
-   found and fixed (section 6). Not proved.
+   accepted clauses), and probed through the elc worker with 16 small clause
+   sets (7 EL shapes with known answers, 8 non-EL shapes such as inverse
+   inclusions, wrong-variable heads and self restrictions, all refused with
+   exit 3, and the case of section 6); one mismatch found and fixed. Not
+   proved.
 5. `flat_nf1.rs` fast paths (and `acyclic_nf1_taxonomy`, which answers
    before the loop runs), the frontend EL clausification, and the
    context-parallel engine (`run_context_parallel`, the default for large
@@ -214,6 +217,29 @@ comparison.
    itself queued and lifted to `c`, and the proof needs only the direct
    super-roles (the `RulesOK.roles` contract). The doc comment "computed
    once ... closure" overstates what the index holds.
+
+## 8. Speed
+
+Measured 2026-11-28 with a release `km classify` (built from commit
+`af8b5a13`, same loop as now), serial completion (`KM_ELC_PAR_CTX=0`),
+120 s limit, cores 12-23 of the workstation, comparing the `KM_ELC_TIMING`
+`saturate` lap with and without `KM_ELC_LEGACY_LOOP=1`, best of two runs per
+arm, interleaved. Script: `tools/bench.py` (scans the largest corpus files,
+keeps the first 20 whose route is `elc`). Of the 122 largest files of
+`v150-corpus/files` scanned, only 22 route to `elc`; most large EL files take
+the `flat_nf1` fast path, which does not run this loop.
+
+| | translated loop | legacy loop |
+|---|---|---|
+| 20 files, saturation total | 16.9 s | 18.0 s (new is 6% faster) |
+| largest (ore_ont_12898) | 11.8 s | 12.3 s |
+| next (ore_ont_12351, 2486) | 1.95 s, 0.58 s | 2.08 s, 0.99 s |
+
+Per-file ratios range from 0.55 to 1.33, the high end only on runs under
+0.25 s (timer noise). The output file is byte-identical between the two
+loops on all 20. No optimisation was needed. On the bare EL route with at
+least 20 000 classes the default schedule is the context-parallel engine,
+which this comparison (and the proof) does not cover.
 
 ## 7. Reproducing
 
