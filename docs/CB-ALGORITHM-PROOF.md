@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (thirty-six modules, about 19,400 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (forty modules, about 20,800 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -130,6 +130,26 @@ the published answers (`km_abox_run_consistent`, `km_abox_run_entails`).
 Ten ABox probes agree with HermiT 1.4 and `ht_full`. Nominals in the TBox
 (r-Succ, r-Pred, Join, Nom), equality in the ground context, and items 2–5
 of the work plan are **not** done (section 6, item 8).
+
+Tenth session (2026-11-28, sections 4.21, 4.22): **the engine's ABox
+shortcuts are answer-preserving**, and **an RBox together with an ABox**.
+For the source language of `FrontSRIQG` (ALCHI, number restrictions with
+inverse roles and complex fillers, chains and transitivity) with class,
+role, `SameIndividual` and `DifferentIndividuals` assertions: with any ABox,
+`A ⊑ B` holds iff the ontology is inconsistent or the TBox alone entails it
+(`sep_entails_iff`, disjoint unions of models); a positive source with a
+positive ABox is consistent whenever the identity assertions have a class
+map, so the router's skip publishes exactly the right classification
+(`km_pos_abox_entails`); with one class-name assertion per individual the
+ontology is consistent iff no asserted class's query context holds the
+empty clause (`km_atomic_abox_consistent`); the ABox precheck's clashes are
+real inconsistencies (`precheck_sound`). For chains and transitivity with
+an ABox of class-name and role assertions, KM's marker encoding with the
+ground context gives consistency and every subsumption from one run
+(`km_sri_abox_run_consistent`, `km_sri_abox_run_entails`). Eleven probes
+agree with HermiT and `ht_full`. TBox nominals (r-Succ, r-Pred, Join, Nom),
+equality in the ground context and the composed SROIQ-minus-Self theorem
+are still **not** done (section 6, item 9).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -1263,6 +1283,105 @@ subsumptions); on `g2` the `nominals` route declines (exit 3, "positive EL
 ABox consistency certificate declined") and the default route answers. No
 wrong answer.
 
+### 4.21 The engine's ABox shortcuts (`CBAlg/AboxSep.lean`, `NVAboxSep.lean`)
+
+Added 2026-11-28 (tenth session). Item 4 of the work plan.
+
+KM does not always run an ABox through the ground context. Three places
+answer without it: the router's `positive_abox_tbox_separable` certificate
+(frontend/profile.rs; the ABox is dropped, the ontology reported consistent
+and the TBox classification published), the router's
+`atomic_class_abox_construct` (one class-name assertion per individual; the
+TBox is classified and the ontology reported inconsistent iff an asserted
+class is unsatisfiable), and the precheck `frontend/abox_consistency.rs`
+(a told clash makes KM report inconsistency at once). The source here is
+`FrontSRIQG`'s (`SModelG`: ALCHI axioms, `CAxG` number restrictions, an RBox
+of inclusions and chains) with an ABox of class assertions (any concept),
+role assertions (named or inverse) and identity assertions (`SModelGA`).
+
+* `sigI`, `sigI_model`: the disjoint union of any family of models is a
+  model (the language has no nominal; `≤`, `≥`, functionality and chains
+  only look at one component).
+* `sep_entails_iff`, `sep_unsat_iff`: with any ABox and identity
+  assertions, `A ⊑ B` (and `A ⊑ ⊥`) holds iff the ontology with the ABox is
+  inconsistent or the TBox alone entails it (union of an ABox model and a
+  TBox countermodel).
+* `class_consistent_iff`: with no role assertions (identity assertions only
+  `DifferentIndividuals` of two names), consistent iff for every individual
+  its asserted concepts are satisfiable together (one component per
+  individual); `atomic_consistent_iff`: with one class name per individual,
+  iff no asserted class is unsatisfiable.
+* `pos_modelA`, `pos_consistentA`, `pos_entails_iff`, `pos_unsat_iff`: when
+  every right-hand side and every asserted concept is free of `⊥` and
+  negated names in NNF (`PosC`), and the number restrictions are `≥ n r.C ⊑ A`
+  with positive `A` or functionality, the full interpretation on any set of
+  identity classes (`κ : Ind → E`, `SameIndividual` pairs equal,
+  `DifferentIndividuals` pairs distinct) is a model; with functionality `E`
+  has one element. This is the router's certificate: complements, `⊥`,
+  disjointness and cardinalities excluded, functionality only when no
+  identity assertion is present (`nominal_individual` false), and the
+  union-find check `identity_constraints_consistent` is the class map.
+* `precheck_sound`: the precheck's memberships (`Mem`: asserted class
+  names, told named edges through union antecedents and intersection
+  consequents, named domains and ranges of asserted roles, `SameIndividual`)
+  and disjoint pairs (`Disj`: `A ⊑ ¬B`, `A ⊑ ⊥`, `DisjointClasses` as
+  `A ⊓ B ⊑ ⊥`) give only real inconsistencies.
+* With the engine's TBox run (`EncHyp`, the hypotheses of
+  `km_sriqg_enc_entails_iff`): `km_abox_sep_entails`,
+  **`km_pos_abox_entails`**, `km_pos_abox_unsat`,
+  **`km_atomic_abox_consistent`**.
+* Non-vacuity: `nv_pos_abox` (`A ⊑ ∃r.B`, `∃r.B ⊑ C`, ABox `A(a)`, `r(a,a)`:
+  consistent, and the run derives `A ⊑ C`), `nv_atomic_abox` (the SRIQG
+  instance of `NVSRIQ` with `A(a)`: inconsistent, from the run),
+  `nv_precheck`.
+
+Not modelled: the negative-role-assertion part of the precheck (it needs
+nominals: KM encodes `¬R(a,b)` as `{a}(x) ∧ R(x,y) ∧ {b}(y) → ⊥`), Self,
+reflexive and symmetric roles and data properties inside the positive
+certificate (all are true in the full model and kept by disjoint unions,
+but not in the Lean language), the other router families
+(`native_bridge_abox_eligible`, the typed-object bridge, the EL
+materialisation) which hand the ABox to other procedures.
+
+### 4.22 An RBox with an ABox through the ground context (`CBAlg/GroundSRI.lean`)
+
+Added 2026-11-28 (tenth session). Part of item 2 of the work plan.
+
+KM's clause set for an RBox without number restrictions is equality-free
+(`FrontSRIQ.frS`: `Front.tr`'s clauses and the `__ria__`, `__trans__`, `∀`
+marker families; chains and transitivity dropped), so the ground context of
+section 4.20 applies to it unchanged. `trAS`: the facts `→ A(a)` and
+`→ R(a, b)` over KM's symbols. `src_of_kmA`: from a model of the clauses and
+the facts, the RBox closure `closeR` is a model of the source and the ABox
+(it keeps every concept and only adds role pairs, so the facts stay true);
+`kmA_of_src`: a source model extends by the definable markers.
+`sri_abox_consistent_iff`, `sri_abox_entails_iff`; generic interning of any
+clause list and facts (`finLG`, `finAG`, `kmGRun`); **`km_sri_abox_run_consistent`**,
+**`km_sri_abox_run_entails`**: for ALCHI axioms with a mirrored RBox of
+chains and transitivity and an ABox of class-name and role assertions,
+under the same marker conditions as section 4.18, the ontology is
+consistent iff the saturated ground context lacks the empty clause, and
+`A ⊑ B` holds iff the ground context holds the empty clause or the query
+context of `A` holds the empty clause or `→ B(x)`. Non-vacuity:
+`nv_sri_abox` (probe `t1` of `NVSRIQ` with `t(a,b)`, `t(b,c)`, `C(c)`, `A(a)`:
+the run reports `A ⊑ D`).
+
+Not covered: number restrictions or identity assertions with the ABox (they
+need equality and Nom in the ground context), complex class assertions
+(KM's definer for the asserted concept; a fresh name `N ⊑ C` with `N(a)` is
+the same in the source, but the clause-level identity with KM's encoding is
+not proved).
+
+Probes (`tools/cb_differential/abox_probes/s1`–`s8` for the shortcuts:
+functional role with a positive ABox, functional plus `DifferentIndividuals`,
+reflexive and transitive roles, an atomic class ABox with an unsatisfiable
+class, disjoint asserted classes on different individuals, `SameIndividual`
+against `DifferentIndividuals`, Self with a data assertion, domain and
+range; `r1`–`r3` for chains, transitivity and inverse chains with role
+assertions), current binary: all agree with HermiT 1.4 and `ht_full` on the
+default route; the `nominals` route declines `s4` and `r2` (exit 3,
+positive EL ABox certificate) and agrees on the rest. No wrong answer.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -1441,6 +1560,17 @@ numbers.
    emits exactly the modelled clause shapes for every input, and the
    final-state covers) remain open as in item 7.
 
+9. Tenth session: done are the ABox shortcuts (section 4.21) and an RBox
+   with an ABox of class-name and role assertions (section 4.22). Still
+   open, in the order of the work plan: TBox nominals (r-Succ, r-Pred, Join,
+   Nom, individuals in ordinary contexts and the order rules R2/R3) with
+   their completeness, soundness, termination and readouts; equality, number
+   restrictions, Nom and identity assertions in the ground context; negative
+   role assertions (they are a TBox nominal clause in KM); the composed
+   SROIQ-minus-Self theorem; Self, reflexive and irreflexive roles, data
+   properties, the remaining marker families and the frontend refinement
+   (item 7).
+
 ## 7. Building and checking
 
 ```bash
@@ -1511,7 +1641,15 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `km_ground_consistent_iff`, `km_ground_entailsA_iff`, `abox_consistent_iff`,
 `km_abox_entails_iff`, `km_abox_run_consistent`, `km_abox_run_entails`,
 `nv_ground_bot`, `nv_ground_consistent`, `nv_abox_run`:
-`[propext, Classical.choice, Quot.sound]`.
+`[propext, Classical.choice, Quot.sound]`. Tenth session: `sigI_model`,
+`sep_entails_iff`, `sep_unsat_iff`, `class_consistent_iff`,
+`atomic_consistent_iff`, `pos_modelA`, `pos_entails_iff`, `pos_unsat_iff`,
+`km_abox_sep_entails`, `km_pos_abox_entails`, `km_pos_abox_unsat`,
+`km_atomic_abox_consistent`, `nv_pos_abox`, `nv_atomic_abox`, `src_of_kmA`,
+`kmA_of_src`, `sri_abox_consistent_iff`, `sri_abox_entails_iff`,
+`km_sri_abox_run_consistent`, `km_sri_abox_run_entails`, `nv_sri_abox`:
+`[propext, Classical.choice, Quot.sound]`; `precheck_sound`, `mem_sound`,
+`nv_precheck`: `[propext]`.
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
