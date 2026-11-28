@@ -853,11 +853,23 @@ HermiT answered within 60 s.  Found:
    budget ("5 budget subjects without a model"), the same with the NN step
    off (so not the NN step); routes `auto`, `nominals`, `cb_plain1` and
    `ht_general` do not answer in 30–60 s either.
-   `found/nn-budget-0320.ofn` (25 axioms, being minimised with
-   `NN_CAUSED=1`): inconsistent by HermiT; km with the NN step converts
-   about 10 000 candidates in 30 s and does not answer; with the NN step
-   off it answers in 0.3 s but wrongly (`CONSISTENT 1`), so here the NN
-   step is what keeps the answer sound and is also what does not finish.
+   `found/nn-budget-0320.ofn` (25 axioms): inconsistent by HermiT; km
+   with the NN step converts about 10 000 candidates in 30 s and does not
+   answer; with the NN step off it answers in 0.3 s but wrongly
+   (`CONSISTENT 1`), so there the NN step is what keeps the answer sound and
+   also what does not finish.  Minimised with `NN_CAUSED=1` to
+   `found/nn-budget-0320-min.ofn` (6 axioms):
+   `(≤1 t.{p}) ⊑ (≥2 t⁻.C) ⊔ B`, `B ⊑ ∃s.C`, `C ⊑ ∃s.{o}`,
+   `{o} ⊑ ≤2 s⁻.C`, `C ⊑ ≤1 s⁻.B`, `(≤2 s⁻.A) ⊑ ∃r.(≤2 s)`.  HermiT:
+   consistent, no subsumptions, at once.  km, route `ht_bridge`: 5436
+   conversions after 5 s, 13 652 after 15 s, 27 254 after 30 s, no answer
+   (1.6 GB); with the NN step off: correct answer in 0.06 s.  The
+   conversions repeat on a few candidates (the largest count, 1148, on one
+   node) and the new nominal identifiers stay below 90 distinct values, so
+   this looks like the lazy step being redone across backtracking branches
+   (no conversion is remembered: every new candidate is converted again),
+   not like an unbounded number of alive nominals; it may be an
+   exponential search rather than an infinite one.
    These are not proofs of non-termination (a run may finish with more
    time), but they are inputs inside the bridge's language on which the
    port's search does not finish within its budgets while HermiT decides
