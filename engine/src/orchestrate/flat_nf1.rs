@@ -1515,6 +1515,14 @@ fn classify_sparse_horn_reader<R: BufRead>(
     if saw_existential_assertion && !existential_rules.is_empty() {
         return Ok(None);
     }
+    // A mixed definition with an existential operand reads roles exactly like
+    // an existential-left rule, so the same RBox restriction applies (C7:
+    // `r ⊑ s`, `X ⊑ ∃r.F`, `X ⊑ A`, `D ≡ A ⊓ ∃s.F` entail `X ⊑ D`).
+    if (saw_unimplemented_nf4_rbox || saw_existential_assertion)
+        && mixed_rules.iter().any(|rule| !rule.existential.is_empty())
+    {
+        return Ok(None);
+    }
     if saw_unimplemented_nf4_rbox && !existential_rules.is_empty() {
         return Ok(None);
     }
@@ -2325,6 +2333,30 @@ SubClassOf(<http://e/C> <http://e/E>)
 "#;
         assert!(
             classify_sparse_horn_reader(std::io::Cursor::new(text), 6, true)
+                .expect("reader")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn sparse_horn_declines_a_role_inclusion_that_feeds_a_mixed_rule() {
+        let _test_env = crate::test_env::write();
+        // `r ⊑ s`, `X ⊑ ∃r.F`, `X ⊑ A`, `D ≡ A ⊓ ∃s.F` entail `X ⊑ D` (C7).
+        let text = r#"Ontology(
+Declaration(Class(<http://e/A>))
+Declaration(Class(<http://e/D>))
+Declaration(Class(<http://e/F>))
+Declaration(Class(<http://e/X>))
+Declaration(ObjectProperty(<http://e/r>))
+Declaration(ObjectProperty(<http://e/s>))
+SubObjectPropertyOf(<http://e/r> <http://e/s>)
+SubClassOf(<http://e/X> ObjectSomeValuesFrom(<http://e/r> <http://e/F>))
+SubClassOf(<http://e/X> <http://e/A>)
+EquivalentClasses(<http://e/D> ObjectIntersectionOf(<http://e/A> ObjectSomeValuesFrom(<http://e/s> <http://e/F>)))
+)
+"#;
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 4, true)
                 .expect("reader")
                 .is_none()
         );

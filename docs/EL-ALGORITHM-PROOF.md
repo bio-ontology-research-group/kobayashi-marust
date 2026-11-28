@@ -294,6 +294,19 @@ the reader now declines when a union definition occurs together with a
 conjunctive, mixed or existential-left rule. This may send some large
 mixed-definition sources to the full pipeline (slower, exact).
 
+**C7. Sparse-Horn reader ignores role inclusions under mixed definitions
+(completeness bug, fixed on this branch by declining).** Role inclusions,
+inverses and equivalent roles were refused only together with
+existential-left rules, but a mixed definition with an existential operand
+reads roles the same way: `r ⊑ s`, `X ⊑ ∃r.F`, `X ⊑ A`, `D ≡ A ⊓ ∃s.F` entail
+`X ⊑ D`, which the reader missed (unit test). Fix: decline that combination,
+and existential assertions together with such a mixed definition.
+
+Test note: `cargo test --lib orchestrate::` shows 7 failures in `abox_rows`
+and `realize` (JSON parse of a worker's output); they fail identically
+without this branch's changes (checked on
+`values_through_anonymous_excursions_without_realize`).
+
 ## 4. Assumptions
 
 - The ELC semantics (`ELCompletion.Interp`) interprets the two distinguished
