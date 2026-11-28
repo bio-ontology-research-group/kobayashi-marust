@@ -315,6 +315,225 @@ theorem dElim_sound {axD : List XGCI} (hF : DFrag S axD O A) (hM : IsDModel S ex
 
 end Sound
 
+/-! ## Completeness of the translation -/
+
+/-- The quantifier subconcepts. -/
+def XC.dq : XC → List XC
+  | .not c => c.dq
+  | .and c d => c.dq ++ d.dq
+  | .or c d => c.dq ++ d.dq
+  | .some r c => .some r c :: c.dq
+  | .all r c => .all r c :: c.dq
+  | .atLeast n r c => .atLeast n r c :: c.dq
+  | .atMost n r c => .atMost n r c :: c.dq
+  | _ => []
+
+/-- Witnesses a quantifier needs. -/
+def dcost : XC → Nat
+  | .some _ _ => 1
+  | .all _ _ => 1
+  | .atLeast n _ _ => n
+  | .atMost n _ _ => n + 1
+  | _ => 0
+
+def dqL (O : XTBox) (A : XABox) : List XC :=
+  O.gcis.flatMap (fun g => g.lhs.dq ++ g.rhs.dq) ++ A.types.flatMap (fun p => p.2.dq)
+
+/-- The number of values each combination of data atoms must have. -/
+def qBound (O : XTBox) (A : XABox) : Nat := ((dqL O A).map dcost).sum
+
+/-- The data of the completeness construction. -/
+structure DCtx (S : DSig) (D V : Type) where
+  J : XInterp D
+  ext : Nat → V → Prop
+  axD : List XGCI
+  L : List XC
+  hreal : ∀ P : Nat → Prop, (∀ g ∈ axD, DSatT P g.lhs → DSatT P g.rhs) →
+    ∃ l : List V, l.Nodup ∧ (L.map dcost).sum ≤ l.length ∧ ∀ v ∈ l, ∀ a ∈ S.da, (ext a v ↔ P a)
+  v₀ : V
+  o₀ : D
+  ho₀ : ¬ J.atom S.dat o₀
+
+namespace DCtx
+
+variable {S : DSig} {D V : Type} (C : DCtx S D V)
+
+def Dt (x : D) : Prop := C.J.atom S.dat x
+
+abbrev Ob := {x : D // ¬ C.Dt x}
+
+/-- Witnesses for the data quantifiers at `x`. -/
+def wit (x : D) : XC → List D
+  | .some r c => if h : DRole S r ∧ ∃ e, C.J.rel r x e ∧ C.J.sat c e then [Classical.choose h.2] else []
+  | .all r c => if h : DRole S r ∧ ∃ e, C.J.rel r x e ∧ ¬ C.J.sat c e then [Classical.choose h.2] else []
+  | .atLeast n r c => if h : DRole S r ∧ ∃ l : List D, l.Nodup ∧ l.length = n ∧
+      ∀ e ∈ l, C.J.rel r x e ∧ C.J.sat c e then Classical.choose h.2 else []
+  | .atMost n r c => if h : DRole S r ∧ ∃ l : List D, l.Nodup ∧ l.length = n + 1 ∧
+      ∀ e ∈ l, C.J.rel r x e ∧ C.J.sat c e then Classical.choose h.2 else []
+  | _ => []
+
+theorem wit_len (x : D) (q : XC) : (C.wit x q).length ≤ dcost q := by
+  cases q with
+  | some r c => simp only [wit, dcost]; split_ifs <;> simp
+  | all r c => simp only [wit, dcost]; split_ifs <;> simp
+  | atLeast n r c =>
+      simp only [wit, dcost]; split_ifs with h
+      · exact (Classical.choose_spec h.2).2.1.le
+      · simp
+  | atMost n r c =>
+      simp only [wit, dcost]; split_ifs with h
+      · exact (Classical.choose_spec h.2).2.1.le
+      · simp
+  | _ => simp [wit, dcost]
+
+theorem wit_rel {x e : D} {q : XC} (h : e ∈ C.wit x q) : ∃ r, DRole S r ∧ C.J.rel r x e := by
+  cases q with
+  | some r c =>
+      simp only [wit] at h; split_ifs at h with h1
+      · simp at h; subst h; exact ⟨r, h1.1, (Classical.choose_spec h1.2).1⟩
+      · simp at h
+  | all r c =>
+      simp only [wit] at h; split_ifs at h with h1
+      · simp at h; subst h; exact ⟨r, h1.1, (Classical.choose_spec h1.2).1⟩
+      · simp at h
+  | atLeast n r c =>
+      simp only [wit] at h; split_ifs at h with h1
+      · exact ⟨r, h1.1, ((Classical.choose_spec h1.2).2.2 e h).1⟩
+      · simp at h
+  | atMost n r c =>
+      simp only [wit] at h; split_ifs at h with h1
+      · exact ⟨r, h1.1, ((Classical.choose_spec h1.2).2.2 e h).1⟩
+      · simp at h
+  | _ => simp [wit] at h
+
+theorem wit_some {x : D} {r : Role} {c : XC} (hr : DRole S r) (he : ∃ e, C.J.rel r x e ∧ C.J.sat c e) :
+    ∃ e ∈ C.wit x (.some r c), C.J.rel r x e ∧ C.J.sat c e := by
+  have h1 : DRole S r ∧ ∃ e, C.J.rel r x e ∧ C.J.sat c e := ⟨hr, he⟩
+  refine ⟨Classical.choose he, ?_, Classical.choose_spec he⟩
+  simp only [wit, dif_pos h1, List.mem_singleton]
+
+theorem wit_all {x : D} {r : Role} {c : XC} (hr : DRole S r) (he : ∃ e, C.J.rel r x e ∧ ¬ C.J.sat c e) :
+    ∃ e ∈ C.wit x (.all r c), C.J.rel r x e ∧ ¬ C.J.sat c e := by
+  have h1 : DRole S r ∧ ∃ e, C.J.rel r x e ∧ ¬ C.J.sat c e := ⟨hr, he⟩
+  refine ⟨Classical.choose he, ?_, Classical.choose_spec he⟩
+  simp only [wit, dif_pos h1, List.mem_singleton]
+
+theorem wit_atLeast {x : D} {n : Nat} {r : Role} {c : XC} (hr : DRole S r)
+    (he : ∃ l : List D, l.Nodup ∧ l.length = n ∧ ∀ e ∈ l, C.J.rel r x e ∧ C.J.sat c e) :
+    (C.wit x (.atLeast n r c)).Nodup ∧ (C.wit x (.atLeast n r c)).length = n ∧
+      ∀ e ∈ C.wit x (.atLeast n r c), C.J.rel r x e ∧ C.J.sat c e := by
+  have h1 : DRole S r ∧ _ := ⟨hr, he⟩
+  simp only [wit, dif_pos h1]
+  exact Classical.choose_spec he
+
+theorem wit_atMost {x : D} {n : Nat} {r : Role} {c : XC} (hr : DRole S r)
+    (he : ∃ l : List D, l.Nodup ∧ l.length = n + 1 ∧ ∀ e ∈ l, C.J.rel r x e ∧ C.J.sat c e) :
+    (C.wit x (.atMost n r c)).Nodup ∧ (C.wit x (.atMost n r c)).length = n + 1 ∧
+      ∀ e ∈ C.wit x (.atMost n r c), C.J.rel r x e ∧ C.J.sat c e := by
+  have h1 : DRole S r ∧ _ := ⟨hr, he⟩
+  simp only [wit, dif_pos h1]
+  exact Classical.choose_spec he
+
+/-- The kept data successors of `x`. -/
+def K (x : D) : List D := C.L.flatMap (C.wit x)
+
+theorem K_len (x : D) : (C.K x).length ≤ (C.L.map dcost).sum := by
+  unfold K
+  induction C.L with
+  | nil => simp
+  | cons q L ih =>
+      simp only [List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons]
+      have := C.wit_len x q
+      omega
+
+theorem mem_K {x e : D} {q : XC} (hq : q ∈ C.L) (he : e ∈ C.wit x q) : e ∈ C.K x :=
+  List.mem_flatMap.2 ⟨q, hq, he⟩
+
+theorem K_rel {x e : D} (he : e ∈ C.K x) : ∃ r, DRole S r ∧ C.J.rel r x e := by
+  obtain ⟨q, -, h⟩ := List.mem_flatMap.1 he
+  exact C.wit_rel h
+
+/-- The type of a data node. -/
+def Pe (e : D) : Nat → Prop := fun a => a ∈ S.da ∧ C.J.atom a e
+
+def Adm (P : Nat → Prop) : Prop := ∀ g ∈ C.axD, DSatT P g.lhs → DSatT P g.rhs
+
+def vlP (P : Nat → Prop) : List V := if h : C.Adm P then Classical.choose (C.hreal P h) else []
+
+def Lst (x e : D) : List D := (C.K x).dedup.filter (fun e' => Decidable.decide (C.Pe e' = C.Pe e))
+
+/-- The value of the kept data successor `e` of `x`: an injective choice
+among the values of its type. -/
+def fv (x e : D) : V := (C.vlP (C.Pe e)).getD ((C.Lst x e).idxOf e) C.v₀
+
+theorem fv_spec {x e : D} (he : e ∈ C.K x) (hadm : C.Adm (C.Pe e)) :
+    (C.vlP (C.Pe e)).Nodup ∧ (C.vlP (C.Pe e)).idxOf (C.fv x e) = (C.Lst x e).idxOf e ∧
+      ∀ a ∈ S.da, (C.ext a (C.fv x e) ↔ C.J.atom a e) := by
+  have hv : C.vlP (C.Pe e) = Classical.choose (C.hreal _ hadm) := by simp only [vlP, dif_pos hadm]
+  obtain ⟨hnd, hlen, hty⟩ := Classical.choose_spec (C.hreal _ hadm)
+  rw [← hv] at hnd hlen hty
+  have hmem : e ∈ C.Lst x e := by simp [Lst, List.mem_dedup, he]
+  have hi : (C.Lst x e).idxOf e < (C.vlP (C.Pe e)).length := by
+    have h1 := List.idxOf_lt_length_of_mem hmem
+    have h2 : (C.Lst x e).length ≤ (C.K x).length :=
+      (List.length_filter_le _ _).trans (List.dedup_sublist _).length_le
+    have h3 := C.K_len x
+    omega
+  have hf : C.fv x e = (C.vlP (C.Pe e))[(C.Lst x e).idxOf e] := by
+    simp only [fv, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+  refine ⟨hnd, by rw [hf]; exact hnd.idxOf_getElem _ hi, fun a ha => ?_⟩
+  rw [hty _ (by rw [hf]; exact List.getElem_mem hi) a ha]
+  simp [Pe, ha]
+
+theorem fv_inj {x e₁ e₂ : D} (h₁ : e₁ ∈ C.K x) (h₂ : e₂ ∈ C.K x) (a₁ : C.Adm (C.Pe e₁))
+    (a₂ : C.Adm (C.Pe e₂)) (h : C.fv x e₁ = C.fv x e₂) : e₁ = e₂ := by
+  obtain ⟨-, hi₁, ht₁⟩ := C.fv_spec h₁ a₁
+  obtain ⟨-, hi₂, ht₂⟩ := C.fv_spec h₂ a₂
+  have hP : C.Pe e₁ = C.Pe e₂ := by
+    funext a
+    apply propext
+    simp only [Pe]
+    constructor
+    · rintro ⟨ha, h1⟩; exact ⟨ha, (ht₂ a ha).1 (h ▸ (ht₁ a ha).2 h1)⟩
+    · rintro ⟨ha, h1⟩; exact ⟨ha, (ht₁ a ha).1 (h ▸ (ht₂ a ha).2 h1)⟩
+  have hL : C.Lst x e₁ = C.Lst x e₂ := by simp only [Lst, hP]
+  rw [hP, h, hi₂, ← hL] at hi₁
+  have m₁ : e₁ ∈ C.Lst x e₁ := by simp [Lst, List.mem_dedup, h₁]
+  have m₂ : e₂ ∈ C.Lst x e₁ := by rw [hL]; simp [Lst, List.mem_dedup, h₂]
+  have g₁ := List.getElem?_idxOf m₁
+  have g₂ := List.getElem?_idxOf m₂
+  rw [hi₁, g₁] at g₂
+  exact Option.some.inj g₂
+
+/-- **The two-sorted interpretation.** -/
+def dI : XInterp (C.Ob ⊕ V) where
+  atom a y := match y with
+    | .inl o => C.J.atom a o.1
+    | .inr v => C.ext a v
+  role n y z := match y, z with
+    | .inl o, .inl o' => n ∉ S.dr ∧ C.J.role n o.1 o'.1
+    | .inl o, .inr v => n ∈ S.dr ∧ ∃ e ∈ C.K o.1, C.J.role n o.1 e ∧ C.fv o.1 e = v
+    | _, _ => False
+  ind i := if h : ¬ C.Dt (C.J.ind i) then .inl ⟨C.J.ind i, h⟩ else .inl ⟨C.o₀, C.ho₀⟩
+
+theorem dI_relO {r : Role} (hr : ORole S r) (y z : C.Ob ⊕ V) :
+    C.dI.rel r y z ↔ ∃ o o' : C.Ob, y = .inl o ∧ z = .inl o' ∧ C.J.rel r o.1 o'.1 := by
+  rcases r with ⟨n, b⟩
+  have hn := hr.2
+  cases b <;> rcases y with o | v <;> rcases z with o' | v' <;>
+    simp [XInterp.rel, XInterp.toInterp, Interp.rel, dI, hn]
+
+theorem dI_relD {r : Role} (hr : DRole S r) (y z : C.Ob ⊕ V) :
+    C.dI.rel r y z ↔ ∃ (o : C.Ob) (e : D), y = .inl o ∧ e ∈ C.K o.1 ∧ C.J.rel r o.1 e ∧
+      z = .inr (C.fv o.1 e) := by
+  rcases r with ⟨n, b⟩
+  obtain ⟨hb, hn⟩ := hr
+  simp at hb; subst hb
+  rcases y with o | v <;> rcases z with o' | v' <;>
+    simp [XInterp.rel, XInterp.toInterp, Interp.rel, dI, hn, eq_comm]
+
+end DCtx
+
 end
 
 end ContextCalculus.KoncludeHT
