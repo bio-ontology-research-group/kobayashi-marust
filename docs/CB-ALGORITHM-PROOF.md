@@ -1275,6 +1275,14 @@ numbers.
    completeness, refused constructs, `pizza.ofn` admission) were **not**
    worked on in this branch.
 
+7. Eighth session: items 3–6 of the work plan (nominals and ABox in the
+   ground context, Self and reflexive/irreflexive roles, data properties,
+   final-state covers) were **not** modelled in Lean; they were probed
+   against `ht_full` and HermiT only (section 9, eighth-session addendum),
+   without a wrong answer. The SRIQ theorems of sections 4.18–4.19 assume
+   the marker families and `TrAdm` per ontology; the refinement statement
+   that preprocess.rs emits exactly those families is open.
+
 ## 7. Building and checking
 
 ```bash
