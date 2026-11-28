@@ -355,6 +355,45 @@ theorem pred_validB {K Kc : Finset (XB F Con Rol Ind)} (i : F) {c : PClause (XB 
   exact ⟨_, Finset.mem_image_of_mem _ ha,
     (holdsB_upB I w p d i a (hif a (Finset.mem_union_left _ (Finset.mem_union_right _ ha)))).1 hva⟩
 
+/-! ## The rule conclusions of the closure conditions -/
+
+/-- The conclusion of `PredGClG` (Pred with ground body atoms kept) is valid
+in the parent when the child clause is valid and the parent premises are. -/
+theorem predG_step_validB {K Kc : Finset (XB F Con Rol Ind)} (i : F)
+    {c : PClause (XB F Con Rol Ind)} (hc : ValidB O nom Kc c)
+    (hif : ∀ a ∈ c.neg ∪ c.pos ∪ Kc, IfcB a) {prem : XB F Con Rol Ind → PClause (XB F Con Rol Ind)}
+    (hprem : ∀ a ∈ (c.neg ∪ Kc).image (upB i), ¬ IsGB a → ValidB O nom K (prem a)) :
+    ValidB O nom K (resA IsGB ((c.neg ∪ Kc).image (upB i)) (c.pos.image (upB i)) prem) :=
+  resA_validB IsGB (pred_validB i hc hif) hprem
+
+/-- The conclusion of `RPredCl` (r-Pred of a ground-context clause into a
+context) is valid there. -/
+theorem rpred_step_validB {K : Finset (XB F Con Rol Ind)} (free : XB F Con Rol Ind → Prop)
+    [DecidablePred free] {d : PClause (XB F Con Rol Ind)} (hd : ValidB O nom ∅ d)
+    {prem : XB F Con Rol Ind → PClause (XB F Con Rol Ind)}
+    (hprem : ∀ a ∈ d.neg, ¬ free a → ValidB O nom K (prem a)) :
+    ValidB O nom K (resA free d.neg d.pos prem) :=
+  resA_validB free (validB_mono (Finset.empty_subset _) hd) hprem
+
+/-- The conclusion of `HyperFull` (Hyper in the ground context with the
+centre at `o`) is valid in the ground context. -/
+theorem hyperFull_step_validB {oc : OClause F Con Rol} (hoc : oc ∈ O)
+    (hz : ∀ a ∈ oc.body ++ oc.head, a.hasF = false) (o : Ind)
+    {prem : XB F Con Rol Ind → PClause (XB F Con Rol Ind)}
+    (hprem : ∀ a ∈ (invB o oc).neg, ValidB O nom ∅ (prem a)) :
+    ValidB O nom ∅ (resA (fun _ => False) (invB o oc).neg (invB o oc).pos prem) :=
+  resA_validB _ (inv_validB hoc hz o) (fun a ha _ => hprem a ha)
+
+/-- The conclusion of `LocClB`'s Hyper composed with the Eq rewrite is valid
+once the equality premises are resolved as well. -/
+theorem loc_step_validB {K : Finset (XB F Con Rol Ind)} {oc : OClause F Con Rol} (hoc : oc ∈ O)
+    {ρ : F → Option Ind} (σ : ℕ → NX F Ind) (hσ : ∀ j i, σ j = .f i → ρ i = none)
+    {E : Finset (XB F Con Rol Ind)} (hE : ∀ i o, ρ i = some o → .a (.e i o) ∈ E)
+    {prem : XB F Con Rol Ind → PClause (XB F Con Rol Ind)}
+    (hprem : ∀ a ∈ (instRB ρ σ E oc).neg, ¬ IsGB a → ValidB O nom K (prem a)) :
+    ValidB O nom K (resA IsGB (instRB ρ σ E oc).neg (instRB ρ σ E oc).pos prem) :=
+  resA_validB IsGB (instR_validB hoc σ hσ hE) hprem
+
 /-! ## Runs -/
 
 /-- **Soundness along a run**: if every clause of the initial state is valid

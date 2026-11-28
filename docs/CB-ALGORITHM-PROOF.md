@@ -2782,6 +2782,11 @@ side clauses are valid:
   `validB_mono`: a ground-context clause is valid in every context, so
   r-Pred, Join and `KMDeliver` are sound.
 
+The conclusions of the closure conditions are therefore valid
+(`predG_step_validB` for `PredGClG`, `rpred_step_validB` for `RPredCl`,
+`hyperFull_step_validB` for `HyperFull`, `loc_step_validB` for `LocClB`'s
+Hyper with the Eq rewrite and its equality premises).
+
 **`run_validB`**: if every clause of a later state is kept or valid whenever
 the earlier state is valid, all clauses of all states are valid; subsumption
 deletion only removes clauses.
@@ -3274,6 +3279,25 @@ numbers.
    positive route in the composed theorem; then `x ≈ o` atoms and merge
    hypotheses, number restrictions, Eq and Nom in the ground context.
 
+22. Twenty-third session: done are the soundness side of the readout over
+   KM's extended atoms (section 4.35: every side clause of the nominal-mode
+   rules is valid, every rule conclusion is valid, `run_validB`), the two-way
+   readouts `posnom_entails_iff` and `posnom_consistent_iff`, and fairness as
+   a local activation obligation with closure at quiescence (section 4.36,
+   `fired_before`, `hyperCl_of_fair`, `predArr_of_fair`); the parts of
+   engine.rs that meet the obligation are listed as trusted. New finding: KM
+   resolves a ground body atom in Pred when the parent has a provider instead
+   of copying it, so `PredGClG` (verbatim copy) is not what KM derives (no
+   counterexample; probes `sb3`–`sb5` agree with HermiT). Engine change: the
+   off-by-default `KM_DIAG_LOOP` report. **Still open, first in the work
+   plan**: `PredGClG` with KM's resolve-when-provided choice (completeness
+   through the provider's r-Succ/r-Pred support); `PredOrig` from the engine
+   and the demand gate; the structural fields (H4) of `posnom_model_full`;
+   the readout convention `hB` and `hcomp` of the two-way readouts from the
+   engine model; a source-level frontend for positive nominals and the
+   positive route in the composed theorem; then `x ≈ o` atoms and merge
+   hypotheses, number restrictions, Eq and Nom in the ground context.
+
 ## 7. Building and checking
 
 ```bash
@@ -3376,6 +3400,8 @@ Twentieth session (file `$HOME/tmp/cb-algorithm/ax20.lean`, log `$HOME/tmp/cb-al
 Twenty-first session (file `$HOME/tmp/cb-algorithm/ax21.lean`, log `$HOME/tmp/cb-algorithm/s21/ax21.log`): `iface_sat_cut`, `root_ground_cut_rank`, `root_ground_cut`, `pushCut_of_rsucc`, `pushCut_of_pushOK`, `root_ground_rsucc`, `root_groundX_rsucc`, `nv_root_ground_rsucc`, `nv_rsucc_needed`, `deliverG`, `coversG_of_pred`, `deliverCl_of_pred`, `posnom_model`, `nv_deliverCl`, `nv_deliver`, `nv_deliverCl_pred`, `inv_full`, `hyperCl_of_full`, `inv_of_rulesB_full`, `realOK_of_forest_full`, `posnom_model_full`, `nv_inv_full`, `nv_not_hyperCl`: `[propext, Classical.choice, Quot.sound]`; `upB_injOn`: `[propext]`. `lake build ContextCalculus` completes (9151 jobs, log `$HOME/tmp/cb-algorithm/s21/full21.log`).
 
 Twenty-second session (file `$HOME/tmp/cb-algorithm/ax22.lean`, log `$HOME/tmp/cb-algorithm/s22/ax22.log`): `mono_of_steps`, `starOK_of_later`, `rsuccClS_of_run`, `hyp_prem`, `inv_fullS`, `rsuccPushCl_of_run`, `gsupp_of_hyp`, `gsupp_ann_of_rsucc`, `gsupp_all`, `root_ground_gsupp`, `gsupp_mapC`, `root_suppQ`, `hgs_of_root`, `inv_of_rulesB_fullS`, `realOK_of_forest_fullS`, `posnom_model_fullS`, `nv_rsuccCl_lost`, `nv_cover_replaced`, `nv_posnom_readout`: `[propext, Classical.choice, Quot.sound]`; `posnom_readout`: no axioms. `lake build ContextCalculus` completes (9153 jobs, log `$HOME/tmp/cb-algorithm/s22/full22.log`).
+
+Twenty-third session (file `$HOME/tmp/cb-algorithm/ax23.lean`, log `$HOME/tmp/cb-algorithm/s23/ax23.log`): `resA_validB`, `instR_validB`, `inst_validB`, `inv_validB`, `pred_validB`, `entailsNom_of_validB`, `not_consistentNom_of_validB`, `posnom_entails_iff`, `posnom_consistent_iff`, `nv_chain`, `nv_entails_iff`, `nv_not_entails_iff`, `nv_consistent_iff`, `fired_before`, `subsumed_at`, `hyperCl_of_fair`, `predArr_of_fair`, `nv_hyperCl_of_fair`, `nv_unfair`: `[propext, Classical.choice, Quot.sound]`; `eq_cn_validB`, `eq_out_validB`, `nomEq_validB`, `nomSelf_validB`, `nomX_validB`, `run_validB`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9157 jobs, log `$HOME/tmp/cb-algorithm/s23/full23.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
