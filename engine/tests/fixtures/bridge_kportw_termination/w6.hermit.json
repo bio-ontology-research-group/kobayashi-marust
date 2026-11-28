@@ -1,0 +1,8 @@
+{
+  "ontology": "w6.ofn",
+  "consistent": true,
+  "subsumptions": [
+    ["C", "G"]
+  ],
+  "unsatisfiable": []
+}

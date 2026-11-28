@@ -528,6 +528,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
 
+        if super::block_test_trace_enabled() {
+            eprintln!("  OPT after-B2 blocked={} viol={}", blocked, violating_b2_restrictions);
+        }
         let w_pred_succ_hash = calc_alg_context
             .process_context()
             .node(w_pred_node)
@@ -648,7 +651,22 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 // reflexive `role` exceed `≤n role` at the copy
                                 // (docs/HYBRID-CB-HT.md section 21, `u6`,
                                 // `merge1322`).
-                                let succ_qualifies = {
+                                // Konclude removes the blocker's link to a
+                                // node that merged away (`removeIndividualLink`,
+                                // cpp 21258-21283); the port keeps it as a
+                                // ghost (`ht_role_successor_links` filters it
+                                // everywhere else). Counting the ghost here
+                                // makes every blocker whose own `∃R⁻` node
+                                // merged into its parent violate its `≤1 R⁻`,
+                                // so no node of the `C ⊑ ∃R.C ⊓ ∃R⁻.G ⊓ ≤1 R⁻`
+                                // chain is ever blocked (KPortW non-termination,
+                                // docs/KONCLUDE-RUST-REFINEMENT.md section 7g).
+                                let ghost = {
+                                    let n = calc_alg_context.process_context().node(succ_indi_node);
+                                    n.has_merged_into_individual_node_id()
+                                        || n.has_purged_blocked_processing_restriction_flags()
+                                };
+                                let succ_qualifies = !ghost && {
                                     let pc = calc_alg_context.process_context();
                                     let succ_node = pc.node(succ_indi_node);
                                     succ_indi_node == w_pred_node
@@ -657,6 +675,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                         || succ_node.individual_ancestor_depth()
                                             > pc.node(w_pred_node).individual_ancestor_depth()
                                 };
+                                if super::block_test_trace_enabled() {
+                                    let pc = calc_alg_context.process_context();
+                                    eprintln!(
+                                        "  OPT B3 card={} role-succ={} qualifies={} merged={}",
+                                        blocker_min_succ_cardinality,
+                                        pc.node(succ_indi_node).individual_node_id(),
+                                        succ_qualifies,
+                                        pc.node(succ_indi_node).has_merged_into_individual_node_id()
+                                    );
+                                }
                                 if succ_qualifies {
                                     if op_linker.is_empty()
                                         || self.contains_individual_node_concepts(
@@ -677,6 +705,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 }
             }
 
+            if super::block_test_trace_enabled() {
+                eprintln!("  OPT after-B3 blocked={} c_blocked={}", blocked, c_blocked);
+            }
             if c_blocked {
                 // test whether B6 holds
                 let mut v_con_set_it = calc_alg_context
@@ -864,6 +895,38 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                 // iterated on its own: skip the ghost.
                                 // docs/HYBRID-CB-HT.md section 25.
                                 let guard = !super::ht_no_b4a_nominal_guard();
+                                // Every other ghost (merged into a tree node,
+                                // or purged) is skipped as well: the live link
+                                // to the merge target is iterated on its own,
+                                // and counting the ghost would credit `w'` with
+                                // a successor the unravelling cannot copy.
+                                if guard {
+                                    let n = calc_alg_context.process_context().node(succ_indi);
+                                    if n.has_merged_into_individual_node_id()
+                                        || n.has_purged_blocked_processing_restriction_flags()
+                                    {
+                                        let mut target = succ_indi;
+                                        for _ in 0..64 {
+                                            let (merged, into_id) = {
+                                                let n = calc_alg_context.process_context().node(target);
+                                                (n.has_merged_into_individual_node_id(), n.merged_into_individual_node_id())
+                                            };
+                                            if !merged {
+                                                break;
+                                            }
+                                            let next = calc_alg_context.get_up_to_date_individual_by_id(into_id);
+                                            if next.is_none() || next == target {
+                                                break;
+                                            }
+                                            target = next;
+                                        }
+                                        let into_nominal = target != succ_indi
+                                            && calc_alg_context.process_context().node(target).is_nominal_individual_node();
+                                        if !into_nominal {
+                                            continue;
+                                        }
+                                    }
+                                }
                                 if guard {
                                     let mut target = succ_indi;
                                     for _ in 0..64 {
@@ -968,6 +1031,17 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                                     min_role_cardinality += 1;
                                 }
                             }
+                        }
+                        if super::block_test_trace_enabled() {
+                            eprintln!(
+                                "  OPT B4 concept-tag={} neg={} card={} found={} b6co={} ngr={}",
+                                calc_alg_context.ontology_arenas().concept(concept).get_concept_tag(),
+                                con_neg,
+                                cardinality,
+                                min_role_cardinality,
+                                b6_collide_only,
+                                nominal_guard_rejected
+                            );
                         }
                         if min_role_cardinality < cardinality
                             && (!b6_collide_only || nominal_guard_rejected)
@@ -1190,6 +1264,16 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             .label_set(blocking_con_set)
             .get_concept_count();
         if test_con_set_count > blocking_con_set_count {
+            if super::block_test_trace_enabled() {
+                let pc = calc_alg_context.process_context();
+                eprintln!(
+                    "BLOCK-TEST2 size test={} ({}) blocker={} ({})",
+                    pc.node(test_indi).individual_node_id(),
+                    test_con_set_count,
+                    pc.node(blocking_indi).individual_node_id(),
+                    blocking_con_set_count
+                );
+            }
             return false;
         }
 
@@ -1314,6 +1398,35 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
         }
 
+        if super::block_test_trace_enabled() {
+            let lbl = |n: NodeId, c: &CalculationAlgorithmContextBase| -> String {
+                let pc = c.process_context();
+                let onto = c.ontology_arenas();
+                let ls = pc.node(n).use_reapply_con_label_set;
+                let mut v: Vec<String> = Vec::new();
+                if ls.is_some() {
+                    let mut it = pc.label_set(ls).get_concept_label_set_iterator(true, false, false);
+                    while it.has_next() {
+                        let cd: ConDescId = it.next(true, pc);
+                        if cd.is_none() {
+                            break;
+                        }
+                        let des = pc.con_desc(cd);
+                        v.push(format!("{}{}", if des.is_negated() { "-" } else { "" }, onto.concept(des.get_concept()).get_concept_tag()));
+                    }
+                }
+                v.sort();
+                format!("{} [{}]", pc.node(n).individual_node_id(), v.join(","))
+            };
+            eprintln!(
+                "BLOCK-TEST2 continue={} concepts={} props={} test={} blocker={}",
+                test_continue_blocking,
+                blocking_concepts,
+                blocking_prop_bindings,
+                lbl(test_indi, calc_alg_context),
+                lbl(blocking_indi, calc_alg_context)
+            );
+        }
         if super::blocking_scan_trace_enabled() && blocking_concepts && blocking_prop_bindings {
             let pc = calc_alg_context.process_context();
             eprintln!(
@@ -1514,6 +1627,14 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 skip_blocker_search = true;
             }
 
+            if super::block_test_trace_enabled() {
+                let pc = calc_alg_context.process_context();
+                eprintln!(
+                    "BLOCK-SEARCH node={} skip={}",
+                    pc.node(loc_anc_test_indi).individual_node_id(),
+                    skip_blocker_search
+                );
+            }
             if !skip_blocker_search {
                 blocking_indi = self.get_blocking_individual_node(
                     loc_anc_test_indi,
