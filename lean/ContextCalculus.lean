@@ -547,4 +547,5 @@ import ContextCalculus.KoncludeHT.NReuseK
 import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
 import ContextCalculus.KoncludeHT.RDisj
+import ContextCalculus.KoncludeHT.RDisjChain
 import ContextCalculus.KoncludeHT.RDisjNV

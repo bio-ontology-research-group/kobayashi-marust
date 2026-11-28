@@ -1,5 +1,7 @@
 import ContextCalculus.KoncludeHT.RDisj
 import ContextCalculus.KoncludeHT.NRExactNV
+import ContextCalculus.KoncludeHT.RDisjChain
+import ContextCalculus.KoncludeHT.RChainNV
 
 /-!
 # Non-vacuity of the role-disjointness theorems
@@ -13,6 +15,8 @@ import ContextCalculus.KoncludeHT.NRExactNV
 -/
 
 namespace ContextCalculus.KoncludeHT
+
+namespace RDisjNV
 
 def rR : Role := ⟨0, false⟩
 def rS : Role := ⟨1, false⟩
@@ -70,5 +74,38 @@ theorem rasym_closes :
     · refine ⟨by simp [NS.init], by simp [NS.init], Or.inr (Or.inr (Or.inl ⟨rR.inverse, ?_, .refl _⟩))⟩
       simp [NS.init, aAsym, indPos_ne, indPos_ne.symm]
   exact ⟨hcl, h3.1 hcl⟩
+
+/-- **Non-vacuity of `owl_rchain_disj_exact`**: the recursive chain input of
+`RChainNV` (`R ∘ S ⊑ R`) with a disjoint pair of roles no chain reaches;
+every hypothesis holds, the search terminates and closes, and the OWL
+translation with the disjointness axiom is inconsistent. -/
+theorem rchain_disj_nonvacuous :
+    RClosesD (xtop (chElim RChainNV.autC 2 RChainNV.oC RChainNV.aC))
+      (nclFrag (chElim RChainNV.autC 2 RChainNV.oC RChainNV.aC)
+        (chElimA RChainNV.autC 2 RChainNV.oC RChainNV.aC) [0, 1, 2] [])
+      [(⟨5, false⟩, ⟨6, false⟩)] (NS.init (chElimA RChainNV.autC 2 RChainNV.oC RChainNV.aC) [0, 1, 2]) ∧
+    OWL.Inconsistent (RChainNV.oC.toOWLRD RChainNV.nmS RChainNV.nmS RChainNV.nmS RChainNV.aC
+      [(⟨5, false⟩, ⟨6, false⟩)]) := by
+  have hsimp : ∀ p ∈ [((⟨5, false⟩ : Role), (⟨6, false⟩ : Role))],
+      Simple (xtop RChainNV.oC) p.1 ∧ Simple (xtop RChainNV.oC) p.2 := by
+    intro p _; constructor <;> intro R hR <;> simp [xtop, RChainNV.oC] at hR
+  have hfree : ∀ p ∈ [((⟨5, false⟩ : Role), (⟨6, false⟩ : Role))],
+      ChainFree RChainNV.oC p.1 ∧ ChainFree RChainNV.oC p.2 := by
+    intro p hp
+    simp only [List.mem_singleton] at hp; subst hp
+    constructor <;> intro ch hch hsub <;> have := RChainNV.subRole_nil hsub <;>
+      simp [RChainNV.oC, RChainNV.rR, RChainNV.rRi] at hch <;>
+      rcases hch with rfl | rfl <;> simp_all
+  have hinc : OWL.Inconsistent (RChainNV.oC.toOWLRD RChainNV.nmS RChainNV.nmS RChainNV.nmS
+      RChainNV.aC [(⟨5, false⟩, ⟨6, false⟩)]) := by
+    rw [← rd_inconsistent_iff_owl RChainNV.nmS_inj RChainNV.nmS_inj RChainNV.nmS_inj]
+    rintro ⟨D, I, hI, hA, -⟩
+    exact RChainNV.incC D I hI hA
+  obtain ⟨-, -, h3⟩ := owl_rchain_disj_exact RChainNV.nmS_inj RChainNV.nmS_inj RChainNV.nmS_inj
+    (RChainNV.fragC [0, 1, 2]) (by simp [RChainNV.aC]) (by simp [RChainNV.aC])
+    (by simp [RChainNV.aC]) (i₀ := 0) (by simp) hsimp hfree
+  exact ⟨h3.2 hinc, hinc⟩
+
+end RDisjNV
 
 end ContextCalculus.KoncludeHT
