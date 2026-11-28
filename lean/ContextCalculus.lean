@@ -53,6 +53,7 @@ import ContextCalculus.CBAlg.PosNomMerge
 import ContextCalculus.CBAlg.NVPosNom
 import ContextCalculus.CBAlg.PosNomShallow
 import ContextCalculus.CBAlg.NVPosNomS
+import ContextCalculus.CBAlg.PosNomForest
 import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.CBAlg.SameInd
 import ContextCalculus.CBAlg.NVSameInd
