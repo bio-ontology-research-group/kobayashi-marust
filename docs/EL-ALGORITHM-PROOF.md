@@ -334,6 +334,21 @@ axioms (`screenAxiom`, a superset of both screens' grammars).
 The model: an extra element in every class, each class `a` also containing
 the element `a`, every role full, every individual the extra element.
 
+### 2.11 Non-vacuity (new, `ELNonVacuity.lean`)
+
+Every conditional main theorem has its hypotheses met on a real input:
+`derivable_closed_sound` (for every ontology the derivable facts form a
+`ClosedState` and `SoundState`); the worklist's `UniverseOK`,
+`ClosedStateOn` and `SoundState` on a concrete ontology with NF1–NF4, NF6,
+NF7 and reflexivity; `kmClassify` answering and the recognizer accepting on a
+concrete OWL EL ontology (with transitivity and a conjunction); `flatDirect`
+answering; the empty-taxonomy screen accepting; the acyclic fast path's six
+hypotheses and its answer; `SH.WF` and `sparseHorn` answering with a
+conjunctive and an existential-left rule; the union fragment answering and
+adding a common-super edge; all hypotheses of `transEncode_entailsSub_iff`;
+a vacuous role for the pruning theorem. Checked by `decide`/`simp`, no
+`native_decide`.
+
 ## 3. Counterexamples found (Rust, not the Lean model)
 
 **C1. Source classes named `⊤` or `⊥` (soundness bug).** The interner of
@@ -524,6 +539,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELRoleMarkers.lean` — role-chain elimination by markers (framework, transitivity and chain instances), vacuous-role pruning.
 - `lean/ContextCalculus/ELSparseHorn.lean` — the sparse-Horn reader's Horn core.
 - `lean/ContextCalculus/ELSparseHornUnion.lean` — the sparse-Horn reader's union fragment.
+- `lean/ContextCalculus/ELNonVacuity.lean` — satisfiable instances of every conditional theorem's hypotheses.
 - `lean/ContextCalculus/ELEmptyTaxonomy.lean` — the empty-taxonomy screens.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
 - Existing: `ELCompletion*.lean`, `ELNormalization.lean`, `ELRawNormalization.lean`,

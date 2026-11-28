@@ -29,6 +29,7 @@ import ContextCalculus.ELKMClausifyTotal
 import ContextCalculus.ELRoleMarkers
 import ContextCalculus.ELSparseHorn
 import ContextCalculus.ELSparseHornUnion
+import ContextCalculus.ELNonVacuity
 import ContextCalculus.ELEmptyTaxonomy
 import ContextCalculus.ELWorklistTests
 import ContextCalculus.ELCommonSourceRecognizer
