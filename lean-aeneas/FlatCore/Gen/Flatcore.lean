@@ -282,4 +282,908 @@ def flatcore.flat_common_reach
     let b1 ← flatcore.flat_common_reach_loop seen_a1 out2 ga kb 0#usize
     ok ((ga, gb, b1), seen_a1, seen_b1, stack2, out2)
 
+/-- [flatcore::sparsecore::SparseHornRule]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 25:0-28:1
+    Visibility: public -/
+structure sparsecore.SparseHornRule where
+  body : alloc.vec.Vec Std.U32
+  head : Option Std.U32
+
+/-- [flatcore::sparsecore::SparseExistential]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 32:0-36:1
+    Visibility: public -/
+structure sparsecore.SparseExistential where
+  sub : Std.U32
+  role : Std.U32
+  filler : Std.U32
+
+/-- [flatcore::sparsecore::{impl core::clone::Clone for flatcore::sparsecore::SparseExistential}::clone]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 31:9-31:14
+    Visibility: public -/
+def sparsecore.SparseExistential.Insts.CoreCloneClone.clone
+  (self : sparsecore.SparseExistential) :
+  Result sparsecore.SparseExistential
+  := do
+  ok self
+
+/-- Trait implementation: [flatcore::sparsecore::{impl core::clone::Clone for flatcore::sparsecore::SparseExistential}]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 31:9-31:14 -/
+@[reducible]
+def sparsecore.SparseExistential.Insts.CoreCloneClone : core.clone.Clone
+  sparsecore.SparseExistential := {
+  clone := sparsecore.SparseExistential.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [flatcore::sparsecore::{impl core::marker::Copy for flatcore::sparsecore::SparseExistential}]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 31:16-31:20 -/
+@[reducible]
+def sparsecore.SparseExistential.Insts.CoreMarkerCopy : core.marker.Copy
+  sparsecore.SparseExistential := {
+  cloneInst := sparsecore.SparseExistential.Insts.CoreCloneClone
+}
+
+/-- [flatcore::sparsecore::SparseExistentialRule]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 40:0-44:1
+    Visibility: public -/
+structure sparsecore.SparseExistentialRule where
+  role : Std.U32
+  filler : Std.U32
+  head : Std.U32
+
+/-- [flatcore::sparsecore::{impl core::clone::Clone for flatcore::sparsecore::SparseExistentialRule}::clone]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 39:9-39:14
+    Visibility: public -/
+def sparsecore.SparseExistentialRule.Insts.CoreCloneClone.clone
+  (self : sparsecore.SparseExistentialRule) :
+  Result sparsecore.SparseExistentialRule
+  := do
+  ok self
+
+/-- Trait implementation: [flatcore::sparsecore::{impl core::clone::Clone for flatcore::sparsecore::SparseExistentialRule}]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 39:9-39:14 -/
+@[reducible]
+def sparsecore.SparseExistentialRule.Insts.CoreCloneClone : core.clone.Clone
+  sparsecore.SparseExistentialRule := {
+  clone := sparsecore.SparseExistentialRule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [flatcore::sparsecore::{impl core::marker::Copy for flatcore::sparsecore::SparseExistentialRule}]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 39:16-39:20 -/
+@[reducible]
+def sparsecore.SparseExistentialRule.Insts.CoreMarkerCopy : core.marker.Copy
+  sparsecore.SparseExistentialRule := {
+  cloneInst := sparsecore.SparseExistentialRule.Insts.CoreCloneClone
+}
+
+/-- [flatcore::sparsecore::SparseMixedRule]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 47:0-51:1
+    Visibility: public -/
+structure sparsecore.SparseMixedRule where
+  named : alloc.vec.Vec Std.U32
+  existential : alloc.vec.Vec (Std.U32 × Std.U32)
+  head : Std.U32
+
+/-- Trait declaration: [flatcore::sparsecore::SparseGraph]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 56:0-59:1
+    Visibility: public -/
+structure sparsecore.SparseGraph (Self : Type _) where
+  pred : Self → Std.U32 → Result (Slice Std.U32)
+  commit : Self → alloc.vec.Vec (Std.U32 × Std.U32) → Result (Self ×
+    (alloc.vec.Vec (Std.U32 × Std.U32)))
+
+/-- [flatcore::sparsecore::Preds]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 62:0-64:1
+    Visibility: public -/
+structure sparsecore.Preds (G : Type _) where
+  g : G
+
+/-- [flatcore::sparsecore::{impl flatcore::flatcore::FlatGraph for flatcore::sparsecore::Preds<'a, G>}::succ]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 68:4-70:5
+    Visibility: public -/
+def sparsecore.Preds.Insts.FlatcoreFlatcoreFlatGraph.succ
+  {G : Type _} (SparseGraphInst : sparsecore.SparseGraph G)
+  (self : sparsecore.Preds G) (v : Std.U32) :
+  Result (Slice Std.U32)
+  := do
+  SparseGraphInst.pred self.g v
+
+/-- Trait implementation: [flatcore::sparsecore::{impl flatcore::flatcore::FlatGraph for flatcore::sparsecore::Preds<'a, G>}]
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 66:0-71:1 -/
+@[reducible]
+def sparsecore.Preds.Insts.FlatcoreFlatcoreFlatGraph {G : Type _}
+  (SparseGraphInst : sparsecore.SparseGraph G) : flatcore.FlatGraph
+  (sparsecore.Preds G) := {
+  succ := sparsecore.Preds.Insts.FlatcoreFlatcoreFlatGraph.succ SparseGraphInst
+}
+
+/-- [flatcore::sparsecore::sh_fill]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 76:4-79:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_fill_loop.body
+  (b : Bool) (t : Slice Bool) (i : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × Std.Usize) (Slice Bool))
+  := do
+  let i1 := Slice.len t
+  if i < i1
+  then let s ← Slice.update t i b
+       let i2 ← i + 1#usize
+       ok (cont (s, i2))
+  else ok (done t)
+
+/-- [flatcore::sparsecore::sh_fill]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 76:4-79:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_fill_loop
+  (t : Slice Bool) (b : Bool) (i : Std.Usize) : Result (Slice Bool) := do
+  loop
+    (fun (t1, i1) => sparsecore.sh_fill_loop.body b t1 i1)
+    (t, i)
+
+/-- [flatcore::sparsecore::sh_fill]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 74:0-80:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_fill (t : Slice Bool) (b : Bool) : Result (Slice Bool) := do
+  sparsecore.sh_fill_loop t b 0#usize
+
+/-- [flatcore::sparsecore::sh_and]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 85:4-88:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_and_loop.body
+  (b : Slice Bool) (a : Slice Bool) (i : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × Std.Usize) (Slice Bool))
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let b1 ← Slice.index_usize a i
+    let b2 ← Slice.index_usize b i
+    let s ← Slice.update a i (b1 && b2)
+    let i2 ← i + 1#usize
+    ok (cont (s, i2))
+  else ok (done a)
+
+/-- [flatcore::sparsecore::sh_and]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 85:4-88:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_and_loop
+  (a : Slice Bool) (b : Slice Bool) (i : Std.Usize) : Result (Slice Bool) := do
+  loop
+    (fun (a1, i1) => sparsecore.sh_and_loop.body b a1 i1)
+    (a, i)
+
+/-- [flatcore::sparsecore::sh_and]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 83:0-89:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_and
+  (a : Slice Bool) (b : Slice Bool) : Result (Slice Bool) := do
+  sparsecore.sh_and_loop a b 0#usize
+
+/-- [flatcore::sparsecore::sh_mem]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 94:4-101:1
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_mem_loop.body
+  (l : Slice Std.U32) (x : Std.U32) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len l
+  if i < i1
+  then
+    let i2 ← Slice.index_usize l i
+    if i2 = x
+    then ok (done true)
+    else let i3 ← i + 1#usize
+         ok (cont i3)
+  else ok (done false)
+
+/-- [flatcore::sparsecore::sh_mem]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 94:4-101:1
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_mem_loop
+  (l : Slice Std.U32) (x : Std.U32) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => sparsecore.sh_mem_loop.body l x i1)
+    i
+
+/-- [flatcore::sparsecore::sh_mem]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 92:0-101:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_mem (l : Slice Std.U32) (x : Std.U32) : Result Bool := do
+  sparsecore.sh_mem_loop l x 0#usize
+
+/-- [flatcore::sparsecore::sh_close]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 108:4-115:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_close_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (found : Slice Bool) (stack : alloc.vec.Vec Std.U32) (sp : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × (alloc.vec.Vec Std.U32) × Std.Usize)
+    ((Slice Bool) × (alloc.vec.Vec Std.U32)))
+  := do
+  if sp > 0#usize
+  then
+    let sp1 ← sp - 1#usize
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) stack
+        sp1
+    let i ← lift (UScalar.cast .Usize v)
+    let b ← Slice.index_usize found i
+    if b
+    then ok (cont (found, stack, sp1))
+    else
+      let i1 ← lift (UScalar.cast .Usize v)
+      let s ← Slice.update found i1 true
+      let (sp2, stack1) ←
+        flatcore.flat_push_succ flatcoreFlatGraphInst g v stack sp1
+      ok (cont (s, stack1, sp2))
+  else ok (done (found, stack))
+
+/-- [flatcore::sparsecore::sh_close]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 108:4-115:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_close_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (found : Slice Bool) (stack : alloc.vec.Vec Std.U32) (sp : Std.Usize) :
+  Result ((Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (found1, stack1, sp1) => sparsecore.sh_close_loop.body
+      flatcoreFlatGraphInst g found1 stack1 sp1)
+    (found, stack, sp)
+
+/-- [flatcore::sparsecore::sh_close]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 106:0-116:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_close
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (found : Slice Bool) (stack : alloc.vec.Vec Std.U32) (sp : Std.Usize) :
+  Result ((Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  sparsecore.sh_close_loop flatcoreFlatGraphInst g found stack sp
+
+/-- [flatcore::sparsecore::sh_reach_to]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 119:0-123:1
+    Visibility: public -/
+def sparsecore.sh_reach_to
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (target : Std.U32) (t : Slice Bool) (stack : alloc.vec.Vec Std.U32) :
+  Result ((Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  let t1 ← sparsecore.sh_fill t false
+  let stack1 ← flatcore.flat_buf_put stack 0#usize target
+  sparsecore.sh_close flatcoreFlatGraphInst g t1 stack1 1#usize
+
+/-- [flatcore::sparsecore::sh_seed]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 137:4-144:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_seed_loop.body
+  (ex : Slice sparsecore.SparseExistential) (role : Std.U32)
+  (fill : Slice Bool) (t : Slice Bool) (fresh : Bool)
+  (stack : alloc.vec.Vec Std.U32) (i : Std.Usize) (sp : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize × Std.Usize)
+    (Std.Usize × (alloc.vec.Vec Std.U32)))
+  := do
+  let i1 := Slice.len ex
+  if i < i1
+  then
+    let e ← Slice.index_usize ex i
+    let (stack1, sp1) ←
+      if e.role = role
+      then
+        do
+        let i2 ← lift (UScalar.cast .Usize e.filler)
+        let b ← Slice.index_usize fill i2
+        if b
+        then
+          if fresh
+          then
+            let i3 ← lift (UScalar.cast .Usize e.sub)
+            let b1 ← Slice.index_usize t i3
+            if b1
+            then ok (stack, sp)
+            else
+              let stack2 ← flatcore.flat_buf_put stack sp e.sub
+              let sp2 ← sp + 1#usize
+              ok (stack2, sp2)
+          else
+            let stack2 ← flatcore.flat_buf_put stack sp e.sub
+            let sp2 ← sp + 1#usize
+            ok (stack2, sp2)
+        else ok (stack, sp)
+      else ok (stack, sp)
+    let i2 ← i + 1#usize
+    ok (cont (stack1, i2, sp1))
+  else ok (done (sp, stack))
+
+/-- [flatcore::sparsecore::sh_seed]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 137:4-144:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_seed_loop
+  (ex : Slice sparsecore.SparseExistential) (role : Std.U32)
+  (fill : Slice Bool) (t : Slice Bool) (fresh : Bool)
+  (stack : alloc.vec.Vec Std.U32) (i : Std.Usize) (sp : Std.Usize) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (stack1, i1, sp1) => sparsecore.sh_seed_loop.body ex role fill t fresh
+      stack1 i1 sp1)
+    (stack, i, sp)
+
+/-- [flatcore::sparsecore::sh_seed]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 127:0-146:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_seed
+  (ex : Slice sparsecore.SparseExistential) (role : Std.U32)
+  (fill : Slice Bool) (t : Slice Bool) (fresh : Bool)
+  (stack : alloc.vec.Vec Std.U32) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32))
+  := do
+  sparsecore.sh_seed_loop ex role fill t fresh stack 0#usize 0#usize
+
+/-- [flatcore::sparsecore::sh_has_target]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 165:8-172:9
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_has_target_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (role : Std.U32) (t : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) (more : Bool) :
+  Result (ControlFlow ((Slice Bool) × (alloc.vec.Vec Std.U32) × Bool) ((Slice
+    Bool) × (alloc.vec.Vec Std.U32)))
+  := do
+  if more
+  then
+    let (sp, stack1) ← sparsecore.sh_seed ex role t t true stack
+    if sp = 0#usize
+    then ok (cont (t, stack1, false))
+    else
+      let (t1, stack2) ←
+        sparsecore.sh_close flatcoreFlatGraphInst g t stack1 sp
+      ok (cont (t1, stack2, more))
+  else ok (done (t, stack))
+
+/-- [flatcore::sparsecore::sh_has_target]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 165:8-172:9
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_has_target_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (role : Std.U32) (t : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) (more : Bool) :
+  Result ((Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (t1, stack1, more1) => sparsecore.sh_has_target_loop.body
+      flatcoreFlatGraphInst g ex role t1 stack1 more1)
+    (t, stack, more)
+
+/-- [flatcore::sparsecore::sh_has_target]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 149:0-174:1
+    Visibility: public -/
+def sparsecore.sh_has_target
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (role : Std.U32) (filler : Std.U32) (t : Slice Bool) (ft : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) :
+  Result ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  let (ft1, stack1) ←
+    sparsecore.sh_reach_to flatcoreFlatGraphInst g filler ft stack
+  let t1 ← sparsecore.sh_fill t false
+  let (sp, stack2) ← sparsecore.sh_seed ex role ft1 t1 false stack1
+  let (t2, stack3) ← sparsecore.sh_close flatcoreFlatGraphInst g t1 stack2 sp
+  let b ← sparsecore.sh_mem trans role
+  if b
+  then
+    let (t3, stack4) ←
+      sparsecore.sh_has_target_loop flatcoreFlatGraphInst g ex role t2 stack3
+        true
+    ok (t3, ft1, stack4)
+  else ok (t2, ft1, stack3)
+
+/-- [flatcore::sparsecore::sh_emit]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 179:4-184:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_emit_loop.body
+  (common : Slice Bool) (reach : Slice Bool) (head : Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (x : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Std.U32 × Std.U32)) × Std.Usize)
+    (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  let i := Slice.len common
+  if x < i
+  then
+    let b ← Slice.index_usize common x
+    let adds1 ←
+      if b
+      then
+        do
+        let b1 ← Slice.index_usize reach x
+        if b1
+        then ok adds
+        else
+          let i1 ← lift (UScalar.cast .U32 x)
+          alloc.vec.Vec.push adds (i1, head)
+      else ok adds
+    let x1 ← x + 1#usize
+    ok (cont (adds1, x1))
+  else ok (done adds)
+
+/-- [flatcore::sparsecore::sh_emit]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 179:4-184:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_emit_loop
+  (common : Slice Bool) (reach : Slice Bool) (head : Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (x : Std.Usize) :
+  Result (alloc.vec.Vec (Std.U32 × Std.U32))
+  := do
+  loop
+    (fun (adds1, x1) => sparsecore.sh_emit_loop.body common reach head adds1
+      x1)
+    (adds, x)
+
+/-- [flatcore::sparsecore::sh_emit]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 177:0-185:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_emit
+  (common : Slice Bool) (reach : Slice Bool) (head : Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) :
+  Result (alloc.vec.Vec (Std.U32 × Std.U32))
+  := do
+  sparsecore.sh_emit_loop common reach head adds 0#usize
+
+/-- [flatcore::sparsecore::sh_any]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 190:4-197:1
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_any_loop.body
+  (t : Slice Bool) (i : Std.Usize) : Result (ControlFlow Std.Usize Bool) := do
+  let i1 := Slice.len t
+  if i < i1
+  then
+    let b ← Slice.index_usize t i
+    if b
+    then ok (done true)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done false)
+
+/-- [flatcore::sparsecore::sh_any]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 190:4-197:1
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_any_loop (t : Slice Bool) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => sparsecore.sh_any_loop.body t i1)
+    i
+
+/-- [flatcore::sparsecore::sh_any]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 188:0-197:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_any (t : Slice Bool) : Result Bool := do
+  sparsecore.sh_any_loop t 0#usize
+
+/-- [flatcore::sparsecore::sh_reach_all]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 209:4-213:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_reach_all_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (body : Slice Std.U32) (common : Slice Bool) (tmp : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32)
+    × Std.Usize) ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32)))
+  := do
+  let i1 := Slice.len body
+  if i < i1
+  then
+    let i2 ← Slice.index_usize body i
+    let (tmp1, stack1) ←
+      sparsecore.sh_reach_to flatcoreFlatGraphInst g i2 tmp stack
+    let common1 ← sparsecore.sh_and common tmp1
+    let i3 ← i + 1#usize
+    ok (cont (common1, tmp1, stack1, i3))
+  else ok (done (common, tmp, stack))
+
+/-- [flatcore::sparsecore::sh_reach_all]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 209:4-213:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_reach_all_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (body : Slice Std.U32) (common : Slice Bool) (tmp : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (common1, tmp1, stack1, i1) => sparsecore.sh_reach_all_loop.body
+      flatcoreFlatGraphInst g body common1 tmp1 stack1 i1)
+    (common, tmp, stack, i)
+
+/-- [flatcore::sparsecore::sh_reach_all]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 200:0-214:1
+    Visibility: public -/
+def sparsecore.sh_reach_all
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (body : Slice Std.U32) (common : Slice Bool) (tmp : Slice Bool)
+  (stack : alloc.vec.Vec Std.U32) :
+  Result ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32))
+  := do
+  let common1 ← sparsecore.sh_fill common true
+  sparsecore.sh_reach_all_loop flatcoreFlatGraphInst g body common1 tmp stack
+    0#usize
+
+/-- [flatcore::sparsecore::sh_round_horn]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 226:4-243:1
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_round_horn_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (horn : Slice sparsecore.SparseHornRule) (common : Slice Bool)
+  (tmp : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (i : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32)
+    × (alloc.vec.Vec (Std.U32 × Std.U32)) × Std.Usize) (Bool × (Slice Bool)
+    × (Slice Bool) × (alloc.vec.Vec Std.U32) × (alloc.vec.Vec (Std.U32 ×
+    Std.U32))))
+  := do
+  let i1 := Slice.len horn
+  if i < i1
+  then
+    let rule ← Slice.index_usize horn i
+    let s := alloc.vec.Vec.deref rule.body
+    let (common1, tmp1, stack1) ←
+      sparsecore.sh_reach_all flatcoreFlatGraphInst g s common tmp stack
+    match rule.head with
+    | none =>
+      let b ← sparsecore.sh_any common1
+      if b
+      then ok (done (false, common1, tmp1, stack1, adds))
+      else let i2 ← i + 1#usize
+           ok (cont (common1, tmp1, stack1, adds, i2))
+    | some head =>
+      let (tmp2, stack2) ←
+        sparsecore.sh_reach_to flatcoreFlatGraphInst g head tmp1 stack1
+      let adds1 ← sparsecore.sh_emit common1 tmp2 head adds
+      let i2 ← i + 1#usize
+      ok (cont (common1, tmp2, stack2, adds1, i2))
+  else ok (done (true, common, tmp, stack, adds))
+
+/-- [flatcore::sparsecore::sh_round_horn]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 226:4-243:1
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_round_horn_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (horn : Slice sparsecore.SparseHornRule) (common : Slice Bool)
+  (tmp : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (i : Std.Usize) :
+  Result (Bool × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32) ×
+    (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  loop
+    (fun (common1, tmp1, stack1, adds1, i1) =>
+      sparsecore.sh_round_horn_loop.body flatcoreFlatGraphInst g horn common1
+      tmp1 stack1 adds1 i1)
+    (common, tmp, stack, adds, i)
+
+/-- [flatcore::sparsecore::sh_round_horn]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 217:0-243:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_round_horn
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (horn : Slice sparsecore.SparseHornRule) (common : Slice Bool)
+  (tmp : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) :
+  Result (Bool × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32) ×
+    (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  sparsecore.sh_round_horn_loop flatcoreFlatGraphInst g horn common tmp stack
+    adds 0#usize
+
+/-- [flatcore::sparsecore::sh_round_exr]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 257:4-263:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_round_exr_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (exr : Slice sparsecore.SparseExistentialRule) (common : Slice Bool)
+  (tmp : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (i : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32)
+    × (alloc.vec.Vec (Std.U32 × Std.U32)) × Std.Usize) ((Slice Bool) ×
+    (Slice Bool) × (alloc.vec.Vec Std.U32) × (alloc.vec.Vec (Std.U32 ×
+    Std.U32))))
+  := do
+  let i1 := Slice.len exr
+  if i < i1
+  then
+    let rule ← Slice.index_usize exr i
+    let (common1, tmp1, stack1) ←
+      sparsecore.sh_has_target flatcoreFlatGraphInst g ex trans rule.role
+        rule.filler common tmp stack
+    let (tmp2, stack2) ←
+      sparsecore.sh_reach_to flatcoreFlatGraphInst g rule.head tmp1 stack1
+    let adds1 ← sparsecore.sh_emit common1 tmp2 rule.head adds
+    let i2 ← i + 1#usize
+    ok (cont (common1, tmp2, stack2, adds1, i2))
+  else ok (done (common, tmp, stack, adds))
+
+/-- [flatcore::sparsecore::sh_round_exr]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 257:4-263:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_round_exr_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (exr : Slice sparsecore.SparseExistentialRule) (common : Slice Bool)
+  (tmp : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (i : Std.Usize) :
+  Result ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32) ×
+    (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  loop
+    (fun (common1, tmp1, stack1, adds1, i1) =>
+      sparsecore.sh_round_exr_loop.body flatcoreFlatGraphInst g ex trans exr
+      common1 tmp1 stack1 adds1 i1)
+    (common, tmp, stack, adds, i)
+
+/-- [flatcore::sparsecore::sh_round_exr]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 246:0-264:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_round_exr
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (exr : Slice sparsecore.SparseExistentialRule) (common : Slice Bool)
+  (tmp : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) :
+  Result ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32) ×
+    (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  sparsecore.sh_round_exr_loop flatcoreFlatGraphInst g ex trans exr common tmp
+    stack adds 0#usize
+
+/-- [flatcore::sparsecore::sh_mixed_ex]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 278:4-283:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_mixed_ex_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (ops : Slice (Std.U32 × Std.U32)) (common : Slice Bool) (tmp : Slice Bool)
+  (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32) (j : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × (Slice Bool) × (Slice Bool) ×
+    (alloc.vec.Vec Std.U32) × Std.Usize) ((Slice Bool) × (Slice Bool) ×
+    (Slice Bool) × (alloc.vec.Vec Std.U32)))
+  := do
+  let i := Slice.len ops
+  if j < i
+  then
+    let p ← Slice.index_usize ops j
+    let (role, _) := p
+    let (_, filler) := p
+    let (tmp1, ft1, stack1) ←
+      sparsecore.sh_has_target flatcoreFlatGraphInst g ex trans role filler tmp
+        ft stack
+    let common1 ← sparsecore.sh_and common tmp1
+    let j1 ← j + 1#usize
+    ok (cont (common1, tmp1, ft1, stack1, j1))
+  else ok (done (common, tmp, ft, stack))
+
+/-- [flatcore::sparsecore::sh_mixed_ex]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 278:4-283:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_mixed_ex_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (ops : Slice (Std.U32 × Std.U32)) (common : Slice Bool) (tmp : Slice Bool)
+  (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32) (j : Std.Usize) :
+  Result ((Slice Bool) × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec
+    Std.U32))
+  := do
+  loop
+    (fun (common1, tmp1, ft1, stack1, j1) => sparsecore.sh_mixed_ex_loop.body
+      flatcoreFlatGraphInst g ex trans ops common1 tmp1 ft1 stack1 j1)
+    (common, tmp, ft, stack, j)
+
+/-- [flatcore::sparsecore::sh_mixed_ex]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 267:0-284:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_mixed_ex
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (ops : Slice (Std.U32 × Std.U32)) (common : Slice Bool) (tmp : Slice Bool)
+  (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32) :
+  Result ((Slice Bool) × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec
+    Std.U32))
+  := do
+  sparsecore.sh_mixed_ex_loop flatcoreFlatGraphInst g ex trans ops common tmp
+    ft stack 0#usize
+
+/-- [flatcore::sparsecore::sh_round_mixed]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 299:4-306:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_round_mixed_loop.body
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (mixed : Slice sparsecore.SparseMixedRule) (common : Slice Bool)
+  (tmp : Slice Bool) (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (i : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × (Slice Bool) × (Slice Bool) ×
+    (alloc.vec.Vec Std.U32) × (alloc.vec.Vec (Std.U32 × Std.U32)) ×
+    Std.Usize) ((Slice Bool) × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec
+    Std.U32) × (alloc.vec.Vec (Std.U32 × Std.U32))))
+  := do
+  let i1 := Slice.len mixed
+  if i < i1
+  then
+    let rule ← Slice.index_usize mixed i
+    let s := alloc.vec.Vec.deref rule.named
+    let (common1, tmp1, stack1) ←
+      sparsecore.sh_reach_all flatcoreFlatGraphInst g s common tmp stack
+    let s1 := alloc.vec.Vec.deref rule.existential
+    let (common2, tmp2, ft1, stack2) ←
+      sparsecore.sh_mixed_ex flatcoreFlatGraphInst g ex trans s1 common1 tmp1
+        ft stack1
+    let (tmp3, stack3) ←
+      sparsecore.sh_reach_to flatcoreFlatGraphInst g rule.head tmp2 stack2
+    let adds1 ← sparsecore.sh_emit common2 tmp3 rule.head adds
+    let i2 ← i + 1#usize
+    ok (cont (common2, tmp3, ft1, stack3, adds1, i2))
+  else ok (done (common, tmp, ft, stack, adds))
+
+/-- [flatcore::sparsecore::sh_round_mixed]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 299:4-306:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_round_mixed_loop
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (mixed : Slice sparsecore.SparseMixedRule) (common : Slice Bool)
+  (tmp : Slice Bool) (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) (i : Std.Usize) :
+  Result ((Slice Bool) × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec
+    Std.U32) × (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  loop
+    (fun (common1, tmp1, ft1, stack1, adds1, i1) =>
+      sparsecore.sh_round_mixed_loop.body flatcoreFlatGraphInst g ex trans
+      mixed common1 tmp1 ft1 stack1 adds1 i1)
+    (common, tmp, ft, stack, adds, i)
+
+/-- [flatcore::sparsecore::sh_round_mixed]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 287:0-307:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_round_mixed
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (mixed : Slice sparsecore.SparseMixedRule) (common : Slice Bool)
+  (tmp : Slice Bool) (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) :
+  Result ((Slice Bool) × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec
+    Std.U32) × (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  sparsecore.sh_round_mixed_loop flatcoreFlatGraphInst g ex trans mixed common
+    tmp ft stack adds 0#usize
+
+/-- [flatcore::sparsecore::sh_round]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 311:0-330:1
+    Visibility: public -/
+def sparsecore.sh_round
+  {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (horn : Slice sparsecore.SparseHornRule)
+  (exr : Slice sparsecore.SparseExistentialRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (common : Slice Bool)
+  (tmp : Slice Bool) (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) :
+  Result (Bool × (Slice Bool) × (Slice Bool) × (Slice Bool) ×
+    (alloc.vec.Vec Std.U32) × (alloc.vec.Vec (Std.U32 × Std.U32)))
+  := do
+  let (b, common1, tmp1, stack1, adds1) ←
+    sparsecore.sh_round_horn flatcoreFlatGraphInst g horn common tmp stack adds
+  if b
+  then
+    let (common2, tmp2, stack2, adds2) ←
+      sparsecore.sh_round_exr flatcoreFlatGraphInst g ex trans exr common1 tmp1
+        stack1 adds1
+    let (common3, tmp3, ft1, stack3, adds3) ←
+      sparsecore.sh_round_mixed flatcoreFlatGraphInst g ex trans mixed common2
+        tmp2 ft stack2 adds2
+    ok (true, common3, tmp3, ft1, stack3, adds3)
+  else ok (false, common1, tmp1, ft, stack1, adds1)
+
+/-- [flatcore::sparsecore::sh_saturate]: loop body 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 346:4-367:5
+    Visibility: public -/
+@[rust_loop_body]
+def sparsecore.sh_saturate_loop.body
+  {G : Type _} (SparseGraphInst : sparsecore.SparseGraph G)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (horn : Slice sparsecore.SparseHornRule)
+  (exr : Slice sparsecore.SparseExistentialRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (g : G) (common : Slice Bool)
+  (tmp : Slice Bool) (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) :
+  Result (ControlFlow (G × (Slice Bool) × (Slice Bool) × (Slice Bool) ×
+    (alloc.vec.Vec Std.U32) × (alloc.vec.Vec (Std.U32 × Std.U32))) (Bool × G
+    × (Slice Bool) × (Slice Bool) × (Slice Bool) × (alloc.vec.Vec
+    Std.U32)))
+  := do
+  let (ok1, common1, tmp1, ft1, stack1, adds1) ←
+    sparsecore.sh_round (sparsecore.Preds.Insts.FlatcoreFlatcoreFlatGraph
+      SparseGraphInst) { g } ex trans horn exr mixed common tmp ft stack adds
+  if ok1
+  then
+    let i := alloc.vec.Vec.len adds1
+    if i = 0#usize
+    then ok (done (true, g, common1, tmp1, ft1, stack1))
+    else
+      let (g1, adds2) ← SparseGraphInst.commit g adds1
+      ok (cont (g1, common1, tmp1, ft1, stack1, adds2))
+  else ok (done (false, g, common1, tmp1, ft1, stack1))
+
+/-- [flatcore::sparsecore::sh_saturate]: loop 0:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 346:4-367:5
+    Visibility: public -/
+@[rust_loop]
+def sparsecore.sh_saturate_loop
+  {G : Type _} (SparseGraphInst : sparsecore.SparseGraph G) (g : G)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (horn : Slice sparsecore.SparseHornRule)
+  (exr : Slice sparsecore.SparseExistentialRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (common : Slice Bool)
+  (tmp : Slice Bool) (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32)
+  (adds : alloc.vec.Vec (Std.U32 × Std.U32)) :
+  Result (Bool × G × (Slice Bool) × (Slice Bool) × (Slice Bool) ×
+    (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (g1, common1, tmp1, ft1, stack1, adds1) =>
+      sparsecore.sh_saturate_loop.body SparseGraphInst ex trans horn exr mixed
+      g1 common1 tmp1 ft1 stack1 adds1)
+    (g, common, tmp, ft, stack, adds)
+
+/-- [flatcore::sparsecore::sh_saturate]:
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 333:0-368:1
+    Visibility: public -/
+@[reducible]
+def sparsecore.sh_saturate
+  {G : Type _} (SparseGraphInst : sparsecore.SparseGraph G) (g : G)
+  (ex : Slice sparsecore.SparseExistential) (trans : Slice Std.U32)
+  (horn : Slice sparsecore.SparseHornRule)
+  (exr : Slice sparsecore.SparseExistentialRule)
+  (mixed : Slice sparsecore.SparseMixedRule) (common : Slice Bool)
+  (tmp : Slice Bool) (ft : Slice Bool) (stack : alloc.vec.Vec Std.U32) :
+  Result (Bool × G × (Slice Bool) × (Slice Bool) × (Slice Bool) ×
+    (alloc.vec.Vec Std.U32))
+  := do
+  sparsecore.sh_saturate_loop SparseGraphInst g ex trans horn exr mixed common
+    tmp ft stack (alloc.vec.Vec.new (Std.U32 × Std.U32))
+
 end flatcore

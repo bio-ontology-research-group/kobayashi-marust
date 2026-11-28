@@ -17,7 +17,17 @@ same sources under this toolchain. -/
 lean_lib ContextCalculus where
   srcDir := "../lean"
   roots := #[`ContextCalculus.ELCompletion, `ContextCalculus.ELCompletionRefinement,
-    `ContextCalculus.ELCompletionRelativeRefinement]
+    `ContextCalculus.ELCompletionRelativeRefinement,
+    -- the flat-route models (import closure: these and ELCompletion,
+    -- ELTaxonomyEdgeElision, ELFlatNF1, ELAcyclicNF1, OWL.Fragment,
+    -- OWL.Semantics), so that the Aeneas-level theorems can be joined to
+    -- them by a Lean theorem (FlatCore/Link.lean)
+    `ContextCalculus.OWL.Semantics, `ContextCalculus.OWL.Fragment,
+    `ContextCalculus.ELTaxonomyEdgeElision, `ContextCalculus.ELFlatNF1,
+    `ContextCalculus.ELAcyclicNF1,
+    `ContextCalculus.ELFlatDirect, `ContextCalculus.ELSparseHorn,
+    `ContextCalculus.ELSparseHornUnion, `ContextCalculus.ELSparseHornABox,
+    `ContextCalculus.ELEmptyTaxonomy]
 
 @[default_target] lean_lib ELCore where
 
