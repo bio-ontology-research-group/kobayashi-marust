@@ -37,3 +37,7 @@ lean_lib ContextCalculus where
 /-- Proofs about the Aeneas translation of `engine/src/flatcore.rs` (the
 flat direct route's graph searches). -/
 lean_lib FlatCore where
+
+/-- Proofs about the Aeneas translation of `engine/src/idxcore.rs` (the
+per-trigger rule lists of the bare EL route's index). -/
+lean_lib IdxCore where
