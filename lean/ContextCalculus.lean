@@ -516,3 +516,4 @@ import ContextCalculus.KoncludeHT.NOWL
 import ContextCalculus.KoncludeHT.QChain
 import ContextCalculus.KoncludeHT.NSearch
 import ContextCalculus.KoncludeHT.NDecide
+import ContextCalculus.KoncludeHT.NInvStep

@@ -442,4 +442,109 @@ theorem NStep.ninv (hcl : NClosed T cl) {Gs : List NS} (h : NStep T cl S Gs)
       refine hI'.addLabel ?_ (hcl.nn _ (lab hx hs) _ _ _ hp m hm1 hmn)
       simp only [NS.mkN, NS.addE, NS.mk0]; exact Finset.mem_union_left _ hx
 
+/-! ## The initial state -/
+
+theorem init_alive {A : XABox} {inds : List Nat} {v : QNode} :
+    v ∈ (NS.init A inds).alive ↔ ∃ i ∈ inds, indPos i = v := by
+  simp [NS.init]
+
+theorem NInv.init (hAt : ∀ p ∈ A.types, p.1 ∈ inds → (⟨p.2, false⟩ : XS) ∈ cl)
+    (hNom : ∀ i ∈ inds, (⟨.nom i, false⟩ : XS) ∈ cl) (hAr : ∀ p ∈ A.roles, SelfOK cl p.1) :
+    NInv cl inds A (NS.init A inds) := by
+  classical
+  have hlen : ∀ v, v ∈ (NS.init A inds).alive → v.length = 1 := by
+    intro v hv; obtain ⟨i, _, rfl⟩ := init_alive.1 hv; rfl
+  have hind : ∀ i ∈ inds, (NS.init A inds).ind i = indPos i := by
+    intro i hi; simp [NS.init, hi]
+  have hmemA : ∀ i ∈ inds, indPos i ∈ (NS.init A inds).alive := fun i hi => init_alive.2 ⟨i, hi, rfl⟩
+  exact
+    { toInv0 := NS.Inv0.init A inds
+      nilA := fun h => by have := hlen _ h; simp at this
+      tree := by
+        intro q k hv hq
+        have := hlen _ hv; simp at this; exact absurd this hq
+      latShape := by
+        intro u hu v hv _ _
+        refine ⟨Or.inl (hlen u hu), ?_⟩
+        have := hlen u hu; have := hlen v hv; unfold TreeRel; omega
+      latSym := by
+        intro u v t ht
+        simp only [NS.init, Finset.mem_union, List.mem_toFinset, List.mem_map, List.mem_filter,
+          decide_eq_true_eq] at ht ⊢
+        rcases ht with ⟨p, ⟨hp, h1, h2, rfl, rfl⟩, rfl⟩ | ⟨p, ⟨hp, h1, h2, rfl, rfl⟩, rfl⟩
+        · exact Or.inr ⟨p, ⟨hp, h1, h2, rfl, rfl⟩, rfl⟩
+        · exact Or.inl ⟨p, ⟨hp, h1, h2, rfl, rfl⟩, by simp⟩
+      indA := by
+        intro i hi
+        rw [hind i hi]
+        refine ⟨hmemA i hi, rfl, ?_⟩
+        simp only [NS.init, Finset.mem_union, List.mem_toFinset, List.mem_map, List.mem_filter,
+          decide_eq_true_eq]
+        exact Or.inl ⟨i, ⟨hi, rfl⟩, rfl⟩
+      indN := by intro i hi; simp [NS.init, hi]
+      labels := by
+        intro v _ t ht
+        simp only [NS.init, Finset.mem_union, List.mem_toFinset, List.mem_map, List.mem_filter,
+          decide_eq_true_eq] at ht
+        rcases ht with ⟨i, ⟨hi, _⟩, rfl⟩ | ⟨p, ⟨hp, hi, _⟩, rfl⟩
+        · exact hNom i hi
+        · exact hAt p hp hi
+      types := by
+        intro p hp hi
+        rw [hind _ hi]
+        simp only [NS.init, Finset.mem_union, List.mem_toFinset, List.mem_map, List.mem_filter,
+          decide_eq_true_eq]
+        exact Or.inr ⟨p, ⟨hp, hi, rfl⟩, rfl⟩
+      roles := by
+        intro p hp ha hb
+        rw [hind _ ha, hind _ hb]
+        simp only [NS.init, Finset.mem_union, List.mem_toFinset, List.mem_map, List.mem_filter,
+          decide_eq_true_eq]
+        exact Or.inl ⟨p, ⟨hp, ha, hb, rfl, rfl⟩, rfl⟩
+      diff := by
+        intro p hp ha hb
+        rw [hind _ ha, hind _ hb]
+        simp only [NS.init, List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
+        exact ⟨p, ⟨hp, ha, hb⟩, rfl⟩
+      eroleR := by intro v t ht; simp [NS.init] at ht
+      latR := by
+        intro u v t ht
+        simp only [NS.init, Finset.mem_union, List.mem_toFinset, List.mem_map, List.mem_filter,
+          decide_eq_true_eq] at ht
+        rcases ht with ⟨p, ⟨hp, _⟩, rfl⟩ | ⟨p, ⟨hp, _⟩, rfl⟩
+        · exact hAr p hp
+        · exact (hAr p hp).inv }
+
+/-! ## Reachable states -/
+
+def NNext (T : XTerm) (cl : List XS) (S S' : NS) : Prop := ∃ Gs, NStep T cl S Gs ∧ S' ∈ Gs
+
+theorem NReach.ninv (hcl : NClosed T cl) {S S' : NS} (h : Relation.ReflTransGen (NNext T cl) S S')
+    (hI : NInv cl inds A S) : NInv cl inds A S' := by
+  induction h with
+  | refl => exact hI
+  | tail _ hn ih => obtain ⟨Gs, hs, hm⟩ := hn; exact hs.ninv hcl ih _ hm
+
+/-- **Completeness of a finished search.**  If a state reachable from the
+initial state of an ABox is complete and clash-free, TBox and ABox have a
+model (in which every unblocked node's label holds). -/
+theorem n_consistent_of_complete {O : XTBox} (hcl : NClosed T cl) {S : NS}
+    (hreach : Relation.ReflTransGen (NNext T cl) (NS.init A inds) S)
+    (hcomp : NComplete T cl S) (hnc : ¬ S.Clash T.rias) {i₀ : Nat} (hi₀ : i₀ ∈ inds)
+    (hnoW : ∀ s ∈ cl, s.NoW) (hselfS : ∀ r, (⟨.self r, true⟩ : XS) ∈ cl → Simple T r)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
+    (hnom : ∀ i b, (⟨.nom i, b⟩ : XS) ∈ cl → i ∈ inds)
+    (hnomCl : ∀ i ∈ inds, (⟨.nom i, false⟩ : XS) ∈ cl) (hch : T.chains = [])
+    (hpos : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O)
+    (hAt : ∀ p ∈ A.types, p.1 ∈ inds ∧ (⟨p.2, false⟩ : XS) ∈ cl)
+    (hAr : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds ∧ SelfOK cl p.1)
+    (hAd : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) :
+    ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ I.modelsABox A ∧
+      ∀ x ∈ S.alive, ¬ S.Blk x → ∃ d : D, (∀ s ∈ S.label x, I.satS s d) ∧
+        ∀ a, I.sat (.atom a) d ↔ (⟨.atom a, false⟩ : XS) ∈ S.label x := by
+  have hI0 : NInv cl inds A (NS.init A inds) :=
+    NInv.init (fun p hp _ => (hAt p hp).2) hnomCl (fun p hp => (hAr p hp).2.2)
+  exact nmodel_of_complete (NReach.ninv hcl hreach hI0) hcomp hnc hi₀ hnoW hselfS hsimple hnom hch
+    hpos (fun p hp => (hAt p hp).1) (fun p hp => ⟨(hAr p hp).1, (hAr p hp).2.1⟩) hAd
+
 end ContextCalculus.KoncludeHT
