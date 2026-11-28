@@ -437,6 +437,27 @@ theorem owl_port_exact {O : XTBox} {E : List XC}
     · exact absurd hinc (owl_p_consistent hcn hrn hinm hi₀
         (nside_frag hO hE htypes hroles hdiff) hO.1 (pnextC_reach hr) hc hnc)
 
+include hcn hrn hinm in
+/-- **The port's search without number restrictions, unconditionally**: it
+terminates from the initial state under every strategy and closes exactly
+when TBox plus ABox are OWL-inconsistent. -/
+theorem owl_port_exact_noCount {O : XTBox} {E : List XC}
+    (hO : O.ShoiqFrag inds)
+    (hE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.ShoiqOK (xtop O) inds)
+    (hnoO : ∀ g ∈ O.gcis, ∀ d ∈ g.lhs.xsubs O.trans ++ g.rhs.xsubs O.trans, d.NoCount)
+    (hnoE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.NoCount)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) {i₀ : Nat} (hi₀ : i₀ ∈ inds) :
+    (Acc (fun S' S => PNextC (xtop O) (nclFrag O A inds E) S S') (NS.init A inds)) ∧
+    (PCloses (xtop O) (nclFrag O A inds E) (NS.init A inds) ↔
+      OWL.Inconsistent (O.toOWL cn rn inm A)) := by
+  have hside := nside_frag (E := E) hO hE htypes hroles hdiff
+  have hacc := pnextC_acc_noAtMost hside.closed (nclFrag_noAtMost hnoO hnoE)
+    (NInv.init (fun p hp _ => (hside.types p hp).2) hside.nomCl (fun p hp => (hside.roles p hp).2.2))
+    (init_depthOK inds A)
+  exact ⟨hacc, owl_port_exact hcn hrn hinm hO hE htypes hroles hdiff hi₀ hacc⟩
+
 end ToOWL
 
 end
