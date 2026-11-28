@@ -172,7 +172,7 @@ def diagnose (O : Ontology) (ms : List FModel) (p : Publication) : List String :
   let mut i := 0
   for M in ms do
     match O.axioms.find? (fun ax => !(supportedAxiom ax && M.2.evalAxiom ax)) with
-    | some ax => out := out ++ [s!"structure {i} is not a model (dropped): fails {(toString (repr ax)).take 300}"]
+    | some ax => out := out ++ [s!"structure {i} is not a model (dropped): fails {((toString (repr ax)).replace "\n" " ").take 300}"]
     | none => pure ()
     i := i + 1
   let ms := goodModels O ms

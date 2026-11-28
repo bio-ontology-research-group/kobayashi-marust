@@ -35696,20 +35696,13 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
             if n.processing_restriction_flags & skip != 0 {
                 return None;
             }
-            if n.processing_restriction_flags & IndividualProcessNode::PRF_DIRECTBLOCKED != 0 {
-                let b = n.blocker_individual_node();
-                if b.is_none() {
-                    return None;
-                }
-                id = ctx.process_context().node(b).individual_node_id();
-                continue;
-            }
             return Some(id);
         }
         None
     };
     let mut elems: Vec<Cint64> = Vec::new();
     let mut n_blocked = 0usize;
+    let mut blocker: HashMap<Cint64, Cint64> = HashMap::default();
     let mut n_cached = 0usize;
     for id in lo..=hi {
         let node = current(ctx, id);
@@ -35722,13 +35715,25 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
         }
         if n.processing_restriction_flags & IndividualProcessNode::PRF_DIRECTBLOCKED != 0 {
             n_blocked += 1;
-            continue;
+            let b = n.blocker_individual_node();
+            if b.is_some() {
+                let b_id = ctx.process_context().node(b).individual_node_id();
+                blocker.insert(id, b_id);
+            }
         }
         if n.processing_restriction_flags & cached != 0 {
             n_cached += 1;
         }
         elems.push(id);
     }
+    // A blocked node `b` with blocker `B` is one unravelling step: an element
+    // with the label of `B` and the links of `B` to its successors and to
+    // nominal nodes (not to the parent of `B`), besides its own link to its
+    // parent.
+    let blocker: HashMap<Cint64, Cint64> = blocker
+        .into_iter()
+        .filter_map(|(b, bb)| resolve(ctx, bb).filter(|&r| r != b).map(|r| (b, r)))
+        .collect();
     let index: HashMap<Cint64, usize> = elems.iter().enumerate().map(|(i, &id)| (id, i)).collect();
     let name = |s: &str| -> String { names.iri_map.get(s).cloned().unwrap_or_else(|| s.to_string()) };
     let decode_role = |r_tag: Cint64, src: usize, dst: usize| -> Option<(usize, String, usize)> {
@@ -35749,7 +35754,8 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
     let mut classes: Vec<Vec<String>> = vec![Vec::new(); elems.len()];
     let mut edges: HashSet<(usize, String, usize)> = HashSet::default();
     for (k, &id) in elems.iter().enumerate() {
-        let node = current(ctx, id);
+        let label_id = blocker.get(&id).copied().unwrap_or(id);
+        let node = current(ctx, label_id);
         let ls = ctx.process_context_mut().node_reapply_concept_label_set(node);
         if ls.is_some() {
             let pc = ctx.process_context();
@@ -35779,7 +35785,12 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
             }
         }
         let mut links: Vec<(Cint64, Cint64, Cint64)> = Vec::new();
-        {
+        let mut sources: Vec<(Cint64, bool)> = vec![(id, false)];
+        if let Some(&bb) = blocker.get(&id) {
+            sources.push((bb, true));
+        }
+        for (src_id, copy) in sources {
+            let node = current(ctx, src_id);
             let pc = ctx.process_context();
             let mut keys: Vec<Cint64> = Vec::new();
             let mut it = pc.node_successor_iterator(node);
@@ -35801,10 +35812,28 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
                         let s = e.get_source_individual();
                         let d = e.get_destination_individual();
                         if s.is_some() && d.is_some() {
+                            let (mut si, mut di) =
+                                (pc.node(s).individual_node_id(), pc.node(d).individual_node_id());
+                            if copy {
+                                // Links of the blocker: keep those to its
+                                // successors and to nominal nodes, moved to
+                                // the copy.
+                                let other = if si == src_id { di } else { si };
+                                let other_nom = other <= 0
+                                    || pc.node(if si == src_id { d } else { s }).is_nominal_individual_node();
+                                if !(other_nom || other > src_id) {
+                                    continue;
+                                }
+                                if si == src_id {
+                                    si = id;
+                                } else {
+                                    di = id;
+                                }
+                            }
                             links.push((
                                 ctx.ontology_arenas().role(e.get_link_role()).get_role_tag(),
-                                pc.node(s).individual_node_id(),
-                                pc.node(d).individual_node_id(),
+                                si,
+                                di,
                             ));
                         }
                     }
@@ -35826,7 +35855,7 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
     out.push_str(&serde_json::json!({
         "kind": "model", "format": "km-model-v1", "route": "ht-bridge-fixpoint",
         "status": if closed.is_ok() { "ok" } else { "declined" },
-        "elements": elems.len(), "folded_blocked": n_blocked, "cached": n_cached,
+        "elements": elems.len(), "unravelled_blocked": n_blocked, "cached": n_cached,
     }).to_string());
     out.push('\n');
     for (k, &id) in elems.iter().enumerate() {
