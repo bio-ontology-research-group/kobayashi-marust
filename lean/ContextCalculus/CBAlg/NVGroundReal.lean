@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.GroundReal
+import ContextCalculus.CBAlg.NVGroundSk
 
 /-!
 # Non-vacuity of `GroundReal`
@@ -170,5 +171,102 @@ theorem nv_forest_sat :
       r.interp.conc 1 false :=
   forest_sat (fun c hc => by simp only [O, List.mem_singleton] at hc; subst hc; exact rshape_oc)
     nv_realOK (VB := VB) (fun _ _ => Iff.rfl) (by simp [VB])
+
+/-- `posnom_model` on the same instance (no children, so the forest
+hypotheses are those of the two roots). -/
+theorem nv_posnom_model :
+    Model r.interp O ∧ (∀ o e, r.interp.conc ((fun _ => (0 : Fin 3)) o) e ↔ e = r.ind o) ∧
+      (∀ B o, r.interp.conc B (r.ind o) ↔ r.gc B o) ∧ r.interp.conc 1 false := by
+  have h := nv_realOK
+  exact posnom_model (fun c hc => by simp only [O, List.mem_singleton] at hc; subst hc; exact rshape_oc)
+    r VB (fun _ _ => Iff.rfl) (fun _ => 0) (fun _ => none) (fun _ _ _ h => by simp at h)
+    SE Sr (fun _ => ∅) lt lt (fun _ _ => 0) (fun _ => False) (fun B _ => B = 0)
+    (fun _ _ h => h) (fun _ _ h => h)
+    (fun e _ => ⟨good e, fun B o => by cases e <;> simp [VB]⟩)
+    (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h)
+    (fun _ _ _ _ _ _ _ h => False.elim h) (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h)
+    (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h)
+    (fun e i _ hF => absurd hF (by
+      rintro ⟨a, ha, hV⟩
+      cases e <;> simp only [r, VB] at hV <;> (try rcases hV with h | h | h) <;>
+        simp_all [LA.isF]))
+    (fun _ _ => Iff.rfl) h.rootC h.rootRo h.rootRi h.indInj h.childNR h.nomExact h.nonRoot
+    (by
+      intro e oc' hoc t _ prem hp
+      simp only [O, List.mem_singleton] at hoc; subst hoc
+      have hx1 : x1 ∈ ([OA.cx 1].map (fun a => XB.a (instX (r.ρ e) (fun _ => t) a))).toFinset := by
+        simp [instX]
+      obtain ⟨hm, hmax⟩ := hp x1 hx1 (by simp [IsGB])
+      cases e
+      · refine ⟨⟨∅, {x2}⟩, by simp [SE], by simp, ?_⟩
+        intro b hb
+        simp only [Finset.mem_singleton] at hb; subst hb
+        exact Finset.mem_union_right _ (by simp [instX])
+      · exfalso
+        simp only [SE, Finset.mem_insert, Finset.mem_singleton] at hm
+        have h2 := hmax.1
+        rcases hm with h | h <;> rw [h] at h2 <;> simp at h2)
+    (by
+      intro e c hc a ht hmax _
+      have hpos := hmax.1
+      cases e <;> simp only [SE, Finset.mem_insert, Finset.mem_singleton] at hc <;>
+        rcases hc with rfl | rfl | rfl | rfl <;> simp at hpos <;> subst hpos <;>
+        simp_all [Sr, TrigB, TrigX])
+    (by
+      intro e oc' hoc o prem _
+      simp only [O, List.mem_singleton] at hoc; subst hoc
+      refine ⟨gAD, by simp [Sr], ?_, ?_⟩
+      · intro b hb; simp only [Finset.mem_singleton] at hb; subst hb
+        simp [resA, invX, IsGB]
+      · intro b hb; simp only [Finset.mem_singleton] at hb; subst hb
+        simp [resA, invX])
+    (by
+      intro e d hd prem hp
+      simp only [Sr, Finset.mem_insert, Finset.mem_singleton] at hd
+      rcases hd with rfl | rfl | rfl | rfl
+      · obtain ⟨hm, hmax, -⟩ := hp x0 (by simp [hypA]) (by simp [IsGB])
+        exact rpred_hyp hm hmax.1 (by simp [IsGB])
+      · obtain ⟨hm, hmax, -⟩ := hp x1 (by simp [hypA]) (by simp [IsGB])
+        exact rpred_hyp hm hmax.1 (by simp [IsGB])
+      · obtain ⟨hm, hmax, -⟩ := hp x2 (by simp [hypA]) (by simp [IsGB])
+        exact rpred_hyp hm hmax.1 (by simp [IsGB])
+      · refine ⟨gAD, by cases e <;> simp [SE], ?_, ?_⟩
+        · intro b hb; simp only [Finset.mem_singleton] at hb; subst hb
+          simp [resA, IsGB]
+        · intro b hb; simp only [Finset.mem_singleton] at hb; subst hb
+          simp [resA])
+    (fun _ _ h => h.elim) (Q := 1) (e0 := false) (by simp [VB])
+
+/-! ## Delivery on the instance of `NVGroundSk` -/
+
+/-- The child of `NVGroundSk` meets `DeliverCl`: its clause `→ r(x, o)`
+covers every parent clause with `r(f(x), o)` maximal. -/
+theorem nv_deliverCl :
+    DeliverCl IsGB (upB ()) IfcB NVGroundSk.lt NVGroundSk.lt NVGroundSk.SEp NVGroundSk.SEc := by
+  intro c hc a hI hg hmax
+  have hm := hmax.1
+  have ha : a = NVGroundSk.ro0 := by
+    simp only [NVGroundSk.SEp, Finset.mem_insert, Finset.mem_singleton] at hc
+    rcases hc with rfl | rfl | rfl <;> simp only [Finset.mem_insert, Finset.mem_singleton] at hm
+    · rcases hm with h | h
+      · exact NVGroundSk.upB_so0 a hI h
+      · exfalso; apply hg
+        rcases a with ((_ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩) | ⟨_, a⟩ | ⟨_, a⟩ |
+          ⟨_, a⟩ | ⟨_, a⟩) | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;> simp_all [upB, up, IsGB]
+    · exact NVGroundSk.upB_so0 a hI hm
+    · simp at hm
+  subst ha
+  exact Or.inl ⟨NVGroundSk.c2, by simp [NVGroundSk.SEc], by simp, by simp, by simp⟩
+
+/-- `deliverG` derives the child's support of `r(x, o)` from the parent's
+support of `r(f(x), o)`. -/
+theorem nv_deliver :
+    SuppA NVGroundSk.lt NVGroundSk.SEc (NVGroundSk.V true) NVGroundSk.ro0 := by
+  obtain ⟨hall, hro, -⟩ := NVGroundSk.nv_root_forestB
+  have hp := (hall false).1
+  have hc := (hall true).1
+  simp only [NVGroundSk.SE, NVGroundSk.V, if_true, if_false, Bool.false_eq_true] at hp hc hro ⊢
+  exact deliverG (fun a => lt_irrefl (NVGroundSk.rk a)) nv_deliverCl hp hc.1
+    (fun b hb => ItrueOver_of_V _ _ _ _ hb) trivial (by simp [IsGB]) (by simp [IsGB, upB]) hro
 
 end ContextCalculus.CBAlg.NVGroundReal
