@@ -1093,6 +1093,28 @@ Refinement obligations (not proved; each is a precise statement):
     `≤n` as `n + 1`).  Refinement obligation: the bridge's cells are the
     types of `axD` (every admissible combination of the bridge's atoms is a
     cell the frontend's exhaustion check sees).
+  - Next steps requested by the coordinator (2026-11-28, after the seventh
+    pass), not started (context budget), in order, with the plan:
+    (a) a machine-checked non-termination witness for the priority-free
+    test-only search: define `KStep` = the `rule` and `gen` constructors of
+    `QStep` with `¬ KInd` (an ancestor blocked by `KTest` only) in place of
+    `¬ Ind`; define the run by recursion (`S₀` the root with `C`,
+    `Sₙ₊₁` = `gen` of `∃Q.C` at the deepest node, then two `rule` steps adding
+    `≥2 R.C`, `∃Q.C`); invariants by induction (alive = the chain, labels
+    `{C, ≥2R.C, ∃Q.C}`, `erole = {Q}`, one child per node); `KB5` fails at the
+    predecessor, `KB4` at every ancestor (one `R`-child; `SubRole [Q ⊑ R] Q⁻ R`
+    is false); conclude `¬ Acc` as in `NLoop`.  Then termination and
+    exactness under the port's priorities (all generating rules of a node
+    before any rule at its children; `≥` before `∃`) for the test-only
+    search with anywhere blockers.
+    (b) disjoint data properties with count axioms: `DCtx`-style injective
+    values on the kept successors, a data top role `u` with every data role
+    below it and `⊤ ⊑ ≤k u.c` per count axiom (sound: at most `k` values
+    satisfy `c`; complete: the kept successors of one type are at most `k`).
+    (c) the map from the port's blocking flags (`PRF_DIRECTBLOCKED`,
+    `PRF_INDIRECTBLOCKED`, `PRF_PROCESSINGBLOCKED`, retest flags in
+    `completion/u19.rs` `detect_individual_node_blocked_status`) to
+    `PortSound`.
   - Not done in this pass: the port's priorities as a termination argument
     for the test-only search; disjoint data properties with count axioms; a
     formal map from the port's blocking flags to `PortSound`.
