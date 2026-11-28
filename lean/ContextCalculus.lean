@@ -42,6 +42,7 @@ import ContextCalculus.CBAlg.NomNeg
 import ContextCalculus.CBAlg.NVNomNeg
 import ContextCalculus.CBAlg.NomSRI
 import ContextCalculus.CBAlg.NVNomSRI
+import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.ExchangeEquality
 import ContextCalculus.ExchangeCut
 import ContextCalculus.CompletenessClause
