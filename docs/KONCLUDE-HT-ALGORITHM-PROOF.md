@@ -83,6 +83,8 @@ published by the bridge.
 | `KoncludeHT/NSearch.lean` | the SHOIQ + Self search: nominal forest states (nominal nodes at depth 1, tree edges, symmetric lateral edges, node of each individual), edges filed by `addE` (parent–child as tree edge, else lateral), rules incl. the nominal rule, the NN rule and forest-keeping `≤` merges (`CanMerge`), merges into the parent turning the edge into `Self` loops; soundness with ABox (`n_inconsistent_of_closes`) |
 | `KoncludeHT/NDecide.lean` | extraction: a complete clash-free state is an `NFinal` forest (`nfinal_of_complete`) and has a model of TBox and ABox (`nmodel_of_complete`) |
 | `KoncludeHT/NInvStep.lean` | the state invariant `NInv` holds initially and after every rule (`NInv.init`, `NStep.ninv`) under closure conditions `NClosed`; `n_consistent_of_complete` |
+| `KoncludeHT/NSOWL.lean` | the SHOIQ + Self search against OWL: `owl_n_inconsistent`, `owl_n_consistent`, `owl_n_nonsubsumption` (side conditions bundled as `NSide`) |
+| `KoncludeHT/NClosure.lean` | a closure for the SHOIQ + Self search: `nclOf cl R` adds `≤m R.C` (NN) and `∃R.Self`/`∃R⁻.Self` concepts to an `XClosed` closure; `nclOf_closed`, `nside_nclOf` |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
@@ -305,6 +307,15 @@ SHOIQ + Self search (`NSearch.lean`, `NDecide.lean`, `NInvStep.lean`):
   closure conditions, the `≤m R.C` of the NN rule, `∃R.Self`/`∃R⁻.Self` for
   every generating or `≤` role).  So: a reachable complete clash-free state
   certifies that TBox + ABox have a model.
+* `owl_n_inconsistent`, `owl_n_consistent`, `owl_n_nonsubsumption` — the
+  same against the OWL 2 direct semantics of the translation (TOP encoding
+  for the consistency direction).
+* `nclOf_closed`, `nside_nclOf` — `nclOf cl R` (an `XClosed` closure such as
+  `xcl`, plus the `≤m R.C` of the NN rule and the `Self` concepts of every
+  generating, `≤` and ABox role) satisfies `NClosed`, and the side
+  conditions of the completeness theorems reduce to conditions on `cl`
+  (no automaton concepts, simple roles under `≤` and `¬∃R.Self`, nominals
+  among the listed individuals, ABox facts in the closure).
 
 Role chains (`QChain.lean`):
 
@@ -527,10 +538,15 @@ Refinement obligations (not proved; each is a precise statement):
     number of times each (node, descriptor) fired, bounded by the
     requirement invariant); (b) the dichotomy (closes or reaches a complete
     clash-free state) and the exact decision, which follow from (a) as in
-    `QDecide`; (c) a closure construction satisfying `NClosed` plus the
-    side conditions of `n_consistent_of_complete` (extend `xcl` with the
-    `≤m` and `Self` concepts); (d) OWL-level corollaries via `xtoOWL_modelA`
-    and classification over the SHOIQ search.
+    `QDecide`; (c) done: `nclOf`, `nside_nclOf`; what is left is the
+    syntactic fragment condition on `O` (like `XTBox.ShiqFrag`) that
+    discharges the `cl` conditions for `nclOf (xcl (xtop O) E) R`; (d) done
+    for consistency and non-subsumption (`NSOWL`); classification over
+    the SHOIQ search is open.  Caution for (a): Horrocks–Sattler prove
+    termination under their rule priorities (nominal rule first, then NN
+    and `≤`, generating rules last); whether the strategy-free `NStep`
+    terminates is not settled, so (a) may need a fairness restriction like
+    `Fair.lean`'s.
   - Role chains: done at the tableau level — `ctab_model` (automaton
     states as words, roles as the least relation closed under hierarchy,
     transitivity and chains). Open: a search producing `CTab`s; with word
