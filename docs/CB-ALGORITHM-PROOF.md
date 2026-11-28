@@ -347,6 +347,21 @@ for the order condition: KM's successor interface includes `r(x, o)` and
 calc.rs), so the Lean interface needs Skolem–individual role atoms, which the
 extended language does not have yet.
 
+Twentieth session (2026-11-28, section 4.32): **an end-to-end model for
+positive nominals without `SyncOK`.** The language now has the parent's view
+`r(f(x), o)` of a successor's `r(x, o)`; with it KM's successor interface is a
+lower set of every order that puts atoms over Skolem terms on top, as calc.rs
+does, so ground agreement down the tree holds for KM's order. The supports
+that the children need follow from Succ's covering clauses or r-Succ
+hypotheses (`deliverG`). Every obligation of the redirected model follows
+from the tree and closure conditions over the extended atoms, and one
+theorem (`posnom_model`) goes from such a tree to a model in which `{o}`
+denotes exactly `o` and the query element has the query concept. What it
+still assumes is listed in section 4.32: that the engine's final state meets
+those closure conditions (including `PushOK`; not derived from engine.rs),
+no element merged with an individual, no merging of individuals, and no
+number restrictions. Fourteen more probes agree with HermiT.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -2420,8 +2435,8 @@ the parent's view `r(f_i(x), o)`, `r(o, f_i(x))`, which `XA` cannot express
 (it has `r(x, o)` but no Skolem–individual role atoms). With that extension
 every non-interface atom has a Skolem term (or is an equality `f_i(x) ≈ o`,
 which calc.rs puts above every predicate atom on a smaller term), and the
-term-major order makes the interface a lower set. Not done: the `XA`
-extension. Probes `rt17`–`rt20` target the clause shape (disjunctions of
+term-major order makes the interface a lower set. Not done here: the `XA`
+extension (done in section 4.32, `XB`, `ifcB_lower`). Probes `rt17`–`rt20` target the clause shape (disjunctions of
 `∃r.{o₁}` or `∃r⁻.{o₁}` against a label of `o₂`, both declaration orders)
 and agree with HermiT.
 
@@ -2442,6 +2457,117 @@ second individual (`rt6`–`rt8`, `rt11`–`rt16`: `W ⊑ ∀s.¬C`, `s(o, q)`,
 (`rt13`), an inverse (`rt14`), one level deeper (`rt15`), and the order
 shape above (`rt17`–`rt20`). Default and `nominals` routes agree with
 `ht_full` and HermiT 1.4 on all twenty.
+
+### 4.32 KM's interface with Skolem–individual role atoms; the realisation and the end-to-end model (`CBAlg/GroundSk.lean`, `GroundReal.lean`, `NVGroundSk.lean`, `NVGroundReal.lean`)
+
+Added 2026-11-28 (twentieth session). Work items 2 and 5 of the plan, in
+hypothesis form; item 1 (`PushOK`) probed, not proved.
+
+**The extended atoms** (`GroundSk`). `XB` is `XA` plus `so R i o`
+(`R(f_i(x), o)`) and `si R i o` (`R(o, f_i(x))`), the parent's view of a
+successor's `R(x, o)`, `R(o, x)`. `upB i` is the Pred substitution
+(`R(x, o) ↦ R(f_i(x), o)`, `R(o, x) ↦ R(o, f_i(x))`, ground atoms fixed);
+`IfcB`, KM's interface of a successor, adds `R(x, o)`, `R(o, x)` to `IfcX`
+(engine.rs `pred_pool_eligible`). `SkB`: the largest term is a Skolem term
+(`IfcB a ↔ ¬ SkB a`, `ifcB_iff`).
+
+* **`ifcB_lower`**: `IfcB` is a lower set of every `TermMajor` rank (atoms
+  over `f_i(x)` above all others; calc.rs `lteq` compares the largest terms
+  first and `FTERM_BASE` lies above every individual). `lvB`,
+  `termMajor_of_lv`: calc.rs's term level (`y < x < 2 + ix o < N`); a rank
+  strictly monotone in it is `TermMajor`. **`ifcX_not_lower`**: the old
+  `IfcX` is a lower set of no such rank once `ix o < ix o'` (`R(x, o)` below
+  `B(o')`), which was the finding of section 4.31. So condition (c) of
+  section 4.30 holds for KM's order once the interface is `IfcB`.
+* Generic versions over any atom type: `GoodG`, `PredGClG`,
+  `ifc_of_predG`, **`ground_stepG`**, **`ground_forestG`** (every element good,
+  reads `G` on ground atoms, agrees with its parent on the interface),
+  `rootG_good`.
+* **`ground_forestB`**, **`root_forestB`**: the same over `XB` with a
+  `TermMajor` rank per child; the parent agreement includes
+  `R(x, o) ↔ R(f_i(x), o)`.
+* **`real_gnd_ifc`**: for a realisation whose valuations are `XB` valuations
+  read on `XA` and whose non-redirected existing successors are forest
+  children, the `RealOK` fields `gnd` and `ifc`.
+
+**Delivery** (`GroundReal`). `CoversG`, `DeliverCl`: Succ's covering clause
+(`SuccCovers` of `Basic.lean`) or the r-Succ hypothesis `a → a`, over any
+atom type, for every non-ground child interface atom whose parent view is
+maximal in a parent clause. **`deliverG`**: then a true non-ground child
+interface atom with a true non-ground parent view is supported (the
+`deliver` step, `hifcSupp` of sections 4.30–4.31). **`ground_forestD`**:
+`ground_forestG` with `hifcSupp` replaced by `DeliverCl`. For `x`/`y` atoms
+`DeliverCl` is what `ClosedG.succ`/`rsucc` give (`Completeness.deliver`); for
+`R(x, o)` the engine has **no** Succ rule (calc.rs `is_succ_trigger`
+excludes `R(f(x), o)`), so the covering clause must be one of the child's own
+clauses (for `→ r(x, o) ∨ B(o')` with `B(o')` maximal, the clause Join with
+the ground context derives). `nv_no_supp_c1`: the first clause alone does not
+support `r(x, o)`.
+
+**The realisation obligations and the composed model** (`GroundReal`).
+
+* **`loc_of_clB`**: `RealOK.loc` from `LocClB` (Hyper at the element over
+  `XB` for every neighbour target the engine binds, ground body atoms kept)
+  and `GoodG`.
+* **`inv_of_rulesB`**: `RealOK.inv` from `RSuccCl`, ground `HyperCl`,
+  `RPredCl` over `XB` (as `inv_of_rules`).
+* **`realOK_of_forest`**: every field of `RealOK`; **`forest_model`**,
+  **`forest_sat`**: with `redirect_model`, a model of the clauses with
+  `{o}^I = {o}` in which the query element is in `Q`.
+* **`posnom_model`**: one statement from the forest to the model: roots good
+  and reading `G`, children the candidate models over their parent's view,
+  `TermMajor` ranks, Pred with ground atoms (`PredGClG`), delivery
+  (`DeliverCl`), the local closures, and the structural fields. No
+  `SyncOK`, no name-uniformity.
+
+**The hypotheses that stay, in plain words** (each one a statement about the
+engine's final state that is not derived from engine.rs in Lean):
+(H1) the root side: the query root is good and reads a `G` that satisfies the
+ground context's clauses (from `root_groundX` under `JoinCl`, `KMDeliver` and
+`PushOK`); (H2) the closure conditions over `XB`: `PredGClG`, `DeliverCl`
+(for `R(x, o)` through the child's own clauses), `LocClB`, `RSuccCl`,
+`HyperCl` in the ground context, `RPredCl` — the refinement of engine.rs's
+Pred, Succ, Hyper (with `z ↦ o`), r-Succ (with (*), the coverage check),
+r-Pred (with the announcement guard) and the demand gate to these is open
+(work item 4); (H3) no true equality literal (`hneq`: no element merged
+with an individual or its predecessor; the merged case is deviation (i));
+(H4) the structural fields: individuals carry `G` and the ground roles
+(`rootC`, `rootRo`, `rootRi`), `nomExact` (the ground model merges no
+individuals; needs Eq in the ground context), `nonRoot` (no non-individual
+element in a nominal: true for children by redirection, a hypothesis for
+the query root), `childNR`, `indInj`; (H5) `RShape` (no number
+restrictions). So the readout for positive nominals no longer needs `SyncOK`;
+it is conditional on (H1)–(H5), of which (H2) and `PushOK` in (H1) are
+closure properties expected of every closed KM state and (H3)–(H4) are
+restrictions of the fragment.
+
+**`PushOK` (item 1).** Not proved. Probes `sk1`–`sk14` below aim at the
+child-side form of the issue (a ground atom maximal over `r(x, o)` in a
+successor, forced false by the ABox, by the query, or by the ground
+context); no answer differs.
+
+**Non-vacuity.** `nv_root_forestB` (`NVGroundSk`): a child with
+`→ r(x, o) ∨ B(o')`, `→ r(x, o)`, a parent with the Pred images and
+`B(o') → ⊥`, a term-major rank; every hypothesis of `root_forestB` holds, the
+child reads `r(x, o)` true and `B(o')` false, and the old interface is not a
+lower set (`nv_old_not_lower`). `nv_deliverCl`, `nv_deliver`: the same child
+meets `DeliverCl` and `deliverG` derives its support of `r(x, o)`.
+`nv_realOK`, `nv_forest_sat`, `nv_posnom_model` (`NVGroundReal`): the clause
+`A(x) → D(x)`, one individual in `{o}`, a query element with `A`; Hyper,
+r-Succ, ground Hyper and r-Pred closures hold, and `posnom_model` gives a
+model with `{o}^I = {o}` and the query element in `A`.
+
+**Probes** (`tools/cb_differential/sk_probes/sk1`–`sk14`, binary
+`/mnt/data1/leechuck/km-work/cb-algorithm-target/release/km`, engine
+unchanged, logs `$HOME/tmp/cb-algorithm/s20/probes*.log`): `E ⊑ ∃r.{o} ⊔
+∃t.({p} ⊓ B)` below an existential with `{o} ⊑ ∀r⁻.D`, both declaration
+orders of `o`, `p`, read back through `∃s.(D ⊔ K)` (`sk1`, `sk2`), named
+supers (`sk3`, `sk4`), the inverse form (`sk5`, `sk6`), a ground-only use of
+`B(p)` (`sk7`), `¬B(p)` as an ABox fact (`sk8`), `¬B(p)` forced by the query
+`A ⊑ ∃u.({p} ⊓ ¬B)` one and two levels up (`sk9`–`sk14`). Default and
+`nominals` routes agree with `ht_full` and HermiT 1.4 on all fourteen; the
+`nominals` route on `sk7` takes 69 s (over the 60 s probe limit), same
+answer.
 
 ## 5. Where the Rust engine departs from the model
 
@@ -2790,6 +2916,23 @@ numbers.
    ground context, the positive route in the composed theorem. Not started
    this session: items 3–5 of the work plan.
 
+19. Twentieth session: done are KM's interface with Skolem–individual role
+   atoms (`XB`, `ifcB_lower`: a lower set of every term-major rank, so the
+   order condition holds for calc.rs), ground agreement over it
+   (`ground_forestB`, `root_forestB`), the delivery step over any atom type
+   (`deliverG`, `ground_forestD`), every `RealOK` field from the forest and
+   closure conditions over `XB` (`realOK_of_forest`), and the end-to-end
+   model for positive nominals without `SyncOK` (`posnom_model`, section
+   4.32). **Still open, first in the work plan**: `PushOK` (no counterexample
+   in 34 probes, sessions 19–20), the refinement of engine.rs's rules to
+   `PredGClG`, `DeliverCl` (for `R(x, o)`: through Join), `LocClB`, `RSuccCl`,
+   `HyperCl`, `RPredCl` and the demand gate; ground premises with bodies in
+   the ground context's Hyper; the individuals' own valuations from the
+   ground context (`rootC`, `rootRo`, `rootRi`, goodness at individuals);
+   the iff readout (soundness side over `XB`) and the positive route in the
+   composed theorem; then `x ≈ o` atoms and merge hypotheses, number
+   restrictions, Eq and Nom in the ground context.
+
 ## 7. Building and checking
 
 ```bash
@@ -2886,6 +3029,8 @@ Sixteenth session (file `$HOME/tmp/cb-algorithm/ax16.lean`, log `$HOME/tmp/cb-al
 Seventeenth session (file `$HOME/tmp/cb-algorithm/ax17.lean`, log `$HOME/tmp/cb-algorithm/s17/full17.log`): `redirect_model`, `inst_sat_redir`, `loc_of`, `loc_of_closed`, `nv_redirect_model`, `inv_of_closed`, `locO_of_closed`, `hyper_sat_gen`, `nv_inv_closed`: `[propext, Classical.choice, Quot.sound]`; `okN`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9137 jobs).
 Eighteenth session (file `$HOME/tmp/cb-algorithm/ax18.lean`, log `$HOME/tmp/cb-algorithm/s18/ax18.log`): `local_satG`, `produced_suppG`, `ifc_of_pred`, `ground_step`, `ground_forest`, `locOG_of_closed`, `nv_ground_step`, `nv_ground_forest`, `nv_locOG`, `star_of_supp`, `invCl_of_rules`, `hyper_sat_supp`, `inv_of_rules`, `nv_inv_rules`: `[propext, Classical.choice, Quot.sound]`; `ground_tree`: `[propext, Quot.sound]`; `nv_locOG_body`: `[propext]`. `lake build ContextCalculus` completes (9141 jobs).
 Nineteenth session (file `$HOME/tmp/cb-algorithm/ax19.lean`, log `$HOME/tmp/cb-algorithm/s19/ax19.log`): `sat_mapC`, `closedMaximal_of_join`, `iface_sat`, `root_ground_rank`, `root_ground`, `root_ground_paper`, `rootV_good`, `root_forest`, `root_groundX`, `join_SG`, `nv_root_ground`, `nv_push_needed`: `[propext, Classical.choice, Quot.sound]`; `ann_down`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9143 jobs).
+
+Twentieth session (file `$HOME/tmp/cb-algorithm/ax20.lean`, log `$HOME/tmp/cb-algorithm/s20/ax20.log`): `ground_stepG`, `ground_forestG`, `rootG_good`, `ground_forestB`, `root_forestB`, `loc_of_clB`, `inv_of_rulesB`, `realOK_of_forest`, `forest_model`, `forest_sat`, `deliverG`, `ground_forestD`, `posnom_model`, `nv_old_not_lower`, `nv_no_supp_c1`, `nv_root_forestB`, `nv_realOK`, `nv_forest_sat`, `nv_posnom_model`, `nv_deliverCl`, `nv_deliver`: `[propext, Classical.choice, Quot.sound]`; `termMajor_of_lv`, `ifcX_not_lower`: `[propext, Quot.sound]`; `ifcB_lower`, `real_gnd_ifc`, `upB_ng`: `[propext]`. `lake build ContextCalculus` completes (9147 jobs, log `$HOME/tmp/cb-algorithm/s20/full20.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
