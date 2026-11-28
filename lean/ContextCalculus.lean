@@ -64,6 +64,7 @@ import ContextCalculus.CBAlg.NVRedirect
 import ContextCalculus.CBAlg.RedirectLoc
 import ContextCalculus.CBAlg.RedirectInv
 import ContextCalculus.CBAlg.NVRedirectInv
+import ContextCalculus.CBAlg.GroundAgree
 import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.CBAlg.SameInd
 import ContextCalculus.CBAlg.NVSameInd
