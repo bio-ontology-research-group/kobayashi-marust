@@ -467,16 +467,22 @@ limit, the binary of commit `8aac2ab5` (release profile without LTO):
 
 | generator | ontologies checked | runs with an uncovered atom | answer differences |
 |---|---|---|---|
-| `gen.py` (as in section 5) | 220 | 12 | none (seed 40: time limit) |
-| `gen2.py` (more told subclasses, shared fillers, disjunctive existentials) | 195 | 6 | none (seed 177: time limit; equal at 60 s) |
+| `gen.py` (as in section 5) | 400 | 26 | none (seeds 40, 330: time limit) |
+| `gen2.py` (more told subclasses, shared fillers, disjunctive existentials) | 400 | 9 | none (seed 177: time limit; equal at 60 s) |
 
-(Batches were still running at the time of writing; logs in
-`$HOME/tmp/cb-algorithm/run2-gen*.log`, kept inputs in
-`$HOME/tmp/cb-algorithm/diff2-gen*/keep*.ofn`.)
+Logs: `$HOME/tmp/cb-algorithm/run2-gen*.log`; kept inputs:
+`$HOME/tmp/cb-algorithm/diff2-gen*/keep*.ofn`.
 
-Every one of the 17 failing runs that was re-run with
-`KM_NO_CLASS_SUBSUMPTION=1` has no uncovered atom, so all failures come
-from class-hypothesis dropping (section 5, item 4). On the same runs the
+Before the fix of section 5, item 4: every failing run on a consistent
+ontology re-run with `KM_NO_CLASS_SUBSUMPTION=1` has no uncovered atom, so
+those failures come from class-hypothesis dropping. Two failing runs (gen.py
+seeds 227, 264) were on inconsistent ontologies: the engine stops once the
+`⊤` context holds the empty clause, so the state is not closed, and the check
+now skips such runs. **After the fix** (commit `e28acd53`), the 36 kept inputs
+re-run: 31 with no uncovered atom, 3 inconsistent (skipped), and 2 (gen.py
+330, gen2.py 177) beyond 60 s. Those two are the inputs that already ran out
+of time with `KM_NO_CLASS_SUBSUMPTION=1`, so the fix costs time on them. The
+answers of the other 34 are unchanged. On the same runs the
 trigger skip and the unpushed reachability concepts are active and every
 atom they concern is covered, so for these runs the theorems of section 4.8
 apply to those two departures. Typical failure, gen.py seed 20, query `C0`:
