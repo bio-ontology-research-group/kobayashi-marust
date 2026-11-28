@@ -853,6 +853,183 @@ theorem model {O : XTBox} {A : XABox} (hF : DFrag S C.axD O A) (hL : C.L = dqL O
 
 end DCtx
 
+/-! ## The restricted search on the translated input -/
+
+theorem dataC_sok {T : XTerm} {inds da : List Nat} : ∀ c : XC, c.DataC da → c.SOK T inds := by
+  intro c
+  induction c with
+  | not c ih => exact ih
+  | and c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | or c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | top => intro; trivial
+  | bottom => intro; trivial
+  | atom a => intro; trivial
+  | _ => intro h; exact absurd h id
+
+theorem dataC_noNom {j : Nat} {da : List Nat} : ∀ c : XC, c.DataC da → c.NoNom j := by
+  intro c
+  induction c with
+  | not c ih => exact ih
+  | and c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | or c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | top => intro; trivial
+  | bottom => intro; trivial
+  | atom a => intro; trivial
+  | _ => intro h; exact absurd h id
+
+section Search
+
+variable {S : DSig} {axD : List XGCI} {O : XTBox} {A : XABox} {inds : List Nat}
+
+/-- A property of the GCI sides of the translation, from the input GCIs
+and the data concepts. -/
+theorem dElim_gci_prop {P : XC → Prop} (hand : ∀ c, P c → P (.and (.not (.atom S.dat)) c))
+    (handD : ∀ c, P c → P (.and (.atom S.dat) c))
+    (hO : ∀ g ∈ O.gcis, P g.lhs ∧ P g.rhs) (hax : ∀ g ∈ axD, P g.lhs ∧ P g.rhs)
+    (hdAx : ∀ g ∈ dAx S, P g.lhs ∧ P g.rhs) :
+    ∀ g ∈ (dElim S axD O).gcis, P g.lhs ∧ P g.rhs := by
+  intro g hg
+  simp only [dElim, List.mem_append, List.mem_map] at hg
+  rcases hg with (⟨g0, hg0, rfl⟩ | hg) | ⟨g0, hg0, rfl⟩
+  · exact ⟨hand _ (hO g0 hg0).1, (hO g0 hg0).2⟩
+  · exact hdAx g hg
+  · exact ⟨handD _ (hax g0 hg0).1, (hax g0 hg0).2⟩
+
+theorem dAx_prop {P : XC → Prop} (htop : P .top) (hbot : P .bottom) (hat : ∀ a, P (.atom a))
+    (hnot : ∀ c, P c → P (.not c)) (hall : ∀ r c, P c → P (.all r c)) :
+    ∀ g ∈ dAx S, P g.lhs ∧ P g.rhs := by
+  intro g hg
+  simp only [dAx, List.mem_append, List.mem_flatMap, List.mem_cons, List.mem_map,
+    List.not_mem_nil, or_false] at hg
+  rcases hg with (⟨n, -, rfl | rfl⟩ | ⟨n, -, rfl | rfl⟩) | ⟨a, -, rfl⟩
+  · exact ⟨htop, hall _ _ (hat _)⟩
+  · exact ⟨hat _, hall _ _ hbot⟩
+  · exact ⟨hat _, hall _ _ hbot⟩
+  · exact ⟨hat _, hall _ _ hbot⟩
+  · exact ⟨hat _, hnot _ (hat _)⟩
+
+theorem dFrag_shoiq (hF : DFrag S axD O A)
+    (hSO : ∀ g ∈ O.gcis, g.lhs.SOK (xtop O) inds ∧ g.rhs.SOK (xtop O) inds) :
+    (dElim S axD O).ShoiqFrag inds := by
+  refine ⟨rfl, fun g hg d hd => ?_⟩
+  have key := dElim_gci_prop (P := fun c => c.SOK (xtop (dElim S axD O)) inds)
+    (fun c h => ⟨trivial, h⟩) (fun c h => ⟨trivial, h⟩)
+    (fun g hg => ⟨sok_congr (T := xtop O) (T' := xtop (dElim S axD O)) (fun _ h => h) _ (hSO g hg).1, sok_congr (T := xtop O) (T' := xtop (dElim S axD O)) (fun _ h => h) _ (hSO g hg).2⟩)
+    (fun g hg => ⟨dataC_sok _ (hF.axD g hg).1, dataC_sok _ (hF.axD g hg).2⟩)
+    (dAx_prop trivial trivial (fun _ => trivial) (fun _ h => h) (fun _ _ h => h)) g hg
+  rcases List.mem_append.1 hd with hd | hd
+  · exact sok_xsubs _ _ key.1 d hd
+  · exact sok_xsubs _ _ key.2 d hd
+
+theorem dFrag_types (hSA : ∀ p ∈ A.types, p.2.SOK (xtop O) inds) :
+    ∀ e ∈ (dElimA S A).types.map (·.2) ++ [], ∀ d ∈ e.xsubs (dElim S axD O).trans,
+      d.ShoiqOK (xtop (dElim S axD O)) inds := by
+  intro e he d hd
+  simp only [dElimA, List.append_nil, List.map_append, List.map_map, List.mem_append,
+    List.mem_map, Function.comp] at he
+  rcases he with ⟨p, hp, rfl⟩ | ⟨i, -, rfl⟩
+  · exact sok_xsubs _ _ (sok_congr (fun _ h => h) _ (hSA p hp)) d hd
+  · exact sok_xsubs _ _ (by simp [XC.SOK] : XC.SOK (xtop (dElim S axD O)) inds (.not (.atom S.dat))) d hd
+
+theorem dElimA_inds (hF : DFrag S axD O A) (hai : ∀ i ∈ S.ainds, i ∈ inds) :
+    (∀ p ∈ (dElimA S A).types, p.1 ∈ inds) ∧ (∀ p ∈ (dElimA S A).roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds) ∧
+      ∀ p ∈ (dElimA S A).diff, p.1 ∈ inds ∧ p.2 ∈ inds := by
+  refine ⟨fun p hp => ?_, fun p hp => ⟨hai _ (hF.roles p hp).2.1, hai _ (hF.roles p hp).2.2⟩,
+    fun p hp => ⟨hai _ (hF.diff p hp).1, hai _ (hF.diff p hp).2⟩⟩
+  simp only [dElimA, List.mem_append, List.mem_map] at hp
+  rcases hp with hp | ⟨i, hi, rfl⟩
+  · exact hai _ (hF.types p hp).1
+  · exact hai _ hi
+
+/-- The translation has a model exactly when the input has a two-sorted
+model. -/
+theorem dElim_iff {V : Type} {ext : Nat → V → Prop} (hF : DFrag S axD O A)
+    (hvalid : ∀ g ∈ axD, ∀ v, DSatT (fun a => ext a v) g.lhs → DSatT (fun a => ext a v) g.rhs)
+    (hreal : ∀ P : Nat → Prop, (∀ g ∈ axD, DSatT P g.lhs → DSatT P g.rhs) →
+      ∃ l : List V, l.Nodup ∧ qBound O A ≤ l.length ∧ ∀ v ∈ l, ∀ a ∈ S.da, (ext a v ↔ P a))
+    (v₀ : V) {i₀ : Nat} (hi₀ : i₀ ∈ S.ainds) :
+    (∀ (D : Type) (J : XInterp D), J.modelsTBox (dElim S axD O) → ¬ J.modelsABox (dElimA S A)) ↔
+      ¬ HasDModel S ext O A := by
+  constructor
+  · rintro h ⟨Ob, I, hM⟩
+    obtain ⟨h1, h2, -⟩ := dElim_sound hF hM hvalid
+    exact h _ _ h1 h2
+  · intro h D J hJ hJA
+    have ho₀ : ¬ J.atom S.dat (J.ind i₀) :=
+      hJA.1 (i₀, .not (.atom S.dat)) (List.mem_append_right _ (List.mem_map.2 ⟨i₀, hi₀, rfl⟩))
+    let C : DCtx S D V := ⟨J, ext, axD, dqL O A, hreal, v₀, J.ind i₀, ho₀⟩
+    exact h ⟨_, _, C.model hF rfl hJ hJA⟩
+
+/-- **Exact consistency of the datatype fragment under the restricted
+search.**  The search on the translated input terminates, ends closed or
+complete, and closes exactly when the input has no two-sorted model. -/
+theorem ddata_exact {V : Type} {ext : Nat → V → Prop} (hF : DFrag S axD O A)
+    (hSO : ∀ g ∈ O.gcis, g.lhs.SOK (xtop O) inds ∧ g.rhs.SOK (xtop O) inds)
+    (hSA : ∀ p ∈ A.types, p.2.SOK (xtop O) inds) (hai : ∀ i ∈ S.ainds, i ∈ inds)
+    (hvalid : ∀ g ∈ axD, ∀ v, DSatT (fun a => ext a v) g.lhs → DSatT (fun a => ext a v) g.rhs)
+    (hreal : ∀ P : Nat → Prop, (∀ g ∈ axD, DSatT P g.lhs → DSatT P g.rhs) →
+      ∃ l : List V, l.Nodup ∧ qBound O A ≤ l.length ∧ ∀ v ∈ l, ∀ a ∈ S.da, (ext a v ↔ P a))
+    (v₀ : V) {i₀ : Nat} (hi₀ : i₀ ∈ S.ainds) :
+    Acc (fun T' T => RNextC (xtop (dElim S axD O)) (nclFrag (dElim S axD O) (dElimA S A) inds []) T T')
+      (NS.init (dElimA S A) inds) ∧
+    (RCloses (xtop (dElim S axD O)) (nclFrag (dElim S axD O) (dElimA S A) inds [])
+        (NS.init (dElimA S A) inds) ∨
+      ∃ S', Relation.ReflTransGen (RNextC (xtop (dElim S axD O))
+          (nclFrag (dElim S axD O) (dElimA S A) inds [])) (NS.init (dElimA S A) inds) S' ∧
+        RComplete (xtop (dElim S axD O)) (nclFrag (dElim S axD O) (dElimA S A) inds []) S' ∧
+        ¬ S'.Clash (xtop (dElim S axD O)).rias) ∧
+    (RCloses (xtop (dElim S axD O)) (nclFrag (dElim S axD O) (dElimA S A) inds [])
+        (NS.init (dElimA S A) inds) ↔ ¬ HasDModel S ext O A) := by
+  obtain ⟨ht, hr, hd⟩ := dElimA_inds hF hai
+  obtain ⟨hacc, hdec, hiff⟩ := owl_rport_exact_full RChainNV.nmS_inj RChainNV.nmS_inj
+    RChainNV.nmS_inj (dFrag_shoiq hF hSO) (dFrag_types hSA) ht hr hd (hai i₀ hi₀)
+  refine ⟨hacc, hdec, hiff.trans ?_⟩
+  rw [← xinc_iff_owl RChainNV.nmS_inj RChainNV.nmS_inj RChainNV.nmS_inj]
+  exact dElim_iff hF hvalid hreal v₀ hi₀
+
+/-- **Exact subsumption with respect to TBox and ABox for the datatype
+fragment** (test `(a ⊓ ¬b)(j)` for a fresh individual `j`, `a` an object
+atom of the signature). -/
+theorem ddata_subsumption {V : Type} {ext : Nat → V → Prop} {j a b : Nat} (hF : DFrag S axD O A)
+    (hSO : ∀ g ∈ O.gcis, g.lhs.SOK (xtop O) inds ∧ g.rhs.SOK (xtop O) inds)
+    (hSA : ∀ p ∈ A.types, p.2.SOK (xtop O) inds) (hai : ∀ i ∈ S.ainds, i ∈ inds)
+    (hjn : j ∈ inds) (hj : j ∉ S.ainds) (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j)
+    (hAj : A.FreshInd j) (ha : a ∈ S.oa) (hb : b ≠ S.dat)
+    (hvalid : ∀ g ∈ axD, ∀ v, DSatT (fun a => ext a v) g.lhs → DSatT (fun a => ext a v) g.rhs)
+    (hreal : ∀ P : Nat → Prop, (∀ g ∈ axD, DSatT P g.lhs → DSatT P g.rhs) →
+      ∃ l : List V, l.Nodup ∧ qBound O A ≤ l.length ∧ ∀ v ∈ l, ∀ a ∈ S.da, (ext a v ↔ P a))
+    (v₀ : V) :
+    Acc (fun T' T => RNextC (xtop (dElim S axD O))
+      (nclFrag (dElim S axD O) (aAdd (dElimA S A) j (subT a b)) inds []) T T')
+      (NS.init (aAdd (dElimA S A) j (subT a b)) inds) ∧
+    (RCloses (xtop (dElim S axD O)) (nclFrag (dElim S axD O) (aAdd (dElimA S A) j (subT a b)) inds [])
+        (NS.init (aAdd (dElimA S A) j (subT a b)) inds) ↔ DEntails S ext O A a b) := by
+  obtain ⟨ht, hr, hd⟩ := dElimA_inds hF hai
+  have hfresh' : ∀ g ∈ (dElim S axD O).gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j :=
+    dElim_gci_prop (P := XC.NoNom j) (fun c h => ⟨trivial, h⟩) (fun c h => ⟨trivial, h⟩) hfresh
+      (fun g hg => ⟨dataC_noNom _ (hF.axD g hg).1, dataC_noNom _ (hF.axD g hg).2⟩)
+      (dAx_prop trivial trivial (fun _ => trivial) (fun _ h => h) (fun _ _ h => h))
+  have hAj' : (dElimA S A).FreshInd j := by
+    refine ⟨fun p hp => ?_, hAj.2.1, hAj.2.2⟩
+    simp only [dElimA, List.mem_append, List.mem_map] at hp
+    rcases hp with hp | ⟨i, hi, rfl⟩
+    · exact hAj.1 p hp
+    · exact ⟨fun h => hj (h ▸ hi), trivial⟩
+  obtain ⟨hacc, -, hiff⟩ := r_subsumption_exactA (a := a) (b := b) (E := [])
+    (dFrag_shoiq hF hSO) hjn hfresh' hAj' (dFrag_types hSA) ht hr hd
+  refine ⟨hacc, hiff.trans ⟨?_, ?_⟩⟩
+  · intro h Ob I hM o hao
+    obtain ⟨h1, h2, h3⟩ := dElim_sound hF hM hvalid
+    exact (h3 b hb o).1 (h _ _ h1 h2 _ ((h3 a (hF.oa a ha).2 o).2 hao))
+  · intro h D J hJ hJA x hxa
+    have hx : ¬ J.atom S.dat x := hJ.1 ⟨.atom a, .not (.atom S.dat)⟩
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
+        (List.mem_map.2 ⟨a, ha, rfl⟩)))) x hxa
+    let C : DCtx S D V := ⟨J, ext, axD, dqL O A, hreal, v₀, x, hx⟩
+    exact h _ _ (C.model hF rfl hJ hJA) ⟨x, hx⟩ hxa
+
+end Search
+
 end
 
 end ContextCalculus.KoncludeHT
