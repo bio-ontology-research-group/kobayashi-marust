@@ -527,5 +527,6 @@ import ContextCalculus.KoncludeHT.NSubsume
 import ContextCalculus.KoncludeHT.NTerm
 import ContextCalculus.KoncludeHT.NLazy
 import ContextCalculus.KoncludeHT.NLazyNV
+import ContextCalculus.KoncludeHT.NStrat
 import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
