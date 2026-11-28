@@ -177,7 +177,7 @@ theorem exists_fresh_nn (C : Finset QNode) (x : QNode) (k n : Nat) :
   obtain ⟨i, _, rfl⟩ := nnPos_mem.1 hv
   exact Finset.mem_image.2 ⟨_, hvC, by simp⟩
 
-theorem req_of_complete (hcomp : NComplete T cl S) {x : QNode} (hx : x ∈ S.alive)
+theorem nreq_of_complete (hcomp : NComplete T cl S) {x : QNode} (hx : x ∈ S.alive)
     (hb : ¬ S.Blk x) {s : XS} (hs : s ∈ S.label x) {n : Nat} {r : Role} {f : XS}
     (hp : s.genPart = some (n, r, f)) : S.Req T.rias x n r f := by
   by_contra hreq
@@ -447,10 +447,10 @@ theorem nfinal_of_complete (hI : NInv cl inds A S) (hcomp : NComplete T cl S)
   · intro x hx hb s hs Q f hf R htr hsub y hn'
     by_contra hn; exact hcomp ⟨_, .allTrans hx (ni hb) hs hf htr hsub (toNG_nnbr hx hn') hn⟩
   · intro x hx hb s hs n r f hp
-    obtain ⟨zs, hnd, hlen, hall, _⟩ := req_of_complete hcomp hx hb hs (XS.genPart_atLeast hp)
+    obtain ⟨zs, hnd, hlen, hall, _⟩ := nreq_of_complete hcomp hx hb hs (XS.genPart_atLeast hp)
     exact ⟨zs, hnd, hlen, fun z hz => ⟨rnbr_to_nnbr hI hb (hall z hz).1, (hall z hz).2⟩⟩
   · intro x hx hb s hs r f hf
-    obtain ⟨zs, _, hlen, hall, _⟩ := req_of_complete hcomp hx hb hs (XS.genPart_ex hf)
+    obtain ⟨zs, _, hlen, hall, _⟩ := nreq_of_complete hcomp hx hb hs (XS.genPart_ex hf)
     match zs, hlen with
     | [z], _ => exact ⟨z, rnbr_to_nnbr hI hb (hall z (by simp)).1, (hall z (by simp)).2⟩
   · intro x hx hb s hs n r c hp

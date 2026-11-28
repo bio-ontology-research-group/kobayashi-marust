@@ -518,3 +518,4 @@ import ContextCalculus.KoncludeHT.NSearch
 import ContextCalculus.KoncludeHT.NDecide
 import ContextCalculus.KoncludeHT.NInvStep
 import ContextCalculus.KoncludeHT.NSOWL
+import ContextCalculus.KoncludeHT.NClosure
