@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (4740 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -709,7 +709,13 @@ Refinement obligations (not proved; each is a precise statement):
     so a proof for HS priorities would not cover the port's strategy.
     Coordinator decision (2026-11-28, later): prove termination for the
     port's own strategy, not HS's.  Done (2026-11-28, `NLazy`), except the
-    bound:
+    bound.  Coordinator decision (2026-11-28, after the search): the port
+    is being changed (branch `goal/konclude-port-fixes`) to run the NN step
+    before the generating rules of the same node and to convert at most
+    once per (nominal, `≤` restriction); the next proof step is
+    termination for that changed strategy (HS level argument), which then
+    discharges `Acc` in `owl_port_exact` and the subsumption and
+    classification theorems.  Not started.
     - Model: done as a separate relation `PStep` (`NStep` without the HS
       NN rule, plus `lazyNN`; a conversion is `NS.convert`: `mkN` of one
       fresh nominal, then `merge` of the candidate into it), so no `cases`
@@ -871,8 +877,10 @@ HermiT answered within 60 s.  Found:
    not like an unbounded number of alive nominals; it may be an
    exponential search rather than an infinite one.
 3. **Wrong answer caused by the NN step (missing subsumptions).**  Batch 3
-   (seed 3, `hard`; 1240 of 2000 inputs run when this was written: 1212
-   agreed, 1 differed, 15 budget runs, 10 of them answered by HermiT).
+   (seed 3, `hard`, 2000 inputs, complete): NN step fired on 859, converted
+   on 484; 1950 agreed with HermiT, 1 differed (this one), 2 encoder
+   defers, 28 km answers where HermiT timed out or failed, 19 budget runs
+   (HermiT answered 14 of them).
    `found/wrong-nn-3-1157-min.ofn` (11 axioms; original
    `found/wrong-nn-3-1157.ofn`): `A(o)`, `A ⊑ ∃s.A`, `A ⊑ ∃r.{o}`,
    `{o} ⊑ ≤3 r⁻.A`, `s` functional, `A ⊑ ∃s⁻.B`, `B ⊑ ∃s⁻.B`,
