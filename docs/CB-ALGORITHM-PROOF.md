@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (six modules, about 2,600 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (seven modules, about 3,500 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -27,6 +27,12 @@ The completeness argument is a model construction from any context structure
 that is closed under the rules modulo subsumption (Elim). It does not depend
 on the order in which rules fire, so it applies to any run of an engine that
 stops in such a closed state.
+
+For the frontend, a model of KM's default structural transformation for
+ALCHI in negation normal form (definers, Skolem functions, inverse-role
+bridges) is proved to preserve and reflect subsumption between class names,
+unsatisfiability of class names and consistency, and every clause it emits
+lies in the fragment above (section 4.6).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -91,12 +97,15 @@ concept, which is sound but not exact), data properties and datatypes, keys.
 
 Two points need care:
 
-* The proof is about the clauses. That the frontend's clauses are equivalent
-  to the OWL axioms (structural transformation in `frontend/normalise.rs`,
-  transitivity and role chains through `__trans__`/`__chain__` concepts in
-  `frontend/preprocess.rs`, the absorption and polarity options) is **not**
-  proved in Lean. The Lean OWL frontends in `OWLFrontend/` belong to the
-  reference procedure and translate differently.
+* For ALCHI (class inclusions over `⊤ ⊥ ¬ ⊓ ⊔ ∃ ∀`, inverse roles, role
+  inclusions) the structural transformation is proved correct
+  (`CBAlg/Front.lean`, section 4.6). Not proved: transitivity and role
+  chains (`__trans__`/`__chain__` concepts in `frontend/preprocess.rs`),
+  n-ary `⊓`/`⊔`, domain/range/disjointness shortcuts, the absorption options
+  (`KM_ABSORB`, `KM_TRIGGER_ABSORB`, `KM_EMELIM`, `KM_ABSORB_HOIST`, all off by
+  default). The default polarity pass for complement definers has its own
+  Lean proof (`PolarityDefiners.step_answers`) on a separate clause type, not
+  yet connected to this model.
 * `DisjointObjectProperties` and `AsymmetricObjectProperty`, two of the
   constructs the reference procedure refuses (docs/PROVED-ROUTE-PLAN.md), are
   inside the fragment: the CB engine's clauses for them are covered by these
@@ -209,6 +218,34 @@ Final statements, for the central strategy with the engine's order (`kmRun`):
 `km_default_entails_iff` (incomparable concepts: every `B`) and
 `km_sequoia_entails_iff` (`KM_SEQ_ORDER`: every named `B`).
 
+### 4.6 The frontend (`CBAlg/Front.lean`)
+
+`nnf` and `ext_nnf` (negation normal form preserves meaning); `defs`
+(`Clausifier::define`: one definer per non-name subconcept, both directions
+for `⊤ ⊥ ¬A ⊓ ⊔ ∃`, the forward `∀` clause, and the `∀` introduction with
+`NQ`/`ND` and a Skolem function when `intro` selects the concept,
+KM's `needs_forall_intro`); `axClauses` (`subclass_clauses`: `Q_C → Q_D`;
+role inclusions); `bridges` (`link_inverse`); `tr`.
+
+* `tr_entails_iff`, `tr_unsat_iff`, `tr_consistent_iff`: for an ontology
+  whose inverted roles have bridges (`Covers`) and whose left-hand sides get
+  the `∀` introduction (`NegCover`, the polarity pre-pass), DL subsumption
+  between names, DL unsatisfiability of a name and DL consistency coincide
+  with the same questions for the clause set under the Skolem semantics of
+  section 4.1. One direction reads the names off a clause model
+  (`red_model`, using `red_ext`: definers imply their concepts, and the
+  converse at negative occurrences); the other expands a DL model by
+  definers and Skolem witnesses (`sk_model`).
+* `tr_guarded`: every emitted clause is guarded, so section 4.4/4.5 apply.
+
+Composition: the CB theorems are stated for finite symbol types (KM interns
+names as integers), while `tr` uses definers indexed by concepts. Joining the
+two in one Lean statement needs a renaming lemma (entailment is invariant
+under an injective renaming of the symbols that occur); that lemma is not
+written yet, so the end-to-end statement "KM's published classification of
+an ALCHI ontology equals its DL classification" is currently the composition
+of `tr_entails_iff` and `km_entails_iff` on paper.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -267,10 +304,12 @@ a refinement proof can go through.
    core only).
 3. `R(x,x)` atoms (Self, reflexive, irreflexive roles), data properties,
    datatypes, keys.
-4. The frontend: a Lean model of `normalise.rs`/`preprocess.rs` and a proof
-   that its clauses are equivalent to the OWL axioms (with Skolemisation),
-   including the transitivity and role-chain encodings. Without it, the
-   theorems are about the clause set the frontend emits.
+4. The frontend beyond ALCHI: transitivity and role chains, n-ary
+   connectives, sharing details of `q`, the polarity pass connected to this
+   model, the absorption options; the renaming lemma joining `Front` and the
+   CB theorems; a check that the Rust clausifier emits exactly `tr`'s clauses
+   (today by reading the code; a differential test against `km ofn` would
+   make it mechanical).
 5. The deviations of section 5 and a refinement proof of the Rust engine
    against `Step`/`Closed`.
 6. The open items of docs/PROVED-ROUTE-PLAN.md that concern the reference
@@ -288,4 +327,6 @@ lake build ContextCalculus.CBAlg.RustInstances
 `#print axioms` for `completeness`, `saturate_fixed`, `closed_of_fixed`,
 `unsat_iff`, `entails_iff`, `consistent_iff`, `km_unsat_iff`,
 `km_entails_iff`, `km_consistent_iff`, `km_default_entails_iff`,
-`km_sequoia_entails_iff`: `[propext, Classical.choice, Quot.sound]`.
+`km_sequoia_entails_iff`, `completeness0`, `tr_entails_iff`,
+`tr_unsat_iff`, `tr_consistent_iff`: `[propext, Classical.choice,
+Quot.sound]`; `tr_guarded`, `perFSetup_wf`: `[propext, Quot.sound]`.
