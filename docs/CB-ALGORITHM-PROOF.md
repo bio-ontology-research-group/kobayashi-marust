@@ -943,7 +943,8 @@ numbers.
    `f09e6252` against the binary before it): `gen2.py` seeds 0–299, 288
    compared, no answer differs from `ht_full` or from the old order, total
    time 71.3 s against 70.3 s, one extra time-out (seed 163: 22.2 s against
-   20.8 s, same answers at 120 s); `gen_eq.py`: see section 9 addendum.
+   20.8 s, same answers at 120 s); `gen_eq.py`: see section 9, sixth-session
+   addendum.
 
 ## 6. What remains
 
@@ -1102,3 +1103,15 @@ reflexive and irreflexive roles, a transitive ABox chain read by a nominal
 consumer, `≤ 1` with `hasValue` forcing a filler onto a nominal, `≤ 1` with
 two different nominals. All eight agree; no counterexample. The nominal
 calculus itself (section 6, item 2) is still not modelled in Lean.
+
+Sixth-session addendum (2026-11-28, logs `$HOME/tmp/cb-algorithm/ord/d-*.log`,
+`d8-*.log`; route `cb_plain1`, 20 s limit). Order change (binary of
+`f09e6252` against the binary before it, both against `ht_full`):
+`gen2.py` seeds 0–299: 288 compared, 0 differences, one extra time-out
+(seed 163, 22.2 s against 20.8 s); `gen_eq.py` seeds 0–262 (run still going
+when this was written): 232 compared with `ht_full`, 236 with the old order,
+0 differences, no extra time-out, total time 48.9 s against 45.6 s (about
+7 % slower). Builder fix (binary of `67d76343` against `f09e6252`):
+`gen2.py` seeds 0–154: 149 compared, 0 differences, same time (30.6 s
+against 30.5 s). No `gen*.py` generator produces told-equivalent roles, so
+these runs do not exercise the fix; the probes of section 4.16 do.
