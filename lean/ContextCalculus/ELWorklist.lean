@@ -1135,9 +1135,15 @@ def labelOf (facts : List Item) (c : Nat) : List Nat :=
 def row (top : Nat) (facts : List Item) (c : Nat) : List Nat :=
   (labelOf facts c).filter fun d => decide (d ≠ c) && decide (d ≠ top)
 
-/-- How a consumer reads `c ⊑ d` off the published row `out` of `c`. -/
-def readSub (top bottom : Nat) (out : List Nat) (c d : Nat) : Bool :=
-  decide (d = c) || decide (d = top) || decide (bottom ∈ out) || decide (d ∈ out)
+/-- How a consumer reads `c ⊑ d` off the published inconsistency flag and the
+published row `out` of `c`: an inconsistent ontology entails everything, a
+class whose row holds `owl:Nothing` is below every class, and `c ⊑ c`,
+`c ⊑ owl:Thing` are implicit.  The disjunct `c = bottom` only matters for a
+requested class that the normalization identified with `bottom` (Rust prints
+no row for it). -/
+def readSub (flag : Bool) (top bottom : Nat) (out : List Nat) (c d : Nat) : Bool :=
+  flag || decide (c = bottom) || decide (d = c) || decide (d = top) ||
+    decide (bottom ∈ out) || decide (d ∈ out)
 
 /-- The whole procedure on one normalized ontology: saturate over the context
 universe of the requested names and the ontology. -/
@@ -1177,31 +1183,65 @@ theorem universeOK_contextUniverse (top bottom : Nat) (named : List Nat) (O : On
 
 variable {top bottom : Nat} {named : List Nat} {O : Ontology}
 
-/-- **Readout exactness for one row.**  For every context `c` other than
-`bottom` (in particular every requested name), the consumer's reading of the
-published row of `c` is exactly semantic subsumption. -/
-theorem readSub_iff (htb : top ≠ bottom) {c : Nat}
-    (hc : c ∈ contextUniverse top bottom named O) (hcb : c ≠ bottom) (d : Nat) :
-    readSub top bottom (row top (classify top bottom named O).facts c) c d = true ↔
+/-- **Inconsistency flag.** -/
+theorem inconsistent_iff :
+    inconsistent top bottom named O = true ↔
+      Unsatisfiable (top := top) (bottom := bottom) O := by
+  rw [saturate_unsat_iff (universeOK_contextUniverse top bottom named O)]
+  simp [inconsistent, classify]
+
+theorem entailsSub_of_unsat {top bottom : Nat} {O : Ontology}
+    (h : Unsatisfiable (top := top) (bottom := bottom) O) (c d : Nat) :
+    EntailsSub (top := top) (bottom := bottom) O c d := by
+  intro Domain I hI x _
+  exact (@h Domain ⟨x⟩ I hI).elim
+
+theorem entailsSub_bottom {top bottom : Nat} {O : Ontology} (d : Nat) :
+    EntailsSub (top := top) (bottom := bottom) O bottom d :=
+  fun I _ x hx => absurd hx (I.bottom_false x)
+
+/-- **Readout exactness.**  For every context `c` of the universe (in
+particular every requested name), the consumer's reading of the published
+flag and row is exactly semantic subsumption. -/
+theorem readSub_iff {c : Nat} (hc : c ∈ contextUniverse top bottom named O) (d : Nat) :
+    readSub (inconsistent top bottom named O) top bottom
+        (row top (classify top bottom named O).facts c) c d = true ↔
       EntailsSub (top := top) (bottom := bottom) O c d := by
   have h := universeOK_contextUniverse top bottom named O
   have hinv := (saturate_spec h).1
+  have hflag := (inconsistent_iff (top := top) (bottom := bottom) (named := named) (O := O))
   rw [saturate_entails_iff h hc d]
-  simp only [classify]
+  have hsound : Item.sub c bottom ∈ (classify top bottom named O).facts ∨
+      Item.sub c d ∈ (classify top bottom named O).facts →
+      EntailsSub (top := top) (bottom := bottom) O c d :=
+    (saturate_entails_iff h hc d).mpr
+  simp only [classify] at hsound hflag ⊢
   set facts := (saturate top bottom O (contextUniverse top bottom named O)).facts
   have hrefl : Item.sub c c ∈ facts := (hinv.seeded c hc).1
   have htop : Item.sub c top ∈ facts := (hinv.seeded c hc).2.1
+  have hcomp := (saturate_entails_iff h hc d).mp
   simp only [readSub, Bool.or_eq_true, decide_eq_true_eq, mem_row]
   constructor
-  · rintro (((rfl | rfl) | ⟨hb, _⟩) | ⟨hd, _⟩)
+  · rintro (((((hf | hcb) | rfl) | rfl) | ⟨hb, _⟩) | ⟨hd, _⟩)
+    · exact hcomp (entailsSub_of_unsat (hflag.mp hf) c d)
+    · subst hcb; exact hcomp (entailsSub_bottom d)
     · exact Or.inr hrefl
     · exact Or.inr htop
     · exact Or.inl hb
     · exact Or.inr hd
   · rintro (hb | hd)
-    · exact Or.inl (Or.inr ⟨hb, Ne.symm hcb, Ne.symm htb⟩)
+    · by_cases hcb : c = bottom
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hcb))))
+      · by_cases htb : top = bottom
+        · refine Or.inl (Or.inl (Or.inl (Or.inl (Or.inl ?_))))
+          rw [inconsistent, decide_eq_true_eq]
+          simp only [classify]
+          have e := (hinv.seeded top h.1).1
+          have heq : Item.sub top top = Item.sub top bottom := by rw [htb]
+          exact heq ▸ e
+        · exact Or.inl (Or.inr ⟨hb, Ne.symm hcb, Ne.symm htb⟩)
     · by_cases h1 : d = c
-      · exact Or.inl (Or.inl (Or.inl h1))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h1)))
       · by_cases h2 : d = top
         · exact Or.inl (Or.inl (Or.inr h2))
         · exact Or.inr ⟨hd, h1, h2⟩
@@ -1217,13 +1257,14 @@ theorem bottom_mem_row_iff (htb : top ≠ bottom) {c : Nat}
   exact ⟨fun h => h.1, fun hb => ⟨hb, Ne.symm hcb, Ne.symm htb⟩⟩
 
 /-- **Every published row is exact.** -/
-theorem rows_exact (htb : top ≠ bottom) {c : Nat} {out : List Nat}
+theorem rows_exact {c : Nat} {out : List Nat}
     (hrow : (c, out) ∈ rows top bottom named O) (d : Nat) :
-    readSub top bottom out c d = true ↔ EntailsSub (top := top) (bottom := bottom) O c d := by
+    readSub (inconsistent top bottom named O) top bottom out c d = true ↔
+      EntailsSub (top := top) (bottom := bottom) O c d := by
   simp only [rows, List.mem_map, List.mem_filter, Prod.mk.injEq, Bool.and_eq_true,
     decide_eq_true_eq] at hrow
   obtain ⟨c', ⟨hc, _, hcb⟩, rfl, rfl⟩ := hrow
-  exact readSub_iff htb hc hcb d
+  exact readSub_iff hc d
 
 /-- **Every requested class other than `top`/`bottom` has a published row.** -/
 theorem rows_cover {c : Nat} (hc : c ∈ named) (hct : c ≠ top) (hcb : c ≠ bottom) :
@@ -1231,23 +1272,17 @@ theorem rows_cover {c : Nat} (hc : c ∈ named) (hct : c ≠ top) (hcb : c ≠ b
   simp only [rows, List.mem_map, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq]
   exact ⟨c, ⟨ELReference.mem_universe_of_named hc, hct, hcb⟩, rfl⟩
 
-/-- **Equivalences.** Two requested classes are published as equivalent iff
-they are semantically equivalent. -/
-theorem readSub_equiv_iff (htb : top ≠ bottom) {c d : Nat}
-    (hc : c ∈ contextUniverse top bottom named O) (hcb : c ≠ bottom)
-    (hd : d ∈ contextUniverse top bottom named O) (hdb : d ≠ bottom) :
-    (readSub top bottom (row top (classify top bottom named O).facts c) c d = true ∧
-      readSub top bottom (row top (classify top bottom named O).facts d) d c = true) ↔
+/-- **Equivalences.** Two classes are published as equivalent iff they are
+semantically equivalent. -/
+theorem readSub_equiv_iff {c d : Nat}
+    (hc : c ∈ contextUniverse top bottom named O) (hd : d ∈ contextUniverse top bottom named O) :
+    (readSub (inconsistent top bottom named O) top bottom
+        (row top (classify top bottom named O).facts c) c d = true ∧
+      readSub (inconsistent top bottom named O) top bottom
+        (row top (classify top bottom named O).facts d) d c = true) ↔
       (EntailsSub (top := top) (bottom := bottom) O c d ∧
         EntailsSub (top := top) (bottom := bottom) O d c) := by
-  rw [readSub_iff htb hc hcb, readSub_iff htb hd hdb]
-
-/-- **Inconsistency flag.** -/
-theorem inconsistent_iff :
-    inconsistent top bottom named O = true ↔
-      Unsatisfiable (top := top) (bottom := bottom) O := by
-  rw [saturate_unsat_iff (universeOK_contextUniverse top bottom named O)]
-  simp [inconsistent, classify]
+  rw [readSub_iff hc, readSub_iff hd]
 
 end Readout
 
