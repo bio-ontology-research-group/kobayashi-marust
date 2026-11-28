@@ -546,6 +546,15 @@ role. Unit test `sparse_horn_nominal_with_existentials_is_not_inert`; before
 the fix the reader answered this input with no subsumption (test failed with
 `A ⊑ C missing: rows {}`).
 
+End-to-end check (release `km` rebuilt from eef27ab1, 28 Nov 2026; outputs in
+`docs/el-probes-2026-11-28.txt`): the C8 input now reports `dropped: 4`
+(default) and `--route elc` refuses (4 `RoleChainConsumer` dropped); the
+range variant `dropped: 3`; the sub-role-cycle probes of 2.8b still give
+`A ⊑ D` with nothing dropped; all 37 earlier chain probes answer on both routes
+with `dropped: 0`. C9 on a 56 MB generated source (12 000 padded flat classes
+plus the C9 axioms) now publishes `A ⊑ C` and `A ⊑ D`; which route answered
+was not logged.
+
 Test note: `cargo test --lib orchestrate::` shows 7 failures in `abox_rows`
 and `realize` (JSON parse of a worker's output); they fail identically
 without this branch's changes (checked on
