@@ -590,4 +590,625 @@ theorem node_facts (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) :
 
 end Nodes
 
+/-! ## Ontology side conditions -/
+
+/-- Guarded clauses with equality: bodies without Skolem terms, every
+neighbour variable (also in equalities) joined to `x` by a body role atom. -/
+def GuardedE (oc : OClauseE F Con Rol) : Prop :=
+  (∀ a ∈ oc.body, a.hasF = false) ∧
+    (∀ a ∈ oc.body ++ oc.head, ∀ j, a.term? = some (.z j) → ∃ g ∈ oc.body, g.guards j) ∧
+    ∀ p ∈ oc.heq ++ oc.hne, ∀ j, (p.1 = .z j ∨ p.2 = .z j) → ∃ g ∈ oc.body, g.guards j
+
+/-- The term `t` of a head inequation of `oc` is created under `oc`'s body:
+a neighbour variable, or a Skolem term with a clause of `O` whose body is
+part of `oc`'s and whose single head atom is over `t`. -/
+def Creates (O : List (OClauseE F Con Rol)) (oc : OClauseE F Con Rol) : OT F → Prop
+  | .z _ => True
+  | .f i => ∃ oc' ∈ O, (∀ a ∈ oc'.body, a ∈ oc.body) ∧ oc'.heq = [] ∧ oc'.hne = [] ∧
+      ∃ a, oc'.head = [a] ∧ a.term? = some (.f i)
+
+/-- Every head inequation comes with clauses creating both terms (KM's
+clauses for `≥ n R.C`: `A(x) → R(x,f_k(x))`, `A(x) → C(f_k(x))`,
+`A(x) → f_k(x) ≉ f_l(x)`). -/
+def IneqOK (O : List (OClauseE F Con Rol)) : Prop :=
+  ∀ oc ∈ O, ∀ p ∈ oc.hne, Creates O oc p.1 ∧ Creates O oc p.2
+
+/-! ## The global model -/
+
+/-- The node a normal form denotes. -/
+def gden (w : List F) : LT F → List F
+  | none => w
+  | some .y => w.tail
+  | some (.f j) => j :: w
+
+theorem lne1 (w : List F) (k : F) : w ≠ k :: w := by
+  intro h; have := congrArg List.length h; simp only [List.length_cons] at this; omega
+
+theorem lne2 (w : List F) (k i : F) : w ≠ k :: i :: w := by
+  intro h; have := congrArg List.length h; simp only [List.length_cons] at this; omega
+
+theorem gden_inj {w : List F} {a b : NT F} (ha : a = .y → w ≠ []) (hb : b = .y → w ≠ [])
+    (h : gden w (some a) = gden w (some b)) : a = b := by
+  rcases a with _ | i <;> rcases b with _ | j
+  · rfl
+  · exfalso
+    obtain ⟨k, p, rfl⟩ := List.exists_cons_of_ne_nil (ha rfl)
+    simp only [gden, List.tail_cons] at h
+    exact lne2 p j k h
+  · exfalso
+    obtain ⟨k, p, rfl⟩ := List.exists_cons_of_ne_nil (hb rfl)
+    simp only [gden, List.tail_cons] at h
+    exact lne2 p i k h.symm
+  · simp only [gden, List.cons.injEq] at h; rw [h.1]
+
+section Model
+
+variable (st : CS F Con Rol Ctx) (fr : F → ℕ) (lr : Ctx → Bool × GA F Con Rol → ℕ) (q : Ctx)
+
+def Alive (w : List F) : Prop := (nodeOf st fr lr q w).isSome = true
+
+noncomputable def nodeJ (w : List F) : PS Con Rol → LT F → Prop :=
+  match nodeOf st fr lr q w with
+  | some (_, _, J) => J
+  | none => fun _ _ => False
+
+noncomputable def nodeNF (w : List F) : LT F → LT F :=
+  match nodeOf st fr lr q w with
+  | some (_, nf, _) => nf
+  | none => id
+
+def concG (B : Con) (w : List F) : Prop := nodeJ st fr lr q w (.c B) none
+
+def roleG (R : Rol) (d e : List F) : Prop :=
+  (∃ i, d = i :: e ∧ nodeJ st fr lr q d (.o R) (some .y)) ∨
+    (∃ i, e = i :: d ∧ nodeJ st fr lr q e (.i R) (some .y))
+
+/-- Global value of a local predicate atom over a normal form at `w`. -/
+def gpred (w : List F) : PS Con Rol → LT F → Prop
+  | .c B, n => concG st fr lr q B (gden w n)
+  | .o R, n => roleG st fr lr q R w (gden w n)
+  | .i R, n => roleG st fr lr q R (gden w n) w
+
+def DomE := {w : List F // Alive st fr lr q w}
+
+/-- The value of a normal form at `d`: its node, or `d` itself when it
+denotes no node (no atom over it is true). -/
+noncomputable def evN (d : DomE st fr lr q) (n : LT F) : DomE st fr lr q :=
+  open Classical in if h : Alive st fr lr q (gden d.1 n) then ⟨_, h⟩ else d
+
+/-- The model: Skolem terms denote the node of their normal form. -/
+noncomputable def modelE : Interp F Con Rol (DomE st fr lr q) where
+  conc B d := concG st fr lr q B d.1
+  role R d e := roleG st fr lr q R d.1 e.1
+  fn i d := evN st fr lr q d (nodeNF st fr lr q d.1 (some (.f i)))
+
+def rootE : DomE st fr lr q := ⟨[], rfl⟩
+
+/-- A normal form denotes a node. -/
+def NOK (w : List F) (n : LT F) : Prop := Alive st fr lr q (gden w n) ∧ (n = some .y → w ≠ [])
+
+variable {st fr lr q}
+
+theorem nodeJ_of {w : List F} {v : Ctx} {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop}
+    (h : nodeOf st fr lr q w = some (v, nf, J)) : nodeJ st fr lr q w = J := by
+  unfold nodeJ; rw [h]
+
+theorem nodeNF_of {w : List F} {v : Ctx} {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop}
+    (h : nodeOf st fr lr q w = some (v, nf, J)) : nodeNF st fr lr q w = nf := by
+  unfold nodeNF; rw [h]
+
+theorem alive_iff {w : List F} :
+    Alive st fr lr q w ↔ ∃ v nf J, nodeOf st fr lr q w = some (v, nf, J) := by
+  unfold Alive
+  constructor
+  · intro h
+    rcases hn : nodeOf st fr lr q w with _ | ⟨v, nf, J⟩
+    · rw [hn] at h; simp at h
+    · exact ⟨v, nf, J, rfl⟩
+  · rintro ⟨v, nf, J, h⟩; rw [h]; rfl
+
+theorem alive_tail {i : F} {w : List F} (h : Alive st fr lr q (i :: w)) : Alive st fr lr q w := by
+  obtain ⟨v, nf, J, h⟩ := alive_iff.1 h
+  obtain ⟨u, nfp, Jp, hp, -⟩ := nodeOf_cons_eq st fr lr q h
+  exact alive_iff.2 ⟨u, nfp, Jp, hp⟩
+
+theorem evN_val {d : DomE st fr lr q} {n : LT F} (h : Alive st fr lr q (gden d.1 n)) :
+    (evN st fr lr q d n).1 = gden d.1 n := by
+  classical
+  unfold evN; rw [dif_pos h]
+
+theorem selfP_some (q' : PS Con Rol) (n : NT F) : ¬ SelfP q' (some n) := by
+  cases q' <;> simp [SelfP]
+
+section Props
+
+variable [Fintype F] {O : List (OClauseE F Con Rol)}
+
+/-- Local and global values agree at every node. -/
+theorem agreeG (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {w : List F} {v : Ctx}
+    {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop} (h : nodeOf st fr lr q w = some (v, nf, J))
+    {q' : PS Con Rol} {n : LT F} (hn : NOK st fr lr q w n) (hnf : nf n = n)
+    (hns : ¬ SelfP q' n) : J q' n ↔ gpred st fr lr q w q' n := by
+  rcases n with _ | _ | j
+  · rcases q' with B | R | R
+    · show J _ _ ↔ nodeJ st fr lr q w _ _
+      rw [nodeJ_of h]
+    · exact absurd trivial hns
+    · exact absurd trivial hns
+  · obtain ⟨i, p, rfl⟩ := List.exists_cons_of_ne_nil (hn.2 rfl)
+    obtain ⟨u, nfp, Jp, hp, -⟩ := nodeOf_cons_eq st fr lr q h
+    have hfw := node_facts hcl hsh _ _ _ _ h
+    have hfp := node_facts hcl hsh _ _ _ _ hp
+    rcases q' with B | R | R
+    · show J _ _ ↔ nodeJ st fr lr q p _ _
+      rw [nodeJ_of hp, hfw.iface i p rfl u nfp Jp hp (.c B) (some .y) (by show 0 < 2; omega)]
+      show Jp (.c B) (nfp none) ↔ _
+      rw [hfp.nfx]
+    · show J _ _ ↔ roleG st fr lr q R (i :: p) p
+      unfold roleG
+      rw [nodeJ_of h]
+      constructor
+      · intro hJ; exact Or.inl ⟨i, rfl, hJ⟩
+      · rintro (⟨k, -, hJ⟩ | ⟨k, hk, -⟩)
+        · exact hJ
+        · exact absurd hk (lne2 p k i)
+    · show J _ _ ↔ roleG st fr lr q R p (i :: p)
+      unfold roleG
+      rw [nodeJ_of h]
+      constructor
+      · intro hJ; exact Or.inr ⟨i, rfl, hJ⟩
+      · rintro (⟨k, hk, -⟩ | ⟨k, -, hJ⟩)
+        · exact absurd hk (lne2 p k i)
+        · exact hJ
+  · obtain ⟨v', nfc, Jc, hc⟩ := alive_iff.1 hn.1
+    change nodeOf st fr lr q (j :: w) = _ at hc
+    have hfc := node_facts hcl hsh _ _ _ _ hc
+    have hif := hfc.iface j w rfl v nf J h
+    rcases q' with B | R | R
+    · show J _ _ ↔ nodeJ st fr lr q (j :: w) _ _
+      rw [nodeJ_of hc, hif (.c B) none (by show 1 < 2; omega)]
+      show J (.c B) _ ↔ J (.c B) (nf (some (.f j)))
+      rw [hnf]
+    · show J _ _ ↔ roleG st fr lr q R w (j :: w)
+      unfold roleG
+      rw [nodeJ_of hc, hif (.i R) (some .y) (by show 0 < 2; omega)]
+      show J (.o R) _ ↔ (∃ k, w = k :: j :: w ∧ _) ∨ (∃ k, j :: w = k :: w ∧ J (.o R) (nf (some (.f j))))
+      rw [hnf]
+      constructor
+      · intro hJ; exact Or.inr ⟨j, rfl, hJ⟩
+      · rintro (⟨k, hk, -⟩ | ⟨k, -, hJ⟩)
+        · exact absurd hk (lne2 w k j)
+        · exact hJ
+    · show J _ _ ↔ roleG st fr lr q R (j :: w) w
+      unfold roleG
+      rw [nodeJ_of hc, hif (.o R) (some .y) (by show 0 < 2; omega)]
+      show J (.i R) _ ↔ (∃ k, j :: w = k :: w ∧ J (.i R) (nf (some (.f j)))) ∨ (∃ k, w = k :: j :: w ∧ _)
+      rw [hnf]
+      constructor
+      · intro hJ; exact Or.inl ⟨j, rfl, hJ⟩
+      · rintro (⟨k, -, hJ⟩ | ⟨k, hk, -⟩)
+        · exact hJ
+        · exact absurd hk (lne2 w k j)
+
+/-- A true atom over an irreducible Skolem term makes its child a node. -/
+theorem alive_of_true (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {w : List F} {v : Ctx}
+    {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop} (h : nodeOf st fr lr q w = some (v, nf, J))
+    {j : F} (hirr : nf (some (.f j)) = some (.f j)) {q' : PS Con Rol} (hJ : J q' (some (.f j))) :
+    Alive st fr lr q (j :: w) := by
+  classical
+  have hf := node_facts hcl hsh _ _ _ _ h
+  obtain ⟨c, hc, hpm, -, -⟩ := hf.supp q' _ hirr (selfP_some _ _) hJ
+  obtain ⟨v', hv', -⟩ := hcl.succ v c hc j q' hpm
+  have hcond : nf (some (.f j)) = some (.f j) ∧ ∃ q', J q' (some (.f j)) := ⟨hirr, q', hJ⟩
+  unfold Alive
+  simp only [nodeOf, h, if_pos hcond, hv', Option.isSome_some]
+
+/-- The normal form of a Skolem term over which an atom is true denotes a
+node. -/
+theorem nok_of_true (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {w : List F} {v : Ctx}
+    {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop} (h : nodeOf st fr lr q w = some (v, nf, J))
+    {i : F} {q' : PS Con Rol} (hJ : J q' (nf (some (.f i)))) :
+    NOK st fr lr q w (nf (some (.f i))) := by
+  have hf := node_facts hcl hsh _ _ _ _ h
+  have hw : Alive st fr lr q w := alive_iff.2 ⟨v, nf, J, h⟩
+  rcases hn : nf (some (.f i)) with _ | _ | j
+  · exact absurd hn (hf.nfF i)
+  · have hne : w ≠ [] := by
+      rintro rfl; exact (hf.root rfl).2.1 i hn
+    refine ⟨?_, fun _ => hne⟩
+    obtain ⟨k, p, rfl⟩ := List.exists_cons_of_ne_nil hne
+    exact alive_tail hw
+  · have hirr : nf (some (.f j)) = some (.f j) := by rw [← hn]; exact hf.idem _
+    rw [hn] at hJ
+    exact ⟨alive_of_true hcl hsh h hirr hJ, fun h' => by cases h'⟩
+
+end Props
+
+/-! ## Neighbours -/
+
+def Bound (w u : List F) : Prop := (∃ k, w = k :: u) ∨ (∃ k, u = k :: w)
+
+open Classical in
+noncomputable def nbrT (w u : List F) : NT F :=
+  if ∃ k, w = k :: u then .y else
+    match u with
+    | i :: _ => .f i
+    | [] => .y
+
+theorem gden_nbrT {w u : List F} (hb : Bound w u) : gden w (some (nbrT w u)) = u := by
+  classical
+  unfold nbrT
+  by_cases hp : ∃ k, w = k :: u
+  · rw [if_pos hp]; obtain ⟨k, rfl⟩ := hp; rfl
+  · rw [if_neg hp]
+    rcases hb with h | ⟨k, rfl⟩
+    · exact absurd h hp
+    · rfl
+
+theorem nbrT_cases {w u : List F} (hb : Bound w u) :
+    (nbrT w u = .y ∧ ∃ k, w = k :: u) ∨ ∃ k, u = k :: w ∧ nbrT w u = .f k := by
+  classical
+  unfold nbrT
+  by_cases hp : ∃ k, w = k :: u
+  · rw [if_pos hp]; exact Or.inl ⟨rfl, hp⟩
+  · rw [if_neg hp]
+    rcases hb with h | ⟨k, rfl⟩
+    · exact absurd h hp
+    · exact Or.inr ⟨k, rfl, rfl⟩
+
+section Check
+
+variable [Fintype F] {O : List (OClauseE F Con Rol)}
+
+theorem nbrT_facts (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {w u : List F} {v : Ctx}
+    {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop} (h : nodeOf st fr lr q w = some (v, nf, J))
+    (hb : Bound w u) (hu : Alive st fr lr q u) :
+    nf (some (nbrT w u)) = some (nbrT w u) ∧ NOK st fr lr q w (some (nbrT w u)) := by
+  have hf := node_facts hcl hsh _ _ _ _ h
+  refine ⟨?_, by rw [gden_nbrT hb]; exact hu, fun hy => ?_⟩
+  · rcases nbrT_cases hb with ⟨he, -⟩ | ⟨k, rfl, he⟩
+    · rw [he]; exact hf.nfy
+    · rw [he]
+      obtain ⟨v', nfc, Jc, hc⟩ := alive_iff.1 hu
+      obtain ⟨u', nfp, Jp, hp, hirr, -⟩ := nodeOf_cons_eq st fr lr q hc
+      rw [h] at hp
+      simp only [Option.some.injEq, Prod.mk.injEq] at hp
+      obtain ⟨-, rfl, -⟩ := hp
+      exact hirr
+  · rcases nbrT_cases hb with ⟨-, k, rfl⟩ | ⟨k, rfl, he⟩
+    · exact List.cons_ne_nil _ _
+    · simp only [Option.some.injEq] at hy; rw [he] at hy; cases hy
+
+/-- The predicate symbol and term of an instantiated atom. -/
+def qOf : OA F Con Rol → PS Con Rol
+  | .cx B => .c B
+  | .cn B _ => .c B
+  | .out R _ => .o R
+  | .inn R _ => .i R
+
+def tOf (σ : ℕ → NT F) : OA F Con Rol → LT F
+  | .cx _ => none
+  | .cn _ t => some (instT σ t)
+  | .out _ t => some (instT σ t)
+  | .inn _ t => some (instT σ t)
+
+theorem instA_eq (σ : ℕ → NT F) (a : OA F Con Rol) : instA σ a = .p (qOf a) (tOf σ a) := by
+  cases a <;> rfl
+
+theorem not_self_of (σ : ℕ → NT F) (a : OA F Con Rol) : ¬ SelfP (qOf a) (tOf σ a) := by
+  cases a <;> simp [qOf, tOf, SelfP]
+
+theorem evalO_evN (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) (d : DomE st fr lr q)
+    (e : ℕ → DomE st fr lr q) {v : Ctx} {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop}
+    (h : nodeOf st fr lr q d.1 = some (v, nf, J)) (t : OT F)
+    (hz : ∀ j, t = .z j → Bound d.1 (e j).1) :
+    evalO (modelE st fr lr q) d e t =
+      evN st fr lr q d (nf (some (instT (fun j => nbrT d.1 (e j).1) t))) := by
+  cases t with
+  | z j =>
+    obtain ⟨hnf, hok⟩ := nbrT_facts hcl hsh h (hz j rfl) (e j).2
+    show e j = _
+    simp only [instT]
+    rw [hnf]
+    apply Subtype.ext
+    rw [evN_val hok.1, gden_nbrT (hz j rfl)]
+  | f i =>
+    show evN st fr lr q d (nodeNF st fr lr q d.1 (some (.f i))) = _
+    rw [nodeNF_of h]; rfl
+
+theorem holdsO_gpred (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) (d : DomE st fr lr q)
+    (e : ℕ → DomE st fr lr q) {v : Ctx} {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop}
+    (h : nodeOf st fr lr q d.1 = some (v, nf, J)) (a : OA F Con Rol)
+    (hz : ∀ j, a.term? = some (.z j) → Bound d.1 (e j).1)
+    (hok : NOK st fr lr q d.1 (nf (tOf (fun j => nbrT d.1 (e j).1) a))) :
+    holdsO (modelE st fr lr q) d e a ↔
+      gpred st fr lr q d.1 (qOf a) (nf (tOf (fun j => nbrT d.1 (e j).1) a)) := by
+  have hf := node_facts hcl hsh _ _ _ _ h
+  cases a with
+  | cx B =>
+    show concG st fr lr q B d.1 ↔ concG st fr lr q B (gden d.1 (nf none))
+    rw [hf.nfx]; rfl
+  | cn B t =>
+    have hv := evalO_evN hcl hsh d e h t (fun j hj => hz j (by rw [hj]; rfl))
+    show concG st fr lr q B (evalO (modelE st fr lr q) d e t).1 ↔ _
+    rw [hv, evN_val (show Alive st fr lr q (gden d.1 (nf (some (instT _ t)))) from hok.1)]; rfl
+  | out R t =>
+    have hv := evalO_evN hcl hsh d e h t (fun j hj => hz j (by rw [hj]; rfl))
+    show roleG st fr lr q R d.1 (evalO (modelE st fr lr q) d e t).1 ↔ _
+    rw [hv, evN_val (show Alive st fr lr q (gden d.1 (nf (some (instT _ t)))) from hok.1)]; rfl
+  | inn R t =>
+    have hv := evalO_evN hcl hsh d e h t (fun j hj => hz j (by rw [hj]; rfl))
+    show roleG st fr lr q R (evalO (modelE st fr lr q) d e t).1 d.1 ↔ _
+    rw [hv, evN_val (show Alive st fr lr q (gden d.1 (nf (some (instT _ t)))) from hok.1)]; rfl
+
+theorem guard_bound (d : DomE st fr lr q) (e : ℕ → DomE st fr lr q) {g : OA F Con Rol} {j : ℕ}
+    (hg : g.guards j) (hh : holdsO (modelE st fr lr q) d e g) : Bound d.1 (e j).1 := by
+  cases g with
+  | cx _ => exact hg.elim
+  | cn _ _ => exact hg.elim
+  | out R t =>
+    cases t with
+    | f _ => exact hg.elim
+    | z k =>
+      have hk : k = j := hg
+      subst hk
+      rcases hh with ⟨i, hi, -⟩ | ⟨i, hi, -⟩
+      · exact Or.inl ⟨i, hi⟩
+      · exact Or.inr ⟨i, hi⟩
+  | inn R t =>
+    cases t with
+    | f _ => exact hg.elim
+    | z k =>
+      have hk : k = j := hg
+      subst hk
+      rcases hh with ⟨i, hi, -⟩ | ⟨i, hi, -⟩
+      · exact Or.inr ⟨i, hi⟩
+      · exact Or.inl ⟨i, hi⟩
+
+/-- **The unfolding is a model of the ontology (equality as identity).** -/
+theorem modelE_sat (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q)
+    (hg : ∀ oc ∈ O, GuardedE oc) (hineq : IneqOK O) : ModelE (modelE st fr lr q) O := by
+  classical
+  intro oc hoc d e hbody
+  obtain ⟨v, nf, J, hnode⟩ := alive_iff.1 d.2
+  have hf := node_facts hcl hsh _ _ _ _ hnode
+  obtain ⟨hnoF, hguard, hguardE⟩ := hg oc hoc
+  let σ : ℕ → NT F := fun j => nbrT d.1 (e j).1
+  have hbz : ∀ j, (∃ g ∈ oc.body, g.guards j) → Bound d.1 (e j).1 := by
+    rintro j ⟨g, hgb, hgj⟩; exact guard_bound d e hgj (hbody g hgb)
+  -- atoms without Skolem terms
+  have hnoFt : ∀ a ∈ oc.body ++ oc.head, (∀ i, a.term? ≠ some (.f i)) →
+      nf (tOf σ a) = tOf σ a ∧ NOK st fr lr q d.1 (tOf σ a) := by
+    intro a ha hnf
+    cases a with
+    | cx B => exact ⟨hf.nfx, d.2, fun h => by cases h⟩
+    | cn B t =>
+      cases t with
+      | z j => exact nbrT_facts hcl hsh hnode (hbz j (hguard _ ha j rfl)) (e j).2
+      | f i => exact absurd rfl (hnf i)
+    | out R t =>
+      cases t with
+      | z j => exact nbrT_facts hcl hsh hnode (hbz j (hguard _ ha j rfl)) (e j).2
+      | f i => exact absurd rfl (hnf i)
+    | inn R t =>
+      cases t with
+      | z j => exact nbrT_facts hcl hsh hnode (hbz j (hguard _ ha j rfl)) (e j).2
+      | f i => exact absurd rfl (hnf i)
+  have hbodyF : ∀ a ∈ oc.body, ∀ i, a.term? ≠ some (.f i) := by
+    intro a ha i hi
+    have := hnoF a ha
+    simp [OA.hasF, hi] at this
+  have hzof : ∀ a ∈ oc.body ++ oc.head, ∀ j, a.term? = some (.z j) → Bound d.1 (e j).1 :=
+    fun a ha j hj => hbz j (hguard a ha j hj)
+  -- local truth of the body and supports
+  have hbodyL : ∀ a ∈ oc.body, val nf J (instA σ a) := by
+    intro a ha
+    have hab : a ∈ oc.body ++ oc.head := List.mem_append_left _ ha
+    obtain ⟨hn, hok⟩ := hnoFt a hab (hbodyF a ha)
+    rw [instA_eq]
+    show J (qOf a) (nf (tOf σ a))
+    rw [agreeG hcl hsh hnode (by rw [hn]; exact hok) (hf.idem _) (by rw [hn]; exact not_self_of σ a)]
+    exact (holdsO_gpred hcl hsh d e hnode a (hzof a hab) (by rw [hn]; exact hok)).1 (hbody a ha)
+  have hloc : ∀ oc' ∈ O, (∀ a ∈ oc'.body, a ∈ oc.body) →
+      (∃ a ∈ oc'.head, val nf J (instA σ a)) ∨ (∃ p ∈ oc'.heq, val nf J (instQ σ p)) ∨
+        (∃ p ∈ oc'.hne, ¬ val nf J (instQ σ p)) := by
+    intro oc' hoc' hsub
+    refine hyper_local (hcl.hyper v) hf.sat hoc' σ (fun b hb => ?_) (fun b hb => ?_)
+    · simp only [bodyA, List.mem_toFinset, List.mem_map] at hb
+      obtain ⟨a, ha, rfl⟩ := hb
+      have ha' := hsub a ha
+      have hab : a ∈ oc.body ++ oc.head := List.mem_append_left _ ha'
+      obtain ⟨hn, -⟩ := hnoFt a hab (hbodyF a ha')
+      have hV := hbodyL a ha'
+      rw [instA_eq] at hV ⊢
+      have hJ : J (qOf a) (tOf σ a) := by
+        have : J (qOf a) (nf (tOf σ a)) := hV
+        rwa [hn] at this
+      exact hf.supp _ _ hn (not_self_of σ a) hJ
+    · simp only [bodyA, List.mem_toFinset, List.mem_map] at hb
+      obtain ⟨a, ha, rfl⟩ := hb
+      exact hbodyL a (hsub a ha)
+  -- values of equality terms
+  have hterm : ∀ p ∈ oc.heq ++ oc.hne, ∀ t, (t = p.1 ∨ t = p.2) →
+      evalO (modelE st fr lr q) d e t = evN st fr lr q d (nf (some (instT σ t))) := by
+    intro p hp t ht
+    refine evalO_evN hcl hsh d e hnode t (fun j hj => hbz j (hguardE p hp j ?_))
+    rcases ht with rfl | rfl
+    · exact Or.inl hj
+    · exact Or.inr hj
+  rcases hloc oc hoc (fun a ha => ha) with ⟨a, ha, hV⟩ | ⟨p, hp, hV⟩ | ⟨p, hp, hV⟩
+  · -- a head atom
+    left
+    refine ⟨a, ha, ?_⟩
+    have hab : a ∈ oc.body ++ oc.head := List.mem_append_right _ ha
+    rw [instA_eq] at hV
+    have hJ : J (qOf a) (nf (tOf σ a)) := hV
+    have hok : NOK st fr lr q d.1 (nf (tOf σ a)) := by
+      by_cases hF : ∃ i, a.term? = some (.f i)
+      · obtain ⟨i, hi⟩ := hF
+        have ht : tOf σ a = some (.f i) := by
+          cases a with
+          | cx B => cases hi
+          | cn B t => simp only [OA.term?, Option.some.injEq] at hi; subst hi; rfl
+          | out R t => simp only [OA.term?, Option.some.injEq] at hi; subst hi; rfl
+          | inn R t => simp only [OA.term?, Option.some.injEq] at hi; subst hi; rfl
+        rw [ht] at hJ ⊢
+        exact nok_of_true hcl hsh hnode hJ
+      · push Not at hF
+        obtain ⟨hn, hok⟩ := hnoFt a hab hF
+        rw [hn]; exact hok
+    rw [holdsO_gpred hcl hsh d e hnode a (hzof a hab) hok]
+    have hns : ¬ SelfP (qOf a) (nf (tOf σ a)) := by
+      have hnfsome : ∀ n : NT F, nf (some n) ≠ none := by
+        intro n; cases n
+        · rw [hf.nfy]; simp
+        · exact hf.nfF _
+      cases a with
+      | cx B => simp [qOf, SelfP]
+      | cn B t => simp [qOf, SelfP]
+      | out R t =>
+        show ¬ SelfP (.o R) (nf (some (instT σ t)))
+        obtain ⟨n, hn⟩ := Option.ne_none_iff_exists'.1 (hnfsome (instT σ t))
+        rw [hn]; exact selfP_some _ _
+      | inn R t =>
+        show ¬ SelfP (.i R) (nf (some (instT σ t)))
+        obtain ⟨n, hn⟩ := Option.ne_none_iff_exists'.1 (hnfsome (instT σ t))
+        rw [hn]; exact selfP_some _ _
+    exact (agreeG hcl hsh hnode hok (hf.idem _) hns).1 hJ
+  · -- a head equation
+    right; left
+    refine ⟨p, hp, ?_⟩
+    have hp' : p ∈ oc.heq ++ oc.hne := List.mem_append_left _ hp
+    rw [hterm p hp' p.1 (Or.inl rfl), hterm p hp' p.2 (Or.inr rfl)]
+    have : nf (some (instT σ p.1)) = nf (some (instT σ p.2)) := hV
+    rw [this]
+  · -- a head inequation
+    right; right
+    refine ⟨p, hp, ?_⟩
+    have hp' : p ∈ oc.heq ++ oc.hne := List.mem_append_right _ hp
+    rw [hterm p hp' p.1 (Or.inl rfl), hterm p hp' p.2 (Or.inr rfl)]
+    have hne : nf (some (instT σ p.1)) ≠ nf (some (instT σ p.2)) := hV
+    -- both sides denote nodes
+    have hside : ∀ t, (t = p.1 ∨ t = p.2) → NOK st fr lr q d.1 (nf (some (instT σ t))) ∧
+        nf (some (instT σ t)) ≠ none := by
+      intro t ht
+      have hcr : Creates O oc t := by
+        rcases ht with rfl | rfl
+        · exact (hineq oc hoc p hp).1
+        · exact (hineq oc hoc p hp).2
+      cases t with
+      | z j =>
+        have hb := hbz j (hguardE p hp' j (ht.elim (fun h => Or.inl h.symm)
+          (fun h => Or.inr h.symm)))
+        obtain ⟨hn, hok⟩ := nbrT_facts hcl hsh hnode hb (e j).2
+        simp only [instT]
+        rw [hn]; exact ⟨hok, by simp⟩
+      | f i =>
+        obtain ⟨oc', hoc', hsub, hheq, hhne, a', hhead, hterm'⟩ := hcr
+        rcases hloc oc' hoc' hsub with ⟨a, ha, hV'⟩ | ⟨p', hp'', -⟩ | ⟨p', hp'', -⟩
+        · rw [hhead, List.mem_singleton] at ha
+          subst ha
+          have ht : tOf σ a = some (.f i) := by
+            cases a with
+            | cx B => cases hterm'
+            | cn B t => simp only [OA.term?, Option.some.injEq] at hterm'; subst hterm'; rfl
+            | out R t => simp only [OA.term?, Option.some.injEq] at hterm'; subst hterm'; rfl
+            | inn R t => simp only [OA.term?, Option.some.injEq] at hterm'; subst hterm'; rfl
+          rw [instA_eq, ht] at hV'
+          exact ⟨nok_of_true hcl hsh hnode hV', hf.nfF i⟩
+        · rw [hheq] at hp''; cases hp''
+        · rw [hhne] at hp''; cases hp''
+    obtain ⟨h1, h1n⟩ := hside p.1 (Or.inl rfl)
+    obtain ⟨h2, h2n⟩ := hside p.2 (Or.inr rfl)
+    intro heq
+    have := congrArg Subtype.val heq
+    rw [evN_val h1.1, evN_val h2.1] at this
+    rcases hn1 : nf (some (instT σ p.1)) with _ | a1
+    · exact h1n hn1
+    rcases hn2 : nf (some (instT σ p.2)) with _ | a2
+    · exact h2n hn2
+    rw [hn1, hn2] at this
+    rw [hn1] at h1; rw [hn2] at h2
+    have := gden_inj (fun h => h1.2 (by rw [h])) (fun h => h2.2 (by rw [h])) this
+    exact hne (by rw [hn1, hn2, this])
+
+/-- The root satisfies the core of the root context. -/
+theorem modelE_core (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {A : Con}
+    (hA : MA.p (.c A) none ∈ st.core q) : (modelE st fr lr q).conc A (rootE st fr lr q) := by
+  obtain ⟨v, nf, J, h⟩ := alive_iff.1 (rootE st fr lr q).2
+  change nodeOf st fr lr q [] = _ at h
+  have hf := node_facts hcl hsh _ _ _ _ h
+  have hvq := (hf.root rfl).1
+  rw [← hvq] at hA
+  obtain ⟨d, hd, hdn, hdp⟩ := hcl.core v _ hA
+  obtain ⟨x, hx, hVx⟩ := hf.sat d hd (fun b hb => by have := hdn hb; simp [unitG] at this)
+  have : x = .p (.c A) none := by simpa [unitG] using hdp hx
+  subst this
+  show nodeJ st fr lr q [] _ _
+  rw [nodeJ_of h]
+  have : J (.c A) (nf none) := hVx
+  rwa [hf.nfx] at this
+
+/-- Readout at the root. -/
+theorem modelE_readout (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {B : Con}
+    (hmin : ∀ c ∈ st.S q, ∀ a ∈ c.pos, a ≠ .p (.c B) none →
+      rk (lr q) (.p (.c B) none) < rk (lr q) a)
+    (hunit : unitG (.p (.c B) none) ∉ st.S q) :
+    ¬ (modelE st fr lr q).conc B (rootE st fr lr q) := by
+  intro hB
+  obtain ⟨v, nf, J, h⟩ := alive_iff.1 (rootE st fr lr q).2
+  change nodeOf st fr lr q [] = _ at h
+  have hf := node_facts hcl hsh _ _ _ _ h
+  obtain ⟨hvq, -, hsupp⟩ := hf.root rfl
+  rw [← hvq] at hmin hunit
+  have hJ : J (.c B) none := by
+    have : nodeJ st fr lr q [] (.c B) none := hB
+    rwa [nodeJ_of h] at this
+  obtain ⟨c, hc, hsm, -, -⟩ := hsupp (.c B) none hf.nfx hJ
+  apply hunit
+  have hpos : c.pos = {.p (.c B) none} := by
+    ext b
+    simp only [Finset.mem_singleton]
+    constructor
+    · intro hb
+      by_contra hne
+      have h1 := hmin c hc b hb hne
+      have h2 := hsm.2.2 b (mem_lits.2 (Or.inr hb)) hne
+      omega
+    · rintro rfl; exact hsm.1
+  have hneg : c.neg = ∅ := by
+    apply Finset.eq_empty_of_forall_notMem
+    intro b hb
+    rcases b with ⟨s, t⟩ | ⟨q', t⟩
+    · have hle := lev_le_of_smax (hsh.ord v) hsm (.e s t) (Finset.mem_union_left _ hb)
+      obtain ⟨hs1, -, hlt⟩ := hsh.eqF v c hc s t (Finset.mem_union_left _ hb)
+      rcases s with _ | _ | j
+      · exact hs1 rfl
+      · simp [trk] at hlt
+      · simp [lev, trk] at hle
+    · exact hsh.rootBody c (hvq ▸ hc) q' t hb
+  rcases c with ⟨cn, cp⟩
+  simp only at hpos hneg
+  subst hpos; subst hneg
+  exact hc
+
+/-- **Completeness with equality.** A closed context structure whose root
+does not hold the empty clause has a model of the ontology (equality as
+identity) in which the root's core holds at an element; a concept that is
+rank-least among the root's head atoms is false there unless the root holds
+its unit. -/
+theorem completenessE (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q)
+    (hg : ∀ oc ∈ O, GuardedE oc) (hineq : IneqOK O) :
+    ∃ (D : Type) (I : Interp F Con Rol D) (d : D), ModelE I O ∧
+      (∀ A, MA.p (.c A) none ∈ st.core q → I.conc A d) ∧
+      ∀ B, (∀ c ∈ st.S q, ∀ a ∈ c.pos, a ≠ .p (.c B) none →
+          rk (lr q) (.p (.c B) none) < rk (lr q) a) →
+        unitG (.p (.c B) none) ∉ st.S q → ¬ I.conc B d :=
+  ⟨DomE st fr lr q, modelE st fr lr q, rootE st fr lr q, modelE_sat hcl hsh hg hineq,
+    fun _ hA => modelE_core hcl hsh hA, fun _ hmin hunit => modelE_readout hcl hsh hmin hunit⟩
+
+end Check
+
+end Model
+
 end ContextCalculus.CBAlg.EqGlobal
