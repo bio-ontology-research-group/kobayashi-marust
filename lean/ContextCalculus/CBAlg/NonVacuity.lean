@@ -9,6 +9,7 @@ import ContextCalculus.CBAlg.EqGlobal
 import ContextCalculus.CBAlg.EqProc
 import ContextCalculus.CBAlg.FrontCard
 import ContextCalculus.CBAlg.FrontTrans
+import ContextCalculus.CBAlg.EqRust
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -826,5 +827,36 @@ theorem nv_kmE_entails : unitG (.p (.c 0) none) ∈ saturateE eP false := by
   exact h.resolve_left nv_kmE_unsat
 
 end EqProcNV
+
+/-! ## The Rust instance with equality (`EqRust`) -/
+
+section EqRustNV
+
+open EqGlobal EqProc EqRust
+
+/-- The engine's run (its literal order, the central strategy) on `eO`. -/
+noncomputable def rP : SetupE EF (Fin 1) (Fin 1) (ECtx EF (Fin 1) (Fin 1)) :=
+  rustSetupE eO efr (fun r => r.val)
+
+theorem rP_wf : rP.WF := rustSetupE_wf eO_guarded Fin.val_injective _
+
+attribute [local irreducible] saturateE runE
+
+/-- `kmE_unsat_iff_eng` applies to the Rust run: the query context of `A`
+does not hold the empty clause. -/
+theorem nv_rust_sat : PClause.bot ∉ saturateE rP (.inl (some 0)) := by
+  intro hb
+  have hun : UnsatE eO 0 := (kmE_unsat_iff_eng (P := rP) rP_wf (rid := fun r => r.val)
+    Fin.val_injective rustSetupE_mx rustSetupE_mxl eO_ineq (q := .inl (some 0)) rfl rfl).2 hb
+  exact nv_kmE_unsat ((kmE_unsat_iff eP_wf eP_compat (fun _ => elr_ord) eO_ineq eP_root
+    eP_core).1 hun)
+
+/-- `kmE_entails_iff_eng` applies to the Rust run and reads off `A ⊑ A`. -/
+theorem nv_rust_entails : unitG (.p (.c 0) none) ∈ saturateE rP (.inl (some 0)) :=
+  ((kmE_entails_iff_eng (P := rP) rP_wf (rid := fun r => r.val) Fin.val_injective
+    rustSetupE_mx rustSetupE_mxl eO_ineq (q := .inl (some 0)) rfl rfl 0).1
+    (fun _ _ _ _ hA => hA)).resolve_left nv_rust_sat
+
+end EqRustNV
 
 end ContextCalculus.CBAlg.NonVacuity

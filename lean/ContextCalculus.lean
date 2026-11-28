@@ -16,6 +16,7 @@ import ContextCalculus.CBAlg.EqGlobal
 import ContextCalculus.CBAlg.EqProc
 import ContextCalculus.CBAlg.FrontQ
 import ContextCalculus.CBAlg.FrontQEnd
+import ContextCalculus.CBAlg.EqRust
 import ContextCalculus.CBAlg.FrontCard
 import ContextCalculus.CBAlg.FrontTrans
 import ContextCalculus.CBAlg.NonVacuity
