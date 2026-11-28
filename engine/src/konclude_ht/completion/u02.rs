@@ -1302,7 +1302,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if into.is_none() {
             // The NN-rule's new-representative alternative
             // (docs/HYBRID-CB-HT.md section 24).
-            self.ht_nn_make_representative(parent, from, con_des, negate, add_tp, calc_alg_context);
+            self.ht_nn_make_representative(parent, from, role, &concept_linker, con_des, negate, add_tp, calc_alg_context);
         } else {
             self.merge_individual_node_into(into, from, add_tp, calc_alg_context);
             if !calc_alg_context.has_pending_signal() {

@@ -1,0 +1,17 @@
+{
+  "ontology": "probe_root_nn_1738_unsat.ofn",
+  "consistent": true,
+  "subsumptions": [
+    ["A", "B"],
+    ["B", "A"],
+    ["C", "A"],
+    ["C", "B"],
+    ["D", "A"],
+    ["D", "B"],
+    ["E", "A"],
+    ["E", "B"]
+  ],
+  "unsatisfiable": [
+    "X"
+  ]
+}

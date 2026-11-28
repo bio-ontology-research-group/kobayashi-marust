@@ -12,6 +12,14 @@ saturation work, source terminology, KPSet barrier, and role-specific
 successor/free-list ports are summarized in [`CHANGELOG.md`](../../../CHANGELOG.md)
 under [unreleased]._
 
+> **2026-11-28 (`goal/konclude-port-fixes`):** the NN step takes the
+> class-test root as a candidate (two wrong answers fixed), and Konclude's
+> lazy new-nominal step with its slot budget is replaced by the restricted
+> new-nominal step of the Lean proof (`RStep.ni`: merge a side candidate into
+> a nominal neighbour of level ≤ level+1, or make it a new nominal unequal to
+> those; nominal merges keep the lower level). Details and measurements:
+> [`docs/KONCLUDE-PORT-FIXES.md`](../../../docs/KONCLUDE-PORT-FIXES.md).
+
 > **Production `konclude_ht` route: ore_ont_541, 12653, 7914, 3215, 9663, and
 > 9724 are sound + complete through `km classify`. The latest closure, 9724,
 > returns all 457,090 Konclude pairs with zero extra and zero missing in an
