@@ -76,6 +76,8 @@ published by the bridge.
 | `KoncludeHT/QOWL.lean` | the exact SHIQ subsumption test against OWL semantics |
 | `KoncludeHT/QKPSet.lean` | KP-set classification over the SHIQ search: exactness against OWL and totality |
 | `KoncludeHT/QAbsorb.lean` | SHIQ absorption `xabsorb` (the `absorb` shapes for the full object language) with soundness and completeness; the deterministic known-subsumer shortcut for the SHIQ search; KP-set answer with known subsumers (`QAnswerT`) for any sound and complete encoding, instantiated for `xabsorb` and `xtop` against OWL |
+| `KoncludeHT/QTab.lean` | SHIQ tableaux (Horrocks–Sattler–Tobies style local conditions over an arbitrary domain and edge relation) and their canonical model: truth lemma `QTab.truth`, `qtab_model` |
+| `KoncludeHT/QOpt.lean` | Konclude's optimized SHIQ blocking B1–B5 (`OFinal`: c-path B3c+B5 or a-path B3a+B4 per blocked node, anywhere blockers) and the mixed unravelling/folding tableau `otab`; `opt_model` |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
@@ -211,6 +213,26 @@ SHIQ absorption and known subsumers (`QAbsorb.lean`):
   `qanswerA_exact`/`qanswerA_exists` (absorbed terminology) and
   `qanswerTop_exact` (TOP encoding) against OWL semantics.
 
+Konclude's optimized SHIQ blocking (`QTab.lean`, `QOpt.lean`):
+
+* `qtab_model` — every SHIQ tableau (labels clash-free and saturated with
+  respect to the tableau's own neighbours; `≤` counts neighbours without
+  `¬C`) has a model of the TBox satisfying every label.
+* `opt_model` — a finished clash-free SHIQ graph in which every directly
+  blocked node `w` (predecessor `v`, blocker `w'`, any node, not only an
+  ancestor) passes `isLabelConceptOptimizedBlocking` — B1 `L(w) ⊆ L(w')`,
+  B2 (universals of `w'` over the edge to `v` hold at `v`, incl. the
+  transitive/automaton step), and either the c-path (B3c: `¬C ∈ L(v)` for
+  every `≤n S.C` of `w'` over the edge; B5: no `≥n R.C`, `n ≥ 2`, of `v` has
+  `C` at `w`) or the a-path (B3a: `¬C ∈ L(v)` or fewer than `n` successors of
+  `w'` with `C`; B4: every `∃`/`≥n` of `w'` is met by the edge to `v` or by
+  `n` successors of `w'`) — has a model of the TBox; root label satisfied,
+  root named classes exact. Model: a-blocked nodes are unravelled to copies
+  of the blocker with `v` as predecessor; c-blocked nodes are folded onto a
+  fixed path of the blocker (`dp`). Konclude's accept condition is exactly
+  (c-path ∨ a-path) after B1, B2: the code returns early on `cBlocked`
+  (B3c ∧ B5) and otherwise requires the B3 counts and B4.
+
 Optimized blocking under the port's priorities (`Fair.lean`):
 
 * `fairNext_wellFounded` — for every blocking status that covers optimized
@@ -340,9 +362,18 @@ Refinement obligations (not proved; each is a precise statement):
 
 * SHIQ: soundness, termination, dichotomy and the exact decision are proved
   for pairwise ancestor blocking (`QDecide`). Absorption
-  (`xabsorb`) and the known-subsumer shortcut are done (`QAbsorb`). Not yet:
-  Konclude's optimized blocking with its cardinality checks (B3–B5 in
-  `PORT.md`) and anywhere blockers.
+  (`xabsorb`) and the known-subsumer shortcut are done (`QAbsorb`).
+  Konclude's optimized blocking B1–B5 with anywhere blockers is proved to
+  suffice for model construction on finished graphs (`opt_model`). Not yet:
+  a SHIQ *search* that uses Konclude's blocking test (dichotomy and
+  termination with it). Termination needs that Konclude's test eventually
+  accepts some blocker on every long branch; it is a dynamic property (the
+  test reads `w'`'s successors and the reapply queues at test time, and
+  Konclude re-tests on change), so it needs the fair-strategy argument of
+  `Fair.lean` extended to cardinalities. A first step would be: on a
+  finished graph, every pairwise-blocked pair passes the a-path (B1, B2,
+  B3a, B4 follow from label equality with the blocker's predecessor and
+  saturation of the blocker).
 * Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
   (`XSoundness`: nominal merge, ABox initial graph, Self loops,
   role-automaton propagation); completeness and termination are not (NN

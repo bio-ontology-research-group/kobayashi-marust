@@ -1,0 +1,240 @@
+import ContextCalculus.KoncludeHT.QModel
+
+/-!
+# SHIQ tableaux: from local conditions to a model
+
+A `QTab` is a SHIQ tableau in the sense of Horrocks–Sattler–Tobies: a set of
+elements with labels and a symmetric, hierarchy-closed edge relation such
+that every label is clash-free and saturated *with respect to the tableau's
+own neighbours*.  `qtab_model` builds the canonical model (transitive roles
+interpreted by transitive closures) and proves the truth lemma.
+
+The unravelling of `QModel.lean` is one way of producing a tableau; the
+optimized-blocking construction of `QOpt.lean` (unravelling for Konclude's
+a-blocked nodes, folding for its c-blocked nodes) is another.  Unlike
+`QFinal.atMost`, the `≤` condition here counts every neighbour that does not
+carry `¬C` (not only those carrying `C`), so no choose saturation is needed
+at the neighbours.
+-/
+
+namespace ContextCalculus.KoncludeHT
+
+structure QTab (T : XTerm) (D : Type) where
+  L : D → Finset XS
+  E : D → Role → D → Prop
+  symm : ∀ p r q, E p r q → E q r.inverse p
+  mono : ∀ p r s q, SubRole T.rias r s → E p r q → E p s q
+  shiq : ∀ p, ∀ s ∈ L p, s.Shiq
+  clash : ∀ p, (∀ c, ¬ ((⟨c, false⟩ : XS) ∈ L p ∧ (⟨c, true⟩ : XS) ∈ L p)) ∧
+    (⟨.bottom, false⟩ : XS) ∉ L p ∧ (⟨.top, true⟩ : XS) ∉ L p ∧
+    ∀ r c, (⟨.atLeast 0 r c, true⟩ : XS) ∉ L p
+  not : ∀ p, ∀ s ∈ L p, ∀ t, s.notPart = some t → t ∈ L p
+  and : ∀ p, ∀ s ∈ L p, ∀ t u, s.andParts = some (t, u) → t ∈ L p ∧ u ∈ L p
+  or : ∀ p, ∀ s ∈ L p, ∀ t u, s.orParts = some (t, u) → t ∈ L p ∨ u ∈ L p
+  rule : ∀ p, ∀ ρ ∈ T.rules, ρ.PosTrig → (∀ t ∈ ρ.trig, t ∈ L p) → ρ.cons ∈ L p
+  domain : ∀ p, ∀ δ ∈ T.domains, ∀ q, E p δ.role q → δ.cons ∈ L p
+  all : ∀ p, ∀ s ∈ L p, ∀ S f, s.allFiller = some (S, f) → ∀ q, E p S q → f ∈ L q
+  allTrans : ∀ p, ∀ s ∈ L p, ∀ S f, s.allFiller = some (S, f) → ∀ R : Role, R.name ∈ T.trans →
+    SubRole T.rias R S → ∀ q, E p R q → s.retarget R ∈ L q
+  ex : ∀ p, ∀ s ∈ L p, ∀ r f, s.exFiller = some (r, f) → ∃ q, E p r q ∧ f ∈ L q
+  atLeast : ∀ p, ∀ s ∈ L p, ∀ n r f, s.atLeastPart = some (n, r, f) →
+    ∃ l : List D, l.Nodup ∧ l.length = n ∧ ∀ q ∈ l, E p r q ∧ f ∈ L q
+  atMost : ∀ p, ∀ s ∈ L p, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r ∧
+    ∀ l : List D, l.Nodup → (∀ q ∈ l, E p r q ∧ (⟨c, true⟩ : XS) ∉ L q) → l.length ≤ n
+
+namespace QTab
+
+variable {T : XTerm} {D : Type} (U : QTab T D)
+
+def TC (p : D) (r : Role) (q : D) : Prop :=
+  U.E p r q ∨ ∃ R : Role, R.name ∈ T.trans ∧ SubRole T.rias R r ∧
+    Relation.TransGen (fun u v => U.E u R v) p q
+
+theorem TC.mono {p q : D} {r s : Role} (hrs : SubRole T.rias r s) (h : U.TC p r q) : U.TC p s q := by
+  rcases h with h | ⟨R, hR, hsub, ht⟩
+  · exact Or.inl (U.mono _ _ _ _ hrs h)
+  · exact Or.inr ⟨R, hR, hsub.trans hrs, ht⟩
+
+theorem TC.swap {p q : D} {r : Role} (h : U.TC q r p) : U.TC p r.inverse q := by
+  rcases h with h | ⟨R, hR, hsub, ht⟩
+  · exact Or.inl (U.symm _ _ _ h)
+  · refine Or.inr ⟨R.inverse, by simpa using hR, hsub.inverse, ?_⟩
+    clear hsub hR
+    induction ht with
+    | single h => exact .single (U.symm _ _ _ h)
+    | tail _ h ih => exact Relation.TransGen.head (U.symm _ _ _ h) ih
+
+def interp (p₀ : D) : XInterp D where
+  atom a p := (⟨.atom a, false⟩ : XS) ∈ U.L p
+  role n p q := U.TC p ⟨n, false⟩ q
+  ind _ := p₀
+
+theorem interp_rel {p₀ : D} (r : Role) (p q : D) : (U.interp p₀).rel r p q ↔ U.TC p r q := by
+  rcases r with ⟨n, b⟩
+  cases b
+  · simp [XInterp.rel, XInterp.toInterp, Interp.rel, interp]
+  · simp only [XInterp.rel, XInterp.toInterp, Interp.rel, interp, if_true]
+    constructor
+    · intro h; simpa [Role.inverse] using TC.swap U h
+    · intro h; simpa [Role.inverse] using TC.swap U h
+
+theorem interp_trans {p₀ : D} {n : Nat} (hn : n ∈ T.trans) : (U.interp p₀).TransRole n := by
+  intro x y z h1 h2
+  have toT : ∀ {u v : D}, U.TC u ⟨n, false⟩ v →
+      Relation.TransGen (fun u v => U.E u ⟨n, false⟩ v) u v := by
+    intro u v h
+    rcases h with h | ⟨R, _, hsub, ht⟩
+    · exact .single h
+    · exact Relation.TransGen.mono (fun a b h => U.mono _ _ _ _ hsub h) ht
+  exact Or.inr ⟨⟨n, false⟩, hn, .refl _, (toT h1).trans (toT h2)⟩
+
+theorem all_canon (p q : D) {s f : XS} {S : Role} (hs : s ∈ U.L p)
+    (hf : s.allFiller = some (S, f)) (h : U.TC p S q) : f ∈ U.L q := by
+  rcases h with h | ⟨R, htr, hRS, ht⟩
+  · exact U.all p s hs S f hf q h
+  · have key : ∀ v, Relation.TransGen (fun u v => U.E u R v) p v →
+        s.retarget R ∈ U.L v ∧ f ∈ U.L v := by
+      intro v hv
+      induction hv with
+      | single h =>
+          exact ⟨U.allTrans p s hs S f hf R htr hRS _ h,
+            U.all p s hs S f hf _ (U.mono _ _ _ _ hRS h)⟩
+      | tail _ h ih =>
+          rename_i b c _
+          have hf' := XS.allFiller_retarget hf R
+          refine ⟨?_, U.all b _ ih.1 R f hf' c h⟩
+          have h2 := U.allTrans b _ ih.1 R f hf' R htr (.refl _) c h
+          rwa [XS.retarget_retarget hf] at h2
+    exact (key q ht).2
+
+/-- **Truth lemma for SHIQ tableaux.** -/
+theorem truth (p₀ : D) (c : XC) : ∀ p : D,
+    ((⟨c, false⟩ : XS) ∈ U.L p → (U.interp p₀).sat c p) ∧
+    ((⟨c, true⟩ : XS) ∈ U.L p → ¬ (U.interp p₀).sat c p) := by
+  have shq : ∀ (p : D) {b : Bool} {c : XC}, (⟨c, b⟩ : XS) ∈ U.L p → XS.Shiq ⟨c, b⟩ :=
+    fun p _ _ h => U.shiq p _ h
+  -- the `≤` bound in the model
+  have bound : ∀ (p : D) {s : XS} (hs : s ∈ U.L p) {n : Nat} {r : Role} {c : XC}
+      (hp : s.atMostPart = some (n, r, c))
+      (ihc : ∀ q, (⟨c, true⟩ : XS) ∈ U.L q → ¬ (U.interp p₀).sat c q)
+      (l : List D), l.Nodup → (∀ q ∈ l, (U.interp p₀).rel r p q ∧ (U.interp p₀).sat c q) →
+        l.length ≤ n := by
+    intro p s hs n r c hp ihc l hl hall
+    obtain ⟨hsimp, hb⟩ := U.atMost p s hs n r c hp
+    apply hb l hl
+    intro q hq
+    obtain ⟨hrel, hsat⟩ := hall q hq
+    rcases (U.interp_rel r p q).1 hrel with hu | ⟨R, htr, hRr, _⟩
+    · exact ⟨hu, fun h => ihc q h hsat⟩
+    · exact absurd hRr (hsimp R htr)
+  induction c with
+  | top => intro p; exact ⟨fun _ => trivial, fun h _ => (U.clash p).2.2.1 h⟩
+  | bottom => intro p; exact ⟨fun h => (U.clash p).2.1 h, fun _ h => h⟩
+  | atom a => intro p; exact ⟨fun h => h, fun h h' => (U.clash p).1 _ ⟨h', h⟩⟩
+  | nom i => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
+  | self r => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
+  | allw w c _ => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
+  | not c ih =>
+      intro p
+      constructor
+      · intro h hs; exact (ih p).2 (U.not p _ h ⟨c, true⟩ rfl) hs
+      · intro h hs; exact hs ((ih p).1 (U.not p _ h ⟨c, false⟩ rfl))
+  | and c d ihc ihd =>
+      intro p
+      constructor
+      · intro h
+        obtain ⟨h1, h2⟩ := U.and p _ h ⟨c, false⟩ ⟨d, false⟩ rfl
+        exact ⟨(ihc p).1 h1, (ihd p).1 h2⟩
+      · intro h hs
+        rcases U.or p _ h ⟨c, true⟩ ⟨d, true⟩ rfl with h1 | h1
+        · exact (ihc p).2 h1 hs.1
+        · exact (ihd p).2 h1 hs.2
+  | or c d ihc ihd =>
+      intro p
+      constructor
+      · intro h
+        rcases U.or p _ h ⟨c, false⟩ ⟨d, false⟩ rfl with h1 | h1
+        · exact Or.inl ((ihc p).1 h1)
+        · exact Or.inr ((ihd p).1 h1)
+      · intro h hs
+        obtain ⟨h1, h2⟩ := U.and p _ h ⟨c, true⟩ ⟨d, true⟩ rfl
+        rcases hs with hs | hs
+        · exact (ihc p).2 h1 hs
+        · exact (ihd p).2 h2 hs
+  | some r c ih =>
+      intro p
+      constructor
+      · intro h
+        obtain ⟨q, hq, hfq⟩ := U.ex p _ h r ⟨c, false⟩ rfl
+        exact ⟨q, (U.interp_rel r p q).2 (Or.inl hq), (ih q).1 hfq⟩
+      · rintro h ⟨q, hrel, hq⟩
+        exact (ih q).2 (U.all_canon p q h (f := ⟨c, true⟩) (S := r) rfl
+          ((U.interp_rel r p q).1 hrel)) hq
+  | all r c ih =>
+      intro p
+      constructor
+      · intro h q hrel
+        exact (ih q).1 (U.all_canon p q h (f := ⟨c, false⟩) (S := r) rfl
+          ((U.interp_rel r p q).1 hrel))
+      · intro h hall
+        obtain ⟨q, hq, hfq⟩ := U.ex p _ h r ⟨c, true⟩ rfl
+        exact (ih q).2 hfq (hall q ((U.interp_rel r p q).2 (Or.inl hq)))
+  | atLeast n r c ih =>
+      intro p
+      constructor
+      · intro h
+        obtain ⟨l, hl, hll, hallq⟩ := U.atLeast p _ h n r ⟨c, false⟩ rfl
+        exact ⟨l, hl, hll, fun q hq => ⟨(U.interp_rel r p q).2 (Or.inl (hallq q hq).1),
+          (ih q).1 (hallq q hq).2⟩⟩
+      · intro h hs
+        cases n with
+        | zero => exact (U.clash p).2.2.2 r c h
+        | succ m =>
+            obtain ⟨l, hl, hll, hallq⟩ := hs
+            have := bound p h (n := m) (r := r) (c := c) rfl (fun q => (ih q).2) l hl hallq
+            omega
+  | atMost n r c ih =>
+      intro p
+      constructor
+      · intro h l hl hallq
+        exact bound p h (n := n) (r := r) (c := c) rfl (fun q => (ih q).2) l hl hallq
+      · intro h hs
+        obtain ⟨l, hl, hll, hallq⟩ := U.atLeast p _ h (n + 1) r ⟨c, false⟩ rfl
+        have := hs l hl (fun q hq => ⟨(U.interp_rel r p q).2 (Or.inl (hallq q hq).1),
+          (ih q).1 (hallq q hq).2⟩)
+        omega
+
+theorem truthS (p₀ p : D) {s : XS} (hs : s ∈ U.L p) : (U.interp p₀).satS s p := by
+  rcases s with ⟨c, b⟩
+  cases b
+  · simpa using (U.truth p₀ c p).1 hs
+  · simpa using (U.truth p₀ c p).2 hs
+
+theorem modelsPosTerm (hch : T.chains = []) (p₀ : D) : (U.interp p₀).modelsPosTerm T := by
+  refine ⟨?_, ?_, ?_, fun n hn => U.interp_trans hn, by simp [hch]⟩
+  · intro ρ hρ hpos p htrig
+    apply U.truthS p₀ p
+    apply U.rule p ρ hρ hpos
+    intro t ht
+    obtain ⟨a, rfl⟩ := hpos t ht
+    simpa [interp, XInterp.sat] using htrig _ ht
+  · intro δ hδ p q hrel
+    apply U.truthS p₀ p
+    rcases (U.interp_rel _ p q).1 hrel with h | ⟨R, _, hRS, ht⟩
+    · exact U.domain p δ hδ q h
+    · obtain ⟨b, hb, _⟩ := Relation.TransGen.head'_iff.1 ht
+      exact U.domain p δ hδ b (U.mono _ _ _ _ hRS hb)
+  · intro a ha p q hrel
+    rw [interp_rel] at hrel ⊢
+    exact TC.mono U (.step (.refl _) (Or.inl ha)) hrel
+
+end QTab
+
+/-- **Model existence from a SHIQ tableau.** -/
+theorem qtab_model {T : XTerm} {D : Type} (U : QTab T D) {O : XTBox} (hch : T.chains = [])
+    (hcomp : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O) (p : D) :
+    ∃ I : XInterp D, I.modelsTBox O ∧ (∀ s ∈ U.L p, I.satS s p) ∧
+      ∀ a, I.sat (.atom a) p ↔ (⟨.atom a, false⟩ : XS) ∈ U.L p :=
+  ⟨U.interp p, hcomp _ _ (U.modelsPosTerm hch p), fun _ hs => U.truthS p p hs, fun _ => Iff.rfl⟩
+
+end ContextCalculus.KoncludeHT
