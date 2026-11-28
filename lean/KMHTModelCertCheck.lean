@@ -151,6 +151,25 @@ def diagnose (O : Ontology) (ms : List FModel) (p : Publication) : List String :
             out := out ++ [s!"unseparated: {row.iri} not published below {b}"]
   return out
 
+/-- Read one export file; a header field `"base"` names a file in the same
+directory whose element and edge lines are prepended (the port writes the
+lines of nominal nodes shared by many fixpoints once). Untrusted like the
+other decoders: the result is only an interpretation to be checked. -/
+def readWithBase (path : String) : IO String := do
+  let text ← IO.FS.readFile path
+  let first := ((text.splitOn "\n").find? (fun l => !l.trimAscii.isEmpty)).getD ""
+  match (Json.parse first).toOption.bind (fun j => (j.getObjValAs? String "base").toOption) with
+  | none => pure text
+  | some b =>
+    let dir := match (System.FilePath.mk path).parent with
+      | some d => d
+      | none => System.FilePath.mk "."
+    let baseText ← IO.FS.readFile (dir / b)
+    let body := (baseText.splitOn "\n").filter (fun l =>
+      !l.trimAscii.isEmpty &&
+      ((Json.parse l).toOption.bind (fun j => (j.getObjValAs? String "kind").toOption)) != some "model")
+    pure (text ++ "\n" ++ "\n".intercalate body)
+
 end KMHTModelCert
 
 def main (args : List String) : IO UInt32 := do
@@ -160,7 +179,7 @@ def main (args : List String) : IO UInt32 := do
       let text ← IO.FS.readFile source
       let ex ← IO.FS.readFile exportFile
       let cl ← IO.FS.readFile classification
-      let exs ← more.mapM IO.FS.readFile
+      let exs ← more.mapM KMHTModelCert.readWithBase
       let result : Except String (String × String × Bool × List String) := do
         let O ← ContextCalculus.OWL.parse text
         let pfx := KMHTModelCert.prefixes text

@@ -35621,6 +35621,10 @@ struct HtCertNames {
 
 static HT_CERT_NAMES: std::sync::Mutex<Option<HtCertNames>> = std::sync::Mutex::new(None);
 static HT_CERT_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static HT_CERT_BASE: std::sync::Mutex<Option<(String, u64, u64)>> = std::sync::Mutex::new(None);
+static HT_CERT_SKIPPED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static HT_CERT_SEEN_TYPES: std::sync::Mutex<std::collections::BTreeMap<u64, usize>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 pub(crate) fn ht_cert_dir() -> Option<String> {
     static DIR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
@@ -35854,15 +35858,68 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
         }
     }
     let closed = crate::engine::close_edges_under_rbox_rows(&names.rbox, elems.len(), &mut edges);
+    // Keep only structures that can separate something new. The negative
+    // checker needs, per satisfiable class `a` and per unpublished pair
+    // `(a, b)`, one element of some model structure with `a` and without
+    // `b`; what an element contributes is its set of source classes (its
+    // type). A structure all of whose element types were already written
+    // adds no separation. Since a written structure may still fail to be a
+    // model, each type is written in up to `KM_HT_CERT_TYPE_COPIES`
+    // structures (default 2); a structure with no type below that count is
+    // skipped (`KM_HT_CERT_ALL=1` writes every fixpoint). The filter is
+    // untrusted like the rest of the writer: it can only make the checker
+    // reject more.
+    if closed.is_ok() && std::env::var_os("KM_HT_CERT_ALL").is_none() {
+        static COPIES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let copies = *COPIES.get_or_init(|| {
+            std::env::var("KM_HT_CERT_TYPE_COPIES").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+        });
+        let mut fresh = false;
+        if let Ok(mut seen) = HT_CERT_SEEN_TYPES.lock() {
+            let mut hashes: Vec<u64> = classes
+                .iter()
+                .map(|c| {
+                    let mut t: Vec<&str> =
+                        c.iter().map(|x| x.as_str()).filter(|x| !x.starts_with("__")).collect();
+                    t.sort_unstable();
+                    t.dedup();
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    std::hash::Hash::hash(&t, &mut h);
+                    std::hash::Hasher::finish(&h)
+                })
+                .collect();
+            hashes.sort_unstable();
+            hashes.dedup();
+            fresh = hashes.iter().any(|h| seen.get(h).copied().unwrap_or(0) < copies);
+            if fresh {
+                for h in hashes {
+                    *seen.entry(h).or_insert(0) += 1;
+                }
+            }
+        }
+        if !fresh {
+            HT_CERT_SKIPPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
+    }
     let seq = HT_CERT_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let path = format!("{dir}/fix-{}-{seq:05}.jsonl", std::process::id());
-    let mut out = String::new();
-    out.push_str(&serde_json::json!({
-        "kind": "model", "format": "km-model-v1", "route": "ht-bridge-fixpoint",
-        "status": if closed.is_ok() { "ok" } else { "declined" },
-        "elements": elems.len(), "unravelled_blocked": n_blocked, "cached": n_cached,
-    }).to_string());
-    out.push('\n');
+    // Element ids are node ids, so that the lines of nominal (individual)
+    // nodes, identical in most fixpoints of an ontology with an ABox, can be
+    // written once into a shared base file (`base-*.jsonl`) and referenced
+    // from the header (`"base"`); the decoder of the checker prepends the base
+    // lines. A fixpoint uses the base only when its nominal element lines and
+    // the edges among them are exactly the base's; otherwise it is written in
+    // full. Untrusted like the rest: the decoded structure is checked.
+    let eid = |k: usize| format!("n{}", elems[k]);
+    let is_nom: Vec<bool> = elems
+        .iter()
+        .map(|&id| {
+            let node = current(ctx, id);
+            node.is_some() && ctx.process_context().node(node).is_nominal_individual_node()
+        })
+        .collect();
+    let mut elem_lines: Vec<String> = Vec::with_capacity(elems.len());
     for (k, &id) in elems.iter().enumerate() {
         let mut cls: Vec<String> = Vec::new();
         let mut inds: Vec<String> = Vec::new();
@@ -35877,21 +35934,110 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
         cls.dedup();
         inds.sort();
         inds.dedup();
-        out.push_str(&serde_json::json!({
-            "kind": "element", "id": format!("e{k}"), "node": id,
-            "classes": cls, "individuals": inds,
-        }).to_string());
-        out.push('\n');
+        elem_lines.push(
+            serde_json::json!({
+                "kind": "element", "id": eid(k), "node": id,
+                "classes": cls, "individuals": inds,
+            })
+            .to_string(),
+        );
     }
     let mut ev: Vec<_> = edges.into_iter().collect();
     ev.sort();
+    let mut edge_lines: Vec<(bool, String)> = Vec::new();
     for (f, r, t) in ev {
         if r.starts_with("__") {
             continue;
         }
-        out.push_str(&serde_json::json!({
-            "kind": "edge", "role": name(&r), "from": format!("e{f}"), "to": format!("e{t}"),
-        }).to_string());
+        edge_lines.push((
+            is_nom[f] && is_nom[t],
+            serde_json::json!({
+                "kind": "edge", "role": name(&r), "from": eid(f), "to": eid(t),
+            })
+            .to_string(),
+        ));
+    }
+    let nom_elems: std::collections::BTreeSet<&String> =
+        elem_lines.iter().zip(&is_nom).filter(|(_, &n)| n).map(|(l, _)| l).collect();
+    let nom_edges: std::collections::BTreeSet<&String> =
+        edge_lines.iter().filter(|(n, _)| *n).map(|(_, l)| l).collect();
+    let mut base_name: Option<String> = None;
+    if nom_elems.len() >= 16 && std::env::var_os("KM_HT_CERT_NO_BASE").is_none() {
+        if let Ok(mut slot) = HT_CERT_BASE.lock() {
+            match slot.as_ref() {
+                None => {
+                    let bname = format!("base-{}-{seq:05}.jsonl", std::process::id());
+                    let mut b = String::new();
+                    b.push_str(
+                        &serde_json::json!({
+                            "kind": "model", "format": "km-model-v1", "route": "ht-bridge-base",
+                            "status": "ok",
+                        })
+                        .to_string(),
+                    );
+                    b.push('\n');
+                    for l in &nom_elems {
+                        b.push_str(l);
+                        b.push('\n');
+                    }
+                    for l in &nom_edges {
+                        b.push_str(l);
+                        b.push('\n');
+                    }
+                    if std::fs::write(format!("{dir}/{bname}"), b).is_ok() {
+                        let hash = |v: &mut dyn Iterator<Item = &String>| {
+                            let mut h = std::collections::hash_map::DefaultHasher::new();
+                            for l in v {
+                                std::hash::Hash::hash(l, &mut h);
+                            }
+                            std::hash::Hasher::finish(&h)
+                        };
+                        let he = hash(&mut nom_elems.iter().copied());
+                        let hd = hash(&mut nom_edges.iter().copied());
+                        *slot = Some((bname.clone(), he, hd));
+                        base_name = Some(bname);
+                    }
+                }
+                Some((bname, he, hd)) => {
+                    let hash = |v: &mut dyn Iterator<Item = &String>| {
+                        let mut h = std::collections::hash_map::DefaultHasher::new();
+                        for l in v {
+                            std::hash::Hash::hash(l, &mut h);
+                        }
+                        std::hash::Hasher::finish(&h)
+                    };
+                    if hash(&mut nom_elems.iter().copied()) == *he
+                        && hash(&mut nom_edges.iter().copied()) == *hd
+                    {
+                        base_name = Some(bname.clone());
+                    }
+                }
+            }
+        }
+    }
+    let mut out = String::new();
+    let mut header = serde_json::json!({
+        "kind": "model", "format": "km-model-v1", "route": "ht-bridge-fixpoint",
+        "status": if closed.is_ok() { "ok" } else { "declined" },
+        "elements": elems.len(), "unravelled_blocked": n_blocked, "cached": n_cached,
+    });
+    if let Some(b) = &base_name {
+        header["base"] = serde_json::Value::String(b.clone());
+    }
+    out.push_str(&header.to_string());
+    out.push('\n');
+    for (l, &n) in elem_lines.iter().zip(&is_nom) {
+        if base_name.is_some() && n {
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    for (n, l) in &edge_lines {
+        if base_name.is_some() && *n {
+            continue;
+        }
+        out.push_str(l);
         out.push('\n');
     }
     let _ = std::fs::write(path, out);

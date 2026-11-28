@@ -478,6 +478,76 @@ three structures. No input found where it changes an answer (unravelling
 never creates a self-loop); it costs certificates only, and needs either a
 two-copy folding in the writer or the tableau certificate of 4b.
 
+## 7g. KPortW non-termination: cause and fix (third session)
+
+**Cause: the blocker's ghost link.** Instrumented with
+`KM_HT_BLOCK_TEST_TRACE=1` (prints every blocking test with both labels and
+the step of Konclude's optimized test, B2-B5, that fails). On `w6`
+(`C ⊑ ∃R.C`, `C ⊑ ∃R⁻.G`, `C ⊑ ≤1 R⁻`) the chain is `1000 → 1002 → 1004 → …`;
+the `∃R⁻.G` witness of node `1002k` is created and merged into its parent
+(`MERGE 1003 into 1000`, `1005 into 1002`, …). From the third level on, the
+tested node and its parent have exactly the labels of an earlier pair, so
+the test should succeed, but it failed every time at **B3/B5**: for the
+blocker's `≤1 R⁻` it counted the blocker's `R⁻`-successors deeper than the
+blocker and found one, the link to its own `∃R⁻.G` witness, which had merged
+into the blocker's parent. Konclude deletes that link (`removeIndividualLink`,
+cpp 21258-21283); the port keeps it as a ghost and filters ghosts in
+`ht_role_successor_links`, but the B3/B5 and B4a counting loops of
+`is_label_concept_optimized_blocking` (`completion/u19.rs`) iterate the raw
+successor hash. So no chain node was ever blocked, in class tests as well as
+in the consistency test; the scheduler is not involved (the earlier
+diagnostic that ran `≤` first could not help).
+
+**Fix.** Both loops skip ghosts (successors merged away or purged); B4a
+still treats a ghost merged into a nominal as before (`nominal_guard_rejected`).
+This makes the counted set exactly the blocker's neighbours other than its
+parent, which is `NS.ONbr` of the Lean `KTestN` (B3a/B4 count `ONbr`), and
+merged nodes are not nodes of the Lean state. Counting fewer successors in
+B3/B5 only removes a false violation; in B4a it removes successors that the
+unravelling cannot copy, so blocking became stricter there, never looser.
+The blocks that now succeed on the KPortW inputs go by the a-path
+(c-blocking fails at B3 because the `≤` has no operand or the parent
+carries it positively), with the tested node's own parent as blocker; that is
+the "never by the own parent through the c-path alone" obligation of the
+proof doc respected.
+
+**The fix exposed a wrong answer, also in the C++ Konclude.** With blocking
+working, `w2` (`C ⊑ F ⊓ ∃R.C ⊓ ∃R⁻.G ⊓ ≤1 R⁻.F`, `G ⊑ F`, no ABox) published
+`C ⋢ G` (HermiT: `C ⊑ G`). Cause (`KM_HT_SATEXP_TRACE=1`): the `C` probe
+wrote a satisfiable expander cache entry for the chain node, and the
+`C ⊓ ¬G` probe reused it for its depth-1 node under an `F`-parent, so the
+merge that makes the parent a `G` never happened. The reuse check
+(`is_satisfiable_cached_compatible`) tests the ancestor only against the
+"branched/critical" concepts of the entry, and a full at-most restriction is
+critical only for `cardinality > 1` (Konclude,
+`CSatisfiableExpanderCacheHandler.cpp` 669-687, ported literally in
+`completion/stubs.rs`). A full `≤1 R⁻.F` is not harmless: the cached node's
+own `R⁻`-witness is a second `F`-neighbour under an `F`-parent. The local
+Konclude v0.7.0-1138 (`~/konclude-build/Release/Konclude classification -w 2`;
+with one worker it hangs at "Precomputing") gives the same wrong answer on
+`w1` and `w2` (taxonomy `C < F`, `G < F`, no `C < G`), and answers `w4`/`w6`
+right. Fix in the port: every full at-most restriction with `n ≥ 1` is
+critical (`satexp_min_critical_cardinality`;
+`KM_HT_DIAG_SATEXP_KONCLUDE_CARD=1` restores Konclude's bound, and with it
+`w2` is wrong again).
+
+| input | before (`8befc04a`) | after |
+|---|---|---|
+| `w1` (ABox) | defers after 30 s | exact, 0.07 s |
+| `w2` | defers after 30 s | exact, 0.03 s (`C ⋢ G` with only the blocking fix) |
+| `w4` | defers after 30 s | exact, 0.03 s |
+| `w6` | defers after 30 s (6565 nodes) | exact, 0.03 s |
+
+Same with and without `KM_HT_NO_SATURATION`. Test
+`engine/tests/bridge_kportw_termination.rs` (HermiT answers as fixtures,
+20 s cap, both modes). Certificates on the four: the refutation certificate
+accepts every positive claim (61-158 steps); the model certificate rejects:
+the structure of the `C` probe folds the node blocked by its own parent onto
+it and fails `≤1 R⁻` (as `selfloop-parent-block` in section 7f), and
+`w1`/`w4` lack witnesses for `F`, `G`, `H` (answered without a fixpoint of
+their own). These inputs have no finite model of the tree shape the port
+builds, so they are inputs for the `NFinal` checker (section 4b).
+
 ## 7c. `--export-model` panic
 
 `model_export.rs` indexed past the element list when harvested bridge
