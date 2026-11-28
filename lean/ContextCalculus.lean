@@ -38,6 +38,8 @@ import ContextCalculus.CBAlg.NVGround
 import ContextCalculus.CBAlg.AboxSep
 import ContextCalculus.CBAlg.NVAboxSep
 import ContextCalculus.CBAlg.GroundSRI
+import ContextCalculus.CBAlg.NomNeg
+import ContextCalculus.CBAlg.NVNomNeg
 import ContextCalculus.ExchangeEquality
 import ContextCalculus.ExchangeCut
 import ContextCalculus.CompletenessClause
