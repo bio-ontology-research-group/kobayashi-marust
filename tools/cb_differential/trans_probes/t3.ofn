@@ -1,0 +1,10 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/t>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(Class(:G))
+Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+TransitiveObjectProperty(:t)
+SubObjectPropertyOf(:t :r)
+SubClassOf(:A ObjectAllValuesFrom(:r :B))
+SubClassOf(:A ObjectSomeValuesFrom(:t ObjectSomeValuesFrom(:t :C)))
+SubClassOf(ObjectSomeValuesFrom(:t ObjectSomeValuesFrom(:t ObjectIntersectionOf(:B :C))) :G)
+)

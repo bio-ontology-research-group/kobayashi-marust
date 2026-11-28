@@ -593,10 +593,17 @@ pub fn lteq(o1: &Lit, o2: &Lit, root: bool, sig: &Sig) -> bool {
         }
     }
     match (o1, o2) {
+        // Equations and inequations: the multiset extension of the term order
+        // reading `s ≈ t` as {s, t} and `s ≉ t` as {s, s, t, t}
+        // (arXiv:1805.01396, section 2; Bate et al. 2016). With the same
+        // larger side `s`, every inequation lies above every equation; the
+        // completeness proof (rewrite-system model) needs this. Sequoia's
+        // lexicographic order put `s ≉ u` below `s ≈ t` for `u < t`
+        // (docs/CB-ALGORITHM-PROOF.md section 4.10).
         (Eq { s: l1, t: r1 }, Eq { s: l2, t: r2 })
-        | (Eq { s: l1, t: r1 }, Ineq { s: l2, t: r2 })
         | (Ineq { s: l1, t: r1 }, Ineq { s: l2, t: r2 }) => l1 < l2 || (l1 == l2 && r1 <= r2),
-        (Ineq { s: l1, t: r1 }, Eq { s: l2, t: r2 }) => l1 < l2 || (l1 == l2 && r1 < r2),
+        (Eq { s: l1, .. }, Ineq { s: l2, .. }) => l1 <= l2,
+        (Ineq { s: l1, .. }, Eq { s: l2, .. }) => l1 < l2,
 
         // equation vs predicate
         (eqn @ (Eq { .. } | Ineq { .. }), P(p)) => {
@@ -1076,10 +1083,42 @@ fn ground_individuals_within(a: &Pred, b: &Pred) -> bool {
     }
 }
 
+/// `KM_PR_ORDER_TRIGGERS_ONLY=1` (diagnostic, the order before 2026-11-28):
+/// only predecessor triggers lie at the bottom of the literal order, so a
+/// role atom `R(x,y)` / `R(y,x)` that no ontology body reads backwards ranks
+/// with the atoms over `x`, above the concepts over `x`.
+fn pr_order_triggers_only() -> bool {
+    use std::sync::OnceLock;
+    static FLAG: OnceLock<bool> = OnceLock::new();
+    *FLAG.get_or_init(|| std::env::var_os("KM_PR_ORDER_TRIGGERS_ONLY").is_some())
+}
+
+/// The bottom of the context literal order: every atom over the predecessor
+/// variable `y` (concepts `B(y)` and role atoms `R(x,y)`, `R(y,x)`), whether
+/// or not some ontology body reads it (`Pred::is_pred_trigger`).  The
+/// completeness proof with equality needs every atom over `y` below every
+/// atom over `x` (docs/CB-ALGORITHM-PROOF.md section 5, item 9; Lean
+/// `EqPred.OrdOK.pp`, `EqRust.engLt`): with functional roles a context
+/// derives clauses such as `D(x) ∧ T(x,y) → C(x) ∨ R(x,y)` for a role `R`
+/// read only forwards, and with `R(x,y)` above `C(x)` no rank meeting the
+/// proof's order conditions extends the engine's order.
+#[inline]
+pub fn is_pred_bottom(p: &Pred, sig: &Sig) -> bool {
+    if pr_order_triggers_only() {
+        return p.is_pred_trigger(sig);
+    }
+    match *p {
+        Pred::Concept { t, .. } => is_pred_var(t),
+        Pred::Role { s, t, .. } => {
+            (is_central(s) && is_pred_var(t)) || (is_central(t) && is_pred_var(s))
+        }
+    }
+}
+
 fn pred_lteq_base(p1: &Pred, p2: &Pred, root: bool, sig: &Sig) -> bool {
-    // Pred-trigger cases (bottom of the order).
-    let p1pt = p1.is_pred_trigger(sig);
-    let p2pt = p2.is_pred_trigger(sig);
+    // Atoms over the predecessor variable: the bottom of the order.
+    let p1pt = is_pred_bottom(p1, sig);
+    let p2pt = is_pred_bottom(p2, sig);
     if p2pt {
         return p1 == p2;
     }
@@ -1179,6 +1218,63 @@ fn pred_lteq_base(p1: &Pred, p2: &Pred, root: bool, sig: &Sig) -> bool {
         (Pred::Concept { iri: i1, .. }, Pred::Concept { iri: i2, .. }) => i1 <= i2,
         (Pred::Role { .. }, Pred::Concept { .. }) => false,
         (Pred::Concept { .. }, Pred::Role { .. }) => true,
+    }
+}
+
+#[cfg(test)]
+mod equation_order_tests {
+    use super::*;
+
+    /// The literal order on (in)equations is the multiset extension of the
+    /// term order with `s ≉ t` read as {s, s, t, t}: with the same larger
+    /// side, an inequation lies above every equation, also one with a
+    /// larger smaller side (docs/CB-ALGORITHM-PROOF.md section 4.10).
+    #[test]
+    fn inequation_above_equations_with_the_same_larger_side() {
+        let _test_env = crate::test_env::read();
+        let sig = Sig::default();
+        let (s, t, u) = (fterm(3), fterm(2), Y);
+        let lt = |a: &Lit, b: &Lit| lteq(a, b, false, &sig) && !lteq(b, a, false, &sig);
+        // s ≈ t < s ≉ u although u < t (the lexicographic order had the reverse).
+        assert!(lt(&Lit::eq(s, t), &Lit::ineq(s, u)));
+        assert!(lt(&Lit::eq(s, u), &Lit::eq(s, t)));
+        assert!(lt(&Lit::ineq(s, u), &Lit::ineq(s, t)));
+        assert!(lt(&Lit::eq(s, t), &Lit::ineq(s, t)));
+        // A smaller larger side is below regardless of kind.
+        assert!(lt(&Lit::ineq(t, u), &Lit::eq(s, u)));
+        assert!(lt(&Lit::eq(t, u), &Lit::ineq(s, u)));
+    }
+}
+
+#[cfg(test)]
+mod pred_bottom_order_tests {
+    use super::*;
+
+    /// Every atom over the predecessor variable lies below every atom over
+    /// `x`, also a role atom that no ontology body reads backwards (no
+    /// predecessor trigger): the clause `D(x) ∧ T(x,y) → C(x) ∨ R(x,y)`,
+    /// which a functional super-role `T` of `R` produces, has `C(x)` maximal
+    /// (docs/CB-ALGORITHM-PROOF.md section 5, item 9).
+    #[test]
+    fn non_trigger_role_over_y_below_concepts_over_x() {
+        let _test_env = crate::test_env::read();
+        let mut sig = Sig::default();
+        let c = sig.concept("C");
+        let r = sig.role("R");
+        assert!(!sig.backward_role_succ_trigger[r as usize]);
+        assert!(!sig.forward_role_succ_trigger[r as usize]);
+        let cx = Lit::P(Pred::Concept { iri: c, t: X });
+        let rxy = Lit::P(Pred::Role { iri: r, s: X, t: Y });
+        let ryx = Lit::P(Pred::Role { iri: r, s: Y, t: X });
+        assert!(!rxy.is_pred_trigger(&sig) && !ryx.is_pred_trigger(&sig));
+        for root in [false, true] {
+            for atom in [rxy, ryx] {
+                assert!(lteq(&atom, &cx, root, &sig));
+                assert!(!lteq(&cx, &atom, root, &sig));
+            }
+            // Atoms over `y` stay mutually incomparable.
+            assert!(!lteq(&rxy, &ryx, root, &sig) && !lteq(&ryx, &rxy, root, &sig));
+        }
     }
 }
 
