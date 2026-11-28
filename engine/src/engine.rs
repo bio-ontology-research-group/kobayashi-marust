@@ -10482,11 +10482,168 @@ impl Engine {
         }
     }
 
+    /// KM_CHECK_SUCC_COVER: check, on the final state, the generalised Succ
+    /// condition of the Lean model (`SuccCov`/`Covers` in
+    /// lean/ContextCalculus/CBAlg/Basic.lean).  For every clause `c` of a
+    /// context `u` and every maximal head atom `a` over a Skolem term `f(x)`
+    /// (a concept on `f(x)` or a role between `x` and `f(x)`), the current
+    /// successor `v` of `u` for `f` must hold a clause `d` that covers `(c, a)`:
+    /// `d` is function-free; every body atom `b` of `d` has a clause `e` of
+    /// `u` with `up(b)` maximal, `e.body ⊆ c.body` and
+    /// `e.head \ {up(b)} ⊆ c.head \ {a}`; every head atom `b ≠ down(a)` of `d`
+    /// has `up(b) ∈ c.head \ {a}`; and `down(a)`, if in `d`'s head, is maximal
+    /// there.  The hypothesis `down(a) → down(a)` is the standard cover; units
+    /// `→ down(a)` (trigger skip), partner hypotheses (class-hypothesis
+    /// dropping) and function-free clauses of the successor (unpushed
+    /// reachability concepts) are the others.  Returns (obligations, met by
+    /// the hypothesis itself, failures).  Clauses with equality literals are
+    /// out of the model's scope and skipped.
+    fn check_succ_cover(&self) -> (u64, u64, Vec<String>) {
+        fn fmt_term(t: Term) -> String {
+            if t == X {
+                "x".to_string()
+            } else if t == Y {
+                "y".to_string()
+            } else {
+                format!("f{t}(x)")
+            }
+        }
+        let mut n = 0u64;
+        let mut nhyp = 0u64;
+        let mut fails = Vec::new();
+        let pfree = |p: &Pred| match *p {
+            Pred::Concept { t, .. } => t == X || t == Y,
+            Pred::Role { s, t, .. } => (s == X || s == Y) && (t == X || t == Y),
+        };
+        for u in 0..self.contexts.len() {
+            if Some(u) == self.ground_ctx {
+                continue;
+            }
+            let cu = &self.contexts[u];
+            let au = &self.cc_arena[cu.root as usize];
+            let wu: Vec<u32> = cu.worked_off().iter().collect();
+            let mut by_max: HashMap<Pred, Vec<u32>> = HashMap::default();
+            for &ei in &wu {
+                let e = &au[ei as usize];
+                for (p, _) in e.max_head_predicates() {
+                    by_max.entry(p).or_default().push(ei);
+                }
+            }
+            for &ci in &wu {
+                let c = &au[ci as usize];
+                if c.head.iter().any(|l| !matches!(l, Lit::P(_))) {
+                    continue;
+                }
+                for (a, _) in c.max_head_predicates() {
+                    let f = a.max_term();
+                    if !is_function(f) || is_comp(f) {
+                        continue;
+                    }
+                    let shaped = match a {
+                        Pred::Concept { t, .. } => t == f,
+                        Pred::Role { s, t, .. } => (s == X && t == f) || (s == f && t == X),
+                    };
+                    if !shaped {
+                        continue;
+                    }
+                    n += 1;
+                    let Some(&v) = cu.successors.get(&f) else {
+                        fails.push(format!("ctx {u} clause {c:?} atom {a:?}: no successor"));
+                        continue;
+                    };
+                    let cv = &self.contexts[v];
+                    let av = &self.cc_arena[cv.root as usize];
+                    let da = a.apply(&|t| forwards(f, t));
+                    let up = |b: &Pred| b.apply(&|t| backwards(f, t));
+                    let in_rest = |l: &Lit| *l != Lit::P(a) && c.head.contains(l);
+                    let mut hyp_found = false;
+                    let covered = cv.worked_off().iter().any(|di| {
+                        let d = &av[di as usize];
+                        if d.body.len() == 1
+                            && d.body[0] == da
+                            && d.head.len() == 1
+                            && d.head[0] == Lit::P(da)
+                        {
+                            hyp_found = true;
+                        }
+                        let head_ok = d.head.iter().all(|l| match l {
+                            Lit::P(b) => pfree(b) && (*b == da || in_rest(&Lit::P(up(b)))),
+                            _ => false,
+                        });
+                        if !head_ok {
+                            return false;
+                        }
+                        if d.head.contains(&Lit::P(da))
+                            && !d.max_head_predicates().any(|(p, _)| p == da)
+                        {
+                            return false;
+                        }
+                        d.body.iter().all(|b| {
+                            if !pfree(b) {
+                                return false;
+                            }
+                            let ub = up(b);
+                            by_max.get(&ub).is_some_and(|es| {
+                                es.iter().any(|&ei| {
+                                    let e = &au[ei as usize];
+                                    e.body.iter().all(|x| c.body.contains(x))
+                                        && e.head.iter().all(|l| *l == Lit::P(ub) || in_rest(l))
+                                })
+                            })
+                        })
+                    });
+                    if hyp_found {
+                        nhyp += 1;
+                    }
+                    if !covered {
+                        let fp = |p: &Pred| match *p {
+                            Pred::Concept { iri, t } => {
+                                format!("{}({})", self.sig.concept_names[iri as usize], fmt_term(t))
+                            }
+                            Pred::Role { iri, s, t } => format!(
+                                "{}({},{})",
+                                self.sig.role_names[iri as usize],
+                                fmt_term(s),
+                                fmt_term(t)
+                            ),
+                        };
+                        let body: Vec<String> = c.body.iter().map(fp).collect();
+                        let head: Vec<String> = c
+                            .head
+                            .iter()
+                            .map(|l| match l {
+                                Lit::P(p) => fp(p),
+                                _ => "eq".to_string(),
+                            })
+                            .collect();
+                        fails.push(format!(
+                            "ctx {u} -> {v}: {} -> {} : atom {}",
+                            body.join(" & "),
+                            head.join(" | "),
+                            fp(&a)
+                        ));
+                    }
+                }
+            }
+        }
+        (n, nhyp, fails)
+    }
+
     // ------------------------------ output ---------------------------------
 
     /// For each root context (core = {A(x)}), the entailed atomic subsumptions
     /// `A ⊑ B`: clauses `-> B(x)` (empty body, single head concept on x).
     pub fn subsumptions(&self) -> Vec<(String, Vec<String>)> {
+        if std::env::var_os("KM_CHECK_SUCC_COVER").is_some() {
+            let (n, nhyp, fails) = self.check_succ_cover();
+            eprintln!(
+                "SUCC_COVER obligations={n} by_hypothesis={nhyp} failures={}",
+                fails.len()
+            );
+            for f in fails.iter().take(20) {
+                eprintln!("SUCC_COVER_FAIL {f}");
+            }
+        }
         let mut out = Vec::new();
         for ctx in &self.contexts {
             if !ctx.root {

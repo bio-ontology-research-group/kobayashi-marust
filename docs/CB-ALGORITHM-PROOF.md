@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (eight modules, about 3,900 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (nine modules, about 4,200 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -26,7 +26,13 @@ Pred, with KM's literal order and KM's central or pay-as-you-go strategy):
 The completeness argument is a model construction from any context structure
 that is closed under the rules modulo subsumption (Elim). It does not depend
 on the order in which rules fire, so it applies to any run of an engine that
-stops in such a closed state.
+stops in such a closed state. Since 2026-11-28 it needs even less from Succ:
+the successor need not hold the hypothesis `a → a` for a pushed atom, any
+*covering clause* will do (section 4.8). Three of the engine's departures from
+the model (trigger skip, class-hypothesis dropping, unpushed reachability
+concepts) are of this kind, so the theorems apply to the engine's final state
+as soon as that state contains the covering clauses, which a new run-time
+check (`KM_CHECK_SUCC_COVER`) verifies.
 
 For the frontend, a model of KM's default structural transformation for
 ALCHI in negation normal form (definers, Skolem functions, inverse-role
@@ -103,9 +109,9 @@ Two points need care:
   chains (`__trans__`/`__chain__` concepts in `frontend/preprocess.rs`),
   n-ary `⊓`/`⊔`, domain/range/disjointness shortcuts, the absorption options
   (`KM_ABSORB`, `KM_TRIGGER_ABSORB`, `KM_EMELIM`, `KM_ABSORB_HOIST`, all off by
-  default). The default polarity pass for complement definers has its own
-  Lean proof (`PolarityDefiners.step_answers`) on a separate clause type, not
-  yet connected to this model.
+  default). The default polarity pass for complement definers is proved in
+  this model and composed with KM's run (`CBAlg/Polarity.lean`, section
+  4.9).
 * `DisjointObjectProperties` and `AsymmetricObjectProperty`, two of the
   constructs the reference procedure refuses (docs/PROVED-ROUTE-PLAN.md), are
   inside the fragment: the CB engine's clauses for them are covered by these
@@ -166,10 +172,21 @@ supported, `inst_sat` (Hyper) that every local ontology instance holds,
 `agree` that local and global values coincide, and `model_sat` that the
 unfolding is a model.
 
+Since 2026-11-28 the theorem is stated for `ClosedG` (`CBAlg/Basic.lean`),
+which replaces the Succ condition by `SuccCov`: the current successor holds a
+clause `d` that *covers* the maximal atom `a` of `c` (`Covers`): `d`'s body
+atoms are forced at the parent by clauses whose literals lie in `c` (apart
+from the resolved atom; `a` excluded), `d`'s other head atoms map into `c`'s
+other head atoms, and `down a` is maximal in `d`. `supp_of_covers` shows that
+the child then supports `down a` whenever `c` produces `a`; `deliver` uses it.
+`Closed.toG` (via `covers_of_hyp`) recovers the old statement
+(`completeness_hyp`).
+
 `completeness0` (`CBAlg/NoOffer.lean`): the same conclusion from the
 closure conditions without the label offer (`Closed0`), for ontologies
 without backward role atoms (`OClause.NoInn`) and states whose clause heads
-never hold `R(f(x),x)` or `R(x,y)` (`NoOfferShape`).
+never hold `R(f(x),x)` or `R(x,y)` (`NoOfferShape`); stated for `Closed0G`
+(generalised Succ), with `completeness0_hyp` for `Closed0`.
 
 ### 4.3 The procedure (`CBAlg/Procedure.lean`)
 
@@ -254,6 +271,47 @@ occurring symbols plus all class names, as KM interns them).
 * `km_alchi_consistent_iff`: the `⊤` context is free of the empty clause iff
   `O` is consistent.
 
+### 4.8 Covering clauses and the engine's Succ departures (`CBAlg/Basic.lean`, `CBAlg/Deviations.lean`)
+
+* `covers_of_hyp`: a subsumed hypothesis `down a → down a` covers (the model's
+  own Succ).
+* `covers_unit` (**trigger skip**): a unit `→ down a` in the successor covers
+  `a`, for every clause `c` of the predecessor.
+* `covers_partner` (**class-hypothesis dropping**): if the successor holds
+  (modulo subsumption) `down p → down a` and the predecessor has a clause `e`
+  with `p` maximal whose body lies in `c`'s body and whose other head atoms
+  lie in `c`'s head without `a`, then the hypothesis for `p` alone covers
+  `a`.
+* `covers_pred` (**unpushed reachability concepts**): a function-free
+  successor clause `d` whose Pred image (with premises `prem`) lies in `c`,
+  with `down a` maximal in `d` and no premise holding `a` besides its
+  resolved atom, covers `a`.
+* `state_unsat_iff`, `state_entails_iff`, `state_consistent_iff`: for *any*
+  context structure (no procedure assumed) whose root clauses are sound
+  (`Valid`), that is `ClosedG` and meets `Shape` when the root is free of the
+  empty clause, the three readouts are exact. This is the interface a
+  refinement proof of the Rust engine has to meet.
+
+### 4.9 The polarity pass (`CBAlg/Polarity.lean`)
+
+`polGate`, `polStep`, `polRun` restate `polarity_definers`
+(frontend/normalise.rs) over `OClause`: for a candidate `(Q, A)` with both
+the definition clause `Q(x) ∧ A(x) → ⊥` and the excluded middle
+`→ Q(x) ∨ A(x)` present, `Q ≠ A`, and every clause whose body mentions `Q`
+being the definition or a complement constraint `N(x) ∧ Q(x) → ⊥`
+(`N ∉ {Q, A}`), rewrite each constraint to `N(x) → A(x)` and drop the
+excluded middles.
+
+* `pol_model_fwd`: a model of the input is a model of the output;
+  `pol_model_bwd`: a model of the output becomes one of the input when `Q`
+  is read as `¬A` (`compl`).
+* `polRun_entails`, `polRun_unsat`, `polRun_consistent`: the questions are
+  unchanged for names that are not a candidate's `Q`; `polRun_guarded`.
+* `km_alchi_pol_entails_iff`, `km_alchi_pol_unsat_iff`,
+  `km_alchi_pol_consistent_iff`: the end-to-end theorems of section 4.7 for
+  KM's run on the clauses after the pass, for any candidate list whose
+  definers are not class names.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -262,10 +320,16 @@ a refinement proof can go through.
 1. **Reachability concepts are not pushed without r-Succ**
    (`Pred::is_succ_trigger` excludes `__trans__`/`__chain__` concepts when
    `sig.rsucc` is off). The model pushes every maximal atom over `f(x)`.
-   Partial argument: such a concept over `f(x)` comes back only through Pred
-   from a function-free successor clause, and when it is maximal at the
-   predecessor no role atom is in that clause, so the successor resolved it
-   itself. Not proved.
+   **Reduced to a checked property of the final state**: completeness holds
+   for any state in which the current successor holds a *covering clause*
+   for each such atom (`completeness` for `ClosedG`, section 4.8); a
+   function-free successor clause whose Pred image the predecessor's clause
+   contains is one (`covers_pred`), and this is how such a concept reaches
+   the predecessor. `KM_CHECK_SUCC_COVER` checks the cover for every maximal
+   atom over a Skolem term on the final state of a run: on every run below
+   in which only this departure and the trigger skip are active, every atom
+   is covered. Not proved for all runs (that is a refinement statement
+   about the engine's history).
 2. **The predecessor-label offer is on only when some clause has a backward
    role** (`clause_enables_rsucc`). **Proved**: the model's offer follows the
    same condition (`Setup.offer`, `hasInnB`), and `completeness0`
@@ -277,14 +341,32 @@ a refinement proof can go through.
    individual labels (engine.rs `prepare_opts`); central labels then stay off
    exactly in the case `completeness0` covers. Settled for the fragment.
 3. **Trigger skip** (`trigskip`, default on): a concept trigger `C(f(x))` is
-   not pushed when the current successor already holds `→ C(x)`. Argument:
-   later successors along the same edge have larger cores and keep the unit
-   by monotonicity of the calculus under core growth. Not proved.
+   not pushed when the current successor already holds `→ C(x)`.
+   **Proved at the model level**: a unit `→ C(x)` in the *current* successor
+   is a covering clause (`covers_unit`), so the theorems of section 4.8
+   apply. The engine-side remainder is that the successor the edge points to
+   at the end still holds the unit after a later re-targeting (larger core);
+   `KM_CHECK_SUCC_COVER` found no run where it does not (see the test below).
 4. **Class-hypothesis dropping** (`redundant_class_hypotheses`): a
    conditional trigger `p` is not offered when a kept trigger `q` of the same
-   condition class derives it by a one-premise clause `q → p`. In the
-   model's terms the support for `p` is the clause `q → p`, which is true
-   because `q` is true whenever `p` is. Not proved.
+   condition class derives it by a one-premise clause `q → p`.
+   **Proved when the condition matches** (`covers_partner`): if the
+   predecessor's clause `c` with `p` maximal has a partner clause with `q`
+   maximal whose body and other head atoms lie in `c`'s, the hypothesis for
+   `q` and the successor clause `q → p` cover `p`. **The engine does not
+   meet this condition**: it records the condition of the *first* clause
+   that pushed `p` (`cond_trigger_condition`, `or_insert`) and never looks
+   at later clauses with `p` maximal. On real runs such later clauses exist
+   without a partner, e.g. a later unit `→ Q_0(f(x))` (gen.py seed 64, 10
+   uncovered atoms) or a Pred result `→ Q_2(f(x)) ∨ Q_6(f(x))` whose
+   condition lacks the recorded `Q_8(x)` (seed 20, 253 uncovered atoms).
+   With `KM_NO_CLASS_SUBSUMPTION=1` the same runs have no uncovered atom,
+   so this departure is the only one the cover check flags. No published
+   answer changed on any of these runs, so this is a gap in the proof, not
+   a known wrong answer; whether it can lose a subsumption is open. Two ways
+   to close it: re-send the hypothesis of a dropped `p` when a later clause
+   with `p` maximal has no partner, or drop `p` only for triggers whose every
+   pushing clause shares the condition.
 5. **Deletion and order of rule application.** The model saturates without
    deleting clauses; the engine deletes subsumed clauses and processes
    messages lazily. The completeness theorem is stated for any closed state
@@ -296,11 +378,22 @@ Differential test (2026-11-28, `tools/cb_differential/`): 600 random
 ALCHI ontologies with transitive roles, inverses and role chains (6 classes,
 3 roles, 4 to 9 axioms), route `cb_plain1`, default against each optimisation
 switched off (`KM_NO_TRIGSKIP`, `KM_NO_CLASS_SUBSUMPTION`, `KM_RSUCC=1`,
-`KM_NO_SHARE`, and all four together). No answer differed. The only
-differences: four runs with `KM_NO_CLASS_SUBSUMPTION` exceeded the 20 s limit
-(seeds 40, 330, 446, 492), and one run listed a redundant subclass line for a
-class that both runs report unsatisfiable. So no counterexample to items 1, 3
-and 4; they remain unproved.
+`KM_NO_SHARE`, and all four together). No answer differed. Four runs with
+`KM_NO_CLASS_SUBSUMPTION` exceeded the 20 s limit (seeds 40, 330, 446, 492).
+The extra subclass line: `KM_NO_SHARE=1` (not a default) lists `C3 ⊑ C2`
+for a class `C3` that both runs report unsatisfiable (`s2.ofn` of that run).
+This is a difference in the published output of route `cb_plain1` with that
+switch (JSON and `--lines`), not a semantic one: `C3 ⊑ C2` holds because
+`C3` is unsatisfiable, and `Engine::subsumptions` lists for an unsatisfiable
+class whatever units were derived before the empty clause, which depends on
+the processing order. The default route's output is the same with and
+without the switch. Making it canonical (only `owl:Nothing` for an
+unsatisfiable class, or every class) is a one-line change in
+`Engine::subsumptions`, not made here.
+
+Cover check (2026-11-28, `tools/cb_differential/run2.sh`, `gen2.py` aimed
+at the departures and the original `gen.py`): see section 8 for the
+numbers.
 
 6. **Self-pairs.** The engine never pairs a clause with itself in Hyper
    outside the nominal ground context; the model's closure condition already
@@ -325,12 +418,16 @@ and 4; they remain unproved.
 3. `R(x,x)` atoms (Self, reflexive, irreflexive roles), data properties,
    datatypes, keys.
 4. The frontend beyond ALCHI: transitivity and role chains, n-ary
-   connectives, sharing details of `q`, the polarity pass connected to this
-   model, the absorption options; a check that the Rust clausifier emits exactly `tr`'s clauses
+   connectives, sharing details of `q`, the absorption options (the polarity
+   pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
-5. The deviations of section 5 and a refinement proof of the Rust engine
-   against `Step`/`Closed`.
+5. The deviations of section 5: class-hypothesis dropping as recorded there
+   (a proof gap on real runs); for the trigger skip and unpushed reachability
+   concepts, a refinement proof that the final state holds the covering
+   clauses (today checked per run by `KM_CHECK_SUCC_COVER`); in general a
+   refinement proof of the Rust engine against `ClosedG` and
+   `state_*_iff` (section 4.8).
 6. The open items of docs/PROVED-ROUTE-PLAN.md that concern the reference
    procedure (OWL-syntax regularity transported to `HKSRegular`, query
    completeness, refused constructs, `pizza.ofn` admission) were **not**
