@@ -538,5 +538,7 @@ import ContextCalculus.KoncludeHT.RChainNV
 import ContextCalculus.KoncludeHT.NReuse
 import ContextCalculus.KoncludeHT.NReuseNV
 import ContextCalculus.KoncludeHT.RChainKP
+import ContextCalculus.KoncludeHT.DType
+import ContextCalculus.KoncludeHT.DTypeNV
 import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
