@@ -4,8 +4,10 @@ import ContextCalculus.CBAlg.FrontRIA
 # KM's automaton builder (`build` in `regular_role_automaton_clauses`): both language conditions
 
 `bld` is a transcription of the Rust `build` (engine/src/frontend/preprocess.rs,
-`regular_role_automaton_clauses`, since 2026-11-28 unfolding told-equivalent
-roles together): a call for role `ρ` between states `fr` and `to` takes two
+`regular_role_automaton_clauses` as of commit 67d76343, unfolding
+told-equivalent roles together; the engine now runs this builder over
+representatives with singleton classes and fails closed on a cut, see
+`FrontRIARep`): a call for role `ρ` between states `fr` and `to` takes two
 fresh states `a`, `b`, adds `fr → a`, `b → to` (ε) and the move `a -ρ-> b`;
 if `ρ` is on the unfolding stack it stops there; otherwise it pushes the
 class `cls ρ` of roles told-equivalent to `ρ`, unfolds every non-simple told

@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (twenty-four modules, about 13,200 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (twenty-six modules, about 14,200 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -81,6 +81,19 @@ Probing the builder found a **wrong answer**: with told-equivalent roles
 (`R ⊑ S`, `S ⊑ R`, `Trans(S)`, `P∘Q ⊑ R`, consumer `∃R.C`) the CB route
 missed `A ⊑ D` (HermiT 1.4 misses it too; KM's `ht_full` finds it). Fixed:
 the builder unfolds a class of told-equivalent roles together.
+
+Seventh session (2026-11-28, section 4.17): KM's regularity check does
+**not** give the rank that the builder's completeness needed: it admits
+`a∘b ⊑ x`, `x ⊑ c`, `c∘d ⊑ y`, `y ⊑ a`, on which the CB route **missed
+`A ⊑ D` silently** (probe `c8`). The engine now takes branch
+`goal/el-algorithm`'s builder (representatives of equivalent roles, and
+**fail closed** on every stack cut: the consumer is reported as dropped),
+so preprocess.rs is identical on both branches. Proved: the builder is
+complete whenever its flag is unset, for every RBox, with no rank or
+regularity hypothesis (`km_rep_lang`), and one closure keeps the `__ria__`,
+`__trans__` and `∀` markers true together, so dropping chains and
+transitivity loses no answer for clause sets of those shapes
+(`entails_all_iff`).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -815,16 +828,123 @@ Regression test `equivalent_roles_unfold_together`
 After the fix `eqv1`, `eqv3`, `eqv4`, `p1`–`p9` and the transitivity probes
 `t1`–`t6` agree with `ht_full`.
 
-Not proved: that KM's regularity check implies the rank of `bld_comp`
-(expected: the check demands a strict order with chain components below
-their targets that is compatible with the hierarchy); that the Rust
-`augment` pass builds `BCfg` as described (by reading the code); inverse
-letters in chains (`detect_role_chains` orients chains by variable names and
-does not see an inverse position; such chains reach the separate
-`chain_consumer_automaton_clauses`, which is not modelled; probe
-`chain_probes/inv1.ofn`, `P⁻∘Q ⊑ R` with `Trans(R)`, agrees with `ht_full`); the combination of
-`__trans__`, `∀` and `__ria__` markers in one closure; composition with
-`FrontQEnd` into one SRIQ theorem.
+Superseded in the seventh session (section 4.17): the Rust builder is now
+the representative version of branch `goal/el-algorithm`, KM's regularity
+check does **not** give the rank, and completeness is stated over the
+builder's fail-closed flag instead. `bld` with singleton classes is that
+builder; the class version modelled here stays proved but is no longer the
+code.
+
+### 4.17 Fail closed instead of a rank; one closure for all markers (`CBAlg/FrontRIARep.lean`, `CBAlg/FrontRIAAll.lean`)
+
+Added 2026-11-28 (seventh session).
+
+**KM's regularity check does not give the rank.** frontend/conformance/roles.rs
+checks the OWL 2 order (section 11.2 of the structural specification): edges
+from chain operands to the target, rejected only when such an edge closes a
+cycle with the told hierarchy. The OWL 2 order is not tied to plain
+inclusions, so `a∘b ⊑ x`, `x ⊑ c`, `c∘d ⊑ y`, `y ⊑ a` passes (HermiT rejects
+it as irregular), while the unfolding of `x` reaches `a` (chain operand),
+`y` (sub-role of `a`), `c` (chain operand of `y`) and `x` again (sub-role of
+`c`). With the builder of the sixth session the CB route then **missed
+`A ⊑ D` without a `DROPPED` mark** for `A ⊑ ∃a.∃b.∃d.∃b.C`, `∃x.C ⊑ D`
+(`tools/cb_differential/chain_probes/c8.ofn`; binary of `67d76343`; the
+word `a b d b` is in `L(x)`). This is example C8 of
+docs/EL-ALGORITHM-PROOF.md, found independently on branch
+`goal/el-algorithm`. `c8_no_rank` proves that no rank exists for it.
+
+**Engine change (this branch, commit `f736a38d`).** preprocess.rs is now
+byte-identical to `goal/el-algorithm`'s (fixes C8 and C10 there): the
+builder runs over one representative per class of told-equivalent
+non-simple roles (`rep`, the least name; the representative unfolds the
+sub-roles and chains of every member, mapped to representatives; a chain
+whose three roles fall in one class is transitivity), and **every** stack
+cut sets the flag `recursive`, after which the consumer is not encoded and
+counts as a dropped `RoleChainConsumer` axiom (the published answer carries
+`DROPPED n`; routes `cb_plain1` and `ht_full` refuse). The same file also
+makes `chain_consumer_automaton_clauses` fail closed on recursive and lossy
+equivalent-role cut-offs. Our class-unfolding fix of the sixth session
+(`67d76343`) is replaced by it; the regression test
+`equivalent_roles_unfold_together` passes, as do el's new unit tests, the
+485 `frontend::` unit tests and the role-chain integration tests. **A later
+merge of the two branches is therefore clean for preprocess.rs** (both
+sides end at the same text). After the change: `c8` reports `DROPPED 6`
+and no subsumption; the chain, transitivity and universal probes agree with
+`ht_full`; `univ_probes/u4.ofn` (equivalent transitive roles, a universal
+over a chain target) now reports `DROPPED 1` while still listing the right
+`A ⊑ E` (before: the same answer without the mark; HermiT 1.4 misses it).
+
+**Coverage regression from the merged code (not a wrong answer; open, for
+the merge).** On a common shape the new `chain_consumer_automaton_clauses`
+fails closed where the sixth-session binary was complete: `Trans(t)`,
+`r∘s ⊑ t`, `C1 ⊑ ∀t⁻.C4`, `A ⊑ ∃r.∃s.C1` (`univ_probes/u6.ofn`). HermiT and
+the binary of `67d76343` give `A ⊑ C4`; the new binary prints `DROPPED 1`
+and no subsumption (default route), and `cb_plain1` and `ht_full` refuse.
+Reduced from `gen2.py` seed 6 (seeds 12 and 20 are refused in the same
+way; all three were compared without difference before). Even the axiom
+`∀t⁻.C4 ⊑ C1` alone triggers the drop, while `∀t.C4` does not. Likely
+cause (not confirmed): the inverse copy of `t` that the frontend adds for
+`t⁻` is told-equivalent to `t⁻` and carries the mirrored chain, so
+`lossy_cut` sees two chained members of one class and sets `sub_cut`. The
+fix belongs to `goal/el-algorithm` (or to the merge); it was not changed
+here so that preprocess.rs stays identical on both branches.
+
+**Lean** (`FrontRIARep`):
+
+* `bld_comp_nc`, `bld_moves_nc`: if no call of the unfolding tree meets its
+  stack and the fuel does not run out (`nc`, a Boolean recursion that
+  follows the calls of `bld`), the automaton reads every word of its role
+  and every move reads every word of its letter. No rank, no regularity
+  hypothesis.
+* `nc_of_rcut`: `rcut` is the Rust flag with fuel; with singleton classes,
+  a stack without repetitions and fuel above the number of roles, the flag
+  unset implies `nc` (the fuel cannot run out before a cut).
+* `repCfg`, `repRb`, `RepOK`: the representative configuration read off any
+  RBox (`c_sub_roles` filtered by the non-simple marks, `c_chains_into`,
+  `c_trans`), the RBox of representatives, and what the Rust computation of
+  representatives and marks guarantees (a representative is told-equivalent
+  to its role and idempotent; the marks contain the chain targets and are
+  closed upwards). `repCfg_ok` (`CfgOK` over the original RBox),
+  `repCfg_comp` (`CfgComp` over the RBox of representatives).
+* `km_rep_lang`: for every RBox and role `t`, if the flag is unset for
+  `rep t`, KM's automaton accepts every word of `t`, every move reads every
+  word of its letter, and every accepted word is a word of `t`: the three
+  language conditions of `AdmR` and `ria_marker_sound`. Proof: completeness
+  over the RBox of representatives (`gen_repRb`), carried back by
+  `accW_repRb`; soundness by `bld_sound` over the original RBox.
+* Witnesses: `eqv1_ok`, `eqv1_nc`, `eqv1_rcut`, `nv_km_rep_lang` (probe
+  `eqv1` meets every hypothesis and `P Q P Q` is accepted); `c8_ok`,
+  `c8_cut` (the flag is set on `c8`), `c8_no_rank`.
+
+**One closure** (`FrontRIAAll`). `AdmAll` admits, beside `AdmR`, the
+`__trans__` consumers of `transitivity_clauses` (`T(x,y) ∧ ⋀C(y) → P(x)`,
+`T(x,y) ∧ P(y) → P(x)`, `Γ(x) ∧ P(x) → Δ(x)`; every letter of every word of
+`T` a told sub-role of `T`), universals `Γ(x) ∧ R(x,y) ∧ ⋀D(y) → ⋁C(y)` with
+the `forall_transitivity_clauses` markers (`Γ → M`, `M(x) ∧ L(x,y) → M(y)`,
+`M(x) ∧ L(x,y) ∧ ⋀D(y) → ⋁C(y)` for `L ∈ Ls`; every word of `R` one letter
+or with all letters below some `L`), and the propagation clauses.
+`closeAll_model`: the RBox closure `closeR` of any model is a model of such a
+clause set and of the RBox, with the same concepts; `entails_all_iff`,
+`unsat_all_iff`, `consistent_all_iff`. So the three marker kinds together
+lose no answer. Witness `uO` (`Trans(T)`, `T ⊑ R`, `A ⊑ ∀R.B` and
+`∃T.(B ⊓ C) ⊑ E`, both encoded, `A ⊑ ∃T.C`): `uO_adm`, `nv_all_entails`
+(`A ⊑ E`).
+
+Not proved: the deterministic families of `chain_consumer_automaton_clauses`
+(`__riaf__`, `__riab__`: universals over chain targets, backward consumers,
+inverse letters, group roles `__riaz__`). They are built by subset
+construction (`MarkerAutomaton`), and a DFA move over a non-simple letter
+`S` need not read every word of `S` between its two states, so the move
+condition fails and a closure argument must also reinterpret the markers.
+Probes `univ_probes/u1`–`u5` (universal over `P∘T ⊑ R` with `Trans(T)`, a
+left-recursive chain under a universal, an inverse chain letter `P⁻∘Q ⊑ R`
+with `Trans(R)`, equivalent transitive roles, a universal over an inverse
+chain target) agree with `ht_full` and, except `u4`, with HermiT. The
+composition with `FrontQEnd` into one SRIQ theorem is also open: it needs
+the source language with RBox axioms, the translation with the marker
+clauses, and `AdmAll` for clauses with equality (number restrictions take
+simple roles, so their clauses have simple bodies; equality heads are not
+changed by `closeR`).
 
 ## 5. Where the Rust engine departs from the model
 
@@ -965,10 +1085,11 @@ numbers.
    conditions done, section 4.12; whole-ontology composition open),
    transitivity (soundness of the markers and no answer lost for the admitted
    shapes done, section 4.12), non-transitive super-roles and role chains
-   through KM's `__ria__` automata (sections 4.15, 4.16: `build` sound for
-   every RBox, complete when the unfolding order has a rank; open: the rank
-   from KM's regularity check, universals over chain targets, one closure
-   for all marker kinds, inverse letters, the composition with `FrontQEnd`), n-ary connectives, sharing details of `q`, the absorption options (the polarity
+   through KM's `__ria__` automata (sections 4.15–4.17: `build` sound for
+   every RBox and complete whenever its fail-closed flag is unset, no rank
+   needed; one closure for `__ria__`, `__trans__` and `∀` markers; open: the
+   DFA families of `chain_consumer_automaton_clauses` (universals over chain
+   targets, inverse letters), the composition with `FrontQEnd`), n-ary connectives, sharing details of `q`, the absorption options (the polarity
    pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
@@ -1032,7 +1153,12 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `[propext, Quot.sound]`; `rA_sound`: `[propext]`. Sixth session:
 `bld_sound`, `km_ria_sound`, `bld_comp`, `bld_moves`, `km_ria_lang`,
 `nv_bld_sound`, `nv_km_ria_lang`: `[propext, Classical.choice, Quot.sound]`;
-`bld_t1`: `[propext]`. `lake build ContextCalculus` completes.
+`bld_t1`: `[propext]`. Seventh session: `nc_of_rcut`, `km_rep_lang`,
+`nv_km_rep_lang`, `c8_no_rank`: `[propext, Classical.choice, Quot.sound]`;
+`bld_comp_nc`, `bld_moves_nc`, `repCfg_comp`, `closeAll_model`,
+`entails_all_iff`, `unsat_all_iff`, `consistent_all_iff`, `uO_adm`,
+`nv_all_entails`: `[propext, Quot.sound]`; `eqv1_nc`, `c8_cut`: `[propext]`
+(`decide +kernel`, no `native_decide`). `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
 
