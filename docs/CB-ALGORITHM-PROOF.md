@@ -353,20 +353,20 @@ a refinement proof can go through.
    **Proved when the condition matches** (`covers_partner`): if the
    predecessor's clause `c` with `p` maximal has a partner clause with `q`
    maximal whose body and other head atoms lie in `c`'s, the hypothesis for
-   `q` and the successor clause `q → p` cover `p`. **The engine does not
-   meet this condition**: it records the condition of the *first* clause
-   that pushed `p` (`cond_trigger_condition`, `or_insert`) and never looks
-   at later clauses with `p` maximal. On real runs such later clauses exist
-   without a partner, e.g. a later unit `→ Q_0(f(x))` (gen.py seed 64, 10
-   uncovered atoms) or a Pred result `→ Q_2(f(x)) ∨ Q_6(f(x))` whose
-   condition lacks the recorded `Q_8(x)` (seed 20, 253 uncovered atoms).
-   With `KM_NO_CLASS_SUBSUMPTION=1` the same runs have no uncovered atom,
-   so this departure is the only one the cover check flags. No published
-   answer changed on any of these runs, so this is a gap in the proof, not
-   a known wrong answer; whether it can lose a subsumption is open. Two ways
-   to close it: re-send the hypothesis of a dropped `p` when a later clause
-   with `p` maximal has no partner, or drop `p` only for triggers whose every
-   pushing clause shares the condition.
+   `q` and the successor clause `q → p` cover `p`. Until 2026-11-28 the
+   engine did not meet this: it recorded the condition of the *first* clause
+   that pushed `p` and never looked at later clauses with `p` maximal, which
+   on real runs had no partner (e.g. a later unit `→ Q_0(f(x))`, gen.py seed
+   64; a Pred result `→ Q_2(f(x)) ∨ Q_6(f(x))` without the recorded `Q_8(x)`,
+   seed 20). No published answer changed. **Fixed** (engine.rs
+   `cond_mixed`): every clause with a pushed trigger maximal is compared
+   with the recorded condition; a trigger pushed under a second condition is
+   never dropped, and its hypothesis is sent to the current successor at
+   once. `covers_class_drop` proves that a trigger whose pushing clauses all
+   share the recorded condition is covered by its kept partner. Unit test:
+   `class_trigger_subsumption_keeps_triggers_of_mixed_condition` (asserts no
+   uncovered atom). After the fix the run-time check finds no uncovered atom
+   on any consistent ontology among the formerly failing seeds (section 8).
 5. **Deletion and order of rule application.** The model saturates without
    deleting clauses; the engine deletes subsumed clauses and processes
    messages lazily. The completeness theorem is stated for any closed state
@@ -422,8 +422,8 @@ numbers.
    pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
-5. The deviations of section 5: class-hypothesis dropping as recorded there
-   (a proof gap on real runs); for the trigger skip and unpushed reachability
+5. The deviations of section 5: for class-hypothesis dropping (fixed), the
+   trigger skip and unpushed reachability
    concepts, a refinement proof that the final state holds the covering
    clauses (today checked per run by `KM_CHECK_SUCC_COVER`); in general a
    refinement proof of the Rust engine against `ClosedG` and
