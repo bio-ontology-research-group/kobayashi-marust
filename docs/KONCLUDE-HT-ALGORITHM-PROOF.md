@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: **SROIQ + Self with regular role chains** — the automaton states of Konclude's role automata are fresh atoms of a translated TBox (`RChain`: `chElim`, exact in both directions, `chElim_sound`, `chElim_complete`), so the restricted search on the translated input terminates and decides consistency, subsumption and classification against OWL *with the chains* (`owl_rchain_exact`, `owl_rchain_classify`; witness with the recursive chain `R ∘ S ⊑ R`, `rchain_nonvacuous`); model reuse across subjects and told subsumers are sound and the KP-set answer using both is exact and total (`NReuse`: `refuted_sound`, `told_sound`, `rkanswer_exact`, `rkanswer_exists`; with chains `RChainKP`: `rchain_kanswer_exact`); before that: termination of the strategy-restricted search is proved (`NLevel`: the level invariant `LInv` on every clash-free reachable state, the bound `nomBound` on created nominal positions, `rnextC_acc_init`), so SHOIQ + Self consistency, subsumption with respect to TBox and ABox, classification and the KP-set answer are exact against OWL under the restricted strategy with number restrictions and without any termination hypothesis (`NRExact`: `owl_rport_exact_full`, `owl_r_subsumption_exact`, `owl_r_classify`; `NRKPSet`: `ranswer_exact`, `ranswer_exists`); the NI witness is reachable through the restricted relation (`ni_nonvacuous_r`); before that: the strategy-restricted new-nominal step (`NStrat`, `RStep`: soundness, invariant, measure, finished states complete, exact OWL consistency given termination, termination given a nominal bound; witness `ni_nonvacuous`); before that: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: **the bridge's atomic datatype fragment** — data properties and atomic data ranges under a two-sorted semantics (`DType`: `IsDModel`), translated to the object language (`dElim`: data nodes marked `Dat`, guarded GCIs, the datatype theory `axD`), exact in both directions (`dElim_sound`, `DCtx.model`) when every type allowed by `axD` has at least `qBound` values, so the restricted search decides consistency and subsumption of the datatype fragment (`ddata_exact`, `ddata_subsumption`; witness `ddata_nonvacuous`); before that: **SROIQ + Self with regular role chains** — the automaton states of Konclude's role automata are fresh atoms of a translated TBox (`RChain`: `chElim`, exact in both directions, `chElim_sound`, `chElim_complete`), so the restricted search on the translated input terminates and decides consistency, subsumption and classification against OWL *with the chains* (`owl_rchain_exact`, `owl_rchain_classify`; witness with the recursive chain `R ∘ S ⊑ R`, `rchain_nonvacuous`); model reuse across subjects and told subsumers are sound and the KP-set answer using both is exact and total (`NReuse`: `refuted_sound`, `told_sound`, `rkanswer_exact`, `rkanswer_exists`; with chains `RChainKP`: `rchain_kanswer_exact`); before that: termination of the strategy-restricted search is proved (`NLevel`: the level invariant `LInv` on every clash-free reachable state, the bound `nomBound` on created nominal positions, `rnextC_acc_init`), so SHOIQ + Self consistency, subsumption with respect to TBox and ABox, classification and the KP-set answer are exact against OWL under the restricted strategy with number restrictions and without any termination hypothesis (`NRExact`: `owl_rport_exact_full`, `owl_r_subsumption_exact`, `owl_r_classify`; `NRKPSet`: `ranswer_exact`, `ranswer_exists`); the NI witness is reachable through the restricted relation (`ni_nonvacuous_r`); before that: the strategy-restricted new-nominal step (`NStrat`, `RStep`: soundness, invariant, measure, finished states complete, exact OWL consistency given termination, termination given a nominal bound; witness `ni_nonvacuous`); before that: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -104,6 +104,8 @@ published by the bridge.
 | `KoncludeHT/NReuse.lean` | model reuse and told subsumers over the restricted search: `state_model` (one model for all nodes of an open subject test), `Refuted`, `refuted_sound`, `owl_refuted`, `Told`, `told_sound`, the answer `RKAnswer` with `rkanswer_exact`, `rkanswer_exists`, `rkanswer_reuse_exact` |
 | `KoncludeHT/NReuseNV.lean` | `rkanswer_nonvacuous` (input of `NRExactNV`) |
 | `KoncludeHT/RChainKP.lean` | the answer with told subsumers and model reuse on the translated input, exact against the input with chains: `chElim_unsat`, `rchain_kanswer_exact`, `rchain_kanswer_exists`, `rchain_kanswer_nonvacuous` |
+| `KoncludeHT/DType.lean` | the atomic datatype fragment: signature `DSig`, data and object concepts (`DataC`, `ObjC`), two-sorted models `IsDModel` on `Ob ⊕ V`, translation `dElim`/`dElimA`, `dElim_sound`; completeness construction `DCtx` (witnesses `wit`, kept data successors `K`, injective value choice `fv`, `fv_inj`, the interpretation `dI`, `DCtx.truth`, `DCtx.model`); `dElim_iff`, `ddata_exact`, `ddata_subsumption` |
+| `KoncludeHT/DTypeNV.lean` | `ddata_nonvacuous`: `A₀ ⊑ ≥2 p.D` with `D` the even numbers, `A₀(a)` |
 | `KoncludeHT/NSubOWL.lean` | subsumption with respect to TBox *and ABox* through a fresh individual (`aAdd A j (A ⊓ ¬B)`, `XABox.FreshInd`): `n_subsumption_exactA`, against OWL `owl_n_subsumption_exact`; unconditional without number restrictions `owl_n_subsumption_exact_noCount`, classification `owl_n_classify_noCount` |
 | `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous`; `noCount_nonvacuous` (TBox `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`, ABox `A₀(a₀)`: termination and exact consistency); `subOWL_nonvacuous` (same TBox and ABox, test individual `1`: termination and exact OWL subsumption) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
@@ -762,6 +764,40 @@ search:
   on concrete inputs (one with a number restriction, one with the recursive
   chain).
 
+Datatypes (`DType.lean`), the bridge's atomic fragment:
+
+* The fragment: data roles `dr` (never inverted), data atoms `da` (the
+  `__dt__` concepts of the exact atomic map), data quantifiers `∃ ∀ ≥ ≤` over
+  data roles with Boolean combinations of data atoms as fillers, object
+  quantifiers over object roles, no literals (`DataHasValue`, data
+  assertions), no transitive data roles, role inclusions within one sort
+  (`DFrag`).  `axD` is the datatype theory (inclusions, disjointness,
+  emptiness among the atoms: the bridge's unit and bottom clauses), valid in
+  the value space (`hvalid`).
+* Semantics (`IsDModel`): interpretations on `Ob ⊕ V` with object roles
+  between objects, data roles from objects to values, data atoms fixed by
+  `ext` on values, class axioms and ABox on objects.
+* `dElim_sound` — a two-sorted model is a model of the translation (`dJ`:
+  values carry `Dat`).  `DCtx.model` — a model of the translation is a
+  two-sorted model on its non-`Dat` elements: for every object only the
+  data successors that witness its data quantifiers are kept (`K`, at most
+  `qBound O A` of them, the sum of the numbers of the data quantifiers) and
+  they get pairwise different values of their own type (`fv`, `fv_inj`); the
+  hypothesis `hreal` says every type allowed by `axD` has that many values
+  (for infinite datatypes such as `xsd:integer` and its intervals this
+  holds; finite ranges such as `xsd:boolean` need `axD` to record their
+  size, which this version does not model).
+* `ddata_exact` — termination, dichotomy, and: the search on the
+  translated input closes iff the input has no two-sorted model.
+  `ddata_subsumption` — the same for `a ⊑ b` with respect to TBox and ABox
+  (`DEntails`), through a fresh individual.  `ddata_nonvacuous` — every
+  hypothesis holds for `A₀ ⊑ ≥2 p.D`, `D` the even numbers.
+* Not done: the link of `IsDModel` to `OWL.Interp` (`dprop`, `drExt` of a
+  datatype map) and an OWL statement; literals; finite data ranges with
+  fewer values than `qBound`; the claim that the bridge's gate admits only
+  inputs of this shape (refinement obligation on
+  `exact_atomic_datatype_bridge_fragment`).
+
 ## 4. Assumptions
 
 * The semantics is the standard DL semantics on `Interp`; the source TBox
@@ -849,7 +885,9 @@ Refinement obligations (not proved; each is a precise statement):
     pre-pass must stay within that set (the proof of `rkanswer_exact` uses
     only `told_sound`, so widening `Told` to any entailed relation is a
     one-line change).
-  - (3) Datatypes: not started.  Plan (same shape as the chains): a
+  - (3) Datatypes: done for the atomic fragment at the level of a
+    two-sorted semantics (`DType`, section 3); open: the OWL link, literals,
+    small finite ranges.  The plan it followed: a
     two-sorted source (data properties, atomic data ranges = the bridge's
     `__dt__` concepts from the exact atomic map) translated to the object
     language: data properties become roles into elements marked by a fresh
