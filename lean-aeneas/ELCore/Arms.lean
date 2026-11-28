@@ -741,3 +741,81 @@ theorem sub_nf4_ok (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O) (l : L)
 end NF4
 
 end ELCore
+
+namespace ELCore
+
+open Aeneas Aeneas.Std Result ControlFlow
+open elcore
+open ContextCalculus.ELCompletion
+
+variable {R L K : Type}
+  {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
+  {rules : R} {O : Ontology Nat Nat}
+  {sub : L → Nat → Nat → Prop} {queue : L → List Item}
+  {edge : K → Nat → Nat → Nat → Prop} {prop : K → Nat → Nat → Nat → Prop}
+
+local notation "S" => stOf sub queue edge prop
+
+section NF7
+
+variable (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O)
+include hL hK hR
+
+/-- **NF7, new edge first**: `(c, r, d)` composed with every edge leaving `d`. -/
+theorem edge_nf7_out_ok (l : L) (k : K) (c r d : U32)
+    (hgood : Good TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
+    WP.spec (elcore.core_edge_nf7_out IR IL IK rules l k c r d) fun p =>
+      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      ∀ r₂ t s, edge k d.val r₂ t → Clause.nf7 r.val r₂ s ∈ O → edge p.2 c.val s t := by
+  unfold elcore.core_edge_nf7_out
+  apply WP.spec_bind (hK.out_edges k d)
+  intro out hout
+  have hcd' : Edge TOP BOT O c.val r.val d.val := hgood.sound (.edge _ _ _) hcd
+  unfold elcore.core_edge_nf7_out_loop
+  apply WP.spec_mono (foreach_spec out.length (fun x : L × K × Usize => x.2.2.val)
+    (fun x => (x.1, x.2.1)) _
+    (fun p => Good TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
+    (fun j p => ∀ hj : j < out.length, ∀ s, Clause.nf7 r.val (fst2 (out.val[j]'hj)) s ∈ O →
+      edge p.2 c.val s (snd2 (out.val[j]'hj)))
+    (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
+    (fun j p q hpq hP hj s hs => hpq.edge (hP hj s hs)) ?_ ?_ (l, k, 0#usize) hgood)
+  · rintro p ⟨hg, hgr, hP⟩
+    refine ⟨hg, hgr, fun r₂ t s he hs => ?_⟩
+    obtain ⟨x, hx, h1, h2⟩ := (hout r₂ t).mpr he
+    obtain ⟨j, hj, rfl⟩ := exists_index hx
+    have := hP j (Nat.zero_le _) hj hj s (by rw [h1]; exact hs)
+    rwa [h2] at this
+  · rintro ⟨l1, k1, i⟩ hI hi
+    simp only at hI hi
+    simp only [elcore.core_edge_nf7_out_loop.body]
+    rw [if_pos (show i < alloc.vec.Vec.len out by show i.val < (alloc.vec.Vec.len out).val; rw [alloc.vec.Vec.len_val]; exact hi)]
+    rw [alloc.vec.Vec.index_slice_index]
+    apply WP.spec_bind (alloc.vec.Vec.index_usize_spec out i hi)
+    rintro x rfl
+    apply WP.spec_bind (Array.index_usize_spec _ 0#usize (arr_lt0 _))
+    rintro r₂ hr₂
+    apply WP.spec_bind (Array.index_usize_spec _ 1#usize (arr_lt1 _))
+    rintro t ht
+    have hr₂v : r₂.val = fst2 (out.val[i.val]) := by rw [hr₂]; exact arr_get0 _ _
+    have htv : t.val = snd2 (out.val[i.val]) := by rw [ht]; exact arr_get1 _ _
+    have hdt : Edge TOP BOT O d.val r₂.val t.val := by
+      rw [hr₂v, htv]
+      exact hgood.sound (.edge _ _ _) ((hout _ _).mp ⟨_, List.getElem_mem hi, rfl, rfl⟩)
+    apply WP.spec_bind (fire_nf7_ok hL hK hR l1 k1 c r r₂ t hI
+      (fun T hT => Edge.nf7 hcd' hdt hT))
+    rintro ⟨l2, k2⟩ ⟨hg2, hgr2, hs2⟩
+    apply WP.spec_bind (incr_spec i (n := out.length) (by have := out.property; scalar_tac) hi)
+    rintro i' hi'
+    simp only [WP.spec_ok]
+    refine ⟨(l2, k2, i'), rfl, by simpa using hi', hg2, hgr2, fun _ s hs => ?_⟩
+    rw [← hr₂v] at hs
+    rw [← htv]; exact hs2 s hs
+  · rintro ⟨l1, k1, i⟩ _ hi
+    simp only at hi
+    simp only [elcore.core_edge_nf7_out_loop.body]
+    rw [if_neg (show ¬ i < alloc.vec.Vec.len out by show ¬ i.val < (alloc.vec.Vec.len out).val; rw [alloc.vec.Vec.len_val]; exact hi)]
+    simp
+
+end NF7
+
+end ELCore
