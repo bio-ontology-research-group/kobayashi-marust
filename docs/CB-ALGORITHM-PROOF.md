@@ -312,6 +312,69 @@ excluded middles.
   KM's run on the clauses after the pass, for any candidate list whose
   definers are not class names.
 
+### 4.10 Equality: soundness, termination, and the order gap (`CBAlg/Equality.lean`)
+
+Added 2026-11-28 (Step 2, partial). In the Self-free, nominal-free fragment
+every equality literal of a context clause relates two neighbour terms (`y`
+and the `f_i(x)`): `≤ n R.C` and functionality give heads `z_j ≈ z_k` over
+neighbour variables, `≥ n R.C` gives heads `f_i(x) ≉ f_j(x)`, and no
+neighbour variable is instantiated with `x` without `R(x,x)` atoms. The atom
+type `EA` adds `e s t` (`s ≈ t` for neighbour terms) to the predicate atoms;
+a context clause keeps its body and its head inequalities in the negative
+part. Proved:
+
+* `holdsE_rwA`: rewriting a term by a true equation preserves every atom;
+* rule soundness for any core: Eq into a head literal (`supPos_valid`), Eq
+  into a head inequality (`supNeg_valid`), Factor (`factor_valid`), Ineq
+  (`ineq_valid`), Hyper with equality and inequality heads (`hyperE_valid`,
+  over `OClauseE` and `ModelE`, equality read as identity);
+* `iterate_fixed`: any inflationary round over finitely many contexts and a
+  finite clause space reaches a fixed point within (contexts) × (clauses)
+  rounds; `EA` is finite (`Fintype` instance), so saturation with the
+  equality rules terminates.
+
+**Not proved: completeness with equality.** The published calculus
+(Bate et al. 2016; Tena Cucala et al., arXiv:1805.01396, section 2) orders
+literals by the multiset extension of the term order, reading `s ≈ t` as
+`{s, t}` and `s ≉ t` as `{s, s, t, t}`, so a head inequality `s ≉ u` lies
+above every head equation `s ≈ t` with the same larger side. Its completeness
+proof (the Bachmair-Ganzinger rewrite-system model) relies on that. The
+engine's order (calc.rs `lteq`, ported from Sequoia's Scala) compares
+equations and inequations lexicographically on `(s, t)`, the inequation just
+above the equation on the same pair: `s ≉ u` lies *below* `s ≈ t` when
+`u < t`. So the engine's order is not a context order of the paper and the
+published completeness proof does not apply. Concretely, with terms
+`y < f1 < … < f5` and normal forms making `f1 = f5` and `f2 = f3 = f4`, the
+clause set `{→ s ≉ f1 ∨ s ≈ f2,  → s ≉ f1 ∨ s ≈ f4,  → s ≈ f2 ∨ s ≈ f5}`
+(for one larger term `s`) is closed under the engine's Eq and Factor but not
+under the paper's: the paper requires Eq of `s ≈ f5` into `s ≉ f1` (the
+paper's maximal literal of the first clause), giving `→ s ≈ f2` once the
+lower layer's `f5 ≈ f1` is applied; the engine
+only rewrites the first clause's maximal literal `s ≈ f2`. The set is
+satisfiable (`s = f2`), but the model is not the one the paper's construction
+picks from the engine's closed set (`s = f1`, which violates the first
+clause), so a different model construction is needed.
+
+What is known about the engine's order:
+
+* At the level of one rewrite layer (all clauses whose maximal term is the
+  same `s`, terms below already decided), satisfiability reduces to a simple
+  condition: with `τ` the value given to `s` (a normal form below `s`, or
+  `s` itself), a clause is violated exactly when `τ` is none of its positive
+  values and every inequation in it names `τ`. A random search over about
+  130,000 such layer problems (up to six terms, up to nine clauses of up to
+  four literals, closed under the engine's Eq and Factor) and 100,000 small
+  clause sets over several layers found **no** closed, empty-clause-free set
+  without a model (`$HOME/tmp/cb-algorithm/eqsim/`). Every simple rule for
+  choosing `τ` from the closed set failed on some instance, so the model has
+  to depend on the inequations; no proof has been found.
+* Differential test against KM's hypertableau route `ht_full` (section 8).
+
+Two ways forward: prove completeness for the engine's order with a new model
+construction, or change `lteq` so that an inequation lies above every
+equation with the same larger side (two lines; then the paper's construction
+applies to the equality layer). Neither is done here.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
