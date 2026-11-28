@@ -98,6 +98,12 @@ The chosen shape:
   **checked at run time** in debug builds (`check_core_contracts`, called
   after `build_idx` in `classify_inner_mode_dense`) and by the unit test
   `build_idx_meets_the_elcore_contracts_on_random_terminologies`.
+* Sparse-Horn rounds (section 10): the `SparseGraph` impl `SparseAdjacency`
+  in `flat_nf1.rs` meets `SGOK`/`CommitOK` (`incoming` is the reversal of
+  `outgoing`, `commit` pushes each pair to both), the conversion of the
+  reader's `HashSet` of transitive roles to a `Vec`, and the reader's
+  publication of `outgoing` (read by `flat_reach_row` through the
+  `Vec<Vec<u32>>` impl of `FlatGraph`, as in section 9).
 * The Aeneas library axioms are not used: `#print axioms` shows none.
 * One edit to the local Aeneas checkout: `AeneasMeta/Async.lean` no longer
   imports the test module `AeneasMeta.Async.Test` (it needs about 200
@@ -212,7 +218,9 @@ comparison.
    screen (`incoming`, five lines), the per-subject driver loops
    (generation threading, sort, emit). The frontend EL clausification and
    the context-parallel engine (`run_context_parallel`, see section 8)
-   remain outside the proof.
+   remain outside the proof. The parallel engine is not idle: under the
+   default routing policy it saturates 15 of the 33 large `elc`-routed
+   corpus files (section 8); forcing the serial loop there costs 0.5%.
 6. The `chain_consumer_automaton_clauses` refuse condition: moved to the
    frontend-automata work (another branch).
 7. The proof lives on Lean 4.36.0; the main project is on 4.30.0-rc2. The
@@ -258,6 +266,11 @@ comparison.
    disjointness screen allocated two `n`-length tables per disjoint pair
    (quadratic on many pairs), the new one reuses two tables with
    generations.
+
+4. Fourth session (sparse-Horn rounds): no answer-changing mismatch. The
+   proved rounds compute the same per-round edge sets as the former loop
+   (differential test, 400 random rule sets; byte-identical output on the
+   25 corpus files that take the route).
 
 ## 8. Speed
 
@@ -310,11 +323,58 @@ ore_ont_11460, 762, 4604), the default schedule and forced serial differ by
 20 000 classes and existentials, 8-12 object properties, at most 32 chain
 axioms) says in its comment that it admits no member of the 592-profile
 corpus outside the measured panel, and none of these files showed a gain.
-So the corpus answers of the bare EL route came from the proved serial
-loop; the parallel engine is not proved, and routing it through the serial
-loop would cost nothing measurable on the corpus. Not changed: the gate is
-another branch's measured policy, and the panel it was measured on is not
-in this corpus.
+**Corrected in the fourth session:** that reading of the gate is wrong.
+The narrow bounds quoted above are those of the `v153` routing policy; the
+default policy is `General` (`routing::routing_policy`, unless
+`KM_ROUTING_POLICY=v153`), under which `elc_context_parallel_workers` arms
+the context-parallel engine for every source-EL terminology without ABox
+with at least 20 000 classes when at least four cores are available.
+Instrumented (`KM_ELC_TIMING` now prints `engine=serial` or
+`engine=context_parallel workers=N` before saturation;
+`$HOME/tmp/el-refine/engine_check.py`) on the 33 corpus files of at least
+32 MB that route to `elc`, plus ore_ont_11460 and ore_ont_4604, under cores
+12-23: 15 run the context-parallel engine with 8 workers (ore_ont_15976,
+16596, 7908, 12387, 3274, 12087, 7370, 8671, 7340, 2082, 11899, 11315,
+5566, 9413, 8982), 16 the proved serial loop, 4 print no engine line (they
+answer before the completion: ore_ont_16586, 12567, 11460, 4604). So the
+default corpus answers of those 15 files come from the unproved parallel
+engine (the earlier comparison found its outputs byte-identical to forced
+serial). Forcing the serial loop on them (`tools/bench_flat.py`, release
+`km` from 7855b677, arms `KM_ELC_PAR_CTX=0` and the default, best of two
+interleaved runs, cores 12-23):
+
+| | forced serial (proved loop) | default (context-parallel, 8 workers) |
+|---|---|---|
+| 15 files, total | 62.7 s | 62.4 s |
+| per file | 3.1-4.9 s | ratio 0.96-1.07 |
+
+Outputs byte-identical on all 15. On this corpus the parallel engine buys
+nothing (0.5% in total), so routing these files through the proved serial
+loop would make every `elc` answer of the corpus come from proved code at
+no measurable cost. Not changed here: the gate is another branch's policy,
+tuned on a panel that is not in this corpus (where it may avoid timeouts);
+the decision is left open (section 5).
+
+Sparse-Horn rounds (2026-11-28, fourth session): release `km classify`,
+old binary built from d74bca5c, new from 6007c592 (first version) and
+7855b677 (first operand searched straight into the common table), 120 s
+limit, cores 12-23, `tools/bench_flat.py` (two interleaved runs per arm,
+best of two). Files: the 25 corpus files that take the route
+`sparse_horn_taxonomy` (found by `KM_TIMING` on all 156 corpus files of at
+least 32 MB; two 550-580 MB files gave no route within 40 s and were not
+checked further). None has a union definition, so all 25 run the proved
+rounds; only ore_ont_762 (31 204 conjunctions, 831 existential-left rules)
+and ore_ont_3377 (71, 2) have many rules, most have none.
+
+| | old | new |
+|---|---|---|
+| 25 files, total (6007c592) | 225.5 s | 227.3 s (+0.8%) |
+| ore_ont_762, output to `/dev/null`, three runs each (7855b677) | 11.1-11.4 s | 11.6-11.9 s (+4%) |
+| ore_ont_3377, same (7855b677) | 4.20-4.28 s | 4.04-4.22 s (-3%) |
+
+Output byte-identical (md5) on all 25. Single-file ratios in the bench
+with output to a file ranged 0.91-1.10, the high end on ore_ont_3377,
+whose repeated runs to `/dev/null` show no slowdown (file-output noise).
 
 ## 7. Reproducing
 
@@ -330,6 +390,9 @@ cd lean-aeneas && lake build ELCore.Init ELCore.Axioms
 cd ../verify/flatcore-charon && PATH=$HOME/opt/aeneas/charon/bin:$PATH CARGO_HOME=$HOME/opt/cargo-home charon cargo --preset=aeneas --dest-file flatcore.llbc
 cd ../.. && $HOME/opt/aeneas/bin/aeneas -backend lean -dest lean-aeneas/FlatCore/Gen verify/flatcore-charon/flatcore.llbc
 cd lean-aeneas && lake build FlatCore.Axioms
+# (the same Charon crate now also includes engine/src/sparsecore.rs; the
+# sparse-Horn proofs are FlatCore/Sparse*.lean and FlatCore/Link.lean, and
+# lake builds ContextCalculus.ELSparseHorn etc. from ../lean)
 ```
 After any change to `elcore.rs`, regenerate `Gen/Elcore.lean` and rebuild:
 the proofs refer to the generated definitions by name.
