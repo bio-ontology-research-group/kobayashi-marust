@@ -21,6 +21,8 @@ import ContextCalculus.CBAlg.FrontRIA
 import ContextCalculus.CBAlg.FrontRIABuild
 import ContextCalculus.CBAlg.FrontRIARep
 import ContextCalculus.CBAlg.FrontRIAAll
+import ContextCalculus.CBAlg.FrontSRIQ
+import ContextCalculus.CBAlg.NVSRIQ
 import ContextCalculus.CBAlg.FrontCard
 import ContextCalculus.CBAlg.FrontTrans
 import ContextCalculus.CBAlg.NonVacuity
