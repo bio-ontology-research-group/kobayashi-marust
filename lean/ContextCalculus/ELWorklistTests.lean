@@ -1,5 +1,6 @@
 import ContextCalculus.ELWorklist
 import ContextCalculus.ELAcyclicNF1
+import ContextCalculus.ELFlatDirect
 
 /-!
 # Executable checks of the ELC worklist and the acyclic NF1 fast path
@@ -48,3 +49,19 @@ def O₂ : ELWorklist.Ontology := [.nf1 0 2, .nf2 2 3 1, .nf1 0 3]
 #guard (ELAcyclicNF1.acyclicNF1 0 [2, 3] [(2, 3), (3, 2)]).isNone
 
 end ContextCalculus.ELWorklistTests
+
+namespace ContextCalculus.ELFlatDirectTests
+open ContextCalculus.OWL ContextCalculus.ELFlatDirect
+
+/-- `A ⊑ B ⊑ C ⊑ A`, `D ⊑ C`, `D ⊑ ∃r.E`, `Disjoint(E, A)`, transitive `r`. -/
+def O : Ontology := ⟨[.subClassOf (.cls "A") (.cls "B"), .subClassOf (.cls "B") (.cls "C"),
+  .subClassOf (.cls "C") (.cls "A"), .subClassOf (.cls "D") (.cls "C"),
+  .subClassOf (.cls "D") (.some (.named "r") (.cls "E")), .disjointClasses [.cls "E", .cls "A"],
+  .transitive (.named "r")]⟩
+
+#guard ((flatDirect O).map fun r => ((r.2 "D").toArray.qsort (· < ·), (r.2 "A").toArray.qsort (· < ·)))
+  == some (#["A", "B", "C"], #["B", "C"])
+-- a disjoint pair with a common descendant declines
+#guard (flatDirect ⟨O.axioms ++ [.subClassOf (.cls "E") (.cls "B")]⟩).isNone
+
+end ContextCalculus.ELFlatDirectTests

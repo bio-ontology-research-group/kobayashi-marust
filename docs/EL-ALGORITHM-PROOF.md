@@ -195,6 +195,24 @@ safe; the worklist then answers). Refinement obligation: Rust's in-degree
 Kahn emits a concept only after all its predecessors, the same invariant
 (`GenInv`).
 
+### 2.7 The flat direct route (new, `ELFlatDirect.lean`)
+
+`flat_nf1.rs::classify_reader` on Lean OWL syntax: `flatItem` admits named
+`SubClassOf(A B)`, `A ⊑ owl:Thing`, `owl:Nothing ⊑ A`, `A ⊑ ¬B`,
+`A ⊓ B ⊑ ⊥`, `DisjointClasses` over named classes, existential leaves
+`A ⊑ ∃r.B`, role inclusions, chains, equivalent/inverse/transitive/
+symmetric/reflexive properties (any property but `owl:bottomObjectProperty`)
+and declarations. `flatDirect` declines when a disjoint pair has a common
+descendant and otherwise publishes, per class, the classes found by Rust's
+search (`dfs`: mark the source, pop, skip seen, push successors).
+
+| theorem | plain statement |
+|---|---|
+| `mem_reached_iff` | The search terminates (measure: stack length plus edges out of unvisited nodes) and returns exactly the classes strictly reachable from the source, minus the source. |
+| `canon_model` | With inert disjointness, "x is in C iff x reaches C" with every role the full relation is a model. |
+| `flatDirect_exact` | Whenever the route answers, `a = b ∨ b ∈ row a` is exactly OWL 2 direct-semantics subsumption, for all classes. |
+| `flatDirect_consistent` | Whenever the route answers, the ontology is consistent and no class is unsatisfiable. |
+
 ## 3. Counterexamples found (Rust, not the Lean model)
 
 **C1. Source classes named `⊤` or `⊥` (soundness bug).** The interner of
@@ -267,10 +285,9 @@ Algorithm level:
    proof that its output is accepted by `recognizeEL` with the same
    entailments.
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
-3. The flat route's graph algorithm (`canonicalize_graph`, grouped output)
-   and its sparse-Horn reader (`classify_sparse_horn_reader`, its own named
-   saturation with NF2/NF3/NF4 and ABox rows) have semantic theorems
-   (`ELFlatNF1`, `ELMixedTaxonomy`) but no algorithm model.
+3. The flat route's direct graph classifier is modelled (2.7). Its
+   sparse-Horn reader (`classify_sparse_horn_reader`) and the other screens
+   (positive-ABox and pure-leaf empty taxonomies) are not yet.
 4. Inverse-bridge preprocessing and vacuous-role pruning
    (`prepare_inverse_bridges`) run only with certificates on; they are outside
    the pure route.
@@ -326,6 +343,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELWorklist.lean` — worklist, termination, exactness, readout.
 - `lean/ContextCalculus/ELAlgorithmEndToEnd.lean` — OWL EL and clause-level end-to-end theorems, edge elision.
 - `lean/ContextCalculus/ELAcyclicNF1.lean` — the NF1-only fast path.
+- `lean/ContextCalculus/ELFlatDirect.lean` — the flat direct route.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
 - Existing: `ELCompletion*.lean`, `ELNormalization.lean`, `ELRawNormalization.lean`,
   `ELCommonSourceRecognizer.lean`, `ELCheckerTermEmbedding.lean`,
