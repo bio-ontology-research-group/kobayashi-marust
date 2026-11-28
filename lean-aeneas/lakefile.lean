@@ -1,0 +1,22 @@
+import Lake
+open Lake DSL
+
+/-
+Proofs about the Aeneas translation of `engine/src/elcore.rs`.
+
+`aeneas-lib` is a symlink to the Lean backend of the Aeneas checkout used for
+the translation (`backends/lean` at the commit recorded in
+docs/EL-RUST-REFINEMENT.md); it brings Mathlib 4.36.0.
+-/
+require aeneas from "aeneas-lib"
+
+package «elcore-proof» where
+
+/-- The import-free calculus files of the main project, compiled from the
+same sources under this toolchain. -/
+lean_lib ContextCalculus where
+  srcDir := "../lean"
+  roots := #[`ContextCalculus.ELCompletion, `ContextCalculus.ELCompletionRefinement,
+    `ContextCalculus.ELCompletionRelativeRefinement]
+
+@[default_target] lean_lib ELCore where
