@@ -35,6 +35,8 @@ import ContextCalculus.CBAlg.GroundProc
 import ContextCalculus.CBAlg.FrontABox
 import ContextCalculus.CBAlg.GroundKM
 import ContextCalculus.CBAlg.NVGround
+import ContextCalculus.CBAlg.AboxSep
+import ContextCalculus.CBAlg.NVAboxSep
 import ContextCalculus.ExchangeEquality
 import ContextCalculus.ExchangeCut
 import ContextCalculus.CompletenessClause
