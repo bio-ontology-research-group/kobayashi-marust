@@ -269,6 +269,22 @@ they are read by the common-super rule, unproved), nominal definitions, the
 ABox consistency check, the OWL line parser, and that the round budget
 (`|V|² + 1`) never runs out (declining on budget is safe).
 
+### 2.10 The empty-taxonomy screens (new, `ELEmptyTaxonomy.lean`)
+
+`pure_leaf_source_screen` and `positive_abox_empty_taxonomy_screen` publish
+an empty taxonomy and `consistent: true` when every TBox axiom is `A ⊑ E`
+with `E` a positive expression without a named top-level conjunct, every ABox
+axiom a positive class assertion, and the rest declarations or positive role
+axioms (`screenAxiom`, a superset of both screens' grammars).
+
+| theorem | plain statement |
+|---|---|
+| `emptyScreen_exact` | On an accepted ontology `a ⊑ b` is entailed iff `a = b`, so the empty publication is exact. |
+| `emptyScreen_consistent` | An accepted ontology is consistent. |
+
+The model: an extra element in every class, each class `a` also containing
+the element `a`, every role full, every individual the extra element.
+
 ## 3. Counterexamples found (Rust, not the Lean model)
 
 **C1. Source classes named `⊤` or `⊥` (soundness bug).** The interner of
@@ -385,8 +401,15 @@ Algorithm level:
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
 3. The flat route's direct classifier (2.7) and the Horn core of its
    sparse-Horn reader (2.9) are modelled and proved exact; the sparse
-   reader's unions, nominals, ABox check and line parser, and the
-   positive-ABox and pure-leaf empty-taxonomy screens, are not.
+   reader's unions, nominals, ABox check and line parser are not. The
+   positive-ABox and pure-leaf screens are proved exact (2.10), on Lean OWL
+   syntax rather than on their line grammar.
+5. Still open after the 2026-11-28 follow-up: recognizer acceptance
+   (totality) of every `kmClausify` output; models of the frontend's extra
+   rewriting passes (transitivity and chain re-encoding as concept
+   propagation, unused-role pruning, absorption); the sparse-Horn reader's
+   union definitions, nominals and ABox check. C6 keeps its coarse decline;
+   C3 stays documented and unfixed (coordinator decision).
 4. Inverse-bridge preprocessing and vacuous-role pruning
    (`prepare_inverse_bridges`) run only with certificates on; they are outside
    the pure route.
@@ -445,6 +468,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELFlatDirect.lean` — the flat direct route.
 - `lean/ContextCalculus/ELKMClausify.lean` — KM's EL clausification and the end-to-end theorem through it.
 - `lean/ContextCalculus/ELSparseHorn.lean` — the sparse-Horn reader's Horn core.
+- `lean/ContextCalculus/ELEmptyTaxonomy.lean` — the empty-taxonomy screens.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
 - Existing: `ELCompletion*.lean`, `ELNormalization.lean`, `ELRawNormalization.lean`,
   `ELCommonSourceRecognizer.lean`, `ELCheckerTermEmbedding.lean`,
