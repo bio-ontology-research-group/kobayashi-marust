@@ -798,4 +798,360 @@ theorem chElim_complete {O : XTBox} {A : XABox} {aut : Role → Option Aut} {bas
   · intro p hp
     exact hJA.2.2 p hp
 
+/-! ## The translated input is in the SHOIQ + Self fragment -/
+
+theorem sok_head {T : XTerm} {inds : List Nat} : ∀ {c : XC}, c.SOK T inds → c.ShoiqOK T inds := by
+  intro c h
+  cases c <;> simp_all [XC.SOK, XC.ShoiqOK]
+
+theorem sok_xsubs {T : XTerm} {inds : List Nat} (tr : List Nat) :
+    ∀ c : XC, c.SOK T inds → ∀ d ∈ c.xsubs tr, d.ShoiqOK T inds := by
+  intro c
+  induction c with
+  | not c ih =>
+      intro h d hd
+      simp only [XC.xsubs, List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · exact sok_head h
+      · exact ih h d hd
+  | and c e ihc ihe =>
+      intro h d hd
+      simp only [XC.xsubs, List.mem_cons, List.mem_append] at hd
+      rcases hd with rfl | hd | hd
+      · exact sok_head h
+      · exact ihc h.1 d hd
+      · exact ihe h.2 d hd
+  | or c e ihc ihe =>
+      intro h d hd
+      simp only [XC.xsubs, List.mem_cons, List.mem_append] at hd
+      rcases hd with rfl | hd | hd
+      · exact sok_head h
+      · exact ihc h.1 d hd
+      · exact ihe h.2 d hd
+  | some r c ih =>
+      intro h d hd
+      simp only [XC.xsubs, List.mem_cons, List.mem_append] at hd
+      rcases hd with rfl | hd | hd
+      · exact sok_head h
+      · rcases XC.mem_variants hd with ⟨_, _, _, -, rfl⟩ | ⟨_, _, _, -, rfl⟩ <;> simp [XC.ShoiqOK]
+      · exact ih h d hd
+  | all r c ih =>
+      intro h d hd
+      simp only [XC.xsubs, List.mem_cons, List.mem_append] at hd
+      rcases hd with rfl | hd | hd
+      · exact sok_head h
+      · rcases XC.mem_variants hd with ⟨_, _, _, -, rfl⟩ | ⟨_, _, _, -, rfl⟩ <;> simp [XC.ShoiqOK]
+      · exact ih h d hd
+  | atLeast n r c ih =>
+      intro h d hd
+      simp only [XC.xsubs, List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · exact sok_head h
+      · exact ih h.2 d hd
+  | atMost n r c ih =>
+      intro h d hd
+      simp only [XC.xsubs, List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · exact sok_head h
+      · exact ih h.2 d hd
+  | allw w c _ => intro h; exact absurd h id
+  | top => intro h d hd; simp [XC.xsubs] at hd; subst hd; exact sok_head h
+  | bottom => intro h d hd; simp [XC.xsubs] at hd; subst hd; exact sok_head h
+  | atom a => intro h d hd; simp [XC.xsubs] at hd; subst hd; exact sok_head h
+  | nom i => intro h d hd; simp [XC.xsubs] at hd; subst hd; exact sok_head h
+  | self r => intro h d hd; simp [XC.xsubs] at hd; subst hd; exact sok_head h
+
+theorem sok_congr {T T' : XTerm} {inds : List Nat} (hT : ∀ r, Simple T r → Simple T' r) :
+    ∀ c : XC, c.SOK T inds → c.SOK T' inds := by
+  intro c
+  induction c with
+  | not c ih => exact ih
+  | and c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | or c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | some r c ih => exact ih
+  | all r c ih => exact ih
+  | atLeast n r c ih => exact fun h => ⟨hT r h.1, ih h.2⟩
+  | atMost n r c ih => exact fun h => ⟨hT r h.1, ih h.2⟩
+  | self r => exact hT r
+  | _ => exact id
+
+theorem sok_tr {T : XTerm} {inds : List Nat} (aut : Role → Option Aut) (base : Nat)
+    (L : List (Role × XC)) : ∀ c : XC, c.SOK T inds → (c.chTr aut base L).SOK T inds := by
+  intro c
+  induction c with
+  | not c ih => exact ih
+  | and c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | or c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | some r c ih =>
+      intro h
+      cases haut : aut r <;> simp only [XC.chTr, haut, XC.SOK] <;> first | trivial | exact ih h
+  | all r c ih =>
+      intro h
+      cases haut : aut r <;> simp only [XC.chTr, haut, XC.SOK] <;> first | trivial | exact ih h
+  | atLeast n r c ih => exact fun h => ⟨h.1, ih h.2⟩
+  | atMost n r c ih => exact fun h => ⟨h.1, ih h.2⟩
+  | _ => exact id
+
+theorem noNom_tr {j : Nat} (aut : Role → Option Aut) (base : Nat) (L : List (Role × XC)) :
+    ∀ c : XC, c.NoNom j → (c.chTr aut base L).NoNom j := by
+  intro c
+  induction c with
+  | not c ih => exact ih
+  | and c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | or c d ihc ihd => exact fun h => ⟨ihc h.1, ihd h.2⟩
+  | some r c ih =>
+      intro h
+      cases haut : aut r <;> simp only [XC.chTr, haut, XC.NoNom] <;> first | trivial | exact ih h
+  | all r c ih =>
+      intro h
+      cases haut : aut r <;> simp only [XC.chTr, haut, XC.NoNom] <;> first | trivial | exact ih h
+  | atLeast n r c ih => exact ih
+  | atMost n r c ih => exact ih
+  | _ => exact id
+
+/-- A property of atoms closed under `¬`, `∃`, `∀` that holds for the
+translated fillers holds on both sides of every automaton axiom. -/
+theorem entries_prop {aut : Role → Option Aut} {base : Nat} {L : List (Role × XC)} {P : XC → Prop}
+    (hat : ∀ a, P (.atom a)) (hnot : ∀ c, P c → P (.not c)) (hsome : ∀ r c, P c → P (.some r c))
+    (hall : ∀ r c, P c → P (.all r c)) (hL : ∀ e ∈ L, P (e.2.chTr aut base L)) :
+    ∀ g ∈ entries aut base L, P g.lhs ∧ P g.rhs := by
+  intro g hg
+  obtain ⟨k, e, hk, hg⟩ := entries_mem hg
+  have he := hL e (List.mem_of_getElem? hk)
+  cases hAu : aut e.1 with
+  | none => simp [entryG, hAu] at hg
+  | some Au =>
+      simp only [entryG, hAu, List.mem_cons, List.mem_append, List.mem_map] at hg
+      rcases hg with (rfl | rfl | ⟨t, -, rfl⟩) | ⟨f, -, rfl⟩
+      · exact ⟨hat _, hat _⟩
+      · exact ⟨hnot _ (hat _), hsome _ _ (hnot _ he)⟩
+      · exact ⟨hat _, hall _ _ (hat _)⟩
+      · exact ⟨hat _, he⟩
+
+/-- The hypotheses on the input: regular automata, and every GCI side and
+asserted type meets the chain conditions (`ChIn`) and the SHOIQ + Self
+conditions (`SOK`). -/
+structure ChFrag (O : XTBox) (A : XABox) (aut : Role → Option Aut) (base : Nat)
+    (inds : List Nat) : Prop where
+  reg : RegAut O aut
+  gcis : ∀ g ∈ O.gcis, (ChIn O base g.lhs ∧ g.lhs.SOK (xtop O) inds) ∧
+    (ChIn O base g.rhs ∧ g.rhs.SOK (xtop O) inds)
+  types : ∀ p ∈ A.types, ChIn O base p.2 ∧ p.2.SOK (xtop O) inds
+
+section Frag
+
+variable {O : XTBox} {A : XABox} {aut : Role → Option Aut} {base : Nat} {inds : List Nat}
+
+theorem simple_chElim (r : Role) : Simple (xtop O) r → Simple (xtop (chElim aut base O A)) r := id
+
+theorem chFrag_occ (h : ChFrag O A aut base inds) :
+    ∀ e ∈ occL O A, (ChIn O base e.2 ∧ e.2.SOK (xtop O) inds) ∧ e.2.occ ⊆ occL O A :=
+  occL_her (P := fun c => ChIn O base c ∧ c.SOK (xtop O) inds)
+    (fun c hc d hd => ⟨chIn_her O base c hc.1 d hd, sok_her _ inds c hc.2 d hd⟩)
+    (fun _ hc => hc) h.gcis h.types
+
+theorem chFrag_shoiq (h : ChFrag O A aut base inds) : (chElim aut base O A).ShoiqFrag inds := by
+  refine ⟨rfl, fun g hg d hd => ?_⟩
+  have key : g.lhs.SOK (xtop (chElim aut base O A)) inds ∧
+      g.rhs.SOK (xtop (chElim aut base O A)) inds := by
+    simp only [chElim, List.mem_append, List.mem_map] at hg
+    rcases hg with ⟨g0, hg0, rfl⟩ | hg
+    · exact ⟨sok_congr simple_chElim _ (sok_tr aut base _ _ (h.gcis g0 hg0).1.2),
+        sok_congr simple_chElim _ (sok_tr aut base _ _ (h.gcis g0 hg0).2.2)⟩
+    · exact entries_prop (P := fun c => c.SOK (xtop (chElim aut base O A)) inds)
+        (fun _ => trivial) (fun _ hc => hc) (fun _ _ hc => hc) (fun _ _ hc => hc)
+        (fun e he => sok_congr simple_chElim _ (sok_tr aut base _ _ ((chFrag_occ h) e he).1.2)) g hg
+  rcases List.mem_append.1 hd with hd | hd
+  · exact sok_xsubs _ _ key.1 d hd
+  · exact sok_xsubs _ _ key.2 d hd
+
+theorem chFrag_types (h : ChFrag O A aut base inds) :
+    ∀ e ∈ (chElimA aut base O A).types.map (·.2) ++ [], ∀ d ∈ e.xsubs (chElim aut base O A).trans,
+      d.ShoiqOK (xtop (chElim aut base O A)) inds := by
+  intro e he d hd
+  simp only [chElimA, List.append_nil, List.map_map, List.mem_map, Function.comp] at he
+  obtain ⟨p, hp, rfl⟩ := he
+  exact sok_xsubs _ _ (sok_congr simple_chElim _ (sok_tr aut base _ _ (h.types p hp).2)) d hd
+
+theorem chFrag_noNom (h : ChFrag O A aut base inds) {j : Nat}
+    (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j) (hAj : A.FreshInd j) :
+    ∀ g ∈ (chElim aut base O A).gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j := by
+  have hL := occL_her (P := XC.NoNom j) (noNom_her j) (fun _ hc => hc) hfresh
+    (fun p hp => (hAj.1 p hp).2)
+  intro g hg
+  simp only [chElim, List.mem_append, List.mem_map] at hg
+  rcases hg with ⟨g0, hg0, rfl⟩ | hg
+  · exact ⟨noNom_tr aut base _ _ (hfresh g0 hg0).1, noNom_tr aut base _ _ (hfresh g0 hg0).2⟩
+  · exact entries_prop (P := XC.NoNom j) (fun _ => trivial) (fun _ hc => hc) (fun _ _ hc => hc)
+      (fun _ _ hc => hc) (fun e he => noNom_tr aut base _ _ (hL e he).1) g hg
+
+theorem chElimA_fresh {j : Nat} (hAj : A.FreshInd j) : (chElimA aut base O A).FreshInd j := by
+  refine ⟨fun p hp => ?_, hAj.2.1, hAj.2.2⟩
+  simp only [chElimA, List.mem_map] at hp
+  obtain ⟨p0, hp0, rfl⟩ := hp
+  exact ⟨(hAj.1 p0 hp0).1, noNom_tr aut base _ _ (hAj.1 p0 hp0).2⟩
+
+/-- Consistency is preserved and reflected by the translation. -/
+theorem chElim_inc (h : ChFrag O A aut base inds) :
+    (∀ (D : Type) (I : XInterp D), I.modelsTBox (chElim aut base O A) →
+        ¬ I.modelsABox (chElimA aut base O A)) ↔
+      ∀ (D : Type) (I : XInterp D), I.modelsTBox O → ¬ I.modelsABox A := by
+  constructor
+  · intro hc D I hI hA
+    obtain ⟨h1, h2, -⟩ := chElim_sound h.reg (fun g hg => ⟨(h.gcis g hg).1.1, (h.gcis g hg).2.1⟩)
+      (fun p hp => (h.types p hp).1) I hI hA
+    exact hc D _ h1 h2
+  · intro hc D J hJ hJA
+    obtain ⟨h1, h2, -⟩ := chElim_complete h.reg
+      (fun g hg => ⟨(h.gcis g hg).1.1.2, (h.gcis g hg).2.1.2⟩) (fun p hp => (h.types p hp).1.2)
+      J hJ hJA
+    exact hc D _ h1 h2
+
+/-- Subsumption between input atoms is preserved and reflected. -/
+theorem chElim_sub (h : ChFrag O A aut base inds) {a b : Nat} (ha : a < base) (hb : b < base) :
+    (∀ (D : Type) (I : XInterp D), I.modelsTBox (chElim aut base O A) →
+        I.modelsABox (chElimA aut base O A) → ∀ x, I.atom a x → I.atom b x) ↔
+      ∀ (D : Type) (I : XInterp D), I.modelsTBox O → I.modelsABox A →
+        ∀ x, I.atom a x → I.atom b x := by
+  constructor
+  · intro hc D I hI hA x hx
+    obtain ⟨h1, h2, h3⟩ := chElim_sound h.reg
+      (fun g hg => ⟨(h.gcis g hg).1.1, (h.gcis g hg).2.1⟩) (fun p hp => (h.types p hp).1) I hI hA
+    exact (h3 b hb x).1 (hc D _ h1 h2 x ((h3 a ha x).2 hx))
+  · intro hc D J hJ hJA x hx
+    obtain ⟨h1, h2, h3⟩ := chElim_complete h.reg
+      (fun g hg => ⟨(h.gcis g hg).1.1.2, (h.gcis g hg).2.1.2⟩) (fun p hp => (h.types p hp).1.2)
+      J hJ hJA
+    exact (h3 b x).1 (hc D _ h1 h2 x ((h3 a x).2 hx))
+
+end Frag
+
+/-! ## The restricted search on the translated input, against OWL -/
+
+section ToOWL
+
+open NS
+
+variable {cn rn inm : Nat → OWL.IRI}
+variable (hcn : Function.Injective cn) (hrn : Function.Injective rn) (hinm : Function.Injective inm)
+
+include hcn hrn hinm in
+theorem xinc_iff_owl {O : XTBox} {A : XABox} :
+    (∀ (D : Type) (I : XInterp D), I.modelsTBox O → ¬ I.modelsABox A) ↔
+      OWL.Inconsistent (O.toOWL cn rn inm A) := by
+  constructor
+  · intro h DM Domain _ J hJ
+    obtain ⟨h1, h2⟩ := xofOWL_models J hJ
+    exact h _ _ h1 h2
+  · intro h D I hI hA
+    exact @h OWL.DatatypeMap.trivial D ⟨I.ind 0⟩ _ (xtoOWL_modelA hcn hrn hinm I (I.ind 0) hI hA)
+
+variable {O : XTBox} {A : XABox} {aut : Role → Option Aut} {base : Nat} {inds : List Nat}
+
+include hcn hrn hinm in
+/-- **Exact SROIQ + Self consistency for the restricted search.**  On a
+TBox with regular role chains (automata `aut`, `RegAut`), the restricted
+search on the translated TBox and ABox (automaton states as atoms, chains
+dropped) terminates, ends closed or in a complete clash-free state, and
+closes exactly when the OWL translation of the input *with its chains* is
+inconsistent. -/
+theorem owl_rchain_exact (h : ChFrag O A aut base inds)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) {i₀ : Nat} (hi₀ : i₀ ∈ inds) :
+    Acc (fun S' S => RNextC (xtop (chElim aut base O A))
+      (nclFrag (chElim aut base O A) (chElimA aut base O A) inds []) S S')
+      (NS.init (chElimA aut base O A) inds) ∧
+    (RCloses (xtop (chElim aut base O A))
+        (nclFrag (chElim aut base O A) (chElimA aut base O A) inds [])
+        (NS.init (chElimA aut base O A) inds) ∨
+      ∃ S, Relation.ReflTransGen (RNextC (xtop (chElim aut base O A))
+          (nclFrag (chElim aut base O A) (chElimA aut base O A) inds []))
+          (NS.init (chElimA aut base O A) inds) S ∧
+        RComplete (xtop (chElim aut base O A))
+          (nclFrag (chElim aut base O A) (chElimA aut base O A) inds []) S ∧
+        ¬ S.Clash (xtop (chElim aut base O A)).rias) ∧
+    (RCloses (xtop (chElim aut base O A))
+        (nclFrag (chElim aut base O A) (chElimA aut base O A) inds [])
+        (NS.init (chElimA aut base O A) inds) ↔
+      OWL.Inconsistent (O.toOWL cn rn inm A)) := by
+  have htypes' : ∀ p ∈ (chElimA aut base O A).types, p.1 ∈ inds := by
+    intro p hp
+    simp only [chElimA, List.mem_map] at hp
+    obtain ⟨p0, hp0, rfl⟩ := hp
+    exact htypes p0 hp0
+  obtain ⟨hacc, hdec, hiff⟩ := owl_rport_exact_full (cn := cn) (rn := rn) (inm := inm) hcn hrn hinm
+    (chFrag_shoiq h) (chFrag_types h) htypes' hroles hdiff hi₀
+  refine ⟨hacc, hdec, hiff.trans ?_⟩
+  rw [← xinc_iff_owl hcn hrn hinm, ← xinc_iff_owl hcn hrn hinm]
+  exact chElim_inc h
+
+/-- Subsumption with respect to TBox (with chains) and ABox through the
+translated input and a fresh individual `j`. -/
+theorem rchain_subsumption {j a b : Nat} (h : ChFrag O A aut base inds) (hjn : j ∈ inds)
+    (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j) (hAj : A.FreshInd j)
+    (ha : a < base) (hb : b < base)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) :
+    Acc (fun S' S => RNextC (xtop (chElim aut base O A))
+      (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds []) S S')
+      (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) ∧
+    (RCloses (xtop (chElim aut base O A))
+        (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds [])
+        (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) ∨
+      ∃ S, Relation.ReflTransGen (RNextC (xtop (chElim aut base O A))
+          (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds []))
+          (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) S ∧
+        RComplete (xtop (chElim aut base O A))
+          (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds []) S ∧
+        ¬ S.Clash (xtop (chElim aut base O A)).rias) ∧
+    (RCloses (xtop (chElim aut base O A))
+        (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds [])
+        (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) ↔
+      ∀ (D : Type) (I : XInterp D), I.modelsTBox O → I.modelsABox A →
+        ∀ x, I.atom a x → I.atom b x) := by
+  have htypes' : ∀ p ∈ (chElimA aut base O A).types, p.1 ∈ inds := by
+    intro p hp
+    simp only [chElimA, List.mem_map] at hp
+    obtain ⟨p0, hp0, rfl⟩ := hp
+    exact htypes p0 hp0
+  obtain ⟨hacc, hdec, hiff⟩ := r_subsumption_exactA (a := a) (b := b) (E := [])
+    (chFrag_shoiq h) hjn (chFrag_noNom h hfresh hAj) (chElimA_fresh hAj) (chFrag_types h)
+    htypes' hroles hdiff
+  exact ⟨hacc, hdec, hiff.trans (chElim_sub h ha hb)⟩
+
+include hcn hrn hinm in
+/-- **Exact OWL subsumption and classification for SROIQ + Self with
+regular role chains, under the restricted search.**  For every pair of
+input class names `a`, `b`, the search on the translated input with the
+test `(a ⊓ ¬b)(j)` terminates, ends closed or in a complete clash-free
+state, and closes exactly when TBox (with chains) plus ABox entail
+`SubClassOf(a, b)`. -/
+theorem owl_rchain_classify {j : Nat} (h : ChFrag O A aut base inds) (hjn : j ∈ inds)
+    (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j) (hAj : A.FreshInd j)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) (a b : Nat) (ha : a < base) (hb : b < base) :
+    Acc (fun S' S => RNextC (xtop (chElim aut base O A))
+      (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds []) S S')
+      (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) ∧
+    (RCloses (xtop (chElim aut base O A))
+        (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds [])
+        (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) ∨
+      ∃ S, Relation.ReflTransGen (RNextC (xtop (chElim aut base O A))
+          (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds []))
+          (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) S ∧
+        RComplete (xtop (chElim aut base O A))
+          (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds []) S ∧
+        ¬ S.Clash (xtop (chElim aut base O A)).rias) ∧
+    (RCloses (xtop (chElim aut base O A))
+        (nclFrag (chElim aut base O A) (aAdd (chElimA aut base O A) j (subT a b)) inds [])
+        (NS.init (aAdd (chElimA aut base O A) j (subT a b)) inds) ↔
+      OWL.EntailsSub (O.toOWL cn rn inm A) (cn a) (cn b)) := by
+  obtain ⟨hacc, hdec, hiff⟩ := rchain_subsumption h hjn hfresh hAj ha hb htypes hroles hdiff
+  exact ⟨hacc, hdec, hiff.trans (xsub_iff_owl hcn hrn hinm)⟩
+
+end ToOWL
+
 end ContextCalculus.KoncludeHT
