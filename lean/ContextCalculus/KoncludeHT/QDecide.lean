@@ -273,4 +273,73 @@ theorem qfinal_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : �
         exact nclash x hx (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
           ⟨s, hs, n, r, c, hp, ys', hnd', hlen', hpair, hall'⟩)))))
 
+/-! ## The exact decision -/
+
+theorem QStep.root_label {Gs : List QS} (hs : QStep T cl S Gs) (_h0 : S.Inv0) :
+    ∀ S' ∈ Gs, S.label [] ⊆ S'.label [] := by
+  intro S' hS'
+  cases hs with
+  | gen =>
+      simp at hS'; subst hS'
+      simp only [QS.gen]
+      have : ∀ x k n, ([] : QNode) ∉ QS.genPos x k n := by
+        intro x k n h; obtain ⟨i, _, hi⟩ := QS.genPos_mem.1 h; have := congrArg List.length hi; simp at this
+      rw [if_neg (this _ _ _)]
+  | merge _ _ _ _ _ _ _ _ _ honly =>
+      obtain ⟨y, _, z, _, _, _, _, rfl⟩ := honly S' hS'
+      exact merge_label_sub S _ _ _ _
+  | or => simp at hS'; rcases hS' with rfl | rfl <;> exact addLabel_sub S _ _ _
+  | choose => simp at hS'; rcases hS' with rfl | rfl <;> exact addLabel_sub S _ _ _
+  | _ => simp at hS'; subst hS'; exact addLabel_sub S _ _ _
+
+theorem QReach.root_label (hcl : XClosed T cl) {S S' : QS}
+    (h : Relation.ReflTransGen (QNext T cl) S S') (hq : QAll T cl S) :
+    S.label [] ⊆ S'.label [] ∧ QAll T cl S' := by
+  induction h with
+  | refl => exact ⟨Finset.Subset.refl _, hq⟩
+  | tail _ hn ih =>
+      obtain ⟨Gs, hs, hS'⟩ := hn
+      exact ⟨ih.1.trans (hs.root_label ih.2.inv.toInv0 _ hS'), hs.qall hcl ih.2 _ hS'⟩
+
+/-- **Exact SHIQ satisfiability decision.**  For a terminology that is sound
+and complete for the TBox, without role chains, and a closure satisfying the
+SHIQ conditions, the SHIQ search (any strategy, merging and pruning
+included) closes on the root label `L` exactly when `L` is unsatisfiable. -/
+theorem q_closes_iff_unsat {O : XTBox} (hT : XSound T O)
+    (hcomp : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O)
+    (hch : T.chains = []) (hcl : XClosed T cl) (hshiq : ∀ s ∈ cl, s.Shiq)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
+    {L : Finset XS} (hL : ∀ s ∈ L, s ∈ cl) :
+    QCloses T cl (QS.init L) ↔
+      ¬ ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ ∃ x, ∀ s ∈ L, I.satS s x := by
+  constructor
+  · exact q_unsat_of_closes hT
+  · intro hunsat
+    rcases q_decide hcl (QAll.init (T := T) hL) with h | ⟨S', hr, hc', hnc, hq⟩
+    · exact h
+    · have hfin := qfinal_of_complete hq hc' hnc hshiq hsimple
+      obtain ⟨D, I, hO, x, hx, _⟩ := qmodel_of_final hfin hch hcomp
+      have hroot := (QReach.root_label hcl hr (QAll.init hL)).1
+      exact absurd ⟨D, I, hO, x, fun s hs => hx s (hroot (by simp [QS.init, hs]))⟩ hunsat
+
+/-- **Exact SHIQ subsumption test.** -/
+theorem q_subsumption_exact {O : XTBox} (hT : XSound T O)
+    (hcomp : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O)
+    (hch : T.chains = []) (hcl : XClosed T cl) (hshiq : ∀ s ∈ cl, s.Shiq)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
+    {a b : Nat} (ha : (⟨.atom a, false⟩ : XS) ∈ cl) (hb : (⟨.atom b, true⟩ : XS) ∈ cl) :
+    QCloses T cl (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
+      ∀ (D : Type) (I : XInterp D), I.modelsTBox O → ∀ x, I.sat (.atom a) x → I.sat (.atom b) x := by
+  rw [q_closes_iff_unsat hT hcomp hch hcl hshiq hsimple (by
+    intro s hs; simp at hs; rcases hs with rfl | rfl <;> assumption)]
+  constructor
+  · intro h D I hO x hx
+    by_contra hnb
+    exact h ⟨D, I, hO, x, by intro s hs; simp at hs; rcases hs with rfl | rfl <;> simpa⟩
+  · rintro h ⟨D, I, hO, x, hx⟩
+    have h1 := hx ⟨.atom a, false⟩ (by simp)
+    have h2 := hx ⟨.atom b, true⟩ (by simp)
+    simp at h1 h2
+    exact h2 (h D I hO x h1)
+
 end ContextCalculus.KoncludeHT

@@ -67,6 +67,11 @@ published by the bridge.
 | `KoncludeHT/XOWLLink.lean` | translation of the full object language, TBox (with chains) and ABox to `OWL.Ontology`; soundness of every positive answer against OWL entailment |
 | `KoncludeHT/QModel.lean` | SHIQ completeness core: finished pairwise-blocked graphs (`QFinal`: saturation of every rule incl. `≥`, choose and the `≤` bound) and their unravelling model; truth lemma with cardinality counting |
 | `KoncludeHT/QClassify.lean` | SHIQ satisfiability and non-subsumption read-off, also against OWL semantics |
+| `KoncludeHT/QSearch.lean` | the SHIQ search: alive/created positions, generating rule (`∃`, `≥`) at fresh positions, choose, `≤`-merge into a sibling or the parent with pruning of the merged subtree, pairwise ancestor blocking; soundness |
+| `KoncludeHT/QTerm.lean` | termination of the SHIQ search (monotone facts in a finite universe; depth bound by pairwise blocking) |
+| `KoncludeHT/QReq.lean` | the requirement invariant: a fired generating rule stays satisfied through merges |
+| `KoncludeHT/QDecide.lean` | dichotomy, extraction of a `QFinal` graph from a complete state, exact SHIQ satisfiability and subsumption |
+| `KoncludeHT/QOWL.lean` | the exact SHIQ subsumption test against OWL semantics |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
@@ -160,6 +165,19 @@ SHIQ completeness core (`QModel.lean`, `QClassify.lean`):
   hence every SHIQ non-subsumption the bridge reads off a finished graph is
   correct, also under OWL semantics (`xtop_complete`: the TOP encoding
   axiomatises the TBox).
+
+SHIQ decision (`QSearch`–`QOWL`):
+
+* `q_unsat_of_closes` — a closed SHIQ search (with merging and pruning)
+  proves the root label unsatisfiable.
+* `qnext_wellFounded` — every SHIQ run is finite, for every strategy.
+* `q_decide` — the search closes or reaches a complete, clash-free state.
+* `qfinal_of_complete` — such a state is a finished graph (`QFinal`), using
+  the requirement invariant (`ReqInv.merge`).
+* `q_closes_iff_unsat`, `q_subsumption_exact` — the exact SHIQ decision.
+* `owl_q_subsumption_exact` — the SHIQ subsumption test closes exactly when
+  OWL entails the subsumption (TOP encoding of the TBox, no role chains,
+  cardinalities on simple roles, closure conditions `XClosed`).
 
 Optimized blocking under the port's priorities (`Fair.lean`):
 
@@ -288,12 +306,11 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 6. What remains (algorithm level)
 
-* SHIQ: soundness of refutation (`XSoundness`) and model existence for
-  finished pairwise-blocked graphs (`QModel`) are proved. Not yet proved:
-  termination of the SHIQ search with merging and pruning, and that the
-  SHIQ search reaches a `QFinal` graph whenever it does not close (the
-  dichotomy); Konclude's optimized blocking with its cardinality checks
-  (B3–B5 in `PORT.md`) instead of pairwise equality blocking.
+* SHIQ: soundness, termination, dichotomy and the exact decision are proved
+  for pairwise ancestor blocking (`QDecide`). Not yet: Konclude's optimized
+  blocking with its cardinality checks (B3–B5 in `PORT.md`) and anywhere
+  blockers; a concrete closure construction for `XC` (the SHIQ theorems take
+  `XClosed` as a hypothesis); absorption beyond the TOP encoding for SHIQ.
 * Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
   (`XSoundness`: nominal merge, ABox initial graph, Self loops,
   role-automaton propagation); completeness and termination are not (NN
