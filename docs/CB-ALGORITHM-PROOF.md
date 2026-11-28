@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (forty modules, about 20,800 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (forty-two modules, about 21,400 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -150,6 +150,27 @@ ground context gives consistency and every subsumption from one run
 agree with HermiT and `ht_full`. TBox nominals (r-Succ, r-Pred, Join, Nom),
 equality in the ground context and the composed SROIQ-minus-Self theorem
 are still **not** done (section 6, item 9).
+
+Eleventh session (2026-11-28, section 4.23): **nominals of negative
+polarity, negative role assertions and `DifferentIndividuals`**. KM writes
+`{o}` as the class name `__nom__o` with DL7 `→ __nom__o(o)` and DL8
+`__nom__o(x) → x ≈ o`, and `¬R(a,b)` as the guard
+`__nom__a(x) ∧ R(x,y) ∧ __nom__b(y) → ⊥`. When every nominal occurs only
+negatively (`∃r.{o} ⊑ A`, `{o} ⊑ C`, `hasValue` on the left, `¬{o}` under
+a universal, the guards), shrinking each `__nom__o` to its individual turns
+any model of the clauses without DL8 into a model with the nominal
+semantics, so the clauses without DL8 have exactly the nominal answers; a
+copy construction gives distinct individuals distinct elements, so
+`DifferentIndividuals` changes no answer either. In the engine DL8 then
+only yields `o ≈ o` (dropped) and `a ≈ b → ⊥` never fires, so the
+individual-free ground context of section 4.20 applies: consistency and
+every subsumption between non-nominal class names are read off one run
+(`km_nom_run_consistent`, `km_nom_run_entails`, `km_nomD_run_*`). Eighteen
+probes agree with HermiT on the CB routes; **`ht_full` is wrong on two**
+(a negative role assertion against an edge entailed by transitivity or a
+chain: it reports consistent). Positive nominals (r-Succ, r-Pred, Join,
+Nom), `SameIndividual` and number restrictions with an ABox are still not
+done.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -1382,6 +1403,108 @@ assertions), current binary: all agree with HermiT 1.4 and `ht_full` on the
 default route; the `nominals` route declines `s4` and `r2` (exit 3,
 positive EL ABox certificate) and agrees on the rest. No wrong answer.
 
+### 4.23 Nominals of negative polarity, negative role assertions, `DifferentIndividuals` (`CBAlg/NomNeg.lean`, `NVNomNeg.lean`)
+
+Added 2026-11-28 (eleventh session). Items 1 and 3 of the work plan, for
+the part that needs no equality.
+
+**KM's encoding** (normalise.rs `q` and `define` for `Concept::Nominal`,
+preprocess.rs `nominal_defining_clauses`, `guarded_negative_role_assertions`,
+under `KM_NOMINALS`). A nominal `{o}` is the class name `__nom__o` with no
+defining clauses of its own; for every such name KM adds DL7 `→ __nom__o(o)`
+and DL8 `__nom__o(x) → x ≈ o`. `NegativeObjectPropertyAssertion(R, a, b)`
+becomes the guard `__nom__a(x) ∧ R(x, y) ∧ __nom__b(y) → ⊥` with the same
+DL7/DL8 pairs for its proxies; `DifferentIndividuals(a, b)` becomes the
+ground constraint `a ≈ b → ⊥`.
+
+**Why negative polarity is the easy half.** When every nominal occurs only
+negatively in NNF (left-hand sides: `∃r.{o} ⊑ A`, `{o} ⊑ C`, `hasValue` on
+the left; `¬{o}` on a right-hand side, e.g. `A ⊑ ∀r.¬{o}`; class assertions
+without positive nominals; the guards), no TBox clause has `__nom__o` in its
+head. Every head in an ordinary context comes from an ontology head (Hyper),
+a successor's head (Pred), a predecessor's head (Succ, the offer), so no
+ordinary context ever holds `__nom__o(x)`, and the ground context holds
+`__nom__o(t)` only for `t = o` (DL7). DL8 then fires only in the ground
+context, at `o`, with head `o ≈ o`, which the engine drops as a tautology
+(engine.rs, `s == s in head -> tautology`). No equation is ever derived, so
+the constraints `a ≈ b → ⊥` never fire. The engine's run on KM's clauses is
+therefore its run on the clauses without DL8 and without the inequality
+constraints, which are individual-free: the ground context of section 4.20
+applies unchanged. This step is an argument about the engine, not a Lean
+theorem (the Lean clause language has no equality atoms).
+
+**Proved** (`NomNeg.lean`). Source: ALCHI axioms, class assertions of any
+concept, role assertions over named or inverse roles (`FrontABox`), negative
+role assertions over named roles, `DifferentIndividuals` pairs of distinct
+names, and nominals `{o}`, `o ∈ S`, written as the class name `nom o`
+(`nom` injective). `DModelN`: a model of all of it in which `nom o` denotes
+exactly `{ind o}`. `SrcNeg`: every `nom o` occurs only negatively in the
+NNF of every axiom (`AxNeg`) and of every class assertion, and the
+individuals of the negative assertions are in `S`.
+
+* `ext_shrink`, `model_shrink`: shrinking names that occur only negatively
+  keeps every concept, every axiom and every class assertion true.
+* `nomN_of_clauses`: a model of KM's clauses without DL8 (`trTN`: `trT` and
+  the guards) and the facts with DL7 (`trAN`) becomes, with every `nom o`
+  shrunk to `{o}` (`shrink`), a model with the nominal semantics; the guard
+  at `x = a`, `y = b` gives `¬R(a, b)`. `clauses_of_nomN`: the converse by
+  the Skolem expansion.
+* `nom_consistent_iff`, `nom_entails_iff` (for class names that are not
+  nominals): the clauses without DL8 have exactly the nominal answers.
+* `copyI`, `copy_modelN`: one fresh element per individual, a copy of its
+  value (a p-morphic preimage; the nominal names denote the fresh
+  elements): a model in which distinct individuals denote distinct
+  elements. `diff_consistent_iff`, `diff_entails_iff`:
+  `DifferentIndividuals` changes no answer.
+* **`km_nom_run_consistent`**, **`km_nom_run_entails`**,
+  `km_nomD_run_consistent`, `km_nomD_run_entails`: after interning,
+  consistency and every subsumption between non-nominal class names are
+  read off one run of the engine with the ground context (central strategy,
+  engine order in the ordinary contexts, any strict order in the ground
+  context), exactly as in section 4.20.
+* Non-vacuity (`NVNomNeg.lean`): `nv_nom_bot` (`∃r.{o} ⊑ ⊥` with `r(a, o)`:
+  the run's ground context holds the empty clause), `nv_nom_free` (with
+  `r(a, a)` it does not), `nv_neg_bot` (`r(a, o)` and `¬r(a, o)`: the guard
+  gives the empty clause), `nv_diff_free` (`DifferentIndividuals(a, o)`
+  next to `nv_nom_free`).
+
+**A modelling note for this section and section 4.22.** With
+`KM_NOMINALS` and a non-empty ABox, preprocess.rs keeps the raw chain and
+transitivity clauses (`keep_chains`, so that ground negative assertions see
+every entailed edge) next to the marker families. Those clauses are sound
+and are not guarded; the Lean run of section 4.22 omits them. The readouts
+there stay exact for the engine's final state by the following argument
+(not mechanised): the closure conditions of `ClosedGr`/`ClosedG` are per
+clause, so a state closed for a larger clause set is closed for the smaller
+one, and `ground_complete` applies to any closed state; the extra clauses
+only add valid conclusions. Negative role assertions together with chains
+or transitivity are not covered by a Lean theorem (`NomNeg` has no RBox
+chains); the probes below include them.
+
+**Not covered.** Positive nominals (`A ⊑ ∃r.{o}`, `A ⊑ {o}`, enumerations
+on the right, `hasValue` on the right): DL8 fires in ordinary contexts and
+needs `x ≈ o`, r-Succ, r-Pred, Join and Nom. `SameIndividual` (an equation
+in the ground context). Number restrictions or functional roles with an
+ABox. Negative role assertions over inverse roles. Nominals as query
+classes (`nom o` as `A` or `B`).
+
+**Probes** (`tools/cb_differential/nomneg_probes/nn1`–`nn18`, binary built from
+the branch head, engine unchanged since `eb8751f3`, default and `nominals` routes against `ht_full` and HermiT 1.4;
+log `$HOME/tmp/cb-algorithm/nomneg-probes.log`): `∃r.{o} ⊑ ⊥` with a role
+assertion into `o` and without, `{o} ⊑ C` with a disjoint asserted class,
+negative assertions with super- and sub-roles, `hasValue` on the left,
+`∃r⁻.{a}` on the left, `∀r.¬{o}`, a negative nominal next to an
+existential, `DifferentIndividuals` with negative nominals, and, outside
+the theorem, a negative assertion with a positive nominal (`nn6`),
+`SameIndividual` (`nn18`), transitivity and a chain with a negative
+assertion (`nn10`, `nn13`, `nn15`). The default and `nominals` routes agree
+with HermiT on all eighteen. **`ht_full` gives a wrong answer on `nn10` and
+`nn13`**: `Trans(r)`, `r(a,b)`, `r(b,c)`, `¬r(a,c)` (and the chain
+version `r∘s ⊑ t`, `r(a,b)`, `s(b,c)`, `¬t(a,c)`) are inconsistent (HermiT,
+CB), `ht_full` reports them consistent, also with `KM_NOMINALS=1` and with
+the Konclude bridge off. Not fixed (the HT route is outside this proof);
+recorded here as a counterexample to `ht_full`.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -1571,6 +1694,16 @@ numbers.
    properties, the remaining marker families and the frontend refinement
    (item 7).
 
+10. Eleventh session: done are nominals of negative polarity, negative role
+   assertions over named roles and `DifferentIndividuals` with an ALCHI
+   TBox and ABox (section 4.23). Still open, in the order of the work plan:
+   positive TBox nominals (DL8 firing in ordinary contexts with `x ≈ o`,
+   r-Succ, r-Pred, Join, Nom, condition (*), the order rules R2/R3, the
+   paper's completeness argument adapted to the engine); `SameIndividual`,
+   number restrictions and Nom in the ground context; negative assertions
+   together with chains and transitivity (and the `ht_full` wrong answer
+   on them, section 4.23); the composed SROIQ-minus-Self theorem.
+
 ## 7. Building and checking
 
 ```bash
@@ -1649,7 +1782,13 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `kmA_of_src`, `sri_abox_consistent_iff`, `sri_abox_entails_iff`,
 `km_sri_abox_run_consistent`, `km_sri_abox_run_entails`, `nv_sri_abox`:
 `[propext, Classical.choice, Quot.sound]`; `precheck_sound`, `mem_sound`,
-`nv_precheck`: `[propext]`.
+`nv_precheck`: `[propext]`. Eleventh session: `model_shrink`,
+`nom_consistent_iff`, `nom_entails_iff`, `copy_modelN`,
+`diff_consistent_iff`, `diff_entails_iff`, `km_nom_run_consistent`,
+`km_nom_run_entails`, `km_nomD_run_consistent`, `km_nomD_run_entails`,
+`nv_nom_bot`, `nv_nom_free`, `nv_neg_bot`, `nv_diff_free`:
+`[propext, Classical.choice, Quot.sound]`; `trTN_guarded`:
+`[propext, Quot.sound]`; `ext_shrink`: `[propext]`.
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
