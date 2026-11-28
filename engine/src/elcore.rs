@@ -18,6 +18,9 @@
 //! iterators, no standard collections other than `Vec`, plain `while` loops.
 //! `verify/elcore-charon/` compiles this same file for Charon.
 
+/// Concept id of `⊤` (`elcomplete::TOP`).
+pub const CORE_TOP: u32 = 0;
+
 /// Concept id of `⊥` (`elcomplete::BOTTOM`).
 pub const CORE_BOTTOM: u32 = 1;
 
@@ -395,6 +398,42 @@ pub fn core_process_edge<R: CoreRules, L: CoreLabels, K: CoreLinks>(
         core_edge_nf7_in(rules, labels, links, c, r, d);
     }
     core_edge_lift(rules, labels, links, c, r, d);
+}
+
+/// R₀ (Init), the start of `elcomplete::init_state`: `C ⊑ C` and `C ⊑ ⊤`
+/// for every context `C` of `contexts` except `⊥`.
+pub fn core_seed_labels<L: CoreLabels>(labels: &mut L, contexts: &[u32]) {
+    let mut i = 0;
+    while i < contexts.len() {
+        let c = contexts[i];
+        if c != CORE_BOTTOM {
+            labels.add_sub(c, c);
+            labels.add_sub(c, CORE_TOP);
+        }
+        i += 1;
+    }
+}
+
+/// The self-edges of the reflexive roles (`elcomplete::seed_reflexive_edges`):
+/// `(C, R, C)` for every context `C` except `⊥` and every role `R` of `roles`.
+pub fn core_seed_reflexive<L: CoreLabels, K: CoreLinks>(
+    labels: &mut L,
+    links: &mut K,
+    contexts: &[u32],
+    roles: &[u32],
+) {
+    let mut i = 0;
+    while i < contexts.len() {
+        let c = contexts[i];
+        if c != CORE_BOTTOM {
+            let mut j = 0;
+            while j < roles.len() {
+                core_add_edge(labels, links, c, roles[j], c);
+                j += 1;
+            }
+        }
+        i += 1;
+    }
 }
 
 /// Run the worklist to empty.

@@ -1392,12 +1392,20 @@ fn to_nf(
                 let f = filler.unwrap_or(TOP);
                 role_names.insert(r);
                 concept_names.insert(sub);
-                concept_names.insert(f);
-                nf3.push(Nf3 {
-                    sub,
-                    role: r,
-                    filler: f,
-                });
+                if f == BOTTOM {
+                    // `A ⊑ ∃R.⊥` is `A ⊑ ⊥`. The `⊥` context is never
+                    // seeded (no `⊥ ⊑ ⊥`), so an edge into it would never
+                    // fire the ⊥-edge rule: before this case `A` stayed
+                    // satisfiable (docs/EL-RUST-REFINEMENT.md, section 6).
+                    nf5.push(sub);
+                } else {
+                    concept_names.insert(f);
+                    nf3.push(Nf3 {
+                        sub,
+                        role: r,
+                        filler: f,
+                    });
+                }
                 let target = (sub, r, f);
                 match skolem_target.entry(fnid) {
                     std::collections::hash_map::Entry::Occupied(e) if *e.get() != target => {
@@ -3442,6 +3450,138 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
     }
 }
 
+/// Check that `idx` meets the `elcore::CoreRules` contracts against `nfs`
+/// (the `RulesOK` structure of `lean-aeneas/ELCore/Spec.lean`), and the
+/// width and seeding hypotheses of `ELCore.core_init_exact`. The Lean proof
+/// assumes these; this is the executable form of that assumption, run in
+/// debug builds after `build_idx` and by the unit tests. `n` is the table
+/// width.
+fn check_core_contracts(nfs: &Nfs, idx: &Idx, n: usize) -> Result<(), String> {
+    use elcore::CoreRules;
+    let w = n as u32;
+    let lt = |x: u32, what: &str| -> Result<(), String> {
+        if x < w { Ok(()) } else { Err(format!("{what} id {x} not below the width {n}")) }
+    };
+    // OntLt W O, and ⊤/⊥ below the width.
+    lt(TOP, "top")?;
+    lt(BOTTOM, "bottom")?;
+    for a in &nfs.nf1 { lt(a.sub, "nf1")?; lt(a.sup, "nf1")?; }
+    for a in &nfs.nf2 { lt(a.sub1, "nf2")?; lt(a.sub2, "nf2")?; lt(a.sup, "nf2")?; }
+    for a in &nfs.nf3 { lt(a.sub, "nf3")?; lt(a.role, "nf3")?; lt(a.filler, "nf3")?; }
+    for a in &nfs.nf4 { lt(a.role, "nf4")?; lt(a.filler, "nf4")?; lt(a.sup, "nf4")?; }
+    for &a in &nfs.nf5 { lt(a, "nf5")?; }
+    for a in &nfs.nf6 { lt(a.sub, "nf6")?; lt(a.sup, "nf6")?; }
+    for a in &nfs.nf7 { lt(a.r1, "nf7")?; lt(a.r2, "nf7")?; lt(a.sup, "nf7")?; }
+    for &r in &nfs.reflexive_roles { lt(r, "reflexive")?; }
+    for &c in &nfs.concept_names { lt(c, "context")?; }
+    // Seeding: every NF3 filler is a context other than ⊥, and ⊤ is one.
+    if !nfs.concept_names.contains(&TOP) {
+        return Err("⊤ is not a seeded context".into());
+    }
+    for a in &nfs.nf3 {
+        if a.filler == BOTTOM || !nfs.concept_names.contains(&a.filler) {
+            return Err(format!("NF3 filler {} is not a seeded context", a.filler));
+        }
+    }
+    // Per-trigger lists: exactly the axioms, as sets; NF2 sorted by partner.
+    fn same<T: Ord + Clone + std::fmt::Debug>(mut a: Vec<T>, mut b: Vec<T>, what: &str, d: u32) -> Result<(), String> {
+        a.sort_unstable();
+        a.dedup();
+        b.sort_unstable();
+        b.dedup();
+        if a == b { Ok(()) } else { Err(format!("{what}({d}): index {a:?} vs axioms {b:?}")) }
+    }
+    let mut want1: HashMap<u32, Vec<u32>> = HashMap::default();
+    let mut want2: HashMap<u32, Vec<[u32; 2]>> = HashMap::default();
+    let mut want3: HashMap<u32, Vec<[u32; 2]>> = HashMap::default();
+    let mut want4: HashMap<u32, Vec<[u32; 2]>> = HashMap::default();
+    for a in &nfs.nf1 { want1.entry(a.sub).or_default().push(a.sup); }
+    for a in &nfs.nf2 {
+        want2.entry(a.sub1).or_default().push([a.sub2, a.sup]);
+        want2.entry(a.sub2).or_default().push([a.sub1, a.sup]);
+    }
+    for a in &nfs.nf3 { want3.entry(a.sub).or_default().push([a.role, a.filler]); }
+    for a in &nfs.nf4 { want4.entry(a.filler).or_default().push([a.role, a.sup]); }
+    let bottom: HashSet<u32> = nfs.nf5.iter().copied().collect();
+    for d in 0..w {
+        let get = |m: &HashMap<u32, Vec<[u32; 2]>>| m.get(&d).cloned().unwrap_or_default();
+        same(idx.nf1_sups(d).to_vec(), want1.get(&d).cloned().unwrap_or_default(), "nf1_sups", d)?;
+        let c2 = idx.nf2_cands(d);
+        if c2.windows(2).any(|p| p[0][0] > p[1][0]) {
+            return Err(format!("nf2_cands({d}) not sorted by partner"));
+        }
+        same(c2.to_vec(), get(&want2), "nf2_cands", d)?;
+        same(idx.nf3_edges(d).to_vec(), get(&want3), "nf3_edges", d)?;
+        same(idx.nf4_axioms(d).to_vec(), get(&want4), "nf4_axioms", d)?;
+        if idx.nf5(d) != bottom.contains(&d) {
+            return Err(format!("nf5({d})"));
+        }
+    }
+    if !idx.has_nf4() && !nfs.nf4.is_empty() {
+        return Err("has_nf4 false with NF4 axioms".into());
+    }
+    if !idx.has_nf7() && !nfs.nf7.is_empty() {
+        return Err("has_nf7 false with NF7 axioms".into());
+    }
+    let mut want7: HashMap<(u32, u32), Vec<u32>> = HashMap::default();
+    for a in &nfs.nf7 { want7.entry((a.r1, a.r2)).or_default().push(a.sup); }
+    for (&(r1, r2), sups) in &want7 {
+        same(idx.nf7_sups(r1, r2).to_vec(), sups.clone(), "nf7_sups", r1)?;
+    }
+    for (&(r1, r2), sups) in &idx.nf7_by_pair {
+        same(sups.clone(), want7.get(&(r1, r2)).cloned().unwrap_or_default(), "nf7_by_pair", r1)?;
+    }
+    // role_supers(r): above r (in the reflexive-transitive NF6 closure),
+    // every direct NF6 super-role, and r itself when r concludes a chain.
+    let mut nf6_by_sub: HashMap<u32, Vec<u32>> = HashMap::default();
+    for a in &nfs.nf6 { nf6_by_sub.entry(a.sub).or_default().push(a.sup); }
+    let chain_sups: HashSet<u32> = nfs.nf7.iter().map(|a| a.sup).collect();
+    for r in 0..w {
+        let sups = idx.role_supers(r);
+        let mut above: HashSet<u32> = HashSet::default();
+        let mut todo = vec![r];
+        while let Some(x) = todo.pop() {
+            if above.insert(x) {
+                todo.extend(nf6_by_sub.get(&x).into_iter().flatten().copied());
+            }
+        }
+        if let Some(&x) = sups.iter().find(|x| !above.contains(x)) {
+            return Err(format!("role_supers({r}) holds {x}, not above {r}"));
+        }
+        for &t in nf6_by_sub.get(&r).into_iter().flatten() {
+            if !sups.contains(&t) {
+                return Err(format!("role_supers({r}) misses the direct super-role {t}"));
+            }
+        }
+        if chain_sups.contains(&r) && !sups.contains(&r) {
+            return Err(format!("role_supers({r}) misses the chain conclusion {r}"));
+        }
+    }
+    // The seeded self-edge roles: every reflexive role, and only roles above one.
+    for &r in &nfs.reflexive_roles {
+        if !idx.reflexive_closed.contains(&r) {
+            return Err(format!("reflexive role {r} not seeded"));
+        }
+    }
+    for &r in &idx.reflexive_closed {
+        let mut found = false;
+        for &q in &nfs.reflexive_roles {
+            let mut seen: HashSet<u32> = HashSet::default();
+            let mut todo = vec![q];
+            while let Some(x) = todo.pop() {
+                if seen.insert(x) {
+                    todo.extend(nf6_by_sub.get(&x).into_iter().flatten().copied());
+                }
+            }
+            if seen.contains(&r) { found = true; break; }
+        }
+        if !found {
+            return Err(format!("seeded reflexive role {r} is above no reflexive role"));
+        }
+    }
+    Ok(())
+}
+
 /// Fresh state seeded with the Init rule R₀: C ⊑ C and C ⊑ ⊤ for every concept.
 /// The worklist discipline is the environment's (`Worklist::from_env`).
 fn init_state(nfs: &Nfs, n: usize) -> State {
@@ -3461,13 +3601,10 @@ fn init_state_with(nfs: &Nfs, n: usize, worklist: Worklist) -> State {
         sub_journal: None,
         edge_epoch: 0,
     };
-    for &c in &nfs.concept_names {
-        if c == BOTTOM {
-            continue;
-        }
-        st.add_sub(c, c);
-        st.add_sub(c, TOP);
-    }
+    // R₀ through the translated seeding (`elcore::core_seed_labels`).
+    let contexts: Vec<u32> = nfs.concept_names.iter().copied().collect();
+    let (mut labels, _) = st.core_views();
+    elcore::core_seed_labels(&mut labels, &contexts);
     st
 }
 
@@ -3861,33 +3998,42 @@ impl elcore::CoreLinks for CoreLinksView<'_> {
     }
 }
 
+impl State {
+    /// The two disjoint trait views of the state that `elcore` works on.
+    fn core_views(&mut self) -> (CoreLabelsView<'_>, CoreLinksView<'_>) {
+        let State {
+            sub_super,
+            edges,
+            in_by_role,
+            in_roles,
+            prop,
+            worklist,
+            sub_journal,
+            edge_epoch,
+        } = self;
+        (
+            CoreLabelsView {
+                sub_super,
+                worklist,
+                journal: sub_journal,
+                sub_items: 0,
+                edge_items: 0,
+            },
+            CoreLinksView {
+                edges,
+                in_by_role,
+                in_roles,
+                prop,
+                edge_epoch,
+            },
+        )
+    }
+}
+
 /// The translated rule loop over a `State`.
 fn run_core(idx: &Idx, st: &mut State, prof: &mut Prof) {
     let activations_before = st.worklist.activations();
-    let State {
-        sub_super,
-        edges,
-        in_by_role,
-        in_roles,
-        prop,
-        worklist,
-        sub_journal,
-        edge_epoch,
-    } = st;
-    let mut labels = CoreLabelsView {
-        sub_super,
-        worklist,
-        journal: sub_journal,
-        sub_items: 0,
-        edge_items: 0,
-    };
-    let mut links = CoreLinksView {
-        edges,
-        in_by_role,
-        in_roles,
-        prop,
-        edge_epoch,
-    };
+    let (mut labels, mut links) = st.core_views();
     elcore::core_saturate(idx, &mut labels, &mut links);
     prof.sub_items += labels.sub_items;
     prof.edge_items += labels.edge_items;
@@ -12783,14 +12929,12 @@ fn seed_reflexive_edges(nfs: &Nfs, idx: &Idx, state: &mut State) {
     if idx.reflexive_closed.is_empty() {
         return;
     }
-    for &c in &nfs.concept_names {
-        if c == BOTTOM {
-            continue;
-        }
-        for &r in &idx.reflexive_closed {
-            state.add_edge(c, r, c);
-        }
-    }
+    // Through the translated seeding (`elcore::core_seed_reflexive`), in the
+    // same order as before.
+    let contexts: Vec<u32> = nfs.concept_names.iter().copied().collect();
+    let roles: Vec<u32> = idx.reflexive_closed.iter().copied().collect();
+    let (mut labels, mut links) = state.core_views();
+    elcore::core_seed_reflexive(&mut labels, &mut links, &contexts, &roles);
 }
 
 fn configured_cert_mode() -> CertMode {
@@ -13811,6 +13955,10 @@ fn classify_inner_mode_dense(
     let n = it.len();
     elc_sub = std::time::Instant::now();
     let idx = build_idx(&nfs, n);
+    #[cfg(debug_assertions)]
+    if let Err(e) = check_core_contracts(&nfs, &idx, n) {
+        panic!("elcore contract violated by build_idx/to_nf: {e}");
+    }
     elc_timing_lap(elc_timing, &mut elc_sub, "index+init/build_idx");
     // Context-parallel saturation when it is asked for and nothing depends on
     // the serial construction order (see `context_parallel_plan`); it seeds its
@@ -18695,6 +18843,125 @@ mod tests {
         let fifo = Worklist::fifo();
         assert!(matches!(fifo.new_like(), Worklist::Fifo(_)));
         assert_eq!(fifo.activations(), 0);
+    }
+
+    #[test]
+    fn core_trait_views_meet_their_contracts_on_random_operations() {
+        // The trusted wrappers `CoreLabelsView` / `CoreLinksView` against the
+        // contracts `LabelsOK W` / `LinksOK W` of lean-aeneas/ELCore/Spec.lean,
+        // checked on random operation sequences against a naive set model.
+        use elcore::{CoreItem, CoreLabels, CoreLinks};
+        let _test_env = crate::test_env::write();
+        for seed in 1..=48u64 {
+            let (nfs, n) = random_terminology(seed);
+            let mut rng = Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) | 1);
+            for fifo in [false, true] {
+                let mut st = init_state_with(&nfs, n, if fifo { Worklist::fifo() } else { Worklist::contextual(n) });
+                // drain the seeds; the model starts from the seeded labels
+                let mut sub: HashSet<(u32, u32)> = HashSet::default();
+                for (c, row) in st.sub_super.iter().enumerate() {
+                    sub.extend(row.iter().map(|&d| (c as u32, d)));
+                }
+                let mut queue: Vec<CoreItem> = Vec::new();
+                let mut edge: HashSet<(u32, u32, u32)> = HashSet::default();
+                let mut prop: HashSet<(u32, u32, u32)> = HashSet::default();
+                let (mut labels, mut links) = st.core_views();
+                while let Some(it) = labels.pop() {
+                    queue.push(it);
+                }
+                queue.clear();
+                let w = n as u32;
+                for _ in 0..400 {
+                    let (c, d, r) = (rng.below(w), rng.below(w), rng.below(w));
+                    match rng.below(4) {
+                        0 => {
+                            let new = !sub.contains(&(c, d));
+                            labels.add_sub(c, d);
+                            sub.insert((c, d));
+                            if new { queue.push(CoreItem::Sub(c, d)); }
+                        }
+                        1 => {
+                            let new = links.insert_edge(c, r, d);
+                            assert_eq!(new, edge.insert((c, r, d)), "insert_edge result");
+                            if new {
+                                labels.push_edge_item(c, r, d);
+                                queue.push(CoreItem::Edge(c, r, d));
+                            }
+                        }
+                        2 => {
+                            links.push_prop(c, r, d);
+                            prop.insert((c, r, d));
+                        }
+                        _ => {
+                            if let Some(it) = labels.pop() {
+                                let at = queue.iter().position(|&q| q == it).expect("popped a queued item");
+                                queue.swap_remove(at);
+                            } else {
+                                assert!(queue.is_empty(), "pop None with items queued");
+                            }
+                        }
+                    }
+                    // read-side contracts at random points
+                    assert_eq!(labels.has_sub(c, d), sub.contains(&(c, d)));
+                    let lab: HashSet<u32> = labels.label(c).into_iter().collect();
+                    let want: HashSet<u32> = sub.iter().filter(|p| p.0 == c).map(|p| p.1).collect();
+                    assert_eq!(lab, want, "label");
+                    assert_eq!(labels.label_len(c), want.len());
+                    let ps: HashSet<u32> = links.parents(c, r).iter().copied().collect();
+                    let want: HashSet<u32> = edge.iter().filter(|e| e.1 == r && e.2 == c).map(|e| e.0).collect();
+                    assert_eq!(ps, want, "parents");
+                    assert_eq!(links.parents_vec(c, r).into_iter().collect::<HashSet<u32>>(), want);
+                    let roles: HashSet<u32> = links.in_roles(c).iter().copied().collect();
+                    for e in edge.iter().filter(|e| e.2 == c) {
+                        assert!(roles.contains(&e.1), "in_roles");
+                    }
+                    assert_eq!(links.in_roles_vec(c).into_iter().collect::<HashSet<u32>>(), roles);
+                    let out: HashSet<(u32, u32)> = links.out_edges(d).into_iter().map(|[a, b]| (a, b)).collect();
+                    let want: HashSet<(u32, u32)> = edge.iter().filter(|e| e.0 == d).map(|e| (e.1, e.2)).collect();
+                    assert_eq!(out, want, "out_edges");
+                    let pr: HashSet<u32> = links.prop(c, r).iter().copied().collect();
+                    let want: HashSet<u32> = prop.iter().filter(|p| p.0 == c && p.1 == r).map(|p| p.2).collect();
+                    assert_eq!(pr, want, "prop");
+                }
+                // drain: exactly the queued multiset comes out
+                while let Some(it) = labels.pop() {
+                    let at = queue.iter().position(|&q| q == it).expect("popped a queued item");
+                    queue.swap_remove(at);
+                }
+                assert!(queue.is_empty(), "items left queued after pop returned None");
+            }
+        }
+    }
+
+    #[test]
+    fn build_idx_meets_the_elcore_contracts_on_random_terminologies() {
+        let _test_env = crate::test_env::write();
+        for seed in 1..=128u64 {
+            let (nfs, n) = random_terminology(seed);
+            let idx = build_idx(&nfs, n);
+            check_core_contracts(&nfs, &idx, n).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+        }
+    }
+
+    #[test]
+    fn existential_with_bottom_filler_makes_the_subject_unsatisfiable() {
+        let _test_env = crate::test_env::write();
+        // A ⊑ ∃r.⊥ (the two skolem halves, with the filler spelled `⊥`), B ⊑ A.
+        // `⊥` is never a seeded context, so the edge (A, r, ⊥) used to leave A
+        // satisfiable; to_nf now reads the clause as A ⊑ ⊥.
+        let json = r#"[
+          {"body":[{"kind":"concept","concept":"A","term":{"kind":"var","name":"x"}}],
+           "head":[{"kind":"role","role":"r","source":{"kind":"var","name":"x"},
+                    "target":{"kind":"fun","function":"f_A","arg":{"kind":"var","name":"x"}}}]},
+          {"body":[{"kind":"concept","concept":"A","term":{"kind":"var","name":"x"}}],
+           "head":[{"kind":"concept","concept":"\u22a5",
+                    "term":{"kind":"fun","function":"f_A","arg":{"kind":"var","name":"x"}}}]},
+          {"body":[{"kind":"concept","concept":"B","term":{"kind":"var","name":"x"}}],
+           "head":[{"kind":"concept","concept":"A","term":{"kind":"var","name":"x"}}]}
+        ]"#;
+        let res = classify(serde_json::from_str::<Vec<JClause>>(json).unwrap()).expect("EL");
+        assert!(res.subsumptions["A"].iter().any(|s| s == "owl:Nothing"), "{:?}", res.subsumptions);
+        assert!(res.subsumptions["B"].iter().any(|s| s == "owl:Nothing"), "{:?}", res.subsumptions);
     }
 
     #[test]

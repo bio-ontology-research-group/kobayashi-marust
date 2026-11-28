@@ -20,19 +20,24 @@ set_option maxRecDepth 2048
 
 namespace elcore
 
+/-- [elcore::elcore::CORE_TOP]
+    Source: 'src/../../../engine/src/elcore.rs', lines 22:0-22:28
+    Visibility: public -/
+@[global_simps, irreducible] def elcore.CORE_TOP : Std.U32 := 0#u32
+
 /-- [elcore::elcore::CORE_BOTTOM]
-    Source: 'src/../../../engine/src/elcore.rs', lines 22:0-22:31
+    Source: 'src/../../../engine/src/elcore.rs', lines 25:0-25:31
     Visibility: public -/
 @[global_simps, irreducible] def elcore.CORE_BOTTOM : Std.U32 := 1#u32
 
 /-- [elcore::elcore::CORE_NF2_LABEL_SIDE_RATIO]
-    Source: 'src/../../../engine/src/elcore.rs', lines 27:0-27:47
+    Source: 'src/../../../engine/src/elcore.rs', lines 30:0-30:47
     Visibility: public -/
 @[global_simps, irreducible]
 def elcore.CORE_NF2_LABEL_SIDE_RATIO : Std.Usize := 8#usize
 
 /-- [elcore::elcore::CoreItem]
-    Source: 'src/../../../engine/src/elcore.rs', lines 31:0-36:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 34:0-39:1
     Visibility: public -/
 @[discriminant isize]
 inductive elcore.CoreItem where
@@ -40,14 +45,14 @@ inductive elcore.CoreItem where
 | Edge : Std.U32 → Std.U32 → Std.U32 → elcore.CoreItem
 
 /-- [elcore::elcore::{impl core::clone::Clone for elcore::elcore::CoreItem}::clone]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:9-30:14
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:9-33:14
     Visibility: public -/
 def elcore.CoreItem.Insts.CoreCloneClone.clone
   (self : elcore.CoreItem) : Result elcore.CoreItem := do
   ok self
 
 /-- Trait implementation: [elcore::elcore::{impl core::clone::Clone for elcore::elcore::CoreItem}]
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:9-30:14 -/
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:9-33:14 -/
 @[reducible]
 def elcore.CoreItem.Insts.CoreCloneClone : core.clone.Clone elcore.CoreItem
   := {
@@ -55,7 +60,7 @@ def elcore.CoreItem.Insts.CoreCloneClone : core.clone.Clone elcore.CoreItem
 }
 
 /-- Trait implementation: [elcore::elcore::{impl core::marker::Copy for elcore::elcore::CoreItem}]
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:16-30:20 -/
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:16-33:20 -/
 @[reducible]
 def elcore.CoreItem.Insts.CoreMarkerCopy : core.marker.Copy elcore.CoreItem
   := {
@@ -63,14 +68,14 @@ def elcore.CoreItem.Insts.CoreMarkerCopy : core.marker.Copy elcore.CoreItem
 }
 
 /-- Trait implementation: [elcore::elcore::{impl core::marker::StructuralPartialEq for elcore::elcore::CoreItem}]
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:22-30:31 -/
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:22-33:31 -/
 @[reducible]
 def elcore.CoreItem.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq elcore.CoreItem := {
 }
 
 /-- [elcore::elcore::{impl core::cmp::PartialEq<elcore::elcore::CoreItem> for elcore::elcore::CoreItem}::eq]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:22-30:31
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:22-33:31
     Visibility: public -/
 def elcore.CoreItem.Insts.CoreCmpPartialEqCoreItem.eq
   (self : elcore.CoreItem) (other : elcore.CoreItem) : Result Bool := do
@@ -102,7 +107,7 @@ def elcore.CoreItem.Insts.CoreCmpPartialEqCoreItem.eq
   else ok false
 
 /-- Trait implementation: [elcore::elcore::{impl core::cmp::PartialEq<elcore::elcore::CoreItem> for elcore::elcore::CoreItem}]
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:22-30:31 -/
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:22-33:31 -/
 @[reducible]
 def elcore.CoreItem.Insts.CoreCmpPartialEqCoreItem : core.cmp.PartialEq
   elcore.CoreItem elcore.CoreItem := {
@@ -110,14 +115,14 @@ def elcore.CoreItem.Insts.CoreCmpPartialEqCoreItem : core.cmp.PartialEq
 }
 
 /-- [elcore::elcore::{impl core::cmp::Eq for elcore::elcore::CoreItem}::assert_fields_are_eq]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:33-30:35
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:33-33:35
     Visibility: public -/
 def elcore.CoreItem.Insts.CoreCmpEq.assert_fields_are_eq
   (self : elcore.CoreItem) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [elcore::elcore::{impl core::cmp::Eq for elcore::elcore::CoreItem}]
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:33-30:35 -/
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:33-33:35 -/
 @[reducible]
 def elcore.CoreItem.Insts.CoreCmpEq : core.cmp.Eq elcore.CoreItem := {
   partialEqInst := elcore.CoreItem.Insts.CoreCmpPartialEqCoreItem
@@ -125,7 +130,7 @@ def elcore.CoreItem.Insts.CoreCmpEq : core.cmp.Eq elcore.CoreItem := {
 }
 
 /-- [elcore::elcore::{impl core::fmt::Debug for elcore::elcore::CoreItem}::fmt]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:37-30:42
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:37-33:42
     Visibility: public -/
 def elcore.CoreItem.Insts.CoreFmtDebug.fmt
   (self : elcore.CoreItem) (f : core.fmt.Formatter) :
@@ -145,14 +150,14 @@ def elcore.CoreItem.Insts.CoreFmtDebug.fmt
       __self_11 __self_21
 
 /-- Trait implementation: [elcore::elcore::{impl core::fmt::Debug for elcore::elcore::CoreItem}]
-    Source: 'src/../../../engine/src/elcore.rs', lines 30:37-30:42 -/
+    Source: 'src/../../../engine/src/elcore.rs', lines 33:37-33:42 -/
 @[reducible]
 def elcore.CoreItem.Insts.CoreFmtDebug : core.fmt.Debug elcore.CoreItem := {
   fmt := elcore.CoreItem.Insts.CoreFmtDebug.fmt
 }
 
 /-- Trait declaration: [elcore::elcore::CoreRules]
-    Source: 'src/../../../engine/src/elcore.rs', lines 46:0-56:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 49:0-59:1
     Visibility: public -/
 structure elcore.CoreRules (Self : Type _) where
   nf1_sups : Self → Std.U32 → Result (Slice Std.U32)
@@ -166,7 +171,7 @@ structure elcore.CoreRules (Self : Type _) where
   role_supers : Self → Std.U32 → Result (Slice Std.U32)
 
 /-- Trait declaration: [elcore::elcore::CoreLabels]
-    Source: 'src/../../../engine/src/elcore.rs', lines 63:0-70:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 66:0-73:1
     Visibility: public -/
 structure elcore.CoreLabels (Self : Type _) where
   pop : Self → Result ((Option elcore.CoreItem) × Self)
@@ -177,7 +182,7 @@ structure elcore.CoreLabels (Self : Type _) where
   label : Self → Std.U32 → Result (alloc.vec.Vec Std.U32)
 
 /-- Trait declaration: [elcore::elcore::CoreLinks]
-    Source: 'src/../../../engine/src/elcore.rs', lines 79:0-88:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 82:0-91:1
     Visibility: public -/
 structure elcore.CoreLinks (Self : Type _) where
   insert_edge : Self → Std.U32 → Std.U32 → Std.U32 → Result (Bool ×
@@ -192,7 +197,7 @@ structure elcore.CoreLinks (Self : Type _) where
   push_prop : Self → Std.U32 → Std.U32 → Std.U32 → Result Self
 
 /-- [elcore::elcore::core_add_edge]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 92:0-102:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 95:0-105:1
     Visibility: public -/
 def elcore.core_add_edge
   {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
@@ -208,7 +213,7 @@ def elcore.core_add_edge
   else ok (labels, links1)
 
 /-- [elcore::elcore::core_fire_nf2]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 118:8-123:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 121:8-126:9
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_fire_nf2_loop0.body
@@ -234,7 +239,7 @@ def elcore.core_fire_nf2_loop0.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_fire_nf2]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 118:8-123:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 121:8-126:9
     Visibility: public -/
 @[rust_loop]
 def elcore.core_fire_nf2_loop0
@@ -249,7 +254,7 @@ def elcore.core_fire_nf2_loop0
     (labels, i)
 
 /-- [elcore::elcore::core_fire_nf2]: loop body 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 118:8-123:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 121:8-126:9
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_fire_nf2_loop1.body
@@ -275,7 +280,7 @@ def elcore.core_fire_nf2_loop1.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_fire_nf2]: loop 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 118:8-123:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 121:8-126:9
     Visibility: public -/
 @[rust_loop]
 def elcore.core_fire_nf2_loop1
@@ -290,7 +295,7 @@ def elcore.core_fire_nf2_loop1
     (labels, i)
 
 /-- [elcore::elcore::core_fire_nf2]: loop body 3:
-    Source: 'src/../../../engine/src/elcore.rs', lines 133:8-140:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 136:8-143:9
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_fire_nf2_loop2_loop0.body
@@ -312,7 +317,7 @@ def elcore.core_fire_nf2_loop2_loop0.body
   else ok (done lo)
 
 /-- [elcore::elcore::core_fire_nf2]: loop 3:
-    Source: 'src/../../../engine/src/elcore.rs', lines 133:8-140:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 136:8-143:9
     Visibility: public -/
 @[rust_loop]
 def elcore.core_fire_nf2_loop2_loop0
@@ -326,7 +331,7 @@ def elcore.core_fire_nf2_loop2_loop0
     (lo, hi)
 
 /-- [elcore::elcore::core_fire_nf2]: loop body 4:
-    Source: 'src/../../../engine/src/elcore.rs', lines 141:8-144:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 144:8-147:9
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_fire_nf2_loop2_loop1.body
@@ -349,7 +354,7 @@ def elcore.core_fire_nf2_loop2_loop1.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_fire_nf2]: loop 4:
-    Source: 'src/../../../engine/src/elcore.rs', lines 141:8-144:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 144:8-147:9
     Visibility: public -/
 @[rust_loop]
 def elcore.core_fire_nf2_loop2_loop1
@@ -364,7 +369,7 @@ def elcore.core_fire_nf2_loop2_loop1
     (labels, lo)
 
 /-- [elcore::elcore::core_fire_nf2]: loop body 2:
-    Source: 'src/../../../engine/src/elcore.rs', lines 129:4-146:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 132:4-149:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_fire_nf2_loop2.body
@@ -388,7 +393,7 @@ def elcore.core_fire_nf2_loop2.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_fire_nf2]: loop 2:
-    Source: 'src/../../../engine/src/elcore.rs', lines 129:4-146:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 132:4-149:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_fire_nf2_loop2
@@ -403,7 +408,7 @@ def elcore.core_fire_nf2_loop2
     (labels, j)
 
 /-- [elcore::elcore::core_fire_nf2]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 107:0-147:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 110:0-150:1
     Visibility: public -/
 def elcore.core_fire_nf2
   {R : Type _} {L : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -431,7 +436,7 @@ def elcore.core_fire_nf2
           0#usize
 
 /-- [elcore::elcore::core_sub_nf1]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 153:4-156:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 156:4-159:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_nf1_loop.body
@@ -449,7 +454,7 @@ def elcore.core_sub_nf1_loop.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_sub_nf1]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 153:4-156:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 156:4-159:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_nf1_loop
@@ -463,7 +468,7 @@ def elcore.core_sub_nf1_loop
     (labels, i)
 
 /-- [elcore::elcore::core_sub_nf1]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 150:0-157:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 153:0-160:1
     Visibility: public -/
 def elcore.core_sub_nf1
   {R : Type _} {L : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -475,7 +480,7 @@ def elcore.core_sub_nf1
   elcore.core_sub_nf1_loop CoreLabelsInst labels c sups 0#usize
 
 /-- [elcore::elcore::core_sub_nf5]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 160:0-164:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 163:0-167:1
     Visibility: public -/
 def elcore.core_sub_nf5
   {R : Type _} {L : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -489,7 +494,7 @@ def elcore.core_sub_nf5
   else ok labels
 
 /-- [elcore::elcore::core_sub_nf3]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 176:4-179:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 179:4-182:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_nf3_loop.body
@@ -512,7 +517,7 @@ def elcore.core_sub_nf3_loop.body
   else ok (done (labels, links))
 
 /-- [elcore::elcore::core_sub_nf3]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 176:4-179:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 179:4-182:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_nf3_loop
@@ -527,7 +532,7 @@ def elcore.core_sub_nf3_loop
     (labels, links, i)
 
 /-- [elcore::elcore::core_sub_nf3]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 167:0-180:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 170:0-183:1
     Visibility: public -/
 def elcore.core_sub_nf3
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -540,7 +545,7 @@ def elcore.core_sub_nf3
     0#usize
 
 /-- [elcore::elcore::core_sub_bottom_back]: loop body 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 189:8-192:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 192:8-195:9
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_bottom_back_loop0_loop0.body
@@ -558,7 +563,7 @@ def elcore.core_sub_bottom_back_loop0_loop0.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_sub_bottom_back]: loop 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 189:8-192:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 192:8-195:9
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_bottom_back_loop0_loop0
@@ -572,7 +577,7 @@ def elcore.core_sub_bottom_back_loop0_loop0
     (labels, j)
 
 /-- [elcore::elcore::core_sub_bottom_back]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 186:4-194:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 189:4-197:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_bottom_back_loop0.body
@@ -593,7 +598,7 @@ def elcore.core_sub_bottom_back_loop0.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_sub_bottom_back]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 186:4-194:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 189:4-197:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_bottom_back_loop0
@@ -608,7 +613,7 @@ def elcore.core_sub_bottom_back_loop0
     (labels, i)
 
 /-- [elcore::elcore::core_sub_bottom_back]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 183:0-195:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 186:0-198:1
     Visibility: public -/
 def elcore.core_sub_bottom_back
   {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
@@ -620,7 +625,7 @@ def elcore.core_sub_bottom_back
     roles 0#usize
 
 /-- [elcore::elcore::core_sub_nf4_group]: loop body 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 209:8-212:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 212:8-215:9
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_nf4_group_loop0_loop0.body
@@ -640,7 +645,7 @@ def elcore.core_sub_nf4_group_loop0_loop0.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_sub_nf4_group]: loop 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 209:8-212:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 212:8-215:9
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_nf4_group_loop0_loop0
@@ -655,7 +660,7 @@ def elcore.core_sub_nf4_group_loop0_loop0
     (labels, k)
 
 /-- [elcore::elcore::core_sub_nf4_group]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 207:4-214:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 210:4-217:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_nf4_group_loop0.body
@@ -675,7 +680,7 @@ def elcore.core_sub_nf4_group_loop0.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_sub_nf4_group]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 207:4-214:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 210:4-217:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_nf4_group_loop0
@@ -690,7 +695,7 @@ def elcore.core_sub_nf4_group_loop0
     (labels, j)
 
 /-- [elcore::elcore::core_sub_nf4_group]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 199:0-215:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 202:0-218:1
     Visibility: public -/
 @[reducible]
 def elcore.core_sub_nf4_group
@@ -702,7 +707,7 @@ def elcore.core_sub_nf4_group
   elcore.core_sub_nf4_group_loop0 CoreLabelsInst labels axs lo hi ps 0#usize
 
 /-- [elcore::elcore::core_role_run_end]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 221:4-223:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 224:4-226:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_role_run_end_loop.body
@@ -721,7 +726,7 @@ def elcore.core_role_run_end_loop.body
   else ok (done hi)
 
 /-- [elcore::elcore::core_role_run_end]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 221:4-223:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 224:4-226:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_role_run_end_loop
@@ -734,7 +739,7 @@ def elcore.core_role_run_end_loop
     hi
 
 /-- [elcore::elcore::core_role_run_end]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 218:0-225:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 221:0-228:1
     Visibility: public -/
 def elcore.core_role_run_end
   (axs : Slice (Array Std.U32 2#usize)) (role : Std.U32) (hi : Std.Usize) :
@@ -744,7 +749,7 @@ def elcore.core_role_run_end
   elcore.core_role_run_end_loop axs role n hi
 
 /-- [elcore::elcore::core_sub_nf4]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 239:4-242:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 242:4-245:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_nf4_loop0.body
@@ -764,7 +769,7 @@ def elcore.core_sub_nf4_loop0.body
   else ok (done links)
 
 /-- [elcore::elcore::core_sub_nf4]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 239:4-242:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 242:4-245:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_nf4_loop0
@@ -778,7 +783,7 @@ def elcore.core_sub_nf4_loop0
     (links, i)
 
 /-- [elcore::elcore::core_sub_nf4]: loop body 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 247:4-253:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 250:4-256:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_sub_nf4_loop1.body
@@ -801,7 +806,7 @@ def elcore.core_sub_nf4_loop1.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_sub_nf4]: loop 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 247:4-253:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 250:4-256:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_sub_nf4_loop1
@@ -816,7 +821,7 @@ def elcore.core_sub_nf4_loop1
     (labels, lo)
 
 /-- [elcore::elcore::core_sub_nf4]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 229:0-254:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 232:0-257:1
     Visibility: public -/
 def elcore.core_sub_nf4
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -838,7 +843,7 @@ def elcore.core_sub_nf4
     ok (labels1, links1)
 
 /-- [elcore::elcore::core_process_sub]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 257:0-272:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 260:0-275:1
     Visibility: public -/
 def elcore.core_process_sub
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -864,7 +869,7 @@ def elcore.core_process_sub
     links1 c d
 
 /-- [elcore::elcore::core_fire_nf7]: loop body 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 291:8-294:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 294:8-297:9
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_fire_nf7_loop0_loop0.body
@@ -884,7 +889,7 @@ def elcore.core_fire_nf7_loop0_loop0.body
   else ok (done (labels, links))
 
 /-- [elcore::elcore::core_fire_nf7]: loop 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 291:8-294:9
+    Source: 'src/../../../engine/src/elcore.rs', lines 294:8-297:9
     Visibility: public -/
 @[rust_loop]
 def elcore.core_fire_nf7_loop0_loop0
@@ -899,7 +904,7 @@ def elcore.core_fire_nf7_loop0_loop0
     (labels, links, j)
 
 /-- [elcore::elcore::core_fire_nf7]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 288:4-296:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 291:4-299:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_fire_nf7_loop0.body
@@ -922,7 +927,7 @@ def elcore.core_fire_nf7_loop0.body
   else ok (done (labels, links))
 
 /-- [elcore::elcore::core_fire_nf7]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 288:4-296:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 291:4-299:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_fire_nf7_loop0
@@ -938,7 +943,7 @@ def elcore.core_fire_nf7_loop0
     (labels, links, i)
 
 /-- [elcore::elcore::core_fire_nf7]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 277:0-297:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 280:0-300:1
     Visibility: public -/
 def elcore.core_fire_nf7
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -952,7 +957,7 @@ def elcore.core_fire_nf7
     labels links a t sups 0#usize
 
 /-- [elcore::elcore::core_edge_nf4]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 303:4-306:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 306:4-309:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_edge_nf4_loop.body
@@ -970,7 +975,7 @@ def elcore.core_edge_nf4_loop.body
   else ok (done labels)
 
 /-- [elcore::elcore::core_edge_nf4]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 303:4-306:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 306:4-309:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_edge_nf4_loop
@@ -984,7 +989,7 @@ def elcore.core_edge_nf4_loop
     (labels, i)
 
 /-- [elcore::elcore::core_edge_nf4]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 300:0-307:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 303:0-310:1
     Visibility: public -/
 def elcore.core_edge_nf4
   {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
@@ -996,7 +1001,7 @@ def elcore.core_edge_nf4
   elcore.core_edge_nf4_loop CoreLabelsInst labels c es 0#usize
 
 /-- [elcore::elcore::core_edge_bottom]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 310:0-314:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 313:0-317:1
     Visibility: public -/
 def elcore.core_edge_bottom
   {L : Type _} (CoreLabelsInst : elcore.CoreLabels L) (labels : L)
@@ -1009,7 +1014,7 @@ def elcore.core_edge_bottom
   else ok labels
 
 /-- [elcore::elcore::core_edge_nf7_out]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 328:4-331:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 331:4-334:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_edge_nf7_out_loop.body
@@ -1036,7 +1041,7 @@ def elcore.core_edge_nf7_out_loop.body
   else ok (done (labels, links))
 
 /-- [elcore::elcore::core_edge_nf7_out]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 328:4-331:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 331:4-334:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_edge_nf7_out_loop
@@ -1053,7 +1058,7 @@ def elcore.core_edge_nf7_out_loop
     (labels, links, i)
 
 /-- [elcore::elcore::core_edge_nf7_out]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 318:0-332:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 321:0-335:1
     Visibility: public -/
 def elcore.core_edge_nf7_out
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -1067,7 +1072,7 @@ def elcore.core_edge_nf7_out
     rules labels links c r out 0#usize
 
 /-- [elcore::elcore::core_edge_nf7_in]: loop body 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 352:12-355:13
+    Source: 'src/../../../engine/src/elcore.rs', lines 355:12-358:13
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_edge_nf7_in_loop0_loop0.body
@@ -1090,7 +1095,7 @@ def elcore.core_edge_nf7_in_loop0_loop0.body
   else ok (done (labels, links))
 
 /-- [elcore::elcore::core_edge_nf7_in]: loop 1:
-    Source: 'src/../../../engine/src/elcore.rs', lines 352:12-355:13
+    Source: 'src/../../../engine/src/elcore.rs', lines 355:12-358:13
     Visibility: public -/
 @[rust_loop]
 def elcore.core_edge_nf7_in_loop0_loop0
@@ -1107,7 +1112,7 @@ def elcore.core_edge_nf7_in_loop0_loop0
     (labels, links, j)
 
 /-- [elcore::elcore::core_edge_nf7_in]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 347:4-358:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 350:4-361:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_edge_nf7_in_loop0.body
@@ -1138,7 +1143,7 @@ def elcore.core_edge_nf7_in_loop0.body
   else ok (done (labels, links))
 
 /-- [elcore::elcore::core_edge_nf7_in]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 347:4-358:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 350:4-361:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_edge_nf7_in_loop0
@@ -1155,7 +1160,7 @@ def elcore.core_edge_nf7_in_loop0
     (labels, links, i)
 
 /-- [elcore::elcore::core_edge_nf7_in]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 337:0-359:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 340:0-362:1
     Visibility: public -/
 def elcore.core_edge_nf7_in
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -1169,7 +1174,7 @@ def elcore.core_edge_nf7_in
     rules labels links c r d roles 0#usize
 
 /-- [elcore::elcore::core_edge_lift]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 372:4-377:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 375:4-380:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_edge_lift_loop.body
@@ -1193,7 +1198,7 @@ def elcore.core_edge_lift_loop.body
   else ok (done (labels, links))
 
 /-- [elcore::elcore::core_edge_lift]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 372:4-377:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 375:4-380:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_edge_lift_loop
@@ -1208,7 +1213,7 @@ def elcore.core_edge_lift_loop
     (labels, links, i)
 
 /-- [elcore::elcore::core_edge_lift]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 362:0-378:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 365:0-381:1
     Visibility: public -/
 def elcore.core_edge_lift
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -1222,7 +1227,7 @@ def elcore.core_edge_lift
     sups 0#usize
 
 /-- [elcore::elcore::core_process_edge]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 381:0-398:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 384:0-401:1
     Visibility: public -/
 def elcore.core_process_edge
   {R : Type _} {L : Type _} {K : Type _} (CoreRulesInst : elcore.CoreRules R)
@@ -1251,8 +1256,145 @@ def elcore.core_process_edge
   elcore.core_edge_lift CoreRulesInst CoreLabelsInst CoreLinksInst rules
     labels3 links1 c r d
 
+/-- [elcore::elcore::core_seed_labels]: loop body 0:
+    Source: 'src/../../../engine/src/elcore.rs', lines 407:4-414:5
+    Visibility: public -/
+@[rust_loop_body]
+def elcore.core_seed_labels_loop.body
+  {L : Type _} (CoreLabelsInst : elcore.CoreLabels L)
+  (contexts : Slice Std.U32) (labels : L) (i : Std.Usize) :
+  Result (ControlFlow (L × Std.Usize) L)
+  := do
+  let i1 := Slice.len contexts
+  if i < i1
+  then
+    let c ← Slice.index_usize contexts i
+    let labels1 ←
+      if c != elcore.CORE_BOTTOM
+      then
+        do
+        let labels2 ← CoreLabelsInst.add_sub labels c c
+        CoreLabelsInst.add_sub labels2 c elcore.CORE_TOP
+      else ok labels
+    let i2 ← i + 1#usize
+    ok (cont (labels1, i2))
+  else ok (done labels)
+
+/-- [elcore::elcore::core_seed_labels]: loop 0:
+    Source: 'src/../../../engine/src/elcore.rs', lines 407:4-414:5
+    Visibility: public -/
+@[rust_loop]
+def elcore.core_seed_labels_loop
+  {L : Type _} (CoreLabelsInst : elcore.CoreLabels L) (labels : L)
+  (contexts : Slice Std.U32) (i : Std.Usize) :
+  Result L
+  := do
+  loop
+    (fun (labels1, i1) => elcore.core_seed_labels_loop.body CoreLabelsInst
+      contexts labels1 i1)
+    (labels, i)
+
+/-- [elcore::elcore::core_seed_labels]:
+    Source: 'src/../../../engine/src/elcore.rs', lines 405:0-415:1
+    Visibility: public -/
+@[reducible]
+def elcore.core_seed_labels
+  {L : Type _} (CoreLabelsInst : elcore.CoreLabels L) (labels : L)
+  (contexts : Slice Std.U32) :
+  Result L
+  := do
+  elcore.core_seed_labels_loop CoreLabelsInst labels contexts 0#usize
+
+/-- [elcore::elcore::core_seed_reflexive]: loop body 1:
+    Source: 'src/../../../engine/src/elcore.rs', lines 430:12-433:13
+    Visibility: public -/
+@[rust_loop_body]
+def elcore.core_seed_reflexive_loop0_loop0.body
+  {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
+  (CoreLinksInst : elcore.CoreLinks K) (roles : Slice Std.U32) (c : Std.U32)
+  (labels : L) (links : K) (j : Std.Usize) :
+  Result (ControlFlow (L × K × Std.Usize) (L × K))
+  := do
+  let i := Slice.len roles
+  if j < i
+  then
+    let i1 ← Slice.index_usize roles j
+    let (labels1, links1) ←
+      elcore.core_add_edge CoreLabelsInst CoreLinksInst labels links c i1 c
+    let j1 ← j + 1#usize
+    ok (cont (labels1, links1, j1))
+  else ok (done (labels, links))
+
+/-- [elcore::elcore::core_seed_reflexive]: loop 1:
+    Source: 'src/../../../engine/src/elcore.rs', lines 430:12-433:13
+    Visibility: public -/
+@[rust_loop]
+def elcore.core_seed_reflexive_loop0_loop0
+  {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
+  (CoreLinksInst : elcore.CoreLinks K) (labels : L) (links : K)
+  (roles : Slice Std.U32) (c : Std.U32) (j : Std.Usize) :
+  Result (L × K)
+  := do
+  loop
+    (fun (labels1, links1, j1) => elcore.core_seed_reflexive_loop0_loop0.body
+      CoreLabelsInst CoreLinksInst roles c labels1 links1 j1)
+    (labels, links, j)
+
+/-- [elcore::elcore::core_seed_reflexive]: loop body 0:
+    Source: 'src/../../../engine/src/elcore.rs', lines 426:4-436:5
+    Visibility: public -/
+@[rust_loop_body]
+def elcore.core_seed_reflexive_loop0.body
+  {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
+  (CoreLinksInst : elcore.CoreLinks K) (contexts : Slice Std.U32)
+  (roles : Slice Std.U32) (labels : L) (links : K) (i : Std.Usize) :
+  Result (ControlFlow (L × K × Std.Usize) (L × K))
+  := do
+  let i1 := Slice.len contexts
+  if i < i1
+  then
+    let c ← Slice.index_usize contexts i
+    if c != elcore.CORE_BOTTOM
+    then
+      let (labels1, links1) ←
+        elcore.core_seed_reflexive_loop0_loop0 CoreLabelsInst CoreLinksInst
+          labels links roles c 0#usize
+      let i2 ← i + 1#usize
+      ok (cont (labels1, links1, i2))
+    else let i2 ← i + 1#usize
+         ok (cont (labels, links, i2))
+  else ok (done (labels, links))
+
+/-- [elcore::elcore::core_seed_reflexive]: loop 0:
+    Source: 'src/../../../engine/src/elcore.rs', lines 426:4-436:5
+    Visibility: public -/
+@[rust_loop]
+def elcore.core_seed_reflexive_loop0
+  {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
+  (CoreLinksInst : elcore.CoreLinks K) (labels : L) (links : K)
+  (contexts : Slice Std.U32) (roles : Slice Std.U32) (i : Std.Usize) :
+  Result (L × K)
+  := do
+  loop
+    (fun (labels1, links1, i1) => elcore.core_seed_reflexive_loop0.body
+      CoreLabelsInst CoreLinksInst contexts roles labels1 links1 i1)
+    (labels, links, i)
+
+/-- [elcore::elcore::core_seed_reflexive]:
+    Source: 'src/../../../engine/src/elcore.rs', lines 419:0-437:1
+    Visibility: public -/
+@[reducible]
+def elcore.core_seed_reflexive
+  {L : Type _} {K : Type _} (CoreLabelsInst : elcore.CoreLabels L)
+  (CoreLinksInst : elcore.CoreLinks K) (labels : L) (links : K)
+  (contexts : Slice Std.U32) (roles : Slice Std.U32) :
+  Result (L × K)
+  := do
+  elcore.core_seed_reflexive_loop0 CoreLabelsInst CoreLinksInst labels links
+    contexts roles 0#usize
+
 /-- [elcore::elcore::core_saturate]: loop body 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 406:4-412:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 445:4-451:5
     Visibility: public -/
 @[rust_loop_body]
 def elcore.core_saturate_loop.body
@@ -1278,7 +1420,7 @@ def elcore.core_saturate_loop.body
       ok (cont (labels2, links1))
 
 /-- [elcore::elcore::core_saturate]: loop 0:
-    Source: 'src/../../../engine/src/elcore.rs', lines 406:4-412:5
+    Source: 'src/../../../engine/src/elcore.rs', lines 445:4-451:5
     Visibility: public -/
 @[rust_loop]
 def elcore.core_saturate_loop
@@ -1293,7 +1435,7 @@ def elcore.core_saturate_loop
     (labels, links)
 
 /-- [elcore::elcore::core_saturate]:
-    Source: 'src/../../../engine/src/elcore.rs', lines 401:0-413:1
+    Source: 'src/../../../engine/src/elcore.rs', lines 440:0-452:1
     Visibility: public -/
 @[reducible]
 def elcore.core_saturate
