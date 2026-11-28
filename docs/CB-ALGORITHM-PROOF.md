@@ -272,8 +272,10 @@ a refinement proof can go through.
    (`CBAlg/NoOffer.lean`) shows that without backward role atoms the offer is
    not needed: no clause head then holds `R(f(x),x)` or `R(x,y)`
    (`noOfferInv_run`), so every ontology instance that sends a neighbour
-   variable to `y` has a false guard. Still open: `rsucc_labels_only`, which
-   turns central labels off while the offer is on.
+   variable to `y` has a false guard. `rsucc_labels_only` is set only when the offer would
+   otherwise be off (no backward role) and the offer is switched on for
+   individual labels (engine.rs `prepare_opts`); central labels then stay off
+   exactly in the case `completeness0` covers. Settled for the fragment.
 3. **Trigger skip** (`trigskip`, default on): a concept trigger `C(f(x))` is
    not pushed when the current successor already holds `→ C(x)`. Argument:
    later successors along the same edge have larger cores and keep the unit
@@ -290,6 +292,16 @@ a refinement proof can go through.
    terminal state is closed (a refinement obligation, partly checked today
    by the CB certificate checkers, `CBHyperClosure`, `CBSuccClosure`,
    `CBRSuccClosure`, `CBPredCoverage`).
+Differential test (2026-11-28, `tools/cb_differential/`): 600 random
+ALCHI ontologies with transitive roles, inverses and role chains (6 classes,
+3 roles, 4 to 9 axioms), route `cb_plain1`, default against each optimisation
+switched off (`KM_NO_TRIGSKIP`, `KM_NO_CLASS_SUBSUMPTION`, `KM_RSUCC=1`,
+`KM_NO_SHARE`, and all four together). No answer differed. The only
+differences: four runs with `KM_NO_CLASS_SUBSUMPTION` exceeded the 20 s limit
+(seeds 40, 330, 446, 492), and one run listed a redundant subclass line for a
+class that both runs report unsatisfiable. So no counterexample to items 1, 3
+and 4; they remain unproved.
+
 6. **Self-pairs.** The engine never pairs a clause with itself in Hyper
    outside the nominal ground context; the model's closure condition already
    assumes only injective premise maps.
