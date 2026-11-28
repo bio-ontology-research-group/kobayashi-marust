@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/a1>
+Declaration(Class(:A))
+Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:b))
+Declaration(NamedIndividual(:c))
+InverseFunctionalObjectProperty(:r)
+ObjectPropertyAssertion(:r :a :b)
+ObjectPropertyAssertion(:r :c :b)
+ClassAssertion(:A :a)
+ClassAssertion(ObjectComplementOf(:A) :c)
+)
