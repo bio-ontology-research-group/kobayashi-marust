@@ -7,7 +7,7 @@ published classification, at the level of the algorithm (a Lean model of
 Lean model is a later, separate task; section 6 states the intended
 correspondence.
 
-Status (2026-11-28, third follow-up: role automata, frontend-pass inventory, C8, C9; see 2.8b, 2.12, section 3): the algorithm-level chain is closed for two source
+Status (2026-11-28, fourth follow-up: completeness of Rust's role automata without cut-offs, C10 found and fixed, sparse-Horn ABox typing proved; see 2.8b, 2.9, section 3. Third follow-up: role automata, frontend-pass inventory, C8, C9): the algorithm-level chain is closed for two source
 languages, OWL EL (Lean OWL syntax and direct semantics) and the frontend
 clause language that Rust `to_nf` reads, and from OWL EL through a model of
 KM's own clausification (`kmClassify_exact`). All theorems below are free of
@@ -287,27 +287,34 @@ per move, `M_q' ⊑ M_q` per ε-move, `M_start ⊑ d`.
 | `gadget_consumerOK` | If the automaton accepts every word below `t` (a letter may also read a kept sub-role, or nothing through a reflexive sub-role), the consumer fires along every such word in every model of the rewritten clauses. |
 | `family_models` | If every run of each automaton from start to final is a `t`-edge in every model of `O` (`RunSound`), "a run from `q` reaches `c`" interprets all markers of all automata at once, so they are definable. |
 | `automatonEncode_entailsSub_iff`, `_unsat_iff` | **Encoding theorem**: dropping the compositions and adding the marker clauses of a family of automata preserves every subsumption between non-marker concepts and the consistency verdict, when every consumer is on a simple role or covered by a language-complete automaton, and every automaton is `RunSound`. |
+| `unfold_runSound'` | The same for tables that are only sound in every model of `O` (`TablesSound`: listed sub-roles, chains, transitivity hold as relation inclusions), e.g. tables over representatives of equivalent roles. |
+| `unfold_complete` | **Rust's unfolding is complete without cut-offs** (`ELRoleAutomatonComplete.lean`): if the tables list every role axiom of `O` over representatives `ρ` (`TablesComplete`: `t ⊑* ρ t`; a non-simple sub-role `r ⊑ s` with `ρ r ≠ ρ s` is listed under `ρ s`; a chain `r ∘ s ⊑ t` is listed as `(ρ r, ρ s)` under `ρ t`, or is transitivity of `ρ t` when all three share a representative; a role whose representative is not marked non-simple is simple) and the unfolding never meets a role of its stack again (`NoCut`), the automaton of `ρ t` accepts every word below `t`, modulo kept inclusions and reflexivity. Induction on the derivation of `Below`, for every unfolding contained in the final automaton. With `ρ = id` this is item 1 of the handoff (Rust's tables before C10). |
+| `unfold_encode_entailsSub_iff` | Both halves in the encoding theorem: for one non-simple consumer role without cut-off (others simple and kept), dropping compositions and adding the markers of Rust's automaton preserves every subsumption between non-marker concepts. |
 | `unfold_runSound` | **Rust's unfolding is sound**: `unfold` models `build` (fresh entry/exit states per unfolding, non-simple sub-roles nested, chain operands in sequence or as loops for `r = role` / `s = role`, the transitivity ε-move, the stack cut-off); whenever its role tables are read off `O`, every accepting run is a `t`-edge in every model of `O`. No regularity assumption. Proof by a closed state labelling (`T b := Opt ∘ T to`, `T a := Lopt ∘ t ∘ T b`). |
 
 So the definability half of the framework holds for Rust's construction in
-general. The completeness half (the automaton accepts every word below `t`)
-does not hold in general:
+general, and the completeness half whenever no unfolding is cut off. Cut-offs:
 
 * through a chain operand back to a role on the stack (C8) the language is
-  recursive and the cut-off loses words; Rust now fails closed there;
-* through sub-roles only (equivalent roles stated as two inclusions, with
-  chain loops on both) the automaton also misses words: `u ⊑ v`, `v ⊑ u`,
-  `p ∘ u ⊑ u`, `q ∘ v ⊑ v` and the word `q p u` (the `q`-loop sits inside
-  the `p`-loop's state). Probes still answered correctly (`A ⊑ ∃q.∃p.∃u.(C ⊓ E)`,
-  `∃u.C ⊑ D` gives `A ⊑ D`, also with a domain consumer): every consumer head
-  is a definer `Q ≡ ∃u.C`, whose Skolem half `Q ⊑ ∃u.C` re-materializes a
-  `u`-edge after each one-level chain step, so the pipeline is complete there
-  without the automaton being so. This rescue is not proved.
+  recursive and the cut-off loses words; Rust fails closed there;
+* through sub-roles only (equivalent roles stated as two inclusions) the
+  automaton also lost words, and with left-recursive chains the answers were
+  wrong (C10, section 3): the 2026-11-28 "definer rescue" holds only for
+  right-recursive chains, where the lost recursion sits at the end of the
+  word and the definer `Q ⊑ ∃u.C` re-creates a `u`-edge after each step; with
+  `u ∘ p ⊑ u`, `v ∘ q ⊑ v` the lost words `u p q …` have no accepted suffix,
+  so nothing re-creates the edge. Fixed: Rust now builds the automaton over
+  one representative per class of equivalent roles (the tables of
+  `TablesComplete` with `ρ` the representative), so a role meets its stack
+  again only through a chain operand, and it fails closed on every cut-off.
+  Rust's "not recursive" is then exactly `NoCut`, so every automaton Rust
+  emits is covered by `unfold_complete` and `unfold_runSound'`.
 
-Not proved: language completeness of `unfold` for an unfolding without
-cut-offs (expected by induction on `Below` with enough fuel); the forward
-(`F_q`) and inverse-letter markers of `chain_consumer_automaton_clauses`,
-which the EL route does not need (forward consumers are ranges, declined).
+Not proved: the forward (`F_q`) and inverse-letter markers of
+`chain_consumer_automaton_clauses`, which the EL route does not need for
+backward consumers (forward consumers are ranges, declined on `--route elc`).
+That builder keeps the old sub-role cut-off rule; the probes of its range,
+domain and `∀` consumers in section 3 (C10) answered correctly.
 
 ### 2.12 Default frontend passes on the EL route (inventory)
 
@@ -373,9 +380,26 @@ equals plain entailment, when `D`'s closure fires no headless rule (counter-
 models: one element of type `closure(a)`, plus one of type `closure(D)` when
 `D ∉ closure(a)`; singleton models cover every `n` without
 `DifferentIndividuals`). Not modelled: the link from the reader's
-acceptance condition to `NoEx`, which the C9 decline gives directly. ABox typing (C5 fix): the closure loop runs
-over the saturated graph, so existential-left consequences of a type are
-already edges of one of its classes; not formalized.
+acceptance condition to `NoEx`, which the C9 decline gives directly.
+
+ABox typing (C5 fix, new, `ELSparseHornABox.lean`). `sparseHornABox` adds to
+`sparseHorn` the reader's ABox check: class assertions `i : A` and
+existential assertions `i : ∃r.F` are admitted only in the shapes Rust admits
+(no mixed rule with an existential operand; existential assertions also
+without existential-left rules); each individual's asserted classes are
+closed (`tyLoop`, Rust's stack loop) under the saturated graph, conjunctive
+rules with a head and existential-free mixed rules; a headless rule firing on
+a closure declines.
+
+| theorem | plain statement |
+|---|---|
+| `tyLoop_spec` | The closure contains the asserted classes and is closed under every rule step. |
+| `aboxModel_sat` | The canonical model plus one element per individual, typed by its closure, with the role edges of its classes and its existential assertions, satisfies the rule set (existential-left rules: a successor comes from an existential edge of a class in the type, which at the fixpoint already has the rule's head). |
+| `sparseHornABox_consistent` | Whenever the reader answers, the rule set with the ABox has a model, so `consistent: true` is right. |
+| `sparseHornABox_exact` | Whenever the reader answers, `a = b ∨ b ∈ row a` is exactly entailment by the rule set with the ABox. |
+
+The fuel of `tyLoop` is a Lean artifact (Rust's loop has none; running out
+declines, which is safe).
 Not covered: the OWL line parser,
 and that the round budget (`|V|² + 1`) never runs out (declining on budget is
 safe).
@@ -411,8 +435,11 @@ adding a common-super edge; all hypotheses of `transEncode_entailsSub_iff`;
 a vacuous role for the pruning theorem; all hypotheses of
 `automatonEncode_entailsSub_iff` for a transitive role with its two-state
 automaton; `TablesOf` and a non-empty `unfold` automaton for
-`unfold_runSound`; a write-only role for top-role elision; `NoEx` and a
-clash-free nominal class for `nominal_inert`. Checked by `decide`/`simp`, no
+`unfold_runSound`; for `unfold_complete` and `unfold_runSound'` the C10
+input over the representative of `{u, v}` (`TablesComplete`, `TablesSound`,
+`NoCut`, and the word `u p q` accepted); `sparseHornABox` answering on a rule
+set with an assertion, and declining on the C5 input; a write-only role for
+top-role elision; `NoEx` and a clash-free nominal class for `nominal_inert`. Checked by `decide`/`simp`, no
 `native_decide`.
 
 ## 3. Counterexamples found (Rust, not the Lean model)
@@ -534,6 +561,37 @@ consumer is counted in `unencoded_chain_consumers` (reported as dropped
 sub-roles only (equivalent roles) keep their encoding. Unit test
 `chain_recursion_through_operands_fails_closed`.
 
+**C10. Role automata lose words through equivalent roles (completeness
+bug, fixed on this branch).** With equivalent roles stated as two inclusions
+and a left-recursive chain on each,
+
+```
+SubObjectPropertyOf(:u :v) SubObjectPropertyOf(:v :u)
+SubObjectPropertyOf(ObjectPropertyChain(:u :p) :u)
+SubObjectPropertyOf(ObjectPropertyChain(:v :q) :v)
+SubClassOf(ObjectSomeValuesFrom(:u :C) :D)
+SubClassOf(:A ObjectSomeValuesFrom(:u ObjectSomeValuesFrom(:p ObjectSomeValuesFrom(:q :C))))
+```
+
+entails `A ⊑ D` (`u p ⊑ u ⊑ v`, `v q ⊑ v ⊑ u`). `km classify` (release
+binary from eef27ab1, default route, `--route elc`, `ht_general`,
+`cb_plain1`, `lean`) answered no subsumption with `dropped: 0`; with
+`EquivalentClasses` for both axioms, and with the consumer on `v` (word
+`v q p`), the same. Without the equivalence (both chains on `u`) `A ⊑ D` was
+found. Cause: `build` unfolds `u`, then `v` (sub-role), meets `u` again and
+keeps only its letter, so the automaton reads `(u|v) q* p*`; the cut-off was
+deliberately not failed closed (C8 fix) because the right-recursive probes
+of 2.8b were rescued by definers, which does not happen here (no suffix of
+`u p q` is accepted). Fix: `regular_role_automaton_clauses` builds the
+automaton over one representative per class of equivalent roles (least
+name): its sub-roles and chains are those of all members, mapped to
+representatives, and a chain whose roles all fall into the class is
+transitivity; any remaining cut-off (only through chain operands) fails
+closed. Unit test `equivalent_roles_keep_every_member_chain` evaluates the
+marker clauses on the path `u p q` (fails before the fix: `consumer on u
+must fire along u p q`). Range, domain and `∀` variants (probes `l4`–`l7`,
+`m4`) are listed with the end-to-end check below.
+
 **C9. Sparse-Horn reader treats nominals as inert with existentials
 (completeness bug, fixed on this branch by declining).** The reader accepts
 `D ≡ {i1,…}` when every enumerand's only explicit type is `D`, arguing the
@@ -581,34 +639,52 @@ Algorithm level:
    answers on all of OWL EL; closed 2026-11-28). The chain/transitivity
    rewriting is modelled with a framework theorem and the two one-level
    Rust encodings, vacuous-role pruning is proved (2.8a); role automata:
-   encoding theorem and soundness of Rust's unfolding proved (2.8b); open:
-   language completeness of the unfolding (false in general, C8 and the
-   sub-role-only case of 2.8b).
+   encoding theorem, soundness of Rust's unfolding, and its completeness
+   without cut-offs proved (2.8b); Rust fails closed on every cut-off since
+   the C10 fix, so the backward automata of the EL route are covered.
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
 3. The flat route's direct classifier (2.7) and the Horn core of its
    sparse-Horn reader (2.9) and its union fragment are modelled and proved
-   exact; the sparse reader's nominals, ABox typing with conjunctive rules
-   and line parser are not. The
+   exact, and so are its nominals without existentials and its ABox typing
+   (2.9); the line parser is not. The
    positive-ABox and pure-leaf screens are proved exact (2.10), on Lean OWL
    syntax rather than on their line grammar.
 5. Still open after the 2026-11-28 follow-up (recognizer totality is now
    closed, `ELKMClausifyTotal`; the rewriting passes are covered by 2.8a
    except the regular role automata; the sparse-Horn union fragment is
-   proved exact, 2.9): the sparse-Horn reader's nominal definitions and its
-   ABox typing check with conjunctive rules. C6 keeps its coarse decline;
+   proved exact, 2.9): nothing on the sparse-Horn reader beyond the line
+   parser (nominals and ABox typing closed in the third and fourth
+   follow-ups). C6 keeps its coarse decline;
    C3 stays documented and unfixed (coordinator decision).
 4. Inverse-bridge preprocessing and vacuous-role pruning
    (`prepare_inverse_bridges`) run only with certificates on; they are outside
    the pure route.
+
+Fourth follow-up (2026-11-28): Rust's role-automaton unfolding is proved
+complete when no unfolding is cut off (`unfold_complete`, also over
+representatives of equivalent roles), the sub-role-only cut-off turned out
+wrong (C10) and is fixed, so every automaton Rust now emits is proved sound
+and complete; the sparse-Horn ABox typing check is proved
+(`sparseHornABox_consistent`, `_exact`). Open:
+
+- the forward and inverse-letter markers of `chain_consumer_automaton_clauses`
+  (not needed for backward consumers on the EL route; its sub-role cut-off
+  rule is unchanged, probes of its consumers answered correctly);
+- narrowing the C8 drop (handoff item 3, not done): after the C10 fix the
+  drop condition is exactly the proved condition (`NoCut`); a narrower one
+  needs a language argument per consumer kind (e.g. domain consumers need
+  only first letters, as in probe `a3`), not attempted;
+- the line parser, the round budget, C3 (unchanged decisions).
 
 Third follow-up (2026-11-28): the role-automaton framework and Rust's
 unfolding's soundness are proved (2.8b), top-role elision is proved and the
 other default passes inventoried (2.12), C8 and C9 found and fixed. Open:
 
 - language completeness of `unfold` without cut-offs, and the definer rescue
-  for sub-role-only cut-offs (2.8b);
-- the sparse-Horn reader's ABox typing (C5 fix) in Lean (2.9 states the
-  argument); the nominal case without existentials is proved
+  for sub-role-only cut-offs (2.8b) (fourth follow-up: completeness proved,
+  rescue false, C10);
+- the sparse-Horn reader's ABox typing (C5 fix) in Lean (fourth follow-up:
+  proved); the nominal case without existentials is proved
   (`nominal_inert`).
 
 Earlier handoff plan (2026-11-28, now executed as above):
@@ -680,6 +756,12 @@ reached through a chain operand, C8) and `orchestrate/flat_nf1.rs`
 (`classify_sparse_horn_reader` declines nominals with existentials, C9), each
 with a unit test.
 
+Fourth follow-up: `frontend/preprocess.rs` (`regular_role_automaton_clauses`
+builds its automata over representatives of equivalent roles and fails
+closed on every cut-off, C10), unit test
+`equivalent_roles_keep_every_member_chain`; the 33 `frontend::preprocess`
+tests pass.
+
 ## 8. Files
 
 - `lean/ContextCalculus/ELWorklist.lean` — worklist, termination, exactness, readout.
@@ -691,10 +773,12 @@ with a unit test.
 - `lean/ContextCalculus/ELRoleMarkers.lean` — role-chain elimination by markers (framework, transitivity and chain instances), vacuous-role pruning.
 - `lean/ContextCalculus/ELRoleAutomaton.lean` — automata as concept markers: completeness, definability, encoding theorem.
 - `lean/ContextCalculus/ELRoleAutomatonBuild.lean` — Lean model of Rust's `build` and its soundness.
+- `lean/ContextCalculus/ELRoleAutomatonComplete.lean` — completeness of `build` without cut-offs, over representatives.
 - `lean/ContextCalculus/ELFrontendPasses.lean` — top-role inclusion elision.
 - `lean/ContextCalculus/ELSparseHorn.lean` — the sparse-Horn reader's Horn core.
 - `lean/ContextCalculus/ELSparseHornNominal.lean` — nominal definitions are inert without existentials.
 - `lean/ContextCalculus/ELSparseHornUnion.lean` — the sparse-Horn reader's union fragment.
+- `lean/ContextCalculus/ELSparseHornABox.lean` — the reader's ABox typing check (C5 fix).
 - `lean/ContextCalculus/ELNonVacuity.lean` — satisfiable instances of every conditional theorem's hypotheses.
 - `lean/ContextCalculus/ELEmptyTaxonomy.lean` — the empty-taxonomy screens.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
