@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (nine modules, about 4,200 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (ten modules, about 4,600 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -444,5 +444,42 @@ lake build ContextCalculus.CBAlg.RustInstances
 `unsat_iff`, `entails_iff`, `consistent_iff`, `km_unsat_iff`,
 `km_entails_iff`, `km_consistent_iff`, `km_default_entails_iff`,
 `km_sequoia_entails_iff`, `completeness0`, `tr_entails_iff`,
-`tr_unsat_iff`, `tr_consistent_iff`: `[propext, Classical.choice,
-Quot.sound]`; `tr_guarded`, `perFSetup_wf`: `[propext, Quot.sound]`.
+`tr_unsat_iff`, `tr_consistent_iff`, and (2026-11-28) `completeness_hyp`,
+`completeness0_hyp`, `covers_of_hyp`, `covers_unit`, `covers_partner`,
+`covers_pred`, `state_unsat_iff`, `state_entails_iff`,
+`state_consistent_iff`, `pol_model_bwd`, `polRun_entails`, `polRun_unsat`,
+`polRun_consistent`, `polRun_guarded`, `km_alchi_pol_entails_iff`,
+`km_alchi_pol_unsat_iff`, `km_alchi_pol_consistent_iff`:
+`[propext, Classical.choice, Quot.sound]`; `tr_guarded`, `perFSetup_wf`,
+`pol_model_fwd`: `[propext, Quot.sound]`. `lake build ContextCalculus`
+completes (9078 jobs).
+
+## 8. Cover check on real runs (2026-11-28)
+
+`KM_CHECK_SUCC_COVER=1` (engine.rs `check_succ_cover`) checks, on the final
+state of each engine run, that the current successor of every context holds
+a covering clause (`SuccCovers`, section 4.8) for every maximal head atom
+over a Skolem term, and prints the counts on the engine worker's stderr.
+`km classify` runs the engine as a worker and drops its stderr, so
+`tools/cb_differential/run2.sh` sets `KM_ENGINE` to a wrapper that copies
+it to a file (the script's `WRAP` variable). Runs on route `cb_plain1`, 20 s
+limit, the binary of commit `8aac2ab5` (release profile without LTO):
+
+| generator | ontologies checked | runs with an uncovered atom | answer differences |
+|---|---|---|---|
+| `gen.py` (as in section 5) | 220 | 12 | none (seed 40: time limit) |
+| `gen2.py` (more told subclasses, shared fillers, disjunctive existentials) | 195 | 6 | none (seed 177: time limit; equal at 60 s) |
+
+(Batches were still running at the time of writing; logs in
+`$HOME/tmp/cb-algorithm/run2-gen*.log`, kept inputs in
+`$HOME/tmp/cb-algorithm/diff2-gen*/keep*.ofn`.)
+
+Every one of the 17 failing runs that was re-run with
+`KM_NO_CLASS_SUBSUMPTION=1` has no uncovered atom, so all failures come
+from class-hypothesis dropping (section 5, item 4). On the same runs the
+trigger skip and the unpushed reachability concepts are active and every
+atom they concern is covered, so for these runs the theorems of section 4.8
+apply to those two departures. Typical failure, gen.py seed 20, query `C0`:
+the clause `→ Q_2(f(x)) ∨ Q_6(f(x))` has `Q_6(f(x))` maximal, `Q_6` was
+dropped for `Q_5` (`Q_5 → Q_6`), but the only clause with `Q_5(f(x))`
+maximal is `→ Q_5(f(x)) ∨ Q_8(x)`, whose `Q_8(x)` is not in the first clause.
