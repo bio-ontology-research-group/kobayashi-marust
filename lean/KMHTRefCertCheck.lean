@@ -408,8 +408,8 @@ def root (cfg : Cfg) (goal : List Fact) : St × Array Step := Id.run do
       | _ => pure ()
   return (st, acc)
 
-partial def Proof.size : Proof → Nat
-  | .node _ kids => 1 + (kids.map Proof.size).foldl (· + ·) 0
+partial def proofSize : Proof → Nat
+  | .node _ kids => 1 + (kids.map proofSize).foldl (· + ·) 0
 
 def prove (cfg : Cfg) (goal : List Fact) (fuel : Nat) : Option Proof :=
   let (st, acc) := root cfg goal
@@ -458,8 +458,8 @@ def main (args : List String) : IO UInt32 := do
                 | none => missing := missing.push s!"sub {row.iri} {b}"
       let cert : PosCert := { incons, unsat := (unsat.get? ·), sub := fun a b => sub.get? (a, b) }
       let ok := checkPos O cert p
-      let steps := (incons.map Proof.size).getD 0 + (unsat.toList.map (·.2.size)).foldl (· + ·) 0 +
-        (sub.toList.map (·.2.size)).foldl (· + ·) 0
+      let steps := (incons.map proofSize).getD 0 + (unsat.toList.map (proofSize ·.2)).foldl (· + ·) 0 +
+        (sub.toList.map (proofSize ·.2)).foldl (· + ·) 0
       if ok then
         IO.println s!"refutation certificate accepted ({nclaims} positive claims, {steps} steps)"
         return 0
