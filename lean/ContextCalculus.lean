@@ -3,6 +3,7 @@ import ContextCalculus.CompletenessProp
 import ContextCalculus.CompletenessOrdered
 import ContextCalculus.CompletenessOrderedSubsumption
 import ContextCalculus.CompletenessExchange
+import ContextCalculus.CBAlg.RustInstances
 import ContextCalculus.ExchangeEquality
 import ContextCalculus.ExchangeCut
 import ContextCalculus.CompletenessClause

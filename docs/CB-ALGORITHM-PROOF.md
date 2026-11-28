@@ -1,0 +1,279 @@
+# The CB algorithm: a Lean model and its correctness proof
+
+Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
+`lean/ContextCalculus/CBAlg/` (five modules, about 1,900 lines, no `sorry`,
+no new axioms; every main theorem depends only on `propext`,
+`Classical.choice`, `Quot.sound`).
+
+## 1. What is proved, in plain words
+
+For every ontology whose clauses lie in the equality-free, individual-free,
+Self-free fragment described in section 3, the saturation procedure that the
+Lean model defines (the rules Core, Hyper, Succ, the predecessor-label offer,
+Pred, with KM's literal order and KM's central or pay-as-you-go strategy):
+
+* **terminates**: a fixed point is reached after at most
+  (number of contexts) x (number of possible clauses) rounds;
+* is **sound**: every clause in every context is a consequence of the
+  ontology and the context's core;
+* is **complete and exact for the published answers**: a class `A` is
+  unsatisfiable iff its query context holds the empty clause; `A ⊑ B` holds
+  iff the query context of `A` holds the empty clause or the unit `→ B(x)`
+  (for every `B` in KM's default order, for every named `B` in the Sequoia
+  order); the ontology is consistent iff the `⊤` context does not hold the
+  empty clause.
+
+The completeness argument is a model construction from any context structure
+that is closed under the rules modulo subsumption (Elim). It does not depend
+on the order in which rules fire, so it applies to any run of an engine that
+stops in such a closed state.
+
+## 2. Relationship to the Lean reference procedure
+
+The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
+`SRIQN.Proc.searchGeneralN`) is **not** the CB calculus. It searches for a
+finite realisation: core types over a bounded number of elements, labelled
+edges, and a type-elimination check (`SRIQN/GeneralProcedure.lean`,
+`SearchPropUpTo`). It never builds context clauses, does not use a literal
+order, a context-creation strategy, Hyper or Pred. Its run time is the size
+of the type space, which is why it needs 71 GB on a 22 KB ontology, while the
+CB engine runs the same input in seconds. The two decide the same semantic
+question; neither proof says anything about the other procedure.
+
+The model in `CBAlg/` is a model of the Rust engine's calculus. It reuses
+from the earlier library only the propositional candidate-model construction
+over a fixed interface (`CompletenessExchange.ItrueOver`,
+`exists_rank_extending_lower`, `lits_eq_empty_bot`).
+
+The calculus the Rust engine implements also differs from the published
+Sequoia calculus in one place that matters for the proof: Pred sends back
+every clause whose head is function-free (engine.rs `pred_pool_eligible`),
+not only clauses whose head literals are predecessor triggers. The predecessor
+triggers only shape the order (they sit at the bottom). The model follows the
+engine.
+
+## 3. Languages
+
+### 3.1 What the proof covers (clause level)
+
+`OClause.Guarded` clauses over concept names, role names and Skolem
+functions `f_i(x)`:
+
+* atoms `B(x)`, `B(z)`, `R(x,z)`, `R(z,x)`, and in heads also `B(f(x))`,
+  `R(x,f(x))`, `R(f(x),x)`, for neighbour variables `z`;
+* bodies contain no Skolem term, and every neighbour variable of the clause
+  occurs in a body role atom with `x`;
+* no equality or inequality literal, no individual, no atom `R(t,t)`.
+
+### 3.2 OWL constructs whose KM clausification lies in that fragment
+
+Checked by running `km ofn` on one-axiom ontologies and testing every
+emitted clause against the fragment (script used:
+`tools/cb_fragment_check.py`, which reads the JSON of `km ofn`):
+
+Inside: `SubClassOf`, `EquivalentClasses`, `DisjointClasses`,
+`DisjointUnion`, class names, `owl:Thing`, `owl:Nothing`,
+`ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`,
+`ObjectSomeValuesFrom`, `ObjectAllValuesFrom`, `ObjectMinCardinality(1 …)`,
+`ObjectMaxCardinality(0 …)`, `ObjectInverseOf`, `SubObjectPropertyOf`
+(also with property chains), `EquivalentObjectProperties`,
+`InverseObjectProperties`, `SymmetricObjectProperty`,
+`TransitiveObjectProperty`, `AsymmetricObjectProperty`,
+`DisjointObjectProperties`, `ObjectPropertyDomain`, `ObjectPropertyRange`.
+
+Outside (the engine handles them with rules this proof does not cover):
+`FunctionalObjectProperty`, `InverseFunctionalObjectProperty`, cardinalities
+other than the two above (equality and inequality literals),
+`ObjectHasSelf`, `ReflexiveObjectProperty`, `IrreflexiveObjectProperty`
+(atoms `R(x,x)`), `ObjectOneOf`, `ObjectHasValue` and all ABox axioms
+(individuals; without `KM_NOMINALS` the frontend replaces a nominal by a proxy
+concept, which is sound but not exact), data properties and datatypes, keys.
+
+Two points need care:
+
+* The proof is about the clauses. That the frontend's clauses are equivalent
+  to the OWL axioms (structural transformation in `frontend/normalise.rs`,
+  transitivity and role chains through `__trans__`/`__chain__` concepts in
+  `frontend/preprocess.rs`, the absorption and polarity options) is **not**
+  proved in Lean. The Lean OWL frontends in `OWLFrontend/` belong to the
+  reference procedure and translate differently.
+* `DisjointObjectProperties` and `AsymmetricObjectProperty`, two of the
+  constructs the reference procedure refuses (docs/PROVED-ROUTE-PLAN.md), are
+  inside the fragment: the CB engine's clauses for them are covered by these
+  theorems. `IrreflexiveObjectProperty` is not (it needs `R(x,x)` atoms).
+
+### 3.3 Published outputs
+
+`Engine::subsumptions` (engine.rs): for each query context of a class `A`,
+`owl:Nothing` when the context holds the empty clause, and every `B` with a
+unit `→ B(x)`; `Engine::inconsistent`: the `⊤` context (empty core) holds the
+empty clause. The theorems in section 4.4 are exactly these readouts. Not
+covered: the ground (nominal) context, `nominal_shortcuts`, the
+`nothing`-concept prepass (a class with a told clause `C(x) → ⊥`, which is
+sound by itself), realisation and property hierarchies.
+
+## 4. Theorems
+
+All in namespace `ContextCalculus.CBAlg`.
+
+### 4.1 Model (`CBAlg/Basic.lean`)
+
+Local atoms `LA` (`cx B`, `cn B n`, `out R n`, `inn R n` with `n ∈ {y, f_i}`),
+ontology clauses `OClause`, Skolem interpretations `Interp`, `Model`,
+`Valid O K c` (the clause holds wherever the core `K` holds), `Entails`,
+`Unsat`, `Consistent`. Context structures `CState` and the closure conditions
+`Closed O st ord`:
+
+| condition | rule | Rust |
+|---|---|---|
+| `core` | Core | `add_core` |
+| `hyper` | Hyper, `σ(x)=x`, premises maximal, premise map injective | `hyper_results`, `build_hyper_resolvent`, `unify` |
+| `succ` | Succ: a maximal head atom over `f_i(x)` has an edge and a hypothesis there | `propagate_inner`, `apply_succ` |
+| `rsucc` | predecessor-label offer: a maximal `B(x)` gives `B(y) → B(y)` to every successor | `rsucc_pool_eligible` and the r-Succ cross step |
+| `pred` | Pred for function-free clauses, body and core resolved | `pred_pool_eligible`, `pred_payload`, `apply_pred_payload` |
+| `coreFact` | successor cores are unit facts of the predecessor | `fact_trigger_sets` |
+
+### 4.2 Completeness of the closure conditions (`CBAlg/Completeness.lean`)
+
+`completeness (hcl : Closed O st ord) (hsh : Shape st ord rk q)
+(hg : ∀ oc ∈ O, oc.Guarded)`: there is a model of `O` and an element where
+the core concepts of the root context `q` hold; and for every `B` whose atom
+is rank-least among the head atoms of `q` and whose unit `→ B(x)` is not in
+`q`, `B` fails there.
+
+`Shape` collects: `q` is never a successor; clauses of `q` have empty bodies;
+`q` does not hold the empty clause; bodies of other contexts are interface
+atoms; cores are interface atoms; the orders are irreflexive; per-context
+injective ranks that are compatible with the order inside each clause head
+and, outside `q`, put the interface atoms first.
+
+Proof structure: `nodeOf` unfolds the context graph into a tree of paths;
+each node carries the candidate model of its context over the interface
+values given by its parent (`ItrueOver`). `child_interface` (Pred) shows that
+the parent's values satisfy the child's function-free clauses, `local_sat`
+that the candidate model then satisfies all clauses, `deliver` and
+`supp_of_hyp` (Succ and the label offer) that true interface atoms are
+supported, `inst_sat` (Hyper) that every local ontology instance holds,
+`agree` that local and global values coincide, and `model_sat` that the
+unfolding is a model.
+
+### 4.3 The procedure (`CBAlg/Procedure.lean`)
+
+`Setup` (ontology, orders, cores, root predicate, strategy) with `Setup.WF`
+(guarded clauses, interface cores, root cores without `y`, the strategy picks
+a context whose core lies in the fact triggers and which is not a root).
+`round` adds every one-step consequence (`Step`); `run n`; `saturate`.
+
+* `saturate_fixed`: `round P (saturate P) = saturate P` (termination within
+  `bound` rounds).
+* `closed_of_fixed`: a fixed point is `Closed`.
+* `shapeInv_run`: bodies of successor contexts are interface atoms; root
+  clauses have empty bodies and no atom about a predecessor.
+* `hyper_valid`, `pred_valid`: rule soundness.
+
+### 4.4 Exactness (`CBAlg/Classification.lean`)
+
+With `OrdSpec P` (each order is a strict partial order in which interface
+atoms are downward closed):
+
+* `unsat_iff`: `⊥ ∈ saturate P r ↔ Unsat P.O A` for a root `r` with core
+  `{A(x)}`;
+* `entails_iff`: `(⊥ ∈ saturate P r ∨ (→ B(x)) ∈ saturate P r) ↔
+  Entails P.O A B` when no atom without `y` lies below `B(x)` in the root's
+  order;
+* `consistent_iff`: `⊥ ∉ saturate P r ↔ Consistent P.O` for a root with
+  empty core.
+
+### 4.5 The engine's order and strategies (`CBAlg/RustInstances.lean`)
+
+`rustLt` transcribes `pred_lteq_base` (predecessor triggers at the bottom;
+term-major on the largest term; concept tie; concepts below roles; roles by
+source, target, iri), for any trigger bits, term ranks and role ranks.
+`rust_ordSpec` proves `OrdSpec`; `rust_readout_min` proves the readout
+condition when nothing lies below `B` in the concept tie. `centralSetup`
+(successor keyed by fact-trigger core and remaining triggers, engine.rs
+`central_successor_for_key`) and `perFSetup` (`successor_for`) satisfy
+`Setup.WF` (`centralSetup_wf`, `perFSetup_wf`).
+
+Final statements, for the central strategy with the engine's order (`kmRun`):
+`km_unsat_iff`, `km_entails_iff`, `km_consistent_iff`, and the two regimes
+`km_default_entails_iff` (incomparable concepts: every `B`) and
+`km_sequoia_entails_iff` (`KM_SEQ_ORDER`: every named `B`).
+
+## 5. Where the Rust engine departs from the model
+
+None of these is known to lose an answer; each needs its own argument before
+a refinement proof can go through.
+
+1. **Reachability concepts are not pushed without r-Succ**
+   (`Pred::is_succ_trigger` excludes `__trans__`/`__chain__` concepts when
+   `sig.rsucc` is off). The model pushes every maximal atom over `f(x)`.
+   Partial argument: such a concept over `f(x)` comes back only through Pred
+   from a function-free successor clause, and when it is maximal at the
+   predecessor no role atom is in that clause, so the successor resolved it
+   itself. Not proved.
+2. **The predecessor-label offer is on only when some clause has a backward
+   role** (`clause_enables_rsucc`), and `rsucc_labels_only` can turn central
+   labels off. The model always offers. Argument: without backward roles no
+   clause ever contains `R(x,y)`, so no ontology instance at a successor uses
+   `y`, and the labels are never resolved. Not proved.
+3. **Trigger skip** (`trigskip`, default on): a concept trigger `C(f(x))` is
+   not pushed when the current successor already holds `→ C(x)`. Argument:
+   later successors along the same edge have larger cores and keep the unit
+   by monotonicity of the calculus under core growth. Not proved.
+4. **Class-hypothesis dropping** (`redundant_class_hypotheses`): a
+   conditional trigger `p` is not offered when a kept trigger `q` of the same
+   condition class derives it by a one-premise clause `q → p`. In the
+   model's terms the support for `p` is the clause `q → p`, which is true
+   because `q` is true whenever `p` is. Not proved.
+5. **Deletion and order of rule application.** The model saturates without
+   deleting clauses; the engine deletes subsumed clauses and processes
+   messages lazily. The completeness theorem is stated for any closed state
+   modulo subsumption, so the remaining obligation is that the engine's
+   terminal state is closed (a refinement obligation, partly checked today
+   by the CB certificate checkers, `CBHyperClosure`, `CBSuccClosure`,
+   `CBRSuccClosure`, `CBPredCoverage`).
+6. **Self-pairs.** The engine never pairs a clause with itself in Hyper
+   outside the nominal ground context; the model's closure condition already
+   assumes only injective premise maps.
+7. **Other order modes.** `KM_ORDERED_ALL`, `KM_ROOT_ORDERED` and the
+   branch order used by the splitting driver order concepts totally; the
+   readout condition of `entails_iff` then fails for every concept that is
+   not least, matching the engine's own record that these modes lose
+   subsumptions without the residue repair.
+8. **Safety budgets.** A truncated run (`incomplete()`) is not a fixed
+   point; the engine declines to publish it.
+
+## 6. What remains
+
+1. Equality: number restrictions, functionality, Eq, Ineq, Factor, the
+   `x ≈ y` predecessor trigger. The completeness proof needs the rewrite-
+   system model of the paper; the existing `CompletenessEq.lean` and
+   `CompletenessTermRewriting.lean` are pieces of it.
+2. Nominals: the ground context, Join, r-Succ, r-Pred, Nom, and the order
+   rules R2/R3 (`CompletenessExchange.lean` covers the propositional exchange
+   core only).
+3. `R(x,x)` atoms (Self, reflexive, irreflexive roles), data properties,
+   datatypes, keys.
+4. The frontend: a Lean model of `normalise.rs`/`preprocess.rs` and a proof
+   that its clauses are equivalent to the OWL axioms (with Skolemisation),
+   including the transitivity and role-chain encodings. Without it, the
+   theorems are about the clause set the frontend emits.
+5. The deviations of section 5 and a refinement proof of the Rust engine
+   against `Step`/`Closed`.
+6. The open items of docs/PROVED-ROUTE-PLAN.md that concern the reference
+   procedure (OWL-syntax regularity transported to `HKSRegular`, query
+   completeness, refused constructs, `pizza.ofn` admission) were **not**
+   worked on in this branch.
+
+## 7. Building and checking
+
+```bash
+cd lean
+lake build ContextCalculus.CBAlg.RustInstances
+```
+
+`#print axioms` for `completeness`, `saturate_fixed`, `closed_of_fixed`,
+`unsat_iff`, `entails_iff`, `consistent_iff`, `km_unsat_iff`,
+`km_entails_iff`, `km_consistent_iff`, `km_default_entails_iff`,
+`km_sequoia_entails_iff`: `[propext, Classical.choice, Quot.sound]`.
