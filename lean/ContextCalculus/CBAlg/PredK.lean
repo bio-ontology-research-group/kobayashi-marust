@@ -468,6 +468,19 @@ theorem posRun_consistent_iff (o : Ind) {O : List (OClause F Con Rol)} {nom : In
   · intro hc hb
     exact not_consistentNom_of_validB o (hsound _ hb) hc
 
+/-- **The head part of the readout convention from the order.**  If `B(x)`
+lies below every other head atom of the query context (calc.rs's order with
+the queried atom least) and the clauses with `B(x)` maximal have their body
+in the core, the convention `hB` of `posRun_entails_iff` holds. -/
+theorem hB_of_least {α : Type} [DecidableEq α] {SQ : Finset (PClause α)} {lt : α → α → Prop}
+    {Q B : α} (hleast : ∀ c ∈ SQ, ∀ b ∈ c.pos, b ≠ B → lt B b)
+    (hbody : ∀ c ∈ SQ, MaxA lt c B → c.neg ⊆ {Q}) :
+    ∀ c ∈ SQ, MaxA lt c B → c.pos ⊆ {B} ∧ c.neg ⊆ {Q} := by
+  intro c hc hm
+  refine ⟨fun b hb => ?_, hbody c hc hm⟩
+  by_contra hne
+  exact hm.2 b hb (hleast c hc b hb (fun h => hne (Finset.mem_singleton.2 h)))
+
 /-! ## Soundness of KM's conclusions -/
 
 variable {O : List (OClause F Con Rol)} {nom : Ind → Con}

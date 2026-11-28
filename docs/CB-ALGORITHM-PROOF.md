@@ -2899,6 +2899,130 @@ on every probe except `sb6` (1–12 hits); deleted r-Succ hypotheses on `ls2`
 replaced-cover path of `rsuccPushCl_of_run` is not exercised by any of the
 27 probes.
 
+### 4.37 KM's Pred and r-Pred with ground body atoms resolved when provided (`CBAlg/PredK.lean`, `NVPredK.lean`)
+
+Added 2026-11-28 (twenty-fourth session). Work item 1.
+
+**What KM does.** A Pred payload arriving in a context (engine.rs
+`pred_from_neighbor`, `pred_local`, `apply_pred_payload`) resolves every
+body atom against every clause of the receiver with that atom maximal; a
+ground body atom `B(o)` is copied into the conclusion's body only when the
+receiver has no such clause (`PredClause::copies_verbatim` is consulted only
+when the provider list is empty). r-Pred payloads from the ground context go
+through the same code, so `RPredCl IsGB` (ground body atoms always copied)
+had the same gap as `PredGClG`.
+
+**The closures with KM's choice.** `FreeK isG lt S a` (ground, and no clause
+of the receiver `S` has `a` maximal) is the set of copied atoms.
+`PredKCl` is Pred with `FreeK` (premises for every other body atom), and
+KM's r-Pred is `RPredCl (FreeK IsGB lt S)`. In the final quiescent state of
+a fair run both hold: a provider that exists at the end was resolved against
+(the late-premise path of section 4.36); a ground atom without a provider at
+the end either had none at arrival (copied) or had one that was later
+deleted, and then the deleting clause has no `B(o)` maximal and so subsumes
+the resolvent (argued, not in Lean).
+
+**The new obligation.** A resolved ground atom needs a premise in the model
+construction, so `ProvSupp`: every true ground atom that has a provider in a
+context has a support there (a clause with it maximal, body true, other head
+atoms false). Without it the construction fails
+(`nv_provSupp_needed`: parent `{A(x) → B(o), A(x) → D(f(x))}`, child
+`B(o) → D(x)`, `B(o)` true and `A(x)` false; `PredKCl` holds, the valuation
+is good, the child's clause is false in the parent's view).
+`provSupp_of_deliv`: `ProvSupp` holds if every such atom has a ground
+support in the ground context (`GSupp`) that reaches the receiver up to
+subsumption and the receiver's order on ground atoms is contained in the
+ground context's. KM delivers a ground clause to a receiver only when every
+body atom was pushed by the receiver (section 4.31), and KM's receiver then
+resolves those atoms against its providers, so a full derivation of
+`ProvSupp` from the engine needs an induction over the ground supports'
+bodies; not done.
+
+**Re-proved results.**
+
+* **`ifc_of_predK`**: a child's interface clauses hold in the parent's view
+  from `PredKCl`, the parent's goodness and its `ProvSupp`.
+* **`ground_forestK`**: ground agreement down a tree (`ground_forestD` with
+  `PredKCl` and `ProvSupp` of every element).
+* **`inv_fullK`**: the inverse obligation with two sets of copied atoms (the
+  instance's ground atoms, resolved in the ground context; and KM's `FreeK`
+  for r-Pred back); **`inv_of_rulesB_fullK`**.
+* **`posnom_model_fullK`**: the end-to-end model with `PredKCl`,
+  `RPredCl (FreeK …)` and `ProvSupp` in place of `PredGClG` and
+  `RPredCl IsGB`; every other hypothesis as in `posnom_model_fullS`.
+* `predK_step_validB`, `rpredK_step_validB`: KM's conclusions are sound
+  (`resA_validB` holds for any set of copied atoms).
+* **`PosRun`, `PosRunOK`**: a run state and the 29 conditions
+  `posnom_model_fullK` asks of it, as one structure. **`posRun_model`**,
+  **`posRun_entails_iff`** (the two-way subsumption readout of section 4.35
+  for a bundled run state whose query element is a root),
+  **`posRun_consistent_iff`** (the consistency readout; its model-building
+  premise is now "a run without the empty clause meets `PosRunOK` and has a
+  query element"). **`hB_of_least`**: the head part of the readout
+  convention `hB` follows from `B(x)` lying below every other head atom of
+  the query context; the body part (clauses with `B(x)` maximal have their
+  body in the core) stays a hypothesis. KM's readout (engine.rs
+  `subsumptions`) takes worked-off clauses of a root context with empty body
+  and the single head `B(x)`; the Lean readout also accepts the body `Q(x)`.
+
+Non-vacuity (`NVPredK`): `nv_predK_not_predG` (KM's closure holds, the
+verbatim one fails, on the parent `{A(x) → B(o), A(x) → D(f(x))}`),
+`nv_provSupp_needed` (above), `nv_ifc_predK` (`→ B(o)` delivered: `ProvSupp`
+by `provSupp_of_deliv`, and the child's clause holds),
+`nv_posnom_model_fullK` (every hypothesis of `posnom_model_fullK` on the
+instance of section 4.32 with `→ {o}(o)` added to both elements and the
+ground context, so `ProvSupp`, `GSupp` and the copied `A(o)` of
+`A(o) → D(o)` are exercised). `NVFrontPos.nv_posRunOK`,
+`nv_posRun_entails`: the same instance as a bundled run state, `A ⊑ D` read
+off and entailed.
+
+Probes `sound_probes/sb8`–`sb12` (a ground atom provided in the parent by a
+disjunction `→ E(x) ∨ B(o)` and made true by an ABox fact, `{o} ⊑ B`, a
+ground disjunction, another individual's existential, or the other disjunct):
+default, `nominals` and `ht_full` agree with HermiT; no counterexample to
+completeness of the resolve-when-provided rule was found.
+
+### 4.38 A source-level frontend for positive nominals; the positive route as one statement (`CBAlg/FrontPos.lean`, `NVFrontPos.lean`)
+
+Added 2026-11-28 (twenty-fourth session). Work item 3.
+
+KM writes `{o}` as the class name `__nom__o`, `hasValue(R, o)` as `∃R.{o}`,
+`ObjectOneOf(o₁ … oₙ)` as a union of nominals, and on the nominal route an
+assertion `C(o)` as `{o} ⊑ C`, `R(o, p)` as `{o} ⊑ ∃R.{p}` (frontend and
+preprocess.rs read, not changed). So a source with nominals of any polarity
+is an ALCHI TBox in which `nom o` stands for `{o}` under `{o}^I = {ind o}`
+(`SModelP`, `SEntailsP`, `SConsistentP`).
+
+* **`pos_entails_iff`**, **`pos_consistent_iff`**: `Front.tr`'s clauses have
+  exactly the source answers under the nominal semantics of section 4.34
+  (`EntailsNom`, `ConsistentNom`). Skolem expansion and reduct as in
+  `Front`; unlike `NomNeg` no shrinking is needed, because the nominal
+  semantics is imposed on both sides.
+* **`tr_rshape`**: every clause of `Front.tr` has the shape `RShape` of the
+  model construction (ALCHI has no number restrictions).
+* **`km_posnom_entails`**, **`km_posnom_consistent`**: the positive route as
+  one statement. For a source of this fragment (`Covers`, `NegCover`) and a
+  KM run state on its clauses meeting `PosRunOK`, whose query element for `A`
+  is a root, holds only valid clauses and follows the readout convention:
+  the query context holds `A(x) → B(x)` or `→ B(x)` iff the source entails
+  `A ⊑ B`; the ground context lacks the empty clause iff the source is
+  consistent (given that a run without it meets `PosRunOK`).
+
+**Trusted** (not proved about engine.rs): that KM's final state meets
+`PosRunOK` (the closure conditions, read rule by rule in sections 4.29–4.36,
+with fairness from the activation rule of section 4.36), the soundness
+invariant (every rule of the run is one of the rules of section 4.35), that
+no `KM_MSG_CAP` truncation happened (reported as `message_truncated`), and
+the readout convention's body part. `NVFrontPos.nv_pos_entails`: the source
+`A ⊑ ∃r.{o}`, `∃r.{o} ⊑ B` entails `A ⊑ B`.
+
+Not covered: the SRIQ encodings (`frB`/`mkS` of `FrontSRIQ`) with positive
+nominals — the model-level lemmas `km_of_src`, `src_of_km` keep class names
+fixed, so `NomOK` transfers, but `RShape` of the marker clauses and the
+cardinality-free variant of `src_of_km` are not written; number
+restrictions with nominals (H5); true equality literals (H3); the router of
+`Composed`/`ComposedI` does not yet dispatch to this route.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -3317,6 +3441,22 @@ numbers.
    engine model; a source-level frontend for positive nominals and the
    positive route in the composed theorem; then `x ≈ o` atoms and merge
    hypotheses, number restrictions, Eq and Nom in the ground context.
+
+23. Twenty-fourth session: done are KM's Pred and r-Pred with ground body
+   atoms resolved when the receiver provides them (section 4.37: `PredKCl`,
+   `RPredCl (FreeK …)`, the new obligation `ProvSupp`, and the model
+   construction re-proved as `posnom_model_fullK`), the run-state bundle
+   `PosRunOK` with its two readouts, a source-level frontend for positive
+   nominals and the positive route as one statement for ALCHI with nominals
+   (section 4.38: `km_posnom_entails`, `km_posnom_consistent`). No
+   counterexample (probes `sb8`–`sb12`, `cover_probes/cv1`–`cv8` agree with
+   HermiT); no engine change. **Still open, first in the work plan**:
+   `ProvSupp` from the engine (delivered ground supports, an induction over
+   their bodies); the body part of the readout convention; `PredOrig` from
+   the engine and the demand gate; the structural fields (H4); the SRIQ
+   encodings with positive nominals and the router; ground-context Hyper with
+   Skolem terms; then `x ≈ o` atoms and merge hypotheses, number
+   restrictions with nominals (H5), true equality literals (H3).
 
 ## 7. Building and checking
 
