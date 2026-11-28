@@ -529,5 +529,7 @@ import ContextCalculus.KoncludeHT.NLazy
 import ContextCalculus.KoncludeHT.NLazyNV
 import ContextCalculus.KoncludeHT.NStrat
 import ContextCalculus.KoncludeHT.NStratNV
+import ContextCalculus.KoncludeHT.NLevel
+import ContextCalculus.KoncludeHT.NRExact
 import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
