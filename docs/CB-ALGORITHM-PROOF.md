@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (twenty-six modules, about 14,200 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (twenty-eight modules, about 15,600 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -94,6 +94,20 @@ regularity hypothesis (`km_rep_lang`), and one closure keeps the `__ria__`,
 `__trans__` and `∀` markers true together, so dropping chains and
 transitivity loses no answer for clause sets of those shapes
 (`entails_all_iff`).
+
+Eighth session (2026-11-28, section 4.18): **one SRIQ theorem end to
+end**. For ALCHI axioms with role inclusions and inverse roles, number
+restrictions in KM's normal form over simple roles, and an RBox with role
+chains and transitivity (mirrored for inverse roles), encoded as KM does
+(chains and transitivity dropped, `__ria__` families with KM's own
+automaton, `__trans__` and `∀` marker families), one saturation of the
+engine's run with its real order and the central strategy gives exactly
+the DL answers for every pair `A`, `B`, for unsatisfiability and for
+consistency (`km_sriq_enc_entails_iff`, `_unsat_iff`, `_consistent_iff`),
+whenever the automaton builder's fail-closed flag is unset and every clause
+of the clausification is of an admitted shape (`TrAdm`). A concrete
+ontology with KM's automaton, inverses and a functional role meets every
+hypothesis (`nv_sriq_entails`).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -946,6 +960,95 @@ clauses, and `AdmAll` for clauses with equality (number restrictions take
 simple roles, so their clauses have simple bodies; equality heads are not
 changed by `closeR`).
 
+### 4.18 SRIQ end to end (`CBAlg/FrontSRIQ.lean`, `CBAlg/NVSRIQ.lean`)
+
+Added 2026-11-28 (eighth session). The composition planned at the end of
+section 4.17.
+
+**Closure with bridges and equality.** `AdmS` extends `AdmAll` with the
+inverse bridges `U(x,y) → iv U(y,x)` of `link_inverse`: admitted when every
+word of `U` mirrored is a word of `iv U` and every letter of such a word has
+its bridge (`bridge_adm`: this holds for a `Mirror`ed RBox, one whose
+inclusions and chains come with their inverses, `gen_mirror`).
+`closeS_model`: the closure `closeR` of any model of an `AdmS` clause set is
+a model of it and of the RBox with the same concepts. `closeR_modelE`: the
+closure keeps every clause with equality whose body roles are simple, so
+the number-restriction clauses stay true (`cardQ_simple`).
+
+**Source and clause set.** `SModel I O X Rb`: `I` satisfies the ALCHI
+axioms `O` (with `rsub` inclusions, inverse roles), the cardinality axioms
+`X` and the RBox `Rb` over the named and inverse roles (inverse read as the
+converse, `rI`). `kmS O rs X Mk`: `Front.tr`'s clauses and the marker
+clauses `Mk` over fresh concept symbols (`CM = CSym ⊕ MK`), then the
+cardinality clauses; no chain or transitivity axiom (preprocess.rs drops
+them, `augment_with_chains`).
+
+* `sriq_entails_iff`, `sriq_unsat_iff`, `sriq_consistent_iff`: `kmS` has
+  exactly the source's answers if (a) every equality-free clause is
+  admitted (`AdmS`) and the told inclusions are clauses, (b) the markers are
+  definable in every model of `tr` and the RBox (`MarkSound`), (c) the roles
+  of `≤`, `≥ ⊑` and `Functional` are simple (`CardSimple`), (d) every
+  inverse role of the RBox has its bridges (`InvBridged`). Completeness
+  direction `src_of_km` (closure, then the reduct of `FrontQ`), soundness
+  direction `km_of_src` (Skolem expansion of `FrontQ`, then the markers).
+* `km_gen_rust_entails_iff` (`_unsat_`, `_consistent_`): for **any** guarded
+  clause set with equality meeting `IneqOK`, one run of `rustSetupE` on its
+  interned symbols gives exactly its answers, for every pair. With
+  `kmS_guarded`, `kmS_ineq` this gives `km_sriq_rust_entails_iff` (and
+  `_unsat_`, `_consistent_`).
+
+**KM's marker families** (`Enc`): a `__ria__` family (consumer `Γ ∧ R(x,y)
+∧ ⋀C(y) → Δ` with an automaton, markers `(k, q)`), a `__trans__` family
+(`transitivity_clauses`, marker `(k, 0)`), a `∀` family
+(`forall_transitivity_clauses` for a transitive `T ⊑* R` and literals
+`Ls`). `mkS encs` lists their clauses (`encCl`).
+
+* `markSound_mkS`: if every family's clause is in `tr`, its automaton
+  accepts only words of its role, and its `T` is transitive and between the
+  literals and `R` (`EncOK`), the markers of all families are definable at
+  once (one marker block per family; `ria_marker_sound`,
+  `trans_marker_sound`, `forall_marker_sound` carried over by
+  `model_congr`).
+* `adm_frS`: if every clause of `tr` has simple body roles, is the clause
+  of some family, a told inclusion or a bridge (`TrAdm`), the RBox is
+  mirrored, and every family meets the completeness conditions of `AdmAll`
+  (`EncAdm`), every equality-free clause is admitted. `mkS_guarded`: the
+  marker clauses are guarded.
+* `enc_ria_km`: a `__ria__` family with KM's automaton `kmAut (repCfg …)`
+  meets both its conditions whenever the builder's flag is unset
+  (`km_rep_lang`).
+* **`km_sriq_enc_entails_iff`** (`_unsat_iff`, `_consistent_iff`): the end
+  to end theorem, from the source with its RBox to the published answers of
+  one engine run, under `Covers`, `NegCover`, `TrAdm`, `EncOK ∧ EncAdm`,
+  `Mirror`, the told inclusions, `CardSimple`, `InvBridged`.
+* Non-vacuity (`NVSRIQ`): classes `A C D`, roles `t r s`; `A ⊑ ∃t.∃t.C`,
+  `∃r.C ⊑ D`, `t ⊑ r`, `t⁻ ⊑ r⁻`, `Trans(t)` and `Trans(t⁻)`,
+  `Functional(s)`, bridges for all three roles; `__trans__` families for
+  the two consumers over `t`, a `__ria__` family with KM's automaton for
+  `r` (`sNc` by `decide +kernel`). Every hypothesis holds (`s_trAdm`
+  enumerates all 19 clauses of `tr`), `A ⊑ D` holds in the source
+  (`s_entails`), so `nv_sriq_entails`: the saturated query context of `A`
+  holds the empty clause or `→ D(x)`.
+
+Admitted language and what is not covered. Admitted: every input whose
+clauses meet `TrAdm` with families of the three kinds and whose builder
+flag is unset, which covers existential consumers over super-roles of
+transitive roles and over chain targets, universals over super-roles of
+transitive roles whose words have all letters below the literals, role
+inclusions with inverses, inverse roles of non-simple roles when the RBox is
+mirrored. Not covered: the deterministic families of
+`chain_consumer_automaton_clauses` (`__riaf__`, `__riab__`: universals over
+chain targets, backward consumers, inverse chain letters; section 4.17),
+`transitive_chain_compose_clauses` and `role_automaton_reachability_clauses`
+(other derived families, not in the clause set modelled here), and number
+restrictions with inverse roles or complex fillers (section 6). `TrAdm`,
+`Mirror` and the choice of family per consumer are hypotheses checked per
+ontology; that KM's preprocessing picks exactly these families (and mirrors
+chains through `__inv__` roles) is a refinement statement about
+preprocess.rs that is not proved. HermiT and `ht_full` were not re-probed
+for this theorem in this session; the earlier probes of sections 4.15–4.17
+cover these shapes.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -1089,7 +1192,8 @@ numbers.
    every RBox and complete whenever its fail-closed flag is unset, no rank
    needed; one closure for `__ria__`, `__trans__` and `∀` markers; open: the
    DFA families of `chain_consumer_automaton_clauses` (universals over chain
-   targets, inverse letters), the composition with `FrontQEnd`), n-ary connectives, sharing details of `q`, the absorption options (the polarity
+   targets, inverse letters); the composition with `FrontQEnd` and `EqRust`
+   is done, section 4.18), n-ary connectives, sharing details of `q`, the absorption options (the polarity
    pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
@@ -1158,7 +1262,13 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `bld_comp_nc`, `bld_moves_nc`, `repCfg_comp`, `closeAll_model`,
 `entails_all_iff`, `unsat_all_iff`, `consistent_all_iff`, `uO_adm`,
 `nv_all_entails`: `[propext, Quot.sound]`; `eqv1_nc`, `c8_cut`: `[propext]`
-(`decide +kernel`, no `native_decide`). `lake build ContextCalculus` completes.
+(`decide +kernel`, no `native_decide`). Eighth session: `km_gen_rust_entails_iff`,
+`sriq_entails_iff`, `sriq_unsat_iff`, `sriq_consistent_iff`,
+`km_sriq_rust_entails_iff`, `markSound_mkS`, `km_sriq_enc_entails_iff`,
+`km_sriq_enc_unsat_iff`, `km_sriq_enc_consistent_iff`, `nv_sriq_entails`:
+`[propext, Classical.choice, Quot.sound]`; `closeS_model`, `adm_frS`,
+`mkS_guarded`: `[propext, Quot.sound]`; `closeR_modelE`, `sNc`: `[propext]`.
+`lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
 
