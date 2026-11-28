@@ -541,5 +541,6 @@ import ContextCalculus.KoncludeHT.RChainKP
 import ContextCalculus.KoncludeHT.DType
 import ContextCalculus.KoncludeHT.DTypeNV
 import ContextCalculus.KoncludeHT.DCount
+import ContextCalculus.KoncludeHT.DCountOWL
 import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
