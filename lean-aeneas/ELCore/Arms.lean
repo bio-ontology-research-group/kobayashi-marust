@@ -1060,3 +1060,174 @@ theorem nf2_scan_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
 end NF2b
 
 end ELCore
+
+namespace ELCore
+
+open Aeneas Aeneas.Std Result ControlFlow
+open elcore
+open ContextCalculus.ELCompletion
+
+variable {R L K : Type}
+  {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
+  {rules : R} {O : Ontology Nat Nat}
+  {sub : L → Nat → Nat → Prop} {queue : L → List Item}
+  {edge : K → Nat → Nat → Nat → Prop} {prop : K → Nat → Nat → Nat → Prop}
+
+local notation "S" => stOf sub queue edge prop
+
+section NF2c
+
+variable (hL : LabelsOK IL sub queue) (k : K)
+include hL
+
+/-- The label side of NF2: for every label member, every candidate with that
+partner (found by binary search, then scanned forward). -/
+theorem nf2_label_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
+    (label : alloc.vec.Vec U32)
+    (hsort : ∀ i j (hi : i < cands.length) (hj : j < cands.length), i ≤ j →
+      fst2 (cands.val[i]'hi) ≤ fst2 (cands.val[j]'hj))
+    (hgood : Good TOP BOT O (S l k))
+    (hder : ∀ x ∈ label.val, ∀ m (hm : m < cands.length), fst2 (cands.val[m]'hm) = x.val →
+      Sub TOP BOT O c.val (snd2 (cands.val[m]'hm))) :
+    WP.spec (elcore.core_fire_nf2_loop2 IL l c cands (Slice.len cands) label
+        (alloc.vec.Vec.len label) 0#usize) fun l' =>
+      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      ∀ x ∈ label.val, ∀ m (hm : m < cands.length), fst2 (cands.val[m]'hm) = x.val →
+        sub l' c.val (snd2 (cands.val[m]'hm)) := by
+  unfold elcore.core_fire_nf2_loop2
+  have hn : (Slice.len cands).val = cands.length := Slice.len_val cands
+  have hm' : (alloc.vec.Vec.len label).val = label.length := alloc.vec.Vec.len_val label
+  apply WP.spec_mono (foreach_spec label.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
+    (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun j l' => ∀ hj : j < label.length, ∀ m (hm : m < cands.length),
+      fst2 (cands.val[m]'hm) = (label.val[j]'hj).val → sub l' c.val (snd2 (cands.val[m]'hm)))
+    (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
+    (fun j a b hab hP hj m hm he => hab.sub (hP hj m hm he)) ?_ ?_ (l, 0#usize) hgood)
+  · rintro l' ⟨hg, hgr, hP⟩
+    refine ⟨hg, hgr, fun x hx m hm he => ?_⟩
+    obtain ⟨j, hj, rfl⟩ := exists_index hx
+    exact hP j (Nat.zero_le _) hj hj m hm he
+  · rintro ⟨l1, j⟩ hI hj
+    simp only at hI hj
+    simp only [elcore.core_fire_nf2_loop2.body]
+    rw [if_pos (show j < alloc.vec.Vec.len label by
+      show j.val < (alloc.vec.Vec.len label).val; omega)]
+    rw [alloc.vec.Vec.index_slice_index]
+    apply WP.spec_bind (alloc.vec.Vec.index_usize_spec label j hj)
+    rintro present rfl
+    apply WP.spec_bind (nf2_search_ok cands _ hsort)
+    rintro lo ⟨hlo1, hlo2, hlo3⟩
+    apply WP.spec_bind (nf2_fwd_ok hL k l1 c cands _ lo hlo1 hI
+      (fun m hm he => hder _ (List.getElem_mem hj) m hm he))
+    rintro l2 ⟨hg2, hgr2, stop, hs1, hs2, hs3, hs4⟩
+    apply WP.spec_bind (incr_spec j (n := label.length) (by have := label.property; scalar_tac) hj)
+    rintro j' hj'
+    simp only [WP.spec_ok]
+    refine ⟨(l2, j'), rfl, by simpa using hj', hg2, hgr2, fun _ m hm he => ?_⟩
+    have hge : lo.val ≤ m := by
+      by_contra h
+      have := hlo2 m hm (by omega)
+      omega
+    have hlt : m < stop := by
+      by_contra h
+      have hsl : stop < cands.length := by omega
+      have h1 := hlo3 stop hsl (by omega)
+      have h2 := hsort stop m hsl hm (by omega)
+      exact hs3 hsl (by omega)
+    exact hs4 m hm hge hlt
+  · rintro ⟨l1, j⟩ _ hj
+    simp only at hj
+    simp only [elcore.core_fire_nf2_loop2.body]
+    rw [if_neg (show ¬ j < alloc.vec.Vec.len label by
+      show ¬ j.val < (alloc.vec.Vec.len label).val; omega)]
+    simp
+
+/-- **NF2.** -/
+theorem fire_nf2_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
+    (hgood : Good TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
+    WP.spec (elcore.core_fire_nf2 IR IL rules l c d) fun l' =>
+      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      ∀ X E, sub l c.val X → (Clause.nf2 d.val X E ∈ O ∨ Clause.nf2 X d.val E ∈ O) →
+        sub l' c.val E := by
+  unfold elcore.core_fire_nf2
+  apply WP.spec_bind (hR.nf2 d)
+  rintro cands ⟨hc, hsorted⟩
+  have hcd' : Sub TOP BOT O c.val d.val := hgood.sound (.sub _ _) hcd
+  have hsort : ∀ i j (hi : i < cands.length) (hj : j < cands.length), i ≤ j →
+      fst2 (cands.val[i]'hi) ≤ fst2 (cands.val[j]'hj) := by
+    intro i j hi hj hij
+    rcases Nat.lt_or_eq_of_le hij with h | rfl
+    · have := List.pairwise_iff_getElem.mp hsorted i j (by simpa using hi) (by simpa using hj) h
+      simpa using this
+    · exact le_refl _
+  have hn : (Slice.len cands).val = cands.length := Slice.len_val cands
+  -- every candidate pair is an NF2 axiom of `d`
+  have hax : ∀ m (hm : m < cands.length), Clause.nf2 d.val (fst2 (cands.val[m]'hm))
+      (snd2 (cands.val[m]'hm)) ∈ O ∨ Clause.nf2 (fst2 (cands.val[m]'hm)) d.val
+      (snd2 (cands.val[m]'hm)) ∈ O :=
+    fun m hm => (hc _ _).mp ⟨_, List.getElem_mem hm, rfl, rfl⟩
+  have hfinish : ∀ l', (∀ m (hm : m < cands.length), sub l c.val (fst2 (cands.val[m]'hm)) →
+      sub l' c.val (snd2 (cands.val[m]'hm))) →
+      ∀ X E, sub l c.val X → (Clause.nf2 d.val X E ∈ O ∨ Clause.nf2 X d.val E ∈ O) →
+        sub l' c.val E := by
+    intro l' h X E hX hXE
+    obtain ⟨x, hx, rfl, rfl⟩ := (hc X E).mpr hXE
+    obtain ⟨m, hm, rfl⟩ := exists_index hx
+    exact h m hm hX
+  have hscan := nf2_scan_ok hL k l c cands hgood
+    (fun m hm hX => nf2_der hL hcd' hX (hax m hm))
+  have hscan' : WP.spec (elcore.core_fire_nf2_loop1 IL l c cands (Slice.len cands) 0#usize)
+      fun l' => Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      ∀ X E, sub l c.val X → (Clause.nf2 d.val X E ∈ O ∨ Clause.nf2 X d.val E ∈ O) →
+        sub l' c.val E := by
+    have : elcore.core_fire_nf2_loop1 IL l c cands (Slice.len cands) 0#usize =
+        elcore.core_fire_nf2_loop0 IL l c cands (Slice.len cands) 0#usize := rfl
+    rw [this]
+    apply WP.spec_mono hscan
+    rintro l' ⟨hg, hgr, h⟩
+    exact ⟨hg, hgr, hfinish l' h⟩
+  by_cases h0 : Slice.len cands = 0#usize
+  · rw [if_pos h0]
+    rw [WP.spec_ok]
+    refine ⟨hgood, Grow.refl _, fun X E _ hXE => ?_⟩
+    obtain ⟨x, hx, -, -⟩ := (hc X E).mpr hXE
+    have : cands.length = 0 := by rw [← hn, h0]; rfl
+    simp [Slice.length] at this
+    simp [this] at hx
+  · rw [if_neg h0]
+    apply WP.spec_bind (hL.label_len l c)
+    intro len _
+    apply WP.spec_bind (Usize.div_spec core.num.Usize.MAX (y := elcore.CORE_NF2_LABEL_SIDE_RATIO)
+      (by simp))
+    intro q hq
+    by_cases hbig : len > q
+    · rw [if_pos hbig]
+      apply WP.spec_mono hscan
+      rintro l' ⟨hg, hgr, h⟩
+      exact ⟨hg, hgr, hfinish l' h⟩
+    · rw [if_neg hbig]
+      have hlen : len.val * 8 ≤ Usize.max := by
+        have : ¬ len.val > q.val := hbig
+        have hq' : q.val = Usize.max / 8 := by simpa using hq
+        omega
+      apply WP.spec_bind (Usize.mul_spec (x := len) (y := elcore.CORE_NF2_LABEL_SIDE_RATIO)
+        (by simpa using hlen))
+      intro p _
+      by_cases hsmall : Slice.len cands ≤ p
+      · rw [if_pos hsmall]
+        exact hscan'
+      · rw [if_neg hsmall]
+        apply WP.spec_bind (hL.label l c)
+        intro label hlabel
+        apply WP.spec_mono (nf2_label_ok hL k l c cands label hsort hgood
+          (fun x hx m hm he => by
+            have hx' : sub l c.val x.val := (hlabel _).mp ⟨x, hx, rfl⟩
+            exact nf2_der hL hcd' (by rw [he]; exact hgood.sound (.sub _ _) hx') (hax m hm)))
+        rintro l' ⟨hg, hgr, h⟩
+        refine ⟨hg, hgr, hfinish l' fun m hm hX => ?_⟩
+        obtain ⟨x, hx, hxv⟩ := (hlabel _).mpr hX
+        exact h x hx m hm hxv.symm
+
+end NF2c
+
+end ELCore
