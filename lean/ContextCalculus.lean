@@ -533,5 +533,7 @@ import ContextCalculus.KoncludeHT.NLevel
 import ContextCalculus.KoncludeHT.NRExact
 import ContextCalculus.KoncludeHT.NRKPSet
 import ContextCalculus.KoncludeHT.NRExactNV
+import ContextCalculus.KoncludeHT.RChain
+import ContextCalculus.KoncludeHT.RChainNV
 import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
