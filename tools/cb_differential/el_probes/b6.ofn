@@ -1,0 +1,11 @@
+Prefix(:=<http://e.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://e.org/b6>
+Declaration(Class(:A)) Declaration(Class(:D))
+Declaration(ObjectProperty(:u)) Declaration(ObjectProperty(:v)) Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q))
+SubObjectPropertyOf(:u :v) SubObjectPropertyOf(:v :u)
+SubObjectPropertyOf(ObjectPropertyChain(:p :u) :u)
+SubObjectPropertyOf(ObjectPropertyChain(:q :v) :v)
+ObjectPropertyDomain(:u :D)
+SubClassOf(:A ObjectSomeValuesFrom(:p ObjectSomeValuesFrom(:q ObjectSomeValuesFrom(:u owl:Thing))))
+)
