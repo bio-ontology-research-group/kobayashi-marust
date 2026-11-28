@@ -300,4 +300,294 @@ theorem hyper_local {O : List (OClauseE F Con Rol)} {lr : Bool × GA F Con Rol �
     obtain ⟨p, hp, rfl⟩ := h
     exact Or.inr (Or.inl ⟨p, hp, hVx⟩)
 
+/-! ## Facts at every node -/
+
+/-- Every true predicate atom over a normal form has a support. -/
+def AllSupp (st : CS F Con Rol Ctx) (lr : Ctx → Bool × GA F Con Rol → ℕ) (v : Ctx)
+    (nf : LT F → LT F) (J : PS Con Rol → LT F → Prop) : Prop :=
+  ∀ q' t, nf t = t → ¬ SelfP q' t → J q' t → SuppP (lr v) (st.S v) (val nf J) (.p q' t)
+
+structure Facts (st : CS F Con Rol Ctx) (fr : F → ℕ) (lr : Ctx → Bool × GA F Con Rol → ℕ)
+    (q : Ctx) (w : List F) (v : Ctx) (nf : LT F → LT F) (J : PS Con Rol → LT F → Prop) :
+    Prop where
+  sat : ∀ c ∈ st.S v, c.sat (val nf J)
+  supp : AllSupp st lr v nf J
+  idem : ∀ u, nf (nf u) = nf u
+  nfx : nf none = none
+  nfy : nf (some .y) = some .y
+  nfF : ∀ i, nf (some (.f i)) ≠ none
+  root : w = [] → v = q ∧ (∀ i, nf (some (.f i)) ≠ some .y) ∧
+    ∀ q' u, nf u = u → J q' u → EqPred.Supp (lr v) (st.S v) nf J q' u
+  nonroot : w ≠ [] → v ≠ q
+  iface : ∀ i p, w = i :: p → ∀ u nfp Jp, nodeOf st fr lr q p = some (u, nfp, Jp) →
+    ∀ q' t, trk fr t < 2 → (J q' t ↔ childJ i nfp Jp q' t)
+
+theorem supp_to_suppP {lr : Bool × GA F Con Rol → ℕ} {fr : F → ℕ} (hord : OrdOK (trk fr) lr)
+    {S : Finset (GC F Con Rol)} {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop}
+    {q' : PS Con Rol} {u : LT F} (h : EqPred.Supp lr S nf J q' u) :
+    SuppP lr S (val nf J) (.p q' u) := by
+  obtain ⟨c, hc, hsm, hneg, hpos⟩ := h
+  refine ⟨c, hc, ⟨hsm.1, fun b hb hne => hsm.2.2 b (mem_lits.2 (Or.inr hb)) hne,
+    fun s t hst => ?_⟩, hneg, hpos⟩
+  have := lev_le_of_smax hord hsm (.e s t) (Finset.mem_union_left _ hst)
+  exact hord.ep false true s t q' u this
+
+theorem supp_of_hyp {lr : Bool × GA F Con Rol → ℕ} {S : Finset (GC F Con Rol)}
+    {V : GA F Con Rol → Prop} (hsat : ∀ c ∈ S, c.sat V) {q' : PS Con Rol} {t : LT F}
+    (hV : V (.p q' t)) (hsub : EqPred.Subsumed (hypC (.p q' t)) S) : SuppP lr S V (.p q' t) := by
+  obtain ⟨d, hd, hdn, hdp⟩ := hsub
+  have hdn' : ∀ b ∈ d.neg, b = .p q' t := fun b hb => by simpa [hypC] using hdn hb
+  have hdp' : ∀ b ∈ d.pos, b = .p q' t := fun b hb => by simpa [hypC] using hdp hb
+  obtain ⟨x, hx, -⟩ := hsat d hd (fun b hb => by rw [hdn' b hb]; exact hV)
+  have hmem : MA.p q' t ∈ d.pos := hdp' x hx ▸ hx
+  refine ⟨d, hd, ⟨hmem, fun b hb hne => absurd (hdp' b hb) hne, fun s t' h => ?_⟩,
+    fun b hb => by rw [hdn' b hb]; exact hV, fun b hb hne => absurd (hdp' b hb) hne⟩
+  exact absurd (hdn' _ h) (by simp)
+
+theorem nfy_of {fr : F → ℕ} {nf : LT F → LT F} (hdec : ∀ u, trk fr (nf u) ≤ trk fr u) :
+    nf (some .y) = some .y := by
+  have := hdec (some .y)
+  rcases h : nf (some .y) with _ | _ | j
+  · rw [h] at this; simp [trk] at this
+  · rfl
+  · rw [h] at this; simp [trk] at this
+
+theorem downA_upA (i : F) {a : GA F Con Rol} (ha : IsI a) (hs : ∀ q' t, a = .p q' t → ¬ SelfP q' t) :
+    downA (upA i a) = a := by
+  rcases a with ⟨s, t⟩ | ⟨q', t⟩
+  · exact ha.elim
+  · rcases q' with B | R | R <;> rcases t with _ | _ | j
+    all_goals first
+      | rfl
+      | exact ha.elim
+      | exact absurd trivial (hs _ _ rfl)
+
+theorem upA_cases (i : F) {a : GA F Con Rol} (ha : IsI a)
+    (hs : ∀ q' t, a = .p q' t → ¬ SelfP q' t) :
+    ∃ q'' t'', upA i a = .p q'' t'' ∧ (t'' = none ∨ t'' = some (.f i)) ∧ ¬ SelfP q'' t'' := by
+  rcases a with ⟨s, t⟩ | ⟨q', t⟩
+  · exact ha.elim
+  · rcases q' with B | R | R <;> rcases t with _ | _ | j
+    all_goals first
+      | exact ha.elim
+      | exact absurd trivial (hs _ _ rfl)
+      | exact ⟨_, _, rfl, by simp, by simp [SelfP]⟩
+
+section Nodes
+
+variable [Fintype F] {O : List (OClauseE F Con Rol)} {st : CS F Con Rol Ctx} {fr : F → ℕ}
+  {lr : Ctx → Bool × GA F Con Rol → ℕ} {q : Ctx}
+
+/-- Facts at the root. -/
+theorem facts_root (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {v : Ctx}
+    {nf : LT F → LT F} {J : PS Con Rol → LT F → Prop}
+    (h : nodeOf st fr lr q [] = some (v, nf, J)) : Facts st fr lr q [] v nf J := by
+  classical
+  simp only [nodeOf, Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, h2⟩ := h
+  have hex : ∃ nf J, LocalOK st fr lr q 0 (fun _ _ => False) nf J :=
+    EqPred.pred_model (hsh.ord q) (fun c hc a b hab => (hsh.eqF q c hc a b hab).2.2)
+      (fun c hc q' u h => absurd h (hsh.rootBody c hc q' u)) (hcl.eq q)
+      (fun c hc hlev => by
+        exfalso
+        apply hsh.noBot
+        have hn : c.neg = ∅ := Finset.eq_empty_of_forall_notMem (fun a ha =>
+          absurd (hlev a (Finset.mem_union_left _ ha)) (Nat.not_lt_zero _))
+        have hp : c.pos = ∅ := Finset.eq_empty_of_forall_notMem (fun a ha =>
+          absurd (hlev a (Finset.mem_union_right _ ha)) (Nat.not_lt_zero _))
+        have : c = PClause.bot := by cases c; simp_all [PClause.bot]
+        exact this ▸ hc)
+  have hspec := localM_spec st fr lr hex
+  rw [h2] at hspec
+  dsimp only at hspec
+  obtain ⟨hidem, hdec, -, -, hsat, hsupp, hside⟩ := hspec
+  have hnoY : ∀ c ∈ st.S q, ∀ a, MA.e a (some .y) ∉ c.neg ∪ c.pos := fun c hc a ha =>
+    hsh.rootNoY c hc _ ha (Or.inr rfl)
+  have hnfF : ∀ i, nf (some (.f i)) ≠ none := by
+    intro i h
+    rcases hside (some (.f i)) with h' | ⟨c, hc, a, ha⟩
+    · rw [h'] at h; cases h
+    · exact (hsh.eqF q c hc a _ ha).2.1 h
+  have hnfx : nf none = none := by
+    rcases hside none with h' | ⟨c, hc, a, ha⟩
+    · exact h'
+    · have h1 := hdec none
+      have h2 := (hsh.eqF q c hc a _ ha).2.1
+      rcases h3 : nf none with _ | _ | j
+      · rfl
+      · rw [h3] at ha; exact absurd ha (hnoY c hc a)
+      · rw [h3] at h1; simp [trk] at h1
+  refine ⟨hsat, fun q' t ht _ hJ => supp_to_suppP (hsh.ord q) (hsupp q' t (Nat.zero_le _) ht hJ),
+    hidem, hnfx, nfy_of hdec, hnfF, fun _ => ⟨rfl, fun i h => ?_, fun q' u hu hJ =>
+      hsupp q' u (Nat.zero_le _) hu hJ⟩, fun h => absurd rfl h, fun i p h => absurd h (by simp)⟩
+  rcases hside (some (.f i)) with h' | ⟨c, hc, a, ha⟩
+  · rw [h'] at h; cases h
+  · rw [h] at ha; exact hnoY c hc a ha
+
+/-- Facts at a child, from the facts at its parent. -/
+theorem facts_child (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {i : F} {p : List F}
+    {u v : Ctx} {nfp nf : LT F → LT F} {Jp J : PS Con Rol → LT F → Prop}
+    (hp : nodeOf st fr lr q p = some (u, nfp, Jp)) (hfp : Facts st fr lr q p u nfp Jp)
+    (h : nodeOf st fr lr q (i :: p) = some (v, nf, J)) : Facts st fr lr q (i :: p) v nf J := by
+  classical
+  obtain ⟨u', nfp', Jp', hp', hirr, -, hs, hloc⟩ := nodeOf_cons_eq st fr lr q h
+  rw [hp] at hp'
+  simp only [Option.some.injEq, Prod.mk.injEq] at hp'
+  obtain ⟨rfl, rfl, rfl⟩ := hp'
+  have hvq : v ≠ q := fun h' => hsh.notTarget u i (h' ▸ hs)
+  -- values at the parent
+  let Vp := val nfp Jp
+  have hupS : ∀ a : GA F Con Rol, IsI a → (∀ q' t, a = .p q' t → ¬ SelfP q' t) → Vp (upA i a) →
+      SuppP (lr u) (st.S u) Vp (upA i a) := by
+    intro a ha hns hV
+    obtain ⟨q'', t'', he, ht, hns'⟩ := upA_cases i ha hns
+    rw [he] at hV ⊢
+    have hnf : nfp t'' = t'' := by rcases ht with rfl | rfl; exact hfp.nfx; exact hirr
+    refine hfp.supp q'' t'' hnf hns' ?_
+    have : Jp q'' (nfp t'') := hV
+    rwa [hnf] at this
+  -- the interface clauses of the child hold (Pred)
+  have hint : ∀ c ∈ st.S v, (∀ a ∈ c.neg ∪ c.pos, lev (trk fr) a < 2) →
+      c.sat (val id (childJ i nfp Jp)) := by
+    intro c hc hlev
+    have hI : ∀ b ∈ c.neg ∪ c.pos, IsI b ∧ ∀ q' t, b = .p q' t → ¬ SelfP q' t := by
+      intro b hb
+      rcases b with ⟨s, t⟩ | ⟨q', t⟩
+      · obtain ⟨hs1, hs2, hlt⟩ := hsh.eqF v c hc s t hb
+        have hl : trk fr s < 2 := hlev _ hb
+        exfalso
+        rcases s with _ | _ | j
+        · exact hs1 rfl
+        · simp [trk] at hlt
+        · simp [trk] at hl
+      · have hl : trk fr t < 2 := hlev _ hb
+        refine ⟨?_, fun q'' t' he => ?_⟩
+        · rcases t with _ | _ | j
+          · trivial
+          · trivial
+          · simp [trk] at hl
+        · simp only [MA.p.injEq] at he
+          obtain ⟨rfl, rfl⟩ := he
+          exact hsh.noSelf v c hc q' t hb
+    intro hneg
+    have hcore : ∀ a ∈ st.core v, Vp (upA i a) := by
+      intro a ha
+      obtain ⟨d, hd, hdn, hdp⟩ := hcl.coreFact u i v hs a ha
+      obtain ⟨x, hx, hVx⟩ := hfp.sat d hd (fun b hb => by have := hdn hb; simp [unitG] at this)
+      have : x = upA i a := by simpa [unitG] using hdp hx
+      exact this ▸ hVx
+    have hshape : ∀ a ∈ c.neg ∪ st.core v, IsI a ∧ ∀ q' t, a = .p q' t → ¬ SelfP q' t := by
+      intro a ha
+      rcases Finset.mem_union.1 ha with h' | h'
+      · exact hI a (Finset.mem_union_left _ h')
+      · exact hsh.coreI v hvq a h'
+    have htrue : ∀ a ∈ c.neg ∪ st.core v, Vp (upA i a) := by
+      intro a ha
+      rcases Finset.mem_union.1 ha with h' | h'
+      · obtain ⟨hIa, hns⟩ := hI a (Finset.mem_union_left _ h')
+        have := hneg a h'
+        rcases a with ⟨s, t⟩ | ⟨q', t⟩
+        · exact hIa.elim
+        · exact this
+      · exact hcore a h'
+    let prem : GA F Con Rol → GC F Con Rol := fun a =>
+      if h : SuppP (lr u) (st.S u) Vp (upA i a) then Classical.choose h else PClause.bot
+    have hprem : ∀ a ∈ c.neg ∪ st.core v, prem a ∈ st.S u ∧ PMax (lr u) (prem a) (upA i a) ∧
+        (∀ b ∈ (prem a).neg, Vp b) ∧ ∀ b ∈ (prem a).pos, b ≠ upA i a → ¬ Vp b := by
+      intro a ha
+      have hS := hupS a (hshape a ha).1 (hshape a ha).2 (htrue a ha)
+      have := Classical.choose_spec hS
+      simp only [prem, dif_pos hS]
+      exact this
+    have hinj : Set.InjOn prem ↑(c.neg ∪ st.core v) := by
+      intro a ha b hb hab
+      have h1 := hprem a ha
+      have h2 := hprem b hb
+      have hup : upA i a = upA i b := by
+        by_contra hne
+        rw [hab] at h1
+        exact h2.2.2.2 _ h1.2.1.1 hne (htrue a ha)
+      rw [← downA_upA i (hshape a ha).1 (hshape a ha).2, hup,
+        downA_upA i (hshape b hb).1 (hshape b hb).2]
+    obtain ⟨d, hd, hdn, hdp⟩ := hcl.pred u i v hs c hc (fun a ha => (hI a ha).1) prem
+      (fun a ha => ⟨(hprem a ha).1, (hprem a ha).2.1⟩) hinj
+    obtain ⟨x, hx, hVx⟩ := hfp.sat d hd (fun b hb => by
+      obtain ⟨a, ha, hba⟩ := Finset.mem_biUnion.1 (hdn hb)
+      exact (hprem a ha).2.2.1 b hba)
+    rcases Finset.mem_union.1 (hdp hx) with h' | h'
+    · obtain ⟨a, ha, hxa⟩ := Finset.mem_biUnion.1 h'
+      rw [Finset.mem_erase] at hxa
+      exact absurd hVx ((hprem a ha).2.2.2 x hxa.2 hxa.1)
+    · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.1 h'
+      obtain ⟨hIb, -⟩ := hI b (Finset.mem_union_right _ hb)
+      refine ⟨b, hb, ?_⟩
+      rcases b with ⟨s, t⟩ | ⟨q', t⟩
+      · exact hIb.elim
+      · exact hVx
+  have hex : ∃ nf J, LocalOK st fr lr v 2 (childJ i nfp Jp) nf J :=
+    EqPred.pred_model (hsh.ord v) (fun c hc a b hab => (hsh.eqF v c hc a b hab).2.2)
+      (fun c hc q' t ht => by
+        have := hsh.bodyI v hvq c hc q' t ht
+        rcases t with _ | _ | j
+        · show 1 < 2; omega
+        · show 0 < 2; omega
+        · exact this.elim) (hcl.eq v) hint
+  have hspec := localM_spec st fr lr hex
+  rw [← hloc] at hspec
+  dsimp only at hspec
+  obtain ⟨hidem, hdec, hlow, hjint, hsat, hsupp, hside⟩ := hspec
+  have hnfx : nf none = none := hlow none (by show 1 < 2; omega)
+  have hnfF : ∀ j, nf (some (.f j)) ≠ none := by
+    intro j h'
+    rcases hside (some (.f j)) with h'' | ⟨c, hc, a, ha⟩
+    · rw [h''] at h'; cases h'
+    · exact (hsh.eqF v c hc a _ ha).2.1 h'
+  refine ⟨hsat, ?_, hidem, hnfx, nfy_of hdec, hnfF, fun h' => absurd h' (by simp),
+    fun _ => hvq, fun i' p' he u' nfp' Jp' hp' q' t ht => ?_⟩
+  swap
+  · simp only [List.cons.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    rw [hp] at hp'
+    simp only [Option.some.injEq, Prod.mk.injEq] at hp'
+    obtain ⟨rfl, rfl, rfl⟩ := hp'
+    exact hjint q' t ht
+  intro q' t ht hns hJ
+  by_cases hlt : trk fr t < 2
+  · have hJ0 : childJ i nfp Jp q' t := (hjint q' t hlt).1 hJ
+    have hVt : val nf J (.p q' t) := by show J q' (nf t); rw [ht]; exact hJ
+    rcases t with _ | _ | j
+    · rcases q' with B | R | R
+      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.c B) none) trivial
+          (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
+        obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.c B) hpm
+        rw [hs] at hv'; cases hv'
+        exact supp_of_hyp hsat hVt hsub
+      · exact absurd trivial hns
+      · exact absurd trivial hns
+    · rcases q' with B | R | R
+      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.c B) (some .y)) trivial
+          (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
+        exact supp_of_hyp hsat hVt (hcl.rsucc u cp hcp B hpm i v hs)
+      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.o R) (some .y)) trivial
+          (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
+        obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.i R) hpm
+        rw [hs] at hv'; cases hv'
+        exact supp_of_hyp hsat hVt hsub
+      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.i R) (some .y)) trivial
+          (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
+        obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.o R) hpm
+        rw [hs] at hv'; cases hv'
+        exact supp_of_hyp hsat hVt hsub
+    · simp [trk] at hlt
+  · exact supp_to_suppP (hsh.ord v) (hsupp q' t (by omega) ht hJ)
+
+theorem node_facts (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) :
+    ∀ w v nf J, nodeOf st fr lr q w = some (v, nf, J) → Facts st fr lr q w v nf J
+  | [], _, _, _, h => facts_root hcl hsh h
+  | i :: p, v, nf, J, h => by
+    obtain ⟨u, nfp, Jp, hp, -⟩ := nodeOf_cons_eq st fr lr q h
+    exact facts_child hcl hsh hp (node_facts hcl hsh p u nfp Jp hp) h
+
+end Nodes
+
 end ContextCalculus.CBAlg.EqGlobal
