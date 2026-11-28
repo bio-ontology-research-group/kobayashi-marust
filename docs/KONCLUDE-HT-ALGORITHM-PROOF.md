@@ -585,7 +585,11 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 7. Counterexamples
 
-None found in the modelled fragment. Probes of the `CCEQ` read-off
+None found in the modelled fragment (port).  Proof-side defect found and
+fixed 2026-11-28: the earlier `NFinal` was unsatisfiable (see section 3,
+SHOIQ + Self search), so the SHOIQ model-construction theorems proved
+before that date were vacuous; they now hold for real graphs, as
+`nfinal_of_complete` shows.  Probes of the `CCEQ` read-off
 (2026-11-28, `km classify`, route `ht_bridge`, this branch's build): hosts
 defined by `∀r.E`, `¬E`, `F ⊓ ∀r.E` and `∃r.E` with the host on the
 left-hand side of `A ⊓ B ⊑ C` or inside `∃r.A ⊑ C`, subjects forcing the
