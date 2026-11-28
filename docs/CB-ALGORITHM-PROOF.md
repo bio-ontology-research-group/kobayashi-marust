@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (twelve modules, about 5,300 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (sixteen modules, about 8,700 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -40,12 +40,16 @@ bridges) is proved to preserve and reflect subsumption between class names,
 unsatisfiability of class names and consistency, and every clause it emits
 lies in the fragment above (section 4.6).
 
-Equality (number restrictions, functionality) is covered only partly: the
-engine's Eq, Factor, Ineq and Hyper with equality heads are sound and
-saturation terminates (section 4.10), but completeness is open, because the
-engine's literal order is not the one the published completeness proof
-needs. Every conditional theorem has a concrete instance that meets its
-hypotheses (section 4.11).
+Equality (number restrictions, functionality): the engine's Eq, Factor,
+Ineq and Hyper with equality heads are sound and saturation terminates;
+since the change of the engine's literal order to the paper's (171324c2)
+completeness is proved at the clause level: every closed context structure
+whose root lacks the empty clause has a model of the ontology, with the
+exact readouts for subsumption and unsatisfiability, under the ontology
+condition that every head inequation comes with clauses creating its two
+Skolem terms (section 4.10). The frontend for cardinalities and the link to
+the procedure are not proved. Every conditional theorem has a concrete
+instance that meets its hypotheses (section 4.11).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -432,12 +436,45 @@ productive clause of `s` (induction on the number of atoms over `s`).
 Non-vacuity: `nv_pred_model` (clauses `→ f ≈ y`, `→ B(f)`, `→ B(y)`; the
 model sends `f` to `y` and makes `B(y)` true).
 
-Still to do for equality completeness: the unfolding with merged successors
-(a Skolem term whose normal form is `y` or another `f_j(x)` points to that
-node; an inequation head `f_i ≉ f_j` needs both terms to denote nodes, which
-holds when every such head comes with clauses creating `f_i` and `f_j` under
-the same body), the translation between the engine's clauses (`EA`) and
-`MA`, exact readouts, and the frontend for cardinalities.
+**Global model with merged successors (third session,
+`CBAlg/EqGlobal.lean`).** A context structure with equality (`CS`: clause
+sets over `MA`, successor map, cores) closed under Hyper with ontology
+clauses with equality heads and head inequations (`OClauseE`), Eq/Factor
+(`EqPred.Closed`), Succ, the predecessor-label offer, Pred and the core
+rules (`ClosedE`; maximality is rank-maximality of a head atom over the
+other head atoms and head inequations, `PMax`, implied by maximality in the
+engine's order), with the shape conditions `ShapeE` (engine order per
+context, root without the empty clause, without body predicate atoms and
+without `y`, bodies and cores of successors over the interface, equality
+atoms between neighbour terms with the larger side first, no `R(x,x)`).
+Each node of the unfolding (a path of Skolem symbols) gets the model of
+`pred_model` over the values its parent gives to the atoms over `x` and `y`
+(`childJ`); the child along `f_i` exists when `f_i(x)` is irreducible and an
+atom over it is true; a Skolem term denotes the node of its normal form
+(`gden`: the parent for `y`, the child along `f_j` for `f_j(x)`).
+`node_facts`: at every node the clauses hold and every true atom over a
+normal form has a support (produced atoms by `pred_model`, interface atoms
+by the Succ hypothesis and the offer); the interface clauses of a child hold
+under its parent's values by Pred. `agreeG`: local and global values agree.
+`modelE_sat`: the unfolding is a model of the ontology, equality read as
+identity, under two ontology conditions: guarded clauses (`GuardedE`, also
+for variables in equalities) and `IneqOK` (every head inequation
+`f_i ≉ f_j` comes with clauses of the ontology that create `f_i` and `f_j`
+under part of the same body, as KM's clauses for `≥ n R.C` do; without it
+two Skolem terms that denote no node would both evaluate to `x`).
+`completenessE`: model, root core true, a concept rank-least among the
+root's head atoms false unless the root holds its unit. Exact readouts:
+`entailsE_iff` (`A ⊑ B` iff the unit `→ B(x)` is in the query context of
+`A`, for sound root clauses and `B(x)` rank-least) and `unsatE_iff` (`A`
+unsatisfiable iff the empty clause is there). Non-vacuity:
+`nv_completenessE`, `nv_entailsE`, `nv_unsatE` on a two-context structure
+for `⊤ ⊑ ∃r`, twice, with `f_1(x) ≈ f_0(x)` (both Skolem terms denote one
+child) and a query concept with its offer.
+
+Not done for equality: the translation between the engine's clause type
+(`EA` in `Equality.lean`, used by the soundness theorems) and `MA`, a
+procedure-level theorem (saturation reaches a `ClosedE` state) with
+equality, and the frontend for cardinalities (section 6).
 
 ### 4.11 Non-vacuity (`CBAlg/NonVacuity.lean`)
 
@@ -556,14 +593,13 @@ numbers.
 
 ## 6. What remains
 
-1. Equality: soundness and termination done (section 4.10). Completeness
-   is open: the engine's literal order puts `s ≉ u` below `s ≈ t` for
-   `u < t`, unlike the paper, so the paper's rewrite-system model does not
-   apply; either a new model construction for the engine's order or a
-   two-line change of `lteq` (then the paper's construction applies) is
-   needed, followed by the unfolding with merged successors, exact readouts
-   and the frontend for cardinalities. Also open: the `x ≈ y` predecessor
-   trigger (Self and reflexive roles).
+1. Equality: soundness, termination, clause-level completeness and exact
+   readouts done (section 4.10). Open: the frontend for cardinalities
+   (KM's clauses for `≤ n R.C`, `≥ n R.C`, functional roles, and a proof that
+   they meet `GuardedE` and `IneqOK`), the translation from the engine's
+   `EA` clauses to `MA`, the procedure-level statement (a saturation run
+   reaches a `ClosedE` state), and the `x ≈ y` predecessor trigger (Self and
+   reflexive roles).
 2. Nominals: the ground context, Join, r-Succ, r-Pred, Nom, and the order
    rules R2/R3 (`CompletenessExchange.lean` covers the propositional exchange
    core only).
@@ -609,7 +645,10 @@ session) also `supPos_valid`, `supNeg_valid`, `factor_valid`, `ineq_valid`,
 `nv_completeness0`, `nv_not_entails`, `nv_sat`:
 `[propext, Classical.choice, Quot.sound]`; `holdsE_rwA`, `OF_covers`:
 `[propext]`; `layer_choice`, `flat_model`: `[propext, Classical.choice,
-Quot.sound]`. `lake build ContextCalculus` completes (9082 jobs).
+Quot.sound]`. Third session: `EqFlat.step`, `pred_model`, `nv_pred_model`,
+`node_facts`, `modelE_sat`, `completenessE`, `entailsE_iff`, `unsatE_iff`,
+`nv_completenessE`, `nv_entailsE`, `nv_unsatE`:
+`[propext, Classical.choice, Quot.sound]`.
 
 ## 8. Cover check on real runs (2026-11-28)
 
