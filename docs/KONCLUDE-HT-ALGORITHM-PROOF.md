@@ -54,6 +54,7 @@ published by the bridge.
 | `KoncludeHT/Soundness.lean` | local soundness of every rule, soundness of refutation |
 | `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph for *any* blocking status satisfying `FoldSpec` (transitive roles interpreted by transitive closures of folded edges), truth lemma; `foldSpec_anc` shows ancestor blocking satisfies `FoldSpec` |
 | `KoncludeHT/Saturation.lean` | the saturation pre-pass: shared nodes with seeds, deterministic saturation steps, existential links with forced successor seeds (successor extensions), clash propagation; soundness of `CLASHED` and exactness of the label of a node in a sufficient region |
+| `KoncludeHT/Fair.lean` | termination and exact decision for optimized subset blocking (Konclude's blocking test, ancestor blockers) under the port's rule priorities (generating rules last) |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
@@ -121,6 +122,19 @@ Calculus level (any faithful terminology, any closed closure list):
 * `noBackProp_of_inverseFree` — subset blocking is admissible on
   inverse-free inputs (`ModeOK`).
 
+Optimized blocking under the port's priorities (`Fair.lean`):
+
+* `fairNext_wellFounded` — for every blocking status that covers optimized
+  ancestor blocking (`Blocking.CoversOpt`: label subset plus `BackOK`),
+  every *fair* run (SOME applied only when no other rule is applicable —
+  Konclude's lowest processing priority for generating rules) is finite.
+  Depth bound by `depth_bound_opt`.
+* `fair_decide`, `fair_closes_iff_unsat` — the fair search is total and,
+  with `FoldSpec` on completed graphs, exact.
+* `foldSpec_optAnc`, `optAnc_closes_iff_unsat` — the concrete optimized
+  subset blocking with ancestor blockers (`Blocking.optAnc`) satisfies both
+  conditions, so the fair search with it decides satisfiability exactly.
+
 Classification level:
 
 * `known_subsumer_sound` — a named class in the root label after
@@ -183,11 +197,10 @@ Against the OWL 2 direct semantics (`OWL/Semantics.lean`):
   GCIs plus role inclusions and transitive roles. `OWLLink.lean` proves the
   semantics agrees with `ContextCalculus.OWL.Semantics` on the translation.
 * Termination is proved for blocking statuses that block at least what
-  ancestor equality blocking blocks. The port's optimized subset blocking
-  with anywhere blocker search is covered by the model-existence and
-  certified-answer theorems through `FoldSpec`; whether it terminates on its
-  own (it does not obviously block every equal-label ancestor pair) is not
-  proved — see section 6.
+  ancestor equality blocking blocks (any strategy), and for statuses that
+  cover optimized ancestor blocking under fair strategies (`Fair.lean`).
+  The port's anywhere blocker search is covered by the model-existence and
+  certified-answer theorems through `FoldSpec`.
 
 ## 5. Intended Rust correspondence and refinement obligations
 
@@ -239,11 +252,15 @@ Refinement obligations (not proved; each is a precise statement):
 * Complex role inclusions (role chains; Konclude's automata beyond
   transitivity, `CCAQALL`/`CCAQSOME`); qualified number restrictions with merging and
   pairwise blocking; nominals and the ABox; `Self`; datatypes.
-* Termination of the port's own blocking status (optimized subset blocking,
-  anywhere blocker search): only `FoldSpec`-based correctness is proved;
-  termination needs either `Blocking.AtLeastEqual` or a fairness argument
-  about the port's rule priorities (generating rules after the deterministic
-  ones).
+* Anywhere blockers: `Fair.lean` covers any blocking status that blocks at
+  least what optimized *ancestor* blocking blocks (an anywhere search finds
+  the ancestor candidates too), but that the port's anywhere search always
+  finds a blocker when an ancestor one exists, and that its non-ancestor
+  blockers satisfy `FoldSpec`, are refinement obligations. That the port's
+  queue order is fair in the sense of `FairNext` (no SOME while another
+  rule is applicable anywhere in the unblocked part) is also an obligation;
+  the port processes per node, so a proof must show its per-node priorities
+  imply the global condition or replace it by a per-chain one.
 * `CCEQ` partial-equivalence hosts and their candidate markers.
 * The link to `OWL.Semantics` covers the SHI TBox axioms only; the
   normalisation from arbitrary OWL axioms (`equivalentClasses`, domain,

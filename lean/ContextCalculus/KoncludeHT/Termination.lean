@@ -156,7 +156,8 @@ theorem InvBase.newChild (hI : InvBase cl G) {x : Node} (hx : x ∈ G.nodes)
     · rw [Function.update_of_ne hzc, Function.update_of_ne hzc]
       exact hI.gen z j (hz.resolve_left hzc)
 
-theorem Inv.newChild (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.Blocked .equal x)
+theorem Inv.newChild' (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes)
+    (hd : x.length + 1 ≤ 2 ^ cl.length)
     {s f : SC} {r : Role} (hs : s ∈ G.label x) (hf : s.exFiller = some (r, f)) (hfc : f ∈ cl) :
     Inv cl (G.newChild x (cl.idxOf s) r f) :=
   { toInvBase := hI.toInvBase.newChild hx hs hf hfc
@@ -164,9 +165,26 @@ theorem Inv.newChild (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.
       intro y hy
       simp only [Graph.newChild, Finset.mem_insert] at hy
       rcases hy with rfl | hy
-      · have := depth_bound hI.tree hI.labels hx hb
-        simpa using this
+      · simpa using hd
       · exact hI.depth y hy }
+
+theorem Inv.newChild (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.Blocked .equal x)
+    {s f : SC} {r : Role} (hs : s ∈ G.label x) (hf : s.exFiller = some (r, f)) (hfc : f ∈ cl) :
+    Inv cl (G.newChild x (cl.idxOf s) r f) :=
+  hI.newChild' hx (depth_bound hI.tree hI.labels hx hb) hs hf hfc
+
+/-- The depth side condition of a rule application: a generating step is
+only taken at a node of depth below `2 ^ |cl|`. -/
+def DepthOK (bk : Blocking) (cl : List SC) (G : Graph) (Gs : List Graph) : Prop :=
+  ∀ x ∈ G.nodes, ¬ bk.blk G x → (∃ G' ∈ Gs, G'.nodes ≠ G.nodes) → x.length + 1 ≤ 2 ^ cl.length
+
+theorem DepthOK.of_atLeastEqual (hbk : bk.AtLeastEqual) (hI : Inv cl G) (Gs : List Graph) :
+    DepthOK bk cl G Gs :=
+  fun _ hx hb _ => depth_bound hI.tree hI.labels hx (hbk _ _ hb)
+
+theorem newChild_nodes_ne {x : Node} {k : Nat} {r : Role} {f : SC} (hfresh : x ++ [k] ∉ G.nodes) :
+    (G.newChild x k r f).nodes ≠ G.nodes :=
+  fun h => hfresh (h ▸ Finset.mem_insert_self _ _)
 
 /-- Every rule application, under every blocking status, preserves the base
 invariant. -/
@@ -204,9 +222,9 @@ theorem Step.invBase (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bk T cl G
       simp only [List.mem_singleton] at hG'; subst hG'
       exact hI.addLabel hx (hcl.domain _ hδ)
 
-theorem Step.inv (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Graph}
-    (h : Step bk T cl G Gs)
-    (hI : Inv cl G) : ∀ G' ∈ Gs, Inv cl G' := by
+theorem Step.inv' (hcl : ClosedCl T cl) {Gs : List Graph}
+    (h : Step bk T cl G Gs) (hI : Inv cl G) (hd : DepthOK bk cl G Gs) :
+    ∀ G' ∈ Gs, Inv cl G' := by
   intro G' hG'
   cases h with
   | not hx _ hs hp _ =>
@@ -225,7 +243,8 @@ theorem Step.inv (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Graph}
       · exact hI.addLabel hx (hcl.or _ (hI.labels _ hx _ hs) _ _ hp).2
   | some hx hb hs hf _ _ =>
       simp only [List.mem_singleton] at hG'; subst hG'
-      exact hI.newChild hx (hbk _ _ hb) hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
+      exact hI.newChild' hx (hd _ hx hb ⟨_, List.mem_singleton_self _, newChild_nodes_ne ‹_›⟩)
+        hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
   | all hx _ hs hf hn _ =>
       simp only [List.mem_singleton] at hG'; subst hG'
       exact hI.addLabel hn.2.1 (hcl.all _ (hI.labels _ hx _ hs) _ _ hf)
@@ -318,9 +337,9 @@ theorem measure_addLabel (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) {s : SC
   measure_lt (fun _ h => h) (label_subset_addLabel G x s) (hI.nodes_univ hx)
     (Or.inr ⟨s, hs, hnot, mem_addLabel_self G x s⟩)
 
-theorem Step.measure (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Graph}
-    (h : Step bk T cl G Gs)
-    (hI : Inv cl G) : ∀ G' ∈ Gs, KoncludeHT.measure cl G' < KoncludeHT.measure cl G := by
+theorem Step.measure' (hcl : ClosedCl T cl) {Gs : List Graph}
+    (h : Step bk T cl G Gs) (hI : Inv cl G) (hd : DepthOK bk cl G Gs) :
+    ∀ G' ∈ Gs, KoncludeHT.measure cl G' < KoncludeHT.measure cl G := by
   intro G' hG'
   cases h with
   | not hx _ hs hp hq =>
@@ -340,7 +359,8 @@ theorem Step.measure (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Gr
   | some hx hb hs hf _ hfresh =>
       rename_i x s f r _
       simp only [List.mem_singleton] at hG'; subst hG'
-      have hI' := hI.newChild hx (hbk _ _ hb) hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
+      have hI' := hI.newChild' hx (hd _ hx hb ⟨_, List.mem_singleton_self _,
+        newChild_nodes_ne hfresh⟩) hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
       refine measure_lt (fun _ h => Finset.mem_insert_of_mem h) ?_
         (hI'.nodes_univ (Finset.mem_insert_self _ _)) (Or.inl ⟨hfresh, Finset.mem_insert_self _ _⟩)
       intro p
@@ -361,6 +381,15 @@ theorem Step.measure (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Gr
   | domain hx _ hδ _ hnot =>
       simp only [List.mem_singleton] at hG'; subst hG'
       exact measure_addLabel hI hx (hcl.domain _ hδ) hnot
+
+theorem Step.inv (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Graph}
+    (h : Step bk T cl G Gs) (hI : Inv cl G) : ∀ G' ∈ Gs, Inv cl G' :=
+  h.inv' hcl hI (DepthOK.of_atLeastEqual hbk hI Gs)
+
+theorem Step.measure (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Graph}
+    (h : Step bk T cl G Gs) (hI : Inv cl G) :
+    ∀ G' ∈ Gs, KoncludeHT.measure cl G' < KoncludeHT.measure cl G :=
+  h.measure' hcl hI (DepthOK.of_atLeastEqual hbk hI Gs)
 
 /-- **Termination.**  The rule relation, restricted to graphs satisfying the
 invariant, is well founded: every run of the algorithm, under every rule
