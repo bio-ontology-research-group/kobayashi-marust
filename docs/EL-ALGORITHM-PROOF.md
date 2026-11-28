@@ -234,9 +234,16 @@ in exactly the JSON shapes the Rust frontend emits.
 | `kmClausify_entails_iff` | For requested classes, the clauses entail `a ⊑ b` iff the OWL ontology does (direct semantics). |
 | `kmClassify_exact` | **End to end from OWL through KM's translation**: whenever the pipeline (clausify, recognize, worklist, readout) answers, every published bit is OWL subsumption. |
 
-Not proved: that the recognizer accepts every `kmClausify` output (so that
-the pipeline always answers). Executable checks (`ELWorklistTests`) confirm
-acceptance and agreement with the direct OWL route on a mixed example.
+Totality (`ELKMClausifyTotal.lean`, 2026-11-28):
+
+| theorem | plain statement |
+|---|---|
+| `cls_*`, `cls_conj` | Every clause shape `kmClausify` emits is in the recognizer's table (n-ary conjunctions of any length included). |
+| `sortHalves_sorted` | The recognizer's bottom-up merge sort of Skolem halves returns a list sorted by function (previously only a permutation was proved). |
+| `buildNF3Clauses_isSome` | The halves pair up whenever every function has one role half and one filler half with the function as body concept. |
+| `recognizeEL_kmClausify` | The recognizer accepts every output of `kmClausify`. |
+| `kmClausify_isSome` | The clausification is defined on every OWL EL ontology. |
+| `kmClassify_total_exact` | **For every OWL EL ontology the pipeline answers, and every published bit between requested classes is OWL 2 direct-semantics subsumption.** |
 
 Rust passes not modelled: the RBox automata and transitivity propagations
 (`__trans__…`, `__ria__…` concept clauses in place of `r ∘ r ⊑ r`),
@@ -396,16 +403,17 @@ without this branch's changes (checked on
 Algorithm level:
 
 1. The Rust frontend's OWL-to-clause step is modelled for its core scheme
-   (2.8) with `kmClassify_exact`; open: recognizer acceptance of every
-   output, and the Rust RBox-automaton / propagation / pruning passes.
+   (2.8) with `kmClassify_exact` and `kmClassify_total_exact` (the pipeline
+   answers on all of OWL EL; closed 2026-11-28); open: the Rust
+   RBox-automaton / propagation / pruning passes.
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
 3. The flat route's direct classifier (2.7) and the Horn core of its
    sparse-Horn reader (2.9) are modelled and proved exact; the sparse
    reader's unions, nominals, ABox check and line parser are not. The
    positive-ABox and pure-leaf screens are proved exact (2.10), on Lean OWL
    syntax rather than on their line grammar.
-5. Still open after the 2026-11-28 follow-up: recognizer acceptance
-   (totality) of every `kmClausify` output; models of the frontend's extra
+5. Still open after the 2026-11-28 follow-up (recognizer totality is now
+   closed, `ELKMClausifyTotal`): models of the frontend's extra
    rewriting passes (transitivity and chain re-encoding as concept
    propagation, unused-role pruning, absorption); the sparse-Horn reader's
    union definitions, nominals and ABox check. C6 keeps its coarse decline;
@@ -467,6 +475,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELAcyclicNF1.lean` — the NF1-only fast path.
 - `lean/ContextCalculus/ELFlatDirect.lean` — the flat direct route.
 - `lean/ContextCalculus/ELKMClausify.lean` — KM's EL clausification and the end-to-end theorem through it.
+- `lean/ContextCalculus/ELKMClausifyTotal.lean` — the recognizer accepts every clausification output; the pipeline answers on all of OWL EL.
 - `lean/ContextCalculus/ELSparseHorn.lean` — the sparse-Horn reader's Horn core.
 - `lean/ContextCalculus/ELEmptyTaxonomy.lean` — the empty-taxonomy screens.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
