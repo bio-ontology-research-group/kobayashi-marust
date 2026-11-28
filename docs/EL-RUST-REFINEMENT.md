@@ -369,12 +369,16 @@ and ore_ont_3377 (71, 2) have many rules, most have none.
 | | old | new |
 |---|---|---|
 | 25 files, total (6007c592) | 225.5 s | 227.3 s (+0.8%) |
+| 25 files, total (7855b677, final) | 224.8 s | 227.2 s (+1.1%) |
 | ore_ont_762, output to `/dev/null`, three runs each (7855b677) | 11.1-11.4 s | 11.6-11.9 s (+4%) |
 | ore_ont_3377, same (7855b677) | 4.20-4.28 s | 4.04-4.22 s (-3%) |
 
-Output byte-identical (md5) on all 25. Single-file ratios in the bench
-with output to a file ranged 0.91-1.10, the high end on ore_ont_3377,
-whose repeated runs to `/dev/null` show no slowdown (file-output noise).
+Output byte-identical (md5) on all 25, for both versions. Single-file
+ratios in the bench with output to a file ranged 0.91-1.10 (first version)
+and 0.94-1.13 (final); the 1.13 is ore_ont_11739, which has no rules (the
+rounds do no work there) and whose repeated runs of the same binary took
+3.3 s to 11.1 s (file-system noise); ore_ont_762 and 3377 came out at 1.07
+in that run and at +4% and -3% in the repeated runs to `/dev/null`.
 
 ## 7. Reproducing
 
