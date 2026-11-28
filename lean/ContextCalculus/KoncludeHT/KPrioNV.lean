@@ -114,4 +114,38 @@ theorem kprio_tK_gen : ∃ Gs, KPStep (kB tK) tK clK sRoot Gs := by
     obtain ⟨i, _, rfl⟩ := QS.genPos_mem.1 hv
     simp [sRoot, QS.addLabel, QS.init]
 
+/-- The root after the first terminology rule only (`C → ∃Q.C` pending). -/
+def sPend : QS := (QS.init {sC}).addLabel [] sGe
+
+theorem sPend_label (v : QNode) : sPend.label v = if v = [] then {sGe, sC} else ∅ := by
+  by_cases h : v = [] <;> simp [sPend, QS.addLabel, QS.init, h]
+
+theorem sPend_alive : sPend.alive = {[]} := rfl
+
+/-- **The scheduler guard is weaker than the eighth pass's guard**: at the
+root of `sPend` a non-generating rule (`C → ∃Q.C`) is still pending, and the
+generating step for `≥2 R.C` is a step of the priority search all the same
+(the root has no ancestors, so its guard holds). -/
+theorem kprio_pending_gen :
+    (∃ Gs, PLStep (kB tK) tK clK sPend Gs) ∧ ∃ Gs, KPStep (kB tK) tK clK sPend Gs := by
+  refine ⟨⟨_, PLStep.rule (x := []) (ρ := ⟨[sC], sEx⟩) (by simp [sPend_alive]) ?_ (by simp [tK])
+    (by simp [sPend_label]) (by simp [sPend_label, sEx, sGe, sC])⟩, ?_⟩
+  · rintro ⟨z, hz, hne, -⟩; exact hne (List.prefix_nil.1 hz)
+  refine ⟨_, KPStep.gen (x := []) (s := sGe) (n := 2) (r := rR) (f := sC) ?_ ?_ ?_ ?_
+    (by simp [sPend_label]) (by rfl) ?_ ?_⟩
+  · rintro ⟨x, hx, h⟩
+    simp only [sPend_alive, Finset.mem_singleton] at hx; subst hx
+    simp [sPend_label, sC, sGe, XS.atMostPart, QS.Neq, sPend, QS.addLabel, QS.init] at h
+  · intro v hv hne; exact absurd (List.prefix_nil.1 hv) hne
+  · simp [sPend_alive]
+  · rintro ⟨z, hz, w, -, -, hz0, -⟩; exact hz0 (List.prefix_nil.1 hz)
+  · rintro ⟨zs, -, hlen, hall, -⟩
+    obtain ⟨z, hz⟩ : ∃ z, z ∈ zs := List.exists_mem_of_length_pos (by omega)
+    obtain ⟨-, hza, ⟨k, rfl, -⟩ | ⟨k, he, -⟩⟩ := (hall z hz).1
+    · simp [sPend_alive] at hza
+    · simp at he
+  · intro v hv
+    obtain ⟨i, _, rfl⟩ := QS.genPos_mem.1 hv
+    simp [sPend, QS.addLabel, QS.init]
+
 end ContextCalculus.KoncludeHT
