@@ -87,6 +87,8 @@ import ContextCalculus.CBAlg.NVPredK
 import ContextCalculus.CBAlg.FrontPos
 import ContextCalculus.CBAlg.NVFrontPos
 import ContextCalculus.CBAlg.FrontPosS
+import ContextCalculus.CBAlg.ProvSuppK
+import ContextCalculus.CBAlg.NVProvSuppK
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
 import ContextCalculus.CBAlg.DL8Inert
