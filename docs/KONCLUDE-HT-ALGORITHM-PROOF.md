@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search for non-termination of `km classify --route ht_bridge` found inputs on which the port runs into its time budget while HermiT answers (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -91,6 +91,8 @@ published by the bridge.
 | `KoncludeHT/NExact.lean` | the clash-free relation `NNextC`; dichotomy wherever it terminates (`n_decide`); exact OWL consistency over the fragment given termination (`owl_frag_exact`) |
 | `KoncludeHT/NSubsume.lean` | concept satisfiability and subsumption through a fresh individual `j` (`aTest j C`): `n_unsat_exact`, `n_subsumption_exact`, given termination |
 | `KoncludeHT/NTerm.lean` | termination of the clash-free SHOIQ + Self search: measure (created nominal positions, weighted node sum `nμ`), depth bound `n_depth`; `nnextB_acc` (runs within a nominal budget), `nnextC_acc_of_bound`, `nnextC_acc_noAtMost`; the fragment without number restrictions (`XC.NoCount`, `nclFrag_noAtMost`) with `owl_frag_exact_noCount`, `n_subsumption_exact_noCount` |
+| `KoncludeHT/NLazy.lean` | the port's lazy new-nominal step (`NS.convert`: a fresh nominal `r`-neighbour of `x` with `C`, then the candidate merged into it) and the port's rule relation `PStep` (`NStep` without the HS NN rule, plus `lazyNN`); `PStep.sound`, `p_inconsistent_of_closes`, `PStep.ninv`, `pcomplete_ncomplete`, `p_decide`, strategies (`PStrategy`, `strat_acc`, `strat_decide`), `PStep.measure`, `pnextB_acc`, `pnextC_acc_of_bound`, `pnextC_acc_noAtMost`, `owl_port_exact`, `owl_port_exact_noCount` |
+| `KoncludeHT/NLazyNV.lean` | `lazyNN_nonvacuous`: a reachable state (five steps from the initial state of `(≤1 s⁻.C)(o)`, `(∃r.C)(p)`, `C ⊑ ∃s.N`, `N ⊑ {o}`) meeting the invariant where the lazy step fires into a clash-free state with one more nominal |
 | `KoncludeHT/NSubOWL.lean` | subsumption with respect to TBox *and ABox* through a fresh individual (`aAdd A j (A ⊓ ¬B)`, `XABox.FreshInd`): `n_subsumption_exactA`, against OWL `owl_n_subsumption_exact`; unconditional without number restrictions `owl_n_subsumption_exact_noCount`, classification `owl_n_classify_noCount` |
 | `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous`; `noCount_nonvacuous` (TBox `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`, ABox `A₀(a₀)`: termination and exact consistency); `subOWL_nonvacuous` (same TBox and ABox, test individual `1`: termination and exact OWL subsumption) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
@@ -428,6 +430,43 @@ SHOIQ + Self search: fragment, termination status, requirement invariant
   state, and closes exactly when TBox plus ABox entail `SubClassOf(A, B)`.
   Witness: `subOWL_nonvacuous`.
 
+The port's lazy new-nominal step (`NLazy.lean`, `NLazyNV.lean`):
+
+* `NS.convert`, `PStep` — the port's NN step (`completion/u08.rs`,
+  `ht_apply_nn_rule`) as a rule: at a nominal `x` with `≤n R.C`, a blockable
+  lateral `R`-neighbour `y` with `C` (not a child of `x`) is moved into a
+  fresh nominal position (created as an `R`-neighbour of `x` with `C`, then
+  `y` merged into it: subtree pruned, label and edges moved).  The port
+  converts all candidates at once and then merges; that is a sequence of
+  `PStep` steps.  The functional case (one fresh nominal successor, all
+  candidates merged into it) is a conversion followed by `≤` merges.
+  `PStep` keeps every `NStep` rule except the HS NN rule.
+* `PStep.sound`, `PCloses.no_realization`, `p_inconsistent_of_closes` — a
+  closed port search proves TBox plus ABox inconsistent (the conversion
+  renames a node; its model element is unchanged).
+* `PStep.ninv`, `PReach.ninv` — the invariant `NInv` holds on every state
+  the port's relation reaches.
+* `pcomplete_ncomplete` — where no port rule applies, no `NStep` rule
+  applies (the HS NN rule's premises give a conversion), so the model
+  construction of `NDecide` applies to the port's finished states.
+* `p_decide`, `owl_port_exact` — given termination of the clash-free port
+  relation from the initial state, the port's search closes exactly when
+  TBox plus ABox are OWL-inconsistent.
+* `PStrategy`, `strat_acc`, `strat_decide` — a strategy is any choice of a
+  whole rule instance (all its branches) wherever a port rule applies; the
+  port's per-node priority order (nominal 7, unqualified `≤1` 5.5, `≥` 5,
+  `∃` 4, `≤` 3, the NN step inside `≤`) is one.  Termination of the port
+  relation gives termination of every strategy, and every strategy keeps
+  the dichotomy.
+* `PStep.measure`, `pnextB_acc`, `pnextC_acc_of_bound` — every clash-free
+  port step either converts (one more created nominal position) or lowers
+  the `NTerm` measure, so every clash-free run within a nominal budget is
+  finite, under every strategy.
+* `pnextC_acc_noAtMost`, `owl_port_exact_noCount` — without number
+  restrictions the conversion never fires: the port's search terminates
+  under every strategy and is exact against OWL, unconditionally.
+* `lazyNN_nonvacuous` — witness: the lazy step fires on a reachable state.
+
 Role chains (`QChain.lean`):
 
 * `ctab_model` — a tableau whose labels may carry automaton states `∀w.C`
@@ -669,34 +708,42 @@ Refinement obligations (not proved; each is a precise statement):
     (2026-11-28): the port does **not** follow these priorities (section 7),
     so a proof for HS priorities would not cover the port's strategy.
     Coordinator decision (2026-11-28, later): prove termination for the
-    port's own strategy, not HS's.  Not started; plan and the obstacle
-    found so far:
-    - Model: a new `NStep` constructor `lazyNN` (u08.rs
-      `ht_apply_nn_rule`): at a nominal `x` with `≤n R.C`, every blockable
-      `R`-candidate with `C` that created the link is moved into a fresh
-      nominal position (its subtree pruned, its edges moved, as `merge`
-      into an empty node), followed by the ordinary `≤` merge branching;
-      functional case: one fresh nominal successor, all candidates merged
-      into it.  Soundness is a renaming (the model element is unchanged).
-      Every `cases` on `NStep` (`NSearch`, `NInvStep`, `NReq`, `NDecide`,
-      `NTerm`) needs the new case; the requirement invariant must show
-      the moved node keeps its edges.
-    - Strategy: a restricted relation that applies, per node, a rule of the
-      highest priority class present (nominal 7 > unqualified `≤1` 5.5 >
-      `≥` 5 > `∃` 4 > `≤` 3), as `Fair.lean` does globally.
-    - Obstacle for the nominal bound: the lazy step creates a nominal for
-      *every* blockable candidate, and a later merge may fold it into an
-      existing nominal, so the number of *created* nominal positions (the
-      first component of the `NTerm` measure) is not bounded by the number
-      of `(nominal, ≤ descriptor)` pairs; a measure has to count alive
-      nominals and charge each conversion to the blockable node it removes.
-      Each conversion removes a blockable node at depth `d ≥ 2` and adds a
-      nominal, so the depth-weighted sum of `NTerm` goes *up*; a bound needs
-      an HS-like argument that conversions climb towards the root (the
-      candidate is a predecessor of `x`, so the next candidate it causes is
-      its own parent) and that regrown trees cannot feed new candidates
-      forever.  Whether the port's order terminates on every admitted input
-      is open; no non-terminating input has been found or run.
+    port's own strategy, not HS's.  Done (2026-11-28, `NLazy`), except the
+    bound:
+    - Model: done as a separate relation `PStep` (`NStep` without the HS
+      NN rule, plus `lazyNN`; a conversion is `NS.convert`: `mkN` of one
+      fresh nominal, then `merge` of the candidate into it), so no `cases`
+      on `NStep` changed.  Soundness, invariant, finished states,
+      dichotomy, exactness given termination, budgeted termination, and
+      unconditional exactness without `≤` are proved (section 3).  One
+      conversion per step; the port's all-candidates step is a sequence.
+    - Strategy: done abstractly (`PStrategy`): any choice of a whole rule
+      instance wherever a rule applies; per-node priorities are one.  It
+      inherits termination and the dichotomy.  The port's concrete
+      priority function is not modelled (it restricts, it never enables).
+    - The bound (open, now with evidence that it may fail): every
+      clash-free conversion adds one created nominal position, every other
+      step lowers the `NTerm` measure (`PStep.measure`), so termination of
+      the port relation is exactly a bound on conversions along runs
+      (`pnextC_acc_of_bound`).  The obstacle is as before: a conversion
+      removes a blockable node at depth `d ≥ 2` and adds a nominal whose
+      requirements the pruned subtree had met, so the new nominal regrows a
+      tree, which may feed new candidates (to `x` or to the new nominal);
+      a merge of the new nominal into an existing one prunes that tree
+      again.  The random search (section 7) found inputs on which the port
+      converts 900–20 000 candidates in 30–60 s without finishing, one of
+      them (`nn-budget-0320`) finishing at once with the NN step off.  So
+      termination under the port's own order is not to be expected without
+      a change; what HS's argument needs and the port lacks is (i) the NN
+      step (and `≤` at nominals) before the generating rules of the same
+      node, and (ii) a conversion at most once per nominal and `≤`
+      descriptor (HS guess `m ≤ n` new nominals once and add `≤m R.C`; the
+      lazy step converts again for every new candidate).  Restriction for
+      which termination is proved: runs within a nominal budget
+      (`pnextB_acc`) and inputs without `≤` (`pnextC_acc_noAtMost`).
+      Next proof step if wanted: HS's level invariant for the relation
+      with HS's NN rule and priorities (the existing `NStep.nn`), which
+      would give termination for a port changed in (i) and (ii).
     (b) done modulo (a): `n_decide`, `owl_frag_exact`, `n_unsat_exact`,
     `n_subsumption_exact`, `n_subsumption_exactA`, `owl_n_subsumption_exact`
     assume `Acc` of `NNextC` at the initial state; discharged without number
@@ -746,7 +793,78 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 7. Counterexamples
 
-None found in the modelled fragment (port).  Strategy deviation recorded
+**Random search for non-termination and wrong answers (2026-11-28,
+`tests/konclude-ht-nn/`).**  `gen.py` generates small ontologies built to
+trigger the port's NN step: nominals with `≤` over inverse roles whose
+candidates are blockable nodes (chains and trees of blockable nodes that
+point back to the nominal, regrowing below converted nodes), functional
+and inverse-functional roles, `≥` forcing several candidates, two
+nominals bounding each other's predecessors, NN nominals that need their
+own NN step, mixed with random axioms (`≤`/`≥` with inverse roles,
+nominals, unions, complements, role hierarchy, inverse properties; no
+transitive roles, so every input is OWL 2 DL).  `run.py` runs each input
+through `km classify --lines --route ht_bridge` (this branch's release
+build, one thread, 60 s, NN trace on, counting NN firings and conversions)
+and through HermiT 1.4.6 (OWL API 5.1.9, `oracle/Oracle.java`) and compares
+consistency, unsatisfiable classes and named subsumptions.  `minimise.py`
+drops axioms while the failure persists (`NN_CAUSED=1`: and the run with
+the NN step off answers; `WRONG_SUB="A B"`: km answers without `A ⊑ B`
+while HermiT entails it).
+
+Inputs tried: 1500 (seed 1, mixed), 2000 (seed 2, `hard`: two or three
+templates combined), plus batch 3 (seed 3, `hard`, see below).  In batches
+1 and 2 (3500 inputs) the NN step fired on 1448 inputs and converted a
+candidate on 804; 3394 answers agreed with HermiT, 1 differed, 58 were
+encoder defers (the bridge does not take them), on 19 km answered and
+HermiT timed out or failed; on 28 inputs km reached the 30 s probe budget
+or the 60 s limit (exit 3 "no verdict", or timeout), 18 of them after
+900 to 20 000 conversions, 10 with fewer than 20, and on 19 of the 28
+HermiT answered within 60 s.  Found:
+
+1. **Wrong answer (missing subsumption), also on the default route.**
+   `found/wrong-1738-min-noinv.ofn` (5 axioms):
+   `A ⊑ ∃s.{o}`, `{o} ⊑ ≤2 s⁻.A`, `≤2 s.⊤ ⊑ B`, `B ⊑ ∃s.{o}`,
+   `∃s.⊤ ⊑ A`.  Every element has `≤ 2` `s`-successors (then `B`, so an
+   `s`-successor) or `≥ 3` (so an `s`-successor): every element is in `A`,
+   hence an `s`-predecessor of `o`, so there are at most two elements, so
+   every element has `≤ 2` `s`-successors and is in `B`: `⊤ ⊑ A ⊓ B`.
+   HermiT: `A ⊑ B`, `B ⊑ A`, and every declared class below both.
+   `km classify` (route `ht_bridge` and the default route): only `B ⊑ A`,
+   `C/D/E ⊑ A`; `A ⊑ B` is missing.  With `X ≡ A ⊓ ¬B` added
+   (`found/wrong-1738-unsat-class.ofn`) km reports `X` satisfiable (HermiT:
+   unsatisfiable).  As an ABox test (`(A ⊓ ¬B)(x)`,
+   `found/right-1738-abox.ofn`) km correctly answers inconsistent, so the
+   defect is in the class-test path (the test node is blockable), not in
+   the clause encoding.  Unchanged with the NN step off, with saturation
+   off, without the saturation cache, without deterministic subsumers.
+   The NN step fires in this input (three conversions at `o`).  The Lean
+   model says what a model construction needs here: no blockable lateral
+   `s⁻`-neighbour of `o` with `A` may remain where `o` has `≤2 s⁻.A`
+   (`pcomplete_ncomplete` / `no_lat_C`: complete states have none); a
+   blocked copy of such a node would give `o` unboundedly many
+   `s`-predecessors in `A`.  A port check of whether a blocked or the root
+   test node escapes the NN step is the next step.  Original input:
+   `found/wrong-1738.ofn`; `found/wrong-1738-min.ofn` is the same with
+   `s ≡ r⁻`.
+2. **Budget runs (no answer).**  `found/budget-1473-min.ofn` (3 axioms:
+   `⊤ ⊑ ∃s.(≤2 s⁻)`, `(≤1 s⁻.C) ⊑ {p}`, `{p} ⊑ ≤1 s⁻.(≤2 t.B)`): HermiT
+   answers at once (consistent, no subsumptions); km with route
+   `ht_bridge` grows to 10.5 GB and gives up after 196 s at its saturation
+   budget ("5 budget subjects without a model"), the same with the NN step
+   off (so not the NN step); routes `auto`, `nominals`, `cb_plain1` and
+   `ht_general` do not answer in 30–60 s either.
+   `found/nn-budget-0320.ofn` (25 axioms, being minimised with
+   `NN_CAUSED=1`): inconsistent by HermiT; km with the NN step converts
+   about 10 000 candidates in 30 s and does not answer; with the NN step
+   off it answers in 0.3 s but wrongly (`CONSISTENT 1`), so here the NN
+   step is what keeps the answer sound and is also what does not finish.
+   These are not proofs of non-termination (a run may finish with more
+   time), but they are inputs inside the bridge's language on which the
+   port's search does not finish within its budgets while HermiT decides
+   them in under a second.  In production the budget turns them into a
+   defer, so no wrong answer comes from them.
+
+Strategy deviation recorded
 2026-11-28 (not a wrong answer): the port does not use Horrocks–Sattler's
 rule priorities nor their NN rule.  Concept priorities
 (`completion/strategy.rs`, `CConcreteConceptProcessingOperatorPriorityStrategy`):
