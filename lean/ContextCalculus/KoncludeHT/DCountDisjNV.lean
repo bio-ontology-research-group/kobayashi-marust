@@ -89,7 +89,7 @@ theorem ddataC_disj_nonvacuous :
     (by simp [sJ])
     (by intro p hp; simp [djJ] at hp; subst hp; right; simp [DRole, sJ])
     (fun _ _ => ⟨hsim _ rfl _, hsim _ rfl _⟩)
-    (by decide) (u := 7) ⟨by simp [sJ], by
+    (u := 7) ⟨by simp [sJ], by
       intro n hn; simp only [sJ, List.mem_cons, List.not_mem_nil, or_false] at hn
       rcases hn with rfl | rfl | rfl <;> simp [oJ]⟩
     (dmapB sJ rfl _) (i₀ := 0) (by simp [sJ])

@@ -715,6 +715,46 @@ theorem roleCost_sum {O : XTBox} {A : XABox} {ns : List Nat} (hnd : ns.Nodup) :
     (ns.map (roleCost O A)).sum ≤ qBound O A :=
   sum_filter_le qname dcost _ ns hnd
 
+theorem le_foldr_max : ∀ (l : List Nat) {x : Nat}, x ∈ l → x ≤ l.foldr max 0
+  | [], _, h => by simp at h
+  | a :: l, x, h => by
+      rcases List.mem_cons.1 h with rfl | h
+      · simp
+      · simp only [List.foldr_cons]; exact le_trans (le_foldr_max l h) (le_max_right _ _)
+
+theorem foldr_max_le_sum : ∀ l : List Nat, l.foldr max 0 ≤ l.sum
+  | [] => le_rfl
+  | a :: l => by
+      simp only [List.foldr_cons, List.sum_cons]
+      have := foldr_max_le_sum l
+      omega
+
+/-- The per-role cap used by the construction: the largest cost of a data
+quantifier on the role. -/
+def roleMax (O : XTBox) (A : XABox) (m : Nat) : Nat :=
+  (((dqL O A).filter fun q => Decidable.decide (qname q = m)).map dcost).foldr max 0
+
+theorem dcost_le_roleMax {O : XTBox} {A : XABox} {q : XC} (hq : q ∈ dqL O A) :
+    dcost q ≤ roleMax O A (qname q) :=
+  le_foldr_max _ (List.mem_map.2 ⟨q, List.mem_filter.2 ⟨hq, by simp⟩, rfl⟩)
+
+/-- **The value requirement for uncapped types**: the sum over the data
+roles of the largest cost of a quantifier on the role. -/
+def dMax (S : DSig) (O : XTBox) (A : XABox) : Nat := (S.dr.map (roleMax O A)).sum
+
+/-- It is at most the sum of the costs of all quantifiers (`qBound`). -/
+theorem dMax_le_qBound {S : DSig} {O : XTBox} {A : XABox} (hdr : S.dr.Nodup) :
+    dMax S O A ≤ qBound O A := by
+  refine le_trans ?_ (roleCost_sum (O := O) (A := A) hdr)
+  exact List.sum_le_sum fun m _ => foldr_max_le_sum _
+
+theorem DMapOK.mono {S : DSig} {V : Type} {ext : Nat → V → Prop} {axD : List XGCI}
+    {cax : List (XC × Nat)} {M M' : Nat} (h : DMapOK S ext axD cax M') (hM : M ≤ M') :
+    DMapOK S ext axD cax M := by
+  refine ⟨h.valid, h.count, fun P hP => ?_⟩
+  obtain ⟨l, h1, h2, h3⟩ := h.real P hP
+  exact ⟨l, h1, h2, h3.imp (fun h => le_trans hM h) id⟩
+
 section Search
 
 variable {S : DSig} {axD : List XGCI} {cax : List (XC × Nat)} {O : XTBox} {A : XABox}
@@ -728,8 +768,8 @@ def SupD (S : DSig) (O : XTBox) (u : Nat) : Prop :=
 when the input has a two-sorted model with disjointness, given a data
 super-role and, for every type, `qBound` values or a count limit. -/
 theorem dElimC_iff_disj {V : Type} {ext : Nat → V → Prop} (hF : DFrag S axD O A)
-    (hcD : ∀ p ∈ cax, p.1.DataC S.da) (hs : DisjSorted S dj) (hdr : S.dr.Nodup) {u : Nat}
-    (hu : SupD S O u) (hD : DMapOK S ext axD cax (qBound O A)) {i₀ : Nat} (hi₀ : i₀ ∈ S.ainds) :
+    (hcD : ∀ p ∈ cax, p.1.DataC S.da) (hs : DisjSorted S dj) {u : Nat}
+    (hu : SupD S O u) (hD : DMapOK S ext axD cax (dMax S O A)) {i₀ : Nat} (hi₀ : i₀ ∈ S.ainds) :
     (¬ ∃ (D : Type) (J : XInterp D), J.modelsTBox (dElimC S axD cax O) ∧
         J.modelsABox (dElimA S A) ∧ J.modelsDisj dj) ↔
       ¬ ∃ (Ob : Type) (I : XInterp (Ob ⊕ V)), IsDModel S ext O A I ∧ I.modelsDisj dj := by
@@ -745,23 +785,15 @@ theorem dElimC_iff_disj {V : Type} {ext : Nat → V → Prop} (hF : DFrag S axD 
       rcases hu.2 n hn with rfl | hr
       · exact he
       · exact (rel_pos _ _ _ _).1 (hJ.2.1 _ hr x e ((rel_pos _ _ _ _).2 he))
-    have hreal : ∀ P : Nat → Prop, (∀ g ∈ axD, DSatT P g.lhs → DSatT P g.rhs) →
-        ∃ l : List V, l.Nodup ∧ (∀ v ∈ l, ∀ a ∈ S.da, (ext a v ↔ P a)) ∧
-          ((S.dr.map (roleCost O A)).sum ≤ l.length ∨ ∃ p ∈ cax, DSatT P p.1 ∧ p.2 ≤ l.length) := by
-      intro P hP
-      obtain ⟨l, h1, h2, h3⟩ := hD.real P hP
-      refine ⟨l, h1, h2, ?_⟩
-      rcases h3 with h3 | h3
-      · exact Or.inl (le_trans (roleCost_sum hdr) h3)
-      · exact Or.inr h3
-    let C : CCtxD S D V := ⟨J, ext, axD, cax, dqL O A, roleCost O A,
-      fun _ hq => dcost_le_roleCost hq, hreal, J.ind i₀, ho₀, u, hu.1, hsub⟩
+    let C : CCtxD S D V := ⟨J, ext, axD, cax, dqL O A, roleMax O A,
+      fun _ hq => dcost_le_roleMax hq, hD.real, J.ind i₀, ho₀, u, hu.1, hsub⟩
     exact h ⟨_, _, C.model hF hcD rfl hJ hJA, C.dI_disj hs hdj⟩
 
 /-- **Exact consistency of the datatype fragment with value counts and
 disjoint data (and object) properties under the restricted search.**  The
-hypothesis on values is `DCount`'s with `qBound` (the sum of the costs of
-all data quantifiers) in place of `qMax`; finite types need only their
+hypothesis on values is `DCount`'s with `dMax` (for every data role the
+largest cost of a quantifier on it, summed over the data roles; at most
+`qBound`, `dMax_le_qBound`, `DMapOK.mono`) in place of `qMax`; finite types need only their
 count limit, which the count axioms on the data super-role `u` enforce over
 all data roles together. -/
 theorem ddataC_disj_exact {V : Type} {ext : Nat → V → Prop} (hF : DFrag S axD O A)
@@ -771,7 +803,7 @@ theorem ddataC_disj_exact {V : Type} {ext : Nat → V → Prop} (hF : DFrag S ax
     (hs : DisjSorted S dj)
     (hsimpD : ∀ p ∈ dj, Simple (xtop (dElimC S axD cax O)) p.1 ∧
       Simple (xtop (dElimC S axD cax O)) p.2)
-    (hdr : S.dr.Nodup) {u : Nat} (hu : SupD S O u) (hD : DMapOK S ext axD cax (qBound O A))
+    {u : Nat} (hu : SupD S O u) (hD : DMapOK S ext axD cax (dMax S O A))
     {i₀ : Nat} (hi₀ : i₀ ∈ S.ainds) :
     Acc (fun T' T => RNextD (xtop (dElimC S axD cax O))
       (nclFrag (dElimC S axD cax O) (dElimA S A) inds []) dj T T') (NS.init (dElimA S A) inds) ∧
@@ -784,7 +816,7 @@ theorem ddataC_disj_exact {V : Type} {ext : Nat → V → Prop} (hF : DFrag S ax
     hsimpD
   refine ⟨hacc, hiff.trans ?_⟩
   rw [← rd_inconsistent_iff_owl RChainNV.nmS_inj RChainNV.nmS_inj RChainNV.nmS_inj]
-  exact dElimC_iff_disj hF hcD hs hdr hu hD hi₀
+  exact dElimC_iff_disj hF hcD hs hu hD hi₀
 
 end Search
 
