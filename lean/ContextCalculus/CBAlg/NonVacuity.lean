@@ -970,6 +970,70 @@ theorem nv_ria_entails : Entails rO 0 3 := by
   simp only [consumer, onX, List.map_cons, List.map_nil, List.mem_singleton] at ha5
   subst ha5; exact h5
 
+theorem rRb_subR {U V : Fin 2} (h : SubR rRb U V) : U = V ∨ (U = 0 ∧ V = 1) := by
+  induction h with
+  | refl => exact Or.inl rfl
+  | tail _ hbc ih =>
+    simp only [rRb, List.mem_singleton, Prod.mk.injEq] at hbc
+    obtain ⟨rfl, rfl⟩ := hbc
+    rcases ih with rfl | ⟨_, h⟩
+    · exact Or.inr ⟨rfl, rfl⟩
+    · exact absurd h (by decide)
+
+/-- Every word `rA` accepts is a word of `r` (the soundness side condition). -/
+theorem rA_sound_aux {q q₂ : ℕ} {w : List (Fin 2)} (h : AccW rRb rA q w q₂) : q₂ = 1 →
+    (q = 0 → Gen rRb 1 w) ∧ (q = 2 → Gen rRb 1 w) ∧ (q = 4 → Gen rRb 0 w) ∧
+      (q = 5 → w = [] ∨ Gen rRb 0 w) ∧ (q = 3 → w = []) ∧ (q = 1 → w = []) := by
+  induction h with
+  | nil q =>
+    intro h; subst h
+    refine ⟨?_, ?_, ?_, ?_, ?_, fun _ => rfl⟩ <;> intro h <;> exact absurd h (by decide)
+  | @eps q q' q₂ w hq _ ih =>
+    intro h2; obtain ⟨i0, i2, i4, i5, i3, i1⟩ := ih h2
+    simp only [rA, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hq
+    rcases hq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact ⟨fun _ => i2 rfl, fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+    · exact ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => i1 rfl, fun h => absurd h (by decide)⟩
+    · exact ⟨fun h => absurd h (by decide), fun _ => Gen.sub (S := 0) (by simp [rRb]) (i4 rfl), fun h => absurd h (by decide), fun h => absurd h (by decide),
+        fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+    · exact ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => Or.inl (i3 rfl), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+    · exact ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => Or.inr (i4 rfl), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+  | @move q q' q₂ S U w hq hU _ ih =>
+    intro h2; obtain ⟨i0, i2, i4, i5, i3, i1⟩ := ih h2
+    simp only [rA, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hq
+    rcases hq with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+    · refine ⟨fun h => absurd h (by decide), fun _ => ?_, fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+      rw [i3 rfl]
+      rcases rRb_subR hU with rfl | ⟨rfl, -⟩
+      · exact Gen.base _
+      · exact Gen.sub (by simp [rRb]) (Gen.base _)
+    · refine ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => ?_, fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+      have hU0 : U = 0 := by
+        rcases rRb_subR hU with h | ⟨_, h⟩
+        · exact h
+        · exact absurd h (by decide)
+      subst hU0
+      rcases i5 rfl with rfl | hw
+      · exact Gen.base _
+      · exact Gen.chain (w₁ := [0]) (by simp [rRb]) (Gen.base _) hw
+
+theorem rA_sound : ∀ w, AccW rRb rA 0 w 1 → Gen rRb 1 w :=
+  fun _ h => (rA_sound_aux h rfl).1 rfl
+
+/-- The empty interpretation over one point (a model of the RBox and the
+consumer). -/
+def rI : Interp (Fin 2) ℕ (Fin 2) Unit := ⟨fun _ _ => False, fun _ _ _ => False, fun _ d => d⟩
+
+/-- `ria_marker_sound` applies (KM's automaton for probe `t1`, fresh markers). -/
+theorem nv_ria_sound :
+    Model (updR rI rmk (mset rI rRb rA [2]))
+      ((⟨onX [2], [.cx (rmk 1)]⟩ : OClause (Fin 2) ℕ (Fin 2)) :: markerMv rA rmk ++
+        [⟨onX [] ++ [.cx (rmk 0)], onX [3]⟩]) :=
+  (ria_marker_sound (I := rI) (Gs := []) (Ds := [3]) (R := 1)
+    (fun a b h => by simpa [rmk] using h)
+    (fun q => by simp [rmk]; omega) ⟨fun _ _ _ _ h => h.elim, fun _ _ _ _ _ h => h.elim⟩ rA_sound
+    (fun _ _ _ h => h.elim)).2
+
 end RIANV
 
 end ContextCalculus.CBAlg.NonVacuity

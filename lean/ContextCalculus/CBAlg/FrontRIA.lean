@@ -300,4 +300,118 @@ theorem consistent_ria_iff {O : List (OClause F Con Rol)} (hadm : ∀ oc ∈ O, 
     exact ⟨D, _, hne, hm, hr⟩
   · rintro ⟨D, I, hne, hI, -⟩; exact ⟨D, I, hne, hI⟩
 
+/-! ## Soundness: the markers are definable -/
+
+section Sound
+
+variable {D : Type} {Rb : RBox Rol} {I : Interp F Con Rol D}
+
+theorem path_split {w₁ w₂ : List Rol} {d e : D} (h : Path I (w₁ ++ w₂) d e) :
+    ∃ m, Path I w₁ d m ∧ Path I w₂ m e := by
+  induction w₁ generalizing d with
+  | nil => exact ⟨d, rfl, h⟩
+  | cons R w ih =>
+    obtain ⟨m, hR, hp⟩ := h
+    obtain ⟨m', h1, h2⟩ := ih hp
+    exact ⟨m', ⟨m, hR, h1⟩, h2⟩
+
+/-- In a model of the RBox, the words of `R` are paths of `R`. -/
+theorem gen_sound (hR : RModel I Rb) {R : Rol} {w : List Rol} (h : Gen Rb R w) :
+    ∀ d e, Path I w d e → I.role R d e := by
+  induction h with
+  | base R => rintro d e ⟨m, hm, rfl⟩; exact hm
+  | sub hp _ ih => intro d e hpe; exact hR.1 _ hp d e (ih d e hpe)
+  | chain hp _ _ ih₁ ih₂ =>
+    intro d e hpe
+    obtain ⟨m, h1, h2⟩ := path_split hpe
+    exact hR.2 _ hp d m e (ih₁ d m h1) (ih₂ m e h2)
+
+/-- The intended value of the marker of state `q`: some run from `q` to the
+final state along a path to a point with `⋀C`. -/
+def mset (I : Interp F Con Rol D) (Rb : RBox Rol) (A : Aut Rol) (Cs : List Con) (q : ℕ) :
+    D → Prop :=
+  fun d => ∃ w e, AccW Rb A q w 1 ∧ Path I w d e ∧ ∀ C ∈ Cs, I.conc C e
+
+open Classical in
+/-- `I` with the marker `mk q` read as `M q`. -/
+noncomputable def updR (I : Interp F Con Rol D) (mk : ℕ → Con) (M : ℕ → D → Prop) :
+    Interp F Con Rol D :=
+  ⟨fun B => if h : ∃ q, mk q = B then M (Classical.choose h) else I.conc B, I.role, I.fn⟩
+
+theorem updR_mk {mk : ℕ → Con} (hmk : Function.Injective mk) (M : ℕ → D → Prop) (q : ℕ) :
+    (updR I mk M).conc (mk q) = M q := by
+  have h : ∃ q', mk q' = mk q := ⟨q, rfl⟩
+  simp only [updR, dif_pos h]
+  rw [hmk (Classical.choose_spec h)]
+
+theorem updR_ne {mk : ℕ → Con} (M : ℕ → D → Prop) {B : Con} (hB : ∀ q, mk q ≠ B) :
+    (updR I mk M).conc B = I.conc B := by
+  have h : ¬ ∃ q, mk q = B := fun ⟨q, hq⟩ => hB q hq
+  simp only [updR, dif_neg h]
+
+/-- **The `__ria__` markers are definable.** In every model of the RBox in
+which the consumer `Γ(x) ∧ R(x,y) ∧ ⋀C(y) → Δ(x)` holds, reading the marker
+of state `q` as `mset q` makes every marker clause true and changes no
+other concept, provided the automaton accepts only words of `R` and the
+markers are fresh. -/
+theorem ria_marker_sound {Gs Cs Ds : List Con} {R : Rol} {A : Aut Rol} {mk : ℕ → Con}
+    (hmk : Function.Injective mk) (hfresh : ∀ q, mk q ∉ Gs ∧ mk q ∉ Cs ∧ mk q ∉ Ds)
+    (hR : RModel I Rb) (hacc : ∀ w, AccW Rb A 0 w 1 → Gen Rb R w)
+    (hc : ∀ d e, (∀ G ∈ Gs, I.conc G d) → I.role R d e → (∀ C ∈ Cs, I.conc C e) →
+      ∃ B ∈ Ds, I.conc B d) :
+    (∀ B, (∀ q, mk q ≠ B) → (updR I mk (mset I Rb A Cs)).conc B = I.conc B) ∧
+    Model (updR I mk (mset I Rb A Cs))
+      ((⟨onX Cs, [.cx (mk 1)]⟩ : OClause F Con Rol) :: markerMv A mk ++
+        [⟨onX Gs ++ [.cx (mk 0)], onX Ds⟩]) := by
+  set J := updR I mk (mset I Rb A Cs)
+  have hJ : ∀ (L : List Con), (∀ q, mk q ∉ L) → ∀ d, (∀ B ∈ L, J.conc B d) ↔ ∀ B ∈ L, I.conc B d :=
+    fun L hL d => by
+      constructor
+      · intro h B hB
+        have hne : ∀ q, mk q ≠ B := fun q hq => hL q (by rw [hq]; exact hB)
+        rw [← updR_ne _ hne]; exact h B hB
+      · intro h B hB
+        have hne : ∀ q, mk q ≠ B := fun q hq => hL q (by rw [hq]; exact hB)
+        rw [updR_ne _ hne]; exact h B hB
+  refine ⟨fun B hB => updR_ne _ hB, ?_⟩
+  intro oc hoc d e hb
+  simp only [List.cons_append, List.mem_cons, List.mem_append, List.mem_singleton,
+    List.not_mem_nil, or_false] at hoc
+  rcases hoc with rfl | hoc | rfl
+  · -- start
+    have hC := (hJ Cs (fun q => (hfresh q).2.1) d).1 ((holds_onX J Cs d e).1 hb)
+    refine ⟨.cx (mk 1), List.mem_singleton_self _, ?_⟩
+    show J.conc (mk 1) d
+    rw [updR_mk hmk]; exact ⟨[], d, AccW.nil 1, rfl, hC⟩
+  · rcases List.mem_append.1 hoc with hoc | hoc
+    · obtain ⟨⟨q, S, q'⟩, hm, rfl⟩ := List.mem_map.1 hoc
+      have hS : I.role S d (e 0) := hb (.out S (.z 0)) (by simp)
+      have hq' : J.conc (mk q') (e 0) := hb (.cn (mk q') (.z 0)) (by simp)
+      rw [updR_mk hmk] at hq'
+      obtain ⟨w, e', hw, hp, hC⟩ := hq'
+      refine ⟨.cx (mk q), List.mem_singleton_self _, ?_⟩
+      show J.conc (mk q) d
+      rw [updR_mk hmk]
+      exact ⟨S :: w, e', AccW.move hm Relation.ReflTransGen.refl hw, ⟨e 0, hS, hp⟩, hC⟩
+    · obtain ⟨⟨q, q'⟩, hm, rfl⟩ := List.mem_map.1 hoc
+      have hq' : J.conc (mk q') d := hb (.cx (mk q')) (by simp)
+      rw [updR_mk hmk] at hq'
+      obtain ⟨w, e', hw, hp, hC⟩ := hq'
+      refine ⟨.cx (mk q), List.mem_singleton_self _, ?_⟩
+      show J.conc (mk q) d
+      rw [updR_mk hmk]
+      exact ⟨w, e', AccW.eps hm hw, hp, hC⟩
+  · -- consumer marker clause
+    have hG := (hJ Gs (fun q => (hfresh q).1) d).1
+      ((holds_onX J Gs d e).1 (fun a ha => hb a (List.mem_append_left _ ha)))
+    have hM : J.conc (mk 0) d := hb (.cx (mk 0)) (by simp)
+    rw [updR_mk hmk] at hM
+    obtain ⟨w, e', hw, hp, hC⟩ := hM
+    obtain ⟨B, hB, hBd⟩ := hc d e' hG (gen_sound hR (hacc w hw) d e' hp) hC
+    refine (ex_onX J Ds d e).2 ⟨B, hB, ?_⟩
+    have hne : ∀ q, mk q ≠ B := fun q hq => (hfresh q).2.2 (by rw [hq]; exact hB)
+    rw [updR_ne _ hne]; exact hBd
+
+end Sound
+
 end ContextCalculus.CBAlg.FrontRIA
