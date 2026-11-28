@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (twenty-one modules, about 10,800 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (twenty-three modules, about 12,400 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -56,6 +56,16 @@ cardinality axioms in KM's normal form (`A ⊑ ≥ n r.B`, `A ⊑ ≤ n r.B`,
 exactly the DL answers (`km_q_entails_iff`, `km_q_unsat_iff`,
 `km_q_consistent_iff`). Every conditional theorem has a concrete instance
 that meets its hypotheses (section 4.11).
+
+Fifth session (2026-11-28, section 4.14): the engine's literal order with
+equality (calc.rs `lteq`) is modelled; for every concept `B` a literal rank
+extending it with `B(x)` least is constructed, so **one run gives the exact
+answer for every `B` at once**; the run with the engine's order and the
+central strategy meets every condition of the procedure, which gives the
+end-to-end theorems for that concrete run (`km_q_rust_entails_iff`). For
+role chains and super-roles of transitive roles, KM's role-inclusion
+automata (`__ria__` markers) are proved sound and to lose no answer
+(`FrontRIA`, section 4.15).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -640,6 +650,108 @@ ontology of section 4.10's instance meeting every hypothesis; the theorems
 then show the saturated query context is free of the empty clause and holds
 `→ A(x)`).
 
+### 4.14 The engine's order with equality, every `B` from one run (`CBAlg/EqRust.lean`)
+
+Added 2026-11-28 (fifth session).
+
+`engLt` is the strict part of calc.rs `lteq` (since 171324c2, default
+mode: same-term concepts incomparable in every context, no nominals) on the
+literals of a context clause with equality: term-major on the larger term;
+for one larger term, equations by their smaller side, then inequations by
+their smaller side, then the predicate atoms over the term; over one term
+concepts are mutually incomparable and below the role atoms, role atoms are
+ordered by calc.rs's key (source, target, iri id); atoms over `y` are
+mutually incomparable. `EMx`, `EMxl` are the engine's maximality of a head
+atom (against the other head atoms and the head inequations) and of a
+literal (against the head literals) in this order.
+
+* `rlr B` (for `B : Option Con`): a literal rank, term-major with blocks of
+  width `2M + |Con| + 1 + 2·(max iri id + 1)`. `rlr_ext`: it extends
+  `engLt`; `rlr_ordOK`: it meets `OrdOK` (the order conditions of the
+  completeness proof); `rlr_least`: `B(x)` lies below every other concept
+  atom over `x`; `rlr_compat`: every run whose maximality contains the
+  engine's is `Compat` with every `rlr B`.
+* `kmE_entails_iff_eng` (with `kmE_unsat_iff_eng`,
+  `kmE_consistent_iff_eng`): for such a run, `A ⊑ B` iff the saturated
+  query context of `A` holds the empty clause or `→ B(x)`, **for every `B`
+  simultaneously**. This closes limit (1) of section 4.13.
+* `rustSetupE`: the run with the engine's order (`EMx`, `EMxl`) and the
+  central strategy (successor core = admissible fact triggers, key extra =
+  the other triggers; contexts: query contexts and successor keys).
+  `rustSetupE_wf`: it meets `SetupE.WF` for every guarded ontology and
+  injective term ids. Closes limit (3) of section 4.13 up to the
+  refinement statement that the Rust engine computes this run.
+* `km_q_rust_entails_iff`, `km_q_rust_unsat_iff`,
+  `km_q_rust_consistent_iff`: for every ontology of ALCHI axioms and
+  cardinality axioms in KM's normal form (`Covers`, `NegCover`) and any
+  injective term ids and iri ids, one saturation of `rustSetupE` on KM's
+  interned clauses gives exactly the DL answers, for every pair `A`, `B`.
+* Non-vacuity: `rP_wf`, `nv_rust_sat`, `nv_rust_entails` (the Rust
+  instance on the ontology of section 4.10's instance: the query context is
+  free of the empty clause and holds `→ A(x)`).
+
+Two places where `engLt` is not literally `lteq`, both recorded:
+(1) calc.rs compares an equation with a role atom `R(x,y)` by the atom's
+larger term `x`; `engLt` uses `y`. They differ only for an equation whose
+larger side is `x`, which no context clause holds (equations are between
+neighbour terms, larger side a Skolem term). (2) `engLt` puts **every**
+atom over `y` at the bottom, as if every role were a predecessor trigger.
+calc.rs puts only predecessor triggers there (`Pred::is_pred_trigger`: a
+role atom `R(x,y)` only when some ontology body reads `R(z,x)`, `R(y,x)`
+only when some body reads `R(x,z)`); a non-trigger `R(x,y)` ranks with
+the atoms over `x`, above the concepts over `x`. The completeness proof with
+equality needs all atoms over `y` below those over `x` (`OrdOK.pp`), so no
+rank meeting `OrdOK` extends calc.rs's order when such an atom shares a
+clause with a concept over `x`. In KM's ALCHI clauses a role atom over `y`
+enters a context only as a unit (core, Hyper with a role inclusion or
+inverse bridge on a unit), so no such clause arises there; a proof of this
+invariant (or an engine change ranking every atom over `y` at the bottom)
+is open. See section 5, item 9.
+
+### 4.15 Role-inclusion automata (`CBAlg/FrontRIA.lean`)
+
+Added 2026-11-28 (fifth session). For a consumer `Γ(x) ∧ R(x,y) ∧ ⋀C(y) →
+Δ(x)` over a non-simple role (a super-role of a transitive role, a chain
+target), preprocess.rs builds an automaton for `R` (`build`: one move per
+role unfolding, ε-moves joining sub-role unfoldings, chains and
+transitivity loops) and emits the `__ria__R__q…` marker clauses
+`⋀C(x) → M₁(x)`, `S(x,y) ∧ M_{q'}(y) → M_q(x)` per move, `M_{q'}(x) →
+M_q(x)` per ε-move, `Γ(x) ∧ M₀(x) → Δ(x)`; chains and transitivity axioms
+are dropped, role inclusions stay as clauses. Model: an RBox is a list of
+inclusions and chains (transitivity = `T ∘ T ⊑ T`); `Gen Rb R` are the role
+words the RBox forces into `R`; `AccW` are the automaton's runs, a move over
+`S` also reading a told sub-role of `S`.
+
+* `closeR_model`: replacing every role by the paths of its words turns any
+  model of the encoded clauses into a model of the clauses and of the RBox
+  with the same concepts, provided every clause has an admitted shape
+  (`AdmR`: body roles simple; a consumer whose automaton accepts every word
+  of its role, with its marker clauses; a marker move over a role whose
+  words the automaton reads between the move's states; a told inclusion).
+  `entails_ria_iff`, `unsat_ria_iff`, `consistent_ria_iff`: **dropping
+  chains and transitivity loses no answer** over concept names.
+* `ria_marker_sound`: in every model of the RBox and of the consumer,
+  reading `M_q` as "some accepting run from `q` along a path to a point
+  with `⋀C`" makes every marker clause true and changes no other concept,
+  provided the markers are fresh and the automaton accepts only words of
+  `R`: **the encoding adds no wrong answer**.
+* Non-vacuity: for probe `t1` (`Trans(t)`, `t ⊑ r`, `∃r.C ⊑ D`, `A ⊑
+  ∃t.∃t.C`), KM's automaton (copied from `km ofn`: moves `2 -r-> 3`, `4 -t->
+  5`, ε `0→2, 3→1, 2→4, 5→3, 5→4`) meets both language conditions
+  (`rA_gen`, `rA_sound`), every clause is admitted (`rO_adm`), and the
+  encoded clauses alone entail `A ⊑ D` (`nv_ria_entails`); `nv_ria_sound`.
+
+Not proved: that `build` meets the two language conditions for every RBox
+(checked here for one automaton); universals over chain targets
+(`chain_consumer_automaton_clauses`), the combination with the `__trans__`
+and `∀` markers of section 4.12 in one closure, and inverse letters.
+Probes against HermiT (`tools/cb_differential/chain_probes/p1`–`p9`: chains,
+a chain into its own first role, nested chains, a universal over a chain
+target, an inverse of a chain target, a transitive role under a
+non-transitive super-role with a universal, an inverse in a `≤ 1`
+restriction, a `≥ 2` / `≤ 1` clash with complex fillers): route `cb_plain1`
+of the binary of 171324c2 and HermiT 1.4 agree on all nine.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -733,13 +845,20 @@ numbers.
    subsumptions without the residue repair.
 8. **Safety budgets.** A truncated run (`incomplete()`) is not a fixed
    point; the engine declines to publish it.
+9. **Predecessor triggers restricted to atoms some body reads.** calc.rs
+   ranks a role atom over `y` at the bottom only when it is a predecessor
+   trigger (section 4.14); the completeness proof with equality ranks every
+   atom over `y` there, and its Pred sends every interface clause, while the
+   engine sends only clauses over triggers. No answer is known to change;
+   open, see section 4.14.
 
 ## 6. What remains
 
 1. Equality: done end to end for ALCHI plus cardinality axioms in normal
-   form (sections 4.10, 4.13). Open: the procedure over the engine's partial
-   literal order (every `B` read off from one run), a concrete Rust instance
-   of `SetupE`, inverse roles and complex fillers in number restrictions,
+   form (sections 4.10, 4.13), with every `B` read off from one run and a
+   concrete instance with the engine's order and the central strategy
+   (section 4.14; open: section 5, item 9). Open: inverse roles and complex
+   fillers in number restrictions (probes agree with HermiT, section 4.15),
    KM's native cardinality options, and the `x ≈ y` predecessor trigger
    (Self and reflexive roles).
 2. Nominals: the ground context, Join, r-Succ, r-Pred, Nom, and the order
@@ -750,8 +869,10 @@ numbers.
 4. The frontend beyond ALCHI: cardinalities (per-definer meaning and side
    conditions done, section 4.12; whole-ontology composition open),
    transitivity (soundness of the markers and no answer lost for the admitted
-   shapes done, section 4.12; non-transitive super-roles of transitive roles
-   open), role chains, n-ary connectives, sharing details of `q`, the absorption options (the polarity
+   shapes done, section 4.12), non-transitive super-roles and role chains
+   through KM's `__ria__` automata (section 4.15; open: `build` meets the
+   language conditions in general, universals over chain targets, one
+   closure for all marker kinds, inverse letters), n-ary connectives, sharing details of `q`, the absorption options (the polarity
    pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
@@ -805,7 +926,15 @@ Quot.sound]`. Third session: `EqFlat.step`, `pred_model`, `nv_pred_model`,
 `trQ_guarded`, `trQ_ineq`: `[propext, Quot.sound]`; `close_model`,
 `entails_trans_iff`, `unsat_trans_iff`, `nv_entails_trans`, `eP_wf`,
 `nv_kmE_unsat`, `nv_kmE_entails`: `[propext, Classical.choice,
-Quot.sound]`. `lake build ContextCalculus` completes.
+Quot.sound]`. Fifth session: `rlr_ext`, `rlr_ordOK`, `rlr_compat`,
+`kmE_entails_iff_eng`, `kmE_unsat_iff_eng`, `kmE_consistent_iff_eng`,
+`rustSetupE_wf`, `km_q_rust_entails_iff`, `km_q_rust_unsat_iff`,
+`km_q_rust_consistent_iff`, `nv_rust_sat`, `nv_rust_entails`,
+`ria_marker_sound`, `nv_ria_sound`: `[propext, Classical.choice,
+Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
+`consistent_ria_iff`, `rO_adm`, `nv_entails_ria`, `nv_ria_entails`:
+`[propext, Quot.sound]`; `rA_sound`: `[propext]`. `lake build
+ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
 
