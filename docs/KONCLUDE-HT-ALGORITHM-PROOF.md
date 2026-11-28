@@ -53,6 +53,7 @@ published by the bridge.
 | `KoncludeHT/Graph.lean` | completion graphs (path-named nodes, labels, edge role sets), blocking statuses (`Blocking`: ancestor equality/subset `Blocking.anc`, liberal `Blocking.none`, or any other), the rule relation `Step bk` (NOT, AND, OR, SOME, ALL, ALL+ for transitive roles, terminology rule, domain rule), `Closes`, `Opens`, `Complete`, invariants `InvBase` (any run) and `Inv` (with the depth bound) |
 | `KoncludeHT/Soundness.lean` | local soundness of every rule, soundness of refutation |
 | `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph for *any* blocking status satisfying `FoldSpec` (transitive roles interpreted by transitive closures of folded edges), truth lemma; `foldSpec_anc` shows ancestor blocking satisfies `FoldSpec` |
+| `KoncludeHT/Saturation.lean` | the saturation pre-pass: shared nodes with seeds, deterministic saturation steps, existential links with forced successor seeds (successor extensions), clash propagation; soundness of `CLASHED` and exactness of the label of a node in a sufficient region |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
@@ -138,6 +139,21 @@ Classification level:
   clash-free graph with `FoldSpec`); `subjectAnswer_certified` shows the
   ancestor-blocking answers are such certified answers.
 
+Saturation (the pre-pass that answers most subjects in production):
+
+* `SatGraph.Step.inv`, `SatGraph.Reach.inv` — saturation steps (derived
+  descriptor, new node, link to a node whose seed is forced) keep labels
+  entailed by seeds and links sound.
+* `SatGraph.clashed_unsat`, `SatGraph.clashed_row` — a clashed node (local
+  clash or clash propagated over an existential link) proves its seed
+  unsatisfiable (`CLASHED` ⇒ unsat-certain).
+* `SatGraph.sufficient_exact`, `SatGraph.sufficient_row` — a node in a
+  sufficient region (`SuffRegion`: rule saturation without branching,
+  linked existentials, forward and backward universal propagation over
+  links, domain concepts over links) is satisfiable and its positive named
+  classes are exactly the entailed named subsumers (sufficient completed
+  node ⇒ sat-certain with the exact subsumer row).
+
 Preprocessing:
 
 * `absorb_faithful` — the concrete absorption is faithful.
@@ -207,10 +223,12 @@ Refinement obligations (not proved; each is a precise statement):
 4. *Backtracking*: a port refutation corresponds to a `Closes` derivation
    (DDB backjumping and atomic semantic branching must be shown to prune
    only closed subtrees).
-5. *Saturation and caches*: an answer from saturation (CLASHED node or
-   sufficient completed node), the unsat cache, or caching/blocking from
+5. *Saturation and caches*: each port saturation step is a
+   `SatGraph.Step` (derived descriptor, node creation, link with a forced
+   seed); the port's sufficiency test on a node implies `SuffRegion` on the
+   region of nodes it reads; the unsat cache and caching/blocking from
    saturation must correspond to a `Closes` derivation resp. to a complete
-   clash-free graph.
+   clash-free graph with `FoldSpec`.
 6. *Absorption*: the port's terminology is `Faithful` to the source TBox.
 7. *KP-set*: every published subsumer is a known subsumer or a candidate
    whose `A ⊓ ¬B` test closed; every non-published candidate was absent from a
