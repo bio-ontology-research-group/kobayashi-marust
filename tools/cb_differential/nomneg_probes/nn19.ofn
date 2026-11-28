@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/nn19>
+Declaration(Class(:A))
+Declaration(ObjectProperty(:r))
+Declaration(ObjectProperty(:s))
+Declaration(ObjectProperty(:t))
+Declaration(NamedIndividual(:a))
+SubObjectPropertyOf(ObjectPropertyChain(:r :s ObjectInverseOf(:s) ObjectInverseOf(:r)) :t)
+ClassAssertion(ObjectSomeValuesFrom(:r ObjectSomeValuesFrom(:s owl:Thing)) :a)
+NegativeObjectPropertyAssertion(:t :a :a)
+)
