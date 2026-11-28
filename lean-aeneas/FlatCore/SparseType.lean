@@ -4,7 +4,7 @@ import ContextCalculus.ELSparseHornABox
 /-!
 # ABox typing of the sparse-Horn reader (`sparsecore::sh_type`)
 
-`type_spec` (partial correctness): from a table without marks and the
+`type_spec` (total correctness; since the sixth session): from a table without marks and the
 asserted classes `stack[..sp]`, if `sh_type` returns `true`, the returned
 table's marks contain every asserted class, are closed under the (forward)
 graph, under every conjunctive rule with a head and every mixed rule without
@@ -107,12 +107,19 @@ below `n`. -/
 def StkOK (n : Nat) (stack : alloc.vec.Vec U32) (k : Nat) : Prop :=
   k ≤ stack.length ∧ ∀ w ∈ vals (stack.val.take k), w < n
 
+/-- The stack entries `stack[..k]` are unmarked in `t` (every head the scan
+pushes is new; this gives the termination of `sh_type`). -/
+def Fresh (t : Slice Bool) (stack : alloc.vec.Vec U32) (k : Nat) : Prop :=
+  ∀ w ∈ vals (stack.val.take k), ¬ bm t w
+
 theorem type_push_spec (t : Slice Bool) (n : Nat) (htn : t.length = n) (body : Slice U32)
     (hb : ∀ x ∈ vals body.val, x < n) (head : U32) (hh : head.val < n)
-    (stack : alloc.vec.Vec U32) (k : Usize) (hk : StkOK n stack k.val) (hkmax : k.val < Usize.max) :
+    (stack : alloc.vec.Vec U32) (k : Usize) (hk : StkOK n stack k.val) (hkmax : k.val < Usize.max)
+    (hf : Fresh t stack k.val) :
     WP.spec (sparsecore.sh_type_push t body head stack k) fun r =>
       StkOK n r.2 r.1.val ∧ k.val ≤ r.1.val ∧ r.1.val ≤ k.val + 1 ∧
-      (r.1.val = k.val → (bm t head.val ∨ ¬ ∀ x ∈ vals body.val, bm t x)) := by
+      (r.1.val = k.val → (bm t head.val ∨ ¬ ∀ x ∈ vals body.val, bm t x)) ∧
+      Fresh t r.2 r.1.val := by
   unfold sparsecore.sh_type_push
   have hlen : head.val < t.length := by rw [htn]; exact hh
   apply WP.spec_bind (UScalar.cast_inBounds_spec .Usize head (idx_max t hlen))
@@ -124,7 +131,7 @@ theorem type_push_spec (t : Slice Bool) (n : Nat) (htn : t.length = n) (body : S
   · have hm : bm t head.val := by
       rw [← hv]; exact (bm_iff_get t v.val hvlen).mpr (hbv ▸ hbt)
     simp only [hbt, if_true, WP.spec_ok]
-    exact ⟨hk, le_refl _, by omega, fun _ => Or.inl hm⟩
+    exact ⟨hk, le_refl _, by omega, fun _ => Or.inl hm, hf⟩
   · simp only [hbt, Bool.false_eq_true, if_false]
     apply WP.spec_bind (all_marked_spec t body (fun x hx => by rw [htn]; exact hb x hx))
     rintro a ha
@@ -136,7 +143,18 @@ theorem type_push_spec (t : Slice Bool) (n : Nat) (htn : t.length = n) (body : S
       rintro k1 hk1
       replace hk1 : k1.val = k.val + 1 := by simpa using hk1
       rw [WP.spec_ok]; try dsimp only
-      refine ⟨⟨by rw [hk1]; exact hl1, fun w hw => ?_⟩, by omega, by omega, fun h => by omega⟩
+      refine ⟨⟨by rw [hk1]; exact hl1, fun w hw => ?_⟩, by omega, by omega, fun h => by omega,
+        fun w hw => ?_⟩
+      rotate_left
+      · rw [hk1, htake] at hw
+        simp only [vals, List.map_append, List.mem_append, List.map_cons, List.map_nil,
+          List.mem_singleton] at hw
+        rcases hw with hw | rfl
+        · exact hf w hw
+        · intro hm
+          rw [← hv] at hm
+          apply hbt
+          rw [hbv]; exact (bm_iff_get t v.val hvlen).mp hm
       rw [hk1, htake] at hw
       simp only [vals, List.map_append, List.mem_append, List.map_cons, List.map_nil,
         List.mem_singleton] at hw
@@ -144,22 +162,24 @@ theorem type_push_spec (t : Slice Bool) (n : Nat) (htn : t.length = n) (body : S
       · exact hk.2 w hw
       · exact hh
     · simp only [hat, Bool.false_eq_true, if_false, WP.spec_ok]
-      refine ⟨hk, le_refl _, by omega, fun _ => Or.inr fun hall => hat (ha.mpr hall)⟩
+      refine ⟨hk, le_refl _, by omega, fun _ => Or.inr fun hall => hat (ha.mpr hall), hf⟩
 
 theorem type_horn_spec (t : Slice Bool) (n : Nat) (htn : t.length = n) (r : sparsecore.SparseHornRule)
     (hr : (∀ b ∈ vals r.body.val, b < n) ∧ ∀ hd : U32, r.head = some hd → hd.val < n)
-    (stack : alloc.vec.Vec U32) (k : Usize) (hk : StkOK n stack k.val) (hkmax : k.val < Usize.max) :
+    (stack : alloc.vec.Vec U32) (k : Usize) (hk : StkOK n stack k.val) (hkmax : k.val < Usize.max)
+    (hf : Fresh t stack k.val) :
     WP.spec (sparsecore.sh_type_horn t r stack k) fun p =>
-      StkOK n p.2 p.1.val ∧ k.val ≤ p.1.val ∧ p.1.val ≤ k.val + 1 ∧ (p.1.val = k.val → HornSat t r) := by
+      StkOK n p.2 p.1.val ∧ k.val ≤ p.1.val ∧ p.1.val ≤ k.val + 1 ∧ (p.1.val = k.val → HornSat t r) ∧
+      Fresh t p.2 p.1.val := by
   unfold sparsecore.sh_type_horn
   rcases hhd : r.head with _ | hd
   · simp only [WP.spec_ok]
-    exact ⟨hk, le_refl _, by omega, fun _ hd' h => by rw [hhd] at h; cases h⟩
+    exact ⟨hk, le_refl _, by omega, (fun _ hd' h => by rw [hhd] at h; cases h), hf⟩
   · simp only
     apply WP.spec_mono (type_push_spec t n htn (alloc.vec.Vec.deref r.body)
-      (by rw [deref_val]; exact hr.1) hd (hr.2 hd hhd) stack k hk hkmax)
-    rintro ⟨k1, st1⟩ ⟨h1, h1', h2, h3⟩
-    refine ⟨h1, h1', h2, fun he hd' hsome hbody => ?_⟩
+      (by rw [deref_val]; exact hr.1) hd (hr.2 hd hhd) stack k hk hkmax hf)
+    rintro ⟨k1, st1⟩ ⟨h1, h1', h2, h3, h4⟩
+    refine ⟨h1, h1', h2, fun he hd' hsome hbody => ?_, h4⟩
     rw [hhd] at hsome; cases hsome
     rcases h3 he with h | h
     · exact h
@@ -167,21 +187,23 @@ theorem type_horn_spec (t : Slice Bool) (n : Nat) (htn : t.length = n) (r : spar
 
 theorem type_mixed_spec (t : Slice Bool) (n : Nat) (htn : t.length = n) (r : sparsecore.SparseMixedRule)
     (hr : (∀ b ∈ vals r.named.val, b < n) ∧ r.head.val < n)
-    (stack : alloc.vec.Vec U32) (k : Usize) (hk : StkOK n stack k.val) (hkmax : k.val < Usize.max) :
+    (stack : alloc.vec.Vec U32) (k : Usize) (hk : StkOK n stack k.val) (hkmax : k.val < Usize.max)
+    (hf : Fresh t stack k.val) :
     WP.spec (sparsecore.sh_type_mixed t r stack k) fun p =>
-      StkOK n p.2 p.1.val ∧ k.val ≤ p.1.val ∧ p.1.val ≤ k.val + 1 ∧ (p.1.val = k.val → MixSat t r) := by
+      StkOK n p.2 p.1.val ∧ k.val ≤ p.1.val ∧ p.1.val ≤ k.val + 1 ∧ (p.1.val = k.val → MixSat t r) ∧
+      Fresh t p.2 p.1.val := by
   unfold sparsecore.sh_type_mixed
   by_cases h0 : alloc.vec.Vec.len r.existential = 0#usize
   · rw [if_pos h0]
     apply WP.spec_mono (type_push_spec t n htn (alloc.vec.Vec.deref r.named)
-      (by rw [deref_val]; exact hr.1) r.head hr.2 stack k hk hkmax)
-    rintro ⟨k1, st1⟩ ⟨h1, h1', h2, h3⟩
-    refine ⟨h1, h1', h2, fun he _ hbody => ?_⟩
+      (by rw [deref_val]; exact hr.1) r.head hr.2 stack k hk hkmax hf)
+    rintro ⟨k1, st1⟩ ⟨h1, h1', h2, h3, h4⟩
+    refine ⟨h1, h1', h2, fun he _ hbody => ?_, h4⟩
     rcases h3 he with h | h
     · exact h
     · exact absurd (by rw [deref_val]; exact hbody) h
   · rw [if_neg h0, WP.spec_ok]; try dsimp only
-    refine ⟨hk, le_refl _, by omega, fun _ hnil _ => ?_⟩
+    refine ⟨hk, le_refl _, by omega, fun _ hnil _ => ?_, hf⟩
     apply absurd _ h0
     apply UScalar.eq_of_val_eq
     rw [alloc.vec.Vec.len_val]; simp [hnil]
@@ -192,17 +214,19 @@ theorem type_heads_spec (t : Slice Bool) (n : Nat) (htn : t.length = n)
     (stack : alloc.vec.Vec U32) :
     WP.spec (sparsecore.sh_type_heads t horn mixed stack) fun p =>
       StkOK n p.2 p.1.val ∧ p.1.val ≤ horn.length + mixed.length ∧
-      (p.1.val = 0 → (∀ r ∈ horn.val, HornSat t r) ∧ ∀ r ∈ mixed.val, MixSat t r) := by
+      (p.1.val = 0 → (∀ r ∈ horn.val, HornSat t r) ∧ ∀ r ∈ mixed.val, MixSat t r) ∧
+      Fresh t p.2 p.1.val := by
   unfold sparsecore.sh_type_heads
   -- the conjunctive rules
   have h0 : WP.spec (sparsecore.sh_type_heads_loop0 t horn stack 0#usize 0#usize) fun p =>
       StkOK n p.1 p.2.val ∧ p.2.val ≤ horn.length ∧
-      (p.2.val = 0 → ∀ r ∈ horn.val, HornSat t r) := by
+      (p.2.val = 0 → ∀ r ∈ horn.val, HornSat t r) ∧ Fresh t p.1 p.2.val := by
     unfold sparsecore.sh_type_heads_loop0
     apply loop.spec_decr_nat (fun p : alloc.vec.Vec U32 × Usize × Usize => horn.length - p.2.2.val)
       (fun p => StkOK n p.1 p.2.1.val ∧ p.2.1.val ≤ p.2.2.val ∧ p.2.2.val ≤ horn.length ∧
-        (p.2.1.val = 0 → ∀ j, ∀ h : j < horn.val.length, j < p.2.2.val → HornSat t horn.val[j]))
-    · rintro ⟨st, k, i⟩ ⟨hst, hki, hi, hsat⟩
+        (p.2.1.val = 0 → ∀ j, ∀ h : j < horn.val.length, j < p.2.2.val → HornSat t horn.val[j]) ∧
+        Fresh t p.1 p.2.1.val)
+    · rintro ⟨st, k, i⟩ ⟨hst, hki, hi, hsat, hfr⟩
       simp only at hst hki hi hsat ⊢
       unfold sparsecore.sh_type_heads_loop0.body
       by_cases hlt : i < Slice.len horn
@@ -213,14 +237,14 @@ theorem type_heads_spec (t : Slice Bool) (n : Nat) (htn : t.length = n)
         apply WP.spec_bind (Slice.index_usize_spec horn i hlt')
         rintro rule hrule
         have hrmem : rule ∈ horn.val := by rw [hrule]; exact List.getElem_mem _
-        apply WP.spec_bind (type_horn_spec t n htn rule (hR.hornb rule hrmem) st k hst (by omega))
-        rintro ⟨k1, st1⟩ ⟨hst1, hk1', hk1, hs1⟩
+        apply WP.spec_bind (type_horn_spec t n htn rule (hR.hornb rule hrmem) st k hst (by omega) hfr)
+        rintro ⟨k1, st1⟩ ⟨hst1, hk1', hk1, hs1, hf1⟩
         simp only at hst1 hk1' hk1 hs1
         apply WP.spec_bind (Usize.add_spec (x := i) (y := 1#usize) (by simp; omega))
         rintro i' hi'
         replace hi' : i'.val = i.val + 1 := by simpa using hi'
         rw [WP.spec_ok]; try dsimp only
-        refine ⟨⟨hst1, by omega, by omega, fun hz j h hj => ?_⟩, by omega⟩
+        refine ⟨⟨hst1, by omega, by omega, fun hz j h hj => ?_, hf1⟩, by omega⟩
         have hk0 : k.val = 0 := by omega
         by_cases hji : j = i.val
         · subst hji; rw [← hrule]; exact hs1 (by omega)
@@ -229,19 +253,21 @@ theorem type_heads_spec (t : Slice Bool) (n : Nat) (htn : t.length = n)
           intro h; apply hlt
           show i.val < (Slice.len horn).val; rw [Slice.len_val]; exact h
         rw [if_neg hlt, WP.spec_ok]; try dsimp only
-        refine ⟨hst, by omega, fun hz r hr => ?_⟩
+        refine ⟨hst, by omega, fun hz r hr => ?_, hfr⟩
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hr
         exact hsat hz j hj (by simp [Slice.length] at hge; omega)
-    · exact ⟨⟨by simp, by simp [vals]⟩, by simp, by simp, fun _ j _ hj => by simp at hj⟩
+    · exact ⟨⟨by simp, by simp [vals]⟩, by simp, by simp, fun _ j _ hj => by simp at hj,
+        fun w hw => by simp [vals] at hw⟩
   apply WP.spec_bind h0
-  rintro ⟨st0, k0⟩ ⟨hst0, hk0, hs0⟩
+  rintro ⟨st0, k0⟩ ⟨hst0, hk0, hs0, hf0⟩
   simp only at hst0 hk0 hs0
   unfold sparsecore.sh_type_heads_loop1
   apply loop.spec_decr_nat (fun p : alloc.vec.Vec U32 × Usize × Usize => mixed.length - p.2.2.val)
     (fun p => StkOK n p.1 p.2.1.val ∧ p.2.1.val ≤ k0.val + p.2.2.val ∧ p.2.2.val ≤ mixed.length ∧
       (p.2.1.val = 0 → k0.val = 0 ∧
-        ∀ j, ∀ h : j < mixed.val.length, j < p.2.2.val → MixSat t mixed.val[j]))
-  · rintro ⟨st, k, i⟩ ⟨hst, hki, hi, hsat⟩
+        ∀ j, ∀ h : j < mixed.val.length, j < p.2.2.val → MixSat t mixed.val[j]) ∧
+      Fresh t p.1 p.2.1.val)
+  · rintro ⟨st, k, i⟩ ⟨hst, hki, hi, hsat, hfr⟩
     simp only at hst hki hi hsat ⊢
     unfold sparsecore.sh_type_heads_loop1.body
     by_cases hlt : i < Slice.len mixed
@@ -252,14 +278,14 @@ theorem type_heads_spec (t : Slice Bool) (n : Nat) (htn : t.length = n)
       apply WP.spec_bind (Slice.index_usize_spec mixed i hlt')
       rintro rule hrule
       have hrmem : rule ∈ mixed.val := by rw [hrule]; exact List.getElem_mem _
-      apply WP.spec_bind (type_mixed_spec t n htn rule (hR.mixedb rule hrmem) st k hst (by omega))
-      rintro ⟨k1, st1⟩ ⟨hst1, hk1', hk1, hs1⟩
+      apply WP.spec_bind (type_mixed_spec t n htn rule (hR.mixedb rule hrmem) st k hst (by omega) hfr)
+      rintro ⟨k1, st1⟩ ⟨hst1, hk1', hk1, hs1, hf1⟩
       simp only at hst1 hk1' hk1 hs1
       apply WP.spec_bind (Usize.add_spec (x := i) (y := 1#usize) (by simp; omega))
       rintro i' hi'
       replace hi' : i'.val = i.val + 1 := by simpa using hi'
       rw [WP.spec_ok]; try dsimp only
-      refine ⟨⟨hst1, by omega, by omega, fun hz => ?_⟩, by omega⟩
+      refine ⟨⟨hst1, by omega, by omega, fun hz => ?_, hf1⟩, by omega⟩
       have hk0' : k.val = 0 := by omega
       refine ⟨(hsat hk0').1, fun j h hj => ?_⟩
       by_cases hji : j = i.val
@@ -269,10 +295,10 @@ theorem type_heads_spec (t : Slice Bool) (n : Nat) (htn : t.length = n)
         intro h; apply hlt
         show i.val < (Slice.len mixed).val; rw [Slice.len_val]; exact h
       rw [if_neg hlt, WP.spec_ok]; try dsimp only
-      refine ⟨hst, by omega, fun hz => ⟨hs0 (hsat hz).1, fun r hr => ?_⟩⟩
+      refine ⟨hst, by omega, fun hz => ⟨hs0 (hsat hz).1, fun r hr => ?_⟩, hfr⟩
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hr
       exact (hsat hz).2 j hj (by simp [Slice.length] at hge; omega)
-  · exact ⟨hst0, by simp, by simp, fun hz => ⟨hz, fun j _ hj => by simp at hj⟩⟩
+  · exact ⟨hst0, by simp, by simp, fun hz => ⟨hz, fun j _ hj => by simp at hj⟩, hf0⟩
 
 theorem type_clash_spec (t : Slice Bool) (n : Nat) (htn : t.length = n)
     (horn : Slice sparsecore.SparseHornRule)
@@ -345,62 +371,94 @@ structure TypePost (S : Nat → List Nat) (n : Nat) (l0 : List Nat)
   mixedSat : ∀ r ∈ mixed.val, MixSat t r
   noclash : ∀ r ∈ horn.val, r.head = none → ¬ ∀ b ∈ vals r.body.val, bm t b
 
-/-- **ABox typing of one individual** (partial correctness). -/
+/-- Unmarked classes below `n` (the measure of `sh_type`'s outer loop). -/
+noncomputable def unmT (n : Nat) (t : Slice Bool) : Nat :=
+  ((Finset.range n).filter fun x => ¬ bm t x).card
+
+theorem unmT_lt {n : Nat} {t t' : Slice Bool} (hmono : ∀ x, bm t x → bm t' x) {w : Nat}
+    (hw : w < n) (h0 : ¬ bm t w) (h1 : bm t' w) : unmT n t' < unmT n t := by
+  unfold unmT
+  apply Finset.card_lt_card
+  refine ⟨fun x hx => ?_, fun hs => ?_⟩
+  · simp only [Finset.mem_filter] at hx ⊢
+    exact ⟨hx.1, fun h => hx.2 (hmono x h)⟩
+  · have : w ∈ (Finset.range n).filter fun x => ¬ bm t' x :=
+      hs (by simp only [Finset.mem_filter, Finset.mem_range]; exact ⟨hw, h0⟩)
+    simp only [Finset.mem_filter] at this
+    exact this.2 h1
+
+/-- **ABox typing of one individual** (total correctness): `sh_type`
+returns (its outer loop terminates: every round pushes only unmarked heads,
+which the next closure marks, so the number of unmarked classes drops), and
+if it answers `true` the returned table is a `TypePost` type. -/
 theorem type_spec {IG : flatcore.FlatGraph F} {g : F} {n : Nat} {S : Nat → List Nat}
     (hG : GraphOK IG g n S) (horn : Slice sparsecore.SparseHornRule)
     (mixed : Slice sparsecore.SparseMixedRule) (hR : TRulesOK n horn mixed)
     (t : Slice Bool) (ht : t.length = n) (h0 : ∀ x, ¬ bm t x)
     (stack : alloc.vec.Vec U32) (sp : Usize) (hsp : StkOK n stack sp.val)
     (hE : sp.val + horn.length + mixed.length + edges S n + n < Usize.max) :
-    WP.dspec (sparsecore.sh_type IG g horn mixed t stack sp) fun r =>
+    WP.spec (sparsecore.sh_type IG g horn mixed t stack sp) fun r =>
       r.1 = true → TypePost S n (vals (stack.val.take sp.val)) horn mixed r.2.1 := by
   unfold sparsecore.sh_type
-  apply WP.dspec_bind (WP.spec_dspec _ _ _ (close_spec hG t ht (fun u _ hu => absurd hu (h0 u))
-    stack sp hsp.1 hsp.2 (by omega)))
+  apply WP.spec_bind (close_spec hG t ht (fun u _ hu => absurd hu (h0 u))
+    stack sp hsp.1 hsp.2 (by omega))
   rintro ⟨t1, st1⟩ ⟨hl1, hc1, hm1⟩
   simp only at hl1 hc1 hm1
   have has1 : ∀ x ∈ vals (stack.val.take sp.val), bm t1 x :=
     fun x hx => (hm1 x).mpr (Or.inr ⟨x, hx, Or.inl rfl⟩)
-  apply WP.dspec_bind (WP.spec_dspec _ _ _ (type_heads_spec t1 n hl1 horn mixed hR (by omega) st1))
-  rintro ⟨k, st2⟩ ⟨hst2, hk2, hz2⟩
-  simp only at hst2 hk2 hz2
+  apply WP.spec_bind (type_heads_spec t1 n hl1 horn mixed hR (by omega) st1)
+  rintro ⟨k, st2⟩ ⟨hst2, hk2, hz2, hf2⟩
+  simp only at hst2 hk2 hz2 hf2
   -- the loop: marks grow, stay closed; on exit every rule is satisfied
-  apply WP.dspec_bind (Pₘ := fun p : Slice Bool × alloc.vec.Vec U32 =>
+  apply WP.spec_bind (Pₘ := fun p : Slice Bool × alloc.vec.Vec U32 =>
     p.1.length = n ∧ (∀ x ∈ vals (stack.val.take sp.val), bm p.1 x) ∧ Closed S n p.1 ∧
       (∀ r ∈ horn.val, HornSat p.1 r) ∧ ∀ r ∈ mixed.val, MixSat p.1 r)
   · unfold sparsecore.sh_type_loop
-    apply loop_dspec _ (fun p : Slice Bool × alloc.vec.Vec U32 × Usize =>
+    apply loop.spec_decr_nat (fun p : Slice Bool × alloc.vec.Vec U32 × Usize => unmT n p.1)
+      (fun p : Slice Bool × alloc.vec.Vec U32 × Usize =>
       p.1.length = n ∧ (∀ x ∈ vals (stack.val.take sp.val), bm p.1 x) ∧ Closed S n p.1 ∧
         StkOK n p.2.1 p.2.2.val ∧ p.2.2.val ≤ horn.length + mixed.length ∧
-        (p.2.2.val = 0 → (∀ r ∈ horn.val, HornSat p.1 r) ∧ ∀ r ∈ mixed.val, MixSat p.1 r))
-    · rintro ⟨tc, stc, kc⟩ ⟨hlc, hac, hcc, hstc, hkc, hzc⟩
-      simp only at hlc hac hcc hstc hkc hzc
+        (p.2.2.val = 0 → (∀ r ∈ horn.val, HornSat p.1 r) ∧ ∀ r ∈ mixed.val, MixSat p.1 r) ∧
+        Fresh p.1 p.2.1 p.2.2.val)
+    · rintro ⟨tc, stc, kc⟩ ⟨hlc, hac, hcc, hstc, hkc, hzc, hfc⟩
+      simp only at hlc hac hcc hstc hkc hzc hfc
       unfold sparsecore.sh_type_loop.body
       dsimp only
       by_cases hpos : kc > 0#usize
       · rw [if_pos hpos]
-        apply WP.dspec_bind (WP.spec_dspec _ _ _ (close_spec hG tc hlc hcc stc kc hstc.1 hstc.2
-          (by omega)))
+        have hkpos : 0 < kc.val := hpos
+        apply WP.spec_bind (close_spec hG tc hlc hcc stc kc hstc.1 hstc.2 (by omega))
         rintro ⟨t3, st3⟩ ⟨hl3, hc3, hm3⟩
         simp only at hl3 hc3 hm3
-        apply WP.dspec_bind (WP.spec_dspec _ _ _ (type_heads_spec t3 n hl3 horn mixed hR (by omega) st3))
-        rintro ⟨k4, st4⟩ ⟨hst4, hk4, hz4⟩
-        simp only at hst4 hk4 hz4
-        show WP.dspec (ok (cont (t3, st4, k4))) _
-        rw [WP.dspec_ok]
-        exact ⟨hl3, fun x hx => (hm3 x).mpr (Or.inl (hac x hx)), hc3, hst4, hk4, hz4⟩
-      · rw [if_neg hpos, WP.dspec_ok]
+        apply WP.spec_bind (type_heads_spec t3 n hl3 horn mixed hR (by omega) st3)
+        rintro ⟨k4, st4⟩ ⟨hst4, hk4, hz4, hf4⟩
+        simp only at hst4 hk4 hz4 hf4
+        show WP.spec (ok (cont (t3, st4, k4))) _
+        rw [WP.spec_ok]
+        refine ⟨⟨hl3, fun x hx => (hm3 x).mpr (Or.inl (hac x hx)), hc3, hst4, hk4, hz4, hf4⟩, ?_⟩
+        -- a pushed head was unmarked and is marked now
+        have hne : vals (stc.val.take kc.val) ≠ [] := by
+          intro h
+          have h' : (stc.val.take kc.val).length = 0 := by
+            simpa [vals] using congrArg List.length h
+          rw [List.length_take] at h'
+          have := hstc.1
+          simp [alloc.vec.Vec.length] at this
+          omega
+        obtain ⟨w, hw⟩ := List.exists_mem_of_ne_nil _ hne
+        exact unmT_lt (fun x hx => (hm3 x).mpr (Or.inl hx)) (hstc.2 w hw) (hfc w hw)
+          ((hm3 w).mpr (Or.inr ⟨w, hw, Or.inl rfl⟩))
+      · rw [if_neg hpos, WP.spec_ok]
         have hk0 : kc.val = 0 := by
           by_contra hne; apply hpos
           show (0#usize).val < kc.val; simp; omega
         exact ⟨hlc, hac, hcc, (hzc hk0).1, (hzc hk0).2⟩
-    · exact ⟨hl1, has1, hc1, hst2, hk2, hz2⟩
+    · exact ⟨hl1, has1, hc1, hst2, hk2, hz2, hf2⟩
   rintro ⟨t2, st3⟩ ⟨hl2, ha2, hc2, hh2, hmx2⟩
   simp only at hl2 ha2 hc2 hh2 hmx2
-  apply WP.dspec_bind (WP.spec_dspec _ _ _ (type_clash_spec t2 n hl2 horn
-    (fun r hr => (hR.hornb r hr).1)))
+  apply WP.spec_bind (type_clash_spec t2 n hl2 horn (fun r hr => (hR.hornb r hr).1))
   rintro c hc
-  rw [WP.dspec_ok]
+  rw [WP.spec_ok]
   intro hr
   have hcf : c = false := by simpa using hr
   exact ⟨hl2, ha2, hc2, hh2, hmx2, hc hcf⟩

@@ -576,10 +576,10 @@ a `usize`: each round appends at most `n` pairs per rule); the model's
 declines otherwise). No `sorry`, no new axiom; `#print axioms`
 (`FlatCore/Axioms.lean`): `propext`, `Classical.choice`, `Quot.sound`.
 
-Not covered: termination of the round loop (Rust's loop has no budget; it
-terminates because every round adds an edge between two classes that were
-not connected, at most `n²` rounds, but the Lean statement is partial
-correctness, `WP.dspec`); the line reader that builds the rule lists and the
+Termination of the round loop: `saturate_total_spec` (`SparseTotal.lean`,
+total correctness, measure: pairs of classes below `n` not connected in the
+graph; every round that goes on adds an unconnected pair, so at most `n²`
+rounds). Not covered: the line reader that builds the rule lists and the
 graph; the interning; the union rounds, ABox typing and nominal check that
 follow.
 
@@ -630,16 +630,17 @@ check the headless rules. `FlatCore/SparseType.lean`:
 | `all_marked_spec` | `sh_all_marked` is "every class of the list is marked" |
 | `type_heads_spec` | the scan pushes heads below `n`; if it pushes nothing, every conjunctive rule with a head and every existential-free mixed rule is satisfied by the marks |
 | `type_clash_spec` | `false` only when no headless rule has its body marked |
-| `type_spec` | **`sh_type`** (partial correctness): if it returns `true`, the marks contain the asserted classes, are closed under the graph and the rules, and no headless rule fires (`TypePost`) |
+| `type_spec` | **`sh_type`** (total correctness, sixth session): it returns, and if it returns `true`, the marks contain the asserted classes, are closed under the graph and the rules, and no headless rule fires (`TypePost`) |
 | `type_tyClosed` | such a table is the model's `TyClosed` type without clash (on successor lists of the final graph `E`) |
 | `sparse_abox_exact` | after the proved rounds (`SatPost`), with a `TypePost` table for every individual with a class assertion: the rule set with the ABox has the model `aboxModel` of `ELSparseHornABox` (so `consistent: true` is right), and the published reading of the rows is exactly `EntailsA` |
 
 Hypotheses as in section 10, plus: rule classes below `n` (`TRulesOK`) and
 `sp + #rules + edges + n < usize::MAX`. Differential test
 `sh_type_matches_the_legacy_abox_typing_loop` (600 random cases, reused
-buffers, clash and non-clash). Not covered: termination of `sh_type`'s outer
-loop (partial correctness; it terminates because every pushed head is
-unmarked and is marked by the next closure).
+buffers, clash and non-clash). Since the sixth session `type_spec` is total
+(`WP.spec`): the scan specs carry `Fresh` (every pushed head is unmarked),
+the next closure marks them, so the number of unmarked classes below `n`
+drops each round.
 
 Speed (release `km`, old from 7855b677, new from 95e30e8e, 120 s limit,
 cores 12-23, `tools/bench_flat.py`, best of two interleaved runs): on the
