@@ -713,8 +713,11 @@ ABox, against OWL:
   `Y ⊑ X(q₀)`, `X(q) ⊑ ∀r.X(q')` per transition, `X(f) ⊑ C` per final state,
   `¬Y ⊑ ∃R.¬C` (the generating side, `CCAQSOME`); `∃R.C` over a complex role
   is `¬Y` of `∀R.¬C`.  The chains are dropped; hierarchy and transitivity
-  stay.  So the automaton propagation is the terminology rule plus the `∀`
-  rule of `RStep` (and of `NStep`), and the states are atoms of the closure.
+  stay.  So the automaton propagation is done by rules the search already
+  has (in `xtop` each axiom is the TOP rule `¬X(q) ⊔ ∀r.X(q')`, then the OR
+  and `∀` rules of `RStep`/`NStep`; the port absorbs it as a lazy
+  unfolding `X(q) → ∀r.X(q')`, which `QAbsorb`-style absorption covers),
+  and the states are atoms of the closure.
 * `RegAut O aut` (Horrocks–Kutz–Sattler, as closure properties): chains
   closed under inversion; a role without automaton is reached by no chain;
   each automaton reads its role into a final state, is closed under the role
@@ -842,9 +845,31 @@ Refinement obligations (not proved; each is a precise statement):
     pseudo-models is covered as long as each cached model comes from a
     complete clash-free state of some subject test (refinement obligation).
     Told subsumers are the closure of `a ⊑ … ⊓ b ⊓ …`; the port's told
-    pre-pass must stay within that (or any entailed set: `rkanswer_exact`
-    only needs `told_sound`).
-  - (3) Datatypes: not started (see below).
+    pre-pass must stay within that set (the proof of `rkanswer_exact` uses
+    only `told_sound`, so widening `Told` to any entailed relation is a
+    one-line change).
+  - (3) Datatypes: not started.  Plan (same shape as the chains): a
+    two-sorted source (data properties, atomic data ranges = the bridge's
+    `__dt__` concepts from the exact atomic map) translated to the object
+    language: data properties become roles into elements marked by a fresh
+    atom `Dat` (`Dat ⊑ ∀R.⊥` for every object role and its inverse, data
+    roles' range `Dat`, `¬Dat` on every individual), each atomic range an
+    atom, plus the datatype theory `ax_D` of the ranges used (inclusions,
+    disjointness, empty ranges: what `datatype_effects_covered_by_unit_bottom`
+    and the atomic map record).  Soundness of the translation is direct (a
+    two-sorted model is a one-sorted one on `Domain ⊕ Val`).  Completeness
+    needs, for every complete type of the atoms consistent with `ax_D`, at
+    least `M` values (`M` = sum of the numbers of the data cardinalities),
+    and a value assignment injective on the data successors of each
+    element; an arbitrary model of the translation does not give that (a
+    data element may be shared), so the completeness half should be proved
+    on the model the search builds (`nmodel_of_complete`: data elements are
+    tree nodes with one parent) or with `Dat ⊑ ≤1 R⁻.⊤` per data role.
+    Literals (`DataHasValue`, data assertions) are nominal-like and fixed
+    in the value space; first version without them.  Then OWL: a data part
+    of `XC.toOWL` (`dataSome`, `dataAll`, `dataMin`, `dataMax` over
+    `DataRange.datatype`) and a link to `OWL.Interp.dprop`/`drExt` for a
+    datatype map whose atoms satisfy `ax_D` and the size condition.
 
 * SHIQ: soundness, termination, dichotomy and the exact decision are proved
   for pairwise ancestor blocking (`QDecide`). Absorption
