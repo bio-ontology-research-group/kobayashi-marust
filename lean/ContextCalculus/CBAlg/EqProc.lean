@@ -429,4 +429,391 @@ theorem predG_valid {Ku Kw : Finset (GA F Con Rol)} (i : F) {c : GC F Con Rol}
 
 end Sound
 
+/-! ## Shape invariants -/
+
+section Shape
+
+variable (P)
+
+/-- Shape of an atom in context `v`. -/
+def AtOK (v : Ctx) (a : GA F Con Rol) : Prop :=
+  (P.isRoot v → ¬ MentionsY a) ∧
+  (∀ s t, a = .e s t → s ≠ none ∧ t ≠ none ∧ trk P.fr t < trk P.fr s) ∧ NotSelf a
+
+/-- Body predicate atoms are interface atoms, and roots have none. -/
+def NegOK (v : Ctx) (a : GA F Con Rol) : Prop := ∀ q' t, a = .p q' t → IsI a ∧ ¬ P.isRoot v
+
+def CSh (v : Ctx) (c : GC F Con Rol) : Prop :=
+  (∀ a ∈ c.neg, AtOK P v a ∧ NegOK P v a) ∧ ∀ a ∈ c.pos, AtOK P v a
+
+def ShInv (S : Ctx → Finset (GC F Con Rol)) : Prop := ∀ v, ∀ c ∈ S v, CSh P v c
+
+variable {P}
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem negOK_e {v : Ctx} (s t : EqGlobal.LT F) : NegOK P v (.e s t) := fun _ _ h => by cases h
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem atOK_ori (hinj : Function.Injective P.fr) {v : Ctx} {a b : EqGlobal.LT F}
+    (ha : a ≠ none) (hb : b ≠ none) (hab : a ≠ b)
+    (hy : P.isRoot v → a ≠ some .y ∧ b ≠ some .y) :
+    AtOK P v (.e (EqFlat.ori (trk P.fr) a b).1 (EqFlat.ori (trk P.fr) a b).2) := by
+  have hne : trk P.fr a ≠ trk P.fr b := fun h => hab (trk_inj hinj h)
+  refine ⟨fun hr hm => ?_, fun s t h => ?_, fun q' t h => by cases h⟩
+  · obtain ⟨h1, h2⟩ := hy hr
+    unfold EqFlat.ori at hm
+    split_ifs at hm <;> simp only [MentionsY] at hm <;> tauto
+  · simp only [MA.e.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    unfold EqFlat.ori
+    split_ifs with hlt
+    · exact ⟨ha, hb, hlt⟩
+    · exact ⟨hb, ha, show trk P.fr a < trk P.fr b by omega⟩
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem atOK_e {v : Ctx} {s t : EqGlobal.LT F} (h : AtOK P v (.e s t)) :
+    s ≠ none ∧ t ≠ none ∧ t ≠ s ∧ (P.isRoot v → s ≠ some .y ∧ t ≠ some .y) := by
+  obtain ⟨h1, h2, h3⟩ := h.2.1 s t rfl
+  refine ⟨h1, h2, fun h => by rw [h] at h3; omega, fun hr => ?_⟩
+  have := h.1 hr
+  simp only [MentionsY, not_or] at this
+  exact this
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem atOK_upA {v : Ctx} (i : F) {a : GA F Con Rol} (ha : IsI a) (hs : NotSelf a) :
+    AtOK P v (upA i a) := by
+  rcases a with ⟨s, t⟩ | ⟨q, t⟩
+  · exact absurd ha (by simp [IsI])
+  · rcases t with _ | _ | j
+    · cases q with
+      | c B => exact ⟨fun _ h => by simp [upA, MentionsY] at h, fun _ _ h => by simp [upA] at h,
+          fun _ _ h => by simp only [upA, MA.p.injEq] at h; obtain ⟨rfl, rfl⟩ := h; simp [SelfP]⟩
+      | o R => exact absurd (by simp [SelfP]) (hs _ _ rfl)
+      | i R => exact absurd (by simp [SelfP]) (hs _ _ rfl)
+    · cases q <;> refine ⟨fun _ h => by simp [upA, MentionsY] at h, fun _ _ h => by simp [upA] at h,
+          fun _ _ h => ?_⟩ <;>
+        simp only [upA, MA.p.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp [SelfP]
+    · exact absurd ha (by simp [IsI])
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem atOK_hyp {v : Ctx} (hr : ¬ P.isRoot v) {a : GA F Con Rol} (ha : IsI a) (hs : NotSelf a) :
+    CSh P v (hypC a) := by
+  have hat : AtOK P v a := ⟨fun h => absurd h hr, fun s t h => by subst h; simp [IsI] at ha, hs⟩
+  refine ⟨fun b hb => ?_, fun b hb => ?_⟩
+  · simp only [hypC, Finset.mem_singleton] at hb; subst hb
+    exact ⟨hat, fun _ _ _ => ⟨ha, hr⟩⟩
+  · simp only [hypC, Finset.mem_singleton] at hb; subst hb; exact hat
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem downA_ok (i : F) (q : PS Con Rol) :
+    IsI (downA (.p q (some (.f i))) : GA F Con Rol) ∧ NotSelf (downA (.p q (some (.f i))) : GA F Con Rol) := by
+  cases q <;> refine ⟨by simp [downA, IsI], fun _ _ h => ?_⟩ <;>
+    simp only [downA, MA.p.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp [SelfP]
+
+theorem succE_notRoot (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} {u v : Ctx} {i : F}
+    (h : succE P S u i = some v) : ¬ P.isRoot v := by
+  rw [succE_some h]; exact hwf.stratNotRoot _ _ _ _
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem guard_noY {σ : ℕ → NT F} {g : OA F Con Rol} {j : ℕ} (hg : g.guards j)
+    (hy : ¬ MentionsY (instA σ g : GA F Con Rol)) : σ j ≠ .y := by
+  cases g with
+  | cx B => exact absurd hg (by simp [OA.guards])
+  | cn B t => exact absurd hg (by simp [OA.guards])
+  | out R t =>
+    cases t with
+    | z k =>
+      simp only [OA.guards] at hg; subst hg
+      intro h; exact hy (by simp [instA, instT, MentionsY, h])
+    | f _ => exact absurd hg (by simp [OA.guards])
+  | inn R t =>
+    cases t with
+    | z k =>
+      simp only [OA.guards] at hg; subst hg
+      intro h; exact hy (by simp [instA, instT, MentionsY, h])
+    | f _ => exact absurd hg (by simp [OA.guards])
+
+omit [Fintype F] [Fintype Con] [Fintype Rol] [DecidableEq Con] [DecidableEq Rol] in
+theorem instT_ne_y {σ : ℕ → NT F} {t : OT F} (h : ∀ j, t = .z j → σ j ≠ .y) : instT σ t ≠ .y := by
+  cases t with
+  | z j => exact h j rfl
+  | f i => simp [instT]
+
+/-- Shape of every one-step consequence. -/
+theorem csh_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P S) {v : Ctx}
+    {c : GC F Con Rol} (h : StepE P S v c) : CSh P v c := by
+  classical
+  rcases h with ⟨a, ha, rfl⟩ | ⟨oc, hoc, σ, prem, hprem, htr, rfl⟩ | h | ⟨u, c', hc', i, q, hmax, hs, rfl⟩ |
+    ⟨u, c', hc', B, hmax, i, hs, rfl⟩ | ⟨i, w, hs, c', hc', hI, prem, hprem, rfl⟩
+  · -- Core
+    refine ⟨fun b hb => by simp [unitG] at hb, fun b hb => ?_⟩
+    simp only [unitG, Finset.mem_singleton] at hb; subst hb
+    obtain ⟨hI, hns⟩ := hwf.coreI v b ha
+    exact ⟨fun hr => hwf.rootCoreNoY v hr b ha, fun s t h => by subst h; simp [IsI] at hI, hns⟩
+  · -- Hyper
+    obtain ⟨-, hguard, hguardE⟩ := hwf.guarded oc hoc
+    have hbodyOK : ∀ a ∈ bodyA σ oc, AtOK P v a := fun a ha =>
+      (hS v _ (hprem a ha).1).2 a (hprem a ha).2.1
+    have hσ : P.isRoot v → ∀ j, (∃ g ∈ oc.body, g.guards j) → σ j ≠ .y := by
+      rintro hr j ⟨g, hg, hgj⟩
+      refine guard_noY hgj ((hbodyOK _ ?_).1 hr)
+      simp only [bodyA, List.mem_toFinset, List.mem_map]; exact ⟨g, hg, rfl⟩
+    have hQ : ∀ p ∈ oc.heq ++ oc.hne, ¬ Triv σ p → AtOK P v (instQ P.fr σ p) := by
+      intro p hp hnt
+      refine atOK_ori hwf.frInj (by simp) (by simp) (fun h => hnt (Option.some.inj h)) ?_
+      intro hr
+      refine ⟨fun h => instT_ne_y (fun j hj => hσ hr j (hguardE p hp j (Or.inl hj)))
+          (Option.some.inj h), fun h => instT_ne_y (fun j hj => hσ hr j (hguardE p hp j (Or.inr hj)))
+          (Option.some.inj h)⟩
+    refine ⟨fun b hb => ?_, fun b hb => ?_⟩
+    · rcases Finset.mem_union.1 hb with h | h
+      · obtain ⟨a, ha, hba⟩ := Finset.mem_biUnion.1 h
+        exact (hS v _ (hprem a ha).1).1 b hba
+      · simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq] at h
+        obtain ⟨p, ⟨hp, hnt⟩, rfl⟩ := h
+        exact ⟨hQ p (List.mem_append_right _ hp) hnt, negOK_e _ _⟩
+    · rcases Finset.mem_union.1 hb with h | h
+      · rcases Finset.mem_union.1 h with h | h
+        · obtain ⟨a, ha, hba⟩ := Finset.mem_biUnion.1 h
+          exact (hS v _ (hprem a ha).1).2 b (Finset.mem_of_mem_erase hba)
+        · simp only [List.mem_toFinset, List.mem_map] at h
+          obtain ⟨a, ha, rfl⟩ := h
+          rw [instA_eq]
+          refine ⟨fun hr hm => ?_, fun _ _ h => by simp at h, fun _ _ h => ?_⟩
+          · simp only [MentionsY] at hm
+            cases a with
+            | cx B => simp [tOf] at hm
+            | cn B t =>
+              exact instT_ne_y (fun j hj => hσ hr j (hguard _ (List.mem_append_right _ ha) j
+                (by simp [OA.term?, hj]))) (Option.some.inj hm)
+            | out R t =>
+              exact instT_ne_y (fun j hj => hσ hr j (hguard _ (List.mem_append_right _ ha) j
+                (by simp [OA.term?, hj]))) (Option.some.inj hm)
+            | inn R t =>
+              exact instT_ne_y (fun j hj => hσ hr j (hguard _ (List.mem_append_right _ ha) j
+                (by simp [OA.term?, hj]))) (Option.some.inj hm)
+          · simp only [MA.p.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact not_self_of σ a
+      · simp only [List.mem_toFinset, List.mem_map] at h
+        obtain ⟨p, hp, rfl⟩ := h
+        exact hQ p (List.mem_append_left _ hp) (htr p hp)
+  · -- equality rules
+    rcases h with ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, hut, rfl⟩ |
+      ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
+      ⟨c₀, h₀, c₁, h₁, s, t, q, hM₀, hM₁, rfl⟩
+    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+      have he₁ := (hS v c₁ h₁).2 _ ((EqPred.mem_mlits.1 hM₁.1).resolve_right (by simp)).2
+      obtain ⟨-, ht, -, hty⟩ := atOK_e he₀
+      obtain ⟨-, hu, -, huy⟩ := atOK_e he₁
+      refine ⟨fun b hb => ?_, fun b hb => ?_⟩
+      · rcases Finset.mem_union.1 hb with h | h
+        · exact (hS v c₀ h₀).1 b h
+        · exact (hS v c₁ h₁).1 b h
+      · rcases Finset.mem_union.1 hb with h | h
+        · exact (hS v c₀ h₀).2 b (Finset.mem_of_mem_erase h)
+        · rcases Finset.mem_insert.1 h with rfl | h
+          · exact atOK_ori hwf.frInj ht hu (Ne.symm hut) (fun hr => ⟨(hty hr).2, (huy hr).2⟩)
+          · exact (hS v c₁ h₁).2 b (Finset.mem_of_mem_erase h)
+    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+      have he₁ := ((hS v c₁ h₁).1 _ ((EqPred.mem_mlits.1 hM₁.1).resolve_left (by simp)).2).1
+      obtain ⟨-, ht, -, hty⟩ := atOK_e he₀
+      obtain ⟨-, hu, -, huy⟩ := atOK_e he₁
+      refine ⟨fun b hb => ?_, fun b hb => ?_⟩
+      · rcases Finset.mem_union.1 hb with h | h
+        · exact (hS v c₀ h₀).1 b h
+        · split_ifs at h with hut
+          · exact (hS v c₁ h₁).1 b (Finset.mem_of_mem_erase h)
+          · rcases Finset.mem_insert.1 h with rfl | h
+            · exact ⟨atOK_ori hwf.frInj ht hu (Ne.symm hut) (fun hr => ⟨(hty hr).2, (huy hr).2⟩),
+                negOK_e _ _⟩
+            · exact (hS v c₁ h₁).1 b (Finset.mem_of_mem_erase h)
+      · rcases Finset.mem_union.1 hb with h | h
+        · exact (hS v c₀ h₀).2 b (Finset.mem_of_mem_erase h)
+        · exact (hS v c₁ h₁).2 b h
+    · have he := (hS v c₁ h₁).2 _ ((EqPred.mem_mlits.1 hM₁.1).resolve_right (by simp)).2
+      have he' := (hS v c₁ h₁).2 _ ht'
+      obtain ⟨-, ht, -, hty⟩ := atOK_e he
+      obtain ⟨-, ht2, -, ht2y⟩ := atOK_e he'
+      refine ⟨fun b hb => ?_, fun b hb => (hS v c₁ h₁).2 b (Finset.mem_of_mem_erase hb)⟩
+      rcases Finset.mem_insert.1 hb with rfl | h
+      · exact ⟨atOK_ori hwf.frInj ht ht2 (Ne.symm hne) (fun hr => ⟨(hty hr).2, (ht2y hr).2⟩),
+          negOK_e _ _⟩
+      · exact (hS v c₁ h₁).1 b h
+    · have he₀ := (hS v c₀ h₀).2 _ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+      obtain ⟨-, ht, -, hty⟩ := atOK_e he₀
+      refine ⟨fun b hb => ?_, fun b hb => ?_⟩
+      · rcases Finset.mem_union.1 hb with h | h
+        · exact (hS v c₀ h₀).1 b h
+        · exact (hS v c₁ h₁).1 b h
+      · rcases Finset.mem_union.1 hb with h | h
+        · exact (hS v c₀ h₀).2 b (Finset.mem_of_mem_erase h)
+        · rcases Finset.mem_insert.1 h with rfl | h
+          · refine ⟨fun hr hm => (hty hr).2 hm, fun _ _ h => by simp at h, fun _ _ h => ?_⟩
+            simp only [MA.p.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+            obtain ⟨n, hn⟩ := Option.ne_none_iff_exists'.1 ht
+            rw [hn]; exact selfP_some _ _
+          · exact (hS v c₁ h₁).2 b (Finset.mem_of_mem_erase h)
+  · -- Succ
+    exact atOK_hyp (succE_notRoot hwf hs) (downA_ok i q).1 (downA_ok i q).2
+  · -- the offer
+    exact atOK_hyp (succE_notRoot hwf hs) (by simp [IsI]) (fun _ _ h => by
+      simp only [MA.p.injEq] at h; obtain ⟨rfl, rfl⟩ := h; simp [SelfP])
+  · -- Pred
+    refine ⟨fun b hb => ?_, fun b hb => ?_⟩
+    · obtain ⟨a, ha, hba⟩ := Finset.mem_biUnion.1 hb
+      exact (hS v _ (hprem a ha).1).1 b hba
+    · rcases Finset.mem_union.1 hb with h | h
+      · obtain ⟨a, ha, hba⟩ := Finset.mem_biUnion.1 h
+        exact (hS v _ (hprem a ha).1).2 b (Finset.mem_of_mem_erase hba)
+      · obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 h
+        exact atOK_upA i (hI a (Finset.mem_union_right _ ha)) ((hS w c' hc').2 a ha).2.2
+
+theorem shInv_run (hwf : P.WF) (n : ℕ) : ShInv P (runE P n) := by
+  classical
+  induction n with
+  | zero => intro v c hc; simp [runE] at hc
+  | succ n ih =>
+    intro v c hc
+    have hc' : c ∈ roundE P (runE P n) v := by
+      simpa only [runE, Function.iterate_succ_apply'] using hc
+    rcases Finset.mem_union.1 hc' with h | h
+    · exact ih v c h
+    · exact csh_step hwf ih (Finset.mem_filter.1 h).2
+
+/-- Every derived clause is sound. -/
+theorem valid_step (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P S)
+    (hV : ∀ v, ∀ c ∈ S v, ValidG P.O (P.core v) c) {v : Ctx} {c : GC F Con Rol}
+    (h : StepE P S v c) : ValidG P.O (P.core v) c := by
+  classical
+  rcases h with ⟨a, ha, rfl⟩ | ⟨oc, hoc, σ, prem, hprem, htr, rfl⟩ | h | ⟨u, c', hc', i, q, hmax, hs, rfl⟩ |
+    ⟨u, c', hc', B, hmax, i, hs, rfl⟩ | ⟨i, w, hs, c', hc', hI, prem, hprem, rfl⟩
+  · exact unitG_valid ha
+  · exact hyperG_valid P.fr hoc σ prem (fun a ha => hV v _ (hprem a ha).1)
+  · rcases h with ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, hut, rfl⟩ |
+      ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
+      ⟨c₀, h₀, c₁, h₁, s, t, q, hM₀, hM₁, rfl⟩
+    · exact supP_valid _ (hV v c₀ h₀) (hV v c₁ h₁)
+        ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+        ((EqPred.mem_mlits.1 hM₁.1).resolve_right (by simp)).2
+    · exact supN_valid _ (hV v c₀ h₀) (hV v c₁ h₁)
+        ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+    · exact fact_valid _ (hV v c₁ h₁) ht' hne
+    · exact supR_valid (hV v c₀ h₀) (hV v c₁ h₁)
+        ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+  · exact hypC_valid _ _
+  · exact hypC_valid _ _
+  · refine predG_valid i prem (hV w c' hc') (fun a ha => ⟨hI a ha, ?_⟩)
+      (fun a ha => hwf.coreI w a ha) (fun a ha => hV v _ (hprem a ha).1)
+    rcases Finset.mem_union.1 ha with h | h
+    · exact ((hS w c' hc').1 a h).1.2.2
+    · exact ((hS w c' hc').2 a h).2.2
+
+theorem validE_run (hwf : P.WF) (n : ℕ) : ∀ v, ∀ c ∈ runE P n v, ValidG P.O (P.core v) c := by
+  classical
+  induction n with
+  | zero => intro v c hc; simp [runE] at hc
+  | succ n ih =>
+    intro v c hc
+    have hc' : c ∈ roundE P (runE P n) v := by
+      simpa only [runE, Function.iterate_succ_apply'] using hc
+    rcases Finset.mem_union.1 hc' with h | h
+    · exact ih v c h
+    · exact valid_step hwf (shInv_run hwf n) ih (Finset.mem_filter.1 h).2
+
+/-- The shape conditions of the completeness proof hold at every root
+without the empty clause. -/
+theorem shapeE_of (hwf : P.WF) {S : Ctx → Finset (GC F Con Rol)} (hS : ShInv P S) {q : Ctx}
+    (hq : P.isRoot q) (hbot : PClause.bot ∉ S q) : ShapeE (stateE P S) P.fr P.lr q := by
+  refine ⟨hwf.frInj, hwf.ord, fun u i h => ?_, hbot, fun c hc q' t hm => ?_, fun c hc a ha => ?_,
+    fun v _ c hc q' t hm => ?_, fun v _ a ha => hwf.coreI v a ha, fun v c hc s t hm => ?_,
+    fun v c hc q' t hm => ?_⟩
+  · exact succE_notRoot hwf h hq
+  · exact (((hS q c hc).1 _ hm).2 q' t rfl).2 hq
+  · rcases Finset.mem_union.1 ha with h | h
+    · exact ((hS q c hc).1 a h).1.1 hq
+    · exact ((hS q c hc).2 a h).1 hq
+  · exact (((hS v c hc).1 _ hm).2 q' t rfl).1
+  · rcases Finset.mem_union.1 hm with h | h
+    · exact ((hS v c hc).1 _ h).1.2.1 s t rfl
+    · exact ((hS v c hc).2 _ h).2.1 s t rfl
+  · rcases Finset.mem_union.1 hm with h | h
+    · exact ((hS v c hc).1 _ h).1.2.2 q' t rfl
+    · exact ((hS v c hc).2 _ h).2.2 q' t rfl
+
+end Shape
+
+/-! ## Exact answers of the saturated state -/
+
+section Exact
+
+variable [Fintype Ctx]
+
+/-- Consistency with equality. -/
+def ConsistentE (O : List (OClauseE F Con Rol)) : Prop :=
+  ∃ (D : Type) (I : Interp F Con Rol D), ModelE I O ∧ Nonempty D
+
+/-- **Unsatisfiability with equality, end to end at the procedure level.**
+For a guarded ontology with equality that meets `IneqOK`, `A` is
+unsatisfiable iff the saturated query context of `A` holds the empty
+clause. -/
+theorem kmE_unsat_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q) {A : Con}
+    (hcore : P.core q = {.p (.c A) none}) :
+    UnsatE P.O A ↔ PClause.bot ∈ saturateE P q :=
+  unsatE_iff (st := stateE P (saturateE P)) (closedE_of_fixed hwf saturateE_fixed)
+    (fun hb => shapeE_of hwf (shInv_run hwf _) hq hb) hwf.guarded hineq hcore
+    (validE_run hwf _ q)
+
+/-- **Subsumption with equality, end to end at the procedure level.** For a
+concept `B` whose atom `B(x)` lies below every other concept atom over `x`
+in the root's order: `A ⊑ B` iff the saturated query context of `A` holds
+the empty clause or the unit `→ B(x)`. -/
+theorem kmE_entails_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q) {A B : Con}
+    (hcore : P.core q = {.p (.c A) none})
+    (hB : ∀ C, C ≠ B → P.lr q (true, .p (.c B) none) < P.lr q (true, .p (.c C) none)) :
+    EntailsE P.O A B ↔
+      PClause.bot ∈ saturateE P q ∨ unitG (.p (.c B) none) ∈ saturateE P q := by
+  by_cases hb : PClause.bot ∈ saturateE P q
+  · refine iff_of_true (fun D I hm d hA => ?_) (Or.inl hb)
+    exact absurd hA ((kmE_unsat_iff hwf hineq hq hcore).2 hb D I hm d)
+  have hS := shInv_run hwf (P := P) (Fintype.card Ctx * Fintype.card (GC F Con Rol))
+  have hsh := shapeE_of hwf hS hq hb
+  rw [entailsE_iff (st := stateE P (saturateE P)) (closedE_of_fixed hwf saturateE_fixed) hsh
+    hwf.guarded hineq hcore (validE_run hwf _ q)]
+  · simp only [hb, false_or]; rfl
+  · intro c hc a ha hne
+    have hat := (hS q c hc).2 a ha
+    simp only [rk]
+    rcases a with ⟨s, t⟩ | ⟨q', t⟩
+    · obtain ⟨hs, -, -, hsy⟩ := atOK_e hat
+      have hlt : trk P.fr none < trk P.fr s := by
+        rcases s with _ | _ | j
+        · exact absurd rfl hs
+        · exact absurd rfl (hsy hq).1
+        · simp [trk]
+      exact (hwf.ord q).pe true true s t (.c B) none hlt
+    · rcases t with _ | _ | j
+      · cases q' with
+        | c C => exact hB C (fun h => hne (by rw [h]))
+        | o R => exact absurd (by simp [SelfP]) (hat.2.2 _ _ rfl)
+        | i R => exact absurd (by simp [SelfP]) (hat.2.2 _ _ rfl)
+      · exact absurd (by simp [MentionsY]) (hat.1 hq)
+      · exact (hwf.ord q).pp true true (.c B) q' none (some (.f j)) (by simp [trk])
+
+/-- **Consistency with equality, end to end at the procedure level** (the
+`⊤` context: a root with empty core). -/
+theorem kmE_consistent_iff (hwf : P.WF) (hineq : IneqOK P.O) {q : Ctx} (hq : P.isRoot q)
+    (hcore : P.core q = ∅) :
+    ConsistentE P.O ↔ PClause.bot ∉ saturateE P q := by
+  constructor
+  · rintro ⟨D, I, hm, ⟨d⟩⟩ hb
+    obtain ⟨x, hx, -⟩ := validE_run hwf _ q _ hb D I hm d d (by simp [hcore])
+      (fun b hb => by simp [PClause.bot] at hb)
+    simp [PClause.bot] at hx
+  · intro hb
+    obtain ⟨D, I, d, hm, -, -⟩ := completenessE (st := stateE P (saturateE P))
+      (closedE_of_fixed hwf saturateE_fixed) (shapeE_of hwf (shInv_run hwf _) hq hb)
+      hwf.guarded hineq
+    exact ⟨D, I, hm, ⟨d⟩⟩
+
+end Exact
+
 end ContextCalculus.CBAlg.EqProc

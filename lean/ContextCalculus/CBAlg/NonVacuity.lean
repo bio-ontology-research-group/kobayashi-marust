@@ -6,6 +6,7 @@ import ContextCalculus.CBAlg.EqLayer
 import ContextCalculus.CBAlg.EqFlat
 import ContextCalculus.CBAlg.EqPred
 import ContextCalculus.CBAlg.EqGlobal
+import ContextCalculus.CBAlg.EqProc
 import ContextCalculus.CBAlg.FrontCard
 import ContextCalculus.CBAlg.FrontTrans
 
@@ -750,5 +751,49 @@ theorem nv_forall_marker : Model (FrontTrans.upd tI 2 (fun x => ∀ y, tI.role 0
       exact ⟨.cn 1 (.z 0), by simp [universal, onZ], rfl⟩)).1
 
 end TransNV
+
+/-! ## The procedure with equality -/
+
+section EqProcNV
+
+open EqGlobal EqProc
+
+/-- A run on the ontology `eO` (`⊤ ⊑ ∃r`, twice, the two successors equal):
+the root `false` is the query context of `A`; the pay-as-you-go strategy
+sends every trigger to the context `true` with empty core. -/
+def eP : SetupE EF (Fin 1) (Fin 1) Bool :=
+  ⟨eO, efr, fun _ => elr, ecore, fun v => v = false, fun _ _ _ _ => true⟩
+
+theorem eP_wf : eP.WF := by
+  refine ⟨eO_guarded, Fin.val_injective, fun _ => elr_ord, fun v a ha => ?_, fun v hv a ha => ?_,
+    fun _ _ _ _ => by simp [eP, ecore], fun _ _ _ _ => by simp [eP]⟩
+  · cases v <;> simp [eP, ecore] at ha
+    subst ha
+    exact ⟨trivial, fun q' t h => by simp only [EqPred.MA.p.injEq] at h; obtain ⟨rfl, rfl⟩ := h; simp [SelfP]⟩
+  · simp only [eP] at hv; subst hv
+    simp [eP, ecore] at ha; subst ha; simp [MentionsY]
+
+/-- `kmE_unsat_iff` applies to the run, and with `nv_unsatE` it shows that
+the saturated query context of `A` does not hold the empty clause. -/
+theorem eP_root : eP.isRoot false := by simp [eP]
+
+theorem eP_core : eP.core false = {.p (.c 0) none} := by simp [eP, ecore]
+
+attribute [local irreducible] saturateE runE
+
+theorem nv_kmE_unsat : PClause.bot ∉ saturateE eP false := by
+  intro hb
+  have hun : UnsatE eO 0 := (kmE_unsat_iff eP_wf eO_ineq eP_root eP_core).2 hb
+  have := nv_unsatE.1 hun
+  simp [est, eS, PClause.bot, eU, eE, eA] at this
+
+/-- `kmE_entails_iff` applies to the run: `A ⊑ A`, so the saturated query
+context of `A` holds the unit `→ A(x)`. -/
+theorem nv_kmE_entails : unitG (.p (.c 0) none) ∈ saturateE eP false := by
+  have h := (kmE_entails_iff eP_wf eO_ineq eP_root (B := 0) eP_core
+    (fun C hC => absurd (Subsingleton.elim C 0) hC)).1 (fun _ _ _ _ hA => hA)
+  exact h.resolve_left nv_kmE_unsat
+
+end EqProcNV
 
 end ContextCalculus.CBAlg.NonVacuity
