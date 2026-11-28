@@ -126,3 +126,59 @@ Before, every refusal was `DROPPED 1` on the default route with the right
 subsumptions still listed (except `u6`, which listed none). After, `u4`
 (equivalent transitive roles, `∀` over a chain target) gives `A ⊑ E` with
 `DROPPED 0`, as `ht_full` (HermiT 1.4 misses it).
+
+The probes were also run against HermiT 1.4.6 (`oracle/Oracle.java`,
+`tools/cb_differential/vs_hermit.py`): every difference is an answer KM
+gives and HermiT misses on equivalent roles with chains (`eqv1`, `eqv3`,
+`eqv4`, `u4`, `b6`, `l1`–`l4`, `l6`, `l7`; all entailed, see
+EL-ALGORITHM-PROOF.md C10 and CB-ALGORITHM-PROOF.md 4.17); HermiT rejects
+`c8` and `a3` as irregular.
+
+**`ht_full` is not an independent reference for this code.** It reads the
+same frontend clause stream (it refused `u6` before and answers it now), so
+`cb_plain1` against `ht_full` checks the CB engine on the encoding, not the
+encoding. The HermiT runs below are the independent check.
+
+### Random ontologies
+
+| generator, seeds | reference | before: refused | after: refused | differences |
+|---|---|---|---|---|
+| `gen2.py` 0–300, `cb_plain1` | `ht_full` | 3 (6, 12, 20; 0–149 only) | 0 | 0 (12 skipped: `cb_plain1` time-outs at 20 s) |
+| `gen2.py` 0–300, default route | HermiT | – | 0 | 0 |
+| `gen_ria.py` 0–199, default route | HermiT | 21 `DROPPED` | 0 | 0 |
+
+`gen_ria.py` (new) draws chains in a regular order, transitivity,
+equivalent roles with self-chains, sub-roles, `InverseObjectProperties`,
+and existentials, universals over roles and inverses, domains and ranges.
+Before the change 21 of its 200 ontologies were answered with `DROPPED`
+(the answers were right; HermiT agreed); after, none, with no difference
+from HermiT. The 12 `cb_plain1` time-outs on `gen2.py` (seeds 33, 44, 74, 110, 145,
+148, 163, 177, 187, 195, 196, 271), rerun one by one at 25 s on an idle
+machine: 10 time out with both binaries, 163 finishes in 19.4 s with both
+(it timed out at 20 s under load), and 110 was refused by the old binary
+after 19 s (a dropped consumer) and now runs past 25 s with the consumer
+encoded.
+
+### Tests
+
+* `cargo test --release --lib frontend::`: 487 passed (485 before plus the
+  new `chain_consumer_inverse_copy_of_transitive_chain_target` and
+  `chain_consumer_recursion_through_operands_fails_closed_over_inverses`;
+  `chain_consumer_markers_fail_closed_on_equivalent_role_cut_offs` is
+  replaced by `chain_consumer_markers_keep_equivalent_role_chains`, which
+  evaluates the forward markers on `u p q` and `v q p`).
+* Integration tests `role_chain_consumers`, `role_automaton_completeness`,
+  `inverse_role_chains`, `chain_domain_route`, `bridge_merge_chain_edges`:
+  17 passed.
+* Lean: `lake build ContextCalculus.CBAlg.FrontRIAConsumer` (and the root
+  `ContextCalculus.lean` imports it).
+
+### Not done / not checked
+
+* `a3` (domain consumer over the C8 recursion) stays refused (section 4).
+* The rest of the consumer encoding after the automaton (letter resolution,
+  determinization, the two "already covered" shortcuts) is not modelled in
+  Lean, as before.
+* EL-ALGORITHM-PROOF.md (2.8b, open items) and CB-ALGORITHM-PROOF.md 4.17
+  still describe `lossy_cut`; they belong to the other branches and were not
+  edited here.
