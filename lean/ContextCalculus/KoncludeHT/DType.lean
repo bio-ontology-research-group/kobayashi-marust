@@ -787,6 +787,70 @@ theorem truth (hind : ∀ i ∈ S.ainds, ¬ C.Dt (C.J.ind i)) :
 
 end Facts
 
+/-- **Completeness of the data translation**: the two-sorted interpretation
+built from a model of the translated TBox and ABox is a two-sorted model. -/
+theorem model {O : XTBox} {A : XABox} (hF : DFrag S C.axD O A) (hL : C.L = dqL O A)
+    (hJ : C.J.modelsTBox (dElim S C.axD O)) (hJA : C.J.modelsABox (dElimA S A)) :
+    IsDModel S C.ext O A C.dI := by
+  have hax := hF.axD
+  have hind : ∀ i ∈ S.ainds, ¬ C.Dt (C.J.ind i) := by
+    intro i hi
+    have := hJA.1 (i, .not (.atom S.dat)) (List.mem_append_right _ (List.mem_map.2 ⟨i, hi, rfl⟩))
+    exact this
+  have hieq : ∀ i (hi : i ∈ S.ainds), C.dI.ind i = .inl ⟨C.J.ind i, hind i hi⟩ := by
+    intro i hi; simp only [dI, dif_pos (hind i hi)]
+  have htr := C.truth hJ hax hind
+  have hsub : ∀ g ∈ O.gcis, g.lhs.dq ⊆ C.L ∧ g.rhs.dq ⊆ C.L := by
+    intro g hg
+    rw [hL]
+    exact ⟨fun q h => by simp only [dqL, List.mem_append, List.mem_flatMap]; exact Or.inl ⟨g, hg, Or.inl h⟩,
+      fun q h => by simp only [dqL, List.mem_append, List.mem_flatMap]; exact Or.inl ⟨g, hg, Or.inr h⟩⟩
+  refine ⟨?_, ?_, fun _ _ _ => Iff.rfl, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_⟩⟩
+  · intro n hn x y h
+    rcases x with o | v <;> rcases y with o' | v' <;> simp [dI] at h
+    · exact absurd hn h.1
+    · exact ⟨o, v', rfl, rfl⟩
+  · intro n hn x y h
+    rcases x with o | v <;> rcases y with o' | v' <;> simp [dI] at h
+    · exact ⟨o, o', rfl, rfl⟩
+    · exact absurd h.1 hn
+  · intro i
+    by_cases h : ¬ C.Dt (C.J.ind i)
+    · exact ⟨⟨C.J.ind i, h⟩, by simp only [dI, dif_pos h]⟩
+    · exact ⟨⟨C.o₀, C.ho₀⟩, by simp only [dI, dif_neg h]⟩
+  · intro g hg o hl
+    rw [htr _ (hF.gcis g hg).1 (hsub g hg).1] at hl
+    rw [htr _ (hF.gcis g hg).2 (hsub g hg).2]
+    exact hJ.1 (dGuard S.dat g) (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.2 ⟨g, hg, rfl⟩))) o.1 ⟨o.2, hl⟩
+  · intro a ha x y h
+    rcases hF.rias a ha with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · obtain ⟨o, o', rfl, rfl, hj⟩ := (C.dI_relO h1 _ _).1 h
+      exact (C.dI_relO h2 _ _).2 ⟨o, o', rfl, rfl, hJ.2.1 a ha _ _ hj⟩
+    · obtain ⟨o, e, rfl, he, hj, rfl⟩ := (C.dI_relD h1 _ _).1 h
+      exact (C.dI_relD h2 _ _).2 ⟨o, e, rfl, he, hJ.2.1 a ha _ _ hj, rfl⟩
+  · intro n hn x y z h1 h2
+    have hnd := hF.trans n hn
+    rcases x with o | v <;> rcases y with o' | v' <;> rcases z with o'' | v'' <;>
+      simp [dI, hnd] at h1 h2 ⊢
+    exact hJ.2.2.1 n hn _ _ _ h1 h2
+  · intro p hp
+    have hp1 := (hF.types p hp)
+    show C.dI.sat p.2 (C.dI.ind p.1)
+    rw [hieq _ hp1.1, htr _ hp1.2 (by
+      rw [hL]; intro q h; simp only [dqL, List.mem_append, List.mem_flatMap]; exact Or.inr ⟨p, hp, h⟩)]
+    exact hJA.1 p (List.mem_append_left _ hp)
+  · intro p hp
+    obtain ⟨hr, h1, h2⟩ := hF.roles p hp
+    rw [hieq _ h1, hieq _ h2]
+    exact (C.dI_relO hr _ _).2 ⟨_, _, rfl, rfl, hJA.2.1 p hp⟩
+  · intro p hp
+    obtain ⟨h1, h2⟩ := hF.diff p hp
+    rw [hieq _ h1, hieq _ h2]
+    intro h
+    simp only [Sum.inl.injEq, Subtype.mk.injEq] at h
+    exact hJA.2.2 p hp h
+
 end DCtx
 
 end
