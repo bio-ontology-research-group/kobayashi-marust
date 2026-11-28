@@ -1,0 +1,22 @@
+new	km124	budget-1473-min	3	.072581361	refutation certificate declined: offset 0: unexpected end of input 
+old	km124	budget-1473-min	3	.073029295	refutation certificate declined: offset 0: unexpected end of input 
+new	km124	budget-1473	3	.071797681	refutation certificate declined: offset 0: unexpected end of input 
+old	km3	budget-1473	3	.069396895	refutation certificate declined: offset 0: unexpected end of input 
+new	km0	nn-budget-0320-min	0	.070815474	refutation certificate accepted (0 positive claims) 
+old	km0	nn-budget-0320-min	0	.070132615	refutation certificate accepted (0 positive claims) 
+new	km3	nn-budget-0320	3	.059362111	refutation certificate declined: offset 0: unexpected end of input 
+old	km3	nn-budget-0320	3	.062850280	refutation certificate declined: offset 0: unexpected end of input 
+new	km0	right-1738-abox	124	120.018540022	 
+old	km0	right-1738-abox	124	120.018237707	 
+new	km0	wrong-1738-min-noinv	124	120.015240133	 
+old	km0	wrong-1738-min-noinv	0	.122780485	refutation certificate accepted (4 positive claims) 
+new	km0	wrong-1738-min	124	120.014390189	 
+old	km0	wrong-1738-min	0	.134828783	refutation certificate accepted (4 positive claims) 
+new	km0	wrong-1738	124	120.014617507	 
+old	km0	wrong-1738	0	2.052821507	refutation certificate accepted (4 positive claims) 
+new	km0	wrong-1738-unsat-class	124	120.036861510	 
+old	km0	wrong-1738-unsat-class	0	.188572604	refutation certificate accepted (5 positive claims) 
+new	km0	wrong-nn-3-1157-min	0	.478204863	refutation certificate accepted (4 positive claims) 
+old	km0	wrong-nn-3-1157-min	0	.364400997	refutation certificate accepted (2 positive claims) 
+new	km0	wrong-nn-3-1157	0	1.246456409	refutation certificate accepted (5 positive claims) 
+old	km0	wrong-nn-3-1157	0	.561304621	refutation certificate accepted (2 positive claims) 

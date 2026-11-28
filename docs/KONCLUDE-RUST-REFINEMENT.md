@@ -8,7 +8,9 @@ covered by machine-checked theorems.
 Status (2026-11-28, second session): refutation certificates for the
 positive half are proved (`checkPos_sound`) and run (section 4, 6b): 283 of
 288 answered inputs accepted, 235 inputs with the whole classification
-proved exact; the KPortW input makes the bridge defer, also in class tests
+proved exact; on 40 corpus ontologies the writer costs a median 1.54× and
+the checkers accept only 3 (negative) and 13 (positive) of 33 (section 6c);
+the KPortW input makes the bridge defer, also in class tests
 (section 7f). First-session status: method
 chosen (section 1); the **model certificate** for the negative half of a
 published classification is proved and runs end to end (section 3): on 300
@@ -275,6 +277,29 @@ Wrong-claim sanity check: a hand-made classification claiming a false
 subsumption, a false unsatisfiable class and a false inconsistency is
 rejected for exactly those three claims. No rejection exposed a wrong
 answer.
+
+### 6c. Certificate overhead on 40 corpus ontologies
+
+40 bridge-answered ORE ontologies (`results-2026-11-28/cert-overhead-40-list.txt`,
+every third of the bridge-answered list of `goal/ht-usage-test` sorted by
+time; table `cert-overhead-40.tsv`), `--route ht_bridge`, 120 s:
+
+* Answers identical in all 40 with and without saturation and with and
+  without the writer; 33 answered, 7 deferred.
+* Time on the 33: 9.6 s in total with saturation (normal mode), 29.1 s with
+  `KM_HT_NO_SATURATION=1`, 154.8 s with the writer on; median per ontology
+  cert/no-saturation 1.54×. The writer dominates on large runs:
+  `ore_ont_15615` 0.58 s → 41.5 s, 4459 files, 3.6 GB; median certificate
+  directory 3.5 MB, total 9.2 GB. The writer writes every clash-free fixpoint
+  in full; writing only the fixpoints that separate a needed pair, or
+  deduplicating, is the obvious fix (not done).
+* Checkers: the model certificate accepts 3 of 33 (rejections: data
+  axioms the finite evaluator refuses, 6; nominal/count axioms failing in the
+  folded structures; 9 time out at 300 s); median model-check time 10.6 s.
+  The refutation search accepts 13 of 33 (19 time out at 300 s, one
+  rejection); `ore_ont_2228`: 483 positive claims, 174252 steps, 19 s. So on
+  real ontologies the certificates are mostly not yet obtained; the search
+  producer is the bottleneck (section 4).
 
 ### 4b. Next: tableau certificates for inputs without a finite model
 
