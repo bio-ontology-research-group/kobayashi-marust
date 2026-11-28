@@ -13,6 +13,7 @@ import ContextCalculus.CBAlg.EqLayer
 import ContextCalculus.CBAlg.EqFlat
 import ContextCalculus.CBAlg.EqPred
 import ContextCalculus.CBAlg.EqGlobal
+import ContextCalculus.CBAlg.FrontCard
 import ContextCalculus.CBAlg.NonVacuity
 import ContextCalculus.ExchangeEquality
 import ContextCalculus.ExchangeCut

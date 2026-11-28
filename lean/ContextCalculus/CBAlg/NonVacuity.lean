@@ -6,6 +6,7 @@ import ContextCalculus.CBAlg.EqLayer
 import ContextCalculus.CBAlg.EqFlat
 import ContextCalculus.CBAlg.EqPred
 import ContextCalculus.CBAlg.EqGlobal
+import ContextCalculus.CBAlg.FrontCard
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -690,5 +691,31 @@ theorem nv_unsatE : UnsatE eO 0 ↔ PClause.bot ∈ est.S false :=
   unsatE_iff est_closed (fun _ => est_shape) eO_guarded eO_ineq rfl est_sound
 
 end EqGlobalNV
+
+/-! ## KM's cardinality clauses -/
+
+section CardNV
+
+open FrontCard
+
+/-- Two elements, everything is `q`, `C` and `R`-related: `q ⊑ ≥ 2 R.C`
+holds, so the Skolemised clauses have a model (`atLeast_skolem`), which
+gives back two distinct successors (`atLeast_sound`); the clauses meet
+`IneqOK` (`atLeastCl_ineq`). -/
+def cI : Interp (Fin 2) (Fin 2) (Fin 1) (Fin 2) := ⟨fun _ _ => True, fun _ _ _ => True, fun _ d => d⟩
+
+theorem nv_atLeast : ∃ I' : Interp (Fin 2) (Fin 2) (Fin 1) (Fin 2),
+    ModelE I' (atLeastCl 0 1 0 2 id) ∧ ∀ d, AtLeastS I' 2 0 1 d := by
+  obtain ⟨I', hc, hr, -, hm⟩ := atLeast_skolem cI (q := 0) (C := 1) (R := 0) (n := 2) (sk := id)
+    Function.injective_id (fun d _ => ⟨id, Function.injective_id, fun _ => ⟨trivial, trivial⟩⟩)
+  refine ⟨I', hm, fun d => atLeast_sound I' hm d ?_⟩
+  rw [hc]; trivial
+
+theorem nv_atLeast_ineq : ∀ oc ∈ atLeastCl (F := Fin 2) (0 : Fin 2) 1 (0 : Fin 1) 2 id,
+    ∀ p ∈ oc.hne, EqGlobal.Creates (atLeastCl 0 1 0 2 id) oc p.1 ∧
+      EqGlobal.Creates (atLeastCl 0 1 0 2 id) oc p.2 :=
+  atLeastCl_ineq (fun _ h => h)
+
+end CardNV
 
 end ContextCalculus.CBAlg.NonVacuity
