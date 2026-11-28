@@ -312,21 +312,27 @@ general, and the completeness half whenever no unfolding is cut off. Cut-offs:
 
 `chain_consumer_automaton_clauses` (forward `F_q` and inverse-letter
 markers; ranges, `∀`, consumers over inverse proxies; never on
-`--route elc`, which declines them) is not proved in Lean. It now fails
-closed (counted as dropped `RoleChainConsumer`) on every cut-off that may
-lose words: through a chain operand (C8), and through sub-roles only
-(`lossy_cut`, C10) unless the class of equivalent letters adds words only at
-its highest stacked member `top` (chains and transitivity only on `top`, or
-transitivity on `top` covering the others), or exactly one member has
-chains, none is transitive, and no other member has a non-simple sub-role
-outside the class. Argument (not formalized): every member's unfolding
-contains every letter of the class as a single path, and `top`'s unfolding
-contains every member's full unfolding, so under those conditions the
-nesting of loops loses no word. Consumers it leaves to the
-same-orientation encodings are complete by `unfold_complete`. Unit test
-`chain_consumer_markers_fail_closed_on_equivalent_role_cut_offs`; the two
-inverse tests (an inverse proxy of a chain target, a transitive inverse
-pair) keep their markers.
+`--route elc`, which declines them). Since the merge of
+`goal/frontend-automata` (6148d591, see `docs/FRONTEND-AUTOMATA.md`) it
+builds its automaton like `regular_role_automaton_clauses` but over
+**letters** `(role, forward?)`: one representative per class of letters that
+include each other, the members' sub-letters and chains mapped to
+representatives (a converse member contributes its chains reversed), a
+chain inside one class or a transitive member makes the class transitive,
+and the move of a class reads every member letter. Sub-letter cycles are
+collapsed, so a cut-off can only be reached through a chain operand (C8),
+and the builder refuses (counted as dropped `RoleChainConsumer`) exactly
+then, or when the consumer is not representable. The former `lossy_cut` /
+`sub_cut` case analysis (C10 second builder) and its informal argument are
+gone. Lean: `CBAlg/FrontRIAConsumer.lean`, `km_consumer_lang`: when the
+unfolding of the consumer letter's representative meets no stack (Rust's
+`recursive` unset implies it, `km_consumer_nc`), the automaton accepts
+exactly the letter words of the letter and every move reads every letter
+word of its letter (the `AdmR` conditions). Not modelled: letter resolution,
+determinization and the two "already covered" shortcuts after the
+automaton. Unit test
+`chain_consumer_markers_fail_closed_on_equivalent_role_cut_offs` (now: no
+cut-off over letter representatives).
 
 ### 2.12 Default frontend passes on the EL route (inventory)
 
@@ -636,7 +642,9 @@ answer before and after (`A` unsatisfiable, or `A ⊑ D`); every earlier probe
 (the 37 chain probes, `a2`–`a5`, `b1`–`b7`) gives the same output as before
 the fix, so the C8 drops (`a2`, `a3`, `a5`) are unchanged.
 
-After the second builder fails closed (`lossy_cut`; outputs in
+(Superseded by the `goal/frontend-automata` merge: `lossy_cut` is gone and
+`l4`–`l7`, `m4`, `b6` are encoded again with `dropped: 0`; see the merge
+re-run below.) After the second builder fails closed (`lossy_cut`; outputs in
 `docs/el-probes-c10b-2026-11-28.txt`): the same answers everywhere, but the
 range, `∀` and domain consumers over the C10 roles (`l4`–`l7`, `m4`, and
 `b6`, a domain consumer over right-recursive equivalent roles) now report
@@ -644,6 +652,18 @@ range, `∀` and domain consumers over the C10 roles (`l4`–`l7`, `m4`, and
 right, but no proof covers them; a domain consumer needs only first letters,
 which a narrower condition could use (not done). Every other probe is
 unchanged.
+
+Merge re-run (release `km` from d74bca5c, the merge of
+`goal/frontend-automata`; outputs in `docs/el-probes-merge-2026-11-28.txt`,
+script `tools/el_probes.sh`): the 9 C10 inputs, `a3`, `b6` and the 15
+`chain_probes`, default route and `--route elc`. `l4`–`l7`, `m4` and `b6`
+now give their entailed answers with `dropped: 0` (`b6` and `l5` also on
+`--route elc`; `l4`, `l6`, `l7`, `m4` stay outside `--route elc`, a range
+or `∀` consumer); `l1`–`l3`, `l1ctl` unchanged. `a3` (dropped 3) and `c8`
+(dropped 6), recursive through a chain operand, are still refused. No probe
+gives a different answer from the earlier runs. The earlier probes `a1`–`z9`
+of `docs/el-probes-2026-11-28.txt` were not kept as inputs and were not
+re-run.
 
 Test note: `cargo test --lib orchestrate::` shows 7 failures in `abox_rows`
 and `realize` (JSON parse of a worker's output); they fail identically
@@ -699,10 +719,12 @@ wrong (C10) and is fixed, so every automaton Rust now emits is proved sound
 and complete; the sparse-Horn ABox typing check is proved
 (`sparseHornABox_consistent`, `_exact`). Open:
 
-- the forward and inverse-letter markers of `chain_consumer_automaton_clauses`
-  are not proved in Lean; the builder now fails closed on every cut-off that
-  may lose words (2.8b), with an informal argument for the cut-offs it keeps;
-  it serves ranges, `∀` and inverse proxies on the default route only;
+- the forward and inverse-letter markers of `chain_consumer_automaton_clauses`:
+  the automaton is proved (`FrontRIAConsumer.km_consumer_lang`, merged from
+  `goal/frontend-automata`; refuses only on cut-offs through a chain
+  operand); the letter resolution, determinization and "already covered"
+  shortcuts after it are not modelled; it serves ranges, `∀` and inverse
+  proxies on the default route only;
 - narrowing the C8 drop (handoff item 3, not done): after the C10 fix the
   drop condition is exactly the proved condition (`NoCut`); a narrower one
   needs a language argument per consumer kind (e.g. domain consumers need
@@ -795,8 +817,9 @@ with a unit test.
 
 Fourth follow-up: `frontend/preprocess.rs` (`regular_role_automaton_clauses`
 builds its automata over representatives of equivalent roles and fails
-closed on every cut-off; `chain_consumer_automaton_clauses` fails closed on
-lossy sub-role cut-offs, `lossy_cut`; C10), unit tests
+closed on every cut-off; `chain_consumer_automaton_clauses` failed closed on
+lossy sub-role cut-offs, `lossy_cut`; C10; replaced by letter representatives
+in the `goal/frontend-automata` merge), unit tests
 `equivalent_roles_keep_every_member_chain` and
 `chain_consumer_markers_fail_closed_on_equivalent_role_cut_offs`; all 485
 `frontend::` library tests pass.

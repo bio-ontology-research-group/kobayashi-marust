@@ -5,7 +5,7 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-28, third session): **the serial rule loop of the pure EL
+Status (2026-11-28, third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
 route, and its start store, are proved with total correctness**, and since
 the third session **the graph search behind every published row of the
 flat fast paths** (`flat_nf1.rs`, `acyclic_nf1_taxonomy`) and the flat
@@ -257,6 +257,23 @@ Per-file ratios range from 0.55 to 1.33, the high end only on runs under
 loops on all 20. No optimisation was needed. On the bare EL route with at
 least 20 000 classes the default schedule is the context-parallel engine,
 which this comparison (and the proof) does not cover.
+
+Speed of the flat searches (2026-11-28, third session): release `km
+classify`, old binary built from `af8b5a13` against new from `f94560a9`,
+full wall time, best of two interleaved runs per arm, 120 s limit, cores
+12-23, `tools/bench_flat.py`. Files: the 51 files among the 122 largest of
+`v150-corpus/files` that route to `flat_nf1`, plus the 22 that route to
+`elc` (where `acyclic_nf1_taxonomy` may answer).
+
+| | old | new |
+|---|---|---|
+| 51 flat files, total | 358.3 s | 359.5 s (+0.3%) |
+| 22 elc files, total | 165.2 s | 163.6 s (-1.0%) |
+| largest (ore_ont_12898, elc) | 55.5 s | 54.3 s |
+| worst single file (ore_ont_14459) | 19.3 s, rerun 20.2 s | 21.3 s, rerun 21.0 s (+4% on rerun) |
+
+Output byte-identical (md5) on all 73 files. ore_ont_16008 showed +10.7%
+in the first pass and -1.1% on rerun (run-to-run noise of about 2 s).
 
 ## 7. Reproducing
 

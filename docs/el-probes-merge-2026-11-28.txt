@@ -1,0 +1,53 @@
+# 2026-11-28 after merging goal/frontend-automata (6148d591) into goal/el-algorithm (d74bca5c), release km; inputs docs/el-probes-c10/, tools/cb_differential/el_probes/{a3,b6}.ofn, tools/cb_differential/chain_probes/
+l1ctl.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l1ctl.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l1.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l1.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l2.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l2.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l3.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l3.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l4.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+l4.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+l5.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l5.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+l6.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+l6.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+l7.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+l7.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+m4.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+m4.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+a3.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 3}
+a3.ofn [--route elc] unsupported: route `elc` drops 3 RoleChainConsumer axioms; the answer would be approximate; use the automatic route (--route auto) or set KM_ALLOW_APPROXIMATE=1
+b6.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b6.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+c8.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [], "dropped": 6}
+c8.ofn [--route elc] unsupported: route `elc` drops 6 RoleChainConsumer axioms; the answer would be approximate; use the automatic route (--route auto) or set KM_ALLOW_APPROXIMATE=1
+eqv1.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+eqv1.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+eqv3.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+eqv3.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+eqv4.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+eqv4.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+inv1.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+inv1.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+ord1.ofn [default] {"consistent": true, "subsumptions": [[":Q", ":G"]], "unsatisfiable": [], "dropped": 0}
+ord1.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+p1.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p1.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p2.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p2.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p3.ofn [default] {"consistent": true, "subsumptions": [[":A", ":E"]], "unsatisfiable": [], "dropped": 0}
+p3.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+p4.ofn [default] {"consistent": true, "subsumptions": [[":A", ":F"]], "unsatisfiable": [], "dropped": 0}
+p4.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+p5.ofn [default] {"consistent": true, "subsumptions": [[":A", ":H"]], "unsatisfiable": [], "dropped": 0}
+p5.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+p6.ofn [default] {"consistent": true, "subsumptions": [[":A", ":C"]], "unsatisfiable": [], "dropped": 0}
+p6.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+p7.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+p7.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+p8.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p8.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p9.ofn [default] {"consistent": true, "subsumptions": [[":A", ":H"]], "unsatisfiable": [], "dropped": 0}
+p9.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
