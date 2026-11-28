@@ -1063,6 +1063,35 @@ The port's scheduler guard and nominals in the port search (`KPrio.lean`, `KPrio
   `NModel`'s domain (section 6).  Hence no exactness theorem for the nominal
   port search yet.
 
+The weaker scheduler of consistency and ABox tests (`KPortW.lean`; tenth pass):
+
+* The refinement found that in consistency/ABox tests the port orders by rule
+  priority first, so a deeper node's `∃` (priority 4) may run while an
+  ancestor still holds a qualified or `n ≥ 2` `≤` merge (priority 3).
+  `QuietNW` is `QuietN` without the merge condition; `KPStepNW` is
+  `KPStepN` with `QuietNW` for the ancestors of a generating node
+  (`KPStepN.toW`: every old step is a new step).
+* **This scheduler loses termination** (`kportNW_not_acc`): with Konclude's
+  ancestor test as the blocking (`nkB`), on the ABox `a : C` and the TBox
+  `C ⊑ F`, `C ⊑ ∃R.C`, `C ⊑ ∃R⁻.G`, `C ⊑ ≤1 R⁻.F`, `G ⊑ F`, for every
+  closure list, the search has an infinite run.  The run: at the newest chain
+  node the four `C` rules, the `∃R⁻.G` child (the parent has no `G`),
+  `G ⊑ F` there, then the `∃R.C` child.  The merge of the parent and the
+  `G`-child under `≤1 R⁻.F` stays pending forever (allowed by the weaker
+  guard), so each chain node has one `R⁻`-neighbour with `F` besides its
+  parent, and Konclude's test fails for every candidate: a-path at B3a (one
+  such neighbour, not fewer than one; no `¬F` at the tested node's parent),
+  c-path at B3c (no `¬F` there).  No node is ever blocked.  Under
+  `KPStepN`'s guard the merge has to run before the deeper `∃`, and the
+  search terminates (`kportN_acc_init`).
+* Consequence for the Rust: termination of consistency/ABox tests needs the
+  pending `≤` merges of the ancestors done before a deeper node generates (or
+  some other argument specific to the port, e.g. a fairness guarantee that
+  priority-3 work is eventually done, which the guard alone does not give).
+  Whether the Rust's actual order can produce this run (the merge postponed
+  forever) is a question for the refinement: the Lean result shows only that
+  the guard "ancestors quiet up to pending merges" is not enough.
+
 ## 4. Assumptions
 
 * The semantics is the standard DL semantics on `Interp`; the source TBox
@@ -1121,6 +1150,12 @@ Refinement obligations (not proved; each is a precise statement):
    completed clash-free model or had an open test.
 
 ## 6. What remains (algorithm level)
+
+* Tenth pass (2026-11-28):
+  - Weaker scheduler (coordinator item; refinement e1495b60 on
+    `goal/konclude-refine`): **fails** — `kportNW_not_acc` (section 3,
+    `KPortW.lean`), a machine-checked infinite run when ancestors may keep
+    pending `≤` merges while a deeper node generates.
 
 * Ninth pass (2026-11-28):
   - Port scheduler guard (coordinator item from the refinement agent,
