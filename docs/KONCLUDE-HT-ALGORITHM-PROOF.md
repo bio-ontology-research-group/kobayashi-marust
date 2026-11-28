@@ -74,6 +74,7 @@ published by the bridge.
 | `KoncludeHT/QReq.lean` | the requirement invariant: a fired generating rule stays satisfied through merges |
 | `KoncludeHT/QDecide.lean` | dichotomy, extraction of a `QFinal` graph from a complete state, exact SHIQ satisfiability and subsumption |
 | `KoncludeHT/QOWL.lean` | the exact SHIQ subsumption test against OWL semantics |
+| `KoncludeHT/QKPSet.lean` | KP-set classification over the SHIQ search: exactness against OWL and totality |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
@@ -182,6 +183,10 @@ SHIQ decision (`QSearch`–`QOWL`):
   (`XTBox.ShiqFrag`: no chains, nominals, Self; cardinalities on simple
   roles) the SHIQ search on `A ⊓ ¬B` terminates and closes exactly when OWL
   entails `A ⊑ B`. No other hypotheses.
+* `qanswer_exact`, `qanswer_exists` — the SHIQ KP-set per-subject answer
+  (subject test; candidates filtered by the root label of a completed
+  clash-free state; each remaining candidate verified by `A ⊓ ¬B`) is exact
+  against OWL semantics for every SHIQ TBox, and exists for every subject.
 * `owl_q_subsumption_exact` — the SHIQ subsumption test closes exactly when
   OWL entails the subsumption (TOP encoding of the TBox, no role chains,
   cardinalities on simple roles, closure conditions `XClosed`).
@@ -316,9 +321,9 @@ Refinement obligations (not proved; each is a precise statement):
 * SHIQ: soundness, termination, dichotomy and the exact decision are proved
   for pairwise ancestor blocking (`QDecide`). Not yet: Konclude's optimized
   blocking with its cardinality checks (B3–B5 in `PORT.md`) and anywhere
-  blockers; absorption beyond the TOP encoding for SHIQ; the KP-set
-  classification relation for SHIQ (the per-test exactness is proved; the
-  SHI KP-set argument carries over but is not restated).
+  blockers; absorption beyond the TOP encoding for SHIQ (the SHI absorption
+  `absorb` is proved faithful; its SHIQ counterpart is not restated); the
+  deterministic known-subsumer shortcut for SHIQ.
 * Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
   (`XSoundness`: nominal merge, ABox initial graph, Self loops,
   role-automaton propagation); completeness and termination are not (NN
