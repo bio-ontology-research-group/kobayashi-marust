@@ -3472,8 +3472,12 @@ numbers.
    and the consistency versions). A deleted cover is now exercised
    (`cover_probes/cv6`–`cv8`). No
    counterexample (probes `sb8`–`sb12`, `cover_probes/cv1`–`cv8` agree with
-   HermiT); no engine change. **Still open, first in the work plan**:
-   `ProvSupp` from the engine (delivered ground supports, an induction over
+   HermiT); no engine change. `cargo test --release --no-fail-fast` for the
+   engine (log `$HOME/tmp/cb-algorithm/s24/ctest.log`): 3,884 pass, 12
+   ignored, 21 fail — the same 21 library tests as before (hypertableau and
+   CLI certificate tests that need the external Lean checkers,
+   `KM_HT_LEAN_*`); the engine source is unchanged since `20a916d4`.
+   **Still open, first in the work plan**: `ProvSupp` from the engine (delivered ground supports, an induction over
    their bodies); the body part of the readout convention; `PredOrig` from
    the engine and the demand gate; the structural fields (H4); the router;
    ground-context Hyper with
