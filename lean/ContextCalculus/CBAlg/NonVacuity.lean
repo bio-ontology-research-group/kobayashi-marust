@@ -10,6 +10,7 @@ import ContextCalculus.CBAlg.EqProc
 import ContextCalculus.CBAlg.FrontCard
 import ContextCalculus.CBAlg.FrontTrans
 import ContextCalculus.CBAlg.EqRust
+import ContextCalculus.CBAlg.FrontRIA
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -858,5 +859,117 @@ theorem nv_rust_entails : unitG (.p (.c 0) none) ∈ saturateE rP (.inl (some 0)
     (fun _ _ _ _ hA => hA)).resolve_left nv_rust_sat
 
 end EqRustNV
+
+/-! ## Role-inclusion automata (`FrontRIA`) -/
+
+section RIANV
+
+open FrontRIA FrontTrans
+
+/-- `t` (`0`) transitive, `t ⊑ r` (`1`). -/
+def rRb : RBox (Fin 2) := ⟨[(0, 1)], [(0, 0, 0)]⟩
+
+/-- KM's automaton for `r` (what `build` makes for this RBox; probe `t1.ofn`). -/
+def rA : Aut (Fin 2) := ⟨[(2, 1, 3), (4, 0, 5)], [(0, 2), (3, 1), (2, 4), (5, 3), (5, 4)]⟩
+
+def rmk : ℕ → ℕ := fun q => 10 + q
+
+/-- `A ⊑ ∃t.B`, `B ⊑ ∃t.C`, `t ⊑ r`, `∃r.C ⊑ D` (concepts `A B C D` = `0 1 2 3`),
+with KM's `__ria__` clauses for the consumer. -/
+def rO : List (OClause (Fin 2) ℕ (Fin 2)) :=
+  [⟨[.cx 0], [.out 0 (.f 0)]⟩, ⟨[.cx 0], [.cn 1 (.f 0)]⟩, ⟨[.cx 1], [.out 0 (.f 1)]⟩,
+    ⟨[.cx 1], [.cn 2 (.f 1)]⟩, inclC 0 1, consumer [] [2] [3] 1, ⟨onX [2], [.cx (rmk 1)]⟩,
+    ⟨onX [] ++ [.cx (rmk 0)], onX [3]⟩] ++ markerMv rA rmk
+
+theorem rA_gen : ∀ R w, Gen rRb R w → (R = 0 → AccW rRb rA 4 w 5) ∧ (R = 1 → AccW rRb rA 2 w 3) := by
+  intro R w h
+  induction h with
+  | base R =>
+    refine ⟨fun h => ?_, fun h => ?_⟩ <;> subst h
+    · exact AccW.move (q' := 5) (S := 0) (by simp [rA]) Relation.ReflTransGen.refl (AccW.nil _)
+    · exact AccW.move (q' := 3) (S := 1) (by simp [rA]) Relation.ReflTransGen.refl (AccW.nil _)
+  | @sub S R w hp _ ih =>
+    simp only [rRb, List.mem_singleton, Prod.mk.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    refine ⟨fun h => absurd h (by decide), fun _ => ?_⟩
+    have h1 := ih.1 rfl
+    have := accW_append (AccW.eps (q := 2) (q' := 4) (by simp [rA]) (AccW.nil 4)) (accW_append h1
+      (AccW.eps (q := 5) (q' := 3) (by simp [rA]) (AccW.nil 3)))
+    simpa using this
+  | @chain S₁ S₂ R w₁ w₂ hp _ _ ih₁ ih₂ =>
+    simp only [rRb, List.mem_singleton, Prod.mk.injEq] at hp
+    obtain ⟨rfl, rfl, rfl⟩ := hp
+    refine ⟨fun _ => ?_, fun h => absurd h (by decide)⟩
+    exact accW_append (ih₁.1 rfl) (AccW.eps (q' := 4) (by simp [rA]) (ih₂.1 rfl))
+
+theorem rO_sub : ∀ p ∈ rRb.sub, inclC p.1 p.2 ∈ rO := by
+  intro p hp; simp only [rRb, List.mem_singleton] at hp; subst hp; simp [rO]
+
+theorem rO_adm : ∀ oc ∈ rO, AdmR rRb rO oc := by
+  have hmv : ∀ c ∈ (markerMv rA rmk : List (OClause (Fin 2) ℕ (Fin 2))), c ∈ rO :=
+    fun c hc => List.mem_append_right _ hc
+  have free : ∀ (Gs : List ℕ) (H : List (OA (Fin 2) ℕ (Fin 2))),
+      AdmR rRb rO ⟨Gs.map .cx, H⟩ := fun Gs H => Or.inl (fun a ha R hR => by
+    obtain ⟨G, -, rfl⟩ := List.mem_map.1 ha; simp [roleOf] at hR)
+  intro oc hoc
+  simp only [rO, markerMv, rA, List.cons_append, List.mem_cons, List.mem_append, List.mem_map,
+    List.nil_append] at hoc
+  rcases hoc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨m, hm, rfl⟩ | ⟨p, hp, rfl⟩
+  · exact free [0] _
+  · exact free [0] _
+  · exact free [1] _
+  · exact free [1] _
+  · exact Or.inr (Or.inr (Or.inr ⟨0, 1, by simp [rRb], rfl⟩))
+  · exact Or.inr (Or.inl ⟨[], [2], [3], 1, rA, rmk, rfl, fun w hw => by
+      have := (rA_gen 1 w hw).2 rfl
+      exact AccW.eps (q' := 2) (by simp [rA]) (by
+        simpa using accW_append this (AccW.eps (q' := 1) (by simp [rA]) (AccW.nil 1))),
+      by simp [rO], hmv, by simp [rO]⟩)
+  · exact free [2] _
+  · exact free [rmk 0] _
+  · simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl
+    · exact Or.inr (Or.inr (Or.inl ⟨1, rA, rmk, 2, 3, rfl,
+        fun w hw => (rA_gen 1 w hw).2 rfl, hmv⟩))
+    · exact Or.inr (Or.inr (Or.inl ⟨0, rA, rmk, 4, 5, rfl,
+        fun w hw => (rA_gen 0 w hw).1 rfl, hmv⟩))
+  · exact free [rmk p.2] _
+
+/-- `entails_ria_iff` applies: over names the encoded clauses (without
+`Trans(t)`) entail exactly what they entail with the RBox. -/
+theorem nv_entails_ria : Entails rO 0 3 ↔ ∀ (D : Type) (I : Interp (Fin 2) ℕ (Fin 2) D),
+    Model I rO → RModel I rRb → ∀ d, I.conc 0 d → I.conc 3 d :=
+  entails_ria_iff rO_adm rO_sub 0 3
+
+/-- And the right-hand side holds (`t` transitive, `t ⊑ r`), so the encoded
+clause set alone entails `A ⊑ D`, which needs both steps of `t`. -/
+theorem nv_ria_entails : Entails rO 0 3 := by
+  refine nv_entails_ria.2 (fun D I hI hR d hA => ?_)
+  have step : ∀ (oc : OClause (Fin 2) ℕ (Fin 2)), oc ∈ rO → ∀ d (e : ℕ → D),
+      (∀ a ∈ oc.body, holdsO I d e a) → ∃ a ∈ oc.head, holdsO I d e a := fun oc h => hI oc h
+  obtain ⟨a1, ha1, h1⟩ := step ⟨[.cx 0], [.out 0 (.f 0)]⟩ (by simp [rO]) d (fun _ => d)
+    (fun a ha => by simp only [List.mem_singleton] at ha; subst ha; exact hA)
+  obtain ⟨a2, ha2, h2⟩ := step ⟨[.cx 0], [.cn 1 (.f 0)]⟩ (by simp [rO]) d (fun _ => d)
+    (fun a ha => by simp only [List.mem_singleton] at ha; subst ha; exact hA)
+  simp only [List.mem_singleton] at ha1 ha2; subst ha1 ha2
+  obtain ⟨a3, ha3, h3⟩ := step ⟨[.cx 1], [.out 0 (.f 1)]⟩ (by simp [rO]) (I.fn 0 d) (fun _ => d)
+    (fun a ha => by simp only [List.mem_singleton] at ha; subst ha; exact h2)
+  obtain ⟨a4, ha4, h4⟩ := step ⟨[.cx 1], [.cn 2 (.f 1)]⟩ (by simp [rO]) (I.fn 0 d) (fun _ => d)
+    (fun a ha => by simp only [List.mem_singleton] at ha; subst ha; exact h2)
+  simp only [List.mem_singleton] at ha3 ha4; subst ha3 ha4
+  have ht : I.role 0 d (I.fn 1 (I.fn 0 d)) := hR.2 (0, 0, 0) (by simp [rRb]) _ _ _ h1 h3
+  have hr : I.role 1 d (I.fn 1 (I.fn 0 d)) := hR.1 (0, 1) (by simp [rRb]) _ _ ht
+  obtain ⟨a5, ha5, h5⟩ := step (consumer [] [2] [3] 1) (by simp [rO]) d (fun _ => I.fn 1 (I.fn 0 d))
+    (by
+      intro a ha
+      simp only [consumer, onX, onZ, List.map_nil, List.map_cons, List.nil_append, List.mem_cons,
+        List.mem_singleton, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl
+      · exact hr
+      · exact h4)
+  simp only [consumer, onX, List.map_cons, List.map_nil, List.mem_singleton] at ha5
+  subst ha5; exact h5
+
+end RIANV
 
 end ContextCalculus.CBAlg.NonVacuity
