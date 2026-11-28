@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: termination of the strategy-restricted search is proved (`NLevel`: the level invariant `LInv` on every clash-free reachable state, the bound `nomBound` on created nominal positions, `rnextC_acc_init`), so SHOIQ + Self consistency, subsumption with respect to TBox and ABox, classification and the KP-set answer are exact against OWL under the restricted strategy with number restrictions and without any termination hypothesis (`NRExact`: `owl_rport_exact_full`, `owl_r_subsumption_exact`, `owl_r_classify`; `NRKPSet`: `ranswer_exact`, `ranswer_exists`); the NI witness is reachable through the restricted relation (`ni_nonvacuous_r`); before that: the strategy-restricted new-nominal step (`NStrat`, `RStep`: soundness, invariant, measure, finished states complete, exact OWL consistency given termination, termination given a nominal bound; witness `ni_nonvacuous`); before that: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: **SROIQ + Self with regular role chains** — the automaton states of Konclude's role automata are fresh atoms of a translated TBox (`RChain`: `chElim`, exact in both directions, `chElim_sound`, `chElim_complete`), so the restricted search on the translated input terminates and decides consistency, subsumption and classification against OWL *with the chains* (`owl_rchain_exact`, `owl_rchain_classify`; witness with the recursive chain `R ∘ S ⊑ R`, `rchain_nonvacuous`); model reuse across subjects and told subsumers are sound and the KP-set answer using both is exact and total (`NReuse`: `refuted_sound`, `told_sound`, `rkanswer_exact`, `rkanswer_exists`; with chains `RChainKP`: `rchain_kanswer_exact`); before that: termination of the strategy-restricted search is proved (`NLevel`: the level invariant `LInv` on every clash-free reachable state, the bound `nomBound` on created nominal positions, `rnextC_acc_init`), so SHOIQ + Self consistency, subsumption with respect to TBox and ABox, classification and the KP-set answer are exact against OWL under the restricted strategy with number restrictions and without any termination hypothesis (`NRExact`: `owl_rport_exact_full`, `owl_r_subsumption_exact`, `owl_r_classify`; `NRKPSet`: `ranswer_exact`, `ranswer_exists`); the NI witness is reachable through the restricted relation (`ni_nonvacuous_r`); before that: the strategy-restricted new-nominal step (`NStrat`, `RStep`: soundness, invariant, measure, finished states complete, exact OWL consistency given termination, termination given a nominal bound; witness `ni_nonvacuous`); before that: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -99,6 +99,11 @@ published by the bridge.
 | `KoncludeHT/NRExact.lean` | unconditional exactness under the restricted strategy: `r_acc_side`, `owl_rport_exact_full`, `r_subsumption_exactA`, `owl_r_subsumption_exact`, `owl_r_classify` |
 | `KoncludeHT/NRKPSet.lean` | the KP-set answer over the restricted nominal search (`RAnswer`: subject test `A(j)`, label filter at the node of `j`, verification by `(A ⊓ ¬B)(j)`): `ranswer_exact`, `ranswer_exists`; `xunsat_iff_owl` |
 | `KoncludeHT/NRExactNV.lean` | non-vacuity with a number restriction (TBox `A₀ ⊑ ≤1 R.A₁`, ABox `A₀(a₀)`): `rport_exact_nonvacuous`, `r_subsumption_nonvacuous` (all hypotheses of `owl_rport_exact_full`, `owl_r_subsumption_exact`, `ranswer_exists`, `ranswer_exact` hold) |
+| `KoncludeHT/RChain.lean` | regular role chains: role automata `Aut` (runs `XInterp.Run`, conditions `RegAut`), the translation `chElim`/`chElimA` (each complex `∀R.C` becomes a trigger atom `Y(k)`, each automaton state an atom `X(k, q)`, axioms `Y ⊑ X(q₀)`, `X(q) ⊑ ∀r.X(q')`, `X(f) ⊑ C`, `¬Y ⊑ ∃R.¬C`; chains dropped), `chElim_sound`, `chElim_complete` (least closed role relation `RCl`), fragment transfer (`ChFrag`, `chFrag_shoiq`), `owl_rchain_exact`, `rchain_subsumption`, `owl_rchain_classify` |
+| `KoncludeHT/RChainNV.lean` | non-vacuity with the recursive chain `R ∘ S ⊑ R` (TBox `A₀ ⊑ ∀R.A₁`, ABox `A₀(a)`, `R(a,b)`, `S(b,c)`, `¬A₁(c)`): every hypothesis holds, the search terminates and closes (`rchain_nonvacuous`) |
+| `KoncludeHT/NReuse.lean` | model reuse and told subsumers over the restricted search: `state_model` (one model for all nodes of an open subject test), `Refuted`, `refuted_sound`, `owl_refuted`, `Told`, `told_sound`, the answer `RKAnswer` with `rkanswer_exact`, `rkanswer_exists`, `rkanswer_reuse_exact` |
+| `KoncludeHT/NReuseNV.lean` | `rkanswer_nonvacuous` (input of `NRExactNV`) |
+| `KoncludeHT/RChainKP.lean` | the answer with told subsumers and model reuse on the translated input, exact against the input with chains: `chElim_unsat`, `rchain_kanswer_exact`, `rchain_kanswer_exists`, `rchain_kanswer_nonvacuous` |
 | `KoncludeHT/NSubOWL.lean` | subsumption with respect to TBox *and ABox* through a fresh individual (`aAdd A j (A ⊓ ¬B)`, `XABox.FreshInd`): `n_subsumption_exactA`, against OWL `owl_n_subsumption_exact`; unconditional without number restrictions `owl_n_subsumption_exact_noCount`, classification `owl_n_classify_noCount` |
 | `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous`; `noCount_nonvacuous` (TBox `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`, ABox `A₀(a₀)`: termination and exact consistency); `subOWL_nonvacuous` (same TBox and ABox, test individual `1`: termination and exact OWL subsumption) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
@@ -696,6 +701,64 @@ Unconditional exactness under the restricted strategy (`NRExact.lean`,
   of these holds on an input with a number restriction (`A₀ ⊑ ≤1 R.A₁`,
   `A₀(a₀)`).
 
+Regular role chains (`RChain.lean`, `RChainKP.lean`), SROIQ + Self with
+ABox, against OWL:
+
+* Design: Konclude's preprocessing (`CRoleChainAutomataTransformation
+  PreProcess`, port `preprocess/role_chain_automata.rs`) turns `∀R.C` over a
+  complex role into a trigger, fresh state concepts (`CCAQAND`) and
+  transition concepts `∀r.q'` (`CCAQALL`); the Lean model does the same with
+  fresh atoms (`fa base k t`): `Y(k)` for the `k`-th universal `∀R.C` of the
+  input (`occL`), `X(k, q)` for the states of `R`'s automaton, and the axioms
+  `Y ⊑ X(q₀)`, `X(q) ⊑ ∀r.X(q')` per transition, `X(f) ⊑ C` per final state,
+  `¬Y ⊑ ∃R.¬C` (the generating side, `CCAQSOME`); `∃R.C` over a complex role
+  is `¬Y` of `∀R.¬C`.  The chains are dropped; hierarchy and transitivity
+  stay.  So the automaton propagation is the terminology rule plus the `∀`
+  rule of `RStep` (and of `NStep`), and the states are atoms of the closure.
+* `RegAut O aut` (Horrocks–Kutz–Sattler, as closure properties): chains
+  closed under inversion; a role without automaton is reached by no chain;
+  each automaton reads its role into a final state, is closed under the role
+  hierarchy, splits a transition over a transitive role in two, has a run
+  reading the word of every chain over a transition labelled with the
+  chain's super-role, and is sound (every run is a path of the role in every
+  model of the RBox).
+* `chElim_sound` — a model of TBox (with chains) and ABox is a model of the
+  translation with the read-off automaton atoms (same domain, roles,
+  individuals, input atoms).  `chElim_complete` — a model of the
+  translation is a model of the input after reinterpreting each role by the
+  least relation closed under hierarchy, transitivity and chains (`RCl`;
+  `chI_Y`: the trigger is the universal over that relation, by induction on
+  `RCl` with the automaton states, `psi_closed`).
+* `owl_rchain_exact` — on the translated input the restricted search
+  terminates, ends closed or complete, and closes iff the OWL translation of
+  the input *with its chains* is inconsistent.  `rchain_subsumption`,
+  `owl_rchain_classify` — the same for `A ⊑ B` with respect to TBox and ABox,
+  for every pair of input class names.  Side conditions (`ChFrag`): atoms
+  below `base`, cardinalities and `Self` on simple roles no chain reaches, no
+  word states, nominals among the individuals.
+* `rchain_nonvacuous` — the recursive chain `R ∘ S ⊑ R` (automaton `R S*`,
+  infinitely many word states, so `QChain`'s word model cannot finish):
+  every hypothesis holds and the search provably closes.
+
+Model reuse and told subsumers (`NReuse.lean`), SHOIQ + Self, restricted
+search:
+
+* `state_model` — a complete clash-free state of any subject test gives one
+  model of TBox and ABox with an element for every alive unblocked node whose
+  named classes are exactly the atoms of its label.
+* `refuted_sound`, `owl_refuted` — a pair `(c, b)` with `c` and without `b`
+  at some node of such a state, of any subject's test (`Refuted`), is not
+  entailed.
+* `told_sound` — told subsumers (`Told`: reflexive–transitive closure of
+  `a ⊑ … ⊓ b ⊓ …`) are entailed.
+* `rkanswer_exact`, `rkanswer_exists`, `rkanswer_reuse_exact` — the answer
+  that accepts told subsumers without a test and drops refuted candidates
+  before verification is exact and total; `rchain_kanswer_exact`: the same
+  for SROIQ + Self with chains on the translated input.
+* `rkanswer_nonvacuous`, `rchain_kanswer_nonvacuous` — the hypotheses hold
+  on concrete inputs (one with a number restriction, one with the recursive
+  chain).
+
 ## 4. Assumptions
 
 * The semantics is the standard DL semantics on `Interp`; the source TBox
@@ -754,6 +817,34 @@ Refinement obligations (not proved; each is a precise statement):
    completed clash-free model or had an open test.
 
 ## 6. What remains (algorithm level)
+
+* Status after the fourth pass (2026-11-28):
+  - (1) Role chains: done for the restricted search, but **not** with a new
+    `XC` constructor.  Reason: an automaton state has no OWL class
+    expression, so a constructor `allq` would break `xofOWL_sat` (the exact
+    OWL translation every OWL theorem uses) and need a side condition in
+    every OWL statement; and Konclude itself represents states as fresh
+    concepts (`CCAQAND` with `CCAQALL` operands).  With fresh atoms the
+    states are in the closure, the propagation is the existing terminology
+    and `∀` rules of both search relations, and termination and exactness
+    come from `NRExact` (`owl_rchain_exact`, `owl_rchain_classify`).
+    `ctab_model` (word states) is not used: it covers only non-recursive
+    chains.  Refinement obligations: the port's automata
+    (`role_chain_automata.rs`) satisfy `RegAut` for the roles it rewrites,
+    every role it leaves on the plain `∀` rule is reached by no chain, and
+    its trigger/state/transition concepts are absorbed so that they behave
+    as the four axiom shapes of `entryG`.  Not checked against the port:
+    whether the port rewrites `∃R.C`/`≥` over complex roles (OWL forbids `≥`
+    there) and whether it builds the inverse automata; no `km` build was at
+    hand for probes.
+  - (2) Model reuse and told subsumers: done (`NReuse`, `RChainKP`).  The
+    reuse is stated for any sound refutation set, so Konclude's cache of
+    pseudo-models is covered as long as each cached model comes from a
+    complete clash-free state of some subject test (refinement obligation).
+    Told subsumers are the closure of `a ⊑ … ⊓ b ⊓ …`; the port's told
+    pre-pass must stay within that (or any entailed set: `rkanswer_exact`
+    only needs `told_sound`).
+  - (3) Datatypes: not started (see below).
 
 * SHIQ: soundness, termination, dichotomy and the exact decision are proved
   for pairwise ancestor blocking (`QDecide`). Absorption
