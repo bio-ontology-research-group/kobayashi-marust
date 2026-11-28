@@ -565,3 +565,5 @@ import ContextCalculus.KoncludeHT.KPortNE
 import ContextCalculus.KoncludeHT.KPortNEV
 import ContextCalculus.KoncludeHT.DCountDisj
 import ContextCalculus.KoncludeHT.DCountDisjNV
+import ContextCalculus.KoncludeHT.DCountSup
+import ContextCalculus.KoncludeHT.DCountSupNV
