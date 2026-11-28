@@ -235,6 +235,32 @@ nominals (r-Succ, r-Pred, Join, the `f(x) ≈ o` crossing and rewrite) is
 4.26). Ten new probes agree with HermiT; two are refused by the `nominals`
 route (`positive EL ABox consistency certificate declined`), none is wrong.
 
+Fifteenth session (2026-11-28, section 4.27): **the forest built from a
+closed ground state is name-uniform as soon as its candidate models agree
+with the ground context at the nominals, and that gives exact readouts for
+positive nominals; the identity cases that the composed statement excluded
+are covered**. In the forest a child's concept names are its parent's view
+of `f_i(x)`, so name-uniformity reduces to one condition (`SyncOK`):
+wherever a candidate model puts an element into `{o}` (at a root, at a
+root's successor, or at a successor of an ordinary node), its names are the
+ground context's names of `o`. Under that condition a closed ground state
+without the empty clause has a name-uniform model (`ground_complete_uni`),
+and for KM's shallow normal form the source with positive nominals is
+consistent iff the ground context has no empty clause
+(`posnom_ground_consistent_iff`, also for one saturated run:
+`gsat_consistentU_iff`); subsumption is read as inconsistency with a fresh
+witness `(A ⊓ ¬B)(q)` (`posnom_ground_entails_iff`). The condition is a
+hypothesis: a proof that the engine's Eq on `f(x) ≈ o`, r-Succ, r-Pred and
+Join establish it is **not** done, and without equality in the ground
+context it can fail on a closed state (`nv_sync_fails`, the pattern of
+`ClassAssertion({o}, a)`). New: a collapsed `DifferentIndividuals` pair is
+inconsistent (KM's empty clause is exact), several nominal individuals in
+one `SameIndividual` class have the answers of the source in which the
+merged nominal names are equated with the representative's
+(`fconsistentN_iff`, `fentailsN_iff`), and the engine's `⊤ ⊑ {o}` step adds
+only entailed equalities (`forced_singleton`, `singleton_consistent_iff`).
+Eight new probes agree with HermiT on both routes.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -1849,6 +1875,93 @@ transitivity). The default route and `nominals` agree with HermiT on all
 ten where they answer; `nominals` refuses `cs1` and `cs4` (`positive EL
 ABox consistency certificate declined`); `ht_full` agrees on all.
 
+### 4.27 Positive nominals from a closed state; identity cases (`CBAlg/PosNomForest.lean`, `PosNomRun.lean`, `SameNom.lean`, `NVPosNomForest.lean`, `NVSameNom.lean`)
+
+Added 2026-11-28 (fifteenth session). Items 1 (partly), 3 and the
+deviations (ii) and (iii) of section 4.26.
+
+**The engine-side model, reduced to one condition** (`PosNomForest`). In
+the forest of `Forest.lean` a child's concept atoms `B(x)` are interface
+atoms fixed by the parent's `B(f_i(x))` (`childF_iff`), so an element of
+`nom o` has the parent's view of its successor as its names. `SyncOK st ord
+J0 T nom S` says: (root) a root `o'` in `nom o` has the names of `o`;
+(rootSucc) if `J0 o'` makes `nom o(f_i(x))` true, its `B(f_i(x))` are the
+names of `o`; (ctx) the same for every model `J` that is `Good` for a
+context in `T`. **`forest_names`**, **`forest_aUni`**: under `ForestOK` and
+`SyncOK`, every element of `nom o` has the names of `o`, so the forest model
+is name-uniform (`AUniC`). `sync_ctx_of_clauses`: (ctx) holds when every
+context holds the sync clauses `nom o(f_i) → B(f_i)` (for `B(o)` true in the
+ground model) and `nom o(f_i) ∧ B(f_i) → ⊥` (otherwise); these are the Lean
+image of what the engine's Eq rewrite `f(x) ↦ o` and Join with the ground
+context's facts produce. **`ground_complete_uni`**: `ground_complete` with a
+name-uniform model. The validity hypothesis of the readout is weakened to
+`ValidN` (true in the Skolem expansion of every model with the nominal
+semantics; implied by DL8-free validity, `validN_of_validG`), which admits
+the clauses the engine derives with `f(x) ≈ o`. **`posnom_ground_consistent_iff`**:
+for shallow axioms (`ShallowAx`), `UpC` class assertions, no negative role
+assertions, a closed ground state on KM's clauses `trT`, `trAN` (DL7, no
+DL8) with `SyncOK`: `DConsistentN ↔ ⊥ ∉ g.S`. `entailsN_iff_fresh`:
+`A ⊑ B` iff the source with `(A ⊓ ¬B)(q)`, `q` fresh, is inconsistent; so
+**`posnom_ground_entails_iff`** reads `A ⊑ B` from a ground run on the
+extended ABox. This is the Lean route; KM answers class queries from query
+contexts and adds merge hypotheses `K(o) → K(o)` (deviation (i)); a theorem
+for that route is not done. `PosNomRun.gsat_consistentU_iff`: the same for
+one saturated run of `GroundProc` (`gsaturate`, every closure condition
+discharged except `SyncOK`), over name-uniform clause models
+(`ConsistentAU`); `consistentAU_iff_N` identifies those with the nominal
+semantics.
+
+What is still assumed: `SyncOK` itself. The Lean model has no equality in
+the ground context and no individual terms in ordinary contexts, so it
+cannot derive it, and it does not follow from closure: `nv_sync_fails`
+(facts `{o₀}(o₁)`, `B(o₁)`, the pattern of `ClassAssertion({o}, a)`) is a
+closed state violating it. The engine handles that case with Eq (`o₁ ≈ o₀`)
+in the ground context, which is item 2 of the plan (number restrictions,
+equality and Nom in the ground context) and is not modelled.
+
+**Termination with the nominal budget.** `GroundProc.gsaturate_fixed` holds
+for every finite type of individuals, hence for the input individuals plus
+a finite block of additional nominals (`KM_NOM_BUDGET`); the clause universe
+is finite and the run reaches a fixed point after `gbound` rounds. The Nom
+rule itself is not in the Lean run; its single firings (with `K + K''`
+additional nominals, deviation (iii)) are sound by `Nominals.nom_sound`,
+`nom_cover`.
+
+**Identity assertions** (`SameNom`). `collapsed_diff_inconsistent`,
+`collapsed_diff_entails`: if the representative map collapses a
+`DifferentIndividuals` pair, the source has no model (KM's empty clause is
+exact). `RepN` drops `RepOK.fixS`: a nominal's representative is a nominal
+and representatives are fixed. `renN`: the renamed source with the
+representatives as the nominals and `nom p ≡ nom (ρ p)` for the others
+(the engine's renaming turns DL7 and DL8 of `p` into `→ nom p(o)`,
+`nom p(x) → x ≈ o`). **`fconsistentN_iff`**, **`fentailsN_iff`**: exact.
+The equivalences are positive occurrences of nominal names, so the renamed
+source falls under the positive-nominal statement above, not under the
+negative-polarity ground route of `Composed`. **One-element domain**
+(deviation (ii)): `Forced` is the engine's Horn closure from `⊤`; if the
+Horn clauses and the merge clause `B₁(x) ∧ … → x ≈ o` are valid for the
+source and the closure contains the merge body, every element of every
+model is `ind o` (`forced_singleton`), so the units `a ≈ o` the engine adds
+are entailed and adding them as `SameIndividual` pairs changes no answer
+(`singleton_consistent_iff`, `singleton_entails_iff`).
+
+**Non-vacuity.** `nv_ground_uni`: a closed ground state with two roots in
+`nom 0` meets every hypothesis of `ground_complete_uni`, including
+`SyncOK.root` with a second element. `nv_sync_fails` (above). `nv_collapsed`
+(`SameIndividual(a, b)`, `DifferentIndividuals(a, b)`); `nv_repN`,
+`nv_not_repOK`, `nv_merged_entails` (`SameIndividual(o₀, o₁)` with
+`{o₀} ⊑ B` gives `{o₁} ⊑ B`; `RepOK` fails, `RepN` holds); `nv_singleton`
+(`⊤ ⊑ A`, `A ⊑ {o}`, `A(a)`: `a = o` in every model).
+
+**Probes** (`tools/cb_differential/samenom_probes/sn1`–`sn8`, binary
+`target-fast`, engine unchanged, log `$HOME/tmp/cb-algorithm/p18/probes.log`):
+merged nominals with an existential (`sn1`, `sn8`), `⊤ ⊑ {o}` with an ABox
+(`sn2`), collapsed `DifferentIndividuals` between named and nominal
+individuals (`sn3`, `sn6`), `{o}(a)` with a nominal consumer (`sn4`, the
+`nv_sync_fails` pattern), a functional role merging an ABox successor into
+a nominal (`sn5`), `⊤ ⊑ {o, p}` with `DifferentIndividuals` (`sn7`). The
+default and `nominals` routes agree with `ht_full` and HermiT on all eight.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -2106,6 +2219,25 @@ numbers.
    engine's rules on the superset language, without which the statement is
    the tautology that a closure restricted to a sub-language is closed).
 
+14. Fifteenth session: done are the reduction of the engine-side
+   completeness for positive nominals to `SyncOK` with the exact readouts
+   under it, the run-level readout, collapsed `DifferentIndividuals`,
+   several nominal individuals in one `SameIndividual` class, and the
+   `⊤ ⊑ {o}` step (section 4.27). **Still open, first in the work plan**:
+   a proof that the engine's state satisfies `SyncOK`. Concretely: model
+   individual terms in ordinary contexts (`B(o)` atoms after the Eq
+   rewrite of `f(x)`), r-Succ into a ground context with bodies (so
+   `ShapeGr.body` is dropped), r-Pred and Join, and choose the ground
+   context's candidate model against the hypotheses that realised elements
+   push; then (ctx) and (rootSucc) are the agreement of the rewritten atoms
+   with that model. (root) needs equality between individuals in the
+   ground context (`nv_sync_fails`), which is item 2 (number restrictions,
+   Eq and Nom in the ground context; not started). Also open: KM's query
+   contexts with merge hypotheses (deviation (i)) in place of the
+   fresh-witness readout; a composed statement with the positive route
+   (the readouts here are over a closed state or a `GroundProc` run, not
+   the `Composed` tuning).
+
 ## 7. Building and checking
 
 ```bash
@@ -2197,7 +2329,7 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `km_same_run_entails`, `nv_same_run`: `[propext, Classical.choice,
 Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
 `nv_inert`: `[propext, Quot.sound]`; `guard_consumer`, `der_inv`,
-`der_drop`, `der_no_eq`, `nv_quot`: `[propext]`. Thirteenth session: `rmodel_copy`, `copy_modelS`, `nsriD_consistent_iff`, `nsriD_entails_iff`, `km_nsriD_run_consistent`, `km_nsriD_run_entails`, `nv_nsriD_bot`, `nv_nsriD_free`, `nv_raw_closure`, `stateP_entails_iff`, `stateP_unsat_iff`, `groundP_consistent_iff`, `groundP_entailsA_iff`, `km_composed_consistent`, `km_composed_entails`, `nv_composed_tbox`, `nv_composed_ground`, `nv_nom1_nonuniform`: `[propext, Classical.choice, Quot.sound]`; `nv_raw_unit`, `rbox_closure`, `rawG_valid`, `gext_quot`, `quot_model`, `merge_modelN`, `posnom_consistent_iff`, `posnom_entails_iff`, `nv_nom1_8`: `[propext, Quot.sound]`; `nv_nom1_entails`: `[propext]` (file `$HOME/tmp/cb-algorithm/ax13.lean`). Fourteenth session (file `$HOME/tmp/cb-algorithm/ax14.lean`): `nv_aUniform_strict`, `pos_fconsistentI`, `pos_fentailsI`, `km_composedI_consistent`, `km_composedI_entails`, `nv_composedI_skip`, `nv_composedI_tbox`: `[propext, Classical.choice, Quot.sound]`; `quot_modelS`, `merge_modelNS`, `posnomS_consistent_iff`, `posnomS_entails_iff`, `nv_nom1_8A`, `nv_nom1_not_aUniform`, `fconsistentI_iff`, `fentailsI_iff`: `[propext, Quot.sound]`; `gext_quot_bool`, `nv_nom1_shallow`: `[propext]`. `lake build ContextCalculus` completes (9126 jobs, log `$HOME/tmp/cb-algorithm/full14.log`).
+`der_drop`, `der_no_eq`, `nv_quot`: `[propext]`. Thirteenth session: `rmodel_copy`, `copy_modelS`, `nsriD_consistent_iff`, `nsriD_entails_iff`, `km_nsriD_run_consistent`, `km_nsriD_run_entails`, `nv_nsriD_bot`, `nv_nsriD_free`, `nv_raw_closure`, `stateP_entails_iff`, `stateP_unsat_iff`, `groundP_consistent_iff`, `groundP_entailsA_iff`, `km_composed_consistent`, `km_composed_entails`, `nv_composed_tbox`, `nv_composed_ground`, `nv_nom1_nonuniform`: `[propext, Classical.choice, Quot.sound]`; `nv_raw_unit`, `rbox_closure`, `rawG_valid`, `gext_quot`, `quot_model`, `merge_modelN`, `posnom_consistent_iff`, `posnom_entails_iff`, `nv_nom1_8`: `[propext, Quot.sound]`; `nv_nom1_entails`: `[propext]` (file `$HOME/tmp/cb-algorithm/ax13.lean`). Fourteenth session (file `$HOME/tmp/cb-algorithm/ax14.lean`): `nv_aUniform_strict`, `pos_fconsistentI`, `pos_fentailsI`, `km_composedI_consistent`, `km_composedI_entails`, `nv_composedI_skip`, `nv_composedI_tbox`: `[propext, Classical.choice, Quot.sound]`; `quot_modelS`, `merge_modelNS`, `posnomS_consistent_iff`, `posnomS_entails_iff`, `nv_nom1_8A`, `nv_nom1_not_aUniform`, `fconsistentI_iff`, `fentailsI_iff`: `[propext, Quot.sound]`; `gext_quot_bool`, `nv_nom1_shallow`: `[propext]`. `lake build ContextCalculus` completes (9126 jobs, log `$HOME/tmp/cb-algorithm/full14.log`). Fifteenth session (file `$HOME/tmp/cb-algorithm/ax15.lean`, log `$HOME/tmp/cb-algorithm/s15/full15.log`): `forest_names`, `forest_aUni`, `sync_ctx_of_clauses`, `ground_complete_uni`, `model8A_of_clauses`, `clauses_of_N`, `validN_of_validG`, `posnom_ground_consistent_iff`, `entailsN_iff_fresh`, `posnom_ground_entails_iff`, `gsat_consistentU_iff`, `consistentAU_iff_N`, `nv_ground_uni`, `nv_sync_fails`, `nv_collapsed`, `nv_repN`, `nv_merged_entails`: `[propext, Classical.choice, Quot.sound]`; `fconsistentN_iff`, `fentailsN_iff`, `singleton_consistent_iff`, `singleton_entails_iff`, `nv_not_repOK`, `nv_singleton`: `[propext, Quot.sound]`; `collapsed_diff_inconsistent`, `collapsed_diff_entails`, `forced_singleton`: no axioms. `lake build ContextCalculus` completes (9131 jobs).
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)

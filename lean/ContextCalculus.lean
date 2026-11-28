@@ -57,6 +57,7 @@ import ContextCalculus.CBAlg.PosNomForest
 import ContextCalculus.CBAlg.NVPosNomForest
 import ContextCalculus.CBAlg.SameNom
 import ContextCalculus.CBAlg.NVSameNom
+import ContextCalculus.CBAlg.PosNomRun
 import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.CBAlg.SameInd
 import ContextCalculus.CBAlg.NVSameInd
