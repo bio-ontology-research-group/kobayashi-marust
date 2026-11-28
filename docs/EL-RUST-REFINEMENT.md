@@ -10,7 +10,12 @@ route, and its start store, are proved with total correctness**, and since
 the third session **the graph search behind every published row of the
 flat fast paths** (`flat_nf1.rs`, `acyclic_nf1_taxonomy`) and the flat
 direct route's disjointness screen are proved too (`engine/src/flatcore.rs`,
-`lean-aeneas/FlatCore/`, section 9).
+`lean-aeneas/FlatCore/`, section 9), and since the fourth session **the
+sparse-Horn reader's rule rounds** (`engine/src/sparsecore.rs`,
+`lean-aeneas/FlatCore/Sparse*.lean`, section 10), stated and proved against
+the model `ELSparseHorn` itself: the flat-route models now compile inside
+`lean-aeneas`, so the join to the algorithm-level theorems is a Lean theorem
+(`sparse_rows_exact`, `row_iff_reached`), not a shared set description.
 `ELCore.core_init_exact` (`lean-aeneas/ELCore/Init.lean`) is a Lean theorem
 about the Aeneas translation of three functions of `engine/src/elcore.rs`, run
 in sequence on an empty store: `core_seed_labels` (`C ⊑ C`, `C ⊑ ⊤`),
@@ -192,18 +197,37 @@ comparison.
    are proved (section 9): every published row of a reachability graph
    (flat direct route, sparse-Horn reader), the flat direct route's
    disjointness screen and its small-graph rows, and the rows of
-   `acyclic_nf1_taxonomy`. Not proved: the OWL line readers that build the
-   graph (string parsing), the sparse-Horn rounds (rule firing before the
-   readout), the empty-taxonomy screens (pure line grammar), the reversal
-   of the graph for the disjointness screen (`incoming`, five lines), the
-   per-subject driver loops (generation threading, sort, emit). The
-   frontend EL clausification and the context-parallel engine
-   (`run_context_parallel`, the default for large ontologies on the bare EL
-   route, see section 8) remain outside the proof.
+   `acyclic_nf1_taxonomy`. Since the fourth session the sparse-Horn rule
+   rounds are proved too (section 10). Not proved: the OWL line readers
+   that build the graph and the rule lists (string parsing, interning of
+   IRIs to ids), the empty-taxonomy screens (`pure_leaf_source_screen`,
+   `positive_abox_empty_taxonomy_screen`: pure line grammar over strings,
+   which Aeneas does not model; the model `ELEmptyTaxonomy.screenAxiom` is
+   over parsed axioms, so a proof needs a verified line parser first), the
+   sparse-Horn reader's union rounds (`sparse_rounds_legacy`, used only when
+   a union definition is present; unions decline together with every other
+   rule kind, so they are the only rules then; model `ELSparseHornUnion`),
+   its ABox typing loop and nominal check (models `ELSparseHornABox`,
+   `ELSparseHornNominal`), the reversal of the graph for the disjointness
+   screen (`incoming`, five lines), the per-subject driver loops
+   (generation threading, sort, emit). The frontend EL clausification and
+   the context-parallel engine (`run_context_parallel`, see section 8)
+   remain outside the proof.
 6. The `chain_consumer_automaton_clauses` refuse condition: moved to the
    frontend-automata work (another branch).
 7. The proof lives on Lean 4.36.0; the main project is on 4.30.0-rc2. The
-   shared calculus files are compiled by both.
+   shared calculus files are compiled by both: since the fourth session
+   also `ELFlatDirect`, `ELSparseHorn`, `ELSparseHornUnion`,
+   `ELSparseHornABox`, `ELEmptyTaxonomy` and their import closure
+   (`ELCompletion`, `ELTaxonomyEdgeElision`, `ELFlatNF1`, `ELAcyclicNF1`,
+   `OWL.Fragment`, `OWL.Semantics`; none imports Mathlib), all unchanged,
+   with the same `#print axioms` under both toolchains. The ELCore link to
+   `ELCompletion` was already a theorem; the flat-route link is one now
+   (section 10). Still a link by description: the main project's
+   recognizer `ELCommonSourceRecognizer` and the OWL-level
+   `kmClassify` chain (their import closure reaches `KMCommonRoutingSource`,
+   not tried under 4.36), so `to_nf`'s output and the OWL source are joined
+   to `ELCompletion` by the hand comparison of item 4.
 
 ## 6. Counterexamples
 
@@ -352,9 +376,12 @@ How this joins the Lean models: `ELFlatDirect.flatDirect_exact`,
 `ELSparseHorn*.…_exact` and `ELAcyclicNF1.acyclicNF1_exact` are stated
 about a row that is "the classes strictly reachable from the subject, minus
 the subject" (`mem_reached_iff`, `mem_closure_iff`). `reach_row_spec` proves
-the Rust row is exactly that set. The two statements live in different Lean
-projects (4.30 and 4.36) and are joined by this identical set description,
-not by one Lean theorem. Likewise the disjointness screen's decline
+the Rust row is exactly that set. Since the fourth session this is one Lean
+theorem: `FlatCore.row_iff_reached` (`FlatCore/Link.lean`) proves, inside
+`lean-aeneas` where `ELFlatDirect.lean` is now compiled, that the row of
+`reach_row_spec` (`x ≠ a ∧ a →⁺ x` on successor lists `S` of an edge list
+`E` on `0..n`) is membership in the model's `ELFlatDirect.reached E a`.
+Outside: the interning of IRIs to ids (`flatDirect` is stated over IRIs). Likewise the disjointness screen's decline
 condition "a common descendant" is `common_reach_spec` on the reversed
 graph. Trusted on this path: the `Vec<Vec<u32>>` impl of `FlatGraph`, the
 reversal building `incoming`, the driver loops (thread the generation,
@@ -370,3 +397,64 @@ equals the search's `t ≠ x ∧ Plus x t`, and on any graph the reading
 unit tests: `flatcore_tests::flat_reach_row_matches_naive_reachability_across_generation_wrap`
 and `flat_common_reach_matches_naive_common_descendant` (random graphs,
 generation wrap, dirty reused buffers).
+
+## 10. The sparse-Horn rounds (`sparsecore.rs`, fourth session)
+
+`classify_sparse_horn_reader` (route `sparse_horn_taxonomy`) saturates a
+named Horn layer on the class graph in rounds: conjunctive rules
+`B1 ⊓ … ⊓ Bn ⊑ H` (and headless ones from disjointness, which decline),
+existential-left rules `∃r.F ⊑ H` (through chains of existential edges for a
+transitive `r`), mixed definitions `H ≡ N1 ⊓ … ⊓ ∃r1.F1 ⊓ …`. Those rounds
+are now `engine/src/sparsecore.rs::sh_saturate`, in the Aeneas subset (bool
+tables of length `n` filled per search instead of a fresh `vec![false; n]`
+per search; one depth-first closure `sh_close` for every downward search,
+seeded from a stack; the round's new edges collected in one `Vec`), and the
+reader calls it whenever no union definition is present. The graph is
+behind the trait `SparseGraph` (`pred(v)`, `commit(adds)`); its impl
+`SparseAdjacency` in `flat_nf1.rs` (twelve lines: `incoming[v]`; sort,
+dedup, push to both tables, clear) is trusted. Charon crate: the same
+`verify/flatcore-charon/` (it now also includes `sparsecore.rs`, so
+`FlatCore/Gen/Flatcore.lean` holds both modules; the flatcore definitions
+came out unchanged).
+
+| theorem (`FlatCore.`) | plain statement |
+|---|---|
+| `fill_spec`, `and_spec`, `mem_spec`, `any_spec` | the table helpers do what their names say |
+| `close_spec` | from a table closed under the graph, `sh_close` marks exactly the old marks and everything reachable from the start stack; the result is closed (total: measure `2·sp + 2·Σ unmarked (deg + 1)`) |
+| `reach_to_spec` | `sh_reach_to` marks exactly the classes reachable from the target (on the reversed graph: those reaching it) |
+| `seed_spec`, `emit_spec` | the seed stack is exactly the subjects of the matching existential edges; `sh_emit` appends exactly the pairs `(x, head)` with `common[x]`, not `reach[x]` |
+| `has_target_spec` | `sh_has_target` marks exactly the `x < n` with the model's `ELSparseHorn.hasTarget sh E role filler x` (the transitive case: the seed-and-close loop terminates, measure `2·unmarked + more`, and its fixpoint is the chain-graph reachability of the model) |
+| `reach_all_spec` | `common[x]` iff `x` reaches every class of the body |
+| `round_horn_loop_spec`, `round_exr_loop_spec`, `mixed_ex_loop_spec`, `round_mixed_loop_spec` | per rule kind, the appended pairs are exactly that kind's part of the model's `additions`; no headless rule fires when the horn loop answers |
+| `round_spec` | **one round**: from an empty `adds`, either a clash, or `clash sh E = false` and `adds` lists exactly the members of `ELSparseHorn.additions sh E` (`mem_additions_shOf`, `clash_shOf`) |
+| `saturate_spec` | **`sh_saturate`** (partial correctness): if it returns `true`, the final graph's edge list `E` contains the start edges, every edge is sound in every model of the rule set (`additions_sound`), and `additions sh E = []`, `clash sh E = false` |
+| `sparse_rows_exact` | on such a graph, with successor lists `S` of `E`, `a = b ∨ (b ≠ a ∧ a →⁺ b)` (the reading of the row `reach_row_spec` proves `flat_reach_row` lists) is exactly `ELSparseHorn.Entails sh a b` (`canon_sat` of the model) |
+| `sparse_consistent` | then the rule set has a model with every class non-empty |
+| `row_iff_reached` | the row of `reach_row_spec` is exactly the model row `ELFlatDirect.reached E a` |
+
+`sh = shOf n E0 ex trans horn exr mixed` is the model rule set read off the
+Rust slices (`V = 0..n`, `E0` the start graph). Hypotheses: the
+`SparseGraph` contracts `SGOK` (for `v < n`, `pred(v)` returns a list whose
+members are exactly the `u` with `(u, v) ∈ E`, all ids below `n`, and the
+lists' total length plus `n` plus the number of existential edges fits a
+`usize`) and `CommitOK` (`commit` makes the edge set `E ∪ adds` and returns
+`adds` empty); `SRulesOK` (every id below `n`, `n ≤ 2^32`, `(#rules)·n` fits
+a `usize`: each round appends at most `n` pairs per rule); the model's
+`WF` (conjunctive bodies non-empty: the parser gives at least two operands,
+`debug_assert` in the reader; mixed rules with an operand: the reader
+declines otherwise). No `sorry`, no new axiom; `#print axioms`
+(`FlatCore/Axioms.lean`): `propext`, `Classical.choice`, `Quot.sound`.
+
+Not covered: termination of the round loop (Rust's loop has no budget; it
+terminates because every round adds an edge between two classes that were
+not connected, at most `n²` rounds, but the Lean statement is partial
+correctness, `WP.dspec`); the line reader that builds the rule lists and the
+graph; the interning; the union rounds, ABox typing and nominal check that
+follow.
+
+Change in behaviour: none intended. The rule instances and the per-round
+edge sets are those of the former loop (now `sparse_rounds_legacy`, still
+used for unions). Differential unit test
+`sparsecore_rounds_match_the_legacy_rounds_on_random_rule_sets` (400 random
+rule sets with transitive roles, headless rules and mixed rules; same clash
+verdict and the same final graph); the existing sparse-Horn unit tests pass.

@@ -782,7 +782,7 @@ def sparsecore.sh_any (t : Slice Bool) : Result Bool := do
   sparsecore.sh_any_loop t 0#usize
 
 /-- [flatcore::sparsecore::sh_reach_all]: loop body 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 209:4-213:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 214:4-218:5
     Visibility: public -/
 @[rust_loop_body]
 def sparsecore.sh_reach_all_loop.body
@@ -804,7 +804,7 @@ def sparsecore.sh_reach_all_loop.body
   else ok (done (common, tmp, stack))
 
 /-- [flatcore::sparsecore::sh_reach_all]: loop 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 209:4-213:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 214:4-218:5
     Visibility: public -/
 @[rust_loop]
 def sparsecore.sh_reach_all_loop
@@ -819,7 +819,7 @@ def sparsecore.sh_reach_all_loop
     (common, tmp, stack, i)
 
 /-- [flatcore::sparsecore::sh_reach_all]:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 200:0-214:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 200:0-219:1
     Visibility: public -/
 def sparsecore.sh_reach_all
   {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
@@ -827,12 +827,24 @@ def sparsecore.sh_reach_all
   (stack : alloc.vec.Vec Std.U32) :
   Result ((Slice Bool) × (Slice Bool) × (alloc.vec.Vec Std.U32))
   := do
-  let common1 ← sparsecore.sh_fill common true
-  sparsecore.sh_reach_all_loop flatcoreFlatGraphInst g body common1 tmp stack
-    0#usize
+  let i := Slice.len body
+  let (common1, stack1, i1) ←
+    if i = 0#usize
+    then
+      do
+      let common2 ← sparsecore.sh_fill common true
+      ok (common2, stack, 0#usize)
+    else
+      do
+      let i2 ← Slice.index_usize body 0#usize
+      let (common2, stack2) ←
+        sparsecore.sh_reach_to flatcoreFlatGraphInst g i2 common stack
+      ok (common2, stack2, 1#usize)
+  sparsecore.sh_reach_all_loop flatcoreFlatGraphInst g body common1 tmp stack1
+    i1
 
 /-- [flatcore::sparsecore::sh_round_horn]: loop body 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 226:4-243:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 231:4-248:1
     Visibility: public -/
 @[rust_loop_body]
 def sparsecore.sh_round_horn_loop.body
@@ -868,7 +880,7 @@ def sparsecore.sh_round_horn_loop.body
   else ok (done (true, common, tmp, stack, adds))
 
 /-- [flatcore::sparsecore::sh_round_horn]: loop 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 226:4-243:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 231:4-248:1
     Visibility: public -/
 @[rust_loop]
 def sparsecore.sh_round_horn_loop
@@ -886,7 +898,7 @@ def sparsecore.sh_round_horn_loop
     (common, tmp, stack, adds, i)
 
 /-- [flatcore::sparsecore::sh_round_horn]:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 217:0-243:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 222:0-248:1
     Visibility: public -/
 @[reducible]
 def sparsecore.sh_round_horn
@@ -901,7 +913,7 @@ def sparsecore.sh_round_horn
     adds 0#usize
 
 /-- [flatcore::sparsecore::sh_round_exr]: loop body 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 257:4-263:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 262:4-268:5
     Visibility: public -/
 @[rust_loop_body]
 def sparsecore.sh_round_exr_loop.body
@@ -930,7 +942,7 @@ def sparsecore.sh_round_exr_loop.body
   else ok (done (common, tmp, stack, adds))
 
 /-- [flatcore::sparsecore::sh_round_exr]: loop 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 257:4-263:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 262:4-268:5
     Visibility: public -/
 @[rust_loop]
 def sparsecore.sh_round_exr_loop
@@ -949,7 +961,7 @@ def sparsecore.sh_round_exr_loop
     (common, tmp, stack, adds, i)
 
 /-- [flatcore::sparsecore::sh_round_exr]:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 246:0-264:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 251:0-269:1
     Visibility: public -/
 @[reducible]
 def sparsecore.sh_round_exr
@@ -965,7 +977,7 @@ def sparsecore.sh_round_exr
     stack adds 0#usize
 
 /-- [flatcore::sparsecore::sh_mixed_ex]: loop body 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 278:4-283:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 283:4-288:5
     Visibility: public -/
 @[rust_loop_body]
 def sparsecore.sh_mixed_ex_loop.body
@@ -992,7 +1004,7 @@ def sparsecore.sh_mixed_ex_loop.body
   else ok (done (common, tmp, ft, stack))
 
 /-- [flatcore::sparsecore::sh_mixed_ex]: loop 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 278:4-283:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 283:4-288:5
     Visibility: public -/
 @[rust_loop]
 def sparsecore.sh_mixed_ex_loop
@@ -1009,7 +1021,7 @@ def sparsecore.sh_mixed_ex_loop
     (common, tmp, ft, stack, j)
 
 /-- [flatcore::sparsecore::sh_mixed_ex]:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 267:0-284:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 272:0-289:1
     Visibility: public -/
 @[reducible]
 def sparsecore.sh_mixed_ex
@@ -1024,7 +1036,7 @@ def sparsecore.sh_mixed_ex
     ft stack 0#usize
 
 /-- [flatcore::sparsecore::sh_round_mixed]: loop body 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 299:4-306:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 304:4-311:5
     Visibility: public -/
 @[rust_loop_body]
 def sparsecore.sh_round_mixed_loop.body
@@ -1057,7 +1069,7 @@ def sparsecore.sh_round_mixed_loop.body
   else ok (done (common, tmp, ft, stack, adds))
 
 /-- [flatcore::sparsecore::sh_round_mixed]: loop 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 299:4-306:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 304:4-311:5
     Visibility: public -/
 @[rust_loop]
 def sparsecore.sh_round_mixed_loop
@@ -1076,7 +1088,7 @@ def sparsecore.sh_round_mixed_loop
     (common, tmp, ft, stack, adds, i)
 
 /-- [flatcore::sparsecore::sh_round_mixed]:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 287:0-307:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 292:0-312:1
     Visibility: public -/
 @[reducible]
 def sparsecore.sh_round_mixed
@@ -1092,7 +1104,7 @@ def sparsecore.sh_round_mixed
     tmp ft stack adds 0#usize
 
 /-- [flatcore::sparsecore::sh_round]:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 311:0-330:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 316:0-335:1
     Visibility: public -/
 def sparsecore.sh_round
   {F : Type _} (flatcoreFlatGraphInst : flatcore.FlatGraph F) (g : F)
@@ -1119,7 +1131,7 @@ def sparsecore.sh_round
   else ok (false, common1, tmp1, ft, stack1, adds1)
 
 /-- [flatcore::sparsecore::sh_saturate]: loop body 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 346:4-367:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 351:4-372:5
     Visibility: public -/
 @[rust_loop_body]
 def sparsecore.sh_saturate_loop.body
@@ -1149,7 +1161,7 @@ def sparsecore.sh_saturate_loop.body
   else ok (done (false, g, common1, tmp1, ft1, stack1))
 
 /-- [flatcore::sparsecore::sh_saturate]: loop 0:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 346:4-367:5
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 351:4-372:5
     Visibility: public -/
 @[rust_loop]
 def sparsecore.sh_saturate_loop
@@ -1170,7 +1182,7 @@ def sparsecore.sh_saturate_loop
     (g, common, tmp, ft, stack, adds)
 
 /-- [flatcore::sparsecore::sh_saturate]:
-    Source: 'src/../../../engine/src/sparsecore.rs', lines 333:0-368:1
+    Source: 'src/../../../engine/src/sparsecore.rs', lines 338:0-373:1
     Visibility: public -/
 @[reducible]
 def sparsecore.sh_saturate

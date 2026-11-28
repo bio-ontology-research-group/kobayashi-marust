@@ -204,8 +204,13 @@ pub fn sh_reach_all<F: FlatGraph>(
     tmp: &mut [bool],
     stack: &mut Vec<u32>,
 ) {
-    sh_fill(common, true);
     let mut i = 0;
+    if body.len() == 0 {
+        sh_fill(common, true);
+    } else {
+        sh_reach_to(g, body[0], common, stack);
+        i = 1;
+    }
     while i < body.len() {
         sh_reach_to(g, body[i], tmp, stack);
         sh_and(common, tmp);

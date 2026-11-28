@@ -217,10 +217,46 @@ theorem reach_all_spec (hG : GraphOK IG g n P) (hP : PredOK n E P)
       r.1.length = n ∧ r.2.1.length = n ∧
       ∀ x, bm r.1 x ↔ x < n ∧ ∀ b ∈ vals body.val, FlatReach E x b := by
   unfold sparsecore.sh_reach_all
-  apply WP.spec_bind (fill_true_spec common)
-  rintro c1 ⟨hl1, hm1⟩
-  exact reach_all_loop_spec hG hP hE body hb c1 tmp stack 0#usize (by rw [hl1, hc]) ht (by simp)
-    (fun x => by rw [hm1, hc]; simp)
+  dsimp only
+  apply WP.spec_bind (Pₘ := fun r : Slice Bool × alloc.vec.Vec U32 × Usize =>
+    r.1.length = n ∧ r.2.2.val ≤ body.length ∧
+    ∀ x, bm r.1 x ↔ x < n ∧ ∀ k, ∀ h : k < body.val.length, k < r.2.2.val →
+      FlatReach E x (body.val[k]).val)
+  · split
+    · apply WP.spec_bind (fill_true_spec common)
+      rintro c1 ⟨hl1, hm1⟩
+      rw [WP.spec_ok]
+      exact ⟨by rw [hl1, hc], by simp, fun x => by rw [hm1, hc]; simp⟩
+    · rename_i h0
+      have hlen : 0 < body.length := by
+        have : (Slice.len body).val ≠ 0 := fun h => h0 (UScalar.eq_of_val_eq (by simp [h]))
+        rw [Slice.len_val] at this; omega
+      apply WP.spec_bind (Slice.index_usize_spec body 0#usize hlen)
+      rintro b0 hb0
+      have hb0n : b0.val < n := hb _ (by
+        rw [hb0]; exact List.mem_map.mpr ⟨_, List.getElem_mem _, rfl⟩)
+      apply WP.spec_bind (reach_to_spec hG b0 hb0n common hc stack hE)
+      rintro ⟨c1, st1⟩ ⟨hl1, -, hm1⟩
+      simp only at hl1 hm1
+      show WP.spec (ok (c1, st1, 1#usize)) _
+      rw [WP.spec_ok]
+      have hb0' : b0 = body.val[0]'(by simpa [Slice.length] using hlen) := by simpa using hb0
+      refine ⟨hl1, by have : (1#usize : Usize).val = 1 := rfl; rw [this]; exact hlen, fun x => ?_⟩
+      rw [hm1, reach0_flat hP hb0n]
+      constructor
+      · intro h
+        have hxn : x < n := by
+          rcases (flat_reach0 hP h hb0n) with rfl | hr
+          · exact hb0n
+          · exact reach_lt hP.pbnd hb0n hr
+        refine ⟨hxn, fun k hk hk1 => ?_⟩
+        have : k = 0 := by simp at hk1; omega
+        subst this; rw [← hb0']; exact h
+      · rintro ⟨-, hk⟩
+        have := hk 0 (by simpa [Slice.length] using hlen) (by simp)
+        rw [← hb0'] at this; exact this
+  · rintro ⟨c1, st1, i1⟩ ⟨hl, hi1, hm⟩
+    exact reach_all_loop_spec hG hP hE body hb c1 tmp st1 i1 hl ht hi1 hm
 
 /-! ## The conjunctive rules -/
 
