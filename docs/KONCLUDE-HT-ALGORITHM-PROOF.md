@@ -85,6 +85,7 @@ published by the bridge.
 | `KoncludeHT/NInvStep.lean` | the state invariant `NInv` holds initially and after every rule (`NInv.init`, `NStep.ninv`) under closure conditions `NClosed`; `n_consistent_of_complete` |
 | `KoncludeHT/NSOWL.lean` | the SHOIQ + Self search against OWL: `owl_n_inconsistent`, `owl_n_consistent`, `owl_n_nonsubsumption` (side conditions bundled as `NSide`) |
 | `KoncludeHT/NClosure.lean` | a closure for the SHOIQ + Self search: `nclOf cl R` adds `≤m R.C` (NN) and `∃R.Self`/`∃R⁻.Self` concepts to an `XClosed` closure; `nclOf_closed`, `nside_nclOf` |
+| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`, and a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
@@ -310,6 +311,13 @@ SHOIQ + Self search (`NSearch.lean`, `NDecide.lean`, `NInvStep.lean`):
 * `owl_n_inconsistent`, `owl_n_consistent`, `owl_n_nonsubsumption` — the
   same against the OWL 2 direct semantics of the translation (TOP encoding
   for the consistency direction).
+* Non-vacuity (`NonVacuity.lean`): every finished-structure condition the
+  model theorems assume has a concrete witness checked by the build
+  (`nfinal_nonvacuous`, `qfinal_nonvacuous`, `ofinal_nonvacuous`, `qtabEx`,
+  `ctabEx`), and `n_consistent_nonvacuous` runs `n_consistent_of_complete`
+  on the initial state of `A₀(a₀)`.  The SHI/SHIQ `FoldSpec`/`QFinal`
+  theorems are also non-vacuous through the proved dichotomies (`decide`,
+  `q_decide`), which produce complete states for every satisfiable input.
 * `nclOf_closed`, `nside_nclOf` — `nclOf cl R` (an `XClosed` closure such as
   `xcl`, plus the `≤m R.C` of the NN rule and the `Self` concepts of every
   generating, `≤` and ABox role) satisfies `NClosed`, and the side
