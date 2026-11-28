@@ -668,6 +668,35 @@ Refinement obligations (not proved; each is a precise statement):
     Not done: the restricted relation and the level invariant.  Port check
     (2026-11-28): the port does **not** follow these priorities (section 7),
     so a proof for HS priorities would not cover the port's strategy.
+    Coordinator decision (2026-11-28, later): prove termination for the
+    port's own strategy, not HS's.  Not started; plan and the obstacle
+    found so far:
+    - Model: a new `NStep` constructor `lazyNN` (u08.rs
+      `ht_apply_nn_rule`): at a nominal `x` with `≤n R.C`, every blockable
+      `R`-candidate with `C` that created the link is moved into a fresh
+      nominal position (its subtree pruned, its edges moved, as `merge`
+      into an empty node), followed by the ordinary `≤` merge branching;
+      functional case: one fresh nominal successor, all candidates merged
+      into it.  Soundness is a renaming (the model element is unchanged).
+      Every `cases` on `NStep` (`NSearch`, `NInvStep`, `NReq`, `NDecide`,
+      `NTerm`) needs the new case; the requirement invariant must show
+      the moved node keeps its edges.
+    - Strategy: a restricted relation that applies, per node, a rule of the
+      highest priority class present (nominal 7 > unqualified `≤1` 5.5 >
+      `≥` 5 > `∃` 4 > `≤` 3), as `Fair.lean` does globally.
+    - Obstacle for the nominal bound: the lazy step creates a nominal for
+      *every* blockable candidate, and a later merge may fold it into an
+      existing nominal, so the number of *created* nominal positions (the
+      first component of the `NTerm` measure) is not bounded by the number
+      of `(nominal, ≤ descriptor)` pairs; a measure has to count alive
+      nominals and charge each conversion to the blockable node it removes.
+      Each conversion removes a blockable node at depth `d ≥ 2` and adds a
+      nominal, so the depth-weighted sum of `NTerm` goes *up*; a bound needs
+      an HS-like argument that conversions climb towards the root (the
+      candidate is a predecessor of `x`, so the next candidate it causes is
+      its own parent) and that regrown trees cannot feed new candidates
+      forever.  Whether the port's order terminates on every admitted input
+      is open; no non-terminating input has been found or run.
     (b) done modulo (a): `n_decide`, `owl_frag_exact`, `n_unsat_exact`,
     `n_subsumption_exact`, `n_subsumption_exactA`, `owl_n_subsumption_exact`
     assume `Acc` of `NNextC` at the initial state; discharged without number
