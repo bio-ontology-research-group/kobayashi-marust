@@ -429,6 +429,79 @@ theorem pos_unsat_iff {E : Type} (κ : Ind → E) {fn : Prop} (hfn : fn → Subs
   have := pos_consistentA (Rb := Rb) κ hfn hO hX hA hid
   tauto
 
+/-! ## The ABox precheck (frontend/abox_consistency.rs) is sound -/
+
+/-- `X` is below the left-hand side: a name or a union operand. -/
+def LeftIn (X : CN) : GConcept CN RN → Prop
+  | .atom Y => Y = X
+  | .or C E => LeftIn X C ∨ LeftIn X E
+  | _ => False
+
+/-- `Y` is above the right-hand side: a name or an intersection operand. -/
+def RightIn (Y : CN) : GConcept CN RN → Prop
+  | .atom Z => Z = Y
+  | .and C E => RightIn Y C ∨ RightIn Y E
+  | _ => False
+
+theorem leftIn_sound {D : Type} {J : DInterp CN RN D} {X : CN} :
+    ∀ (C : GConcept CN RN), LeftIn X C → ∀ d, J.conc X d → gext J C d
+  | .atom _, h, _, hd => by cases h; exact hd
+  | .or C E, h, d, hd => h.elim (fun h => Or.inl (leftIn_sound C h d hd))
+      (fun h => Or.inr (leftIn_sound E h d hd))
+
+theorem rightIn_sound {D : Type} {J : DInterp CN RN D} {Y : CN} :
+    ∀ (E : GConcept CN RN), RightIn Y E → ∀ d, gext J E d → J.conc Y d
+  | .atom _, h, _, hd => by cases h; exact hd
+  | .and C E, h, d, hd => h.elim (fun h => rightIn_sound C h d hd.1)
+      (fun h => rightIn_sound E h d hd.2)
+
+variable (O Ab idn) in
+/-- The precheck's memberships: asserted class names, closed under the told
+named hierarchy (`collect_named_inclusion_edges`), named domains and ranges
+of asserted roles, and `SameIndividual`. -/
+inductive Mem : CN → Ind → Prop
+  | asrt {X : CN} {a : Ind} : ((.atom X : GConcept CN RN), a) ∈ Ab.cas → Mem X a
+  | edge {X Y : CN} {a : Ind} {C E : GConcept CN RN} : Mem X a → .sub C E ∈ O → LeftIn X C →
+      RightIn Y E → Mem Y a
+  | dom {R : Role RN} {a b : Ind} {Y : CN} : (R, a, b) ∈ Ab.ras → .sub (.ex R .top) (.atom Y) ∈ O →
+      Mem Y a
+  | rng {R : Role RN} {a b : Ind} {Y : CN} : (R, a, b) ∈ Ab.ras →
+      .sub .top (.all R (.atom Y)) ∈ O → Mem Y b
+  | same {X : CN} {a b : Ind} : Mem X a → (a, b, true) ∈ idn ∨ (b, a, true) ∈ idn → Mem X b
+
+variable (O) in
+/-- The precheck's disjoint pairs: `A ⊑ ¬B`, `A ⊑ ⊥` (the pair `(A, A)`),
+`DisjointClasses(A, B)` as `A ⊓ B ⊑ ⊥`. -/
+def Disj (X Y : CN) : Prop :=
+  .sub (.atom X) (.not (.atom Y)) ∈ O ∨ (X = Y ∧ .sub (.atom X) .bot ∈ O) ∨
+    .sub (.and (.atom X) (.atom Y)) .bot ∈ O
+
+theorem mem_sound {D : Type} {I : DInterp CN RN D} {ind : Ind → D}
+    (hI : SModelGA I ind O X Rb Ab idn) {Y : CN} {a : Ind} (h : Mem O Ab idn Y a) :
+    I.conc Y (ind a) := by
+  induction h with
+  | asrt hp => exact hI.2.1 _ hp
+  | edge _ hax hl hr ih => exact rightIn_sound _ hr _ (hI.1.1.1 _ hax _ (leftIn_sound _ hl _ ih))
+  | dom hp hax => exact hI.1.1.1 _ hax _ ⟨_, hI.2.2.1 _ hp, trivial⟩
+  | @rng R a b Y hp hax => exact hI.1.1.1 _ hax (ind a) trivial (ind b) (hI.2.2.1 _ hp)
+  | same _ ht ih =>
+    rcases ht with ht | ht
+    · rw [← (hI.2.2.2 _ ht).1 rfl]; exact ih
+    · rw [(hI.2.2.2 _ ht).1 rfl]; exact ih
+
+/-- **The precheck is sound**: a clash between two memberships of one
+individual and a disjoint pair makes the ontology inconsistent, so
+reporting it inconsistent is the exact answer. -/
+theorem precheck_sound {Y Y' : CN} {a : Ind} (h₁ : Mem O Ab idn Y a) (h₂ : Mem O Ab idn Y' a)
+    (hd : Disj O Y Y') : ¬ SGConsistentA O X Rb Ab idn := by
+  rintro ⟨D, I, ind, hI⟩
+  have m₁ := mem_sound hI h₁
+  have m₂ := mem_sound hI h₂
+  rcases hd with hd | ⟨rfl, hd⟩ | hd
+  · exact hI.1.1.1 _ hd _ m₁ m₂
+  · exact hI.1.1.1 _ hd _ m₁
+  · exact hI.1.1.1 _ hd _ ⟨m₁, m₂⟩
+
 /-! ## The shortcuts with the engine's TBox run -/
 
 section EndToEnd

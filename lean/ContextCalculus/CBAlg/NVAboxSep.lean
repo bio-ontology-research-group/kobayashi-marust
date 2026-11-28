@@ -93,4 +93,16 @@ theorem nv_atomic_abox :
     (by simp)).1 hc 0 () (by simp)
   exact this nv_sriqg_unsat
 
+/-- **Non-vacuity of `precheck_sound`**: `A ⊑ B`, `B ⊓ C ⊑ ⊥`, `Domain(r, C)`,
+ABox `A(a)`, `r(a, b)`: the precheck derives `B(a)` and `C(a)` and reports the
+clash. -/
+theorem nv_precheck :
+    ¬ SGConsistentA ([.sub (.atom 0) (.atom 1), .sub (.and (.atom 1) (.atom 2)) .bot,
+      .sub (.ex (.name 0) .top) (.atom 2)] : List (Axiom C3 R1)) [] ⟨[], []⟩
+      (⟨[(.atom 0, false)], [(.name 0, false, true)]⟩ : ABox C3 R1 Bool) [] :=
+  precheck_sound (Y := 1) (Y' := 2) (a := false)
+    (.edge (.asrt (by simp)) (C := .atom 0) (E := .atom 1) (by simp) rfl rfl)
+    (.dom (R := .name 0) (b := true) (by simp) (by simp))
+    (Or.inr (Or.inr (by simp)))
+
 end ContextCalculus.CBAlg.AboxSep.NV
