@@ -75,6 +75,7 @@ published by the bridge.
 | `KoncludeHT/QDecide.lean` | dichotomy, extraction of a `QFinal` graph from a complete state, exact SHIQ satisfiability and subsumption |
 | `KoncludeHT/QOWL.lean` | the exact SHIQ subsumption test against OWL semantics |
 | `KoncludeHT/QKPSet.lean` | KP-set classification over the SHIQ search: exactness against OWL and totality |
+| `KoncludeHT/QAbsorb.lean` | SHIQ absorption `xabsorb` (the `absorb` shapes for the full object language) with soundness and completeness; the deterministic known-subsumer shortcut for the SHIQ search; KP-set answer with known subsumers (`QAnswerT`) for any sound and complete encoding, instantiated for `xabsorb` and `xtop` against OWL |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
@@ -190,6 +191,25 @@ SHIQ decision (`QSearch`–`QOWL`):
 * `owl_q_subsumption_exact` — the SHIQ subsumption test closes exactly when
   OWL entails the subsumption (TOP encoding of the TBox, no role chains,
   cardinalities on simple roles, closure conditions `XClosed`).
+
+SHIQ absorption and known subsumers (`QAbsorb.lean`):
+
+* `xabsorb_sound`, `xabsorb_complete` — the absorption (binary/lazy
+  unfolding, domain, role absorption, TOP fallback, negative unfolding)
+  restated for the full object language is sound for every TBox, and its
+  positively triggered rules, domain rules and RBox axiomatise the TBox.
+* `shiq_absorb_subsumption_owl`, `shiq_absorb_terminates` — over the
+  absorbed terminology the SHIQ search terminates and closes on `A ⊓ ¬B`
+  exactly when OWL entails `A ⊑ B`, for every SHIQ TBox.
+* `q_known_subsumer_sound` — a named class in the root label after
+  deterministic SHIQ steps (single-alternative steps, single-alternative
+  merges included) is an entailed subsumer. `QStep.sound` now also keeps the
+  root's image fixed (`f' [] = f []`).
+* `qanswerT_exact`, `qanswerT_exists` — the KP-set per-subject answer with
+  known subsumers ∪ verified possible subsumers is exact and total for any
+  sound and complete chain-free encoding with a SHIQ closure;
+  `qanswerA_exact`/`qanswerA_exists` (absorbed terminology) and
+  `qanswerTop_exact` (TOP encoding) against OWL semantics.
 
 Optimized blocking under the port's priorities (`Fair.lean`):
 
@@ -319,11 +339,10 @@ Refinement obligations (not proved; each is a precise statement):
 ## 6. What remains (algorithm level)
 
 * SHIQ: soundness, termination, dichotomy and the exact decision are proved
-  for pairwise ancestor blocking (`QDecide`). Not yet: Konclude's optimized
-  blocking with its cardinality checks (B3–B5 in `PORT.md`) and anywhere
-  blockers; absorption beyond the TOP encoding for SHIQ (the SHI absorption
-  `absorb` is proved faithful; its SHIQ counterpart is not restated); the
-  deterministic known-subsumer shortcut for SHIQ.
+  for pairwise ancestor blocking (`QDecide`). Absorption
+  (`xabsorb`) and the known-subsumer shortcut are done (`QAbsorb`). Not yet:
+  Konclude's optimized blocking with its cardinality checks (B3–B5 in
+  `PORT.md`) and anywhere blockers.
 * Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
   (`XSoundness`: nominal merge, ABox initial graph, Self loops,
   role-automaton propagation); completeness and termination are not (NN

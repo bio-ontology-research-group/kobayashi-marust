@@ -209,7 +209,7 @@ theorem Realizes.gen (hR : S.Realizes I f) (h0 : S.Inv0) {x : QNode} (hx : x ∈
     {k n : Nat} {r : Role} {fl : XS} (hfresh : ∀ v ∈ genPos x k n, v ∉ S.created)
     {ws : List D} (hws : ws.Nodup) (hlen : ws.length = n)
     (hw : ∀ w ∈ ws, I.rel r (f x) w ∧ I.satS fl w) :
-    ∃ f', (S.gen x k n r fl).Realizes I f' := by
+    ∃ f', (S.gen x k n r fl).Realizes I f' ∧ ∀ v ∈ S.created, f' v = f v := by
   classical
   set ys := genPos x k n with hys
   have hyl : ws.length = ys.length := by rw [hlen, hys, genPos_length]
@@ -232,7 +232,7 @@ theorem Realizes.gen (hR : S.Realizes I f) (h0 : S.Inv0) {x : QNode} (hx : x ∈
     have : v ∉ ys := fun h => hfresh v h hv
     simp [f', this]
   have hfx : f' x = f x := hold x (h0.aliveC hx)
-  refine ⟨f', ?_, ?_, ?_⟩
+  refine ⟨f', ⟨?_, ?_, ?_⟩, hold⟩
   · intro v hv t ht
     simp only [QS.gen] at hv ht
     by_cases hvy : v ∈ ys
@@ -455,35 +455,35 @@ theorem XS.genPart_sound (I : XInterp D) {s f : XS} {n : Nat} {r : Role}
 
 theorem QStep.sound {T : XTerm} {cl : List XS} {S : QS} {Gs : List QS} (h : QStep T cl S Gs)
     (h0 : S.Inv0) (I : XInterp D) (hI : I.modelsTerm T) {f : QNode → D} (hR : S.Realizes I f) :
-    ∃ S' ∈ Gs, ∃ f' : QNode → D, S'.Realizes I f' := by
+    ∃ S' ∈ Gs, ∃ f' : QNode → D, S'.Realizes I f' ∧ f' [] = f [] := by
   have hH := hI.2.2.1
   cases h with
   | not hx _ hs hp => exact ⟨_, List.mem_singleton_self _, f, hR.addLabel
-      (XS.notPart_sound I hp (hR.1 _ hx _ hs))⟩
+      (XS.notPart_sound I hp (hR.1 _ hx _ hs)), rfl⟩
   | and hx _ hs hp => exact ⟨_, List.mem_singleton_self _, f, hR.addLabel
-      (XS.andParts_sound I hp (hR.1 _ hx _ hs)).1⟩
+      (XS.andParts_sound I hp (hR.1 _ hx _ hs)).1, rfl⟩
   | and₂ hx _ hs hp => exact ⟨_, List.mem_singleton_self _, f, hR.addLabel
-      (XS.andParts_sound I hp (hR.1 _ hx _ hs)).2⟩
+      (XS.andParts_sound I hp (hR.1 _ hx _ hs)).2, rfl⟩
   | or hx _ hs hp =>
       rcases XS.orParts_sound I hp (hR.1 _ hx _ hs) with h | h
-      · exact ⟨_, by simp, f, hR.addLabel h⟩
-      · exact ⟨_, by simp, f, hR.addLabel h⟩
+      · exact ⟨_, by simp, f, hR.addLabel h, rfl⟩
+      · exact ⟨_, by simp, f, hR.addLabel h, rfl⟩
   | all hx _ hs hf hn => exact ⟨_, List.mem_singleton_self _, f, hR.addLabel
-      (XS.allFiller_sound I hf (hR.1 _ hx _ hs) (hR.nbr hH hn))⟩
+      (XS.allFiller_sound I hf (hR.1 _ hx _ hs) (hR.nbr hH hn)), rfl⟩
   | allTrans hx _ hs hf htr hsub hn => exact ⟨_, List.mem_singleton_self _, f, hR.addLabel
-      (XS.retarget_sound I hH hf (hI.2.2.2.1 _ htr) hsub (hR.1 _ hx _ hs) (hR.nbr hH hn))⟩
+      (XS.retarget_sound I hH hf (hI.2.2.2.1 _ htr) hsub (hR.1 _ hx _ hs) (hR.nbr hH hn)), rfl⟩
   | rule hx _ hρ htrig => exact ⟨_, List.mem_singleton_self _, f,
-      hR.addLabel (hI.1 _ hρ _ fun t ht => hR.1 _ hx _ (htrig t ht))⟩
+      hR.addLabel (hI.1 _ hρ _ fun t ht => hR.1 _ hx _ (htrig t ht)), rfl⟩
   | domain hx _ hδ hn => exact ⟨_, List.mem_singleton_self _, f,
-      hR.addLabel (hI.2.1 _ hδ _ _ (hR.nbr hH hn))⟩
+      hR.addLabel (hI.2.1 _ hδ _ _ (hR.nbr hH hn)), rfl⟩
   | @choose x y s n r c hx _ _ _ hn _ _ =>
       by_cases h : I.sat c (f y)
-      · exact ⟨_, by simp, f, hR.addLabel (s := ⟨c, false⟩) ((XInterp.satS_pos I c _).2 h)⟩
-      · exact ⟨_, by simp, f, hR.addLabel (s := ⟨c, true⟩) ((XInterp.satS_neg I c _).2 h)⟩
+      · exact ⟨_, by simp, f, hR.addLabel (s := ⟨c, false⟩) ((XInterp.satS_pos I c _).2 h), rfl⟩
+      · exact ⟨_, by simp, f, hR.addLabel (s := ⟨c, true⟩) ((XInterp.satS_neg I c _).2 h), rfl⟩
   | gen hx _ hs hp _ hfresh =>
       obtain ⟨l, hl, hll, hall⟩ := XS.genPart_sound I hp (hR.1 _ hx _ hs)
-      obtain ⟨f', hR'⟩ := hR.gen h0 hx hfresh hl hll hall
-      exact ⟨_, List.mem_singleton_self _, f', hR'⟩
+      obtain ⟨f', hR', hold⟩ := hR.gen h0 hx hfresh hl hll hall
+      exact ⟨_, List.mem_singleton_self _, f', hR', hold _ (h0.aliveC h0.root)⟩
   | @merge x s n r c ys Gs hx _ hs hp hys hlen hall _ hcover _ =>
       have hbound := XS.atMostPart_sound I hp (hR.1 _ hx _ hs)
       have hnd : ¬ (ys.map f).Nodup := by
@@ -506,13 +506,13 @@ theorem QStep.sound {T : XTerm} {cl : List XS} {S : QS} {Gs : List QS} (h : QSte
         · exact hR.2.2 _ h hya hza hfyz
       rcases (hall y hy).1.shape with ⟨k, hk⟩ | ⟨k, hk⟩
       · have hm := hcover y hy z hz hne (hnq y z (Or.inl ⟨rfl, rfl⟩)) ⟨k, hk⟩
-        refine ⟨_, hm, f, hR.merge hk ?_ hya hza hx hfyz⟩
+        refine ⟨_, hm, f, hR.merge hk ?_ hya hza hx hfyz, rfl⟩
         rcases (hall z hz).1.shape with ⟨k', hk'⟩ | ⟨k', hk'⟩
         · exact Or.inl ⟨k', hk'⟩
         · exact Or.inr ⟨k', hk'⟩
       · rcases (hall z hz).1.shape with ⟨k', hk'⟩ | ⟨k', hk'⟩
         · have hm := hcover z hz y hy (Ne.symm hne) (hnq z y (Or.inr ⟨rfl, rfl⟩)) ⟨k', hk'⟩
-          exact ⟨_, hm, f, hR.merge hk' (Or.inr ⟨k, hk⟩) hza hya hx hfyz.symm⟩
+          exact ⟨_, hm, f, hR.merge hk' (Or.inr ⟨k, hk⟩) hza hya hx hfyz.symm, rfl⟩
         · exfalso; apply hne
           rw [hk] at hk'; exact (List.append_inj' hk' rfl).1
 
@@ -545,7 +545,7 @@ theorem QCloses.no_realization {T : XTerm} {cl : List XS} {S : QS} (h : QCloses 
   | clash hc => exact fun hR => hR.not_clash hI.2.2.1 hc
   | step hs _ ih =>
       intro hR
-      obtain ⟨S', hS', f', hR'⟩ := hs.sound h0 I hI hR
+      obtain ⟨S', hS', f', hR', -⟩ := hs.sound h0 I hI hR
       exact ih S' hS' (hs.inv0 h0 S' hS') f' hR'
 
 /-- **Soundness of the SHIQ search.** -/
