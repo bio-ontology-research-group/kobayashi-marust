@@ -453,6 +453,21 @@ theorem covers_partner {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol
   · exact absurd (by simpa using hdp hb) hne
   · exact absurd (by simpa using hdp hb) hne
 
+/-- **Class-hypothesis dropping with one condition per trigger** (the engine
+since `cond_mixed`): the dropped trigger `p` and its kept partner `q` share
+the recorded condition `(Γ, Δ)` (`e` is the partner's first clause), and
+every clause `c` with `p` maximal has that condition.  Then every such `c` is
+covered by the partner's hypothesis and the successor clause `down q →
+down p`. -/
+theorem covers_class_drop {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop}
+    {st : CState F Con Rol Ctx} {u v : Ctx} {i : F} {e : PClause (LA F Con Rol)}
+    {p q : LA F Con Rol} {Γ Δ : Finset (LA F Con Rol)} (hq : q.isF i = true)
+    (himp : Subsumed ⟨{down q}, {down p}⟩ (st.S v))
+    (he : e ∈ st.S u) (hemax : MaxIn (ord u) e q) (hen : e.neg = Γ) (hep : e.pos.erase q = Δ)
+    (c : PClause (LA F Con Rol)) (hcn : c.neg = Γ) (hcp : c.pos.erase p = Δ) :
+    ∃ d ∈ st.S v, SuccCovers ord st u i v c p d :=
+  covers_partner hq himp he hemax (by rw [hen, hcn]) (by rw [hep, hcp])
+
 /-- **Unpushed successor atoms answered by Pred.**  A function-free clause
 `d` of the successor whose Pred image (body and successor core resolved by
 `prem`) is contained in `c`, with `down a` maximal in `d` and no premise
