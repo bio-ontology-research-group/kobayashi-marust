@@ -16,7 +16,7 @@ The Rust engine departs from the model's Succ rule in three places
 
 `completeness` (`CBAlg/Completeness.lean`) is proved for `ClosedG`, whose
 Succ condition (`SuccCov`) asks only for a *covering clause* in the current
-successor (`Covers`, `CBAlg/Basic.lean`).  The three departures are covers:
+successor (`SuccCovers`, `CBAlg/Basic.lean`).  The three departures are covers:
 `covers_unit` (trigger skip), `covers_partner` (class-hypothesis dropping),
 `covers_pred` (a successor atom answered by a function-free successor clause,
 the reachability case), next to `covers_of_hyp` (the model's own Succ).

@@ -284,7 +284,7 @@ theorem supp_of_covers {u v : Ctx} {i : F} {Jp Jc : (LA F Con Rol) → Prop}
     (hsatc : ∀ c ∈ st.S v, c.sat Jc) (hJc : ∀ b, b.isV = true → (Jc b ↔ Jp (up i b)))
     {c d : PClause (LA F Con Rol)} {a : LA F Con Rol}
     (hcn : ∀ b ∈ c.neg, Jp b) (hcp : ∀ b ∈ c.pos, b ≠ a → ¬ Jp b)
-    (hd : d ∈ st.S v) (hcov : Covers ord st u i v c a d) :
+    (hd : d ∈ st.S v) (hcov : SuccCovers ord st u i v c a d) :
     Supp (ord v) (st.S v) Jc (down a) := by
   classical
   obtain ⟨h1, h2, h3⟩ := hcov

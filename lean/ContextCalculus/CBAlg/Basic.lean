@@ -358,13 +358,13 @@ maximal successor atom `a`: it skips a concept the successor already derives
 (class-hypothesis dropping), and never pushes reachability concepts without
 the label offer.  What the model construction needs from Succ is only that
 the child supports `down a` whenever the parent's clause `c` produces `a`.
-`Covers` is a syntactic sufficient condition for that: a clause `d` of the
+`SuccCovers` is a syntactic sufficient condition for that: a clause `d` of the
 successor whose body atoms are forced at the parent by clauses that `c`
 subsumes, and whose other head atoms are other head atoms of `c`. -/
 
 /-- `d`, a clause of the successor `v` of `u` along `f_i`, covers the atom
 `a` of the clause `c` of `u`. -/
-def Covers {Ctx : Type} (ord : Ctx → LA F Con Rol → LA F Con Rol → Prop)
+def SuccCovers {Ctx : Type} (ord : Ctx → LA F Con Rol → LA F Con Rol → Prop)
     (st : CState F Con Rol Ctx) (u : Ctx) (i : F) (v : Ctx)
     (c : PClause (LA F Con Rol)) (a : LA F Con Rol) (d : PClause (LA F Con Rol)) : Prop :=
   (∀ b ∈ d.neg, b.isV = true ∧ ∃ e ∈ st.S u, MaxIn (ord u) e (up i b) ∧ e.neg ⊆ c.neg ∧
@@ -377,7 +377,7 @@ clause. -/
 def SuccCov {Ctx : Type} (st : CState F Con Rol Ctx)
     (ord : Ctx → LA F Con Rol → LA F Con Rol → Prop) : Prop :=
   ∀ u, ∀ c ∈ st.S u, ∀ (i : F) (a : LA F Con Rol), a.isF i = true → MaxIn (ord u) c a →
-    ∃ v, st.succ u i = some v ∧ ∃ d ∈ st.S v, Covers ord st u i v c a d
+    ∃ v, st.succ u i = some v ∧ ∃ d ∈ st.S v, SuccCovers ord st u i v c a d
 
 /-- Closure with the generalised Succ condition. -/
 structure ClosedG {Ctx : Type} (O : List (OClause F Con Rol))
@@ -402,7 +402,7 @@ structure ClosedG {Ctx : Type} (O : List (OClause F Con Rol))
 theorem covers_of_hyp {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop}
     {st : CState F Con Rol Ctx} {u v : Ctx} {i : F} {c : PClause (LA F Con Rol)}
     {a : LA F Con Rol} (hc : c ∈ st.S u) (ha : a.isF i = true) (hmax : MaxIn (ord u) c a)
-    (hsub : Subsumed (hyp (down a)) (st.S v)) : ∃ d ∈ st.S v, Covers ord st u i v c a d := by
+    (hsub : Subsumed (hyp (down a)) (st.S v)) : ∃ d ∈ st.S v, SuccCovers ord st u i v c a d := by
   obtain ⟨d, hd, hdn, hdp⟩ := hsub
   refine ⟨d, hd, fun b hb => ?_, fun b hb hne => ?_, fun b hb hne => ?_⟩
   · have hb' : b = down a := by simpa [hyp] using hdn hb
@@ -424,7 +424,7 @@ theorem Closed.toG {Ctx : Type} {O : List (OClause F Con Rol)} {st : CState F Co
 theorem covers_unit {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop}
     {st : CState F Con Rol Ctx} {u v : Ctx} {i : F} {c : PClause (LA F Con Rol)}
     {a : LA F Con Rol} (hsub : Subsumed (unitC (down a)) (st.S v)) :
-    ∃ d ∈ st.S v, Covers ord st u i v c a d := by
+    ∃ d ∈ st.S v, SuccCovers ord st u i v c a d := by
   obtain ⟨d, hd, hdn, hdp⟩ := hsub
   refine ⟨d, hd, fun b hb => ?_, fun b hb hne => ?_, fun b hb hne => ?_⟩
   · simpa [unitC] using hdn hb
@@ -442,7 +442,7 @@ theorem covers_partner {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol
     (himp : Subsumed ⟨{down p}, {down a}⟩ (st.S v))
     (he : e ∈ st.S u) (hemax : MaxIn (ord u) e p) (hen : e.neg ⊆ c.neg)
     (hep : e.pos.erase p ⊆ c.pos.erase a) :
-    ∃ d ∈ st.S v, Covers ord st u i v c a d := by
+    ∃ d ∈ st.S v, SuccCovers ord st u i v c a d := by
   obtain ⟨d, hd, hdn, hdp⟩ := himp
   refine ⟨d, hd, fun b hb => ?_, fun b hb hne => ?_, fun b hb hne => ?_⟩
   · have hb' : b = down p := by simpa using hdn hb
@@ -468,7 +468,7 @@ theorem covers_pred {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol �
     (hnoA : ∀ b ∈ d.neg, a ∉ (prem b).pos.erase (up i b))
     (hnoA' : ∀ b ∈ d.pos, b ≠ down a → up i b ≠ a)
     (hmaxd : ∀ b ∈ d.pos, b ≠ down a → ¬ ord v (down a) b) :
-    ∃ d' ∈ st.S v, Covers ord st u i v c a d' := by
+    ∃ d' ∈ st.S v, SuccCovers ord st u i v c a d' := by
   refine ⟨d, hd, fun b hb => ⟨hneg b hb, prem b, (hprem b hb).1, (hprem b hb).2, ?_, ?_⟩,
     fun b hb hne => ⟨hpos b hb, ?_⟩, hmaxd⟩
   · intro x hx
