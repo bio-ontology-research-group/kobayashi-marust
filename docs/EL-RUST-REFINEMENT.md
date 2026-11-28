@@ -729,3 +729,24 @@ statement needs a translation of the types and a commuting lemma per
 function (`classifyClause` is an 18-way match); it is held by the text check
 of `check_recognizer_copy.py` only. This matters for which sources the
 route accepts, not for the correctness of what it answers.
+
+**`build_idx` in the Aeneas subset (in progress).** `engine/src/idxcore.rs`
+(new; Charon crate `verify/idxcore-charon/`, generated Lean
+`lean-aeneas/IdxCore/Gen/`, proofs `lean-aeneas/IdxCore/`, lib `IdxCore`)
+builds the per-trigger rule lists of `build_idx` (NF1, NF2, NF3, NF4, NF5)
+by stable counting sorts instead of the pool with headers and per-record
+`sort_unstable`: items `[key, sort, a, b]` (NF2 under both operands with key
+`3·trigger`, NF3 `3·sub + 1`, NF4 `3·filler + 2`, so one table holds the
+three pair lists of a trigger next to each other), one pass keyed by the
+sort column (partner, role) and one keyed by the key; NF1 keyed by the
+subclass; NF5 a bool table. Proved so far:
+
+| theorem (`IdxCore.`) | plain statement |
+|---|---|
+| `offsets_spec` | `ix_offsets` returns `W + 1` offsets, entry `k` = number of items with key below `k` (total) |
+| `fill_spec` | `ix_fill` (generic over the `IxOut` contract `OutOK`) places a permutation `σ` of the items such that the segment `cntLt k ≤ p < cntLt (k + 1)` holds exactly the items with key `k`, in input order (`σ` increasing on every segment); total |
+| `out1_ok`, `out2_ok`, `out4_ok` | the three `IxOut` instances (`Vec<u32>`, `Vec<[u32; 2]>`, `Vec<[u32; 4]>`) meet `OutOK` |
+
+Not yet: the specs of `ix_items`, `ix_items1`, `ix_build` and the accessors
+`ix_nf1_sups` … `ix_nf5` against the `RulesOK` fields; `build_idx` does not
+call `idxcore` yet (so no speed change and no answer change so far).
