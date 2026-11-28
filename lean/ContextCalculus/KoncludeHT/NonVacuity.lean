@@ -2,6 +2,7 @@ import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.NReq
 import ContextCalculus.KoncludeHT.NExact
 import ContextCalculus.KoncludeHT.NSubsume
+import ContextCalculus.KoncludeHT.NTerm
 import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.QChain
 import ContextCalculus.KoncludeHT.QLazy
@@ -582,5 +583,40 @@ theorem unsat_exact_nonvacuous :
   cases hcl with
   | clash h => exact hnc h
   | step h _ => exact hcomp ⟨_, h⟩
+
+/-! ## Termination without number restrictions (`NTerm`) -/
+
+/-- `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`: the search runs the generating rule and the
+nominal rule. -/
+def oNom : XTBox := ⟨[⟨.atom 0, .some ⟨0, false⟩ (.and (.atom 1) (.nom 0))⟩], [], [], []⟩
+
+/-- **Non-vacuity of `owl_frag_exact_noCount`** (and of `nnextC_acc_of_bound`,
+`init_acc_noAtMost`): every hypothesis holds for `A₀(a₀)` over `oNom`, so
+the clash-free search provably terminates there and decides OWL
+consistency. -/
+theorem noCount_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn)
+    (hrn : Function.Injective rn) (hinm : Function.Injective inm) :
+    Acc (fun S' S => NNextC (xtop oNom) (nclFrag oNom aEx [0] []) S S') (NS.init aEx [0]) ∧
+    (NCloses (xtop oNom) (nclFrag oNom aEx [0] []) (NS.init aEx [0]) ↔
+      OWL.Inconsistent (oNom.toOWL cn rn inm aEx)) := by
+  have hok : ∀ d ∈ (XC.atom 0).xsubs oNom.trans ++
+      (XC.some ⟨0, false⟩ (.and (.atom 1) (.nom 0))).xsubs oNom.trans,
+      d.ShoiqOK (xtop oNom) [0] ∧ d.NoCount := by
+    intro d hd
+    simp [XC.xsubs, XC.variants, oNom] at hd
+    rcases hd with rfl | rfl | rfl | rfl | rfl <;>
+      exact ⟨⟨trivial, by simp, by simp, by simp⟩, trivial⟩
+  have hO : oNom.ShoiqFrag [0] := ⟨rfl, by
+    intro g hg d hd; simp [oNom] at hg; subst hg; exact (hok d hd).1⟩
+  have hE : ∀ e ∈ aEx.types.map (·.2) ++ [], ∀ d ∈ e.xsubs oNom.trans,
+      d.ShoiqOK (xtop oNom) [0] ∧ d.NoCount := by
+    intro e he d hd
+    simp [aEx] at he; subst he
+    simp [XC.xsubs] at hd; subst hd
+    exact ⟨⟨trivial, by simp, by simp, by simp⟩, trivial⟩
+  exact owl_frag_exact_noCount hcn hrn hinm hO (fun e he d hd => (hE e he d hd).1)
+    (by intro g hg d hd; simp [oNom] at hg; subst hg; exact (hok d hd).2)
+    (fun e he d hd => (hE e he d hd).2) (by simp [aEx]) (by simp [aEx]) (by simp [aEx])
+    (i₀ := 0) (by simp)
 
 end ContextCalculus.KoncludeHT
