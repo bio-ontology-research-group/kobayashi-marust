@@ -2017,7 +2017,10 @@ forest of `PosNomForest` therefore need not have the names of `o` in any
 engine state; what the rules give is that the clauses hold when the
 successor **is** `o`. (`SyncOK.rootSucc` fails the same way at a root's
 successor, argued from the same clauses in the ground context but not
-formalised, and `SyncOK.root` by `nv_sync_fails`.) The readouts of
+formalised, and `SyncOK.root` by `nv_sync_fails`.) The instance is one
+context with its candidate model, closed under the modelled Eq/DL8 rules;
+it is not embedded in a full `ClosedG` state (Succ would add a successor
+context for `f`, whose clauses do not touch the names at issue). The readouts of
 section 4.27 stay correct as conditional theorems, but their hypothesis
 is not met by the engine's states in general; they apply where no
 candidate model puts a successor into a nominal with a choice that the
@@ -2026,7 +2029,7 @@ ground context derives the same names; not formalised).
 
 **Ground agreement from residues** (`agree_of_residue`). If the bodies of
 the extended clauses have no ground atoms (true for Sequoia contexts,
-whose bodies are over `x`) and every extended clause whose body holds
+whose bodies are over `x` and the predecessor `y`) and every extended clause whose body holds
 either has a true non-ground head atom or has its ground head part in the
 ground context (modulo subsumption), then the extended valuation with the
 ground atoms read in the ground context's candidate model `Jr` satisfies
@@ -2447,7 +2450,7 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
 `nv_inert`: `[propext, Quot.sound]`; `guard_consumer`, `der_inv`,
 `der_drop`, `der_no_eq`, `nv_quot`: `[propext]`. Thirteenth session: `rmodel_copy`, `copy_modelS`, `nsriD_consistent_iff`, `nsriD_entails_iff`, `km_nsriD_run_consistent`, `km_nsriD_run_entails`, `nv_nsriD_bot`, `nv_nsriD_free`, `nv_raw_closure`, `stateP_entails_iff`, `stateP_unsat_iff`, `groundP_consistent_iff`, `groundP_entailsA_iff`, `km_composed_consistent`, `km_composed_entails`, `nv_composed_tbox`, `nv_composed_ground`, `nv_nom1_nonuniform`: `[propext, Classical.choice, Quot.sound]`; `nv_raw_unit`, `rbox_closure`, `rawG_valid`, `gext_quot`, `quot_model`, `merge_modelN`, `posnom_consistent_iff`, `posnom_entails_iff`, `nv_nom1_8`: `[propext, Quot.sound]`; `nv_nom1_entails`: `[propext]` (file `$HOME/tmp/cb-algorithm/ax13.lean`). Fourteenth session (file `$HOME/tmp/cb-algorithm/ax14.lean`): `nv_aUniform_strict`, `pos_fconsistentI`, `pos_fentailsI`, `km_composedI_consistent`, `km_composedI_entails`, `nv_composedI_skip`, `nv_composedI_tbox`: `[propext, Classical.choice, Quot.sound]`; `quot_modelS`, `merge_modelNS`, `posnomS_consistent_iff`, `posnomS_entails_iff`, `nv_nom1_8A`, `nv_nom1_not_aUniform`, `fconsistentI_iff`, `fentailsI_iff`: `[propext, Quot.sound]`; `gext_quot_bool`, `nv_nom1_shallow`: `[propext]`. `lake build ContextCalculus` completes (9126 jobs, log `$HOME/tmp/cb-algorithm/full14.log`). Fifteenth session (file `$HOME/tmp/cb-algorithm/ax15.lean`, log `$HOME/tmp/cb-algorithm/s15/full15.log`): `forest_names`, `forest_aUni`, `sync_ctx_of_clauses`, `ground_complete_uni`, `model8A_of_clauses`, `clauses_of_N`, `validN_of_validG`, `posnom_ground_consistent_iff`, `entailsN_iff_fresh`, `posnom_ground_entails_iff`, `gsat_consistentU_iff`, `consistentAU_iff_N`, `nv_ground_uni`, `nv_sync_fails`, `nv_collapsed`, `nv_repN`, `nv_merged_entails`: `[propext, Classical.choice, Quot.sound]`; `fconsistentN_iff`, `fentailsN_iff`, `singleton_consistent_iff`, `singleton_entails_iff`, `nv_not_repOK`, `nv_singleton`: `[propext, Quot.sound]`; `collapsed_diff_inconsistent`, `collapsed_diff_entails`, `forced_singleton`: no axioms. `lake build ContextCalculus` completes (9131 jobs).
-Sixteenth session (file `$HOME/tmp/cb-algorithm/ax16.lean`): `redir_sat`, `redir_conc`, `agree_of_residue`, `nv_sync_not_derivable`, `nv_redir`, `nv_redir_conc`, `nv_agree_residue`: `[propext, Classical.choice, Quot.sound]`.
+Sixteenth session (file `$HOME/tmp/cb-algorithm/ax16.lean`, log `$HOME/tmp/cb-algorithm/s16/full16.log`): `redir_sat`, `redir_conc`, `agree_of_residue`, `nv_sync_not_derivable`, `nv_redir`, `nv_redir_conc`, `nv_agree_residue`: `[propext, Classical.choice, Quot.sound]`. `lake build ContextCalculus` completes (9132 jobs).
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
