@@ -5,7 +5,7 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-28, third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
+Status (2026-11-28, sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
 route, and its start store, are proved with total correctness**, and since
 the third session **the graph search behind every published row of the
 flat fast paths** (`flat_nf1.rs`, `acyclic_nf1_taxonomy`) and the flat
@@ -669,3 +669,63 @@ No `sorry`, no new axiom, no `native_decide`; `#print axioms`
 (`FlatCore/Axioms.lean`, now 34 theorems): `propext`, `Classical.choice`,
 `Quot.sound`.
 
+
+## 12. Sixth session: `sh_type` total, the recogniser copy
+
+**`sh_type` total.** `FlatCore.type_spec` is now a total-correctness
+theorem (`WP.spec`, `loop.spec_decr_nat`): the scan specs
+(`type_push_spec`, `type_horn_spec`, `type_mixed_spec`, `type_heads_spec`)
+also return `Fresh` (every head pushed onto the stack was unmarked when it
+was pushed); the next `sh_close` marks every stack entry, so the number of
+unmarked classes below `n` (`unmT`) drops on every turn of the outer loop.
+The round loop `sh_saturate` was already total (`saturate_total_spec`,
+fourth session). So every proved function of `flatcore.rs` and
+`sparsecore.rs` now has a total-correctness theorem. No Rust change.
+
+**The recogniser in `lean-aeneas` (item 5 of the task list).** The main
+project's recogniser of the common clause source,
+`ELCommonSourceRecognizer` (`recognizeEL`, with `recognizeEL_entails_iff`
+and `recognizeEL_unsat_iff`), imports `KMCommonRoutingSource`, whose closure
+does not compile under 4.36 (section 5, item 7). The recogniser itself needs
+only `Basic`, `CheckerTerm` (both compile unchanged under 4.36),
+`ELCompletion` and the two definitions `Entails`, `Unsatisfiable` of
+`KMCommonRoutingSource`. So, without editing any shared file:
+
+* `lean/ContextCalculus/ELCommonSourceRecognizerCopy.lean` (new) is the
+  original after its module header, with the namespace
+  `ContextCalculus.ELCommonSourceRecognizerCopy`, the two source
+  definitions copied into `…Copy.Source`, and two `@[csimp]` proofs
+  (`collectRoleHalves = collectRoleHalvesTR`, the filler twin) rewritten
+  because 4.36's `simp` no longer closes them (`-- 4.36:`; the new form
+  also checks under 4.30). `tools/check_recognizer_copy.py` regenerates
+  the copy from the original and the stored header
+  (`tools/recognizer_copy_header.lean.txt`) and checks that the file is
+  exactly that (`--write` to regenerate after the original changes).
+* `lean-aeneas` compiles it (root added to the `ContextCalculus` lib);
+  `recognizeEL_entails_iff` and `recognizeEL_unsat_iff` of the copy check
+  under 4.36 with `propext`, `Classical.choice`, `Quot.sound`.
+* `lean/ContextCalculus/ELCommonSourceRecognizerCopyLink.lean` (new, main
+  project, 4.30; built with `lake build
+  ContextCalculus.ELCommonSourceRecognizerCopyLink` from the cached
+  closure): `entails_eq`, `unsatisfiable_eq` (the copied semantics are the
+  originals, `rfl`); the helpers over shared types equal the originals
+  (`literalConcepts`, `sourceConcepts`, `halfLe`, `conceptVarLits` by
+  `rfl`; the recursive `maxNatList`, `mergeHalvesFuel`, `mergeHalves`,
+  `mergePairs`, `mergeAllRuns`, `sortHalves`, `validSortedHalves`,
+  `zipSortedHalves`, `buildNF3Clauses`, `lookupHalf`, `compileConjChain`
+  by induction, since `rfl` does not unfold structural recursion of two
+  distinct constants); and `copy_recognizeEL_entails_iff`,
+  `copy_recognizeEL_unsat_iff`: the copy's exactness theorems stated with
+  `KMCommonRoutingSource.Entails` and the source models of the original.
+
+What this gives and what it does not: a Rust-level result proved in
+`lean-aeneas` against the copy's `recognizeEL` (for example a future proof
+that `to_nf` computes the copy's reading) ends, through
+`copy_recognizeEL_entails_iff`, at the main project's source semantics,
+with nothing trusted about the copy. Not proved: that the copy's
+`recognizeEL` accepts exactly the sources the original accepts. The two
+work on distinct (isomorphic) types `ParsedItem`, `RecognizedEL`, so that
+statement needs a translation of the types and a commuting lemma per
+function (`classifyClause` is an 18-way match); it is held by the text check
+of `check_recognizer_copy.py` only. This matters for which sources the
+route accepts, not for the correctness of what it answers.

@@ -27,7 +27,10 @@ lean_lib ContextCalculus where
     `ContextCalculus.ELAcyclicNF1,
     `ContextCalculus.ELFlatDirect, `ContextCalculus.ELSparseHorn,
     `ContextCalculus.ELSparseHornUnion, `ContextCalculus.ELSparseHornABox,
-    `ContextCalculus.ELEmptyTaxonomy]
+    `ContextCalculus.ELEmptyTaxonomy,
+    -- the copy of the common-source recogniser (import closure: Basic,
+    -- CheckerTerm, ELCompletion); see docs/EL-RUST-REFINEMENT.md section 12
+    `ContextCalculus.ELCommonSourceRecognizerCopy]
 
 @[default_target] lean_lib ELCore where
 
