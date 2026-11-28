@@ -165,11 +165,12 @@ variable {α : Type} [DecidableEq α]
 
 /-- `d`, a clause of the child, covers the atom `a` (the child's view of the
 parent's `upf a`) of the parent's clause `c` (Succ's covering clause, as
-`SuccCovers` of `Basic.lean`, any atom type). -/
+`SuccCovers` of `Basic.lean`, any atom type; a body atom may also be read
+directly in `c`'s body, as the ground body atoms Pred copies verbatim). -/
 def CoversG (upf : α → α) (Ifc : α → Prop) (ltp ltc : α → α → Prop) (SEp : Finset (PClause α))
     (c : PClause α) (a : α) (d : PClause α) : Prop :=
-  (∀ b ∈ d.neg, Ifc b ∧ ∃ e ∈ SEp, MaxA ltp e (upf b) ∧ e.neg ⊆ c.neg ∧
-      e.pos.erase (upf b) ⊆ c.pos.erase (upf a)) ∧
+  (∀ b ∈ d.neg, Ifc b ∧ (upf b ∈ c.neg ∨ ∃ e ∈ SEp, MaxA ltp e (upf b) ∧ e.neg ⊆ c.neg ∧
+      e.pos.erase (upf b) ⊆ c.pos.erase (upf a))) ∧
   (∀ b ∈ d.pos, b ≠ a → Ifc b ∧ upf b ∈ c.pos.erase (upf a)) ∧
   (∀ b ∈ d.pos, b ≠ a → ¬ ltc a b)
 
@@ -196,7 +197,8 @@ theorem deliverG {isG : α → Prop} {upf : α → α} {Ifc : α → Prop} {ltp 
       hcp x (Finset.mem_erase.1 hx).2 (Finset.mem_erase.1 hx).1
     have hbody : ∀ b ∈ d.neg, Vc b := by
       intro b hb
-      obtain ⟨hIb, e, he, -, hen, hep⟩ := h1 b hb
+      obtain ⟨hIb, hin | ⟨e, he, -, hen, hep⟩⟩ := h1 b hb
+      · exact (hag b hIb).2 (hcn _ hin)
       obtain ⟨x, hx, hJx⟩ := hp.1 e he (fun y hy => hcn y (hen hy))
       by_cases hxb : x = upf b
       · exact (hag b hIb).2 (hxb ▸ hJx)
@@ -215,6 +217,56 @@ theorem deliverG {isG : α → Prop} {upf : α → α} {Ifc : α → Prop} {ltp 
     · simp only [hypA, Finset.mem_singleton] at hb; subst hb; exact hirr _
     · simp only [hypA, Finset.mem_singleton] at hb; subst hb; exact ha
     · simp only [hypA, Finset.mem_singleton] at hb; exact absurd hb hne
+
+/-- **Pred provenance of a delivered atom.**  The parent clause `c` is a
+weakening of the Pred image of a child clause `d` in which `a` is maximal:
+premises for the non-ground body atoms with their atom maximal (and below the
+delivered atom `upf a`), ground body atoms copied, every head atom mapped.
+For `R(x, o)` this is the only way the parent gets `R(f_i(x), o)` (no Succ
+rule creates it, calc.rs `is_succ_trigger`); `d` is the child's own clause,
+e.g. the result of Join with the ground context. -/
+def PredOrig (isG : α → Prop) [DecidablePred isG] (upf : α → α) (Ifc : α → Prop)
+    (ltp ltc : α → α → Prop) (SEc SEp : Finset (PClause α)) (c : PClause α) (a : α) : Prop :=
+  ∃ d ∈ SEc, a ∈ d.pos ∧ (∀ b ∈ lits d, Ifc b) ∧ (∀ b ∈ d.pos, b ≠ a → ¬ ltc a b) ∧
+    ∃ prem : α → PClause α,
+      (∀ b ∈ d.neg.image upf, ¬ isG b → prem b ∈ SEp ∧ MaxA ltp (prem b) b ∧ ltp b (upf a)) ∧
+      Strengthens (resA isG (d.neg.image upf) (d.pos.image upf) prem) c
+
+/-- Pred provenance gives Succ's covering clause. -/
+theorem coversG_of_pred {isG : α → Prop} [DecidablePred isG] {upf : α → α} {Ifc : α → Prop}
+    {ltp ltc : α → α → Prop} {SEc SEp : Finset (PClause α)}
+    (hinjI : ∀ a b, Ifc a → Ifc b → upf a = upf b → a = b)
+    {c : PClause α} {a : α} (hIa : Ifc a) (h : PredOrig isG upf Ifc ltp ltc SEc SEp c a) :
+    ∃ d ∈ SEc, CoversG upf Ifc ltp ltc SEp c a d := by
+  obtain ⟨d, hd, -, hI, hord, prem, hprem, hsn, hsp⟩ := h
+  refine ⟨d, hd, fun b hb => ⟨hI b (mem_lits.2 (Or.inl hb)), ?_⟩,
+    fun b hb hba => ⟨hI b (mem_lits.2 (Or.inr hb)), ?_⟩, hord⟩
+  · have hub : upf b ∈ d.neg.image upf := Finset.mem_image_of_mem _ hb
+    by_cases hg : isG (upf b)
+    · exact Or.inl (hsn (Finset.mem_union.2 (Or.inl (Finset.mem_filter.2 ⟨hub, hg⟩))))
+    · obtain ⟨hpS, hpM, hlt⟩ := hprem _ hub hg
+      refine Or.inr ⟨prem (upf b), hpS, hpM, fun x hx => hsn (Finset.mem_union.2 (Or.inr
+        (Finset.mem_biUnion.2 ⟨upf b, Finset.mem_filter.2 ⟨hub, hg⟩, hx⟩))), fun x hx => ?_⟩
+      refine Finset.mem_erase.2 ⟨fun hxa => ?_, hsp (Finset.mem_union.2 (Or.inl
+        (Finset.mem_biUnion.2 ⟨upf b, Finset.mem_filter.2 ⟨hub, hg⟩, hx⟩)))⟩
+      subst hxa
+      exact hpM.2 _ (Finset.mem_erase.1 hx).2 hlt
+  · exact Finset.mem_erase.2 ⟨fun h' => hba (hinjI b a (hI b (mem_lits.2 (Or.inr hb))) hIa h'),
+      hsp (Finset.mem_union.2 (Or.inr (Finset.mem_image_of_mem _ hb)))⟩
+
+/-- **Delivery from Pred provenance**: if every parent clause with a maximal
+parent view of a non-ground child interface atom has Pred provenance (or
+the child holds the r-Succ hypothesis), `DeliverCl` holds. -/
+theorem deliverCl_of_pred {isG : α → Prop} [DecidablePred isG] {upf : α → α} {Ifc : α → Prop}
+    {ltp ltc : α → α → Prop} {SEp SEc : Finset (PClause α)}
+    (hinjI : ∀ a b, Ifc a → Ifc b → upf a = upf b → a = b)
+    (horig : ∀ c ∈ SEp, ∀ a, Ifc a → ¬ isG a → MaxA ltp c (upf a) →
+      PredOrig isG upf Ifc ltp ltc SEc SEp c a ∨ hypA a ∈ SEc) :
+    DeliverCl isG upf Ifc ltp ltc SEp SEc := by
+  intro c hc a hI hg hmax
+  rcases horig c hc a hI hg hmax with h | h
+  · exact Or.inl (coversG_of_pred hinjI hI h)
+  · exact Or.inr h
 
 /-- **Ground agreement on a forest with delivery**, any atom type:
 `ground_forestG` with the supports of the children's interface atoms from
@@ -269,6 +321,14 @@ end Deliver
 /-- `upB` keeps non-ground atoms non-ground. -/
 theorem upB_ng (i : F) (a : XB F Con Rol Ind) (h : ¬ IsGB a) : ¬ IsGB (upB i a) := by
   rcases a with (a | _ | _ | _ | _) | _ | _ <;> simp_all [IsGB, upB]
+
+/-- `upB` is injective on KM's interface (as `up_injOn`). -/
+theorem upB_injOn (i : F) (a b : XB F Con Rol Ind) (ha : IfcB a) (hb : IfcB b)
+    (h : upB i a = upB i b) : a = b := by
+  rcases a with ((a | _ | _ | _ | _) | _ | _) <;> rcases b with ((b | _ | _ | _ | _) | _ | _) <;>
+    simp_all [upB, IfcB]
+  · rcases a with _ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩ <;>
+      rcases b with _ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩ <;> simp_all [up, LA.isV]
 
 /-- **The end-to-end model for positive nominals.**  A forest over KM's
 interface `XB` (roots good and reading `G`, every child the candidate model

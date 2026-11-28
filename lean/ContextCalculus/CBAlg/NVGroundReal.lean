@@ -269,4 +269,31 @@ theorem nv_deliver :
   exact deliverG (fun a => lt_irrefl (NVGroundSk.rk a)) nv_deliverCl hp hc.1
     (fun b hb => ItrueOver_of_V _ _ _ _ hb) trivial (by simp [IsGB]) (by simp [IsGB, upB]) hro
 
+/-- The same delivery from Pred provenance: each parent clause with
+`r(f(x), o)` maximal (`→ r(f(x), o) ∨ B(o')`, `→ r(f(x), o)`) weakens the Pred
+image of the child's `→ r(x, o)` (the Join result), in which `r(x, o)` is
+maximal; `deliverCl_of_pred` gives `DeliverCl`. -/
+theorem nv_deliverCl_pred :
+    DeliverCl IsGB (upB ()) IfcB NVGroundSk.lt NVGroundSk.lt NVGroundSk.SEp NVGroundSk.SEc := by
+  refine deliverCl_of_pred (upB_injOn ()) (fun c hc a hI hg hmax => Or.inl ?_)
+  have hm := hmax.1
+  have ha : a = NVGroundSk.ro0 := by
+    simp only [NVGroundSk.SEp, Finset.mem_insert, Finset.mem_singleton] at hc
+    rcases hc with rfl | rfl | rfl <;> simp only [Finset.mem_insert, Finset.mem_singleton] at hm
+    · rcases hm with h | h
+      · exact NVGroundSk.upB_so0 a hI h
+      · exfalso; apply hg
+        rcases a with ((_ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩ | ⟨_, (_ | _)⟩) | ⟨_, a⟩ | ⟨_, a⟩ |
+          ⟨_, a⟩ | ⟨_, a⟩) | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;> simp_all [upB, up, IsGB]
+    · exact NVGroundSk.upB_so0 a hI hm
+    · simp at hm
+  subst ha
+  have hso : NVGroundSk.so0 ∈ c.pos := by simpa [upB] using hm
+  refine ⟨NVGroundSk.c2, by simp [NVGroundSk.SEc], by simp, fun b hb => ?_, by simp,
+    fun _ => ⟨∅, ∅⟩, by simp, ?_⟩
+  · simp only [mem_lits, Finset.notMem_empty, Finset.mem_singleton, false_or] at hb
+    subst hb; trivial
+  · refine ⟨by simp [resA], ?_⟩
+    simp [resA, upB, hso]
+
 end ContextCalculus.CBAlg.NVGroundReal
