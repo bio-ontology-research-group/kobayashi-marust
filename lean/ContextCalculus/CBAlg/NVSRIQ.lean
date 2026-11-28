@@ -1,4 +1,4 @@
-import ContextCalculus.CBAlg.FrontSRIQ
+import ContextCalculus.CBAlg.FrontQG
 
 /-!
 # Non-vacuity of the SRIQ end-to-end theorem
@@ -192,3 +192,48 @@ theorem nv_sriq_entails :
     s_inv 0 2).2 s_entails
 
 end ContextCalculus.CBAlg.FrontSRIQ.NV
+
+/-! ## Non-vacuity of the general number restrictions (`FrontQG`)
+
+Classes `A B C` = `0 1 2`, one role `s`: `A ⊑ ≥ 2 s⁻.(B ⊓ C)` and
+`A ⊑ ≤ 1 s⁻.B` (an inverse role and a complex filler); `A` is
+unsatisfiable, so one engine run puts the empty clause into the query
+context of `A`. -/
+
+namespace ContextCalculus.CBAlg.FrontQG.NV
+
+open ContextCalculus.PropRes ContextCalculus.CBAlg Front FrontQ FrontSRIQ EqRust EqProc
+  FrontSRIQ.NV
+
+def gX : List (CAxG (Fin 3) (Fin 1)) :=
+  [.atLeast 2 (.atom 0) (.inv 0) (.and (.atom 1) (.atom 2)), .atMost 1 (.atom 0) (.inv 0) (.atom 1)]
+
+def gIntro : Concept (Fin 3) (Fin 1) → Bool := fun _ => true
+
+theorem g_unsat : GUnsat ([] : List (Axiom (Fin 3) (Fin 1))) gX 0 := by
+  intro D I hI d hA
+  have h1 : GHolds I (.atLeast 2 (.atom 0) (.inv 0) (.and (.atom 1) (.atom 2))) := hI.2 _ (by simp [gX])
+  have h2 : GHolds I (.atMost 1 (.atom 0) (.inv 0) (.atom 1)) := hI.2 _ (by simp [gX])
+  obtain ⟨s, hinj, hs⟩ := h1 d hA
+  exact h2 d hA ⟨s, hinj, fun i => ⟨(hs i).1, (hs i).2.1⟩⟩
+
+theorem g_cov : ∀ ax ∈ gX, CovG [0] ax := by
+  intro ax hax
+  simp only [gX, List.mem_cons, List.not_mem_nil, or_false] at hax
+  rcases hax with rfl | rfl <;> simp [CovG, ConOK, RoleOK]
+
+theorem g_neg : ∀ ax ∈ gX, NegG gIntro ax := by
+  intro ax hax
+  simp only [gX, List.mem_cons, List.not_mem_nil, or_false] at hax
+  rcases hax with rfl | rfl <;> simp [NegG, Front.NegOK]
+
+attribute [local irreducible] saturateE runE
+
+/-- **Non-vacuity of `km_qg_rust_unsat_iff`.** -/
+theorem nv_qg_unsat :
+    PClause.bot ∈ saturateE (rustSetupE (finLE (trQG gIntro [] [0] gX) (symsG gIntro [] [0] gX))
+      (fid _) (fid _)) (.inl (some (gname gIntro [] [0] gX 0))) :=
+  (km_qg_rust_unsat_iff (fid_inj _) (fid_inj _) (by intro ax h; cases h) (by intro ax h; cases h)
+    g_cov g_neg 0).2 g_unsat
+
+end ContextCalculus.CBAlg.FrontQG.NV
