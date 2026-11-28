@@ -641,6 +641,153 @@ theorem model {O : XTBox} {A : XABox} (hF : DFrag S C.axD O A) (hcD : ∀ p ∈ 
 
 end CCtxD
 
+namespace CCtxD
+
+variable {S : DSig} {D V : Type} (C : CCtxD S D V)
+
+/-- **The two-sorted model keeps role disjointness** (data roles: the value
+of a position stands for one element of the joint list). -/
+theorem dI_disj {dj : List (Role × Role)} (hs : DisjSorted S dj) (hdj : C.J.modelsDisj dj) :
+    C.dI.modelsDisj dj := by
+  rintro ⟨r1, r2⟩ hp y z ⟨h1, h2⟩
+  rcases hs _ hp with ⟨o1, o2⟩ | ⟨d1, d2⟩
+  · obtain ⟨o, o', rfl, rfl, j1⟩ := (C.dI_relO o1 _ _).1 h1
+    obtain ⟨u, u', h, h', j2⟩ := (C.dI_relO o2 _ _).1 h2
+    cases Sum.inl.inj h; cases Sum.inl.inj h'
+    exact hdj _ hp _ _ ⟨j1, j2⟩
+  · rcases r1 with ⟨n1, b1⟩
+    rcases r2 with ⟨n2, b2⟩
+    obtain ⟨hb1, hn1⟩ := d1
+    obtain ⟨hb2, hn2⟩ := d2
+    simp only at hb1 hb2 hn1 hn2; subst hb1; subst hb2
+    obtain ⟨o, v, rfl, rfl, P1, hP1, hv1, e1, he1, hr1, hi1⟩ := (C.dI_relD hn1 _ _).1 h1
+    obtain ⟨o', v', h, h', P2, hP2, hv2, e2, he2, hr2, hi2⟩ := (C.dI_relD hn2 _ _).1 h2
+    cases Sum.inl.inj h; cases Sum.inr.inj h'
+    have hPP : P1 = P2 := C.norm_eq hP1 hP2 hv1 hv2
+    subst hPP
+    have he : e1 = e2 := (List.idxOf_inj he1).1 (hi1.trans hi2.symm)
+    subst he
+    exact hdj _ hp _ _ ⟨(rel_pos _ _ _ _).2 hr1, (rel_pos _ _ _ _).2 hr2⟩
+
+end CCtxD
+
+theorem sum_ite_le {x k : Nat} : ∀ ns : List Nat, ns.Nodup →
+    (ns.map fun m => if x = m then k else 0).sum ≤ k
+  | [], _ => by simp
+  | m :: ns, hnd => by
+      have ih := sum_ite_le (x := x) (k := k) ns (List.nodup_cons.1 hnd).2
+      by_cases h : x = m
+      · have h0 : (ns.map fun m => if x = m then k else 0).sum = 0 := by
+          apply List.sum_eq_zero
+          intro t ht
+          obtain ⟨m', hm', rfl⟩ := List.mem_map.1 ht
+          have : x ≠ m' := fun e => (List.nodup_cons.1 hnd).1 (h ▸ e ▸ hm')
+          simp [this]
+        simp [h] at h0 ⊢; omega
+      · simp [h]; exact ih
+
+/-- The per-role sums of the quantifier costs add up to at most the total. -/
+theorem sum_filter_le {α : Type} (g : α → Nat) (c : α → Nat) : ∀ (L : List α) (ns : List Nat),
+    ns.Nodup → (ns.map fun m => ((L.filter fun q => Decidable.decide (g q = m)).map c).sum).sum ≤ (L.map c).sum
+  | [], ns, _ => by simp
+  | a :: L, ns, hnd => by
+      have ih := sum_filter_le g c L ns hnd
+      have hsplit : (ns.map fun m => (((a :: L).filter fun q => Decidable.decide (g q = m)).map c).sum).sum =
+          (ns.map fun m => if g a = m then c a else 0).sum +
+            (ns.map fun m => ((L.filter fun q => Decidable.decide (g q = m)).map c).sum).sum := by
+        rw [← List.sum_map_add]
+        congr 1
+        apply List.map_congr_left
+        intro m _
+        by_cases h : g a = m <;> simp [List.filter_cons, h]
+      have h2 := sum_ite_le (x := g a) (k := c a) ns hnd
+      rw [hsplit]; simp only [List.map_cons, List.sum_cons]; omega
+
+/-- The per-role cap: the costs of the data quantifiers on the role. -/
+def roleCost (O : XTBox) (A : XABox) (m : Nat) : Nat :=
+  (((dqL O A).filter fun q => Decidable.decide (qname q = m)).map dcost).sum
+
+theorem dcost_le_roleCost {O : XTBox} {A : XABox} {q : XC} (hq : q ∈ dqL O A) :
+    dcost q ≤ roleCost O A (qname q) :=
+  List.le_sum_of_mem (List.mem_map.2 ⟨q, List.mem_filter.2 ⟨hq, by simp⟩, rfl⟩)
+
+theorem roleCost_sum {O : XTBox} {A : XABox} {ns : List Nat} (hnd : ns.Nodup) :
+    (ns.map (roleCost O A)).sum ≤ qBound O A :=
+  sum_filter_le qname dcost _ ns hnd
+
+section Search
+
+variable {S : DSig} {axD : List XGCI} {cax : List (XC × Nat)} {O : XTBox} {A : XABox}
+  {inds : List Nat} {dj : List (Role × Role)}
+
+/-- A data role above every data role. -/
+def SupD (S : DSig) (O : XTBox) (u : Nat) : Prop :=
+  u ∈ S.dr ∧ ∀ n ∈ S.dr, n = u ∨ (⟨⟨n, false⟩, ⟨u, false⟩⟩ : RIA) ∈ O.rias
+
+/-- The translation with count axioms and disjointness has a model exactly
+when the input has a two-sorted model with disjointness, given a data
+super-role and, for every type, `qBound` values or a count limit. -/
+theorem dElimC_iff_disj {V : Type} {ext : Nat → V → Prop} (hF : DFrag S axD O A)
+    (hcD : ∀ p ∈ cax, p.1.DataC S.da) (hs : DisjSorted S dj) (hdr : S.dr.Nodup) {u : Nat}
+    (hu : SupD S O u) (hD : DMapOK S ext axD cax (qBound O A)) {i₀ : Nat} (hi₀ : i₀ ∈ S.ainds) :
+    (¬ ∃ (D : Type) (J : XInterp D), J.modelsTBox (dElimC S axD cax O) ∧
+        J.modelsABox (dElimA S A) ∧ J.modelsDisj dj) ↔
+      ¬ ∃ (Ob : Type) (I : XInterp (Ob ⊕ V)), IsDModel S ext O A I ∧ I.modelsDisj dj := by
+  constructor
+  · rintro h ⟨Ob, I, hM, hd⟩
+    obtain ⟨h1, h2, -⟩ := dElimC_sound hF hcD hM hD.valid hD.count
+    exact h ⟨_, _, h1, h2, fun p hp x y hxy => hd p hp x y hxy⟩
+  · rintro h ⟨D, J, hJ, hJA, hdj⟩
+    have ho₀ : ¬ J.atom S.dat (J.ind i₀) :=
+      hJA.1 (i₀, .not (.atom S.dat)) (List.mem_append_right _ (List.mem_map.2 ⟨i₀, hi₀, rfl⟩))
+    have hsub : ∀ n ∈ S.dr, ∀ x e, J.role n x e → J.role u x e := by
+      intro n hn x e he
+      rcases hu.2 n hn with rfl | hr
+      · exact he
+      · exact (rel_pos _ _ _ _).1 (hJ.2.1 _ hr x e ((rel_pos _ _ _ _).2 he))
+    have hreal : ∀ P : Nat → Prop, (∀ g ∈ axD, DSatT P g.lhs → DSatT P g.rhs) →
+        ∃ l : List V, l.Nodup ∧ (∀ v ∈ l, ∀ a ∈ S.da, (ext a v ↔ P a)) ∧
+          ((S.dr.map (roleCost O A)).sum ≤ l.length ∨ ∃ p ∈ cax, DSatT P p.1 ∧ p.2 ≤ l.length) := by
+      intro P hP
+      obtain ⟨l, h1, h2, h3⟩ := hD.real P hP
+      refine ⟨l, h1, h2, ?_⟩
+      rcases h3 with h3 | h3
+      · exact Or.inl (le_trans (roleCost_sum hdr) h3)
+      · exact Or.inr h3
+    let C : CCtxD S D V := ⟨J, ext, axD, cax, dqL O A, roleCost O A,
+      fun _ hq => dcost_le_roleCost hq, hreal, J.ind i₀, ho₀, u, hu.1, hsub⟩
+    exact h ⟨_, _, C.model hF hcD rfl hJ hJA, C.dI_disj hs hdj⟩
+
+/-- **Exact consistency of the datatype fragment with value counts and
+disjoint data (and object) properties under the restricted search.**  The
+hypothesis on values is `DCount`'s with `qBound` (the sum of the costs of
+all data quantifiers) in place of `qMax`; finite types need only their
+count limit, which the count axioms on the data super-role `u` enforce over
+all data roles together. -/
+theorem ddataC_disj_exact {V : Type} {ext : Nat → V → Prop} (hF : DFrag S axD O A)
+    (hcD : ∀ p ∈ cax, p.1.DataC S.da) (hsimp : ∀ n ∈ S.dr, Simple (xtop O) ⟨n, false⟩)
+    (hSO : ∀ g ∈ O.gcis, g.lhs.SOK (xtop O) inds ∧ g.rhs.SOK (xtop O) inds)
+    (hSA : ∀ p ∈ A.types, p.2.SOK (xtop O) inds) (hai : ∀ i ∈ S.ainds, i ∈ inds)
+    (hs : DisjSorted S dj)
+    (hsimpD : ∀ p ∈ dj, Simple (xtop (dElimC S axD cax O)) p.1 ∧
+      Simple (xtop (dElimC S axD cax O)) p.2)
+    (hdr : S.dr.Nodup) {u : Nat} (hu : SupD S O u) (hD : DMapOK S ext axD cax (qBound O A))
+    {i₀ : Nat} (hi₀ : i₀ ∈ S.ainds) :
+    Acc (fun T' T => RNextD (xtop (dElimC S axD cax O))
+      (nclFrag (dElimC S axD cax O) (dElimA S A) inds []) dj T T') (NS.init (dElimA S A) inds) ∧
+    (RClosesD (xtop (dElimC S axD cax O)) (nclFrag (dElimC S axD cax O) (dElimA S A) inds []) dj
+        (NS.init (dElimA S A) inds) ↔
+      ¬ ∃ (Ob : Type) (I : XInterp (Ob ⊕ V)), IsDModel S ext O A I ∧ I.modelsDisj dj) := by
+  obtain ⟨ht, hr, hd⟩ := dElimA_inds hF hai
+  obtain ⟨hacc, -, hiff⟩ := owl_rdisj_exact RChainNV.nmS_inj RChainNV.nmS_inj
+    RChainNV.nmS_inj (dFragC_shoiq hF hcD hsimp hSO) (dFragC_types hSA) ht hr hd (hai i₀ hi₀)
+    hsimpD
+  refine ⟨hacc, hiff.trans ?_⟩
+  rw [← rd_inconsistent_iff_owl RChainNV.nmS_inj RChainNV.nmS_inj RChainNV.nmS_inj]
+  exact dElimC_iff_disj hF hcD hs hdr hu hD hi₀
+
+end Search
+
 end
 
 end ContextCalculus.KoncludeHT
