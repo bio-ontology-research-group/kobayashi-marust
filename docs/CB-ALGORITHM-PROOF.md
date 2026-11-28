@@ -574,22 +574,29 @@ the same subsumptions on all six (binary of 171324c2).
 Added 2026-11-28 (fourth session).
 
 **The procedure with equality** (`EqProc`). A run (`SetupE`: ontology
-clauses with equality, ranks of the Skolem symbols, a literal rank per
-context, cores, root contexts, strategy) adds in each round every clause
+clauses with equality, ranks of the Skolem symbols, the engine's maximality
+of head atoms and of literals per context, any partial order, cores, root
+contexts, strategy) adds in each round every clause
 derivable in one step by Core, Hyper with equality heads, Eq into an
 equation, an inequation or a predicate atom, Factor, Succ, the offer and
 Pred; successors are chosen by the strategy from the fact triggers and all
 triggers, as in `Procedure.lean`. Conditions (`SetupE.WF`): guarded
-clauses, injective Skolem ranks, every rank meets `OrdOK` (the engine's
-`lteq` since 171324c2), interface cores without `R(x,x)`, root cores without
-`y`, and the two strategy conditions. Proved: `saturateE_fixed` (fixed point
-after (contexts) × (clauses) rounds), `closedE_of_fixed` (`ClosedE`),
+clauses, injective Skolem ranks, maximal atoms and literals belong to the
+clause, interface cores without `R(x,x)`, root cores without `y`, and the
+two strategy conditions. Proved: `saturateE_fixed` (fixed point after
+(contexts) × (clauses) rounds), `closedE_of_fixed` (`ClosedE` for every
+literal rank compatible with the run's maximality, `Compat`: a
+rank-maximal premise is maximal for the engine, i.e. the rank is a linear
+extension of the engine's order; so one run is closed for many ranks at
+once),
 `validE_run` (every clause valid for its core; soundness of Hyper, Eq,
 Factor, Pred over the local-term semantics), `shapeE_of` (`ShapeE` for every
 root without the empty clause: equations oriented and between neighbour
 terms, roots without body atoms and without `y`, no `R(x,x)`), and the exact
-readouts `kmE_unsat_iff`, `kmE_entails_iff` (for `B` with `B(x)` below the
-other concept atoms over `x` in the root's rank), `kmE_consistent_iff`.
+readouts `kmE_unsat_iff`, `kmE_entails_iff`, `kmE_consistent_iff`, each for
+any compatible rank meeting `OrdOK` (the engine's `lteq` since 171324c2);
+for subsumption the rank must put `B(x)` below the other concept atoms over
+`x` in the root.
 
 **The frontend** (`FrontQ`). Cardinality axioms `CAx` in KM's normal form
 with names `A`, `B` and a named role `r`; `trQ` = `Front.tr`'s clauses
@@ -617,11 +624,12 @@ Lean detail: `saturateE` unfolds to a huge iteration; statements that
 mention it in a concrete instance need `attribute [local irreducible]
 saturateE runE`, or elaboration runs into `whnf` (NonVacuity, FrontQEnd).
 
-Limits of this composition: (1) the rank is total, so one run reads off
-`A ⊑ B` exactly for the `B` whose atom is least in that rank; the engine's
-partial order (concepts over `x` incomparable) would give every `B` at
-once, which needs the procedure over a partial order with the closure
-proved for every linear extension (not done); (2) the cardinality axioms
+Limits of this composition: (1) a single run reads off `A ⊑ B` exactly for
+every `B` that has a compatible rank meeting `OrdOK` with `B(x)` least in
+the root; for the engine's order with concepts over `x` incomparable such a
+linear extension exists for every `B`, but its construction (a rank on the
+finite interned literals meeting `OrdOK` and extending calc.rs `lteq`) is
+not done in Lean; (2) the cardinality axioms
 take named roles and names (inverse roles in number restrictions, qualified
 fillers that are not names before definer introduction, and KM's options
 for native cardinality rules are not covered); (3) no concrete Rust
