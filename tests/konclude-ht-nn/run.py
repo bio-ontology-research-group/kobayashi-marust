@@ -75,7 +75,10 @@ def run_hermit(path):
         return {"status": "timeout"}
     if p.returncode != 0:
         return {"status": f"exit{p.returncode}", "err": p.stderr[-300:]}
-    j = json.loads(p.stdout)
+    try:
+        j = json.loads(p.stdout)
+    except json.JSONDecodeError:
+        return {"status": "badjson", "err": p.stdout[:300]}
     return {"status": "ok", "cons": j["consistent"],
             "subs": {(a, b) for a, b in j["subsumptions"]}, "unsat": set(j["unsatisfiable"])}
 
