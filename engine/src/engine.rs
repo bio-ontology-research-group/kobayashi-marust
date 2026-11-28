@@ -5049,8 +5049,11 @@ impl Engine {
             cc_arena: [Vec::new(), Vec::new()],
             cc_sig: [Vec::new(), Vec::new()],
             cc_intern_idx: [HashMap::default(), HashMap::default()],
-            certificate_history: std::env::var_os("KM_CB_LEAN_REQUIRED")
-                .is_some()
+            // `KM_CB_HISTORY` records the insertion history without the Lean
+            // publication gate, for the CBAlg per-run checker
+            // (docs/CB-RUST-REFINEMENT.md). Off by default.
+            certificate_history: (std::env::var_os("KM_CB_LEAN_REQUIRED").is_some()
+                || std::env::var_os("KM_CB_HISTORY").is_some())
                 .then(Vec::new),
             dropped_unsupported: prepared.dropped_unsupported,
             message_truncated: false,
