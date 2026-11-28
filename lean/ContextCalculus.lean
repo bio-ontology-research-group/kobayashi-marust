@@ -29,6 +29,7 @@ import ContextCalculus.ELKMClausifyTotal
 import ContextCalculus.ELRoleMarkers
 import ContextCalculus.ELRoleAutomaton
 import ContextCalculus.ELRoleAutomatonBuild
+import ContextCalculus.ELFrontendPasses
 import ContextCalculus.ELSparseHorn
 import ContextCalculus.ELSparseHornUnion
 import ContextCalculus.ELNonVacuity

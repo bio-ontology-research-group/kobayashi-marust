@@ -1,6 +1,7 @@
 import ContextCalculus.ELKMClausifyTotal
 import ContextCalculus.ELRoleMarkers
 import ContextCalculus.ELRoleAutomatonBuild
+import ContextCalculus.ELFrontendPasses
 import ContextCalculus.ELSparseHornUnion
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELEmptyTaxonomy
@@ -286,6 +287,13 @@ example : (roleNFA tab₀ 3 0).moves.length = 4 := by decide
 
 example (c : Nat × Nat) : RunSound RB₀ ⟨roleNFA tab₀ 3 0, 0, c, []⟩ :=
   unfold_runSound tab₀_ok 3 0 c []
+
+/-- `elideWriteOnly_entailsSub_iff`: role `9` (the top role) occurs only as the
+super-role of `1 ⊑ 9`. -/
+example : ELFrontendPasses.WriteOnly ([.nf6 1 9, .nf4 1 2 3, .nf3 2 1 3] : Ontology Nat Nat) 9 := by
+  intro cl hcl hU
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hcl
+  rcases hcl with rfl | rfl | rfl <;> simp_all [ELFrontendPasses.rolesOf, ELFrontendPasses.intoRole]
 
 end Automaton
 
