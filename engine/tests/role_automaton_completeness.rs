@@ -138,3 +138,23 @@ fn sub_role_loop_stays_local() {
         &[("X2", "D")],
     );
 }
+
+#[test]
+fn equivalent_roles_unfold_together() {
+    // R ≡ S (two told inclusions), S transitive, P∘Q ⊑ R, consumer ∃R.W:
+    // X ⊑ ∃P.∃Q.∃P.∃Q.W needs the word P Q P Q ∈ L(R) = L(S). Unfolding S as
+    // a separate sub-role of R stopped at the stack cut, so R's automaton had
+    // no transitivity loop (docs/CB-ALGORITHM-PROOF.md section 4.16).
+    check(
+        "equivalent roles",
+        "SubObjectPropertyOf(:R :S)
+         SubObjectPropertyOf(:S :R)
+         SubObjectPropertyOf(ObjectPropertyChain(:S :S) :S)
+         SubObjectPropertyOf(ObjectPropertyChain(:P :T) :R)
+         SubClassOf(:X ObjectSomeValuesFrom(:P ObjectSomeValuesFrom(:T ObjectSomeValuesFrom(:P ObjectSomeValuesFrom(:T :W)))))
+         SubClassOf(:Y ObjectSomeValuesFrom(:P ObjectSomeValuesFrom(:T ObjectSomeValuesFrom(:P :W))))
+         SubClassOf(ObjectSomeValuesFrom(:R :W) :D)",
+        &[("X", "D")],
+        &[("Y", "D")],
+    );
+}

@@ -933,6 +933,15 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> Vec<DL
     }
     // Each unfolding gets its own entry and exit states, joined to its
     // context by ε-transitions, so loops of a sub-language stay local to it.
+    //
+    // A role is unfolded together with its told-equivalent roles (the roles
+    // `u` with `u ⊑* role ⊑* u`), which have the same language: the
+    // sub-roles, chains and transitivity of every member are unfolded at
+    // the class's states, and a chain position held by a member is a
+    // recursive position. Unfolding a member separately would stop at the
+    // stack cut and miss the words that the class's other members produce
+    // (`R ⊑ S`, `S ⊑ R`, `Trans(S)`, `P∘Q ⊑ R` with a consumer of `R`:
+    // `P Q P Q` was not accepted; docs/CB-ALGORITHM-PROOF.md section 4.16).
     #[allow(clippy::too_many_arguments)]
     fn build<'a>(
         role: &'a str,
@@ -951,37 +960,71 @@ fn regular_role_automaton_clauses(tbox: &[DLClause], info: &ChainInfo) -> Vec<DL
         nfa.epsilon.push((b, to));
         nfa.moves.push((a, role, b));
         if stack.contains(&role) {
-            // An equivalent role on the unfolding stack: its words are
-            // already produced by the enclosing unfolding.
+            // A role on the unfolding stack (only through a chain position
+            // that the regularity check admits as recursive, i.e. never for
+            // a regular hierarchy): its words are produced by the enclosing
+            // unfolding.
             return;
         }
-        stack.push(role);
-        for &sub in sub_roles.get(role).map(Vec::as_slice).unwrap_or(&[]) {
-            if non_simple.contains(sub) {
-                build(sub, a, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+        let class = equivalent_roles(role, sub_roles);
+        let depth = stack.len();
+        stack.extend(class.iter().copied());
+        let mut looped = class.iter().any(|m| trans.contains(m));
+        for &member in &class {
+            for &sub in sub_roles.get(member).map(Vec::as_slice).unwrap_or(&[]) {
+                if non_simple.contains(sub) && !class.contains(&sub) {
+                    build(sub, a, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                }
             }
         }
-        for &(r, s) in chains_into.get(role).map(Vec::as_slice).unwrap_or(&[]) {
-            if r == role && s == role {
-                continue;
-            } else if r == role {
-                // L(role) L(s)*
-                build(s, b, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
-            } else if s == role {
-                // L(r)* L(role)
-                build(r, a, a, nfa, stack, sub_roles, chains_into, non_simple, trans);
-            } else {
-                let mid = nfa.states;
-                nfa.states += 1;
-                build(r, a, mid, nfa, stack, sub_roles, chains_into, non_simple, trans);
-                build(s, mid, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+        for &member in &class {
+            for &(r, s) in chains_into.get(member).map(Vec::as_slice).unwrap_or(&[]) {
+                let (r_in, s_in) = (class.contains(&r), class.contains(&s));
+                if r_in && s_in {
+                    // A chain of two members into a member: the class is
+                    // transitive.
+                    looped = true;
+                } else if r_in {
+                    // L(role) L(s)*
+                    build(s, b, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                } else if s_in {
+                    // L(r)* L(role)
+                    build(r, a, a, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                } else {
+                    let mid = nfa.states;
+                    nfa.states += 1;
+                    build(r, a, mid, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                    build(s, mid, b, nfa, stack, sub_roles, chains_into, non_simple, trans);
+                }
             }
         }
-        if trans.contains(role) {
+        if looped {
             // L(role)+: after a complete word, another one may follow.
             nfa.epsilon.push((b, a));
         }
-        stack.pop();
+        stack.truncate(depth);
+    }
+
+    /// The roles told-equivalent to `role` (`u ⊑* role` and `role ⊑* u`
+    /// along `sub_roles`), `role` first, the others sorted.
+    fn equivalent_roles<'a>(role: &'a str, sub_roles: &HashMap<&'a str, Vec<&'a str>>) -> Vec<&'a str> {
+        let below = |start: &'a str| -> HashSet<&'a str> {
+            let mut seen: HashSet<&'a str> = HashSet::default();
+            let mut stack = vec![start];
+            while let Some(u) = stack.pop() {
+                if seen.insert(u) {
+                    stack.extend(sub_roles.get(u).map(Vec::as_slice).unwrap_or(&[]).iter().copied());
+                }
+            }
+            seen
+        };
+        let mut class: Vec<&'a str> = below(role)
+            .into_iter()
+            .filter(|&u| u != role && below(u).contains(role))
+            .collect();
+        class.sort_unstable();
+        class.insert(0, role);
+        class
     }
 
     let x = var_x();

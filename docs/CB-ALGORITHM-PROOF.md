@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (twenty-three modules, about 12,400 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (twenty-four modules, about 13,200 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -66,6 +66,21 @@ end-to-end theorems for that concrete run (`km_q_rust_entails_iff`). For
 role chains and super-roles of transitive roles, KM's role-inclusion
 automata (`__ria__` markers) are proved sound and to lose no answer
 (`FrontRIA`, section 4.15).
+
+Sixth session (2026-11-28, sections 4.14, 4.16, 5 item 9): the open order
+question is closed by an engine change. With functional roles a context
+derives clauses such as `D(x) ∧ T(x,y) → C(x) ∨ R(x,y)` for a role `R` that
+no body reads backwards (seen on probe `ord1`), so the invariant "a role atom
+over `y` only in units" is false; the engine now ranks **every** atom over
+`y` at the bottom (as the Lean model `engLt` does), so the end-to-end
+theorems of section 4.14 hold for the engine's actual order. KM's
+role-inclusion automaton builder is transcribed into Lean and proved to
+accept **only** words of its role for every RBox, and **every** word with
+every move complete when the unfolding order has a rank (section 4.16).
+Probing the builder found a **wrong answer**: with told-equivalent roles
+(`R ⊑ S`, `S ⊑ R`, `Trans(S)`, `P∘Q ⊑ R`, consumer `∃R.C`) the CB route
+missed `A ⊑ D` (HermiT 1.4 misses it too; KM's `ht_full` finds it). Fixed:
+the builder unfolds a class of told-equivalent roles together.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -702,11 +717,10 @@ only when some body reads `R(x,z)`); a non-trigger `R(x,y)` ranks with
 the atoms over `x`, above the concepts over `x`. The completeness proof with
 equality needs all atoms over `y` below those over `x` (`OrdOK.pp`), so no
 rank meeting `OrdOK` extends calc.rs's order when such an atom shares a
-clause with a concept over `x`. In KM's ALCHI clauses a role atom over `y`
-enters a context only as a unit (core, Hyper with a role inclusion or
-inverse bridge on a unit), so no such clause arises there; a proof of this
-invariant (or an engine change ranking every atom over `y` at the bottom)
-is open. See section 5, item 9.
+clause with a concept over `x`. **Closed in the sixth session by an engine
+change** (commit `f09e6252`, calc.rs `is_pred_bottom`): every atom over `y`
+now lies at the bottom, exactly as `engLt` says, so place (2) is gone; see
+section 5, item 9 for why the invariant route fails.
 
 ### 4.15 Role-inclusion automata (`CBAlg/FrontRIA.lean`)
 
@@ -741,8 +755,9 @@ words the RBox forces into `R`; `AccW` are the automaton's runs, a move over
   (`rA_gen`, `rA_sound`), every clause is admitted (`rO_adm`), and the
   encoded clauses alone entail `A ⊑ D` (`nv_ria_entails`); `nv_ria_sound`.
 
-Not proved: that `build` meets the two language conditions for every RBox
-(checked here for one automaton); universals over chain targets
+Not proved here: that `build` meets the two language conditions in general
+(done in section 4.16: soundness for every RBox, completeness under a rank);
+universals over chain targets
 (`chain_consumer_automaton_clauses`), the combination with the `__trans__`
 and `∀` markers of section 4.12 in one closure, and inverse letters.
 Probes against HermiT (`tools/cb_differential/chain_probes/p1`–`p9`: chains,
@@ -751,6 +766,65 @@ target, an inverse of a chain target, a transitive role under a
 non-transitive super-role with a universal, an inverse in a `≤ 1`
 restriction, a `≥ 2` / `≤ 1` clash with complex fillers): route `cb_plain1`
 of the binary of 171324c2 and HermiT 1.4 agree on all nine.
+
+### 4.16 KM's automaton builder (`CBAlg/FrontRIABuild.lean`)
+
+Added 2026-11-28 (sixth session). `bld` transcribes the Rust `build` of
+`regular_role_automaton_clauses` (fuel in place of the stack recursion;
+the inputs `BCfg`: the class `cls ρ` of roles told-equivalent to `ρ`, the
+class's non-simple sub-roles outside it, its chains with member positions
+written `ρ`, and its loop flag). `kmAut C n R` is the automaton for `R`.
+
+* `bld_sound`: if every listed sub-role, chain and loop is backed by the
+  RBox (`CfgOK`, e.g. `S ⊑* ρ` for a listed sub-role), every word accepted
+  from `0` to `1` is a word of `R`. **For every RBox, regular or not, and
+  every fuel.** Proof: each state gets the set of words that may have been
+  read on arrival (state `a` of a call for `ρ`: the `u` with `u·Gen ρ`
+  landing in the target's set; `b`: those followed by a word of `ρ`; `mid`:
+  those that a word of `s` takes to `b`), and every edge respects it.
+* `km_ria_sound`: with `ria_marker_sound` (section 4.15), the `__ria__`
+  markers of KM's automaton add no wrong answer, for every RBox.
+* `bld_comp`, `bld_moves`, `km_ria_lang`: if the configuration lists
+  everything the RBox has (`CfgComp`: every told sub-role of a member is a
+  member, unfolded, or simple; every chain into a member is listed or is a
+  chain of two members with the loop flag) and the unfolding order has a
+  rank that is constant on classes (so the stack cut never fires), and the
+  fuel exceeds the rank of `R`, then the automaton accepts every word of
+  `R` from `0` to `1`, and every move reads every word of its role between
+  its states. These are exactly the consumer and marker-move conditions of
+  `AdmR`, so `closeR_model` and `entails_ria_iff` apply to KM's automata.
+* Non-vacuity and faithfulness: `bld_t1` (by `decide`: the builder's
+  automaton for probe `t1` is exactly `NonVacuity.rA`, which was copied from
+  `km ofn`), `nv_bld_sound`, `nv_km_ria_lang` (all three conditions on
+  `t1`; `NonVacuity.rA_gen`, proved by hand, is now an instance).
+
+**Counterexample found and fixed.** The stack cut made the old builder
+incomplete for told-equivalent non-simple roles: for `R ⊑ S`, `S ⊑ R`,
+`Trans(S)`, `P∘Q ⊑ R`, `A ⊑ ∃P.∃Q.∃P.∃Q.C`, `∃R.C ⊑ D`
+(`tools/cb_differential/chain_probes/eqv1.ofn`; `eqv4.ofn` the same with
+`EquivalentObjectProperties`), the automaton for `R` unfolded `S` as a
+sub-role, stopped at `R` on the stack, and had no loop for `R`, so
+`P Q P Q` was not accepted and the default CB route missed `A ⊑ D`. KM's
+`ht_full` route finds it; **HermiT 1.4 also misses it** (and misses it for
+the consumer `∃S.C`, `eqv3.ofn`, which KM's CB route got right), so HermiT is
+not a valid oracle for equivalent transitive roles with chains. Fix
+(preprocess.rs `build`, `equivalent_roles`): a role is unfolded together
+with its class, and a chain position held by a member is recursive.
+Regression test `equivalent_roles_unfold_together`
+(tests/role_automaton_completeness.rs, six routes, also a negative case).
+After the fix `eqv1`, `eqv3`, `eqv4`, `p1`–`p9` and the transitivity probes
+`t1`–`t6` agree with `ht_full`.
+
+Not proved: that KM's regularity check implies the rank of `bld_comp`
+(expected: the check demands a strict order with chain components below
+their targets that is compatible with the hierarchy); that the Rust
+`augment` pass builds `BCfg` as described (by reading the code); inverse
+letters in chains (`detect_role_chains` orients chains by variable names and
+does not see an inverse position; such chains reach the separate
+`chain_consumer_automaton_clauses`, which is not modelled; probe
+`chain_probes/inv1.ofn`, `P⁻∘Q ⊑ R` with `Trans(R)`, agrees with `ht_full`); the combination of
+`__trans__`, `∀` and `__ria__` markers in one closure; composition with
+`FrontQEnd` into one SRIQ theorem.
 
 ## 5. Where the Rust engine departs from the model
 
@@ -846,18 +920,38 @@ numbers.
 8. **Safety budgets.** A truncated run (`incomplete()`) is not a fixed
    point; the engine declines to publish it.
 9. **Predecessor triggers restricted to atoms some body reads.** calc.rs
-   ranks a role atom over `y` at the bottom only when it is a predecessor
+   ranked a role atom over `y` at the bottom only when it is a predecessor
    trigger (section 4.14); the completeness proof with equality ranks every
-   atom over `y` there, and its Pred sends every interface clause, while the
-   engine sends only clauses over triggers. No answer is known to change;
-   open, see section 4.14.
+   atom over `y` there. The hoped-for invariant (a role atom over `y` enters
+   a context only as a unit) is **false** with number restrictions: for
+   `Q ⊑ ∃T⁻.D`, `Functional(T)`, `R ⊑ T`, `D ⊑ ∃R.⊤ ⊔ C` the context of `D`
+   derives `T(x,y) → f(x) ≈ y ∨ C(x)` and, by Eq into `R(x,f(x)) ∨ C(x)`,
+   `D(x) ∧ T(x,y) → C(x) ∨ R(x,y)` (`KM_DUMP_WO` on
+   `tools/cb_differential/chain_probes/ord1.ofn`); `R` is read only
+   forwards, so `R(x,y)` ranked above `C(x)`. No answer was wrong (the
+   paper's calculus allows this order; our proof does not). **Fixed in the
+   engine** (commit `f09e6252`): every atom over `y` (`B(y)`, `R(x,y)`,
+   `R(y,x)`) is at the bottom of the order (calc.rs `is_pred_bottom`; the
+   CB certificate export lists the same set; `KM_PR_ORDER_TRIGGERS_ONLY=1`
+   restores the old order). The other half of the old note was inaccurate:
+   the engine's Pred pool takes every clause whose head is function free
+   (engine.rs `pred_pool_eligible`), not only clauses over triggers, which
+   is what the model's Pred does. Unit test
+   `non_trigger_role_over_y_below_concepts_over_x`; engine unit tests 3,270
+   pass, the same 21 checker-dependent tests fail as before. Differential
+   rerun against `ht_full` (route `cb_plain1`, 20 s limit, binary of
+   `f09e6252` against the binary before it): `gen2.py` seeds 0–299, 288
+   compared, no answer differs from `ht_full` or from the old order, total
+   time 71.3 s against 70.3 s, one extra time-out (seed 163: 22.2 s against
+   20.8 s, same answers at 120 s); `gen_eq.py`: see section 9 addendum.
 
 ## 6. What remains
 
 1. Equality: done end to end for ALCHI plus cardinality axioms in normal
    form (sections 4.10, 4.13), with every `B` read off from one run and a
    concrete instance with the engine's order and the central strategy
-   (section 4.14; open: section 5, item 9). Open: inverse roles and complex
+   (section 4.14; the order gap of section 5, item 9 is closed by an engine
+   change). Open: inverse roles and complex
    fillers in number restrictions (probes agree with HermiT, section 4.15),
    KM's native cardinality options, and the `x ≈ y` predecessor trigger
    (Self and reflexive roles).
@@ -870,9 +964,10 @@ numbers.
    conditions done, section 4.12; whole-ontology composition open),
    transitivity (soundness of the markers and no answer lost for the admitted
    shapes done, section 4.12), non-transitive super-roles and role chains
-   through KM's `__ria__` automata (section 4.15; open: `build` meets the
-   language conditions in general, universals over chain targets, one
-   closure for all marker kinds, inverse letters), n-ary connectives, sharing details of `q`, the absorption options (the polarity
+   through KM's `__ria__` automata (sections 4.15, 4.16: `build` sound for
+   every RBox, complete when the unfolding order has a rank; open: the rank
+   from KM's regularity check, universals over chain targets, one closure
+   for all marker kinds, inverse letters, the composition with `FrontQEnd`), n-ary connectives, sharing details of `q`, the absorption options (the polarity
    pass is done, section 4.9); a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
@@ -933,8 +1028,10 @@ Quot.sound]`. Fifth session: `rlr_ext`, `rlr_ordOK`, `rlr_compat`,
 `ria_marker_sound`, `nv_ria_sound`: `[propext, Classical.choice,
 Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `consistent_ria_iff`, `rO_adm`, `nv_entails_ria`, `nv_ria_entails`:
-`[propext, Quot.sound]`; `rA_sound`: `[propext]`. `lake build
-ContextCalculus` completes.
+`[propext, Quot.sound]`; `rA_sound`: `[propext]`. Sixth session:
+`bld_sound`, `km_ria_sound`, `bld_comp`, `bld_moves`, `km_ria_lang`,
+`nv_bld_sound`, `nv_km_ria_lang`: `[propext, Classical.choice, Quot.sound]`;
+`bld_t1`: `[propext]`. `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
 
