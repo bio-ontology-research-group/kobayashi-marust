@@ -205,4 +205,159 @@ theorem NInv.mkN (hI : NInv cl inds A S) {x : QNode} (hx : x ∈ S.alive) {r : R
       eroleR := heR
       latR := hlR }
 
+/-! ## Merges -/
+
+theorem mergeE_cases {y z u v : QNode} {t : Role} (ht : t ∈ S.mergeE y z u v) :
+    (u = z ∧ t ∈ S.lat y v) ∨ (v = z ∧ t ∈ S.lat u y) ∨ (u = z ∧ v = z ∧ t ∈ S.lat y y) ∨
+      (2 ≤ y.length ∧ u = y.dropLast ∧ v = z ∧ z ≠ y.dropLast ∧ t ∈ S.erole y) := by
+  simp only [NS.mergeE, Finset.mem_union] at ht
+  rcases ht with ((h | h) | h) | h
+  · split_ifs at h with hc
+    · exact Or.inl ⟨hc, h⟩
+    · simp at h
+  · split_ifs at h with hc
+    · exact Or.inr (Or.inl ⟨hc, h⟩)
+    · simp at h
+  · split_ifs at h with hc
+    · exact Or.inr (Or.inr (Or.inl ⟨hc.1, hc.2, h⟩))
+    · simp at h
+  · split_ifs at h with hc
+    · exact Or.inr (Or.inr (Or.inr ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, h⟩))
+    · simp at h
+
+theorem mergeE_mem1 {y z v : QNode} {t : Role} (h : t ∈ S.lat y v) : t ∈ S.mergeE y z z v := by
+  simp only [NS.mergeE, Finset.mem_union]; exact Or.inl (Or.inl (Or.inl h))
+
+theorem mergeE_mem2 {y z u : QNode} {t : Role} (h : t ∈ S.lat u y) : t ∈ S.mergeE y z u z := by
+  simp only [NS.mergeE, Finset.mem_union]; exact Or.inl (Or.inl (Or.inr h))
+
+theorem mergeE_mem3 {y z : QNode} {t : Role} (h : t ∈ S.lat y y) : t ∈ S.mergeE y z z z := by
+  simp only [NS.mergeE, Finset.mem_union]; exact Or.inl (Or.inr (by simp [h]))
+
+theorem merge_alive {y z v : QNode} : v ∈ (S.merge y z).alive ↔ v ∈ S.alive ∧ ¬ y <+: v := by
+  simp [NS.merge, NS.addE, NS.merge0]
+
+theorem merge_label {y z v : QNode} : (S.merge y z).label v =
+    if v = z then S.label z ∪ S.label y ∪ S.selfLoops y z else S.label v := by
+  simp only [NS.merge, NS.addE, NS.merge0]
+  split_ifs with h
+  · subst h; simp
+  · simp [Function.update_of_ne h]
+
+theorem prefix_short {y v : QNode} (hy : y ≠ []) (hv : v.length = 1) (h : y <+: v) : y = v := by
+  apply h.eq_of_length
+  have := h.length_le
+  have : y.length ≠ 0 := by simpa using hy
+  omega
+
+theorem NInv.merge (hI : NInv cl inds A S) {y z : QNode} (hy : y ∈ S.alive) (hz : z ∈ S.alive)
+    (hyz : ¬ y <+: z) (hok1 : y.length = 1 → z.length = 1)
+    (hok2 : 2 ≤ y.length → z.length = 1 ∨ z = y.dropLast ∨ TreeRel y.dropLast z) :
+    NInv cl inds A (S.merge y z) := by
+  classical
+  have hyn : y ≠ [] := fun h => hI.nilA (h ▸ hy)
+  have hsub : ∀ v, S.label v ⊆ (S.merge y z).label v := by
+    intro v t ht; rw [merge_label]; split_ifs with h
+    · subst h; exact Finset.mem_union_left _ (Finset.mem_union_left _ ht)
+    · exact ht
+  have hsubz : S.label y ⊆ (S.merge y z).label z := by
+    intro t ht; rw [merge_label, if_pos rfl]
+    exact Finset.mem_union_left _ (Finset.mem_union_right _ ht)
+  have hind : ∀ i, (S.merge y z).ind i = redirect y z (S.ind i) := fun _ => rfl
+  have hlabind : ∀ i, S.label (S.ind i) ⊆ (S.merge y z).label ((S.merge y z).ind i) := by
+    intro i
+    rw [hind]; unfold redirect
+    split_ifs with h
+    · rw [h]; exact hsubz
+    · exact hsub _
+  have hza : z ∈ (S.merge y z).alive := merge_alive.2 ⟨hz, hyz⟩
+  have hlat0 : ∀ u v, (S.merge0 y z).lat u v = S.lat u v := fun _ _ => rfl
+  have hshapeE : ∀ u ∈ (S.merge y z).alive, ∀ v ∈ (S.merge y z).alive, ∀ t ∈ S.mergeE y z u v,
+      ¬ TreeRel u v → u.length = 1 ∨ v.length = 1 := by
+    intro u hu v hv t ht htr
+    have hu' := (merge_alive.1 hu).1
+    have hv' := (merge_alive.1 hv).1
+    rcases mergeE_cases ht with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, rfl, h⟩ | ⟨hl, rfl, rfl, hne, _⟩
+    · rcases (hI.latShape y hy v hv' t h).1 with h1 | h1
+      · exact Or.inl (hok1 h1)
+      · exact Or.inr h1
+    · rcases (hI.latShape u hu' y hy t h).1 with h1 | h1
+      · exact Or.inl h1
+      · exact Or.inr (hok1 h1)
+    · rcases (hI.latShape y hy y hy t h).1 with h1 | h1 <;> exact Or.inl (hok1 h1)
+    · rcases hok2 hl with h1 | h1 | h1
+      · exact Or.inr h1
+      · exact absurd h1 hne
+      · exact absurd h1 htr
+  obtain ⟨hlR, heR⟩ := selfOK_of_cases (S := S.merge0 y z) (E := S.mergeE y z)
+    (fun _ h => h.inv) (by
+      intro u v t ht
+      rcases mergeE_cases ht with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, _, h⟩ | ⟨_, _, _, _, h⟩
+      · exact hI.latR _ _ t h
+      · exact hI.latR _ _ t h
+      · exact hI.latR _ _ t h
+      · exact hI.eroleR _ t h) hI.latR hI.eroleR
+  have hnomz : ∀ i ∈ inds, (S.merge y z).ind i ∈ (S.merge y z).alive ∧
+      ((S.merge y z).ind i).length = 1 := by
+    intro i hi
+    obtain ⟨h1, h2, _⟩ := hI.indA i hi
+    rw [hind]; unfold redirect
+    split_ifs with h
+    · rw [h] at h2; exact ⟨hza, hok1 h2⟩
+    · exact ⟨merge_alive.2 ⟨h1, fun hp => h (prefix_short hyn h2 hp).symm⟩, h2⟩
+  exact
+    { toInv0 := hI.toInv0.merge (hI.aliveC hy) (hI.aliveC hz)
+      nilA := fun h => hI.nilA (merge_alive.1 h).1
+      tree := by
+        intro q k hv hq
+        obtain ⟨hv, hn⟩ := merge_alive.1 hv
+        exact merge_alive.2 ⟨hI.tree q k hv hq, fun h => hn (h.trans (List.prefix_append _ _))⟩
+      latShape := by
+        intro u hu v hv t ht
+        rcases addE_lat_cases ht with ht | ⟨htr, ht | ht⟩
+        · rw [hlat0] at ht
+          exact hI.latShape u (merge_alive.1 hu).1 v (merge_alive.1 hv).1 t ht
+        · exact ⟨hshapeE u hu v hv t ht htr, htr⟩
+        · exact ⟨(hshapeE v hv u hu _ ht (fun h => htr (treeRel_symm.1 h))).symm, htr⟩
+      latSym := addE_latSym (S := S.merge0 y z) (fun u v t ht => hI.latSym u v t ht)
+      indA := fun i hi => ⟨(hnomz i hi).1, (hnomz i hi).2, hlabind i (hI.indA i hi).2.2⟩
+      indN := by
+        intro i hi
+        rw [hind, hI.indN i hi]; unfold redirect
+        rw [if_neg (fun h => hyn h.symm)]
+      labels := by
+        intro v hv t ht
+        rw [merge_label] at ht
+        split_ifs at ht with h
+        · subst h
+          simp only [Finset.mem_union] at ht
+          rcases ht with (ht | ht) | ht
+          · exact hI.labels _ hz t ht
+          · exact hI.labels _ hy t ht
+          · simp only [NS.selfLoops] at ht
+            split_ifs at ht
+            · obtain ⟨r', hr', rfl⟩ := Finset.mem_image.1 ht
+              exact (hI.eroleR y r' hr').1
+            · simp at ht
+        · exact hI.labels v (merge_alive.1 hv).1 t ht
+      types := fun p hp hi => hlabind _ (hI.types p hp hi)
+      roles := by
+        intro p hp ha hb
+        have hr := hI.roles p hp ha hb
+        have hnt : ¬ TreeRel ((S.merge y z).ind p.2.1) ((S.merge y z).ind p.2.2) := by
+          have := (hnomz _ ha).2; have := (hnomz _ hb).2; unfold TreeRel; omega
+        rw [hind, hind] at hnt ⊢
+        unfold redirect at hnt ⊢
+        split_ifs at hnt ⊢ with h1 h2 h2
+        · rw [h1, h2] at hr; exact addE_E_sub hnt (mergeE_mem3 hr)
+        · rw [h1] at hr; exact addE_E_sub hnt (mergeE_mem1 hr)
+        · rw [h2] at hr; exact addE_E_sub hnt (mergeE_mem2 hr)
+        · exact addE_lat_sub _ _ _ _ hr
+      diff := by
+        intro p hp ha hb
+        show _ ∈ (S.neq.image fun q => (redirect y z q.1, redirect y z q.2))
+        exact Finset.mem_image_of_mem _ (hI.diff p hp ha hb)
+      eroleR := heR
+      latR := hlR }
+
 end ContextCalculus.KoncludeHT
