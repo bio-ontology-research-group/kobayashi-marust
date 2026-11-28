@@ -300,6 +300,11 @@ fn run_ofn_in_process(
         },
         separable_abox_export: result.separable_abox_export,
     };
+    if crate::konclude_ht::bridge::ht_cert_dir().is_some() {
+        crate::konclude_ht::bridge::ht_cert_set_iri_map(
+            meta.iri_map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        );
+    }
     let mut out = crate::json_io::JInput {
         clauses: result.clauses,
         cb_typed_source: None,

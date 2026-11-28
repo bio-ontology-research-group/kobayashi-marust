@@ -261,6 +261,9 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 if super::graph_dump_enabled() {
                     self.ht_graph_dump("fixpoint", calc_alg_context);
                 }
+                if super::super::bridge::ht_cert_dir().is_some() {
+                    super::super::bridge::ht_cert_write_fixpoint(calc_alg_context);
+                }
                 return true;
             }
             match calc_alg_context.pending_signal() {

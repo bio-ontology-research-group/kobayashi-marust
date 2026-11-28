@@ -17315,6 +17315,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     trigger_absorb: bool,
     subject_queries: Option<&[usize]>,
 ) -> Option<BridgedClassification> {
+    ht_cert_set_names(tin);
     // Typed role facts are admitted only through the exact source-mode
     // metadata gate below. The terminology builder gives them the exact
     // existential/universal nominal encoding used by the source-mode concept
@@ -35587,4 +35588,277 @@ mod bridge_equivalent_non_candidate_tests {
         assert!(rows[d].contains(&(c as u32)), "D must reach C");
         assert!(!rows[c].contains(&(a as u32)));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Per-run model certificates (`docs/KONCLUDE-RUST-REFINEMENT.md`).
+//
+// `KM_HT_CERT_DIR=<dir>`: at every clash-free fixpoint of a completion task
+// (`completion/u02.rs`), write the finished completion graph as a finite
+// structure in the `km-model-v1` line format: one element per node that is
+// neither merged, purged nor indirectly blocked; a directly blocked node is
+// folded onto its blocker (edges into it are redirected); the classes of an
+// element are the positive named source concepts of its label; edges are the
+// node links, closed under the RBox. The Lean checker
+// `km-ht-model-cert-check` evaluates each structure against the original
+// OWL source, so nothing here is trusted: a structure that is not a model
+// is rejected (and then shows a finished graph that is not finished in the
+// sense of the Lean model, or a folding the blocking condition does not
+// justify).
+// ---------------------------------------------------------------------------
+
+struct HtCertNames {
+    concepts: Vec<String>,
+    roles: Vec<String>,
+    rbox: Vec<Vec<String>>,
+    iri_map: HashMap<String, String>,
+}
+
+static HT_CERT_NAMES: std::sync::Mutex<Option<HtCertNames>> = std::sync::Mutex::new(None);
+static HT_CERT_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub(crate) fn ht_cert_dir() -> Option<String> {
+    static DIR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| std::env::var("KM_HT_CERT_DIR").ok().filter(|s| !s.is_empty()))
+        .clone()
+}
+
+fn ht_cert_set_names(tin: &TInput) {
+    if ht_cert_dir().is_none() {
+        return;
+    }
+    if let Ok(mut slot) = HT_CERT_NAMES.lock() {
+        let iri_map = slot.take().map(|n| n.iri_map).unwrap_or_default();
+        *slot = Some(HtCertNames {
+            concepts: tin.concepts.clone(),
+            roles: tin.roles.clone(),
+            rbox: collect_bridge_rbox_rows(tin),
+            iri_map,
+        });
+    }
+}
+
+/// The frontend's map from internal short names to source names, so that
+/// certificate files name source entities (set by the orchestrator).
+pub(crate) fn ht_cert_set_iri_map(map: HashMap<String, String>) {
+    if let Ok(mut slot) = HT_CERT_NAMES.lock() {
+        match slot.as_mut() {
+            Some(n) => n.iri_map = map,
+            None => {
+                *slot = Some(HtCertNames {
+                    concepts: Vec::new(),
+                    roles: Vec::new(),
+                    rbox: Vec::new(),
+                    iri_map: map,
+                })
+            }
+        }
+    }
+}
+
+pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) {
+    let Some(dir) = ht_cert_dir() else { return };
+    let guard = match HT_CERT_NAMES.lock() {
+        Ok(g) => g,
+        Err(_) => return,
+    };
+    let Some(names) = guard.as_ref() else { return };
+    let n_named = names.concepts.len() as Cint64;
+    let n_roles = names.roles.len() as Cint64;
+    const ROLE_TAG_BASE: Cint64 = 100;
+    let skip = IndividualProcessNode::PRF_PURGEDBLOCKED | IndividualProcessNode::PRF_INDIRECTBLOCKED;
+    let cached = IndividualProcessNode::PRF_SATISFIABLECACHED
+        | IndividualProcessNode::PRF_SIGNATUREBLOCKINGCACHED
+        | IndividualProcessNode::PRF_SATURATIONBLOCKINGCACHED
+        | IndividualProcessNode::PRF_SATURATIONSUCCESSORCREATIONBLOCKINGCACHED
+        | IndividualProcessNode::PRF_COMPLETIONGRAPHCACHED;
+    let (lo, hi) = {
+        let v = ctx.processing_data_box().individual_process_node_vector();
+        (v.get_item_min_index(), v.get_item_max_index())
+    };
+    let current = |ctx: &CalculationAlgorithmContextBase, id: Cint64| -> NodeId {
+        ctx.processing_data_box().individual_process_node_vector().get_data(id)
+    };
+    // Resolve a node id to its element id: follow merges, then fold a
+    // directly blocked node onto its blocker.
+    let resolve = |ctx: &CalculationAlgorithmContextBase, id: Cint64| -> Option<Cint64> {
+        let mut id = id;
+        for _ in 0..64 {
+            let node = current(ctx, id);
+            if node.is_none() {
+                return None;
+            }
+            let n = ctx.process_context().node(node);
+            if n.has_merged_into_individual_node_id() {
+                id = n.merged_into_individual_node_id();
+                continue;
+            }
+            if n.processing_restriction_flags & skip != 0 {
+                return None;
+            }
+            if n.processing_restriction_flags & IndividualProcessNode::PRF_DIRECTBLOCKED != 0 {
+                let b = n.blocker_individual_node();
+                if b.is_none() {
+                    return None;
+                }
+                id = ctx.process_context().node(b).individual_node_id();
+                continue;
+            }
+            return Some(id);
+        }
+        None
+    };
+    let mut elems: Vec<Cint64> = Vec::new();
+    let mut n_blocked = 0usize;
+    let mut n_cached = 0usize;
+    for id in lo..=hi {
+        let node = current(ctx, id);
+        if node.is_none() {
+            continue;
+        }
+        let n = ctx.process_context().node(node);
+        if n.has_merged_into_individual_node_id() || n.processing_restriction_flags & skip != 0 {
+            continue;
+        }
+        if n.processing_restriction_flags & IndividualProcessNode::PRF_DIRECTBLOCKED != 0 {
+            n_blocked += 1;
+            continue;
+        }
+        if n.processing_restriction_flags & cached != 0 {
+            n_cached += 1;
+        }
+        elems.push(id);
+    }
+    let index: HashMap<Cint64, usize> = elems.iter().enumerate().map(|(i, &id)| (id, i)).collect();
+    let name = |s: &str| -> String { names.iri_map.get(s).cloned().unwrap_or_else(|| s.to_string()) };
+    let decode_role = |r_tag: Cint64, src: usize, dst: usize| -> Option<(usize, String, usize)> {
+        let (idx, inv) = if r_tag >= ROLE_TAG_BASE && r_tag < ROLE_TAG_BASE + n_roles {
+            ((r_tag - ROLE_TAG_BASE) as usize, false)
+        } else if r_tag >= ROLE_TAG_BASE + n_roles && r_tag < ROLE_TAG_BASE + 2 * n_roles {
+            ((r_tag - ROLE_TAG_BASE - n_roles) as usize, true)
+        } else {
+            return None;
+        };
+        let r_name = &names.roles[idx];
+        let (base, inv) = match r_name.strip_prefix("__inv__") {
+            Some(b) => (b.to_string(), !inv),
+            None => (r_name.clone(), inv),
+        };
+        Some(if inv { (dst, base, src) } else { (src, base, dst) })
+    };
+    let mut classes: Vec<Vec<String>> = vec![Vec::new(); elems.len()];
+    let mut edges: HashSet<(usize, String, usize)> = HashSet::default();
+    for (k, &id) in elems.iter().enumerate() {
+        let node = current(ctx, id);
+        let ls = ctx.process_context_mut().node_reapply_concept_label_set(node);
+        if ls.is_some() {
+            let pc = ctx.process_context();
+            let onto = ctx.ontology_arenas();
+            let mut it = pc.label_set_concept_label_set_iterator(ls, true, false, true);
+            while it.has_value() {
+                let tag = it.get_data_tag(pc, onto);
+                let cd = it.get_concept_descriptor();
+                if cd.is_some() {
+                    let des = pc.con_desc(cd);
+                    if !des.is_negated() {
+                        if tag >= TAG_BASE && tag < TAG_BASE + n_named {
+                            classes[k].push(names.concepts[(tag - TAG_BASE) as usize].clone());
+                        }
+                        let con = des.get_concept();
+                        if con.is_some() && onto.concept(con).get_operator_code() == op::CCSELF {
+                            let role_id = onto.concept(con).get_role();
+                            if role_id.is_some() {
+                                if let Some(e) = decode_role(onto.role(role_id).get_role_tag(), k, k) {
+                                    edges.insert(e);
+                                }
+                            }
+                        }
+                    }
+                }
+                it.next_pp(pc);
+            }
+        }
+        let mut links: Vec<(Cint64, Cint64, Cint64)> = Vec::new();
+        {
+            let pc = ctx.process_context();
+            let mut keys: Vec<Cint64> = Vec::new();
+            let mut it = pc.node_successor_iterator(node);
+            while it.has_next() {
+                let link = it.next_link(false);
+                let other = it.next_individual_id(true);
+                if link.is_some() {
+                    keys.push(other);
+                }
+            }
+            keys.sort_unstable();
+            keys.dedup();
+            for other in keys {
+                let mut rit = pc.node_successor_role_iterator(node, other);
+                while rit.has_next() {
+                    let link = rit.next(true);
+                    if link.is_some() {
+                        let e = pc.edge(link);
+                        let s = e.get_source_individual();
+                        let d = e.get_destination_individual();
+                        if s.is_some() && d.is_some() {
+                            links.push((
+                                ctx.ontology_arenas().role(e.get_link_role()).get_role_tag(),
+                                pc.node(s).individual_node_id(),
+                                pc.node(d).individual_node_id(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        for (r_tag, s, d) in links {
+            let (Some(s), Some(d)) = (resolve(ctx, s), resolve(ctx, d)) else { continue };
+            let (Some(&si), Some(&di)) = (index.get(&s), index.get(&d)) else { continue };
+            if let Some(e) = decode_role(r_tag, si, di) {
+                edges.insert(e);
+            }
+        }
+    }
+    let closed = crate::engine::close_edges_under_rbox_rows(&names.rbox, elems.len(), &mut edges);
+    let seq = HT_CERT_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = format!("{dir}/fix-{}-{seq:05}.jsonl", std::process::id());
+    let mut out = String::new();
+    out.push_str(&serde_json::json!({
+        "kind": "model", "format": "km-model-v1", "route": "ht-bridge-fixpoint",
+        "status": if closed.is_ok() { "ok" } else { "declined" },
+        "elements": elems.len(), "folded_blocked": n_blocked, "cached": n_cached,
+    }).to_string());
+    out.push('\n');
+    for (k, &id) in elems.iter().enumerate() {
+        let mut cls: Vec<String> = Vec::new();
+        let mut inds: Vec<String> = Vec::new();
+        for c in &classes[k] {
+            if let Some(a) = c.strip_prefix("__nom__") {
+                inds.push(name(a));
+            } else if !c.starts_with("__") {
+                cls.push(name(c));
+            }
+        }
+        cls.sort();
+        cls.dedup();
+        inds.sort();
+        inds.dedup();
+        out.push_str(&serde_json::json!({
+            "kind": "element", "id": format!("e{k}"), "node": id,
+            "classes": cls, "individuals": inds,
+        }).to_string());
+        out.push('\n');
+    }
+    let mut ev: Vec<_> = edges.into_iter().collect();
+    ev.sort();
+    for (f, r, t) in ev {
+        if r.starts_with("__") {
+            continue;
+        }
+        out.push_str(&serde_json::json!({
+            "kind": "edge", "role": name(&r), "from": format!("e{f}"), "to": format!("e{t}"),
+        }).to_string());
+        out.push('\n');
+    }
+    let _ = std::fs::write(path, out);
 }
