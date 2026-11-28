@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (seven modules, about 3,500 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (eight modules, about 3,900 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -238,13 +238,21 @@ role inclusions); `bridges` (`link_inverse`); `tr`.
   definers and Skolem witnesses (`sk_model`).
 * `tr_guarded`: every emitted clause is guarded, so section 4.4/4.5 apply.
 
-Composition: the CB theorems are stated for finite symbol types (KM interns
-names as integers), while `tr` uses definers indexed by concepts. Joining the
-two in one Lean statement needs a renaming lemma (entailment is invariant
-under an injective renaming of the symbols that occur); that lemma is not
-written yet, so the end-to-end statement "KM's published classification of
-an ALCHI ontology equals its DL classification" is currently the composition
-of `tr_entails_iff` and `km_entails_iff` on paper.
+### 4.7 End to end (`CBAlg/Rename.lean`)
+
+`entails_map`, `unsat_map`, `consistent_map`: the three questions are
+invariant under a renaming of the symbols that is injective on the occurring
+symbols. `finL` renames the clauses of `tr O` into finite types (the
+occurring symbols plus all class names, as KM interns them).
+
+* `km_alchi_entails_iff`: for an ALCHI ontology `O` (bridges for its
+  inverted roles, `∀` introduction for left-hand sides), the query context
+  of `A` in KM's saturated run (central strategy, default order, any trigger
+  bits and term ranks) holds the empty clause or the unit `→ B(x)` iff
+  `O ⊨ A ⊑ B` in the DL semantics.
+* `km_alchi_unsat_iff`: the empty clause iff `A` is unsatisfiable.
+* `km_alchi_consistent_iff`: the `⊤` context is free of the empty clause iff
+  `O` is consistent.
 
 ## 5. Where the Rust engine departs from the model
 
@@ -306,8 +314,7 @@ a refinement proof can go through.
    datatypes, keys.
 4. The frontend beyond ALCHI: transitivity and role chains, n-ary
    connectives, sharing details of `q`, the polarity pass connected to this
-   model, the absorption options; the renaming lemma joining `Front` and the
-   CB theorems; a check that the Rust clausifier emits exactly `tr`'s clauses
+   model, the absorption options; a check that the Rust clausifier emits exactly `tr`'s clauses
    (today by reading the code; a differential test against `km ofn` would
    make it mechanical).
 5. The deviations of section 5 and a refinement proof of the Rust engine
