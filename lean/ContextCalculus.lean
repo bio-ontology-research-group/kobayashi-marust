@@ -505,4 +505,4 @@ import ContextCalculus.KoncludeHT.Saturation
 import ContextCalculus.KoncludeHT.Fair
 import ContextCalculus.KoncludeHT.XOWLLink
 import ContextCalculus.KoncludeHT.QClassify
-import ContextCalculus.KoncludeHT.QOWL
+import ContextCalculus.KoncludeHT.XClosure
