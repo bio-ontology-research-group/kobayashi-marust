@@ -504,3 +504,4 @@ import ContextCalculus.KoncludeHT.OWLLink
 import ContextCalculus.KoncludeHT.Saturation
 import ContextCalculus.KoncludeHT.Fair
 import ContextCalculus.KoncludeHT.XOWLLink
+import ContextCalculus.KoncludeHT.QModel

@@ -374,6 +374,17 @@ theorem retarget_sound (I : XInterp D) {H : List RIA} (hH : ∀ a ∈ H, I.model
   · intro z hz
     exact hs z (I.subRole_sound hH hsub _ _ (I.rel_trans htr hxy hz))
 
+theorem allFiller_retarget {s f : XS} {S : Role} (h : s.allFiller = some (S, f)) (R : Role) :
+    (s.retarget R).allFiller = some (R, f) := by
+  rcases s with ⟨c, b⟩
+  cases c <;> cases b <;> simp [XS.allFiller] at h <;> obtain ⟨rfl, rfl⟩ := h <;>
+    simp [XS.retarget, XS.allFiller]
+
+theorem retarget_retarget {s f : XS} {S : Role} (h : s.allFiller = some (S, f)) (R R' : Role) :
+    (s.retarget R).retarget R' = s.retarget R' := by
+  rcases s with ⟨c, b⟩
+  cases c <;> cases b <;> simp [XS.allFiller] at h <;> simp [XS.retarget]
+
 theorem toC_sat (I : XInterp D) (f : XS) (y : D) : I.sat f.toC y ↔ I.satS f y := by
   rcases f with ⟨c, b⟩; cases b <;> simp [XS.toC, XInterp.sat]
 
