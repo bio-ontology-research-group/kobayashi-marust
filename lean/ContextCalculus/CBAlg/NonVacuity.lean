@@ -453,7 +453,7 @@ theorem pS_closed : EqPred.Closed (fun t : Fin 3 => (t : ℕ)) plr pS := by
 
 /-- `pred_model` applies: the model sends `f` to `y` and makes `B(y)` true. -/
 theorem nv_pred_model : ∃ (nf : Fin 3 → Fin 3) (J : Fin 1 → Fin 3 → Prop), nf 2 = 0 ∧ J 0 0 := by
-  obtain ⟨nf, J, -, -, hlow, hj, hsat, -⟩ := EqPred.pred_model (k₀ := 2) (J₀ := fun _ _ => True)
+  obtain ⟨nf, J, -, -, hlow, hj, hsat, -, -⟩ := EqPred.pred_model (k₀ := 2) (J₀ := fun _ _ => True)
     pS_ord
     (fun c hc a b hab => by
       rw [pS_neg hc, Finset.empty_union] at hab

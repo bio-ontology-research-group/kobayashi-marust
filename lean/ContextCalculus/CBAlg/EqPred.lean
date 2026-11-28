@@ -262,6 +262,7 @@ structure Inv (S : Finset (MC Tm P)) (k₀ : ℕ) (J₀ : P → Tm → Prop) (k 
   jint : ∀ q u, tr u < k₀ → (J q u ↔ J₀ q u)
   sat : ∀ c ∈ S, (∀ a ∈ c.neg ∪ c.pos, lev tr a < k) → c.sat (val nf J)
   supp : ∀ q u, k₀ ≤ tr u → tr u < k → nf u = u → J q u → Supp lr S nf J q u
+  side : ∀ u, nf u = u ∨ ∃ c ∈ S, ∃ a, MA.e a (nf u) ∈ c.neg ∪ c.pos
 
 variable (tr) in
 /-- Every predicate atom of `c` lies below `k` and is false. -/
@@ -339,7 +340,7 @@ theorem step {k : ℕ} {nf : Tm → Tm} {J : P → Tm → Prop} (hinv : Inv tr l
   swap
   · refine ⟨nf, J, ⟨by have := hinv.kge; omega, fun u hu => hinv.above u (by omega), hinv.idem,
       hinv.dec, hinv.low0, hinv.jint, fun c hc hlow => hinv.sat c hc (fun a ha => ?_),
-      fun q u h1 h2 h3 h4 => hinv.supp q u h1 ?_ h3 h4⟩⟩
+      fun q u h1 h2 h3 h4 => hinv.supp q u h1 ?_ h3 h4, hinv.side⟩⟩
     · rcases lt_or_eq_of_le (Nat.lt_succ_iff.1 (hlow a ha)) with h | h
       · exact h
       · cases a with
@@ -689,7 +690,7 @@ theorem step {k : ℕ} {nf : Tm → Tm} {J : P → Tm → Prop} (hinv : Inv tr l
           rw [← ht₀]; exact hat
         · exact hpos a (Finset.mem_erase.1 h').2 hat
   refine ⟨nf', J', ⟨by omega, fun u hu => ?_, hI'.idem, hI'.dec, fun u hu => ?_,
-    fun q u hu => ?_, fun c hc hlev => ?_, fun q u hu1 hu2 hu3 hu4 => ?_⟩⟩
+    fun q u hu => ?_, fun c hc hlev => ?_, fun q u hu1 hu2 hu3 hu4 => ?_, fun u => ?_⟩⟩
   · rw [hag u (by omega)]; exact hinv.above u (by omega)
   · rw [hag' u (by omega)]; exact hinv.low0 u hu
   · rw [hJ'low q u (by omega)]; exact hinv.jint q u hu
@@ -723,6 +724,21 @@ theorem step {k : ℕ} {nf : Tm → Tm} {J : P → Tm → Prop} (hinv : Inv tr l
         have := hor c hc a c' hb
         exact ⟨lt_of_le_of_lt hble hu, by simp only [lev] at hble; omega⟩
       | p q' v => exact lt_of_le_of_lt hble hu
+  · by_cases hu : tr u = k
+    · obtain rfl : u = s := hord.flat.tinj (hu.trans hs.symm)
+      by_cases hred : nf' u = u
+      · exact Or.inl hred
+      right
+      obtain ⟨c₀', hc₀', t₀, hM₀', ht₀, -, -, -⟩ := hprod u hs hred
+      obtain ⟨c₀, hc₀, hpl₀, rfl⟩ := mem_flatSet.1 hc₀'
+      have he₀ : MA.e u t₀ ∈ c₀.pos :=
+        mem_eqs.1 ((EqFlat.mem_lits.1 hM₀'.1).resolve_right (by simp)).2
+      have ht : tr t₀ < k := by have := hor c₀ hc₀ u t₀ (Finset.mem_union_right _ he₀); omega
+      rw [← ht₀, hag' t₀ ht]
+      rcases hinv.side t₀ with h | h
+      · rw [h]; exact ⟨c₀, hc₀, u, Finset.mem_union_right _ he₀⟩
+      · exact h
+    · rw [hag u hu]; exact hinv.side u
 
 end Step
 
@@ -732,7 +748,7 @@ theorem inv_base {S : Finset (MC Tm P)} {k₀ : ℕ} {J₀ : P → Tm → Prop}
     (hint : ∀ c ∈ S, (∀ a ∈ c.neg ∪ c.pos, lev tr a < k₀) → c.sat (val id J₀)) :
     Inv tr lr S k₀ J₀ k₀ id J₀ :=
   ⟨le_rfl, fun _ _ => rfl, fun _ => rfl, fun _ => le_rfl, fun _ _ => rfl, fun _ _ _ => Iff.rfl,
-    hint, fun _ _ h1 h2 => absurd h2 (not_lt.2 h1)⟩
+    hint, fun _ _ h1 h2 => absurd h2 (not_lt.2 h1), fun _ => Or.inl rfl⟩
 
 /-- **The per-context model with equality.** -/
 theorem pred_model [Fintype Tm] {S : Finset (MC Tm P)} (hord : OrdOK tr lr)
@@ -743,7 +759,8 @@ theorem pred_model [Fintype Tm] {S : Finset (MC Tm P)} (hord : OrdOK tr lr)
     ∃ (nf : Tm → Tm) (J : P → Tm → Prop), (∀ u, nf (nf u) = nf u) ∧ (∀ u, tr (nf u) ≤ tr u) ∧
       (∀ u, tr u < k₀ → nf u = u) ∧ (∀ q u, tr u < k₀ → (J q u ↔ J₀ q u)) ∧
       (∀ c ∈ S, c.sat (val nf J)) ∧
-      ∀ q u, k₀ ≤ tr u → nf u = u → J q u → Supp lr S nf J q u := by
+      (∀ q u, k₀ ≤ tr u → nf u = u → J q u → Supp lr S nf J q u) ∧
+      ∀ u, nf u = u ∨ ∃ c ∈ S, ∃ a, MA.e a (nf u) ∈ c.neg ∪ c.pos := by
   have key : ∀ n, ∃ nf J, Inv tr lr S k₀ J₀ (k₀ + n) nf J := by
     intro n
     induction n with
@@ -755,7 +772,7 @@ theorem pred_model [Fintype Tm] {S : Finset (MC Tm P)} (hord : OrdOK tr lr)
   have hbig : ∀ u, tr u < k₀ + (Finset.univ.sup tr + 1) := fun u => by
     have := Finset.le_sup (f := tr) (Finset.mem_univ u); omega
   refine ⟨nf, J, h.idem, h.dec, h.low0, h.jint, fun c hc => h.sat c hc (fun a _ => ?_),
-    fun q u h1 h2 h3 => h.supp q u h1 (hbig u) h2 h3⟩
+    fun q u h1 h2 h3 => h.supp q u h1 (hbig u) h2 h3, h.side⟩
   cases a with
   | e x _ => exact hbig x
   | p _ u => exact hbig u
