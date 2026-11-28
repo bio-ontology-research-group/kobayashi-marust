@@ -11,11 +11,10 @@ declining when the order misses a concept, i.e. on a cycle), and computes the
 strict successor closure in reverse order:
 `closure[c] = ⋃ { {s} ∪ closure[s] | c → s }`.
 
-This module models that computation. The topological order is produced by a
-simple generator and then checked (`isTopo`); Rust's Kahn order passes the
-same check, so the refinement obligation is only that Kahn's output is
-topological. The main theorem `acyclicNF1_exact` states that whenever the fast
-path answers, its rows are the exact semantic taxonomy.
+This module models that computation. The topological order comes from a
+Kahn-style generator proved correct (`topoOrder_topo`): when it leaves no
+concept over, its order is topological and complete. `acyclicNF1_exact` states
+that whenever the fast path answers, its rows are the exact semantic taxonomy.
 -/
 
 namespace ContextCalculus.ELAcyclicNF1
@@ -82,16 +81,6 @@ def closure (E : List (Nat × Nat)) : List Nat → Nat → List Nat
 /-- Every edge leaving the order lands later in the order. -/
 def Topo (E : List (Nat × Nat)) (order : List Nat) : Prop :=
   order.Nodup ∧ ∀ e ∈ E, e.1 ∈ order → e.2 ∈ order ∧ order.idxOf e.1 < order.idxOf e.2
-
-/-- Executable check of `Topo` with every concept of `V` in the order. -/
-def isTopo (E : List (Nat × Nat)) (order : List Nat) : Bool :=
-  decide order.Nodup && E.all fun e =>
-    decide (e.1 ∈ order) && decide (e.2 ∈ order) && decide (order.idxOf e.1 < order.idxOf e.2)
-
-theorem isTopo_spec {E : List (Nat × Nat)} {order : List Nat} (h : isTopo E order = true) :
-    Topo E order := by
-  simp only [isTopo, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-  exact ⟨h.1, fun e he _ => ⟨(h.2 e he).1.2, (h.2 e he).2⟩⟩
 
 theorem Topo.tail {E : List (Nat × Nat)} {c : Nat} {rest : List Nat}
     (h : Topo E (c :: rest)) : Topo E rest := by
@@ -184,34 +173,119 @@ theorem flatReach_keptEdges_iff {top : Nat} {E : List (Nat × Nat)}
     | step _ he ih =>
         exact .step ih (List.mem_filter.mp he).1
 
-/-- A simple topological-order generator (repeatedly emit the concepts with no
-incoming kept edge from the remaining ones). It is unverified: its output is
-checked by `isTopo`, and the fast path declines when the check fails. Rust
-uses Kahn's algorithm. -/
-def topoOrder (E : List (Nat × Nat)) : Nat → List Nat → List Nat → List Nat
-  | 0, remaining, acc => acc ++ remaining
-  | fuel + 1, remaining, acc =>
-      let ready := remaining.filter fun v =>
-        !(E.any fun e => decide (e.2 = v) && decide (e.1 ∈ remaining))
-      if ready.isEmpty then acc ++ remaining
-      else topoOrder E fuel (remaining.filter fun v => !(ready.contains v)) (acc ++ ready)
+/-- Kahn-style topological-order generator: repeatedly emit, in input order,
+every remaining concept with no incoming edge from a remaining concept.
+Returns the emitted order and the concepts left over (non-empty exactly when
+the budget ran out or a cycle blocked progress). Rust uses Kahn's algorithm
+with an explicit in-degree table; both emit a concept only after every
+predecessor. -/
+def ready (E : List (Nat × Nat)) (rem : List Nat) (v : Nat) : Bool :=
+  !(E.any fun e => decide (e.2 = v) && decide (e.1 ∈ rem))
 
-/-- The fast path on normal forms `nf1 E`: `none` (decline) unless the
-generated order is topological and contains every concept. -/
+def topoOrder (E : List (Nat × Nat)) : Nat → List Nat → List Nat → List Nat × List Nat
+  | 0, rem, acc => (acc, rem)
+  | fuel + 1, rem, acc =>
+      if (rem.filter (ready E rem)).isEmpty then (acc, rem)
+      else topoOrder E fuel (rem.filter fun v => !ready E rem v) (acc ++ rem.filter (ready E rem))
+
+/-- Generator invariant: `acc ++ rem` is a duplicate-free arrangement of `V`;
+no edge into an emitted concept starts at a remaining one; edges between
+emitted concepts go forward. -/
+structure GenInv (E : List (Nat × Nat)) (V acc rem : List Nat) : Prop where
+  nodup : (acc ++ rem).Nodup
+  mem : ∀ x, x ∈ acc ++ rem ↔ x ∈ V
+  noBack : ∀ e ∈ E, e.2 ∈ acc → e.1 ∉ rem
+  forward : ∀ e ∈ E, e.2 ∈ acc → e.1 ∈ acc → acc.idxOf e.1 < acc.idxOf e.2
+
+theorem ready_spec {E : List (Nat × Nat)} {rem : List Nat} {v : Nat}
+    (h : ready E rem v = true) : ∀ e ∈ E, e.2 = v → e.1 ∉ rem := by
+  intro e he h2 h1
+  simp only [ready, Bool.not_eq_true', List.any_eq_false, Bool.and_eq_true,
+    decide_eq_true_eq, not_and] at h
+  exact h e he h2 h1
+
+theorem GenInv.step {E : List (Nat × Nat)} {V acc rem : List Nat}
+    (h : GenInv E V acc rem) :
+    GenInv E V (acc ++ rem.filter (ready E rem)) (rem.filter fun v => !ready E rem v) := by
+  have hperm : (acc ++ ((rem.filter (ready E rem)) ++ (rem.filter fun v => !ready E rem v))).Perm (acc ++ rem) :=
+    List.Perm.append_left acc (List.filter_append_perm _ rem)
+  have hassoc : acc ++ (rem.filter (ready E rem)) ++ (rem.filter fun v => !ready E rem v) = acc ++ ((rem.filter (ready E rem)) ++ (rem.filter fun v => !ready E rem v)) := List.append_assoc _ _ _
+  have hRrem : ∀ {x}, x ∈ (rem.filter (ready E rem)) → x ∈ rem := fun hx => (List.mem_filter.mp hx).1
+  have hremRem : ∀ {x}, x ∈ (rem.filter fun v => !ready E rem v) → x ∈ rem := fun hx => (List.mem_filter.mp hx).1
+  have hacc_rem : ∀ {x}, x ∈ acc → x ∉ rem := by
+    intro x hx hr
+    exact (List.nodup_append.mp h.nodup).2.2 x hx x hr rfl
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [hassoc]; exact hperm.symm.nodup h.nodup
+  · intro x; rw [hassoc, hperm.mem_iff]; exact h.mem x
+  · intro e he h2 h1
+    have h1r := hremRem h1
+    rcases List.mem_append.mp h2 with h2 | h2
+    · exact h.noBack e he h2 h1r
+    · exact ready_spec (List.mem_filter.mp h2).2 e he rfl h1r
+  · intro e he h2 h1
+    rcases List.mem_append.mp h2 with h2a | h2r
+    · have h1n : e.1 ∉ rem := h.noBack e he h2a
+      have h1a : e.1 ∈ acc := by
+        rcases List.mem_append.mp h1 with h | h
+        · exact h
+        · exact absurd (hRrem h) h1n
+      rw [List.idxOf_append, if_pos h1a, List.idxOf_append, if_pos h2a]
+      exact h.forward e he h2a h1a
+    · have h1n : e.1 ∉ rem := ready_spec (List.mem_filter.mp h2r).2 e he rfl
+      have h1a : e.1 ∈ acc := by
+        rcases List.mem_append.mp h1 with h | h
+        · exact h
+        · exact absurd (hRrem h) h1n
+      have h2n : e.2 ∉ acc := fun ha => hacc_rem ha (hRrem h2r)
+      rw [List.idxOf_append, if_pos h1a, List.idxOf_append, if_neg h2n]
+      have := List.idxOf_lt_length_of_mem h1a
+      omega
+
+theorem topoOrder_inv {E : List (Nat × Nat)} {V : List Nat} :
+    ∀ (fuel : Nat) {acc rem : List Nat}, GenInv E V acc rem →
+      GenInv E V (topoOrder E fuel rem acc).1 (topoOrder E fuel rem acc).2
+  | 0, _, _, h => h
+  | fuel + 1, acc, rem, h => by
+      unfold topoOrder
+      split
+      · exact h
+      · exact topoOrder_inv fuel h.step
+
+/-- **The generator is correct.** If every edge has both endpoints in the
+duplicate-free concept list `V` and the generator leaves nothing over, its
+order is topological and contains every concept. -/
+theorem topoOrder_topo {E : List (Nat × Nat)} {V : List Nat} (hV : V.Nodup)
+    (hE : ∀ e ∈ E, e.1 ∈ V ∧ e.2 ∈ V) (fuel : Nat)
+    (hleft : (topoOrder E fuel V []).2 = []) :
+    Topo E (topoOrder E fuel V []).1 ∧ ∀ v ∈ V, v ∈ (topoOrder E fuel V []).1 := by
+  have h0 : GenInv E V [] V :=
+    ⟨by simpa using hV, fun x => by simp, fun _ _ h => absurd h List.not_mem_nil,
+      fun _ _ h => absurd h List.not_mem_nil⟩
+  have h := topoOrder_inv fuel h0
+  rw [hleft] at h
+  have hmem : ∀ x, x ∈ (topoOrder E fuel V []).1 ↔ x ∈ V := by
+    intro x; simpa using h.mem x
+  refine ⟨⟨by simpa using h.nodup, fun e he h1 => ?_⟩, fun v hv => (hmem v).mpr hv⟩
+  have h2 := (hmem e.2).mpr (hE e he).2
+  exact ⟨h2, h.forward e he h2 h1⟩
+
+/-- The fast path on normal forms `nf1 E`: `none` (decline) when the
+generator leaves concepts over, i.e. on a cycle. -/
 def acyclicNF1 (top : Nat) (V : List Nat) (E : List (Nat × Nat)) : Option (Nat → List Nat) :=
   let K := keptEdges top E
-  let order := topoOrder K (V.length + 1) V []
-  if isTopo K order && V.all (fun v => decide (v ∈ order)) then some (closure K order)
-  else none
+  let r := topoOrder K (V.length + 1) V []
+  if r.2.isEmpty then some (closure K r.1) else none
 
 /-- **Exactness of the acyclic NF1 fast path.** Assume the normal forms are
-the NF1 edges `E` only, `top ≠ bottom`, no edge leaves `top` and no edge enters
-`bottom` (the Rust preconditions). If the fast path answers, then for every
-concept `c ∈ V` other than `bottom` the published reading
-`d = c ∨ d = top ∨ d ∈ row c` is exactly semantic subsumption, and the
-ontology is consistent. -/
+the NF1 edges `E` only, over the duplicate-free concept list `V`, with
+`top ≠ bottom`, no edge out of `top` and none into `bottom` (the Rust
+preconditions). If the fast path answers, then for every concept `c ∈ V`
+other than `bottom` the published reading `d = c ∨ d = top ∨ d ∈ row c` is
+exactly semantic subsumption. -/
 theorem acyclicNF1_exact {top bottom : Nat} {V : List Nat} {E : List (Nat × Nat)}
     {rows : Nat → List Nat} (h : acyclicNF1 top V E = some rows)
+    (hV : V.Nodup) (hE : ∀ e ∈ E, e.1 ∈ V ∧ e.2 ∈ V)
     (htb : top ≠ bottom) (top_not_source : ∀ {t}, (top, t) ∉ E)
     (not_into_bottom : ∀ {s}, (s, bottom) ∉ E)
     {c : Nat} (hc : c ∈ V) (hcb : c ≠ bottom) (d : Nat) :
@@ -220,14 +294,14 @@ theorem acyclicNF1_exact {top bottom : Nat} {V : List Nat} {E : List (Nat × Nat
   unfold acyclicNF1 at h
   simp only at h
   split at h
-  · rename_i hcheck
+  · rename_i hleft
     simp only [Option.some.injEq] at h
     subst h
-    simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hcheck
-    obtain ⟨htopo, hall⟩ := hcheck
-    have htopo' := isTopo_spec htopo
+    have hK : ∀ e ∈ keptEdges top E, e.1 ∈ V ∧ e.2 ∈ V :=
+      fun e he => hE e (List.mem_filter.mp he).1
+    obtain ⟨htopo', hall⟩ := topoOrder_topo hV hK (V.length + 1)
+      (List.isEmpty_iff.mp hleft)
     have hcord := hall c hc
-    -- semantic side: entailment is derivability of bottom or of `d`
     have hent : EntailsSub (top := top) (bottom := bottom) (flatNF1Ontology (Role := Nat) E) c d ↔
         Sub top bottom (flatNF1Ontology (Role := Nat) E) c bottom ∨
           Sub top bottom (flatNF1Ontology (Role := Nat) E) c d := by
@@ -272,6 +346,7 @@ theorem acyclicNF1_consistent {top bottom : Nat} {E : List (Nat × Nat)}
   flatNF1_not_unsatisfiable htb top_not_source
 
 #print axioms mem_closure_iff
+#print axioms topoOrder_topo
 #print axioms acyclicNF1_exact
 #print axioms acyclicNF1_consistent
 

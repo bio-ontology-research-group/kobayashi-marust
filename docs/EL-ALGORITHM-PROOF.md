@@ -178,19 +178,22 @@ or `owl:Nothing` in the row, or `d = c`, `d = ⊤`, or `d` in the row.
 `acyclic_nf1_taxonomy` answers NF1-only inputs (no roles, no NF1 out of
 `TOP`, none into `BOTTOM`) without the worklist: drop self-loops and edges into
 `TOP`, order the concepts topologically (Kahn; decline on a cycle), and union
-successor closures in reverse order. The Lean model `acyclicNF1` uses an
-unverified order generator whose output is checked (`isTopo`); it declines
-when the check fails, exactly where Rust declines.
+successor closures in reverse order. The Lean model `acyclicNF1` uses a
+Kahn-style generator (emit every remaining concept with no incoming edge from
+a remaining concept) that is proved correct, so no run-time check remains.
 
 | theorem | plain statement |
 |---|---|
+| `topoOrder_topo` | If the generator leaves no concept over, its order contains every concept and every edge goes forward in it. |
 | `mem_closure_iff` | Over a topological order, the reverse-order union is exactly strict reachability. |
 | `flatReach_keptEdges_iff` | Dropping self-loops and edges into `⊤` keeps reachability to every class other than `⊤`. |
 | `acyclicNF1_exact` | Whenever the fast path answers, for every concept `c ≠ ⊥` the reading `d = c ∨ d = ⊤ ∨ d ∈ row c` is exactly `O ⊨ c ⊑ d`. |
 | `acyclicNF1_consistent` | The fast path's `inconsistent: false` is exact. |
 
-Refinement obligation: Kahn's order (when it contains every concept) passes
-`isTopo`.
+Not proved: that the generator answers on every acyclic input (declining is
+safe; the worklist then answers). Refinement obligation: Rust's in-degree
+Kahn emits a concept only after all its predecessors, the same invariant
+(`GenInv`).
 
 ## 3. Counterexamples found (Rust, not the Lean model)
 
@@ -263,8 +266,7 @@ Algorithm level:
    Closing this needs a model of the Rust normaliser on the EL fragment or a
    proof that its output is accepted by `recognizeEL` with the same
    entailments.
-2. The fast path's order generator is checked, not proved (`isTopo`); proving
-   Kahn's algorithm topological would remove the check.
+2. (closed 2026-11-28: the fast path's order generator is proved correct.)
 3. The flat route's graph algorithm (`canonicalize_graph`, grouped output)
    and its sparse-Horn reader (`classify_sparse_horn_reader`, its own named
    saturation with NF2/NF3/NF4 and ABox rows) have semantic theorems
