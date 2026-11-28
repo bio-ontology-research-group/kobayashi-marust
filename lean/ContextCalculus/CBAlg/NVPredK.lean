@@ -200,11 +200,80 @@ theorem freeK_g1 (e : Bool) : FreeK IsGB (NVGroundReal.lt e) (SE2 e) g1 := by
   cases e <;> simp only [SE2, NVGroundReal.SE, Finset.mem_insert, Finset.mem_singleton] at hd <;>
     rcases hd with rfl | rfl | rfl | rfl | rfl <;> simp at h
 
+theorem nv_hps : ∀ e, ProvSupp IsGB (NVGroundReal.lt e) (SE2 e) (VB e) := by
+  intro e a ha hV _
+  rw [g0_of ha hV]
+  exact ⟨fg0, by simp [SE2], ⟨by simp, fun _ _ h => h⟩, by simp, by simp⟩
+
+theorem nv_hgs : ∀ e a, IsGB a → VB e a → GSupp IsGB (NVGroundReal.lt e) (Sr2 e) (VB e) a := by
+  intro e a ha hV
+  rw [g0_of ha hV]
+  refine ⟨fg0, by simp [Sr2], ⟨by simp, fun _ _ h => h⟩, fun b hb => ?_, by simp, by simp⟩
+  simp only [lits, Finset.empty_union, Finset.mem_singleton] at hb; subst hb; trivial
+
+theorem nv_hloc : ∀ e, LocClB O (NVGroundReal.lt e) (r.ρ e) (SE2 e) := by
+  intro e oc' hoc t _ prem hp
+  simp only [O, List.mem_singleton] at hoc; subst hoc
+  have hx1 : x1 ∈ ([OA.cx 1].map (fun a => XB.a (instX (r.ρ e) (fun _ => t) a))).toFinset := by
+    simp [instX]
+  obtain ⟨hm, hmax⟩ := hp x1 hx1 (by simp [IsGB])
+  cases e
+  · refine ⟨⟨∅, {x2}⟩, by simp [SE2, NVGroundReal.SE], by simp, ?_⟩
+    intro b hb
+    simp only [Finset.mem_singleton] at hb; subst hb
+    exact Finset.mem_union_right _ (by simp [instX])
+  · exfalso
+    simp only [SE2, NVGroundReal.SE, Finset.mem_insert, Finset.mem_singleton] at hm
+    have h2 := hmax.1
+    rcases hm with h | h | h <;> rw [h] at h2 <;> simp at h2
+
+theorem nv_hrs : ∀ e, RSuccClS (NVGroundReal.lt e) (fun _ => False) TrigB (SE2 e) (Sr2 e) := by
+  intro e c hc a ht hmax _
+  have hpos := hmax.1
+  refine subX_refl ?_
+  cases e <;> simp only [SE2, NVGroundReal.SE, Finset.mem_insert, Finset.mem_singleton] at hc <;>
+    rcases hc with rfl | rfl | rfl | rfl | rfl <;> simp at hpos <;> subst hpos <;>
+    simp_all [Sr2, NVGroundReal.Sr, TrigB, TrigX]
+
+theorem nv_hhy : ∀ e, ∀ oc ∈ O, ∀ o : Unit, HyperFull (NVGroundReal.lt e) (Sr2 e)
+    (oc.body.map (fun a => XB.a (invX o a))).toFinset
+    (oc.head.map (fun a => XB.a (invX o a))).toFinset := by
+  intro e oc' hoc o prem hp
+  simp only [O, List.mem_singleton] at hoc; subst hoc
+  cases o
+  exfalso
+  obtain ⟨hm, hmax⟩ := hp g1 (by simp [invX])
+  have h2 := hmax.1
+  simp only [Sr2, NVGroundReal.Sr, Finset.mem_insert, Finset.mem_singleton] at hm
+  rcases hm with h | h | h | h | h <;> rw [h] at h2 <;> simp [hypA] at h2
+
+theorem nv_hrp : ∀ e, RPredCl (FreeK IsGB (NVGroundReal.lt e) (SE2 e)) (NVGroundReal.lt e)
+    (fun _ => False) (SE2 e) (Sr2 e) := by
+  intro e d hd prem hp
+  simp only [Sr2, NVGroundReal.Sr, Finset.mem_insert, Finset.mem_singleton] at hd
+  have hng : ∀ a : XBr, ¬ IsGB a → ¬ FreeK IsGB (NVGroundReal.lt e) (SE2 e) a :=
+    fun a h hf => h hf.1
+  rcases hd with rfl | rfl | rfl | rfl | rfl
+  · refine ⟨fg0, by simp [SE2], by simp, fun b hb => ?_⟩
+    simp only [Finset.mem_singleton] at hb; subst hb
+    simp [resA]
+  · obtain ⟨hm, hmax, -⟩ := hp x0 (by simp [hypA]) (hng _ (by simp [IsGB]))
+    exact rpred_hyp_gen _ hm hmax.1 (hng _ (by simp [IsGB]))
+  · obtain ⟨hm, hmax, -⟩ := hp x1 (by simp [hypA]) (hng _ (by simp [IsGB]))
+    exact rpred_hyp_gen _ hm hmax.1 (hng _ (by simp [IsGB]))
+  · obtain ⟨hm, hmax, -⟩ := hp x2 (by simp [hypA]) (hng _ (by simp [IsGB]))
+    exact rpred_hyp_gen _ hm hmax.1 (hng _ (by simp [IsGB]))
+  · refine ⟨gAD, by cases e <;> simp [SE2, NVGroundReal.SE], fun b hb => ?_, fun b hb => ?_⟩
+    · simp only [Finset.mem_singleton] at hb; subst hb
+      exact Finset.mem_union_left _ (Finset.mem_filter.2 ⟨by simp, freeK_g1 e⟩)
+    · simp only [Finset.mem_singleton] at hb; subst hb
+      simp [resA]
+
 theorem nv_posnom_model_fullK :
     Model r.interp O ∧ (∀ o e, r.interp.conc ((fun _ => (0 : Fin 3)) o) e ↔ e = r.ind o) ∧
       (∀ B o, r.interp.conc B (r.ind o) ↔ r.gc B o) ∧ r.interp.conc 1 false := by
   have h := nv_realOK
-  refine posnom_model_fullK (fun c hc => by simp only [O, List.mem_singleton] at hc; subst hc; exact rshape_oc)
+  exact posnom_model_fullK (fun c hc => by simp only [O, List.mem_singleton] at hc; subst hc; exact rshape_oc)
     r VB (fun _ _ => Iff.rfl) (fun _ => 0) (fun _ => none) (fun _ _ _ h => by simp at h)
     SE2 Sr2 (fun _ => ∅) NVGroundReal.lt NVGroundReal.lt (fun _ _ => 0) (fun _ => False)
     (fun B _ => B = 0)
@@ -212,73 +281,13 @@ theorem nv_posnom_model_fullK :
     (fun e _ => ⟨good2 e, fun B o => by cases e <;> simp [VB]⟩)
     (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h)
     (fun _ _ _ _ _ _ _ h => False.elim h) (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h)
-    ?hps (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h)
+    nv_hps (fun _ _ _ h => by simp at h) (fun _ _ _ h => by simp at h)
     (fun e i _ hF => absurd hF (by
       rintro ⟨a, ha, hV⟩
       cases e <;> simp only [r, VB] at hV <;> (try rcases hV with h | h | h) <;>
         simp_all [LA.isF]))
     (fun _ _ => Iff.rfl) h.rootC h.rootRo h.rootRi h.indInj h.childNR h.nomExact h.nonRoot
-    ?hloc ?hrs ?hhy ?hrp (fun _ _ h => h.elim) ?hgs (Q := 1) (e0 := false) (by simp [VB])
-  case hps =>
-    intro e a ha hV _
-    rw [g0_of ha hV]
-    exact ⟨fg0, by simp [SE2], ⟨by simp, fun _ _ h => h⟩, by simp, by simp⟩
-  case hgs =>
-    intro e a ha hV
-    rw [g0_of ha hV]
-    refine ⟨fg0, by simp [Sr2], ⟨by simp, fun _ _ h => h⟩, fun b hb => ?_, by simp, by simp⟩
-    simp only [lits, Finset.empty_union, Finset.mem_singleton] at hb; subst hb; trivial
-  case hloc =>
-    intro e oc' hoc t _ prem hp
-    simp only [O, List.mem_singleton] at hoc; subst hoc
-    have hx1 : x1 ∈ ([OA.cx 1].map (fun a => XB.a (instX (r.ρ e) (fun _ => t) a))).toFinset := by
-      simp [instX]
-    obtain ⟨hm, hmax⟩ := hp x1 hx1 (by simp [IsGB])
-    cases e
-    · refine ⟨⟨∅, {x2}⟩, by simp [SE2, NVGroundReal.SE], by simp, ?_⟩
-      intro b hb
-      simp only [Finset.mem_singleton] at hb; subst hb
-      exact Finset.mem_union_right _ (by simp [instX])
-    · exfalso
-      simp only [SE2, NVGroundReal.SE, Finset.mem_insert, Finset.mem_singleton] at hm
-      have h2 := hmax.1
-      rcases hm with h | h | h <;> rw [h] at h2 <;> simp at h2
-  case hrs =>
-    intro e c hc a ht hmax _
-    have hpos := hmax.1
-    refine subX_refl ?_
-    cases e <;> simp only [SE2, NVGroundReal.SE, Finset.mem_insert, Finset.mem_singleton] at hc <;>
-      rcases hc with rfl | rfl | rfl | rfl | rfl <;> simp at hpos <;> subst hpos <;>
-      simp_all [Sr2, NVGroundReal.Sr, TrigB, TrigX]
-  case hhy =>
-    intro e oc' hoc o prem hp
-    simp only [O, List.mem_singleton] at hoc; subst hoc
-    cases o
-    exfalso
-    obtain ⟨hm, hmax⟩ := hp g1 (by simp [invX])
-    have h2 := hmax.1
-    simp only [Sr2, NVGroundReal.Sr, Finset.mem_insert, Finset.mem_singleton] at hm
-    rcases hm with h | h | h | h | h <;> rw [h] at h2 <;> simp [hypA] at h2
-  case hrp =>
-    intro e d hd prem hp
-    simp only [Sr2, NVGroundReal.Sr, Finset.mem_insert, Finset.mem_singleton] at hd
-    have hng : ∀ a : XBr, ¬ IsGB a → ¬ FreeK IsGB (NVGroundReal.lt e) (SE2 e) a :=
-      fun a h hf => h hf.1
-    rcases hd with rfl | rfl | rfl | rfl | rfl
-    · refine ⟨fg0, by simp [SE2], by simp, fun b hb => ?_⟩
-      simp only [Finset.mem_singleton] at hb; subst hb
-      simp [resA]
-    · obtain ⟨hm, hmax, -⟩ := hp x0 (by simp [hypA]) (hng _ (by simp [IsGB]))
-      exact rpred_hyp_gen _ hm hmax.1 (hng _ (by simp [IsGB]))
-    · obtain ⟨hm, hmax, -⟩ := hp x1 (by simp [hypA]) (hng _ (by simp [IsGB]))
-      exact rpred_hyp_gen _ hm hmax.1 (hng _ (by simp [IsGB]))
-    · obtain ⟨hm, hmax, -⟩ := hp x2 (by simp [hypA]) (hng _ (by simp [IsGB]))
-      exact rpred_hyp_gen _ hm hmax.1 (hng _ (by simp [IsGB]))
-    · refine ⟨gAD, by cases e <;> simp [SE2, NVGroundReal.SE], fun b hb => ?_, fun b hb => ?_⟩
-      · simp only [Finset.mem_singleton] at hb; subst hb
-        exact Finset.mem_union_left _ (Finset.mem_filter.2 ⟨by simp, freeK_g1 e⟩)
-      · simp only [Finset.mem_singleton] at hb; subst hb
-        simp [resA]
+    nv_hloc nv_hrs nv_hhy nv_hrp (fun _ _ h => h.elim) nv_hgs (Q := 1) (e0 := false) (by simp [VB])
 
 end Full
 

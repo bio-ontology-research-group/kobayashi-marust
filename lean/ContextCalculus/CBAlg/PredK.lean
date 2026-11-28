@@ -366,6 +366,108 @@ theorem posnom_model_fullK {E : Type} {O : List (OClause F Con Rol)} {nom : Ind 
   obtain ⟨h1, h2, h3, -⟩ := GroundReal.forest_model hO hok
   exact ⟨h1, h2, h3, (hVr e0 _).2 hQ⟩
 
+
+/-! ## The run state as one bundle -/
+
+/-- The data of a KM run state read as a realisation: the elements, their
+valuations, the tree, the context clauses, the ground context's clauses as
+seen by each element, cores, orders and ranks. -/
+structure PosRun (F Con Rol Ind E : Type) where
+  r : Real F Con Rol Ind E
+  VB : E → XB F Con Rol Ind → Prop
+  dep : E → ℕ
+  par : E → Option (E × F)
+  SE : E → Finset (PClause (XB F Con Rol Ind))
+  Sr : E → Finset (PClause (XB F Con Rol Ind))
+  core : E → Finset (XB F Con Rol Ind)
+  lt : E → XB F Con Rol Ind → XB F Con Rol Ind → Prop
+  ltr : E → XB F Con Rol Ind → XB F Con Rol Ind → Prop
+  rk : E → XB F Con Rol Ind → ℕ
+  eqA : XB F Con Rol Ind → Prop
+  G : Con → Ind → Prop
+
+/-- **Everything `posnom_model_fullK` asks of a run state**, field by field
+(the closure conditions of sections 4.29–4.36 with KM's Pred and r-Pred). -/
+structure PosRunOK (O : List (OClause F Con Rol)) (nom : Ind → Con) {E : Type}
+    (R : PosRun F Con Rol Ind E) : Prop where
+  hVr : ∀ e a, R.r.V e a ↔ R.VB e (.a a)
+  hdep : ∀ e p i, R.par e = some (p, i) → R.dep p < R.dep e
+  hirr : ∀ e a, ¬ R.lt e a a
+  hirrr : ∀ e a, ¬ R.ltr e a a
+  hroot : ∀ e, R.par e = none →
+    GoodG IsGB (R.lt e) (R.SE e) (R.VB e) ∧ ∀ B o, R.VB e (.a (.g B o)) ↔ R.G B o
+  hV : ∀ e p i, R.par e = some (p, i) →
+    R.VB e = ItrueOver (R.rk e) (R.SE e) IfcB (childValB i (R.VB p))
+  hinj : ∀ e p i, R.par e = some (p, i) → Function.Injective (R.rk e)
+  htm : ∀ e p i, R.par e = some (p, i) → TermMajor (R.rk e)
+  hord : ∀ e, ∀ c ∈ R.SE e, ∀ a ∈ c.pos, ∀ b ∈ c.pos, R.lt e a b → R.rk e a < R.rk e b
+  hbody : ∀ e p i, R.par e = some (p, i) → ∀ c ∈ R.SE e, ∀ a ∈ c.neg, IfcB a
+  hcl : ∀ e p i, R.par e = some (p, i) →
+    PredKCl IsGB (upB i) IfcB (R.lt p) (R.core e) (R.SE e) (R.SE p)
+  hps : ∀ e, ProvSupp IsGB (R.lt e) (R.SE e) (R.VB e)
+  hcore : ∀ e p i, R.par e = some (p, i) → ∀ a ∈ R.core e, R.VB p (upB i a)
+  hdel : ∀ e p i, R.par e = some (p, i) →
+    DeliverCl IsGB (upB i) IfcB (R.lt p) (R.lt e) (R.SE p) (R.SE e)
+  hpar : ∀ e i, R.r.ρ e i = none → HasF (R.r.V e) i → R.par (R.r.next e i) = some (e, i)
+  hgc : ∀ B o, R.r.gc B o ↔ R.G B o
+  hrootC : ∀ o B, R.r.V (R.r.ind o) (.l (.cx B)) ↔ R.r.gc B o
+  hrootRo : ∀ o Q o', R.r.V (R.r.ind o) (.ro Q o') ↔ R.r.gr Q o o'
+  hrootRi : ∀ o Q o', R.r.V (R.r.ind o) (.ri Q o') ↔ R.r.gr Q o' o
+  hindInj : Function.Injective R.r.ind
+  hchildNR : ∀ e i o, R.r.ρ e i = none → R.r.next e i ≠ R.r.ind o
+  hnomExact : ∀ o o', R.r.gc (nom o) o' ↔ o' = o
+  hnonRoot : ∀ e, (∀ o, e ≠ R.r.ind o) → ∀ o, ¬ R.r.V e (.l (.cx (nom o)))
+  hloc : ∀ e, LocClB O (R.lt e) (R.r.ρ e) (R.SE e)
+  hrs : ∀ e, RSuccClS (R.lt e) R.eqA TrigB (R.SE e) (R.Sr e)
+  hhy : ∀ e, ∀ oc ∈ O, ∀ o : Ind, HyperFull (R.ltr e) (R.Sr e)
+    (oc.body.map (fun a => XB.a (invX o a))).toFinset
+    (oc.head.map (fun a => XB.a (invX o a))).toFinset
+  hrp : ∀ e, RPredCl (FreeK IsGB (R.lt e) (R.SE e)) (R.lt e) R.eqA (R.SE e) (R.Sr e)
+  hneq : ∀ e b, R.eqA b → ¬ R.VB e b
+  hgs : ∀ e a, IsGB a → R.VB e a → GSupp IsGB (R.ltr e) (R.Sr e) (R.VB e) a
+
+/-- `posnom_model_fullK` for a bundled run state. -/
+theorem posRun_model {E : Type} {O : List (OClause F Con Rol)} {nom : Ind → Con}
+    (hO : ∀ oc ∈ O, RShape oc) {R : PosRun F Con Rol Ind E} (h : PosRunOK O nom R)
+    {e0 : E} {Q : Con} (hQ : R.VB e0 (.a (.l (.cx Q)))) :
+    Model R.r.interp O ∧ (∀ o e, R.r.interp.conc (nom o) e ↔ e = R.r.ind o) ∧
+      (∀ B o, R.r.interp.conc B (R.r.ind o) ↔ R.r.gc B o) ∧ R.r.interp.conc Q e0 :=
+  posnom_model_fullK hO R.r R.VB h.hVr R.dep R.par h.hdep R.SE R.Sr R.core R.lt R.ltr R.rk R.eqA
+    R.G h.hirr h.hirrr h.hroot h.hV h.hinj h.htm h.hord h.hbody h.hcl h.hps h.hcore h.hdel h.hpar
+    h.hgc h.hrootC h.hrootRo h.hrootRi h.hindInj h.hchildNR h.hnomExact h.hnonRoot h.hloc h.hrs
+    h.hhy h.hrp h.hneq h.hgs hQ
+
+/-- **The two-way readout of a subsumption from a bundled run state.**
+`e0` is the query element (a root of the tree, reading the query context's
+clauses `SE e0`), `hsound` the soundness invariant (`run_validB`), `hB`
+KM's readout convention (section 4.35). -/
+theorem posRun_entails_iff {E : Type} {O : List (OClause F Con Rol)} {nom : Ind → Con}
+    (hO : ∀ oc ∈ O, RShape oc) {R : PosRun F Con Rol Ind E} (h : PosRunOK O nom R)
+    {e0 : E} (he0 : R.par e0 = none) {Q B : Con} (hQ : R.VB e0 (.a (.l (.cx Q))))
+    (hsound : ∀ c ∈ R.SE e0, ValidB O nom {.a (.l (.cx Q))} c)
+    (hB : ∀ c ∈ R.SE e0, MaxA (R.lt e0) c (.a (.l (.cx B))) →
+      c.pos ⊆ {.a (.l (.cx B))} ∧ c.neg ⊆ {.a (.l (.cx Q))}) :
+    (∃ c ∈ R.SE e0, c.neg ⊆ {.a (.l (.cx Q))} ∧ c.pos ⊆ {.a (.l (.cx B))}) ↔
+      EntailsNom O nom Q B :=
+  posnom_entails_iff h.hVr hsound (posRun_model hO h hQ) (h.hroot e0 he0).1 hB
+
+/-- **The two-way readout of consistency from a bundled run state**: when
+the ground context `SG` has no empty clause, the run state meets
+`PosRunOK` and has a query element. -/
+theorem posRun_consistent_iff (o : Ind) {O : List (OClause F Con Rol)} {nom : Ind → Con}
+    (hO : ∀ oc ∈ O, RShape oc) {SG : Finset (PClause (XB F Con Rol Ind))}
+    (hsound : ∀ c ∈ SG, ValidB O nom ∅ c)
+    (hcomp : PClause.bot ∉ SG → ∃ (E : Type) (R : PosRun F Con Rol Ind E), PosRunOK O nom R ∧
+      ∃ e0 Q, R.VB e0 (.a (.l (.cx Q)))) :
+    PClause.bot ∉ SG ↔ ConsistentNom O nom := by
+  constructor
+  · intro hb
+    obtain ⟨E, R, h, e0, Q, hQ⟩ := hcomp hb
+    obtain ⟨hm, hn, -⟩ := posRun_model hO h hQ
+    exact ⟨E, R.r.interp, hm, fun o => ⟨R.r.ind o, hn o⟩⟩
+  · intro hc hb
+    exact not_consistentNom_of_validB o (hsound _ hb) hc
+
 /-! ## Soundness of KM's conclusions -/
 
 variable {O : List (OClause F Con Rol)} {nom : Ind → Con}
