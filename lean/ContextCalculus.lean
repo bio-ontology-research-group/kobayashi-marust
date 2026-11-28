@@ -80,6 +80,8 @@ import ContextCalculus.CBAlg.GroundHyper
 import ContextCalculus.CBAlg.NVGroundHyper
 import ContextCalculus.CBAlg.EngineLoop
 import ContextCalculus.CBAlg.NVEngineLoop
+import ContextCalculus.CBAlg.SoundB
+import ContextCalculus.CBAlg.NVSoundB
 import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.CBAlg.SameInd
 import ContextCalculus.CBAlg.NVSameInd
