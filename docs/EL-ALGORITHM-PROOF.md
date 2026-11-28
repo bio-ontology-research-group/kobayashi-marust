@@ -7,7 +7,7 @@ published classification, at the level of the algorithm (a Lean model of
 Lean model is a later, separate task; section 6 states the intended
 correspondence.
 
-Status (2026-11-28): the algorithm-level chain is closed for two source
+Status (2026-11-28, second follow-up): the algorithm-level chain is closed for two source
 languages, OWL EL (Lean OWL syntax and direct semantics) and the frontend
 clause language that Rust `to_nf` reads, and from OWL EL through a model of
 KM's own clausification (`kmClassify_exact`). All theorems below are free of
@@ -299,10 +299,24 @@ round adds nothing; publish the search closure.
 | `sparseHorn_exact` | Whenever the reader answers, `a = b ∨ b ∈ row a` is exactly entailment by the rule set. |
 | `sparseHorn_consistent` | Whenever the reader answers, the rule set has a model with every class non-empty. |
 
-Not covered: union definitions (declined with other rules since C6; alone
-they are read by the common-super rule, unproved), nominal definitions, the
-ABox consistency check, the OWL line parser, and that the round budget
-(`|V|² + 1`) never runs out (declining on budget is safe).
+Union definitions (new, `ELSparseHornUnion.lean`). Since C6 a union
+`D ≡ A1 ⊔ … ⊔ An` is read only without conjunctive, mixed and
+existential-left rules; the remaining fragment is named edges, existential
+edges, unions and transitive roles. The model `sparseUnion` starts from the
+named edges plus `Ai ⊑ D` (`Ai ≠ D`, as Rust) and adds, per round, `D ⊑ X` for
+every `X` that every alternative reaches.
+
+| theorem | plain statement |
+|---|---|
+| `adds_sound`, `loopU_spec` | Every edge a round adds is entailed; at the fixpoint no union adds an edge. |
+| `counter_sat` | At the fixpoint, "the probe is in every class that does not reach `b`; a witness is in every class; every role points to the witness" is a model. |
+| `sparseUnion_exact` | Whenever the reader answers, `a = b ∨ b ∈ row a` is exactly entailment. |
+| `sparseUnion_consistent` | The fragment always has a model with an element in every class, so `consistent: true` is exact, also with positive class assertions. |
+
+Not covered: nominal definitions (`D ≡ {i1, …}`), the ABox typing check
+together with conjunctive and mixed rules (the C5 fix), the OWL line parser,
+and that the round budget (`|V|² + 1`) never runs out (declining on budget is
+safe).
 
 ### 2.10 The empty-taxonomy screens (new, `ELEmptyTaxonomy.lean`)
 
@@ -438,14 +452,16 @@ Algorithm level:
    regular role automata meet the framework's `ConsumerOK`.
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
 3. The flat route's direct classifier (2.7) and the Horn core of its
-   sparse-Horn reader (2.9) are modelled and proved exact; the sparse
-   reader's unions, nominals, ABox check and line parser are not. The
+   sparse-Horn reader (2.9) and its union fragment are modelled and proved
+   exact; the sparse reader's nominals, ABox typing with conjunctive rules
+   and line parser are not. The
    positive-ABox and pure-leaf screens are proved exact (2.10), on Lean OWL
    syntax rather than on their line grammar.
 5. Still open after the 2026-11-28 follow-up (recognizer totality is now
    closed, `ELKMClausifyTotal`; the rewriting passes are covered by 2.8a
-   except the regular role automata): the sparse-Horn reader's
-   union definitions, nominals and ABox check. C6 keeps its coarse decline;
+   except the regular role automata; the sparse-Horn union fragment is
+   proved exact, 2.9): the sparse-Horn reader's nominal definitions and its
+   ABox typing check with conjunctive rules. C6 keeps its coarse decline;
    C3 stays documented and unfixed (coordinator decision).
 4. Inverse-bridge preprocessing and vacuous-role pruning
    (`prepare_inverse_bridges`) run only with certificates on; they are outside
@@ -507,6 +523,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELKMClausifyTotal.lean` — the recognizer accepts every clausification output; the pipeline answers on all of OWL EL.
 - `lean/ContextCalculus/ELRoleMarkers.lean` — role-chain elimination by markers (framework, transitivity and chain instances), vacuous-role pruning.
 - `lean/ContextCalculus/ELSparseHorn.lean` — the sparse-Horn reader's Horn core.
+- `lean/ContextCalculus/ELSparseHornUnion.lean` — the sparse-Horn reader's union fragment.
 - `lean/ContextCalculus/ELEmptyTaxonomy.lean` — the empty-taxonomy screens.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
 - Existing: `ELCompletion*.lean`, `ELNormalization.lean`, `ELRawNormalization.lean`,
