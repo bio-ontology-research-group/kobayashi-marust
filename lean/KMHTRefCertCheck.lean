@@ -1,0 +1,452 @@
+import Lean.Data.Json
+import Std.Data.HashMap
+import Std.Data.HashSet
+import ContextCalculus.OWL.Parse
+import ContextCalculus.KoncludeHT.Cert.RefCert
+import ContextCalculus.KoncludeHT.Cert.Decode
+
+/-!
+`km-ht-ref-cert-check SOURCE.ofn CLASSIFICATION.json [FUEL] [DEPTH]`
+
+Positive half of a published classification (`km classify --iris full`):
+inconsistency, unsatisfiable classes, published subsumptions. For every
+positive claim a closed tableau tree is *produced* by the untrusted search
+below and then *checked* by `ContextCalculus.KoncludeHT.Cert.checkPos`,
+whose soundness theorem `checkPos_sound` says: accepted ⇒ every positive
+claim of the publication is entailed by the parsed source under the OWL
+direct semantics.
+
+Nothing in this file except the call of `checkPos` (and the classification
+decoder `KMHTModelCert.decodeClassification`, which fixes the claims) matters
+for soundness: the search may produce any tree; a wrong tree is rejected.
+-/
+
+open Lean ContextCalculus.OWL ContextCalculus.OWLFrontend.FiniteCover
+open ContextCalculus.KoncludeHT.Cert
+
+namespace KMHTRef
+
+def key (f : Fact) : String := reprStr f
+
+structure St where
+  fs : Array Fact := #[]
+  keys : Std.HashSet String := {}
+  cur : Nat := 0
+  next : Nat := 1
+  byVar : Std.HashMap Nat (Array Nat) := {}
+  inds : Array Nat := #[]
+  oneNeg : Array Nat := #[]
+  dead : Std.HashMap Nat Nat := {}
+  pend : Array Nat := #[]
+  parent : Std.HashMap Nat Nat := {}
+  depth : Std.HashMap Nat Nat := {}
+
+def St.push (st : St) (f : Fact) : St :=
+  let i := st.fs.size
+  let byVar := f.vars.eraseDups.foldl (fun m z => m.insert z ((m.getD z #[]).push i)) st.byVar
+  let inds := match f with | .ind .. => st.inds.push i | _ => st.inds
+  let oneNeg := match f with | .mem _ (.oneOf _) false => st.oneNeg.push i | _ => st.oneNeg
+  { st with fs := st.fs.push f, keys := st.keys.insert (key f), byVar, inds, oneNeg }
+
+def St.addAll (st : St) (n : List Fact) : St := n.foldl St.push st
+def St.isNew (st : St) (n : List Fact) : Bool := n.any fun f => !st.keys.contains (key f)
+def St.has (st : St) (f : Fact) : Bool := st.keys.contains (key f)
+def St.live (st : St) (z : Nat) : Bool := !st.dead.contains z
+def St.fact (st : St) (i : Nat) : Fact := st.fs[i]!
+
+structure Cfg where
+  O : Ontology
+  tbox : Array ClassExpr
+  axs : Array Axiom
+  maxDepth : Nat
+
+abbrev M := StateM Nat
+
+def mkChain (steps : Array Step) (last : Proof) : Proof :=
+  steps.foldr (fun s p => .node s [p]) last
+
+inductive Sat1 where
+  | closed (acc : Array Step) (s : Step)
+  | done (acc : Array Step) (st : St)
+
+instance : Inhabited Sat1 := ⟨.closed #[] default⟩
+instance : Inhabited St := ⟨{}⟩
+
+/-- Edges `r x y` at live successors. -/
+def succs (st : St) (r : ObjProp) (x : Nat) : List Nat :=
+  ((st.byVar.getD x #[]).toList.filterMap fun j => match st.fact j with
+    | .edge r' x' y => if r' == r && x' == x && st.live y then some y else none
+    | _ => none).eraseDups
+
+partial def possiblyTrue (st : St) (x : Nat) : ClassExpr → Nat → Bool
+  | _, 0 => true
+  | .cls a, _ => st.has (.mem x (.cls a) true)
+  | .nothing, _ => false
+  | .and cs, d => cs.all (possiblyTrue st x · d)
+  | .or cs, d => cs.any (possiblyTrue st x · d)
+  | .some r c, d => (succs st r x).any fun y => possiblyTrue st y c (d - 1)
+  | .min n r c, d => n == 0 || (succs st r x).any fun y => possiblyTrue st y c (d - 1)
+  | .hasValue r _, _ => !(succs st r x).isEmpty
+  | _, _ => true
+
+def holdsT (st : St) (x : Nat) (c : ClassExpr) : Bool :=
+  st.has (.mem x c true) || match c with
+    | .not c' => st.has (.mem x c' false) || !possiblyTrue st x c' 3
+    | _ => false
+
+def refutedT (st : St) (x : Nat) (c : ClassExpr) : Bool :=
+  st.has (.mem x c false) || match c with
+    | .not c' => st.has (.mem x c' true)
+    | .nothing => true
+    | _ => false
+
+def holdsF (st : St) (x : Nat) (c : ClassExpr) : Bool :=
+  st.has (.mem x c false) || match c with
+    | .not c' => st.has (.mem x c' true)
+    | _ => false
+
+/-- Add a deterministic step if it adds something new. -/
+def det (st : St) (acc : Array Step) (s : Step) (n : List Fact) : St × Array Step :=
+  if st.isNew n then (st.addAll n, acc.push s) else (st, acc)
+
+/-- Apply one rule result. -/
+def handle (st : St) (acc : Array Step) (s : Step) (r : Option (List (List Fact))) :
+    Option Step ⊕ (St × Array Step) :=
+  match r with
+  | some [] => .inl (some s)
+  | some [n] => .inr (det st acc s n)
+  | _ => .inr (st, acc)
+
+def isEdge : Fact → Bool | .edge .. => true | _ => false
+
+/-- Process the fact at `st.cur` (deterministic rules, closing rules, and
+recording branching / generating candidates). -/
+def processOne (cfg : Cfg) (st0 : St) (acc0 : Array Step) : Option Step ⊕ (St × Array Step) := Id.run do
+  let i := st0.cur
+  let f := st0.fact i
+  let mut st := { st0 with cur := i + 1 }
+  let mut acc := acc0
+  -- facts on a merged variable are renamed and otherwise ignored
+  match f.vars.find? (st.dead.contains ·) with
+  | some z =>
+      let e := st.dead.getD z 0
+      match handle st acc (.pair e i) (pairF (st.fact e) f) with
+      | .inl s => return .inl s
+      | .inr p => return .inr p
+  | none => pure ()
+  match f with
+  | .eq x y =>
+      if x == y then return .inr (st, acc)
+      st := { st with dead := st.dead.insert x i }
+      for j in st.byVar.getD x #[] do
+        if j < i then
+          match st.fact j with
+          | .eq .. => pure ()
+          | g =>
+            match handle st acc (.pair i j) (pairF f g) with
+            | .inl s => return .inl s
+            | .inr p => (st, acc) := p
+      return .inr (st, acc)
+  | _ => pure ()
+  -- one-premise rules
+  match decF f with
+  | some [] => return .inl (some (.dec i))
+  | some [n] => (st, acc) := det st acc (.dec i) n
+  | some (_ :: _ :: _) => st := { st with pend := st.pend.push i }
+  | none => pure ()
+  match f with
+  | .mem _ (.some ..) true | .mem _ (.all ..) false | .mem _ (.min ..) true
+  | .mem _ (.max ..) false | .mem _ (.max ..) true | .mem _ (.min ..) false =>
+      st := { st with pend := st.pend.push i }
+  | _ => pure ()
+  -- two-premise rules with facts sharing a variable
+  let mut partners : Array Nat := #[]
+  for z in f.vars.eraseDups do
+    partners := partners ++ (st.byVar.getD z #[])
+  match f with
+  | .ind .. => partners := partners ++ st.inds ++ st.oneNeg
+  | .mem _ (.oneOf _) false => partners := partners ++ st.inds
+  | _ => pure ()
+  for j in partners do
+    if j < i then
+      let g := st.fact j
+      if g.vars.any (st.dead.contains ·) then continue
+      match handle st acc (.pair j i) (pairF g f) with
+      | .inl s => return .inl s
+      | .inr p => (st, acc) := p
+      match g with
+      | .eq .. => continue
+      | _ => pure ()
+      match handle st acc (.pair i j) (pairF f g) with
+      | .inl s => return .inl s
+      | .inr p => (st, acc) := p
+  -- RBox and negative assertions on edges
+  if isEdge f then
+    let edgeNb := partners.filter fun j => j < i && isEdge (st.fact j) &&
+      !(st.fact j).vars.any (st.dead.contains ·)
+    for k in [0:cfg.axs.size] do
+      let a := cfg.axs[k]!
+      let mut tries : Array (List Nat) := #[]
+      match a with
+      | .equivalentObjectProperties _ | .inverseObjectProperties .. | .symmetric _ =>
+          tries := #[[i]]
+      | .subObjectPropertyOf ch _ =>
+          if ch.length == 1 then tries := #[[i]]
+          else if ch.length == 2 then tries := edgeNb.flatMap fun j => #[[i, j], [j, i]]
+      | .transitive _ | .disjointObjectProperties _ | .asymmetric _ =>
+          tries := edgeNb.flatMap fun j => #[[i, j], [j, i]]
+      | .negativeObjectPropertyAssertion _ _ _ =>
+          tries := st.inds.flatMap fun ja => st.inds.map fun jb => [ja, jb, i]
+      | _ => pure ()
+      for t in tries do
+        match handle st acc (.ax k t) (axF a (t.map st.fact)) with
+        | .inl s => return .inl s
+        | .inr p => (st, acc) := p
+  return .inr (st, acc)
+
+partial def saturate (cfg : Cfg) (st : St) (acc : Array Step) : M Sat1 := do
+  if st.cur ≥ st.fs.size then return .done acc st
+  let fuel ← get
+  if fuel == 0 then return .done acc st
+  set (fuel - 1)
+  match processOne cfg st acc with
+  | .inl (some s) => return .closed acc s
+  | .inl none => return .done acc st
+  | .inr (st', acc') => saturate cfg st' acc'
+
+/-- Internalised TBox at a new variable. -/
+def gciAll (cfg : Cfg) (st : St) (acc : Array Step) (x : Nat) : St × Array Step := Id.run do
+  let mut st := st
+  let mut acc := acc
+  for k in [0:cfg.tbox.size] do
+    (st, acc) := det st acc (.gci k x) [.mem x cfg.tbox[k]! true]
+  return (st, acc)
+
+def labelKey (st : St) (x : Nat) : List String :=
+  ((st.byVar.getD x #[]).toList.filterMap fun j => match st.fact j with
+    | f@(.mem x' _ _) => if x' == x then some (key (f.rename fun _ => 0)) else none
+    | _ => none).eraseDups.mergeSort (· ≤ ·)
+
+/-- Pairwise-blocking heuristic for the search (no soundness role). -/
+def blocked (st : St) (x : Nat) : Bool := Id.run do
+  let some px := st.parent.get? x | return false
+  let lx := labelKey st x
+  let lpx := labelKey st px
+  let mut a := px
+  for _ in [0:64] do
+    match st.parent.get? a with
+    | none => return false
+    | some pa =>
+      if labelKey st a == lx && labelKey st pa == lpx then return true
+      a := pa
+  return false
+
+inductive Cand where
+  | branch (s : Step) (score : Nat)
+  | gen (i x : Nat)
+
+def candOf (st : St) (i : Nat) : Option Cand := Id.run do
+  let f := st.fact i
+  if f.vars.any (st.dead.contains ·) then return none
+  match f with
+  | .mem x (.or cs) true =>
+      if cs.any (holdsT st x) then return none
+      return some (.branch (.dec i) (cs.filter (!refutedT st x ·)).length)
+  | .mem x (.and cs) false =>
+      if cs.any (holdsF st x) then return none
+      return some (.branch (.dec i) (cs.filter (fun c => !st.has (.mem x c true))).length)
+  | .mem x (.oneOf as) true =>
+      if as.any (fun a => st.has (.ind a x)) then return none
+      return some (.branch (.dec i) as.length)
+  | .mem x (.exact n r c) false =>
+      if st.has (.mem x (.min n r c) false) || st.has (.mem x (.max n r c) false) then return none
+      return some (.branch (.dec i) 2)
+  | .mem x (.some r c) true =>
+      if (succs st r x).any (fun y => st.has (.mem y c true)) then return none
+      return some (.gen i x)
+  | .mem x (.all r c) false =>
+      if (succs st r x).any (fun y => st.has (.mem y c false)) then return none
+      return some (.gen i x)
+  | .mem x (.min n r c) true =>
+      if ((succs st r x).filter (fun y => st.has (.mem y c true))).length ≥ n then return none
+      return some (.gen i x)
+  | .mem x (.max n r c) false =>
+      if ((succs st r x).filter (fun y => st.has (.mem y c true))).length ≥ n + 1 then return none
+      return some (.gen i x)
+  | .mem x (.max n r c) true =>
+      let ys := succs st r x
+      for y in ys do
+        if !(st.has (.mem y c true) || st.has (.mem y c false)) then
+          return some (.branch (.cut y c) (if c matches .thing then 1 else 2))
+      let ts := (ys.filter fun y => st.has (.mem y c true)).mergeSort (· ≥ ·)
+      if ts.length > n then
+        let ts := ts.take (n + 1)
+        return some (.branch (.merge i ts) (pairs ts).length)
+      return none
+  | .mem x (.min n r c) false =>
+      if n == 0 then return none
+      let ys := succs st r x
+      for y in ys do
+        if !(st.has (.mem y c true) || st.has (.mem y c false)) then
+          return some (.branch (.cut y c) 2)
+      let ts := (ys.filter fun y => st.has (.mem y c true)).mergeSort (· ≥ ·)
+      if ts.length ≥ n then
+        let ts := ts.take n
+        return some (.branch (.merge i ts) (pairs ts).length)
+      return none
+  | _ => return none
+
+def stepResult (cfg : Cfg) (st : St) (s : Step) : Option (List (List Fact)) :=
+  apply cfg.O st.fs.toList s
+
+mutual
+partial def search (cfg : Cfg) (st : St) : M (Option Proof) := do
+  match ← saturate cfg st #[] with
+  | .closed acc s => return some (mkChain acc (.node s []))
+  | .done acc st =>
+    if (← get) == 0 then return none
+    match ← choose cfg st with
+    | none => return none
+    | some p => return some (mkChain acc p)
+partial def choose (cfg : Cfg) (st : St) : M (Option Proof) := do
+  -- best branching candidate (fewest open alternatives), else a generating one
+  let mut best : Option (Step × Nat) := none
+  let mut genC : Option (Nat × Nat) := none
+  for i in st.pend do
+    match candOf st i with
+    | some (.branch s sc) =>
+        match best with
+        | some (_, b) => if sc < b then best := some (s, sc)
+        | none => best := some (s, sc)
+    | some (.gen i x) =>
+        if genC.isNone && (st.depth.getD x 0) < cfg.maxDepth && !blocked st x then
+          genC := some (i, x)
+    | none => pure ()
+  match best with
+  | some (s, _) =>
+      let pre : Array Step := #[]
+      match stepResult cfg st s with
+      | none => return none
+      | some news =>
+          let mut kids : Array Proof := #[]
+          for n in news do
+            match ← search cfg (st.addAll n) with
+            | none => return none
+            | some p => kids := kids.push p
+          return some (mkChain pre (.node s kids.toList))
+  | none =>
+    match genC with
+    | none => return none
+    | some (i, x) =>
+        let y := st.next
+        match stepResult cfg st (.gen i y) with
+        | some [n] =>
+            let cnt := match st.fact i with
+              | .mem _ (.min k _ _) true => k
+              | .mem _ (.max k _ _) false => k + 1
+              | _ => 1
+            let mut st := { st.addAll n with next := y + cnt }
+            let mut acc : Array Step := #[]
+            for z in [y:y + cnt] do
+              st := { st with parent := st.parent.insert z x,
+                              depth := st.depth.insert z (st.depth.getD x 0 + 1) }
+              (st, acc) := gciAll cfg st acc z
+            match ← search cfg st with
+            | none => return none
+            | some p => return some (.node (.gen i y) [mkChain acc p])
+        | _ => return none
+end
+
+/-- Root state: the goal facts, one variable per individual, ABox, TBox. -/
+def root (cfg : Cfg) (goal : List Fact) : St × Array Step := Id.run do
+  let mut st : St := ({} : St).addAll goal
+  let mut acc : Array Step := #[]
+  let names := (cfg.O.namedIndividuals.eraseDups.map Individual.named)
+  let mut idx : Std.HashMap String Nat := {}
+  for a in names do
+    let x := st.next
+    match a with
+    | .named iri => idx := idx.insert iri st.fs.size
+    | _ => pure ()
+    acc := acc.push (.name a x)
+    st := { st.push (.ind a x) with next := x + 1 }
+  for x in [0:st.next] do
+    (st, acc) := gciAll cfg st acc x
+  let ix := fun (a : Individual) => match a with
+    | .named iri => idx.get? iri
+    | _ => none
+  for k in [0:cfg.axs.size] do
+    let a := cfg.axs[k]!
+    let tries : List (List Nat) := match a with
+      | .classAssertion _ b => (ix b).toList.map ([·])
+      | .objectPropertyAssertion _ b c => match ix b, ix c with
+          | some i, some j => [[i, j]]
+          | _, _ => []
+      | .sameIndividual as | .differentIndividuals as =>
+          (pairs as).filterMap fun (b, c) => match ix b, ix c with
+            | some i, some j => some [i, j]
+            | _, _ => none
+      | _ => []
+    for t in tries do
+      match axF a (t.map st.fact) with
+      | some [n] => (st, acc) := det st acc (.ax k t) n
+      | _ => pure ()
+  return (st, acc)
+
+def prove (cfg : Cfg) (goal : List Fact) (fuel : Nat) : Option Proof :=
+  let (st, acc) := root cfg goal
+  let (r, _) := (search cfg st).run fuel
+  r.map (mkChain acc)
+
+end KMHTRef
+
+open KMHTRef in
+def main (args : List String) : IO UInt32 := do
+  match args with
+  | source :: classification :: rest =>
+    let fuel := ((rest.head?).bind String.toNat?).getD 200000
+    let depth := (((rest.drop 1).head?).bind String.toNat?).getD 8
+    let text ← IO.FS.readFile source
+    let cl ← IO.FS.readFile classification
+    match (do
+        let O ← ContextCalculus.OWL.parse text
+        let p ← KMHTModelCert.decodeClassification O (← Json.parse cl)
+        pure (O, p) : Except String _) with
+    | .error e => IO.eprintln s!"refutation certificate declined: {e}"; return 3
+    | .ok (O, p) =>
+      let cfg : Cfg := { O, tbox := (tboxCE O).toArray, axs := O.axioms.toArray, maxDepth := depth }
+      let mut incons : Option Proof := none
+      let mut unsat : Std.HashMap String Proof := {}
+      let mut sub : Std.HashMap (String × String) Proof := {}
+      let mut missing : Array String := #[]
+      let mut nclaims := 0
+      if !p.consistent then
+        nclaims := 1
+        incons := prove cfg [] fuel
+        if incons.isNone then missing := missing.push "inconsistency"
+      else
+        for row in p.rows do
+          match row.supers with
+          | none =>
+              nclaims := nclaims + 1
+              match prove cfg (unsatGoal row.iri) fuel with
+              | some pr => unsat := unsat.insert row.iri pr
+              | none => missing := missing.push s!"unsat {row.iri}"
+          | some supers =>
+              for b in supers do
+                nclaims := nclaims + 1
+                match prove cfg (subGoal row.iri b) fuel with
+                | some pr => sub := sub.insert (row.iri, b) pr
+                | none => missing := missing.push s!"sub {row.iri} {b}"
+      let cert : PosCert := { incons, unsat := (unsat.get? ·), sub := fun a b => sub.get? (a, b) }
+      let ok := checkPos O cert p
+      if ok then
+        IO.println s!"refutation certificate accepted ({nclaims} positive claims)"
+        return 0
+      else
+        IO.eprintln s!"refutation certificate rejected ({nclaims} positive claims, {missing.size} without a proof)"
+        for m in missing.toList.take 20 do IO.eprintln s!"  no proof: {m}"
+        return 1
+  | _ =>
+    IO.eprintln "usage: km-ht-ref-cert-check SOURCE.ofn CLASSIFICATION.json [FUEL] [DEPTH]"
+    return 2

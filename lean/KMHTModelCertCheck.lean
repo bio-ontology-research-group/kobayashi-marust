@@ -3,6 +3,7 @@ import Std.Data.HashMap
 import Std.Data.HashSet
 import ContextCalculus.OWL.Parse
 import ContextCalculus.KoncludeHT.Cert.ModelCert
+import ContextCalculus.KoncludeHT.Cert.Decode
 
 /-!
 `km-ht-model-cert-check SOURCE.ofn EXPORT.jsonl CLASSIFICATION.json [EXPORT.jsonl ...]`
@@ -39,13 +40,6 @@ structure Raw where
   ind : Std.HashMap String Nat := {}
   pendingEdges : Array (String × String × String) := #[]
   pendingInds : Array (String × String) := #[]
-
-def strArr (j : Json) (k : String) : Except String (Array String) :=
-  match j.getObjVal? k with
-  | .ok v => do
-      let a ← v.getArr?
-      a.mapM fun x => x.getStr?
-  | .error _ => pure #[]
 
 /-- Prefix declarations `Prefix(p:=<iri>)` of the source text. -/
 def prefixes (text : String) : List (String × String) :=
@@ -134,37 +128,6 @@ def readExport (pfx : List (String × String)) (text : String) : Except String (
   let m0 ← build pfx false arr
   let m1 ← build pfx true arr
   pure (status, m0.toList ++ m1.toList)
-
-/-- The published classification of `km classify --iris full` (JSON). -/
-def decodeClassification (O : Ontology) (j : Json) : Except String Publication := do
-  let consistent ← j.getObjValAs? Bool "consistent"
-  let unsat ← strArr j "unsatisfiable"
-  let subsJ ← (← j.getObjVal? "subsumptions").getArr?
-  let mut subs : Std.HashMap String (Array String) := {}
-  for s in subsJ do
-    match ← (do let a ← s.getArr?; a.mapM (·.getStr?)) with
-    | #[a, b] => subs := subs.insert a ((subs.getD a #[]).push b)
-    | _ => throw "a subsumption must be a pair [sub, sup]"
-  let names := O.classNames
-  -- The published superclasses of `a`: everything reachable from `a` along
-  -- the published pairs (a taxonomy may list only some of the implied pairs;
-  -- reading it transitively closed makes the claim weaker, never stronger).
-  let reach := fun (a : String) => Id.run do
-    let mut seen : Std.HashSet String := {}
-    let mut todo := (subs.getD a #[]).toList
-    for _ in [0:2 * subsJ.size + 1] do
-      match todo with
-      | [] => break
-      | b :: rest =>
-        todo := rest
-        if !seen.contains b then
-          seen := seen.insert b
-          todo := (subs.getD b #[]).toList ++ todo
-    return seen.toList
-  let rows := names.map fun a =>
-    if unsat.contains a then ({ iri := a, supers := none } : PublicationRow)
-    else { iri := a, supers := some ((reach a).filter (· != a)) }
-  pure { consistent := consistent, rows := rows }
 
 /-- Why a certificate was rejected (reporting only; not part of the check). -/
 def diagnose (O : Ontology) (ms : List FModel) (p : Publication) : List String := Id.run do
