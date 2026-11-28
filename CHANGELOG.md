@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-28
+
+Lean completeness proof for SROIQ-regular ontologies. Notes:
+`docs/RELEASE-1.8.0.md`. The production engine's answers are unchanged.
+
+### Added
+
+- Lean proof that the reference procedure always terminates and decides OWL 2
+  consistency on inputs whose property hierarchy is SROIQ-regular (Horrocks,
+  Kutz and Sattler 2006, Definition 2), with simple counting roles and
+  supported datatype facets (`docs/HKS-ROLE-COMPLETENESS.md`).
+- `docs/OWL2-ROLE-ORDER-GAP.md`: the W3C OWL 2 property-order condition is
+  weaker than SROIQ regularity and admits encodings of context-free grammar
+  disjointness; Lean proofs and an OWL API/HermiT comparison.
+- Lean proofs for length facets on strings, URIs and binary values, Unicode
+  pattern cell counts, finite nominal covers, rule and object-key query rows,
+  and original-source query reductions.
+
+### Changed
+
+- Strict mode refuses unchecked session, model, worker and extended API
+  output.
+- The Protégé plugin checks Boolean queries, data assertions, general subclass
+  queries and complete named class hierarchies against the original input.
+
+### Fixed
+
+- The checker deadline now covers inherited pipes and startup retries.
+
 ## [1.7.0] - 2026-11-25
 
 OWL 2 DL coverage, HermiT parity in Protégé, faster and smaller runs, and

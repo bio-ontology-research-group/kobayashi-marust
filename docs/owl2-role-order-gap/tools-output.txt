@@ -1,0 +1,5 @@
+OWL API OWL2DLProfile in profile: false
+  Use of property in chain causes cycle: <http://ex.org/gap#B> [SubObjectPropertyOf(ObjectPropertyChain(<http://ex.org/gap#C> <http://ex.org/gap#B> <http://ex.org/gap#C>) <http://ex.org/gap#P>) in OntologyID(OntologyIRI(<http://ex.org/gap>) VersionIRI(<null>))]
+  Use of property in chain causes cycle: <http://ex.org/gap#A> [SubObjectPropertyOf(ObjectPropertyChain(<http://ex.org/gap#A> <http://ex.org/gap#D>) <http://ex.org/gap#Q>) in OntologyID(OntologyIRI(<http://ex.org/gap>) VersionIRI(<null>))]
+HermiT: java.lang.IllegalArgumentException: The given property hierarchy is not regular.
+There is a cyclic dependency involving property <http://ex.org/gap#B>

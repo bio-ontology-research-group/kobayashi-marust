@@ -38,7 +38,7 @@ A strict order on roles must satisfy the following:
   answer is exactly OWL 2 consistency at `owl2MapP pat` for every pattern
   reading. No fuel, state list, hint, finite-model or C2a premise is used.
 
-Both modules compiled against the 18:05 full Lake build of this branch and are
+Released in KM 1.8.0. Both modules compiled against the 18:05 full Lake build of this branch and are
 imported by the root `ContextCalculus.lean`. A full root rebuild and the
 whole-project axiom audit have not yet been rerun with them.
 

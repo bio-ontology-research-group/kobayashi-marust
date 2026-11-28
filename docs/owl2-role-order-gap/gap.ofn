@@ -1,0 +1,10 @@
+Prefix(:=<http://ex.org/gap#>)
+Ontology(<http://ex.org/gap>
+  Declaration(ObjectProperty(:A)) Declaration(ObjectProperty(:B))
+  Declaration(ObjectProperty(:C)) Declaration(ObjectProperty(:D))
+  Declaration(ObjectProperty(:P)) Declaration(ObjectProperty(:Q))
+  SubObjectPropertyOf(:P :A)
+  SubObjectPropertyOf(:Q :B)
+  SubObjectPropertyOf(ObjectPropertyChain(:C :B :C) :P)
+  SubObjectPropertyOf(ObjectPropertyChain(:A :D) :Q)
+)
