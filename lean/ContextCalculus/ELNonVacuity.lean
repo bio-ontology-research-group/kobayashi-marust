@@ -1,5 +1,6 @@
 import ContextCalculus.ELKMClausifyTotal
 import ContextCalculus.ELRoleMarkers
+import ContextCalculus.ELRoleAutomaton
 import ContextCalculus.ELSparseHornUnion
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELEmptyTaxonomy
@@ -183,6 +184,90 @@ example : Vacuous ([.nf4 9 2 3, .nf3 2 8 3] : Ontology Nat Nat) 9 := by
   intro cl hcl
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hcl
   rcases hcl with rfl | rfl <;> simp [headRoles]
+
+
+/-! ## Role automata (`ELRoleAutomaton`) -/
+
+section Automaton
+
+open ContextCalculus.ELRoleAutomaton ContextCalculus.ELRoleMarkers
+
+/-- Transitive role `0` with consumer `∃0.(0,2) ⊑ (0,3)`; ordinary concepts
+are `(0, n)`, the markers of gadget `i` are `(i + 1, q)`. -/
+def A₀ : Ontology (Nat × Nat) Nat := [.nf7 0 0 0, .nf4 0 (0, 2) (0, 3)]
+
+/-- The automaton `0 -0-> 1`, `1 →ε 0` for `0⁺` (Rust's unfolding of a
+transitive role: one letter and the ε-move back to the entry). -/
+def nfa₀ : NFA Nat := ⟨[(0, 0, 1)], [(1, 0)], 0, 1⟩
+
+def gad₀ : Gadget (Nat × Nat) Nat := ⟨nfa₀, 0, (0, 2), [(0, 3)]⟩
+
+def unmark₀ (k : Nat × Nat) : Option (Nat × Nat) := if k.1 = 0 then none else some (k.1 - 1, k.2)
+
+theorem nfa₀_sound : ∀ q w q', Acc nfa₀ q w q' → q' = 1 →
+    (q = 0 → Below A₀ w 0) ∧ (q = 1 → w = [] ∨ Below A₀ w 0) := by
+  intro q w q' h
+  induction h with
+  | nil q => intro hq; subst hq; exact ⟨by omega, fun _ => Or.inl rfl⟩
+  | eps he _ ih =>
+      intro hq
+      simp only [nfa₀, List.mem_singleton, Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact ⟨by omega, fun _ => Or.inr ((ih hq).1 rfl)⟩
+  | @move q q2 q' r w hm _ ih =>
+      intro hq
+      simp only [nfa₀, List.mem_singleton, Prod.mk.injEq] at hm
+      obtain ⟨rfl, rfl, rfl⟩ := hm
+      refine ⟨fun _ => ?_, by omega⟩
+      rcases (ih hq).2 rfl with rfl | hb
+      · exact Below.base 0
+      · exact Below.chain (w1 := [0]) (by simp [A₀]) (Below.base 0) hb
+
+theorem nfa₀_cover : ∀ w t, Below A₀ w t → t = 0 → AccO A₀ nfa₀ 0 w 1 := by
+  intro w t h
+  induction h with
+  | base r => intro hr; subst hr; exact AccO.move (by simp [nfa₀]) (SubStar.refl 0) (AccO.nil 1)
+  | sub h6 _ _ => simp [A₀] at h6
+  | chain h7 _ _ ih1 ih2 =>
+      intro ht
+      simp only [A₀, List.mem_cons, Clause.nf7.injEq, reduceCtorEq, List.not_mem_nil,
+        or_false] at h7
+      obtain ⟨rfl, rfl, rfl⟩ := h7
+      exact accO_append (ih1 rfl) (AccO.eps (by simp [nfa₀]) (ih2 rfl))
+  | refl hr => simp [A₀] at hr
+
+/-- All hypotheses of `automatonEncode_entailsSub_iff` hold for `A₀`: the
+rewritten ontology (composition dropped, five marker clauses added) has the
+same subsumptions between ordinary concepts. -/
+example : EntailsSub (top := (0, 5)) (bottom := (0, 6)) A₀ (0, 2) (0, 3) ↔
+    EntailsSub (top := (0, 5)) (bottom := (0, 6))
+      ([.nf4 0 (0, 2) (0, 3)] ++ familyClauses (fun i q => (i + 1, q)) (fun _ => gad₀) [0])
+      (0, 2) (0, 3) :=
+  automatonEncode_entailsSub_iff (unmark := unmark₀) (by intro i q; simp [unmark₀])
+    (by decide) (by decide)
+    (by intro cl h; simp [A₀] at h ⊢; exact Or.inr h)
+    (by intro cl h hk; simp only [A₀, List.mem_cons, List.not_mem_nil, or_false] at h
+        rcases h with rfl | rfl
+        · simp [Kept] at hk
+        · simp)
+    (by intro r s h; simp [A₀] at h)
+    (by intro r h; simp [A₀] at h)
+    (by intro cl h k hk; simp only [A₀, List.mem_cons, List.not_mem_nil, or_false] at h
+        rcases h with rfl | rfl <;> simp only [clauseConcepts, List.mem_cons, List.not_mem_nil,
+          or_false] at hk <;> rcases hk with rfl | rfl <;> rfl)
+    (by intro i _; simp [gad₀, unmark₀])
+    (by intro i _ w hw; exact (nfa₀_sound _ _ _ hw rfl).1 rfl)
+    (by intro i _ d hd; simp [gad₀] at hd; subst hd; simp [A₀, gad₀])
+    (by
+      intro t c d h
+      simp only [A₀, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, false_or,
+        Clause.nf4.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      exact Or.inr ⟨0, by simp, rfl, rfl, by simp [gad₀],
+        fun w hw => nfa₀_cover w 0 hw rfl⟩)
+    (by decide) (by decide)
+
+end Automaton
 
 #print axioms derivable_closed_sound
 #print axioms owl₀_isEL
