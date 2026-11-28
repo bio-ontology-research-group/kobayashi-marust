@@ -1,6 +1,7 @@
 import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.NReq
 import ContextCalculus.KoncludeHT.NExact
+import ContextCalculus.KoncludeHT.NSubsume
 import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.QChain
 import ContextCalculus.KoncludeHT.QLazy
@@ -559,5 +560,27 @@ theorem nreq_moves_nonvacuous : ∃ (S : NS) (Gs : List NS) (S' : NS),
   have hq : S0.NReq tLoop.rias o 0 ⟨0, false⟩ (.atom 2) := ⟨[], by simp, rfl, by simp, by simp⟩
   exact ⟨S0, [S1], S1, hI0, hgen, by simp, hnc, ho, hq, hm,
     hgen.nreq_moves hI0 (by simp) hnc ho rfl hq hm⟩
+
+/-- **Non-vacuity of `n_unsat_exact`**: the test of `A₀` through the
+individual `0` over the empty TBox meets every hypothesis (the initial
+state is complete, so the clash-free search terminates); the search does
+not close, so `A₀` is satisfiable. -/
+theorem unsat_exact_nonvacuous :
+    ¬ ∀ (D : Type) (I : XInterp D), I.modelsTBox oEmpty → ∀ x, ¬ I.sat (.atom 0) x := by
+  obtain ⟨hcomp, hnc⟩ := init_complete_gen (nclFrag oEmpty (aTest 0 (.atom 0)) [0] [])
+  have hacc : Acc (fun S' S => NNextC (xtop oEmpty) (nclFrag oEmpty (aTest 0 (.atom 0)) [0] []) S S')
+      (NS.init (aTest 0 (.atom 0)) [0]) :=
+    Acc.intro _ fun _ h => absurd ⟨_, h.2.choose_spec.1⟩ hcomp
+  rw [← n_unsat_exact (E := []) (j := 0) (C := .atom 0) oEmpty_frag (by simp) (by simp [oEmpty])
+    (by simp [XC.NoNom])
+    (by
+      intro e he d hd
+      simp at he; subst he
+      simp [XC.xsubs] at hd; subst hd
+      exact ⟨trivial, by simp, by simp, by simp⟩) hacc]
+  intro hcl
+  cases hcl with
+  | clash h => exact hnc h
+  | step h _ => exact hcomp ⟨_, h⟩
 
 end ContextCalculus.KoncludeHT

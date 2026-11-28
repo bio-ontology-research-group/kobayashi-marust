@@ -523,4 +523,5 @@ import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.NLoop
 import ContextCalculus.KoncludeHT.NReq
 import ContextCalculus.KoncludeHT.NExact
+import ContextCalculus.KoncludeHT.NSubsume
 import ContextCalculus.KoncludeHT.NonVacuity
