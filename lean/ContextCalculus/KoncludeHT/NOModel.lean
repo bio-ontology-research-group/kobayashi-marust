@@ -494,6 +494,351 @@ theorem no_selfNeg (p : NODom G cb) {r : Role} (hs : (⟨.self r, true⟩ : XS) 
   · exact hn (Or.inr (Or.inl ⟨r', h3, h4⟩))
   · exact hn (Or.inr (Or.inr ⟨rfl, hloop⟩))
 
+theorem onbr_spec (p : NODom G cb) {r : Role} {y : QNode} (hy : G.ONbr T.rias (tl p.1) r y) :
+    NOE T.rias G cb p r (nimg p y) ∧ G.label y ⊆ G.label (tl (nimg p y).1) ∧
+      (¬ cb y → oback p (nimg p y) = y) ∧ ((¬ ∃ k, y = tl p.1 ++ [k]) → ¬ G.blk y) := by
+  classical
+  obtain ⟨hn, hne⟩ := hy
+  have hz := otl hG p
+  rcases hn with ⟨_, hyn, ⟨k, rfl, r', h2, h3⟩ | ⟨k, hk, -⟩⟩ | ⟨r', h3, h4⟩ | ⟨rfl, hloop⟩
+  · have hc : G.ChildNbr T.rias (tl p.1) r (tl p.1 ++ [k]) := ⟨hyn, k, rfl, r', h2, h3⟩
+    have sp := imgC_spec hG p hc
+    rw [nimg_child p ⟨k, rfl⟩]
+    refine ⟨sp.1, sp.2.1, fun hcb => ?_, fun h => absurd ⟨k, rfl⟩ h⟩
+    have he := sp.2.2.2 hcb
+    have h1 : (nimgC p (tl p.1 ++ [k])).1 ≠ p.1.tail := by
+      rw [he]; intro e; have := congrArg List.length e; simp at this; omega
+    have h2' : (nimgC p (tl p.1 ++ [k])).1 ≠ p.1 := by
+      rw [he]; intro e; have := congrArg List.length e; simp at this
+    unfold oback; rw [if_neg h1, if_neg h2', he]; rfl
+  · exact absurd (by rw [hk]; simp) hne
+  · obtain ⟨-, hyn, -, hyb, -⟩ := hG.lat_node _ _ _ h3
+    have hnc : ¬ ∃ k, y = tl p.1 ++ [k] := by
+      rintro ⟨k, rfl⟩
+      exact hG.lat_tree _ _ _ (hG.lat_symm _ _ _ h3) (by simp)
+    refine ⟨?_, ?_, fun _ => ?_, fun _ => hyb⟩ <;> by_cases hyp : y = tl p.1
+    · subst hyp; rw [nimg_self hG]; exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨r', h3, h4⟩))))
+    · rw [nimg_other p hnc hne hyp]
+      have := (ndp_spec hG p hyn hyb).1
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨r', by rw [this]; exact h3, h4⟩))))
+    · subst hyp; rw [nimg_self hG]
+    · rw [nimg_other p hnc hne hyp, (ndp_spec hG p hyn hyb).1]
+    · subst hyp; rw [nimg_self hG, oback_self]
+    · rw [nimg_other p hnc hne hyp]
+      have hs := ndp_spec hG p hyn hyb
+      have h1 : (ndp G cb p y).1 ≠ p.1.tail := fun e => lat_not_par hG p h3 _ hs.1 e
+      have h2' : (ndp G cb p y).1 ≠ p.1 := fun e => hyp (by rw [← hs.1, e])
+      simp only [oback, if_neg h1, if_neg h2', hs.2]
+  · rw [nimg_self hG]
+    exact ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, hloop⟩)))), subset_refl _,
+      fun _ => oback_self p, fun _ => hz.2⟩
+
+theorem nnbr_split (p : NODom G cb) {r : Role} {y : QNode} (hy : G.NNbr T.rias (tl p.1) r y) :
+    G.ONbr T.rias (tl p.1) r y ∨ (G.Nbr T.rias (tl p.1) r y ∧ ∃ k, tl p.1 = y ++ [k]) := by
+  by_cases hyu : y = (tl p.1).dropLast
+  · right
+    rcases hy with ⟨h0, hyn, ⟨k, rfl, -⟩ | ⟨k, hk, h⟩⟩ | ⟨r', h3, -⟩ | ⟨rfl, -⟩
+    · exfalso; have := congrArg List.length hyu; simp at this; omega
+    · exact ⟨⟨h0, hyn, Or.inr ⟨k, hk, h⟩⟩, k, hk⟩
+    · exact absurd hyu (hG.lat_tree _ _ _ h3)
+    · exact absurd hyu (ne_dropLast (otl_ne hG p))
+  · exact Or.inl ⟨hy, hyu⟩
+
+theorem onbr_child (p : NODom G cb) {r : Role} {y : QNode} (hy : G.ONbr T.rias (tl p.1) r y)
+    (hc : ∃ k, y = tl p.1 ++ [k]) : G.ChildNbr T.rias (tl p.1) r y := by
+  obtain ⟨k, rfl⟩ := hc
+  rcases hy.1 with ⟨_, hyn, ⟨k', hk', r', h2, h3⟩ | ⟨k', hk', -⟩⟩ | ⟨r', h3, -⟩ | ⟨he, -⟩
+  · exact ⟨hyn, k', hk', r', h2, h3⟩
+  · exfalso; have := congrArg List.length hk'; simp at this <;> omega
+  · exact (hG.lat_tree _ _ _ (hG.lat_symm _ _ _ h3) (by simp)).elim
+  · exfalso; have := congrArg List.length he; simp at this
+
+theorem no_not_cb (p : NODom G cb) {s f : XS} {n : Nat} {r : Role} (hs : s ∈ G.label (tl p.1))
+    (hg : s.genPart = some (n, r, f)) (hn : 2 ≤ n) {y : QNode} (hy : G.ChildNbr T.rias (tl p.1) r y)
+    (hfy : f ∈ G.label y) : ¬ cb y := by
+  intro hc
+  obtain ⟨hyn, k, rfl, r', h2, h3⟩ := hy
+  have hz := otl hG p
+  have hdb : G.DB (tl p.1) k := ⟨hz.2, hyn, hG.cb_blk _ hc⟩
+  have hfl := hG.b5 _ _ hdb hc s hs n r f hg hn ⟨hz.1, hyn, Or.inl ⟨k, rfl, r', h2, h3⟩⟩
+  have hcl := hG.dclash _ _ hdb f.c
+  rcases f with ⟨c, b⟩
+  cases b
+  · exact hcl ⟨hfy, hfl⟩
+  · exact hcl ⟨hfl, hfy⟩
+
+theorem onbr_ncb (p : NODom G cb) {s f : XS} {n : Nat} {r : Role} (hs : s ∈ G.label (tl p.1))
+    (hg : s.genPart = some (n, r, f)) (hn : 2 ≤ n) {y : QNode} (hy : G.ONbr T.rias (tl p.1) r y)
+    (hfy : f ∈ G.label y) : ¬ cb y := by
+  by_cases hc : ∃ k, y = tl p.1 ++ [k]
+  · exact no_not_cb hG p hs hg hn (onbr_child hG p hy hc) hfy
+  · exact fun h => (onbr_spec hG p hy).2.2.2 hc (hG.cb_blk _ h)
+
+theorem o_map (p : NODom G cb) {r : Role} {f : XS} (zs : List QNode) (hnd : zs.Nodup)
+    (hz : ∀ z ∈ zs, G.ONbr T.rias (tl p.1) r z ∧ ¬ cb z ∧ f ∈ G.label z) :
+    (zs.map (nimg p)).Nodup ∧ ∀ q ∈ zs.map (nimg p), NOE T.rias G cb p r q ∧
+      f ∈ G.label (tl q.1) ∧ oback p q ≠ (tl p.1).dropLast := by
+  refine ⟨?_, ?_⟩
+  · apply List.Nodup.map_on _ hnd
+    intro a ha b hb hab
+    rw [← (onbr_spec hG p (hz a ha).1).2.2.1 (hz a ha).2.1,
+      ← (onbr_spec hG p (hz b hb).1).2.2.1 (hz b hb).2.1, hab]
+  · intro q hq
+    obtain ⟨z, hzm, rfl⟩ := List.mem_map.1 hq
+    have sp := onbr_spec hG p (hz z hzm).1
+    exact ⟨sp.1, sp.2.1 (hz z hzm).2.2, by rw [sp.2.2.1 (hz z hzm).2.1]; exact (hz z hzm).1.2⟩
+
+/-- The parent of the last node as a witness: through the parent element, or
+(for a copy) through B4. -/
+theorem no_parent (p : NODom G cb) {s f : XS} {n : Nat} {r : Role} (hs : s ∈ G.label (tl p.1))
+    (hg : s.genPart = some (n, r, f)) {u : QNode} (hu : G.Nbr T.rias (tl p.1) r u)
+    (hup : ∃ k, tl p.1 = u ++ [k]) (hfu : f ∈ G.label u) :
+    (NOE T.rias G cb p r (npar p) ∧ f ∈ G.label (tl (npar p).1) ∧ oback p (npar p) = u) ∨
+    ∃ ys : List QNode, ys.Nodup ∧ ys.length = n ∧
+      ∀ z ∈ ys, G.ONbr T.rias (tl p.1) r z ∧ f ∈ G.label z := by
+  classical
+  obtain ⟨kk, hkk⟩ := hup
+  have hrole : ∃ r' ∈ G.erole (tl p.1), SubRole T.rias r'.inverse r := by
+    rcases hu with ⟨-, -, ⟨k, hk, -⟩ | ⟨k, hk, r', h2, h3⟩⟩
+    · exfalso; rw [hkk] at hk; have := congrArg List.length hk; simp at this <;> omega
+    · exact ⟨r', h2, h3⟩
+  obtain ⟨r', hr', hsub⟩ := hrole
+  have hun : u ∈ G.nodes := hu.2.1
+  rcases p with ⟨_ | ⟨e, q₁⟩, hp⟩
+  · exact absurd rfl hp.ne_nil
+  have hq₁ : q₁ ≠ [] := by
+    rintro rfl
+    cases hp with
+    | nom ho hl =>
+        simp only [tl, List.headD_cons] at hkk hl
+        rw [hkk] at hl; simp at hl; subst hl
+        exact hG.root_out hun
+  obtain ⟨hq, k', he2, he1, hyn, hcb⟩ := hp.pred hq₁
+  have hpar : npar ⟨e :: q₁, hp⟩ = ⟨q₁, hq⟩ := by
+    apply Subtype.ext; simp [npar, hq]
+  have hback : oback ⟨e :: q₁, hp⟩ (npar ⟨e :: q₁, hp⟩) = u := by
+    rw [oback_par _ hq, hkk]; simp
+  rw [hpar] at hback ⊢
+  have hz : tl (e :: q₁) = e.1 := by simp [tl]
+  by_cases hb : G.blk e.2
+  · have hdb : G.DB (tl q₁) k' := ⟨(hq.tl_spec hG).2.1, he2 ▸ hyn, he2 ▸ hb⟩
+    have hs' : s ∈ G.label (G.rep (tl q₁ ++ [k'])) := by rw [← he2, ← he1, ← hz]; exact hs
+    rcases hG.b4 _ _ hdb (he2 ▸ hcb) s hs' n r f hg with ⟨r'', h1, h2, h3⟩ | ⟨ys, h1, h2, h3⟩
+    · refine Or.inl ⟨Or.inr (Or.inl ⟨k', ?_, r'', h1, by simpa using h2.inverse⟩), h3, hback⟩
+      show e :: q₁ = _
+      rw [← he2, ← he1]
+    · refine Or.inr ⟨ys, h1, h2, fun z hz' => ?_⟩
+      rw [hz, he1, he2]
+      exact h3 z hz'
+  · have hze : e.1 = e.2 := by rw [he1, hG.rep_self _ hb]
+    have hyq : tl q₁ = u := by
+      rw [hz, hze, he2] at hkk
+      exact (List.append_inj' hkk rfl).1
+    refine Or.inl ⟨Or.inr (Or.inl ⟨k', ?_, r', ?_, by simpa using hsub.inverse⟩), hyq ▸ hfu, hback⟩
+    · show e :: q₁ = _
+      rw [← he2, ← he1]
+    · rw [← he2, ← hze, ← hz]; exact hr'
+
+theorem no_one (p : NODom G cb) {s f : XS} {n : Nat} {r : Role} (hs : s ∈ G.label (tl p.1))
+    (hg : s.genPart = some (n, r, f)) (hn : 1 ≤ n) {y : QNode} (hy : G.NNbr T.rias (tl p.1) r y)
+    (hfy : f ∈ G.label y) : ∃ q, NOE T.rias G cb p r q ∧ f ∈ G.label (tl q.1) := by
+  rcases nnbr_split hG p hy with ho | ⟨hu, hup⟩
+  · exact ⟨_, (onbr_spec hG p ho).1, (onbr_spec hG p ho).2.1 hfy⟩
+  · rcases no_parent hG p hs hg hu hup hfy with ⟨h1, h2, -⟩ | ⟨ys, -, hlen, hys⟩
+    · exact ⟨_, h1, h2⟩
+    · obtain ⟨z, hz⟩ : ∃ z, z ∈ ys := List.exists_mem_of_length_pos (by omega)
+      exact ⟨_, (onbr_spec hG p (hys z hz).1).1, (onbr_spec hG p (hys z hz).1).2.1 (hys z hz).2⟩
+
+theorem no_atLeast (p : NODom G cb) {s f : XS} {n : Nat} {r : Role} (hs : s ∈ G.label (tl p.1))
+    (hp : s.atLeastPart = some (n, r, f)) :
+    ∃ l : List (NODom G cb), l.Nodup ∧ l.length = n ∧
+      ∀ q ∈ l, NOE T.rias G cb p r q ∧ f ∈ G.label (tl q.1) := by
+  classical
+  have hg := XS.genPart_atLeast hp
+  have hz := otl hG p
+  obtain ⟨ys, hys, hlen, hall⟩ := hG.atLeast _ hz.1 hz.2 s hs n r f hp
+  rcases Nat.lt_or_ge n 2 with hn | hn
+  · rcases n with _ | _ | n
+    · exact ⟨[], by simp, rfl, by simp⟩
+    · obtain ⟨y, hy⟩ : ∃ y, y ∈ ys := List.exists_mem_of_length_pos (by omega)
+      obtain ⟨q, hq, hfq⟩ := no_one hG p hs hg le_rfl (hall y hy).1 (hall y hy).2
+      exact ⟨[q], by simp, rfl, by simpa using ⟨hq, hfq⟩⟩
+    · omega
+  · have hgood : ∀ y ∈ ys, y ≠ (tl p.1).dropLast →
+        G.ONbr T.rias (tl p.1) r y ∧ ¬ cb y ∧ f ∈ G.label y := by
+      intro y hy hne
+      have ho : G.ONbr T.rias (tl p.1) r y := ⟨(hall y hy).1, hne⟩
+      exact ⟨ho, onbr_ncb hG p hs hg hn ho (hall y hy).2, (hall y hy).2⟩
+    by_cases hu : (tl p.1).dropLast ∈ ys
+    · rcases nnbr_split hG p (hall _ hu).1 with ho | ⟨hnb, hup⟩
+      · exact absurd rfl ho.2
+      · rcases no_parent hG p hs hg hnb hup (hall _ hu).2 with ⟨h1, h2, h3⟩ | ⟨zs, h1, h2, h3⟩
+        · obtain ⟨hnd, hq⟩ := o_map hG p (ys.erase _) (hys.erase _) (fun y hy => by
+            rw [hys.mem_erase_iff] at hy; exact hgood y hy.2 hy.1)
+          refine ⟨npar p :: (ys.erase (tl p.1).dropLast).map (nimg p), ?_, ?_, ?_⟩
+          · exact List.nodup_cons.2 ⟨fun hm => (hq _ hm).2.2 h3, hnd⟩
+          · simp [List.length_erase_of_mem hu, hlen]; omega
+          · intro q hq'
+            rcases List.mem_cons.1 hq' with rfl | hq'
+            · exact ⟨h1, h2⟩
+            · exact ⟨(hq q hq').1, (hq q hq').2.1⟩
+        · obtain ⟨hnd, hq⟩ := o_map hG p zs h1 (fun z hz' =>
+            ⟨(h3 z hz').1, onbr_ncb hG p hs hg hn (h3 z hz').1 (h3 z hz').2, (h3 z hz').2⟩)
+          exact ⟨_, hnd, by simp [h2], fun q hq' => ⟨(hq q hq').1, (hq q hq').2.1⟩⟩
+    · obtain ⟨hnd, hq⟩ := o_map hG p ys hys (fun y hy => hgood y hy (fun h => hu (h ▸ hy)))
+      exact ⟨_, hnd, by simp [hlen], fun q hq' => ⟨(hq q hq').1, (hq q hq').2.1⟩⟩
+
+theorem no_atMost (p : NODom G cb) {s : XS} {n : Nat} {r : Role} {c : XC}
+    (hs : s ∈ G.label (tl p.1)) (hp : s.atMostPart = some (n, r, c)) (l : List (NODom G cb))
+    (hl : l.Nodup) (hall : ∀ q ∈ l, NOE T.rias G cb p r q ∧ (⟨c, true⟩ : XS) ∉ G.label (tl q.1)) :
+    l.length ≤ n := by
+  classical
+  have hz := otl hG p
+  obtain ⟨-, hch, hbound⟩ := hG.atMost _ hz.1 hz.2 s hs n r c hp
+  have cls : ∀ q ∈ l,
+      (∃ y, G.ONbr T.rias (tl p.1) r y ∧ (⟨c, true⟩ : XS) ∉ G.label y ∧ nimg p y = q) ∨
+      (q = npar p ∧
+        ((∃ y, G.NNbr T.rias (tl p.1) r y ∧ (⟨c, true⟩ : XS) ∉ G.label y ∧ nimg p y = q) ∨
+        ∃ k, p.1 = (G.rep (tl q.1 ++ [k]), tl q.1 ++ [k]) :: q.1 ∧ G.DB (tl q.1) k ∧
+          ¬ cb (tl q.1 ++ [k]) ∧ ∃ r' ∈ G.erole (tl q.1 ++ [k]), SubRole T.rias r'.inverse r)) := by
+    intro q hq
+    have hnq := (hall q hq).2
+    rcases noe_cases hG (hall q hq).1 with ⟨y, hy, he⟩ | ⟨hpar, k, hk, hn, -, -⟩ |
+      ⟨hpar, k, h1, hdb, hcb, r', h2, h3⟩ | ⟨k, hdb, hc, htl, r', h2, h3⟩ | ⟨r', h3, h4⟩ |
+      ⟨hqp, hloop⟩
+    · left
+      have sp := imgC_spec hG p hy
+      obtain ⟨hyn, k, rfl, -⟩ := hy
+      refine ⟨tl p.1 ++ [k], ⟨Or.inl sp.2.2.1, ?_⟩, fun h => hnq (he ▸ sp.2.1 h), ?_⟩
+      · intro e; have := congrArg List.length e; simp at this; omega
+      · rw [nimg_child p ⟨k, rfl⟩]; exact he
+    · right
+      refine ⟨hpar, Or.inl ⟨tl q.1, Or.inl hn, hnq, ?_⟩⟩
+      have : tl q.1 = (tl p.1).dropLast := by rw [hk]; simp
+      rw [this, nimg_par hG]; exact hpar.symm
+    · exact Or.inr ⟨hpar, Or.inr ⟨k, h1, hdb, hcb, r', h2, h3⟩⟩
+    · exfalso
+      have hs' := hs; rw [htl] at hs'
+      exact hnq (hG.b3c _ _ hdb hc s hs' n r c hp r' h2 h3)
+    · left
+      obtain ⟨-, hqn, -, hqb, hend⟩ := hG.lat_node _ _ _ h3
+      have hq1 : (tl q.1).length = 1 := by
+        by_contra h2
+        have hp1 : (tl p.1).length = 1 := hend.resolve_right h2
+        have h2' : 2 ≤ (tl q.1).length := by
+          have := no_ne_nil hG hqn; have : (tl q.1).length ≠ 0 := by simpa using this
+          omega
+        exact hnq (hG.nn _ hz.1 hp1 s hs n r c hp _ h2' r' h3 h4)
+      have hne : tl q.1 ≠ (tl p.1).dropLast := hG.lat_tree _ _ _ h3
+      refine ⟨tl q.1, ⟨Or.inr (Or.inl ⟨r', h3, h4⟩), hne⟩, hnq, ?_⟩
+      by_cases hyp : tl q.1 = tl p.1
+      · rw [hyp, nimg_self hG]; exact nodom_nom hG hyp.symm (hyp ▸ hq1)
+      · have hnc : ¬ ∃ k, tl q.1 = tl p.1 ++ [k] := by
+          rintro ⟨k, hk⟩
+          exact hG.lat_tree _ _ _ (hG.lat_symm _ _ _ h3) (by rw [hk]; simp)
+        rw [nimg_other p hnc hne hyp]
+        exact nodom_nom hG (ndp_spec hG p hqn hqb).1 (by rw [(ndp_spec hG p hqn hqb).1]; exact hq1)
+    · left
+      rw [hqp] at hnq ⊢
+      exact ⟨tl p.1, ⟨Or.inr (Or.inr ⟨rfl, hloop⟩), ne_dropLast (otl_ne hG p)⟩, hnq, nimg_self hG p⟩
+  by_cases hcp : ∃ q ∈ l, ∃ k, p.1 = (G.rep (tl q.1 ++ [k]), tl q.1 ++ [k]) :: q.1 ∧
+      G.DB (tl q.1) k ∧ ¬ cb (tl q.1 ++ [k]) ∧
+      ∃ r' ∈ G.erole (tl q.1 ++ [k]), SubRole T.rias r'.inverse r
+  · obtain ⟨q0, hq0, k, h1, hdb, hcb, r', h2, h3⟩ := hcp
+    have htl : tl p.1 = G.rep (tl q0.1 ++ [k]) := by rw [h1]; simp [tl]
+    have hs' := hs; rw [htl] at hs'
+    have hq0p : q0 = npar p := by apply Subtype.ext; simp [npar, h1, q0.2]
+    rcases hG.b3a _ _ hdb hcb s hs' n r c hp r' h2 h3 with hneg | hlt
+    · exact absurd hneg (hall q0 hq0).2
+    · obtain ⟨ys, hys, hlen, hP⟩ := exists_preimage_list (nimg p)
+        (fun y => G.ONbr T.rias (tl p.1) r y ∧ (⟨c, false⟩ : XS) ∈ G.label y) (l.erase q0)
+        (hl.erase _)
+        (fun q hq' => by
+          rw [hl.mem_erase_iff] at hq'
+          rcases cls q hq'.2 with ⟨y, hy, hny, he⟩ | ⟨hpar, -⟩
+          · exact ⟨y, ⟨hy, (hch y hy.1).resolve_right hny⟩, he⟩
+          · exact absurd (hpar.trans hq0p.symm) hq'.1)
+      have := hlt ys hys (fun y hy => by rw [← htl]; exact (hP y hy).1)
+      have hpl : (l.erase q0).length + 1 = l.length := List.length_erase_add_one hq0
+      omega
+  · obtain ⟨ys, hys, hlen, hP⟩ := exists_preimage_list (nimg p)
+      (fun y => G.NNbr T.rias (tl p.1) r y ∧ (⟨c, true⟩ : XS) ∉ G.label y) l hl
+      (fun q hq => by
+        rcases cls q hq with ⟨y, hy, hny, he⟩ | ⟨-, ⟨y, hy, hny, he⟩ | ⟨k, h1, hdb, hcb, r', h2, h3⟩⟩
+        · exact ⟨y, ⟨hy.1, hny⟩, he⟩
+        · exact ⟨y, ⟨hy, hny⟩, he⟩
+        · exact absurd ⟨q, hq, k, h1, hdb, hcb, r', h2, h3⟩ hcp)
+    rw [← hlen]
+    exact hbound ys hys (fun y hy => (hP y hy).1)
+
+/-- The element of a nominal node. -/
+def noNomEl (i : Nat) : NODom G cb := ⟨[(G.ind i, G.ind i)], .nom (hG.ind_node i).1 (hG.ind_node i).2⟩
+
+/-- **The tableau of a finished graph with Konclude's blocking and nominals.** -/
+noncomputable def notab : QTab T (NODom G cb) where
+  L p := G.label (tl p.1)
+  E := NOE T.rias G cb
+  ind := noNomEl hG
+  symm p r q h := h.symm hG rfl
+  mono p r s q hrs h := h.mono hrs
+  noW p s hs := hG.noW _ (otl hG p).1 (otl hG p).2 s hs
+  nomPos p i h := by
+    have he := hG.nomPos _ (otl hG p).1 (otl hG p).2 i h
+    exact nodom_nom hG (q := noNomEl hG i) (by rw [he]; rfl) (by rw [he]; exact (hG.ind_node i).2)
+  nomNeg p i h := by
+    intro he
+    apply hG.nomNeg _ (otl hG p).1 (otl hG p).2 i h
+    rw [he]; rfl
+  selfPos p r h := Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, r, h, Or.inl (.refl _)⟩))))
+  selfNeg p r h := no_selfNeg hG p h
+  clash p := hG.clash _ (otl hG p).1 (otl hG p).2
+  not p := hG.not _ (otl hG p).1 (otl hG p).2
+  and p := hG.and _ (otl hG p).1 (otl hG p).2
+  or p := hG.or _ (otl hG p).1 (otl hG p).2
+  rule p := hG.rule _ (otl hG p).1 (otl hG p).2
+  domain p δ hδ q h := no_domain hG p hδ q h
+  all p s hs S f hf q h := no_all hG p hs hf q h
+  allTrans p s hs S f hf R htr hRS q h := no_allTrans hG p hs hf htr hRS q h
+  ex p s hs r f hf := by
+    obtain ⟨y, hy, hfy⟩ := hG.ex _ (otl hG p).1 (otl hG p).2 s hs r f hf
+    exact no_one hG p hs (XS.genPart_ex hf) le_rfl hy hfy
+  atLeast p s hs n r f hf := no_atLeast hG p hs hf
+  atMost p s hs n r c hp :=
+    ⟨(hG.atMost _ (otl hG p).1 (otl hG p).2 s hs n r c hp).1,
+      fun l hl hall => no_atMost hG p hs hp l hl hall⟩
+
 end Tab
+
+/-- **Model existence under Konclude's optimized blocking with nominals.**
+A finished clash-free SHOIQ + Self graph whose directly blocked nodes pass
+Konclude's test against their blockers (`NOFinal`), whose individual nodes
+carry their asserted types, are linked by lateral edges for the asserted
+roles and are distinct for `different` assertions, has a model of TBox and
+ABox in which every unblocked node's label holds. -/
+theorem nomodel_of_final {O : XTBox} {A : XABox} (hG : NOFinal T G cb) (hch : T.chains = [])
+    (hcomp : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O)
+    (htypes : ∀ p ∈ A.types, (⟨p.2, false⟩ : XS) ∈ G.label (G.ind p.1))
+    (hroles : ∀ p ∈ A.roles, p.1 ∈ G.lat (G.ind p.2.1) (G.ind p.2.2))
+    (hdiff : ∀ p ∈ A.diff, G.ind p.1 ≠ G.ind p.2) :
+    ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ I.modelsABox A ∧
+      ∀ x ∈ G.nodes, ¬ G.blk x → ∃ d : D, (∀ s ∈ G.label x, I.satS s d) ∧
+        ∀ a, I.sat (.atom a) d ↔ (⟨.atom a, false⟩ : XS) ∈ G.label x := by
+  have hi0 := (hG.ind_node 0).1
+  obtain ⟨p₀, hp₀, -⟩ := exists_nopath hG _ _ rfl hi0 (hG.nom_unb _ hi0 (hG.ind_node 0).2)
+  obtain ⟨hI, hA, hsat⟩ := qtab_abox_model (notab hG) hch hcomp (A := A)
+    (fun p hp => by
+      show (⟨p.2, false⟩ : XS) ∈ G.label (tl [(G.ind p.1, G.ind p.1)])
+      exact htypes p hp)
+    (fun p hp => Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨p.1, hroles p hp, .refl _⟩)))))
+    (fun p hp h => hdiff p hp (by
+      have := congrArg (fun q : NODom G cb => tl q.1) h
+      simpa [noNomEl, tl] using this))
+    ⟨p₀, hp₀⟩
+  refine ⟨_, _, hI, hA, fun x hx hb => ?_⟩
+  obtain ⟨q, hq, htl, -⟩ := exists_nopath hG _ x rfl hx hb
+  refine ⟨⟨q, hq⟩, fun s hs => hsat _ s (by show s ∈ G.label (tl q); rw [htl]; exact hs), ?_⟩
+  intro a
+  show (⟨.atom a, false⟩ : XS) ∈ G.label (tl q) ↔ _
+  rw [htl]
 
 end ContextCalculus.KoncludeHT
