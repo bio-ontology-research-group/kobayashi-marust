@@ -12,6 +12,7 @@ pub mod cb_source;
 pub mod clause;
 pub mod cli;
 pub mod elcomplete;
+pub mod elcore;
 pub mod engine;
 pub mod frontend;
 pub mod fxhash;

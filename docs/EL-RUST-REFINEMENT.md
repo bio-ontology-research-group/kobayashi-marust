@@ -139,7 +139,13 @@ role, its parents (`in_roles_vec`, `parents_vec`) instead of collecting all
 the vector's length that the contracts cannot give. Differential unit test
 `translated_core_loop_matches_the_legacy_loop_on_random_terminologies`
 compares labels, edges and item counts with the old loop under both
-worklist disciplines.
+worklist disciplines. The translated loop does not keep the per-rule scan
+counters of `Prof` (only item and activation counts), so the seven unit
+tests that assert scan counters (NF2 label-side join taken, frontier-batch
+statistics, context-parallel counter parity) now run `run_legacy`, the
+loop that still keeps them. Speed of the new loop on large ontologies has
+not been measured yet; `KM_ELC_LEGACY_LOOP=1` selects the old loop for a
+comparison.
 
 ## 5. What remains
 

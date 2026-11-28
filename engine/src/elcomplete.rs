@@ -14,6 +14,7 @@
 //! EL-membership test is `to_nf`: it fires only when *every* clause maps onto one
 //! of the EL++ normal forms NF1–NF7, exactly as the Python router does.
 
+use crate::elcore;
 use std::collections::VecDeque;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -1805,6 +1806,9 @@ struct Idx {
     has_nf4: bool,
     nf7_by_pair: HashMap<(u32, u32), Vec<u32>>, // (r1,r2) -> [sup]
     role_sub: Vec<HashSet<u32>>,                // role -> {super roles} (computed once)
+    // `role_sub` as lists, in the sets' iteration order: the slices
+    // `CoreRules::role_supers` hands to the translated rule loop (`elcore`).
+    role_sup_list: Vec<Vec<u32>>,
     // Reflexive roles closed up the hierarchy: every super-role of a declared
     // reflexive role is also reflexive (R(x,x) ∧ R⊑S ⟹ S(x,x)).
     reflexive_closed: HashSet<u32>,
@@ -3423,12 +3427,17 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
         }
     }
 
+    let role_sup_list = role_sub
+        .iter()
+        .map(|sups| sups.iter().copied().collect())
+        .collect();
     Idx {
         rule_slot,
         pool,
         has_nf4,
         nf7_by_pair,
         role_sub,
+        role_sup_list,
         reflexive_closed,
     }
 }
@@ -3706,6 +3715,185 @@ fn release<T: Send + 'static>(value: T, background: bool) {
 /// closed under every EL rule — i.e. it stays a model of the EL clause set.
 /// The order in which items are processed is the worklist's discipline (see
 /// `Worklist`); the rule code below is the same under either.
+// ---------------------------------------------------------------------------
+// The stores behind the translated rule loop (`elcore`). These impls are the
+// trusted part of the refinement proof (docs/EL-RUST-REFINEMENT.md): each
+// method must meet the contract stated on its trait method.
+// ---------------------------------------------------------------------------
+
+impl elcore::CoreRules for Idx {
+    #[inline]
+    fn nf1_sups(&self, d: u32) -> &[u32] {
+        self.rules_of(d).map_or(&[], |rules| rules.nf1_sups)
+    }
+    #[inline]
+    fn nf2_cands(&self, d: u32) -> &[[u32; 2]] {
+        self.rules_of(d).map_or(&[], |rules| rules.nf2_cand)
+    }
+    #[inline]
+    fn nf5(&self, d: u32) -> bool {
+        self.rules_of(d).is_some_and(|rules| rules.bottom)
+    }
+    #[inline]
+    fn nf3_edges(&self, d: u32) -> &[[u32; 2]] {
+        self.rules_of(d).map_or(&[], |rules| rules.nf3_edges)
+    }
+    #[inline]
+    fn nf4_axioms(&self, d: u32) -> &[[u32; 2]] {
+        self.rules_of(d).map_or(&[], |rules| rules.nf4_axioms)
+    }
+    #[inline]
+    fn has_nf4(&self) -> bool {
+        self.has_nf4
+    }
+    #[inline]
+    fn has_nf7(&self) -> bool {
+        !self.nf7_by_pair.is_empty()
+    }
+    #[inline]
+    fn nf7_sups(&self, r1: u32, r2: u32) -> &[u32] {
+        self.nf7_by_pair.get(&(r1, r2)).map_or(&[], Vec::as_slice)
+    }
+    #[inline]
+    fn role_supers(&self, r: u32) -> &[u32] {
+        self.role_sup_list.get(r as usize).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// `sub_super` and the worklist of a `State`, borrowed apart from its edge
+/// store.
+struct CoreLabelsView<'a> {
+    sub_super: &'a mut [HashSet<u32>],
+    worklist: &'a mut Worklist,
+    journal: &'a mut Option<Vec<(u32, u32)>>,
+    /// Items popped, for `Prof` (no rule reads them).
+    sub_items: u64,
+    edge_items: u64,
+}
+
+impl elcore::CoreLabels for CoreLabelsView<'_> {
+    #[inline]
+    fn pop(&mut self) -> Option<elcore::CoreItem> {
+        Some(match self.worklist.pop()? {
+            Item::Sub(c, d) => {
+                self.sub_items += 1;
+                elcore::CoreItem::Sub(c, d)
+            }
+            // The frontier batch, which alone creates the two marked kinds,
+            // never runs on this loop; re-firing NF4 for them would only
+            // repeat derivable conclusions.
+            Item::Edge(c, r, d) | Item::EdgeSerial(c, r, d) | Item::EdgeAfterNf4(c, r, d) => {
+                self.edge_items += 1;
+                elcore::CoreItem::Edge(c, r, d)
+            }
+        })
+    }
+    #[inline]
+    fn has_sub(&self, c: u32, d: u32) -> bool {
+        self.sub_super[c as usize].contains(&d)
+    }
+    #[inline]
+    #[track_caller]
+    fn add_sub(&mut self, c: u32, d: u32) {
+        State::add_sub_parts(self.sub_super, self.worklist, self.journal, c, d);
+    }
+    #[inline]
+    fn push_edge_item(&mut self, c: u32, r: u32, d: u32) {
+        self.worklist.push(Item::Edge(c, r, d));
+    }
+    #[inline]
+    fn label_len(&self, c: u32) -> usize {
+        self.sub_super[c as usize].len()
+    }
+    fn label(&self, c: u32) -> Vec<u32> {
+        self.sub_super[c as usize].iter().copied().collect()
+    }
+}
+
+/// The edge store of a `State`.
+struct CoreLinksView<'a> {
+    edges: &'a mut [HashSet<(u32, u32)>],
+    in_by_role: &'a mut ContextRoleMap,
+    in_roles: &'a mut [Vec<u32>],
+    prop: &'a mut ContextRoleMap,
+    edge_epoch: &'a mut u64,
+}
+
+impl elcore::CoreLinks for CoreLinksView<'_> {
+    /// `State::add_edge` without the worklist push.
+    #[inline]
+    fn insert_edge(&mut self, c: u32, r: u32, d: u32) -> bool {
+        if !self.edges[c as usize].insert((r, d)) {
+            return false;
+        }
+        *self.edge_epoch += 1;
+        let parents = self.in_by_role.entry((d, r)).or_default();
+        if parents.is_empty() {
+            self.in_roles[d as usize].push(r);
+        }
+        parents.push(c);
+        true
+    }
+    #[inline]
+    fn parents(&self, c: u32, r: u32) -> &[u32] {
+        self.in_by_role.get(&(c, r)).map_or(&[], Vec::as_slice)
+    }
+    #[inline]
+    fn in_roles(&self, c: u32) -> &[u32] {
+        &self.in_roles[c as usize]
+    }
+    fn out_edges(&self, d: u32) -> Vec<[u32; 2]> {
+        self.edges[d as usize].iter().map(|&(r, e)| [r, e]).collect()
+    }
+    fn in_roles_vec(&self, c: u32) -> Vec<u32> {
+        self.in_roles[c as usize].clone()
+    }
+    fn parents_vec(&self, c: u32, r: u32) -> Vec<u32> {
+        self.in_by_role.get(&(c, r)).cloned().unwrap_or_default()
+    }
+    #[inline]
+    fn prop(&self, d: u32, r: u32) -> &[u32] {
+        self.prop.get(&(d, r)).map_or(&[], Vec::as_slice)
+    }
+    #[inline]
+    fn push_prop(&mut self, c: u32, r: u32, e: u32) {
+        self.prop.entry((c, r)).or_default().push(e);
+    }
+}
+
+/// The translated rule loop over a `State`.
+fn run_core(idx: &Idx, st: &mut State, prof: &mut Prof) {
+    let activations_before = st.worklist.activations();
+    let State {
+        sub_super,
+        edges,
+        in_by_role,
+        in_roles,
+        prop,
+        worklist,
+        sub_journal,
+        edge_epoch,
+    } = st;
+    let mut labels = CoreLabelsView {
+        sub_super,
+        worklist,
+        journal: sub_journal,
+        sub_items: 0,
+        edge_items: 0,
+    };
+    let mut links = CoreLinksView {
+        edges,
+        in_by_role,
+        in_roles,
+        prop,
+        edge_epoch,
+    };
+    elcore::core_saturate(idx, &mut labels, &mut links);
+    prof.sub_items += labels.sub_items;
+    prof.edge_items += labels.edge_items;
+    prof.ctx_activations += st.worklist.activations() - activations_before;
+}
+
 fn run(idx: &Idx, st: &mut State, prof: &mut Prof) {
     run_inner(idx, st, prof, None);
 }
@@ -3720,6 +3908,28 @@ fn run_with_fresh_inverse(
 }
 
 fn run_inner(
+    idx: &Idx,
+    st: &mut State,
+    prof: &mut Prof,
+    fresh: Option<&mut FreshInverseWitnesses>,
+) {
+    // The pure route: the translated and proved rule loop (`elcore`,
+    // docs/EL-RUST-REFINEMENT.md). The fresh-witness allocator, the NF4
+    // frontier batch and the per-rule scan counters stay on the old loop.
+    if fresh.is_none()
+        && std::env::var_os("KM_ELC_PAR_NF4").is_none()
+        && std::env::var_os("KM_ELC_PROFILE").is_none()
+        && std::env::var_os("KM_ELC_LEGACY_LOOP").is_none()
+    {
+        run_core(idx, st, prof);
+    } else {
+        run_legacy(idx, st, prof, fresh);
+    }
+}
+
+/// The rule loop before `elcore`; still the loop of the certificate modes,
+/// the NF4 frontier batch and `KM_ELC_PROFILE`.
+fn run_legacy(
     idx: &Idx,
     st: &mut State,
     prof: &mut Prof,
@@ -17700,7 +17910,7 @@ mod tests {
         let mut st = blank_state(8);
         st.add_sub(ROOT, A);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
 
         for sup in [A, B, D, E, F] {
             assert!(
@@ -17753,22 +17963,22 @@ mod tests {
         for (first, second) in [(A, B), (B, A)] {
             let mut st = blank_state(n);
             st.add_sub(ROOT, first);
-            run(&idx, &mut st, &mut Prof::default());
+            run_legacy(&idx, &mut st, &mut Prof::default(), None);
             assert!(!st.sub_super[ROOT as usize].contains(&E));
             st.add_sub(ROOT, second);
             let mut prof = Prof::default();
-            run(&idx, &mut st, &mut prof);
+            run_legacy(&idx, &mut st, &mut prof, None);
             assert!(st.sub_super[ROOT as usize].contains(&E));
             assert_eq!(prof.nf2_label_side, 0);
         }
         // Partner first, hub second: the hub item joins from the label.
         let mut st = blank_state(n);
         st.add_sub(ROOT, FIRST_X + 3);
-        run(&idx, &mut st, &mut Prof::default());
+        run_legacy(&idx, &mut st, &mut Prof::default(), None);
         assert!(!st.sub_super[ROOT as usize].contains(&(FIRST_E + 3)));
         st.add_sub(ROOT, H);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert!(st.sub_super[ROOT as usize].contains(&(FIRST_E + 3)));
         assert_eq!(prof.nf2_label_side, 1);
         // Exactly the one conjunction whose partner is present fired.
@@ -17777,12 +17987,12 @@ mod tests {
         let mut st = blank_state(n);
         st.add_sub(ROOT, H);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert_eq!(prof.nf2_label_side, 1);
         assert_eq!(st.sub_super[ROOT as usize].len(), 1);
         st.add_sub(ROOT, FIRST_X + 3);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert!(st.sub_super[ROOT as usize].contains(&(FIRST_E + 3)));
         assert_eq!(prof.nf2_label_side, 0);
         assert_eq!(st.sub_super[ROOT as usize].len(), 3);
@@ -18195,7 +18405,7 @@ mod tests {
             let mut st = init_state(&nfs, n);
             seed_reflexive_edges(&nfs, &idx, &mut st);
             let mut prof = Prof::default();
-            run(&idx, &mut st, &mut prof);
+            run_legacy(&idx, &mut st, &mut prof, None);
             label_side_joins += prof.nf2_label_side;
             let (want_sub, want_edge) = naive_fixpoint(&nfs, n);
             let mut got_sub: HashSet<(u32, u32)> = HashSet::default();
@@ -18379,7 +18589,7 @@ mod tests {
             .items()
             .iter()
             .all(|item| matches!(item, Item::EdgeSerial(..))));
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert!(st.sub_super[PARENT as usize].contains(&SUP));
         assert_eq!(prof.nf4_edge_scan, PAR_NF4_MIN_EDGES as u64);
         assert_eq!(prof.ctx_activations, 0);
@@ -18411,7 +18621,7 @@ mod tests {
             .items()
             .iter()
             .all(|item| matches!(item, Item::Edge(..))));
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert_eq!(prof.nf4_batch_calls, 0);
         assert!(st.sub_super[PARENT as usize].contains(&SUP));
         assert_eq!(prof.nf4_edge_scan, 128 * PAR_NF4_MIN_EDGES as u64);
@@ -18485,6 +18695,40 @@ mod tests {
         let fifo = Worklist::fifo();
         assert!(matches!(fifo.new_like(), Worklist::Fifo(_)));
         assert_eq!(fifo.activations(), 0);
+    }
+
+    #[test]
+    fn translated_core_loop_matches_the_legacy_loop_on_random_terminologies() {
+        let _test_env = crate::test_env::write();
+        // `run_core` (the Aeneas-translated `elcore` loop) and `run_legacy`
+        // (the loop it replaced) compute the same closure and process the
+        // same number of items, under both worklist disciplines.
+        for seed in 1..=64u64 {
+            let (nfs, n) = random_terminology(seed);
+            let idx = build_idx(&nfs, n);
+            for fifo in [false, true] {
+                let worklist = || {
+                    if fifo {
+                        Worklist::fifo()
+                    } else {
+                        Worklist::contextual(n)
+                    }
+                };
+                let mut core = init_state_with(&nfs, n, worklist());
+                let mut legacy = init_state_with(&nfs, n, worklist());
+                seed_reflexive_edges(&nfs, &idx, &mut core);
+                seed_reflexive_edges(&nfs, &idx, &mut legacy);
+                let mut core_prof = Prof::default();
+                let mut legacy_prof = Prof::default();
+                run_core(&idx, &mut core, &mut core_prof);
+                run_legacy(&idx, &mut legacy, &mut legacy_prof, None);
+                assert_eq!(core.sub_super, legacy.sub_super, "seed {seed}: labels differ");
+                assert_eq!(core.edges, legacy.edges, "seed {seed}: edges differ");
+                assert_eq!(core_prof.sub_items, legacy_prof.sub_items, "seed {seed}");
+                assert_eq!(core_prof.edge_items, legacy_prof.edge_items, "seed {seed}");
+                assert!(core.worklist.is_empty());
+            }
+        }
     }
 
     #[test]
@@ -19588,7 +19832,7 @@ mod tests {
             let mut serial = init_state(&nfs, n);
             seed_reflexive_edges(&nfs, &idx, &mut serial);
             let mut serial_prof = Prof::default();
-            run(&idx, &mut serial, &mut serial_prof);
+            run_legacy(&idx, &mut serial, &mut serial_prof, None);
             let (want_sub, want_edge) = naive_fixpoint(&nfs, n);
             let (serial_subs, serial_edges) = state_facts(&serial);
             let (serial_links, serial_props) = link_facts(&serial);
@@ -19683,7 +19927,7 @@ mod tests {
             let mut serial = init_state(&nfs, n);
             seed_reflexive_edges(&nfs, &idx, &mut serial);
             let mut serial_prof = Prof::default();
-            run(&idx, &mut serial, &mut serial_prof);
+            run_legacy(&idx, &mut serial, &mut serial_prof, None);
             let want = state_facts(&serial);
             let want_links = link_facts(&serial);
             // A closure worth racing over: tens of thousands of facts spread
