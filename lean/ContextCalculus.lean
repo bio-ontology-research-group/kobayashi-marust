@@ -513,3 +513,4 @@ import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.NModel
 import ContextCalculus.KoncludeHT.QLazy
 import ContextCalculus.KoncludeHT.NOWL
+import ContextCalculus.KoncludeHT.QChain

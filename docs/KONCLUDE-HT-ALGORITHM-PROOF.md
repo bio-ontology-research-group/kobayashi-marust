@@ -81,6 +81,7 @@ published by the bridge.
 | `KoncludeHT/QOpt.lean` | Konclude's optimized SHIQ blocking B1–B5 (`OFinal`: c-path B3c+B5 or a-path B3a+B4 per blocked node, anywhere blockers) and the mixed unravelling/folding tableau `otab`; `opt_model` |
 | `KoncludeHT/NModel.lean` | SHOIQ + Self completeness core: finished nominal forests (`NFinal`: nominal nodes at depth 1, blockable trees below, lateral edges with a nominal end, pairwise blocking, NN condition) and their model with ABox (`nmodel_of_final`) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
+| `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
@@ -256,6 +257,26 @@ SHOIQ + Self model construction (`QTab.lean`, `NModel.lean`):
   against OWL: a finished graph over the TOP encoding whose individual nodes
   carry the ABox certifies OWL consistency of TBox plus ABox, and every
   non-subsumption shown at an unblocked node is correct.
+
+Role chains (`QChain.lean`):
+
+* `ctab_model` — a tableau whose labels may carry automaton states `∀w.C`
+  (`XC.allw`, the words still to be read) and are saturated under the
+  automaton rules (`allToW` start, `allwNil` accept, `allwStep` read an
+  edge, `allwSub` hierarchy `ε`-moves, `allwTrans` transitive loops,
+  `allwChain` chain expansion, keeping the transitive role when there is
+  one) has a model of the source TBox *with its role chains*: roles are
+  interpreted by the least relation containing the edges and closed under
+  the hierarchy, transitivity and the chains (`RC`). Side conditions: chains
+  closed under inversion (`ChainsInv`, as for the automata of a regular
+  RBox), cardinalities and `¬∃R.Self` on roles simple in the presence of
+  chains (`SimpleC`), no chain below a domain role. The induction on `RC`
+  (`psi_closed`) is the automaton-run argument.
+* Limit of the word states: for non-recursive regular chains the reachable
+  words are finitely many, so a finished finite tableau can exist; for
+  recursive chains (`R ∘ S ⊑ R`, `S ∘ R ⊑ R`) the words grow without bound
+  and Konclude's automaton loops (states, not words) are needed. A search
+  that builds `CTab`s and its termination are not done.
 
 `CCEQ` hosts and the partial-equivalence read-off (`QTab.lean`, `QLazy.lean`):
 
