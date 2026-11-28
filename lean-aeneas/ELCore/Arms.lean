@@ -13,7 +13,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -27,7 +27,7 @@ theorem exists_index {β : Type} {s : List β} {x : β} (h : x ∈ s) : ∃ j, �
 
 section Labels
 
-variable (hL : LabelsOK IL sub queue) (k : K)
+variable (hL : LabelsOK W IL sub queue) (k : K)
 include hL
 
 /-- The common shape of a label-only rule loop: `Q` is `Grow` on the label
@@ -39,12 +39,13 @@ theorem grow_trans_l (a b c : L) (h₁ : Grow (S a k) (S b k)) (h₂ : Grow (S b
 /-- The loop `for x in s { labels.add_sub(c, x) }` (NF1, and the edge-side
 NF4 join): with every element a derivable subsumer of `c`, it stores them all. -/
 theorem addAll_loop_ok (l : L) (c : U32) (s : Slice U32)
-    (hgood : Good TOP BOT O (S l k)) (hder : ∀ x ∈ s.val, Sub TOP BOT O c.val x.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hder : ∀ x ∈ s.val, Sub TOP BOT O c.val x.val)
+    (hc : c.val < W) :
     WP.spec (elcore.core_sub_nf1_loop IL l c s 0#usize) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧ ∀ x ∈ s.val, sub l' c.val x.val := by
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧ ∀ x ∈ s.val, sub l' c.val x.val := by
   unfold elcore.core_sub_nf1_loop
   apply WP.spec_mono (foreach_spec s.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
-    (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun l' => Good W TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
     (fun j l' => ∀ hj : j < s.length, sub l' c.val (s.val[j]'hj).val)
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
     (fun j a b hab hP hj => hab.sub (hP hj)) ?_ ?_ (l, 0#usize) hgood)
@@ -61,7 +62,7 @@ theorem addAll_loop_ok (l : L) (c : U32) (s : Slice U32)
     rw [if_pos hlt]
     apply WP.spec_bind (Slice.index_usize_spec s i hi)
     rintro x rfl
-    apply WP.spec_bind (add_sub_ok hL l1 k c _ hI (hder _ (List.getElem_mem hi)))
+    apply WP.spec_bind (add_sub_ok hL l1 k c _ hI (hder _ (List.getElem_mem hi)) hc)
     rintro l2 ⟨hg2, hgr2, hs2⟩
     apply WP.spec_bind (incr_spec i (slice_len_le s) hi)
     rintro i' hi'
@@ -79,16 +80,16 @@ theorem addAll_loop_ok (l : L) (c : U32) (s : Slice U32)
 
 /-- **NF1.** -/
 theorem sub_nf1_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
     WP.spec (elcore.core_sub_nf1 IR IL rules l c d) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ e, Clause.nf1 d.val e ∈ O → sub l' c.val e := by
   unfold elcore.core_sub_nf1
   apply WP.spec_bind (hR.nf1 d)
   intro s hs
   have hder : Sub TOP BOT O c.val d.val := hgood.sound (.sub _ _) hcd
   apply WP.spec_mono (addAll_loop_ok hL k l c s hgood
-    (fun x hx => Sub.nf1 hder ((hs _).mp ⟨x, hx, rfl⟩)))
+    (fun x hx => Sub.nf1 hder ((hs _).mp ⟨x, hx, rfl⟩)) (hgood.sub_lt hcd).1)
   rintro l' ⟨hg, hgr, hP⟩
   refine ⟨hg, hgr, fun e he => ?_⟩
   obtain ⟨x, hx, rfl⟩ := (hs e).mpr he
@@ -96,9 +97,9 @@ theorem sub_nf1_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
 
 /-- **NF5.** -/
 theorem sub_nf5_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
     WP.spec (elcore.core_sub_nf5 IR IL rules l c d) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       (Clause.nf5 d.val ∈ O → sub l' c.val BOT) := by
   unfold elcore.core_sub_nf5
   apply WP.spec_bind (hR.nf5 d)
@@ -107,7 +108,8 @@ theorem sub_nf5_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
   | true =>
     have hder : Sub TOP BOT O c.val BOT :=
       Sub.nf5 (hgood.sound (.sub _ _) hcd) (hb.mp rfl)
-    apply WP.spec_mono (add_sub_ok hL l k c elcore.CORE_BOTTOM hgood (by simpa using hder))
+    apply WP.spec_mono (add_sub_ok hL l k c elcore.CORE_BOTTOM hgood (by simpa using hder)
+      (hgood.sub_lt hcd).1)
     rintro l' ⟨hg, hgr, hs⟩
     exact ⟨hg, hgr, fun _ => by simpa using hs⟩
   | false =>
@@ -117,19 +119,20 @@ theorem sub_nf5_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
 
 /-- **⊥ over an edge**, edge side. -/
 theorem edge_bottom_ok (l : L) (c d : U32) (r : Nat)
-    (hgood : Good TOP BOT O (S l k)) (hcd : edge k c.val r d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : edge k c.val r d.val) :
     WP.spec (elcore.core_edge_bottom IL l c d) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       (sub l d.val BOT → sub l' c.val BOT) := by
   unfold elcore.core_edge_bottom
-  apply WP.spec_bind (hL.has_sub l d elcore.CORE_BOTTOM)
+  apply WP.spec_bind (hL.has_sub l d elcore.CORE_BOTTOM (hgood.edge_lt hcd).2.2)
   intro b hb
   cases b with
   | true =>
     have hdb : sub l d.val BOT := by simpa using hb.mp rfl
     have hder : Sub TOP BOT O c.val BOT :=
       Sub.bottomEdge (hgood.sound (.edge _ _ _) hcd) (hgood.sound (.sub _ _) hdb)
-    apply WP.spec_mono (add_sub_ok hL l k c elcore.CORE_BOTTOM hgood (by simpa using hder))
+    apply WP.spec_mono (add_sub_ok hL l k c elcore.CORE_BOTTOM hgood (by simpa using hder)
+      (hgood.edge_lt hcd).1)
     rintro l' ⟨hg, hgr, hs⟩
     exact ⟨hg, hgr, fun _ => by simpa using hs⟩
   | false =>
@@ -138,10 +141,10 @@ theorem edge_bottom_ok (l : L) (c d : U32) (r : Nat)
     exact ⟨hgood, Grow.refl _, fun h => absurd (hb.mpr (by simpa using h)) (by simp)⟩
 
 /-- **NF4, edge side**: fire the propagations registered at the target. -/
-theorem edge_nf4_ok (hK : LinksOK IK edge prop) (l : L) (c r d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
+theorem edge_nf4_ok (hK : LinksOK W IK edge prop) (l : L) (c r d : U32)
+    (hgood : Good W TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
     WP.spec (elcore.core_edge_nf4 IL IK l k c r d) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ e, prop k d.val r.val e → sub l' c.val e := by
   unfold elcore.core_edge_nf4
   apply WP.spec_bind (hK.propagations k d r)
@@ -153,7 +156,7 @@ theorem edge_nf4_ok (hK : LinksOK IK edge prop) (l : L) (c r d : U32)
     intro x hx
     obtain ⟨f, hf, hax⟩ := hgood.propSound ((hs _).mp ⟨x, hx, rfl⟩)
     exact Sub.nf4 (hgood.sound (.edge _ _ _) hcd) hf hax
-  apply WP.spec_mono (addAll_loop_ok hL k l c s hgood hder)
+  apply WP.spec_mono (addAll_loop_ok hL k l c s hgood hder (hgood.edge_lt hcd).1)
   rintro l' ⟨hg, hgr, hP⟩
   refine ⟨hg, hgr, fun e he => ?_⟩
   obtain ⟨x, hx, rfl⟩ := (hs e).mpr he
@@ -161,12 +164,13 @@ theorem edge_nf4_ok (hK : LinksOK IK edge prop) (l : L) (c r d : U32)
 
 /-- The loop `for p in ps { labels.add_sub(p, ⊥) }`. -/
 theorem addBot_loop_ok (l : L) (ps : Slice U32)
-    (hgood : Good TOP BOT O (S l k)) (hder : ∀ x ∈ ps.val, Sub TOP BOT O x.val BOT) :
+    (hgood : Good W TOP BOT O (S l k)) (hder : ∀ x ∈ ps.val, Sub TOP BOT O x.val BOT)
+    (hpsw : ∀ x ∈ ps.val, x.val < W) :
     WP.spec (elcore.core_sub_bottom_back_loop0_loop0 IL l ps 0#usize) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧ ∀ x ∈ ps.val, sub l' x.val BOT := by
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧ ∀ x ∈ ps.val, sub l' x.val BOT := by
   unfold elcore.core_sub_bottom_back_loop0_loop0
   apply WP.spec_mono (foreach_spec ps.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
-    (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun l' => Good W TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
     (fun j l' => ∀ hj : j < ps.length, sub l' (ps.val[j]'hj).val BOT)
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
     (fun j a b hab hP hj => hab.sub (hP hj)) ?_ ?_ (l, 0#usize) hgood)
@@ -184,7 +188,7 @@ theorem addBot_loop_ok (l : L) (ps : Slice U32)
     apply WP.spec_bind (Slice.index_usize_spec ps i hi)
     rintro x rfl
     apply WP.spec_bind (add_sub_ok hL l1 k _ elcore.CORE_BOTTOM hI
-      (by simpa using hder _ (List.getElem_mem hi)))
+      (by simpa using hder _ (List.getElem_mem hi)) (hpsw _ (List.getElem_mem hi)))
     rintro l2 ⟨hg2, hgr2, hs2⟩
     apply WP.spec_bind (incr_spec i (slice_len_le ps) hi)
     rintro i' hi'
@@ -201,18 +205,18 @@ theorem addBot_loop_ok (l : L) (ps : Slice U32)
     simp
 
 /-- **⊥ back-propagation**: `c ⊑ ⊥` reaches every predecessor of `c`. -/
-theorem sub_bottom_back_ok (hK : LinksOK IK edge prop) (l : L) (c : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcb : sub l c.val BOT) :
+theorem sub_bottom_back_ok (hK : LinksOK W IK edge prop) (l : L) (c : U32)
+    (hgood : Good W TOP BOT O (S l k)) (hcb : sub l c.val BOT) :
     WP.spec (elcore.core_sub_bottom_back IL IK l k c) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ p r, edge k p r c.val → sub l' p BOT := by
   unfold elcore.core_sub_bottom_back
-  apply WP.spec_bind (hK.in_roles k c)
+  apply WP.spec_bind (hK.in_roles k c (hgood.sub_lt hcb).1)
   intro roles hroles
   have hcb' : Sub TOP BOT O c.val BOT := hgood.sound (.sub _ _) hcb
   unfold elcore.core_sub_bottom_back_loop0
   apply WP.spec_mono (foreach_spec roles.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
-    (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun l' => Good W TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
     (fun j l' => ∀ hj : j < roles.length, ∀ p, edge k p (roles.val[j]'hj).val c.val → sub l' p BOT)
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
     (fun j a b hab hP hj p hp => hab.sub (hP hj p hp)) ?_ ?_ (l, 0#usize) hgood)
@@ -235,7 +239,8 @@ theorem sub_bottom_back_ok (hK : LinksOK IK edge prop) (l : L) (c : U32)
     have hder : ∀ y ∈ ps.val, Sub TOP BOT O y.val BOT := by
       intro y hy
       exact Sub.bottomEdge (hgood.sound (.edge _ _ _) ((hps _).mp ⟨y, hy, rfl⟩)) hcb'
-    apply WP.spec_bind (addBot_loop_ok hL k l1 ps hI hder)
+    apply WP.spec_bind (addBot_loop_ok hL k l1 ps hI hder
+      (fun y hy => (hgood.edge_lt ((hps _).mp ⟨y, hy, rfl⟩)).1))
     rintro l2 ⟨hg2, hgr2, hs2⟩
     apply WP.spec_bind (incr_spec i (slice_len_le roles) hi)
     rintro i' hi'
@@ -257,21 +262,21 @@ end Labels
 
 section Both
 
-variable (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
+variable (hL : LabelsOK W IL sub queue) (hK : LinksOK W IK edge prop)
 include hL hK
 
 /-- The loop `for x in roles { add_edge(a, x, t) }` (inner loop of
 `core_fire_nf7`): with every edge derivable, it stores them all. -/
 theorem addEdges_loop_ok (l : L) (k : K) (a t : U32) (roles : Slice U32)
-    (hgood : Good TOP BOT O (S l k))
-    (hder : ∀ x ∈ roles.val, Edge TOP BOT O a.val x.val t.val) :
+    (hgood : Good W TOP BOT O (S l k))
+    (hder : ∀ x ∈ roles.val, Edge TOP BOT O a.val x.val t.val) (ha : a.val < W) :
     WP.spec (elcore.core_fire_nf7_loop0_loop0 IL IK l k a t roles 0#usize) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
       ∀ x ∈ roles.val, edge p.2 a.val x.val t.val := by
   unfold elcore.core_fire_nf7_loop0_loop0
   apply WP.spec_mono (foreach_spec roles.length (fun x : L × K × Usize => x.2.2.val)
     (fun x => (x.1, x.2.1)) _
-    (fun p => Good TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
+    (fun p => Good W TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
     (fun j p => ∀ hj : j < roles.length, edge p.2 a.val (roles.val[j]'hj).val t.val)
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
     (fun j p q hpq hP hj => hpq.edge (hP hj)) ?_ ?_ (l, k, 0#usize) hgood)
@@ -288,7 +293,7 @@ theorem addEdges_loop_ok (l : L) (k : K) (a t : U32) (roles : Slice U32)
     rw [if_pos hlt]
     apply WP.spec_bind (Slice.index_usize_spec roles i hi)
     rintro x rfl
-    apply WP.spec_bind (add_edge_ok hL hK l1 k1 a _ t hI (hder _ (List.getElem_mem hi)))
+    apply WP.spec_bind (add_edge_ok hL hK l1 k1 a _ t hI (hder _ (List.getElem_mem hi)) ha)
     rintro ⟨l2, k2⟩ ⟨hg2, hgr2, hs2⟩
     apply WP.spec_bind (incr_spec i (slice_len_le roles) hi)
     rintro i' hi'
@@ -306,9 +311,9 @@ theorem addEdges_loop_ok (l : L) (k : K) (a t : U32) (roles : Slice U32)
 
 /-- **NF3.** -/
 theorem sub_nf3_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
     WP.spec (elcore.core_sub_nf3 IR IL IK rules l k c d) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
       ∀ r f, Clause.nf3 d.val r f ∈ O → edge p.2 c.val r f := by
   unfold elcore.core_sub_nf3
   apply WP.spec_bind (hR.nf3 d)
@@ -317,7 +322,7 @@ theorem sub_nf3_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c d : U32)
   unfold elcore.core_sub_nf3_loop
   apply WP.spec_mono (foreach_spec exs.length (fun x : L × K × Usize => x.2.2.val)
     (fun x => (x.1, x.2.1)) _
-    (fun p => Good TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
+    (fun p => Good W TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
     (fun j p => ∀ hj : j < exs.length,
       edge p.2 c.val (fst2 (exs.val[j]'hj)) (snd2 (exs.val[j]'hj)))
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -344,7 +349,7 @@ theorem sub_nf3_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c d : U32)
     have hfv : f.val = snd2 (exs.val[i.val]) := by rw [hf]; exact arr_get1 _ _
     have hax : Clause.nf3 d.val r.val f.val ∈ O := by
       rw [hrv, hfv]; exact (hexs _ _).mp ⟨_, List.getElem_mem hi, rfl, rfl⟩
-    apply WP.spec_bind (add_edge_ok hL hK l1 k1 c r f hI (Edge.nf3 hcd' hax))
+    apply WP.spec_bind (add_edge_ok hL hK l1 k1 c r f hI (Edge.nf3 hcd' hax) (hgood.sub_lt hcd).1)
     rintro ⟨l2, k2⟩ ⟨hg2, hgr2, hs2⟩
     apply WP.spec_bind (incr_spec i (slice_len_le exs) hi)
     rintro i' hi'
@@ -364,10 +369,11 @@ theorem sub_nf3_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c d : U32)
 /-- **NF7 conclusions** of one edge pair: for every chain `first ∘ second ⊑ T`
 the edge `(a, S, t)` for every `S` in `role_supers T`, in particular `T`. -/
 theorem fire_nf7_ok (hR : RulesOK IR rules O) (l : L) (k : K) (a first second t : U32)
-    (hgood : Good TOP BOT O (S l k))
-    (hder : ∀ T, Clause.nf7 first.val second.val T ∈ O → Edge TOP BOT O a.val T t.val) :
+    (hgood : Good W TOP BOT O (S l k))
+    (hder : ∀ T, Clause.nf7 first.val second.val T ∈ O → Edge TOP BOT O a.val T t.val)
+    (ha : a.val < W) :
     WP.spec (elcore.core_fire_nf7 IR IL IK rules l k a first second t) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
       ∀ T, Clause.nf7 first.val second.val T ∈ O → edge p.2 a.val T t.val := by
   unfold elcore.core_fire_nf7
   apply WP.spec_bind (hR.nf7 first second)
@@ -375,7 +381,7 @@ theorem fire_nf7_ok (hR : RulesOK IR rules O) (l : L) (k : K) (a first second t 
   unfold elcore.core_fire_nf7_loop0
   apply WP.spec_mono (foreach_spec sups.length (fun x : L × K × Usize => x.2.2.val)
     (fun x => (x.1, x.2.1)) _
-    (fun p => Good TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
+    (fun p => Good W TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
     (fun j p => ∀ hj : j < sups.length, edge p.2 a.val (sups.val[j]'hj).val t.val)
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
     (fun j p q hpq hP hj => hpq.edge (hP hj)) ?_ ?_ (l, k, 0#usize) hgood)
@@ -398,7 +404,7 @@ theorem fire_nf7_ok (hR : RulesOK IR rules O) (l : L) (k : K) (a first second t 
     apply WP.spec_bind (hR.roles _)
     rintro roles ⟨hup, -, hself⟩
     apply WP.spec_bind (addEdges_loop_ok hL hK l1 k1 a t roles hI
-      (fun y hy => hup y hy (hder _ hT)))
+      (fun y hy => hup y hy (hder _ hT)) ha)
     rintro ⟨l2, k2⟩ ⟨hg2, hgr2, hs2⟩
     apply WP.spec_bind (incr_spec i (slice_len_le sups) hi)
     rintro i' hi'
@@ -418,9 +424,9 @@ theorem fire_nf7_ok (hR : RulesOK IR rules O) (l : L) (k : K) (a first second t 
 
 /-- **Role lift**: the new edge `(c, r, d)` under every super-role. -/
 theorem edge_lift_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c r d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
     WP.spec (elcore.core_edge_lift IR IL IK rules l k c r d) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
       ∀ t, Clause.nf6 r.val t ∈ O → edge p.2 c.val t d.val := by
   unfold elcore.core_edge_lift
   apply WP.spec_bind (hR.roles r)
@@ -429,7 +435,7 @@ theorem edge_lift_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c r d : U32)
   unfold elcore.core_edge_lift_loop
   apply WP.spec_mono (foreach_spec sups.length (fun x : L × K × Usize => x.2.2.val)
     (fun x => (x.1, x.2.1)) _
-    (fun p => Good TOP BOT O (S p.1 p.2) ∧ edge p.2 c.val r.val d.val)
+    (fun p => Good W TOP BOT O (S p.1 p.2) ∧ edge p.2 c.val r.val d.val)
     (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
     (fun j p => ∀ hj : j < sups.length, edge p.2 c.val (sups.val[j]'hj).val d.val)
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -448,10 +454,11 @@ theorem edge_lift_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c r d : U32)
     rw [if_pos hlt]
     apply WP.spec_bind (Slice.index_usize_spec sups i hi)
     rintro x rfl
-    apply WP.spec_bind (Pₘ := fun p => Good TOP BOT O (S p.1 p.2) ∧ Grow (S l1 k1) (S p.1 p.2) ∧
+    apply WP.spec_bind (Pₘ := fun p => Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l1 k1) (S p.1 p.2) ∧
       edge p.2 c.val (sups.val[i.val]).val d.val)
     · split
       · exact add_edge_ok hL hK l1 k1 c _ d hI (hup _ (List.getElem_mem hi) hcd')
+          (hgood.edge_lt hcd).1
       · rename_i hne
         have heq : sups.val[i.val] = r := by
           by_contra h; exact hne (bne_iff_ne.mpr h)
@@ -483,7 +490,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -537,23 +544,24 @@ theorem role_run_end_ok (axs : Slice (Array U32 2#usize)) (role : U32) (hi : Usi
 
 section NF4
 
-variable (hL : LabelsOK IL sub queue) (k : K)
+variable (hL : LabelsOK W IL sub queue) (k : K)
 include hL
 
 /-- `core_sub_nf4_group`: the conclusions `axs[m].1` for `m ∈ [lo, hi)` at
 every parent in `ps`. -/
 theorem nf4_group_ok (l : L) (axs : Slice (Array U32 2#usize)) (lo hi : Usize)
     (ps : Slice U32) (hhi : hi.val ≤ axs.length)
-    (hgood : Good TOP BOT O (S l k))
+    (hgood : Good W TOP BOT O (S l k))
     (hder : ∀ p ∈ ps.val, ∀ m (hm : m < axs.length), lo.val ≤ m → m < hi.val →
-      Sub TOP BOT O p.val (snd2 (axs.val[m]'hm))) :
+      Sub TOP BOT O p.val (snd2 (axs.val[m]'hm)))
+    (hpsw : ∀ p ∈ ps.val, p.val < W) :
     WP.spec (elcore.core_sub_nf4_group IL l axs lo hi ps) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ p ∈ ps.val, ∀ m (hm : m < axs.length), lo.val ≤ m → m < hi.val →
         sub l' p.val (snd2 (axs.val[m]'hm)) := by
   unfold elcore.core_sub_nf4_group elcore.core_sub_nf4_group_loop0
   apply WP.spec_mono (foreach_spec ps.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
-    (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun l' => Good W TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
     (fun j l' => ∀ hj : j < ps.length, ∀ m (hm : m < axs.length), lo.val ≤ m → m < hi.val →
         sub l' (ps.val[j]'hj).val (snd2 (axs.val[m]'hm)))
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -572,7 +580,7 @@ theorem nf4_group_ok (l : L) (axs : Slice (Array U32 2#usize)) (lo hi : Usize)
     -- the inner loop over `k ∈ [lo, hi)`
     apply WP.spec_bind (foreach_from_spec hi.val (fun x : L × Usize => x.2.val) (fun x => x.1)
       (fun x => elcore.core_sub_nf4_group_loop0_loop0.body IL axs hi ps j x.1 x.2)
-      (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+      (fun l' => Good W TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
       (fun m l' => ∀ hm : m < axs.length, sub l' (ps.val[j.val]'hj).val (snd2 (axs.val[m]'hm)))
       (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
       (fun m a b hab hP hm => hab.sub (hP hm)) (l1, lo) ?_ ?_ hI)
@@ -596,7 +604,7 @@ theorem nf4_group_ok (l : L) (axs : Slice (Array U32 2#usize)) (lo hi : Usize)
       have hev : e.val = snd2 (axs.val[kk.val]) := by rw [he]; exact arr_get1 _ _
       have hd : Sub TOP BOT O (ps.val[j.val]).val e.val := by
         rw [hev]; exact hder _ (List.getElem_mem hj) kk.val hka hlo hk
-      apply WP.spec_bind (add_sub_ok hL l2 k _ e hI2 hd)
+      apply WP.spec_bind (add_sub_ok hL l2 k _ e hI2 hd (hpsw _ (List.getElem_mem hj)))
       rintro l3 ⟨hg3, hgr3, hs3⟩
       apply WP.spec_bind (incr_spec kk (n := axs.length) (by have := slice_len_le axs; omega) hka)
       rintro kk' hkk'
@@ -619,10 +627,10 @@ theorem nf4_group_ok (l : L) (axs : Slice (Array U32 2#usize)) (lo hi : Usize)
 
 /-- **NF4, sub side**: register the propagations of `d` at `c`, then join
 them with every backward link of `c`. -/
-theorem sub_nf4_ok (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O) (l : L) (c d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
+theorem sub_nf4_ok (hK : LinksOK W IK edge prop) (hR : RulesOK IR rules O) (l : L) (c d : U32)
+    (hgood : Good W TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
     WP.spec (elcore.core_sub_nf4 IR IL IK rules l k c d) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
       (∀ r e, Clause.nf4 r d.val e ∈ O → prop p.2 c.val r e) ∧
       (∀ a r e, edge k a r c.val → Clause.nf4 r d.val e ∈ O → sub p.1 a e) := by
   unfold elcore.core_sub_nf4
@@ -634,7 +642,7 @@ theorem sub_nf4_ok (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O) (l : L)
   unfold elcore.core_sub_nf4_loop0
   apply WP.spec_bind (foreach_spec axs.length (fun x : K × Usize => x.2.val) (fun x => x.1)
     (fun x => elcore.core_sub_nf4_loop0.body IK c axs (Slice.len axs) x.1 x.2)
-    (fun k' => Good TOP BOT O (S l k') ∧ edge k' = edge k) (fun a b => Grow (S l a) (S l b))
+    (fun k' => Good W TOP BOT O (S l k') ∧ edge k' = edge k) (fun a b => Grow (S l a) (S l b))
     (fun j k' => ∀ hj : j < axs.length, prop k' c.val (fst2 (axs.val[j]'hj)) (snd2 (axs.val[j]'hj)))
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
     (fun j a b hab hP hj => hab.prop (hP hj)) ?_ ?_ (k, 0#usize) ⟨hgood, rfl⟩)
@@ -671,7 +679,7 @@ theorem sub_nf4_ok (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O) (l : L)
     obtain ⟨x, hx, rfl, rfl⟩ := (haxs r e).mpr h
     obtain ⟨j, hj, rfl⟩ := exists_index hx
     exact hreg j (Nat.zero_le _) hj hj
-  apply WP.spec_bind (hK.in_roles k1 c)
+  apply WP.spec_bind (hK.in_roles k1 c (hgood.sub_lt hcd).1)
   intro roles hroles
   apply WP.spec_bind (core.slice.Slice.is_empty_spec roles)
   intro b hb
@@ -688,7 +696,7 @@ theorem sub_nf4_ok (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O) (l : L)
     -- the group loop
     apply WP.spec_bind (foreach_jump_spec axs.length (fun x : L × Usize => x.2.val) (fun x => x.1)
       (fun x => elcore.core_sub_nf4_loop1.body IL IK k1 c axs (Slice.len axs) x.1 x.2)
-      (fun l' => Good TOP BOT O (S l' k1)) (fun a b => Grow (S a k1) (S b k1))
+      (fun l' => Good W TOP BOT O (S l' k1)) (fun a b => Grow (S a k1) (S b k1))
       (fun m l' => ∀ hm : m < axs.length, ∀ a, edge k1 a (fst2 (axs.val[m]'hm)) c.val →
         sub l' a (snd2 (axs.val[m]'hm)))
       (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -718,7 +726,8 @@ theorem sub_nf4_ok (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O) (l : L)
         have hedge := (hps _).mp ⟨p, hp, rfl⟩
         have hax : Clause.nf4 role.val d.val (snd2 (axs.val[m]'hm)) ∈ O := by
           rw [← hall m hm h1 h2]; exact (haxs _ _).mp ⟨_, List.getElem_mem hm, rfl, rfl⟩
-        exact Sub.nf4 (hg1.sound (.edge _ _ _) hedge) hcd' hax))
+        exact Sub.nf4 (hg1.sound (.edge _ _ _) hedge) hcd' hax)
+        (fun p hp => (hg1.edge_lt ((hps _).mp ⟨p, hp, rfl⟩)).1))
       rintro l2 ⟨hg2, hgr2, hs2⟩
       simp only [WP.spec_ok]
       refine ⟨(l2, hi), rfl, by simp only; omega, hg2, hgr2, fun m h1 h2 hm a ha => ?_⟩
@@ -748,7 +757,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -758,23 +767,23 @@ local notation "S" => stOf sub queue edge prop
 
 section NF7
 
-variable (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O)
+variable (hL : LabelsOK W IL sub queue) (hK : LinksOK W IK edge prop) (hR : RulesOK IR rules O)
 include hL hK hR
 
 /-- **NF7, new edge first**: `(c, r, d)` composed with every edge leaving `d`. -/
 theorem edge_nf7_out_ok (l : L) (k : K) (c r d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
     WP.spec (elcore.core_edge_nf7_out IR IL IK rules l k c r d) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
       ∀ r₂ t s, edge k d.val r₂ t → Clause.nf7 r.val r₂ s ∈ O → edge p.2 c.val s t := by
   unfold elcore.core_edge_nf7_out
-  apply WP.spec_bind (hK.out_edges k d)
+  apply WP.spec_bind (hK.out_edges k d (hgood.edge_lt hcd).2.2)
   intro out hout
   have hcd' : Edge TOP BOT O c.val r.val d.val := hgood.sound (.edge _ _ _) hcd
   unfold elcore.core_edge_nf7_out_loop
   apply WP.spec_mono (foreach_spec out.length (fun x : L × K × Usize => x.2.2.val)
     (fun x => (x.1, x.2.1)) _
-    (fun p => Good TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
+    (fun p => Good W TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
     (fun j p => ∀ hj : j < out.length, ∀ s, Clause.nf7 r.val (fst2 (out.val[j]'hj)) s ∈ O →
       edge p.2 c.val s (snd2 (out.val[j]'hj)))
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -802,7 +811,7 @@ theorem edge_nf7_out_ok (l : L) (k : K) (c r d : U32)
       rw [hr₂v, htv]
       exact hgood.sound (.edge _ _ _) ((hout _ _).mp ⟨_, List.getElem_mem hi, rfl, rfl⟩)
     apply WP.spec_bind (fire_nf7_ok hL hK hR l1 k1 c r r₂ t hI
-      (fun T hT => Edge.nf7 hcd' hdt hT))
+      (fun T hT => Edge.nf7 hcd' hdt hT) (hgood.edge_lt hcd).1)
     rintro ⟨l2, k2⟩ ⟨hg2, hgr2, hs2⟩
     apply WP.spec_bind (incr_spec i (n := out.length) (by have := out.property; scalar_tac) hi)
     rintro i' hi'
@@ -898,7 +907,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -908,7 +917,7 @@ local notation "S" => stOf sub queue edge prop
 
 section NF2
 
-variable (hL : LabelsOK IL sub queue) (k : K)
+variable (hL : LabelsOK W IL sub queue) (k : K)
 include hL
 
 /-- The NF2 conclusion of a candidate `[X, E]` of `d` at `c` is derivable when
@@ -922,18 +931,18 @@ theorem nf2_der {c d X E : Nat} (hcd : Sub TOP BOT O c d) (hcX : Sub TOP BOT O c
 /-- The forward scan of the label-side join: from `lo`, every candidate with
 partner `present` (a run, by sortedness) has its conclusion added. -/
 theorem nf2_fwd_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize)) (present : U32)
-    (lo : Usize) (hlo : lo.val ≤ cands.length) (hgood : Good TOP BOT O (S l k))
+    (lo : Usize) (hlo : lo.val ≤ cands.length) (hgood : Good W TOP BOT O (S l k)) (hcw : c.val < W)
     (hder : ∀ m (hm : m < cands.length), fst2 (cands.val[m]'hm) = present.val →
       Sub TOP BOT O c.val (snd2 (cands.val[m]'hm))) :
     WP.spec (elcore.core_fire_nf2_loop2_loop1 IL l c cands (Slice.len cands) present lo) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∃ stop, lo.val ≤ stop ∧ stop ≤ cands.length ∧
         (∀ (hs : stop < cands.length), fst2 (cands.val[stop]'hs) ≠ present.val) ∧
         ∀ m (hm : m < cands.length), lo.val ≤ m → m < stop → sub l' c.val (snd2 (cands.val[m]'hm)) := by
   unfold elcore.core_fire_nf2_loop2_loop1
   have hn : (Slice.len cands).val = cands.length := Slice.len_val cands
   apply loop.spec_decr_nat (fun p : L × Usize => cands.length - p.2.val)
-    (fun p => Good TOP BOT O (S p.1 k) ∧ Grow (S l k) (S p.1 k) ∧ lo.val ≤ p.2.val ∧
+    (fun p => Good W TOP BOT O (S p.1 k) ∧ Grow (S l k) (S p.1 k) ∧ lo.val ≤ p.2.val ∧
       p.2.val ≤ cands.length ∧
       ∀ m (hm : m < cands.length), lo.val ≤ m → m < p.2.val → sub p.1 c.val (snd2 (cands.val[m]'hm)))
   · rintro ⟨l1, i⟩ ⟨hg, hgr, h1, h2, h3⟩
@@ -952,7 +961,7 @@ theorem nf2_fwd_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize)) (presen
         rintro e he
         have hev : e.val = snd2 (cands.val[i.val]) := by rw [he]; exact arr_get1 _ _
         apply WP.spec_bind (add_sub_ok hL l1 k c e hg (by
-          rw [hev]; exact hder _ hlt (by rw [← hyv, hyp])))
+          rw [hev]; exact hder _ hlt (by rw [← hyv, hyp])) hcw)
         rintro l2 ⟨hg2, hgr2, hs2⟩
         apply WP.spec_bind (incr_spec i (slice_len_le cands) hlt)
         rintro i' hi'
@@ -982,7 +991,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -995,22 +1004,22 @@ local notation "S" => stOf sub queue edge prop
 
 section NF2b
 
-variable (hL : LabelsOK IL sub queue) (k : K)
+variable (hL : LabelsOK W IL sub queue) (k : K)
 include hL
 
 /-- The scan side of NF2: test every candidate's partner in the label. -/
 theorem nf2_scan_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
-    (hgood : Good TOP BOT O (S l k))
+    (hgood : Good W TOP BOT O (S l k)) (hcw : c.val < W)
     (hder : ∀ m (hm : m < cands.length), Sub TOP BOT O c.val (fst2 (cands.val[m]'hm)) →
       Sub TOP BOT O c.val (snd2 (cands.val[m]'hm))) :
     WP.spec (elcore.core_fire_nf2_loop0 IL l c cands (Slice.len cands) 0#usize) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ m (hm : m < cands.length), sub l c.val (fst2 (cands.val[m]'hm)) →
         sub l' c.val (snd2 (cands.val[m]'hm)) := by
   unfold elcore.core_fire_nf2_loop0
   have hn : (Slice.len cands).val = cands.length := Slice.len_val cands
   apply WP.spec_mono (foreach_spec cands.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
-    (fun l' => Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun l' => Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k)) (fun a b => Grow (S a k) (S b k))
     (fun j l' => ∀ hj : j < cands.length, sub l c.val (fst2 (cands.val[j]'hj)) →
       sub l' c.val (snd2 (cands.val[j]'hj)))
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -1026,9 +1035,9 @@ theorem nf2_scan_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
     apply WP.spec_bind (Array.index_usize_spec _ 0#usize (arr_lt0 _))
     rintro X hX
     have hXv : X.val = fst2 (cands.val[i.val]) := by rw [hX]; exact arr_get0 _ _
-    apply WP.spec_bind (hL.has_sub l1 c X)
+    apply WP.spec_bind (hL.has_sub l1 c X hcw)
     intro b hb
-    apply WP.spec_bind (Pₘ := fun l2 => Good TOP BOT O (S l2 k) ∧ Grow (S l1 k) (S l2 k) ∧
+    apply WP.spec_bind (Pₘ := fun l2 => Good W TOP BOT O (S l2 k) ∧ Grow (S l1 k) (S l2 k) ∧
       (sub l c.val (fst2 (cands.val[i.val])) → sub l2 c.val (snd2 (cands.val[i.val]))))
     · split
       · rename_i hbt
@@ -1037,7 +1046,7 @@ theorem nf2_scan_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
         rintro E hE
         have hEv : E.val = snd2 (cands.val[i.val]) := by rw [hE]; exact arr_get1 _ _
         apply WP.spec_mono (add_sub_ok hL l1 k c E hI (by
-          rw [hEv]; exact hder _ hi (by rw [← hXv]; exact hI.sound (.sub _ _) hs)))
+          rw [hEv]; exact hder _ hi (by rw [← hXv]; exact hI.sound (.sub _ _) hs)) hcw)
         rintro l2 ⟨hg2, hgr2, hs2⟩
         exact ⟨hg2, hgr2, fun _ => by rw [← hEv]; exact hs2⟩
       · rename_i hbf
@@ -1067,7 +1076,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -1077,7 +1086,7 @@ local notation "S" => stOf sub queue edge prop
 
 section NF2c
 
-variable (hL : LabelsOK IL sub queue) (k : K)
+variable (hL : LabelsOK W IL sub queue) (k : K)
 include hL
 
 /-- The label side of NF2: for every label member, every candidate with that
@@ -1086,19 +1095,19 @@ theorem nf2_label_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
     (label : alloc.vec.Vec U32)
     (hsort : ∀ i j (hi : i < cands.length) (hj : j < cands.length), i ≤ j →
       fst2 (cands.val[i]'hi) ≤ fst2 (cands.val[j]'hj))
-    (hgood : Good TOP BOT O (S l k))
+    (hgood : Good W TOP BOT O (S l k)) (hcw : c.val < W)
     (hder : ∀ x ∈ label.val, ∀ m (hm : m < cands.length), fst2 (cands.val[m]'hm) = x.val →
       Sub TOP BOT O c.val (snd2 (cands.val[m]'hm))) :
     WP.spec (elcore.core_fire_nf2_loop2 IL l c cands (Slice.len cands) label
         (alloc.vec.Vec.len label) 0#usize) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ x ∈ label.val, ∀ m (hm : m < cands.length), fst2 (cands.val[m]'hm) = x.val →
         sub l' c.val (snd2 (cands.val[m]'hm)) := by
   unfold elcore.core_fire_nf2_loop2
   have hn : (Slice.len cands).val = cands.length := Slice.len_val cands
   have hm' : (alloc.vec.Vec.len label).val = label.length := alloc.vec.Vec.len_val label
   apply WP.spec_mono (foreach_spec label.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
-    (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun l' => Good W TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
     (fun j l' => ∀ hj : j < label.length, ∀ m (hm : m < cands.length),
       fst2 (cands.val[m]'hm) = (label.val[j]'hj).val → sub l' c.val (snd2 (cands.val[m]'hm)))
     (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -1117,7 +1126,7 @@ theorem nf2_label_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
     rintro present rfl
     apply WP.spec_bind (nf2_search_ok cands _ hsort)
     rintro lo ⟨hlo1, hlo2, hlo3⟩
-    apply WP.spec_bind (nf2_fwd_ok hL k l1 c cands _ lo hlo1 hI
+    apply WP.spec_bind (nf2_fwd_ok hL k l1 c cands _ lo hlo1 hI hcw
       (fun m hm he => hder _ (List.getElem_mem hj) m hm he))
     rintro l2 ⟨hg2, hgr2, stop, hs1, hs2, hs3, hs4⟩
     apply WP.spec_bind (incr_spec j (n := label.length) (by have := label.property; scalar_tac) hj)
@@ -1144,15 +1153,16 @@ theorem nf2_label_ok (l : L) (c : U32) (cands : Slice (Array U32 2#usize))
 
 /-- **NF2.** -/
 theorem fire_nf2_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
     WP.spec (elcore.core_fire_nf2 IR IL rules l c d) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ X E, sub l c.val X → (Clause.nf2 d.val X E ∈ O ∨ Clause.nf2 X d.val E ∈ O) →
         sub l' c.val E := by
   unfold elcore.core_fire_nf2
   apply WP.spec_bind (hR.nf2 d)
   rintro cands ⟨hc, hsorted⟩
   have hcd' : Sub TOP BOT O c.val d.val := hgood.sound (.sub _ _) hcd
+  have hcw : c.val < W := (hgood.sub_lt hcd).1
   have hsort : ∀ i j (hi : i < cands.length) (hj : j < cands.length), i ≤ j →
       fst2 (cands.val[i]'hi) ≤ fst2 (cands.val[j]'hj) := by
     intro i j hi hj hij
@@ -1174,10 +1184,10 @@ theorem fire_nf2_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
     obtain ⟨x, hx, rfl, rfl⟩ := (hc X E).mpr hXE
     obtain ⟨m, hm, rfl⟩ := exists_index hx
     exact h m hm hX
-  have hscan := nf2_scan_ok hL k l c cands hgood
+  have hscan := nf2_scan_ok hL k l c cands hgood hcw
     (fun m hm hX => nf2_der hL hcd' hX (hax m hm))
   have hscan' : WP.spec (elcore.core_fire_nf2_loop1 IL l c cands (Slice.len cands) 0#usize)
-      fun l' => Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      fun l' => Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
       ∀ X E, sub l c.val X → (Clause.nf2 d.val X E ∈ O ∨ Clause.nf2 X d.val E ∈ O) →
         sub l' c.val E := by
     have : elcore.core_fire_nf2_loop1 IL l c cands (Slice.len cands) 0#usize =
@@ -1195,7 +1205,7 @@ theorem fire_nf2_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
     simp [Slice.length] at this
     simp [this] at hx
   · rw [if_neg h0]
-    apply WP.spec_bind (hL.label_len l c)
+    apply WP.spec_bind (hL.label_len l c hcw)
     intro len _
     apply WP.spec_bind (Usize.div_spec core.num.Usize.MAX (y := elcore.CORE_NF2_LABEL_SIDE_RATIO)
       (by simp))
@@ -1217,9 +1227,9 @@ theorem fire_nf2_ok (hR : RulesOK IR rules O) (l : L) (c d : U32)
       · rw [if_pos hsmall]
         exact hscan'
       · rw [if_neg hsmall]
-        apply WP.spec_bind (hL.label l c)
+        apply WP.spec_bind (hL.label l c hcw)
         intro label hlabel
-        apply WP.spec_mono (nf2_label_ok hL k l c cands label hsort hgood
+        apply WP.spec_mono (nf2_label_ok hL k l c cands label hsort hgood hcw
           (fun x hx m hm he => by
             have hx' : sub l c.val x.val := (hlabel _).mp ⟨x, hx, rfl⟩
             exact nf2_der hL hcd' (by rw [he]; exact hgood.sound (.sub _ _) hx') (hax m hm)))

@@ -15,18 +15,64 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
   {edge : K → Nat → Nat → Nat → Prop} {prop : K → Nat → Nat → Nat → Prop}
 
 local notation "S" => stOf sub queue edge prop
 
-theorem add_sub_ok (hL : LabelsOK IL sub queue) (l : L) (k : K) (c d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hder : Sub TOP BOT O c.val d.val) :
+/-- The goodness of a store whose facts are those of a good store plus one
+derivable fact below the width, and whose queue holds only stored facts. -/
+theorem good_add {σ σ' : St} {y : Item} (hgood : Good W TOP BOT O σ)
+    (hst : ∀ x, σ'.stored x ↔ σ.stored x ∨ x = y)
+    (hder : Derivable TOP BOT O y) (hlt : ItemLt W y)
+    (hprop : ∀ {c r e}, σ'.prop c r e → σ.prop c r e)
+    (hq : ∀ x ∈ σ'.queue, σ'.stored x) : Good W TOP BOT O σ' where
+  sound x hx := by
+    rcases (hst x).mp hx with h | rfl
+    · exact hgood.sound x h
+    · exact hder
+  propSound h := hgood.propSound (hprop h)
+  queued := hq
+  bnd x hx := by
+    rcases (hst x).mp hx with h | rfl
+    · exact hgood.bnd x h
+    · exact hlt
+  ont := hgood.ont
+  topLt := hgood.topLt
+  botLt := hgood.botLt
+
+/-- The extension of a store by one fact `y`: queued exactly when new. -/
+theorem grow_add {σ σ' : St} {y : Item}
+    (hst : ∀ x, σ'.stored x ↔ σ.stored x ∨ x = y)
+    (hprop : ∀ {c r e}, σ.prop c r e → σ'.prop c r e)
+    (hold : σ.stored y → σ'.queue = σ.queue)
+    (hnew : ¬ σ.stored y → σ'.queue = y :: σ.queue) : Grow σ σ' where
+  stored h := (hst _).mpr (Or.inl h)
+  prop := hprop
+  acct := by
+    by_cases h : σ.stored y
+    · refine ⟨[], List.nodup_nil, fun x => ?_, by rw [hold h]; rfl⟩
+      simp only [List.not_mem_nil, false_iff, not_and, not_not]
+      intro hx
+      rcases (hst x).mp hx with h' | rfl
+      · exact h'
+      · exact h
+    · refine ⟨[y], List.nodup_singleton _, fun x => ?_, by rw [hnew h]; rfl⟩
+      simp only [List.mem_singleton]
+      constructor
+      · rintro rfl; exact ⟨(hst _).mpr (Or.inr rfl), h⟩
+      · rintro ⟨hx, hn⟩
+        rcases (hst x).mp hx with h' | h'
+        · exact absurd h' hn
+        · exact h'
+
+theorem add_sub_ok (hL : LabelsOK W IL sub queue) (l : L) (k : K) (c d : U32)
+    (hgood : Good W TOP BOT O (S l k)) (hder : Sub TOP BOT O c.val d.val) (hc : c.val < W) :
     WP.spec (IL.add_sub l c d) fun l' =>
-      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧ sub l' c.val d.val := by
-  apply WP.spec_mono (hL.add_sub l c d)
+      Good W TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧ sub l' c.val d.val := by
+  apply WP.spec_mono (hL.add_sub l c d hc)
   rintro l' ⟨hs, hold, hnew⟩
   have hst : ∀ x, (S l' k).stored x ↔ (S l k).stored x ∨ x = .sub c.val d.val := by
     intro x; cases x <;> simp [St.stored, stOf, hs, and_comm, eq_comm]
@@ -38,101 +84,76 @@ theorem add_sub_ok (hL : LabelsOK IL sub queue) (l : L) (k : K) (c d : U32)
       rcases List.mem_cons.mp hx with h' | h'
       · exact Or.inr h'
       · exact Or.inl h'
-  refine ⟨⟨?_, hgood.propSound, ?_⟩, ⟨?_, id, ?_, ?_⟩, (hs _ _).mpr (Or.inr ⟨rfl, rfl⟩)⟩
-  · intro x hx
-    rcases (hst x).mp hx with h | rfl
-    · exact hgood.sound x h
-    · exact hder
-  · intro x hx
-    rcases hq x hx with h | rfl
-    · exact (hst x).mpr (Or.inl (hgood.queued x h))
-    · exact (hst _).mpr (Or.inr rfl)
-  · intro x hx; exact (hst x).mpr (Or.inl hx)
-  · intro x hx
-    show x ∈ queue l'
-    by_cases h : sub l c.val d.val
-    · rw [hold h]; exact hx
-    · rw [hnew h]; exact List.mem_cons_of_mem _ hx
-  · intro x hx hn
-    rcases (hst x).mp hx with h | rfl
-    · exact absurd h hn
-    · show _ ∈ queue l'
-      have : ¬ sub l c.val d.val := hn
-      rw [hnew this]; exact List.mem_cons_self ..
+  refine ⟨good_add hgood hst hder ⟨hc, hgood.der_sub_lt hder hc⟩ id ?_,
+    grow_add hst id hold hnew, (hs _ _).mpr (Or.inr ⟨rfl, rfl⟩)⟩
+  intro x hx
+  rcases hq x hx with h | rfl
+  · exact (hst x).mpr (Or.inl (hgood.queued x h))
+  · exact (hst _).mpr (Or.inr rfl)
 
-theorem add_edge_ok (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
+theorem add_edge_ok (hL : LabelsOK W IL sub queue) (hK : LinksOK W IK edge prop)
     (l : L) (k : K) (c r d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hder : Edge TOP BOT O c.val r.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hder : Edge TOP BOT O c.val r.val d.val) (hc : c.val < W) :
     WP.spec (elcore.core_add_edge IL IK l k c r d) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧ edge p.2 c.val r.val d.val := by
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧ edge p.2 c.val r.val d.val := by
   unfold elcore.core_add_edge
-  apply WP.spec_bind (hK.insert_edge k c r d)
+  have hrd := hgood.der_edge_lt hder hc
+  apply WP.spec_bind (hK.insert_edge k c r d hc hrd.2)
   rintro ⟨b, k'⟩ ⟨he, hp, hb⟩
   have hst : ∀ x, (S l k').stored x ↔ (S l k).stored x ∨ x = .edge c.val r.val d.val := by
     intro x; cases x <;> simp [St.stored, stOf, he, eq_comm, and_assoc]
   have hnewE : edge k' c.val r.val d.val := (he _ _ _).mpr (Or.inr ⟨rfl, rfl, rfl⟩)
-  have hsound : ∀ x, (S l k').stored x → Derivable TOP BOT O x := by
-    intro x hx
-    rcases (hst x).mp hx with h | rfl
-    · exact hgood.sound x h
-    · exact hder
-  have hpropS : ∀ {c r e}, (S l k').prop c r e → ∃ x, Sub TOP BOT O c x ∧ Clause.nf4 r x e ∈ O := by
-    intro c r e h; exact hgood.propSound (by simpa [stOf, hp] using h)
+  have hpr : ∀ {a s e}, (S l k').prop a s e → (S l k).prop a s e := by
+    intro a s e h; simpa [stOf, hp] using h
+  have hpr' : ∀ {a s e}, (S l k).prop a s e → (S l k').prop a s e := by
+    intro a s e h; simpa [stOf, hp] using h
+  have hlt : ItemLt W (.edge c.val r.val d.val) := ⟨hc, hrd.1, hrd.2⟩
   cases b with
   | true =>
-    apply WP.spec_bind (hL.push_edge_item l c r d)
+    apply WP.spec_bind (hL.push_edge_item l c r d hc)
     rintro l' ⟨hs, hq⟩
     simp only [WP.spec_ok]
-    have hst' : ∀ x, (S l' k').stored x ↔ (S l k').stored x := by
-      intro x; cases x <;> simp [St.stored, stOf, hs]
-    refine ⟨⟨fun x hx => hsound x ((hst' x).mp hx), ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩, hnewE⟩
-    · intro c r e h; exact hpropS (by simpa [stOf] using h)
-    · intro x hx
-      have : x ∈ queue l' := hx
-      rw [hq] at this
-      rcases List.mem_cons.mp this with rfl | h
-      · exact (hst' _).mpr ((hst _).mpr (Or.inr rfl))
-      · exact (hst' _).mpr ((hst _).mpr (Or.inl (hgood.queued x h)))
-    · intro x hx; exact (hst' x).mpr ((hst x).mpr (Or.inl hx))
-    · intro c r e h; simpa [stOf, hp] using h
-    · intro x hx; show x ∈ queue l'; rw [hq]; exact List.mem_cons_of_mem _ hx
-    · intro x hx hn
-      rcases (hst x).mp ((hst' x).mp hx) with h | rfl
-      · exact absurd h hn
-      · show _ ∈ queue l'; rw [hq]; exact List.mem_cons_self ..
+    have hst' : ∀ x, (S l' k').stored x ↔ (S l k).stored x ∨ x = .edge c.val r.val d.val := by
+      intro x; rw [← hst x]; cases x <;> simp [St.stored, stOf, hs]
+    have hnot : ¬ (S l k).stored (.edge c.val r.val d.val) := by
+      intro h; exact hb.mp rfl h
+    refine ⟨good_add hgood hst' hder hlt (fun h => hpr (by simpa [stOf] using h)) ?_,
+      grow_add hst' (fun h => by simpa [stOf] using hpr' h) (fun h => absurd h hnot)
+        (fun _ => hq), (by simpa [stOf] using hnewE)⟩
+    intro x hx
+    have : x ∈ queue l' := hx
+    rw [hq] at this
+    rcases List.mem_cons.mp this with rfl | h
+    · exact (hst' _).mpr (Or.inr rfl)
+    · exact (hst' _).mpr (Or.inl (hgood.queued x h))
   | false =>
     show WP.spec (ok (l, k')) _
     rw [WP.spec_ok]
     have hold : edge k c.val r.val d.val := by
       by_contra h; exact absurd (hb.mpr h) (by simp)
-    have hst' : ∀ x, (S l k').stored x ↔ (S l k).stored x := by
-      intro x; rw [hst x]; constructor
-      · rintro (h | rfl)
-        · exact h
-        · exact hold
-      · exact Or.inl
-    refine ⟨⟨hsound, hpropS, fun x hx => (hst' x).mpr (hgood.queued x hx)⟩,
-      ⟨fun hx => (hst' _).mpr hx, ?_, id, fun hx hn => absurd ((hst' _).mp hx) hn⟩, hnewE⟩
-    intro c r e h; simpa [stOf, hp] using h
+    refine ⟨good_add hgood hst hder hlt hpr (fun x hx => (hst x).mpr (Or.inl (hgood.queued x hx))),
+      grow_add hst hpr' (fun _ => rfl) (fun h => absurd hold h), hnewE⟩
 
-theorem push_prop_ok (hK : LinksOK IK edge prop) (l : L) (k : K) (c r e : U32)
-    (hgood : Good TOP BOT O (S l k))
+theorem push_prop_ok (hK : LinksOK W IK edge prop) (l : L) (k : K) (c r e : U32)
+    (hgood : Good W TOP BOT O (S l k))
     (hder : ∃ x, Sub TOP BOT O c.val x ∧ Clause.nf4 r.val x e.val ∈ O) :
     WP.spec (IK.push_prop k c r e) fun k' =>
-      Good TOP BOT O (S l k') ∧ Grow (S l k) (S l k') ∧ prop k' c.val r.val e.val ∧
+      Good W TOP BOT O (S l k') ∧ Grow (S l k) (S l k') ∧ prop k' c.val r.val e.val ∧
       edge k' = edge k := by
   apply WP.spec_mono (hK.push_prop k c r e)
   rintro k' ⟨he, hp⟩
   have hst : ∀ x, (S l k').stored x ↔ (S l k).stored x := by
     intro x; cases x <;> simp [St.stored, stOf, he]
-  refine ⟨⟨fun x hx => hgood.sound x ((hst x).mp hx), ?_, fun x hx => (hst x).mpr (hgood.queued x hx)⟩,
-    ⟨fun hx => (hst _).mpr hx, ?_, id, fun hx hn => absurd ((hst _).mp hx) hn⟩,
+  refine ⟨⟨fun x hx => hgood.sound x ((hst x).mp hx), ?_, fun x hx => (hst x).mpr (hgood.queued x hx),
+      fun x hx => hgood.bnd x ((hst x).mp hx), hgood.ont, hgood.topLt, hgood.botLt⟩,
+    ⟨fun hx => (hst _).mpr hx, ?_, ⟨[], List.nodup_nil, fun x => ?_, by simp [stOf]⟩⟩,
     (hp _ _ _).mpr (Or.inr ⟨rfl, rfl, rfl⟩), he⟩
   · intro a s x h
     rcases (hp a s x).mp h with h | ⟨rfl, rfl, rfl⟩
     · exact hgood.propSound h
     · exact hder
   · intro a s x h; exact (hp a s x).mpr (Or.inl h)
+  · simp [hst x]
 
 /-- **Generic index loop.** A loop over states `x` with an index `idx x` and a
 store `st x`, whose body, for `idx x < n`, steps to index `idx x + 1` keeping

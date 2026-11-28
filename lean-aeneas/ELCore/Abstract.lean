@@ -39,19 +39,44 @@ def St.stored (σ : St) : Item → Prop
 /-- Stored and no longer queued. -/
 def Done (σ : St) (x : Item) : Prop := σ.stored x ∧ x ∉ σ.queue
 
+/-- Every id of an item is below `W` (the table width of the Rust stores). -/
+def ItemLt (W : Nat) : Item → Prop
+  | .sub a b => a < W ∧ b < W
+  | .edge a r b => a < W ∧ r < W ∧ b < W
+
+/-- Every concept and role id of a clause is below `W`. -/
+def ClauseLt (W : Nat) : Clause Nat Nat → Prop
+  | .nf1 a b => a < W ∧ b < W
+  | .nf2 a b c => a < W ∧ b < W ∧ c < W
+  | .nf3 a r b => a < W ∧ r < W ∧ b < W
+  | .nf4 r a b => r < W ∧ a < W ∧ b < W
+  | .nf5 a => a < W
+  | .nf6 r s => r < W ∧ s < W
+  | .nf7 r s t => r < W ∧ s < W ∧ t < W
+  | .reflexive r => r < W
+
+/-- Every id of the normal forms is below `W`. -/
+def OntLt (W : Nat) (O : Ontology Nat Nat) : Prop := ∀ c ∈ O, ClauseLt W c
+
 section
 
-variable (top bottom : Nat) (O : Ontology Nat Nat)
+variable (W top bottom : Nat) (O : Ontology Nat Nat)
 
 def Derivable : Item → Prop
   | .sub a b => Sub top bottom O a b
   | .edge a r b => Edge top bottom O a r b
 
-/-- Soundness and queue discipline. -/
+/-- Soundness, queue discipline, and ids below the width `W`. -/
 structure Good (σ : St) : Prop where
   sound : ∀ x, σ.stored x → Derivable top bottom O x
   propSound : ∀ {c r e}, σ.prop c r e → ∃ x, Sub top bottom O c x ∧ Clause.nf4 r x e ∈ O
   queued : ∀ x ∈ σ.queue, σ.stored x
+  /-- every stored fact has its ids below `W` -/
+  bnd : ∀ x, σ.stored x → ItemLt W x
+  /-- the normal forms, `⊤` and `⊥` have their ids below `W` -/
+  ont : OntLt W O
+  topLt : top < W
+  botLt : bottom < W
 
 /-- Closure modulo the queue (as `ELWorklist.ClosedMod`). -/
 structure ClosedMod (σ : St) : Prop where
@@ -68,7 +93,7 @@ structure ClosedMod (σ : St) : Prop where
   prop : ∀ {c x r e}, Done σ (.sub c x) → Clause.nf4 r x e ∈ O → σ.prop c r e
 
 structure Inv (σ : St) : Prop where
-  good : Good top bottom O σ
+  good : Good W top bottom O σ
   closed : ClosedMod bottom O σ
 
 /-- What processing the popped item `i` achieved: `σ0` is the store right
@@ -92,25 +117,49 @@ structure Fires (σ0 : St) (i : Item) (σ1 : St) : Prop where
 
 end
 
-/-- `σ'` extends `σ`: facts and propagations grow, the queue keeps its items,
-and every new fact is queued. -/
+/-- `σ'` extends `σ`: facts and propagations grow, and the queue of `σ'` is
+the queue of `σ` plus exactly the new facts, each once (`acct`; this is what
+the termination measure counts). -/
 structure Grow (σ σ' : St) : Prop where
   stored : ∀ {x}, σ.stored x → σ'.stored x
   prop : ∀ {c r e}, σ.prop c r e → σ'.prop c r e
-  queue : ∀ {x}, x ∈ σ.queue → x ∈ σ'.queue
-  fresh : ∀ {x}, σ'.stored x → ¬ σ.stored x → x ∈ σ'.queue
+  acct : ∃ new : List Item, new.Nodup ∧ (∀ x, x ∈ new ↔ σ'.stored x ∧ ¬ σ.stored x) ∧
+    σ'.queue.Perm (new ++ σ.queue)
+
+theorem Grow.queue {σ σ' : St} (h : Grow σ σ') {x : Item} (hx : x ∈ σ.queue) : x ∈ σ'.queue := by
+  obtain ⟨new, -, -, hp⟩ := h.acct
+  exact hp.mem_iff.mpr (List.mem_append_right _ hx)
+
+theorem Grow.fresh {σ σ' : St} (h : Grow σ σ') {x : Item} (hx : σ'.stored x) (hn : ¬ σ.stored x) :
+    x ∈ σ'.queue := by
+  obtain ⟨new, -, hnew, hp⟩ := h.acct
+  exact hp.mem_iff.mpr (List.mem_append_left _ ((hnew x).mpr ⟨hx, hn⟩))
 
 theorem Grow.refl (σ : St) : Grow σ σ :=
-  ⟨id, id, id, fun h hn => absurd h hn⟩
+  ⟨id, id, ⟨[], List.nodup_nil, fun x => by simp, by simp⟩⟩
 
 theorem Grow.trans {σ σ' σ'' : St} (h₁ : Grow σ σ') (h₂ : Grow σ' σ'') : Grow σ σ'' where
   stored h := h₂.stored (h₁.stored h)
   prop h := h₂.prop (h₁.prop h)
-  queue h := h₂.queue (h₁.queue h)
-  fresh {x} h hn := by
-    by_cases h' : σ'.stored x
-    · exact h₂.queue (h₁.fresh h' hn)
-    · exact h₂.fresh h h'
+  acct := by
+    obtain ⟨n₁, hd₁, hn₁, hp₁⟩ := h₁.acct
+    obtain ⟨n₂, hd₂, hn₂, hp₂⟩ := h₂.acct
+    refine ⟨n₂ ++ n₁, ?_, ?_, ?_⟩
+    · refine List.nodup_append.mpr ⟨hd₂, hd₁, ?_⟩
+      intro a ha b hb hab
+      subst hab
+      exact ((hn₂ a).mp ha).2 ((hn₁ a).mp hb).1
+    · intro x
+      rw [List.mem_append, hn₂, hn₁]
+      constructor
+      · rintro (⟨h, hn⟩ | ⟨h, hn⟩)
+        · exact ⟨h, fun h0 => hn (h₁.stored h0)⟩
+        · exact ⟨h₂.stored h, hn⟩
+      · rintro ⟨h, hn⟩
+        by_cases h' : σ'.stored x
+        · exact Or.inr ⟨h', hn⟩
+        · exact Or.inl ⟨h, h'⟩
+    · exact hp₂.trans ((List.Perm.append_left n₂ hp₁).trans (by rw [List.append_assoc]))
 
 theorem Grow.sub {σ σ' : St} (h : Grow σ σ') {a b : Nat} (hs : σ.sub a b) : σ'.sub a b :=
   h.stored (x := .sub a b) hs
@@ -121,18 +170,18 @@ theorem Grow.edge {σ σ' : St} (h : Grow σ σ') {a r b : Nat} (hs : σ.edge a 
 
 section Step
 
-variable {top bottom : Nat} {O : Ontology Nat Nat}
+variable {W top bottom : Nat} {O : Ontology Nat Nat}
 
 /-- **Step lemma.** Pop `i` from an invariant store (`σ.queue` is `i :: σ0.queue`
 up to order, nothing else changes), then run rules that keep the store good,
 only extend it, and fire every rule instance with `i` as a premise: the
 invariant holds again. -/
 theorem step_inv {σ σ0 σ1 : St} {i : Item}
-    (hinv : Inv top bottom O σ)
+    (hinv : Inv W top bottom O σ)
     (hpop : σ.queue.Perm (i :: σ0.queue))
     (hsub : σ0.sub = σ.sub) (hedge : σ0.edge = σ.edge) (hprop : σ0.prop = σ.prop)
-    (hgood : Good top bottom O σ1) (hgrow : Grow σ0 σ1) (hfire : Fires bottom O σ0 i σ1) :
-    Inv top bottom O σ1 := by
+    (hgood : Good W top bottom O σ1) (hgrow : Grow σ0 σ1) (hfire : Fires bottom O σ0 i σ1) :
+    Inv W top bottom O σ1 := by
   have hst : ∀ {x}, σ0.stored x ↔ σ.stored x := by
     intro x; cases x <;> simp [St.stored, hsub, hedge]
   have hq : ∀ {x}, x ∈ σ.queue ↔ x = i ∨ x ∈ σ0.queue := by
@@ -210,8 +259,8 @@ theorem step_inv {σ σ0 σ1 : St} {i : Item}
 
 /-- A store in which every fact is still queued (the state Rust's
 `init_state` and `seed_reflexive_edges` build) is invariant once it is good. -/
-theorem inv_of_all_queued {σ : St} (hgood : Good top bottom O σ)
-    (hall : ∀ x, σ.stored x → x ∈ σ.queue) : Inv top bottom O σ :=
+theorem inv_of_all_queued {σ : St} (hgood : Good W top bottom O σ)
+    (hall : ∀ x, σ.stored x → x ∈ σ.queue) : Inv W top bottom O σ :=
   ⟨hgood, {
     nf1 := fun h _ => absurd (hall _ h.1) h.2
     nf2 := fun h _ _ => absurd (hall _ h.1) h.2
@@ -232,7 +281,7 @@ queue, seeded on the contexts `U` (which contain every NF3 filler), gives
 for every context `a ∈ U` exactly the entailed subsumers (modulo `⊥`), and
 the inconsistency flag. -/
 theorem final_exact {σ : St} {U : Nat → Prop}
-    (hinv : Inv top bottom O σ) (hempty : σ.queue = [])
+    (hinv : Inv W top bottom O σ) (hempty : σ.queue = [])
     (hfill : ∀ {s r f}, Clause.nf3 s r f ∈ O → U f)
     (hrefl : ∀ a, U a → σ.sub a a) (htop : ∀ a, U a → σ.sub a top)
     (hreflexive : ∀ a, U a → ∀ {r}, Clause.reflexive r ∈ O → σ.edge a r a) :
@@ -262,5 +311,57 @@ theorem final_exact {σ : St} {U : Nat → Prop}
     fun ht => ContextCalculus.ELCompletion.unsat_iff_materialized_on closed sound ht⟩
 
 end Step
+
+section Bounds
+
+variable {W top bottom : Nat} {O : Ontology Nat Nat}
+
+/-- **Derivations stay below the width.** With every id of the normal forms,
+`⊤` and `⊥` below `W`, a derivable label or edge of a context below `W` has
+all its ids below `W`. -/
+theorem der_lt (htop : top < W) (hbot : bottom < W) (hO : OntLt W O) :
+    (∀ {a b}, Sub top bottom O a b → a < W → b < W) ∧
+    (∀ {a r b}, Edge top bottom O a r b → a < W → r < W ∧ b < W) := by
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · exact ContextCalculus.ELCompletion.Sub.rec (motive_1 := fun a b _ => a < W → b < W)
+      (motive_2 := fun a r b _ => a < W → r < W ∧ b < W)
+      (fun _ ha => ha) (fun _ _ => htop)
+      (fun _ hcl _ _ => (hO _ hcl).2)
+      (fun _ _ hcl _ _ _ => (hO _ hcl).2.2)
+      (fun _ _ _ _ => hbot)
+      (fun _ _ hcl _ _ _ => (hO _ hcl).2.2)
+      (fun _ _ _ _ _ => hbot)
+      (fun _ hcl _ _ => ⟨(hO _ hcl).2.1, (hO _ hcl).2.2⟩)
+      (fun _ hcl ih ha => ⟨(hO _ hcl).2, (ih ha).2⟩)
+      (fun _ _ hcl ih₁ ih₂ ha => ⟨(hO _ hcl).2.2, (ih₂ (ih₁ ha).2).2⟩)
+      (fun _ _ hcl ha => ⟨hO _ hcl, ha⟩) h
+  · exact ContextCalculus.ELCompletion.Edge.rec (motive_1 := fun a b _ => a < W → b < W)
+      (motive_2 := fun a r b _ => a < W → r < W ∧ b < W)
+      (fun _ ha => ha) (fun _ _ => htop)
+      (fun _ hcl _ _ => (hO _ hcl).2)
+      (fun _ _ hcl _ _ _ => (hO _ hcl).2.2)
+      (fun _ _ _ _ => hbot)
+      (fun _ _ hcl _ _ _ => (hO _ hcl).2.2)
+      (fun _ _ _ _ _ => hbot)
+      (fun _ hcl _ _ => ⟨(hO _ hcl).2.1, (hO _ hcl).2.2⟩)
+      (fun _ hcl ih ha => ⟨(hO _ hcl).2, (ih ha).2⟩)
+      (fun _ _ hcl ih₁ ih₂ ha => ⟨(hO _ hcl).2.2, (ih₂ (ih₁ ha).2).2⟩)
+      (fun _ _ hcl ha => ⟨hO _ hcl, ha⟩) h
+
+theorem Good.sub_lt {σ : St} (hg : Good W top bottom O σ) {a b : Nat} (h : σ.sub a b) :
+    a < W ∧ b < W := hg.bnd (.sub a b) h
+
+theorem Good.edge_lt {σ : St} (hg : Good W top bottom O σ) {a r b : Nat} (h : σ.edge a r b) :
+    a < W ∧ r < W ∧ b < W := hg.bnd (.edge a r b) h
+
+theorem Good.der_sub_lt {σ : St} (hg : Good W top bottom O σ) {a b : Nat}
+    (h : Sub top bottom O a b) (ha : a < W) : b < W :=
+  (der_lt hg.topLt hg.botLt hg.ont).1 h ha
+
+theorem Good.der_edge_lt {σ : St} (hg : Good W top bottom O σ) {a r b : Nat}
+    (h : Edge top bottom O a r b) (ha : a < W) : r < W ∧ b < W :=
+  (der_lt hg.topLt hg.botLt hg.ont).2 h ha
+
+end Bounds
 
 end ELCore

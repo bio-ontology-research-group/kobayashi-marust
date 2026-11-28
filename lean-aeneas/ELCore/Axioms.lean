@@ -2,6 +2,9 @@ import ELCore.Main
 /-! Axiom audit: every theorem below may use only `propext`, `Classical.choice`, `Quot.sound`. -/
 #print axioms ELCore.step_inv
 #print axioms ELCore.final_exact
+#print axioms ELCore.der_lt
+#print axioms ELCore.meas_grow
+#print axioms ELCore.meas_pop
 #print axioms ELCore.saturate_loop_inv
 #print axioms ELCore.add_edge_ok
 #print axioms ELCore.sub_nf1_ok

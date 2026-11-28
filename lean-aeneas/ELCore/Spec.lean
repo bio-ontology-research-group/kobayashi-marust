@@ -1,4 +1,5 @@
 import ELCore.Abstract
+import ELCore.Measure
 import ELCore.Gen.Elcore
 
 /-!
@@ -45,7 +46,7 @@ def Lists (s : List U32) (P : Nat → Prop) : Prop := ∀ n, (∃ x ∈ s, x.val
 def Lists2 (s : List (Array U32 2#usize)) (P : Nat → Nat → Prop) : Prop :=
   ∀ a b, (∃ x ∈ s, fst2 x = a ∧ snd2 x = b) ↔ P a b
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
 
 /-- Contract of `CoreRules` against the normal forms `O`. -/
 structure RulesOK (I : elcore.CoreRules R) (rules : R) (O : Ontology Nat Nat) : Prop where
@@ -69,36 +70,40 @@ structure RulesOK (I : elcore.CoreRules R) (rules : R) (O : Ontology Nat Nat) : 
     (∀ t, Clause.nf6 r.val t ∈ O → ∃ x ∈ s.val, x.val = t) ∧
     ((∃ r₁ r₂, Clause.nf7 r₁ r₂ r.val ∈ O) → ∃ x ∈ s.val, x.val = r.val)
 
-/-- Contract of `CoreLabels`. -/
-structure LabelsOK (I : elcore.CoreLabels L) (sub : L → Nat → Nat → Prop)
+/-- Contract of `CoreLabels`, for contexts below the table width `W` (the
+Rust tables are vectors of length `W` indexed by the context; the worklist
+is scheduled per context). -/
+structure LabelsOK (W : Nat) (I : elcore.CoreLabels L) (sub : L → Nat → Nat → Prop)
     (queue : L → List Item) : Prop where
   pop : ∀ l, WP.spec (I.pop l) fun p =>
     sub p.2 = sub l ∧
     match p.1 with
     | none => queue l = [] ∧ queue p.2 = []
     | some it => (queue l).Perm (toItem it :: queue p.2)
-  has_sub : ∀ l c d, WP.spec (I.has_sub l c d) fun b => (b = true ↔ sub l c.val d.val)
-  add_sub : ∀ l c d, WP.spec (I.add_sub l c d) fun l' =>
+  has_sub : ∀ l c d, c.val < W → WP.spec (I.has_sub l c d) fun b => (b = true ↔ sub l c.val d.val)
+  add_sub : ∀ l c d, c.val < W → WP.spec (I.add_sub l c d) fun l' =>
     (∀ a b, sub l' a b ↔ sub l a b ∨ (a = c.val ∧ b = d.val)) ∧
     (sub l c.val d.val → queue l' = queue l) ∧
     (¬ sub l c.val d.val → queue l' = .sub c.val d.val :: queue l)
-  push_edge_item : ∀ l c r d, WP.spec (I.push_edge_item l c r d) fun l' =>
+  push_edge_item : ∀ l c r d, c.val < W → WP.spec (I.push_edge_item l c r d) fun l' =>
     sub l' = sub l ∧ queue l' = .edge c.val r.val d.val :: queue l
-  label_len : ∀ l c, WP.spec (I.label_len l c) fun _ => True
-  label : ∀ l c, WP.spec (I.label l c) fun v => Lists v.val (sub l c.val)
+  label_len : ∀ l c, c.val < W → WP.spec (I.label_len l c) fun _ => True
+  label : ∀ l c, c.val < W → WP.spec (I.label l c) fun v => Lists v.val (sub l c.val)
 
-/-- Contract of `CoreLinks`. -/
-structure LinksOK (I : elcore.CoreLinks K) (edge : K → Nat → Nat → Nat → Prop)
+/-- Contract of `CoreLinks`, for contexts below the table width `W` (the
+edge table and the in-role lists are vectors indexed by the context; the
+backward links and propagations are maps, defined everywhere). -/
+structure LinksOK (W : Nat) (I : elcore.CoreLinks K) (edge : K → Nat → Nat → Nat → Prop)
     (prop : K → Nat → Nat → Nat → Prop) : Prop where
-  insert_edge : ∀ k c r d, WP.spec (I.insert_edge k c r d) fun p =>
+  insert_edge : ∀ k c r d, c.val < W → d.val < W → WP.spec (I.insert_edge k c r d) fun p =>
     (∀ a s t, edge p.2 a s t ↔ edge k a s t ∨ (a = c.val ∧ s = r.val ∧ t = d.val)) ∧
     prop p.2 = prop k ∧ (p.1 = true ↔ ¬ edge k c.val r.val d.val)
   parents : ∀ k c r, WP.spec (I.parents k c r) fun s =>
     Lists s.val (fun p => edge k p r.val c.val)
-  in_roles : ∀ k c, WP.spec (I.in_roles k c) fun s =>
+  in_roles : ∀ k c, c.val < W → WP.spec (I.in_roles k c) fun s =>
     ∀ p r, edge k p r c.val → ∃ x ∈ s.val, x.val = r
-  out_edges : ∀ k d, WP.spec (I.out_edges k d) fun v => Lists2 v.val (edge k d.val)
-  in_roles_vec : ∀ k c, WP.spec (I.in_roles_vec k c) fun v =>
+  out_edges : ∀ k d, d.val < W → WP.spec (I.out_edges k d) fun v => Lists2 v.val (edge k d.val)
+  in_roles_vec : ∀ k c, c.val < W → WP.spec (I.in_roles_vec k c) fun v =>
     ∀ p r, edge k p r c.val → ∃ x ∈ v.val, x.val = r
   parents_vec : ∀ k c r, WP.spec (I.parents_vec k c r) fun v =>
     Lists v.val (fun p => edge k p r.val c.val)
@@ -122,21 +127,21 @@ variable {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreL
 
 /-- What each arm must do: from a good store in which the popped item is
 stored, return a good extension that fires the item's rules. -/
-def ArmOK (O : Ontology Nat Nat) (sub : L → Nat → Nat → Prop) (queue : L → List Item)
+def ArmOK (W : Nat) (O : Ontology Nat Nat) (sub : L → Nat → Nat → Prop) (queue : L → List Item)
     (edge : K → Nat → Nat → Nat → Prop) (prop : K → Nat → Nat → Nat → Prop)
     (i : Item) (l : L) (k : K) (m : Result (L × K)) : Prop :=
-  Good TOP BOT O (stOf sub queue edge prop l k) → (stOf sub queue edge prop l k).stored i →
+  Good W TOP BOT O (stOf sub queue edge prop l k) → (stOf sub queue edge prop l k).stored i →
   WP.spec m fun p =>
-    Good TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧
+    Good W TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧
     Grow (stOf sub queue edge prop l k) (stOf sub queue edge prop p.1 p.2) ∧
     Fires BOT O (stOf sub queue edge prop l k) i (stOf sub queue edge prop p.1 p.2)
 
-structure ArmsOK (IR : elcore.CoreRules R) (IL : elcore.CoreLabels L) (IK : elcore.CoreLinks K)
+structure ArmsOK (W : Nat) (IR : elcore.CoreRules R) (IL : elcore.CoreLabels L) (IK : elcore.CoreLinks K)
     (rules : R) (O : Ontology Nat Nat) (sub : L → Nat → Nat → Prop) (queue : L → List Item)
     (edge : K → Nat → Nat → Nat → Prop) (prop : K → Nat → Nat → Nat → Prop) : Prop where
-  subArm : ∀ l k c d, ArmOK O sub queue edge prop (.sub c.val d.val) l k
+  subArm : ∀ l k c d, ArmOK W O sub queue edge prop (.sub c.val d.val) l k
     (elcore.core_process_sub IR IL IK rules l k c d)
-  edgeArm : ∀ l k c r d, ArmOK O sub queue edge prop (.edge c.val r.val d.val) l k
+  edgeArm : ∀ l k c r d, ArmOK W O sub queue edge prop (.edge c.val r.val d.val) l k
     (elcore.core_process_edge IR IL IK rules l k c r d)
 
 /-- Partial-correctness loop rule for Aeneas's `loop`. -/
@@ -160,72 +165,79 @@ theorem loop_dspec {α β : Type} (body : α → Result (ControlFlow α β)) (in
     | cont x' => exact ih x' hr
     | done y => simpa using hr
 
-/-- **The main loop.** From an invariant store, `core_saturate` returns (if
-it returns) an invariant store with an empty queue. -/
-theorem saturate_loop_inv (hL : LabelsOK IL sub queue) (harms : ArmsOK IR IL IK rules O sub queue edge prop)
-    (l : L) (k : K) (hinv : Inv TOP BOT O (stOf sub queue edge prop l k))
+/-- **The main loop, total.** From an invariant store, `core_saturate`
+returns an invariant store with an empty queue. It terminates: every round
+pops one item and the arm only adds facts below the width `W`, each queued
+once, so `meas W` (unstored facts below `W` plus queue length) drops by one
+per round. -/
+theorem saturate_loop_inv (hL : LabelsOK W IL sub queue) (harms : ArmsOK W IR IL IK rules O sub queue edge prop)
+    (l : L) (k : K) (hinv : Inv W TOP BOT O (stOf sub queue edge prop l k))
     (σI : St) (hσI : ∀ x, σI.stored x → (stOf sub queue edge prop l k).stored x) :
-    WP.dspec (elcore.core_saturate IR IL IK rules l k) fun p =>
-      Inv TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧ queue p.1 = [] ∧
+    WP.spec (elcore.core_saturate IR IL IK rules l k) fun p =>
+      Inv W TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧ queue p.1 = [] ∧
       ∀ x, σI.stored x → (stOf sub queue edge prop p.1 p.2).stored x := by
   unfold elcore.core_saturate elcore.core_saturate_loop
-  refine loop_dspec _ (fun p => Inv TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧
-    ∀ x, σI.stored x → (stOf sub queue edge prop p.1 p.2).stored x) _ ?_ (l, k) ⟨hinv, hσI⟩
+  refine loop.spec_decr_nat (fun p => meas W (stOf sub queue edge prop p.1 p.2))
+    (fun p => Inv W TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧
+    ∀ x, σI.stored x → (stOf sub queue edge prop p.1 p.2).stored x) _ _ (l, k) ?_ ⟨hinv, hσI⟩
   rintro ⟨l, k⟩ ⟨hinv, hmono⟩
   unfold elcore.core_saturate_loop.body
-  apply WP.dspec_bind (WP.spec_dspec _ _ _ (hL.pop l))
+  apply WP.spec_bind (hL.pop l)
   rintro ⟨o, l1⟩ ⟨hsub, hq⟩
   simp only at hsub hq ⊢
+  have hst : ∀ x, (stOf sub queue edge prop l1 k).stored x ↔ (stOf sub queue edge prop l k).stored x := by
+    intro x; cases x <;> simp [St.stored, stOf, hsub]
   -- the store right after the pop
-  have hgood0 : Good TOP BOT O (stOf sub queue edge prop l1 k) := by
+  have hgood0 : Good W TOP BOT O (stOf sub queue edge prop l1 k) := by
     have hg := hinv.good
-    refine ⟨?_, hg.propSound, ?_⟩
-    · intro x hx; exact hg.sound x (by cases x <;> simpa [St.stored, stOf, hsub] using hx)
+    refine ⟨?_, hg.propSound, ?_, fun x hx => hg.bnd x ((hst x).mp hx), hg.ont, hg.topLt, hg.botLt⟩
+    · intro x hx; exact hg.sound x ((hst x).mp hx)
     · intro x hx
       cases o with
       | none => simp [stOf, hq.2] at hx
       | some it =>
         have hx' : x ∈ queue l := hq.mem_iff.mpr (List.mem_cons_of_mem _ hx)
-        have := hg.queued x hx'
-        cases x <;> simpa [St.stored, stOf, hsub] using this
+        exact (hst x).mpr (hg.queued x hx')
   cases o with
   | none =>
-    show WP.dspec (ok (done (l1, k))) _
-    rw [WP.dspec_ok]
+    show WP.spec (ok (done (l1, k))) _
+    rw [WP.spec_ok]
     have : stOf sub queue edge prop l1 k = stOf sub queue edge prop l k := by
       simp [stOf, hsub, hq.1, hq.2]
-    show Inv TOP BOT O (stOf sub queue edge prop l1 k) ∧ queue l1 = [] ∧
+    show Inv W TOP BOT O (stOf sub queue edge prop l1 k) ∧ queue l1 = [] ∧
       ∀ x, σI.stored x → (stOf sub queue edge prop l1 k).stored x
     rw [this]; exact ⟨hinv, hq.2, hmono⟩
   | some it =>
-    have hstored : (stOf sub queue edge prop l1 k).stored (toItem it) := by
-      have := hinv.good.queued _ (hq.mem_iff.mpr (List.mem_cons_self ..))
-      cases it <;> simpa [St.stored, stOf, toItem, hsub] using this
-    have hpost : ∀ l2 k2, Good TOP BOT O (stOf sub queue edge prop l2 k2) →
+    have hstored : (stOf sub queue edge prop l1 k).stored (toItem it) :=
+      (hst _).mpr (hinv.good.queued _ (hq.mem_iff.mpr (List.mem_cons_self ..)))
+    have hpop : meas W (stOf sub queue edge prop l1 k) + 1 = meas W (stOf sub queue edge prop l k) :=
+      meas_pop (σ := stOf sub queue edge prop l k) hq hst
+    have hpost : ∀ l2 k2, Good W TOP BOT O (stOf sub queue edge prop l2 k2) →
         Grow (stOf sub queue edge prop l1 k) (stOf sub queue edge prop l2 k2) →
         Fires BOT O (stOf sub queue edge prop l1 k) (toItem it) (stOf sub queue edge prop l2 k2) →
-        Inv TOP BOT O (stOf sub queue edge prop l2 k2) ∧
-        ∀ x, σI.stored x → (stOf sub queue edge prop l2 k2).stored x := fun l2 k2 hg2 hgrow hfire =>
-      ⟨step_inv (σ0 := stOf sub queue edge prop l1 k) hinv hq (by simp [stOf, hsub]) rfl rfl
-        hg2 hgrow hfire, fun x hx => hgrow.stored (by
-          have := hmono x hx
-          cases x <;> simpa [St.stored, stOf, hsub] using this)⟩
+        (Inv W TOP BOT O (stOf sub queue edge prop l2 k2) ∧
+        ∀ x, σI.stored x → (stOf sub queue edge prop l2 k2).stored x) ∧
+        meas W (stOf sub queue edge prop l2 k2) < meas W (stOf sub queue edge prop l k) :=
+      fun l2 k2 hg2 hgrow hfire =>
+      ⟨⟨step_inv (σ0 := stOf sub queue edge prop l1 k) hinv hq (by simp [stOf, hsub]) rfl rfl
+        hg2 hgrow hfire, fun x hx => hgrow.stored ((hst x).mpr (hmono x hx))⟩,
+        by rw [meas_grow hgrow hg2.bnd]; omega⟩
     cases it with
     | Sub c d =>
-      show WP.dspec (do let (a, b) ← elcore.core_process_sub IR IL IK rules l1 k c d
-                        ok (cont (a, b))) _
-      apply WP.dspec_bind (WP.spec_dspec _ _ _ (harms.subArm l1 k c d hgood0 hstored))
+      show WP.spec (do let (a, b) ← elcore.core_process_sub IR IL IK rules l1 k c d
+                       ok (cont (a, b))) _
+      apply WP.spec_bind (harms.subArm l1 k c d hgood0 hstored)
       rintro ⟨l2, k2⟩ ⟨hg2, hgrow, hfire⟩
-      show WP.dspec (ok (cont (l2, k2))) _
-      rw [WP.dspec_ok]
+      show WP.spec (ok (cont (l2, k2))) _
+      rw [WP.spec_ok]
       exact hpost l2 k2 hg2 hgrow hfire
     | Edge c r d =>
-      show WP.dspec (do let (a, b) ← elcore.core_process_edge IR IL IK rules l1 k c r d
-                        ok (cont (a, b))) _
-      apply WP.dspec_bind (WP.spec_dspec _ _ _ (harms.edgeArm l1 k c r d hgood0 hstored))
+      show WP.spec (do let (a, b) ← elcore.core_process_edge IR IL IK rules l1 k c r d
+                       ok (cont (a, b))) _
+      apply WP.spec_bind (harms.edgeArm l1 k c r d hgood0 hstored)
       rintro ⟨l2, k2⟩ ⟨hg2, hgrow, hfire⟩
-      show WP.dspec (ok (cont (l2, k2))) _
-      rw [WP.dspec_ok]
+      show WP.spec (ok (cont (l2, k2))) _
+      rw [WP.spec_ok]
       exact hpost l2 k2 hg2 hgrow hfire
 
 end Main

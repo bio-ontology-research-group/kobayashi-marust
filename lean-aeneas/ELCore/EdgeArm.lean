@@ -8,7 +8,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -18,24 +18,24 @@ local notation "S" => stOf sub queue edge prop
 
 section
 
-variable (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O)
+variable (hL : LabelsOK W IL sub queue) (hK : LinksOK W IK edge prop) (hR : RulesOK IR rules O)
 include hL hK hR
 
 /-- **NF7, new edge second**: every edge `(a, r₀, c)` with a chain
 `r₀ ∘ r ⊑ s` gives `(a, s, d)`. -/
 theorem edge_nf7_in_ok (l : L) (k : K) (c r d : U32)
-    (hgood : Good TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
+    (hgood : Good W TOP BOT O (S l k)) (hcd : edge k c.val r.val d.val) :
     WP.spec (elcore.core_edge_nf7_in IR IL IK rules l k c r d) fun p =>
-      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
       ∀ a r₀ s, edge k a r₀ c.val → Clause.nf7 r₀ r.val s ∈ O → edge p.2 a s d.val := by
   unfold elcore.core_edge_nf7_in
-  apply WP.spec_bind (hK.in_roles_vec k c)
+  apply WP.spec_bind (hK.in_roles_vec k c (hgood.edge_lt hcd).1)
   intro roles hroles
   have hcd' : Edge TOP BOT O c.val r.val d.val := hgood.sound (.edge _ _ _) hcd
   unfold elcore.core_edge_nf7_in_loop0
   apply WP.spec_mono (foreach_spec roles.length (fun x : L × K × Usize => x.2.2.val)
     (fun x => (x.1, x.2.1)) _
-    (fun p => Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2))
+    (fun p => Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2))
     (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
     (fun i p => ∀ hi : i < roles.length, ∀ a s, edge k a (roles.val[i]'hi).val c.val →
       Clause.nf7 (roles.val[i]'hi).val r.val s ∈ O → edge p.2 a s d.val)
@@ -86,7 +86,7 @@ theorem edge_nf7_in_ok (l : L) (k : K) (c r d : U32)
         (fun x => (x.1, x.2.1))
         (fun x => elcore.core_edge_nf7_in_loop0_loop0.body IR IL IK rules r d
           (roles.val[i.val]) ps x.1 x.2.1 x.2.2)
-        (fun p => Good TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
+        (fun p => Good W TOP BOT O (S p.1 p.2)) (fun p q => Grow (S p.1 p.2) (S q.1 q.2))
         (fun j p => ∀ hj : j < ps.length, ∀ s, Clause.nf7 (roles.val[i.val]).val r.val s ∈ O →
           edge p.2 (ps.val[j]'hj).val s d.val)
         (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
@@ -111,7 +111,8 @@ theorem edge_nf7_in_ok (l : L) (k : K) (c r d : U32)
         have hpc : Edge TOP BOT O (ps.val[j.val]).val (roles.val[i.val]).val c.val :=
           hI.sound (.edge _ _ _) ((hps _).mp ⟨_, List.getElem_mem hj, rfl⟩)
         apply WP.spec_bind (fire_nf7_ok hL hK hR l2 k2 _ _ r d hI2
-          (fun T hT => Edge.nf7 hpc hcd1 hT))
+          (fun T hT => Edge.nf7 hpc hcd1 hT)
+          (hI.edge_lt ((hps _).mp ⟨_, List.getElem_mem hj, rfl⟩)).1)
         rintro ⟨l3, k3⟩ ⟨hg3, hgr3, hs3⟩
         apply WP.spec_bind (incr_spec j (n := ps.length) (by have := ps.property; scalar_tac) hj)
         rintro j' hj'
@@ -140,7 +141,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -148,16 +149,16 @@ variable {R L K : Type}
 
 local notation "S" => stOf sub queue edge prop
 
-theorem edge_arm_ok (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
+theorem edge_arm_ok (hL : LabelsOK W IL sub queue) (hK : LinksOK W IK edge prop)
     (hR : RulesOK IR rules O) (l : L) (k : K) (c r d : U32) :
-    ArmOK O sub queue edge prop (.edge c.val r.val d.val) l k
+    ArmOK W O sub queue edge prop (.edge c.val r.val d.val) l k
       (elcore.core_process_edge IR IL IK rules l k c r d) := by
   intro hgood hst
   have hcd : edge k c.val r.val d.val := hst
   unfold elcore.core_process_edge
   apply WP.spec_bind hR.has_nf4
   intro b4 hb4
-  apply WP.spec_bind (Pₘ := fun l1 => Good TOP BOT O (S l1 k) ∧ Grow (S l k) (S l1 k) ∧
+  apply WP.spec_bind (Pₘ := fun l1 => Good W TOP BOT O (S l1 k) ∧ Grow (S l k) (S l1 k) ∧
     ∀ e, prop k d.val r.val e → sub l1 c.val e)
   · split
     · exact edge_nf4_ok hL k hK l c r d hgood hcd
@@ -173,7 +174,7 @@ theorem edge_arm_ok (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
   apply WP.spec_bind hR.has_nf7
   intro b7 hb7
   have g02 : Grow (S l k) (S l2 k) := hgr1.trans hgr2
-  apply WP.spec_bind (Pₘ := fun p => Good TOP BOT O (S p.1 p.2) ∧ Grow (S l2 k) (S p.1 p.2) ∧
+  apply WP.spec_bind (Pₘ := fun p => Good W TOP BOT O (S p.1 p.2) ∧ Grow (S l2 k) (S p.1 p.2) ∧
     (∀ r₂ t s, edge k d.val r₂ t → Clause.nf7 r.val r₂ s ∈ O → edge p.2 c.val s t) ∧
     (∀ a r₀ s, edge k a r₀ c.val → Clause.nf7 r₀ r.val s ∈ O → edge p.2 a s d.val))
   · split
@@ -216,8 +217,8 @@ theorem edge_arm_ok (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
   · intro c' x r' e hi; cases hi
 
 /-- **Both arms**, for instances meeting the contracts. -/
-theorem armsOK (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
-    (hR : RulesOK IR rules O) : ArmsOK IR IL IK rules O sub queue edge prop :=
+theorem armsOK (hL : LabelsOK W IL sub queue) (hK : LinksOK W IK edge prop)
+    (hR : RulesOK IR rules O) : ArmsOK W IR IL IK rules O sub queue edge prop :=
   ⟨fun l k c d => sub_arm_ok hL hK hR l k c d, fun l k c r d => edge_arm_ok hL hK hR l k c r d⟩
 
 end ELCore

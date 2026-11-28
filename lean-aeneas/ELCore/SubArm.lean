@@ -8,7 +8,7 @@ open Aeneas Aeneas.Std Result ControlFlow
 open elcore
 open ContextCalculus.ELCompletion
 
-variable {R L K : Type}
+variable {R L K : Type} {W : Nat}
   {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
   {rules : R} {O : Ontology Nat Nat}
   {sub : L → Nat → Nat → Prop} {queue : L → List Item}
@@ -16,9 +16,9 @@ variable {R L K : Type}
 
 local notation "S" => stOf sub queue edge prop
 
-theorem sub_arm_ok (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
+theorem sub_arm_ok (hL : LabelsOK W IL sub queue) (hK : LinksOK W IK edge prop)
     (hR : RulesOK IR rules O) (l : L) (k : K) (c d : U32) :
-    ArmOK O sub queue edge prop (.sub c.val d.val) l k
+    ArmOK W O sub queue edge prop (.sub c.val d.val) l k
       (elcore.core_process_sub IR IL IK rules l k c d) := by
   intro hgood hst
   have hcd : sub l c.val d.val := hst
@@ -32,7 +32,7 @@ theorem sub_arm_ok (hL : LabelsOK IL sub queue) (hK : LinksOK IK edge prop)
   apply WP.spec_bind (sub_nf3_ok hL hK hR l3 k c d hg3 (hgr3.sub (hgr2.sub (hgr1.sub hcd))))
   rintro ⟨l4, k1⟩ ⟨hg4, hgr4, h4⟩
   have g04 : Grow (S l k) (S l4 k1) := hgr1.trans (hgr2.trans (hgr3.trans hgr4))
-  apply WP.spec_bind (Pₘ := fun l5 => Good TOP BOT O (S l5 k1) ∧ Grow (S l4 k1) (S l5 k1) ∧
+  apply WP.spec_bind (Pₘ := fun l5 => Good W TOP BOT O (S l5 k1) ∧ Grow (S l4 k1) (S l5 k1) ∧
     (d.val = BOT → ∀ p r, edge k1 p r c.val → sub l5 p BOT))
   · split
     · rename_i hdb
