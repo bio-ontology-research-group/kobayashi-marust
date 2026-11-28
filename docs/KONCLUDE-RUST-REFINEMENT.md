@@ -125,34 +125,62 @@ Rust (producer, untrusted):
 
 Results: section 6.
 
-## 4. Refutation certificates (positive half): design
+## 4. Refutation certificates (positive half): built (second session)
 
-Not built yet. The plan, so that the next session can start:
+**What an accepted certificate proves** (`checkPos_sound`,
+`lean/ContextCalculus/KoncludeHT/Cert/RefCert.lean`): if the published
+classification says *inconsistent*, the parsed source has no model; every
+class published unsatisfiable is unsatisfiable; every published superclass
+`b` of `a` (read transitively, as in section 2) is entailed: `EntailsSub O a b`.
+Together with `checkNeg_sound` (section 3) an input accepted by both checkers
+has its whole published classification proved exact against the OWL direct
+semantics of the source.
 
-* Calculus checked: the port's own terminology, not the source. A
-  certificate has two parts.
-  1. *Terminology link*: the encoded terminology (local rules
-     `triggers ⇒ consequent`, domain rules, RBox, automata as fresh atoms)
-     with, for every fresh atom, the source class expression or automaton
-     state it stands for; the checker verifies that every rule is a source
-     entailment of a small fixed shape (`absorb` and `chElim` shapes of
-     `Absorption.lean`, `QAbsorb.lean`, `RChain.lean`). This discharges
-     obligation 6 per run.
-  2. *Closed tree*: per closed test, the sequence of rule applications of
-     `XStep`/`NStep`/`RStep` (node, rule, premises, conclusion, branch
-     index), with clashes at the leaves. DDB backjumping: an alternative
-     skipped by a backjump gets the subtree of the alternative that was
-     explored, which the checker replays again (valid exactly when the
-     clash did not depend on the choice, which is what the port's dependency
-     sets claim). Semantic branching: the negated earlier alternative is an
-     ordinary fact of the later branch. Caches: an unsat-cache hit is a
-     reference to an earlier certified subtree.
-* Checker: executable step function over finite fact sets, soundness of
-  each step from `XSoundness`/`NSearch` (`n_inconsistent_of_closes`), then
-  `owl_n_*` for the OWL statement.
-* Producer: the port already records dependency track points for every
-  fact; a trace hook at `addConceptToIndividual` / link install / merge /
-  branch creation writes them.
+**Calculus.** A claim is the unsatisfiability of a finite fact set (`[]`,
+`{0 ∈ A}`, `{0 ∈ A, 0 ∉ B}`). Facts: `x ∈ C`, `x ∉ C` for *source* class
+expressions `C`, edges `r(x,y)` for object property expressions, `x = y`,
+`x ≠ y`, `x = a` for individuals. A certificate is a tree of steps
+(`Step`): one-premise rules (`⊓`, `⊔`, `¬`, `=n`, `Self`, `hasValue`,
+`oneOf`, closing `⊥`/`¬⊤`/`x≠x`/`¬≥0`, edge inversion, `=` symmetry), two-premise
+rules (clash `x∈C, x∉C` up to a proved-sound syntactic equality `ceq`, `∀`,
+`¬∃`, `¬Self`, `¬oneOf`, same name ⇒ equal, substitution of equals), the
+internalised TBox (`tboxCE`: `¬C ⊔ D` for `C ⊑ D`, equivalence, disjointness,
+disjoint union, domain, range, functional, inverse functional, reflexive,
+irreflexive), ABox and RBox axioms applied to premises (`axF`: class and
+role assertions, negative role assertions, same/different individuals, role
+inclusions with chains, equivalent, inverse, symmetric, transitive, disjoint,
+asymmetric roles), generating rules with fresh variables (`∃`, `¬∀`, `≥n`,
+`¬≤n`: `n` fresh pairwise unequal successors), the `≤n`/`¬≥n` merge over
+`n+1` (resp. `n`) listed successors (one child per pair, `y_i = y_j`), the
+cut `x ∈ C | x ∉ C` (choose rule, semantic branching), and fresh names for
+individuals. `apply_sound`: every step maps a satisfying valuation of the
+parent to one of some child; `check_sound` by induction on the tree.
+Steps reference premises by position, so the certificate is small and the
+checker needs no search.
+
+Because the calculus works on the source and not on the port's absorbed
+terminology, the planned *terminology link* (absorption faithful, obligation
+6) is not needed for an accepted certificate: nothing about absorption,
+the encoder, the automata or the datatype gate is trusted.
+
+**Producer (untrusted).** The plan was a trace hook in the port
+(`addConceptToIndividual`, link install, merge, branch creation). It is
+**not built**: the port's facts are on absorbed concepts and fresh trigger
+atoms with no source meaning, so a trace would need the per-run terminology
+link first. Instead `km-ht-ref-cert-check` (`lean/KMHTRefCertCheck.lean`)
+contains its own proof search (semi-naive saturation, `⊔` with lazy-unfolding
+heuristics, generation with a depth bound and pairwise-blocking heuristic,
+`≤`-merges and choose by cut, fuel bound) that *produces* the tree, and then
+runs the proved `checkPos`. So per run the guarantee is the same as with a
+port trace (the published positive answer is entailed), but the proof is
+found again rather than copied from the port's closed search; inputs where
+the search fails are rejected (no claim is made), and the search does not
+scale to large TBoxes (section 6). Writing the port's trace in this format
+remains the way to scale; the format is the `Step`/`Proof` tree.
+
+Not covered: data properties (no data rule; data facts are inert, so claims
+that need data reasoning are rejected), anonymous individuals in the ABox,
+role chains of length > 2 in the search (the checker accepts any length).
 
 ## 5. Obligations of the proof doc (section 5/6) and their status
 
