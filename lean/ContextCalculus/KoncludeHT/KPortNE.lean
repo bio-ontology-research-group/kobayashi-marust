@@ -306,6 +306,431 @@ theorem req_final (hI : NInv cl inds A S) (hnc : ¬ S.Clash T.rias)
   have := Nat.find_min' hex ⟨u, hg', rfl⟩
   omega
 
+/-- **A final clash-free state of the port search with valid blockers is a
+finished graph with Konclude's optimized blocking.** -/
+theorem kportN_nofinal (hV : NBValid B T cl inds A) (hI : NInv cl inds A S)
+    (hnc : ¬ S.Clash T.rias) (hfin : ¬ ∃ Gs, KPStepN B T cl S Gs) (hi₀ : i₀ ∈ inds)
+    (hnoW : ∀ s ∈ cl, s.NoW) (hselfS : ∀ r, (⟨.self r, true⟩ : XS) ∈ cl → Simple T r)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
+    (hnom : ∀ i b, (⟨.nom i, b⟩ : XS) ∈ cl → i ∈ inds) :
+    NOFinal T (S.toNGB B T inds i₀) (cbN B T S) := by
+  have nclash : ∀ x ∈ S.alive, _ := fun x hx => fun hcx => hnc ⟨x, hx, hcx⟩
+  have act : ∀ {x}, x ∈ S.alive → ¬ NBBlk B S x → ¬ ∃ Gs, NGStep T cl S x Gs :=
+    fun hx hb => labfin hfin hx (not_nbind_of hb)
+  have dbB : ∀ {x k}, (S.toNGB B T inds i₀).DB x k → B S (x ++ [k]) :=
+    fun h => (nbblk_child' h.1).1 h.2.2
+  have dbG : ∀ {x k}, (S.toNGB B T inds i₀).DB x k →
+      GoodN B T S (x ++ [k]) (repBN B T S (x ++ [k])) := by
+    intro x k h
+    have hd := dbB h
+    have hdl : (x ++ [k]).dropLast = x := List.dropLast_concat
+    exact repBN_spec ⟨hd, hV.2 S hI _ h.2.1 hd (by rw [hdl]; exact h.1)⟩
+  have dbcb : ∀ {x k}, (S.toNGB B T inds i₀).DB x k → (cbN B T S (x ++ [k]) ↔
+      ¬ (S.KN3a T (x ++ [k]) (repBN B T S (x ++ [k])) ∧ S.KN4 T (x ++ [k]) (repBN B T S (x ++ [k])))) := by
+    intro x k h
+    have hdl : (x ++ [k]).dropLast = x := List.dropLast_concat
+    exact ⟨fun hc => hc.2.2.2, fun hc => ⟨h.2.1, dbB h, by rw [hdl]; exact h.1, hc⟩⟩
+  have cpath : ∀ {x k}, (S.toNGB B T inds i₀).DB x k → cbN B T S (x ++ [k]) →
+      S.KN3c T (x ++ [k]) (repBN B T S (x ++ [k])) ∧ S.KN5 T (x ++ [k]) := by
+    intro x k h hc
+    rcases (dbG h).2.2.2.1.2.2 with h' | h'
+    · exact h'
+    · exact absurd h' ((dbcb h).1 hc)
+  have apath : ∀ {x k}, (S.toNGB B T inds i₀).DB x k → ¬ cbN B T S (x ++ [k]) →
+      S.KN3a T (x ++ [k]) (repBN B T S (x ++ [k])) ∧ S.KN4 T (x ++ [k]) (repBN B T S (x ++ [k])) :=
+    fun h hc => by_contra fun h' => hc ((dbcb h).2 h')
+  refine
+    { root_out := hI.nilA
+      tree := hI.tree
+      nom_unb := fun o _ hl => nbblk_short hV (by omega)
+      down := fun x k h => nbblk_prefix (List.prefix_append _ _) h
+      rep_node := ?_
+      rep_self := fun y hy => repBN_self (fun h => hy ⟨y, List.prefix_refl _, h⟩)
+      db_par := ?_
+      cb_blk := fun y h => ⟨y, List.prefix_refl _, h.2.1⟩
+      cb_par := ?_
+      sub := fun x k h => (dbG h).2.2.2.1.1
+      b2 := ?_
+      b3c := ?_
+      b5 := ?_
+      b3a := ?_
+      b4 := ?_
+      dclash := fun x k h c hc => nclash _ h.2.1 (Or.inl ⟨c, hc⟩)
+      ddomain := ?_
+      lat_symm := ?_
+      lat_node := ?_
+      lat_tree := ?_
+      ind_node := ?_
+      noW := fun x hx _ s hs => hnoW s (hI.labels x hx s hs)
+      selfNeg := ?_
+      nomPos := ?_
+      nomNeg := ?_
+      clash := ?_
+      not := ?_
+      and := ?_
+      or := ?_
+      rule := ?_
+      domain := ?_
+      all := ?_
+      allTrans := ?_
+      atLeast := ?_
+      ex := ?_
+      atMost := ?_
+      nn := ?_ }
+  · intro x k hxn hx hy
+    show repBN B T S (x ++ [k]) ∈ S.alive ∧ ¬ NBBlk B S (repBN B T S (x ++ [k])) ∧
+      2 ≤ (repBN B T S (x ++ [k])).length
+    by_cases hd : B S (x ++ [k])
+    · have hg := dbG (x := x) (k := k) ⟨hx, hy, (nbblk_child' hx).2 hd⟩
+      exact ⟨hg.1, hg.2.1, hg.2.2.1⟩
+    · rw [repBN_self hd]
+      refine ⟨hy, fun h' => hd ((nbblk_child' hx).1 h'), ?_⟩
+      have : x.length ≠ 0 := by simpa using hxn
+      simp; omega
+  · intro x k h; have := hV.1 S _ (dbB h); simp at this; omega
+  · rintro y ⟨hy, hd, hpar, hna⟩
+    have hg := repBN_spec (T := T) ⟨hd, hV.2 S hI y hy hd hpar⟩
+    rcases hg.2.2.2.2 with h | h
+    · exact h
+    · exact absurd h hna
+  · intro x k h s hs R f hf r' hr'
+    have := (dbG h).2.2.2.1.2.1 s hs R f hf r' hr'
+    simpa only [List.dropLast_concat] using this
+  · intro x k h hc s hs n R c hp r' hr' hsub
+    have := (cpath h hc).1 s hs n R c hp r' hr' hsub
+    simpa only [List.dropLast_concat] using this
+  · intro x k h hc s hs n R f hg hn hnb
+    have h5 := (cpath h hc).2
+    unfold NS.KN5 at h5
+    simp only [List.dropLast_concat] at h5
+    exact h5 s hs n R f hg hn (toNGB_nbr hnb)
+  · intro x k h hc s hs n R c hp r' hr' hsub
+    rcases (apath h hc).1 s hs n R c hp r' hr' hsub with h1 | h1
+    · left; simpa only [List.dropLast_concat] using h1
+    · right; intro ys hnd hall
+      exact h1 ys hnd (fun z hz => ⟨toNGB_onbr (dbG h).1 (hall z hz).1, (hall z hz).2⟩)
+  · intro x k h hc s hs n R f hg
+    rcases (apath h hc).2 s hs n R f hg with ⟨r', h1, h2, h3⟩ | ⟨zs, h1, h2, h3⟩
+    · left; exact ⟨r', h1, h2, by simpa only [List.dropLast_concat] using h3⟩
+    · right
+      have hg' := dbG h
+      refine ⟨zs, h1, h2, fun z hz => ⟨⟨snbr_nnbr hg'.2.1 (h3 z hz).1.1
+        (lat_unb hV hI hg'.1 (h3 z hz).1.1.2.1 hg'.2.2.1), (h3 z hz).1.2⟩, (h3 z hz).2⟩⟩
+  · intro x k h δ hδ hnb
+    have hb : ¬ NBInd B S (x ++ [k]) := by
+      rintro ⟨z, hz, hne, hd⟩
+      rcases (List.prefix_concat_iff).1 hz with h' | h'
+      · exact hne h'
+      · exact h.1 ⟨z, h', hd⟩
+    by_contra hn
+    exact labfin hfin h.2.1 hb ⟨_, .domain hδ (toNGB_nbr hnb) hn⟩
+  · intro x y r hr
+    obtain ⟨⟨hx, hy, hbx, hby⟩, hr⟩ := toNGB_lat.1 hr
+    exact toNGB_lat.2 ⟨⟨hy, hx, hby, hbx⟩, hI.latSym x y r hr⟩
+  · intro x y r hr
+    obtain ⟨⟨hx, hy, hbx, hby⟩, hr⟩ := toNGB_lat.1 hr
+    exact ⟨hx, hy, hbx, hby, (hI.latShape x hx y hy r hr).1⟩
+  · intro x y r hr heq
+    obtain ⟨⟨hx, hy, _, _⟩, hr⟩ := toNGB_lat.1 hr
+    have htr := (hI.latShape x hx y hy r hr).2
+    by_cases hl : 2 ≤ x.length
+    · exact htr (Or.inr ⟨hl, heq⟩)
+    · have : x.dropLast = [] := by
+        rw [← List.length_eq_zero_iff, List.length_dropLast]; omega
+      rw [heq, this] at hy; exact hI.nilA hy
+  · intro i
+    show (if i ∈ inds then S.ind i else S.ind i₀) ∈ S.alive ∧
+      (if i ∈ inds then S.ind i else S.ind i₀).length = 1
+    split_ifs with hi
+    · exact ⟨(hI.indA i hi).1, (hI.indA i hi).2.1⟩
+    · exact ⟨(hI.indA i₀ hi₀).1, (hI.indA i₀ hi₀).2.1⟩
+  · intro x hx _ r hs
+    exact ⟨hselfS r (hI.labels x hx _ hs), fun hn => nclash x hx
+      (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨r, hs, toNGB_nnbr hx hn⟩))))))⟩
+  · intro x hx hb i hs
+    have hi := hnom i false (hI.labels x hx _ hs)
+    show x = (if i ∈ inds then S.ind i else S.ind i₀)
+    rw [if_pos hi]
+    by_contra hne
+    exact act hx hb ⟨_, .nom hs (hI.indA i hi).1 hne⟩
+  · intro x hx _ i hs heq
+    have hi := hnom i true (hI.labels x hx _ hs)
+    have heq' : x = S.ind i := by
+      have : x = (if i ∈ inds then S.ind i else S.ind i₀) := heq
+      rwa [if_pos hi] at this
+    have h2 := (hI.indA i hi).2.2
+    rw [← heq'] at h2
+    exact nclash x hx (Or.inl ⟨_, h2, hs⟩)
+  · intro x hx _
+    refine ⟨fun c hc => nclash x hx (Or.inl ⟨c, hc⟩), fun hc => nclash x hx (Or.inr (Or.inl hc)),
+      fun hc => nclash x hx (Or.inr (Or.inr (Or.inl hc))),
+      fun r c hc => nclash x hx (Or.inr (Or.inr (Or.inr (Or.inl ⟨r, c, hc⟩))))⟩
+  · intro x hx hb s hs p hp
+    by_contra hn; exact act hx hb ⟨_, .not hs hp hn⟩
+  · intro x hx hb s hs p q hp
+    constructor
+    · by_contra hn; exact act hx hb ⟨_, .and hs hp hn⟩
+    · by_contra hn; exact act hx hb ⟨_, .and₂ hs hp hn⟩
+  · intro x hx hb s hs p q hp
+    by_contra hn; push Not at hn
+    exact act hx hb ⟨_, .or hs hp hn.1 hn.2⟩
+  · intro x hx hb ρ hρ _ ht
+    by_contra hn; exact act hx hb ⟨_, .rule hρ ht hn⟩
+  · intro x hx hb δ hδ y hn'
+    by_contra hn; exact act hx hb ⟨_, .domain hδ (toNGB_nnbr hx hn') hn⟩
+  · intro x hx hb s hs r f hf y hn'
+    by_contra hn; exact act hx hb ⟨_, .all hs hf (toNGB_nnbr hx hn') hn⟩
+  · intro x hx hb s hs Q f hf R htr hsub y hn'
+    by_contra hn; exact act hx hb ⟨_, .allTrans hs hf htr hsub (toNGB_nnbr hx hn') hn⟩
+  · intro x hx hb s hs n r f hp
+    obtain ⟨zs, hnd, hlen, hall, _⟩ := req_final hI hnc hfin hx hb hs (XS.genPart_atLeast hp)
+    exact ⟨zs, hnd, hlen, fun z hz => ⟨rnbrB hV hI hb (hall z hz).1, (hall z hz).2⟩⟩
+  · intro x hx hb s hs r f hf
+    obtain ⟨zs, _, hlen, hall, _⟩ := req_final hI hnc hfin hx hb hs (XS.genPart_ex hf)
+    match zs, hlen with
+    | [z], _ => exact ⟨z, rnbrB hV hI hb (hall z (by simp)).1, (hall z (by simp)).2⟩
+  · intro x hx hb s hs n r c hp
+    refine ⟨hsimple s (hI.labels x hx s hs) n r c hp, fun y hy => ?_, ?_⟩
+    · by_contra hn; push Not at hn
+      exact act hx hb ⟨_, .choose hs hp (toNGB_nnbr hx hy) hn.1 hn.2⟩
+    · intro ys hnd hall
+      by_contra hlen; push Not at hlen
+      have hpos : ∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y := by
+        intro y hy
+        have hn' := toNGB_nnbr hx (hall y hy).1
+        refine ⟨hn', ?_⟩
+        by_contra hn
+        exact act hx hb ⟨_, .choose hs hp hn' hn (hall y hy).2⟩
+      set ys' := ys.take (n + 1)
+      have hnd' : ys'.Nodup := hnd.sublist (List.take_sublist _ _)
+      have hlen' : ys'.length = n + 1 := by simp [ys']; omega
+      have hall' : ∀ y ∈ ys', S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y :=
+        fun y hy => hpos y (List.mem_of_mem_take hy)
+      have hpair := merge_sat hI (act hx hb) hx hs hp hnd' hlen' hall'
+      exact nclash x hx (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+        ⟨s, hs, n, r, c, hp, ys', hnd', hlen', hpair, hall'⟩))))))
+  · intro o ho hol s hs n r c hp t htl r' hr' hsub
+    obtain ⟨⟨_, ht, hob, -⟩, hr⟩ := toNGB_lat.1 hr'
+    have hn' : S.Nbr T.rias o r t := ⟨ho, ht, Or.inr (Or.inr (Or.inl ⟨r', hr, hsub⟩))⟩
+    have htd : t.dropLast ≠ o := fun h =>
+      (hI.latShape o ho t ht r' hr).2 (Or.inl ⟨htl, h.symm⟩)
+    by_contra hn
+    have hc : (⟨c, false⟩ : XS) ∈ S.label t := by
+      by_contra hc
+      exact act ho hob ⟨_, .choose hs hp hn' hc hn⟩
+    exact act ho hob (ni_ng hol hs hp hn' htl htd hc)
+
+/-- **Model existence at the final states of the port search with nominals.** -/
+theorem kportN_model {O : XTBox} (hV : NBValid B (xtop O) cl inds A) (hI : NInv cl inds A S)
+    (hnc : ¬ S.Clash (xtop O).rias) (hfin : ¬ ∃ Gs, KPStepN B (xtop O) cl S Gs)
+    (hside : NSide (xtop O) cl inds A) (hO : O.ShoiqFrag inds) (hi₀ : i₀ ∈ inds) :
+    ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ I.modelsABox A := by
+  have hG := kportN_nofinal (i₀ := i₀) hV hI hnc hfin hi₀ hside.noW hside.selfS hside.simple
+    hside.nom
+  have hind : ∀ i ∈ inds, (S.toNGB B (xtop O) inds i₀).ind i = S.ind i := fun i hi => by
+    simp [NS.toNGB, hi]
+  obtain ⟨D, I, h1, h2, -⟩ := nomodel_of_final (A := A) hG hO.1 (xtop_complete O)
+    (fun p hp => by
+      rw [hind _ (hside.types p hp).1]; exact hI.types p hp (hside.types p hp).1)
+    (fun p hp => by
+      have ha := (hside.roles p hp).1; have hb := (hside.roles p hp).2.1
+      rw [hind _ ha, hind _ hb]
+      have h1 := hI.indA _ ha
+      have h2 := hI.indA _ hb
+      exact toNGB_lat.2 ⟨⟨h1.1, h2.1, nbblk_short hV (by omega), nbblk_short hV (by omega)⟩,
+        hI.roles p hp ha hb⟩)
+    (fun p hp heq => by
+      have ha := (hside.diff p hp).1; have hb := (hside.diff p hp).2
+      rw [hind _ ha, hind _ hb] at heq
+      have h := hI.diff p hp ha hb
+      rw [heq] at h
+      exact hnc ⟨_, (hI.indA _ hb).1, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))⟩)
+  exact ⟨D, I, h1, h2⟩
+
+theorem kportN_reach_ninv (hB : NBAnc B T) (hcl : NClosed T cl) {S₀ S : NS}
+    (h : Relation.ReflTransGen (BNextC T (KPStepN B T cl)) S₀ S) (hI : NInv cl inds A S₀) :
+    NInv cl inds A S := by
+  induction h with
+  | refl => exact hI
+  | tail _ hst ih =>
+      obtain ⟨-, Gs, hs, hm⟩ := hst
+      exact (kportN_rstep hB ih hs).ninv hcl ih _ hm
+
+theorem bcloses_kpi_iff (hB : NBAnc B T) (hcl : NClosed T cl) {S : NS} (hI : NInv cl inds A S) :
+    BCloses T (KPI B T cl inds A) S ↔ BCloses T (KPStepN B T cl) S := by
+  constructor
+  · intro h
+    induction h with
+    | clash hc => exact .clash hc
+    | step hs _ ih =>
+        exact .step hs.2 fun S' hm => ih S' hm ((kportN_rstep hB hs.1 hs.2).ninv hcl hs.1 S' hm)
+  · intro h
+    induction h with
+    | clash hc => exact BCloses.clash hc
+    | step hs _ ih =>
+        exact .step ⟨hI, hs⟩ fun S' hm => ih S' hm ((kportN_rstep hB hI hs).ninv hcl hI S' hm)
+
+section ToOWL
+
+variable {cn rn inm : Nat → OWL.IRI}
+variable (hcn : Function.Injective cn) (hrn : Function.Injective rn) (hinm : Function.Injective inm)
+
+include hcn hrn hinm in
+/-- **Exact SHOIQ + Self consistency for the port search with nominals**:
+Konclude's test (blocking at least what the a-path blocks against an
+ancestor, `NBAnc`) with valid blockers (`NBValid`, anywhere allowed) and the
+port's scheduler guard.  The search terminates from the initial state and
+closes exactly when TBox plus ABox are OWL-inconsistent. -/
+theorem owl_kportN_exact {O : XTBox} {inds : List Nat} {A : XABox} {E : List XC}
+    (hB : NBAnc B (xtop O)) (hV : NBValid B (xtop O) (nclFrag O A inds E) inds A)
+    (hO : O.ShoiqFrag inds)
+    (hE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.ShoiqOK (xtop O) inds)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) {i₀ : Nat} (hi₀ : i₀ ∈ inds) :
+    Acc (fun S' S => BNextC (xtop O) (KPStepN B (xtop O) (nclFrag O A inds E)) S S')
+      (NS.init A inds) ∧
+    (BCloses (xtop O) (KPStepN B (xtop O) (nclFrag O A inds E)) (NS.init A inds) ↔
+      OWL.Inconsistent (O.toOWL cn rn inm A)) := by
+  have hside := nside_frag (E := E) hO hE htypes hroles hdiff
+  have hI0 : NInv (nclFrag O A inds E) inds A (NS.init A inds) :=
+    NInv.init (fun p hp _ => (hside.types p hp).2) hside.nomCl (fun p hp => (hside.roles p hp).2.2)
+  obtain ⟨-, hiff⟩ := owl_bport_exact_of_model hcn hrn hinm
+    (P := KPI B (xtop O) (nclFrag O A inds E) inds A) (kpi_portSound hB) hO hE htypes hroles hdiff
+    (fun S hr hf hc => by
+      have hI := RReach.ninv (inds := inds) (A := A) hside.closed
+        (bnext_reach (kpi_portSound hB) hr) hI0
+      exact kportN_model hV hI hc (fun ⟨Gs, h⟩ => hf ⟨Gs, hI, h⟩) hside hO hi₀)
+  exact ⟨kportN_acc_init hB hside.closed hI0, (bcloses_kpi_iff hB hside.closed hI0).symm.trans hiff⟩
+
+omit hcn hrn hinm in
+/-- **Exact subsumption with respect to TBox and ABox for the port search
+with nominals** (the test individual `j` gets `A ⊓ ¬B`). -/
+theorem kportN_subsumptionA {O : XTBox} {inds : List Nat} {A : XABox} {j a b : Nat} {E : List XC}
+    (hB : NBAnc B (xtop O))
+    (hV : NBValid B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E) inds (aAdd A j (subT a b)))
+    (hO : O.ShoiqFrag inds) (hjn : j ∈ inds)
+    (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j) (hAj : A.FreshInd j)
+    (hE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.ShoiqOK (xtop O) inds)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) :
+    Acc (fun S' S => BNextC (xtop O) (KPStepN B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E))
+      S S') (NS.init (aAdd A j (subT a b)) inds) ∧
+    (BCloses (xtop O) (KPStepN B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E))
+        (NS.init (aAdd A j (subT a b)) inds) ↔
+      ∀ (D : Type) (I : XInterp D), I.modelsTBox O → I.modelsABox A →
+        ∀ x, I.atom a x → I.atom b x) := by
+  have hE' : ∀ e ∈ (aAdd A j (subT a b)).types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans,
+      d.ShoiqOK (xtop O) inds := by
+    intro e he d hd
+    simp only [aAdd, List.map_cons, List.cons_append, List.mem_cons] at he
+    rcases he with rfl | he
+    · exact (subT_ok _ _ _ a b d hd).1
+    · exact hE e he d hd
+  have hside := nside_frag hO hE' (by
+      intro p hp; simp only [aAdd, List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact hjn
+      · exact htypes p hp) hroles hdiff
+  have hI0 := NInv.init (cl := nclFrag O (aAdd A j (subT a b)) inds E) (inds := inds)
+    (A := aAdd A j (subT a b)) (fun p hp _ => (hside.types p hp).2) hside.nomCl
+    (fun p hp => (hside.roles p hp).2.2)
+  refine ⟨kportN_acc_init hB hside.closed hI0, ?_⟩
+  constructor
+  · intro hcl D I hI hA x hxa
+    by_contra hxb
+    apply kportN_inconsistent hB hside.closed (xtop_sound O) hI0 hcl
+    refine ⟨D, I.setInd j x, setInd_models I x hfresh hI, ?_⟩
+    have hA' := setInd_modelsA I x hAj hA
+    refine ⟨fun p hp => ?_, hA'.2.1, hA'.2.2⟩
+    simp only [aAdd, List.mem_cons] at hp
+    rcases hp with rfl | hp
+    · show (I.setInd j x).sat (subT a b) ((I.setInd j x).ind j)
+      rw [setInd_sat I j x _ (by simp [XC.NoNom])]
+      simp only [XInterp.setInd, Function.update_self]
+      exact ⟨hxa, hxb⟩
+    · exact hA'.1 p hp
+  · intro hall
+    rcases kportN_decide hB hside.closed hI0 with h | ⟨S, hr, hf, hnc⟩
+    · exact h
+    · exfalso
+      have hI := kportN_reach_ninv hB hside.closed hr hI0
+      obtain ⟨D, I, hOI, hA⟩ := kportN_model hV hI hnc hf hside hO hjn
+      have hsub : I.modelsABox A :=
+        ⟨fun p hp => hA.1 p (List.mem_cons_of_mem _ hp), hA.2.1, hA.2.2⟩
+      have ht := hA.1 (j, subT a b) List.mem_cons_self
+      exact ht.2 (hall D I hOI hsub _ ht.1)
+
+include hcn hrn hinm in
+/-- **Exact OWL subsumption and classification for the port search with
+nominals**: for every pair of class names the search on the ABox extended by
+`(A ⊓ ¬B)(j)` terminates and closes exactly when TBox plus ABox entail
+`SubClassOf(A, B)`. -/
+theorem owl_kportN_subsumption {O : XTBox} {inds : List Nat} {A : XABox} {j a b : Nat}
+    {E : List XC} (hB : NBAnc B (xtop O))
+    (hV : NBValid B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E) inds (aAdd A j (subT a b)))
+    (hO : O.ShoiqFrag inds) (hjn : j ∈ inds)
+    (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j) (hAj : A.FreshInd j)
+    (hE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.ShoiqOK (xtop O) inds)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) :
+    Acc (fun S' S => BNextC (xtop O) (KPStepN B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E))
+      S S') (NS.init (aAdd A j (subT a b)) inds) ∧
+    (BCloses (xtop O) (KPStepN B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E))
+        (NS.init (aAdd A j (subT a b)) inds) ↔
+      OWL.EntailsSub (O.toOWL cn rn inm A) (cn a) (cn b)) := by
+  obtain ⟨hacc, hiff⟩ := kportN_subsumptionA (a := a) (b := b) (E := E) hB hV hO hjn hfresh hAj hE
+    htypes hroles hdiff
+  exact ⟨hacc, hiff.trans (xsub_iff_owl hcn hrn hinm)⟩
+
+include hcn hrn hinm in
+/-- **Classification**: the subsumption test of `owl_kportN_subsumption`
+for every pair of class names, with blockers valid for every test ABox. -/
+theorem owl_kportN_classify {O : XTBox} {inds : List Nat} {A : XABox} {j : Nat} {E : List XC}
+    (hB : NBAnc B (xtop O))
+    (hV : ∀ a b, NBValid B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E) inds
+      (aAdd A j (subT a b)))
+    (hO : O.ShoiqFrag inds) (hjn : j ∈ inds)
+    (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j) (hAj : A.FreshInd j)
+    (hE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.ShoiqOK (xtop O) inds)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) (a b : Nat) :
+    (BCloses (xtop O) (KPStepN B (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E))
+        (NS.init (aAdd A j (subT a b)) inds) ↔
+      OWL.EntailsSub (O.toOWL cn rn inm A) (cn a) (cn b)) :=
+  (owl_kportN_subsumption hcn hrn hinm hB (hV a b) hO hjn hfresh hAj hE htypes hroles hdiff).2
+
+end ToOWL
+
+/-! ## Non-vacuity: ancestor blocking by Konclude's test is valid once c-path
+blocking by the parent is left out -/
+
+/-- Konclude's test against an ancestor, without c-path-only blocking by
+the parent. -/
+def nkBV (T : XTerm) : NS → QNode → Prop := fun S y =>
+  ∃ w, S.KBlockedBy T y w ∧ (w ≠ y.dropLast ∨ (S.KN3a T y w ∧ S.KN4 T y w))
+
+theorem nkBV_anc (T : XTerm) : NBAnc (nkBV T) T :=
+  fun _ _ w h1 h2 b1 b2 b3 b4 => ⟨w, ⟨h1, h2, b1, b2, Or.inr ⟨b3, b4⟩⟩, Or.inr ⟨b3, b4⟩⟩
+
+theorem nkBV_valid (T : XTerm) (cl : List XS) (inds : List Nat) (A : XABox) :
+    NBValid (nkBV T) T cl inds A := by
+  refine ⟨?_, ?_⟩
+  · rintro S y ⟨w, ⟨hw, hw2, -⟩, -⟩
+    have := hw.length_le; rw [List.length_dropLast] at this; omega
+  · rintro S hI y hy ⟨w, ⟨hw, hw2, ht⟩, hx⟩ hpar
+    have hw0 : w ≠ [] := by intro h; subst h; simp at hw2
+    have hy0 : y.dropLast ≠ [] := by
+      intro h; rw [h] at hw; exact hw0 (List.prefix_nil.1 hw)
+    have hya : y.dropLast ∈ S.alive := by
+      have hyn : y ≠ [] := fun h => by simp [h] at hy0
+      have := List.dropLast_append_getLast hyn
+      exact hI.tree _ _ (this.symm ▸ hy) hy0
+    exact ⟨w, hI.alive_prefix hya hw hw0, fun h => hpar (nbblk_prefix hw h), hw2, ht, hx⟩
+
 end
 
 end ContextCalculus.KoncludeHT

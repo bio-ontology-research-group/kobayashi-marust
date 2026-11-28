@@ -560,3 +560,6 @@ import ContextCalculus.KoncludeHT.KAny
 import ContextCalculus.KoncludeHT.KPortN
 import ContextCalculus.KoncludeHT.KPortNV
 import ContextCalculus.KoncludeHT.KPortW
+import ContextCalculus.KoncludeHT.NOModel
+import ContextCalculus.KoncludeHT.KPortNE
+import ContextCalculus.KoncludeHT.KPortNEV
