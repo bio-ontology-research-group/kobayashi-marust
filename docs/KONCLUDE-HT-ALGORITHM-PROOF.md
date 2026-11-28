@@ -62,6 +62,9 @@ published by the bridge.
 | `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph for *any* blocking status satisfying `FoldSpec` (transitive roles interpreted by transitive closures of folded edges), truth lemma; `foldSpec_anc` shows ancestor blocking satisfies `FoldSpec` |
 | `KoncludeHT/Saturation.lean` | the saturation pre-pass: shared nodes with seeds, deterministic saturation steps, existential links with forced successor seeds (successor extensions), clash propagation; soundness of `CLASHED` and exactness of the label of a node in a sufficient region |
 | `KoncludeHT/Fair.lean` | termination and exact decision for optimized subset blocking (Konclude's blocking test, ancestor blockers) under the port's rule priorities (generating rules last) |
+| `KoncludeHT/XSyntax.lean` | the full object language the bridge admits: nominals, `≥`/`≤`, `∃R.Self`, `∀` along role words (automaton states), role chains, ABoxes; semantics with individuals |
+| `KoncludeHT/XSoundness.lean` | general completion graphs with inequalities; every port rule incl. `≥` (n fresh pairwise-unequal successors), choose, `≤` merge (alternatives cover every non-unequal pair), nominal merge, Self, role-automaton propagation, pruning; soundness of refutation |
+| `KoncludeHT/XOWLLink.lean` | translation of the full object language, TBox (with chains) and ABox to `OWL.Ontology`; soundness of every positive answer against OWL entailment |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
@@ -128,6 +131,19 @@ Calculus level (any faithful terminology, any closed closure list):
   strategy-independent satisfiability decision.
 * `noBackProp_of_inverseFree` — subset blocking is admissible on
   inverse-free inputs (`ModeOK`).
+
+Full object language, positive answers (`XSoundness.lean`, `XOWLLink.lean`):
+
+* `XStep.sound` — every rule of the full object language (SHI rules plus
+  `≥`, choose, `≤`-merge, nominal merge, Self, role-chain automaton
+  propagation, pruning) keeps some realization; no blocking precondition.
+* `XCloses.no_realization`, `xunsat_of_closes` — a closed search over the
+  initial graph of an ABox plus a test root proves the test unsatisfiable
+  w.r.t. TBox and ABox.
+* `owl_x_unsat`, `owl_x_subsumption`, `owl_x_inconsistent` — hence every
+  published unsatisfiable class, subsumption and inconsistency is entailed
+  under the OWL 2 direct semantics, for SROIQ TBoxes and ABoxes without
+  datatypes (given a sound absorption; `xtop_sound` gives one).
 
 Optimized blocking under the port's priorities (`Fair.lean`):
 
