@@ -136,6 +136,13 @@ end Real
 def HasF (V : XA F Con Rol Ind → Prop) (i : F) : Prop :=
   ∃ a : LA F Con Rol, a.isF i = true ∧ V (.l a)
 
+/-- The neighbour targets an instance at an element may use: the
+predecessor, a successor that is not redirected, or an individual. -/
+def AdmT (ρ : F → Option Ind) : NX F Ind → Prop
+  | .y => True
+  | .f i => ρ i = none
+  | .o _ => True
+
 /-- What a realisation must satisfy (the obligations of a closed state). -/
 structure RealOK (O : List (OClause F Con Rol)) (nom : Ind → Con) (r : Real F Con Rol Ind E) :
     Prop where
@@ -152,8 +159,9 @@ structure RealOK (O : List (OClause F Con Rol)) (nom : Ind → Con) (r : Real F 
     (∀ R, r.V (r.next e i) (.l (.inn R .y)) ↔ r.V e (.l (.out R (.f i))))
   nomExact : ∀ o o', r.gc (nom o) o' ↔ o' = o
   nonRoot : ∀ e, (∀ o, e ≠ r.ind o) → ∀ o, ¬ r.V e (.l (.cx (nom o)))
-  loc : ∀ e, ∀ oc ∈ O, ∀ σ : ℕ → NX F Ind,
-    (∀ a ∈ oc.body, r.V e (instX (r.ρ e) σ a)) → ∃ a ∈ oc.head, r.V e (instX (r.ρ e) σ a)
+  loc : ∀ e, ∀ oc ∈ O, ∀ t : NX F Ind, AdmT (r.ρ e) t →
+    (∀ a ∈ oc.body, r.V e (instX (r.ρ e) (fun _ => t) a)) →
+      ∃ a ∈ oc.head, r.V e (instX (r.ρ e) (fun _ => t) a)
   inv : ∀ e, ∀ oc ∈ O, ∀ o : Ind,
     (∀ a ∈ oc.body, r.V e (invX o a)) → ∃ a ∈ oc.head, r.V e (invX o a)
 
@@ -198,7 +206,7 @@ theorem pack_f (h : RealOK O nom r) {d : E} {i : F} (hρ : r.ρ d i = none)
     (hf : HasF (r.V d) i) :
     Pack O r d (r.next d i) (instX (r.ρ d) (fun _ => .f i)) d := by
   obtain ⟨h1, -, -, -⟩ := h.ifc d i hρ hf
-  refine ⟨fun B => Iff.rfl, fun B => ?_, fun R hR => ?_, fun R hR => ?_, fun oc hoc => h.loc d oc hoc _⟩
+  refine ⟨fun B => Iff.rfl, fun B => ?_, fun R hR => ?_, fun R hR => ?_, fun oc hoc => h.loc d oc hoc _ hρ⟩
   · simp only [instX, rwA_of_none hρ (.cn B (.f i)) (by simp [LA.isF])]
     exact h1 B
   · simp only [instX, rwA_of_none hρ (.out R (.f i)) (by simp [LA.isF])] at hR
@@ -212,7 +220,7 @@ theorem pack_y (h : RealOK O nom r) {n : E} {i : F} (hρ : r.ρ n i = none)
     Pack O r (r.next n i) n (instX (r.ρ (r.next n i)) (fun _ => .y)) (r.next n i) := by
   obtain ⟨-, h2, h3, h4⟩ := h.ifc n i hρ hf
   refine ⟨fun B => Iff.rfl, fun B => (h2 B).symm, fun R hR => ?_, fun R hR => ?_,
-    fun oc hoc => h.loc _ oc hoc _⟩
+    fun oc hoc => h.loc _ oc hoc _ trivial⟩
   · exact Or.inr (Or.inl ⟨i, hρ, rfl, (h3 R).1 hR⟩)
   · exact Or.inl ⟨i, hρ, rfl, (h4 R).1 hR⟩
 
@@ -220,7 +228,7 @@ theorem pack_y (h : RealOK O nom r) {n : E} {i : F} (hρ : r.ρ n i = none)
 `d`. -/
 theorem pack_o (h : RealOK O nom r) (d : E) (o : Ind) :
     Pack O r d (r.ind o) (instX (r.ρ d) (fun _ => .o o)) d := by
-  refine ⟨fun B => Iff.rfl, fun B => ?_, fun R hR => ?_, fun R hR => ?_, fun oc hoc => h.loc d oc hoc _⟩
+  refine ⟨fun B => Iff.rfl, fun B => ?_, fun R hR => ?_, fun R hR => ?_, fun oc hoc => h.loc d oc hoc _ trivial⟩
   · show r.V (r.ind o) _ ↔ r.V d (.g B o)
     rw [h.rootC, h.gnd]
   · exact Or.inr (Or.inr (Or.inl ⟨o, rfl, hR⟩))
@@ -335,7 +343,7 @@ theorem redirect_model (hO : ∀ oc ∈ O, RShape oc) (h : RealOK O nom r) :
         all_goals first
           | exact absurd rfl (hz j)
           | simp [OA.hasF, OA.term?] at hnf
-      obtain ⟨a, ha, hVa⟩ := h.loc d oc hoc _ hbody
+      obtain ⟨a, ha, hVa⟩ := h.loc d oc hoc .y trivial hbody
       refine ⟨a, ha, ?_⟩
       have hz := hnz a (List.mem_append_right _ ha)
       rcases a with B | ⟨B, t⟩ | ⟨R, t⟩ | ⟨R, t⟩

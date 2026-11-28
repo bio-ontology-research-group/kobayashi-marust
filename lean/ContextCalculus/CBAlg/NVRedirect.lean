@@ -74,7 +74,7 @@ theorem okN : RealOK O (fun _ => (0 : CN)) rN where
     cases e
     · simp [rN, Lw]
     · exact absurd rfl (he ())
-  loc e oc hoc σ hb := by
+  loc e oc hoc t _ hb := by
     simp only [O, List.mem_cons, List.mem_nil_iff, or_false] at hoc
     cases e
     · rcases hoc with rfl | rfl | rfl | rfl
@@ -86,7 +86,6 @@ theorem okN : RealOK O (fun _ => (0 : CN)) rN where
       all_goals try (have := hb (.cx 3) (by simp [c1, c2, c3]); simp [rN, Lo, instX] at this)
       have := hb (.inn () (.z 0)) (by simp [c4])
       simp only [instX] at this
-      generalize σ 0 = t at this
       rcases t with _ | i | o <;> simp [rN, Lo, SyncEq.rwA] at this
   inv e oc hoc o hb := by
     simp only [O, List.mem_cons, List.mem_nil_iff, or_false] at hoc
