@@ -511,3 +511,4 @@ import ContextCalculus.KoncludeHT.QAbsorb
 import ContextCalculus.KoncludeHT.QTab
 import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.NModel
+import ContextCalculus.KoncludeHT.QLazy

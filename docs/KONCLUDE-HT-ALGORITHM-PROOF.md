@@ -80,6 +80,7 @@ published by the bridge.
 | `KoncludeHT/QTab.lean` | SHIQ tableaux (Horrocks–Sattler–Tobies style local conditions over an arbitrary domain and edge relation) and their canonical model: truth lemma `QTab.truth`, `qtab_model` |
 | `KoncludeHT/QOpt.lean` | Konclude's optimized SHIQ blocking B1–B5 (`OFinal`: c-path B3c+B5 or a-path B3a+B4 per blocked node, anywhere blockers) and the mixed unravelling/folding tableau `otab`; `opt_model` |
 | `KoncludeHT/NModel.lean` | SHOIQ + Self completeness core: finished nominal forests (`NFinal`: nominal nodes at depth 1, blockable trees below, lateral edges with a nominal end, pairwise blocking, NN condition) and their model with ABox (`nmodel_of_final`) |
+| `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
@@ -245,6 +246,26 @@ SHOIQ + Self model construction (`QTab.lean`, `NModel.lean`):
   `R'⁻ ⊑ R`), so the `≤`/`≥` counts, `∀` and domain conditions see loops;
   `¬∃R.Self` requires a simple `R` and no `R`-edge from the node to itself.
   So `nmodel_of_final` covers SROIQ without role chains (SHOIQ + Self).
+
+`CCEQ` hosts and the partial-equivalence read-off (`QTab.lean`, `QLazy.lean`):
+
+* `QTab.truthJ` — the tableau truth lemma holds for *any* interpretation
+  with the canonical roles and individuals that agrees with the labels on
+  the atoms of the concept (`Resp`); atoms outside the labels are free.
+* `lazy_model` — let the hosts (`LazyDefs`: a host predicate, definitions,
+  an acyclicity rank as the port's self-reaching check guarantees) be
+  unfolded lazily: labels closed under `A → D` and `¬A → ¬D`, and no rule
+  other than its own unfolding has a host in its trigger (`HostFree`). If
+  the encoding axiomatises the source TBox once `D ⊑ A` is added for every
+  host, every tableau (SHIQ: `otab`; SHOIQ + Self: `ntab`) has a model of
+  the source TBox satisfying all labels: hosts are reinterpreted by their
+  definitions, by recursion on the rank (`lzA`).
+* `cceq_refutes` — with a marker `m` whose absorbed rules make every
+  listed part `P` of the definition imply `m`, and every instance of the
+  definition an instance of some listed part (conjuncts, nonempty list):
+  if `m` is not in the root label, that model satisfies the root label and
+  makes the host false at the root. So `bridge_model_refutes_candidate` on
+  a `CCEQ` host (refute iff the marker is absent) is correct.
 
 Konclude's optimized SHIQ blocking (`QTab.lean`, `QOpt.lean`):
 

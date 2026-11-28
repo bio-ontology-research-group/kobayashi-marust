@@ -58,6 +58,22 @@ structure QTab (T : XTerm) (D : Type) where
   atMost : ∀ p, ∀ s ∈ L p, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r ∧
     ∀ l : List D, l.Nodup → (∀ q ∈ l, E p r q ∧ (⟨c, true⟩ : XS) ∉ L q) → l.length ≤ n
 
+/-- Every atom of the concept satisfies `P`. -/
+def XC.AllAtoms (P : Nat → Prop) : XC → Prop
+  | .atom a => P a
+  | .not c => c.AllAtoms P
+  | .and c d => c.AllAtoms P ∧ d.AllAtoms P
+  | .or c d => c.AllAtoms P ∧ d.AllAtoms P
+  | .some _ c => c.AllAtoms P
+  | .all _ c => c.AllAtoms P
+  | .atLeast _ _ c => c.AllAtoms P
+  | .atMost _ _ c => c.AllAtoms P
+  | .allw _ c => c.AllAtoms P
+  | _ => True
+
+theorem XC.allAtoms_of {P : Nat → Prop} (h : ∀ a, P a) : ∀ c : XC, c.AllAtoms P := by
+  intro c; induction c <;> simp_all [XC.AllAtoms]
+
 namespace QTab
 
 variable {T : XTerm} {D : Type} (U : QTab T D)
@@ -123,110 +139,129 @@ theorem all_canon (p q : D) {s f : XS} {S : Role} (hs : s ∈ U.L p)
           rwa [XS.retarget_retarget hf] at h2
     exact (key q ht).2
 
-/-- **Truth lemma for SHIQ tableaux.** -/
-theorem truth (p₀ : D) (c : XC) : ∀ p : D,
-    ((⟨c, false⟩ : XS) ∈ U.L p → (U.interp p₀).sat c p) ∧
-    ((⟨c, true⟩ : XS) ∈ U.L p → ¬ (U.interp p₀).sat c p) := by
+/-- An interpretation agrees with the labels on atom `a`. -/
+def Resp (J : XInterp D) (a : Nat) : Prop :=
+  ∀ p, ((⟨.atom a, false⟩ : XS) ∈ U.L p → J.atom a p) ∧
+    ((⟨.atom a, true⟩ : XS) ∈ U.L p → ¬ J.atom a p)
+
+/-- **Truth lemma, general form.**  Any interpretation with the canonical
+roles and individuals satisfies the labels on every concept whose atoms it
+interprets in agreement with the labels (`Resp`).  Atoms outside the labels
+are free: this is what lazy unfolding of definitions needs. -/
+theorem truthJ (J : XInterp D) (hJ : ∀ r p q, J.rel r p q ↔ U.TC p r q)
+    (hind : ∀ i, J.ind i = U.ind i) (c : XC) (hc : c.AllAtoms (U.Resp J)) : ∀ p : D,
+    ((⟨c, false⟩ : XS) ∈ U.L p → J.sat c p) ∧
+    ((⟨c, true⟩ : XS) ∈ U.L p → ¬ J.sat c p) := by
   have shq : ∀ (p : D) {b : Bool} {c : XC}, (⟨c, b⟩ : XS) ∈ U.L p → XS.NoW ⟨c, b⟩ :=
     fun p _ _ h => U.noW p _ h
   -- the `≤` bound in the model
   have bound : ∀ (p : D) {s : XS} (hs : s ∈ U.L p) {n : Nat} {r : Role} {c : XC}
       (hp : s.atMostPart = some (n, r, c))
-      (ihc : ∀ q, (⟨c, true⟩ : XS) ∈ U.L q → ¬ (U.interp p₀).sat c q)
-      (l : List D), l.Nodup → (∀ q ∈ l, (U.interp p₀).rel r p q ∧ (U.interp p₀).sat c q) →
+      (ihc : ∀ q, (⟨c, true⟩ : XS) ∈ U.L q → ¬ J.sat c q)
+      (l : List D), l.Nodup → (∀ q ∈ l, J.rel r p q ∧ J.sat c q) →
         l.length ≤ n := by
     intro p s hs n r c hp ihc l hl hall
     obtain ⟨hsimp, hb⟩ := U.atMost p s hs n r c hp
     apply hb l hl
     intro q hq
     obtain ⟨hrel, hsat⟩ := hall q hq
-    rcases (U.interp_rel r p q).1 hrel with hu | ⟨R, htr, hRr, _⟩
+    rcases (hJ r p q).1 hrel with hu | ⟨R, htr, hRr, _⟩
     · exact ⟨hu, fun h => ihc q h hsat⟩
     · exact absurd hRr (hsimp R htr)
   induction c with
   | top => intro p; exact ⟨fun _ => trivial, fun h _ => (U.clash p).2.2.1 h⟩
   | bottom => intro p; exact ⟨fun h => (U.clash p).2.1 h, fun _ h => h⟩
-  | atom a => intro p; exact ⟨fun h => h, fun h h' => (U.clash p).1 _ ⟨h', h⟩⟩
-  | nom i => intro p; exact ⟨fun h => U.nomPos p i h, fun h => U.nomNeg p i h⟩
+  | atom a => intro p; exact ⟨fun h => (hc p).1 h, fun h => (hc p).2 h⟩
+  | nom i =>
+      intro p
+      exact ⟨fun h => (U.nomPos p i h).trans (hind i).symm,
+        fun h e => U.nomNeg p i h (e.trans (hind i))⟩
   | self r =>
       intro p
       constructor
-      · intro h; exact (U.interp_rel r p p).2 (Or.inl (U.selfPos p r h))
+      · intro h; exact (hJ r p p).2 (Or.inl (U.selfPos p r h))
       · intro h hs
         obtain ⟨hsimp, hne⟩ := U.selfNeg p r h
-        rcases (U.interp_rel r p p).1 hs with he | ⟨R, htr, hRr, _⟩
+        rcases (hJ r p p).1 hs with he | ⟨R, htr, hRr, _⟩
         · exact hne he
         · exact hsimp R htr hRr
   | allw w c _ => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
   | not c ih =>
       intro p
       constructor
-      · intro h hs; exact (ih p).2 (U.not p _ h ⟨c, true⟩ rfl) hs
-      · intro h hs; exact hs ((ih p).1 (U.not p _ h ⟨c, false⟩ rfl))
+      · intro h hs; exact (ih hc p).2 (U.not p _ h ⟨c, true⟩ rfl) hs
+      · intro h hs; exact hs ((ih hc p).1 (U.not p _ h ⟨c, false⟩ rfl))
   | and c d ihc ihd =>
       intro p
       constructor
       · intro h
         obtain ⟨h1, h2⟩ := U.and p _ h ⟨c, false⟩ ⟨d, false⟩ rfl
-        exact ⟨(ihc p).1 h1, (ihd p).1 h2⟩
+        exact ⟨(ihc hc.1 p).1 h1, (ihd hc.2 p).1 h2⟩
       · intro h hs
         rcases U.or p _ h ⟨c, true⟩ ⟨d, true⟩ rfl with h1 | h1
-        · exact (ihc p).2 h1 hs.1
-        · exact (ihd p).2 h1 hs.2
+        · exact (ihc hc.1 p).2 h1 hs.1
+        · exact (ihd hc.2 p).2 h1 hs.2
   | or c d ihc ihd =>
       intro p
       constructor
       · intro h
         rcases U.or p _ h ⟨c, false⟩ ⟨d, false⟩ rfl with h1 | h1
-        · exact Or.inl ((ihc p).1 h1)
-        · exact Or.inr ((ihd p).1 h1)
+        · exact Or.inl ((ihc hc.1 p).1 h1)
+        · exact Or.inr ((ihd hc.2 p).1 h1)
       · intro h hs
         obtain ⟨h1, h2⟩ := U.and p _ h ⟨c, true⟩ ⟨d, true⟩ rfl
         rcases hs with hs | hs
-        · exact (ihc p).2 h1 hs
-        · exact (ihd p).2 h2 hs
+        · exact (ihc hc.1 p).2 h1 hs
+        · exact (ihd hc.2 p).2 h2 hs
   | some r c ih =>
       intro p
       constructor
       · intro h
         obtain ⟨q, hq, hfq⟩ := U.ex p _ h r ⟨c, false⟩ rfl
-        exact ⟨q, (U.interp_rel r p q).2 (Or.inl hq), (ih q).1 hfq⟩
+        exact ⟨q, (hJ r p q).2 (Or.inl hq), (ih hc q).1 hfq⟩
       · rintro h ⟨q, hrel, hq⟩
-        exact (ih q).2 (U.all_canon p q h (f := ⟨c, true⟩) (S := r) rfl
-          ((U.interp_rel r p q).1 hrel)) hq
+        exact (ih hc q).2 (U.all_canon p q h (f := ⟨c, true⟩) (S := r) rfl
+          ((hJ r p q).1 hrel)) hq
   | all r c ih =>
       intro p
       constructor
       · intro h q hrel
-        exact (ih q).1 (U.all_canon p q h (f := ⟨c, false⟩) (S := r) rfl
-          ((U.interp_rel r p q).1 hrel))
+        exact (ih hc q).1 (U.all_canon p q h (f := ⟨c, false⟩) (S := r) rfl
+          ((hJ r p q).1 hrel))
       · intro h hall
         obtain ⟨q, hq, hfq⟩ := U.ex p _ h r ⟨c, true⟩ rfl
-        exact (ih q).2 hfq (hall q ((U.interp_rel r p q).2 (Or.inl hq)))
+        exact (ih hc q).2 hfq (hall q ((hJ r p q).2 (Or.inl hq)))
   | atLeast n r c ih =>
       intro p
       constructor
       · intro h
         obtain ⟨l, hl, hll, hallq⟩ := U.atLeast p _ h n r ⟨c, false⟩ rfl
-        exact ⟨l, hl, hll, fun q hq => ⟨(U.interp_rel r p q).2 (Or.inl (hallq q hq).1),
-          (ih q).1 (hallq q hq).2⟩⟩
+        exact ⟨l, hl, hll, fun q hq => ⟨(hJ r p q).2 (Or.inl (hallq q hq).1),
+          (ih hc q).1 (hallq q hq).2⟩⟩
       · intro h hs
         cases n with
         | zero => exact (U.clash p).2.2.2 r c h
         | succ m =>
             obtain ⟨l, hl, hll, hallq⟩ := hs
-            have := bound p h (n := m) (r := r) (c := c) rfl (fun q => (ih q).2) l hl hallq
+            have := bound p h (n := m) (r := r) (c := c) rfl (fun q => (ih hc q).2) l hl hallq
             omega
   | atMost n r c ih =>
       intro p
       constructor
       · intro h l hl hallq
-        exact bound p h (n := n) (r := r) (c := c) rfl (fun q => (ih q).2) l hl hallq
+        exact bound p h (n := n) (r := r) (c := c) rfl (fun q => (ih hc q).2) l hl hallq
       · intro h hs
         obtain ⟨l, hl, hll, hallq⟩ := U.atLeast p _ h (n + 1) r ⟨c, false⟩ rfl
-        have := hs l hl (fun q hq => ⟨(U.interp_rel r p q).2 (Or.inl (hallq q hq).1),
-          (ih q).1 (hallq q hq).2⟩)
+        have := hs l hl (fun q hq => ⟨(hJ r p q).2 (Or.inl (hallq q hq).1),
+          (ih hc q).1 (hallq q hq).2⟩)
         omega
+
+/-- **Truth lemma for SHIQ tableaux.** -/
+theorem truth (p₀ : D) (c : XC) : ∀ p : D,
+    ((⟨c, false⟩ : XS) ∈ U.L p → (U.interp p₀).sat c p) ∧
+    ((⟨c, true⟩ : XS) ∈ U.L p → ¬ (U.interp p₀).sat c p) :=
+  U.truthJ _ (fun r p q => U.interp_rel r p q) (fun _ => rfl) c
+    (XC.allAtoms_of (fun a p => ⟨fun h => h, fun h h' => (U.clash p).1 _ ⟨h', h⟩⟩) c)
 
 theorem truthS (p₀ p : D) {s : XS} (hs : s ∈ U.L p) : (U.interp p₀).satS s p := by
   rcases s with ⟨c, b⟩
