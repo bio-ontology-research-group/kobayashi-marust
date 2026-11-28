@@ -153,8 +153,13 @@ Calculus level (any faithful terminology, any closed closure list):
 Full object language, positive answers (`XSoundness.lean`, `XOWLLink.lean`):
 
 * `XStep.sound` — every rule of the full object language (SHI rules plus
-  `≥`, choose, `≤`-merge, nominal merge, Self, role-chain automaton
-  propagation, pruning) keeps some realization; no blocking precondition.
+  `≥`, choose, `≤`-merge, nominal merge, the NN rule, Self, role-chain
+  automaton propagation, pruning) keeps some realization; no blocking
+  precondition. The NN rule (`XStep.nn`): at `x` with `≤n R.C` and an
+  `R`-neighbour with `C`, alternatives `1 ≤ m ≤ n`, each creating `m`
+  pairwise unequal `R`-successors with `C` and adding `≤m R.C`; sound by
+  taking `m` = the largest number of distinct `R`-neighbours with `C` in
+  the model (`Nat.findGreatest`).
 * `XCloses.no_realization`, `xunsat_of_closes` — a closed search over the
   initial graph of an ABox plus a test root proves the test unsatisfiable
   w.r.t. TBox and ABox.

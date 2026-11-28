@@ -1,6 +1,7 @@
 import ContextCalculus.KoncludeHT.XSyntax
 import Mathlib.Data.List.Nodup
 import Mathlib.Data.Finset.Prod
+import Mathlib.Data.Nat.Find
 
 /-!
 # Soundness of refutation for the full admitted object language
@@ -174,6 +175,14 @@ inductive XStep (T : XTerm) (G : XGraph) : List XGraph → Prop
   | domain {x y} {δ : XDomainRule} : x ∈ G.nodes → δ ∈ T.domains → G.Nbr T.rias x δ.role y →
       XStep T G [G.addLabel x δ.cons]
   | prune (P : Finset Nat) : XStep T G [G.prune P]
+  /-- The NN rule (Horrocks–Sattler): at `x` with `≤n R.C` and an
+  `R`-neighbour carrying `C`, guess `1 ≤ m ≤ n`, create `m` pairwise unequal
+  `R`-successors with `C` and add `≤m R.C` (`applyNOMINALNEWRule`-style). -/
+  | nn {x y s n r c} {Gs : List XGraph} : x ∈ G.nodes → s ∈ G.label x →
+      s.atMostPart = some (n, r, c) → G.Nbr T.rias x r y → (⟨c, false⟩ : XS) ∈ G.label y →
+      (∀ m, 1 ≤ m → m ≤ n → ∃ ys : List Nat, ys.Nodup ∧ ys.length = m ∧ x ∉ ys ∧
+        (G.mkSucc x r ⟨c, false⟩ ys).addLabel x ⟨.atMost m r c, false⟩ ∈ Gs) →
+      XStep T G Gs
 
 inductive XCloses (T : XTerm) : XGraph → Prop
   | clash {G : XGraph} : G.Clash T.rias → XCloses T G
@@ -472,6 +481,29 @@ theorem XStep.sound {T : XTerm} {G : XGraph} {Gs : List XGraph} (h : XStep T G G
       simp only [XInterp.satS_pos, XInterp.sat] at this ⊢
       intro z hz
       exact this z ⟨_, hR.nbr hH hn, hz⟩
+  | nn hx hs hp hn hc halt =>
+      rename_i x y s n r c
+      classical
+      have hb := XS.atMostPart_sound I hp (hR.1 _ _ hs)
+      let P : Nat → Prop := fun k => ∃ l : List D, l.Nodup ∧ l.length = k ∧
+        ∀ d ∈ l, I.rel r (f x) d ∧ I.sat c d
+      have hP1 : P 1 := ⟨[f y], by simp, rfl, by
+        intro d hd; simp at hd; subst hd
+        exact ⟨hR.nbr hH hn, by simpa using hR.1 _ _ hc⟩⟩
+      have hn1 : 1 ≤ n := by
+        obtain ⟨l, hl, hll, hall⟩ := hP1; have := hb l hl hall; omega
+      set k := Nat.findGreatest P n with hk
+      have hk1 : 1 ≤ k := Nat.le_findGreatest hn1 hP1
+      have hkn : k ≤ n := Nat.findGreatest_le n
+      obtain ⟨l, hl, hll, hall⟩ : P k := Nat.findGreatest_spec (P := P) hn1 hP1
+      obtain ⟨ys, hys, hlen, hxys, hmem⟩ := halt k hk1 hkn
+      obtain ⟨f', hR', hfx⟩ := hR.mkSucc (R := r) (fl := ⟨c, false⟩) hxys hys hl
+        (by rw [hll, hlen]) (by intro w hw; simpa using hall w hw)
+      refine ⟨_, hmem, f', hR'.addLabel ?_⟩
+      simp only [XInterp.satS_pos, XInterp.sat]
+      intro l' hl' hall'
+      rw [hfx] at hall'
+      exact Nat.le_findGreatest (hb l' hl' hall') ⟨l', hl', rfl, hall'⟩
   | allwNil hx hs =>
       refine ⟨_, List.mem_singleton_self _, f, hR.addLabel ?_⟩
       have := hR.1 _ _ hs
