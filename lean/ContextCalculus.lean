@@ -546,3 +546,10 @@ import ContextCalculus.KoncludeHT.DCountNV
 import ContextCalculus.KoncludeHT.NReuseK
 import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
+import ContextCalculus.KoncludeHT.DCountPol
+import ContextCalculus.KoncludeHT.DCountPolNV
+import ContextCalculus.KoncludeHT.RDisj
+import ContextCalculus.KoncludeHT.RDisjChain
+import ContextCalculus.KoncludeHT.RPort
+import ContextCalculus.KoncludeHT.RDisjNV
+import ContextCalculus.KoncludeHT.DTypeDisj
