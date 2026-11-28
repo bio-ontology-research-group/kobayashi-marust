@@ -275,6 +275,23 @@ full wall time, best of two interleaved runs per arm, 120 s limit, cores
 Output byte-identical (md5) on all 73 files. ore_ont_16008 showed +10.7%
 in the first pass and -1.1% on rerun (run-to-run noise of about 2 s).
 
+Context-parallel engine versus the proved serial loop (2026-11-28, third
+session; release `km` from d74bca5c; `tools/bench_flat.py` with the arms
+`KM_ELC_PAR_CTX=0` and the default): on the 22 `elc`-routed files above
+and the three further corpus files of the right shape for the parallel gate
+(8-12 object properties, at least 20 000 existentials, under 64 MB:
+ore_ont_11460, 762, 4604), the default schedule and forced serial differ by
+-5% to +1.3% per file, total 0.998, outputs byte-identical. The gate
+(`routing::elc_context_parallel_workers`: 100 000-400 000 logical axioms,
+20 000 classes and existentials, 8-12 object properties, at most 32 chain
+axioms) says in its comment that it admits no member of the 592-profile
+corpus outside the measured panel, and none of these files showed a gain.
+So the corpus answers of the bare EL route came from the proved serial
+loop; the parallel engine is not proved, and routing it through the serial
+loop would cost nothing measurable on the corpus. Not changed: the gate is
+another branch's measured policy, and the panel it was measured on is not
+in this corpus.
+
 ## 7. Reproducing
 
 ```
