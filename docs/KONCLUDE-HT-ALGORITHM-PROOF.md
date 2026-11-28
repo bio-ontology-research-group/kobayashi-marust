@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -90,7 +90,9 @@ published by the bridge.
 | `KoncludeHT/NReq.lean` | the requirement invariant of the SHOIQ search: satisfied generating and NN requirements survive every step into a clash-free state (`NStep.req_keep`, `NStep.nreq_keep`); fired rules establish them (`gen_req`, `nn_nreq`) |
 | `KoncludeHT/NExact.lean` | the clash-free relation `NNextC`; dichotomy wherever it terminates (`n_decide`); exact OWL consistency over the fragment given termination (`owl_frag_exact`) |
 | `KoncludeHT/NSubsume.lean` | concept satisfiability and subsumption through a fresh individual `j` (`aTest j C`): `n_unsat_exact`, `n_subsumption_exact`, given termination |
-| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous` |
+| `KoncludeHT/NTerm.lean` | termination of the clash-free SHOIQ + Self search: measure (created nominal positions, weighted node sum `nμ`), depth bound `n_depth`; `nnextB_acc` (runs within a nominal budget), `nnextC_acc_of_bound`, `nnextC_acc_noAtMost`; the fragment without number restrictions (`XC.NoCount`, `nclFrag_noAtMost`) with `owl_frag_exact_noCount`, `n_subsumption_exact_noCount` |
+| `KoncludeHT/NSubOWL.lean` | subsumption with respect to TBox *and ABox* through a fresh individual (`aAdd A j (A ⊓ ¬B)`, `XABox.FreshInd`): `n_subsumption_exactA`, against OWL `owl_n_subsumption_exact`; unconditional without number restrictions `owl_n_subsumption_exact_noCount`, classification `owl_n_classify_noCount` |
+| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous`; `noCount_nonvacuous` (TBox `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`, ABox `A₀(a₀)`: termination and exact consistency); `subOWL_nonvacuous` (same TBox and ABox, test individual `1`: termination and exact OWL subsumption) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
@@ -377,9 +379,8 @@ SHOIQ + Self search: fragment, termination status, requirement invariant
   `C(j)` for an individual `j` no GCI mentions: given termination from the
   initial state, the search closes exactly when `C` is unsatisfiable
   w.r.t. the TBox; `A ⊑ B` is the case `C = A ⊓ ¬B`.  Semantics: the
-  `XInterp` semantics of the TBox (the OWL version needs monotonicity of
-  OWL entailment under added ABox axioms, which depends on the named
-  individuals of the ontology; not done).  Witness: `unsat_exact_nonvacuous`.
+  `XInterp` semantics of the TBox (the OWL version, also with respect to an
+  ABox, is `owl_n_subsumption_exact` in `NSubOWL.lean`).  Witness: `unsat_exact_nonvacuous`.
 * `n_decide`, `owl_frag_exact` (`NExact.lean`) — the clash-free relation
   `NNextC` (a rule applies only to a state that does not clash): from every
   state where it terminates (`Acc`) the search closes or reaches a complete
@@ -387,6 +388,45 @@ SHOIQ + Self search: fragment, termination status, requirement invariant
   initial state*, the search closes exactly when TBox plus ABox are
   OWL-inconsistent.  Witness: `frag_exact_nonvacuous`.  Removing the `Acc`
   hypothesis is item (a) below.
+* `n_depth`, `NStep.measure`, `nnextB_acc`, `nnextC_acc_of_bound`
+  (`NTerm.lean`) — termination of the clash-free search given a nominal
+  bound.  Measure: first the number of created nominal positions (only the
+  NN rule raises it; bounded by `B`), then `nμ S = Σ_{x alive} wt x ·
+  M^(D - |x|)` with `wt x = (|cl|+2)·(missing descriptors of x) + (unmet
+  generating requirements of x) + 1`, `D = nDepth cl` (no alive node is
+  deeper: two blockable prefixes with equal label pair and edge roles would
+  block, `n_depth`), `M = slotBound cl · wMax cl + 1`.  A label rule adds a
+  missing descriptor; a merge (`≤` rule, nominal rule) kills a node and no
+  survivor gets heavier (requirements survive, `NStep.req_keep`); the
+  generating rule meets one requirement of `x` at weight `M^(D-|x|)` and adds
+  fewer than `slotBound cl` nodes of weight `≤ wMax` one level deeper.  So
+  every clash-free run that creates at most `B` nominal positions is finite,
+  under every strategy (`nnextB_acc`), and the search from `S₀` terminates if
+  all states reachable from `S₀` have at most `B` created nominal positions
+  (`nnextC_acc_of_bound`).
+* `nnextC_acc_noAtMost`, `init_acc_noAtMost`, `owl_frag_exact_noCount`,
+  `n_subsumption_exact_noCount` (`NTerm.lean`) — without `≤` descriptors in
+  the closure the NN rule never fires, so the clash-free search terminates
+  under every strategy.  The closure contains both signs of every
+  subconcept, so this is the fragment with no number restriction at all
+  (`XC.NoCount` on every subconcept of the TBox, the ABox types and the extra
+  concepts; `nclFrag_noAtMost`): SHOI with nominals, `Self`, transitive
+  roles, role hierarchy and ABox.  There exact OWL consistency and
+  subsumption hold **unconditionally**.  Witness: `noCount_nonvacuous`.
+* `n_subsumption_exactA`, `xsub_iff_owl`, `owl_n_subsumption_exact`
+  (`NSubOWL.lean`) — subsumption with respect to TBox *and ABox*: the ABox
+  extended by `(A ⊓ ¬B)(j)`, `j` an individual neither the TBox nor the ABox
+  mentions (`XABox.FreshInd`).  Adding the assertion is conservative
+  (`setInd_modelsA`: send `j` to a counterexample), so, given termination,
+  the search closes exactly when `OWL.EntailsSub (O.toOWL A) A B` (the OWL
+  translation of TBox plus the original ABox).  This replaces the earlier
+  "monotonicity under added ABox axioms" gap: the test individual is in
+  `inds` but the OWL ontology is the one without the test assertion.
+* `owl_n_subsumption_exact_noCount`, `owl_n_classify_noCount` — the same
+  without number restrictions, unconditionally: for every pair of class
+  names the search terminates, closes or reaches a complete clash-free
+  state, and closes exactly when TBox plus ABox entail `SubClassOf(A, B)`.
+  Witness: `subOWL_nonvacuous`.
 
 Role chains (`QChain.lean`):
 
@@ -607,32 +647,38 @@ Refinement obligations (not proved; each is a precise statement):
     does not terminate (`NLoop`), so the termination theorem has to be for
     the clash-free relation `NNextC S S' := ¬ S.Clash ∧ NNext S S'` (or a
     fairer one).  Open, in order:
-    (a) termination of `NNextC`.  What is proved gives: each (alive node,
-    descriptor) fires the generating rule at most once, each (nominal, `≤`
-    descriptor) the NN rule at most once; tree depth below a nominal is
-    bounded by pairwise blocking as in `q_depth`.  Missing: a measure.  For
-    the blockable part a lexicographic measure by depth works (per depth:
-    the sum of `|cl| + 1 - |L(v)|` over alive nodes, then the number of
-    unsatisfied generating descriptors; merges go to a node of equal or
-    smaller depth, the generating rule trades one unsatisfied descriptor at
-    depth `d` for new nodes at depth `d + 1`).  At depth 1 the NN rule adds
-    nominals, and the number of nominals needs Horrocks–Sattler's bound.
-    Their proof uses rule priorities (nominal rule and `≤` at nominals
-    before generating rules) and nominal levels; whether the clash-free
-    strategy-free relation terminates is not settled (no clash-free
-    infinite run found).  Also needed: the NN requirement moves to the merge
-    target when a nominal is merged (`merge_nreq` covers surviving nodes
-    only) — done: `NStep.nreq_moves`.
-    Coordinator decision (2026-11-28): prove (a) for an explicit strategy
-    restriction with Horrocks–Sattler's priorities (nominal rule, NN rule
-    and `≤` at nominals before generating rules) and nominal levels, as
-    `Fair.lean` does for SHI, instead of a strategy-free proof.  Not
-    started: the restricted relation, the level bookkeeping in the state,
-    and the measure.
+    (a) termination of `NNextC`.  Done except for the nominal bound
+    (`NTerm`): every clash-free run that creates at most `B` nominal
+    positions is finite under every strategy (`nnextB_acc`), and the search
+    terminates wherever the reachable states stay within such a bound
+    (`nnextC_acc_of_bound`); without number restrictions the bound is the
+    initial one and termination is unconditional (`nnextC_acc_noAtMost`).
+    Open: the bound on the nominals the NN rule creates.  What is proved
+    gives one half: the NN rule fires at most once per alive nominal and
+    `≤` descriptor (its requirement survives and moves with merges,
+    `NStep.nreq_keep`, `NStep.nreq_moves`), each firing creates at most
+    `n` nominals, so the count is bounded once nominal *levels* (initial
+    nominals level 0, NN nominals one above their creator; computable from
+    `nnPos`, which encodes the creator) are bounded.  The level bound is
+    Horrocks–Sattler's argument and needs their priorities: a blockable
+    lateral neighbour of a level-ℓ nominal sits at depth ≤ D − ℓ, which a
+    merge of a deep blockable neighbour of a *lower*-level nominal into a
+    higher-level one would break; their priorities (nominal rule, NN rule
+    and `≤` at nominals before generating rules) are what excludes this.
+    Not done: the restricted relation and the level invariant.  Port check
+    (2026-11-28): the port does **not** follow these priorities (section 7),
+    so a proof for HS priorities would not cover the port's strategy.
     (b) done modulo (a): `n_decide`, `owl_frag_exact`, `n_unsat_exact`,
-    `n_subsumption_exact` assume `Acc` of `NNextC` at the initial state.
+    `n_subsumption_exact`, `n_subsumption_exactA`, `owl_n_subsumption_exact`
+    assume `Acc` of `NNextC` at the initial state; discharged without number
+    restrictions (`owl_frag_exact_noCount`, `n_subsumption_exact_noCount`,
+    `owl_n_subsumption_exact_noCount`).
     (c) done (`NFrag`).
-    (d) classification over the SHOIQ search: needs (b).
+    (d) classification over the SHOIQ search: done without number
+    restrictions (`owl_n_classify_noCount`, per pair of names, against OWL,
+    with respect to TBox and ABox); with number restrictions it needs (a).
+    Not done: a KP-set/known-subsumer layer over the nominal search as
+    `QKPSet` has for SHIQ.
   - Role chains: done at the tableau level — `ctab_model` (automaton
     states as words, roles as the least relation closed under hierarchy,
     transitivity and chains). Open: a search producing `CTab`s; with word
@@ -671,7 +717,23 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 7. Counterexamples
 
-None found in the modelled fragment (port).  Proof-model finding
+None found in the modelled fragment (port).  Strategy deviation recorded
+2026-11-28 (not a wrong answer): the port does not use Horrocks–Sattler's
+rule priorities nor their NN rule.  Concept priorities
+(`completion/strategy.rs`, `CConcreteConceptProcessingOperatorPriorityStrategy`):
+`{a}` 7, `≥` 5, `∃` 4, `≤` 3 (+ < 0.5 by cardinality); only an unqualified
+`≤1` (functional) gets 5.5.  So `≤` at a nominal, and with it the port's
+NN step, runs *after* the generating rules of the same node, the opposite
+of HS's order (`≤` at nominals and NN before generating rules); priorities
+are per node queue, not global.  The port's NN step (`ht_apply_nn_rule`,
+`completion/u08.rs`, Konclude's lazy new nominals, `mConfLazyNewNominalGeneration`)
+moves every blockable qualified candidate into a fresh nominal node and
+leaves the identification to the `≤` merge branching, instead of guessing
+`m ≤ n` new nominals with `≤m R.C`; for functional roles it creates one
+nominal successor and merges all candidates into it.  Soundness is not
+affected (each step is a sound rule); termination of this strategy is not
+covered by HS's proof and not by the Lean model (`nnextB_acc` covers it
+only within a nominal budget).  Proof-model finding
 (2026-11-28, third pass): the strategy-free SHOIQ + Self rule relation has
 an infinite run (`nnext_not_acc`, `NLoop.lean`), through clash states only:
 `(≥2 R.C)(o)`, `C ⊑ {o}`; Konclude stops at the first clash, so the port is

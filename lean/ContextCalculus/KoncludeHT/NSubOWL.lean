@@ -174,6 +174,32 @@ theorem owl_n_subsumption_exact_noCount {O : XTBox} {inds : List Nat} {A : XABox
   have hacc := init_acc_noAtMost hside (nclFrag_noAtMost hnoO fun e he d hd => (hE' e he d hd).2)
   exact ⟨hacc, owl_n_subsumption_exact hcn hrn hinm hO hjn hfresh hAj hE htypes hroles hdiff hacc⟩
 
+include hcn hrn hinm in
+/-- **Classification without number restrictions.**  For every pair of
+class names, the search on the ABox extended by `(A ⊓ ¬B)(j)` terminates,
+ends in a closed search or a complete clash-free state, and closes exactly
+when TBox plus ABox entail `SubClassOf(A, B)`: the taxonomy read off the
+searches is the OWL taxonomy. -/
+theorem owl_n_classify_noCount {O : XTBox} {inds : List Nat} {A : XABox} {j : Nat}
+    {E : List XC} (hO : O.ShoiqFrag inds) (hjn : j ∈ inds)
+    (hfresh : ∀ g ∈ O.gcis, g.lhs.NoNom j ∧ g.rhs.NoNom j) (hAj : A.FreshInd j)
+    (hE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.ShoiqOK (xtop O) inds)
+    (hnoO : ∀ g ∈ O.gcis, ∀ d ∈ g.lhs.xsubs O.trans ++ g.rhs.xsubs O.trans, d.NoCount)
+    (hnoE : ∀ e ∈ A.types.map (·.2) ++ E, ∀ d ∈ e.xsubs O.trans, d.NoCount)
+    (htypes : ∀ p ∈ A.types, p.1 ∈ inds)
+    (hroles : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hdiff : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) (a b : Nat) :
+    (NCloses (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E)
+        (NS.init (aAdd A j (subT a b)) inds) ∨
+      NOpens (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E)
+        (NS.init (aAdd A j (subT a b)) inds)) ∧
+    (NCloses (xtop O) (nclFrag O (aAdd A j (subT a b)) inds E)
+        (NS.init (aAdd A j (subT a b)) inds) ↔
+      OWL.EntailsSub (O.toOWL cn rn inm A) (cn a) (cn b)) := by
+  obtain ⟨hacc, hiff⟩ := owl_n_subsumption_exact_noCount (a := a) (b := b) hcn hrn hinm hO hjn
+    hfresh hAj hE hnoO hnoE htypes hroles hdiff
+  exact ⟨n_decide hacc, hiff⟩
+
 end ToOWL
 
 end ContextCalculus.KoncludeHT
