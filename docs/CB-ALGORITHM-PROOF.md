@@ -362,6 +362,18 @@ those closure conditions (including `PushOK`; not derived from engine.rs),
 no element merged with an individual, no merging of individuals, and no
 number restrictions. Fourteen more probes agree with HermiT.
 
+Twenty-fifth session (2026-11-28, section 4.39): **one statement for every
+CB route.** The router now sends a source whose assertions are nominal
+axioms and whose individuals are all nominals to the positive route, so one
+theorem covers the TBox run, the positive-ABox shortcut, the ground run and
+the positive route (SROIQ without Self and without number restrictions under
+nominals), each under its own hypotheses. Two of the positive route's
+hypotheses were reduced: the obligation that resolved ground atoms have
+supports follows from KM's r-Pred by an induction over the ground supports'
+bodies, and KM's readout convention follows from one condition on the query
+context's rank. The bundle of run-state conditions was also shown satisfiable
+over KM's real clause types. Eight new probes agree with HermiT.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -3042,6 +3054,81 @@ dispatch to this route; no `PosRunOK` instance over the source-level clause
 types is constructed (non-vacuity of the bundle is shown on the
 hand-written clauses of `NVPredK`).
 
+### 4.39 `ProvSupp` from r-Pred; the readout from the rank; a source-level bundle; the router with the positive route (`CBAlg/ProvSuppK.lean`, `ReadoutK.lean`, `NVPosSrc.lean`, `ComposedP.lean` and their `NV*` files)
+
+Added 2026-11-28 (twenty-fifth session). Work items 1–4 of section 6 item 23.
+
+**`ProvSupp` from KM's r-Pred** (`ProvSuppK`). **`provSupp_of_rpred`**:
+`ProvSupp` holds in a receiver whose clauses are satisfied, that is closed
+under KM's r-Pred (`RPredCl (FreeK …)`), whose order treats ground atoms as
+calc.rs does (R2: ground atoms pairwise incomparable, `hG1`; whatever lies
+above one ground atom lies above every ground atom, `hG2`: term-major with
+`x < individuals < Skolem terms`), and in which every true provided ground
+atom either has a support in the receiver already or a ground support in the
+ground context whose body atoms have smaller rank (`GSuppR`). The proof is
+the induction over the bodies of the ground supports: the provided body
+atoms get supports by induction, r-Pred resolves the ground support against
+them, and the subsuming receiver clause is a support with the atom maximal.
+**`gsuppR_of_produced`**: every atom the ground model produces
+(`ItrueOver`) has such a support; **`provSupp_of_rpred_produced`**: the two
+together for a receiver whose ground atoms are the ground model's, where the
+ground model's interface (the receiver's announced atoms) is supported by
+the receiver itself (`hsuppQ` of `root_ground_gsupp` at the query root).
+Not derived: the first disjunct for a non-root element's announced atoms
+(they are interface atoms, valued by the parent, and their supports come by
+delivery). `NVProvSuppK.nv_provSupp_rpred`: the ground context
+`{→ C(o), C(o) → B(o)}`, a receiver providing both atoms
+(`A(x) → C(o)`, `A(x) → B(o)`) with the r-Pred results; the support of `B(o)`
+needs the induction.
+
+**The readout convention's body part** (`ReadoutK`). The body part cannot
+hold for every clause: Hyper with a copied ground premise puts
+`A(x) ∧ G(o) → B(x)` into the query context (probes
+`readout_probes/rb1`–`rb8`: `G(o)` from an assertion, `{o} ⊑ G`, another
+individual's `∀`, a disjunction with and without case split, through a
+successor; all agree with HermiT on default, `nominals` and `ht_full`).
+Only the clause that produces `B(x)` in the query context's candidate model
+must have the form. **`readout_of_rank`**: in `ItrueOver rk SQ ⊥ J0` (the
+query context has no interface), if every atom of smaller rank than `B(x)`
+is the core atom `A(x)`, a true `B(x)` is produced by `A(x) → B(x)` or
+`→ B(x)`. **`posnom_entails_iff_rank`**, **`posRun_entails_iff_rank`**,
+**`km_posnom_entails_rank`**: the two-way readouts with `hB` replaced by
+this rank condition and the query element's valuation being the candidate
+model of its clauses (both head and body parts now come from one order
+condition; `hB_of_least` is no longer needed). `NVReadoutK.nv_readout_rank`:
+the query context above; the old body part fails, the new theorem applies.
+
+**A bundle over the source-level clause types** (`NVPosSrc`).
+`nv_posRunOK_src`: every field of `PosRunOK` for a run state over KM's
+clause types (`FSym`, `CSym`, `RSym`) on `Front.tr` of the source `A ⊑ D`
+with one individual whose nominal is the class `{o}` (`tr_src`: the
+clausification is the one clause `A(x) → D(x)`); `nv_km_posnom_entails`:
+`km_posnom_entails` on it reads off `A ⊑ D` and the source entails it. The
+run state is the one of section 4.37 (two roots, no tree edges), so the tree
+fields (`hV`, `hcl`, `hdel`, …) hold vacuously; a non-vacuous tree over the
+source types is not built.
+
+**The router** (`ComposedP`). `PosRoute s`: no `SameIndividual`,
+negative assertions, `DifferentIndividuals`, number restrictions or ABox
+left (KM's nominal route writes assertions as nominal axioms), every
+individual a nominal, at least one individual. `routeP` is `routeI` with the
+ground run replaced by the positive route on such sources;
+**`routeP_pos`**: every positive-route source goes there.
+**`fmodelI_posR`**, **`fentailsI_posR`**, **`fconsistentI_posR`**: there the
+union's semantics is `SEntailsPS` / `SConsistentPS`.
+**`km_composedP_entails`**, **`km_composedP_consistent`**: one statement for
+the four routes (TBox, shortcut, ground, positive), each under its own
+hypotheses; on the positive route KM's answer is the readout of a run state
+(`PosTune`) meeting `PosHyp` (the hypotheses of `km_posnom_sroiq_entails`
+and `PosRunOK`) and, for a query, `PosQHyp` (root, query atom, soundness,
+readout convention). `NVComposedP.nv_routeP`: `A ⊑ ∃r.{o}`,
+`∃r.{o} ⊑ B` is routed to the positive route and entails `A ⊑ B`.
+
+Still trusted on the positive route: that KM's final state meets
+`PosRunOK` (now with `ProvSupp` reducible to `provSupp_of_rpred`'s
+hypotheses), the soundness invariant, no `KM_MSG_CAP` truncation, and the
+readout's rank condition.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -3484,6 +3571,27 @@ numbers.
    Skolem terms; then `x ≈ o` atoms and merge hypotheses, number
    restrictions with nominals (H5), true equality literals (H3).
 
+24. Twenty-fifth session (section 4.39): `ProvSupp` from KM's r-Pred by
+   induction over the bodies of rank-decreasing ground supports
+   (`provSupp_of_rpred`), the readout convention (head and body part) from
+   one rank condition on the query context's candidate model
+   (`km_posnom_entails_rank`), `PosRunOK` over the source-level clause
+   types on `Front.tr` of a real source (`nv_posRunOK_src`), and the router
+   dispatching positive-route sources to the positive route
+   (`km_composedP_entails`, `km_composedP_consistent`: one statement for all
+   CB routes, SROIQ without Self and without number restrictions under
+   nominals). No counterexample (`readout_probes/rb1`–`rb8` agree with
+   HermiT); no engine change. **Still open, in order**: `ProvSupp`'s first
+   disjunct at non-root elements (announced ground atoms supported through
+   delivery); `PredOrig` from the engine (a provenance invariant over the run:
+   every parent clause with a maximal `f_i` atom is Succ-covered or a Pred
+   image) and the demand gate; the structural fields (H4) from a realisation
+   of the forest; a `PosRunOK` instance with a non-trivial tree over source
+   types; the rank condition of the readout from calc.rs's root order;
+   ground-context Hyper with Skolem terms; `x ≈ o` atoms and merge
+   hypotheses, number restrictions with nominals (H5), true equality
+   literals (H3), Self, data properties.
+
 ## 7. Building and checking
 
 ```bash
@@ -3590,6 +3698,8 @@ Twenty-second session (file `$HOME/tmp/cb-algorithm/ax22.lean`, log `$HOME/tmp/c
 Twenty-third session (file `$HOME/tmp/cb-algorithm/ax23.lean`, log `$HOME/tmp/cb-algorithm/s23/ax23.log`): `resA_validB`, `instR_validB`, `inst_validB`, `inv_validB`, `pred_validB`, `entailsNom_of_validB`, `not_consistentNom_of_validB`, `posnom_entails_iff`, `posnom_consistent_iff`, `nv_chain`, `nv_entails_iff`, `nv_not_entails_iff`, `nv_consistent_iff`, `fired_before`, `subsumed_at`, `hyperCl_of_fair`, `predArr_of_fair`, `nv_hyperCl_of_fair`, `nv_unfair`, `predG_step_validB`, `rpred_step_validB`, `hyperFull_step_validB`, `loc_step_validB`: `[propext, Classical.choice, Quot.sound]`; `eq_cn_validB`, `eq_out_validB`, `nomEq_validB`, `nomSelf_validB`, `nomX_validB`, `run_validB`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9157 jobs, log `$HOME/tmp/cb-algorithm/s23/full23.log`).
 
 Twenty-fourth session (files `$HOME/tmp/cb-algorithm/s24/ax_a.lean`, `ax_b.lean`): `ifc_of_predK`, `ground_forestK`, `inv_fullK`, `posnom_model_fullK`, `provSupp_of_deliv`, `predK_step_validB`, `rpredK_step_validB`, `posRun_model`, `posRun_entails_iff`, `posRun_consistent_iff`, `pos_entails_iff`, `pos_consistent_iff`, `km_posnom_entails`, `km_posnom_consistent`, `posS_entails_iff`, `posS_consistent_iff`, `km_posnomS_entails`, `km_posnom_sroiq_entails`, `km_posnom_sroiq_consistent`, `nv_predK_not_predG`, `nv_provSupp_needed`, `nv_ifc_predK`, `nv_posnom_model_fullK`, `nv_posRunOK`, `nv_posRun_entails`: `[propext, Classical.choice, Quot.sound]`; `tr_rshape`, `rshape_map`, `mkS_rshape`, `hB_of_least`: `[propext, Quot.sound]`; `nv_pos_entails`: `[propext]`. `lake build ContextCalculus` completes (9162 jobs, log `$HOME/tmp/cb-algorithm/s24/full24.log`).
+
+Twenty-fifth session (file `$HOME/tmp/cb-algorithm/s25/ax_a.lean`): `provSupp_of_rpred`, `gsuppR_of_produced`, `provSupp_of_rpred_produced`, `nv_provSupp_rpred`, `readout_of_rank`, `posnom_entails_iff_rank`, `posRun_entails_iff_rank`, `km_posnom_entails_rank`, `nv_readout_rank`, `nv_posRunOK_src`, `nv_km_posnom_entails`, `routeP_pos`, `km_composedP_entails`, `km_composedP_consistent`, `nv_routeP`: `[propext, Classical.choice, Quot.sound]`; `fmodelI_posR`, `fentailsI_posR`, `fconsistentI_posR`: `[propext, Quot.sound]`; `tr_src`: `[propext]`. `lake build ContextCalculus` completes (9169 jobs, log `$HOME/tmp/cb-algorithm/s25/full25.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
