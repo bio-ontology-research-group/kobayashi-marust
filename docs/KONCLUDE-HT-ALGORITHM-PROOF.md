@@ -98,6 +98,7 @@ published by the bridge.
 | `KoncludeHT/NLevel.lean` | the level invariant `LInv` of the restricted search (shape and level of created nominals, depth–level bound on lateral edges, individuals at level 0, per (nominal, `≤`) count and pairwise-unequal witness list); `LInv.merge`, `LInv.ext`, `LInv.convertW`, `RStep.linv`, `RReach.linv`; counting `LInv.lvl_card`, `LInv.nomC_le`, `rreach_nomC`; termination `rnextC_acc_init` |
 | `KoncludeHT/NRExact.lean` | unconditional exactness under the restricted strategy: `r_acc_side`, `owl_rport_exact_full`, `r_subsumption_exactA`, `owl_r_subsumption_exact`, `owl_r_classify` |
 | `KoncludeHT/NRKPSet.lean` | the KP-set answer over the restricted nominal search (`RAnswer`: subject test `A(j)`, label filter at the node of `j`, verification by `(A ⊓ ¬B)(j)`): `ranswer_exact`, `ranswer_exists`; `xunsat_iff_owl` |
+| `KoncludeHT/NRExactNV.lean` | non-vacuity with a number restriction (TBox `A₀ ⊑ ≤1 R.A₁`, ABox `A₀(a₀)`): `rport_exact_nonvacuous`, `r_subsumption_nonvacuous` (all hypotheses of `owl_rport_exact_full`, `owl_r_subsumption_exact`, `ranswer_exists`, `ranswer_exact` hold) |
 | `KoncludeHT/NSubOWL.lean` | subsumption with respect to TBox *and ABox* through a fresh individual (`aAdd A j (A ⊓ ¬B)`, `XABox.FreshInd`): `n_subsumption_exactA`, against OWL `owl_n_subsumption_exact`; unconditional without number restrictions `owl_n_subsumption_exact_noCount`, classification `owl_n_classify_noCount` |
 | `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous`; `noCount_nonvacuous` (TBox `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`, ABox `A₀(a₀)`: termination and exact consistency); `subOWL_nonvacuous` (same TBox and ABox, test individual `1`: termination and exact OWL subsumption) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
@@ -691,6 +692,9 @@ Unconditional exactness under the restricted strategy (`NRExact.lean`,
   model of the open state; the rest verified by `(A ⊓ ¬B)(j)`) is exact
   (unsatisfiability and every subsumption, against OWL) and exists for every
   subject.
+* `rport_exact_nonvacuous`, `r_subsumption_nonvacuous` — every hypothesis
+  of these holds on an input with a number restriction (`A₀ ⊑ ≤1 R.A₁`,
+  `A₀(a₀)`).
 
 ## 4. Assumptions
 
