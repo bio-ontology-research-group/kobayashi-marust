@@ -38,7 +38,7 @@ inductive PS (Con Rol : Type) where
   | c : Con → PS Con Rol
   | o : Rol → PS Con Rol
   | i : Rol → PS Con Rol
-deriving DecidableEq
+deriving DecidableEq, Fintype
 
 abbrev GA (F Con Rol : Type) := MA (LT F) (PS Con Rol)
 abbrev GC (F Con Rol : Type) := MC (LT F) (PS Con Rol)

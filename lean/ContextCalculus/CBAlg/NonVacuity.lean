@@ -5,6 +5,7 @@ import ContextCalculus.CBAlg.NoOffer
 import ContextCalculus.CBAlg.EqLayer
 import ContextCalculus.CBAlg.EqFlat
 import ContextCalculus.CBAlg.EqPred
+import ContextCalculus.CBAlg.EqGlobal
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -473,5 +474,153 @@ theorem nv_pred_model : ∃ (nf : Fin 3 → Fin 3) (J : Fin 1 → Fin 3 → Prop
   have h0 : nf 0 = 0 := hlow 0 (by decide)
   have : nf 2 = nf 0 := hat
   rw [this, h0]
+
+/-! ## Completeness with equality: merged successors -/
+
+section EqGlobalNV
+
+open EqGlobal
+
+/-- Two Skolem functions, one concept, one role. -/
+abbrev EF := Fin 2
+
+def efr : EF → ℕ := fun i => i
+
+def pcode : PS (Fin 1) (Fin 1) → ℕ
+  | .c _ => 0
+  | .o _ => 1
+  | .i _ => 2
+
+def elr : Bool × GA EF (Fin 1) (Fin 1) → ℕ
+  | (b, .e s t) => 20 * trk efr s + (if b then 0 else 5) + trk efr t
+  | (_, .p q t) => 20 * trk efr t + 10 + pcode q
+
+theorem elr_ord : EqPred.OrdOK (trk efr) elr := by
+  refine ⟨⟨trk_inj Fin.val_injective, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> (try unfold EqPred.flr) <;>
+    unfold elr <;> decide
+
+/-- `→ r(x,f_i(x))`, `→ f_1(x) ≈ f_0(x)`, and the successor's hypothesis
+`r(y,x) → r(y,x)`. -/
+def eU (i : EF) : GC EF (Fin 1) (Fin 1) := ⟨∅, {.p (.o 0) (some (.f i))}⟩
+def eE : GC EF (Fin 1) (Fin 1) := ⟨∅, {.e (some (.f 1)) (some (.f 0))}⟩
+def eH : GC EF (Fin 1) (Fin 1) := ⟨{.p (.i 0) (some .y)}, {.p (.i 0) (some .y)}⟩
+
+def eS : Bool → Finset (GC EF (Fin 1) (Fin 1))
+  | false => {eU 0, eU 1, eE}
+  | true => {eU 0, eU 1, eE, eH}
+
+/-- The root `false` and one successor `true`, the successor of both
+contexts along both functions. -/
+def est : CS EF (Fin 1) (Fin 1) Bool := ⟨eS, fun _ _ => some true, fun _ => ∅⟩
+
+/-- `⊤ ⊑ ∃r`, twice, with the two successors equal: `→ r(x,f_0)`,
+`→ r(x,f_1)`, `→ f_1 ≈ f_0`. -/
+def eO : List (OClauseE EF (Fin 1) (Fin 1)) :=
+  [⟨[], [.out 0 (.f 0)], [], []⟩, ⟨[], [.out 0 (.f 1)], [], []⟩, ⟨[], [], [(.f 1, .f 0)], []⟩]
+
+theorem eS_cases {v : Bool} {c : GC EF (Fin 1) (Fin 1)} (hc : c ∈ eS v) :
+    c = eU 0 ∨ c = eU 1 ∨ c = eE ∨ c = eH := by
+  cases v <;> simp only [eS, Finset.mem_insert, Finset.mem_singleton] at hc <;> tauto
+
+theorem eS_pos_e {v : Bool} {c : GC EF (Fin 1) (Fin 1)} (hc : c ∈ eS v) {s t : EqGlobal.LT EF}
+    (h : EqPred.MA.e s t ∈ c.pos) : c = eE ∧ s = some (.f 1) ∧ t = some (.f 0) := by
+  rcases eS_cases hc with rfl | rfl | rfl | rfl <;> simp [eU, eE, eH] at h
+  exact ⟨rfl, h⟩
+
+theorem eS_pos_f {v : Bool} {c : GC EF (Fin 1) (Fin 1)} (hc : c ∈ eS v) {q' : PS (Fin 1) (Fin 1)}
+    {i : EF} (h : EqPred.MA.p q' (some (NT.f i)) ∈ c.pos) : c = eU i ∧ q' = .o 0 := by
+  rcases eS_cases hc with rfl | rfl | rfl | rfl <;> simp [eU, eE, eH] at h
+  · obtain ⟨rfl, rfl⟩ := h; exact ⟨rfl, rfl⟩
+  · obtain ⟨rfl, rfl⟩ := h; exact ⟨rfl, rfl⟩
+
+theorem eS_neg {v : Bool} {c : GC EF (Fin 1) (Fin 1)} (hc : c ∈ eS v) {a : GA EF (Fin 1) (Fin 1)}
+    (h : a ∈ c.neg) : c = eH ∧ a = .p (.i 0) (some .y) := by
+  rcases eS_cases hc with rfl | rfl | rfl | rfl <;> simp [eU, eE, eH] at h
+  exact ⟨rfl, h⟩
+
+theorem est_closed : ClosedE eO est efr (fun _ => elr) := by
+  refine ⟨fun v a ha => by simp [est] at ha, ?_, fun v => ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_,
+    fun u i v _ a ha => by simp [est] at ha⟩
+  · intro v oc hoc σ prem _ _
+    simp only [eO, List.mem_cons, List.not_mem_nil, or_false] at hoc
+    rcases hoc with rfl | rfl | rfl
+    · refine ⟨eU 0, by cases v <;> simp [est, eS], ?_, ?_⟩ <;>
+        simp [hyperG, bodyA, instA, instQ, instT, eU]
+    · refine ⟨eU 1, by cases v <;> simp [est, eS], ?_, ?_⟩ <;>
+        simp [hyperG, bodyA, instA, instQ, instT, eU]
+    · refine ⟨eE, by cases v <;> simp [est, eS], ?_, ?_⟩ <;>
+        simp [hyperG, bodyA, instA, instQ, instT, eE]
+  · intro c₀ h₀ c h s t u hM₀ hM hne
+    obtain ⟨-, rfl, rfl⟩ := eS_pos_e h₀ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+    obtain ⟨-, -, rfl⟩ := eS_pos_e h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
+    exact absurd rfl hne
+  · intro c₀ h₀ c h s t u hM₀ hM
+    have := (eS_neg h ((EqPred.mem_mlits.1 hM.1).resolve_left (by simp)).2).2
+    cases this
+  · intro c h s t t' hM ht' hne
+    obtain ⟨-, -, rfl⟩ := eS_pos_e h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
+    obtain ⟨-, -, rfl⟩ := eS_pos_e h ht'
+    exact absurd rfl hne
+  · intro c₀ h₀ c h s t q' hM₀ hM
+    obtain ⟨rfl, rfl, rfl⟩ := eS_pos_e h₀ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+    obtain ⟨rfl, rfl⟩ := eS_pos_f h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
+    refine ⟨eU 0, by cases v <;> simp [est, eS], by simp [eU], ?_⟩
+    simp [EqPred.supR, eU, eE]
+  · intro u c hc i q' hpm
+    obtain ⟨rfl, rfl⟩ := eS_pos_f hc hpm.1
+    exact ⟨true, rfl, eH, by simp [est, eS], by simp [hypC, downA, eH], by simp [hypC, downA, eH]⟩
+  · intro u c hc B hpm
+    rcases eS_cases hc with rfl | rfl | rfl | rfl <;> simp [PMax, eU, eE, eH] at hpm
+  · intro u i v hs c hc hI prem hprem _
+    obtain rfl : v = true := by simpa [est] using hs.symm
+    have hcH : c = eH := by
+      rcases eS_cases hc with rfl | rfl | rfl | rfl
+      · exact absurd (hI (.p (.o 0) (some (.f 0))) (by simp [eU])) (by simp [IsI])
+      · exact absurd (hI (.p (.o 0) (some (.f 1))) (by simp [eU])) (by simp [IsI])
+      · exact absurd (hI (.e (some (.f 1)) (some (.f 0))) (by simp [eE])) (by simp [IsI])
+      · rfl
+    subst hcH
+    have h1 := hprem (.p (.i 0) (some .y)) (by simp [eH])
+    obtain ⟨hpa, -⟩ := eS_pos_f h1.1 h1.2.1
+    refine ⟨eU i, by fin_cases i <;> cases u <;> simp [est, eS], by simp [eU], ?_⟩
+    simp [predG, eH, eU, upA, est]
+
+theorem est_shape : ShapeE est efr (fun _ => elr) false := by
+  refine ⟨Fin.val_injective, fun _ => elr_ord, fun u i => by simp [est], by decide, ?_, ?_, ?_,
+    fun v _ a ha => by simp [est] at ha, ?_, ?_⟩
+  · intro c hc q' t h
+    rcases eS_cases hc with rfl | rfl | rfl | rfl <;> simp [eU, eE, eH] at h
+    simp [est, eS, eH, eU, eE] at hc
+  · intro c hc a ha
+    simp only [est, eS, Finset.mem_insert, Finset.mem_singleton] at hc
+    rcases hc with rfl | rfl | rfl <;> simp [eU, eE] at ha <;> subst ha <;> simp [MentionsY]
+  · intro v _ c hc q' t h
+    obtain ⟨-, h'⟩ := eS_neg hc h
+    simp only [EqPred.MA.p.injEq] at h'
+    obtain ⟨rfl, rfl⟩ := h'
+    trivial
+  · intro v c hc s t h
+    rw [Finset.mem_union] at h
+    rcases h with h | h
+    · exact absurd (eS_neg hc h).2 (by simp)
+    · obtain ⟨-, rfl, rfl⟩ := eS_pos_e hc h
+      exact ⟨by simp, by simp, by simp [trk, efr]⟩
+  · intro v c hc q' t h
+    rcases eS_cases hc with rfl | rfl | rfl | rfl <;> simp [eU, eE, eH] at h <;>
+      obtain ⟨rfl, rfl⟩ := h <;> simp [SelfP]
+
+/-- `completenessE` applies: the ontology with two merged successors has a
+model, read off the context structure. -/
+theorem nv_completenessE : ∃ (D : Type) (I : Interp EF (Fin 1) (Fin 1) D) (_ : D), ModelE I eO := by
+  obtain ⟨D, I, d, h, -, -⟩ := completenessE est_closed est_shape
+    (fun oc hoc => by
+      simp only [eO, List.mem_cons, List.not_mem_nil, or_false] at hoc
+      rcases hoc with rfl | rfl | rfl <;> refine ⟨?_, ?_, ?_⟩ <;> simp [OA.term?])
+    (fun oc hoc p hp => by
+      simp only [eO, List.mem_cons, List.not_mem_nil, or_false] at hoc
+      rcases hoc with rfl | rfl | rfl <;> simp at hp)
+  exact ⟨D, I, d, h⟩
+
+end EqGlobalNV
 
 end ContextCalculus.CBAlg.NonVacuity
