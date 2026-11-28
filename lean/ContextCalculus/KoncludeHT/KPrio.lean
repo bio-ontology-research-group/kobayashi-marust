@@ -7,7 +7,7 @@ import ContextCalculus.KoncludeHT.XClosure
 `KLoop.lean` shows that blocking only by Konclude's optimized test
 (`KTest`) does not terminate under every strategy.  Here the search keeps
 the same blocking (an ancestor candidate passing `KTest`, nothing else) and
-adds the port's priorities as guards of the generating rules (`PStep.gen`):
+adds the port's priorities as guards of the generating rules (`KPStep.gen`):
 
 * the state is clash-free (a branch stops at its first clash);
 * no non-generating rule is applicable anywhere (`PLStep`: the port's
@@ -87,13 +87,13 @@ def GenApp (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S : QS) (x : 
     ¬ S.Req T.rias x n r f ∧ ∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created
 
 /-- **The test-only search under the port's priorities.** -/
-inductive PStep (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S : QS) : List QS → Prop
-  | lab {Gs} : PLStep B T cl S Gs → PStep B T cl S Gs
+inductive KPStep (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S : QS) : List QS → Prop
+  | lab {Gs} : PLStep B T cl S Gs → KPStep B T cl S Gs
   | gen {x s n r f} : ¬ S.Clash T.rias → (¬ ∃ Gs, PLStep B T cl S Gs) →
       (∀ v, v <+: x → v ≠ x → ¬ GenApp B T cl S v) →
       x ∈ S.alive → ¬ BBlk B S x → s ∈ S.label x → s.genPart = some (n, r, f) →
       ¬ S.Req T.rias x n r f → (∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created) →
-      PStep B T cl S [S.gen x (cl.idxOf s) n r f]
+      KPStep B T cl S [S.gen x (cl.idxOf s) n r f]
 
 /-- `B` blocks at least what Konclude's test against an ancestor blocks. -/
 def BAnc (B : QS → QNode → Prop) (T : XTerm) : Prop := ∀ S y w, QS.KBlockedBy S T y w → B S y
@@ -105,13 +105,13 @@ theorem kB_anc (T : XTerm) : BAnc (kB T) T := fun _ _ w h => ⟨w, h⟩
 
 theorem kB_sub (T : XTerm) : BSub (kB T) T := fun _ _ ⟨w, h1, h2, h3, h4⟩ => ⟨w, h1, h2, h3, Or.inr h4⟩
 
-def PNext (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S S' : QS) : Prop :=
-  ∃ Gs, PStep B T cl S Gs ∧ S' ∈ Gs
+def KPNext (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S S' : QS) : Prop :=
+  ∃ Gs, KPStep B T cl S Gs ∧ S' ∈ Gs
 
-inductive PCloses (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) : QS → Prop
-  | clash {S : QS} : S.Clash T.rias → PCloses B T cl S
-  | step {S : QS} {Gs : List QS} : PStep B T cl S Gs → (∀ S' ∈ Gs, PCloses B T cl S') →
-      PCloses B T cl S
+inductive KPCloses (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) : QS → Prop
+  | clash {S : QS} : S.Clash T.rias → KPCloses B T cl S
+  | step {S : QS} {Gs : List QS} : KPStep B T cl S Gs → (∀ S' ∈ Gs, KPCloses B T cl S') →
+      KPCloses B T cl S
 
 variable {B : QS → QNode → Prop} {T : XTerm} {cl : List XS} {S : QS}
 
@@ -409,12 +409,12 @@ theorem pnot_blk (hB : BAnc B T) (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (h
 
 /-! ## Invariants, soundness and termination of the priority search -/
 
-theorem PStep.inv0 {Gs : List QS} (h : PStep B T cl S Gs) (h0 : S.Inv0) : ∀ S' ∈ Gs, S'.Inv0 := by
+theorem KPStep.inv0 {Gs : List QS} (h : KPStep B T cl S Gs) (h0 : S.Inv0) : ∀ S' ∈ Gs, S'.Inv0 := by
   cases h with
   | lab h => exact h.inv0 h0
   | gen _ _ _ hx => intro S' hS'; simp at hS'; subst hS'; exact h0.gen hx _ _ _ _
 
-theorem PStep.sound {D : Type} {Gs : List QS} (h : PStep B T cl S Gs) (h0 : S.Inv0) (I : XInterp D)
+theorem KPStep.sound {D : Type} {Gs : List QS} (h : KPStep B T cl S Gs) (h0 : S.Inv0) (I : XInterp D)
     (hI : I.modelsTerm T) {f : QNode → D} (hR : S.Realizes I f) :
     ∃ S' ∈ Gs, ∃ f' : QNode → D, S'.Realizes I f' ∧ f' [] = f [] := by
   cases h with
@@ -424,7 +424,7 @@ theorem PStep.sound {D : Type} {Gs : List QS} (h : PStep B T cl S Gs) (h0 : S.In
       obtain ⟨f', hR', hold⟩ := hR.gen h0 hx hfresh hl hll hall
       exact ⟨_, List.mem_singleton_self _, f', hR', hold _ (h0.aliveC h0.root)⟩
 
-theorem PStep.qinv_measure (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} (h : PStep B T cl S Gs)
+theorem KPStep.qinv_measure (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} (h : KPStep B T cl S Gs)
     (hq : QAll T cl S) : ∀ S' ∈ Gs, QInv cl S' ∧ qμ cl S' < qμ cl S := by
   cases h with
   | lab h => exact h.qinv_measure hcl hq.inv
@@ -439,7 +439,7 @@ theorem PStep.qinv_measure (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} (
         · exact h
       exact ⟨hq.inv.gen hx hb hsc hp (hcl.gen _ hsc _ _ _ hp), qμ_gen hq.inv hx hb hsc hp hn hfresh⟩
 
-theorem PStep.qall (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} (hs : PStep B T cl S Gs) (h : QAll T cl S) :
+theorem KPStep.qall (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} (hs : KPStep B T cl S Gs) (h : QAll T cl S) :
     ∀ S' ∈ Gs, QAll T cl S' := by
   have hm := hs.qinv_measure hB hcl h
   cases hs with
@@ -450,7 +450,7 @@ theorem PStep.qall (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} (hs : PSt
       simp at hS'; subst hS'
       exact ⟨hinv, h.cinv.gen h.inv hx hs' n r f hfresh, h.req.gen h.inv h.cinv hx hs' hp hfresh⟩
 
-theorem PStep.root_label {Gs : List QS} (hs : PStep B T cl S Gs) :
+theorem KPStep.root_label {Gs : List QS} (hs : KPStep B T cl S Gs) :
     ∀ S' ∈ Gs, S.label [] ⊆ S'.label [] := by
   cases hs with
   | lab hs => exact hs.root_label
@@ -465,13 +465,13 @@ theorem PStep.root_label {Gs : List QS} (hs : PStep B T cl S Gs) :
 /-- **Termination of the test-only search under the port's priorities**,
 for every choice among the rules the guards allow and every alternative. -/
 theorem pnext_wellFounded (hB : BAnc B T) (hcl : XClosed T cl) :
-    WellFounded (fun S' S => QAll T cl S ∧ PNext B T cl S S') := by
+    WellFounded (fun S' S => QAll T cl S ∧ KPNext B T cl S S') := by
   apply Subrelation.wf (r := InvImage (· < ·) (qμ cl))
   · intro S' S ⟨hq, Gs, hs, hS'⟩
     exact (hs.qinv_measure hB hcl hq S' hS').2
   · exact InvImage.wf _ wellFounded_lt
 
-theorem PCloses.no_realization {D : Type} (h : PCloses B T cl S) (h0 : S.Inv0) (I : XInterp D)
+theorem KPCloses.no_realization {D : Type} (h : KPCloses B T cl S) (h0 : S.Inv0) (I : XInterp D)
     (hI : I.modelsTerm T) (f : QNode → D) : ¬ S.Realizes I f := by
   induction h generalizing f with
   | clash hc => exact fun hR => hR.not_clash hI.2.2.1 hc
@@ -482,7 +482,7 @@ theorem PCloses.no_realization {D : Type} (h : PCloses B T cl S) (h0 : S.Inv0) (
 
 /-- **Soundness of the priority search.** -/
 theorem p_unsat_of_closes {O : XTBox} (hT : XSound T O) {L : Finset XS}
-    (h : PCloses B T cl (QS.init L)) :
+    (h : KPCloses B T cl (QS.init L)) :
     ¬ ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ ∃ x, ∀ s ∈ L, I.satS s x := by
   rintro ⟨D, I, hO, x, hx⟩
   apply h.no_realization (Inv0.init L) I (hT D I hO) (fun _ => x)
@@ -505,7 +505,7 @@ theorem kblk_blk (hBK : BSub B T) {x : QNode} (h : BBlk B S x) : S.Blk T x := by
 
 /-- **A clash-free state where no rule of the priority search applies is
 complete for the pairwise search.** -/
-theorem pcomplete_of_final (hBK : BSub B T) (hnc : ¬ S.Clash T.rias) (hfin : ¬ ∃ Gs, PStep B T cl S Gs) :
+theorem pcomplete_of_final (hBK : BSub B T) (hnc : ¬ S.Clash T.rias) (hfin : ¬ ∃ Gs, KPStep B T cl S Gs) :
     QComplete T cl S := by
   classical
   have hpl : ¬ ∃ Gs, PLStep B T cl S Gs := fun ⟨Gs, h⟩ => hfin ⟨Gs, .lab h⟩
@@ -527,7 +527,7 @@ theorem pcomplete_of_final (hBK : BSub B T) (hnc : ¬ S.Clash T.rias) (hfin : ¬
       have hex : ∃ m, ∃ v, GenApp B T cl S v ∧ v.length = m :=
         ⟨_, x, ⟨hx, fun h => hb (kblk_blk hBK h), s, hs, n, r, f, hp, hreq, hfresh⟩, rfl⟩
       obtain ⟨v, ⟨hva, hkb, s', hs', n', r', f', hp', hreq', hfresh'⟩, hvl⟩ := Nat.find_spec hex
-      refine hfin ⟨_, PStep.gen hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
+      refine hfin ⟨_, KPStep.gen hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
       intro u hu hne hg
       have hlt : u.length < v.length := by
         rcases Nat.lt_or_ge u.length v.length with h | h
@@ -538,27 +538,27 @@ theorem pcomplete_of_final (hBK : BSub B T) (hnc : ¬ S.Clash T.rias) (hfin : ¬
 
 /-! ## The exact decision -/
 
-theorem p_decide (hB : BAnc B T) (hcl : XClosed T cl) (h : QAll T cl S) :
-    PCloses B T cl S ∨ ∃ S', Relation.ReflTransGen (PNext B T cl) S S' ∧
-      (¬ ∃ Gs, PStep B T cl S' Gs) ∧ ¬ S'.Clash T.rias ∧ QAll T cl S' := by
+theorem kp_decide (hB : BAnc B T) (hcl : XClosed T cl) (h : QAll T cl S) :
+    KPCloses B T cl S ∨ ∃ S', Relation.ReflTransGen (KPNext B T cl) S S' ∧
+      (¬ ∃ Gs, KPStep B T cl S' Gs) ∧ ¬ S'.Clash T.rias ∧ QAll T cl S' := by
   induction S using (pnext_wellFounded (T := T) hB hcl).induction with
   | _ S ih =>
     by_cases hc : S.Clash T.rias
     · exact Or.inl (.clash hc)
-    by_cases hfin : ∃ Gs, PStep B T cl S Gs
+    by_cases hfin : ∃ Gs, KPStep B T cl S Gs
     · obtain ⟨Gs, hs⟩ := hfin
-      by_cases hall : ∀ S' ∈ Gs, PCloses B T cl S'
+      by_cases hall : ∀ S' ∈ Gs, KPCloses B T cl S'
       · exact Or.inl (.step hs hall)
       push Not at hall
       obtain ⟨S', hS', hnc⟩ := hall
-      have hnext : PNext B T cl S S' := ⟨Gs, hs, hS'⟩
+      have hnext : KPNext B T cl S S' := ⟨Gs, hs, hS'⟩
       rcases ih S' ⟨h, hnext⟩ (hs.qall hB hcl h S' hS') with h' | ⟨S'', hr, hc'', hcl'', hq''⟩
       · exact absurd h' hnc
       · exact Or.inr ⟨S'', .head hnext hr, hc'', hcl'', hq''⟩
     · exact Or.inr ⟨S, .refl, hfin, hc, h⟩
 
 theorem PReach.root_label (hB : BAnc B T) (hcl : XClosed T cl) {S S' : QS}
-    (h : Relation.ReflTransGen (PNext B T cl) S S') (hq : QAll T cl S) :
+    (h : Relation.ReflTransGen (KPNext B T cl) S S') (hq : QAll T cl S) :
     S.label [] ⊆ S'.label [] ∧ QAll T cl S' := by
   induction h with
   | refl => exact ⟨Finset.Subset.refl _, hq⟩
@@ -573,12 +573,12 @@ theorem p_closes_iff_unsat (hB : BAnc B T) (hBK : BSub B T) {O : XTBox} (hT : XS
     (hch : T.chains = []) (hcl : XClosed T cl) (hshiq : ∀ s ∈ cl, s.Shiq)
     (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
     {L : Finset XS} (hL : ∀ s ∈ L, s ∈ cl) :
-    PCloses B T cl (QS.init L) ↔
+    KPCloses B T cl (QS.init L) ↔
       ¬ ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ ∃ x, ∀ s ∈ L, I.satS s x := by
   constructor
   · exact p_unsat_of_closes hT
   · intro hunsat
-    rcases p_decide hB hcl (QAll.init (T := T) hL) with h | ⟨S', hr, hf, hnc, hq⟩
+    rcases kp_decide hB hcl (QAll.init (T := T) hL) with h | ⟨S', hr, hf, hnc, hq⟩
     · exact h
     · obtain ⟨D, I, hO, x, hx, _⟩ :=
         qmodel_of_complete hq (pcomplete_of_final hBK hnc hf) hnc hshiq hsimple hch hcomp
@@ -591,7 +591,7 @@ theorem p_subsumption_exact (hB : BAnc B T) (hBK : BSub B T) {O : XTBox} (hT : X
     (hch : T.chains = []) (hcl : XClosed T cl) (hshiq : ∀ s ∈ cl, s.Shiq)
     (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
     {a b : Nat} (ha : (⟨.atom a, false⟩ : XS) ∈ cl) (hb : (⟨.atom b, true⟩ : XS) ∈ cl) :
-    PCloses B T cl (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
+    KPCloses B T cl (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
       ∀ (D : Type) (I : XInterp D), I.modelsTBox O → ∀ x, I.sat (.atom a) x → I.sat (.atom b) x := by
   rw [p_closes_iff_unsat hB hBK hT hcomp hch hcl hshiq hsimple (by
     intro s hs; simp at hs; rcases hs with rfl | rfl <;> assumption)]
@@ -614,8 +614,8 @@ theorem kprio_subsumption_owl {cn rn inm : Nat → OWL.IRI} (hcn : Function.Inje
     (hrn : Function.Injective rn) (hinm : Function.Injective inm) {O : XTBox}
     (hO : O.ShiqFrag) (a b : Nat) :
     WellFounded (fun S' S => QAll (xtop O) (xcl (xtop O) [.atom a, .atom b]) S ∧
-      PNext (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
-    (PCloses (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b])
+      KPNext (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
+    (KPCloses (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b])
         (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
       OWL.EntailsSub (O.toOWL cn rn inm ⟨[], [], []⟩) (cn a) (cn b)) := by
   obtain ⟨h1, h2⟩ := shiq_frag_cl hO a b

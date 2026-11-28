@@ -30,8 +30,8 @@ theorem oB1_shiq : oB1.ShiqFrag := by
 theorem kprio_b1 {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn)
     (hrn : Function.Injective rn) (hinm : Function.Injective inm) (a b : Nat) :
     WellFounded (fun S' S => QAll (xtop oB1) (xcl (xtop oB1) [.atom a, .atom b]) S ∧
-      PNext (kB (xtop oB1)) (xtop oB1) (xcl (xtop oB1) [.atom a, .atom b]) S S') ∧
-    (PCloses (kB (xtop oB1)) (xtop oB1) (xcl (xtop oB1) [.atom a, .atom b])
+      KPNext (kB (xtop oB1)) (xtop oB1) (xcl (xtop oB1) [.atom a, .atom b]) S S') ∧
+    (KPCloses (kB (xtop oB1)) (xtop oB1) (xcl (xtop oB1) [.atom a, .atom b])
         (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
       OWL.EntailsSub (oB1.toOWL cn rn inm ⟨[], [], []⟩) (cn a) (cn b)) :=
   kprio_subsumption_owl hcn hrn hinm oB1_shiq a b
@@ -50,7 +50,7 @@ theorem clK_closed : XClosed tK clK := by
 
 /-- **The priority search terminates on the paper example** (contrast:
 `kNext_not_acc`). -/
-theorem kprio_tK_acc : Acc (fun S' S => QAll tK clK S ∧ PNext (kB tK) tK clK S S') (QS.init {sC}) :=
+theorem kprio_tK_acc : Acc (fun S' S => QAll tK clK S ∧ KPNext (kB tK) tK clK S S') (QS.init {sC}) :=
   (pnext_wellFounded (kB_anc _) clK_closed).apply _
 
 /-- The root after the two terminology rules. -/
@@ -98,8 +98,8 @@ theorem sRoot_noClash : ¬ sRoot.Clash tK.rias := by
 
 /-- **The guarded generating step is enabled**: `≥2 R.C` at the saturated
 root. -/
-theorem kprio_tK_gen : ∃ Gs, PStep (kB tK) tK clK sRoot Gs := by
-  refine ⟨_, PStep.gen (x := []) (s := sGe) (n := 2) (r := rR) (f := sC) sRoot_noClash sRoot_noPL ?_ ?_ ?_ ?_
+theorem kprio_tK_gen : ∃ Gs, KPStep (kB tK) tK clK sRoot Gs := by
+  refine ⟨_, KPStep.gen (x := []) (s := sGe) (n := 2) (r := rR) (f := sC) sRoot_noClash sRoot_noPL ?_ ?_ ?_ ?_
     (by rfl) ?_ ?_⟩
   · intro v hv hne; exact absurd (List.prefix_nil.1 hv) hne
   · simp [sRoot_alive]

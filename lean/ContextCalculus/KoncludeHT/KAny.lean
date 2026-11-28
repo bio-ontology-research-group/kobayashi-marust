@@ -4,7 +4,7 @@ import ContextCalculus.KoncludeHT.KPrio
 # The priority search with anywhere blockers
 
 The port searches blockers anywhere (the linked-candidate hash), not only
-among ancestors.  Here the direct blocking `B` of `PStep` is arbitrary,
+among ancestors.  Here the direct blocking `B` of `KPStep` is arbitrary,
 subject to two conditions the port's blocker search is meant to meet:
 
 * `BAnc B T`: every node that Konclude's test blocks against an ancestor is
@@ -37,14 +37,14 @@ def BValid (B : QS → QNode → Prop) (T : XTerm) : Prop :=
 variable {B : QS → QNode → Prop} {T : XTerm} {cl : List XS} {S : QS}
 
 /-- The good blockers of `y`. -/
-def Good (B : QS → QNode → Prop) (T : XTerm) (S : QS) (y w : QNode) : Prop :=
+def GoodB (B : QS → QNode → Prop) (T : XTerm) (S : QS) (y w : QNode) : Prop :=
   w ∈ S.alive ∧ ¬ BBlk B S w ∧ w ≠ [] ∧ KTest T S.toQG0 y.dropLast (y.getLast?.getD 0) w
 
 open Classical in
 noncomputable def repB (B : QS → QNode → Prop) (T : XTerm) (S : QS) (y : QNode) : QNode :=
-  if h : B S y ∧ ∃ w, Good B T S y w then Classical.choose h.2 else y
+  if h : B S y ∧ ∃ w, GoodB B T S y w then Classical.choose h.2 else y
 
-theorem repB_spec {y : QNode} (h : B S y ∧ ∃ w, Good B T S y w) : Good B T S y (repB B T S y) := by
+theorem repB_spec {y : QNode} (h : B S y ∧ ∃ w, GoodB B T S y w) : GoodB B T S y (repB B T S y) := by
   classical
   have : repB B T S y = Classical.choose h.2 := by simp [repB, h]
   rw [this]; exact Classical.choose_spec h.2
@@ -77,7 +77,7 @@ theorem not_bind_of_active {x : QNode} (h : (S.toBG B T).Active x) : ¬ BInd B S
 /-- A generating descriptor at an unblocked node of a final state has its
 witnesses. -/
 theorem req_of_final (h : QAll T cl S) (hnc : ¬ S.Clash T.rias)
-    (hfin : ¬ ∃ Gs, PStep B T cl S Gs) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ BBlk B S x)
+    (hfin : ¬ ∃ Gs, KPStep B T cl S Gs) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ BBlk B S x)
     {s : XS} (hs : s ∈ S.label x) {n : Nat} {r : Role} {f : XS} (hp : s.genPart = some (n, r, f)) :
     S.Req T.rias x n r f := by
   classical
@@ -89,7 +89,7 @@ theorem req_of_final (h : QAll T cl S) (hnc : ¬ S.Clash T.rias)
   have hex : ∃ m, ∃ v, GenApp B T cl S v ∧ v.length = m :=
     ⟨_, x, ⟨hx, hb, s, hs, n, r, f, hp, hreq, hc⟩, rfl⟩
   obtain ⟨v, ⟨hva, hkb, s', hs', n', r', f', hp', hreq', hfresh'⟩, hvl⟩ := Nat.find_spec hex
-  refine hfin ⟨_, PStep.gen hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
+  refine hfin ⟨_, KPStep.gen hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
   intro u hu hne hg
   have hlt : u.length < v.length := by
     rcases Nat.lt_or_ge u.length v.length with h | h
@@ -101,7 +101,7 @@ theorem req_of_final (h : QAll T cl S) (hnc : ¬ S.Clash T.rias)
 /-- **A final clash-free state of the priority search with valid blockers is
 a finished graph.** -/
 theorem bsat_of_final (hV : BValid B T) (h : QAll T cl S) (hnc : ¬ S.Clash T.rias)
-    (hfin : ¬ ∃ Gs, PStep B T cl S Gs) (hshiq : ∀ s ∈ cl, s.Shiq)
+    (hfin : ¬ ∃ Gs, KPStep B T cl S Gs) (hshiq : ∀ s ∈ cl, s.Shiq)
     (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r) :
     QSat T (S.toBG B T) := by
   classical
@@ -195,7 +195,7 @@ theorem bsat_of_final (hV : BValid B T) (h : QAll T cl S) (hnc : ¬ S.Clash T.ri
 
 /-- The finished graph passes Konclude's conditions with the chosen blockers. -/
 theorem bfinal_of_final (hV : BValid B T) (h : QAll T cl S) (hnc : ¬ S.Clash T.rias)
-    (hfin : ¬ ∃ Gs, PStep B T cl S Gs) (hshiq : ∀ s ∈ cl, s.Shiq)
+    (hfin : ¬ ∃ Gs, KPStep B T cl S Gs) (hshiq : ∀ s ∈ cl, s.Shiq)
     (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r) :
     OFinal T (S.toBG B T) (fun y => BBlk B S y ∧
       KCPath T (S.toBG B T) y.dropLast (y.getLast?.getD 0) (repB B T S y)) := by
@@ -216,7 +216,7 @@ theorem bfinal_of_final (hV : BValid B T) (h : QAll T cl S) (hnc : ¬ S.Clash T.
 
 /-- **Model existence at the final states of the anywhere priority search.** -/
 theorem pa_model_of_final {O : XTBox} (hV : BValid B T) (h : QAll T cl S)
-    (hnc : ¬ S.Clash T.rias) (hfin : ¬ ∃ Gs, PStep B T cl S Gs) (hshiq : ∀ s ∈ cl, s.Shiq)
+    (hnc : ¬ S.Clash T.rias) (hfin : ¬ ∃ Gs, KPStep B T cl S Gs) (hshiq : ∀ s ∈ cl, s.Shiq)
     (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
     (hch : T.chains = [])
     (hc : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O) :
@@ -232,12 +232,12 @@ theorem pa_closes_iff_unsat (hB : BAnc B T) (hV : BValid B T) {O : XTBox} (hT : 
     (hch : T.chains = []) (hcl : XClosed T cl) (hshiq : ∀ s ∈ cl, s.Shiq)
     (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
     {L : Finset XS} (hL : ∀ s ∈ L, s ∈ cl) :
-    PCloses B T cl (QS.init L) ↔
+    KPCloses B T cl (QS.init L) ↔
       ¬ ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ ∃ x, ∀ s ∈ L, I.satS s x := by
   constructor
   · exact p_unsat_of_closes hT
   · intro hunsat
-    rcases p_decide hB hcl (QAll.init (T := T) hL) with h | ⟨S', hr, hf, hnc, hq⟩
+    rcases kp_decide hB hcl (QAll.init (T := T) hL) with h | ⟨S', hr, hf, hnc, hq⟩
     · exact h
     · obtain ⟨D, I, hO, x, hx, _⟩ := pa_model_of_final hV hq hnc hf hshiq hsimple hch hcomp
       have hroot := (PReach.root_label hB hcl hr (QAll.init hL)).1
@@ -252,8 +252,8 @@ theorem pa_subsumption_owl {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injecti
     (hO : O.ShiqFrag) {B : QS → QNode → Prop} (hB : BAnc B (xtop O)) (hV : BValid B (xtop O))
     (a b : Nat) :
     WellFounded (fun S' S => QAll (xtop O) (xcl (xtop O) [.atom a, .atom b]) S ∧
-      PNext B (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
-    (PCloses B (xtop O) (xcl (xtop O) [.atom a, .atom b])
+      KPNext B (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
+    (KPCloses B (xtop O) (xcl (xtop O) [.atom a, .atom b])
         (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
       OWL.EntailsSub (O.toOWL cn rn inm ⟨[], [], []⟩) (cn a) (cn b)) := by
   obtain ⟨h1, h2⟩ := shiq_frag_cl hO a b
@@ -285,8 +285,8 @@ theorem pa_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn
     (hrn : Function.Injective rn) (hinm : Function.Injective inm) {O : XTBox}
     (hO : O.ShiqFrag) (a b : Nat) :
     WellFounded (fun S' S => QAll (xtop O) (xcl (xtop O) [.atom a, .atom b]) S ∧
-      PNext (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
-    (PCloses (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b])
+      KPNext (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
+    (KPCloses (kB (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b])
         (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
       OWL.EntailsSub (O.toOWL cn rn inm ⟨[], [], []⟩) (cn a) (cn b)) :=
   pa_subsumption_owl hcn hrn hinm hO (kB_anc _) (kB_valid _) a b
@@ -325,8 +325,8 @@ theorem pa_nonvacuous_any {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injectiv
     (hrn : Function.Injective rn) (hinm : Function.Injective inm) {O : XTBox}
     (hO : O.ShiqFrag) (a b : Nat) :
     WellFounded (fun S' S => QAll (xtop O) (xcl (xtop O) [.atom a, .atom b]) S ∧
-      PNext (bDepth1 (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
-    (PCloses (bDepth1 (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b])
+      KPNext (bDepth1 (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b]) S S') ∧
+    (KPCloses (bDepth1 (xtop O)) (xtop O) (xcl (xtop O) [.atom a, .atom b])
         (QS.init {⟨.atom a, false⟩, ⟨.atom b, true⟩}) ↔
       OWL.EntailsSub (O.toOWL cn rn inm ⟨[], [], []⟩) (cn a) (cn b)) :=
   pa_subsumption_owl hcn hrn hinm hO (bDepth1_anc _) (bDepth1_valid _) a b
