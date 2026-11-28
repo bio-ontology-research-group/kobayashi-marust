@@ -1,7 +1,7 @@
 import ContextCalculus.KoncludeHT.QTab
 
 /-!
-# SHOIQ: model construction from a finished nominal forest
+# SHOIQ + Self: model construction from a finished nominal forest
 
 Completeness core for nominals (Horrocks–Sattler 2007).  A SHOIQ completion
 graph is a forest: the depth-1 nodes `[i]` are the *nominal nodes* (the
@@ -18,7 +18,9 @@ establishes: at a nominal node with `≤n R.C`, every blockable lateral
 `R`-neighbour carries `¬C`.  (In the calculus the NN rule turns those
 neighbours into new nominal nodes, so after the `≤` merges none of them
 is left with `C`; the choose rule leaves `¬C`.)  Nominal concepts `{i}` hold
-only at the nominal node of `i`.
+only at the nominal node of `i`.  `∃R.Self` is a loop (`Loop`: the node
+is its own neighbour for every super-role of `R` or of its inverse); `¬∃R.Self`
+needs a simple `R` and no `R`-edge from the node to itself.
 
 The model unravels the blockable trees below each nominal node into paths
 and keeps every nominal node a single element, so the copies of a blocked
@@ -40,18 +42,15 @@ namespace NGraph
 
 variable (H : List RIA) (G : NGraph)
 
-/-- Tree or lateral neighbour. -/
+/-- A `Self` loop of `x` for `r`. -/
+def Loop (x : QNode) (r : Role) : Prop :=
+  ∃ r', (⟨.self r', false⟩ : XS) ∈ G.label x ∧ (SubRole H r' r ∨ SubRole H r'.inverse r)
+
+/-- Tree or lateral neighbour, or the node itself over a `Self` loop. -/
 def NNbr (x : QNode) (r : Role) (y : QNode) : Prop :=
-  G.Nbr H x r y ∨ (∃ r' ∈ G.lat x y, SubRole H r' r)
+  G.Nbr H x r y ∨ (∃ r' ∈ G.lat x y, SubRole H r' r) ∨ (y = x ∧ G.Loop H x r)
 
 end NGraph
-
-/-- No `Self` and no automaton concept at top level (SHOIQ). -/
-def XS.Shoiq (s : XS) : Prop :=
-  match s.c with
-  | .self _ => False
-  | .allw _ _ => False
-  | _ => True
 
 /-- A finished, clash-free SHOIQ graph with pairwise blocking. -/
 structure NFinal (T : XTerm) (G : NGraph) : Prop where
@@ -73,7 +72,11 @@ structure NFinal (T : XTerm) (G : NGraph) : Prop where
   /-- A lateral edge never doubles a tree edge. -/
   lat_tree : ∀ x y r, r ∈ G.lat x y → y ≠ x.dropLast
   ind_node : ∀ i, G.ind i ∈ G.nodes ∧ (G.ind i).length = 1
-  shoiq : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, s.Shoiq
+  noW : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, s.NoW
+  /-- `¬∃R.Self`: a simple role (OWL's global restriction) and no `R`-edge
+  from the node to itself (no `Self` loop, no reflexive ABox edge). -/
+  selfNeg : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ r, (⟨.self r, true⟩ : XS) ∈ G.label x →
+    Simple T r ∧ ¬ G.NNbr T.rias x r x
   nomPos : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ i, (⟨.nom i, false⟩ : XS) ∈ G.label x → x = G.ind i
   nomNeg : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ i, (⟨.nom i, true⟩ : XS) ∈ G.label x → x ≠ G.ind i
   clash : ∀ x ∈ G.nodes, ¬ G.blk x →
@@ -120,7 +123,8 @@ def NE (H : List RIA) (G : NGraph) (p : NDom G) (r : Role) (q : NDom G) : Prop :
       ∃ r' ∈ G.erole (tl p.1 ++ [k]), SubRole H r' r) ∨
   (∃ k, p.1 = (G.rep (tl q.1 ++ [k]), tl q.1 ++ [k]) :: q.1 ∧
       ∃ r' ∈ G.erole (tl q.1 ++ [k]), SubRole H r'.inverse r) ∨
-  (∃ r' ∈ G.lat (tl p.1) (tl q.1), SubRole H r' r)
+  (∃ r' ∈ G.lat (tl p.1) (tl q.1), SubRole H r' r) ∨
+  (q = p ∧ G.Loop H (tl p.1) r)
 
 variable {T : XTerm} {G : NGraph}
 
@@ -214,7 +218,23 @@ include hG
 
 /-- The graph node a model neighbour of `p` stands for. -/
 def back (p q : NDom G) : QNode :=
-  if q.1 = p.1.tail then (tl p.1).dropLast else tl' q.1
+  if q.1 = p.1.tail then (tl p.1).dropLast else if q.1 = p.1 then tl q.1 else tl' q.1
+
+omit hG in
+theorem back_child {p q : NDom G} (h1 : q.1 ≠ p.1.tail) (h2 : q.1 ≠ p.1) : back p q = tl' q.1 := by
+  simp only [back, if_neg h1, if_neg h2]
+
+omit hG in
+theorem back_nom {p q : NDom G} {o : QNode} (hq : q.1 = [(o, o)]) (h1 : q.1 ≠ p.1.tail) :
+    back p q = o := by
+  simp only [back, if_neg h1]; split <;> rw [hq] <;> rfl
+
+omit hG in
+theorem back_self (p : NDom G) : back p p = tl p.1 := by
+  have : p.1 ≠ p.1.tail := by
+    intro h; have := congrArg List.length h; have := p.2.ne_nil
+    rcases p with ⟨_ | _, _⟩ <;> simp_all
+  simp only [back, if_neg this, if_true]
 
 /-- The parent of a step path is a graph neighbour of the last node. -/
 theorem parent_nbr {e : QNode × QNode} {q : QPath} (hp : NPath G (e :: q)) (hq : q ≠ [])
@@ -264,15 +284,18 @@ theorem ne_back {p q : NDom G} {r : Role} (h : NE T.rias G p r q) :
        (q.1 ≠ p.1.tail ∧ ((∃ k, q.1 = (G.rep (tl p.1 ++ [k]), tl p.1 ++ [k]) :: p.1 ∧
           back p q = tl p.1 ++ [k]) ∨
         (q.1 = [(tl q.1, tl q.1)] ∧ back p q = tl q.1 ∧ (tl q.1).length = 1 ∧
-          ∃ r' : Role, r' ∈ G.lat (tl p.1) (tl q.1)))))) := by
+          ∃ r' : Role, r' ∈ G.lat (tl p.1) (tl q.1)) ∨
+        (q = p ∧ back p q = tl p.1))))) := by
   have hpsp := p.2.tl_spec hG
   have hqsp := q.2.tl_spec hG
-  rcases h with ⟨k, h1, r', h3, h4⟩ | ⟨k, h1, r', h3, h4⟩ | ⟨r', h3, h4⟩
+  rcases h with ⟨k, h1, r', h3, h4⟩ | ⟨k, h1, r', h3, h4⟩ | ⟨r', h3, h4⟩ | ⟨rfl, hloop⟩
   · right
     have hne : q.1 ≠ p.1.tail := by
       intro e; have := congrArg List.length e; rw [h1] at this; simp at this; omega
+    have hne' : q.1 ≠ p.1 := by
+      intro e; have := congrArg List.length e; rw [h1] at this; simp at this
     have hb : back p q = tl p.1 ++ [k] := by
-      simp only [back, if_neg hne]; rw [h1]; simp [tl']
+      rw [back_child hne hne', h1]; simp [tl']
     have hy : tl p.1 ++ [k] ∈ G.nodes := by
       have := hqsp.2.2.2.1; rw [h1] at this; simpa [tl'] using this
     refine ⟨?_, ?_, Or.inr ⟨hne, Or.inl ⟨k, h1, hb⟩⟩⟩
@@ -302,24 +325,30 @@ theorem ne_back {p q : NDom G} {r : Role} (h : NE T.rias G p r q) :
     have hq1 := q.2.nom_of_len hG hl1
     have hne : q.1 ≠ p.1.tail := by
       intro e; rw [hq1] at e; exact lat_not_parent hG p h3 e.symm
-    have hb : back p q = tl q.1 := by
-      simp only [back, if_neg hne]; rw [hq1]; simp [tl', tl]
-    refine ⟨?_, ?_, Or.inr ⟨hne, Or.inr ⟨hq1, hb, hl1, r', h3⟩⟩⟩
-    · rw [hb]; exact Or.inr ⟨r', h3, h4⟩
+    have hb : back p q = tl q.1 := back_nom hq1 hne
+    refine ⟨?_, ?_, Or.inr ⟨hne, Or.inr (Or.inl ⟨hq1, hb, hl1, r', h3⟩)⟩⟩
+    · rw [hb]; exact Or.inr (Or.inl ⟨r', h3, h4⟩)
     · rw [hb]
+  · right
+    have hne : q.1 ≠ q.1.tail := by
+      intro h; have := congrArg List.length h; have := q.2.ne_nil
+      rcases q with ⟨_ | _, _⟩ <;> simp_all
+    refine ⟨?_, by rw [back_self], Or.inr ⟨hne, Or.inr (Or.inr ⟨rfl, back_self q⟩)⟩⟩
+    rw [back_self]; exact Or.inr (Or.inr ⟨rfl, hloop⟩)
 
 /-- A model edge corresponds to a graph neighbour with the same label. -/
 theorem ne_graph {p q : NDom G} {r : Role} (h : NE T.rias G p r q) :
     ∃ y, G.NNbr T.rias (tl p.1) r y ∧ G.label y = G.label (tl q.1) := by
   rcases ne_back hG h with ⟨⟨r', h3, h4⟩, _⟩ | ⟨h1, h2, _⟩
-  · exact ⟨_, Or.inr ⟨r', h3, h4⟩, rfl⟩
+  · exact ⟨_, Or.inr (Or.inl ⟨r', h3, h4⟩), rfl⟩
   · exact ⟨_, h1, h2⟩
 
 /-- A graph neighbour is realized by a model neighbour standing for it. -/
 theorem graph_img (p : NDom G) {r : Role} {y : QNode} (hn : G.NNbr T.rias (tl p.1) r y) :
     ∃ q : NDom G, NE T.rias G p r q ∧ G.label (tl q.1) = G.label y ∧ back p q = y := by
   have hpsp := p.2.tl_spec hG
-  rcases hn with ⟨_, hy, ⟨k, rfl, r', h3, h4⟩ | ⟨k, hxe, r', h3, h4⟩⟩ | ⟨r', h3, h4⟩
+  rcases hn with ⟨_, hy, ⟨k, rfl, r', h3, h4⟩ | ⟨k, hxe, r', h3, h4⟩⟩ | ⟨r', h3, h4⟩ |
+      ⟨rfl, hloop⟩
   · rcases p with ⟨_ | ⟨e, q⟩, hpu⟩
     · cases hpu
     simp only [tl, List.headD_cons] at hy h3 hpsp ⊢
@@ -328,7 +357,9 @@ theorem graph_img (p : NDom G) {r : Role} {y : QNode} (hn : G.NNbr T.rias (tl p.
     · have := (hq.tl_spec hG).2.2.1; simpa [tl, tl'] using this
     · have hne : ((G.rep (e.1 ++ [k]), e.1 ++ [k]) :: e :: q) ≠ (e :: q).tail := by
         intro h; have := congrArg List.length h; simp at this; omega
-      simp only [back, if_neg hne]; simp [tl']
+      have hne' : ((G.rep (e.1 ++ [k]), e.1 ++ [k]) :: e :: q) ≠ e :: q := by
+        intro h; have := congrArg List.length h; simp at this
+      simp only [back, if_neg hne, if_neg hne']; simp [tl']
   · rcases p with ⟨_ | ⟨e, q⟩, hpu⟩
     · cases hpu
     have hqne : q ≠ [] := by
@@ -347,19 +378,21 @@ theorem graph_img (p : NDom G) {r : Role} {y : QNode} (hn : G.NNbr T.rias (tl p.
       rw [← he2, ← herole]; exact h3
     · show G.label (tl q) = G.label y
       rw [← hlab, hxe]; simp
-    · simp only [back, List.tail_cons, if_pos rfl, tl, List.headD_cons]; rw [hxe]; simp
+    · simp only [back, List.tail_cons, if_true, tl, List.headD_cons]; rw [hxe]; simp
   · obtain ⟨_, hy, _, hyb, hend⟩ := hG.lat_node _ _ _ h3
     by_cases hl : y.length = 1
     · let q : NDom G := ⟨[(y, y)], .nom hy hl⟩
       have hne : q.1 ≠ p.1.tail := fun e => lat_not_parent hG p h3 e.symm
-      refine ⟨q, Or.inr (Or.inr ⟨r', h3, h4⟩), rfl, ?_⟩
-      simp only [back, if_neg hne]; rfl
+      exact ⟨q, Or.inr (Or.inr (Or.inl ⟨r', h3, h4⟩)), rfl, back_nom rfl hne⟩
     · have hp1 : (tl p.1).length = 1 := hend.resolve_right hl
       have hpe := p.2.nom_of_len hG hp1
       obtain ⟨q, hq, htl, htl'⟩ := exists_npath hG _ y rfl hy hyb
       have hne : q ≠ p.1.tail := by rw [hpe]; simpa using hq.ne_nil
-      refine ⟨⟨q, hq⟩, Or.inr (Or.inr ⟨r', by rw [htl]; exact h3, h4⟩), by rw [htl], ?_⟩
-      simp only [back]; rw [if_neg hne]; exact htl'
+      refine ⟨⟨q, hq⟩, Or.inr (Or.inr (Or.inl ⟨r', by rw [htl]; exact h3, h4⟩)), by rw [htl], ?_⟩
+      have hne' : q ≠ p.1 := by
+        intro e; rw [e] at htl; rw [htl] at hp1; exact hl hp1
+      rw [back_child hne hne']; exact htl'
+  · exact ⟨p, Or.inr (Or.inr (Or.inr ⟨rfl, hloop⟩)), rfl, back_self p⟩
 
 end Nbhd
 
@@ -405,7 +438,8 @@ theorem n_atMost (p : NDom G) {s : XS} (hs : s ∈ G.label (tl p.1)) {n : Nat} {
        (q.1 ≠ p.1.tail ∧ ((∃ k, q.1 = (G.rep (tl p.1 ++ [k]), tl p.1 ++ [k]) :: p.1 ∧
           back p q = tl p.1 ++ [k]) ∨
         (q.1 = [(tl q.1, tl q.1)] ∧ back p q = tl q.1 ∧ (tl q.1).length = 1 ∧
-          ∃ r' : Role, r' ∈ G.lat (tl p.1) (tl q.1))))) := by
+          ∃ r' : Role, r' ∈ G.lat (tl p.1) (tl q.1)) ∨
+        (q = p ∧ back p q = tl p.1)))) := by
     intro q hq
     rcases ne_back hG (hall q hq).1 with ⟨⟨r', h3, h4⟩, h2⟩ | h
     · exfalso
@@ -419,24 +453,29 @@ theorem n_atMost (p : NDom G) {s : XS} (hs : s ∈ G.label (tl p.1)) {n : Nat} {
     apply Subtype.ext
     have hnn : tl p.1 ≠ [] := node_ne_nil hG hpsp.1
     have hlpos : (tl p.1).length ≠ 0 := by simpa using hnn
-    rcases (hgood q1 h1).2.2 with ⟨a1, b1⟩ | ⟨a1, ⟨k1, c1, b1⟩ | ⟨c1, b1, l1, r1, hr1⟩⟩ <;>
-      rcases (hgood q2 h2).2.2 with ⟨a2, b2⟩ | ⟨a2, ⟨k2, c2, b2⟩ | ⟨c2, b2, l2, r2, hr2⟩⟩
+    rcases (hgood q1 h1).2.2 with ⟨a1, b1⟩ | ⟨a1, ⟨k1, c1, b1⟩ | ⟨c1, b1, l1, r1, hr1⟩ | ⟨e1, b1⟩⟩ <;>
+      rcases (hgood q2 h2).2.2 with ⟨a2, b2⟩ | ⟨a2, ⟨k2, c2, b2⟩ | ⟨c2, b2, l2, r2, hr2⟩ | ⟨e2, b2⟩⟩
     · rw [a1, a2]
     · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
-    · exfalso
-      apply hG.lat_tree _ _ _ hr2
-      rw [← b2, ← heq, b1]
+    · exact absurd (b1.symm.trans (heq.trans b2)).symm (hG.lat_tree _ _ _ hr2)
+    · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
     · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
     · rw [c1, c2]
       have := b1.symm.trans (heq.trans b2)
       simp only [List.append_cancel_left_eq, List.cons.injEq, and_true] at this
       rw [this]
     · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
-    · exfalso
-      apply hG.lat_tree _ _ _ hr1
-      rw [← b1, heq, b2]
     · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
-    · rw [c1, c2]; rw [← b1, ← b2, heq]
+    · exact absurd (b1.symm.trans (heq.trans b2)) (hG.lat_tree _ _ _ hr1)
+    · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
+    · rw [c1, c2, b1.symm.trans (heq.trans b2)]
+    · have E := b1.symm.trans (heq.trans b2)
+      rw [c1, e2, E]; exact (p.2.nom_of_len hG (by rw [← E]; exact l1)).symm
+    · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
+    · exfalso; have := congrArg List.length (b1.symm.trans (heq.trans b2)); simp at this <;> omega
+    · have E := b1.symm.trans (heq.trans b2)
+      rw [c2, e1, ← E]; exact p.2.nom_of_len hG (by rw [E]; exact l2)
+    · rw [e1, e2]
   apply le_trans (le_of_eq (List.length_map (back p)).symm)
   apply hbound _ hmap
   intro y hy
@@ -452,19 +491,21 @@ noncomputable def ntab : QTab T (NDom G) where
   E := NE T.rias G
   ind := nomEl hG
   symm p r q h := by
-    rcases h with ⟨k, h1, r', h3, h4⟩ | ⟨k, h1, r', h3, h4⟩ | ⟨r', h3, h4⟩
+    rcases h with ⟨k, h1, r', h3, h4⟩ | ⟨k, h1, r', h3, h4⟩ | ⟨r', h3, h4⟩ | h
     · exact Or.inr (Or.inl ⟨k, h1, r', h3, by simpa using h4.inverse⟩)
     · exact Or.inl ⟨k, h1, r', h3, by simpa using h4.inverse⟩
-    · exact Or.inr (Or.inr ⟨r'.inverse, hG.lat_symm _ _ _ h3, h4.inverse⟩)
+    · exact Or.inr (Or.inr (Or.inl ⟨r'.inverse, hG.lat_symm _ _ _ h3, h4.inverse⟩))
+    · rcases h with ⟨rfl, r', h3, h4 | h4⟩
+      · exact Or.inr (Or.inr (Or.inr ⟨rfl, r', h3, Or.inr h4.inverse⟩))
+      · exact Or.inr (Or.inr (Or.inr ⟨rfl, r', h3, Or.inl (by simpa using h4.inverse)⟩))
   mono p r s q hrs h := by
-    rcases h with ⟨k, h1, r', h3, h4⟩ | ⟨k, h1, r', h3, h4⟩ | ⟨r', h3, h4⟩
+    rcases h with ⟨k, h1, r', h3, h4⟩ | ⟨k, h1, r', h3, h4⟩ | ⟨r', h3, h4⟩ | ⟨rfl, r', h3, h4 | h4⟩
     · exact Or.inl ⟨k, h1, r', h3, h4.trans hrs⟩
     · exact Or.inr (Or.inl ⟨k, h1, r', h3, h4.trans hrs⟩)
-    · exact Or.inr (Or.inr ⟨r', h3, h4.trans hrs⟩)
-  noW p s hs := by
-    have := hG.shoiq _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1 s hs
-    rcases s with ⟨c, b⟩
-    cases c <;> simp_all [XS.Shoiq, XS.NoW]
+    · exact Or.inr (Or.inr (Or.inl ⟨r', h3, h4.trans hrs⟩))
+    · exact Or.inr (Or.inr (Or.inr ⟨rfl, r', h3, Or.inl (h4.trans hrs)⟩))
+    · exact Or.inr (Or.inr (Or.inr ⟨rfl, r', h3, Or.inr (h4.trans hrs)⟩))
+  noW p s hs := hG.noW _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1 s hs
   nomPos p i h := by
     have hsp := p.2.tl_spec hG
     have he := hG.nomPos _ hsp.1 hsp.2.1 i h
@@ -475,8 +516,15 @@ noncomputable def ntab : QTab T (NDom G) where
     intro he
     apply hG.nomNeg _ hsp.1 hsp.2.1 i h
     rw [he]; rfl
-  selfPos p r h := absurd (hG.shoiq _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1 _ h) id
-  selfNeg p r h := absurd (hG.shoiq _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1 _ h) id
+  selfPos p r h := Or.inr (Or.inr (Or.inr ⟨rfl, r, h, Or.inl (.refl _)⟩))
+  selfNeg p r h := by
+    obtain ⟨hs, hn⟩ := hG.selfNeg _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1 r h
+    refine ⟨hs, fun he => hn ?_⟩
+    rcases he with ⟨k, h1, -⟩ | ⟨k, h1, -⟩ | ⟨r', h3, h4⟩ | ⟨-, hloop⟩
+    · have := congrArg List.length h1; simp at this
+    · have := congrArg List.length h1; simp at this
+    · exact Or.inr (Or.inl ⟨r', h3, h4⟩)
+    · exact Or.inr (Or.inr ⟨rfl, hloop⟩)
   clash p := hG.clash _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1
   not p := hG.not _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1
   and p := hG.and _ (p.2.tl_spec hG).1 (p.2.tl_spec hG).2.1
@@ -527,7 +575,7 @@ theorem nmodel_of_final {O : XTBox} {A : XABox} (hG : NFinal T G) (hch : T.chain
     (fun p hp => by
       show (⟨p.2, false⟩ : XS) ∈ G.label (tl [(G.ind p.1, G.ind p.1)])
       exact htypes p hp)
-    (fun p hp => Or.inr (Or.inr ⟨p.1, hroles p hp, .refl _⟩))
+    (fun p hp => Or.inr (Or.inr (Or.inl ⟨p.1, hroles p hp, .refl _⟩)))
     (fun p hp h => hdiff p hp (by
       have := congrArg (fun q : NDom G => tl q.1) h
       simpa [nomEl, tl] using this))
