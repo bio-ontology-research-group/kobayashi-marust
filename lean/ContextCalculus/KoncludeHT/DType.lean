@@ -532,6 +532,261 @@ theorem dI_relD {r : Role} (hr : DRole S r) (y z : C.Ob ⊕ V) :
   rcases y with o | v <;> rcases z with o' | v' <;>
     simp [XInterp.rel, XInterp.toInterp, Interp.rel, dI, hn, eq_comm]
 
+section Facts
+
+variable {O : XTBox} (hJ : C.J.modelsTBox (dElim S C.axD O))
+include hJ
+
+theorem dt_of_data {n : Nat} (hn : n ∈ S.dr) {x e : D} (h : C.J.rel ⟨n, false⟩ x e) : C.Dt e := by
+  have hg : (⟨.top, .all ⟨n, false⟩ (.atom S.dat)⟩ : XGCI) ∈ (dElim S C.axD O).gcis :=
+    List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_flatMap.2 ⟨n, hn, by simp⟩))))
+  exact hJ.1 _ hg x trivial e h
+
+theorem K_dt {x e : D} (he : e ∈ C.K x) : C.Dt e := by
+  obtain ⟨⟨n, b⟩, ⟨hb, hn⟩, h⟩ := C.K_rel he
+  simp at hb; subst hb
+  exact C.dt_of_data hJ hn h
+
+theorem ndt_of_obj {r : Role} (hr : ORole S r) {x y : D} (h : C.J.rel r x y) : ¬ C.Dt y := by
+  intro hy
+  rcases r with ⟨n, b⟩
+  have hg : (⟨.atom S.dat, .all (Role.inverse ⟨n, b⟩) .bottom⟩ : XGCI) ∈ (dElim S C.axD O).gcis :=
+    List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+      (List.mem_append_right _ (List.mem_flatMap.2 ⟨n, hr.1, by cases b <;> simp [Role.inverse]⟩))))
+  exact hJ.1 _ hg y hy x ((C.J.rel_inverse _ y x).2 h)
+
+theorem ndt_of_oa {a : Nat} (ha : a ∈ S.oa) {x : D} (h : C.J.atom a x) : ¬ C.Dt x := by
+  have hg : (⟨.atom a, .not (.atom S.dat)⟩ : XGCI) ∈ (dElim S C.axD O).gcis :=
+    List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_map.2 ⟨a, ha, rfl⟩)))
+  exact hJ.1 _ hg x h
+
+theorem adm_of_dt (hax : ∀ g ∈ C.axD, g.lhs.DataC S.da ∧ g.rhs.DataC S.da) {e : D} (he : C.Dt e) :
+    C.Adm (C.Pe e) := by
+  have hc : ∀ c : XC, c.DataC S.da → (DSatT (C.Pe e) c ↔ C.J.sat c e) := by
+    intro c hcd
+    rw [sat_dataC C.J c hcd e]
+    exact dsatT_congr (fun a ha => by simp [Pe, ha]) c hcd
+  intro g hg h1
+  have hm : dGuardD S.dat g ∈ (dElim S C.axD O).gcis :=
+    List.mem_append_right _ (List.mem_map.2 ⟨g, hg, rfl⟩)
+  rw [hc _ (hax g hg).1] at h1
+  rw [hc _ (hax g hg).2]
+  exact hJ.1 _ hm e ⟨he, h1⟩
+
+variable (hax : ∀ g ∈ C.axD, g.lhs.DataC S.da ∧ g.rhs.DataC S.da)
+include hax
+
+theorem hval {o : D} {e : D} (he : e ∈ C.K o) {c : XC} (hc : c.DataC S.da) :
+    C.dI.sat c (.inr (C.fv o e)) ↔ C.J.sat c e := by
+  rw [sat_dataC C.dI c hc, sat_dataC C.J c hc]
+  exact dsatT_congr (fun a ha => (C.fv_spec he (C.adm_of_dt hJ hax (C.K_dt hJ he))).2.2 a ha) c hc
+
+theorem obj_to {r : Role} (hr : ORole S r) {o : C.Ob} {P : D → Prop} {Q : C.Ob ⊕ V → Prop}
+    (hPQ : ∀ o' : C.Ob, Q (.inl o') → P o'.1) {l : List (C.Ob ⊕ V)} (hnd : l.Nodup)
+    (hall : ∀ y ∈ l, C.dI.rel r (.inl o) y ∧ Q y) :
+    ∃ l' : List D, l'.Nodup ∧ l'.length = l.length ∧ ∀ y ∈ l', C.J.rel r o.1 y ∧ P y := by
+  have hin : ∀ y ∈ l, ∃ o' : C.Ob, y = .inl o' ∧ C.J.rel r o.1 o'.1 := by
+    intro y hy
+    obtain ⟨o1, o', h1, rfl, h⟩ := (C.dI_relO hr _ _).1 (hall y hy).1
+    cases h1; exact ⟨o', rfl, h⟩
+  let h' : C.Ob ⊕ V → D := fun y => Sum.elim (fun o => o.1) (fun _ => C.o₀) y
+  refine ⟨l.map h', hnd.map_on ?_, by simp, ?_⟩
+  · intro y1 hy1 y2 hy2 heq
+    obtain ⟨o1, rfl, -⟩ := hin y1 hy1
+    obtain ⟨o2, rfl, -⟩ := hin y2 hy2
+    simp only [h', Sum.elim_inl] at heq
+    rw [Subtype.ext heq]
+  · intro y hy
+    obtain ⟨y0, hy0, rfl⟩ := List.mem_map.1 hy
+    obtain ⟨o', rfl, hrel⟩ := hin y0 hy0
+    exact ⟨hrel, hPQ o' (hall _ hy0).2⟩
+
+theorem obj_from {r : Role} (hr : ORole S r) {o : C.Ob} {P : D → Prop} {Q : C.Ob ⊕ V → Prop}
+    (hPQ : ∀ o' : C.Ob, P o'.1 → Q (.inl o')) {l' : List D} (hnd : l'.Nodup)
+    (hall : ∀ y ∈ l', C.J.rel r o.1 y ∧ P y) :
+    ∃ l : List (C.Ob ⊕ V), l.Nodup ∧ l.length = l'.length ∧ ∀ y ∈ l, C.dI.rel r (.inl o) y ∧ Q y := by
+  have hnd' : ∀ y ∈ l', ¬ C.Dt y := fun y hy => C.ndt_of_obj hJ hr (hall y hy).1
+  let g : D → C.Ob ⊕ V := fun y => if h : ¬ C.Dt y then .inl ⟨y, h⟩ else .inl ⟨C.o₀, C.ho₀⟩
+  refine ⟨l'.map g, hnd.map_on ?_, by simp, ?_⟩
+  · intro y1 hy1 y2 hy2 heq
+    simp only [g, dif_pos (hnd' y1 hy1), dif_pos (hnd' y2 hy2), Sum.inl.injEq] at heq
+    exact congrArg Subtype.val heq
+  · intro y hy
+    obtain ⟨y0, hy0, rfl⟩ := List.mem_map.1 hy
+    simp only [g, dif_pos (hnd' y0 hy0)]
+    exact ⟨(C.dI_relO hr _ _).2 ⟨o, ⟨y0, hnd' y0 hy0⟩, rfl, rfl, (hall y0 hy0).1⟩,
+      hPQ ⟨y0, hnd' y0 hy0⟩ (hall y0 hy0).2⟩
+
+theorem data_to {r : Role} (hr : DRole S r) {o : C.Ob} {c : XC} (hc : c.DataC S.da)
+    {l : List (C.Ob ⊕ V)} (hnd : l.Nodup) (hall : ∀ y ∈ l, C.dI.rel r (.inl o) y ∧ C.dI.sat c y) :
+    ∃ l' : List D, l'.Nodup ∧ l'.length = l.length ∧ ∀ e ∈ l', C.J.rel r o.1 e ∧ C.J.sat c e := by
+  have hin : ∀ y ∈ l, ∃ e, e ∈ C.K o.1 ∧ C.J.rel r o.1 e ∧ y = .inr (C.fv o.1 e) := by
+    intro y hy
+    obtain ⟨o1, e, h1, he, hre, rfl⟩ := (C.dI_relD hr _ _).1 (hall y hy).1
+    cases h1; exact ⟨e, he, hre, rfl⟩
+  let pre : C.Ob ⊕ V → D := fun y =>
+    if h : ∃ e, e ∈ C.K o.1 ∧ C.J.rel r o.1 e ∧ y = .inr (C.fv o.1 e) then Classical.choose h else C.o₀
+  have hpre : ∀ y ∈ l, pre y ∈ C.K o.1 ∧ C.J.rel r o.1 (pre y) ∧ y = .inr (C.fv o.1 (pre y)) := by
+    intro y hy
+    simp only [pre, dif_pos (hin y hy)]
+    exact Classical.choose_spec (hin y hy)
+  refine ⟨l.map pre, hnd.map_on ?_, by simp, ?_⟩
+  · intro y1 hy1 y2 hy2 heq
+    rw [(hpre y1 hy1).2.2, (hpre y2 hy2).2.2, heq]
+  · intro e he
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 he
+    obtain ⟨hK, hre, hyv⟩ := hpre y hy
+    refine ⟨hre, (C.hval hJ hax hK hc).1 ?_⟩
+    rw [← hyv]; exact (hall y hy).2
+
+theorem data_from {r : Role} (hr : DRole S r) {o : C.Ob} {c : XC} (hc : c.DataC S.da)
+    {l' : List D} (hK : ∀ e ∈ l', e ∈ C.K o.1) (hnd : l'.Nodup)
+    (hall : ∀ e ∈ l', C.J.rel r o.1 e ∧ C.J.sat c e) :
+    ∃ l : List (C.Ob ⊕ V), l.Nodup ∧ l.length = l'.length ∧
+      ∀ y ∈ l, C.dI.rel r (.inl o) y ∧ C.dI.sat c y := by
+  refine ⟨l'.map fun e => .inr (C.fv o.1 e), hnd.map_on ?_, by simp, ?_⟩
+  · intro e1 he1 e2 he2 heq
+    simp only [Sum.inr.injEq] at heq
+    exact C.fv_inj (hK e1 he1) (hK e2 he2) (C.adm_of_dt hJ hax (C.K_dt hJ (hK e1 he1)))
+      (C.adm_of_dt hJ hax (C.K_dt hJ (hK e2 he2))) heq
+  · intro y hy
+    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hy
+    exact ⟨(C.dI_relD hr _ _).2 ⟨o, e, rfl, hK e he, (hall e he).1, rfl⟩,
+      (C.hval hJ hax (hK e he) hc).2 (hall e he).2⟩
+
+theorem truth (hind : ∀ i ∈ S.ainds, ¬ C.Dt (C.J.ind i)) :
+    ∀ c : XC, c.ObjC S → c.dq ⊆ C.L → ∀ o : C.Ob, (C.dI.sat c (.inl o) ↔ C.J.sat c o.1) := by
+  intro c
+  induction c with
+  | top => intros; simp [XInterp.sat]
+  | bottom => intros; simp [XInterp.sat]
+  | atom a => intros; rfl
+  | nom i =>
+      intro hc _ o
+      have hi : C.dI.ind i = .inl ⟨C.J.ind i, hind i hc⟩ := by simp only [dI, dif_pos (hind i hc)]
+      simp only [XInterp.sat, hi, Sum.inl.injEq, Subtype.ext_iff]
+  | not c ih => intro hc hq o; simp only [XInterp.sat, ih hc hq o]
+  | and c d ihc ihd =>
+      intro hc hq o
+      have h1 : c.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      have h2 : d.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      simp only [XInterp.sat, ihc hc.1 h1 o, ihd hc.2 h2 o]
+  | or c d ihc ihd =>
+      intro hc hq o
+      have h1 : c.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      have h2 : d.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      simp only [XInterp.sat, ihc hc.1 h1 o, ihd hc.2 h2 o]
+  | self r =>
+      intro hc _ o
+      simp only [XInterp.sat, C.dI_relO hc]
+      constructor
+      · rintro ⟨o1, o2, h1, h2, h⟩; cases h1; cases h2; exact h
+      · intro h; exact ⟨o, o, rfl, rfl, h⟩
+  | allw w c _ => intro hc; exact absurd hc id
+  | some r c ih =>
+      intro hc hq o
+      have hq0 : XC.some r c ∈ C.L := hq (by simp [XC.dq])
+      have hq1 : c.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      simp only [XInterp.sat]
+      rcases hc with ⟨hr, hc⟩ | ⟨hr, hc⟩
+      · constructor
+        · rintro ⟨y, hy, hs⟩
+          obtain ⟨o1, o', h1, rfl, h⟩ := (C.dI_relO hr _ _).1 hy
+          cases h1
+          exact ⟨o'.1, h, (ih hc hq1 o').1 hs⟩
+        · rintro ⟨y, hy, hs⟩
+          have hy' := C.ndt_of_obj hJ hr hy
+          exact ⟨.inl ⟨y, hy'⟩, (C.dI_relO hr _ _).2 ⟨o, ⟨y, hy'⟩, rfl, rfl, hy⟩,
+            (ih hc hq1 ⟨y, hy'⟩).2 hs⟩
+      · constructor
+        · rintro ⟨y, hy, hs⟩
+          obtain ⟨o1, e, h1, he, hre, rfl⟩ := (C.dI_relD hr _ _).1 hy
+          cases h1
+          exact ⟨e, hre, (C.hval hJ hax he hc).1 hs⟩
+        · intro hJs
+          obtain ⟨e, hw, hre, hse⟩ := C.wit_some hr hJs
+          have he := C.mem_K hq0 hw
+          exact ⟨.inr (C.fv o.1 e), (C.dI_relD hr _ _).2 ⟨o, e, rfl, he, hre, rfl⟩,
+            (C.hval hJ hax he hc).2 hse⟩
+  | all r c ih =>
+      intro hc hq o
+      have hq0 : XC.all r c ∈ C.L := hq (by simp [XC.dq])
+      have hq1 : c.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      simp only [XInterp.sat]
+      rcases hc with ⟨hr, hc⟩ | ⟨hr, hc⟩
+      · constructor
+        · intro h y hy
+          have hy' := C.ndt_of_obj hJ hr hy
+          exact (ih hc hq1 ⟨y, hy'⟩).1 (h _ ((C.dI_relO hr _ _).2 ⟨o, ⟨y, hy'⟩, rfl, rfl, hy⟩))
+        · intro h y hy
+          obtain ⟨o1, o', h1, rfl, hj⟩ := (C.dI_relO hr _ _).1 hy
+          cases h1
+          exact (ih hc hq1 o').2 (h _ hj)
+      · constructor
+        · intro h y hy
+          by_contra hn
+          obtain ⟨e, hw, hre, hse⟩ := C.wit_all hr ⟨y, hy, hn⟩
+          have he := C.mem_K hq0 hw
+          exact hse ((C.hval hJ hax he hc).1 (h _ ((C.dI_relD hr _ _).2 ⟨o, e, rfl, he, hre, rfl⟩)))
+        · intro h y hy
+          obtain ⟨o1, e, h1, he, hre, rfl⟩ := (C.dI_relD hr _ _).1 hy
+          cases h1
+          exact (C.hval hJ hax he hc).2 (h e hre)
+  | atLeast n r c ih =>
+      intro hc hq o
+      have hq0 : XC.atLeast n r c ∈ C.L := hq (by simp [XC.dq])
+      have hq1 : c.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      simp only [XInterp.sat]
+      rcases hc with ⟨hr, hc⟩ | ⟨hr, hc⟩
+      · constructor
+        · rintro ⟨l, hnd, hlen, hall⟩
+          obtain ⟨l', h1, h2, h3⟩ := C.obj_to hJ hax hr (P := C.J.sat c) (Q := C.dI.sat c)
+            (fun o' h => (ih hc hq1 o').1 h) hnd hall
+          exact ⟨l', h1, h2.trans hlen, h3⟩
+        · rintro ⟨l, hnd, hlen, hall⟩
+          obtain ⟨l', h1, h2, h3⟩ := C.obj_from hJ hax hr (P := C.J.sat c) (Q := C.dI.sat c)
+            (fun o' h => (ih hc hq1 o').2 h) hnd hall
+          exact ⟨l', h1, h2.trans hlen, h3⟩
+      · constructor
+        · rintro ⟨l, hnd, hlen, hall⟩
+          obtain ⟨l', h1, h2, h3⟩ := C.data_to hJ hax hr hc hnd hall
+          exact ⟨l', h1, h2.trans hlen, h3⟩
+        · intro hJs
+          obtain ⟨w1, w2, w3⟩ := C.wit_atLeast hr hJs
+          obtain ⟨l, h1, h2, h3⟩ := C.data_from hJ hax hr hc (fun e he => C.mem_K hq0 he) w1 w3
+          exact ⟨l, h1, h2.trans w2, h3⟩
+  | atMost n r c ih =>
+      intro hc hq o
+      have hq0 : XC.atMost n r c ∈ C.L := hq (by simp [XC.dq])
+      have hq1 : c.dq ⊆ C.L := fun q h => hq (by simp [XC.dq, h])
+      simp only [XInterp.sat]
+      rcases hc with ⟨hr, hc⟩ | ⟨hr, hc⟩
+      · constructor
+        · intro h l' hnd hall
+          obtain ⟨l, h1, h2, h3⟩ := C.obj_from hJ hax hr (P := C.J.sat c) (Q := C.dI.sat c)
+            (fun o' h => (ih hc hq1 o').2 h) hnd hall
+          have := h l h1 h3; omega
+        · intro h l hnd hall
+          obtain ⟨l', h1, h2, h3⟩ := C.obj_to hJ hax hr (P := C.J.sat c) (Q := C.dI.sat c)
+            (fun o' h => (ih hc hq1 o').1 h) hnd hall
+          have := h l' h1 h3; omega
+      · constructor
+        · intro h l' hnd hall
+          by_contra hlt
+          have ht : (l'.take (n + 1)).length = n + 1 := by simp; omega
+          have hW := C.wit_atMost hr ⟨l'.take (n + 1), hnd.sublist (List.take_sublist _ _), ht,
+            fun e he => hall e (List.mem_of_mem_take he)⟩
+          obtain ⟨l, h1, h2, h3⟩ := C.data_from hJ hax hr hc (fun e he => C.mem_K hq0 he) hW.1 hW.2.2
+          have := h l h1 h3
+          omega
+        · intro h l hnd hall
+          obtain ⟨l', h1, h2, h3⟩ := C.data_to hJ hax hr hc hnd hall
+          have := h l' h1 h3; omega
+
+end Facts
+
 end DCtx
 
 end
