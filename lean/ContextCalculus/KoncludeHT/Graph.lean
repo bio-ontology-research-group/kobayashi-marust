@@ -158,71 +158,89 @@ def newChild (G : Graph) (x : Node) (k : Nat) (r : Role) (f : SC) : Graph where
 
 end Graph
 
+/-! ## Blocking status -/
+
+/-- A blocking status: which nodes are blocked (no generating rule) and which
+are indirectly blocked (no rule at all).  The rule relation is parametric in
+it, so that the ancestor blocking of the termination proof, the liberal
+status of the soundness proof (nothing blocked) and the port's own blocking
+status (optimized subset blocking with anywhere blocker search) are all
+instances. -/
+structure Blocking where
+  blk : Graph → Node → Prop
+  ind : Graph → Node → Prop
+
+/-- Ancestor blocking in mode `bm`. -/
+def Blocking.anc (bm : BlockMode) : Blocking := ⟨fun G => G.Blocked bm, fun G => G.IndBlocked bm⟩
+
+/-- Nothing is blocked: the liberal rule relation. -/
+def Blocking.none : Blocking := ⟨fun _ _ => False, fun _ _ => False⟩
+
 /-! ## The rule relation -/
 
-inductive Step (bm : BlockMode) (T : Terminology) (cl : List SC) (G : Graph) :
+inductive Step (bk : Blocking) (T : Terminology) (cl : List SC) (G : Graph) :
     List Graph → Prop
   /-- NOT rule: follow a negated operand link. -/
   | not {x : Node} {s p : SC} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.notPart = some p →
-      p ∉ G.label x → Step bm T cl G [G.addLabel x p]
+      x ∈ G.nodes → ¬ bk.ind G x → s ∈ G.label x → s.notPart = some p →
+      p ∉ G.label x → Step bk T cl G [G.addLabel x p]
   /-- AND rule: add the first missing conjunct. -/
   | and {x : Node} {s p q : SC} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.andParts = some (p, q) →
-      p ∉ G.label x → Step bm T cl G [G.addLabel x p]
+      x ∈ G.nodes → ¬ bk.ind G x → s ∈ G.label x → s.andParts = some (p, q) →
+      p ∉ G.label x → Step bk T cl G [G.addLabel x p]
   | and₂ {x : Node} {s p q : SC} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.andParts = some (p, q) →
-      q ∉ G.label x → Step bm T cl G [G.addLabel x q]
+      x ∈ G.nodes → ¬ bk.ind G x → s ∈ G.label x → s.andParts = some (p, q) →
+      q ∉ G.label x → Step bk T cl G [G.addLabel x q]
   /-- OR rule: branch on the two disjuncts. -/
   | or {x : Node} {s p q : SC} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.orParts = some (p, q) →
-      p ∉ G.label x → q ∉ G.label x → Step bm T cl G [G.addLabel x p, G.addLabel x q]
+      x ∈ G.nodes → ¬ bk.ind G x → s ∈ G.label x → s.orParts = some (p, q) →
+      p ∉ G.label x → q ∉ G.label x → Step bk T cl G [G.addLabel x p, G.addLabel x q]
   /-- SOME rule: create a fresh successor for an unsatisfied existential. -/
   | some {x : Node} {s f : SC} {r : Role} :
-      x ∈ G.nodes → ¬ G.Blocked bm x → s ∈ G.label x → s.exFiller = some (r, f) →
+      x ∈ G.nodes → ¬ bk.blk G x → s ∈ G.label x → s.exFiller = some (r, f) →
       (¬ ∃ y, G.Nbr T.rias x r y ∧ f ∈ G.label y) →
       x ++ [cl.idxOf s] ∉ G.nodes →
-      Step bm T cl G [G.newChild x (cl.idxOf s) r f]
+      Step bk T cl G [G.newChild x (cl.idxOf s) r f]
   /-- ALL rule: propagate a universal filler to a neighbour. -/
   | all {x y : Node} {s f : SC} {r : Role} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.allFiller = some (r, f) →
-      G.Nbr T.rias x r y → f ∉ G.label y → Step bm T cl G [G.addLabel y f]
+      x ∈ G.nodes → ¬ bk.ind G x → s ∈ G.label x → s.allFiller = some (r, f) →
+      G.Nbr T.rias x r y → f ∉ G.label y → Step bk T cl G [G.addLabel y f]
   /-- Transitivity rule (`∀+`): over a transitive subrole `R` of `S`,
   propagate `∀R.C` from a node with `∀S.C`.  Konclude realises this with its
   role automata (`CCAQALL`); for transitivity the automaton transitions are
   exactly these propagations. -/
   | allTrans {x y : Node} {s f : SC} {S R : Role} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.allFiller = some (S, f) →
+      x ∈ G.nodes → ¬ bk.ind G x → s ∈ G.label x → s.allFiller = some (S, f) →
       R.name ∈ T.trans → SubRole T.rias R S → G.Nbr T.rias x R y →
-      s.retarget R ∉ G.label y → Step bm T cl G [G.addLabel y (s.retarget R)]
+      s.retarget R ∉ G.label y → Step bk T cl G [G.addLabel y (s.retarget R)]
   /-- Terminology rule: lazy unfolding, implication triggers, TOP unfolding. -/
   | rule {x : Node} {ρ : LRule} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → ρ ∈ T.rules → (∀ t ∈ ρ.trig, t ∈ G.label x) →
-      ρ.cons ∉ G.label x → Step bm T cl G [G.addLabel x ρ.cons]
+      x ∈ G.nodes → ¬ bk.ind G x → ρ ∈ T.rules → (∀ t ∈ ρ.trig, t ∈ G.label x) →
+      ρ.cons ∉ G.label x → Step bk T cl G [G.addLabel x ρ.cons]
   /-- Domain rule: a node with a `δ.role`-neighbour gets the domain concept. -/
   | domain {x y : Node} {δ : DomainRule} :
-      x ∈ G.nodes → ¬ G.IndBlocked bm x → δ ∈ T.domains → G.Nbr T.rias x δ.role y →
-      δ.cons ∉ G.label x → Step bm T cl G [G.addLabel x δ.cons]
+      x ∈ G.nodes → ¬ bk.ind G x → δ ∈ T.domains → G.Nbr T.rias x δ.role y →
+      δ.cons ∉ G.label x → Step bk T cl G [G.addLabel x δ.cons]
 
 /-- One alternative of one rule application. -/
-def Next (bm : BlockMode) (T : Terminology) (cl : List SC) (G G' : Graph) : Prop :=
-  ∃ Gs, Step bm T cl G Gs ∧ G' ∈ Gs
+def Next (bk : Blocking) (T : Terminology) (cl : List SC) (G G' : Graph) : Prop :=
+  ∃ Gs, Step bk T cl G Gs ∧ G' ∈ Gs
 
 /-- A graph is complete when no rule is applicable. -/
-def Complete (bm : BlockMode) (T : Terminology) (cl : List SC) (G : Graph) : Prop :=
-  ¬ ∃ Gs, Step bm T cl G Gs
+def Complete (bk : Blocking) (T : Terminology) (cl : List SC) (G : Graph) : Prop :=
+  ¬ ∃ Gs, Step bk T cl G Gs
 
 /-- The exhaustive search closes `G`: a clash, or some rule application all
 of whose alternatives close.  This is what a refutation by the port's
 depth-first search with backtracking establishes. -/
-inductive Closes (bm : BlockMode) (T : Terminology) (cl : List SC) : Graph → Prop
-  | clash {G : Graph} : G.Clash → Closes bm T cl G
+inductive Closes (bk : Blocking) (T : Terminology) (cl : List SC) : Graph → Prop
+  | clash {G : Graph} : G.Clash → Closes bk T cl G
   | step {G : Graph} {Gs : List Graph} :
-      Step bm T cl G Gs → (∀ G' ∈ Gs, Closes bm T cl G') → Closes bm T cl G
+      Step bk T cl G Gs → (∀ G' ∈ Gs, Closes bk T cl G') → Closes bk T cl G
 
 /-- A complete clash-free graph is reachable from `G`. -/
-def Opens (bm : BlockMode) (T : Terminology) (cl : List SC) (G : Graph) : Prop :=
-  ∃ G', Relation.ReflTransGen (Next bm T cl) G G' ∧ Complete bm T cl G' ∧ ¬ G'.Clash
+def Opens (bk : Blocking) (T : Terminology) (cl : List SC) (G : Graph) : Prop :=
+  ∃ G', Relation.ReflTransGen (Next bk T cl) G G' ∧ Complete bk T cl G' ∧ ¬ G'.Clash
 
 /-! ## Basic graph lemmas -/
 
@@ -300,14 +318,18 @@ theorem not_indBlocked_child {bm : BlockMode} {G : Graph} {x : Node} {k : Nat}
 
 end Graph
 
-/-- The structural invariant of every graph the algorithm reaches from an
-initial graph whose label lies in the closure `cl`. -/
-structure Inv (cl : List SC) (G : Graph) : Prop where
+/-- The structural invariant of every graph any run reaches (under any
+blocking status) from an initial graph whose label lies in the closure
+`cl`. -/
+structure InvBase (cl : List SC) (G : Graph) : Prop where
   tree : G.Tree
   labels : ∀ x ∈ G.nodes, ∀ s ∈ G.label x, s ∈ cl
   empty : ∀ x, x ∉ G.nodes → G.label x = ∅
   gen : ∀ x k, x ++ [k] ∈ G.nodes → ∃ s r f, cl[k]? = some s ∧ s.exFiller = some (r, f) ∧
     f ∈ G.label (x ++ [k]) ∧ G.edge (x ++ [k]) = {r}
+
+/-- The invariant plus the depth bound that blocking guarantees. -/
+structure Inv (cl : List SC) (G : Graph) : Prop extends InvBase cl G where
   depth : ∀ x ∈ G.nodes, x.length ≤ 2 ^ cl.length
 
 end ContextCalculus.KoncludeHT

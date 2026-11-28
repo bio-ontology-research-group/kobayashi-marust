@@ -18,7 +18,7 @@ namespace ContextCalculus.KoncludeHT
 
 open Graph
 
-variable {bm : BlockMode} {T : Terminology} {cl : List SC}
+variable {bm : BlockMode} {bk : Blocking} {T : Terminology} {cl : List SC}
 
 /-- No inverse role occurs in the closure or the role hierarchy. -/
 def InverseFree (T : Terminology) (cl : List SC) : Prop :=
@@ -58,23 +58,23 @@ theorem ModeOK.mode {G : Graph} (h : ModeOK bm T cl) (hI : Inv cl G) :
   h.imp id (noBackProp_of_inverseFree hI)
 
 /-- Graphs reachable by rule applications. -/
-abbrev Reach (bm : BlockMode) (T : Terminology) (cl : List SC) : Graph → Graph → Prop :=
-  Relation.ReflTransGen (Next bm T cl)
+abbrev Reach (bk : Blocking) (T : Terminology) (cl : List SC) : Graph → Graph → Prop :=
+  Relation.ReflTransGen (Next bk T cl)
 
-theorem Reach.inv (hcl : ClosedCl T cl) {G G' : Graph} (h : Reach bm T cl G G')
+theorem Reach.inv (hcl : ClosedCl T cl) {G G' : Graph} (h : Reach (.anc bm) T cl G G')
     (hI : Inv cl G) : Inv cl G' := by
   induction h with
   | refl => exact hI
-  | tail _ hn ih => exact hn.inv hcl ih
+  | tail _ hn ih => exact hn.inv hcl (Blocking.anc_atLeastEqual bm) ih
 
-theorem Reach.tree {G G' : Graph} (h : Reach bm T cl G G') (hT : G.Tree) : G'.Tree := by
+theorem Reach.tree {G G' : Graph} (h : Reach bk T cl G G') (hT : G.Tree) : G'.Tree := by
   induction h with
   | refl => exact hT
   | tail _ hn ih =>
       rcases hn with ⟨Gs, hs, hG'⟩
       exact hs.tree ih _ hG'
 
-theorem Step.root_label {G : Graph} {Gs : List Graph} (h : Step bm T cl G Gs) :
+theorem Step.root_label {G : Graph} {Gs : List Graph} (h : Step bk T cl G Gs) :
     ∀ G' ∈ Gs, G.label [] ⊆ G'.label [] := by
   intro G' hG'
   cases h with
@@ -87,7 +87,7 @@ theorem Step.root_label {G : Graph} {Gs : List Graph} (h : Step bm T cl G Gs) :
       rcases hG' with rfl | rfl <;> exact label_subset_addLabel _ _ _ _
   | _ => simp only [List.mem_singleton] at hG'; subst hG'; exact label_subset_addLabel _ _ _ _
 
-theorem Reach.root_label {G G' : Graph} (h : Reach bm T cl G G') : G.label [] ⊆ G'.label [] := by
+theorem Reach.root_label {G G' : Graph} (h : Reach bk T cl G G') : G.label [] ⊆ G'.label [] := by
   induction h with
   | refl => exact Finset.Subset.refl _
   | tail _ hn ih =>
@@ -97,21 +97,21 @@ theorem Reach.root_label {G G' : Graph} (h : Reach bm T cl G G') : G.label [] �
 /-- **Dichotomy.**  The exhaustive search from a graph satisfying the
 invariant either closes or reaches a complete clash-free graph. -/
 theorem decide (hcl : ClosedCl T cl) {G : Graph} (hI : Inv cl G) :
-    Closes bm T cl G ∨ Opens bm T cl G := by
-  induction G using (next_wellFounded (bm := bm) hcl).induction with
+    Closes (.anc bm) T cl G ∨ Opens (.anc bm) T cl G := by
+  induction G using (next_wellFounded (bk := .anc bm) hcl (Blocking.anc_atLeastEqual bm)).induction with
   | _ G ih =>
     by_cases hc : G.Clash
     · exact Or.inl (.clash hc)
-    by_cases hcomp : Complete bm T cl G
+    by_cases hcomp : Complete (.anc bm) T cl G
     · exact Or.inr ⟨G, .refl, hcomp, hc⟩
     simp only [Complete, not_not] at hcomp
     obtain ⟨Gs, hs⟩ := hcomp
-    by_cases hall : ∀ G' ∈ Gs, Closes bm T cl G'
+    by_cases hall : ∀ G' ∈ Gs, Closes (.anc bm) T cl G'
     · exact Or.inl (.step hs hall)
     push Not at hall
     obtain ⟨G', hG', hnc⟩ := hall
-    have hnext : Next bm T cl G G' := ⟨Gs, hs, hG'⟩
-    rcases ih G' ⟨hI, hnext⟩ (hnext.inv hcl hI) with h | ⟨G'', hr, hcomp', hc'⟩
+    have hnext : Next (.anc bm) T cl G G' := ⟨Gs, hs, hG'⟩
+    rcases ih G' ⟨hI, hnext⟩ (hnext.inv hcl (Blocking.anc_atLeastEqual bm) hI) with h | ⟨G'', hr, hcomp', hc'⟩
     · exact absurd h hnc
     · exact Or.inr ⟨G'', .head hnext hr, hcomp', hc'⟩
 
@@ -120,12 +120,12 @@ model of the source TBox whose root satisfies `S`; positive named classes
 hold at the root exactly when they are in the final root label. -/
 theorem model_of_opens {O : TBox} (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {S : Finset SC} (hS : ∀ s ∈ S, s ∈ cl) {G : Graph}
-    (hr : Reach bm T cl (Graph.init S) G) (hcomp : Complete bm T cl G) (hc : ¬ G.Clash) :
+    (hr : Reach (.anc bm) T cl (Graph.init S) G) (hcomp : Complete (.anc bm) T cl G) (hc : ¬ G.Clash) :
     ∃ (D : Type) (I : Interp D), I.modelsTBox O ∧ ∃ x : D,
       (∀ s ∈ S, I.satSC s x) ∧
       (∀ a, I.sat (.atom a) x ↔ (⟨.atom a, false⟩ : SC) ∈ G.label []) := by
   have hI := hr.inv hcl (inv_init hS)
-  obtain ⟨D, I, hO, x, hx, hatom⟩ := model_of_complete hF hI hcomp hc (hmode.mode hI)
+  obtain ⟨D, I, hO, x, hx, hatom⟩ := model_of_complete hF hI.toInvBase hcomp hc (hmode.mode hI)
   refine ⟨D, I, hO, x, fun s hs => hx s (hr.root_label ?_), hatom⟩
   simp [Graph.init, hs]
 
@@ -133,7 +133,7 @@ theorem model_of_opens {O : TBox} (hF : Faithful T O) (hcl : ClosedCl T cl)
 if and only if `S` is unsatisfiable with respect to the source TBox. -/
 theorem closes_iff_unsat {O : TBox} (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {S : Finset SC} (hS : ∀ s ∈ S, s ∈ cl) :
-    Closes bm T cl (Graph.init S) ↔
+    Closes (.anc bm) T cl (Graph.init S) ↔
       ¬ ∃ (D : Type) (I : Interp D), I.modelsTBox O ∧ ∃ x, ∀ t ∈ S, I.satSC t x := by
   constructor
   · exact unsat_of_closes hF
@@ -146,7 +146,7 @@ theorem closes_iff_unsat {O : TBox} (hF : Faithful T O) (hcl : ClosedCl T cl)
 /-- Closing and opening exclude each other. -/
 theorem not_closes_and_opens {O : TBox} (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {S : Finset SC} (hS : ∀ s ∈ S, s ∈ cl) :
-    ¬ (Closes bm T cl (Graph.init S) ∧ Opens bm T cl (Graph.init S)) := by
+    ¬ (Closes (.anc bm) T cl (Graph.init S) ∧ Opens (.anc bm) T cl (Graph.init S)) := by
   rintro ⟨hcls, G, hr, hcomp, hc⟩
   obtain ⟨D, I, hO, x, hx, _⟩ := model_of_opens hF hcl hmode hS hr hcomp hc
   exact unsat_of_closes hF hcls ⟨D, I, hO, x, hx⟩
@@ -157,7 +157,7 @@ search tree closes.  Hence any strategy that applies rules until a clash or
 completion and backtracks over OR alternatives returns the right answer. -/
 theorem opens_iff_sat {O : TBox} (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {S : Finset SC} (hS : ∀ s ∈ S, s ∈ cl) :
-    Opens bm T cl (Graph.init S) ↔
+    Opens (.anc bm) T cl (Graph.init S) ↔
       ∃ (D : Type) (I : Interp D), I.modelsTBox O ∧ ∃ x, ∀ t ∈ S, I.satSC t x := by
   constructor
   · rintro ⟨G, hr, hcomp, hc⟩

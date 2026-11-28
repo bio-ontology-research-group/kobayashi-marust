@@ -27,16 +27,16 @@ namespace ContextCalculus.KoncludeHT
 
 open Graph
 
-variable {bm : BlockMode} {T : Terminology} {cl : List SC} {O : TBox}
+variable {bm : BlockMode} {bk : Blocking} {T : Terminology} {cl : List SC} {O : TBox}
 
 /-- A deterministic rule application: one alternative. -/
-def DetNext (bm : BlockMode) (T : Terminology) (cl : List SC) (G G' : Graph) : Prop :=
-  Step bm T cl G [G']
+def DetNext (bk : Blocking) (T : Terminology) (cl : List SC) (G G' : Graph) : Prop :=
+  Step bk T cl G [G']
 
-abbrev DetReach (bm : BlockMode) (T : Terminology) (cl : List SC) : Graph → Graph → Prop :=
-  Relation.ReflTransGen (DetNext bm T cl)
+abbrev DetReach (bk : Blocking) (T : Terminology) (cl : List SC) : Graph → Graph → Prop :=
+  Relation.ReflTransGen (DetNext bk T cl)
 
-theorem DetReach.reach {G G' : Graph} (h : DetReach bm T cl G G') : Reach bm T cl G G' := by
+theorem DetReach.reach {G G' : Graph} (h : DetReach bk T cl G G') : Reach bk T cl G G' := by
   induction h with
   | refl => exact .refl
   | tail _ hn ih => exact .tail ih ⟨_, hn, List.mem_singleton_self _⟩
@@ -46,7 +46,7 @@ def negA (a : Nat) : SC := ⟨.atom a, true⟩
 
 /-- Deterministic steps preserve every realization of the root. -/
 theorem DetReach.realizes {D : Type} (I : Interp D) (hI : I.modelsTerm T) {G G' : Graph}
-    (h : DetReach bm T cl G G') (hT : G.Tree) {f : Node → D} (hR : G.Realizes I f) :
+    (h : DetReach bk T cl G G') (hT : G.Tree) {f : Node → D} (hR : G.Realizes I f) :
     ∃ f', G'.Realizes I f' ∧ f' [] = f [] := by
   induction h with
   | refl => exact ⟨f, hR, rfl⟩
@@ -60,7 +60,7 @@ theorem DetReach.realizes {D : Type} (I : Interp D) (hI : I.modelsTerm T) {G G' 
 label of a graph reached from `{A}` by deterministic steps only is an
 entailed subsumer of `A`. -/
 theorem known_subsumer_sound (hF : Faithful T O) {a b : Nat} {G : Graph}
-    (h : DetReach bm T cl (Graph.init {posA a}) G) (hb : posA b ∈ G.label []) :
+    (h : DetReach bk T cl (Graph.init {posA a}) G) (hb : posA b ∈ G.label []) :
     EntailsSub O (.atom a) (.atom b) := by
   intro D I hO x hx
   have hR : (Graph.init {posA a}).Realizes I (fun _ => x) :=
@@ -73,8 +73,8 @@ theorem known_subsumer_sound (hF : Faithful T O) {a b : Nat} {G : Graph}
 from `{A}` (by any run, deterministic or not) does not contain `B` in its
 root label, then `A ⊑ B` is not entailed. -/
 theorem absent_refutes (hF : Faithful T O) (hcl : ClosedCl T cl) (hmode : ModeOK bm T cl)
-    {a b : Nat} (ha : posA a ∈ cl) {G : Graph} (hr : Reach bm T cl (Graph.init {posA a}) G)
-    (hcomp : Complete bm T cl G) (hc : ¬ G.Clash) (hb : posA b ∉ G.label []) :
+    {a b : Nat} (ha : posA a ∈ cl) {G : Graph} (hr : Reach (.anc bm) T cl (Graph.init {posA a}) G)
+    (hcomp : Complete (.anc bm) T cl G) (hc : ¬ G.Clash) (hb : posA b ∉ G.label []) :
     ¬ EntailsSub O (.atom a) (.atom b) := by
   intro hsub
   obtain ⟨D, I, hO, x, hx, hatom⟩ :=
@@ -105,7 +105,7 @@ theorem entailsSub_iff_unsat {a b : Nat} :
 entailed. -/
 theorem subsumption_test_exact (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {a b : Nat} (ha : posA a ∈ cl) (hb : negA b ∈ cl) :
-    Closes bm T cl (Graph.init {posA a, negA b}) ↔ EntailsSub O (.atom a) (.atom b) := by
+    Closes (.anc bm) T cl (Graph.init {posA a, negA b}) ↔ EntailsSub O (.atom a) (.atom b) := by
   rw [entailsSub_iff_unsat]
   exact closes_iff_unsat hF hcl hmode (by intro s hs; simp at hs; rcases hs with rfl | rfl <;> assumption)
 
@@ -113,7 +113,7 @@ theorem subsumption_test_exact (hF : Faithful T O) (hcl : ClosedCl T cl)
 unsatisfiable (`A ⊑ ⊥`). -/
 theorem unsat_test_exact (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {a : Nat} (ha : posA a ∈ cl) :
-    Closes bm T cl (Graph.init {posA a}) ↔ EntailsSub O (.atom a) .bottom := by
+    Closes (.anc bm) T cl (Graph.init {posA a}) ↔ EntailsSub O (.atom a) .bottom := by
   rw [closes_iff_unsat hF hcl hmode (by simpa using ha)]
   constructor
   · intro h D I hO x hx
@@ -125,7 +125,7 @@ theorem unsat_test_exact (hF : Faithful T O) (hcl : ClosedCl T cl)
 TBox is inconsistent. -/
 theorem consistency_test_exact (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) (htop : (⟨.top, false⟩ : SC) ∈ cl) :
-    Closes bm T cl (Graph.init {⟨.top, false⟩}) ↔ ¬ Consistent O := by
+    Closes (.anc bm) T cl (Graph.init {⟨.top, false⟩}) ↔ ¬ Consistent O := by
   rw [closes_iff_unsat hF hcl hmode (by simpa using htop)]
   constructor
   · rintro h ⟨D, ⟨x⟩, I, hO⟩
@@ -138,7 +138,7 @@ from `{A}` by deterministic steps only, its root label is exactly the set of
 entailed named subsumers of `A`. -/
 theorem authoritative_readoff (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {a : Nat} (ha : posA a ∈ cl) {G : Graph}
-    (hr : DetReach bm T cl (Graph.init {posA a}) G) (hcomp : Complete bm T cl G)
+    (hr : DetReach (.anc bm) T cl (Graph.init {posA a}) G) (hcomp : Complete (.anc bm) T cl G)
     (hc : ¬ G.Clash) (b : Nat) :
     EntailsSub O (.atom a) (.atom b) ↔ posA b ∈ G.label [] := by
   constructor
@@ -150,13 +150,13 @@ theorem authoritative_readoff (hF : Faithful T O) (hcl : ClosedCl T cl)
 /-- The bridge's per-subject result (`bridged_classify_subject` with the
 KP-set verification loop), as a relation between a subject `A`, the
 returned unsatisfiability flag and the returned subsumer set. -/
-def SubjectAnswer (bm : BlockMode) (T : Terminology) (cl : List SC) (Q : List Nat) (a : Nat)
+def SubjectAnswer (bk : Blocking) (T : Terminology) (cl : List SC) (Q : List Nat) (a : Nat)
     (unsat : Bool) (subs : Nat → Prop) : Prop :=
-  (unsat = true ∧ Closes bm T cl (Graph.init {posA a})) ∨
-  (unsat = false ∧ ∃ G₁ G, DetReach bm T cl (Graph.init {posA a}) G₁ ∧
-      Reach bm T cl (Graph.init {posA a}) G ∧ Complete bm T cl G ∧ ¬ G.Clash ∧
+  (unsat = true ∧ Closes bk T cl (Graph.init {posA a})) ∨
+  (unsat = false ∧ ∃ G₁ G, DetReach bk T cl (Graph.init {posA a}) G₁ ∧
+      Reach bk T cl (Graph.init {posA a}) G ∧ Complete bk T cl G ∧ ¬ G.Clash ∧
       ∀ b ∈ Q, subs b ↔ (posA b ∈ G₁.label [] ∨
-        (posA b ∈ G.label [] ∧ Closes bm T cl (Graph.init {posA a, negA b}))))
+        (posA b ∈ G.label [] ∧ Closes bk T cl (Graph.init {posA a, negA b}))))
 
 /-- **Per-subject exactness of the KP-set classification.**  Whatever
 deterministic prefix, completed model and candidate order the bridge uses,
@@ -166,7 +166,7 @@ of entailed named subsumers. -/
 theorem subjectAnswer_exact (hF : Faithful T O) (hcl : ClosedCl T cl)
     (hmode : ModeOK bm T cl) {a : Nat} (ha : posA a ∈ cl)
     {Q : List Nat} (hneg : ∀ b ∈ Q, negA b ∈ cl) {u : Bool} {subs : Nat → Prop}
-    (h : SubjectAnswer bm T cl Q a u subs) :
+    (h : SubjectAnswer (.anc bm) T cl Q a u subs) :
     (u = true ↔ EntailsSub O (.atom a) .bottom) ∧
     (u = false → ∀ b ∈ Q, subs b ↔ EntailsSub O (.atom a) (.atom b)) := by
   rcases h with ⟨rfl, hcl'⟩ | ⟨rfl, G₁, G, h₁, hr, hcomp, hc, hsubs⟩
@@ -189,19 +189,19 @@ theorem subjectAnswer_exact (hF : Faithful T O) (hcl : ClosedCl T cl)
         by_contra hb
         exact absent_refutes hF hcl hmode ha hr hcomp hc hb hent
 
-theorem closes_self_test (a : Nat) : Closes bm T cl (Graph.init {posA a, negA a}) :=
+theorem closes_self_test (a : Nat) : Closes (.anc bm) T cl (Graph.init {posA a, negA a}) :=
   .clash ⟨[], by simp [Graph.init], Or.inl ⟨.atom a, by simp [Graph.init, posA],
     by simp [Graph.init, negA]⟩⟩
 
 /-- **Totality.**  For every subject there is a bridge answer (the search
 terminates on every test). -/
 theorem subjectAnswer_exists (hcl : ClosedCl T cl) (Q : List Nat) {a : Nat} (ha : posA a ∈ cl) :
-    ∃ u subs, SubjectAnswer bm T cl Q a u subs := by
+    ∃ u subs, SubjectAnswer (.anc bm) T cl Q a u subs := by
   classical
   rcases decide (bm := bm) hcl (inv_init (S := {posA a}) (by simpa using ha)) with
     h | ⟨G, hr, hcomp, hc⟩
   · exact ⟨true, fun _ => True, Or.inl ⟨rfl, h⟩⟩
-  · refine ⟨false, fun b => posA b ∈ G.label [] ∧ Closes bm T cl (Graph.init {posA a, negA b}),
+  · refine ⟨false, fun b => posA b ∈ G.label [] ∧ Closes (.anc bm) T cl (Graph.init {posA a, negA b}),
       Or.inr ⟨rfl, Graph.init {posA a}, G, .refl, hr, hcomp, hc, fun b _ => ?_⟩⟩
     constructor
     · intro h; exact Or.inr h

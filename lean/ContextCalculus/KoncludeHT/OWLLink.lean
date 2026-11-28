@@ -187,7 +187,7 @@ respect to OWL 2 direct-semantics entailment of the translated ontology. -/
 theorem owl_bridge_classification_exact (hcn : Function.Injective cn)
     (hrn : Function.Injective rn) (O : TBox) (Q : List Nat) {a : Nat} (ha : a ∈ Q)
     {u : Bool} {subs : Nat → Prop}
-    (h : SubjectAnswer .equal (absorb O) (classCl O Q) Q a u subs) :
+    (h : SubjectAnswer (.anc .equal) (absorb O) (classCl O Q) Q a u subs) :
     (u = true ↔ OWL.Unsatisfiable (O.toOWL cn rn) (cn a)) ∧
     (u = false → ∀ b ∈ Q, subs b ↔ OWL.EntailsSub (O.toOWL cn rn) (cn a) (cn b)) := by
   obtain ⟨h1, h2⟩ := bridge_classification_exact O Q ha h
@@ -197,7 +197,7 @@ theorem owl_bridge_classification_exact (hcn : Function.Injective cn)
 /-- **Consistency decision against OWL semantics.** -/
 theorem owl_consistency_exact (hcn : Function.Injective cn) (hrn : Function.Injective rn)
     (O : TBox) :
-    Closes .equal (absorb O) (closure (absorb O) []) (Graph.init {⟨.top, false⟩}) ↔
+    Closes (.anc .equal) (absorb O) (closure (absorb O) []) (Graph.init {⟨.top, false⟩}) ↔
       OWL.Inconsistent (O.toOWL cn rn) :=
   (ontology_consistency_exact O).trans (owl_inconsistent_iff hcn hrn O).symm
 

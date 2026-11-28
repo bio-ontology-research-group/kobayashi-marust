@@ -7,7 +7,7 @@ A complete (no rule applicable), clash-free graph that satisfies the
 structural invariant has a model: the *folded* canonical interpretation.
 
 * The domain is the set of unblocked nodes.
-* An edge from an unblocked node `x` to a child `y` is redirected to the
+* An edge from an unblocked node `x` to a child `y` is redirected to a
   blocker `rep y` of `y` when `y` is blocked.
 * A positive named class holds exactly at the nodes whose label contains it.
 
@@ -15,66 +15,77 @@ This is the direction that justifies every *negative* published answer of
 the bridge: a satisfiable class, a non-subsumption read off a label
 (`bridge_model_refutes_candidate`), and a consistent ontology.
 
-Blocking: in `BlockMode.equal` the theorem holds for every terminology
-(inverse roles included).  In `BlockMode.subset` it needs `NoBackProp`: no
-universal descriptor in a label propagates backwards over an edge (true when
-no inverse roles occur, see `noBackProp_of_inverseFree`).
+The construction is generic in the blocking status (`FoldSpec`): a blocked
+child `y` of an unblocked node `x` needs an unblocked blocker `w` with
+`L(y) ⊆ L(w)` whose universal descriptors that would propagate backwards over
+the edge into `y` are already satisfied at `x` (`BackOK`).  This is the
+condition Konclude's optimized subset blocking checks
+(`is_label_concept_optimized_blocking`: label subset plus the role-reapply
+`∀`/automaton checks); it holds for ancestor equality blocking on every
+complete graph (`foldSpec_anc`) and for ancestor subset blocking when no
+universal descriptor propagates backwards (`NoBackProp`).
 -/
 
 namespace ContextCalculus.KoncludeHT
 
 open Graph
 
-variable {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
+variable {bm : BlockMode} {bk : Blocking} {T : Terminology} {cl : List SC} {G : Graph}
 
 /-- No universal descriptor in a label applies backwards over an edge. -/
 def NoBackProp (H : List RIA) (G : Graph) : Prop :=
   ∀ x ∈ G.nodes, ∀ s ∈ G.label x, ∀ r f, s.allFiller = some (r, f) →
     ∀ z k, z ++ [k] ∈ G.nodes → ∀ r' ∈ G.edge (z ++ [k]), ¬ SubRole H r'.inverse r
 
+theorem Graph.Nbr.mono {H : List RIA} {x y : Node} {r s : Role} (h : G.Nbr H x r y)
+    (hrs : SubRole H r s) : G.Nbr H x s y := by
+  rcases h with ⟨hx, hy, ⟨k, h1, r', h2, h3⟩ | ⟨k, h1, r', h2, h3⟩⟩
+  · exact ⟨hx, hy, Or.inl ⟨k, h1, r', h2, h3.trans hrs⟩⟩
+  · exact ⟨hx, hy, Or.inr ⟨k, h1, r', h2, h3.trans hrs⟩⟩
+
 /-! ## Saturation facts of a complete graph -/
 
 namespace Complete
 
-variable (hC : Complete bm T cl G)
+variable (hC : Complete bk T cl G)
 include hC
 
-theorem not_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {s p : SC}
+theorem not_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.ind G x) {s p : SC}
     (hs : s ∈ G.label x) (hp : s.notPart = some p) : p ∈ G.label x := by
   by_contra h; exact hC ⟨_, .not hx hb hs hp h⟩
 
-theorem and_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {s p q : SC}
+theorem and_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.ind G x) {s p q : SC}
     (hs : s ∈ G.label x) (hp : s.andParts = some (p, q)) : p ∈ G.label x ∧ q ∈ G.label x := by
   constructor
   · by_contra h; exact hC ⟨_, .and hx hb hs hp h⟩
   · by_contra h; exact hC ⟨_, .and₂ hx hb hs hp h⟩
 
-theorem or_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {s p q : SC}
+theorem or_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.ind G x) {s p q : SC}
     (hs : s ∈ G.label x) (hp : s.orParts = some (p, q)) : p ∈ G.label x ∨ q ∈ G.label x := by
   by_contra h
   push Not at h
   exact hC ⟨_, .or hx hb hs hp h.1 h.2⟩
 
-theorem all_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {s f : SC}
+theorem all_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.ind G x) {s f : SC}
     {r : Role} (hs : s ∈ G.label x) (hf : s.allFiller = some (r, f))
     (hn : G.Nbr T.rias x r y) : f ∈ G.label y := by
   by_contra h; exact hC ⟨_, .all hx hb hs hf hn h⟩
 
-theorem alltrans_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {s f : SC}
+theorem alltrans_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.ind G x) {s f : SC}
     {S R : Role} (hs : s ∈ G.label x) (hf : s.allFiller = some (S, f)) (htr : R.name ∈ T.trans)
     (hsub : SubRole T.rias R S) (hn : G.Nbr T.rias x R y) : s.retarget R ∈ G.label y := by
   by_contra h; exact hC ⟨_, .allTrans hx hb hs hf htr hsub hn h⟩
 
-theorem rule_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {ρ : LRule}
+theorem rule_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.ind G x) {ρ : LRule}
     (hρ : ρ ∈ T.rules) (ht : ∀ t ∈ ρ.trig, t ∈ G.label x) : ρ.cons ∈ G.label x := by
   by_contra h; exact hC ⟨_, .rule hx hb hρ ht h⟩
 
-theorem domain_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x)
+theorem domain_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.ind G x)
     {δ : DomainRule} (hδ : δ ∈ T.domains) (hn : G.Nbr T.rias x δ.role y) :
     δ.cons ∈ G.label x := by
   by_contra h; exact hC ⟨_, .domain hx hb hδ hn h⟩
 
-theorem some_mem (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.Blocked bm x)
+theorem some_mem (hI : InvBase cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ bk.blk G x)
     {s f : SC} {r : Role} (hs : s ∈ G.label x) (hf : s.exFiller = some (r, f)) :
     ∃ y, G.Nbr T.rias x r y ∧ f ∈ G.label y := by
   by_contra h
@@ -91,9 +102,45 @@ theorem some_mem (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.Bloc
     exact ⟨_, ⟨hx, hc, Or.inl ⟨_, rfl, r, hrm, .refl _⟩⟩, hfm⟩
   · exact hC ⟨_, .some hx hb hs hf h hc⟩
 
+/-- Blocking more preserves completeness. -/
+theorem of_le {bk' : Blocking} (hb : ∀ x, bk.blk G x → bk'.blk G x)
+    (hi : ∀ x, bk.ind G x → bk'.ind G x) : Complete bk' T cl G := by
+  rintro ⟨Gs, h⟩
+  apply hC
+  cases h with
+  | not h1 h2 h3 h4 h5 => exact ⟨_, .not h1 (fun h => h2 (hi _ h)) h3 h4 h5⟩
+  | and h1 h2 h3 h4 h5 => exact ⟨_, .and h1 (fun h => h2 (hi _ h)) h3 h4 h5⟩
+  | and₂ h1 h2 h3 h4 h5 => exact ⟨_, .and₂ h1 (fun h => h2 (hi _ h)) h3 h4 h5⟩
+  | or h1 h2 h3 h4 h5 h6 => exact ⟨_, .or h1 (fun h => h2 (hi _ h)) h3 h4 h5 h6⟩
+  | some h1 h2 h3 h4 h5 h6 => exact ⟨_, .some h1 (fun h => h2 (hb _ h)) h3 h4 h5 h6⟩
+  | all h1 h2 h3 h4 h5 h6 => exact ⟨_, .all h1 (fun h => h2 (hi _ h)) h3 h4 h5 h6⟩
+  | allTrans h1 h2 h3 h4 h5 h6 h7 h8 =>
+      exact ⟨_, .allTrans h1 (fun h => h2 (hi _ h)) h3 h4 h5 h6 h7 h8⟩
+  | rule h1 h2 h3 h4 h5 => exact ⟨_, .rule h1 (fun h => h2 (hi _ h)) h3 h4 h5⟩
+  | domain h1 h2 h3 h4 h5 => exact ⟨_, .domain h1 (fun h => h2 (hi _ h)) h3 h4 h5⟩
+
 end Complete
 
-/-! ## Blockers -/
+/-! ## Blocking specification -/
+
+/-- The backward condition on a blocker `w` of the child `y` of `x`. -/
+def BackOK (T : Terminology) (G : Graph) (x y w : Node) : Prop :=
+  ∀ s ∈ G.label w, ∀ S f, s.allFiller = some (S, f) → ∀ r, SubRole T.rias r S →
+    (∃ r' ∈ G.edge y, SubRole T.rias r'.inverse r) →
+    f ∈ G.label x ∧ (r.name ∈ T.trans → s.retarget r ∈ G.label x)
+
+/-- `w` is a valid blocker for the child `y` of `x`. -/
+def Blocker (bk : Blocking) (T : Terminology) (G : Graph) (x y w : Node) : Prop :=
+  w ∈ G.nodes ∧ ¬ bk.blk G w ∧ G.label y ⊆ G.label w ∧ BackOK T G x y w
+
+/-- What the model construction needs from a blocking status. -/
+structure FoldSpec (bk : Blocking) (T : Terminology) (G : Graph) : Prop where
+  root : ¬ bk.blk G []
+  down : ∀ x k, bk.blk G x → bk.blk G (x ++ [k])
+  ind : ∀ x, ¬ bk.blk G x → ¬ bk.ind G x
+  child : ∀ x k, ¬ bk.blk G x → ¬ bk.ind G (x ++ [k])
+  blocker : ∀ x k, x ∈ G.nodes → ¬ bk.blk G x → x ++ [k] ∈ G.nodes → bk.blk G (x ++ [k]) →
+    ∃ w, Blocker bk T G x (x ++ [k]) w
 
 theorem root_not_blocked (bm : BlockMode) (G : Graph) : ¬ G.Blocked bm [] := by
   rintro ⟨z, hz, a, ha, hne, _⟩
@@ -102,55 +149,79 @@ theorem root_not_blocked (bm : BlockMode) (G : Graph) : ¬ G.Blocked bm [] := by
   rw [List.prefix_nil] at ha
   exact hne ha
 
-/-- The node an edge into `y` is redirected to: `y` itself, or the blocking
-ancestor of `y`. -/
-noncomputable def Graph.rep (bm : BlockMode) (G : Graph) (y : Node) : Node := by
-  classical
-  exact if h : G.Repeats bm y then Classical.choose h else y
-
-theorem rep_of_not_repeats {y : Node} (h : ¬ G.Repeats bm y) : G.rep bm y = y := by
-  classical
-  simp [Graph.rep, h]
-
-theorem rep_spec (hT : G.Tree) {x : Node} (hxb : ¬ G.Blocked bm x) {k : Nat}
-    (hy : x ++ [k] ∈ G.nodes) :
-    G.rep bm (x ++ [k]) ∈ G.nodes ∧ ¬ G.Blocked bm (G.rep bm (x ++ [k])) ∧
-      bm.blocks (G.label (x ++ [k])) (G.label (G.rep bm (x ++ [k]))) ∧
-      (G.rep bm (x ++ [k]) = x ++ [k] ∨ G.Repeats bm (x ++ [k])) := by
-  classical
-  by_cases h : G.Repeats bm (x ++ [k])
-  · have hspec := Classical.choose_spec h
-    have hrep : G.rep bm (x ++ [k]) = Classical.choose h := by simp [Graph.rep, h]
-    rw [hrep]
-    obtain ⟨hpre, hne, hbl⟩ := hspec
-    have hpx : Classical.choose h <+: x := by
+/-- **Ancestor blocking satisfies the specification** on every complete graph
+(equality blocking always; subset blocking when nothing propagates
+backwards). -/
+theorem foldSpec_anc (hI : InvBase cl G) (hC : Complete (.anc bm) T cl G)
+    (hmode : bm = .equal ∨ NoBackProp T.rias G) : FoldSpec (.anc bm) T G where
+  root := root_not_blocked bm G
+  down := fun x k h => blocked_of_prefix (List.prefix_append _ _) h
+  ind := fun _ h => not_indBlocked_of_not_blocked h
+  child := fun _ _ h => not_indBlocked_child h
+  blocker := by
+    intro x k hx hxb hy hyb
+    have hrep : G.Repeats bm (x ++ [k]) := (blocked_child_iff hxb).1 hyb
+    obtain ⟨a, hpre, hne, hbl⟩ := hrep
+    have hpx : a <+: x := by
       rcases (List.prefix_concat_iff).1 hpre with h' | h'
       · exact absurd h' hne
       · exact h'
-    refine ⟨hT.prefix hy hpre, fun hb => hxb (blocked_of_prefix hpx hb), hbl, Or.inr h⟩
-  · rw [rep_of_not_repeats h]
-    refine ⟨hy, fun hb => h ((blocked_child_iff hxb).1 hb), bm.blocks_of_eq rfl, Or.inl rfl⟩
+    refine ⟨a, hI.tree.prefix hy hpre, fun hb => hxb (blocked_of_prefix hpx hb),
+      BlockMode.blocks_subset hbl, ?_⟩
+    intro s hs S f hf r hrS ⟨r', hr', hsub⟩
+    have hyind : ¬ G.IndBlocked bm (x ++ [k]) := not_indBlocked_child hxb
+    have hs' : s ∈ G.label (x ++ [k]) := by
+      rcases hmode with hm | hm
+      · subst hm
+        have heq : G.label (x ++ [k]) = G.label a := hbl
+        rw [heq]; exact hs
+      · exact absurd (hsub.trans hrS)
+          (hm a (hI.tree.prefix hy hpre) s hs S f hf x k hy r' hr')
+    have hn : G.Nbr T.rias (x ++ [k]) r x := ⟨hy, hx, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
+    exact ⟨hC.all_mem hy hyind hs' hf (hn.mono hrS),
+      fun htr => hC.alltrans_mem hy hyind hs' hf htr hrS hn⟩
+
+/-- The node an edge into `y` is redirected to: `y` itself, or a blocker. -/
+noncomputable def Graph.rep (bk : Blocking) (T : Terminology) (G : Graph) (y : Node) : Node := by
+  classical
+  exact if h : bk.blk G y ∧ ∃ w, Blocker bk T G y.dropLast y w then Classical.choose h.2 else y
+
+theorem rep_spec (hF : FoldSpec bk T G) {x : Node} (hx : x ∈ G.nodes) (hxb : ¬ bk.blk G x)
+    {k : Nat} (hy : x ++ [k] ∈ G.nodes) :
+    G.rep bk T (x ++ [k]) ∈ G.nodes ∧ ¬ bk.blk G (G.rep bk T (x ++ [k])) ∧
+      G.label (x ++ [k]) ⊆ G.label (G.rep bk T (x ++ [k])) ∧
+      (G.rep bk T (x ++ [k]) = x ++ [k] ∨ BackOK T G x (x ++ [k]) (G.rep bk T (x ++ [k]))) := by
+  classical
+  by_cases hyb : bk.blk G (x ++ [k])
+  · have hex : ∃ w, Blocker bk T G x (x ++ [k]) w := hF.blocker x k hx hxb hy hyb
+    have hrep : G.rep bk T (x ++ [k]) = Classical.choose hex := by
+      simp only [Graph.rep, hyb, true_and, List.dropLast_concat]
+      rw [dif_pos hex]
+    have hspec := Classical.choose_spec hex
+    rw [hrep]
+    exact ⟨hspec.1, hspec.2.1, hspec.2.2.1, Or.inr hspec.2.2.2⟩
+  · have hrep : G.rep bk T (x ++ [k]) = x ++ [k] := by simp [Graph.rep, hyb]
+    rw [hrep]
+    exact ⟨hy, hyb, Finset.Subset.refl _, Or.inl rfl⟩
+
+theorem rep_of_not_blk {y : Node} (h : ¬ bk.blk G y) : G.rep bk T y = y := by
+  classical
+  simp [Graph.rep, h]
 
 /-! ## The canonical interpretation -/
 
 /-- The domain of the folded model: unblocked nodes. -/
-def Dom (bm : BlockMode) (G : Graph) : Type := {x : Node // x ∈ G.nodes ∧ ¬ G.Blocked bm x}
+def Dom (bk : Blocking) (G : Graph) : Type := {x : Node // x ∈ G.nodes ∧ ¬ bk.blk G x}
 
 /-- Edges of the folded model, oriented by a role. -/
-def RelE (bm : BlockMode) (H : List RIA) (G : Graph) (x : Node) (r : Role) (z : Node) : Prop :=
-  (∃ k, x ++ [k] ∈ G.nodes ∧ G.rep bm (x ++ [k]) = z ∧
-      ∃ r' ∈ G.edge (x ++ [k]), SubRole H r' r) ∨
-    (∃ k, z ++ [k] ∈ G.nodes ∧ G.rep bm (z ++ [k]) = x ∧
-      ∃ r' ∈ G.edge (z ++ [k]), SubRole H r'.inverse r)
+def RelE (bk : Blocking) (T : Terminology) (G : Graph) (x : Node) (r : Role) (z : Node) : Prop :=
+  (∃ k, x ++ [k] ∈ G.nodes ∧ G.rep bk T (x ++ [k]) = z ∧
+      ∃ r' ∈ G.edge (x ++ [k]), SubRole T.rias r' r) ∨
+    (∃ k, z ++ [k] ∈ G.nodes ∧ G.rep bk T (z ++ [k]) = x ∧
+      ∃ r' ∈ G.edge (z ++ [k]), SubRole T.rias r'.inverse r)
 
-theorem subRole_inverse_iff {H : List RIA} {r s : Role} :
-    SubRole H r.inverse s ↔ SubRole H r s.inverse := by
-  constructor
-  · intro h; simpa using h.inverse
-  · intro h; simpa using h.inverse
-
-theorem RelE.symm {H : List RIA} {x z : Node} {r : Role} :
-    RelE bm H G x r z ↔ RelE bm H G z r.inverse x := by
+theorem RelE.symm {x z : Node} {r : Role} :
+    RelE bk T G x r z ↔ RelE bk T G z r.inverse x := by
   unfold RelE
   constructor
   · rintro (⟨k, h1, h2, r', h3, h4⟩ | ⟨k, h1, h2, r', h3, h4⟩)
@@ -160,28 +231,28 @@ theorem RelE.symm {H : List RIA} {x z : Node} {r : Role} :
     · exact Or.inr ⟨k, h1, h2, r', h3, by simpa using h4.inverse⟩
     · exact Or.inl ⟨k, h1, h2, r', h3, by simpa using h4.inverse⟩
 
-theorem RelE.mono {H : List RIA} {x z : Node} {r s : Role} (hrs : SubRole H r s)
-    (h : RelE bm H G x r z) : RelE bm H G x s z := by
+theorem RelE.mono {x z : Node} {r s : Role} (hrs : SubRole T.rias r s)
+    (h : RelE bk T G x r z) : RelE bk T G x s z := by
   rcases h with ⟨k, h1, h2, r', h3, h4⟩ | ⟨k, h1, h2, r', h3, h4⟩
   · exact Or.inl ⟨k, h1, h2, r', h3, h4.trans hrs⟩
   · exact Or.inr ⟨k, h1, h2, r', h3, h4.trans hrs⟩
 
 /-- Role edges of the folded model: folded edges, plus transitive closures of
 folded edges over transitive subroles. -/
-def CanonRel (bm : BlockMode) (H : List RIA) (trans : List Nat) (G : Graph)
-    (x : Dom bm G) (r : Role) (z : Dom bm G) : Prop :=
-  RelE bm H G x.1 r z.1 ∨
-    ∃ R : Role, R.name ∈ trans ∧ SubRole H R r ∧
-      Relation.TransGen (fun u v : Dom bm G => RelE bm H G u.1 R v.1) x z
+def CanonRel (bk : Blocking) (T : Terminology) (G : Graph)
+    (x : Dom bk G) (r : Role) (z : Dom bk G) : Prop :=
+  RelE bk T G x.1 r z.1 ∨
+    ∃ R : Role, R.name ∈ T.trans ∧ SubRole T.rias R r ∧
+      Relation.TransGen (fun u v : Dom bk G => RelE bk T G u.1 R v.1) x z
 
-theorem CanonRel.mono {H : List RIA} {trans : List Nat} {x z : Dom bm G} {r s : Role}
-    (hrs : SubRole H r s) (h : CanonRel bm H trans G x r z) : CanonRel bm H trans G x s z := by
+theorem CanonRel.mono {x z : Dom bk G} {r s : Role}
+    (hrs : SubRole T.rias r s) (h : CanonRel bk T G x r z) : CanonRel bk T G x s z := by
   rcases h with h | ⟨R, hR, hsub, ht⟩
   · exact Or.inl (h.mono hrs)
   · exact Or.inr ⟨R, hR, hsub.trans hrs, ht⟩
 
-theorem CanonRel.swap {H : List RIA} {trans : List Nat} {x z : Dom bm G} {r : Role}
-    (h : CanonRel bm H trans G z r x) : CanonRel bm H trans G x r.inverse z := by
+theorem CanonRel.swap {x z : Dom bk G} {r : Role}
+    (h : CanonRel bk T G z r x) : CanonRel bk T G x r.inverse z := by
   rcases h with h | ⟨R, hR, hsub, ht⟩
   · exact Or.inl (RelE.symm.1 h)
   · refine Or.inr ⟨R.inverse, by simpa using hR, hsub.inverse, ?_⟩
@@ -190,33 +261,30 @@ theorem CanonRel.swap {H : List RIA} {trans : List Nat} {x z : Dom bm G} {r : Ro
     | single h => exact .single (RelE.symm.1 h)
     | tail _ h ih => exact Relation.TransGen.head (RelE.symm.1 h) ih
 
-theorem CanonRel.symm {H : List RIA} {trans : List Nat} {x z : Dom bm G} {r : Role} :
-    CanonRel bm H trans G z r x ↔ CanonRel bm H trans G x r.inverse z := by
+theorem CanonRel.symm {x z : Dom bk G} {r : Role} :
+    CanonRel bk T G z r x ↔ CanonRel bk T G x r.inverse z := by
   constructor
   · exact CanonRel.swap
   · intro h; simpa using h.swap
 
 /-- The canonical (folded) interpretation of a graph. -/
-def canon (bm : BlockMode) (H : List RIA) (trans : List Nat) (G : Graph) :
-    Interp (Dom bm G) where
+def canon (bk : Blocking) (T : Terminology) (G : Graph) : Interp (Dom bk G) where
   atom a x := (⟨.atom a, false⟩ : SC) ∈ G.label x.1
-  role n x z := CanonRel bm H trans G x ⟨n, false⟩ z
+  role n x z := CanonRel bk T G x ⟨n, false⟩ z
 
-theorem canon_rel {H : List RIA} {trans : List Nat} (r : Role) (x z : Dom bm G) :
-    (canon bm H trans G).rel r x z ↔ CanonRel bm H trans G x r z := by
+theorem canon_rel (r : Role) (x z : Dom bk G) :
+    (canon bk T G).rel r x z ↔ CanonRel bk T G x r z := by
   rcases r with ⟨n, b⟩
   cases b
   · simp [Interp.rel, canon]
   · simp only [Interp.rel, canon, if_true]
-    have := (CanonRel.symm (bm := bm) (G := G) (H := H) (trans := trans) (x := x) (z := z)
-      (r := ⟨n, false⟩))
+    have := (CanonRel.symm (bk := bk) (G := G) (T := T) (x := x) (z := z) (r := ⟨n, false⟩))
     simpa [Role.inverse] using this
 
-theorem canon_trans {H : List RIA} {trans : List Nat} {n : Nat} (hn : n ∈ trans) :
-    (canon bm H trans G).TransRole n := by
+theorem canon_trans {n : Nat} (hn : n ∈ T.trans) : (canon bk T G).TransRole n := by
   intro x y z h1 h2
-  have toT : ∀ {u v : Dom bm G}, CanonRel bm H trans G u ⟨n, false⟩ v →
-      Relation.TransGen (fun u v : Dom bm G => RelE bm H G u.1 ⟨n, false⟩ v.1) u v := by
+  have toT : ∀ {u v : Dom bk G}, CanonRel bk T G u ⟨n, false⟩ v →
+      Relation.TransGen (fun u v : Dom bk G => RelE bk T G u.1 ⟨n, false⟩ v.1) u v := by
     intro u v h
     rcases h with h | ⟨R, _, hsub, ht⟩
     · exact .single h
@@ -227,98 +295,88 @@ theorem canon_trans {H : List RIA} {trans : List Nat} {n : Nat} (hn : n ∈ tran
 
 section Truth
 
-variable (hI : Inv cl G) (hC : Complete bm T cl G) (hcf : ¬ G.Clash)
-  (hmode : bm = .equal ∨ NoBackProp T.rias G)
+variable (hI : InvBase cl G) (hC : Complete bk T cl G) (hcf : ¬ G.Clash) (hF : FoldSpec bk T G)
 
-include hI hmode in
-/-- Propagation over a folded edge: a property of `s` that every saturated
-node propagates to its `r`-neighbours (with `r ⊑ S`, `S` the role of the
-universal descriptor `s`) holds at every folded `r`-successor. -/
-theorem prop_case (x z : Dom bm G) {s f g : SC} {S r : Role} (hs : s ∈ G.label x.1)
-    (hf : s.allFiller = some (S, f)) (hrS : SubRole T.rias r S)
-    (hprop : ∀ u v, u ∈ G.nodes → ¬ G.IndBlocked bm u → s ∈ G.label u →
+include hI hF in
+/-- Propagation over a folded edge. -/
+theorem prop_case (x z : Dom bk G) {s g : SC} {r : Role} (hs : s ∈ G.label x.1)
+    (hprop : ∀ u v, u ∈ G.nodes → ¬ bk.ind G u → s ∈ G.label u →
       G.Nbr T.rias u r v → g ∈ G.label v)
-    (hrel : RelE bm T.rias G x.1 r z.1) : g ∈ G.label z.1 := by
+    (hback : ∀ k, BackOK T G z.1 (z.1 ++ [k]) x.1 →
+      (∃ r' ∈ G.edge (z.1 ++ [k]), SubRole T.rias r'.inverse r) → g ∈ G.label z.1)
+    (hrel : RelE bk T G x.1 r z.1) : g ∈ G.label z.1 := by
   rcases hrel with ⟨k, hy, hrep, r', hr', hsub⟩ | ⟨k, hy, hrep, r', hr', hsub⟩
   · have hn : G.Nbr T.rias x.1 r (x.1 ++ [k]) := ⟨x.2.1, hy, Or.inl ⟨k, rfl, r', hr', hsub⟩⟩
-    have hfy := hprop _ _ x.2.1 (not_indBlocked_of_not_blocked x.2.2) hs hn
-    have hspec := rep_spec (k := k) hI.tree x.2.2 hy
+    have hfy := hprop _ _ x.2.1 (hF.ind _ x.2.2) hs hn
+    have hspec := rep_spec hF x.2.1 x.2.2 hy
     rw [hrep] at hspec
-    exact BlockMode.blocks_subset hspec.2.2.1 hfy
-  · -- backward edge: `x` is the representative of the child `z ++ [k]`
-    have hspec := rep_spec (k := k) hI.tree z.2.2 hy
+    exact hspec.2.2.1 hfy
+  · have hspec := rep_spec hF z.2.1 z.2.2 hy
     rw [hrep] at hspec
-    have hs' : s ∈ G.label (z.1 ++ [k]) := by
-      rcases hspec.2.2.2 with h | h
-      · rw [← h]; exact hs
-      · rcases hmode with hm | hm
-        · subst hm
-          have heq : G.label (z.1 ++ [k]) = G.label x.1 := hspec.2.2.1
-          rw [heq]; exact hs
-        · exact absurd (hsub.trans hrS) (hm x.1 x.2.1 s hs S f hf z.1 k hy r' hr')
-    have hn : G.Nbr T.rias (z.1 ++ [k]) r z.1 := ⟨hy, z.2.1, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
-    exact hprop _ _ hy (not_indBlocked_child z.2.2) hs' hn
+    rcases hspec.2.2.2 with h | h
+    · have hn : G.Nbr T.rias (z.1 ++ [k]) r z.1 := ⟨hy, z.2.1, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
+      exact hprop _ _ hy (hF.child _ _ z.2.2) (h ▸ hs) hn
+    · exact hback k h ⟨r', hr', hsub⟩
 
-include hI hC hmode in
-theorem all_case (x z : Dom bm G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
-    (hf : s.allFiller = some (r, f)) (hrel : RelE bm T.rias G x.1 r z.1) : f ∈ G.label z.1 :=
-  prop_case hI hmode x z hs hf (.refl _)
-    (fun _ _ hu hb hsu hn => hC.all_mem hu hb hsu hf hn) hrel
+include hI hC hF in
+theorem all_case (x z : Dom bk G) {s f : SC} {S r : Role} (hs : s ∈ G.label x.1)
+    (hf : s.allFiller = some (S, f)) (hrS : SubRole T.rias r S)
+    (hrel : RelE bk T G x.1 r z.1) : f ∈ G.label z.1 :=
+  prop_case hI hF x z hs (fun _ _ hu hb hsu hn => hC.all_mem hu hb hsu hf (hn.mono hrS))
+    (fun _ hb he => (hb s hs S f hf r hrS he).1) hrel
 
-include hI hC hmode in
-theorem alltrans_case (x z : Dom bm G) {s f : SC} {S R : Role} (hs : s ∈ G.label x.1)
+include hI hC hF in
+theorem alltrans_case (x z : Dom bk G) {s f : SC} {S R : Role} (hs : s ∈ G.label x.1)
     (hf : s.allFiller = some (S, f)) (htr : R.name ∈ T.trans) (hRS : SubRole T.rias R S)
-    (hrel : RelE bm T.rias G x.1 R z.1) : s.retarget R ∈ G.label z.1 :=
-  prop_case hI hmode x z hs hf hRS
-    (fun _ _ hu hb hsu hn => hC.alltrans_mem hu hb hsu hf htr hRS hn) hrel
+    (hrel : RelE bk T G x.1 R z.1) : s.retarget R ∈ G.label z.1 :=
+  prop_case hI hF x z hs (fun _ _ hu hb hsu hn => hC.alltrans_mem hu hb hsu hf htr hRS hn)
+    (fun _ hb he => (hb s hs S f hf R hRS he).2 htr) hrel
 
-include hI hC hmode in
+include hI hC hF in
 /-- A universal descriptor reaches every canonical successor, including the
 successors along transitive closures. -/
-theorem all_canon (x z : Dom bm G) {s f : SC} {S : Role} (hs : s ∈ G.label x.1)
-    (hf : s.allFiller = some (S, f)) (hrel : CanonRel bm T.rias T.trans G x S z) :
+theorem all_canon (x z : Dom bk G) {s f : SC} {S : Role} (hs : s ∈ G.label x.1)
+    (hf : s.allFiller = some (S, f)) (hrel : CanonRel bk T G x S z) :
     f ∈ G.label z.1 := by
   rcases hrel with h | ⟨R, htr, hRS, ht⟩
-  · exact all_case hI hC hmode x z hs hf h
-  · have key : ∀ v, Relation.TransGen (fun u v : Dom bm G => RelE bm T.rias G u.1 R v.1) x v →
+  · exact all_case hI hC hF x z hs hf (.refl _) h
+  · have key : ∀ v, Relation.TransGen (fun u v : Dom bk G => RelE bk T G u.1 R v.1) x v →
         s.retarget R ∈ G.label v.1 ∧ f ∈ G.label v.1 := by
       intro v hv
       induction hv with
       | single h =>
-          exact ⟨alltrans_case hI hC hmode x _ hs hf htr hRS h,
-            all_case hI hC hmode x _ hs hf (h.mono hRS)⟩
+          exact ⟨alltrans_case hI hC hF x _ hs hf htr hRS h,
+            all_case hI hC hF x _ hs hf hRS h⟩
       | tail _ h ih =>
           have hf' := SC.allFiller_retarget hf R
-          refine ⟨?_, all_case hI hC hmode _ _ ih.1 hf' h⟩
-          have := alltrans_case hI hC hmode _ _ ih.1 hf' htr (.refl _) h
+          refine ⟨?_, all_case hI hC hF _ _ ih.1 hf' (.refl _) h⟩
+          have := alltrans_case hI hC hF _ _ ih.1 hf' htr (.refl _) h
           rwa [SC.retarget_retarget hf] at this
     exact (key z ht).2
 
-include hI hC in
-theorem ex_case (x : Dom bm G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
+include hI hC hF in
+theorem ex_case (x : Dom bk G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
     (hf : s.exFiller = some (r, f)) :
-    ∃ z : Dom bm G, RelE bm T.rias G x.1 r z.1 ∧ f ∈ G.label z.1 := by
+    ∃ z : Dom bk G, RelE bk T G x.1 r z.1 ∧ f ∈ G.label z.1 := by
   rcases hC.some_mem hI x.2.1 x.2.2 hs hf with ⟨y, ⟨_, hy, hcase⟩, hfy⟩
   rcases hcase with ⟨k, rfl, r', hr', hsub⟩ | ⟨k, hxe, r', hr', hsub⟩
-  · have hspec := rep_spec (k := k) hI.tree x.2.2 hy
+  · have hspec := rep_spec hF x.2.1 x.2.2 hy
     refine ⟨⟨_, hspec.1, hspec.2.1⟩, Or.inl ⟨k, hy, rfl, r', hr', hsub⟩, ?_⟩
-    exact BlockMode.blocks_subset hspec.2.2.1 hfy
-  · have hyb : ¬ G.Blocked bm y := fun hb =>
-      x.2.2 (blocked_of_prefix (hxe ▸ List.prefix_append _ _) hb)
+    exact hspec.2.2.1 hfy
+  · have hyb : ¬ bk.blk G y := fun hb => x.2.2 (hxe ▸ hF.down y k hb)
     have hxn : y ++ [k] ∈ G.nodes := hxe ▸ x.2.1
     rw [hxe] at hr'
     refine ⟨⟨y, hy, hyb⟩, Or.inr ⟨k, hxn, ?_, r', hr', hsub⟩, hfy⟩
     rw [← hxe]
-    exact rep_of_not_repeats fun h => x.2.2 ⟨_, List.prefix_refl _, h⟩
+    exact rep_of_not_blk x.2.2
 
-include hI hC hcf hmode in
+include hI hC hcf hF in
 /-- **Truth lemma.**  Every descriptor in the label of an unblocked node holds
 there in the folded canonical interpretation. -/
-theorem truth (c : Concept) : ∀ x : Dom bm G,
-    ((⟨c, false⟩ : SC) ∈ G.label x.1 → (canon bm T.rias T.trans G).sat c x) ∧
-    ((⟨c, true⟩ : SC) ∈ G.label x.1 → ¬ (canon bm T.rias T.trans G).sat c x) := by
-  have nib : ∀ x : Dom bm G, ¬ G.IndBlocked bm x.1 := fun x =>
-    not_indBlocked_of_not_blocked x.2.2
+theorem truth (c : Concept) : ∀ x : Dom bk G,
+    ((⟨c, false⟩ : SC) ∈ G.label x.1 → (canon bk T G).sat c x) ∧
+    ((⟨c, true⟩ : SC) ∈ G.label x.1 → ¬ (canon bk T G).sat c x) := by
+  have nib : ∀ x : Dom bk G, ¬ bk.ind G x.1 := fun x => hF.ind _ x.2.2
   induction c with
   | top =>
       intro x
@@ -362,53 +420,53 @@ theorem truth (c : Concept) : ∀ x : Dom bm G,
       intro x
       constructor
       · intro h
-        obtain ⟨z, hrel, hz⟩ := ex_case hI hC x h (f := ⟨c, false⟩) (r := r) rfl
+        obtain ⟨z, hrel, hz⟩ := ex_case hI hC hF x h (f := ⟨c, false⟩) (r := r) rfl
         exact ⟨z, (canon_rel r x z).2 (Or.inl hrel), (ih z).1 hz⟩
       · rintro h ⟨z, hrel, hz⟩
-        have := all_canon hI hC hmode x z h (f := ⟨c, true⟩) (S := r) rfl ((canon_rel r x z).1 hrel)
+        have := all_canon hI hC hF x z h (f := ⟨c, true⟩) (S := r) rfl ((canon_rel r x z).1 hrel)
         exact (ih z).2 this hz
   | all r c ih =>
       intro x
       constructor
       · intro h z hrel
-        have := all_canon hI hC hmode x z h (f := ⟨c, false⟩) (S := r) rfl ((canon_rel r x z).1 hrel)
+        have := all_canon hI hC hF x z h (f := ⟨c, false⟩) (S := r) rfl ((canon_rel r x z).1 hrel)
         exact (ih z).1 this
       · intro h hall
-        obtain ⟨z, hrel, hz⟩ := ex_case hI hC x h (f := ⟨c, true⟩) (r := r) rfl
+        obtain ⟨z, hrel, hz⟩ := ex_case hI hC hF x h (f := ⟨c, true⟩) (r := r) rfl
         exact (ih z).2 hz (hall z ((canon_rel r x z).2 (Or.inl hrel)))
 
-include hI hC hcf hmode in
-theorem truthSC (x : Dom bm G) {s : SC} (hs : s ∈ G.label x.1) :
-    (canon bm T.rias T.trans G).satSC s x := by
+include hI hC hcf hF in
+theorem truthSC (x : Dom bk G) {s : SC} (hs : s ∈ G.label x.1) :
+    (canon bk T G).satSC s x := by
   rcases s with ⟨c, b⟩
   cases b
-  · simpa using (truth hI hC hcf hmode c x).1 hs
-  · simpa using (truth hI hC hcf hmode c x).2 hs
+  · simpa using (truth hI hC hcf hF c x).1 hs
+  · simpa using (truth hI hC hcf hF c x).2 hs
 
-include hI hC hcf hmode in
+include hI hC hcf hF in
 /-- The folded canonical interpretation satisfies the positively triggered
-rules, the domain rules and the role hierarchy. -/
-theorem canon_modelsPosTerm : (canon bm T.rias T.trans G).modelsPosTerm T := by
-  have hdom : ∀ δ ∈ T.domains, ∀ x z : Dom bm G, RelE bm T.rias G x.1 δ.role z.1 →
+rules, the domain rules, the role hierarchy and transitivity. -/
+theorem canon_modelsPosTerm : (canon bk T G).modelsPosTerm T := by
+  have hdom : ∀ δ ∈ T.domains, ∀ x z : Dom bk G, RelE bk T G x.1 δ.role z.1 →
       δ.cons ∈ G.label x.1 := by
     intro δ hδ x z hrel
     rcases hrel with ⟨k, hy, hrep, r', hr', hsub⟩ | ⟨k, hy, hrep, r', hr', hsub⟩
-    · exact hC.domain_mem x.2.1 (not_indBlocked_of_not_blocked x.2.2) hδ
+    · exact hC.domain_mem x.2.1 (hF.ind _ x.2.2) hδ
         ⟨x.2.1, hy, Or.inl ⟨k, rfl, r', hr', hsub⟩⟩
-    · have hd := hC.domain_mem hy (not_indBlocked_child z.2.2) hδ
+    · have hd := hC.domain_mem hy (hF.child _ _ z.2.2) hδ
         ⟨hy, z.2.1, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
-      have hspec := rep_spec (k := k) hI.tree z.2.2 hy
+      have hspec := rep_spec hF z.2.1 z.2.2 hy
       rw [hrep] at hspec
-      exact BlockMode.blocks_subset hspec.2.2.1 hd
+      exact hspec.2.2.1 hd
   refine ⟨?_, ?_, ?_, fun n hn => canon_trans hn⟩
   · intro ρ hρ hpos x htrig
-    apply truthSC hI hC hcf hmode x
-    apply hC.rule_mem x.2.1 (not_indBlocked_of_not_blocked x.2.2) hρ
+    apply truthSC hI hC hcf hF x
+    apply hC.rule_mem x.2.1 (hF.ind _ x.2.2) hρ
     intro t ht
     obtain ⟨a, rfl⟩ := hpos t ht
     simpa [canon] using htrig _ ht
   · intro δ hδ x z hrel
-    apply truthSC hI hC hcf hmode x
+    apply truthSC hI hC hcf hF x
     rcases (canon_rel _ x z).1 hrel with h | ⟨R, _, hRS, ht⟩
     · exact hdom δ hδ x z h
     · obtain ⟨b, hb, _⟩ := Relation.TransGen.head'_iff.1 ht
@@ -419,23 +477,30 @@ theorem canon_modelsPosTerm : (canon bm T.rias T.trans G).modelsPosTerm T := by
 
 end Truth
 
-/-- The root as an element of the folded model. -/
-def rootDom (hT : G.Tree) : Dom bm G := ⟨[], hT.1, root_not_blocked bm G⟩
-
-/-- **Model existence (completeness of the calculus).**  A complete,
-clash-free graph reached by the algorithm has a model of the source TBox in
-which the root satisfies its label and a positive named class holds at the
-root exactly when it is in the root label. -/
-theorem model_of_complete {O : TBox} (hF : Faithful T O) (hI : Inv cl G)
-    (hC : Complete bm T cl G) (hcf : ¬ G.Clash) (hmode : bm = .equal ∨ NoBackProp T.rias G) :
+/-- **Model existence for any blocking status satisfying `FoldSpec`.**  A
+complete, clash-free graph has a model of the source TBox in which the root
+satisfies its label, and a positive named class holds at the root exactly
+when it is in the root label.  This is the statement a refinement proof
+instantiates with the port's own blocking status. -/
+theorem model_of_complete_gen {O : TBox} (hF : Faithful T O) (hI : InvBase cl G)
+    (hC : Complete bk T cl G) (hcf : ¬ G.Clash) (hFS : FoldSpec bk T G) :
     ∃ (D : Type) (I : Interp D), I.modelsTBox O ∧ ∃ x : D,
       (∀ s ∈ G.label [], I.satSC s x) ∧
       (∀ a, I.sat (.atom a) x ↔ (⟨.atom a, false⟩ : SC) ∈ G.label []) := by
-  refine ⟨Dom bm G, canon bm T.rias T.trans G,
-    hF.complete _ _ (canon_modelsPosTerm hI hC hcf hmode), rootDom hI.tree, ?_, ?_⟩
+  let root : Dom bk G := ⟨[], hI.tree.1, hFS.root⟩
+  refine ⟨Dom bk G, canon bk T G,
+    hF.complete _ _ (canon_modelsPosTerm hI hC hcf hFS), root, ?_, ?_⟩
   · intro s hs
-    exact truthSC hI hC hcf hmode (rootDom hI.tree) hs
+    exact truthSC hI hC hcf hFS root hs
   · intro a
     rfl
+
+/-- **Model existence (ancestor blocking).** -/
+theorem model_of_complete {O : TBox} (hF : Faithful T O) (hI : InvBase cl G)
+    (hC : Complete (.anc bm) T cl G) (hcf : ¬ G.Clash) (hmode : bm = .equal ∨ NoBackProp T.rias G) :
+    ∃ (D : Type) (I : Interp D), I.modelsTBox O ∧ ∃ x : D,
+      (∀ s ∈ G.label [], I.satSC s x) ∧
+      (∀ a, I.sat (.atom a) x ↔ (⟨.atom a, false⟩ : SC) ∈ G.label []) :=
+  model_of_complete_gen hF hI hC hcf (foldSpec_anc hI hC hmode)
 
 end ContextCalculus.KoncludeHT

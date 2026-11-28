@@ -142,8 +142,8 @@ theorem Graph.newChild_tree {G : Graph} (hT : G.Tree) {x : Node} (hx : x ∈ G.n
     rw [(List.append_inj' hz rfl).1]; exact hx
   · exact Or.inr (hT.2 z j hz)
 
-theorem Step.tree {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
-    {Gs : List Graph} (h : Step bm T cl G Gs) (hT : G.Tree) : ∀ G' ∈ Gs, G'.Tree := by
+theorem Step.tree {bk : Blocking} {T : Terminology} {cl : List SC} {G : Graph}
+    {Gs : List Graph} (h : Step bk T cl G Gs) (hT : G.Tree) : ∀ G' ∈ Gs, G'.Tree := by
   intro G' hG'
   cases h with
   | some hx _ _ _ _ _ =>
@@ -152,8 +152,8 @@ theorem Step.tree {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
   | or => simp at hG'; rcases hG' with rfl | rfl <;> exact hT
   | _ => simp only [List.mem_singleton] at hG'; subst hG'; exact hT
 
-theorem Step.sound {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
-    {Gs : List Graph} (h : Step bm T cl G Gs) (I : Interp D) (hI : I.modelsTerm T)
+theorem Step.sound {bk : Blocking} {T : Terminology} {cl : List SC} {G : Graph}
+    {Gs : List Graph} (h : Step bk T cl G Gs) (I : Interp D) (hI : I.modelsTerm T)
     (hT : G.Tree) {f : Node → D} (hR : G.Realizes I f) :
     ∃ G' ∈ Gs, ∃ f' : Node → D, G'.Realizes I f' ∧ f' [] = f [] := by
   cases h with
@@ -200,8 +200,8 @@ theorem Graph.Realizes.not_clash {G : Graph} {I : Interp D} {f : Node → D}
 
 /-- **Soundness of refutation.**  A closed search tree has no realization in
 any model of the terminology. -/
-theorem Closes.no_realization {bm : BlockMode} {T : Terminology} {cl : List SC}
-    {G : Graph} (h : Closes bm T cl G) (I : Interp D) (hI : I.modelsTerm T) (hT : G.Tree)
+theorem Closes.no_realization {bk : Blocking} {T : Terminology} {cl : List SC}
+    {G : Graph} (h : Closes bk T cl G) (I : Interp D) (hI : I.modelsTerm T) (hT : G.Tree)
     (f : Node → D) : ¬ G.Realizes I f := by
   induction h generalizing f with
   | clash hc => exact fun hR => hR.not_clash hc
@@ -223,8 +223,8 @@ theorem Graph.init_realizes {S : Finset SC} {I : Interp D} {x : D}
 /-- **Soundness of the published unsatisfiability answer.**  If the
 exhaustive search closes the initial graph with root label `S`, then `S` is
 unsatisfiable with respect to every TBox the terminology is faithful to. -/
-theorem unsat_of_closes {bm : BlockMode} {T : Terminology} {O : TBox} {cl : List SC}
-    (hF : Faithful T O) {S : Finset SC} (h : Closes bm T cl (Graph.init S)) :
+theorem unsat_of_closes {bk : Blocking} {T : Terminology} {O : TBox} {cl : List SC}
+    (hF : Faithful T O) {S : Finset SC} (h : Closes bk T cl (Graph.init S)) :
     ¬ ∃ (D : Type) (I : Interp D), I.modelsTBox O ∧ ∃ x, ∀ t ∈ S, I.satSC t x := by
   rintro ⟨D, I, hO, x, hx⟩
   exact h.no_realization I (hF.sound D I hO) (Graph.init_tree S) _ (Graph.init_realizes hx)

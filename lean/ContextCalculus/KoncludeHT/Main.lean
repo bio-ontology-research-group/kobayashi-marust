@@ -270,7 +270,7 @@ theorem mode_equal (T : Terminology) (cl : List SC) : ModeOK .equal T cl := Or.i
 `C`, the exhaustive search on the absorbed terminology from root label `{C}`
 closes iff `C` is unsatisfiable with respect to `O`. -/
 theorem concept_test_exact (O : TBox) (C : Concept) :
-    Closes .equal (absorb O) (closure (absorb O) [C]) (Graph.init {⟨C, false⟩}) ↔
+    Closes (.anc .equal) (absorb O) (closure (absorb O) [C]) (Graph.init {⟨C, false⟩}) ↔
       ¬ Satisfiable O C := by
   rw [closes_iff_unsat (absorb_faithful O) (closure_closed _ _) (mode_equal _ _)
     (by intro s hs; simp at hs; subst hs; exact closure_base (by simp [closureBase]) _)]
@@ -282,17 +282,20 @@ theorem concept_test_exact (O : TBox) (C : Concept) :
 
 /-- **Exact consistency.** -/
 theorem ontology_consistency_exact (O : TBox) :
-    Closes .equal (absorb O) (closure (absorb O) []) (Graph.init {⟨.top, false⟩}) ↔
+    Closes (.anc .equal) (absorb O) (closure (absorb O) []) (Graph.init {⟨.top, false⟩}) ↔
       ¬ Consistent O :=
   consistency_test_exact (absorb_faithful O) (closure_closed _ _) (mode_equal _ _)
     (closure_base (by simp [closureBase]) _)
 
 /-- **Termination.**  Every run of the rule relation of the absorbed
-terminology is finite. -/
-theorem run_terminates (O : TBox) (E : List Concept) :
+terminology is finite, for every blocking status that blocks at least what
+ancestor equality blocking blocks (in particular ancestor equality and
+subset blocking). -/
+theorem run_terminates (O : TBox) (E : List Concept) {bk : Blocking}
+    (hbk : bk.AtLeastEqual) :
     WellFounded (fun G' G => Inv (closure (absorb O) E) G ∧
-      Next .equal (absorb O) (closure (absorb O) E) G G') :=
-  next_wellFounded (closure_closed _ _)
+      Next bk (absorb O) (closure (absorb O) E) G G') :=
+  next_wellFounded (closure_closed _ _) hbk
 
 /-- The closure used for classifying the query classes `Q`. -/
 def classCl (O : TBox) (Q : List Nat) : List SC := closure (absorb O) (Q.map .atom)
@@ -311,7 +314,7 @@ subject `A ∈ Q` is exact: the unsatisfiability flag is correct and the
 subsumer set among `Q` is exactly the entailed one. -/
 theorem bridge_classification_exact (O : TBox) (Q : List Nat) {a : Nat} (ha : a ∈ Q)
     {u : Bool} {subs : Nat → Prop}
-    (h : SubjectAnswer .equal (absorb O) (classCl O Q) Q a u subs) :
+    (h : SubjectAnswer (.anc .equal) (absorb O) (classCl O Q) Q a u subs) :
     (u = true ↔ EntailsSub O (.atom a) .bottom) ∧
     (u = false → ∀ b ∈ Q, subs b ↔ EntailsSub O (.atom a) (.atom b)) :=
   subjectAnswer_exact (absorb_faithful O) (closure_closed _ _) (mode_equal _ _)
@@ -319,7 +322,7 @@ theorem bridge_classification_exact (O : TBox) (Q : List Nat) {a : Nat} (ha : a 
 
 /-- **Classification totality.**  Every subject has an answer. -/
 theorem bridge_classification_total (O : TBox) (Q : List Nat) {a : Nat} (ha : a ∈ Q) :
-    ∃ u subs, SubjectAnswer .equal (absorb O) (classCl O Q) Q a u subs :=
+    ∃ u subs, SubjectAnswer (.anc .equal) (absorb O) (classCl O Q) Q a u subs :=
   subjectAnswer_exists (closure_closed _ _) Q (posA_mem_classCl ha)
 
 end ContextCalculus.KoncludeHT

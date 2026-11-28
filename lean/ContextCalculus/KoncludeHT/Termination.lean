@@ -33,7 +33,15 @@ structure ClosedCl (T : Terminology) (cl : List SC) : Prop where
   rule : ∀ ρ ∈ T.rules, ρ.cons ∈ cl
   domain : ∀ δ ∈ T.domains, δ.cons ∈ cl
 
-variable {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
+variable {bm : BlockMode} {bk : Blocking} {T : Terminology} {cl : List SC} {G : Graph}
+
+/-- A blocking status that blocks at least every node an ancestor with an
+equal label blocks.  This is all termination needs. -/
+def Blocking.AtLeastEqual (bk : Blocking) : Prop := ∀ G x, ¬ bk.blk G x → ¬ G.Blocked .equal x
+
+theorem Blocking.anc_atLeastEqual (bm : BlockMode) : (Blocking.anc bm).AtLeastEqual := by
+  intro G x hx ⟨z, hz, a, ha, hne, heq⟩
+  exact hx ⟨z, hz, a, ha, hne, bm.blocks_of_eq heq⟩
 
 theorem inv_init {S : Finset SC} (hS : ∀ s ∈ S, s ∈ cl) : Inv cl (Graph.init S) where
   tree := init_tree S
@@ -92,8 +100,8 @@ theorem depth_bound (hT : G.Tree) (hl : ∀ x ∈ G.nodes, ∀ s ∈ G.label x, 
 
 /-! ## Invariant preservation -/
 
-theorem Inv.addLabel (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) {s : SC} (hs : s ∈ cl) :
-    Inv cl (G.addLabel x s) where
+theorem InvBase.addLabel (hI : InvBase cl G) {x : Node} (hx : x ∈ G.nodes) {s : SC}
+    (hs : s ∈ cl) : InvBase cl (G.addLabel x s) where
   tree := hI.tree
   labels := by
     intro y hy t ht
@@ -114,12 +122,14 @@ theorem Inv.addLabel (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) {s : SC} (h
     intro z k hz
     rcases hI.gen z k hz with ⟨s', r, f, h1, h2, h3, h4⟩
     exact ⟨s', r, f, h1, h2, label_subset_addLabel _ _ _ _ h3, h4⟩
-  depth := hI.depth
 
-theorem Inv.newChild (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.Blocked bm x)
-    {s f : SC} {r : Role} (hs : s ∈ G.label x) (hf : s.exFiller = some (r, f)) (hfc : f ∈ cl)
- :
-    Inv cl (G.newChild x (cl.idxOf s) r f) where
+theorem Inv.addLabel (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) {s : SC} (hs : s ∈ cl) :
+    Inv cl (G.addLabel x s) :=
+  { toInvBase := hI.toInvBase.addLabel hx hs, depth := hI.depth }
+
+theorem InvBase.newChild (hI : InvBase cl G) {x : Node} (hx : x ∈ G.nodes)
+    {s f : SC} {r : Role} (hs : s ∈ G.label x) (hf : s.exFiller = some (r, f)) (hfc : f ∈ cl) :
+    InvBase cl (G.newChild x (cl.idxOf s) r f) where
   tree := Graph.newChild_tree hI.tree hx _ _ _
   labels := by
     intro y hy t ht
@@ -145,15 +155,57 @@ theorem Inv.newChild (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.
       · rw [hzc]; simp
     · rw [Function.update_of_ne hzc, Function.update_of_ne hzc]
       exact hI.gen z j (hz.resolve_left hzc)
-  depth := by
-    intro y hy
-    simp only [Graph.newChild, Finset.mem_insert] at hy
-    rcases hy with rfl | hy
-    · have := depth_bound hI.tree hI.labels hx hb
-      simpa using this
-    · exact hI.depth y hy
 
-theorem Step.inv (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bm T cl G Gs)
+theorem Inv.newChild (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.Blocked .equal x)
+    {s f : SC} {r : Role} (hs : s ∈ G.label x) (hf : s.exFiller = some (r, f)) (hfc : f ∈ cl) :
+    Inv cl (G.newChild x (cl.idxOf s) r f) :=
+  { toInvBase := hI.toInvBase.newChild hx hs hf hfc
+    depth := by
+      intro y hy
+      simp only [Graph.newChild, Finset.mem_insert] at hy
+      rcases hy with rfl | hy
+      · have := depth_bound hI.tree hI.labels hx hb
+        simpa using this
+      · exact hI.depth y hy }
+
+/-- Every rule application, under every blocking status, preserves the base
+invariant. -/
+theorem Step.invBase (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bk T cl G Gs)
+    (hI : InvBase cl G) : ∀ G' ∈ Gs, InvBase cl G' := by
+  intro G' hG'
+  cases h with
+  | not hx _ hs hp _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hx (hcl.not _ (hI.labels _ hx _ hs) _ hp)
+  | and hx _ hs hp _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hx (hcl.and _ (hI.labels _ hx _ hs) _ _ hp).1
+  | and₂ hx _ hs hp _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hx (hcl.and _ (hI.labels _ hx _ hs) _ _ hp).2
+  | or hx _ hs hp _ _ =>
+      simp at hG'
+      rcases hG' with rfl | rfl
+      · exact hI.addLabel hx (hcl.or _ (hI.labels _ hx _ hs) _ _ hp).1
+      · exact hI.addLabel hx (hcl.or _ (hI.labels _ hx _ hs) _ _ hp).2
+  | some hx _ hs hf _ _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.newChild hx hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
+  | all hx _ hs hf hn _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hn.2.1 (hcl.all _ (hI.labels _ hx _ hs) _ _ hf)
+  | rule hx _ hρ _ _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hx (hcl.rule _ hρ)
+  | allTrans hx _ hs hf htr _ hn _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hn.2.1 (hcl.trans _ (hI.labels _ hx _ hs) _ _ hf _ htr)
+  | domain hx _ hδ _ _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hx (hcl.domain _ hδ)
+
+theorem Step.inv (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Graph}
+    (h : Step bk T cl G Gs)
     (hI : Inv cl G) : ∀ G' ∈ Gs, Inv cl G' := by
   intro G' hG'
   cases h with
@@ -173,7 +225,7 @@ theorem Step.inv (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bm T cl G Gs)
       · exact hI.addLabel hx (hcl.or _ (hI.labels _ hx _ hs) _ _ hp).2
   | some hx hb hs hf _ _ =>
       simp only [List.mem_singleton] at hG'; subst hG'
-      exact hI.newChild hx hb hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
+      exact hI.newChild hx (hbk _ _ hb) hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
   | all hx _ hs hf hn _ =>
       simp only [List.mem_singleton] at hG'; subst hG'
       exact hI.addLabel hn.2.1 (hcl.all _ (hI.labels _ hx _ hs) _ _ hf)
@@ -266,7 +318,8 @@ theorem measure_addLabel (hI : Inv cl G) {x : Node} (hx : x ∈ G.nodes) {s : SC
   measure_lt (fun _ h => h) (label_subset_addLabel G x s) (hI.nodes_univ hx)
     (Or.inr ⟨s, hs, hnot, mem_addLabel_self G x s⟩)
 
-theorem Step.measure (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bm T cl G Gs)
+theorem Step.measure (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {Gs : List Graph}
+    (h : Step bk T cl G Gs)
     (hI : Inv cl G) : ∀ G' ∈ Gs, KoncludeHT.measure cl G' < KoncludeHT.measure cl G := by
   intro G' hG'
   cases h with
@@ -287,7 +340,7 @@ theorem Step.measure (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bm T cl G
   | some hx hb hs hf _ hfresh =>
       rename_i x s f r _
       simp only [List.mem_singleton] at hG'; subst hG'
-      have hI' := hI.newChild hx hb hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
+      have hI' := hI.newChild hx (hbk _ _ hb) hs hf (hcl.ex _ (hI.labels _ hx _ hs) _ _ hf)
       refine measure_lt (fun _ h => Finset.mem_insert_of_mem h) ?_
         (hI'.nodes_univ (Finset.mem_insert_self _ _)) (Or.inl ⟨hfresh, Finset.mem_insert_self _ _⟩)
       intro p
@@ -312,16 +365,16 @@ theorem Step.measure (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bm T cl G
 /-- **Termination.**  The rule relation, restricted to graphs satisfying the
 invariant, is well founded: every run of the algorithm, under every rule
 application strategy and every choice of OR alternatives, is finite. -/
-theorem next_wellFounded (hcl : ClosedCl T cl) :
-    WellFounded (fun G' G => Inv cl G ∧ Next bm T cl G G') := by
+theorem next_wellFounded (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) :
+    WellFounded (fun G' G => Inv cl G ∧ Next bk T cl G G') := by
   apply Subrelation.wf (r := InvImage (· < ·) (KoncludeHT.measure cl))
   · intro G' G ⟨hI, Gs, hs, hG'⟩
-    exact hs.measure hcl hI G' hG'
+    exact hs.measure hcl hbk hI G' hG'
   · exact InvImage.wf _ wellFounded_lt
 
-theorem Next.inv (hcl : ClosedCl T cl) {G G' : Graph} (h : Next bm T cl G G') (hI : Inv cl G) :
-    Inv cl G' := by
+theorem Next.inv (hcl : ClosedCl T cl) (hbk : bk.AtLeastEqual) {G G' : Graph}
+    (h : Next bk T cl G G') (hI : Inv cl G) : Inv cl G' := by
   rcases h with ⟨Gs, hs, hG'⟩
-  exact hs.inv hcl hI G' hG'
+  exact hs.inv hcl hbk hI G' hG'
 
 end ContextCalculus.KoncludeHT

@@ -50,9 +50,10 @@ published by the bridge.
 | file | content |
 |---|---|
 | `KoncludeHT/Syntax.lean` | roles (name + inverse flag), concepts (`top`, `bottom`, `atom`, `not`, `and`, `or`, `some`, `all`), descriptors `SC` = concept + negation flag (Konclude's `CConceptDescriptor`), source TBox, absorbed `Terminology` (local rules, domain rules, role hierarchy), semantics, `Faithful` (the absorption contract), `SubRole` |
-| `KoncludeHT/Graph.lean` | completion graphs (path-named nodes, labels, edge role sets), equality/subset ancestor blocking, the rule relation `Step` (NOT, AND, OR, SOME, ALL, ALL+ for transitive roles, terminology rule, domain rule), `Closes`, `Opens`, `Complete`, invariant `Inv` |
+| `KoncludeHT/Graph.lean` | completion graphs (path-named nodes, labels, edge role sets), blocking statuses (`Blocking`: ancestor equality/subset `Blocking.anc`, liberal `Blocking.none`, or any other), the rule relation `Step bk` (NOT, AND, OR, SOME, ALL, ALL+ for transitive roles, terminology rule, domain rule), `Closes`, `Opens`, `Complete`, invariants `InvBase` (any run) and `Inv` (with the depth bound) |
 | `KoncludeHT/Soundness.lean` | local soundness of every rule, soundness of refutation |
-| `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph (transitive roles interpreted by transitive closures of folded edges), truth lemma |
+| `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph for *any* blocking status satisfying `FoldSpec` (transitive roles interpreted by transitive closures of folded edges), truth lemma; `foldSpec_anc` shows ancestor blocking satisfies `FoldSpec` |
+| `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
 | `KoncludeHT/Classification.lean` | known subsumers, absent-class refutation, subsumption/unsat/consistency tests, authoritative read-off, KP-set per-subject exactness and totality |
@@ -92,13 +93,26 @@ Calculus level (any faithful terminology, any closed closure list):
 * `Closes.no_realization`, `unsat_of_closes` — a closed search tree proves
   the root label unsatisfiable (soundness of every published unsat /
   subsumption / inconsistency).
-* `model_of_complete` — a complete, clash-free graph satisfying the
-  invariant has a model of the source TBox (folded canonical model; equality
-  blocking always, subset blocking when no universal propagates backwards).
-  Positive named classes hold at the root exactly when they are in the root
-  label.
+* `model_of_complete_gen` — for *any* blocking status satisfying
+  `FoldSpec` (blocked nodes have an unblocked blocker whose label contains
+  theirs and whose backward-propagating universals are already satisfied at
+  the predecessor — the condition of Konclude's optimized subset blocking), a
+  complete clash-free graph has a model of the source TBox. Positive named
+  classes hold at the root exactly when they are in the root label.
+* `foldSpec_anc`, `model_of_complete` — ancestor equality blocking always
+  satisfies `FoldSpec` on complete graphs; ancestor subset blocking does when
+  no universal propagates backwards.
+* `Complete.of_le` — blocking more preserves completeness (a graph the port
+  finished under its blocking is complete under any status that blocks at
+  least as much).
+* `Step.invBase` — every rule application under every blocking status keeps
+  the base invariant.
 * `next_wellFounded` — termination: every run is finite (any strategy, any
-  OR choices). Depth bound `2^|cl|` by `depth_bound`.
+  OR choices) for every blocking status that blocks at least what ancestor
+  equality blocking blocks (`Blocking.AtLeastEqual`). Depth bound `2^|cl|`
+  by `depth_bound`.
+* `unsat_of_closes` holds for every blocking status, including
+  `Blocking.none`: refutations never depend on blocking.
 * `decide` — from any reachable graph the search closes or reaches a
   complete clash-free graph.
 * `closes_iff_unsat`, `opens_iff_sat`, `not_closes_and_opens` — the exact,
@@ -119,6 +133,10 @@ Classification level:
 * `subjectAnswer_exact`, `subjectAnswer_exists` — the KP-set per-subject
   answer (known subsumers ∪ possible subsumers verified by `A ⊓ ¬B`) is
   exact, and exists for every subject.
+* `certifiedAnswer_exact` — the same for an arbitrary blocking status when
+  every verdict carries its certificate (closed search, or complete
+  clash-free graph with `FoldSpec`); `subjectAnswer_certified` shows the
+  ancestor-blocking answers are such certified answers.
 
 Preprocessing:
 
@@ -148,9 +166,12 @@ Against the OWL 2 direct semantics (`OWL/Semantics.lean`):
   is the normalized class-axiom list the bridge reads (`source_axioms`) as
   GCIs plus role inclusions and transitive roles. `OWLLink.lean` proves the
   semantics agrees with `ContextCalculus.OWL.Semantics` on the translation.
-* Blocking in the model is ancestor blocking (equality, or subset on
-  inverse-free inputs). The port's anywhere blocking and optimized subset
-  blocking are refinement obligations (section 5).
+* Termination is proved for blocking statuses that block at least what
+  ancestor equality blocking blocks. The port's optimized subset blocking
+  with anywhere blocker search is covered by the model-existence and
+  certified-answer theorems through `FoldSpec`; whether it terminates on its
+  own (it does not obviously block every equal-label ancestor pair) is not
+  proved — see section 6.
 
 ## 5. Intended Rust correspondence and refinement obligations
 
@@ -179,8 +200,10 @@ Refinement obligations (not proved; each is a precise statement):
    sequence of `and`/`and₂`; reapply-queue processing = `all` steps).
 2. *Completion*: when the port reports a satisfiable (clash-free, finished)
    graph, no `Step` is applicable in the corresponding Lean graph.
-3. *Blocking*: whenever the port blocks a node, the node is blocked in the
-   Lean sense or the extension to anywhere blocking (section 6) covers it.
+3. *Blocking*: the port's blocking status on a finished graph, read as a
+   `Blocking`, satisfies `FoldSpec` (root unblocked, blocking inherited by
+   descendants, blocker unblocked with label superset, and the `BackOK`
+   condition that `is_label_concept_optimized_blocking` checks).
 4. *Backtracking*: a port refutation corresponds to a `Closes` derivation
    (DDB backjumping and atomic semantic branching must be shown to prune
    only closed subtrees).
@@ -198,8 +221,11 @@ Refinement obligations (not proved; each is a precise statement):
 * Complex role inclusions (role chains; Konclude's automata beyond
   transitivity, `CCAQALL`/`CCAQSOME`); qualified number restrictions with merging and
   pairwise blocking; nominals and the ABox; `Self`; datatypes.
-* Anywhere blocking and Konclude's optimized subset blocking with the
-  backward-propagation conditions.
+* Termination of the port's own blocking status (optimized subset blocking,
+  anywhere blocker search): only `FoldSpec`-based correctness is proved;
+  termination needs either `Blocking.AtLeastEqual` or a fairness argument
+  about the port's rule priorities (generating rules after the deterministic
+  ones).
 * `CCEQ` partial-equivalence hosts and their candidate markers.
 * The link to `OWL.Semantics` covers the SHI TBox axioms only; the
   normalisation from arbitrary OWL axioms (`equivalentClasses`, domain,
