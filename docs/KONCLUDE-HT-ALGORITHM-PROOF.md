@@ -378,8 +378,10 @@ Refinement obligations (not proved; each is a precise statement):
   Konclude re-tests on change), so it needs the fair-strategy argument of
   `Fair.lean` extended to cardinalities. On finished graphs
   pairwise blocking implies Konclude's a-path (`QFinal.toOFinal`), so a
-  search that blocks pairwise *or* by Konclude's test terminates by the
-  `QTerm` argument; the remaining gap is the port blocking a node by
+  search that blocks pairwise *or* by Konclude's test should terminate by
+  the `QTerm` depth argument (not yet proved: `QSearch` hard-codes pairwise
+  `BlockedBy`; generalising it to a blocking parameter is the next step); the
+  remaining gap is the port blocking a node by
   Konclude's test on an unfinished graph and that test failing later
   (Konclude re-tests blocked nodes; refinement obligation).
 * Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
