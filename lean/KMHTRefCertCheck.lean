@@ -416,6 +416,37 @@ def prove (cfg : Cfg) (goal : List Fact) (fuel : Nat) : Option Proof :=
   let (r, _) := (search cfg st).run fuel
   r.map (mkChain acc)
 
+/-- Split plan for the published pairs (untrusted): `(a, b)` goes through
+`m`, a published superclass of `a` with fewer superclasses than `a` that has
+`b` above it (the one with most superclasses); pairs without such an `m`
+are proved directly. Returns the direct pairs and the split table. -/
+partial def plan (supers : Std.HashMap String (List String)) :
+    List (String × String) × Std.HashMap (String × String) String := Id.run do
+  let rank := fun (x : String) => ((supers.get? x).getD []).length
+  let above := fun (x y : String) => ((supers.get? x).getD []).contains y
+  let mut direct : Std.HashSet (String × String) := {}
+  let mut via : Std.HashMap (String × String) String := {}
+  let mut todo : List (String × String) :=
+    supers.toList.flatMap fun (a, bs) => bs.map (a, ·)
+  let mut seen : Std.HashSet (String × String) := {}
+  while true do
+    match todo with
+    | [] => break
+    | (a, b) :: rest =>
+      todo := rest
+      if seen.contains (a, b) then continue
+      seen := seen.insert (a, b)
+      let cands := ((supers.get? a).getD []).filter fun m =>
+        m != a && m != b && rank m < rank a && above m b
+      match cands.foldl (fun (acc : Option String) m => match acc with
+          | some m' => if rank m > rank m' then some m else some m'
+          | none => some m) none with
+      | some m =>
+        via := via.insert (a, b) m
+        todo := (a, m) :: (m, b) :: todo
+      | none => direct := direct.insert (a, b)
+  return (direct.toList, via)
+
 end KMHTRef
 
 open KMHTRef in
@@ -424,6 +455,7 @@ def main (args : List String) : IO UInt32 := do
   | source :: classification :: rest =>
     let fuel := ((rest.head?).bind String.toNat?).getD 200000
     let depth := (((rest.drop 1).head?).bind String.toNat?).getD 8
+    let splitOn := (rest.drop 2).head? != some "nosplit"
     let text ← IO.FS.readFile source
     let cl ← IO.FS.readFile classification
     match (do
@@ -442,7 +474,8 @@ def main (args : List String) : IO UInt32 := do
         nclaims := 1
         incons := prove cfg [] fuel
         if incons.isNone then missing := missing.push "inconsistency"
-      else
+      let mut supersOf : Std.HashMap String (List String) := {}
+      if p.consistent then
         for row in p.rows do
           match row.supers with
           | none =>
@@ -451,22 +484,26 @@ def main (args : List String) : IO UInt32 := do
               | some pr => unsat := unsat.insert row.iri pr
               | none => missing := missing.push s!"unsat {row.iri}"
           | some supers =>
-              for b in supers do
-                nclaims := nclaims + 1
-                match prove cfg (subGoal row.iri b) fuel with
-                | some pr => sub := sub.insert (row.iri, b) pr
-                | none => missing := missing.push s!"sub {row.iri} {b}"
-      let cert : PosCert := { incons, unsat := (unsat.get? ·), sub := fun a b => sub.get? (a, b) }
+              nclaims := nclaims + supers.length
+              supersOf := supersOf.insert row.iri supers
+      let (direct, via) := if splitOn then plan supersOf else
+        (supersOf.toList.flatMap (fun (a, bs) => bs.map (a, ·)), {})
+      for (a, b) in direct do
+        match prove cfg (subGoal a b) fuel with
+        | some pr => sub := sub.insert (a, b) pr
+        | none => missing := missing.push s!"sub {a} {b}"
+      let cert : PosCert := { incons, unsat := (unsat.get? ·), sub := fun a b => sub.get? (a, b),
+                              via := fun a b => via.get? (a, b) }
       let ok := checkPos O cert p
       let steps := (incons.map proofSize).getD 0 + (unsat.toList.map (proofSize ·.2)).foldl (· + ·) 0 +
         (sub.toList.map (proofSize ·.2)).foldl (· + ·) 0
       if ok then
-        IO.println s!"refutation certificate accepted ({nclaims} positive claims, {steps} steps)"
+        IO.println s!"refutation certificate accepted ({nclaims} positive claims, {direct.length} proved directly, {steps} steps)"
         return 0
       else
         IO.eprintln s!"refutation certificate rejected ({nclaims} positive claims, {missing.size} without a proof)"
         for m in missing.toList.take 20 do IO.eprintln s!"  no proof: {m}"
         return 1
   | _ =>
-    IO.eprintln "usage: km-ht-ref-cert-check SOURCE.ofn CLASSIFICATION.json [FUEL] [DEPTH]"
+    IO.eprintln "usage: km-ht-ref-cert-check SOURCE.ofn CLASSIFICATION.json [FUEL] [DEPTH] [nosplit]"
     return 2
