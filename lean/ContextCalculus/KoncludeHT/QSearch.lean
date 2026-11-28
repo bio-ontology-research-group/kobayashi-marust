@@ -1,4 +1,5 @@
 import ContextCalculus.KoncludeHT.QClassify
+import ContextCalculus.KoncludeHT.QKTest
 import Mathlib.Data.Nat.Pairing
 
 /-!
@@ -37,18 +38,23 @@ def Nbr (x : QNode) (r : Role) (y : QNode) : Prop :=
 
 def Neq (y z : QNode) : Prop := (y, z) ∈ S.neq ∨ (z, y) ∈ S.neq
 
-/-- `y` is directly blocked by its proper ancestor `w` (pairwise). -/
-def BlockedBy (y w : QNode) : Prop :=
-  w <+: y.dropLast ∧ w ≠ [] ∧ y ≠ [] ∧ S.label w = S.label y ∧
-    S.label w.dropLast = S.label y.dropLast ∧ S.erole w = S.erole y
+/-- The graph view of a state used by the blocking test. -/
+def toQG0 : QGraph := ⟨S.alive, S.label, S.erole, fun _ => False, id⟩
 
-def DBlk (y : QNode) : Prop := ∃ w, S.BlockedBy y w
-def Blk (y : QNode) : Prop := ∃ z, z <+: y ∧ S.DBlk z
-def Ind (y : QNode) : Prop := ∃ z, z <+: y ∧ z ≠ y ∧ S.DBlk z
+/-- `y` is directly blocked by its proper ancestor `w`: pairwise blocking, or
+Konclude's optimized blocking test (`KTest`) on the current state. -/
+def BlockedBy (T : XTerm) (y w : QNode) : Prop :=
+  w <+: y.dropLast ∧ w ≠ [] ∧ y ≠ [] ∧
+    ((S.label w = S.label y ∧ S.label w.dropLast = S.label y.dropLast ∧ S.erole w = S.erole y) ∨
+      KTest T S.toQG0 y.dropLast (y.getLast?.getD 0) w)
 
-noncomputable def rep (y : QNode) : QNode := by
+def DBlk (T : XTerm) (y : QNode) : Prop := ∃ w, S.BlockedBy T y w
+def Blk (T : XTerm) (y : QNode) : Prop := ∃ z, z <+: y ∧ S.DBlk T z
+def Ind (T : XTerm) (y : QNode) : Prop := ∃ z, z <+: y ∧ z ≠ y ∧ S.DBlk T z
+
+noncomputable def rep (T : XTerm) (y : QNode) : QNode := by
   classical
-  exact if h : S.DBlk y then Classical.choose h else y
+  exact if h : S.DBlk T y then Classical.choose h else y
 
 /-- The requirement of a generating descriptor: `n` pairwise unequal
 `r`-neighbours carrying `f`. -/
@@ -91,42 +97,37 @@ def merge (w y z : QNode) : QS where
 
 end QS
 
-/-- Generating descriptors: `∃R.C` (`n = 1`), `≥ n R.C`, `¬ ≤ m R.C`. -/
-def XS.genPart (s : XS) : Option (Nat × Role × XS) :=
-  match s.exFiller with
-  | some (r, f) => some (1, r, f)
-  | none => s.atLeastPart
 
 open QS
 
 /-- The SHIQ rule relation.  Generating rules need an unblocked node, the
 others a node that is not indirectly blocked. -/
 inductive QStep (T : XTerm) (cl : List XS) (S : QS) : List QS → Prop
-  | not {x s p} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.notPart = some p →
+  | not {x s p} : x ∈ S.alive → ¬ S.Ind T x → s ∈ S.label x → s.notPart = some p →
       p ∉ S.label x → QStep T cl S [S.addLabel x p]
-  | and {x s p q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.andParts = some (p, q) →
+  | and {x s p q} : x ∈ S.alive → ¬ S.Ind T x → s ∈ S.label x → s.andParts = some (p, q) →
       p ∉ S.label x → QStep T cl S [S.addLabel x p]
-  | and₂ {x s p q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.andParts = some (p, q) →
+  | and₂ {x s p q} : x ∈ S.alive → ¬ S.Ind T x → s ∈ S.label x → s.andParts = some (p, q) →
       q ∉ S.label x → QStep T cl S [S.addLabel x q]
-  | or {x s p q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.orParts = some (p, q) →
+  | or {x s p q} : x ∈ S.alive → ¬ S.Ind T x → s ∈ S.label x → s.orParts = some (p, q) →
       p ∉ S.label x → q ∉ S.label x → QStep T cl S [S.addLabel x p, S.addLabel x q]
-  | all {x y s f r} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.allFiller = some (r, f) →
+  | all {x y s f r} : x ∈ S.alive → ¬ S.Ind T x → s ∈ S.label x → s.allFiller = some (r, f) →
       S.Nbr T.rias x r y → f ∉ S.label y → QStep T cl S [S.addLabel y f]
-  | allTrans {x y s f R Q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x →
+  | allTrans {x y s f R Q} : x ∈ S.alive → ¬ S.Ind T x → s ∈ S.label x →
       s.allFiller = some (Q, f) → R.name ∈ T.trans → SubRole T.rias R Q → S.Nbr T.rias x R y →
       s.retarget R ∉ S.label y → QStep T cl S [S.addLabel y (s.retarget R)]
-  | rule {x} {ρ : XLRule} : x ∈ S.alive → ¬ S.Ind x → ρ ∈ T.rules →
+  | rule {x} {ρ : XLRule} : x ∈ S.alive → ¬ S.Ind T x → ρ ∈ T.rules →
       (∀ t ∈ ρ.trig, t ∈ S.label x) → ρ.cons ∉ S.label x → QStep T cl S [S.addLabel x ρ.cons]
-  | domain {x y} {δ : XDomainRule} : x ∈ S.alive → ¬ S.Ind x → δ ∈ T.domains →
+  | domain {x y} {δ : XDomainRule} : x ∈ S.alive → ¬ S.Ind T x → δ ∈ T.domains →
       S.Nbr T.rias x δ.role y → δ.cons ∉ S.label x → QStep T cl S [S.addLabel x δ.cons]
-  | choose {x y s n r c} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x →
+  | choose {x y s n r c} : x ∈ S.alive → ¬ S.Ind T x → s ∈ S.label x →
       s.atMostPart = some (n, r, c) → S.Nbr T.rias x r y → (⟨c, false⟩ : XS) ∉ S.label y →
       (⟨c, true⟩ : XS) ∉ S.label y →
       QStep T cl S [S.addLabel y ⟨c, false⟩, S.addLabel y ⟨c, true⟩]
-  | gen {x s n r f} : x ∈ S.alive → ¬ S.Blk x → s ∈ S.label x → s.genPart = some (n, r, f) →
+  | gen {x s n r f} : x ∈ S.alive → ¬ S.Blk T x → s ∈ S.label x → s.genPart = some (n, r, f) →
       ¬ S.Req T.rias x n r f → (∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created) →
       QStep T cl S [S.gen x (cl.idxOf s) n r f]
-  | merge {x s n r c} {ys : List QNode} {Gs : List QS} : x ∈ S.alive → ¬ S.Ind x →
+  | merge {x s n r c} {ys : List QNode} {Gs : List QS} : x ∈ S.alive → ¬ S.Ind T x →
       s ∈ S.label x → s.atMostPart = some (n, r, c) → ys.Nodup → ys.length = n + 1 →
       (∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y) →
       (∃ y ∈ ys, ∃ z ∈ ys, y ≠ z ∧ ¬ S.Neq y z) →

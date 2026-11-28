@@ -57,8 +57,8 @@ def XS.Shiq (s : XS) : Prop :=
   | .allw _ _ => False
   | _ => True
 
-/-- A finished, clash-free SHIQ graph with pairwise blocking. -/
-structure QFinal (T : XTerm) (G : QGraph) : Prop where
+/-- A finished, clash-free SHIQ graph, without the blocking condition. -/
+structure QSat (T : XTerm) (G : QGraph) : Prop where
   root : [] ∈ G.nodes
   tree : ∀ x k, x ++ [k] ∈ G.nodes → x ∈ G.nodes
   root_unb : ¬ G.blk []
@@ -66,10 +66,6 @@ structure QFinal (T : XTerm) (G : QGraph) : Prop where
   rep_node : ∀ x k, ¬ G.blk x → x ++ [k] ∈ G.nodes →
     G.rep (x ++ [k]) ∈ G.nodes ∧ ¬ G.blk (G.rep (x ++ [k])) ∧ G.rep (x ++ [k]) ≠ []
   rep_self : ∀ y, ¬ G.blk y → G.rep y = y
-  pairwise : ∀ x k, ¬ G.blk x → x ++ [k] ∈ G.nodes → G.blk (x ++ [k]) →
-    G.label (G.rep (x ++ [k])) = G.label (x ++ [k]) ∧
-    G.label (G.rep (x ++ [k])).dropLast = G.label x ∧
-    G.erole (G.rep (x ++ [k])) = G.erole (x ++ [k])
   shiq : ∀ x, G.Active x → ∀ s ∈ G.label x, s.Shiq
   clash : ∀ x, G.Active x →
     (∀ c, ¬ ((⟨c, false⟩ : XS) ∈ G.label x ∧ (⟨c, true⟩ : XS) ∈ G.label x)) ∧
@@ -97,6 +93,13 @@ structure QFinal (T : XTerm) (G : QGraph) : Prop where
     (∀ y, G.Nbr T.rias x r y → (⟨c, false⟩ : XS) ∈ G.label y ∨ (⟨c, true⟩ : XS) ∈ G.label y) ∧
     ∀ ys : List QNode, ys.Nodup → (∀ y ∈ ys, G.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ G.label y) →
       ys.length ≤ n
+
+/-- A finished, clash-free SHIQ graph with pairwise blocking. -/
+structure QFinal (T : XTerm) (G : QGraph) : Prop extends QSat T G where
+  pairwise : ∀ x k, ¬ G.blk x → x ++ [k] ∈ G.nodes → G.blk (x ++ [k]) →
+    G.label (G.rep (x ++ [k])) = G.label (x ++ [k]) ∧
+    G.label (G.rep (x ++ [k])).dropLast = G.label x ∧
+    G.erole (G.rep (x ++ [k])) = G.erole (x ++ [k])
 
 /-! ## Paths -/
 

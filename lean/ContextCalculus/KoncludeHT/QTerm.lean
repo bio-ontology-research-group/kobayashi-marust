@@ -78,7 +78,7 @@ variable {T : XTerm} {cl : List XS} {S : QS}
 
 /-! ## Depth bound by pairwise blocking -/
 
-theorem q_depth (hI : QInv cl S) {x : QNode} (hb : ¬ S.Blk x) :
+theorem q_depth (hI : QInv cl S) {x : QNode} (hb : ¬ S.Blk T x) :
     x.length + 1 ≤ depthBound cl := by
   classical
   let τ : Nat → Finset XS × Finset XS × Finset Role := fun i =>
@@ -99,7 +99,7 @@ theorem q_depth (hI : QInv cl S) {x : QNode} (hb : ¬ S.Blk x) :
       have hij : i < j := by omega
       have hj : j ≤ x.length := by omega
       apply hb
-      refine ⟨x.take j, List.take_prefix j x, x.take i, ?_, ?_, ?_, heq.2.1, heq.1, heq.2.2⟩
+      refine ⟨x.take j, List.take_prefix j x, x.take i, ?_, ?_, ?_, Or.inl ⟨heq.2.1, heq.1, heq.2.2⟩⟩
       · have hd : (x.take j).dropLast = x.take (j - 1) := by
           rw [List.dropLast_eq_take, List.take_take, List.length_take]; congr 1; omega
         rw [hd]
@@ -147,7 +147,7 @@ theorem QInv.addLabel (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) {s : XS}
     eroles := hI.eroles
     univ := hI.univ }
 
-theorem genPos_univ (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ S.Blk x) {s : XS}
+theorem genPos_univ (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ S.Blk T x) {s : XS}
     (hs : s ∈ cl) {n : Nat} {r : Role} {f : XS} (hp : s.genPart = some (n, r, f)) :
     ∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∈ QU cl := by
   intro v hv
@@ -163,7 +163,7 @@ theorem genPos_univ (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ S
     have h2 : i < slotBound cl := lt_trans hi (slot_lt hs hp)
     exact lt_trans (Nat.pair_lt_pair_left i h1) (Nat.pair_lt_pair_right _ h2)
 
-theorem QInv.gen (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ S.Blk x) {s : XS}
+theorem QInv.gen (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ S.Blk T x) {s : XS}
     (hs : s ∈ cl) {n : Nat} {r : Role} {f : XS} (hp : s.genPart = some (n, r, f))
     (hfc : f ∈ cl) : QInv cl (S.gen x (cl.idxOf s) n r f) :=
   { toInv0 := hI.toInv0.gen hx _ _ _ _
@@ -273,7 +273,7 @@ theorem qμ_addLabel (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) {s : XS} 
 theorem Req_zero (H : List RIA) (S : QS) (x : QNode) (r : Role) (f : XS) : S.Req H x 0 r f :=
   ⟨[], by simp, rfl, by simp, by simp⟩
 
-theorem qμ_gen (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ S.Blk x) {s : XS}
+theorem qμ_gen (hI : QInv cl S) {x : QNode} (hx : x ∈ S.alive) (hb : ¬ S.Blk T x) {s : XS}
     (hs : s ∈ cl) {n : Nat} {r : Role} {f : XS} (hp : s.genPart = some (n, r, f)) (hn : 0 < n)
     (hfresh : ∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created) :
     qμ cl (S.gen x (cl.idxOf s) n r f) < qμ cl S := by

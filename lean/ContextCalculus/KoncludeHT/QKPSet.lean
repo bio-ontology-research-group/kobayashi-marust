@@ -84,8 +84,7 @@ theorem qanswer_exact (hcn : Function.Injective cn) (hrn : Function.Injective rn
       exact @h OWL.DatatypeMap.trivial D ⟨x⟩ _ hm x ⟨a, rfl, by simpa using hx ⟨.atom a, false⟩ (by simp)⟩
   rcases h with ⟨rfl, hc⟩ | ⟨rfl, S, hr, hcomp, hnc, hq, hsubs⟩
   · exact ⟨⟨fun _ => hunsat.1 hc, fun _ => rfl⟩, by simp⟩
-  · have hfin := qfinal_of_complete hq hcomp hnc hshiq hsimp
-    obtain ⟨D, I, hOI, x, hx, hat⟩ := qmodel_of_final hfin hch (xtop_complete O)
+  · obtain ⟨D, I, hOI, x, hx, hat⟩ := qmodel_of_complete hq hcomp hnc hshiq hsimp hch (xtop_complete O)
     have hroot := (QReach.root_label hcl hr (QAll.init (T := xtop O)
       (by intro s hs; simp at hs; subst hs; exact qcl_atom ha false))).1
     have hxa : I.sat (.atom a) x := by

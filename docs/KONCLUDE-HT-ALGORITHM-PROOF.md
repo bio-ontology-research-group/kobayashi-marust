@@ -76,6 +76,7 @@ published by the bridge.
 | `KoncludeHT/QOWL.lean` | the exact SHIQ subsumption test against OWL semantics |
 | `KoncludeHT/QKPSet.lean` | KP-set classification over the SHIQ search: exactness against OWL and totality |
 | `KoncludeHT/QAbsorb.lean` | SHIQ absorption `xabsorb` (the `absorb` shapes for the full object language) with soundness and completeness; the deterministic known-subsumer shortcut for the SHIQ search; KP-set answer with known subsumers (`QAnswerT`) for any sound and complete encoding, instantiated for `xabsorb` and `xtop` against OWL |
+| `KoncludeHT/QKTest.lean` | Konclude's optimized blocking test `KTest` (B1, B2, c-path B3c+B5, a-path B3a+B4) as a predicate on graphs; generating descriptors `genPart` |
 | `KoncludeHT/QTab.lean` | SHIQ tableaux (Horrocks–Sattler–Tobies style local conditions over an arbitrary domain and edge relation) and their canonical model: truth lemma `QTab.truth`, `qtab_model` |
 | `KoncludeHT/QOpt.lean` | Konclude's optimized SHIQ blocking B1–B5 (`OFinal`: c-path B3c+B5 or a-path B3a+B4 per blocked node, anywhere blockers) and the mixed unravelling/folding tableau `otab`; `opt_model` |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
@@ -175,6 +176,15 @@ SHIQ completeness core (`QModel.lean`, `QClassify.lean`):
 
 SHIQ decision (`QSearch`–`QOWL`):
 
+* **Blocking of the SHIQ search** (`QS.BlockedBy T`): a node is directly
+  blocked by a proper ancestor when the pair is pairwise blocked *or*
+  passes Konclude's test `KTest` on the current state. All SHIQ results
+  below hold for this search. `ofinal_of_complete` turns a complete
+  clash-free state into an `OFinal` graph (pairwise pairs by `pw_apath`,
+  the others by the test they were blocked with) and `qmodel_of_complete`
+  gives its model via `opt_model`; termination still follows from the
+  pairwise depth bound (`q_depth`), since the search blocks at least what
+  pairwise blocking blocks.
 * `q_unsat_of_closes` — a closed SHIQ search (with merging and pruning)
   proves the root label unsatisfiable.
 * `qnext_wellFounded` — every SHIQ run is finite, for every strategy.
@@ -372,20 +382,18 @@ Refinement obligations (not proved; each is a precise statement):
   for pairwise ancestor blocking (`QDecide`). Absorption
   (`xabsorb`) and the known-subsumer shortcut are done (`QAbsorb`).
   Konclude's optimized blocking B1–B5 with anywhere blockers is proved to
-  suffice for model construction on finished graphs (`opt_model`). Not yet:
-  a SHIQ *search* that uses Konclude's blocking test (dichotomy and
-  termination with it). Termination needs that Konclude's test eventually
-  accepts some blocker on every long branch; it is a dynamic property (the
-  test reads `w'`'s successors and the reapply queues at test time, and
-  Konclude re-tests on change), so it needs the fair-strategy argument of
-  `Fair.lean` extended to cardinalities. On finished graphs
-  pairwise blocking implies Konclude's a-path (`QFinal.toOFinal`), so a
-  search that blocks pairwise *or* by Konclude's test should terminate by
-  the `QTerm` depth argument (not yet proved: `QSearch` hard-codes pairwise
-  `BlockedBy`; generalising it to a blocking parameter is the next step); the
-  remaining gap is the port blocking a node by
-  Konclude's test on an unfinished graph and that test failing later
-  (Konclude re-tests blocked nodes; refinement obligation).
+  suffice for model construction on finished graphs (`opt_model`). The SHIQ search
+  blocks with Konclude's test (or pairwise) and keeps termination, dichotomy
+  and the exact decision (`QS.BlockedBy`, `ofinal_of_complete`). Still open
+  here: blockers outside the ancestors (the search uses ancestor blockers;
+  `opt_model` itself allows any blocker), and a search that blocks *only* by
+  Konclude's test. A test-only search would need that Konclude's test
+  accepts on every long branch at the time the branch grows (the test reads
+  successors and reapply queues of the blocker); pairwise implies the a-path
+  only on finished graphs (`QFinal.toOFinal`, `pw_apath`), so adding the
+  pairwise disjunct is what makes termination hold. Refinement obligation:
+  the port's blocking decision, re-tested on change, coincides with
+  `QS.BlockedBy` on the states where rules are applied.
 * Next steps, in the order of the goal list, each with the reusable piece:
   - SHOIQ (NN rule, nominal-aware model, completeness, termination, ABox
     consistency): add nominal nodes to the graph (roots named by

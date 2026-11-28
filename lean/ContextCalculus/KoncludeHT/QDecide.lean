@@ -1,4 +1,5 @@
 import ContextCalculus.KoncludeHT.QReq
+import ContextCalculus.KoncludeHT.QOpt
 
 /-!
 # The exact SHIQ decision
@@ -6,7 +7,7 @@ import ContextCalculus.KoncludeHT.QReq
 * `QStep.qall` — every rule keeps the full invariant (`QAll`).
 * `q_decide` — the search from an invariant state either closes or reaches
   a state where no rule applies and there is no clash.
-* `qfinal_of_complete` — such a state is a finished graph in the sense of
+* `qsat_of_complete`, `ofinal_of_complete` — such a state is a finished graph in the sense of
   `QFinal` (pairwise blocking, saturation of every rule incl. `≥`, choose and
   the `≤` bound).
 * `q_closes_iff_unsat` — the SHIQ search closes exactly on unsatisfiable root
@@ -101,13 +102,13 @@ theorem q_decide (hcl : XClosed T cl) (h : QAll T cl S) : QCloses T cl S ∨ QOp
 
 /-! ## Extraction of a finished graph -/
 
-noncomputable def QS.toQG (S : QS) : QGraph := ⟨S.alive, S.label, S.erole, S.Blk, S.rep⟩
+noncomputable def QS.toQG (S : QS) (T : XTerm) : QGraph := ⟨S.alive, S.label, S.erole, S.Blk T, S.rep T⟩
 
-theorem QS.blk_prefix {S : QS} {a x : QNode} (h : a <+: x) (ha : S.Blk a) : S.Blk x := by
+theorem QS.blk_prefix {S : QS} {a x : QNode} (h : a <+: x) (ha : S.Blk T a) : S.Blk T x := by
   obtain ⟨z, hz, hd⟩ := ha; exact ⟨z, hz.trans h, hd⟩
 
-theorem QS.blk_child {S : QS} {x : QNode} {k : Nat} (hx : ¬ S.Blk x) :
-    S.Blk (x ++ [k]) ↔ S.DBlk (x ++ [k]) := by
+theorem QS.blk_child {S : QS} {x : QNode} {k : Nat} (hx : ¬ S.Blk T x) :
+    S.Blk T (x ++ [k]) ↔ S.DBlk T (x ++ [k]) := by
   constructor
   · rintro ⟨z, hz, hd⟩
     rcases (List.prefix_concat_iff).1 hz with h | h
@@ -115,12 +116,12 @@ theorem QS.blk_child {S : QS} {x : QNode} {k : Nat} (hx : ¬ S.Blk x) :
     · exact absurd ⟨z, h, hd⟩ hx
   · intro h; exact ⟨_, List.prefix_refl _, h⟩
 
-theorem QS.rep_spec {S : QS} {y : QNode} (h : S.DBlk y) : S.BlockedBy y (S.rep y) := by
+theorem QS.rep_spec {S : QS} {y : QNode} (h : S.DBlk T y) : S.BlockedBy T y (S.rep T y) := by
   classical
-  have : S.rep y = Classical.choose h := by simp [QS.rep, h]
+  have : S.rep T y = Classical.choose h := by simp [QS.rep, h]
   rw [this]; exact Classical.choose_spec h
 
-theorem QS.not_ind_of_active {S : QS} {x : QNode} (h : S.toQG.Active x) : ¬ S.Ind x := by
+theorem QS.not_ind_of_active {S : QS} {x : QNode} (h : (S.toQG T).Active x) : ¬ S.Ind T x := by
   rintro ⟨z, hz, hne, hd⟩
   rcases h.2 with h | ⟨z', k, rfl, hz'⟩
   · exact h ⟨z, hz, hd⟩
@@ -128,16 +129,9 @@ theorem QS.not_ind_of_active {S : QS} {x : QNode} (h : S.toQG.Active x) : ¬ S.I
     · exact hne h
     · exact hz' ⟨z, h, hd⟩
 
-theorem XS.genPart_ex {s f : XS} {r : Role} (h : s.exFiller = some (r, f)) :
-    s.genPart = some (1, r, f) := by simp [XS.genPart, h]
-
-theorem XS.genPart_atLeast {s f : XS} {n : Nat} {r : Role} (h : s.atLeastPart = some (n, r, f)) :
-    s.genPart = some (n, r, f) := by
-  rcases s with ⟨c, b⟩
-  cases c <;> cases b <;> simp [XS.atLeastPart] at h <;> simp [XS.genPart, XS.exFiller, XS.atLeastPart, h]
 
 theorem req_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) {x : QNode}
-    (hx : x ∈ S.alive) (hb : ¬ S.Blk x) {s : XS} (hs : s ∈ S.label x) {n : Nat} {r : Role}
+    (hx : x ∈ S.alive) (hb : ¬ S.Blk T x) {s : XS} (hs : s ∈ S.label x) {n : Nat} {r : Role}
     {f : XS} (hp : s.genPart = some (n, r, f)) : S.Req T.rias x n r f := by
   by_contra hreq
   by_cases hc : ∃ v ∈ QS.genPos x (cl.idxOf s) n, v ∈ S.created
@@ -151,7 +145,7 @@ noncomputable def mergeAlts (S : QS) (x : QNode) (ys : List QNode) : List QS :=
   ys.flatMap fun y => ys.filterMap fun z =>
     if y ≠ z ∧ ¬ S.Neq y z ∧ (∃ k, y = x ++ [k]) then some (S.merge x y z) else none
 
-theorem merge_applicable (hx : x ∈ S.alive) (hi : ¬ S.Ind x) {s : XS} (hs : s ∈ S.label x)
+theorem merge_applicable (hx : x ∈ S.alive) (hi : ¬ S.Ind T x) {s : XS} (hs : s ∈ S.label x)
     {n : Nat} {r : Role} {c : XC} (hp : s.atMostPart = some (n, r, c)) {ys : List QNode}
     (hnd : ys.Nodup) (hlen : ys.length = n + 1)
     (hall : ∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y)
@@ -168,13 +162,13 @@ theorem merge_applicable (hx : x ∈ S.alive) (hi : ¬ S.Ind x) {s : XS} (hs : s
     · cases hif; exact ⟨y, hy, z, hz, hc.1, hc.2.1, hc.2.2, rfl⟩
 
 /-- **A complete clash-free state is a finished SHIQ graph.** -/
-theorem qfinal_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : ¬ S.Clash T.rias)
+theorem qsat_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : ¬ S.Clash T.rias)
     (hshiq : ∀ s ∈ cl, s.Shiq)
     (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r) :
-    QFinal T S.toQG := by
+    QSat T (S.toQG T) := by
   classical
   have h0 := h.inv.toInv0
-  have act : ∀ x, S.toQG.Active x → x ∈ S.alive ∧ ¬ S.Ind x := fun x hx =>
+  have act : ∀ x, (S.toQG T).Active x → x ∈ S.alive ∧ ¬ S.Ind T x := fun x hx =>
     ⟨hx.1, QS.not_ind_of_active hx⟩
   have nclash : ∀ x ∈ S.alive, _ := fun x hx => fun hcx => hnc ⟨x, hx, hcx⟩
   refine
@@ -184,7 +178,6 @@ theorem qfinal_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : �
       down := fun x k hb => QS.blk_prefix (List.prefix_append _ _) hb
       rep_node := ?_
       rep_self := ?_
-      pairwise := ?_
       shiq := fun x _ s hs => hshiq s (h.inv.labels x s hs)
       clash := ?_
       not := ?_
@@ -201,29 +194,20 @@ theorem qfinal_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : �
     rw [List.prefix_nil] at hz; subst hz
     exact hb.2.2.1 rfl
   · intro x k hx hy
-    show S.rep (x ++ [k]) ∈ S.alive ∧ ¬ S.Blk (S.rep (x ++ [k])) ∧ S.rep (x ++ [k]) ≠ []
+    show S.rep T (x ++ [k]) ∈ S.alive ∧ ¬ S.Blk T (S.rep T (x ++ [k])) ∧ S.rep T (x ++ [k]) ≠ []
     have hxa : x ∈ S.alive := h0.tree x k hy
-    by_cases hd : S.DBlk (x ++ [k])
+    by_cases hd : S.DBlk T (x ++ [k])
     · have hb := QS.rep_spec hd
       unfold QS.BlockedBy at hb
       rw [List.dropLast_concat] at hb
       exact ⟨alive_prefix h0 hxa hb.1, fun h' => hx (QS.blk_prefix hb.1 h'), hb.2.1⟩
-    · have : S.rep (x ++ [k]) = x ++ [k] := by simp [QS.rep, hd]
+    · have : S.rep T (x ++ [k]) = x ++ [k] := by simp [QS.rep, hd]
       rw [this]
       exact ⟨hy, fun h' => hd ((QS.blk_child hx).1 h'), by simp⟩
   · intro y hy
-    show S.rep y = y
-    have : ¬ S.DBlk y := fun h' => hy ⟨y, List.prefix_refl _, h'⟩
+    show S.rep T y = y
+    have : ¬ S.DBlk T y := fun h' => hy ⟨y, List.prefix_refl _, h'⟩
     simp [QS.rep, this]
-  · intro x k hx _ hb
-    have hd := (QS.blk_child hx).1 hb
-    have hs := QS.rep_spec hd
-    unfold QS.BlockedBy at hs
-    show S.label (S.rep (x ++ [k])) = S.label (x ++ [k]) ∧
-      S.label (S.rep (x ++ [k])).dropLast = S.label x ∧
-      S.erole (S.rep (x ++ [k])) = S.erole (x ++ [k])
-    refine ⟨hs.2.2.2.1, ?_, hs.2.2.2.2.2⟩
-    have := hs.2.2.2.2.1; rwa [List.dropLast_concat] at this
   · intro x hx
     have hxa := (act x hx).1
     refine ⟨fun c hc => nclash x hxa (Or.inl ⟨c, hc⟩), fun hc => nclash x hxa (Or.inr (Or.inl hc)),
@@ -254,7 +238,7 @@ theorem qfinal_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : �
     obtain ⟨zs, hnd, hlen, hall, _⟩ := req_of_complete h hcomp hx hb hs (XS.genPart_atLeast hp)
     exact ⟨zs, hnd, hlen, hall⟩
   · intro x hx hb s hs n r c hp
-    have hi : ¬ S.Ind x := fun hi => hb (by
+    have hi : ¬ S.Ind T x := fun hi => hb (by
       obtain ⟨z, hz, _, hd⟩ := hi; exact ⟨z, hz, hd⟩)
     refine ⟨hsimple s (h.inv.labels x s hs) n r c hp, ?_, ?_⟩
     · intro y hn'
@@ -272,6 +256,44 @@ theorem qfinal_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : �
       · push Not at hpair
         exact nclash x hx (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
           ⟨s, hs, n, r, c, hp, ys', hnd', hlen', hpair, hall'⟩)))))
+
+/-- The finished graph of a complete clash-free state passes Konclude's
+optimized blocking conditions (pairwise-blocked nodes by `pw_apath`, the
+others by the test the search blocked them with). -/
+theorem ofinal_of_complete (h : QAll T cl S) (hcomp : QComplete T cl S) (hnc : ¬ S.Clash T.rias)
+    (hshiq : ∀ s ∈ cl, s.Shiq)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r) :
+    OFinal T (S.toQG T) (fun y => S.Blk T y ∧
+      KCPath T (S.toQG T) y.dropLast (y.getLast?.getD 0) (S.rep T y)) := by
+  have hQ := qsat_of_complete h hcomp hnc hshiq hsimple
+  refine OFinal.of_qsat hQ (fun y h => h.1) ?_
+  intro x k hdb
+  have hd : S.DBlk T (x ++ [k]) := (QS.blk_child hdb.1).1 hdb.2.2
+  have hs := QS.rep_spec hd
+  have e1 : (x ++ [k]).dropLast = x := List.dropLast_concat
+  have e2 : (x ++ [k]).getLast?.getD 0 = k := by simp
+  obtain ⟨-, -, -, hpw | hkt⟩ := hs
+  · rw [e1] at hpw
+    have := pw_apath hQ hdb ⟨hpw.1, hpw.2.1, hpw.2.2⟩
+    refine ⟨this.1, this.2.1, fun hc => ?_, fun _ => this.2.2⟩
+    have h2 := hc.2; rw [e1, e2] at h2; exact h2
+  · rw [e1, e2] at hkt
+    obtain ⟨h1, h2, h3⟩ := hkt
+    refine ⟨h1, h2, fun hc => ?_, fun hc => h3.resolve_left fun hcp => hc ⟨hdb.2.2, ?_⟩⟩
+    · have h4 := hc.2; rw [e1, e2] at h4; exact h4
+    · rw [e1, e2]; exact hcp
+
+/-- **Model existence for a complete clash-free state** (Konclude's blocking
+or pairwise blocking). -/
+theorem qmodel_of_complete {O : XTBox} (h : QAll T cl S) (hcomp : QComplete T cl S)
+    (hnc : ¬ S.Clash T.rias) (hshiq : ∀ s ∈ cl, s.Shiq)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
+    (hch : T.chains = [])
+    (hc : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O) :
+    ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ ∃ x : D,
+      (∀ s ∈ S.label [], I.satS s x) ∧
+      (∀ a, I.sat (.atom a) x ↔ (⟨.atom a, false⟩ : XS) ∈ S.label []) :=
+  opt_model (ofinal_of_complete h hcomp hnc hshiq hsimple) hch hc
 
 /-! ## The exact decision -/
 
@@ -317,8 +339,7 @@ theorem q_closes_iff_unsat {O : XTBox} (hT : XSound T O)
   · intro hunsat
     rcases q_decide hcl (QAll.init (T := T) hL) with h | ⟨S', hr, hc', hnc, hq⟩
     · exact h
-    · have hfin := qfinal_of_complete hq hc' hnc hshiq hsimple
-      obtain ⟨D, I, hO, x, hx, _⟩ := qmodel_of_final hfin hch hcomp
+    · obtain ⟨D, I, hO, x, hx, _⟩ := qmodel_of_complete hq hc' hnc hshiq hsimple hch hcomp
       have hroot := (QReach.root_label hcl hr (QAll.init hL)).1
       exact absurd ⟨D, I, hO, x, fun s hs => hx s (hroot (by simp [QS.init, hs]))⟩ hunsat
 

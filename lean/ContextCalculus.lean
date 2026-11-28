@@ -506,6 +506,7 @@ import ContextCalculus.KoncludeHT.Fair
 import ContextCalculus.KoncludeHT.XOWLLink
 import ContextCalculus.KoncludeHT.QClassify
 import ContextCalculus.KoncludeHT.QKPSet
+import ContextCalculus.KoncludeHT.QKTest
 import ContextCalculus.KoncludeHT.QAbsorb
 import ContextCalculus.KoncludeHT.QTab
 import ContextCalculus.KoncludeHT.QOpt

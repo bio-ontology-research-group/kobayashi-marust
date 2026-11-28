@@ -403,8 +403,7 @@ theorem qanswerT_exact (hT : XSound T O)
     simp
   rcases h with ⟨rfl, hc⟩ | ⟨rfl, S₁, S, hdet, hr, hc, hnc, hq, hsubs⟩
   · exact ⟨⟨fun _ => hunsat.1 hc, fun _ => rfl⟩, by simp⟩
-  · have hfin := qfinal_of_complete hq hc hnc hshiq hsimple
-    obtain ⟨D, I, hOI, x, hx, hat⟩ := qmodel_of_final hfin hch hcomp
+  · obtain ⟨D, I, hOI, x, hx, hat⟩ := qmodel_of_complete hq hc hnc hshiq hsimple hch hcomp
     have hroot := (QReach.root_label hcl hr (QAll.init (T := T) hL)).1
     have hxa : I.sat (.atom a) x := by
       have := hx ⟨.atom a, false⟩ (hroot (by simp [QS.init])); simpa using this
@@ -505,5 +504,17 @@ theorem qanswerTop_exact (hcn : Function.Injective cn) (hrn : Function.Injective
     (xcl_closed _ _) h1 h2 (fun b hb t => qcl_atom hb t) ha h
   refine ⟨this.1.trans (x_unsat_iff_owl hcn hrn hinm O a), fun hu b hb => ?_⟩
   exact (this.2 hu b hb).trans (x_entails_iff_owl hcn hrn hinm O a b)
+
+/-- **Non-subsumption read-off under Konclude's optimized blocking, against
+OWL**, for the absorbed terminology of any chain-free TBox. -/
+theorem opt_nonsubsumption_owl {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn)
+    (hrn : Function.Injective rn) (hinm : Function.Injective inm) {O : XTBox} (hO : O.chains = [])
+    {G : QGraph} {cb : QNode → Prop} (hG : OFinal (xabsorb O) G cb) {a b : Nat}
+    (ha : (⟨.atom a, false⟩ : XS) ∈ G.label []) (hb : (⟨.atom b, false⟩ : XS) ∉ G.label []) :
+    ¬ OWL.EntailsSub (O.toOWL cn rn inm ⟨[], [], []⟩) (cn a) (cn b) := by
+  obtain ⟨D, I, hI, x, hx, hat⟩ := opt_model hG (by simp [xabsorb, hO]) (xabsorb_complete O)
+  intro h
+  have := (x_entails_iff_owl hcn hrn hinm O a b).2 h D I hI x (by simpa using hx _ ha)
+  exact hb ((hat b).1 this)
 
 end ContextCalculus.KoncludeHT
