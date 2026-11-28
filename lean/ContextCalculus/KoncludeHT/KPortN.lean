@@ -14,7 +14,7 @@ blocking.  The port blocks by Konclude's optimized test.  Here:
   `NS.KBlockedBy` keeps `2 ≤ w.length` of `NS.BlockedBy`, so individual and
   nominal positions are never blocked and never block.
 * `KPStepN B` is the port's search for a direct blocking `B` that blocks at
-  least what ancestor `KTestN` blocks (`NBAnc`): every non-generating rule of
+  least what the a-path of ancestor `KTestN` blocks (`NBAnc`): every non-generating rule of
   the restricted search (`NGStep`: the label rules, the `≤` merge including
   merges into nominals, the nominal rule, the restricted new-nominal step) at a
   node that `B` does not block indirectly, and the generating rule at a node

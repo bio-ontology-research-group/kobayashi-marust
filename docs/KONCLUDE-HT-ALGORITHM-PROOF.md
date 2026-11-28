@@ -1217,7 +1217,30 @@ Refinement obligations (not proved; each is a precise statement):
     `KPortNEV`; section 3).  Deviations: `NBAnc` weakened to the a-path; a new
     validity condition `cb_par`/`GoodN` (no c-path-only blocking by the parent,
     needed for `¬∃R.Self`); B4/B3a over `ONbr` as in `KTestN`.
-  - Disjoint data properties with value counts: see below.
+  - Disjoint data properties with value counts: **not started** (context
+    budget after the two items above).  Design worked out from `DCount.lean`
+    (`CCtx.dI` gives role `n` from `o` the first `mc o n P` values of the one
+    list `vl P`, so different roles share values, which disjointness forbids):
+    1. Translation: a fresh data super-role `u` above every data role
+       (`n ⊑ u`), and the count axioms on `u` as well (`⊤ ⊑ ≤k u.c`, in
+       `cAx`), so a model of the translation has at most `k` data successors
+       of a finite type over all roles together (the missing constraint behind
+       `d17`).  Soundness: `u` is interpreted as the union of the data roles.
+    2. Construction (`CCtxD`): for each object `o` and type `P` one joint list
+       `W o P` = the deduplicated concatenation over `n ∈ S.dr` of `WL o n P`
+       (each capped at `cap P`); value `i` of `vl P` stands for the `i`-th
+       element of `W o P`; role `n` relates `o` to value `i` iff `J.role n o
+       (W o P)[i]`.  Hierarchy holds because `J` satisfies it element-wise;
+       disjointness because `J` does and the value map is injective per
+       `(o, P)` and types separate values (`norm_eq`).
+    3. Realizability: `|vl P| ≥ |S.dr| · M` for uncapped types (the sum over
+       roles, not the maximum; with `M = qMax`), and for capped types the
+       `u`-count axiom bounds `|W o P|` by `k ≤ |vl P|`.
+    4. `toD`/`fromD` with the statements of `DCount` (the `n`-successors in
+       `W o P` number at least `min (mc o n P) …` because `WL o n P ⊆ W o P`),
+       then `truth`, `model`, `dElimC_iff` and exactness with disjointness as
+       in `DTypeDisj` (`ddata_disj_exact`), witness with two disjoint data
+       roles and `xsd:boolean`.
 
 * Ninth pass (2026-11-28):
   - Port scheduler guard (coordinator item from the refinement agent,
