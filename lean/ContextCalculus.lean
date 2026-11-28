@@ -522,4 +522,5 @@ import ContextCalculus.KoncludeHT.NClosure
 import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.NLoop
 import ContextCalculus.KoncludeHT.NReq
+import ContextCalculus.KoncludeHT.NExact
 import ContextCalculus.KoncludeHT.NonVacuity

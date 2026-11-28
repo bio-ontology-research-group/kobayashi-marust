@@ -1,5 +1,6 @@
 import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.NReq
+import ContextCalculus.KoncludeHT.NExact
 import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.QChain
 import ContextCalculus.KoncludeHT.QLazy
@@ -462,5 +463,26 @@ theorem req_keep_nonvacuous : ∃ (S : NS) (Gs : List NS) (S' : NS),
   have ho2 : o ∈ S2.alive := show o ∈ S1.alive from mkN_alive.2 (Or.inl ho)
   exact ⟨S1, [S2], S2, hI1, hrule, by simp, hnc, ho2, hq1,
     hrule.req_keep hI1 (by simp) hnc ho2 hq1⟩
+
+/-- **Non-vacuity of `owl_frag_exact`** (and `n_decide`): for `A₀(a₀)` over
+the empty TBox the clash-free search terminates from the initial state (it
+is complete), so the theorem applies and the search does not close. -/
+theorem frag_exact_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn)
+    (hrn : Function.Injective rn) (hinm : Function.Injective inm) :
+    (NCloses (xtop oEmpty) (nclFrag oEmpty aEx [0] []) (NS.init aEx [0]) ↔
+      OWL.Inconsistent (oEmpty.toOWL cn rn inm aEx)) ∧
+    ¬ NCloses (xtop oEmpty) (nclFrag oEmpty aEx [0] []) (NS.init aEx [0]) := by
+  obtain ⟨hcomp, -⟩ := init_complete_gen (nclFrag oEmpty aEx [0] [])
+  have hacc : Acc (fun S' S => NNextC (xtop oEmpty) (nclFrag oEmpty aEx [0] []) S S')
+      (NS.init aEx [0]) :=
+    Acc.intro _ fun _ h => absurd ⟨_, h.2.choose_spec.1⟩ hcomp
+  have hiff := owl_frag_exact hcn hrn hinm (E := []) oEmpty_frag
+    (by
+      intro e he d hd
+      simp [aEx] at he; subst he
+      simp [XC.xsubs] at hd; subst hd
+      exact ⟨trivial, by simp, by simp, by simp⟩)
+    (by simp [aEx]) (by simp [aEx]) (by simp [aEx]) (i₀ := 0) (by simp) hacc
+  exact ⟨hiff, fun h => frag_nonvacuous hcn hrn hinm (hiff.1 h)⟩
 
 end ContextCalculus.KoncludeHT

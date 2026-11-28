@@ -88,7 +88,8 @@ published by the bridge.
 | `KoncludeHT/NFrag.lean` | the syntactic SHOIQ + Self fragment `XTBox.ShoiqFrag O inds` and the closure `nclFrag`; `nside_frag` discharges every closure condition; `owl_frag_consistent`, `owl_frag_nonsubsumption` |
 | `KoncludeHT/NLoop.lean` | an infinite run of the strategy-free SHOIQ search through clash states (`nnext_not_acc`) |
 | `KoncludeHT/NReq.lean` | the requirement invariant of the SHOIQ search: satisfied generating and NN requirements survive every step into a clash-free state (`NStep.req_keep`, `NStep.nreq_keep`); fired rules establish them (`gen_req`, `nn_nreq`) |
-| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run) |
+| `KoncludeHT/NExact.lean` | the clash-free relation `NNextC`; dichotomy wherever it terminates (`n_decide`); exact OWL consistency over the fragment given termination (`owl_frag_exact`) |
+| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
@@ -366,6 +367,13 @@ SHOIQ + Self search: fragment, termination status, requirement invariant
   NN rule at most once per (nominal, `≤` descriptor).  Witness:
   `req_keep_nonvacuous` (a real two-step run).
 * `NStep.label_keep` — labels of surviving nodes only grow.
+* `n_decide`, `owl_frag_exact` (`NExact.lean`) — the clash-free relation
+  `NNextC` (a rule applies only to a state that does not clash): from every
+  state where it terminates (`Acc`) the search closes or reaches a complete
+  clash-free state; so over the fragment, *given termination from the
+  initial state*, the search closes exactly when TBox plus ABox are
+  OWL-inconsistent.  Witness: `frag_exact_nonvacuous`.  Removing the `Acc`
+  hypothesis is item (a) below.
 
 Role chains (`QChain.lean`):
 
@@ -602,9 +610,9 @@ Refinement obligations (not proved; each is a precise statement):
     infinite run found).  Also needed: the NN requirement moves to the merge
     target when a nominal is merged (`merge_nreq` covers surviving nodes
     only).
-    (b) the dichotomy and the exact decision for SHOIQ + Self consistency
-    and subsumption, which follow from (a) as in `QDecide` (well-founded
-    induction on `NNextC`: a clashing state closes, a complete one opens).
+    (b) done modulo (a): `n_decide`, `owl_frag_exact` assume `Acc` of
+    `NNextC` at the initial state; subsumption `A ⊑ B` is consistency of
+    the ABox `(A ⊓ ¬B)(a)` with a fresh individual (not yet stated).
     (c) done (`NFrag`).
     (d) classification over the SHOIQ search: needs (b).
   - Role chains: done at the tableau level — `ctab_model` (automaton
