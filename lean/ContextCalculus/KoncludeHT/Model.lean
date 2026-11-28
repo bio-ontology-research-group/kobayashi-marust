@@ -30,7 +30,7 @@ variable {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
 /-- No universal descriptor in a label applies backwards over an edge. -/
 def NoBackProp (H : List RIA) (G : Graph) : Prop :=
   ∀ x ∈ G.nodes, ∀ s ∈ G.label x, ∀ r f, s.allFiller = some (r, f) →
-    ∀ y ∈ G.nodes, ∀ r' ∈ G.edge y, ¬ SubRole H r'.inverse r
+    ∀ z k, z ++ [k] ∈ G.nodes → ∀ r' ∈ G.edge (z ++ [k]), ¬ SubRole H r'.inverse r
 
 /-! ## Saturation facts of a complete graph -/
 
@@ -195,7 +195,7 @@ theorem all_case (x z : Dom bm G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
         · subst hm
           have heq : G.label (z.1 ++ [k]) = G.label x.1 := hspec.2.2.1
           rw [heq]; exact hs
-        · exact absurd hsub (hm x.1 x.2.1 s hs r f hf _ hy r' hr')
+        · exact absurd hsub (hm x.1 x.2.1 s hs r f hf z.1 k hy r' hr')
     have hn : G.Nbr T.rias (z.1 ++ [k]) r z.1 := ⟨hy, z.2.1, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
     exact hC.all_mem hy (not_indBlocked_child z.2.2) hs' hf hn
 

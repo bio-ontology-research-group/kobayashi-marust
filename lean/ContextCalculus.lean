@@ -500,3 +500,4 @@ import ContextCalculus.OWLFrontend.GeneralQueryDecision
 import ContextCalculus.SRIQN.ProjectedDataRuntime
 import ContextCalculus.SRIQN.ProjectedDataReductionTests
 import ContextCalculus.OWL.Datatypes.FinitePatternReadingTests
+import ContextCalculus.KoncludeHT.Main

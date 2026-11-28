@@ -142,35 +142,35 @@ theorem Step.tree {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
 theorem Step.sound {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
     {Gs : List Graph} (h : Step bm T cl G Gs) (I : Interp D) (hI : I.modelsTerm T)
     (hT : G.Tree) {f : Node → D} (hR : G.Realizes I f) :
-    ∃ G' ∈ Gs, ∃ f' : Node → D, G'.Realizes I f' := by
+    ∃ G' ∈ Gs, ∃ f' : Node → D, G'.Realizes I f' ∧ f' [] = f [] := by
   cases h with
   | not hx _ hs hp _ =>
       exact ⟨_, List.mem_singleton_self _, f,
-        hR.addLabel (SC.notPart_sound I hp (hR.1 _ hx _ hs))⟩
+        hR.addLabel (SC.notPart_sound I hp (hR.1 _ hx _ hs)), rfl⟩
   | and hx _ hs hp _ =>
       exact ⟨_, List.mem_singleton_self _, f,
-        hR.addLabel (SC.andParts_sound I hp (hR.1 _ hx _ hs)).1⟩
+        hR.addLabel (SC.andParts_sound I hp (hR.1 _ hx _ hs)).1, rfl⟩
   | and₂ hx _ hs hp _ =>
       exact ⟨_, List.mem_singleton_self _, f,
-        hR.addLabel (SC.andParts_sound I hp (hR.1 _ hx _ hs)).2⟩
+        hR.addLabel (SC.andParts_sound I hp (hR.1 _ hx _ hs)).2, rfl⟩
   | or hx _ hs hp _ _ =>
       rcases SC.orParts_sound I hp (hR.1 _ hx _ hs) with h | h
-      · exact ⟨_, by simp, f, hR.addLabel h⟩
-      · exact ⟨_, by simp, f, hR.addLabel h⟩
+      · exact ⟨_, by simp, f, hR.addLabel h, rfl⟩
+      · exact ⟨_, by simp, f, hR.addLabel h, rfl⟩
   | some hx _ hs hf _ hfresh =>
       rcases SC.exFiller_sound I hf (hR.1 _ hx _ hs) with ⟨w, hw, hfw⟩
-      exact ⟨_, List.mem_singleton_self _, _, hR.newChild hT hfresh hw hfw⟩
+      refine ⟨_, List.mem_singleton_self _, _, hR.newChild hT hfresh hw hfw, ?_⟩
+      exact Function.update_of_ne (by simp) _ _
   | all hx _ hs hf hn _ =>
-      rename_i y _ _ _
       have hrel := hR.nbr hI.2.2 hn
       exact ⟨_, List.mem_singleton_self _, f,
-        hR.addLabel (SC.allFiller_sound I hf (hR.1 _ hx _ hs) hrel)⟩
+        hR.addLabel (SC.allFiller_sound I hf (hR.1 _ hx _ hs) hrel), rfl⟩
   | rule hx _ hρ htrig _ =>
       exact ⟨_, List.mem_singleton_self _, f,
-        hR.addLabel (hI.1 _ hρ _ fun t ht => hR.1 _ hx _ (htrig t ht))⟩
+        hR.addLabel (hI.1 _ hρ _ fun t ht => hR.1 _ hx _ (htrig t ht)), rfl⟩
   | domain hx _ hδ hn _ =>
       exact ⟨_, List.mem_singleton_self _, f,
-        hR.addLabel (hI.2.1 _ hδ _ _ (hR.nbr hI.2.2 hn))⟩
+        hR.addLabel (hI.2.1 _ hδ _ _ (hR.nbr hI.2.2 hn)), rfl⟩
 
 theorem Graph.Realizes.not_clash {G : Graph} {I : Interp D} {f : Node → D}
     (hR : G.Realizes I f) : ¬ G.Clash := by
@@ -190,7 +190,7 @@ theorem Closes.no_realization {bm : BlockMode} {T : Terminology} {cl : List SC}
   | clash hc => exact fun hR => hR.not_clash hc
   | step hs _ ih =>
       intro hR
-      rcases hs.sound I hI hT hR with ⟨G', hG', f', hR'⟩
+      rcases hs.sound I hI hT hR with ⟨G', hG', f', hR', _⟩
       exact ih G' hG' (hs.tree hT G' hG') f' hR'
 
 theorem Graph.init_realizes {S : Finset SC} {I : Interp D} {x : D}

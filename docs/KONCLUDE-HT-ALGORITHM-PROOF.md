@@ -1,0 +1,194 @@
+# Konclude-port hypertableau: algorithm-level proof
+
+Status: work in progress (branch `goal/konclude-ht-algorithm`). This file
+records what the Lean development under `lean/ContextCalculus/KoncludeHT/`
+proves about the hypertableau algorithm of KM's Konclude port
+(`engine/src/konclude_ht/`), under which assumptions, what remains open, and
+how the Lean model is meant to correspond to the Rust code.
+
+The proofs are at the *algorithm* level: they are about a Lean model of the
+calculus the port implements. That the Rust code refines the model is a
+separate, later task; section 5 lists the refinement obligations.
+
+## 1. What the bridge admits and what it outputs
+
+Entry points: `konclude_ht::bridge::bridged_classify`,
+`bridged_classify_opts`, `bridged_classify_queries` (called from
+`engine/src/tableau.rs` and `engine/src/orchestrate/race.rs`). The bridge is
+*complete-answer-or-defer*: it returns `Some(BridgedClassification)` or
+`None` (defer; the caller then runs CB).
+
+**Input language.** The terminology builder (`build_source_concept`,
+`encode_source_subclass`, the clause translation in
+`bridge_tinput_with_trigger_absorption`) accepts source class expressions
+built from named classes, `⊤`, `⊥`, nominals `{a}`, `¬`, `⊓`, `⊔`, `∃R.C`,
+`∀R.C`, `≥n R.C`, `≤n R.C` and `∃R.Self`, with `R` a named role or an inverse
+of one, plus the RBox (hierarchy, inverses, transitivity and complex role
+inclusions through Konclude's role automata, functionality, disjointness,
+asymmetry), typed ABox facts on the native source path, and a gated datatype
+fragment. That is SROIQ(D) minus what the gates below exclude.
+
+**Declines** (`note_bridge_defer` sites in `bridge.rs`):
+
+| gate | declined input |
+|---|---|
+| `bridge_input_guard` | an inverse role together with a named negative-existential mirror `N ≡ ∀R.¬F` (ORE 4669 counterexample family) |
+| `has_fixed_datatype_object_position` | a fixed datatype in an object position |
+| `datatype_bridge_route_exact` | data features outside the exact datatype fragment |
+| `has_builtin_top_role` | the universal role (unless the independent-component ABox path elides it) |
+| `has_any_nominal_input && !native_nominal_metadata_covered` | nominals/ABox not covered by the native source path |
+| `bridged.unsupported > 0` | any clause or axiom shape the encoder cannot express |
+| run time | a subject (or `owl:Thing`) without a verdict after all retry rounds (budgets) |
+
+**Output** (`BridgedClassification`): `consistent` (false only when the
+consistency task clashes), the list of unsatisfiable named classes, and the
+subsumption pairs between named classes (the taxonomy). No realization is
+published by the bridge.
+
+## 2. The Lean model (files)
+
+| file | content |
+|---|---|
+| `KoncludeHT/Syntax.lean` | roles (name + inverse flag), concepts (`top`, `bottom`, `atom`, `not`, `and`, `or`, `some`, `all`), descriptors `SC` = concept + negation flag (Konclude's `CConceptDescriptor`), source TBox, absorbed `Terminology` (local rules, domain rules, role hierarchy), semantics, `Faithful` (the absorption contract), `SubRole` |
+| `KoncludeHT/Graph.lean` | completion graphs (path-named nodes, labels, edge role sets), equality/subset ancestor blocking, the rule relation `Step` (NOT, AND, OR, SOME, ALL, terminology rule, domain rule), `Closes`, `Opens`, `Complete`, invariant `Inv` |
+| `KoncludeHT/Soundness.lean` | local soundness of every rule, soundness of refutation |
+| `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph, truth lemma |
+| `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
+| `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
+| `KoncludeHT/Classification.lean` | known subsumers, absent-class refutation, subsumption/unsat/consistency tests, authoritative read-off, KP-set per-subject exactness and totality |
+| `KoncludeHT/Absorption.lean` | concrete absorption `absorb` (lazy unfolding, binary absorption, domain absorption, role absorption, TOP fallback, negative unfolding) with `absorb_faithful` |
+| `KoncludeHT/Main.lean` | closure construction and the headline theorems with every side condition discharged |
+
+Design points that keep a later refinement proof feasible:
+
+* rules dispatch on (operator, negation flag), as `tableauRuleChoice` does;
+  Konclude never builds NNF and neither does the model;
+* the rule relation is strategy-free: every theorem holds for every order of
+  rule applications and every order of OR alternatives, so the port's
+  priority queues, `takeNextProcessIndividual` order and backtracking order
+  are instances, not assumptions;
+* the SOME rule checks for an existing neighbour with the filler before it
+  creates a successor, as `apply_some_rule` does
+  (`ht_role_successor_with_concepts`);
+* absorbed TBox axioms are *local rules* `triggers ⇒ consequent`; this one
+  shape covers `CCSUB` unfoldings, `CCIMPL`/`CCIMPLTRIG` triggers, negative
+  unfoldings and the TOP unfolding.
+
+## 3. Proved theorems (all checked with `#print axioms`: only `propext`, `Classical.choice`, `Quot.sound`)
+
+Language of the current proofs: **ALCHI** (named and inverse roles, told
+role hierarchy, `¬ ⊓ ⊔ ∃ ∀ ⊤ ⊥`), TBox only.
+
+Calculus level (any faithful terminology, any closed closure list):
+
+* `Step.sound` — every rule application maps every realization of the graph
+  in a model of the terminology to a realization of one alternative.
+* `Closes.no_realization`, `unsat_of_closes` — a closed search tree proves
+  the root label unsatisfiable (soundness of every published unsat /
+  subsumption / inconsistency).
+* `model_of_complete` — a complete, clash-free graph satisfying the
+  invariant has a model of the source TBox (folded canonical model; equality
+  blocking always, subset blocking when no universal propagates backwards).
+  Positive named classes hold at the root exactly when they are in the root
+  label.
+* `next_wellFounded` — termination: every run is finite (any strategy, any
+  OR choices). Depth bound `2^|cl|` by `depth_bound`.
+* `decide` — from any reachable graph the search closes or reaches a
+  complete clash-free graph.
+* `closes_iff_unsat`, `opens_iff_sat`, `not_closes_and_opens` — the exact,
+  strategy-independent satisfiability decision.
+* `noBackProp_of_inverseFree` — subset blocking is admissible on
+  inverse-free inputs (`ModeOK`).
+
+Classification level:
+
+* `known_subsumer_sound` — a named class in the root label after
+  deterministic steps only is an entailed subsumer (the port's deterministic
+  subsumer shortcut).
+* `absent_refutes` — a class absent from the root label of any complete
+  clash-free graph is not a subsumer (`bridge_model_refutes_candidate`).
+* `authoritative_readoff` — after a fully deterministic run the root label
+  is exactly the set of entailed named subsumers.
+* `subsumption_test_exact`, `unsat_test_exact`, `consistency_test_exact`.
+* `subjectAnswer_exact`, `subjectAnswer_exists` — the KP-set per-subject
+  answer (known subsumers ∪ possible subsumers verified by `A ⊓ ¬B`) is
+  exact, and exists for every subject.
+
+Preprocessing:
+
+* `absorb_faithful` — the concrete absorption is faithful.
+* `closure_closed` — the closure construction is closed.
+
+Headline (no hypotheses beyond the fragment):
+
+* `concept_test_exact O C` — the test of `C` on `absorb O` closes iff `C` is
+  unsatisfiable w.r.t. `O`.
+* `ontology_consistency_exact O`.
+* `run_terminates O E`.
+* `bridge_classification_exact O Q`, `bridge_classification_total O Q`.
+
+## 4. Assumptions
+
+* The semantics is the standard DL semantics on `Interp`; the source TBox
+  is the normalized class-axiom list the bridge reads (`source_axioms`) as
+  GCIs plus role inclusions. A link to `ContextCalculus.OWL.Semantics` is
+  not yet proved (section 6).
+* Blocking in the model is ancestor blocking (equality, or subset on
+  inverse-free inputs). The port's anywhere blocking and optimized subset
+  blocking are refinement obligations (section 5).
+
+## 5. Intended Rust correspondence and refinement obligations
+
+| Lean | Rust (`engine/src/konclude_ht/`) |
+|---|---|
+| `SC` | `ConDescId` (`con_desc(..).get_concept()`, `.is_negated()`) |
+| `Concept.and/or/some/all/not/atom/top/bottom` | `op::CCAND/CCOR/CCSOME/CCALL/CCNOT/CCATOM(named)/CCTOP/CCBOTTOM` (n-ary operand lists = nested binary) |
+| `Graph.nodes`, node path | `IndividualProcessNode` ids; a node maps to the sequence of generating SOME-descriptor closure indices along its ancestors |
+| `Graph.label` | `node_reapply_concept_label_set` |
+| `Graph.edge` | `CIndividualLinkEdge` roles of the incoming edge |
+| `Step.and/and₂` | `apply_and_rule` (u08) |
+| `Step.or` | `apply_or_rule` (u09) + branching task creation |
+| `Step.some` | `apply_some_rule` (u08) |
+| `Step.all` | `apply_all_rule` (u09) incl. reapply queues |
+| `Step.rule` | `apply_implication_rule` (u09), lazy unfolding in `addConceptToIndividual` |
+| `Step.domain` | domain/range concepts added at link install |
+| `Closes` | DFS with chronological backtracking over branching tasks |
+| `SubjectAnswer` | `bridged_classify_subject` + KP-set candidate loop |
+| `absorb` | `encode_source_subclass`, `full_absorption_trigger`, `role_domain_trigger`, `install_resolved_top_gci` |
+
+Refinement obligations (not proved; each is a precise statement):
+
+1. *Rule refinement*: every label/edge change the port makes in one rule
+   application is the effect of a finite sequence of `Step`s (n-ary AND = a
+   sequence of `and`/`and₂`; reapply-queue processing = `all` steps).
+2. *Completion*: when the port reports a satisfiable (clash-free, finished)
+   graph, no `Step` is applicable in the corresponding Lean graph.
+3. *Blocking*: whenever the port blocks a node, the node is blocked in the
+   Lean sense or the extension to anywhere blocking (section 6) covers it.
+4. *Backtracking*: a port refutation corresponds to a `Closes` derivation
+   (DDB backjumping and atomic semantic branching must be shown to prune
+   only closed subtrees).
+5. *Saturation and caches*: an answer from saturation (CLASHED node or
+   sufficient completed node), the unsat cache, or caching/blocking from
+   saturation must correspond to a `Closes` derivation resp. to a complete
+   clash-free graph.
+6. *Absorption*: the port's terminology is `Faithful` to the source TBox.
+7. *KP-set*: every published subsumer is a known subsumer or a candidate
+   whose `A ⊓ ¬B` test closed; every non-published candidate was absent from a
+   completed clash-free model or had an open test.
+
+## 6. What remains (algorithm level)
+
+* Transitive roles and complex role inclusions (Konclude's automata,
+  `CCAQALL`/`CCAQSOME`); qualified number restrictions with merging and
+  pairwise blocking; nominals and the ABox; `Self`; datatypes.
+* Anywhere blocking and Konclude's optimized subset blocking with the
+  backward-propagation conditions.
+* `CCEQ` partial-equivalence hosts and their candidate markers.
+* Link between `KoncludeHT.Interp` and `OWL.Semantics`.
+
+## 7. Counterexamples
+
+None found in the modelled fragment. The bridge's own guard
+(`bridge_input_guard`, ORE 4669) records a known port defect family outside
+the guarded input.
