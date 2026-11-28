@@ -65,6 +65,8 @@ published by the bridge.
 | `KoncludeHT/XSyntax.lean` | the full object language the bridge admits: nominals, `≥`/`≤`, `∃R.Self`, `∀` along role words (automaton states), role chains, ABoxes; semantics with individuals |
 | `KoncludeHT/XSoundness.lean` | general completion graphs with inequalities; every port rule incl. `≥` (n fresh pairwise-unequal successors), choose, `≤` merge (alternatives cover every non-unequal pair), nominal merge, Self, role-automaton propagation, pruning; soundness of refutation |
 | `KoncludeHT/XOWLLink.lean` | translation of the full object language, TBox (with chains) and ABox to `OWL.Ontology`; soundness of every positive answer against OWL entailment |
+| `KoncludeHT/QModel.lean` | SHIQ completeness core: finished pairwise-blocked graphs (`QFinal`: saturation of every rule incl. `≥`, choose and the `≤` bound) and their unravelling model; truth lemma with cardinality counting |
+| `KoncludeHT/QClassify.lean` | SHIQ satisfiability and non-subsumption read-off, also against OWL semantics |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
@@ -144,6 +146,20 @@ Full object language, positive answers (`XSoundness.lean`, `XOWLLink.lean`):
   published unsatisfiable class, subsumption and inconsistency is entailed
   under the OWL 2 direct semantics, for SROIQ TBoxes and ABoxes without
   datatypes (given a sound absorption; `xtop_sound` gives one).
+
+SHIQ completeness core (`QModel.lean`, `QClassify.lean`):
+
+* `qmodel_of_final` — a finished clash-free SHIQ graph with pairwise
+  blocking (`QFinal`) has a model of the source TBox (the unravelling
+  into paths), with the root label satisfied and named classes at the root
+  exactly those in the root label. Cardinality restrictions must use simple
+  roles (`Simple`, OWL's global restriction); the counting uses that the
+  neighbours of a path correspond injectively to graph neighbours of its
+  last node (`UE.graph`, `graph_to_model`).
+* `shiq_sat_of_final`, `shiq_nonsubsumption`, `owl_shiq_nonsubsumption` —
+  hence every SHIQ non-subsumption the bridge reads off a finished graph is
+  correct, also under OWL semantics (`xtop_complete`: the TOP encoding
+  axiomatises the TBox).
 
 Optimized blocking under the port's priorities (`Fair.lean`):
 
@@ -272,14 +288,19 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 6. What remains (algorithm level)
 
-* Admitted by the bridge but not modelled: qualified number restrictions
-  and functionality (`≥`/`≤` rules, merging, the cardinality conditions of
-  optimized blocking, B3–B5 in `PORT.md`; the folded model then has to be
-  replaced by an unravelling); nominals and the ABox (NN rule, native
-  nominal path); `∃R.Self` (loops; a blocked child folded onto its own
-  parent creates a loop that must respect `¬∃R.Self`); complex role
-  inclusions (role chains; Konclude's automata beyond transitivity,
-  `CCAQALL`/`CCAQSOME`); datatypes; the universal role.
+* SHIQ: soundness of refutation (`XSoundness`) and model existence for
+  finished pairwise-blocked graphs (`QModel`) are proved. Not yet proved:
+  termination of the SHIQ search with merging and pruning, and that the
+  SHIQ search reaches a `QFinal` graph whenever it does not close (the
+  dichotomy); Konclude's optimized blocking with its cardinality checks
+  (B3–B5 in `PORT.md`) instead of pairwise equality blocking.
+* Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
+  (`XSoundness`: nominal merge, ABox initial graph, Self loops,
+  role-automaton propagation); completeness and termination are not (NN
+  rule, nominal-aware unravelling, Self loops in the unravelling, automaton
+  closure of the canonical model).
+* Datatypes, the universal role, `CCEQ` partial-equivalence read-off: not
+  modelled.
 * So the proved fragment is a strict subset of the admitted one: on an
   admitted input outside SHI the theorems say nothing.
 * Anywhere blockers: `Fair.lean` covers any blocking status that blocks at
