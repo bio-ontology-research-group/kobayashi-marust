@@ -684,6 +684,178 @@ theorem RStep.linv (hcl : NClosed T cl) (hI : NInv cl inds A S) (hD : NDepthOK c
       · simp at hS'; subst hS'
         exact hL.convertW hcl hI hnc hx hl hs hp hnb hy2 hyx hws hpc
 
+
+/-! ## The initial state and reachable states -/
+
+theorem init_created {v : QNode} :
+    v ∈ (NS.init A inds).created ↔ ∃ i ∈ inds, indPos i = v := by
+  simp [NS.init]
+
+theorem LInv.init (H : List RIA) : LInv cl inds H (NS.init A inds) where
+  shape := by
+    intro v hv _
+    obtain ⟨i, hi, rfl⟩ := init_created.1 hv
+    exact Or.inl ⟨i, hi, rfl⟩
+  lvl := by
+    intro v hv _
+    obtain ⟨i, hi, rfl⟩ := init_created.1 hv
+    rw [nlvl_indPos]; omega
+  latD := by
+    intro u hu v hv r hr hu2
+    obtain ⟨i, hi, rfl⟩ := init_alive.1 hu
+    simp [indPos] at hu2
+  indL := by
+    intro i hi
+    show nlvl (if i ∈ inds then indPos i else []) = 0
+    rw [if_pos hi, nlvl_indPos]
+  cntB := by
+    intro x _ k
+    have : (NS.init A inds).cnt x k = 0 := by
+      unfold NS.cnt
+      rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+      rintro v hv ⟨i, rfl⟩
+      obtain ⟨j, -, hj⟩ := init_created.1 hv
+      exact indPos_ne_niPos hj
+    omega
+  lists := by
+    intro x _ _ k hk
+    exfalso
+    obtain ⟨v, hv⟩ := Finset.card_pos.1 hk
+    obtain ⟨hvc, i, rfl⟩ := Finset.mem_filter.1 hv
+    obtain ⟨j, -, hj⟩ := init_created.1 hvc
+    exact indPos_ne_niPos hj
+
+theorem RStep.nomC_le {Gs : List NS} (h : RStep T cl S Gs) (hS' : S' ∈ Gs) :
+    nomC S' ≤ nomC S + 1 := by
+  cases h with
+  | base _ hk => have := (hk S' hS').2; omega
+  | merge _ _ _ _ _ _ _ _ _ _ honly =>
+      obtain ⟨y, -, z, -, -, -, -, -, rfl⟩ := honly S' hS'
+      exact Nat.le_succ _
+  | nom => simp at hS'; subst hS'; exact Nat.le_succ _
+  | ni _ _ _ _ _ _ _ _ _ _ hpc =>
+      rcases List.mem_append.1 hS' with hS' | hS'
+      · obtain ⟨z, -, rfl⟩ := List.mem_map.1 hS'
+        exact Nat.le_succ _
+      · simp at hS'; subst hS'
+        rw [convertW_nomC (niPos_length _ _ _) hpc]
+
+/-- The invariants on clash-free reachable states. -/
+theorem RReach.linv (hcl : NClosed T cl) {S₀ : NS} (hI : NInv cl inds A S₀)
+    (hD : NDepthOK cl S₀) (hL : LInv cl inds T.rias S₀) {S : NS}
+    (h : Relation.ReflTransGen (RNextC T cl) S₀ S) :
+    ¬ S.Clash T.rias → NInv cl inds A S ∧ NDepthOK cl S ∧ LInv cl inds T.rias S := by
+  induction h with
+  | refl => exact fun _ => ⟨hI, hD, hL⟩
+  | tail _ hn ih =>
+      intro hnc'
+      obtain ⟨hnc, Gs, hs, hm⟩ := hn
+      obtain ⟨hI1, hD1, hL1⟩ := ih hnc
+      exact ⟨hs.ninv hcl hI1 _ hm, (hs.measure hcl hI1 hD1 hm hnc').1,
+        hs.linv hcl hI1 hD1 hL1 hnc hm hnc'⟩
+
+/-! ## Counting -/
+
+/-- The bound on the created nominal positions. -/
+def nomBound (cl : List XS) (inds : List Nat) : Nat :=
+  (nDepth cl + 1) * (inds.length * (cl.length * (atMostMax cl + 1) + 1) ^ nDepth cl)
+
+/-- The parent code and closure index of a canonical new-nominal position. -/
+def niParent (v : QNode) : QNode × Nat :=
+  ([(Nat.unpair ((Nat.unpair (v.headD 0)).1 - 1)).1], (Nat.unpair ((Nat.unpair (v.headD 0)).1 - 1)).2)
+
+theorem niParent_niPos {x : QNode} (hx : x.length = 1) (k i : Nat) :
+    niParent (niPos x k i) = (x, k) := by
+  unfold niParent niPos
+  simp only [List.headD_cons, Nat.unpair_pair, Nat.add_sub_cancel]
+  rw [eq_of_len1 (a := [x.headD 0]) (b := x) rfl hx (by simp)]
+
+theorem LInv.lvl_card {H : List RIA} (hL : LInv cl inds H S) (ℓ : Nat) :
+    (S.created.filter fun v => v.length = 1 ∧ nlvl v = ℓ).card ≤
+      inds.length * (cl.length * (atMostMax cl + 1)) ^ ℓ := by
+  induction ℓ with
+  | zero =>
+      rw [pow_zero, Nat.mul_one]
+      refine (Finset.card_le_card ?_).trans (List.toFinset_card_le (inds.map indPos)) |>.trans
+        (by rw [List.length_map])
+      intro v hv
+      obtain ⟨hvc, hv1, hl⟩ := Finset.mem_filter.1 hv
+      rcases hL.shape v hvc hv1 with ⟨i, hi, rfl⟩ | ⟨x, k, i, -, -, -, rfl⟩
+      · exact List.mem_toFinset.2 (List.mem_map.2 ⟨i, hi, rfl⟩)
+      · rw [nlvl_niPos] at hl; omega
+  | succ ℓ ih =>
+      have hmaps : ∀ v ∈ S.created.filter (fun v => v.length = 1 ∧ nlvl v = ℓ + 1),
+          niParent v ∈ (S.created.filter fun v => v.length = 1 ∧ nlvl v = ℓ) ×ˢ
+            Finset.range cl.length := by
+        intro v hv
+        obtain ⟨hvc, hv1, hl⟩ := Finset.mem_filter.1 hv
+        rcases hL.shape v hvc hv1 with ⟨i, hi, rfl⟩ | ⟨x, k, i, hx, hx1, hk, rfl⟩
+        · rw [nlvl_indPos] at hl; omega
+        · rw [niParent_niPos hx1, Finset.mem_product, Finset.mem_filter, Finset.mem_range]
+          rw [nlvl_niPos] at hl
+          refine ⟨⟨hx, hx1, ?_⟩, hk⟩
+          show nlvl x = ℓ; omega
+      have h := Finset.card_le_mul_card_image_of_maps_to hmaps (atMostMax cl + 1) (by
+        intro b hb
+        obtain ⟨hb1, -⟩ := Finset.mem_product.1 hb
+        obtain ⟨-, hb1, -⟩ := Finset.mem_filter.1 hb1
+        refine (Finset.card_le_card ?_).trans (hL.cntB b.1 hb1 b.2)
+        intro v hv
+        obtain ⟨hv', hf⟩ := Finset.mem_filter.1 hv
+        obtain ⟨hvc, hv1, hl⟩ := Finset.mem_filter.1 hv'
+        refine Finset.mem_filter.2 ⟨hvc, ?_⟩
+        rcases hL.shape v hvc hv1 with ⟨i, hi, rfl⟩ | ⟨x, k, i, hx, hx1, hk, rfl⟩
+        · rw [nlvl_indPos] at hl; omega
+        · rw [niParent_niPos hx1] at hf
+          exact ⟨i, by rw [← hf]⟩)
+      rw [Finset.card_product, Finset.card_range] at h
+      calc _ ≤ _ := h
+        _ ≤ (atMostMax cl + 1) * (inds.length * (cl.length * (atMostMax cl + 1)) ^ ℓ *
+              cl.length) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ ih)
+        _ = _ := by rw [pow_succ]; ac_rfl
+
+theorem LInv.nomC_le {H : List RIA} (hL : LInv cl inds H S) : nomC S ≤ nomBound cl inds := by
+  set K := cl.length * (atMostMax cl + 1)
+  have hsub : (S.created.filter fun v => v.length = 1) ⊆
+      (Finset.range (nDepth cl + 1)).biUnion fun ℓ =>
+        S.created.filter fun v => v.length = 1 ∧ nlvl v = ℓ := by
+    intro v hv
+    obtain ⟨hvc, hv1⟩ := Finset.mem_filter.1 hv
+    refine Finset.mem_biUnion.2 ⟨nlvl v, Finset.mem_range.2 (by have := hL.lvl v hvc hv1; omega),
+      Finset.mem_filter.2 ⟨hvc, hv1, rfl⟩⟩
+  unfold nomC nomBound
+  refine (Finset.card_le_card hsub).trans (Finset.card_biUnion_le.trans ?_)
+  have : ∀ ℓ ∈ Finset.range (nDepth cl + 1),
+      (S.created.filter fun v => v.length = 1 ∧ nlvl v = ℓ).card ≤ inds.length * (K + 1) ^ nDepth cl := by
+    intro ℓ hℓ
+    rw [Finset.mem_range] at hℓ
+    refine (hL.lvl_card ℓ).trans (Nat.mul_le_mul_left _ ?_)
+    calc K ^ ℓ ≤ (K + 1) ^ ℓ := Nat.pow_le_pow_left (Nat.le_succ _) _
+      _ ≤ (K + 1) ^ nDepth cl := Nat.pow_le_pow_right (Nat.succ_pos _) (by omega)
+  refine (Finset.sum_le_sum this).trans ?_
+  rw [Finset.sum_const_nat (fun _ _ => rfl), Finset.card_range]
+
+/-- **Every reachable state of the restricted search has at most
+`nomBound cl inds + 1` created nominal positions.** -/
+theorem rreach_nomC (hcl : NClosed T cl) (hI : NInv cl inds A (NS.init A inds)) {S : NS}
+    (h : Relation.ReflTransGen (RNextC T cl) (NS.init A inds) S) :
+    nomC S ≤ nomBound cl inds + 1 := by
+  have hL0 := LInv.init (cl := cl) (inds := inds) (A := A) T.rias
+  have hD0 := init_depthOK (cl := cl) inds A
+  by_cases hnc : S.Clash T.rias
+  · rcases Relation.ReflTransGen.cases_tail h with rfl | ⟨S1, h1, hn⟩
+    · have := hL0.nomC_le; omega
+    · obtain ⟨hnc1, Gs, hs, hm⟩ := hn
+      have := (RReach.linv hcl hI hD0 hL0 h1 hnc1).2.2.nomC_le
+      have := hs.nomC_le hm; omega
+  · have := (RReach.linv hcl hI hD0 hL0 h hnc).2.2.nomC_le; omega
+
+/-- **Termination of the restricted search** from the initial state of an
+ABox. -/
+theorem rnextC_acc_init (hcl : NClosed T cl) (hI : NInv cl inds A (NS.init A inds)) :
+    Acc (fun S' S => RNextC T cl S S') (NS.init A inds) :=
+  rnextC_acc_of_bound hcl hI (init_depthOK inds A) (fun _ h => rreach_nomC hcl hI h)
+
 theorem Neq.symm' {a b : QNode} (h : S.Neq a b) : S.Neq b a := h.elim Or.inr Or.inl
 
 end
