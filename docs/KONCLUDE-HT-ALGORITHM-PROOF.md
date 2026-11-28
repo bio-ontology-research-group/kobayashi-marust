@@ -838,8 +838,9 @@ Refinement obligations (not proved; each is a precise statement):
     its trigger/state/transition concepts are absorbed so that they behave
     as the four axiom shapes of `entryG`.  Not checked against the port:
     whether the port rewrites `∃R.C`/`≥` over complex roles (OWL forbids `≥`
-    there) and whether it builds the inverse automata; no `km` build was at
-    hand for probes.
+    there) and whether it builds the inverse automata line by line; seven
+    probes with recursive, inverse, hierarchy and transitive chains gave the
+    right taxonomy (section 7).
   - (2) Model reuse and told subsumers: done (`NReuse`, `RChainKP`).  The
     reuse is stated for any sound refutation set, so Konclude's cache of
     pseudo-models is covered as long as each cached model comes from a
