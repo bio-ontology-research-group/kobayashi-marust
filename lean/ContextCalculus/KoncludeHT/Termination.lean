@@ -28,6 +28,8 @@ structure ClosedCl (T : Terminology) (cl : List SC) : Prop where
   or : ∀ s ∈ cl, ∀ p q, s.orParts = some (p, q) → p ∈ cl ∧ q ∈ cl
   ex : ∀ s ∈ cl, ∀ r f, s.exFiller = some (r, f) → f ∈ cl
   all : ∀ s ∈ cl, ∀ r f, s.allFiller = some (r, f) → f ∈ cl
+  trans : ∀ s ∈ cl, ∀ S f, s.allFiller = some (S, f) → ∀ R : Role, R.name ∈ T.trans →
+    s.retarget R ∈ cl
   rule : ∀ ρ ∈ T.rules, ρ.cons ∈ cl
   domain : ∀ δ ∈ T.domains, δ.cons ∈ cl
 
@@ -178,6 +180,9 @@ theorem Step.inv (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bm T cl G Gs)
   | rule hx _ hρ _ _ =>
       simp only [List.mem_singleton] at hG'; subst hG'
       exact hI.addLabel hx (hcl.rule _ hρ)
+  | allTrans hx _ hs hf htr _ hn _ =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact hI.addLabel hn.2.1 (hcl.trans _ (hI.labels _ hx _ hs) _ _ hf _ htr)
   | domain hx _ hδ _ _ =>
       simp only [List.mem_singleton] at hG'; subst hG'
       exact hI.addLabel hx (hcl.domain _ hδ)
@@ -297,6 +302,9 @@ theorem Step.measure (hcl : ClosedCl T cl) {Gs : List Graph} (h : Step bm T cl G
   | rule hx _ hρ _ hnot =>
       simp only [List.mem_singleton] at hG'; subst hG'
       exact measure_addLabel hI hx (hcl.rule _ hρ) hnot
+  | allTrans hx _ hs hf htr _ hn hnot =>
+      simp only [List.mem_singleton] at hG'; subst hG'
+      exact measure_addLabel hI hn.2.1 (hcl.trans _ (hI.labels _ hx _ hs) _ _ hf _ htr) hnot
   | domain hx _ hδ _ hnot =>
       simp only [List.mem_singleton] at hG'; subst hG'
       exact measure_addLabel hI hx (hcl.domain _ hδ) hnot

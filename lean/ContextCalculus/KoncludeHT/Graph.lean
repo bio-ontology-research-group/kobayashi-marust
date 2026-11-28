@@ -95,6 +95,24 @@ def SC.allFiller : SC → Option (Role × SC)
   | ⟨.some r c, true⟩ => some (r, ⟨c, true⟩)
   | _ => none
 
+/-- The universal descriptor with the same filler and polarity over another
+role (`∀S.C ↦ ∀R.C`, `¬∃S.C ↦ ¬∃R.C`): what the transitivity rule adds. -/
+def SC.retarget : SC → Role → SC
+  | ⟨.all _ c, false⟩, R => ⟨.all R c, false⟩
+  | ⟨.some _ c, true⟩, R => ⟨.some R c, true⟩
+  | s, _ => s
+
+theorem SC.allFiller_retarget {s f : SC} {S : Role} (h : s.allFiller = some (S, f)) (R : Role) :
+    (s.retarget R).allFiller = some (R, f) := by
+  rcases s with ⟨c, b⟩
+  cases c <;> cases b <;> simp [SC.allFiller] at h <;> obtain ⟨rfl, rfl⟩ := h <;>
+    simp [SC.retarget, SC.allFiller]
+
+theorem SC.retarget_retarget {s f : SC} {S : Role} (h : s.allFiller = some (S, f)) (R R' : Role) :
+    (s.retarget R).retarget R' = s.retarget R' := by
+  rcases s with ⟨c, b⟩
+  cases c <;> cases b <;> simp [SC.allFiller] at h <;> simp [SC.retarget]
+
 /-! ## Graphs -/
 
 structure Graph where
@@ -169,6 +187,14 @@ inductive Step (bm : BlockMode) (T : Terminology) (cl : List SC) (G : Graph) :
   | all {x y : Node} {s f : SC} {r : Role} :
       x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.allFiller = some (r, f) →
       G.Nbr T.rias x r y → f ∉ G.label y → Step bm T cl G [G.addLabel y f]
+  /-- Transitivity rule (`∀+`): over a transitive subrole `R` of `S`,
+  propagate `∀R.C` from a node with `∀S.C`.  Konclude realises this with its
+  role automata (`CCAQALL`); for transitivity the automaton transitions are
+  exactly these propagations. -/
+  | allTrans {x y : Node} {s f : SC} {S R : Role} :
+      x ∈ G.nodes → ¬ G.IndBlocked bm x → s ∈ G.label x → s.allFiller = some (S, f) →
+      R.name ∈ T.trans → SubRole T.rias R S → G.Nbr T.rias x R y →
+      s.retarget R ∉ G.label y → Step bm T cl G [G.addLabel y (s.retarget R)]
   /-- Terminology rule: lazy unfolding, implication triggers, TOP unfolding. -/
   | rule {x : Node} {ρ : LRule} :
       x ∈ G.nodes → ¬ G.IndBlocked bm x → ρ ∈ T.rules → (∀ t ∈ ρ.trig, t ∈ G.label x) →

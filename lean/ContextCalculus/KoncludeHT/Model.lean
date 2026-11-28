@@ -60,6 +60,11 @@ theorem all_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {s
     (hn : G.Nbr T.rias x r y) : f ∈ G.label y := by
   by_contra h; exact hC ⟨_, .all hx hb hs hf hn h⟩
 
+theorem alltrans_mem {x y : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {s f : SC}
+    {S R : Role} (hs : s ∈ G.label x) (hf : s.allFiller = some (S, f)) (htr : R.name ∈ T.trans)
+    (hsub : SubRole T.rias R S) (hn : G.Nbr T.rias x R y) : s.retarget R ∈ G.label y := by
+  by_contra h; exact hC ⟨_, .allTrans hx hb hs hf htr hsub hn h⟩
+
 theorem rule_mem {x : Node} (hx : x ∈ G.nodes) (hb : ¬ G.IndBlocked bm x) {ρ : LRule}
     (hρ : ρ ∈ T.rules) (ht : ∀ t ∈ ρ.trig, t ∈ G.label x) : ρ.cons ∈ G.label x := by
   by_contra h; exact hC ⟨_, .rule hx hb hρ ht h⟩
@@ -155,19 +160,68 @@ theorem RelE.symm {H : List RIA} {x z : Node} {r : Role} :
     · exact Or.inr ⟨k, h1, h2, r', h3, by simpa using h4.inverse⟩
     · exact Or.inl ⟨k, h1, h2, r', h3, by simpa using h4.inverse⟩
 
-/-- The canonical (folded) interpretation of a graph. -/
-def canon (bm : BlockMode) (H : List RIA) (G : Graph) : Interp (Dom bm G) where
-  atom a x := (⟨.atom a, false⟩ : SC) ∈ G.label x.1
-  role n x z := RelE bm H G x.1 ⟨n, false⟩ z.1
+theorem RelE.mono {H : List RIA} {x z : Node} {r s : Role} (hrs : SubRole H r s)
+    (h : RelE bm H G x r z) : RelE bm H G x s z := by
+  rcases h with ⟨k, h1, h2, r', h3, h4⟩ | ⟨k, h1, h2, r', h3, h4⟩
+  · exact Or.inl ⟨k, h1, h2, r', h3, h4.trans hrs⟩
+  · exact Or.inr ⟨k, h1, h2, r', h3, h4.trans hrs⟩
 
-theorem canon_rel {H : List RIA} (r : Role) (x z : Dom bm G) :
-    (canon bm H G).rel r x z ↔ RelE bm H G x.1 r z.1 := by
+/-- Role edges of the folded model: folded edges, plus transitive closures of
+folded edges over transitive subroles. -/
+def CanonRel (bm : BlockMode) (H : List RIA) (trans : List Nat) (G : Graph)
+    (x : Dom bm G) (r : Role) (z : Dom bm G) : Prop :=
+  RelE bm H G x.1 r z.1 ∨
+    ∃ R : Role, R.name ∈ trans ∧ SubRole H R r ∧
+      Relation.TransGen (fun u v : Dom bm G => RelE bm H G u.1 R v.1) x z
+
+theorem CanonRel.mono {H : List RIA} {trans : List Nat} {x z : Dom bm G} {r s : Role}
+    (hrs : SubRole H r s) (h : CanonRel bm H trans G x r z) : CanonRel bm H trans G x s z := by
+  rcases h with h | ⟨R, hR, hsub, ht⟩
+  · exact Or.inl (h.mono hrs)
+  · exact Or.inr ⟨R, hR, hsub.trans hrs, ht⟩
+
+theorem CanonRel.swap {H : List RIA} {trans : List Nat} {x z : Dom bm G} {r : Role}
+    (h : CanonRel bm H trans G z r x) : CanonRel bm H trans G x r.inverse z := by
+  rcases h with h | ⟨R, hR, hsub, ht⟩
+  · exact Or.inl (RelE.symm.1 h)
+  · refine Or.inr ⟨R.inverse, by simpa using hR, hsub.inverse, ?_⟩
+    clear hsub hR
+    induction ht with
+    | single h => exact .single (RelE.symm.1 h)
+    | tail _ h ih => exact Relation.TransGen.head (RelE.symm.1 h) ih
+
+theorem CanonRel.symm {H : List RIA} {trans : List Nat} {x z : Dom bm G} {r : Role} :
+    CanonRel bm H trans G z r x ↔ CanonRel bm H trans G x r.inverse z := by
+  constructor
+  · exact CanonRel.swap
+  · intro h; simpa using h.swap
+
+/-- The canonical (folded) interpretation of a graph. -/
+def canon (bm : BlockMode) (H : List RIA) (trans : List Nat) (G : Graph) :
+    Interp (Dom bm G) where
+  atom a x := (⟨.atom a, false⟩ : SC) ∈ G.label x.1
+  role n x z := CanonRel bm H trans G x ⟨n, false⟩ z
+
+theorem canon_rel {H : List RIA} {trans : List Nat} (r : Role) (x z : Dom bm G) :
+    (canon bm H trans G).rel r x z ↔ CanonRel bm H trans G x r z := by
   rcases r with ⟨n, b⟩
   cases b
   · simp [Interp.rel, canon]
   · simp only [Interp.rel, canon, if_true]
-    have := (RelE.symm (bm := bm) (G := G) (H := H) (x := z.1) (z := x.1) (r := ⟨n, false⟩))
+    have := (CanonRel.symm (bm := bm) (G := G) (H := H) (trans := trans) (x := x) (z := z)
+      (r := ⟨n, false⟩))
     simpa [Role.inverse] using this
+
+theorem canon_trans {H : List RIA} {trans : List Nat} {n : Nat} (hn : n ∈ trans) :
+    (canon bm H trans G).TransRole n := by
+  intro x y z h1 h2
+  have toT : ∀ {u v : Dom bm G}, CanonRel bm H trans G u ⟨n, false⟩ v →
+      Relation.TransGen (fun u v : Dom bm G => RelE bm H G u.1 ⟨n, false⟩ v.1) u v := by
+    intro u v h
+    rcases h with h | ⟨R, _, hsub, ht⟩
+    · exact .single h
+    · exact Relation.TransGen.mono (fun a b h => RelE.mono hsub h) ht
+  exact Or.inr ⟨⟨n, false⟩, hn, .refl _, (toT h1).trans (toT h2)⟩
 
 /-! ## Truth lemma -/
 
@@ -176,12 +230,18 @@ section Truth
 variable (hI : Inv cl G) (hC : Complete bm T cl G) (hcf : ¬ G.Clash)
   (hmode : bm = .equal ∨ NoBackProp T.rias G)
 
-include hI hC hmode in
-theorem all_case (x z : Dom bm G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
-    (hf : s.allFiller = some (r, f)) (hrel : RelE bm T.rias G x.1 r z.1) : f ∈ G.label z.1 := by
+include hI hmode in
+/-- Propagation over a folded edge: a property of `s` that every saturated
+node propagates to its `r`-neighbours (with `r ⊑ S`, `S` the role of the
+universal descriptor `s`) holds at every folded `r`-successor. -/
+theorem prop_case (x z : Dom bm G) {s f g : SC} {S r : Role} (hs : s ∈ G.label x.1)
+    (hf : s.allFiller = some (S, f)) (hrS : SubRole T.rias r S)
+    (hprop : ∀ u v, u ∈ G.nodes → ¬ G.IndBlocked bm u → s ∈ G.label u →
+      G.Nbr T.rias u r v → g ∈ G.label v)
+    (hrel : RelE bm T.rias G x.1 r z.1) : g ∈ G.label z.1 := by
   rcases hrel with ⟨k, hy, hrep, r', hr', hsub⟩ | ⟨k, hy, hrep, r', hr', hsub⟩
   · have hn : G.Nbr T.rias x.1 r (x.1 ++ [k]) := ⟨x.2.1, hy, Or.inl ⟨k, rfl, r', hr', hsub⟩⟩
-    have hfy := hC.all_mem x.2.1 (not_indBlocked_of_not_blocked x.2.2) hs hf hn
+    have hfy := hprop _ _ x.2.1 (not_indBlocked_of_not_blocked x.2.2) hs hn
     have hspec := rep_spec (k := k) hI.tree x.2.2 hy
     rw [hrep] at hspec
     exact BlockMode.blocks_subset hspec.2.2.1 hfy
@@ -195,10 +255,44 @@ theorem all_case (x z : Dom bm G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
         · subst hm
           have heq : G.label (z.1 ++ [k]) = G.label x.1 := hspec.2.2.1
           rw [heq]; exact hs
-        · exact absurd hsub (hm x.1 x.2.1 s hs r f hf z.1 k hy r' hr')
+        · exact absurd (hsub.trans hrS) (hm x.1 x.2.1 s hs S f hf z.1 k hy r' hr')
     have hn : G.Nbr T.rias (z.1 ++ [k]) r z.1 := ⟨hy, z.2.1, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
-    exact hC.all_mem hy (not_indBlocked_child z.2.2) hs' hf hn
+    exact hprop _ _ hy (not_indBlocked_child z.2.2) hs' hn
 
+include hI hC hmode in
+theorem all_case (x z : Dom bm G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
+    (hf : s.allFiller = some (r, f)) (hrel : RelE bm T.rias G x.1 r z.1) : f ∈ G.label z.1 :=
+  prop_case hI hmode x z hs hf (.refl _)
+    (fun _ _ hu hb hsu hn => hC.all_mem hu hb hsu hf hn) hrel
+
+include hI hC hmode in
+theorem alltrans_case (x z : Dom bm G) {s f : SC} {S R : Role} (hs : s ∈ G.label x.1)
+    (hf : s.allFiller = some (S, f)) (htr : R.name ∈ T.trans) (hRS : SubRole T.rias R S)
+    (hrel : RelE bm T.rias G x.1 R z.1) : s.retarget R ∈ G.label z.1 :=
+  prop_case hI hmode x z hs hf hRS
+    (fun _ _ hu hb hsu hn => hC.alltrans_mem hu hb hsu hf htr hRS hn) hrel
+
+include hI hC hmode in
+/-- A universal descriptor reaches every canonical successor, including the
+successors along transitive closures. -/
+theorem all_canon (x z : Dom bm G) {s f : SC} {S : Role} (hs : s ∈ G.label x.1)
+    (hf : s.allFiller = some (S, f)) (hrel : CanonRel bm T.rias T.trans G x S z) :
+    f ∈ G.label z.1 := by
+  rcases hrel with h | ⟨R, htr, hRS, ht⟩
+  · exact all_case hI hC hmode x z hs hf h
+  · have key : ∀ v, Relation.TransGen (fun u v : Dom bm G => RelE bm T.rias G u.1 R v.1) x v →
+        s.retarget R ∈ G.label v.1 ∧ f ∈ G.label v.1 := by
+      intro v hv
+      induction hv with
+      | single h =>
+          exact ⟨alltrans_case hI hC hmode x _ hs hf htr hRS h,
+            all_case hI hC hmode x _ hs hf (h.mono hRS)⟩
+      | tail _ h ih =>
+          have hf' := SC.allFiller_retarget hf R
+          refine ⟨?_, all_case hI hC hmode _ _ ih.1 hf' h⟩
+          have := alltrans_case hI hC hmode _ _ ih.1 hf' htr (.refl _) h
+          rwa [SC.retarget_retarget hf] at this
+    exact (key z ht).2
 
 include hI hC in
 theorem ex_case (x : Dom bm G) {s f : SC} {r : Role} (hs : s ∈ G.label x.1)
@@ -221,8 +315,8 @@ include hI hC hcf hmode in
 /-- **Truth lemma.**  Every descriptor in the label of an unblocked node holds
 there in the folded canonical interpretation. -/
 theorem truth (c : Concept) : ∀ x : Dom bm G,
-    ((⟨c, false⟩ : SC) ∈ G.label x.1 → (canon bm T.rias G).sat c x) ∧
-    ((⟨c, true⟩ : SC) ∈ G.label x.1 → ¬ (canon bm T.rias G).sat c x) := by
+    ((⟨c, false⟩ : SC) ∈ G.label x.1 → (canon bm T.rias T.trans G).sat c x) ∧
+    ((⟨c, true⟩ : SC) ∈ G.label x.1 → ¬ (canon bm T.rias T.trans G).sat c x) := by
   have nib : ∀ x : Dom bm G, ¬ G.IndBlocked bm x.1 := fun x =>
     not_indBlocked_of_not_blocked x.2.2
   induction c with
@@ -269,23 +363,23 @@ theorem truth (c : Concept) : ∀ x : Dom bm G,
       constructor
       · intro h
         obtain ⟨z, hrel, hz⟩ := ex_case hI hC x h (f := ⟨c, false⟩) (r := r) rfl
-        exact ⟨z, (canon_rel r x z).2 hrel, (ih z).1 hz⟩
+        exact ⟨z, (canon_rel r x z).2 (Or.inl hrel), (ih z).1 hz⟩
       · rintro h ⟨z, hrel, hz⟩
-        have := all_case hI hC hmode x z h (f := ⟨c, true⟩) (r := r) rfl ((canon_rel r x z).1 hrel)
+        have := all_canon hI hC hmode x z h (f := ⟨c, true⟩) (S := r) rfl ((canon_rel r x z).1 hrel)
         exact (ih z).2 this hz
   | all r c ih =>
       intro x
       constructor
       · intro h z hrel
-        have := all_case hI hC hmode x z h (f := ⟨c, false⟩) (r := r) rfl ((canon_rel r x z).1 hrel)
+        have := all_canon hI hC hmode x z h (f := ⟨c, false⟩) (S := r) rfl ((canon_rel r x z).1 hrel)
         exact (ih z).1 this
       · intro h hall
         obtain ⟨z, hrel, hz⟩ := ex_case hI hC x h (f := ⟨c, true⟩) (r := r) rfl
-        exact (ih z).2 hz (hall z ((canon_rel r x z).2 hrel))
+        exact (ih z).2 hz (hall z ((canon_rel r x z).2 (Or.inl hrel)))
 
 include hI hC hcf hmode in
 theorem truthSC (x : Dom bm G) {s : SC} (hs : s ∈ G.label x.1) :
-    (canon bm T.rias G).satSC s x := by
+    (canon bm T.rias T.trans G).satSC s x := by
   rcases s with ⟨c, b⟩
   cases b
   · simpa using (truth hI hC hcf hmode c x).1 hs
@@ -294,8 +388,19 @@ theorem truthSC (x : Dom bm G) {s : SC} (hs : s ∈ G.label x.1) :
 include hI hC hcf hmode in
 /-- The folded canonical interpretation satisfies the positively triggered
 rules, the domain rules and the role hierarchy. -/
-theorem canon_modelsPosTerm : (canon bm T.rias G).modelsPosTerm T := by
-  refine ⟨?_, ?_, ?_⟩
+theorem canon_modelsPosTerm : (canon bm T.rias T.trans G).modelsPosTerm T := by
+  have hdom : ∀ δ ∈ T.domains, ∀ x z : Dom bm G, RelE bm T.rias G x.1 δ.role z.1 →
+      δ.cons ∈ G.label x.1 := by
+    intro δ hδ x z hrel
+    rcases hrel with ⟨k, hy, hrep, r', hr', hsub⟩ | ⟨k, hy, hrep, r', hr', hsub⟩
+    · exact hC.domain_mem x.2.1 (not_indBlocked_of_not_blocked x.2.2) hδ
+        ⟨x.2.1, hy, Or.inl ⟨k, rfl, r', hr', hsub⟩⟩
+    · have hd := hC.domain_mem hy (not_indBlocked_child z.2.2) hδ
+        ⟨hy, z.2.1, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
+      have hspec := rep_spec (k := k) hI.tree z.2.2 hy
+      rw [hrep] at hspec
+      exact BlockMode.blocks_subset hspec.2.2.1 hd
+  refine ⟨?_, ?_, ?_, fun n hn => canon_trans hn⟩
   · intro ρ hρ hpos x htrig
     apply truthSC hI hC hcf hmode x
     apply hC.rule_mem x.2.1 (not_indBlocked_of_not_blocked x.2.2) hρ
@@ -304,19 +409,13 @@ theorem canon_modelsPosTerm : (canon bm T.rias G).modelsPosTerm T := by
     simpa [canon] using htrig _ ht
   · intro δ hδ x z hrel
     apply truthSC hI hC hcf hmode x
-    rcases (canon_rel _ x z).1 hrel with ⟨k, hy, hrep, r', hr', hsub⟩ | ⟨k, hy, hrep, r', hr', hsub⟩
-    · exact hC.domain_mem x.2.1 (not_indBlocked_of_not_blocked x.2.2) hδ
-        ⟨x.2.1, hy, Or.inl ⟨k, rfl, r', hr', hsub⟩⟩
-    · have hd := hC.domain_mem hy (not_indBlocked_child z.2.2) hδ
-        ⟨hy, z.2.1, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
-      have hspec := rep_spec (k := k) hI.tree z.2.2 hy
-      rw [hrep] at hspec
-      exact BlockMode.blocks_subset hspec.2.2.1 hd
+    rcases (canon_rel _ x z).1 hrel with h | ⟨R, _, hRS, ht⟩
+    · exact hdom δ hδ x z h
+    · obtain ⟨b, hb, _⟩ := Relation.TransGen.head'_iff.1 ht
+      exact hdom δ hδ x b (hb.mono hRS)
   · intro a ha x z hrel
     rw [canon_rel] at hrel ⊢
-    rcases hrel with ⟨k, hy, hrep, r', hr', hsub⟩ | ⟨k, hy, hrep, r', hr', hsub⟩
-    · exact Or.inl ⟨k, hy, hrep, r', hr', .step hsub (Or.inl ha)⟩
-    · exact Or.inr ⟨k, hy, hrep, r', hr', .step hsub (Or.inl ha)⟩
+    exact hrel.mono (.step (.refl _) (Or.inl ha))
 
 end Truth
 
@@ -332,7 +431,7 @@ theorem model_of_complete {O : TBox} (hF : Faithful T O) (hI : Inv cl G)
     ∃ (D : Type) (I : Interp D), I.modelsTBox O ∧ ∃ x : D,
       (∀ s ∈ G.label [], I.satSC s x) ∧
       (∀ a, I.sat (.atom a) x ↔ (⟨.atom a, false⟩ : SC) ∈ G.label []) := by
-  refine ⟨Dom bm G, canon bm T.rias G,
+  refine ⟨Dom bm G, canon bm T.rias T.trans G,
     hF.complete _ _ (canon_modelsPosTerm hI hC hcf hmode), rootDom hI.tree, ?_, ?_⟩
   · intro s hs
     exact truthSC hI hC hcf hmode (rootDom hI.tree) hs

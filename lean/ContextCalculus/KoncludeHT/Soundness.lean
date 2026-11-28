@@ -117,6 +117,19 @@ theorem SC.allFiller_sound (I : Interp D) {s f : SC} {r : Role} (h : s.allFiller
   cases c <;> cases b <;> simp [SC.allFiller] at h <;> obtain ⟨rfl, rfl⟩ := h <;>
     simp_all [Interp.sat]
 
+theorem SC.retarget_sound (I : Interp D) {H : List RIA} (hH : ∀ a ∈ H, I.modelsRIA a)
+    {s f : SC} {S R : Role} (h : s.allFiller = some (S, f)) (htr : I.TransRole R.name)
+    (hsub : SubRole H R S) {x y : D} (hs : I.satSC s x) (hxy : I.rel R x y) :
+    I.satSC (s.retarget R) y := by
+  rcases s with ⟨c, b⟩
+  cases c <;> cases b <;> simp [SC.allFiller] at h <;> obtain ⟨rfl, rfl⟩ := h <;>
+    simp only [SC.retarget, Interp.satSC, Interp.sat, if_true, if_false,
+      Bool.false_eq_true] at hs ⊢
+  · rintro ⟨z, hz, hc⟩
+    exact hs ⟨z, SubRole.sound I hH hsub _ _ (I.rel_trans htr hxy hz), hc⟩
+  · intro z hz
+    exact hs z (SubRole.sound I hH hsub _ _ (I.rel_trans htr hxy hz))
+
 /-! ## Local soundness -/
 
 theorem Graph.newChild_tree {G : Graph} (hT : G.Tree) {x : Node} (hx : x ∈ G.nodes)
@@ -162,7 +175,7 @@ theorem Step.sound {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
       refine ⟨_, List.mem_singleton_self _, _, hR.newChild hT hfresh hw hfw, ?_⟩
       exact Function.update_of_ne (by simp) _ _
   | all hx _ hs hf hn _ =>
-      have hrel := hR.nbr hI.2.2 hn
+      have hrel := hR.nbr hI.2.2.1 hn
       exact ⟨_, List.mem_singleton_self _, f,
         hR.addLabel (SC.allFiller_sound I hf (hR.1 _ hx _ hs) hrel), rfl⟩
   | rule hx _ hρ htrig _ =>
@@ -170,7 +183,11 @@ theorem Step.sound {bm : BlockMode} {T : Terminology} {cl : List SC} {G : Graph}
         hR.addLabel (hI.1 _ hρ _ fun t ht => hR.1 _ hx _ (htrig t ht)), rfl⟩
   | domain hx _ hδ hn _ =>
       exact ⟨_, List.mem_singleton_self _, f,
-        hR.addLabel (hI.2.1 _ hδ _ _ (hR.nbr hI.2.2 hn)), rfl⟩
+        hR.addLabel (hI.2.1 _ hδ _ _ (hR.nbr hI.2.2.1 hn)), rfl⟩
+  | allTrans hx _ hs hf htr hsub hn _ =>
+      exact ⟨_, List.mem_singleton_self _, f,
+        hR.addLabel (SC.retarget_sound I hI.2.2.1 hf (hI.2.2.2 _ htr) hsub (hR.1 _ hx _ hs)
+          (hR.nbr hI.2.2.1 hn)), rfl⟩
 
 theorem Graph.Realizes.not_clash {G : Graph} {I : Interp D} {f : Node → D}
     (hR : G.Realizes I f) : ¬ G.Clash := by

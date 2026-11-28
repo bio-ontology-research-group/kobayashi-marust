@@ -85,6 +85,8 @@ deriving DecidableEq, Repr
 structure TBox where
   gcis : List GCI
   rias : List RIA
+  /-- Names of transitive roles. -/
+  trans : List Nat := []
 
 /-- An absorbed local rule: if every trigger is in a node label, add `cons`. -/
 structure LRule where
@@ -104,6 +106,8 @@ structure Terminology where
   rules : List LRule
   domains : List DomainRule
   rias : List RIA
+  /-- Names of transitive roles. -/
+  trans : List Nat := []
 
 /-! ## Semantics -/
 
@@ -142,8 +146,19 @@ def satSC (s : SC) (x : D) : Prop :=
 
 def modelsRIA (a : RIA) : Prop := ∀ x y, I.rel a.sub x y → I.rel a.sup x y
 
+/-- The role name `n` is interpreted transitively. -/
+def TransRole (n : Nat) : Prop := ∀ x y z, I.role n x y → I.role n y z → I.role n x z
+
+theorem rel_trans {r : Role} (h : I.TransRole r.name) {x y z : D} (h1 : I.rel r x y)
+    (h2 : I.rel r y z) : I.rel r x z := by
+  rcases r with ⟨n, b⟩
+  cases b
+  · simp only [rel] at h1 h2 ⊢; exact h _ _ _ h1 h2
+  · simp only [rel, if_true] at h1 h2 ⊢; exact h _ _ _ h2 h1
+
 def modelsTBox (O : TBox) : Prop :=
-  (∀ g ∈ O.gcis, ∀ x, I.sat g.lhs x → I.sat g.rhs x) ∧ (∀ a ∈ O.rias, I.modelsRIA a)
+  (∀ g ∈ O.gcis, ∀ x, I.sat g.lhs x → I.sat g.rhs x) ∧ (∀ a ∈ O.rias, I.modelsRIA a) ∧
+    (∀ n ∈ O.trans, I.TransRole n)
 
 def modelsRule (r : LRule) : Prop :=
   ∀ x, (∀ t ∈ r.trig, I.satSC t x) → I.satSC r.cons x
@@ -153,7 +168,7 @@ def modelsDomain (d : DomainRule) : Prop :=
 
 def modelsTerm (T : Terminology) : Prop :=
   (∀ r ∈ T.rules, I.modelsRule r) ∧ (∀ d ∈ T.domains, I.modelsDomain d) ∧
-    (∀ a ∈ T.rias, I.modelsRIA a)
+    (∀ a ∈ T.rias, I.modelsRIA a) ∧ (∀ n ∈ T.trans, I.TransRole n)
 
 /-- A rule whose triggers are all positive named classes.  Only these rules
 are needed for model construction: in the canonical model a positive named
@@ -165,7 +180,7 @@ def _root_.ContextCalculus.KoncludeHT.LRule.PosTrig (r : LRule) : Prop :=
 
 def modelsPosTerm (T : Terminology) : Prop :=
   (∀ r ∈ T.rules, r.PosTrig → I.modelsRule r) ∧ (∀ d ∈ T.domains, I.modelsDomain d) ∧
-    (∀ a ∈ T.rias, I.modelsRIA a)
+    (∀ a ∈ T.rias, I.modelsRIA a) ∧ (∀ n ∈ T.trans, I.TransRole n)
 
 end Interp
 

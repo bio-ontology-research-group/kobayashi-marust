@@ -50,14 +50,14 @@ published by the bridge.
 | file | content |
 |---|---|
 | `KoncludeHT/Syntax.lean` | roles (name + inverse flag), concepts (`top`, `bottom`, `atom`, `not`, `and`, `or`, `some`, `all`), descriptors `SC` = concept + negation flag (Konclude's `CConceptDescriptor`), source TBox, absorbed `Terminology` (local rules, domain rules, role hierarchy), semantics, `Faithful` (the absorption contract), `SubRole` |
-| `KoncludeHT/Graph.lean` | completion graphs (path-named nodes, labels, edge role sets), equality/subset ancestor blocking, the rule relation `Step` (NOT, AND, OR, SOME, ALL, terminology rule, domain rule), `Closes`, `Opens`, `Complete`, invariant `Inv` |
+| `KoncludeHT/Graph.lean` | completion graphs (path-named nodes, labels, edge role sets), equality/subset ancestor blocking, the rule relation `Step` (NOT, AND, OR, SOME, ALL, ALL+ for transitive roles, terminology rule, domain rule), `Closes`, `Opens`, `Complete`, invariant `Inv` |
 | `KoncludeHT/Soundness.lean` | local soundness of every rule, soundness of refutation |
-| `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph, truth lemma |
+| `KoncludeHT/Model.lean` | folded canonical model of a complete clash-free graph (transitive roles interpreted by transitive closures of folded edges), truth lemma |
 | `KoncludeHT/Termination.lean` | invariant preservation, depth bound by blocking, well-founded measure |
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
 | `KoncludeHT/Classification.lean` | known subsumers, absent-class refutation, subsumption/unsat/consistency tests, authoritative read-off, KP-set per-subject exactness and totality |
 | `KoncludeHT/Absorption.lean` | concrete absorption `absorb` (lazy unfolding, binary absorption, domain absorption, role absorption, TOP fallback, negative unfolding) with `absorb_faithful` |
-| `KoncludeHT/Main.lean` | closure construction and the headline theorems with every side condition discharged |
+| `KoncludeHT/Main.lean` | closure construction (subconcepts, both signs, plus the `∀R.C` concepts the ALL+ rule adds) and the headline theorems with every side condition discharged |
 
 Design points that keep a later refinement proof feasible:
 
@@ -76,8 +76,13 @@ Design points that keep a later refinement proof feasible:
 
 ## 3. Proved theorems (all checked with `#print axioms`: only `propext`, `Classical.choice`, `Quot.sound`)
 
-Language of the current proofs: **ALCHI** (named and inverse roles, told
-role hierarchy, `¬ ⊓ ⊔ ∃ ∀ ⊤ ⊥`), TBox only.
+Language of the current proofs: **SHI** (named and inverse roles, told
+role hierarchy, transitive roles, `¬ ⊓ ⊔ ∃ ∀ ⊤ ⊥`), TBox only.
+Transitivity is handled by the `∀+` rule `Step.allTrans`: over a transitive
+subrole `R ⊑* S`, a node with `∀S.C` passes `∀R.C` to its `R`-neighbours. For
+transitive roles this is exactly what Konclude's role automata
+(`CCAQALL`/`apply_automat_*`) propagate; complex role inclusions (chains)
+are not yet modelled.
 
 Calculus level (any faithful terminology, any closed closure list):
 
@@ -150,6 +155,7 @@ Headline (no hypotheses beyond the fragment):
 | `Step.or` | `apply_or_rule` (u09) + branching task creation |
 | `Step.some` | `apply_some_rule` (u08) |
 | `Step.all` | `apply_all_rule` (u09) incl. reapply queues |
+| `Step.allTrans` | role-automaton transitions for transitive roles (`apply_automat_choose_rule`/`apply_automat_and_rule`, u05; `CCAQALL`) |
 | `Step.rule` | `apply_implication_rule` (u09), lazy unfolding in `addConceptToIndividual` |
 | `Step.domain` | domain/range concepts added at link install |
 | `Closes` | DFS with chronological backtracking over branching tasks |
@@ -179,8 +185,8 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 6. What remains (algorithm level)
 
-* Transitive roles and complex role inclusions (Konclude's automata,
-  `CCAQALL`/`CCAQSOME`); qualified number restrictions with merging and
+* Complex role inclusions (role chains; Konclude's automata beyond
+  transitivity, `CCAQALL`/`CCAQSOME`); qualified number restrictions with merging and
   pairwise blocking; nominals and the ABox; `Self`; datatypes.
 * Anywhere blocking and Konclude's optimized subset blocking with the
   backward-propagation conditions.

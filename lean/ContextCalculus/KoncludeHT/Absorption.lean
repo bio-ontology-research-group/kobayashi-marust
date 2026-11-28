@@ -91,6 +91,7 @@ def absorb (O : TBox) : Terminology where
   rules := O.gcis.flatMap gciRules
   domains := O.gcis.flatMap gciDomains
   rias := O.rias
+  trans := O.trans
 
 section Faithful
 
@@ -195,7 +196,7 @@ end Faithful
 theorem absorb_faithful (O : TBox) : Faithful (absorb O) O where
   sound := by
     intro D I hO
-    refine ⟨?_, ?_, hO.2⟩
+    refine ⟨?_, ?_, hO.2.1, hO.2.2⟩
     · intro ρ hρ
       obtain ⟨g, hg, hρ⟩ := List.mem_flatMap.1 hρ
       have hgs := hO.1 g hg
@@ -217,7 +218,7 @@ theorem absorb_faithful (O : TBox) : Faithful (absorb O) O where
         exact (primary_sound I g (hO.1 g hg)).2 _ h
   complete := by
     intro D I hT
-    refine ⟨?_, hT.2.2⟩
+    refine ⟨?_, hT.2.2.1, hT.2.2.2⟩
     intro g hg
     apply primary_complete I g
     · intro ρ h hpos
