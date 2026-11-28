@@ -654,6 +654,16 @@ union definition, so the union path has no corpus measurement (a synthetic
 the same searches as before). With the new default, `engine_check.py`
 shows `engine=serial` on all 13 panel files that reach the completion.
 
+Full engine suite (`cargo test --release --no-fail-fast`, at 14b69be3):
+3 898 passed, 21 failed, 12 ignored. The 21 are 18 in
+`tableau::hypertableau::tests`, 2 in `tableau::tests`, 1 in
+`cli::cb_derivation_candidate_tests`; every one panics because a real Lean
+checker is not configured in this environment ("requires
+KM_HT_LEAN_…_CHECKER", "requires the real Lean checker"), in files this
+session did not change (the diff since db7b7445 touches only
+`sparsecore.rs`, `orchestrate/flat_nf1.rs`, `orchestrate/mod.rs`). Not rerun
+at the base commit. List: `$HOME/tmp/el-refine/logs/s5-failed.txt`.
+
 No `sorry`, no new axiom, no `native_decide`; `#print axioms`
 (`FlatCore/Axioms.lean`, now 34 theorems): `propext`, `Classical.choice`,
 `Quot.sound`.
