@@ -73,6 +73,11 @@ def QConsistent (O : List (Axiom CN RN)) (X : List (CAx CN RN)) : Prop :=
 the `k`-th cardinality axiom. -/
 abbrev FQ (CN RN : Type) := FSym CN RN ⊕ (ℕ × ℕ)
 
+/-- A direct instance (the derived one is too deep for nested searches such
+as `DecidableEq (Option {x // x ∈ S})`). -/
+instance FQ.instDecEq : DecidableEq (FQ CN RN) :=
+  inferInstanceAs (DecidableEq (FSym CN RN ⊕ (ℕ × ℕ)))
+
 local notation "OCE" => OClauseE (FQ CN RN) (CSym CN RN) (RSym RN)
 
 def liftT : OT (FSym CN RN) → OT (FQ CN RN)
