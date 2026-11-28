@@ -2981,6 +2981,12 @@ disjunction `→ E(x) ∨ B(o)` and made true by an ABox fact, `{o} ⊑ B`, a
 ground disjunction, another individual's existential, or the other disjunct):
 default, `nominals` and `ht_full` agree with HermiT; no counterexample to
 completeness of the resolve-when-provided rule was found.
+`cover_probes/cv1`–`cv8` (logs `$HOME/tmp/cb-algorithm/s24/probes2.log`,
+`probes3.log`): a ground disjunction `{o} ⊑ B ⊔ C` used as the exchange-cut
+cover in the query context and later strengthened to `→ B(o)` by a long
+successor chain below `o` (`cv6`–`cv8`); `KM_DIAG_LOOP` reports 2–3 deleted
+covers per run on `cv6`–`cv8`, so the replaced-cover path of
+`rsuccPushCl_of_run` is exercised, and all three routes agree with HermiT.
 
 ### 4.38 A source-level frontend for positive nominals; the positive route as one statement (`CBAlg/FrontPos.lean`, `NVFrontPos.lean`)
 
@@ -3016,12 +3022,25 @@ no `KM_MSG_CAP` truncation happened (reported as `message_truncated`), and
 the readout convention's body part. `NVFrontPos.nv_pos_entails`: the source
 `A ⊑ ∃r.{o}`, `∃r.{o} ⊑ B` entails `A ⊑ B`.
 
-Not covered: the SRIQ encodings (`frB`/`mkS` of `FrontSRIQ`) with positive
-nominals — the model-level lemmas `km_of_src`, `src_of_km` keep class names
-fixed, so `NomOK` transfers, but `RShape` of the marker clauses and the
-cardinality-free variant of `src_of_km` are not written; number
-restrictions with nominals (H5); true equality literals (H3); the router of
-`Composed`/`ComposedI` does not yet dispatch to this route.
+**With an SRIQ RBox** (`CBAlg/FrontPosS.lean`). `FrontSRIQ`'s model lemmas
+`km_of_src` and `src_of_km` keep the class names fixed, so the nominal
+semantics transfers: **`posS_entails_iff`**, **`posS_consistent_iff`** for
+`frS intro O rs Mk` (no number restrictions, `X = []`) under the hypotheses
+of `sriq_entails_iff`. **`rshape_map`** (renaming keeps `RShape`),
+**`mkS_rshape`** (KM's marker clauses for role inclusions, chains,
+transitivity and universal propagation have the shape), **`frS_rshape`**.
+**`km_posnom_sroiq_entails`**, **`km_posnom_sroiq_consistent`**: the
+positive route for SROIQ without Self and without number restrictions as one
+statement, with the hypotheses of `km_sriq_enc_entails_iff` (encoding
+admissibility, `EncOK`, `Mirror`, told inclusions, inverse bridges) and a
+run state meeting `PosRunOK`.
+
+Not covered: number restrictions with nominals (H5); true equality literals
+(H3); Self; `DifferentIndividuals` and negative role assertions together with
+positive nominals; the router of `Composed`/`ComposedI` does not yet
+dispatch to this route; no `PosRunOK` instance over the source-level clause
+types is constructed (non-vacuity of the bundle is shown on the
+hand-written clauses of `NVPredK`).
 
 ## 5. Where the Rust engine departs from the model
 
@@ -3448,13 +3467,16 @@ numbers.
    construction re-proved as `posnom_model_fullK`), the run-state bundle
    `PosRunOK` with its two readouts, a source-level frontend for positive
    nominals and the positive route as one statement for ALCHI with nominals
-   (section 4.38: `km_posnom_entails`, `km_posnom_consistent`). No
+   and for SROIQ without Self and number restrictions through KM's
+   encodings (section 4.38: `km_posnom_entails`, `km_posnom_sroiq_entails`,
+   and the consistency versions). A deleted cover is now exercised
+   (`cover_probes/cv6`–`cv8`). No
    counterexample (probes `sb8`–`sb12`, `cover_probes/cv1`–`cv8` agree with
    HermiT); no engine change. **Still open, first in the work plan**:
    `ProvSupp` from the engine (delivered ground supports, an induction over
    their bodies); the body part of the readout convention; `PredOrig` from
-   the engine and the demand gate; the structural fields (H4); the SRIQ
-   encodings with positive nominals and the router; ground-context Hyper with
+   the engine and the demand gate; the structural fields (H4); the router;
+   ground-context Hyper with
    Skolem terms; then `x ≈ o` atoms and merge hypotheses, number
    restrictions with nominals (H5), true equality literals (H3).
 
@@ -3562,6 +3584,8 @@ Twenty-first session (file `$HOME/tmp/cb-algorithm/ax21.lean`, log `$HOME/tmp/cb
 Twenty-second session (file `$HOME/tmp/cb-algorithm/ax22.lean`, log `$HOME/tmp/cb-algorithm/s22/ax22.log`): `mono_of_steps`, `starOK_of_later`, `rsuccClS_of_run`, `hyp_prem`, `inv_fullS`, `rsuccPushCl_of_run`, `gsupp_of_hyp`, `gsupp_ann_of_rsucc`, `gsupp_all`, `root_ground_gsupp`, `gsupp_mapC`, `root_suppQ`, `hgs_of_root`, `inv_of_rulesB_fullS`, `realOK_of_forest_fullS`, `posnom_model_fullS`, `nv_rsuccCl_lost`, `nv_cover_replaced`, `nv_posnom_readout`: `[propext, Classical.choice, Quot.sound]`; `posnom_readout`: no axioms. `lake build ContextCalculus` completes (9153 jobs, log `$HOME/tmp/cb-algorithm/s22/full22.log`).
 
 Twenty-third session (file `$HOME/tmp/cb-algorithm/ax23.lean`, log `$HOME/tmp/cb-algorithm/s23/ax23.log`): `resA_validB`, `instR_validB`, `inst_validB`, `inv_validB`, `pred_validB`, `entailsNom_of_validB`, `not_consistentNom_of_validB`, `posnom_entails_iff`, `posnom_consistent_iff`, `nv_chain`, `nv_entails_iff`, `nv_not_entails_iff`, `nv_consistent_iff`, `fired_before`, `subsumed_at`, `hyperCl_of_fair`, `predArr_of_fair`, `nv_hyperCl_of_fair`, `nv_unfair`, `predG_step_validB`, `rpred_step_validB`, `hyperFull_step_validB`, `loc_step_validB`: `[propext, Classical.choice, Quot.sound]`; `eq_cn_validB`, `eq_out_validB`, `nomEq_validB`, `nomSelf_validB`, `nomX_validB`, `run_validB`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9157 jobs, log `$HOME/tmp/cb-algorithm/s23/full23.log`).
+
+Twenty-fourth session (files `$HOME/tmp/cb-algorithm/s24/ax_a.lean`, `ax_b.lean`): `ifc_of_predK`, `ground_forestK`, `inv_fullK`, `posnom_model_fullK`, `provSupp_of_deliv`, `predK_step_validB`, `rpredK_step_validB`, `posRun_model`, `posRun_entails_iff`, `posRun_consistent_iff`, `pos_entails_iff`, `pos_consistent_iff`, `km_posnom_entails`, `km_posnom_consistent`, `posS_entails_iff`, `posS_consistent_iff`, `km_posnomS_entails`, `km_posnom_sroiq_entails`, `km_posnom_sroiq_consistent`, `nv_predK_not_predG`, `nv_provSupp_needed`, `nv_ifc_predK`, `nv_posnom_model_fullK`, `nv_posRunOK`, `nv_posRun_entails`: `[propext, Classical.choice, Quot.sound]`; `tr_rshape`, `rshape_map`, `mkS_rshape`, `hB_of_least`: `[propext, Quot.sound]`; `nv_pos_entails`: `[propext]`.
 
 ## 8. Cover check on real runs (2026-11-28)
 
