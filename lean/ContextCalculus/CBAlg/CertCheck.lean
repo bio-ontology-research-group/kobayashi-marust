@@ -494,7 +494,7 @@ def coreFactOK (c : CtxD F Con Rol) : Bool :=
   (s.edges c).all (fun e => (s.ctx e.2).core.all (fun a => subB (unitC (up e.1 a)) c.S))
 
 def hyperAll (c : CtxD F Con Rol) : Bool :=
-  let ms := (maxSyms fr rr c.S).dedup
+  let ms := maxSyms fr rr c.S
   s.O.all (fun oc => hyperOK fr rr ms c.S oc)
 
 def predAll (c : CtxD F Con Rol) : Bool :=
@@ -576,7 +576,7 @@ theorem check_sound (h : s.check fr rr = true) :
     intro v oc hoc σ prem hp hinj
     have := (hu v).2.2.1
     simp only [hyperAll, List.all_eq_true] at this
-    exact hyperOK_sound fr rr (hgd oc hoc) (fun x hx => List.mem_dedup.2 hx) (this oc hoc) σ prem hp hinj
+    exact hyperOK_sound fr rr (hgd oc hoc) (fun x hx => hx) (this oc hoc) σ prem hp hinj
   have hpred : ∀ u i v, s.st.succ u i = some v → ∀ c ∈ s.st.S v,
       (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
       ∀ prem : LA F Con Rol → PClause (LA F Con Rol),

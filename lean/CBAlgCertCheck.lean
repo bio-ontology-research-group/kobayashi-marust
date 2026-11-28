@@ -167,7 +167,29 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
       match last.get? (ctx, id) with
       | some i => pure i
       | none => throw s!"premise clause {id} of context {ctx} has no earlier event"
-    let just ← match evid with
+    let search := fun (_ : Unit) => (show Except String (Just (Fin nf) (Fin nc) (Fin nr)) from do
+          -- untrusted search for a Pred derivation; `evOK` re-checks it
+          let sub (a b : List (LA (Fin nf) (Fin nc) (Fin nr))) := a.all (fun x => b.contains x)
+          let provFor (m : LA (Fin nf) (Fin nc) (Fin nr)) : Option Nat :=
+            (byCtx.getD v #[]).toList.reverse.find? (fun j => match evs[j]? with
+              | some g => g.cl.2.contains m && sub g.cl.1 cl.1 && sub (g.cl.2.erase m) cl.2
+              | none => false)
+          let found := (senders.getD v #[]).toList.findSome? (fun (w, i) =>
+            let kw : List (LA (Fin nf) (Fin nc) (Fin nr)) := match s.ctxs[w]? with
+              | some cw => cw.core
+              | none => []
+            (byCtx.getD w #[]).toList.reverse.findSome? (fun j => match evs[j]? with
+              | some f =>
+                if f.cl.1.all LA.isV && f.cl.2.all LA.isV && sub (f.cl.2.map (up i)) cl.2 then
+                  match (f.cl.1 ++ kw).mapM (fun a => (provFor (up i a)).map (fun p => (a, p))) with
+                  | some prem => some (Just.pred j i prem)
+                  | none => none
+                else none
+              | none => none))
+          match found with
+          | some jst => pure jst
+          | none => throw s!"event {k}: no justification found (rule {hint})")
+    let just0 ← match evid with
       | some ev =>
         let kind ← (← ev.getObjVal? "kind").getStr?
         match kind with
@@ -209,29 +231,11 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
           pure (Just.hyper ((← (← e.getObjVal? "origin_index").getNat?)) [] [])
         else if cl.1.any (fun a => cl.2.contains a) then pure Just.taut
         else if cl.1.isEmpty then pure Just.core
-        else if hint == "pred-arrival" || hint == "pred-local" then
-          -- untrusted search for a Pred derivation; `evOK` re-checks it
-          let sub (a b : List (LA (Fin nf) (Fin nc) (Fin nr))) := a.all (fun x => b.contains x)
-          let provFor (m : LA (Fin nf) (Fin nc) (Fin nr)) : Option Nat :=
-            (byCtx.getD v #[]).toList.reverse.find? (fun j => match evs[j]? with
-              | some g => g.cl.2.contains m && sub g.cl.1 cl.1 && sub (g.cl.2.erase m) cl.2
-              | none => false)
-          let found := (senders.getD v #[]).toList.findSome? (fun (w, i) =>
-            let kw : List (LA (Fin nf) (Fin nc) (Fin nr)) := match s.ctxs[w]? with
-              | some cw => cw.core
-              | none => []
-            (byCtx.getD w #[]).toList.reverse.findSome? (fun j => match evs[j]? with
-              | some f =>
-                if f.cl.1.all LA.isV && f.cl.2.all LA.isV && sub (f.cl.2.map (up i)) cl.2 then
-                  match (f.cl.1 ++ kw).mapM (fun a => (provFor (up i a)).map (fun p => (a, p))) with
-                  | some prem => some (Just.pred j i prem)
-                  | none => none
-                else none
-              | none => none))
-          match found with
-          | some jst => pure jst
-          | none => throw s!"event {k}: no justification found (rule {hint})"
+        else if hint == "pred-arrival" || hint == "pred-local" then search ()
         else throw s!"event {k}: no justification (origin {origin}, rule {hint})"
+    let just ← if s.evOK evs k ⟨v, cl, just0⟩ then pure just0
+      else if hint == "pred-arrival" || hint == "pred-local" then search ()
+      else pure just0
     evs := evs.push ⟨v, cl, just⟩
     last := last.insert (v, cid) k
     byCtx := byCtx.insert v ((byCtx.getD v #[]).push k)

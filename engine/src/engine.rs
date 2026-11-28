@@ -9641,7 +9641,12 @@ impl Engine {
         let arena = &self.cc_arena[root as usize];
         for &(clause_id, matched) in &dimensions[index] {
             let provider = &arena[clause_id as usize];
-            let body = merge_sorted_unique(&current.body, &provider.body, Some(matched));
+            // The provider's body is kept whole, as in production Pred
+            // (`pred_from_neighbor`, `merge_sorted_unique(.., None)`): omitting
+            // `matched` from it let a hypothesis `p → p` "resolve" `p` away and
+            // record a provider path production never took
+            // (docs/CB-RUST-REFINEMENT.md, ore_ont_5404 event 11453).
+            let body = merge_sorted_unique(&current.body, &provider.body, None);
             let head = merge_sorted_unique(&current.head, &provider.head, Some(Lit::P(matched)));
             let Some(head) = self.filter_head(head) else {
                 continue;
