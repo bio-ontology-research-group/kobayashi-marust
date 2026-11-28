@@ -23,6 +23,7 @@ import ContextCalculus.ELReferenceSaturationTests
 import ContextCalculus.ELWorklist
 import ContextCalculus.ELAlgorithmEndToEnd
 import ContextCalculus.ELAcyclicNF1
+import ContextCalculus.ELWorklistTests
 import ContextCalculus.ELCommonSourceRecognizer
 import ContextCalculus.ELCommonSourceRecognizerTests
 import ContextCalculus.ALCReferenceSaturation

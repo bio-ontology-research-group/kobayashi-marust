@@ -77,9 +77,11 @@ fresh roles), `EquivalentObjectProperties`, `TransitiveObjectProperty`,
 declarations. Anything else (ranges, inverses, symmetry, nominals, number
 restrictions, data, ABox) makes `translateEL` return `none`.
 
-This is the OWL image of the clause table: the Rust frontend maps exactly
-these axioms to the shapes above (ranges, inverses and symmetry produce
-residual clauses, so the pure route declines on them too).
+This is meant as the OWL image of the clause table. From reading the
+frontend and running it on small inputs, the Rust frontend maps these axioms
+to the shapes above (definers `Q_i`, Skolem functions `f_Q_i`), and ranges,
+inverses and symmetry produce residual clauses, on which the pure route
+declines. That correspondence is not proved (section 5, item 1).
 
 ### 1.3 The flat direct route (`orchestrate/flat_nf1.rs`)
 
