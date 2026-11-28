@@ -2,7 +2,7 @@ import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.NReq
 import ContextCalculus.KoncludeHT.NExact
 import ContextCalculus.KoncludeHT.NSubsume
-import ContextCalculus.KoncludeHT.NTerm
+import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.QChain
 import ContextCalculus.KoncludeHT.QLazy
@@ -618,5 +618,38 @@ theorem noCount_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injecti
     (by intro g hg d hd; simp [oNom] at hg; subst hg; exact (hok d hd).2)
     (fun e he d hd => (hE e he d hd).2) (by simp [aEx]) (by simp [aEx]) (by simp [aEx])
     (i₀ := 0) (by simp)
+
+/-- **Non-vacuity of `owl_n_subsumption_exact_noCount`** (and of
+`n_subsumption_exactA`, `owl_n_subsumption_exact`): every hypothesis holds
+for the TBox `oNom`, the ABox `A₀(a₀)` and the test individual `1`, so the
+search provably terminates there and decides `A₀ ⊑ A₁` against OWL. -/
+theorem subOWL_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn)
+    (hrn : Function.Injective rn) (hinm : Function.Injective inm) :
+    Acc (fun S' S => NNextC (xtop oNom) (nclFrag oNom (aAdd aEx 1 (subT 0 1)) [0, 1] []) S S')
+      (NS.init (aAdd aEx 1 (subT 0 1)) [0, 1]) ∧
+    (NCloses (xtop oNom) (nclFrag oNom (aAdd aEx 1 (subT 0 1)) [0, 1] [])
+        (NS.init (aAdd aEx 1 (subT 0 1)) [0, 1]) ↔
+      OWL.EntailsSub (oNom.toOWL cn rn inm aEx) (cn 0) (cn 1)) := by
+  have hok : ∀ d ∈ (XC.atom 0).xsubs oNom.trans ++
+      (XC.some ⟨0, false⟩ (.and (.atom 1) (.nom 0))).xsubs oNom.trans,
+      d.ShoiqOK (xtop oNom) [0, 1] ∧ d.NoCount := by
+    intro d hd
+    simp [XC.xsubs, XC.variants, oNom] at hd
+    rcases hd with rfl | rfl | rfl | rfl | rfl <;>
+      exact ⟨⟨trivial, by simp, by simp, by simp⟩, trivial⟩
+  have hO : oNom.ShoiqFrag [0, 1] := ⟨rfl, by
+    intro g hg d hd; simp [oNom] at hg; subst hg; exact (hok d hd).1⟩
+  have hE : ∀ e ∈ aEx.types.map (·.2) ++ [], ∀ d ∈ e.xsubs oNom.trans,
+      d.ShoiqOK (xtop oNom) [0, 1] ∧ d.NoCount := by
+    intro e he d hd
+    simp [aEx] at he; subst he
+    simp [XC.xsubs] at hd; subst hd
+    exact ⟨⟨trivial, by simp, by simp, by simp⟩, trivial⟩
+  exact owl_n_subsumption_exact_noCount hcn hrn hinm hO (by simp)
+    (by intro g hg; simp [oNom] at hg; subst hg; simp [XC.NoNom])
+    ⟨by simp [aEx, XC.NoNom], by simp [aEx], by simp [aEx]⟩
+    (fun e he d hd => (hE e he d hd).1)
+    (by intro g hg d hd; simp [oNom] at hg; subst hg; exact (hok d hd).2)
+    (fun e he d hd => (hE e he d hd).2) (by simp [aEx]) (by simp [aEx]) (by simp [aEx])
 
 end ContextCalculus.KoncludeHT

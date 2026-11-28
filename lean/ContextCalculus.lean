@@ -525,4 +525,5 @@ import ContextCalculus.KoncludeHT.NReq
 import ContextCalculus.KoncludeHT.NExact
 import ContextCalculus.KoncludeHT.NSubsume
 import ContextCalculus.KoncludeHT.NTerm
+import ContextCalculus.KoncludeHT.NSubOWL
 import ContextCalculus.KoncludeHT.NonVacuity
