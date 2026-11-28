@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: SHIQ absorption, known subsumers, Konclude optimized blocking B1–B5 in `QAbsorb`, `QTab`, `QOpt`): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: SHOIQ + Self model construction with ABox (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -469,37 +469,36 @@ Refinement obligations (not proved; each is a precise statement):
   pairwise disjunct is what makes termination hold. Refinement obligation:
   the port's blocking decision, re-tested on change, coincides with
   `QS.BlockedBy` on the states where rules are applied.
-* Next steps, in the order of the goal list, each with the reusable piece:
-  - SHOIQ (NN rule, nominal-aware model, completeness, termination, ABox
-    consistency): add nominal nodes to the graph (roots named by
-    individuals, `ind` interpreted by the nominal root), extend `QTab` with
-    `nom` conditions (`{a}` in at most one element's label, that element is
-    `ind a`), and build the tableau as in `QOpt` with nominal nodes never
-    unravelled (paths to a nominal node are edges into the single nominal
-    element; the NN rule guarantees the `≤` bound at nominals is met by a
-    fixed set of new nominals). Termination needs the bound on NN-generated
-    nominals (Horrocks–Sattler 2007).
-  - Role chains: interpret role `n` in the `QTab` model by the least
-    relation closed under the RIAs and chains, and replace `allTrans` by the
-    automaton condition (`allw` states propagated along each edge, as
-    `XStep` does); the truth lemma for `∀` then goes by induction on the
-    automaton run instead of on `TransGen`.
-  - Self: add loop roles `sloop : QNode → Finset Role` to `QGraph`/`QS`, a
-    Self rule, and the loop edge to `OE`; every `QOpt` neighbour lemma gains
-    a loop case (B2/B3 do not involve loops; a loop at `w'` is a loop of the
-    copy).
-  - `CCEQ` read-off and the gated datatype fragment: not started; need the
-    port's definitions read first (`bridge.rs` candidate markers;
-    `datatype_bridge_route_exact`).
-* Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
-  (`XSoundness`: nominal merge, ABox initial graph, Self loops,
-  role-automaton propagation); completeness and termination are not (NN
-  rule, nominal-aware unravelling, Self loops in the unravelling, automaton
-  closure of the canonical model).
-* Datatypes, the universal role, `CCEQ` partial-equivalence read-off: not
-  modelled.
-* So the proved fragment is a strict subset of the admitted one: on an
-  admitted input outside SHI the theorems say nothing.
+* Status of the goal list (2026-11-28, second pass):
+  - SHOIQ: done at the model-construction level — `nmodel_of_final`
+    (finished nominal forests with the NN condition, pairwise blocking,
+    ABox), `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption`; the NN rule
+    is sound (`XStep.nn`). Open: a SHOIQ *search* (forest state with
+    lateral edges, merges into nominal nodes, the NN rule, pruning) with
+    the extraction of an `NFinal` graph from a complete state, and its
+    termination (Horrocks–Sattler's bound on NN-generated nominals). The
+    SHIQ search files (`QSearch`–`QDecide`) are the template; the state
+    needs a lateral edge relation and depth-1 nominal positions.
+  - Role chains: done at the tableau level — `ctab_model` (automaton
+    states as words, roles as the least relation closed under hierarchy,
+    transitivity and chains). Open: a search producing `CTab`s; with word
+    states it terminates only for non-recursive regular chains, so the
+    general case needs automaton states as a new concept constructor
+    (Konclude's `CCAQALL` states), which touches every `XC` match.
+  - Self: done in the graph construction of the SHOIQ forest (`Loop` in
+    `NNbr`; `nmodel_of_final` covers SHOIQ + Self). Open: Self in the SHIQ
+    search (`QS`), which needs loop roles in its neighbour relation.
+  - `CCEQ`: done — `lazy_model`, `cceq_refutes`. Hypotheses to check in
+    the port (refinement): host atoms occur in no positive rule trigger
+    except their own unfolding (`HostFree`), and the labels are closed
+    under both unfoldings. Probes against the port (definitions by `∀`, `¬`
+    and mixed conjunctions with the host on GCI left-hand sides) all gave
+    the right taxonomy: the port puts such GCIs on TOP rather than
+    triggering on the host.
+  - Datatypes: not started. The gate (`exact_atomic_datatype_bridge_fragment`,
+    `datatype_effects_covered_by_unit_bottom`, the blank-data-node witness
+    search) is several hundred lines of case analysis; a proof needs a
+    datatype extension of `XC` and of the semantics first.
 * Anywhere blockers: `Fair.lean` covers any blocking status that blocks at
   least what optimized *ancestor* blocking blocks (an anywhere search finds
   the ancestor candidates too), but that the port's anywhere search always
@@ -517,6 +516,11 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 7. Counterexamples
 
-None found in the modelled fragment. The bridge's own guard
+None found in the modelled fragment. Probes of the `CCEQ` read-off
+(2026-11-28, `km classify`, route `ht_bridge`, this branch's build): hosts
+defined by `∀r.E`, `¬E`, `F ⊓ ∀r.E` and `∃r.E` with the host on the
+left-hand side of `A ⊓ B ⊑ C` or inside `∃r.A ⊑ C`, subjects forcing the
+definition through disjunctions; all twelve taxonomies were correct. The
+bridge's own guard
 (`bridge_input_guard`, ORE 4669) records a known port defect family outside
 the guarded input.
