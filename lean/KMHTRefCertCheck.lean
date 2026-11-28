@@ -452,8 +452,9 @@ def prove (cfg : Cfg) (goal : List Fact) (fuel : Nat) : Option Proof :=
 
 /-- Split plan for the published pairs (untrusted): `(a, b)` goes through
 `m`, a published superclass of `a` with fewer superclasses than `a` that has
-`b` above it (the one with most superclasses); pairs without such an `m`
-are proved directly. Returns the direct pairs and the split table. -/
+`b` strictly above it (not equivalent to `b`; the one with most
+superclasses), so `rank x - rank y` falls on every split and no split
+cycles; pairs without such an `m` are proved directly. Returns the direct pairs and the split table. -/
 partial def plan (supers : Std.HashMap String (List String)) :
     List (String × String) × Std.HashMap (String × String) String := Id.run do
   let rank := fun (x : String) => ((supers.get? x).getD []).length
@@ -471,7 +472,7 @@ partial def plan (supers : Std.HashMap String (List String)) :
       if seen.contains (a, b) then continue
       seen := seen.insert (a, b)
       let cands := ((supers.get? a).getD []).filter fun m =>
-        m != a && m != b && rank m < rank a && above m b
+        m != a && m != b && rank m < rank a && above m b && !(above b m)
       match cands.foldl (fun (acc : Option String) m => match acc with
           | some m' => if rank m > rank m' then some m else some m'
           | none => some m) none with
