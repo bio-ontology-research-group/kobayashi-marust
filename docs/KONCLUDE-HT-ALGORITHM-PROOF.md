@@ -1171,6 +1171,19 @@ HermiT answered within 60 s.  Found:
    `s`/`t` edges must move to the new nominal, `NS.convert` = `mkN` then
    `merge`).  Port-side diagnosis not done.
 
+**Role-chain probes (2026-11-28, fourth pass, `tests/konclude-ht-chains/`).**
+Seven small inputs with regular chains, checked by hand: the recursive chain
+`r ∘ s ⊑ r` with `A ⊑ ∀r.B` and the test classes `A ⊓ ∃r.∃s.¬B` (and
+three `s` steps), through inverses (`C ⊑ ∀r⁻.D`, `C ⊓ ∃s⁻.∃r⁻.¬D`), a
+subsumption read through the chain (`E ≡ ∃r⁻.A`, `F ≡ ∃s⁻.E`: `E ⊑ B`,
+`F ⊑ B`, `F ⊑ E`), a chain below a hierarchy (`r ∘ s ⊑ t`, `t ⊑ u`), the
+left-recursive `r ∘ s ⊑ s`, and a chain with a transitive `s`, plus one
+non-entailment (`A ⊓ ∃s.∃r.¬B` satisfiable).  `km classify --lines`
+(this branch's release build; routes `ht_bridge` and default) gave the
+expected answer on all seven, at once.  No counterexample for the chain
+part; the automaton conditions of `RegAut` were not checked against
+`role_chain_automata.rs` line by line.
+
 The budget runs of item 2 are not proofs of non-termination (a run may finish with
 more time), but they are inputs inside the bridge's language on which the
 port's search does not finish within its budgets while HermiT decides
