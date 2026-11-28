@@ -2,6 +2,7 @@ import ContextCalculus.ELWorklist
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELFlatDirect
 import ContextCalculus.ELKMClausify
+import ContextCalculus.ELSparseHorn
 
 /-!
 # Executable checks of the ELC worklist and the acyclic NF1 fast path
@@ -106,3 +107,19 @@ def owlPairs : Option (List (IRI × IRI)) :=
 #guard (kmPairs.getD []).contains ("A", "L") && (kmPairs.getD []).contains ("J", "E")
 
 end ContextCalculus.ELKMClausifyTests
+
+namespace ContextCalculus.ELSparseHornTests
+open ContextCalculus.ELSparseHorn
+
+/-- `A ⊑ B`, `A ⊑ C`, `B ⊓ C ⊑ D`, `A ⊑ ∃r.E`, `∃r.E ⊑ F`, transitive `t`,
+`G ⊑ ∃t.H`, `H ⊑ ∃t.E`, `∃t.E ⊑ K` (A0 B1 C2 D3 E4 F5 G6 H7 K8; r0 t1). -/
+def sh : SH :=
+  { V := List.range 9, E := [(0, 1), (0, 2)], ex := [(0, 0, 4), (6, 1, 7), (7, 1, 4)],
+    horn := [([1, 2], some 3)], exr := [(0, 4, 5), (1, 4, 8)], mixed := [], trans := [1] }
+
+#guard ((sparseHorn sh).map fun r => ((r 0).toArray.qsort (· < ·), (r 6).toArray.qsort (· < ·)))
+  == some (#[1, 2, 3, 5], #[8])
+-- a disjointness clash declines
+#guard (sparseHorn { sh with horn := sh.horn ++ [([3, 5], none)] }).isNone
+
+end ContextCalculus.ELSparseHornTests

@@ -245,6 +245,30 @@ passes. A refinement proof must show each of them preserves the named
 classification (the propagation encodings are standard ELK-style
 equi-entailing encodings, but this is not proved here).
 
+### 2.9 The sparse-Horn reader (new, `ELSparseHorn.lean`)
+
+`classify_sparse_horn_reader` after this branch's fixes, on its parsed rule
+set (`SH`: named edges, existential edges `s ⊑ ∃r.f`, conjunctive rules with
+or without head, existential-left rules `∃r.F ⊑ H`, mixed definitions
+`H ≡ N1 ⊓ … ⊓ ∃r1.F1 ⊓ …`, transitive roles). `sparseHorn` runs Rust's
+rounds: per rule, the classes satisfying its body in the current graph (for
+existentials: an existential edge below the class with filler below `F`,
+chained through further existential edges for a transitive role) get the
+edge to its head; a headless rule some class satisfies declines; stop when a
+round adds nothing; publish the search closure.
+
+| theorem | plain statement |
+|---|---|
+| `hasTarget_sound`, `additions_sound` | Every edge a round adds is entailed by the rule set. |
+| `canon_sat` | At a fixpoint without clash, "x is in C iff x reaches C", with existential edges as roles (transitively closed where declared), is a model. |
+| `sparseHorn_exact` | Whenever the reader answers, `a = b ∨ b ∈ row a` is exactly entailment by the rule set. |
+| `sparseHorn_consistent` | Whenever the reader answers, the rule set has a model with every class non-empty. |
+
+Not covered: union definitions (declined with other rules since C6; alone
+they are read by the common-super rule, unproved), nominal definitions, the
+ABox consistency check, the OWL line parser, and that the round budget
+(`|V|² + 1`) never runs out (declining on budget is safe).
+
 ## 3. Counterexamples found (Rust, not the Lean model)
 
 **C1. Source classes named `⊤` or `⊥` (soundness bug).** The interner of
@@ -359,10 +383,10 @@ Algorithm level:
    (2.8) with `kmClassify_exact`; open: recognizer acceptance of every
    output, and the Rust RBox-automaton / propagation / pruning passes.
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
-3. The flat route's direct graph classifier is modelled (2.7). Its
-   sparse-Horn reader has no Lean model yet; three bugs found in it (C5-C7)
-   are fixed on this branch by closing individual types and by declining.
-   The positive-ABox and pure-leaf empty-taxonomy screens are not modelled.
+3. The flat route's direct classifier (2.7) and the Horn core of its
+   sparse-Horn reader (2.9) are modelled and proved exact; the sparse
+   reader's unions, nominals, ABox check and line parser, and the
+   positive-ABox and pure-leaf empty-taxonomy screens, are not.
 4. Inverse-bridge preprocessing and vacuous-role pruning
    (`prepare_inverse_bridges`) run only with certificates on; they are outside
    the pure route.
@@ -420,6 +444,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELAcyclicNF1.lean` — the NF1-only fast path.
 - `lean/ContextCalculus/ELFlatDirect.lean` — the flat direct route.
 - `lean/ContextCalculus/ELKMClausify.lean` — KM's EL clausification and the end-to-end theorem through it.
+- `lean/ContextCalculus/ELSparseHorn.lean` — the sparse-Horn reader's Horn core.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
 - Existing: `ELCompletion*.lean`, `ELNormalization.lean`, `ELRawNormalization.lean`,
   `ELCommonSourceRecognizer.lean`, `ELCheckerTermEmbedding.lean`,
