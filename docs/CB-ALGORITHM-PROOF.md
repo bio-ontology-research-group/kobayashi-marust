@@ -329,6 +329,24 @@ a role inclusion and a chain; a cross-individual ground disjunction with one
 individual announced) agree with HermiT on both routes; no input was found
 on which KM's announcement guard or demand-gated offers change an answer.
 
+Nineteenth session (2026-11-28, section 4.31): **the root side of ground
+agreement.** KM sends a ground clause of the ground context only to a
+context that announced all its individuals and that itself offered every
+body atom of the clause. Under the R2 order (comparable ground atoms share
+individuals) and closure of the ground clauses under Join, the receiver's
+model then extends to a model of all ground clauses that agrees with it on
+the announced individuals (`root_ground`), provided every announced ground
+atom that the receiver makes true and that some ground clause has in its
+body was offered by the receiver (`PushOK`). Replacing the root's ground
+atoms by that model keeps the root good (`rootV_good`), and then every
+element of the tree reads it (`root_forest`). `PushOK` is necessary
+(`nv_push_needed`); twenty probes aimed at a receiver that holds a merge
+hypothesis atom only another context offered agree with HermiT. A finding
+for the order condition: KM's successor interface includes `r(x, o)` and
+`r(o, x)` (they go up by Pred and lie below labels of larger individuals in
+calc.rs), so the Lean interface needs Skolem–individual role atoms, which the
+extended language does not have yet.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -2324,6 +2342,107 @@ inverse universal at a merged element (`g11`). Default and `nominals` routes
 agree with `ht_full` and HermiT 1.4 on all twelve; no answer changed by the
 announcement guard or the demand gate was found.
 
+### 4.31 The root side of ground agreement (`CBAlg/GroundRoot.lean`, `NVGroundRoot.lean`)
+
+Added 2026-11-28 (nineteenth session). Work item 1 (the root side of R2)
+and parts of item 2 (the order condition).
+
+**What KM delivers.** The paper (proof-completeness.tex, Lemma 12) copies
+every ground clause of the ground context into the query context (r-Pred
+with `n = 0`). KM's r-Pred scan for a ground sender (engine.rs, the
+`ground_sender && !cc_mentions_x(c)` branch) delivers a ground clause to a
+receiver `u` only if (i) `u` announced every individual of the clause (an
+edge `(u, o)` per individual; additional nominals count as announced) and
+(ii) every body atom is *discharged*: it is in the pushed set of one of
+`u`'s edges, i.e. `u` itself offered that hypothesis. Ground body atoms of
+ground-context clauses come only from hypotheses (merge hypotheses `K(o)`,
+docs/NOMINALS-CB.md section 10.1, and the verbatim `C_i` of Pred from the
+ground context's successors), and the root edges carry central labels only
+(section 13.3 there), so a query that makes `B(o)` true does not push it.
+
+**The lift.** `Ann A inds` is the announced interface; `ann_down`: under R2
+(calc.rs `pred_lteq`: a ground atom lies below another only if its
+individuals are among the other's) it is downward closed. `KMDeliver` is
+(i) and (ii) as a delivery property; `PushOK` says that every announced
+ground atom true in the receiver's model that occurs in a ground-clause body
+was pushed by the receiver. `JoinCl`: the ground clauses are closed under
+Join cases 1 and 2 (engine.rs `join_with_evidence`: a ground body atom
+resolved against a clause with it maximal in the head, every context), which
+implies `ClosedMaximal` (`closedMaximal_of_join`).
+
+* **`root_ground`** (and `root_ground_rank` with an explicit rank): under
+  `JoinCl` for a strict partial order with R2 (finite atoms), `KMDeliver`,
+  `PushOK`, and a receiver model `J` of its clauses, some model `G` of all
+  ground clauses agrees with `J` on the announced interface. This is
+  `Exchange.based_model_correct` with the interface of
+  `exchange_refutation_complete`; the order of the receiver is irrelevant.
+  `root_ground_paper`: the paper's delivery needs no `PushOK`.
+  `root_groundX`: the same for the ground concept atoms `B(o)` of `XA`.
+* **`rootV_good`**: the root valuation with its ground atoms replaced by `G`
+  (`rootV`) still satisfies the root's clauses and supports its true
+  non-ground atoms, if those clauses mention announced individuals only.
+* **`root_forest`**: `ground_forest` with the root `rootV G J`: every element
+  of a tree with one query root satisfies its clauses with supports and
+  reads `G`. Together with `root_groundX`, the individuals can carry a `G`
+  that satisfies the ground context's ground clauses, which was assumption
+  (a) of section 4.30.
+
+**`PushOK` cannot be dropped** (`nv_push_needed`): ground clauses
+`→ B(o) ∨ D(p)`, `D(p) → ⊥`, `C(o) → ⊥`, `→ B(o)`; a receiver that
+announced `o`, pushed nothing and holds `→ B(o)`, `→ C(o)` meets `KMDeliver`
+(the clause `C(o) → ⊥` is not discharged) and has a model, but no model of
+the ground clauses agrees with it on `o`. Whether a closed KM state can be in
+that position is what the probes below aim at: the receiver must make a
+merge-hypothesis atom `K(o)` true that only another context pushed, while the
+ground context derives from `K(o)` something the receiver needs and no
+successor of the receiver can derive itself. **No such input was found**
+(20 probes). The reason, read from the engine but not proved: the element
+that carries `K` at `o` in the receiver's tree is a successor merged into
+`o` (`→ x ≈ o`), and it derives the consequences of `K(o)` locally through
+the ground clauses delivered to it (announced through its merge
+subscription) with Hyper binding neighbours to individuals; the receiver
+then gets them by Pred. So `PushOK` is an open obligation of the
+formalisation, not a known incompleteness.
+
+**The order condition (item 2), finding.** `ground_step` asks the interface
+`IfcX` (function-free local atoms and ground concept atoms) to be a lower set
+of each successor's order. calc.rs orders atoms term-major with
+`y < x < individuals < Skolem terms` (term ids: `Y = X − 1`, individuals
+`X + 1 …`, `FTERM_BASE` above), a concept below a role on the same largest
+term, and R2 removes comparisons among ground atoms only. So `r(x, o)` lies
+below `B(o')` when `o < o'` (term ids), and `IfcX` is **not** a lower set:
+a successor clause `→ r(x, o) ∨ B(o')` has the interface atom `B(o')`
+maximal. KM does not lose the clause: its Pred pool takes every clause with a
+function-free head (`pred_pool_eligible`), so the clause goes to the parent
+as `r(f(x), o) ∨ B(o')`, i.e. KM treats `r(x, o)` and `r(o, x)` as interface
+atoms of a successor. The Lean interface must therefore include them, with
+the parent's view `r(f_i(x), o)`, `r(o, f_i(x))`, which `XA` cannot express
+(it has `r(x, o)` but no Skolem–individual role atoms). With that extension
+every non-interface atom has a Skolem term (or is an equality `f_i(x) ≈ o`,
+which calc.rs puts above every predicate atom on a smaller term), and the
+term-major order makes the interface a lower set. Not done: the `XA`
+extension. Probes `rt17`–`rt20` target the clause shape (disjunctions of
+`∃r.{o₁}` or `∃r⁻.{o₁}` against a label of `o₂`, both declaration orders)
+and agree with HermiT.
+
+**Non-vacuity.** `nv_root_ground`: the instance above with the receiver
+`{→ B(o)}` meets every hypothesis of `root_ground` (`join_SG` by `decide`),
+with a ground clause over an unannounced individual and an undelivered clause
+whose body was not pushed.
+
+**Probes** (`tools/cb_differential/root_probes/rt1`–`rt20`, binary
+`/mnt/data1/leechuck/km-work/cb-algorithm-target/release/km`, engine
+unchanged, logs `$HOME/tmp/cb-algorithm/s19/probes*.log`): a merged element
+`Q ⊑ ∃r.({o} ⊓ W)` with `W ⊑ {o}` (merge hypothesis pushed by `W`'s query
+only) and ground reasoning from `W(o)` through ABox facts (`rt1`,
+`rt2`), without `W ⊑ {o}` (`rt3`), read at a sibling successor (`rt4`), with
+an anonymous filler instead of `W` (`rt5`–`rt7`, `rt9`, `rt10`), across a
+second individual (`rt6`–`rt8`, `rt11`–`rt16`: `W ⊑ ∀s.¬C`, `s(o, q)`,
+`q : C ⊔ D`, read back by `∃s.D ⊑ M` or by `Q ⊑ ∃t.{q}`), two role steps
+(`rt13`), an inverse (`rt14`), one level deeper (`rt15`), and the order
+shape above (`rt17`–`rt20`). Default and `nominals` routes agree with
+`ht_full` and HermiT 1.4 on all twenty.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -2652,6 +2771,25 @@ numbers.
    theorem. No counterexample on twelve probes aimed at KM's guard and
    demand gate.
 
+18. Nineteenth session: done is the root side of R2 for KM's delivery
+   (`root_ground`, `root_forest`, section 4.31): the exchange projection
+   lifted to the announcement guard and the discharge condition, with the
+   push condition `PushOK` as its one new hypothesis (necessary:
+   `nv_push_needed`); no input found where KM misses it (20 probes). Found:
+   the interface of a successor in KM includes `r(x, o)`, `r(o, x)` (the Pred
+   pool takes every function-free head and calc.rs puts `r(x, o)` below
+   `B(o')` for `o < o'`), so `IfcX` is not a lower set of KM's order; the fix
+   in Lean is an `XA` with Skolem–individual role atoms. **Still open, first
+   in the work plan**: `PushOK` from the engine's rules (the merged-successor
+   route), that `XA` extension and `ground_step` over it, `deliver` over
+   extended atoms, ground premises with bodies in the ground context's Hyper,
+   the refinement of Pred/r-Succ/r-Pred and the demand gate to `PredGCl`,
+   `RSuccCl`, `RPredCl` (engine.rs model), the realisation of section 4.29
+   from a closed state's forest and the readouts without `SyncOK`; then
+   `x ≈ o` atoms and merge hypotheses, number restrictions, Eq and Nom in the
+   ground context, the positive route in the composed theorem. Not started
+   this session: items 3–5 of the work plan.
+
 ## 7. Building and checking
 
 ```bash
@@ -2747,6 +2885,7 @@ Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
 Sixteenth session (file `$HOME/tmp/cb-algorithm/ax16.lean`, log `$HOME/tmp/cb-algorithm/s16/full16.log`): `redir_sat`, `redir_conc`, `agree_of_residue`, `nv_sync_not_derivable`, `nv_redir`, `nv_redir_conc`, `nv_agree_residue`: `[propext, Classical.choice, Quot.sound]`. `lake build ContextCalculus` completes (9132 jobs).
 Seventeenth session (file `$HOME/tmp/cb-algorithm/ax17.lean`, log `$HOME/tmp/cb-algorithm/s17/full17.log`): `redirect_model`, `inst_sat_redir`, `loc_of`, `loc_of_closed`, `nv_redirect_model`, `inv_of_closed`, `locO_of_closed`, `hyper_sat_gen`, `nv_inv_closed`: `[propext, Classical.choice, Quot.sound]`; `okN`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9137 jobs).
 Eighteenth session (file `$HOME/tmp/cb-algorithm/ax18.lean`, log `$HOME/tmp/cb-algorithm/s18/ax18.log`): `local_satG`, `produced_suppG`, `ifc_of_pred`, `ground_step`, `ground_forest`, `locOG_of_closed`, `nv_ground_step`, `nv_ground_forest`, `nv_locOG`, `star_of_supp`, `invCl_of_rules`, `hyper_sat_supp`, `inv_of_rules`, `nv_inv_rules`: `[propext, Classical.choice, Quot.sound]`; `ground_tree`: `[propext, Quot.sound]`; `nv_locOG_body`: `[propext]`. `lake build ContextCalculus` completes (9141 jobs).
+Nineteenth session (file `$HOME/tmp/cb-algorithm/ax19.lean`, log `$HOME/tmp/cb-algorithm/s19/ax19.log`): `sat_mapC`, `closedMaximal_of_join`, `iface_sat`, `root_ground_rank`, `root_ground`, `root_ground_paper`, `rootV_good`, `root_forest`, `root_groundX`, `join_SG`, `nv_root_ground`, `nv_push_needed`: `[propext, Classical.choice, Quot.sound]`; `ann_down`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9143 jobs).
 
 ## 8. Cover check on real runs (2026-11-28)
 
