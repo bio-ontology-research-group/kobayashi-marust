@@ -3,9 +3,9 @@
 # nominals for ontologies with individuals) against the hypertableau route
 # ht_full on the ontologies of GEN (gen_eq.py, gen_mix.py, gen2.py);
 # prints DIFF and SKIP (time limit or unsupported) lines and a summary.
-export TMPDIR=$HOME/tmp/cb-algorithm
+export TMPDIR=${TMPDIR:-$HOME/tmp/cb-algorithm}
 K=${KM:-km}; here=$(cd "$(dirname "$0")" && pwd); GEN=$3; ROUTE=${4:-cb_plain1}
-work=$TMPDIR/ref-${GEN%.py}; mkdir -p "$work"; nd=0; nt=0
+work=$TMPDIR/ref-${GEN%.py}-$1; mkdir -p "$work"; nd=0; nt=0
 for s in $(seq $1 $2); do
   f=$work/o$s.ofn; python3 -I "$here/$GEN" $s > $f
   a=$(timeout 20 $K classify --route $ROUTE --lines $f 2>&1); ea=$?

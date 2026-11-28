@@ -1,0 +1,128 @@
+# Frontend role automata: when they refuse, and why that is safe
+
+Branch `goal/frontend-automata` (from `goal/cb-algorithm` b8caa5e7), 28 Nov 2026.
+Scope: the two role-automaton builders in `engine/src/frontend/preprocess.rs`,
+`regular_role_automaton_clauses` (backward `__ria__` markers, same orientation)
+and `chain_consumer_automaton_clauses` (forward `__riaf__` and backward
+`__riab__` markers over letters `(role, forward?)`: ranges, `∀`, consumers
+over inverse copies such as `__inv__t`).
+
+## 1. The coverage regression (u6, gen2 seeds 6, 12, 20)
+
+Input (`tools/cb_differential/univ_probes/u6.ofn`): `Trans(t)`, `r∘s ⊑ t`,
+`C1 ⊑ ∀t⁻.C4`, `A ⊑ ∃r.∃s.C1`. Entailed: `A ⊑ C4` (`r s ⊑ t`, so the `C1`
+node reaches `A` along `t⁻`). Since the C8/C10 merge (f736a38d) KM printed
+`DROPPED 1` and no subsumption; `cb_plain1` and `ht_full` refused.
+
+**Cause (confirmed).** The frontend turns `∀t⁻.C4` into a forward consumer
+over the inverse copy `it = __inv__t`, with `t ⊑ it⁻` and `it ⊑ t⁻`, and
+`detect_role_chains` shares the transitivity of `t` with `it`. The consumer
+builder unfolds the letter `(it,T)`, reaches `(t,F)` through the inverse
+inclusion, and meets `(it,T)` again through the other one: a cut-off through
+sub-letters only. The old `lossy_cut` case analysis accepted such a cut-off
+only if at most one class member had chains and none was transitive (or
+transitivity sat only on the topmost member). Here the class `{(it,T), (t,F)}`
+has a chained member `(t,F)` and two transitive members, so `sub_cut` was set
+and the consumer was dropped. The suspected "mirrored chain" was half right:
+the chain sits on `(t,F)` and the mirrored item is the transitivity of `it`.
+Every inverse use (`∀t⁻`, `∃t⁻`, `InverseObjectProperties`) of a transitive
+chain target hits this, so the shape is common.
+
+**Fix.** `chain_consumer_automaton_clauses` now builds its automaton like
+`regular_role_automaton_clauses` (the C10 fix) but over **letters**: one
+representative per class of letters that include each other (least letter),
+unfolding the sub-letters and chains of every member mapped to
+representatives (a converse member `(t,F)` contributes its chains reversed,
+`(s,F)(r,F)`); a chain whose letters fall in one class, or a transitive
+member, makes the class transitive. The move of a class reads every member
+letter. Sub-letter cycles are collapsed, so a cut-off can only be reached
+through a chain operand (C8). `lossy_cut` and `sub_cut` are gone.
+
+## 2. Refuse conditions now
+
+| builder | refuses (counts a dropped `RoleChainConsumer`) when | proved |
+|---|---|---|
+| `regular_role_automaton_clauses` | the unfolding over role representatives meets its stack (only through a chain operand) | `FrontRIARep.km_rep_lang` (unchanged) |
+| `chain_consumer_automaton_clauses` | the unfolding over **letter** representatives meets its stack (only through a chain operand), or the consumer is not representable (unchanged) | `FrontRIAConsumer.km_consumer_lang` (new) |
+
+The exact condition under which the consumer automaton loses no word: the
+unfolding of the representative of the consumer letter over the letter RBox
+meets no stack (`nc`; the Rust flag `recursive` unset implies it,
+`km_consumer_nc`). Then the automaton accepts every letter word of the
+letter, every move reads every letter word of its letter (the two conditions
+the marker framework `AdmR` asks), and accepts only letter words of the
+letter. This is the condition the code implements; no case analysis is left.
+
+## 3. Lean (`lean/ContextCalculus/CBAlg/FrontRIAConsumer.lean`)
+
+Builds with `lake build ContextCalculus.CBAlg.FrontRIAConsumer`; no `sorry`,
+no new axiom (`#print axioms`: `propext`, `Classical.choice`, `Quot.sound`),
+no `native_decide`.
+
+* `IRBox`, `letRb`: the stream's inclusions (same-orientation `u ⊑ v`,
+  inverse `u ⊑ v⁻`, chains, `Trans(t)` as `t∘t ⊑ t`) as an ordinary RBox over
+  letters `Rol × Bool`.
+* `letGen_sound`: in every interpretation satisfying the inclusions, a path
+  spelling a letter word of `l` is an `l`-edge in `l`'s orientation.
+* `letGen_mirror`, `letGen_mirror_iff`: the letter words of `(t,F)` are
+  exactly the reversed, flipped words of `(t,T)`.
+* `km_consumer_lang`: for any `RepOK` representatives (what `rep_of` /
+  `class_of` compute), if the flag is unset the three language conditions
+  hold. It is `km_rep_lang` applied to `letRb`, so the representative
+  argument of the C10 fix carries over unchanged.
+* `km_consumer_sound`: every accepted word along a model path is an
+  `l`-edge, whatever the fuel or cut-offs.
+* Non-vacuity: `u6_ok`, `u6_rcut` (flag unset, `decide +kernel`),
+  `nv_km_consumer_lang`: the automaton for `(it,T)` accepts `s⁻ r⁻ s⁻ r⁻`.
+
+Modelling gaps: Lean has one move per class (letter `rep`, reading members
+through `SubR`); Rust emits one move per member letter, which only adds
+words of members (all in the class language), so soundness is unaffected
+and completeness does not depend on the stream keeping the inverse
+inclusion clauses. Representatives and the non-simple marks are hypotheses
+(`RepOK`), as in `FrontRIARep`. The later steps of the consumer encoding
+(letter-to-atom resolution with converse proxies, determinization,
+`without_implied_letters`, the "covered by the same-orientation encoding"
+and "covered by letters" shortcuts) are unchanged and not modelled.
+
+## 4. Domain consumers (a3, l5, b6)
+
+`l5` (domain over `u ≡ v`, `u∘p ⊑ u`, `v∘q ⊑ v`) and `b6` (domain over
+right-recursive equivalent roles) were refused by `lossy_cut` only. Over
+letter representatives they have no cut-off and are encoded; they fall under
+`km_consumer_lang` and need no first-letter argument.
+
+`a3` (C8 with `Domain(x, D)`) stays refused. A first-letter (prefix)
+argument does show that the C8 cut loses no word *for a domain consumer*
+(every word of `L(x) = (x | ab | yb | cdb)(db)*` has a prefix the cut
+automaton accepts), but it does not meet the framework's move condition:
+the markers of the ancestors of the cut leaf (`a`, `y`, `c`) do not read
+every word of their letter, and `AdmR` requires that of every marker move.
+Letting `a3` through therefore needs a different framework argument
+(interpreting markers over the closed model and proving only the consumer
+clause), which was not done. Not let through.
+
+## 5. Results
+
+### Probes (`tools/cb_differential/probes.sh`)
+
+Each probe on the default route, and `cb_plain1` against `ht_full`
+(normalized `--lines` output, 60 s limit). 41 inputs: `chain_probes` (15),
+`univ_probes` (6 plus `gen2_seed{6,12,20}.ofn`, the three refused seeds),
+`trans_probes` (6), `el_probes` (the 9 C10 inputs copied from
+`goal/el-algorithm` `docs/el-probes-c10/`, plus `a3` and `b6` rebuilt from
+the descriptions in EL-ALGORITHM-PROOF.md, whose inputs were not kept).
+
+| | before (b8caa5e7, 38 inputs) | after (41 inputs) |
+|---|---|---|
+| agree with `ht_full`, nothing dropped | 28 | 39 |
+| refused, correctly (`c8`, `a3`: recursive through a chain operand) | 2 | 2 |
+| refused although answerable | 8 (`u4`, `u6`, `l4`–`l7`, `m4`, `b6`) + the 3 seeds* | 0 |
+| different answer | 0 | 0 |
+
+\* The seeds were not in the "before" run of the probe script; section
+4.17 of CB-ALGORITHM-PROOF.md records them as refused by the same binary.
+Before, every refusal was `DROPPED 1` on the default route with the right
+subsumptions still listed (except `u6`, which listed none). After, `u4`
+(equivalent transitive roles, `∀` over a chain target) gives `A ⊑ E` with
+`DROPPED 0`, as `ht_full` (HermiT 1.4 misses it).
