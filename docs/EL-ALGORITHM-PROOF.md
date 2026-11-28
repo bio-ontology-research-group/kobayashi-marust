@@ -613,6 +613,17 @@ with `dropped: 0`. C9 on a 56 MB generated source (12 000 padded flat classes
 plus the C9 axioms) now publishes `A ⊑ C` and `A ⊑ D`; which route answered
 was not logged.
 
+End-to-end check of C10 (release `km` rebuilt from 38e13735, 28 Nov 2026;
+outputs in `docs/el-probes-c10-2026-11-28.txt`, inputs in
+`docs/el-probes-c10/`): `l1`–`l3` (backward consumer on `u` or `v`, with
+`SubClassOf` or `EquivalentClasses`) now give `A ⊑ D` on the default route
+and `--route elc` with `dropped: 0` (before: no subsumption); the range,
+domain and `∀` variants `l4`–`l7`, `m4` (served by
+`chain_consumer_automaton_clauses` or the domain encoding) gave the entailed
+answer before and after (`A` unsatisfiable, or `A ⊑ D`); every earlier probe
+(the 37 chain probes, `a2`–`a5`, `b1`–`b7`) gives the same output as before
+the fix, so the C8 drops (`a2`, `a3`, `a5`) are unchanged.
+
 Test note: `cargo test --lib orchestrate::` shows 7 failures in `abox_rows`
 and `realize` (JSON parse of a worker's output); they fail identically
 without this branch's changes (checked on
