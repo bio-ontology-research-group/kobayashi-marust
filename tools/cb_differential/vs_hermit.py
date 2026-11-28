@@ -3,7 +3,7 @@ Compares KM's --lines answer with the HermiT oracle's JSON (oracle/Oracle.java):
 consistency, unsatisfiable classes, and the transitive closure of the
 subsumptions between satisfiable named classes. Prints SAME or DIFF lines."""
 import json, sys
-km = [l.rstrip("\n").split("\t") for l in open(sys.argv[1]) if l.strip()]
+km = [l.split() for l in open(sys.argv[1]) if l.strip()]
 h = json.load(open(sys.argv[2]))
 strip = lambda c: c.split(":")[-1].split("#")[-1].split("/")[-1]
 def closure(pairs):

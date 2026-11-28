@@ -1125,6 +1125,20 @@ fn diag_cut() -> bool {
     *FLAG.get_or_init(|| std::env::var_os("KM_DIAG_CUT").is_some())
 }
 
+/// `KM_DIAG_LOOP` (off by default): at the end of `run_for`, report how often
+/// the exchange cut skipped an r-Succ push, how many of the covering ground
+/// clauses were deleted later (the replaced-cover path of
+/// docs/CB-ALGORITHM-PROOF.md section 4.34), and how many r-Succ hypotheses
+/// `h -> h` are no longer in the ground context (the deleted-hypothesis path).
+fn diag_loop() -> bool {
+    static FLAG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FLAG.get_or_init(|| std::env::var_os("KM_DIAG_LOOP").is_some())
+}
+
+thread_local! {
+    static DIAG_CUT_COVERS: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn exchange_cut_on() -> bool {
     static FLAG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FLAG.get_or_init(|| std::env::var_os("KM_NO_EXCHANGE_CUT").is_none())
@@ -8878,6 +8892,53 @@ impl Engine {
     /// `KM_NO_EXCHANGE_CUT` disables it (diagnostic); the cut is off under
     /// the experimental root-dependent orders (`KM_ROOT_ORDERED`,
     /// `KM_ROOT_ONLY_INCOMP`), where the two contexts' orders differ.
+    /// The `KM_DIAG_LOOP` report (see `diag_loop`).
+    fn report_loop_diag(&self) {
+        if !diag_loop() {
+            return;
+        }
+        let covers = DIAG_CUT_COVERS.with(|v| std::mem::take(&mut *v.borrow_mut()));
+        let Some(g) = self.ground_ctx else {
+            eprintln!("KM_DIAG_LOOP ground=none cut_hits={}", covers.len());
+            return;
+        };
+        let gctx = &self.contexts[g];
+        let garena = &self.cc_arena[gctx.root as usize];
+        let mut uniq = covers.clone();
+        uniq.sort_unstable();
+        uniq.dedup();
+        let covers_deleted = uniq.iter().filter(|&&ei| !gctx.has_clause(ei)).count();
+        let mut seen: HashSet<Pred> = HashSet::default();
+        let (mut hyps, mut hyps_deleted) = (0usize, 0usize);
+        for set in gctx.predecessors.values() {
+            for h in set {
+                if !seen.insert(*h) {
+                    continue;
+                }
+                hyps += 1;
+                let present = gctx.worked_off().iter().any(|ci| {
+                    let c = &garena[ci as usize];
+                    gctx.has_clause(ci as u32)
+                        && c.body.len() == 1
+                        && c.body[0] == *h
+                        && c.head.len() == 1
+                        && c.head[0] == Lit::P(*h)
+                });
+                if !present {
+                    hyps_deleted += 1;
+                }
+            }
+        }
+        eprintln!(
+            "KM_DIAG_LOOP cut_hits={} covers={} covers_deleted={} hypotheses={} hypotheses_deleted={}",
+            covers.len(),
+            uniq.len(),
+            covers_deleted,
+            hyps,
+            hyps_deleted
+        );
+    }
+
     fn rsucc_covered(&self, id: usize, c: &ContextClause, a: &Pred) -> bool {
         if !exchange_cut_on() || !a.is_ground() {
             return false;
@@ -8938,6 +8999,9 @@ impl Engine {
                     continue;
                 }
                 if e.body.iter().all(&body_ok) {
+                    if diag_loop() {
+                        DIAG_CUT_COVERS.with(|v| v.borrow_mut().push(ei));
+                    }
                     return true;
                 }
             }
@@ -10176,6 +10240,7 @@ impl Engine {
                 }
             }
         }
+        self.report_loop_diag();
         if let Ok(pat) = std::env::var("KM_TRACE_C") {
             // Substring-filtered context dump: only contexts whose core or
             // worked-off set mentions a concept/role name containing any of the

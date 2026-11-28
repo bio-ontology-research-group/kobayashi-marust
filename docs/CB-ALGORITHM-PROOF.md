@@ -2877,7 +2877,27 @@ the same tokens.
 prints at the end of `run_for` the number of exchange-cut hits, how many of
 the covering ground clauses were later deleted (the replaced-cover path), and
 how many r-Succ hypotheses `h → h` are no longer in the ground context (the
-deleted-hypothesis path, `nv_rsuccCl_lost`).
+deleted-hypothesis path, `nv_rsuccCl_lost`). The report appears only on
+the `nominals` route (the default and `ht_full` routes printed none on these
+probes).
+
+**Probes** (`tools/cb_differential/sound_probes/sb1`–`sb7`, rebuilt binary
+`/mnt/data1/leechuck/km-work/cb-algorithm-target/release/km` with
+`KM_DIAG_LOOP`, oracle HermiT 1.4.6 through `oracle/Oracle.class`, logs
+`$HOME/tmp/cb-algorithm/s23/probes*.log`): the chain of `nv_chain` (`sb1`;
+control `sb2` with `B` on another individual), a ground body atom with a
+provider in the parent read by a successor (`sb3`; control `sb4`; the atom
+from the ABox, `sb5`), an inconsistency through `{o} ⊑ ∃r.{p}` (`sb6`), and
+the Eq rewrite in a head (`sb7`). Default, `nominals` and `ht_full` agree with
+HermiT on all seven, and on `ls1`–`ls4` and `pp1`–`pp9` rerun with the new
+binary. `vs_hermit.py` read KM's `CONSISTENT 0` line (space-separated) as
+consistent; fixed (split on whitespace), which only mattered for `sb6`, the
+first inconsistent probe. Coverage from the report (nominals route, summed
+over the engine runs of one classification): the exchange cut skipped pushes
+on every probe except `sb6` (1–12 hits); deleted r-Succ hypotheses on `ls2`
+(4), `ls3` (4), `sb6` (28 of 28); **a deleted cover on none** — the
+replaced-cover path of `rsuccPushCl_of_run` is not exercised by any of the
+27 probes.
 
 ## 5. Where the Rust engine departs from the model
 
