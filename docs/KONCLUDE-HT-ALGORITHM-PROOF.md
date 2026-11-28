@@ -85,7 +85,10 @@ published by the bridge.
 | `KoncludeHT/NInvStep.lean` | the state invariant `NInv` holds initially and after every rule (`NInv.init`, `NStep.ninv`) under closure conditions `NClosed`; `n_consistent_of_complete` |
 | `KoncludeHT/NSOWL.lean` | the SHOIQ + Self search against OWL: `owl_n_inconsistent`, `owl_n_consistent`, `owl_n_nonsubsumption` (side conditions bundled as `NSide`) |
 | `KoncludeHT/NClosure.lean` | a closure for the SHOIQ + Self search: `nclOf cl R` adds `≤m R.C` (NN) and `∃R.Self`/`∃R⁻.Self` concepts to an `XClosed` closure; `nclOf_closed`, `nside_nclOf` |
-| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`, and a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`) |
+| `KoncludeHT/NFrag.lean` | the syntactic SHOIQ + Self fragment `XTBox.ShoiqFrag O inds` and the closure `nclFrag`; `nside_frag` discharges every closure condition; `owl_frag_consistent`, `owl_frag_nonsubsumption` |
+| `KoncludeHT/NLoop.lean` | an infinite run of the strategy-free SHOIQ search through clash states (`nnext_not_acc`) |
+| `KoncludeHT/NReq.lean` | the requirement invariant of the SHOIQ search: satisfied generating and NN requirements survive every step into a clash-free state (`NStep.req_keep`, `NStep.nreq_keep`); fired rules establish them (`gen_req`, `nn_nreq`) |
+| `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run) |
 | `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QChain.lean` | role chains: tableaux with automaton states `∀w.C` (`CTab`) and their model with roles interpreted by the least relation closed under hierarchy, transitivity and chains (`ctab_model`) |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
@@ -325,6 +328,45 @@ SHOIQ + Self search (`NSearch.lean`, `NDecide.lean`, `NInvStep.lean`):
   (no automaton concepts, simple roles under `≤` and `¬∃R.Self`, nominals
   among the listed individuals, ABox facts in the closure).
 
+SHOIQ + Self search: fragment, termination status, requirement invariant
+(`NFrag.lean`, `NLoop.lean`, `NReq.lean`, third pass 2026-11-28):
+
+* `nside_frag` — for every TBox in the SHOIQ + Self fragment
+  (`XTBox.ShoiqFrag O inds`: no role chains; every GCI subconcept free of
+  automaton states, with `≤`/`≥` and `Self` only on simple roles, and
+  nominals only among `inds`) and every ABox over `inds` whose types are in
+  the fragment, the closure `nclFrag O A inds E` (the `xcl` closure of the
+  TOP encoding over the nominals, the asserted types and `E`, extended by
+  `nclOf` with the ABox roles) meets all side conditions (`NSide`).
+* `owl_frag_consistent`, `owl_frag_nonsubsumption` — hence a complete
+  clash-free reachable state certifies OWL consistency of TBox plus ABox,
+  and every non-subsumption at an unblocked node, with no hypothesis on the
+  closure.  Witness: `frag_nonvacuous`.
+* `nnext_not_acc` — **the strategy-free SHOIQ search does not terminate**:
+  from `(≥2 R.C)(o)` with the rule `C → {o}` there is an infinite run.  The
+  generating rule makes two unequal successors with `C`, both get `{o}`, the
+  nominal rule merges both into `o`; the second merge merges two unequal
+  nodes, so `(o, o)` becomes an inequality (a clash), the `≥2 R.C`
+  requirement is lost, and the round repeats at fresh positions.  The run
+  passes through clash states only; Konclude stops a branch at its first
+  clash, so this is not a port defect.  A termination theorem must use the
+  clash-free relation (a rule applies only to a state that does not clash)
+  or a stronger fairness restriction.
+* `NStep.req_keep`, `NStep.nreq_keep` — the requirement invariant: a
+  satisfied generating requirement (`Req`) or NN requirement (`NReq`) of a
+  node survives every rule application after which the node is alive and the
+  state does not clash.  Label rules, the generating and the NN rule only
+  extend the state (`NExt`); a merge of `y` into `z` replaces `y` by `z` in
+  the witness list (edges moved, tree edges to the parent turned into
+  `Self` loops, inequalities redirected; `merge_req`, `merge_nreq`).  The
+  only way to lose a requirement is a nominal merge of two unequal nodes,
+  which clashes (`merge_neq_clash`).  `gen_req`, `nn_nreq`: the fired rule
+  establishes its requirement.  So in a clash-free run the generating rule
+  fires at most once per (node, descriptor) while the node lives, and the
+  NN rule at most once per (nominal, `≤` descriptor).  Witness:
+  `req_keep_nonvacuous` (a real two-step run).
+* `NStep.label_keep` — labels of surviving nodes only grow.
+
 Role chains (`QChain.lean`):
 
 * `ctab_model` — a tableau whose labels may carry automaton states `∀w.C`
@@ -536,25 +578,35 @@ Refinement obligations (not proved; each is a precise statement):
   pairwise disjunct is what makes termination hold. Refinement obligation:
   the port's blocking decision, re-tested on change, coincides with
   `QS.BlockedBy` on the states where rules are applied.
-* Status of the goal list (2026-11-28, second pass):
-  - SHOIQ + Self: the search is built and sound (`NSearch`), and every
-    complete clash-free reachable state gives a model (`NDecide`,
-    `NInvStep`). Open, in order: (a) termination of the SHOIQ search
-    (Horrocks–Sattler's bound on NN-generated nominals; needs the
-    requirement invariant through merges, as `QReq` for SHIQ, and a
-    measure that tolerates the free generation counters — e.g. the
-    number of times each (node, descriptor) fired, bounded by the
-    requirement invariant); (b) the dichotomy (closes or reaches a complete
-    clash-free state) and the exact decision, which follow from (a) as in
-    `QDecide`; (c) done: `nclOf`, `nside_nclOf`; what is left is the
-    syntactic fragment condition on `O` (like `XTBox.ShiqFrag`) that
-    discharges the `cl` conditions for `nclOf (xcl (xtop O) E) R`; (d) done
-    for consistency and non-subsumption (`NSOWL`); classification over
-    the SHOIQ search is open.  Caution for (a): Horrocks–Sattler prove
-    termination under their rule priorities (nominal rule first, then NN
-    and `≤`, generating rules last); whether the strategy-free `NStep`
-    terminates is not settled, so (a) may need a fairness restriction like
-    `Fair.lean`'s.
+* Status of the goal list (2026-11-28, third pass):
+  - SHOIQ + Self: search built and sound (`NSearch`); every complete
+    clash-free reachable state gives a model (`NDecide`, `NInvStep`); the
+    fragment condition discharges the closure conditions (`NFrag`); the
+    requirement invariant is proved (`NReq`).  The strategy-free relation
+    does not terminate (`NLoop`), so the termination theorem has to be for
+    the clash-free relation `NNextC S S' := ¬ S.Clash ∧ NNext S S'` (or a
+    fairer one).  Open, in order:
+    (a) termination of `NNextC`.  What is proved gives: each (alive node,
+    descriptor) fires the generating rule at most once, each (nominal, `≤`
+    descriptor) the NN rule at most once; tree depth below a nominal is
+    bounded by pairwise blocking as in `q_depth`.  Missing: a measure.  For
+    the blockable part a lexicographic measure by depth works (per depth:
+    the sum of `|cl| + 1 - |L(v)|` over alive nodes, then the number of
+    unsatisfied generating descriptors; merges go to a node of equal or
+    smaller depth, the generating rule trades one unsatisfied descriptor at
+    depth `d` for new nodes at depth `d + 1`).  At depth 1 the NN rule adds
+    nominals, and the number of nominals needs Horrocks–Sattler's bound.
+    Their proof uses rule priorities (nominal rule and `≤` at nominals
+    before generating rules) and nominal levels; whether the clash-free
+    strategy-free relation terminates is not settled (no clash-free
+    infinite run found).  Also needed: the NN requirement moves to the merge
+    target when a nominal is merged (`merge_nreq` covers surviving nodes
+    only).
+    (b) the dichotomy and the exact decision for SHOIQ + Self consistency
+    and subsumption, which follow from (a) as in `QDecide` (well-founded
+    induction on `NNextC`: a clashing state closes, a complete one opens).
+    (c) done (`NFrag`).
+    (d) classification over the SHOIQ search: needs (b).
   - Role chains: done at the tableau level — `ctab_model` (automaton
     states as words, roles as the least relation closed under hierarchy,
     transitivity and chains). Open: a search producing `CTab`s; with word
@@ -565,7 +617,7 @@ Refinement obligations (not proved; each is a precise statement):
     neighbours; merging a node into its parent records the loop as
     `∃R.Self`); a SHIQ + Self input is the SHOIQ search without nominals.
     The SHIQ search `QS` itself still has no loops.
-  - `CCEQ`: done — `lazy_model`, `cceq_refutes`. Hypotheses to check in
+  - `CCEQ`: done — `lazy_model`, `cceq_refutes`; non-vacuity witness `cceq_nonvacuous` (host `A₀ ≡ A₁`, marker `A₂`). Hypotheses to check in
     the port (refinement): host atoms occur in no positive rule trigger
     except their own unfolding (`HostFree`), and the labels are closed
     under both unfoldings. Probes against the port (definitions by `∀`, `¬`
@@ -593,7 +645,12 @@ Refinement obligations (not proved; each is a precise statement):
 
 ## 7. Counterexamples
 
-None found in the modelled fragment (port).  Proof-side defect found and
+None found in the modelled fragment (port).  Proof-model finding
+(2026-11-28, third pass): the strategy-free SHOIQ + Self rule relation has
+an infinite run (`nnext_not_acc`, `NLoop.lean`), through clash states only:
+`(≥2 R.C)(o)`, `C ⊑ {o}`; Konclude stops at the first clash, so the port is
+not affected, but termination must be stated for clash-free states.
+Proof-side defect found and
 fixed 2026-11-28: the earlier `NFinal` was unsatisfiable (see section 3,
 SHOIQ + Self search), so the SHOIQ model-construction theorems proved
 before that date were vacuous; they now hold for real graphs, as
