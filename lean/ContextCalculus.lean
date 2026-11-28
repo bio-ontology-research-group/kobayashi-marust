@@ -519,4 +519,5 @@ import ContextCalculus.KoncludeHT.NDecide
 import ContextCalculus.KoncludeHT.NInvStep
 import ContextCalculus.KoncludeHT.NSOWL
 import ContextCalculus.KoncludeHT.NClosure
+import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.NonVacuity

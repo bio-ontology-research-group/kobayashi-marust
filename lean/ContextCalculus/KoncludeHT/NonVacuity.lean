@@ -1,4 +1,4 @@
-import ContextCalculus.KoncludeHT.NClosure
+import ContextCalculus.KoncludeHT.NFrag
 import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.QChain
 import ContextCalculus.KoncludeHT.QLazy
@@ -199,7 +199,7 @@ theorem init_lab {x : QNode} {s : XS} (h : s ∈ (NS.init aEx [0]).label x) :
   · exact ⟨Or.inl rfl, h.symm⟩
   · exact ⟨Or.inr rfl, h.symm⟩
 
-theorem init_complete_ex : NComplete T0 clEx (NS.init aEx [0]) ∧
+theorem init_complete_gen (cl : List XS) : NComplete T0 cl (NS.init aEx [0]) ∧
     ¬ (NS.init aEx [0]).Clash T0.rias := by
   have part : ∀ {x : QNode} {s : XS}, s ∈ (NS.init aEx [0]).label x →
       s.notPart = none ∧ s.andParts = none ∧ s.orParts = none ∧ s.allFiller = none ∧
@@ -236,6 +236,9 @@ theorem init_complete_ex : NComplete T0 clEx (NS.init aEx [0]) ∧
     · simp [NS.init, aEx] at h
     · rcases (init_lab h).1 with h | h <;> simp at h
     · rw [(part hs).2.2.2.2.1] at hp; cases hp
+
+theorem init_complete_ex : NComplete T0 clEx (NS.init aEx [0]) ∧
+    ¬ (NS.init aEx [0]).Clash T0.rias := init_complete_gen clEx
 
 theorem clEx_closed : NClosed T0 clEx := by
   have hp : ∀ s ∈ clEx, s.notPart = none ∧ s.andParts = none ∧ s.orParts = none ∧
@@ -345,5 +348,30 @@ theorem cceq_nonvacuous : ∃ I : XInterp Unit, I.modelsTBox oLazy ∧
       simpa [XInterp.modelsRule, XInterp.sat] using r2 x (by simpa [XInterp.sat] using hx))
     (by intro D I x hx; exact ⟨_, List.mem_singleton_self _, hx⟩)
     () (by simp [qtabLazy])
+
+/-! ## The SHOIQ fragment condition (`nside_frag`, `owl_frag_consistent`) -/
+
+/-- The empty TBox, in the SHOIQ + Self fragment over the individual `0`. -/
+def oEmpty : XTBox := ⟨[], [], [], []⟩
+
+theorem xtop_oEmpty : xtop oEmpty = T0 := rfl
+
+theorem oEmpty_frag : oEmpty.ShoiqFrag [0] := ⟨rfl, by simp [oEmpty]⟩
+
+/-- **Non-vacuity of `owl_frag_consistent`**: every hypothesis holds for the
+ABox `A₀(a₀)` over the empty TBox, with the initial state as the complete
+state; so the theorem certifies OWL consistency. -/
+theorem frag_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective cn)
+    (hrn : Function.Injective rn) (hinm : Function.Injective inm) :
+    ¬ OWL.Inconsistent (oEmpty.toOWL cn rn inm aEx) := by
+  obtain ⟨hcomp, hnc⟩ := init_complete_gen (nclFrag oEmpty aEx [0] [])
+  exact owl_frag_consistent hcn hrn hinm (E := []) oEmpty_frag
+    (by
+      intro e he d hd
+      simp [aEx] at he; subst he
+      simp [XC.xsubs] at hd; subst hd
+      exact ⟨trivial, by simp, by simp, by simp⟩)
+    (by simp [aEx]) (by simp [aEx]) (by simp [aEx]) (i₀ := 0) (by simp)
+    Relation.ReflTransGen.refl hcomp hnc
 
 end ContextCalculus.KoncludeHT
