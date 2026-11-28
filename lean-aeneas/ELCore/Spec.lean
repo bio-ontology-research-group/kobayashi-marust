@@ -98,6 +98,10 @@ structure LinksOK (I : elcore.CoreLinks K) (edge : K → Nat → Nat → Nat →
   in_roles : ∀ k c, WP.spec (I.in_roles k c) fun s =>
     ∀ p r, edge k p r c.val → ∃ x ∈ s.val, x.val = r
   out_edges : ∀ k d, WP.spec (I.out_edges k d) fun v => Lists2 v.val (edge k d.val)
+  in_roles_vec : ∀ k c, WP.spec (I.in_roles_vec k c) fun v =>
+    ∀ p r, edge k p r c.val → ∃ x ∈ v.val, x.val = r
+  parents_vec : ∀ k c r, WP.spec (I.parents_vec k c r) fun v =>
+    Lists v.val (fun p => edge k p r.val c.val)
   propagations : ∀ k d r, WP.spec (I.prop k d r) fun s => Lists s.val (prop k d.val r.val)
   push_prop : ∀ k c r e, WP.spec (I.push_prop k c r e) fun k' =>
     edge k' = edge k ∧
