@@ -301,6 +301,34 @@ for positive nominals are not yet unconditional. Eight new probes
 read by senders, two senders, a ground successor in a nominal) agree with
 HermiT on both routes.
 
+Eighteenth session (2026-11-28, section 4.30): **ground agreement down a
+tree, and the inverse obligation from the separate rules.** Following the
+paper (its condition L4: every element below the query element takes the
+query element's ground atoms as given), ground atoms `B(o)` are treated as
+interface atoms of every successor, like its `x`- and `y`-atoms. With Pred
+pushing ground heads up and copying ground body atoms verbatim, a child's
+candidate model over the interface read in its parent satisfies the child's
+clauses and reads every ground atom as the parent does (`ground_step`); by
+induction every element of a tree whose root reads the ground model `G`
+does too (`ground_forest`), which is `RealOK.gnd` together with the
+satisfaction hypothesis of `loc_of_closed` and `inv_of_closed`. Ground atoms
+need no supports below the root: an offered hypothesis `B(o) → B(o)` is
+enough for the individual-neighbour instances (`locOG_of_closed`). The
+composite closure `InvCl` follows from r-Succ with condition (*), Hyper in
+the ground context and r-Pred stated separately, and (*) holds for every
+support of an element that is not merged with an individual (`star_of_supp`,
+`inv_of_rules`). Still assumed: the root side (the ground context's own
+clauses true in `G`; the paper copies them into the query context by r-Pred
+with `n = 0`, KM only those over individuals the query context announced),
+the supports of non-ground interface atoms below the root (the `deliver`
+step over extended atoms), the order condition that interface atoms lie
+lowest, and ground premises in the ground context's Hyper. Twelve probes
+(`ground_probes/g1`–`g12`: labels of `o` that hold only under a query's
+hypothesis, read by a sibling, a successor of `o`, a merged element, through
+a role inclusion and a chain; a cross-individual ground disjunction with one
+individual announced) agree with HermiT on both routes; no input was found
+on which KM's announcement guard or demand-gated offers change an answer.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -2178,6 +2206,124 @@ two steps down with a double inverse universal (`rd7`), and a ground
 successor in a nominal (`rd8`, the redirection at an individual). Default and
 `nominals` routes agree with `ht_full` and HermiT 1.4 on all eight.
 
+### 4.30 Ground agreement down a tree; the inverse obligation from the separate rules (`CBAlg/GroundAgree.lean`, `GroundRules.lean`, `NVGroundAgree.lean`, `NVGroundRules.lean`)
+
+Added 2026-11-28 (eighteenth session). Plan step R2 (reduced to the root
+and to `deliver` over extended atoms) and work item 2 for `InvCl`.
+
+**The paper's choice of ground atoms.** arXiv:1805.01396, appendix C.2–C.3:
+`Ω` is the set of ground atoms, `Γ_o = Ω ∩ R_c` those true in the model
+fragment of the query element `c`, and condition L4 asks every other model
+fragment to take `Γ_t ∩ Ω = Γ_o`, `Δ_t ∩ Ω = Ω \ Γ_o`: the ground atoms are
+hypotheses (true) or part of the refuted head (false) of every element below
+`c`, fixed from above like the predecessor's atoms. The Lean statement does
+the same with the candidate model over an interface (`Exchange.ItrueOver`).
+
+* `local_satG`, `produced_suppG`: `Completeness.local_sat` and
+  `produced_supp` for any atom type.
+* `upX i` (the Pred substitution `{y ↦ x, x ↦ f_i(x)}` on extended atoms,
+  ground atoms unchanged), `IfcX` (interface of a successor: function-free
+  local atoms and ground atoms), `childVal i Vp` (the interface read in the
+  parent), `GoodX` (satisfies the clauses, supports the true non-ground
+  atoms).
+* `PredGCl`: Pred with ground atoms. For every interface clause of the child
+  and every choice of premises in the parent for the non-ground atoms of its
+  body and of the child's core, the parent subsumes the resolvent, ground
+  body atoms copied verbatim and ground head atoms kept (Pred and r-Pred of
+  the paper's Table 2; ground atoms are predecessor triggers).
+* **`ifc_of_pred`**: under `PredGCl` and a `GoodX` parent whose valuation
+  makes the child's core true, every interface clause of the child holds
+  under `childVal`.
+* **`ground_step`**: the child's candidate model over `childVal` satisfies
+  the child's clauses, agrees with the parent on the interface (so on every
+  ground atom), and is `GoodX`, given the order conditions (`LowerSet` of the
+  interface, heads ordered by the rank), bodies in the interface, and supports
+  of the child's true non-ground interface atoms (`hifcSupp`, the `deliver`
+  step of `Completeness.lean`, not re-proved over extended atoms).
+* **`ground_tree`**, **`ground_forest`**: by induction on depth, every element
+  of a forest whose non-root valuations are these candidate models and whose
+  roots are `GoodX` and read `G` is `GoodX` and reads `G`. For the query
+  context `G` is its own model's ground part. This discharges `RealOK.gnd` and
+  the hypotheses `V ⊨ SE` and (for non-ground atoms) the supports of
+  `loc_of_closed`, `inv_of_closed`.
+* **`locOG_of_closed`**: `locO_of_closed` where a true ground body atom of an
+  individual-neighbour instance needs either a support or only a hypothesis
+  `B(o) → B(o)` in the context (KM's offers of individual labels,
+  docs/NOMINALS-CB.md sections 13–14). Hyper with that hypothesis as premise
+  keeps `B(o)` in the conclusion's body, so the composite equals the one with
+  `B(o)` free. Supports are needed of non-ground atoms only, which
+  `ground_forest` gives.
+
+**The rules behind `InvCl`** (`GroundRules`). The ground context's clauses
+are written in the sender's coordinates (`Sr`, its `y` as the sender's
+`x`).
+
+* `StarOK eqA S c a`: condition (*) of r-Succ for the premise `c` with
+  trigger `a` (no clause with body inside `c`'s body and head inside `c`'s
+  other head atoms plus equality literals; `eqA` stands for `x ≈ o`, `y ≈ o`,
+  `x ≈ y`, which the extended language `XA` does not yet have).
+  **`star_of_supp`**: a support meets (*) when the valuation makes no
+  equality literal true, i.e. at an element that is not merged with an
+  individual or its predecessor (the merged case is the query-context route
+  with merge hypotheses, open).
+* `RSuccCl` (r-Succ: a maximal trigger `B(x)`, `R(x, o)`, `R(o, x)` of a
+  clause meeting (*) has its hypothesis in `Sr`), `HyperCl` (Hyper in the
+  ground context for an instance, ground atoms kept), `RPredCl` (r-Pred back
+  against premises meeting (*), ground body atoms verbatim).
+* **`invCl_of_rules`**: the three closures give `InvCl`'s composite for
+  premises meeting (*). **`inv_of_rules`**: `RealOK.inv` at a `GoodX`
+  element with no true equality literal from `RSuccCl`, `HyperCl`, `RPredCl`.
+  `hyper_sat_supp` is `hyper_sat_gen` with the closure used only for
+  supports.
+
+**What is still assumed, in plain words.** (a) The root side: the ground
+context's own clauses must hold in `G` (the individuals carry `G`). The
+paper copies every ground clause of the ground context into the query
+context (r-Pred, `n = 0`), so the query model satisfies it. KM copies only
+clauses over individuals the receiver announced (and, under R3, ground
+equalities with one announced side); its argument is the projection
+property of section 9 of docs/NOMINALS-CB.md (`exchange_refutation_complete`:
+the announced-interface atoms form a lower set under R2), which is proved
+for the propositional exchange and not lifted to this setting. (b) Below the
+root, supports of true non-ground interface atoms (`deliver` over `XA`).
+(c) Interface atoms lowest in each successor's order (the paper's O2; KM's
+R2 regime and the Sequoia order, not checked in Lean). (d) In the ground
+context's Hyper, ground body atoms are kept, which is Hyper with hypothesis
+premises `B(o) → B(o)`; ground premises with bodies are not modelled.
+(e) `LocOCl` is the engine's Hyper with `z ↦ o` directly (engine.rs `unify`);
+the demand gate decides whether the hypothesis `B(o) → B(o)` that
+`locOG_of_closed` asks for is present, which is argued in
+docs/NOMINALS-CB.md section 14.2, not proved. (f) The realisation of section
+4.29 from the forest of a closed state is still not written; (a)–(c) are
+what it needs for `gnd`.
+
+**Non-vacuity.** `nv_ground_step`, `nv_ground_forest` (`NVGroundAgree`):
+the root holds `→ B(o)` and `B(o) → B(x)`, the child the r-Pred copy
+`B(o) → B(y)` with a ground body atom; every hypothesis holds and the
+child's candidate model reads `B(o)` true and makes `B(y)` true.
+`nv_locOG`, `nv_locOG_body`: `∃r.F ⊑ E` at an element with `r(x, o)`, the
+offered hypothesis `F(o) → F(o)` and the Hyper conclusion `F(o) → E(x)`;
+the instance body holds and `locOG_of_closed` gives `E(x)`.
+`nv_inv_rules` (`NVGroundRules`): the element of `NVRedirectInv` with the
+ground context's clauses (r-Succ hypotheses of `A(x)`, `D(x)`, `r(x, o)`,
+the Hyper conclusion `{o}(o) ∧ r(x, o) → D(x)`, `A(o) → ⊥`); r-Succ, Hyper
+and r-Pred closure hold and `inv_of_rules` gives `RealOK.inv`.
+
+**Probes** (`tools/cb_differential/ground_probes/g1`–`g12`, binary
+`/mnt/data1/leechuck/km-work/cb-algorithm-target/release/km`, engine
+unchanged, log `$HOME/tmp/cb-algorithm/s18/probes_all.log`), each aimed at
+KM's restrictions of the paper's rules: `B(o)` true only under a query's
+hypothesis and read through `∃S⁻.{o}` by a successor of the query (`g1`), a
+sibling's successor (`g2`), with a disjunction (`g3`); a cross-individual
+ground disjunction `{o} ⊑ B ⊔ ∃T.({p} ⊓ C)` with only `o` announced (`g4`);
+a label of `p` derived from `o`'s (`g5`); the label read at a successor of
+`o` in the ground context (`g6`) and two steps down (`g12`); a role
+inclusion and a chain in the reader (`g7`); a merged element `Q2 ⊑ {o}`
+(`g8`, also the negative `Q3 ⋢ W`), `Q2 ⊑ {o, p}` (`g9`, `g10`), and an
+inverse universal at a merged element (`g11`). Default and `nominals` routes
+agree with `ht_full` and HermiT 1.4 on all twelve; no answer changed by the
+announcement guard or the demand gate was found.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -2486,6 +2632,26 @@ numbers.
    Eq between individuals and Nom in the ground context, the positive route in
    the composed statement.
 
+17. Eighteenth session: done are ground agreement down a tree with the
+   paper's choice of ground atoms (`ground_step`, `ground_forest`: ground
+   atoms as interface atoms fixed at the root, Pred with ground atoms), the
+   individual-neighbour instances with offered hypotheses in place of
+   supports (`locOG_of_closed`), and `InvCl` from r-Succ with condition (*),
+   Hyper in the ground context and r-Pred stated separately (`inv_of_rules`)
+   (section 4.30). **Still open, first in the work plan**: the root side of
+   R2 (the ground context's clauses true in the query model's ground atoms;
+   for KM through the announcement guard, i.e. lifting the exchange
+   projection argument), `deliver` over extended atoms, a refinement of the
+   engine's rules to `PredGCl`, `RSuccCl`, `RPredCl` and the demand gate,
+   the realisation of section 4.29 from the forest of a closed state, and
+   with it the readouts for positive nominals without `SyncOK`. Not started:
+   query contexts with merge hypotheses (the equality literals of (*) need
+   `x ≈ o` in the extended language), number restrictions, Eq between
+   individuals and Nom in the ground context, merged individuals and
+   non-individual elements in nominals, the positive route in the composed
+   theorem. No counterexample on twelve probes aimed at KM's guard and
+   demand gate.
+
 ## 7. Building and checking
 
 ```bash
@@ -2580,6 +2746,7 @@ Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
 `der_drop`, `der_no_eq`, `nv_quot`: `[propext]`. Thirteenth session: `rmodel_copy`, `copy_modelS`, `nsriD_consistent_iff`, `nsriD_entails_iff`, `km_nsriD_run_consistent`, `km_nsriD_run_entails`, `nv_nsriD_bot`, `nv_nsriD_free`, `nv_raw_closure`, `stateP_entails_iff`, `stateP_unsat_iff`, `groundP_consistent_iff`, `groundP_entailsA_iff`, `km_composed_consistent`, `km_composed_entails`, `nv_composed_tbox`, `nv_composed_ground`, `nv_nom1_nonuniform`: `[propext, Classical.choice, Quot.sound]`; `nv_raw_unit`, `rbox_closure`, `rawG_valid`, `gext_quot`, `quot_model`, `merge_modelN`, `posnom_consistent_iff`, `posnom_entails_iff`, `nv_nom1_8`: `[propext, Quot.sound]`; `nv_nom1_entails`: `[propext]` (file `$HOME/tmp/cb-algorithm/ax13.lean`). Fourteenth session (file `$HOME/tmp/cb-algorithm/ax14.lean`): `nv_aUniform_strict`, `pos_fconsistentI`, `pos_fentailsI`, `km_composedI_consistent`, `km_composedI_entails`, `nv_composedI_skip`, `nv_composedI_tbox`: `[propext, Classical.choice, Quot.sound]`; `quot_modelS`, `merge_modelNS`, `posnomS_consistent_iff`, `posnomS_entails_iff`, `nv_nom1_8A`, `nv_nom1_not_aUniform`, `fconsistentI_iff`, `fentailsI_iff`: `[propext, Quot.sound]`; `gext_quot_bool`, `nv_nom1_shallow`: `[propext]`. `lake build ContextCalculus` completes (9126 jobs, log `$HOME/tmp/cb-algorithm/full14.log`). Fifteenth session (file `$HOME/tmp/cb-algorithm/ax15.lean`, log `$HOME/tmp/cb-algorithm/s15/full15.log`): `forest_names`, `forest_aUni`, `sync_ctx_of_clauses`, `ground_complete_uni`, `model8A_of_clauses`, `clauses_of_N`, `validN_of_validG`, `posnom_ground_consistent_iff`, `entailsN_iff_fresh`, `posnom_ground_entails_iff`, `gsat_consistentU_iff`, `consistentAU_iff_N`, `nv_ground_uni`, `nv_sync_fails`, `nv_collapsed`, `nv_repN`, `nv_merged_entails`: `[propext, Classical.choice, Quot.sound]`; `fconsistentN_iff`, `fentailsN_iff`, `singleton_consistent_iff`, `singleton_entails_iff`, `nv_not_repOK`, `nv_singleton`: `[propext, Quot.sound]`; `collapsed_diff_inconsistent`, `collapsed_diff_entails`, `forced_singleton`: no axioms. `lake build ContextCalculus` completes (9131 jobs).
 Sixteenth session (file `$HOME/tmp/cb-algorithm/ax16.lean`, log `$HOME/tmp/cb-algorithm/s16/full16.log`): `redir_sat`, `redir_conc`, `agree_of_residue`, `nv_sync_not_derivable`, `nv_redir`, `nv_redir_conc`, `nv_agree_residue`: `[propext, Classical.choice, Quot.sound]`. `lake build ContextCalculus` completes (9132 jobs).
 Seventeenth session (file `$HOME/tmp/cb-algorithm/ax17.lean`, log `$HOME/tmp/cb-algorithm/s17/full17.log`): `redirect_model`, `inst_sat_redir`, `loc_of`, `loc_of_closed`, `nv_redirect_model`, `inv_of_closed`, `locO_of_closed`, `hyper_sat_gen`, `nv_inv_closed`: `[propext, Classical.choice, Quot.sound]`; `okN`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9137 jobs).
+Eighteenth session (file `$HOME/tmp/cb-algorithm/ax18.lean`, log `$HOME/tmp/cb-algorithm/s18/ax18.log`): `local_satG`, `produced_suppG`, `ifc_of_pred`, `ground_step`, `ground_forest`, `locOG_of_closed`, `nv_ground_step`, `nv_ground_forest`, `nv_locOG`, `star_of_supp`, `invCl_of_rules`, `hyper_sat_supp`, `inv_of_rules`, `nv_inv_rules`: `[propext, Classical.choice, Quot.sound]`; `ground_tree`: `[propext, Quot.sound]`; `nv_locOG_body`: `[propext]`. `lake build ContextCalculus` completes (9141 jobs).
 
 ## 8. Cover check on real runs (2026-11-28)
 
