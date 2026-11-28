@@ -900,6 +900,21 @@ Refinement obligations (not proved; each is a precise statement):
     `ranswer_exists`).  Not done: Konclude's known-subsumer propagation
     across subjects (reusing one subject's model for another's
     candidates) and the told-subsumer pre-pass over the nominal search.
+  - Next steps requested (2026-11-28, coordinator), not started, in order:
+    (1) role-chain search with automaton states as a concept constructor
+    (SROIQ regular RIAs): add a constructor `allq (q : Nat) (c : XC)` for a
+    state of the role automaton of the RIAs (Horrocks–Kutz–Sattler) next
+    to or replacing `allw` (word states, `XSyntax`; 10 files match on
+    `allw`), the `∀`-propagation rule over automaton transitions in
+    `NStep`/`RStep`, closure entries for all states (finite, so `nDepth`
+    and `NTerm`'s measure still bound everything), and the model link via
+    `ctab_model` (`QChain`); then the `NRExact` theorems with `O.chains ≠
+    []` for regular hierarchies;  (2) Konclude's model reuse across
+    classes (a complete open state of subject `A` refutes `A ⊑ B` for every
+    `B` absent at its node, the `subject_open_model` read-off, applied
+    across subjects) and the told-subsumer pre-pass over the nominal search
+    (told subsumers are sound: each is an entailed subsumption);
+    (3) datatypes.
   - Role chains: done at the tableau level — `ctab_model` (automaton
     states as words, roles as the least relation closed under hierarchy,
     transitivity and chains). Open: a search producing `CTab`s; with word
