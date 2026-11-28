@@ -163,12 +163,15 @@ theorem loop_dspec {α β : Type} (body : α → Result (ControlFlow α β)) (in
 /-- **The main loop.** From an invariant store, `core_saturate` returns (if
 it returns) an invariant store with an empty queue. -/
 theorem saturate_loop_inv (hL : LabelsOK IL sub queue) (harms : ArmsOK IR IL IK rules O sub queue edge prop)
-    (l : L) (k : K) (hinv : Inv TOP BOT O (stOf sub queue edge prop l k)) :
+    (l : L) (k : K) (hinv : Inv TOP BOT O (stOf sub queue edge prop l k))
+    (σI : St) (hσI : ∀ x, σI.stored x → (stOf sub queue edge prop l k).stored x) :
     WP.dspec (elcore.core_saturate IR IL IK rules l k) fun p =>
-      Inv TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧ queue p.1 = [] := by
+      Inv TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧ queue p.1 = [] ∧
+      ∀ x, σI.stored x → (stOf sub queue edge prop p.1 p.2).stored x := by
   unfold elcore.core_saturate elcore.core_saturate_loop
-  refine loop_dspec _ (fun p => Inv TOP BOT O (stOf sub queue edge prop p.1 p.2)) _ ?_ (l, k) hinv
-  rintro ⟨l, k⟩ hinv
+  refine loop_dspec _ (fun p => Inv TOP BOT O (stOf sub queue edge prop p.1 p.2) ∧
+    ∀ x, σI.stored x → (stOf sub queue edge prop p.1 p.2).stored x) _ ?_ (l, k) ⟨hinv, hσI⟩
+  rintro ⟨l, k⟩ ⟨hinv, hmono⟩
   unfold elcore.core_saturate_loop.body
   apply WP.dspec_bind (WP.spec_dspec _ _ _ (hL.pop l))
   rintro ⟨o, l1⟩ ⟨hsub, hq⟩
@@ -189,10 +192,11 @@ theorem saturate_loop_inv (hL : LabelsOK IL sub queue) (harms : ArmsOK IR IL IK 
   | none =>
     show WP.dspec (ok (done (l1, k))) _
     rw [WP.dspec_ok]
-    refine ⟨?_, hq.2⟩
     have : stOf sub queue edge prop l1 k = stOf sub queue edge prop l k := by
       simp [stOf, hsub, hq.1, hq.2]
-    rw [this]; exact hinv
+    show Inv TOP BOT O (stOf sub queue edge prop l1 k) ∧ queue l1 = [] ∧
+      ∀ x, σI.stored x → (stOf sub queue edge prop l1 k).stored x
+    rw [this]; exact ⟨hinv, hq.2, hmono⟩
   | some it =>
     have hstored : (stOf sub queue edge prop l1 k).stored (toItem it) := by
       have := hinv.good.queued _ (hq.mem_iff.mpr (List.mem_cons_self ..))
@@ -200,9 +204,12 @@ theorem saturate_loop_inv (hL : LabelsOK IL sub queue) (harms : ArmsOK IR IL IK 
     have hpost : ∀ l2 k2, Good TOP BOT O (stOf sub queue edge prop l2 k2) →
         Grow (stOf sub queue edge prop l1 k) (stOf sub queue edge prop l2 k2) →
         Fires BOT O (stOf sub queue edge prop l1 k) (toItem it) (stOf sub queue edge prop l2 k2) →
-        Inv TOP BOT O (stOf sub queue edge prop l2 k2) := fun l2 k2 hg2 hgrow hfire =>
-      step_inv (σ0 := stOf sub queue edge prop l1 k) hinv hq (by simp [stOf, hsub]) rfl rfl
-        hg2 hgrow hfire
+        Inv TOP BOT O (stOf sub queue edge prop l2 k2) ∧
+        ∀ x, σI.stored x → (stOf sub queue edge prop l2 k2).stored x := fun l2 k2 hg2 hgrow hfire =>
+      ⟨step_inv (σ0 := stOf sub queue edge prop l1 k) hinv hq (by simp [stOf, hsub]) rfl rfl
+        hg2 hgrow hfire, fun x hx => hgrow.stored (by
+          have := hmono x hx
+          cases x <;> simpa [St.stored, stOf, hsub] using this)⟩
     cases it with
     | Sub c d =>
       show WP.dspec (do let (a, b) ← elcore.core_process_sub IR IL IK rules l1 k c d

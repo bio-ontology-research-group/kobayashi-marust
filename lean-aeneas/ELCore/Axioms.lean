@@ -1,4 +1,4 @@
-import ELCore.Arms
+import ELCore.Main
 /-! Axiom audit: every theorem below may use only `propext`, `Classical.choice`, `Quot.sound`. -/
 #print axioms ELCore.step_inv
 #print axioms ELCore.final_exact
@@ -14,3 +14,7 @@ import ELCore.Arms
 #print axioms ELCore.edge_nf7_out_ok
 #print axioms ELCore.edge_lift_ok
 #print axioms ELCore.fire_nf7_ok
+#print axioms ELCore.core_saturate_exact
+#print axioms ELCore.armsOK
+#print axioms ELCore.fire_nf2_ok
+#print axioms ELCore.edge_nf7_in_ok
