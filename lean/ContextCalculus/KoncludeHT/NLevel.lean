@@ -332,6 +332,266 @@ theorem NStep.base_shape (hI : NInv cl inds A S) {Gs : List NS} (h : NStep T cl 
       have := nn_nomC_lt (S := S) (r := r) (c := c) hm1 hmn hfresh
       have := (hk _ hS').2; omega
 
+
+/-! ## Canonical positions and counts -/
+
+theorem niPos_eq_iff {a b : QNode} {k k' i i' : Nat} :
+    niPos a k i = niPos b k' i' ↔ a.headD 0 = b.headD 0 ∧ k = k' ∧ i = i' := by
+  unfold niPos
+  simp only [List.cons.injEq, and_true, Nat.pair_eq_pair, Nat.add_right_cancel_iff]
+  tauto
+
+theorem eq_of_len1 {a b : QNode} (ha : a.length = 1) (hb : b.length = 1)
+    (h : a.headD 0 = b.headD 0) : a = b := by
+  match a, b, ha, hb with
+  | [p], [q], _, _ => simp at h; rw [h]
+
+theorem indPos_ne_niPos {j : Nat} {x : QNode} {k i : Nat} : indPos j ≠ niPos x k i := by
+  intro h
+  unfold indPos niPos at h
+  simp only [List.cons.injEq, and_true, Nat.pair_eq_pair] at h
+  omega
+
+theorem niPos_ne_self {x : QNode} {k i : Nat} : niPos x k i ≠ x := by
+  intro h
+  have := nlvl_niPos x k i
+  rw [h] at this; omega
+
+theorem cnt_insert {S S' : NS} {p : QNode} (hcr : ∀ v, v ∈ S'.created ↔ v ∈ S.created ∨ v = p)
+    (hpc : p ∉ S.created) (x : QNode) (k : Nat) :
+    S'.cnt x k = S.cnt x k + if ∃ i, p = niPos x k i then 1 else 0 := by
+  unfold NS.cnt
+  split_ifs with hP
+  · rw [← Finset.card_insert_of_notMem (s := S.created.filter _) (a := p)
+      (fun h => hpc (Finset.mem_filter.1 h).1)]
+    congr 1; ext v
+    simp only [Finset.mem_filter, Finset.mem_insert, hcr]
+    constructor
+    · rintro ⟨h | rfl, hv⟩
+      · exact Or.inr ⟨h, hv⟩
+      · exact Or.inl rfl
+    · rintro (rfl | ⟨h, hv⟩)
+      · exact ⟨Or.inr rfl, hP⟩
+      · exact ⟨Or.inl h, hv⟩
+  · rw [Nat.add_zero]; congr 1; ext v
+    simp only [Finset.mem_filter, hcr]
+    constructor
+    · rintro ⟨h | rfl, hv⟩
+      · exact ⟨h, hv⟩
+      · exact absurd hv hP
+    · rintro ⟨h, hv⟩; exact ⟨Or.inl h, hv⟩
+
+theorem LInv.cnt_pos_created {H : List RIA} (hL : LInv cl inds H S) {x : QNode} (hx1 : x.length = 1)
+    {k : Nat} (hk : 0 < S.cnt x k) : x ∈ S.created := by
+  obtain ⟨v, hv⟩ := Finset.card_pos.1 hk
+  obtain ⟨hvc, i, rfl⟩ := Finset.mem_filter.1 hv
+  rcases hL.shape _ hvc (niPos_length _ _ _) with ⟨j, -, hj⟩ | ⟨x', k', i', hx', hx1', -, he⟩
+  · exact absurd hj.symm indPos_ne_niPos
+  · rw [eq_of_len1 hx1 hx1' (niPos_eq_iff.1 he).1]; exact hx'
+
+/-- In a clash-free state, at most `n` positions `niPos x k _` exist for
+the `≤n` entry with index `k` in the label of `x`. -/
+theorem LInv.cnt_le {H : List RIA} (hL : LInv cl inds H S) (hI : NInv cl inds A S)
+    (hnc : ¬ S.Clash H) {x : QNode} (hx : x ∈ S.alive) (hx1 : x.length = 1) {s : XS}
+    (hs : s ∈ S.label x) {n : Nat} {r : Role} {c : XC} (hp : s.atMostPart = some (n, r, c)) :
+    S.cnt x (cl.idxOf s) ≤ n := by
+  by_contra hlt
+  push Not at hlt
+  obtain ⟨s', hs', hidx, n', r', c', hp', zs, hnd, hlen, hz, hpw⟩ :=
+    hL.lists x hx hx1 (cl.idxOf s) (by omega)
+  have hss : s' = s := (List.idxOf_inj (hI.labels x hx s' hs')).1 hidx
+  subst hss
+  rw [hp] at hp'
+  simp only [Option.some.injEq, Prod.mk.injEq] at hp'
+  obtain ⟨rfl, rfl, rfl⟩ := hp'
+  apply hnc
+  refine ⟨x, hx, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨s', hs', n, r, c, hp,
+    zs.take (n + 1), hnd.sublist (List.take_sublist _ _), ?_, ?_, ?_⟩)))))⟩
+  · rw [List.length_take, hlen]; omega
+  · intro a ha b hb hab
+    exact hpw a (List.mem_of_mem_take ha) b (List.mem_of_mem_take hb) hab
+  · intro z hz'
+    obtain ⟨hn, hc, -⟩ := hz z (List.mem_of_mem_take hz')
+    exact ⟨hn, hc⟩
+
+theorem NExt.addNeq' (S : NS) (p : QNode) (ws : List QNode) : NExt S (S.addNeq p ws) :=
+  ⟨subset_rfl, fun _ _ => subset_rfl, fun _ => subset_rfl, fun _ _ => subset_rfl,
+    Finset.subset_union_left⟩
+
+/-- A lateral candidate of a nominal is joined to it by a lateral edge. -/
+theorem lat_of_lateral {H : List RIA} {x y : QNode} {r : Role} (hn : S.Nbr H x r y)
+    (hx1 : x.length = 1) (hy2 : 2 ≤ y.length) (hyx : y.dropLast ≠ x) : ∃ t, t ∈ S.lat x y := by
+  obtain ⟨-, -, hc⟩ := hn
+  rcases hc with ⟨k, rfl, -⟩ | ⟨k, rfl, -⟩ | ⟨t, ht, -⟩ | ⟨he, -⟩
+  · simp at hyx
+  · simp at hx1; simp [hx1] at hy2
+  · exact ⟨t, ht⟩
+  · rw [he] at hy2; omega
+
+
+/-! ## The conversion of the NI step -/
+
+theorem LInv.convertW (hcl : NClosed T cl) (hL : LInv cl inds T.rias S) (hI : NInv cl inds A S)
+    (hnc : ¬ S.Clash T.rias) {x y : QNode} {s : XS} {n : Nat} {r : Role} {c : XC} {i : Nat}
+    {ws : List QNode} (hx : x ∈ S.alive) (hx1 : x.length = 1) (hs : s ∈ S.label x)
+    (hp : s.atMostPart = some (n, r, c)) (hnb : S.Nbr T.rias x r y) (hy2 : 2 ≤ y.length)
+    (hyx : y.dropLast ≠ x) (hws : ∀ z, z ∈ ws ↔ S.NIW T.rias x r c z)
+    (hpc : niPos x (cl.idxOf s) i ∉ S.created) :
+    LInv cl inds T.rias (S.convertW x r c y (niPos x (cl.idxOf s) i) ws) := by
+  set k := cl.idxOf s with hk
+  set p := niPos x k i with hpdef
+  have hp1 : p.length = 1 := niPos_length _ _ _
+  have hscl : s ∈ cl := hI.labels x hx s hs
+  obtain ⟨t, ht⟩ := lat_of_lateral hnb hx1 hy2 hyx
+  have hyD := hL.latD y hnb.2.1 x hx t.inverse (hI.latSym _ _ _ ht) hy2
+  have hlp : nlvl p = nlvl x + 1 := nlvl_niPos _ _ _
+  -- the state before the merge
+  set S1 := (S.mkN x r ⟨c, false⟩ [p]).addNeq p ws with hS1
+  have hwa : ∀ z ∈ ws, z ∈ S.alive := fun z hz => ((hws z).1 hz).1.2.1
+  have hI1 : NInv cl inds A S1 := by
+    have hc := hcl.toXClosed
+    have hI' := hI.mkN (r := r) (fl := ⟨c, false⟩) (ps := [p]) hx (by simpa using hpc)
+      (hc.choose _ hscl _ _ _ hp).1 (hcl.selfAtMost _ hscl _ _ _ hp)
+      (by intro v hv; simp at hv; subst hv; exact Or.inr hp1)
+    exact hI'.addNeq (p := p) (ws := ws) (show p ∈ S.created ∪ [p].toFinset by simp)
+      (fun z hz => Finset.mem_union_left _ (hI.aliveC (hwa z hz)))
+  have hE1 : NExt S S1 :=
+    (NExt.mkN S x r ⟨c, false⟩ (ps := [p]) (fun v hv ha => by
+      simp at hv; subst hv; exact hpc (hI.aliveC ha))).trans (NExt.addNeq' _ _ _)
+  have hcr1 : ∀ v, v ∈ S1.created ↔ v ∈ S.created ∨ v = p := by
+    intro v; simp [hS1, NS.addNeq, NS.mkN, NS.addE, NS.mk0]; tauto
+  have hal1 : ∀ v, v ∈ S1.alive ↔ v ∈ S.alive ∨ v = p := by
+    intro v; simp [hS1, NS.addNeq, NS.mkN, NS.addE, NS.mk0]; tauto
+  have hlat1 : ∀ u v, ∀ t ∈ S1.lat u v, t ∈ S.lat u v ∨ u.length = 1 ∧ v.length = 1 := by
+    intro u v t ht
+    rcases addE_lat_cases (S := S.mk0 ⟨c, false⟩ [p]) (E := NS.newE x r [p]) ht with
+      h | ⟨-, h | h⟩
+    · exact Or.inl h
+    · simp only [NS.newE] at h; split_ifs at h with he
+      · obtain ⟨rfl, hv⟩ := he; simp at hv; subst hv; exact Or.inr ⟨hx1, hp1⟩
+      · simp at h
+    · simp only [NS.newE] at h; split_ifs at h with he
+      · obtain ⟨rfl, hv⟩ := he; simp at hv; subst hv; exact Or.inr ⟨hp1, hx1⟩
+      · simp at h
+  have hxa1 : x ∈ S1.alive := (hal1 x).2 (Or.inl hx)
+  have hpa1 : p ∈ S1.alive := (hal1 p).2 (Or.inr rfl)
+  have hniwp : S1.NIW T.rias x r c p := by
+    refine ⟨⟨hxa1, hpa1, Or.inr (Or.inr (Or.inl ⟨r, ?_, SubRole.refl _⟩))⟩, ?_, hp1, by omega⟩
+    · refine addE_E_sub (S := S.mk0 ⟨c, false⟩ [p]) (E := NS.newE x r [p]) ?_ (by simp [NS.newE])
+      unfold TreeRel; omega
+    · simp [hS1, NS.addNeq, NS.mkN, NS.addE, NS.mk0]
+  have hniwS : ∀ {x r c} z, S.NIW T.rias x r c z → S1.NIW T.rias x r c z := by
+    rintro x r c z ⟨hn, hc, h1, h2⟩
+    exact ⟨hE1.nbr hn, hE1.label _ hn.2.1 hc, h1, h2⟩
+  have hneqp : ∀ z, S.NIW T.rias x r c z → S1.Neq p z := by
+    intro z hz; left
+    simp only [hS1, NS.addNeq, Finset.mem_union, List.mem_toFinset, List.mem_map]
+    exact Or.inr ⟨z, (hws z).2 hz, rfl⟩
+  have hcnt : ∀ x' : QNode, x'.length = 1 → ∀ k', S1.cnt x' k' =
+      S.cnt x' k' + if x' = x ∧ k' = k then 1 else 0 := by
+    intro x' hx' k'
+    rw [cnt_insert hcr1 hpc]
+    congr 1
+    by_cases h : x' = x ∧ k' = k
+    · rw [if_pos h, if_pos ⟨i, by rw [h.1, h.2]⟩]
+    · rw [if_neg h, if_neg]
+      rintro ⟨i', he⟩
+      obtain ⟨h1, h2, -⟩ := niPos_eq_iff.1 he
+      exact h ⟨eq_of_len1 hx' hx1 h1.symm, h2.symm⟩
+  have hle := hL.cnt_le hI hnc hx hx1 hs hp
+  have hL1 : LInv cl inds T.rias S1 :=
+    { shape := by
+        intro v hv hv1
+        rcases (hcr1 v).1 hv with hv | rfl
+        · rcases hL.shape v hv hv1 with h | ⟨x', k', i', hx', h1, h2, h3⟩
+          · exact Or.inl h
+          · exact Or.inr ⟨x', k', i', (hcr1 x').2 (Or.inl hx'), h1, h2, h3⟩
+        · exact Or.inr ⟨x, k, i, (hcr1 x).2 (Or.inl (hI.aliveC hx)), hx1,
+            List.idxOf_lt_length_of_mem hscl, rfl⟩
+      lvl := by
+        intro v hv hv1
+        rcases (hcr1 v).1 hv with hv | rfl
+        · exact hL.lvl v hv hv1
+        · omega
+      latD := by
+        intro u hu v hv t ht hu2
+        rcases hlat1 u v t ht with ht | h
+        · obtain ⟨hu', hv'⟩ := hI.latC u v t ht
+          have hu'' := ((hal1 u).1 hu).resolve_right (fun h => hpc (h ▸ hu'))
+          have hv'' := ((hal1 v).1 hv).resolve_right (fun h => hpc (h ▸ hv'))
+          exact hL.latD u hu'' v hv'' t ht hu2
+        · omega
+      indL := hL.indL
+      cntB := by
+        intro x' hx' k'
+        rw [hcnt x' hx' k']
+        split_ifs with h
+        · obtain ⟨h1, h2⟩ := h
+          subst h1; rw [h2, hk]
+          have := le_atMostMax hscl hp; omega
+        · have := hL.cntB x' hx' k'; omega
+      lists := by
+        intro x' hx' hx'1 k' hk'
+        rw [hcnt x' hx'1 k'] at hk' ⊢
+        by_cases h : x' = x ∧ k' = k
+        · obtain ⟨rfl, rfl⟩ := h
+          rw [if_pos ⟨rfl, rfl⟩]
+          by_cases h0 : S.cnt x' k = 0
+          · refine ⟨s, hE1.label _ hx hs, rfl, n, r, c, hp, [p], by simp, by simp [h0], ?_, ?_⟩
+            · intro z hz; simp at hz; subst hz; exact hniwp
+            · intro a ha b hb hab; simp at ha hb; subst ha; subst hb; exact absurd rfl hab
+          · obtain ⟨s', hs', hidx, n', r', c', hp', zs, hnd, hlen, hz, hpw⟩ :=
+              hL.lists x' hx hx1 k (by omega)
+            have hss : s' = s := (List.idxOf_inj (hI.labels x' hx s' hs')).1 hidx
+            subst hss
+            rw [hp] at hp'
+            simp only [Option.some.injEq, Prod.mk.injEq] at hp'
+            obtain ⟨rfl, rfl, rfl⟩ := hp'
+            refine ⟨s', hE1.label _ hx hs, rfl, n, r, c, hp, p :: zs, ?_, by simp [hlen], ?_, ?_⟩
+            · refine List.nodup_cons.2 ⟨fun hm => hpc (hI.aliveC (hz p hm).1.2.1), hnd⟩
+            · intro z hz'
+              rcases List.mem_cons.1 hz' with rfl | hz'
+              · exact hniwp
+              · exact hniwS z (hz z hz')
+            · intro a ha b hb hab
+              rcases List.mem_cons.1 ha with rfl | ha <;> rcases List.mem_cons.1 hb with rfl | hb
+              · exact absurd rfl hab
+              · exact hneqp b (hz b hb)
+              · exact (hneqp a (hz a ha)).elim Or.inr Or.inl
+              · exact hE1.neqP (hpw a ha b hb hab)
+        · rw [if_neg h, Nat.add_zero] at hk' ⊢
+          have hx'S : x' ∈ S.alive := ((hal1 x').1 hx').resolve_right (by
+            rintro rfl; exact hpc (hL.cnt_pos_created hp1 hk'))
+          obtain ⟨s', hs', hidx, n', r', c', hp', zs, hnd, hlen, hz, hpw⟩ :=
+            hL.lists x' hx'S hx'1 k' hk'
+          exact ⟨s', hE1.label _ hx'S hs', hidx, n', r', c', hp', zs, hnd, hlen,
+            fun z hz' => hniwS z (hz z hz'), fun a ha b hb hab => hE1.neqP (hpw a ha b hb hab)⟩ }
+  have hya1 : y ∈ S1.alive := (hal1 y).2 (Or.inl hnb.2.1)
+  have hnq : ¬ S1.Neq y p := by
+    have hyp : y ≠ p := fun h => by rw [h] at hy2; omega
+    have key : ∀ q ∈ S1.neq, q ≠ (y, p) ∧ q ≠ (p, y) := by
+      intro q hq
+      simp only [hS1, NS.addNeq, NS.mkN, NS.addE, NS.mk0, Finset.mem_union, Finset.mem_filter,
+        Finset.mem_product, List.mem_toFinset, List.mem_map, List.mem_singleton] at hq
+      rcases hq with (hq | ⟨⟨h1, h2⟩, -⟩) | ⟨z, hz, rfl⟩
+      · have := hI.neqC q hq
+        constructor <;> rintro rfl
+        · exact hpc this.2
+        · exact hpc this.1
+      · constructor <;> rintro rfl
+        · exact hyp h1
+        · exact hyp h2
+      · constructor
+        · intro he; simp only [Prod.mk.injEq] at he; exact hyp he.1.symm
+        · intro he; simp only [Prod.mk.injEq] at he
+          have := ((hws z).1 hz).2.2.1; rw [he.2] at this; omega
+    rintro (h | h)
+    · exact (key _ h).1 rfl
+    · exact (key _ h).2 rfl
+  exact hL1.merge hI1 hya1 hpa1 (fun hpre => by have := hpre.length_le; omega)
+    (fun h => by omega) (fun _ => Or.inl hp1) (fun h => by omega) (fun h => by omega)
+    (fun _ _ _ _ => by omega) hnq
+
 theorem Neq.symm' {a b : QNode} (h : S.Neq a b) : S.Neq b a := h.elim Or.inr Or.inl
 
 end
