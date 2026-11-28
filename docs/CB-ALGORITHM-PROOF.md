@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (forty-seven modules, about 22,400 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (fifty-four modules, about 23,600 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -192,6 +192,30 @@ agree with HermiT on the CB routes; **`ht_full` is wrong on eight more**
 (deep chain loops with a negative assertion, `SameIndividual` with
 transitivity or a chain). Positive nominals are still **not** proved
 (twelve probes agree with HermiT); see section 6, item 11.
+
+Thirteenth session (2026-11-28, section 4.25): **`DifferentIndividuals`
+with an RBox, the raw chain clauses, one statement over the union, and the
+merging step for positive nominals**. The copy construction extends to
+chains and transitivity (pulling roles back along a map keeps every
+inclusion and chain), so `DifferentIndividuals` between distinct names
+changes no answer of section 4.24's fragment, end to end
+(`km_nsriD_run_consistent`, `km_nsriD_run_entails`). The raw chain and
+transitivity clauses that preprocess.rs keeps in `nominals` mode are now
+covered by a theorem: any closed state whose clauses are true in every
+model that satisfies the RBox gives the exact readouts
+(`groundP_consistent_iff`, `groundP_entailsA_iff`), and the raw clauses and
+their firings on individuals are of that kind (`rawG_valid`). One source
+semantics (TBox, number restrictions, RBox, ABox, nominals, negative
+assertions, `DifferentIndividuals`) and the router's choice between the CB
+TBox run and the `nominals` ground run give exact answers over the union
+of the two fragments (`km_composed_consistent`, `km_composed_entails`).
+For positive nominals, the model-theoretic half is proved: an ontology with
+nominals of any polarity has exactly the answers of the clauses without DL8
+over models in which every nominal name's elements have the same concepts
+(`posnom_consistent_iff`, `posnom_entails_iff`; merging by filtration). The
+engine-side half, building such a model from a closed state with r-Succ,
+r-Pred and Join, is **still not done**. Six new probes agree with HermiT;
+`ht_full` is wrong on one more (`dr2`).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -1622,6 +1646,98 @@ roles, a `SameIndividual`/`DifferentIndividuals` cycle, merged labels):
 CB agrees with HermiT on all five; **`ht_full` reports `si1` and `si2`
 consistent** (HermiT and CB: inconsistent).
 
+### 4.25 `DifferentIndividuals` with an RBox, raw chain clauses, the union, merging nominals (`CBAlg/NomSRIDiff.lean`, `RawChains.lean`, `Composed.lean`, `PosNomMerge.lean`, `NVNomSRIDiff.lean`, `NVComposed.lean`, `NVPosNom.lean`)
+
+Added 2026-11-28 (thirteenth session). Items 2 and 3 of the work plan, and
+the semantic half of item 1.
+
+**`DifferentIndividuals` with an RBox** (`NomSRIDiff`). `NomNeg.copyI` pulls
+the roles back along the projection `pr`; an inclusion or chain that holds
+in the original holds in the copy (`rmodel_copy`), so the copy of a model
+of `NomSRI`'s source is a model in which distinct individuals denote
+distinct elements (`copy_modelS`). `nsriD_consistent_iff`,
+`nsriD_entails_iff`: the pairs change no answer; **`km_nsriD_run_consistent`**,
+**`km_nsriD_run_entails`**: the run of section 4.24 reads them off (KM's
+constraints `a ≈ b → ⊥` are not in the Lean run; they never fire,
+`DL8Inert.der_drop`). Not covered: number restrictions with the pairs (the
+copy duplicates successors, so an at-most fails in it).
+
+**Raw chain and transitivity clauses** (`RawChains`). `km ofn` on `nn10`
+shows the kept clause `r(x,z1) ∧ r(y,x) → r(y,z1)`; reasoner.rs accepts it
+(both body roles touch `x`), so the engine fires it, also on individuals.
+Its head joins two neighbours, so it is outside the Lean clause language.
+Proved, for any property `P` of interpretations such that every model of
+the clauses has a `P`-model with the same concepts and the facts
+(`PClosure`): a closed state (`ClosedGr`, `ClosedG`, the shapes) whose
+clauses are true in every `P`-model (`ValidGP`, `ValidP`) has the exact
+readouts (`stateP_entails_iff`, `stateP_unsat_iff`, **`groundP_consistent_iff`**,
+**`groundP_entailsA_iff`**). With `P` the RBox, `closeR` is such a closure
+for every clause set the marker encoding admits (`rbox_closure`), and the
+raw clause fired on `P`-valid role units gives a `P`-valid unit
+(`rawG_valid`); conclusions of the Lean rules are valid, hence `P`-valid
+(`validGP_of`). What stays an argument in words: that the engine's final
+state, projected to the clauses without atoms outside the Lean language, is
+closed for the Lean clause set (a rule instance whose premises are in the
+projection has its conclusion, or a subsuming clause, in the state, and a
+clause that subsumes a projected one is projected). Non-vacuity on `nn10`
+(`nv_raw_closure`, `nv_raw_unit`: the raw clause on `r(a,b)`, `r(b,c)`
+gives `r(a,c)`).
+
+**One statement over the union** (`Composed`). `Src`: TBox, number
+restrictions, RBox, ABox, the individuals used as nominals, negative role
+assertions, `DifferentIndividuals`; `FModel` is the one source semantics.
+`route`: the CB TBox run when there is no individual anywhere
+(`TBoxOnly`), the `nominals` ground run otherwise (the router's rule,
+docs/NOMINALS-CB.md). `kmConsistent`, `kmEntails`: KM's readout of the
+chosen run (the TBox run with the engine's order and the central strategy,
+`rustSetupE`; the ground run `kmGRun`). **`km_composed_consistent`**,
+**`km_composed_entails`**: exact on every source whose route's hypotheses
+hold (`TBoxHyp`: those of `km_sriqg_enc_*`; `GroundHyp`: those of
+`km_nsriD_run_*`, with no number restrictions). Non-vacuity: the SRIQG
+instance of `NVSRIQ` on the TBox route (`nv_composed_tbox`: the readout
+gives `0 ⊑ 1`), `nn10` with three `DifferentIndividuals` pairs on the
+ground route (`nv_composed_ground`: inconsistent, and the readout says so).
+Not in the union: positive nominals, number restrictions with an ABox,
+`SameIndividual` (proved separately, section 4.24), the ABox shortcuts of
+section 4.21 (their readouts are TBox runs; a third route would add them),
+Self, data properties.
+
+**Positive nominals: the merging step** (`PosNomMerge`). The quotient of a
+model by an equivalence that preserves every concept is a model in which
+every element keeps its concepts (`gext_quot`, `quot_model`; ALCHI axioms
+with role inclusions and inverses). For nominals of any polarity, a model
+of the clauses without DL8 (nominal names as plain names, DL7, KM's guards
+for negative assertions; `Model8`) in which all elements of each nominal
+name have the same concepts (`Uniform`) becomes a model with the nominal
+semantics by merging each nominal name into one element (`merge_modelN`);
+conversely a nominal model is such a model (`model8_of_N`).
+**`posnom_consistent_iff`**, **`posnom_entails_iff`**: the ontology with
+nominals has exactly the answers of the DL8-free semantics over uniform
+models. Non-vacuity on the `nom1` witness (`A ⊑ ∃r.({o} ⊓ B)`,
+`A ⊑ ∃r.({o} ⊓ C)`, `B ⊓ C ⊑ E`, `∃r.E ⊑ G`): `A ⊑ G` holds
+(`nv_nom1_entails`, `nv_nom1_8`), and a non-uniform model of the DL8-free
+clauses refutes it (`nv_nom1_nonuniform`), so uniformity is the whole
+content of DL8 here. **What is still missing for positive nominals**: the
+engine-side model construction, i.e. from a closed state with r-Succ,
+r-Pred and Join, a model of the DL8-free clauses in which every element
+whose context derives `x ≈ o` has exactly the concepts of `o`. It needs the
+context clause language with individual terms (section 6, item 11 (a)–(b));
+`merge_modelN` is step (c). Not covered by the merging lemma: chains (the
+quotient of a chain-closed model need not be chain-closed; `closeR` after
+merging changes concepts), number restrictions (merging changes counts; Nom
+is the calculus's answer).
+
+**Probes** (`tools/cb_differential/diffr_probes/`, binary `km10`, engine
+unchanged; log `$HOME/tmp/cb-algorithm/p15.log`): `dr1` (transitivity,
+`DifferentIndividuals(a,b,c)`, `¬r(c,a)`: consistent), `dr2` (chain
+`r∘s ⊑ t`, `DifferentIndividuals`, `¬t(a,c)`: inconsistent), `dr3`
+(transitivity with `∀r.¬{c}` and `DifferentIndividuals(a,c)`:
+inconsistent), `dr4` (consistent, with subsumptions), `pn13` (the `nom1`
+pattern with a transitive role: `A ⊑ G`), `pn14` (`A ⊑ {o}`, `B ⊑ {o}` with
+asserted members: `A ≡ B`). CB (default and `nominals`) agrees with HermiT
+on all six; **`ht_full` reports `dr2` consistent** (HermiT and CB:
+inconsistent), the same failure class as `nn13`.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -1844,6 +1960,21 @@ numbers.
    with the engine's real order exist for the fragments of sections
    4.18–4.24, but not one statement over their union).
 
+12. Thirteenth session: done are `DifferentIndividuals` with an RBox, the
+   raw chain clauses (as a theorem about `P`-valid closed states; the
+   projection of the engine's state to the Lean language is argued), one
+   composed statement over the TBox route and the ground route with the
+   router's choice, and the model-theoretic merging step for positive
+   nominals (section 4.25). **Still open, first in the work plan**: the
+   engine-side completeness for positive nominals (r-Succ into the ground
+   context with bodies, r-Pred, Join, the candidate model of the ground
+   context chosen against the hypotheses of realised elements, and a proof
+   that the resulting model is `Uniform` so that `merge_modelN` applies),
+   with its soundness, termination and readouts; number restrictions and
+   Nom in the ground context; `SameIndividual` and the ABox shortcuts
+   inside the composed statement; positive nominals and number
+   restrictions with an ABox inside it.
+
 ## 7. Building and checking
 
 ```bash
@@ -1935,7 +2066,7 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `km_same_run_entails`, `nv_same_run`: `[propext, Classical.choice,
 Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
 `nv_inert`: `[propext, Quot.sound]`; `guard_consumer`, `der_inv`,
-`der_drop`, `der_no_eq`, `nv_quot`: `[propext]`.
+`der_drop`, `der_no_eq`, `nv_quot`: `[propext]`. Thirteenth session: `rmodel_copy`, `copy_modelS`, `nsriD_consistent_iff`, `nsriD_entails_iff`, `km_nsriD_run_consistent`, `km_nsriD_run_entails`, `nv_nsriD_bot`, `nv_nsriD_free`, `nv_raw_closure`, `stateP_entails_iff`, `stateP_unsat_iff`, `groundP_consistent_iff`, `groundP_entailsA_iff`, `km_composed_consistent`, `km_composed_entails`, `nv_composed_tbox`, `nv_composed_ground`, `nv_nom1_nonuniform`: `[propext, Classical.choice, Quot.sound]`; `nv_raw_unit`, `rbox_closure`, `rawG_valid`, `gext_quot`, `quot_model`, `merge_modelN`, `posnom_consistent_iff`, `posnom_entails_iff`, `nv_nom1_8`: `[propext, Quot.sound]`; `nv_nom1_entails`: `[propext]` (file `$HOME/tmp/cb-algorithm/ax13.lean`).
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
