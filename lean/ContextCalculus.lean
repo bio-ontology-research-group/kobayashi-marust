@@ -98,6 +98,10 @@ import ContextCalculus.CBAlg.FrontSelf
 import ContextCalculus.CBAlg.NVFrontSelf
 import ContextCalculus.CBAlg.FrontSelfE
 import ContextCalculus.CBAlg.NVFrontSelfE
+import ContextCalculus.CBAlg.FrontSRIQX
+import ContextCalculus.CBAlg.NVFrontSRIQX
+import ContextCalculus.CBAlg.ComposedX
+import ContextCalculus.CBAlg.NVComposedX
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
 import ContextCalculus.CBAlg.DL8Inert
