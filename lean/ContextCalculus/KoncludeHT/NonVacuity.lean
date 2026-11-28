@@ -266,4 +266,84 @@ theorem n_consistent_nonvacuous : ∃ (D : Type) (I : XInterp D), I.modelsTBox �
     (by simp [aEx, clEx]) (by simp [aEx]) (by simp [aEx])
   exact ⟨D, I, hO, hA⟩
 
+/-! ## Lazy unfolding of a `CCEQ` host (`lazy_model`, `cceq_refutes`) -/
+
+/-- The host `A₀ ≡ A₁` with marker `A₂` (`A₁ ⊑ A₂`): the source TBox. -/
+def oLazy : XTBox := ⟨[⟨.atom 0, .atom 1⟩, ⟨.atom 1, .atom 0⟩, ⟨.atom 1, .atom 2⟩], [], [], []⟩
+
+/-- The lazy encoding: the unfolding `A₀ → A₁` and the marker rule `A₁ → A₂`,
+no rule from `A₁` back to `A₀`. -/
+def tLazy : XTerm := ⟨[⟨[⟨.atom 0, false⟩], ⟨.atom 1, false⟩⟩,
+  ⟨[⟨.atom 1, false⟩], ⟨.atom 2, false⟩⟩], [], [], [], []⟩
+
+/-- The single host `A₀` with definition `A₁`. -/
+def zLazy : LazyDefs where
+  isH a := a = 0
+  dfn _ := .atom 1
+  rk _ := 0
+  bound := 1
+  rk_lt := by intros; omega
+  acyc := by intro a _; simp [XC.AllAtoms]
+
+/-- A one-element tableau labelled `A₃` (no host, no marker). -/
+def qtabLazy : QTab tLazy Unit where
+  L _ := {⟨.atom 3, false⟩}
+  E _ _ _ := True
+  ind _ := ()
+  symm := by simp
+  mono := by simp
+  noW := by simp [XS.NoW]
+  nomPos := by simp
+  nomNeg := by simp
+  selfPos := by simp
+  selfNeg := by simp
+  clash := by simp
+  not := by simp [XS.notPart]
+  and := by simp [XS.andParts]
+  or := by simp [XS.orParts]
+  rule := by simp [tLazy]
+  domain := by simp [tLazy]
+  all := by simp [XS.allFiller]
+  allTrans := by simp [XS.allFiller]
+  ex := by simp [XS.exFiller]
+  atLeast := by simp [XS.atLeastPart]
+  atMost := by simp [XS.atMostPart]
+
+theorem lazy_hcomp : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm tLazy →
+    (∀ a, zLazy.isH a → ∀ x, I.sat (zLazy.dfn a) x → I.atom a x) → I.modelsTBox oLazy := by
+  intro D I hT hH
+  obtain ⟨hr, -⟩ := hT
+  have r1 := hr ⟨[⟨.atom 0, false⟩], ⟨.atom 1, false⟩⟩ (by simp [tLazy]) (by simp [XLRule.PosTrig])
+  have r2 := hr ⟨[⟨.atom 1, false⟩], ⟨.atom 2, false⟩⟩ (by simp [tLazy]) (by simp [XLRule.PosTrig])
+  refine ⟨?_, by simp [oLazy], by simp [oLazy], by simp [oLazy]⟩
+  intro g hg x hx
+  simp only [oLazy, List.mem_cons, List.not_mem_nil, or_false] at hg
+  rcases hg with rfl | rfl | rfl
+  · simpa [XInterp.modelsRule, XInterp.sat] using r1 x (by simpa [XInterp.sat] using hx)
+  · exact hH 0 rfl x hx
+  · simpa [XInterp.modelsRule, XInterp.sat] using r2 x (by simpa [XInterp.sat] using hx)
+
+/-- **Non-vacuity of `cceq_refutes`** (and so of `lazy_model`): on the
+host `A₀ ≡ A₁` with marker `A₂`, a tableau without the marker refutes the
+candidate `A₀`: there is a model of the source TBox satisfying the label in
+which `A₀` is false. -/
+theorem cceq_nonvacuous : ∃ I : XInterp Unit, I.modelsTBox oLazy ∧
+    (∀ s ∈ qtabLazy.L (), I.satS s ()) ∧ ¬ I.atom 0 () :=
+  cceq_refutes qtabLazy zLazy (O := oLazy) rfl lazy_hcomp
+    (by intro a ha p; simp [qtabLazy, zLazy] at ha ⊢; subst ha; simp)
+    (by
+      intro ρ hρ _
+      simp only [tLazy, List.mem_cons, List.not_mem_nil, or_false] at hρ
+      rcases hρ with rfl | rfl
+      · exact Or.inr ⟨0, rfl, rfl, rfl⟩
+      · left; intro t ht a h; simp at ht; subst ht; cases h; simp [zLazy])
+    (h := 0) (m := 2) rfl (by simp [zLazy]) [.atom 1]
+    (by
+      intro D I hT P hP x hx
+      simp at hP; subst hP
+      have r2 := hT.1 ⟨[⟨.atom 1, false⟩], ⟨.atom 2, false⟩⟩ (by simp [tLazy]) (by simp [XLRule.PosTrig])
+      simpa [XInterp.modelsRule, XInterp.sat] using r2 x (by simpa [XInterp.sat] using hx))
+    (by intro D I x hx; exact ⟨_, List.mem_singleton_self _, hx⟩)
+    () (by simp [qtabLazy])
+
 end ContextCalculus.KoncludeHT
