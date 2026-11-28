@@ -321,11 +321,14 @@ theorem Realizes.addE (hR : S.Realizes I f) {E : QNode → QNode → Finset Role
       · exact hE x hx y hy t ht
       · exact (I.rel_inverse t' _ _).2 (hE y hy x hx t' ht')
 
-theorem Realizes.mkN (hR : S.Realizes I f) (h0 : S.Inv0) {x : QNode} (hx : x ∈ S.alive)
+/-- `mkN` is realized by sending the new nodes to the given elements (in
+order): the realization also fixes the value of each new node. -/
+theorem Realizes.mkN' (hR : S.Realizes I f) (h0 : S.Inv0) {x : QNode} (hx : x ∈ S.alive)
     {r : Role} {fl : XS} {ps : List QNode} (hfresh : ∀ v ∈ ps, v ∉ S.created)
     (hne : ∀ v ∈ ps, v ≠ []) {ws : List D} (hws : ws.Nodup) (hlen : ws.length = ps.length)
     (hw : ∀ w ∈ ws, I.rel r (f x) w ∧ I.satS fl w) :
-    ∃ f', (S.mkN x r fl ps).Realizes I f' ∧ ∀ v ∈ S.created, f' v = f v := by
+    ∃ f', (S.mkN x r fl ps).Realizes I f' ∧ (∀ v ∈ S.created, f' v = f v) ∧
+      ∀ v (hv : v ∈ ps), f' v = ws[ps.idxOf v]'(hlen ▸ List.idxOf_lt_length_iff.2 hv) := by
   classical
   let f' : QNode → D := fun v => if v ∈ ps then (ws[ps.idxOf v]?).getD (f x) else f v
   have hval : ∀ v (hv : v ∈ ps), f' v = ws[ps.idxOf v]'(hlen ▸ List.idxOf_lt_length_iff.2 hv) := by
@@ -397,7 +400,7 @@ theorem Realizes.mkN (hR : S.Realizes I f) (h0 : S.Inv0) {x : QNode} (hx : x ∈
           · exact absurd rfl (hne _ hi)
         · exact h
       rw [hold _ hc]; exact hR.2.2.2.2 i (hold_alive _ hi hc)
-  refine ⟨f', hR0.addE ?_, hold⟩
+  refine ⟨f', hR0.addE ?_, hold, hval⟩
   intro u _ v hv t ht
   simp only [NS.newE] at ht
   split_ifs at ht with hc
@@ -405,6 +408,14 @@ theorem Realizes.mkN (hR : S.Realizes I f) (h0 : S.Inv0) {x : QNode} (hx : x ∈
     rw [Finset.mem_singleton] at ht; subst ht
     rw [hfx]; exact (hw _ (hmem v hvp)).1
   · simp at ht
+
+theorem Realizes.mkN (hR : S.Realizes I f) (h0 : S.Inv0) {x : QNode} (hx : x ∈ S.alive)
+    {r : Role} {fl : XS} {ps : List QNode} (hfresh : ∀ v ∈ ps, v ∉ S.created)
+    (hne : ∀ v ∈ ps, v ≠ []) {ws : List D} (hws : ws.Nodup) (hlen : ws.length = ps.length)
+    (hw : ∀ w ∈ ws, I.rel r (f x) w ∧ I.satS fl w) :
+    ∃ f', (S.mkN x r fl ps).Realizes I f' ∧ ∀ v ∈ S.created, f' v = f v := by
+  obtain ⟨f', h1, h2, -⟩ := hR.mkN' h0 hx hfresh hne hws hlen hw
+  exact ⟨f', h1, h2⟩
 
 theorem redirect_f (hyz : f y = f z) (v : QNode) : f (redirect y z v) = f v := by
   unfold redirect; split_ifs with h
