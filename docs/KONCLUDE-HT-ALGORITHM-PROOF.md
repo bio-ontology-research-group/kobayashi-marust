@@ -948,8 +948,9 @@ Forced witness counts (`DCountPol.lean`):
   stay false) whenever `M` covers the forced counts of the concept.
   `CCtx.modelP`, `dElimC_iffP`, `ddataC_exactP`, `ddataC_subsumptionP`:
   `DCount`'s theorems with `DMapOK … (qForce S O A)` in place of
-  `DMapOK … (qMax O A)`.  `qForce ≤ qMax` in every case and is smaller when a
-  `≤n` occurs only positively (`dcountP_nonvacuous`: two-value type,
+  `DMapOK … (qMax O A)`.  `qForce` is at most `qMax` (by inspection of the
+  two definitions, not stated in Lean) and is smaller when a `≤n` occurs only
+  positively (`dcountP_nonvacuous`: two-value type,
   `A₀ ⊑ ≤2 p.D`: `qMax = 3` fails, `qForce = 1` holds).
 
 The port's blocking (`RPort.lean`):
