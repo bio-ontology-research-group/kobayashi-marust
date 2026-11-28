@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/dp3>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(DataProperty(:d))
+Declaration(DataProperty(:e))
+Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:o))
+SubClassOf(:A DataMinCardinality(3 :d xsd:boolean))
+)

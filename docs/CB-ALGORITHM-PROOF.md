@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (sixty-four modules, about 25,500 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (sixty-eight modules, about 25,500 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -373,6 +373,24 @@ supports follows from KM's r-Pred by an induction over the ground supports'
 bodies, and KM's readout convention follows from one condition on the query
 context's rank. The bundle of run-state conditions was also shown satisfiable
 over KM's real clause types. Eight new probes agree with HermiT.
+
+Twenty-sixth session (2026-11-28, section 4.40): **Self, reflexive and
+irreflexive roles.** KM writes `∃R.Self` as the loop atom `R(x, x)`; the
+clause language of the proof has no such atom, and needs none: a clause set
+with loop atoms has exactly the answers of the loop-free clause set that
+names each loop by a fresh concept symbol and adds every instance of every
+clause with some neighbour variables sent to `x` (what the engine's Hyper
+with `z ↦ x` derives). With that, ALCHI with Self axioms, reflexive and
+irreflexive roles (named and inverse) is end to end (`km_self_entails_iff`
+and the unsatisfiability and consistency versions), and so is any clause set
+with equality whose counted roles carry no loops (`km_selfE_entails_iff`).
+Number restrictions on a role that has loops (the `x ≈ y` trigger), Self
+through the SRIQ marker encoding, the router, number restrictions with
+nominals and true equality literals are **not** done. Twenty new probes
+(Self, reflexive, irreflexive, with functional and inverse-functional roles,
+nominals, a chain over Self roles) and six data-property probes agree with
+HermiT; seven more with Self on a non-simple role are refused by KM as
+invalid OWL 2 DL, correctly. None is wrong.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -3129,6 +3147,102 @@ Still trusted on the positive route: that KM's final state meets
 hypotheses), the soundness invariant, no `KM_MSG_CAP` truncation, and the
 readout's rank condition.
 
+### 4.40 Self, reflexive and irreflexive roles; the loop atom with equality (`CBAlg/FrontSelf.lean`, `FrontSelfE.lean`, `NVFrontSelf.lean`, `NVFrontSelfE.lean`)
+
+Added 2026-11-28 (twenty-sixth session). Work item 3 of the language plan.
+
+KM's normaliser (read, not changed) writes `∃R.Self` as the atom `R(x, x)`:
+`q(x) → R(x, x)` at a positive occurrence, `R(x, x) → q(x)` at a negative
+one, a proxy `p(x) ↔ R(x, x)` under a complement;
+`ReflexiveObjectProperty(R)` as `→ R(x, x)` and
+`IrreflexiveObjectProperty(R)` as `R(x, x) → ⊥` (normalise.rs). KM refuses
+Self on a non-simple role as invalid OWL 2 DL input (probes
+`self_probes/sc1`–`sc3`, `sc5`–`sc8`: chain targets, transitive roles).
+The engine's Hyper unifies a body atom `R(x, z)` or `R(z, x)` with `R(x, x)`
+by `z ↦ x`.
+
+**Loop elimination** (`FrontSelf`). Clauses with loop atoms (`SClause`,
+atoms `SAt = OA ⊕ loop`) are mapped to `elimS O`: the loop `R(x, x)` becomes
+the concept symbol `.inr R`, and every clause gets one instance for each set
+`T` of its neighbour variables, with `z_j ↦ x` for `j ∈ T` (`instS`). These
+are the conclusions the engine's Hyper with `z ↦ x` produces.
+
+* **`elimS_entails_iff`**, **`elimS_unsat_iff`**, **`elimS_consistent_iff`**:
+  `O` and `elimS O` have the same answers. One direction reads the loop
+  symbol as the loops (`selfI`); the other builds a two-copy model
+  (`unS`): Skolem successors change the copy, so they are never their own
+  source, and the loops of a role are exactly the elements with the loop
+  symbol; the instance for the variables that denote the element itself
+  then evaluates like the clause.
+* **`elimS_guarded`**: guardedness is kept, so every CB theorem applies.
+* **`trX_entails_iff`**, `trX_unsat_iff`, `trX_consistent_iff`: an ALCHI
+  ontology with Self axioms `A ⊑ ∃R.Self`, `∃R.Self ⊑ A`, `A ⊑ ¬∃R.Self`,
+  `Reflexive(R)`, `Irreflexive(R)` (`SelfAx`, `R` named or inverse, with
+  bridges for inverse ones) has exactly the answers of `Front.tr` plus KM's
+  loop clauses.
+* **`km_self_entails_iff`**, **`km_self_unsat_iff`**,
+  **`km_self_consistent_iff`**: end to end, the readouts of the central run
+  with the engine order on the interned loop-free clause set are exactly the
+  DL answers.
+
+**With equality** (`FrontSelfE`). The two-copy model does not keep
+equations. Roles are split by a set `Lr` of loop roles: an edge of a role
+outside `Lr` always changes the copy, so the neighbours counted under it lie
+in one copy and an equation between them is one between first components; a
+role in `Lr` keeps its loops. `LoopOK Lr`: every variable of a head equation
+or inequation, and of a role atom over a role outside `Lr`, has a body guard
+over a role outside `Lr`, and loop atoms in heads are over `Lr`; in OWL
+terms, **no counted role has loops**. No variable of an equation is sent to
+`x` (`elimSE`).
+
+* **`elimSE_entailsE_iff`**, `elimSE_unsatE_iff`, `elimSE_consistentE_iff`:
+  the answers coincide under `LoopOK`.
+* **`elimSE_guardedE`**, **`elimSE_ineqOK`**: `GuardedE` and `IneqOK` (the
+  inequation-creation condition, here `IneqOKS`) are kept.
+* **`km_selfE_entails_iff`**, `km_selfE_unsat_iff`,
+  `km_selfE_consistent_iff`: one run of the engine instance with equality
+  (`km_gen_rust_*` of section 4.18) on `elimSE O` gives the answers of `O`.
+
+**Non-vacuity.** `NVFrontSelf.nv_self_entails` (`Reflexive(r)`,
+`A ⊑ ∀r.B`; probe `sf8`), `nv_self_unsat` (`A ⊑ ∃r.Self`,
+`Irreflexive(r)`; `sf3`), `nv_self_inv` (`∃r⁻.Self ⊑ B`; `sf6`):
+the readout holds on the real run. `NVFrontSelfE.nv_selfE_entails`: a loop
+role `r` with `A ⊑ ∀r.C` and a functional role `s` with a successor; every
+hypothesis holds with `Lr = {r}` and the run reads off `A ⊑ C`;
+`nv_selfE_inj`: injective `fr`, `rid` exist.
+
+**Trusted.** That KM's run on the clauses with loop atoms has the answers of
+a run on `elimS O`: the engine derives with `z ↦ x` exactly the instances'
+conclusions (a correspondence of runs, argued from engine.rs's Hyper, not
+proved; the earlier fix of a lost self-loop instance, engine.rs near
+`hyper_pairs_a_self_loop_head_with_itself`, is the kind of bug this would
+hide). KM's proxy for a negative Self is replaced by the axiom
+`A ⊑ ¬∃R.Self` over a class name (a conservative renaming).
+
+**Not covered.** Number restrictions on a role with loops (probes `sf10`,
+`sf11`, `sf14`: `Self(r)` with `Functional(r)`, `Reflexive(r)` with
+`InverseFunctional(r)`; they need `x ≈ z` instances, the paper's `x ≈ y`
+predecessor trigger, which the equality clause language `OClauseE` lacks:
+its equations are between neighbour and Skolem terms only); Self through the
+SRIQ marker encoding (`FrontSRIQ`'s `src_of_km` closes roles under the RBox;
+for simple Self roles the closure adds no loops, but this is not proved);
+Self in `ComposedP`'s source type and router; Self with nominals on the
+positive route (probe `sf9` agrees).
+
+**Data properties** (item 4, no Lean change). The CB route receives data
+properties as roles and data ranges as concept names (`__dt__…`) with the
+oracle's clauses (docs/DATATYPES.md); every such clause is an ordinary
+concept, role or equality clause, so the CB theorems already state the
+answers of this abstraction. Whether the abstraction has the OWL datatype
+answers is the business of the datatype modules (`TwoSortedDL`,
+`DataValueProjection`, `DataValueSingletonElision`; the oracle decisions and
+the generator are not proved there either). The singleton clause
+`v(z₁) ∧ v(z₂) → z₁ ≈ z₂` is not guarded, so a kept singleton puts the
+input outside every CB theorem here. Probes `data_probes/dp1`–`dp6`
+(facets, functional data property with two values, `≥ 3` booleans, a
+sub-data-property read through a nominal, disjoint ranges) agree with
+HermiT on the default and `nominals` routes (`ht_full` refuses `dp4`).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -3592,6 +3706,21 @@ numbers.
    hypotheses, number restrictions with nominals (H5), true equality
    literals (H3), Self, data properties.
 
+25. Twenty-sixth session (section 4.40): Self, reflexive and irreflexive
+   roles end to end for ALCHI (`km_self_entails_iff`) and for any clause set
+   with equality whose counted roles have no loops (`km_selfE_entails_iff`),
+   by eliminating the loop atom. No counterexample (`self_probes/sf1`–`sf14`,
+   `sl1`–`sl5`, `sc4`, `data_probes/dp1`–`dp6` agree with HermiT; the other
+   `sc` probes are refused as non-simple Self, correctly); no engine change.
+   **Still open, in order**: number restrictions on loop roles (`x ≈ z`
+   atoms in `OClauseE`, the `x ≈ y` trigger); Self through the SRIQ markers
+   and in the router; number restrictions with nominals (H5: merge
+   hypotheses, `x ≈ o` atoms, Eq and Nom in the ground context, the Nom
+   rule's extra nominals); true equality literals at elements (H3) and
+   ground-context Hyper with Skolem terms; data properties beyond the
+   abstraction (section 4.40); and the engine-state conditions owned by
+   `goal/cb-refine`.
+
 ## 7. Building and checking
 
 ```bash
@@ -3700,6 +3829,8 @@ Twenty-third session (file `$HOME/tmp/cb-algorithm/ax23.lean`, log `$HOME/tmp/cb
 Twenty-fourth session (files `$HOME/tmp/cb-algorithm/s24/ax_a.lean`, `ax_b.lean`): `ifc_of_predK`, `ground_forestK`, `inv_fullK`, `posnom_model_fullK`, `provSupp_of_deliv`, `predK_step_validB`, `rpredK_step_validB`, `posRun_model`, `posRun_entails_iff`, `posRun_consistent_iff`, `pos_entails_iff`, `pos_consistent_iff`, `km_posnom_entails`, `km_posnom_consistent`, `posS_entails_iff`, `posS_consistent_iff`, `km_posnomS_entails`, `km_posnom_sroiq_entails`, `km_posnom_sroiq_consistent`, `nv_predK_not_predG`, `nv_provSupp_needed`, `nv_ifc_predK`, `nv_posnom_model_fullK`, `nv_posRunOK`, `nv_posRun_entails`: `[propext, Classical.choice, Quot.sound]`; `tr_rshape`, `rshape_map`, `mkS_rshape`, `hB_of_least`: `[propext, Quot.sound]`; `nv_pos_entails`: `[propext]`. `lake build ContextCalculus` completes (9162 jobs, log `$HOME/tmp/cb-algorithm/s24/full24.log`).
 
 Twenty-fifth session (file `$HOME/tmp/cb-algorithm/s25/ax_a.lean`): `provSupp_of_rpred`, `gsuppR_of_produced`, `provSupp_of_rpred_produced`, `nv_provSupp_rpred`, `readout_of_rank`, `posnom_entails_iff_rank`, `posRun_entails_iff_rank`, `km_posnom_entails_rank`, `nv_readout_rank`, `nv_posRunOK_src`, `nv_km_posnom_entails`, `routeP_pos`, `km_composedP_entails`, `km_composedP_consistent`, `nv_routeP`: `[propext, Classical.choice, Quot.sound]`; `fmodelI_posR`, `fentailsI_posR`, `fconsistentI_posR`: `[propext, Quot.sound]`; `tr_src`: `[propext]`. `lake build ContextCalculus` completes (9169 jobs, log `$HOME/tmp/cb-algorithm/s25/full25.log`).
+
+Twenty-sixth session (file `$HOME/tmp/cb-algorithm/s26/ax.lean`): `elimS_entails_iff`, `elimS_unsat_iff`, `elimS_consistent_iff`, `trX_entails_iff`, `trX_unsat_iff`, `trX_consistent_iff`, `km_self_entails_iff`, `km_self_unsat_iff`, `km_self_consistent_iff`, `nv_self_entails`, `nv_self_unsat`, `nv_self_inv`, `elimSE_entailsE_iff`, `elimSE_unsatE_iff`, `elimSE_consistentE_iff`, `km_selfE_entails_iff`, `km_selfE_unsat_iff`, `km_selfE_consistent_iff`, `nv_selfE_entails`, `nv_selfE_inj`: `[propext, Classical.choice, Quot.sound]`; `elimS_guarded`, `elimSE_guardedE`, `elimSE_ineqOK`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9173 jobs, log `$HOME/tmp/cb-algorithm/s26/full26.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
