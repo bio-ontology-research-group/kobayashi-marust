@@ -72,6 +72,20 @@ structure Closed (S : Finset (Cl Tm)) : Prop where
     Subsumed (fact tr c s t t') S
   noBot : PClause.bot ∉ S
 
+/-- The closure conditions at one larger side `s` (all that the layer step
+for `s` uses). -/
+structure ClosedAt (S : Finset (Cl Tm)) (s : Tm) : Prop where
+  supP : ∀ c₀ ∈ S, ∀ c ∈ S, ∀ t u, IsMax lr c₀ (true, (s, t)) → IsMax lr c (true, (s, u)) →
+    u ≠ t → Subsumed (supP tr c₀ c s t u) S
+  supN : ∀ c₀ ∈ S, ∀ c ∈ S, ∀ t u, IsMax lr c₀ (true, (s, t)) → IsMax lr c (false, (s, u)) →
+    Subsumed (supN tr c₀ c s t u) S
+  fact : ∀ c ∈ S, ∀ t t', IsMax lr c (true, (s, t)) → (s, t') ∈ c.pos → t' ≠ t →
+    Subsumed (fact tr c s t t') S
+
+theorem Closed.at {S : Finset (Cl Tm)} (h : Closed tr lr S) (s : Tm) : ClosedAt tr lr S s :=
+  ⟨fun c₀ h₀ c hc t u => h.supP c₀ h₀ c hc s t u, fun c₀ h₀ c hc t u => h.supN c₀ h₀ c hc s t u,
+    fun c hc t t' => h.fact c hc s t t'⟩
+
 /-- The literal order: term-major on the larger side, equations below
 inequations for one larger side. -/
 structure OrdOK : Prop where
@@ -238,8 +252,9 @@ theorem res_mono {s : Tm} {c d : Cl Tm} (hn : d.neg ⊆ c.neg) (hp : d.pos ⊆ c
 
 section Step3
 
-variable {S : Finset (Cl Tm)} (hord : OrdOK tr lr) (hor : Oriented tr S) (hcl : Closed tr lr S)
+variable {S : Finset (Cl Tm)} (hord : OrdOK tr lr) (hor : Oriented tr S)
   {k : ℕ} {nf : Tm → Tm} (hinv : Inv (tr := tr) S k nf) (s : Tm) (hs : tr s = k)
+  (hcl : ClosedAt tr lr S s)
 
 include hord hinv hs in
 /-- A clause of `S` subsumed by a clause with true lower literals... is active. -/
@@ -304,7 +319,7 @@ theorem resSet_closed : EqLayer.Closed nf (ork lr s) (resSet (tr := tr) S k nf s
         · rw [hb] at h; exact absurd h (by simp)
       have hu : tr m.2 < tr s := low hc _ (Finset.mem_union_right _ hmmem)
       have hne : m.2 ≠ m₀.2 := fun h => hv (by rw [h])
-      obtain ⟨d, hd, hdn, hdp⟩ := hcl.supP c₀ hc₀.1 c hc.1 s m₀.2 m.2 hM₀ hM hne
+      obtain ⟨d, hd, hdn, hdp⟩ := hcl.supP c₀ hc₀.1 c hc.1 m₀.2 m.2 hM₀ hM hne
       have hact := active_of hord hinv s hs hd hdn hdp
         (by
           intro a ha
@@ -353,7 +368,7 @@ theorem resSet_closed : EqLayer.Closed nf (ork lr s) (resSet (tr := tr) S k nf s
         · rw [hb] at h; exact absurd h (by simp)
         · exact h
       have hu : tr m.2 < tr s := low hc _ (Finset.mem_union_left _ hmmem)
-      obtain ⟨d, hd, hdn, hdp⟩ := hcl.supN c₀ hc₀.1 c hc.1 s m₀.2 m.2 hM₀ hM
+      obtain ⟨d, hd, hdn, hdp⟩ := hcl.supN c₀ hc₀.1 c hc.1 m₀.2 m.2 hM₀ hM
       have hact := active_of hord hinv s hs hd hdn hdp
         (by
           intro a ha
@@ -421,7 +436,7 @@ theorem resSet_closed : EqLayer.Closed nf (ork lr s) (resSet (tr := tr) S k nf s
     have hne2 : o.2 ≠ m.2 := fun h => hne (Prod.ext (by rw [hop, hmp]) h)
     have ht : tr m.2 < tr s := low hc _ (Finset.mem_union_right _ hmmem)
     have ht' : tr o.2 < tr s := low hc _ (Finset.mem_union_right _ homem)
-    obtain ⟨d, hd, hdn, hdp⟩ := hcl.fact c hc.1 s m.2 o.2 hM homem hne2
+    obtain ⟨d, hd, hdn, hdp⟩ := hcl.fact c hc.1 m.2 o.2 hM homem hne2
     have hact := active_of hord hinv s hs hd hdn hdp
       (by
         intro a ha
@@ -457,14 +472,22 @@ section Main
 
 variable {S : Finset (Cl Tm)} (hord : OrdOK tr lr) (hor : Oriented tr S) (hcl : Closed tr lr S)
 
-include hord hor hcl in
-theorem step {k : ℕ} {nf : Tm → Tm} (hinv : Inv (tr := tr) S k nf) :
-    ∃ nf', Inv (tr := tr) S (k + 1) nf' := by
+include hord hor in
+/-- The step for the terms of rank `k`: the new normal-form map agrees with
+the old one off rank `k`, and a term of rank `k` that it reduces is reduced
+by a *productive* clause (its maximal equation `s ≈ t₀` true, every other
+literal false). -/
+theorem step {k : ℕ} {nf : Tm → Tm} (hinv : Inv (tr := tr) S k nf)
+    (hclk : ∀ s, tr s = k → ClosedAt tr lr S s) :
+    ∃ nf', Inv (tr := tr) S (k + 1) nf' ∧ (∀ u, tr u ≠ k → nf' u = nf u) ∧
+      ∀ s, tr s = k → nf' s ≠ s → ∃ c ∈ S, ∃ t₀, IsMax lr c (true, (s, t₀)) ∧
+        nf' t₀ = nf' s ∧ (∀ a ∈ c.neg ∪ c.pos, tr a.1 ≤ k) ∧ (∀ a ∈ c.neg, tv nf' a) ∧
+        ∀ a ∈ c.pos, a ≠ (s, t₀) → ¬ tv nf' a := by
   classical
   by_cases hex : ∃ s, tr s = k
   · obtain ⟨s, hs⟩ := hex
     obtain ⟨τ, hτ, hsat⟩ := EqLayer.layer_choice nf (ork lr s) (resSet (tr := tr) S k nf s)
-      (ork_ok hord s) (resSet_closed hord hor hcl hinv s hs)
+      (ork_ok hord s) (resSet_closed hord hor hinv s hs (hclk s hs))
     let nf' : Tm → Tm := fun u => if u = s then τ.getD s else nf u
     have hagree : ∀ u, tr u < k → nf' u = nf u := by
       intro u hu
@@ -472,7 +495,7 @@ theorem step {k : ℕ} {nf : Tm → Tm} (hinv : Inv (tr := tr) S k nf) :
       simp [nf', this]
     have hτlow : ∀ a, τ = some a → tr a < k ∧ nf a = a := by
       intro a ha
-      rcases hτ with h | ⟨C, hC, o, ho, h⟩
+      rcases hτ with h | ⟨C, hC, o, ho, -, h, -, -⟩
       · rw [h] at ha; exact absurd ha (by simp)
       · rw [h] at ha
         obtain ⟨c, hc', rfl⟩ := Finset.mem_image.1 hC
@@ -491,79 +514,138 @@ theorem step {k : ℕ} {nf : Tm → Tm} (hinv : Inv (tr := tr) S k nf) :
       by_cases hk : tr u < k
       · have := hinv.dec u; rw [h] at this; omega
       · rw [hinv.above u (by omega)] at h; exact hu h
-    refine ⟨nf', ⟨fun u hu => ?_, fun u => ?_, fun u => ?_, fun c hc hlow => ?_⟩⟩
-    · have : u ≠ s := by rintro rfl; omega
-      simp only [nf', this, if_false]; exact hinv.above u (by omega)
-    · by_cases hu : u = s
-      · subst hu
-        cases hτ' : τ with
-        | none => simp [nf', hτ']
-        | some a =>
-          obtain ⟨h1, h2⟩ := hτlow a hτ'
-          have : a ≠ u := by rintro rfl; omega
-          simp [nf', hτ', this, h2]
-      · simp only [nf', hu, if_false, hns u hu]; exact hinv.idem u
-    · by_cases hu : u = s
-      · subst hu
-        cases hτ' : τ with
-        | none => simp [nf', hτ']
-        | some a =>
-          obtain ⟨h1, -⟩ := hτlow a hτ'
-          simp only [nf', if_true, hτ', Option.getD_some]; omega
-      · simp only [nf', hu, if_false]; exact hinv.dec u
-    · by_cases hall : ∀ a ∈ c.neg ∪ c.pos, tr a.1 < k
-      · exact sat_agree hagree hall (hor c hc) (hinv.sat c hc hall)
-      have hle : ∀ a ∈ c.neg ∪ c.pos, tr a.1 ≤ k := fun a ha => Nat.lt_succ_iff.1 (hlow a ha)
-      push Not at hall
-      obtain ⟨a, ha, hak⟩ := hall
-      have has : a.1 = s := hord.tinj (le_antisymm (hle a ha) hak |>.trans hs.symm)
-      have hlowt : ∀ b ∈ c.neg ∪ c.pos, b.1 ≠ s → tr b.1 < k := by
-        intro b hb hne
-        rcases lt_or_eq_of_le (hle b hb) with h | h
-        · exact h
-        · exact absurd (hord.tinj (h.trans hs.symm)) hne
-      have tvlow : ∀ b ∈ c.neg ∪ c.pos, b.1 ≠ s → (tv nf' b ↔ tv nf b) := fun b hb hne =>
-        tv_agree hagree (hlowt b hb hne) (hor c hc b hb)
-      by_cases hact : Active (tr := tr) S k nf s c
-      · obtain ⟨o, ho, hot⟩ := hsat (res s c) (Finset.mem_image.2 ⟨c, Finset.mem_filter.2
-          ⟨hc, hact⟩, rfl⟩)
-        have hmem : (s, o.2) ∈ c.neg ∪ c.pos := by
-          rcases mem_res.1 ho with ⟨_, h⟩ | ⟨_, h⟩
-          · exact Finset.mem_union_right _ h
-          · exact Finset.mem_union_left _ h
-        have hlt : tr o.2 < k := by have := hor c hc _ hmem; simp only at this; omega
-        have hos : o.2 ≠ s := by rintro h; rw [h] at hlt; omega
-        have hval : tv nf' (s, o.2) ↔ τ.getD s = nf o.2 := by
-          simp [tv, nf', hos]
-        unfold EqLayer.OTrue at hot
-        rcases mem_res.1 ho with ⟨h1, h2⟩ | ⟨h1, h2⟩
-        · rw [if_pos h1] at hot
-          intro _
-          exact ⟨_, h2, hval.2 (by rw [← hot]; rfl)⟩
-        · rw [if_neg (by simp [h1])] at hot
-          intro hneg
-          exfalso
-          have := hval.1 (hneg _ h2)
+    have hInv : Inv (tr := tr) S (k + 1) nf' := by
+      refine ⟨fun u hu => ?_, fun u => ?_, fun u => ?_, fun c hc hlow => ?_⟩
+      · have : u ≠ s := by rintro rfl; omega
+        simp only [nf', this, if_false]; exact hinv.above u (by omega)
+      · by_cases hu : u = s
+        · subst hu
           cases hτ' : τ with
-          | none =>
-            rw [hτ'] at this
-            simp only [Option.getD_none] at this
-            have := hinv.dec o.2; rw [← ‹s = nf o.2›] at this; omega
-          | some a => rw [hτ'] at this hot; exact hot (by rw [← this]; rfl)
-      · simp only [Active, not_and_or] at hact
-        rcases hact with h | h | h | h | h
-        · exact absurd hc h
-        · exact absurd hle h
-        · exact absurd ⟨a, ha, has⟩ h
-        · push Not at h
-          obtain ⟨b, hb, hbs, hbt⟩ := h
-          intro _
-          exact ⟨b, hb, (tvlow b (Finset.mem_union_right _ hb) hbs).2 hbt⟩
-        · push Not at h
-          obtain ⟨b, hb, hbs, hbt⟩ := h
-          intro hneg
-          exact absurd ((tvlow b (Finset.mem_union_left _ hb) hbs).1 (hneg b hb)) hbt
-  · refine ⟨nf, ⟨fun u hu => hinv.above u (by omega), hinv.idem, hinv.dec, fun c hc hlow => ?_⟩⟩
+          | none => simp [nf', hτ']
+          | some a =>
+            obtain ⟨h1, h2⟩ := hτlow a hτ'
+            have : a ≠ u := by rintro rfl; omega
+            simp [nf', hτ', this, h2]
+        · simp only [nf', hu, if_false, hns u hu]; exact hinv.idem u
+      · by_cases hu : u = s
+        · subst hu
+          cases hτ' : τ with
+          | none => simp [nf', hτ']
+          | some a =>
+            obtain ⟨h1, -⟩ := hτlow a hτ'
+            simp only [nf', if_true, hτ', Option.getD_some]; omega
+        · simp only [nf', hu, if_false]; exact hinv.dec u
+      · by_cases hall : ∀ a ∈ c.neg ∪ c.pos, tr a.1 < k
+        · exact sat_agree hagree hall (hor c hc) (hinv.sat c hc hall)
+        have hle : ∀ a ∈ c.neg ∪ c.pos, tr a.1 ≤ k := fun a ha => Nat.lt_succ_iff.1 (hlow a ha)
+        push Not at hall
+        obtain ⟨a, ha, hak⟩ := hall
+        have has : a.1 = s := hord.tinj (le_antisymm (hle a ha) hak |>.trans hs.symm)
+        have hlowt : ∀ b ∈ c.neg ∪ c.pos, b.1 ≠ s → tr b.1 < k := by
+          intro b hb hne
+          rcases lt_or_eq_of_le (hle b hb) with h | h
+          · exact h
+          · exact absurd (hord.tinj (h.trans hs.symm)) hne
+        have tvlow : ∀ b ∈ c.neg ∪ c.pos, b.1 ≠ s → (tv nf' b ↔ tv nf b) := fun b hb hne =>
+          tv_agree hagree (hlowt b hb hne) (hor c hc b hb)
+        by_cases hact : Active (tr := tr) S k nf s c
+        · obtain ⟨o, ho, hot⟩ := hsat (res s c) (Finset.mem_image.2 ⟨c, Finset.mem_filter.2
+            ⟨hc, hact⟩, rfl⟩)
+          have hmem : (s, o.2) ∈ c.neg ∪ c.pos := by
+            rcases mem_res.1 ho with ⟨_, h⟩ | ⟨_, h⟩
+            · exact Finset.mem_union_right _ h
+            · exact Finset.mem_union_left _ h
+          have hlt : tr o.2 < k := by have := hor c hc _ hmem; simp only at this; omega
+          have hos : o.2 ≠ s := by rintro h; rw [h] at hlt; omega
+          have hval : tv nf' (s, o.2) ↔ τ.getD s = nf o.2 := by
+            simp [tv, nf', hos]
+          unfold EqLayer.OTrue at hot
+          rcases mem_res.1 ho with ⟨h1, h2⟩ | ⟨h1, h2⟩
+          · rw [if_pos h1] at hot
+            intro _
+            exact ⟨_, h2, hval.2 (by rw [← hot]; rfl)⟩
+          · rw [if_neg (by simp [h1])] at hot
+            intro hneg
+            exfalso
+            have := hval.1 (hneg _ h2)
+            cases hτ' : τ with
+            | none =>
+              rw [hτ'] at this
+              simp only [Option.getD_none] at this
+              have := hinv.dec o.2; rw [← ‹s = nf o.2›] at this; omega
+            | some a => rw [hτ'] at this hot; exact hot (by rw [← this]; rfl)
+        · simp only [Active, not_and_or] at hact
+          rcases hact with h | h | h | h | h
+          · exact absurd hc h
+          · exact absurd hle h
+          · exact absurd ⟨a, ha, has⟩ h
+          · push Not at h
+            obtain ⟨b, hb, hbs, hbt⟩ := h
+            intro _
+            exact ⟨b, hb, (tvlow b (Finset.mem_union_right _ hb) hbs).2 hbt⟩
+          · push Not at h
+            obtain ⟨b, hb, hbs, hbt⟩ := h
+            intro hneg
+            exact absurd ((tvlow b (Finset.mem_union_left _ hb) hbs).1 (hneg b hb)) hbt
+    refine ⟨nf', hInv, fun u hu => ?_, fun s' hs' hred => ?_⟩
+    · have : u ≠ s := by rintro rfl; exact hu hs
+      simp [nf', this]
+    · obtain rfl : s' = s := hord.tinj (hs'.trans hs.symm)
+      rcases hτ with h | ⟨C, hC, o, ho, hop, h, homax, hoth⟩
+      · exact absurd (by simp [nf', h]) hred
+      obtain ⟨c, hc', rfl⟩ := Finset.mem_image.1 hC
+      have hact := (Finset.mem_filter.1 hc').2
+      have hcS := hact.1
+      have homem : (s', o.2) ∈ c.pos := by
+        rcases mem_res.1 ho with ⟨_, h2⟩ | ⟨h1, _⟩
+        · exact h2
+        · rw [hop] at h1; exact absurd h1 (by simp)
+      have hlt : tr o.2 < k := by
+        have := hor c hcS _ (Finset.mem_union_right _ homem); simp only at this; omega
+      have hos : o.2 ≠ s' := by rintro h; rw [h] at hlt; omega
+      have hnfs : nf' s' = nf o.2 := by simp [nf', h]
+      have hnfo : nf' o.2 = nf o.2 := hagree _ hlt
+      have hlowt : ∀ b ∈ c.neg ∪ c.pos, b.1 ≠ s' → tr b.1 < k := by
+        intro b hb hne
+        rcases lt_or_eq_of_le (hact.2.1 b hb) with h' | h'
+        · exact h'
+        · exact absurd (hord.tinj (h'.trans hs.symm)) hne
+      have tvlow : ∀ b ∈ c.neg ∪ c.pos, b.1 ≠ s' → (tv nf' b ↔ tv nf b) := fun b hb hne =>
+        tv_agree hagree (hlowt b hb hne) (hor c hcS b hb)
+      have hval : ∀ t, tr t < k → (tv nf' (s', t) ↔ τ.getD s' = nf t) := by
+        intro t ht
+        have : t ≠ s' := by rintro rfl; omega
+        simp [tv, nf', this]
+      have hlt2 : ∀ b ∈ c.neg ∪ c.pos, b.1 = s' → tr b.2 < k := by
+        intro b hb hb1
+        have := hor c hcS b hb; rw [hb1] at this; omega
+      have hM := isMax_of hord s' hs hact.2.1 ho homax
+      rw [hop] at hM
+      refine ⟨c, hcS, o.2, hM, by rw [hnfo, hnfs], hact.2.1, fun a ha => ?_, fun a ha hne => ?_⟩
+      · by_cases has : a.1 = s'
+        · have hmem : (false, a.2) ∈ res s' c :=
+            mem_res.2 (Or.inr ⟨rfl, by rw [← has]; exact ha⟩)
+          have hne' : (false, a.2) ≠ o := by intro h'; rw [← h'] at hop; exact absurd hop (by simp)
+          have hnt := hoth _ hmem hne'
+          simp only [EqLayer.OTrue, h, Bool.false_eq_true, if_false, ne_eq, not_not] at hnt
+          have e : a = (s', a.2) := Prod.ext has rfl
+          rw [e, hval a.2 (hlt2 a (Finset.mem_union_left _ ha) has)]
+          rw [Option.some_injective _ hnt, h]; rfl
+        · exact (tvlow a (Finset.mem_union_left _ ha) has).2 (hact.2.2.2.2 a ha has)
+      · by_cases has : a.1 = s'
+        · have hmem : (true, a.2) ∈ res s' c :=
+            mem_res.2 (Or.inl ⟨rfl, by rw [← has]; exact ha⟩)
+          have hne' : (true, a.2) ≠ o := by
+            intro h'; apply hne; exact Prod.ext has (by rw [← h'])
+          have hnt := hoth _ hmem hne'
+          simp only [EqLayer.OTrue, h, if_true] at hnt
+          have e : a = (s', a.2) := Prod.ext has rfl
+          rw [e, hval a.2 (hlt2 a (Finset.mem_union_right _ ha) has)]
+          rw [h, Option.getD_some]
+          intro h''; exact hnt (by rw [h''])
+        · rw [tvlow a (Finset.mem_union_right _ ha) has]; exact hact.2.2.2.1 a ha has
+  · refine ⟨nf, ⟨fun u hu => hinv.above u (by omega), hinv.idem, hinv.dec, fun c hc hlow => ?_⟩,
+      fun _ _ => rfl, fun s hs _ => absurd ⟨s, hs⟩ hex⟩
     refine hinv.sat c hc (fun a ha => ?_)
     rcases lt_or_eq_of_le (Nat.lt_succ_iff.1 (hlow a ha)) with h | h
     · exact h
@@ -578,7 +660,10 @@ theorem flat_model [Fintype Tm] :
     intro k
     induction k with
     | zero => exact ⟨id, inv_zero hcl.noBot⟩
-    | succ k ih => obtain ⟨nf, h⟩ := ih; exact step hord hor hcl h
+    | succ k ih =>
+      obtain ⟨nf, h⟩ := ih
+      obtain ⟨nf', h', -⟩ := step hord hor h (fun s _ => Closed.at _ _ hcl s)
+      exact ⟨nf', h'⟩
   obtain ⟨nf, h⟩ := key (Finset.univ.sup tr + 1)
   refine ⟨nf, h.idem, h.dec, fun c hc => h.sat c hc (fun a _ => ?_)⟩
   have := Finset.le_sup (f := tr) (Finset.mem_univ a.1)

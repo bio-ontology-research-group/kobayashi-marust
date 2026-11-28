@@ -25,7 +25,10 @@ residues of the engine's conclusions: an Eq conclusion keeps the
 rewritten literal only below `s`, where it is false whenever the two values
 differ (positive target) or agree (negative target).
 
-`layer_choice`: there is a `τ` that makes every residue true.
+`layer_choice`: there is a `τ` that makes every residue true; when `τ` is a
+lower value it is the value of the maximal equation of a residue whose other
+occurrences are all false (the *productive* residue, needed for Eq into
+predicate atoms).
 -/
 
 namespace ContextCalculus.CBAlg.EqLayer
@@ -67,7 +70,8 @@ theorem exists_max {ork : Occ T → ℕ} {C : Finset (Occ T)} (h : C.Nonempty) :
 /-- **The layer step.** -/
 theorem layer_choice (v : T → V) (ork : Occ T → ℕ) (R : Finset (Finset (Occ T)))
     (hord : OrdOK ork) (hcl : Closed v ork R) :
-    ∃ τ : Option V, (τ = none ∨ ∃ C ∈ R, ∃ o ∈ C, τ = some (v o.2)) ∧
+    ∃ τ : Option V, (τ = none ∨ ∃ C ∈ R, ∃ o ∈ C, o.1 = true ∧ τ = some (v o.2) ∧
+        (∀ o' ∈ C, ork o' ≤ ork o) ∧ ∀ o' ∈ C, o' ≠ o → ¬ OTrue v τ o') ∧
       ∀ C ∈ R, ∃ o ∈ C, OTrue v τ o := by
   classical
   -- pure positive residues
@@ -122,7 +126,10 @@ theorem layer_choice (v : T → V) (ork : Occ T → ℕ) (R : Finset (Finset (Oc
     obtain ⟨m', hm', hk', -⟩ := key_mem C' (hcl.ne C' hC')
     have := strict hmax₀ m' (hsub hm')
     omega
-  refine ⟨some a₀, Or.inr ⟨C₀, hC₀R, m₀, hm₀, rfl⟩, ?_⟩
+  refine ⟨some a₀, Or.inr ⟨C₀, hC₀R, m₀, hm₀, hm₀pos, rfl, hmax₀, fun o' ho' hne => by
+    have hp := hC₀pos o' ho'
+    simp only [OTrue, hp, if_true]
+    exact fun h => hA o' (Finset.mem_erase.2 ⟨hne, ho'⟩) (Option.some_injective _ h)⟩, ?_⟩
   -- a violated residue
   let Viol : Finset (Occ T) → Prop := fun C =>
     ∀ o ∈ C, (o.1 = true → v o.2 ≠ a₀) ∧ (o.1 = false → v o.2 = a₀)
