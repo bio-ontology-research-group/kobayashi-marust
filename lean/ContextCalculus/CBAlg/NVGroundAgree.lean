@@ -145,4 +145,78 @@ theorem nv_ground_forest :
     intro a hI hg ha
     exact ifcSupp a hI hg ((ItrueOver_of_V rk SEc IfcX (childVal () Vp) hI).1 ha)
 
+/-! ## Non-vacuity of `locOG_of_closed`
+
+`∃r.F ⊑ E` as `r(x, z) ∧ F(z) → E(x)` at an element with `r(x, o)` and
+`F(o)` in the ground model.  The context holds `→ r(x, o)`, the offered
+hypothesis `F(o) → F(o)` (no support of `F(o)`), and the Hyper conclusion
+`F(o) → E(x)`; `locOG_of_closed` gives `E(x)`. -/
+
+abbrev XA2 := XA Unit (Fin 2) Unit Unit
+
+def oc2 : OClause Unit (Fin 2) Unit := ⟨[.out () (.z 0), .cn 0 (.z 0)], [.cx 1]⟩
+
+def SE2 : Finset (PClause XA2) :=
+  {⟨∅, {.ro () ()}⟩, hypX (.g 0 ()), ⟨{.g 0 ()}, {.l (.cx 1)}⟩}
+
+def V2 : XA2 → Prop := fun a => a = .ro () () ∨ a = .g 0 () ∨ a = .l (.cx 1)
+
+def lt2 : XA2 → XA2 → Prop := fun _ _ => False
+
+theorem locOCl2 : LocOCl [oc2] lt2 (fun _ => none) SE2 := by
+  intro oc hoc o _ prem hp
+  simp only [List.mem_singleton] at hoc; subst hoc; cases o
+  have h1 := hp (.ro () ()) (by simp [oc2, instX])
+  have h2 := hp (.g 0 ()) (by simp [oc2, instX])
+  have e1 : prem (.ro () ()) = ⟨∅, {.ro () ()}⟩ := by
+    have hm := h1.2.1; generalize prem (.ro () ()) = d at h1 hm
+    have hd := h1.1
+    simp only [SE2, hypX, Finset.mem_insert, Finset.mem_singleton] at hd
+    rcases hd with rfl | rfl | rfl <;> simp at hm ⊢
+  have e2 : (prem (.g 0 ())).neg ⊆ {.g 0 ()} ∧ (prem (.g 0 ())).pos ⊆ {.g 0 ()} := by
+    have hm := h2.2.1; generalize prem (.g 0 ()) = d at h2 hm
+    have hd := h2.1
+    simp only [SE2, hypX, Finset.mem_insert, Finset.mem_singleton] at hd
+    rcases hd with rfl | rfl | rfl <;> simp at hm ⊢
+  refine ⟨⟨{.g 0 ()}, {.l (.cx 1)}⟩, by simp [SE2], ?_, ?_⟩
+  · intro x hx; simp only [Finset.mem_singleton] at hx; subst hx
+    simp only [resA, Finset.mem_union, Finset.mem_filter, Finset.mem_biUnion]
+    refine Or.inr ⟨.g 0 (), ⟨by simp [oc2, instX], by simp⟩, ?_⟩
+    have hm := h2.2.1; generalize prem (.g 0 ()) = d at h2 hm
+    have hd := h2.1
+    simp only [SE2, hypX, Finset.mem_insert, Finset.mem_singleton] at hd
+    rcases hd with rfl | rfl | rfl <;> simp at hm ⊢
+  · intro x hx; simp only [Finset.mem_singleton] at hx; subst hx
+    simp [resA, oc2, instX]
+
+theorem good2 : GoodX lt2 SE2 V2 := by
+  refine ⟨fun c hc => ?_, fun a ha hg => ?_⟩
+  · simp only [SE2, hypX, Finset.mem_insert, Finset.mem_singleton] at hc
+    rcases hc with rfl | rfl | rfl <;> intro _ <;> simp [V2]
+  · simp only [V2] at ha
+    rcases ha with rfl | rfl | rfl
+    · exact ⟨⟨∅, {.ro () ()}⟩, by simp [SE2], ⟨by simp, fun _ _ h => h⟩, by simp,
+        fun b hb hne => absurd (by simpa using hb) hne⟩
+    · exact absurd trivial hg
+    · exact ⟨⟨{.g 0 ()}, {.l (.cx 1)}⟩, by simp [SE2], ⟨by simp, fun _ _ h => h⟩,
+        by simp [V2], fun b hb hne => absurd (by simpa using hb) hne⟩
+
+/-- **Non-vacuity of `locOG_of_closed`.** -/
+theorem nv_locOG : ∀ o : Unit, (∀ a ∈ oc2.body, V2 (instX (fun _ => none) (fun _ => .o o) a)) →
+    ∃ a ∈ oc2.head, V2 (instX (fun _ => none) (fun _ => .o o) a) :=
+  fun o => locOG_of_closed (fun _ => id) locOCl2 good2
+    (fun oc hoc o _ _ a ha hG => by
+      simp only [List.mem_singleton] at hoc; subst hoc; cases o
+      simp only [oc2, instX, List.map_cons, List.map_nil, List.toFinset_cons, List.toFinset_nil,
+        Finset.mem_insert, Finset.mem_singleton] at ha
+      rcases ha with rfl | rfl | ha
+      · exact absurd hG (by simp [IsG])
+      · exact Or.inl (by simp [SE2])
+      · simp at ha)
+    oc2 (by simp) o ⟨.out () (.z 0), by simp [oc2], by simp [OA.guards]⟩
+
+theorem nv_locOG_body : ∀ a ∈ oc2.body, V2 (instX (fun _ => none) (fun _ => .o ()) a) := by
+  intro a ha; simp only [oc2, List.mem_cons, List.mem_nil_iff, or_false] at ha
+  rcases ha with rfl | rfl <;> simp [V2, instX]
+
 end ContextCalculus.CBAlg.NVGroundAgree
