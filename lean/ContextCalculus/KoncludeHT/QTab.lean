@@ -19,12 +19,23 @@ at the neighbours.
 
 namespace ContextCalculus.KoncludeHT
 
+/-- No nominal and no automaton concept at top level (SHIQ plus `Self`). -/
+def XS.NoNomW (s : XS) : Prop :=
+  match s.c with
+  | .nom _ => False
+  | .allw _ _ => False
+  | _ => True
+
 structure QTab (T : XTerm) (D : Type) where
   L : D → Finset XS
   E : D → Role → D → Prop
   symm : ∀ p r q, E p r q → E q r.inverse p
   mono : ∀ p r s q, SubRole T.rias r s → E p r q → E p s q
-  shiq : ∀ p, ∀ s ∈ L p, s.Shiq
+  nomw : ∀ p, ∀ s ∈ L p, s.NoNomW
+  /-- `∃R.Self` is a loop edge. -/
+  selfPos : ∀ p r, (⟨.self r, false⟩ : XS) ∈ L p → E p r p
+  /-- `¬∃R.Self`: no loop edge, on a simple role (OWL's global restriction). -/
+  selfNeg : ∀ p r, (⟨.self r, true⟩ : XS) ∈ L p → Simple T r ∧ ¬ E p r p
   clash : ∀ p, (∀ c, ¬ ((⟨c, false⟩ : XS) ∈ L p ∧ (⟨c, true⟩ : XS) ∈ L p)) ∧
     (⟨.bottom, false⟩ : XS) ∉ L p ∧ (⟨.top, true⟩ : XS) ∉ L p ∧
     ∀ r c, (⟨.atLeast 0 r c, true⟩ : XS) ∉ L p
@@ -111,8 +122,8 @@ theorem all_canon (p q : D) {s f : XS} {S : Role} (hs : s ∈ U.L p)
 theorem truth (p₀ : D) (c : XC) : ∀ p : D,
     ((⟨c, false⟩ : XS) ∈ U.L p → (U.interp p₀).sat c p) ∧
     ((⟨c, true⟩ : XS) ∈ U.L p → ¬ (U.interp p₀).sat c p) := by
-  have shq : ∀ (p : D) {b : Bool} {c : XC}, (⟨c, b⟩ : XS) ∈ U.L p → XS.Shiq ⟨c, b⟩ :=
-    fun p _ _ h => U.shiq p _ h
+  have shq : ∀ (p : D) {b : Bool} {c : XC}, (⟨c, b⟩ : XS) ∈ U.L p → XS.NoNomW ⟨c, b⟩ :=
+    fun p _ _ h => U.nomw p _ h
   -- the `≤` bound in the model
   have bound : ∀ (p : D) {s : XS} (hs : s ∈ U.L p) {n : Nat} {r : Role} {c : XC}
       (hp : s.atMostPart = some (n, r, c))
@@ -132,7 +143,15 @@ theorem truth (p₀ : D) (c : XC) : ∀ p : D,
   | bottom => intro p; exact ⟨fun h => (U.clash p).2.1 h, fun _ h => h⟩
   | atom a => intro p; exact ⟨fun h => h, fun h h' => (U.clash p).1 _ ⟨h', h⟩⟩
   | nom i => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
-  | self r => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
+  | self r =>
+      intro p
+      constructor
+      · intro h; exact (U.interp_rel r p p).2 (Or.inl (U.selfPos p r h))
+      · intro h hs
+        obtain ⟨hsimp, hne⟩ := U.selfNeg p r h
+        rcases (U.interp_rel r p p).1 hs with he | ⟨R, htr, hRr, _⟩
+        · exact hne he
+        · exact hsimp R htr hRr
   | allw w c _ => intro p; exact ⟨fun h => absurd (shq p h) id, fun h => absurd (shq p h) id⟩
   | not c ih =>
       intro p

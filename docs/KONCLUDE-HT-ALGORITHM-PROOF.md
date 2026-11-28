@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: SHIQ absorption, known subsumers, Konclude optimized blocking B1–B5 in `QAbsorb`, `QTab`, `QOpt`): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -217,7 +217,9 @@ Konclude's optimized SHIQ blocking (`QTab.lean`, `QOpt.lean`):
 
 * `qtab_model` — every SHIQ tableau (labels clash-free and saturated with
   respect to the tableau's own neighbours; `≤` counts neighbours without
-  `¬C`) has a model of the TBox satisfying every label.
+  `¬C`) has a model of the TBox satisfying every label. The tableau already
+  admits `∃R.Self` (`selfPos`: a loop edge; `selfNeg`: no loop edge, `R`
+  simple), so SHIQ+Self only needs a graph construction with loop edges.
 * `opt_model` — a finished clash-free SHIQ graph in which every directly
   blocked node `w` (predecessor `v`, blocker `w'`, any node, not only an
   ancestor) passes `isLabelConceptOptimizedBlocking` — B1 `L(w) ⊆ L(w')`,
@@ -384,6 +386,28 @@ Refinement obligations (not proved; each is a precise statement):
   remaining gap is the port blocking a node by
   Konclude's test on an unfinished graph and that test failing later
   (Konclude re-tests blocked nodes; refinement obligation).
+* Next steps, in the order of the goal list, each with the reusable piece:
+  - SHOIQ (NN rule, nominal-aware model, completeness, termination, ABox
+    consistency): add nominal nodes to the graph (roots named by
+    individuals, `ind` interpreted by the nominal root), extend `QTab` with
+    `nom` conditions (`{a}` in at most one element's label, that element is
+    `ind a`), and build the tableau as in `QOpt` with nominal nodes never
+    unravelled (paths to a nominal node are edges into the single nominal
+    element; the NN rule guarantees the `≤` bound at nominals is met by a
+    fixed set of new nominals). Termination needs the bound on NN-generated
+    nominals (Horrocks–Sattler 2007).
+  - Role chains: interpret role `n` in the `QTab` model by the least
+    relation closed under the RIAs and chains, and replace `allTrans` by the
+    automaton condition (`allw` states propagated along each edge, as
+    `XStep` does); the truth lemma for `∀` then goes by induction on the
+    automaton run instead of on `TransGen`.
+  - Self: add loop roles `sloop : QNode → Finset Role` to `QGraph`/`QS`, a
+    Self rule, and the loop edge to `OE`; every `QOpt` neighbour lemma gains
+    a loop case (B2/B3 do not involve loops; a loop at `w'` is a loop of the
+    copy).
+  - `CCEQ` read-off and the gated datatype fragment: not started; need the
+    port's definitions read first (`bridge.rs` candidate markers;
+    `datatype_bridge_route_exact`).
 * Nominals/ABox, `∃R.Self`, role chains: soundness of refutation is proved
   (`XSoundness`: nominal merge, ABox initial graph, Self loops,
   role-automaton propagation); completeness and termination are not (NN

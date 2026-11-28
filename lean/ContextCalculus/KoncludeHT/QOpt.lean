@@ -643,7 +643,12 @@ noncomputable def otab : QTab T (ODom G cb) where
   E := OE T.rias G cb
   symm _ _ _ h := h.symm
   mono _ _ _ _ hrs h := h.mono hrs
-  shiq p := hG.shiq _ (otl_active hG p)
+  nomw p s hs := by
+    have := hG.shiq _ (otl_active hG p) s hs
+    rcases s with ⟨c, b⟩
+    cases c <;> simp_all [XS.Shiq, XS.NoNomW]
+  selfPos p r h := absurd (hG.shiq _ (otl_active hG p) _ h) id
+  selfNeg p r h := absurd (hG.shiq _ (otl_active hG p) _ h) id
   clash p := hG.clash _ (otl_active hG p)
   not p := hG.not _ (otl_active hG p)
   and p := hG.and _ (otl_active hG p)
