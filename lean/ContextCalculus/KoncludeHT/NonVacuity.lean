@@ -156,6 +156,34 @@ def qtabEx : QTab T0 Unit where
   atLeast := by simp [XS.atLeastPart]
   atMost := by simp [XS.atMostPart]
 
+/-- A one-element chain tableau. -/
+def ctabEx : CTab T0 Unit where
+  L _ := {⟨.atom 0, false⟩}
+  E _ _ _ := True
+  ind _ := ()
+  symm := by simp
+  mono := by simp
+  noNegW := by simp
+  nomPos := by simp
+  nomNeg := by simp
+  selfPos := by simp
+  selfNeg := by simp
+  clash := by simp
+  not := by simp [XS.notPart]
+  and := by simp [XS.andParts]
+  or := by simp [XS.orParts]
+  rule := by simp [T0]
+  domain := by simp [T0]
+  ex := by simp [XS.exFiller]
+  atLeast := by simp [XS.atLeastPart]
+  atMost := by simp [XS.atMostPart]
+  allToW := by simp [XS.allFiller]
+  allwNil := by simp
+  allwStep := by simp
+  allwSub := by simp
+  allwTrans := by simp
+  allwChain := by simp
+
 /-! ## A real search state meets the hypotheses of `nfinal_of_complete` -/
 
 /-- The ABox `A₀(a₀)`. -/
