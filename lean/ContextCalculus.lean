@@ -94,6 +94,8 @@ import ContextCalculus.CBAlg.NVReadoutK
 import ContextCalculus.CBAlg.NVPosSrc
 import ContextCalculus.CBAlg.ComposedP
 import ContextCalculus.CBAlg.NVComposedP
+import ContextCalculus.CBAlg.FrontSelf
+import ContextCalculus.CBAlg.NVFrontSelf
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
 import ContextCalculus.CBAlg.DL8Inert

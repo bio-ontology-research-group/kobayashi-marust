@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/sf12>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(Class(:D))
+Declaration(ObjectProperty(:r))
+Declaration(ObjectProperty(:s))
+Declaration(NamedIndividual(:o))
+SubClassOf(:A ObjectSomeValuesFrom(:s ObjectIntersectionOf(:C ObjectHasSelf(:r))))
+SubClassOf(:C ObjectAllValuesFrom(ObjectInverseOf(:r) :D))
+SubClassOf(ObjectSomeValuesFrom(:s :D) :B)
+)
