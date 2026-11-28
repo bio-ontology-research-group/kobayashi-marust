@@ -37,7 +37,7 @@ open ContextCalculus.PropRes
 inductive NT (F : Type) where
   | y : NT F
   | f : F → NT F
-deriving DecidableEq
+deriving DecidableEq, Fintype
 
 /-- Atoms of a context clause. -/
 inductive LA (F Con Rol : Type) where
@@ -45,7 +45,7 @@ inductive LA (F Con Rol : Type) where
   | cn : Con → NT F → LA F Con Rol
   | out : Rol → NT F → LA F Con Rol
   | inn : Rol → NT F → LA F Con Rol
-deriving DecidableEq
+deriving DecidableEq, Fintype
 
 variable {F Con Rol : Type}
 
