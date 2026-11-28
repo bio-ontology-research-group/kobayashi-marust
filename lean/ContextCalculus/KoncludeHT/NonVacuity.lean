@@ -485,4 +485,79 @@ theorem frag_exact_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Inje
     (by simp [aEx]) (by simp [aEx]) (by simp [aEx]) (i₀ := 0) (by simp) hacc
   exact ⟨hiff, fun h => frag_nonvacuous hcn hrn hinm (hiff.1 h)⟩
 
+/-! ## The NN requirement moves (`NStep.nreq_moves`) on a real step -/
+
+def amD : XS := ⟨.atMost 0 ⟨0, false⟩ (.atom 2), false⟩
+
+/-- `(≥2 R.C)(o)` and `(≤0 R.D)(o)`. -/
+def aLoop2 : XABox := ⟨[(0, .atLeast 2 ⟨0, false⟩ (.atom 1)), (0, .atMost 0 ⟨0, false⟩ (.atom 2))],
+  [], []⟩
+
+def clLoop2 : List XS := clLoop ++ [amD, ⟨.atom 2, false⟩, ⟨.atom 2, true⟩]
+
+/-- **Non-vacuity of `NStep.nreq_moves`**: at the individual `o` of
+`aLoop2` the NN requirement of `≤0 R.D` holds; after the generating rule the
+state does not clash and the requirement is still there. -/
+theorem nreq_moves_nonvacuous : ∃ (S : NS) (Gs : List NS) (S' : NS),
+    NInv clLoop2 [0] aLoop2 S ∧ NStep tLoop clLoop2 S Gs ∧ S' ∈ Gs ∧ ¬ S'.Clash tLoop.rias ∧
+    indPos 0 ∈ S.alive ∧ S.NReq tLoop.rias (indPos 0) 0 ⟨0, false⟩ (.atom 2) ∧
+    amD ∈ S.label (indPos 0) ∧
+    ∃ x' ∈ S'.alive, x'.length = 1 ∧ S'.NReq tLoop.rias x' 0 ⟨0, false⟩ (.atom 2) ∧
+      amD ∈ S'.label x' := by
+  classical
+  have hI0 : NInv clLoop2 [0] aLoop2 (NS.init aLoop2 [0]) :=
+    NInv.init (by intro p hp _; simp [aLoop2] at hp; rcases hp with rfl | rfl <;>
+      simp [clLoop2, clLoop, sLoop, amD]) (by simp [clLoop2, clLoop]) (by simp [aLoop2])
+  set S0 := NS.init aLoop2 [0]
+  set o := indPos 0
+  set k := clLoop2.idxOf sLoop
+  obtain ⟨g, hg⟩ := exists_fresh_gen S0.created o k 2
+  have ho : o ∈ S0.alive := by simp [S0, o, NS.init]
+  have hs : sLoop ∈ S0.label o := by simp [S0, o, NS.init, aLoop2, sLoop]
+  have hm : amD ∈ S0.label o := by simp [S0, o, NS.init, aLoop2, amD]
+  set f : XS := ⟨.atom 1, false⟩
+  set S1 := S0.mkN o ⟨0, false⟩ f (genPosG o k g 2)
+  have hgen : NStep tLoop clLoop2 S0 [S1] := by
+    refine NStep.gen g ho (NS.not_blk_short (by simp [o, indPos])) hs
+      (by simp [sLoop, XS.genPart, XS.exFiller, XS.atLeastPart, f]) ?_ hg
+    rintro ⟨zs, hnd, hlen, hz, -⟩
+    have : ∀ z ∈ zs, z = o := by
+      intro z hz'
+      have := (hz z hz').1.1.2.1
+      simp [S0, NS.init, o] at this ⊢; exact this
+    match zs, hlen with
+    | [a, b], _ => simp [this a (by simp), this b (by simp)] at hnd
+  have lab : ∀ v, ∀ s ∈ S1.label v, s = ⟨.nom 0, false⟩ ∨ s = sLoop ∨ s = amD ∨ s = f := by
+    intro v t ht
+    by_cases hv : v ∈ genPosG o k g 2
+    · rw [mkN_label hv] at ht; simp at ht; exact Or.inr (Or.inr (Or.inr ht))
+    · have : t ∈ S0.label v := by
+        simpa [S1, NS.mkN, NS.addE, NS.mk0, hv] using ht
+      simp only [S0, NS.init, aLoop2, Finset.mem_union, List.mem_toFinset, List.mem_map,
+        List.mem_filter, List.mem_cons, List.not_mem_nil, or_false] at this
+      rcases this with ⟨i, ⟨rfl, -⟩, rfl⟩ | ⟨p, ⟨rfl | rfl, -⟩, rfl⟩
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inl rfl)
+      · exact Or.inr (Or.inr (Or.inl rfl))
+  have hnc : ¬ S1.Clash tLoop.rias := by
+    rintro ⟨x, -, ⟨c, -, h⟩ | h | h | ⟨r, c, h⟩ | h | ⟨r, h, -⟩ | ⟨t, ht, n, r, c, hp, ys, -, hl, -, hys⟩⟩
+    · rcases lab _ _ h with h | h | h | h <;> simp [sLoop, amD, f] at h
+    · rcases lab _ _ h with h | h | h | h <;> simp [sLoop, amD, f] at h
+    · rcases lab _ _ h with h | h | h | h <;> simp [sLoop, amD, f] at h
+    · rcases lab _ _ h with h | h | h | h <;> simp [sLoop, amD, f] at h
+    · simp only [S1, NS.mkN, NS.addE, NS.mk0, Finset.mem_union, Finset.mem_filter] at h
+      rcases h with h | ⟨-, h⟩
+      · simp [S0, NS.init, aLoop2] at h
+      · exact h rfl
+    · rcases lab _ _ h with h | h | h | h <;> simp [sLoop, amD, f] at h
+    · rcases lab _ _ ht with rfl | rfl | rfl | rfl <;>
+        simp [XS.atMostPart, sLoop, amD, f] at hp
+      obtain ⟨rfl, rfl, rfl⟩ := hp
+      match ys, hl with
+      | [y], _ =>
+        rcases lab _ _ (hys y (by simp)).2 with h | h | h | h <;> simp [sLoop, amD, f] at h
+  have hq : S0.NReq tLoop.rias o 0 ⟨0, false⟩ (.atom 2) := ⟨[], by simp, rfl, by simp, by simp⟩
+  exact ⟨S0, [S1], S1, hI0, hgen, by simp, hnc, ho, hq, hm,
+    hgen.nreq_moves hI0 (by simp) hnc ho rfl hq hm⟩
+
 end ContextCalculus.KoncludeHT
