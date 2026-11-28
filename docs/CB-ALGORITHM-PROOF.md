@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (twenty-eight modules, about 15,600 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (thirty modules, about 16,500 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -107,7 +107,10 @@ consistency (`km_sriq_enc_entails_iff`, `_unsat_iff`, `_consistent_iff`),
 whenever the automaton builder's fail-closed flag is unset and every clause
 of the clausification is of an admitted shape (`TrAdm`). A concrete
 ontology with KM's automaton, inverses and a functional role meets every
-hypothesis (`nv_sriq_entails`).
+hypothesis (`nv_sriq_entails`). Number restrictions now also take inverse
+roles and complex fillers and left-hand sides (`FrontQG`,
+`km_qg_rust_entails_iff`), also together with the RBox
+(`FrontSRIQG`, `km_sriqg_enc_entails_iff`). No probe found a wrong answer.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -1049,6 +1052,60 @@ preprocess.rs that is not proved. HermiT and `ht_full` were not re-probed
 for this theorem in this session; the earlier probes of sections 4.15–4.17
 cover these shapes.
 
+### 4.19 Number restrictions with inverse roles and complex fillers (`CBAlg/FrontQG.lean`, `CBAlg/FrontSRIQG.lean`)
+
+Added 2026-11-28 (eighth session). Item 2 of the plan (cardinality
+remainder).
+
+* `CAxG`: `A ⊑ ≥ n r.C`, `A ⊑ ≤ n r.C`, `≥ n r.C ⊑ A`, `Functional(r)` with
+  concepts `A`, `C` in negation normal form and a role `r` that may be
+  inverse (`InverseFunctional(s)` is `Functional(s⁻)`). `trQG`: `Front.tr`'s
+  clauses, the definer clauses of every concept of a cardinality axiom
+  (`axDefs`), FrontCard's clauses over the definers `qn A`, `qn C` and the
+  role symbol `rsym r` (the `__inv__` copy for an inverse role, with its
+  bridges).
+* `trQG_entails_iff`, `trQG_unsat_iff`, `trQG_consistent_iff`: the clause
+  set has exactly the source's answers, given bridges for the inverted roles
+  (`CovG`) and the `∀` introduction for the concepts of the cardinality
+  axioms (`NegG`; definers then mean their concepts in both directions,
+  `red_ext`). Skolem direction: witnesses chosen for complex fillers
+  (`witG`, `skQG`).
+* `km_qg_rust_entails_iff` (`_unsat_`, `_consistent_`): one run of the
+  engine's instance; `trQG_guarded`, `trQG_ineq`.
+* `FrontSRIQG`: the same with the RBox and KM's marker families,
+  `km_sriqg_enc_entails_iff` (`_unsat_`, `_consistent_`), under
+  `CardSimpleG` (the roles of `≤`, `≥ ⊑`, `Functional` simple; SROIQ's
+  condition) and with families allowed to encode consumers among the
+  definer clauses of the cardinality concepts (`EncOK (trG …)`). For this,
+  `MarkSound`, `EncOK`, `markSound_mkS` and `adm_frB` take an arbitrary base
+  clause list.
+* Non-vacuity (`NVSRIQ`): `nv_qg_unsat` (`A ⊑ ≥ 2 s⁻.(B ⊓ C)`,
+  `A ⊑ ≤ 1 s⁻.B`: `A` unsatisfiable, so the run derives the empty clause);
+  `nv_sriqg_unsat` (`Trans(t)`, `∃t.B ⊑ C`, `A ⊑ ≥ 1 s⁻.(∃t.∃t.B)`,
+  `A ⊑ ≤ 0 s⁻.C`, the filler's consumer over `t` encoded by a `__trans__`
+  family: `A` unsatisfiable).
+
+KM introduces one more definer for the restriction itself
+(`Q_A → Q_{≥ n r.C}`); `trQG` skips that renaming step, which changes no
+answer over class names but means the clause set is not literally KM's.
+
+Still open in the cardinality remainder: the `x ≈ y` predecessor trigger
+(it only arises with `R(x,x)` atoms, i.e. Self and reflexive roles, which the
+model's cores exclude), and KM's native cardinality options.
+
+Probes (`tools/cb_differential/sriq_probes/`, binary of `f736a38d`, default
+route and `cb_plain1` against `ht_full`, and HermiT 1.4): `s1`–`s7` (chains,
+transitivity, inverses of transitive roles, a functional role, `≥`/`≤`
+next to a transitive role) and `q1`–`q7` (`≥`/`≤` over inverse roles with
+complex fillers, inverse functionality, a complex filler holding a
+transitive consumer, `≥ 2 s.(B ⊔ C) ⊑ D`, a functional super-role with a
+`≥ 1 s⁻` under a universal): all fourteen agree with `ht_full` on both
+routes and with HermiT. ABox probes `a1`–`a3` (two predecessors of one
+individual under an inverse-functional role, two successors under a
+functional role, a two-cycle with a universal): the default and `nominals`
+routes report inconsistency as HermiT does (`ht_full` refuses `a1`,
+`cb_plain1` refuses all three because it drops ABox axioms).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -1175,10 +1232,10 @@ numbers.
    form (sections 4.10, 4.13), with every `B` read off from one run and a
    concrete instance with the engine's order and the central strategy
    (section 4.14; the order gap of section 5, item 9 is closed by an engine
-   change). Open: inverse roles and complex
-   fillers in number restrictions (probes agree with HermiT, section 4.15),
-   KM's native cardinality options, and the `x ≈ y` predecessor trigger
-   (Self and reflexive roles).
+   change). Inverse roles and complex fillers in number restrictions: done
+   (section 4.19), also with the RBox. Open: KM's native cardinality
+   options, the extra definer KM puts on the restriction itself, and the
+   `x ≈ y` predecessor trigger (Self and reflexive roles).
 2. Nominals: the ground context, Join, r-Succ, r-Pred, Nom, and the order
    rules R2/R3 (`CompletenessExchange.lean` covers the propositional exchange
    core only).
@@ -1267,7 +1324,11 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `km_sriq_rust_entails_iff`, `markSound_mkS`, `km_sriq_enc_entails_iff`,
 `km_sriq_enc_unsat_iff`, `km_sriq_enc_consistent_iff`, `nv_sriq_entails`:
 `[propext, Classical.choice, Quot.sound]`; `closeS_model`, `adm_frS`,
-`mkS_guarded`: `[propext, Quot.sound]`; `closeR_modelE`, `sNc`: `[propext]`.
+`mkS_guarded`: `[propext, Quot.sound]`; `closeR_modelE`, `sNc`: `[propext]`;
+`trQG_entails_iff`, `km_qg_rust_entails_iff`, `km_qg_rust_unsat_iff`,
+`km_qg_rust_consistent_iff`, `nv_qg_unsat`, `km_sriqg_enc_entails_iff`,
+`km_sriqg_enc_unsat_iff`, `km_sriqg_enc_consistent_iff`, `nv_sriqg_unsat`:
+`[propext, Classical.choice, Quot.sound]`.
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
