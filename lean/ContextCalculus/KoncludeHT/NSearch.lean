@@ -43,10 +43,16 @@ structure NS where
 /-- The position of an ABox individual. -/
 def indPos (i : Nat) : QNode := [Nat.pair 0 i]
 
+/-- The tree positions the generating rule creates at `x` for the
+descriptor with closure index `k`, in generation `g` (any `g` whose
+positions are fresh). -/
+def genPosG (x : QNode) (k g n : Nat) : List QNode :=
+  (List.range n).map fun i => x ++ [Nat.pair k (Nat.pair g i)]
+
 /-- The positions of the nominals the NN rule creates at `x` for the
-descriptor with closure index `k`. -/
-def nnPos (x : QNode) (k m : Nat) : List QNode :=
-  (List.range m).map fun i => [Nat.pair (Nat.pair (x.headD 0) k + 1) i]
+descriptor with closure index `k`, in generation `g`. -/
+def nnPos (x : QNode) (k g m : Nat) : List QNode :=
+  (List.range m).map fun i => [Nat.pair (Nat.pair (Nat.pair (x.headD 0) k) g + 1) i]
 
 /-- A parent–child pair (in either order) of blockable tree nodes or of a
 nominal and its child. -/
@@ -56,13 +62,13 @@ nominal and its child. -/
 def redirect (y z v : QNode) : QNode := if v = y then z else v
 
 /-- Merging `y` into `z` keeps the forest when called from the `≤` rule at
-`x`: a blockable node into a nominal, two nominals, or a child of `x` into
-a node outside its own subtree that is a sibling, the parent of `x`, or any
-node when `x` is a nominal. -/
+`x`: a blockable node into a nominal, two nominals, a blockable node into its
+parent (the edge becomes a `Self` loop), or a child of `x` into a sibling or
+into the parent of `x`. -/
 def CanMerge (x y z : QNode) : Prop :=
   (y.length = 1 ∧ z.length = 1) ∨ (2 ≤ y.length ∧ z.length = 1) ∨
-    (2 ≤ y.length ∧ 2 ≤ z.length ∧ y.dropLast = x ∧ ¬ y <+: z ∧
-      (z.dropLast = x ∨ x.dropLast = z ∨ x.length = 1))
+    (2 ≤ y.length ∧ z = y.dropLast) ∨
+    (2 ≤ y.length ∧ 2 ≤ z.length ∧ y.dropLast = x ∧ (z.dropLast = x ∨ x.dropLast = z))
 
 namespace NS
 
@@ -90,8 +96,13 @@ def DBlk (y : QNode) : Prop := ∃ w, S.BlockedBy y w
 def Blk (y : QNode) : Prop := ∃ z, z <+: y ∧ S.DBlk z
 def Ind (y : QNode) : Prop := ∃ z, z <+: y ∧ z ≠ y ∧ S.DBlk z
 
+/-- The neighbours that count for a generating rule: at a nominal node, only
+children and nominals (blockable lateral neighbours may become blocked). -/
+def RNbr (x : QNode) (r : Role) (z : QNode) : Prop :=
+  S.Nbr H x r z ∧ (x.length = 1 → z.length = 1 ∨ z.dropLast = x)
+
 def Req (x : QNode) (n : Nat) (r : Role) (f : XS) : Prop :=
-  ∃ zs : List QNode, zs.Nodup ∧ zs.length = n ∧ (∀ z ∈ zs, S.Nbr H x r z ∧ f ∈ S.label z) ∧
+  ∃ zs : List QNode, zs.Nodup ∧ zs.length = n ∧ (∀ z ∈ zs, S.RNbr H x r z ∧ f ∈ S.label z) ∧
     ∀ y ∈ zs, ∀ z ∈ zs, y ≠ z → S.Neq y z
 
 /-- `m` pairwise unequal nominal `r`-neighbours with `c` (what the NN rule
@@ -137,16 +148,21 @@ def newE (x : QNode) (r : Role) (ps : List QNode) : QNode → QNode → Finset R
 def mkN (x : QNode) (r : Role) (fl : XS) (ps : List QNode) : NS :=
   (S.mk0 fl ps).addE (newE x r ps)
 
-/-- The edges of `y` moved to `z`: lateral edges and the incoming tree edge. -/
+/-- The edges of `y` moved to `z`: lateral edges and the incoming tree edge
+(unless `z` is the parent of `y`: then the edge becomes a `Self` loop). -/
 def mergeE (y z : QNode) : QNode → QNode → Finset Role := fun u v =>
   (if u = z then S.lat y v else ∅) ∪ (if v = z then S.lat u y else ∅) ∪
     (if u = z ∧ v = z then S.lat y y else ∅) ∪
-    (if 2 ≤ y.length ∧ u = y.dropLast ∧ v = z then S.erole y else ∅)
+    (if 2 ≤ y.length ∧ u = y.dropLast ∧ v = z ∧ z ≠ y.dropLast then S.erole y else ∅)
+
+/-- The `Self` loops a merge of `y` into its parent creates. -/
+def selfLoops (y z : QNode) : Finset XS :=
+  if 2 ≤ y.length ∧ z = y.dropLast then (S.erole y).image fun r => ⟨.self r, false⟩ else ∅
 
 def merge0 (y z : QNode) : NS :=
   { S with
     alive := S.alive.filter fun v => ¬ y <+: v
-    label := Function.update S.label z (S.label z ∪ S.label y)
+    label := Function.update S.label z (S.label z ∪ S.label y ∪ S.selfLoops y z)
     neq := S.neq.image fun p => (redirect y z p.1, redirect y z p.2)
     ind := fun i => redirect y z (S.ind i) }
 
@@ -158,9 +174,9 @@ end NS
 open NS
 
 /-- The NN alternatives: `m = 1, …, n` new nominals. -/
-def NS.nnAlts (S : NS) (x : QNode) (k n : Nat) (r : Role) (c : XC) : List NS :=
+def NS.nnAlts (S : NS) (x : QNode) (k g n : Nat) (r : Role) (c : XC) : List NS :=
   (List.range n).map fun i =>
-    (S.mkN x r ⟨c, false⟩ (nnPos x k (i + 1))).addLabel x ⟨.atMost (i + 1) r c, false⟩
+    (S.mkN x r ⟨c, false⟩ (nnPos x k g (i + 1))).addLabel x ⟨.atMost (i + 1) r c, false⟩
 
 /-- The SHOIQ + Self rule relation. -/
 inductive NStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
@@ -185,9 +201,10 @@ inductive NStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
       s.atMostPart = some (n, r, c) → S.Nbr T.rias x r y → (⟨c, false⟩ : XS) ∉ S.label y →
       (⟨c, true⟩ : XS) ∉ S.label y →
       NStep T cl S [S.addLabel y ⟨c, false⟩, S.addLabel y ⟨c, true⟩]
-  | gen {x s n r f} : x ∈ S.alive → ¬ S.Blk x → s ∈ S.label x → s.genPart = some (n, r, f) →
-      ¬ S.Req T.rias x n r f → (∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created) →
-      NStep T cl S [S.mkN x r f (QS.genPos x (cl.idxOf s) n)]
+  | gen {x s n r f} (g : Nat) : x ∈ S.alive → ¬ S.Blk x → s ∈ S.label x →
+      s.genPart = some (n, r, f) → ¬ S.Req T.rias x n r f →
+      (∀ v ∈ genPosG x (cl.idxOf s) g n, v ∉ S.created) →
+      NStep T cl S [S.mkN x r f (genPosG x (cl.idxOf s) g n)]
   | merge {x s n r c} {ys : List QNode} {Gs : List NS} : x ∈ S.alive → ¬ S.Ind x →
       s ∈ S.label x → s.atMostPart = some (n, r, c) → ys.Nodup → ys.length = n + 1 →
       (∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y) →
@@ -201,13 +218,13 @@ inductive NStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
   | nom {x i} : x ∈ S.alive → ¬ S.Ind x → (⟨.nom i, false⟩ : XS) ∈ S.label x →
       S.ind i ∈ S.alive → x ≠ S.ind i → NStep T cl S [S.merge x (S.ind i)]
   /-- The NN rule at a nominal node. -/
-  | nn {x y s n r c} : x ∈ S.alive → x.length = 1 → s ∈ S.label x →
+  | nn {x y s n r c} (g : Nat) : x ∈ S.alive → x.length = 1 → s ∈ S.label x →
       s.atMostPart = some (n, r, c) → S.Nbr T.rias x r y → 2 ≤ y.length → y.dropLast ≠ x →
       (⟨c, false⟩ : XS) ∈ S.label y →
       ¬ (∃ m, 1 ≤ m ∧ m ≤ n ∧ (⟨.atMost m r c, false⟩ : XS) ∈ S.label x ∧
         S.NReq T.rias x m r c) →
-      (∀ v ∈ nnPos x (cl.idxOf s) n, v ∉ S.created) →
-      NStep T cl S (S.nnAlts x (cl.idxOf s) n r c)
+      (∀ v ∈ nnPos x (cl.idxOf s) g n, v ∉ S.created) →
+      NStep T cl S (S.nnAlts x (cl.idxOf s) g n r c)
 
 inductive NCloses (T : XTerm) (cl : List XS) : NS → Prop
   | clash {S : NS} : S.Clash T.rias → NCloses T cl S
@@ -406,9 +423,19 @@ theorem Realizes.merge (hR : S.Realizes I f) {y z : QNode} (hy : y ∈ S.alive) 
       by_cases hvz : v = z
       · subst hvz
         simp only [Function.update_self, Finset.mem_union] at ht
-        rcases ht with ht | ht
+        rcases ht with (ht | ht) | ht
         · exact hR.1 v (hsub v hv) t ht
         · rw [← hyz]; exact hR.1 y hy t ht
+        · simp only [NS.selfLoops] at ht
+          split_ifs at ht with hc
+          · obtain ⟨hl, rfl⟩ := hc
+            obtain ⟨r', hr', rfl⟩ := Finset.mem_image.1 ht
+            have hne : y ≠ [] := by intro h; subst h; simp at hl
+            have hsplit := (List.dropLast_append_getLast hne).symm
+            have := hR.2.1 y.dropLast (y.getLast hne) (hsub _ hv) (hsplit ▸ hy) r' (hsplit ▸ hr')
+            rw [← hsplit, hyz] at this
+            simpa [XInterp.sat] using this
+          · simp at ht
       · rw [Function.update_of_ne hvz] at ht
         exact hR.1 v (hsub v hv) t ht
     · intro u k hu hv t ht
@@ -451,7 +478,7 @@ theorem Realizes.merge (hR : S.Realizes I f) {y z : QNode} (hy : y ∈ S.alive) 
     · obtain ⟨rfl, rfl⟩ := hc; rw [← hyz]; exact hR.2.2.1 y hy y hy t h
     · simp at h
   · split_ifs at h with hc
-    · obtain ⟨hl, rfl, rfl⟩ := hc
+    · obtain ⟨hl, rfl, rfl, -⟩ := hc
       have hne : y ≠ [] := by intro h; subst h; simp at hl
       have hsplit := (List.dropLast_append_getLast hne).symm
       rw [← hyz]
@@ -587,35 +614,36 @@ theorem Inv0.merge (h0 : S.Inv0) {y z : QNode} (hy : y ∈ S.created) (hz : z �
     · obtain ⟨rfl, rfl⟩ := hc; exact ⟨hz, hz⟩
     · simp at h
   · split_ifs at h with hc
-    · obtain ⟨hl, rfl, rfl⟩ := hc
+    · obtain ⟨hl, rfl, rfl, -⟩ := hc
       have hne : y ≠ [] := by intro h; subst h; simp at hl
       have hsplit := (List.dropLast_append_getLast hne).symm
       refine ⟨h0.treeC _ (y.getLast hne) (hsplit ▸ hy) ?_, hz⟩
       intro h; rw [h] at hsplit; rw [hsplit] at hl; simp at hl
     · simp at h
 
-theorem nnPos_mem {x v : QNode} {k m : Nat} :
-    v ∈ nnPos x k m ↔ ∃ i < m, v = [Nat.pair (Nat.pair (x.headD 0) k + 1) i] := by
+theorem genPosG_mem {x v : QNode} {k g n : Nat} :
+    v ∈ genPosG x k g n ↔ ∃ i < n, v = x ++ [Nat.pair k (Nat.pair g i)] := by
+  simp [genPosG, eq_comm]
+
+theorem genPosG_length (x : QNode) (k g n : Nat) : (genPosG x k g n).length = n := by
+  simp [genPosG]
+
+theorem nnPos_mem {x v : QNode} {k g m : Nat} :
+    v ∈ nnPos x k g m ↔ ∃ i < m, v = [Nat.pair (Nat.pair (Nat.pair (x.headD 0) k) g + 1) i] := by
   simp [nnPos, eq_comm]
 
-theorem nnPos_length (x : QNode) (k m : Nat) : (nnPos x k m).length = m := by simp [nnPos]
+theorem nnPos_length (x : QNode) (k g m : Nat) : (nnPos x k g m).length = m := by simp [nnPos]
 
-theorem nnPos_nodup (x : QNode) (k m : Nat) : (nnPos x k m).Nodup := by
-  apply List.Nodup.map _ (List.nodup_range)
-  intro i j h
-  simp only [List.cons.injEq, and_true] at h
-  exact (Nat.pair_eq_pair.1 h).2
-
-theorem nnPos_mono {x v : QNode} {k m n : Nat} (hmn : m ≤ n) (hv : v ∈ nnPos x k m) :
-    v ∈ nnPos x k n := by
+theorem nnPos_mono {x v : QNode} {k g m n : Nat} (hmn : m ≤ n) (hv : v ∈ nnPos x k g m) :
+    v ∈ nnPos x k g n := by
   obtain ⟨i, hi, rfl⟩ := nnPos_mem.1 hv; exact nnPos_mem.2 ⟨i, by omega, rfl⟩
 
-theorem nnPos_shape {x v : QNode} {k m : Nat} (hv : v ∈ nnPos x k m) : v.length = 1 := by
+theorem nnPos_shape {x v : QNode} {k g m : Nat} (hv : v ∈ nnPos x k g m) : v.length = 1 := by
   obtain ⟨i, _, rfl⟩ := nnPos_mem.1 hv; rfl
 
-theorem mem_nnAlts {S S' : NS} {x : QNode} {k n : Nat} {r : Role} {c : XC} :
-    S' ∈ S.nnAlts x k n r c ↔ ∃ m, 1 ≤ m ∧ m ≤ n ∧
-      S' = (S.mkN x r ⟨c, false⟩ (nnPos x k m)).addLabel x ⟨.atMost m r c, false⟩ := by
+theorem mem_nnAlts {S S' : NS} {x : QNode} {k g n : Nat} {r : Role} {c : XC} :
+    S' ∈ S.nnAlts x k g n r c ↔ ∃ m, 1 ≤ m ∧ m ≤ n ∧
+      S' = (S.mkN x r ⟨c, false⟩ (nnPos x k g m)).addLabel x ⟨.atMost m r c, false⟩ := by
   simp only [NS.nnAlts, List.mem_map, List.mem_range]
   constructor
   · rintro ⟨i, hi, rfl⟩; exact ⟨i + 1, by omega, by omega, rfl⟩
@@ -640,17 +668,17 @@ theorem NStep.inv0 {T : XTerm} {cl : List XS} {S : NS} {Gs : List NS} (h : NStep
       simp at hS'; rcases hS' with rfl | rfl <;> exact h0.addLabel (hc hn.2.1) _
   | all _ _ _ _ hn => simp at hS'; subst hS'; exact h0.addLabel (hc hn.2.1) _
   | allTrans _ _ _ _ _ _ hn => simp at hS'; subst hS'; exact h0.addLabel (hc hn.2.1) _
-  | gen hx =>
+  | gen g hx =>
       simp at hS'; subst hS'
       refine h0.mkN (hc hx) _ _ ?_
       · intro v hv q k hq _
-        obtain ⟨i, _, rfl⟩ := QS.genPos_mem.1 hv
+        obtain ⟨i, _, rfl⟩ := genPosG_mem.1 hv
         rw [(List.append_inj' hq rfl).1.symm]; exact hc hx
   | merge hx _ _ _ _ _ hall _ _ honly =>
       obtain ⟨y, hy, z, hz, _, _, _, rfl⟩ := honly S' hS'
       exact h0.merge (hc (hall y hy).1.2.1) (hc (hall z hz).1.2.1)
   | nom hx _ _ hi => simp at hS'; subst hS'; exact h0.merge (hc hx) (hc hi)
-  | nn hx =>
+  | nn g hx =>
       obtain ⟨m, _, _, rfl⟩ := mem_nnAlts.1 hS'
       refine (h0.mkN (hc hx) _ _ ?_).addLabel ?_ _
       · intro v hv q k hq hq'
@@ -689,11 +717,11 @@ theorem NStep.sound {T : XTerm} {cl : List XS} {S : NS} {Gs : List NS} (h : NSte
       by_cases h : I.sat c (f y)
       · exact ⟨_, by simp, f, hR.addLabel (s := ⟨c, false⟩) ((XInterp.satS_pos I c _).2 h)⟩
       · exact ⟨_, by simp, f, hR.addLabel (s := ⟨c, true⟩) ((XInterp.satS_neg I c _).2 h)⟩
-  | gen hx _ hs hp _ hfresh =>
+  | gen g hx _ hs hp _ hfresh =>
       obtain ⟨l, hl, hll, hall⟩ := XS.genPart_sound I hp (hR.1 _ hx _ hs)
       obtain ⟨f', hR', -⟩ := hR.mkN h0 hx hfresh
-        (by intro v hv; obtain ⟨i, _, rfl⟩ := QS.genPos_mem.1 hv; simp) hl
-        (by rw [hll, QS.genPos_length]) hall
+        (by intro v hv; obtain ⟨i, _, rfl⟩ := genPosG_mem.1 hv; simp) hl
+        (by rw [hll, genPosG_length]) hall
       exact ⟨_, List.mem_singleton_self _, f', hR'⟩
   | @merge x s n r c ys Gs hx _ hs hp hys hlen hall _ hcover _ =>
       have hbound := XS.atMostPart_sound I hp (hR.1 _ hx _ hs)
@@ -721,7 +749,7 @@ theorem NStep.sound {T : XTerm} {cl : List XS} {S : NS} {Gs : List NS} (h : NSte
       simp only [XInterp.satS_pos, XInterp.sat] at a
       exact ⟨_, List.mem_singleton_self _, f,
         hR.merge hx hi (a.trans (hR.2.2.2.2 i hi).symm)⟩
-  | @nn x y s n r c hx _ hs hp hn _ _ hcy _ hfresh =>
+  | @nn x y s n r c g hx _ hs hp hn _ _ hcy _ hfresh =>
       classical
       have hb := XS.atMostPart_sound I hp (hR.1 _ hx _ hs)
       let P : Nat → Prop := fun k => ∃ l : List D, l.Nodup ∧ l.length = k ∧
@@ -735,7 +763,7 @@ theorem NStep.sound {T : XTerm} {cl : List XS} {S : NS} {Gs : List NS} (h : NSte
       have hk1 : 1 ≤ k := Nat.le_findGreatest hn1 hP1
       have hkn : k ≤ n := Nat.findGreatest_le n
       obtain ⟨l, hl, hll, hall⟩ : P k := Nat.findGreatest_spec (P := P) hn1 hP1
-      obtain ⟨f', hR', hold⟩ := hR.mkN (r := r) (fl := ⟨c, false⟩) (ps := nnPos x (cl.idxOf s) k)
+      obtain ⟨f', hR', hold⟩ := hR.mkN (r := r) (fl := ⟨c, false⟩) (ps := nnPos x (cl.idxOf s) g k)
         h0 hx (fun v hv => hfresh v (nnPos_mono hkn hv))
         (by intro v hv h; have := nnPos_shape hv; rw [h] at this; simp at this) hl
         (by rw [hll, nnPos_length]) (by intro w hw; simpa using hall w hw)
