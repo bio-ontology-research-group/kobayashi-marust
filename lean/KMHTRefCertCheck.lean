@@ -171,6 +171,12 @@ def processOne (cfg : Cfg) (st0 : St) (acc0 : Array Step) : Option Step ⊕ (St 
     if j < i then
       let g := st.fact j
       if g.vars.any (st.dead.contains ·) then continue
+      let bothInd := match f, g with | .ind .., .ind .. => true | _, _ => false
+      if bothInd then
+        match handle st acc (.pair i j) (pairF f g) with
+        | .inl s => return .inl s
+        | .inr p => (st, acc) := p
+        continue
       match handle st acc (.pair j i) (pairF g f) with
       | .inl s => return .inl s
       | .inr p => (st, acc) := p
@@ -308,6 +314,16 @@ partial def search (cfg : Cfg) (st : St) : M (Option Proof) := do
     match ← choose cfg st with
     | none => return none
     | some p => return some (mkChain acc p)
+partial def branchOn (cfg : Cfg) (st : St) (s : Step) : M (Option Proof) := do
+  match stepResult cfg st s with
+  | none => return none
+  | some news =>
+      let mut kids : Array Proof := #[]
+      for n in news do
+        match ← search cfg (st.addAll n) with
+        | none => return none
+        | some p => kids := kids.push p
+      return some (.node s kids.toList)
 partial def choose (cfg : Cfg) (st : St) : M (Option Proof) := do
   -- best branching candidate (fewest open alternatives), else a generating one
   let mut best : Option (Step × Nat) := none
@@ -322,21 +338,20 @@ partial def choose (cfg : Cfg) (st : St) : M (Option Proof) := do
         if genC.isNone && (st.depth.getD x 0) < cfg.maxDepth && !blocked st x then
           genC := some (i, x)
     | none => pure ()
-  match best with
-  | some (s, _) =>
-      let pre : Array Step := #[]
-      match stepResult cfg st s with
-      | none => return none
-      | some news =>
-          let mut kids : Array Proof := #[]
-          for n in news do
-            match ← search cfg (st.addAll n) with
-            | none => return none
-            | some p => kids := kids.push p
-          return some (mkChain pre (.node s kids.toList))
+  let bestAll := best
+  -- effectively deterministic branchings first, then generating rules, then the rest
+  let pick := match best, genC with
+    | some (s, sc), some _ => if sc ≤ 1 then some (s, sc) else none
+    | b, _ => b
+  match pick with
+  | some (s, _) => branchOn cfg st s
   | none =>
     match genC with
-    | none => return none
+    | none =>
+        -- no generating rule left: take the best remaining branching
+        match bestAll with
+        | none => return none
+        | some (s, _) => branchOn cfg st s
     | some (i, x) =>
         let y := st.next
         match stepResult cfg st (.gen i y) with
