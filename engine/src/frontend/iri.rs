@@ -188,7 +188,13 @@ impl IriRegistry {
 }
 
 fn reserved_internal_prefix(name: &str) -> bool {
-    matches!(name, "Thing" | "Nothing" | "owl:Thing" | "owl:Nothing")
+    // `⊤` / `⊥` are the ELC interner's reserved TOP/BOTTOM symbols
+    // (`elcomplete.rs`): an unescaped source class with that local name was
+    // read as owl:Thing / owl:Nothing (docs/EL-ALGORITHM-PROOF.md, C1).
+    matches!(
+        name,
+        "Thing" | "Nothing" | "owl:Thing" | "owl:Nothing" | "\u{22a4}" | "\u{22a5}"
+    )
         || name.starts_with("Q_")
         || name.starts_with("__")
         || name.starts_with("_aux")
@@ -226,7 +232,7 @@ mod tests {
     fn source_names_that_look_generated_are_typed_as_named() {
         let _test_env = crate::test_env::read();
         let mut reg = IriRegistry::new();
-        for local in ["__A", "Q_7", "_auxA", "aux_A", "def_A"] {
+        for local in ["__A", "Q_7", "_auxA", "aux_A", "def_A", "\u{22a4}", "\u{22a5}"] {
             let full = format!("http://example.org#{local}");
             let internal = reg.short(&format!("<{full}>"));
             assert!(internal.starts_with("km_src_"), "{local} -> {internal}");

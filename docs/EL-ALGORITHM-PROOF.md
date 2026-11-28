@@ -208,10 +208,14 @@ SubClassOf(<http://e.org/⊤> :C)
 )
 ```
 
-`km classify` (default route and `--route elc`, binary of 27 Oct 2026; the
-source of `iri.rs` is unchanged since) answers `:A` unsatisfiable and
-`:A ⊑ :C`; neither is entailed (only `:B ⊑ :C` is). Fix: add `⊤` and `⊥` to
-`reserved_internal_prefix` (done on this branch, see section 7).
+`km classify` (default route and `--route elc`, binary of 27 Oct 2026)
+answers `:A` unsatisfiable and `:A ⊑ :C`; neither is entailed (only
+`:B ⊑ :C`, `:B ⊑ ⊤-class`, `⊤-class ⊑ :C`, `:A ⊑ ⊥-class` are). The current
+ELC worker (`km elc`, built from this branch) still reads a clause over the
+concept `⊥` as `owl:Nothing` (`"A":["C","owl:Nothing"]`). Fix: add `⊤` and `⊥`
+to `reserved_internal_prefix` (done on this branch, section 7); with it the
+frontend emits `km_src_⊥` / `km_src_⊤` and `km classify` gives the correct
+answer above (with declarations added, which the current parser requires).
 
 **C2. Duplicate Skolem halves (incompleteness at clause level).** `to_nf`
 keys existential halves by `(body concept, function)` and keeps only the last
@@ -311,7 +315,9 @@ Differences the refinement proof must bridge (none changes the fixpoint):
 
 `frontend/iri.rs::reserved_internal_prefix` also escapes `⊤` and `⊥`, so a
 source class with that name becomes `km_src_⊤` / `km_src_⊥` and can no longer
-collide with the ELC interner's reserved symbols (C1).
+collide with the ELC interner's reserved symbols (C1). The unit test
+`source_names_that_look_generated_are_typed_as_named` covers both names; all
+482 `frontend::` library tests pass.
 
 ## 8. Files
 
