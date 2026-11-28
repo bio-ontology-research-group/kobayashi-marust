@@ -113,19 +113,34 @@ def instA (σ : ℕ → NT F) : OA F Con Rol → GA F Con Rol
   | .out R t => .p (.o R) (some (instT σ t))
   | .inn R t => .p (.i R) (some (instT σ t))
 
-def instQ (σ : ℕ → NT F) (q : OT F × OT F) : GA F Con Rol :=
-  .e (some (instT σ q.1)) (some (instT σ q.2))
+/-- Instantiation of an ontology equation, oriented with the larger side
+first (calc.rs `Lit::eq` orients by term id). -/
+def instQ (fr : F → ℕ) (σ : ℕ → NT F) (q : OT F × OT F) : GA F Con Rol :=
+  .e (EqFlat.ori (trk fr) (some (instT σ q.1)) (some (instT σ q.2))).1
+    (EqFlat.ori (trk fr) (some (instT σ q.1)) (some (instT σ q.2))).2
+
+/-- An instantiated equation is trivial (`t ≈ t`). -/
+def Triv (σ : ℕ → NT F) (q : OT F × OT F) : Prop := instT σ q.1 = instT σ q.2
+
+instance (σ : ℕ → NT F) (q : OT F × OT F) : Decidable (Triv σ q) :=
+  inferInstanceAs (Decidable (instT σ q.1 = instT σ q.2))
+
+theorem instQ_triv (fr : F → ℕ) {σ : ℕ → NT F} {q : OT F × OT F} (h : Triv σ q) :
+    instQ (Con := Con) (Rol := Rol) fr σ q = .e (some (instT σ q.1)) (some (instT σ q.1)) := by
+  simp only [instQ, EqFlat.ori, Triv] at *
+  rw [h]; split_ifs <;> rfl
 
 def bodyA (σ : ℕ → NT F) (oc : OClauseE F Con Rol) : Finset (GA F Con Rol) :=
   (oc.body.map (instA σ)).toFinset
 
 /-- Hyper with an ontology clause with equality (engine.rs
 `build_hyper_resolvent`): head inequations enter the negative part. -/
-def hyperG (σ : ℕ → NT F) (oc : OClauseE F Con Rol) (prem : GA F Con Rol → GC F Con Rol) :
-    GC F Con Rol :=
-  ⟨(bodyA σ oc).biUnion (fun a => (prem a).neg) ∪ (oc.hne.map (instQ σ)).toFinset,
+def hyperG (fr : F → ℕ) (σ : ℕ → NT F) (oc : OClauseE F Con Rol)
+    (prem : GA F Con Rol → GC F Con Rol) : GC F Con Rol :=
+  ⟨(bodyA σ oc).biUnion (fun a => (prem a).neg) ∪
+      ((oc.hne.filter (fun p => ¬ Triv σ p)).map (instQ fr σ)).toFinset,
     (bodyA σ oc).biUnion (fun a => (prem a).pos.erase a) ∪ (oc.head.map (instA σ)).toFinset ∪
-      (oc.heq.map (instQ σ)).toFinset⟩
+      (oc.heq.map (instQ fr σ)).toFinset⟩
 
 /-- Pred along `f_i`. -/
 def predG (i : F) (c : GC F Con Rol) (K : Finset (GA F Con Rol))
@@ -139,7 +154,8 @@ structure ClosedE (O : List (OClauseE F Con Rol)) (st : CS F Con Rol Ctx) (fr : 
   core : ∀ v, ∀ a ∈ st.core v, EqPred.Subsumed (unitG a) (st.S v)
   hyper : ∀ v, ∀ oc ∈ O, ∀ (σ : ℕ → NT F) (prem : GA F Con Rol → GC F Con Rol),
     (∀ a ∈ bodyA σ oc, prem a ∈ st.S v ∧ PMax (lr v) (prem a) a) →
-    Set.InjOn prem ↑(bodyA σ oc) → EqPred.Subsumed (hyperG σ oc prem) (st.S v)
+    Set.InjOn prem ↑(bodyA σ oc) → (∀ p ∈ oc.heq, ¬ Triv σ p) →
+    EqPred.Subsumed (hyperG fr σ oc prem) (st.S v)
   eq : ∀ v, EqPred.Closed (trk fr) (lr v) (st.S v)
   succ : ∀ u, ∀ c ∈ st.S u, ∀ i q, PMax (lr u) c (.p q (some (.f i))) →
     ∃ v, st.succ u i = some v ∧ EqPred.Subsumed (hypC (downA (.p q (some (.f i))))) (st.S v)
@@ -250,16 +266,22 @@ def SuppP (lr : Bool × GA F Con Rol → ℕ) (S : Finset (GC F Con Rol)) (V : G
     (a : GA F Con Rol) : Prop :=
   ∃ c ∈ S, PMax lr c a ∧ (∀ b ∈ c.neg, V b) ∧ ∀ b ∈ c.pos, b ≠ a → ¬ V b
 
-theorem hyper_local {O : List (OClauseE F Con Rol)} {lr : Bool × GA F Con Rol → ℕ}
+theorem hyper_local {O : List (OClauseE F Con Rol)} {lr : Bool × GA F Con Rol → ℕ} {fr : F → ℕ}
     {S : Finset (GC F Con Rol)} {V : GA F Con Rol → Prop}
     (hhyper : ∀ oc ∈ O, ∀ (σ : ℕ → NT F) (prem : GA F Con Rol → GC F Con Rol),
       (∀ a ∈ bodyA σ oc, prem a ∈ S ∧ PMax lr (prem a) a) →
-      Set.InjOn prem ↑(bodyA σ oc) → EqPred.Subsumed (hyperG σ oc prem) S)
+      Set.InjOn prem ↑(bodyA σ oc) → (∀ p ∈ oc.heq, ¬ Triv σ p) →
+      EqPred.Subsumed (hyperG fr σ oc prem) S)
+    (hrefl : ∀ a, V (.e a a))
     (hsat : ∀ c ∈ S, c.sat V) {oc : OClauseE F Con Rol} (hoc : oc ∈ O) (σ : ℕ → NT F)
     (hsupp : ∀ a ∈ bodyA σ oc, SuppP lr S V a) (hbody : ∀ a ∈ bodyA σ oc, V a) :
-    (∃ a ∈ oc.head, V (instA σ a)) ∨ (∃ p ∈ oc.heq, V (instQ σ p)) ∨
-      (∃ p ∈ oc.hne, ¬ V (instQ σ p)) := by
+    (∃ a ∈ oc.head, V (instA σ a)) ∨ (∃ p ∈ oc.heq, V (instQ fr σ p)) ∨
+      (∃ p ∈ oc.hne, ¬ V (instQ fr σ p)) := by
   classical
+  by_cases htr : ∃ p ∈ oc.heq, Triv σ p
+  · obtain ⟨p, hp, ht⟩ := htr
+    exact Or.inr (Or.inl ⟨p, hp, by rw [instQ_triv fr ht]; exact hrefl _⟩)
+  push Not at htr
   let prem : GA F Con Rol → GC F Con Rol := fun a =>
     if h : SuppP lr S V a then Classical.choose h else PClause.bot
   have hprem : ∀ a, (h : SuppP lr S V a) → prem a ∈ S ∧ PMax lr (prem a) a ∧
@@ -276,8 +298,8 @@ theorem hyper_local {O : List (OClauseE F Con Rol)} {lr : Bool × GA F Con Rol �
     rw [hab] at h1
     exact h2.2.2.2 a h1.2.1.1 hne (hbody a ha)
   obtain ⟨d, hd, hdn, hdp⟩ := hhyper oc hoc σ prem
-    (fun a ha => ⟨(hprem a (hsupp a ha)).1, (hprem a (hsupp a ha)).2.1⟩) hinj
-  by_cases hne : ∃ p ∈ oc.hne, ¬ V (instQ σ p)
+    (fun a ha => ⟨(hprem a (hsupp a ha)).1, (hprem a (hsupp a ha)).2.1⟩) hinj htr
+  by_cases hne : ∃ p ∈ oc.hne, ¬ V (instQ fr σ p)
   · exact Or.inr (Or.inr hne)
   push Not at hne
   obtain ⟨x, hx, hVx⟩ := hsat d hd (by
@@ -285,8 +307,8 @@ theorem hyper_local {O : List (OClauseE F Con Rol)} {lr : Bool × GA F Con Rol �
     rcases Finset.mem_union.1 (hdn hb) with h | h
     · obtain ⟨a, ha, hba⟩ := Finset.mem_biUnion.1 h
       exact (hprem a (hsupp a ha)).2.2.1 b hba
-    · simp only [List.mem_toFinset, List.mem_map] at h
-      obtain ⟨p, hp, rfl⟩ := h
+    · simp only [List.mem_toFinset, List.mem_map, List.mem_filter] at h
+      obtain ⟨p, ⟨hp, -⟩, rfl⟩ := h
       exact hne p hp)
   rcases Finset.mem_union.1 (hdp hx) with h | h
   · rcases Finset.mem_union.1 h with h | h
@@ -965,6 +987,15 @@ theorem guard_bound (d : DomE st fr lr q) (e : ℕ → DomE st fr lr q) {g : OA 
       · exact Or.inr ⟨i, hi⟩
       · exact Or.inl ⟨i, hi⟩
 
+omit [DecidableEq Con] [DecidableEq Rol] [Fintype F] in
+theorem val_instQ (fr : F → ℕ) (σ : ℕ → NT F) (p : OT F × OT F) {nf : LT F → LT F}
+    {J : PS Con Rol → LT F → Prop} :
+    val nf J (instQ fr σ p) ↔ nf (some (instT σ p.1)) = nf (some (instT σ p.2)) := by
+  simp only [instQ, EqFlat.ori]
+  split_ifs
+  · exact Iff.rfl
+  · exact ⟨Eq.symm, Eq.symm⟩
+
 /-- **The unfolding is a model of the ontology (equality as identity).** -/
 theorem modelE_sat (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q)
     (hg : ∀ oc ∈ O, GuardedE oc) (hineq : IneqOK O) : ModelE (modelE st fr lr q) O := by
@@ -1010,10 +1041,10 @@ theorem modelE_sat (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q)
     rw [agreeG hcl hsh hnode (by rw [hn]; exact hok) (hf.idem _) (by rw [hn]; exact not_self_of σ a)]
     exact (holdsO_gpred hcl hsh d e hnode a (hzof a hab) (by rw [hn]; exact hok)).1 (hbody a ha)
   have hloc : ∀ oc' ∈ O, (∀ a ∈ oc'.body, a ∈ oc.body) →
-      (∃ a ∈ oc'.head, val nf J (instA σ a)) ∨ (∃ p ∈ oc'.heq, val nf J (instQ σ p)) ∨
-        (∃ p ∈ oc'.hne, ¬ val nf J (instQ σ p)) := by
+      (∃ a ∈ oc'.head, val nf J (instA σ a)) ∨ (∃ p ∈ oc'.heq, val nf J (instQ fr σ p)) ∨
+        (∃ p ∈ oc'.hne, ¬ val nf J (instQ fr σ p)) := by
     intro oc' hoc' hsub
-    refine hyper_local (hcl.hyper v) hf.sat hoc' σ (fun b hb => ?_) (fun b hb => ?_)
+    refine hyper_local (hcl.hyper v) (fun a => rfl) hf.sat hoc' σ (fun b hb => ?_) (fun b hb => ?_)
     · simp only [bodyA, List.mem_toFinset, List.mem_map] at hb
       obtain ⟨a, ha, rfl⟩ := hb
       have ha' := hsub a ha
@@ -1080,14 +1111,15 @@ theorem modelE_sat (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q)
     refine ⟨p, hp, ?_⟩
     have hp' : p ∈ oc.heq ++ oc.hne := List.mem_append_left _ hp
     rw [hterm p hp' p.1 (Or.inl rfl), hterm p hp' p.2 (Or.inr rfl)]
-    have : nf (some (instT σ p.1)) = nf (some (instT σ p.2)) := hV
+    have : nf (some (instT σ p.1)) = nf (some (instT σ p.2)) := (val_instQ fr σ p).1 hV
     rw [this]
   · -- a head inequation
     right; right
     refine ⟨p, hp, ?_⟩
     have hp' : p ∈ oc.heq ++ oc.hne := List.mem_append_right _ hp
     rw [hterm p hp' p.1 (Or.inl rfl), hterm p hp' p.2 (Or.inr rfl)]
-    have hne : nf (some (instT σ p.1)) ≠ nf (some (instT σ p.2)) := hV
+    have hne : nf (some (instT σ p.1)) ≠ nf (some (instT σ p.2)) :=
+      fun h => hV ((val_instQ fr σ p).2 h)
     -- both sides denote nodes
     have hside : ∀ t, (t = p.1 ∨ t = p.2) → NOK st fr lr q d.1 (nf (some (instT σ t))) ∧
         nf (some (instT σ t)) ≠ none := by

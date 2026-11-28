@@ -564,15 +564,15 @@ theorem est_closed : ClosedE eO est efr (fun _ => elr) := by
       subst ha
       exact ⟨eA, by simp [est, eS], by simp [eA, unitG], by simp [eA, unitG]⟩
     · simp [est, ecore] at ha
-  · intro v oc hoc σ prem _ _
+  · intro v oc hoc σ prem _ _ _
     simp only [eO, List.mem_cons, List.not_mem_nil, or_false] at hoc
     rcases hoc with rfl | rfl | rfl
     · refine ⟨eU 0, by cases v <;> simp [est, eS], ?_, ?_⟩ <;>
-        simp [hyperG, bodyA, instA, instQ, instT, eU]
+        simp [hyperG, bodyA, instA, instQ, instT, EqFlat.ori, trk, efr, eU]
     · refine ⟨eU 1, by cases v <;> simp [est, eS], ?_, ?_⟩ <;>
-        simp [hyperG, bodyA, instA, instQ, instT, eU]
+        simp [hyperG, bodyA, instA, instQ, instT, EqFlat.ori, trk, efr, eU]
     · refine ⟨eE, by cases v <;> simp [est, eS], ?_, ?_⟩ <;>
-        simp [hyperG, bodyA, instA, instQ, instT, eE]
+        simp [hyperG, bodyA, instA, instQ, instT, EqFlat.ori, trk, efr, eE]
   · intro c₀ h₀ c h s t u hM₀ hM hne
     obtain ⟨-, rfl, rfl⟩ := eS_pos_e h₀ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
     obtain ⟨-, -, rfl⟩ := eS_pos_e h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
