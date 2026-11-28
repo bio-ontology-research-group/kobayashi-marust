@@ -1089,9 +1089,13 @@ KM introduces one more definer for the restriction itself
 (`Q_A → Q_{≥ n r.C}`); `trQG` skips that renaming step, which changes no
 answer over class names but means the clause set is not literally KM's.
 
-Still open in the cardinality remainder: the `x ≈ y` predecessor trigger
-(it only arises with `R(x,x)` atoms, i.e. Self and reflexive roles, which the
-model's cores exclude), and KM's native cardinality options.
+The `x ≈ y` predecessor trigger is not needed in the modelled fragment:
+`shapeE_of` (section 4.13) proves `ShapeE` for every run, whose field `eqF`
+says that no equation of any context clause mentions `x` (both sides are
+`y` or Skolem terms, the larger a Skolem term), so `x ≈ y` never occurs; it
+arises only with `R(x,x)` atoms (Self, reflexive roles), which the model's
+cores and clauses exclude (`noSelf`). Still open: Self and reflexive roles
+themselves (with that trigger), and KM's native cardinality options.
 
 Probes (`tools/cb_differential/sriq_probes/`, binary of `f736a38d`, default
 route and `cb_plain1` against `ht_full`, and HermiT 1.4): `s1`–`s7` (chains,
