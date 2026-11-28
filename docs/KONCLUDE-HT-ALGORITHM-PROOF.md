@@ -57,6 +57,7 @@ published by the bridge.
 | `KoncludeHT/Decision.lean` | dichotomy, exact satisfiability decision, strategy independence |
 | `KoncludeHT/Classification.lean` | known subsumers, absent-class refutation, subsumption/unsat/consistency tests, authoritative read-off, KP-set per-subject exactness and totality |
 | `KoncludeHT/Absorption.lean` | concrete absorption `absorb` (lazy unfolding, binary absorption, domain absorption, role absorption, TOP fallback, negative unfolding) with `absorb_faithful` |
+| `KoncludeHT/OWLLink.lean` | translation of source TBoxes to `OWL.Ontology` (injective names) and preservation/reflection of subsumption, unsatisfiability and consistency under the OWL 2 direct semantics of `OWL/Semantics.lean` |
 | `KoncludeHT/Main.lean` | closure construction (subconcepts, both signs, plus the `∀R.C` concepts the ALL+ rule adds) and the headline theorems with every side condition discharged |
 
 Design points that keep a later refinement proof feasible:
@@ -132,12 +133,21 @@ Headline (no hypotheses beyond the fragment):
 * `run_terminates O E`.
 * `bridge_classification_exact O Q`, `bridge_classification_total O Q`.
 
+Against the OWL 2 direct semantics (`OWL/Semantics.lean`):
+
+* `owl_entailsSub_iff`, `owl_unsat_iff`, `owl_inconsistent_iff` — the
+  translation `TBox.toOWL` preserves and reflects entailment.
+* `owl_bridge_classification_exact` — the KP-set classification answers are
+  exact w.r.t. `OWL.EntailsSub` / `OWL.Unsatisfiable` of the translated
+  ontology.
+* `owl_consistency_exact` — the TOP test closes iff `OWL.Inconsistent`.
+
 ## 4. Assumptions
 
 * The semantics is the standard DL semantics on `Interp`; the source TBox
   is the normalized class-axiom list the bridge reads (`source_axioms`) as
-  GCIs plus role inclusions. A link to `ContextCalculus.OWL.Semantics` is
-  not yet proved (section 6).
+  GCIs plus role inclusions and transitive roles. `OWLLink.lean` proves the
+  semantics agrees with `ContextCalculus.OWL.Semantics` on the translation.
 * Blocking in the model is ancestor blocking (equality, or subset on
   inverse-free inputs). The port's anywhere blocking and optimized subset
   blocking are refinement obligations (section 5).
@@ -191,7 +201,10 @@ Refinement obligations (not proved; each is a precise statement):
 * Anywhere blocking and Konclude's optimized subset blocking with the
   backward-propagation conditions.
 * `CCEQ` partial-equivalence hosts and their candidate markers.
-* Link between `KoncludeHT.Interp` and `OWL.Semantics`.
+* The link to `OWL.Semantics` covers the SHI TBox axioms only; the
+  normalisation from arbitrary OWL axioms (`equivalentClasses`, domain,
+  range, inverse properties, ...) to source GCIs is the frontend's job and is
+  not re-proved here.
 
 ## 7. Counterexamples
 

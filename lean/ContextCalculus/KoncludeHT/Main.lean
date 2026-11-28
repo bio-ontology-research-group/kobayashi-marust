@@ -111,7 +111,7 @@ theorem mem_retargets {trans : List Nat} {c c0 : Concept} :
       · exact ⟨⟨n, false⟩, hn, Or.inl ⟨S, d, rfl, rfl⟩⟩
       · exact ⟨⟨n, true⟩, hn, Or.inl ⟨S, d, rfl, rfl⟩⟩
   · rintro ⟨⟨n, b⟩, hn, ⟨S, d, rfl, rfl⟩ | ⟨S, d, rfl, rfl⟩⟩ <;>
-      cases b <;> simp [retargets] <;> first | exact hn | exact ⟨n, hn, by simp⟩
+      cases b <;> simp [retargets] <;> exact hn
 
 /-- The concepts added by the transitivity rule. -/
 def closureExt (T : Terminology) (E : List Concept) : List SC :=
