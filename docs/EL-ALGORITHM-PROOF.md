@@ -482,6 +482,23 @@ Algorithm level:
    (`prepare_inverse_bridges`) run only with certificates on; they are outside
    the pure route.
 
+Handoff plan for the next agent (2026-11-28, not started):
+
+- Role automata: model an automaton as states, final states (`C ⊑ M_f`),
+  transitions (`∃r.M_q' ⊑ M_q`), ε-moves (`M_q' ⊑ M_q`) and an initial state
+  (`M_s ⊑ D`); prove `ConsumerOK` from "every word `w` with `Below O w t` is
+  accepted" (induction on the path, as in `consumerOK_trans`) and
+  `Extends` from "every accepted word is below `t`" (`M_q := ∃ accepted
+  path to C`). Then show Rust's unfolding (`regular_role_automaton_clauses`,
+  `chain_consumer_automaton_clauses`, `domain_consumer_chain_clauses`)
+  builds an automaton with both language properties; that part needs the
+  Rust construction read in detail (`preprocess.rs` lines 834–1600).
+- Sparse-Horn: nominal definitions `D ≡ {i1,…}` (`equivalent_named_one_of`)
+  and individual typing with conjunctive rules (the C5 fix, `flat_nf1.rs`
+  around line 1755) are unmodelled.
+- Other default EL-route passes (hoisting and the rest of `normalise.rs`,
+  `bottom_prepass.rs`, `top_role.rs`) are not yet inventoried.
+
 Refinement level (later task): sections 6 and the list of differences below.
 
 ## 6. Intended correspondence with `run_inner` (refinement plan)
