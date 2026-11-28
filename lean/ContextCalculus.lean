@@ -61,6 +61,7 @@ import ContextCalculus.CBAlg.PosNomRun
 import ContextCalculus.CBAlg.SyncEq
 import ContextCalculus.CBAlg.Redirect
 import ContextCalculus.CBAlg.NVRedirect
+import ContextCalculus.CBAlg.RedirectLoc
 import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.CBAlg.SameInd
 import ContextCalculus.CBAlg.NVSameInd
