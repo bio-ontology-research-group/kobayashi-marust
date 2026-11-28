@@ -252,8 +252,8 @@ def injB {β : Type} [DecidableEq β] (ib : List (LA F Con Rol)) (prem : LA F Co
   ib.all (fun a => ib.all (fun b => !decide (prem a = prem b) || decide (a = b)))
 
 /-- Hyper closure of one context for one ontology clause. -/
-def hyperOK (S : List (LCl F Con Rol)) (oc : OClause F Con Rol) : Bool :=
-  oc.body.any (fun b => !((maxSyms fr rr S).contains (osym b))) ||
+def hyperOK (ms : List (Sym Con Rol)) (S : List (LCl F Con Rol)) (oc : OClause F Con Rol) : Bool :=
+  oc.body.any (fun b => !(ms.contains (osym b))) ||
   (allFns NT.y (fun _ => termsOf S) (varsOf oc)).all (fun σ =>
     let ib := (oc.body.map (inst σ)).dedup
     (allFns PClause.bot (cands fr rr S) ib).all (fun prem =>
@@ -266,8 +266,9 @@ theorem mem_S {S : List (LCl F Con Rol)} {c : PClause (LA F Con Rol)} {a : LA F 
   obtain ⟨l, hl, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 hc)
   exact ⟨l, hl, rfl, (maxB_iff fr rr l a).2 hm⟩
 
-theorem hyperOK_sound {S : List (LCl F Con Rol)} {oc : OClause F Con Rol} (hg : oc.Guarded)
-    (h : hyperOK fr rr S oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
+theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
+    {oc : OClause F Con Rol} (hg : oc.Guarded)
+    (hms : ∀ x ∈ maxSyms fr rr S, x ∈ ms) (h : hyperOK fr rr ms S oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
     (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrd fr rr) (prem a) a)
     (hinj : Set.InjOn prem ↑(instBody σ oc)) :
     Subsumed (hyperRes σ oc prem) (S.map toPC).toFinset := by
@@ -278,7 +279,8 @@ theorem hyperOK_sound {S : List (LCl F Con Rol)} {oc : OClause F Con Rol} (hg : 
   · exfalso
     obtain ⟨b, hbm, hsym⟩ := List.any_eq_true.1 hq
     obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr (hp _ (hb b hbm))
-    have : osym b ∈ maxSyms fr rr S := by
+    have : osym b ∈ ms := by
+      apply hms
       rw [← lsym_inst σ b]
       exact List.mem_flatMap.2 ⟨l, hl, List.mem_map_of_mem (List.mem_filter.2
         ⟨(List.contains_iff_mem.1 (Bool.and_eq_true_iff.1 hmax).1), hmax⟩)⟩
@@ -491,7 +493,9 @@ def coreOK (c : CtxD F Con Rol) : Bool := c.core.all (fun a => subB (unitC a) c.
 def coreFactOK (c : CtxD F Con Rol) : Bool :=
   (s.edges c).all (fun e => (s.ctx e.2).core.all (fun a => subB (unitC (up e.1 a)) c.S))
 
-def hyperAll (c : CtxD F Con Rol) : Bool := s.O.all (fun oc => hyperOK fr rr c.S oc)
+def hyperAll (c : CtxD F Con Rol) : Bool :=
+  let ms := (maxSyms fr rr c.S).dedup
+  s.O.all (fun oc => hyperOK fr rr ms c.S oc)
 
 def predAll (c : CtxD F Con Rol) : Bool :=
   (s.edges c).all (fun e => predOK fr rr c.S e.1 (s.ctx e.2).S (s.ctx e.2).core)
@@ -572,7 +576,7 @@ theorem check_sound (h : s.check fr rr = true) :
     intro v oc hoc σ prem hp hinj
     have := (hu v).2.2.1
     simp only [hyperAll, List.all_eq_true] at this
-    exact hyperOK_sound fr rr (hgd oc hoc) (this oc hoc) σ prem hp hinj
+    exact hyperOK_sound fr rr (hgd oc hoc) (fun x hx => List.mem_dedup.2 hx) (this oc hoc) σ prem hp hinj
   have hpred : ∀ u i v, s.st.succ u i = some v → ∀ c ∈ s.st.S v,
       (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
       ∀ prem : LA F Con Rol → PClause (LA F Con Rol),

@@ -134,6 +134,18 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
   let roots ← ctxJ.mapM (fun c => do (← c.getObjVal? "root").getBool?)
   let hist ← getArr j "insertion_history"
   let mut last : Std.HashMap (Nat × Nat) Nat := {}
+  let mut byCtx : Std.HashMap Nat (Array Nat) := {}
+  -- receiver ↦ (sender, edge label): every predecessor edge the snapshot records
+  let mut senders : Std.HashMap Nat (Array (Nat × Fin nf)) := {}
+  let mut widx := 0
+  for c in ctxJ do
+    for pe in (← getArr c "predecessors") do
+      let u ← getNat pe "predecessor_context"
+      let lab ← getNat pe "label"
+      if FBASE ≤ lab ∧ lab < CBASE then
+        let i ← toFin nf (lab - FBASE) "function"
+        senders := senders.insert u ((senders.getD u #[]).push (widx, i))
+    widx := widx + 1
   let mut evs : Array (Ev (Fin nf) (Fin nc) (Fin nr)) := #[]
   for e in hist do
     let v ← getNat e "context_index"
@@ -197,9 +209,32 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
           pure (Just.hyper ((← (← e.getObjVal? "origin_index").getNat?)) [] [])
         else if cl.1.any (fun a => cl.2.contains a) then pure Just.taut
         else if cl.1.isEmpty then pure Just.core
+        else if hint == "pred-arrival" || hint == "pred-local" then
+          -- untrusted search for a Pred derivation; `evOK` re-checks it
+          let sub (a b : List (LA (Fin nf) (Fin nc) (Fin nr))) := a.all (fun x => b.contains x)
+          let provFor (m : LA (Fin nf) (Fin nc) (Fin nr)) : Option Nat :=
+            (byCtx.getD v #[]).toList.reverse.find? (fun j => match evs[j]? with
+              | some g => g.cl.2.contains m && sub g.cl.1 cl.1 && sub (g.cl.2.erase m) cl.2
+              | none => false)
+          let found := (senders.getD v #[]).toList.findSome? (fun (w, i) =>
+            let kw : List (LA (Fin nf) (Fin nc) (Fin nr)) := match s.ctxs[w]? with
+              | some cw => cw.core
+              | none => []
+            (byCtx.getD w #[]).toList.reverse.findSome? (fun j => match evs[j]? with
+              | some f =>
+                if f.cl.1.all LA.isV && f.cl.2.all LA.isV && sub (f.cl.2.map (up i)) cl.2 then
+                  match (f.cl.1 ++ kw).mapM (fun a => (provFor (up i a)).map (fun p => (a, p))) with
+                  | some prem => some (Just.pred j i prem)
+                  | none => none
+                else none
+              | none => none))
+          match found with
+          | some jst => pure jst
+          | none => throw s!"event {k}: no justification found (rule {hint})"
         else throw s!"event {k}: no justification (origin {origin}, rule {hint})"
     evs := evs.push ⟨v, cl, just⟩
     last := last.insert (v, cid) k
+    byCtx := byCtx.insert v ((byCtx.getD v #[]).push k)
   -- the event of every final clause
   let mut wit : Array (List Nat) := #[]
   let mut idx := 0
@@ -236,7 +271,19 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
     match snapJ.getObjVal? "insertion_history" with
     | .ok (.arr a) => if a.isEmpty then none else some (do
         let (evs, wit) ← decHist nf nc nr snapJ s
-        return (s.histOK evs && s.finalOK evs wit))
+        if s.histOK evs && s.finalOK evs wit then return true
+        -- report the first failing event (diagnostic only)
+        let bad := (List.range evs.size).find? (fun k => match evs[k]? with
+          | some e => !(s.evOK evs k e)
+          | none => false)
+        match bad with
+        | some k =>
+          let kind := match evs[k]? with
+            | some e => match e.just with
+              | .core => "core" | .taut => "taut" | .hyper ko _ _ => s!"hyper {ko}" | .pred j _ _ => s!"pred from event {j}"
+            | none => "?"
+          throw s!"event {k} ({kind}) fails its check"
+        | none => throw "a final clause has no matching event")
     | _ => none
   let soundChecked ← match histRes with
     | some (.ok true) => pure true
