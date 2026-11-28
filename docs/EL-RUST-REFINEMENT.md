@@ -778,8 +778,17 @@ covers role and conclusion ids. Speed (release `km`, old from 99244651 =
 two interleaved runs, the 33 corpus files of at least 32 MB that route to
 `elc`): 220.8 s old, 212.9 s new (-3.6%), per file 0.86-1.07, largest
 (ore_ont_12898) 60.2 s to 54.2 s; output byte-identical (md5) on all 33. The
-later commits only guard the accessors by the width and fill the zero
-buffers by pushes. Raw: `$HOME/tmp/el-refine/bench-s6-idx.jsonl`.
+later commits guard the accessors by the width and fill the zero buffers by
+pushes (so no `Clone` of arrays is needed in the proof); the final binary
+(from 912828e9) re-checked on four of the files (ore_ont_12898, 12351, 5566,
+16596; best of two interleaved runs): 77.9 s old, 79.9 s new (+2.5%), per
+file 0.95-1.10 (the 1.10 on ore_ont_12351, 9.6 s to 10.6 s; run-to-run
+spread on these files is several percent: ore_ont_12898 old took 57.8-68.9 s
+over the runs), outputs byte-identical. Raw:
+`$HOME/tmp/el-refine/bench-s6-idx.jsonl`, `bench-s6c.jsonl`. Unit tests
+(release): the 133 `elcomplete` tests and the index tests
+(`pooled_rule_index_*`, `build_idx_meets_the_elcore_contracts_*`,
+`translated_core_loop_matches_the_legacy_loop_*`) pass.
 
 **Reproducing the sixth session.** `cd verify/idxcore-charon && charon
 cargo --preset=aeneas --dest-file idxcore.llbc`, then `aeneas -backend lean
