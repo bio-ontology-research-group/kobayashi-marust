@@ -640,4 +640,665 @@ theorem km_sriq_rust_consistent_iff (hfr : Function.Injective fr) (hrid : Functi
 
 end EndToEnd
 
+
+/-! ## KM's marker families: definable, admitted, guarded -/
+
+section Congr
+
+variable {F Con Rol : Type} {D : Type}
+
+theorem evalO_congr {J J' : Interp F Con Rol D} (hf : J.fn = J'.fn) (d : D) (e : ℕ → D) (t : OT F) :
+    evalO J d e t = evalO J' d e t := by
+  cases t with
+  | z j => rfl
+  | f i => simp only [evalO, hf]
+
+theorem holdsO_congr {J J' : Interp F Con Rol D} (hr : J.role = J'.role) (hf : J.fn = J'.fn)
+    {a : OA F Con Rol} (hc : ∀ B, a.conSym = some B → J.conc B = J'.conc B) (d : D) (e : ℕ → D) :
+    holdsO J d e a ↔ holdsO J' d e a := by
+  cases a with
+  | cx B => simp only [holdsO, hc B rfl]
+  | cn B t => simp only [holdsO, hc B rfl, evalO_congr hf]
+  | out R t => simp only [holdsO, hr, evalO_congr hf]
+  | inn R t => simp only [holdsO, hr, evalO_congr hf]
+
+theorem model_congr {J J' : Interp F Con Rol D} (hr : J.role = J'.role) (hf : J.fn = J'.fn)
+    {L : List (OClause F Con Rol)}
+    (hc : ∀ oc ∈ L, ∀ a ∈ oc.body ++ oc.head, ∀ B, a.conSym = some B → J.conc B = J'.conc B)
+    (h : Model J L) : Model J' L := by
+  intro oc hoc d e hb
+  obtain ⟨a, ha, hh⟩ := h oc hoc d e (fun a ha =>
+    (holdsO_congr hr hf (hc oc hoc a (List.mem_append_left _ ha)) d e).2 (hb a ha))
+  exact ⟨a, ha, (holdsO_congr hr hf (hc oc hoc a (List.mem_append_right _ ha)) d e).1 hh⟩
+
+end Congr
+
+section MapShapes
+
+variable {F Con Rol F' Con' Rol' : Type} (φF : F → F') (φC : Con → Con') (φR : Rol → Rol')
+
+theorem map_onX (Gs : List Con) :
+    (onX Gs : List (OA F Con Rol)).map (mapOA φF φC φR) = onX (Gs.map φC) := by
+  simp [onX, mapOA]
+
+theorem map_onZ (Gs : List Con) :
+    (onZ Gs : List (OA F Con Rol)).map (mapOA φF φC φR) = onZ (Gs.map φC) := by
+  simp [onZ, mapOA, mapOT]
+
+theorem mapOC_consumer (Gs Cs Ds : List Con) (R : Rol) :
+    mapOC φF φC φR (consumer Gs Cs Ds R : OClause F Con Rol) =
+      consumer (Gs.map φC) (Cs.map φC) (Ds.map φC) (φR R) := by
+  simp only [consumer, mapOC, List.map_append, List.map_cons, map_onX, map_onZ]
+  rfl
+
+theorem mapOC_universal (Gs Ds Cs : List Con) (R : Rol) :
+    mapOC φF φC φR (universal Gs Ds Cs R : OClause F Con Rol) =
+      universal (Gs.map φC) (Ds.map φC) (Cs.map φC) (φR R) := by
+  simp only [universal, mapOC, List.map_append, List.map_cons, map_onX, map_onZ]
+  rfl
+
+end MapShapes
+
+section Enc
+
+open Front FrontQ
+
+variable {CN RN : Type} [DecidableEq CN] [DecidableEq RN]
+
+/-- One consumer of `tr` with its marker family: a `__ria__` automaton
+(`regular_role_automaton_clauses`), a `__trans__` reachability marker
+(`transitivity_clauses`), or a `∀` propagation marker
+(`forall_transitivity_clauses`) for a transitive `T ⊑* R` and literals
+`Ls`. -/
+inductive Enc (CN RN : Type) where
+  | ria (Gs Cs Ds : List (CSym CN RN)) (R : RSym RN) (A : Aut (RSym RN))
+  | trans (Gs Cs Ds : List (CSym CN RN)) (T : RSym RN)
+  | fall (Gs Ds Cs : List (CSym CN RN)) (R T : RSym RN) (Ls : List (RSym RN))
+
+/-- Concept symbols with markers `(k, q)`: family `k`, state `q`. -/
+abbrev MCon (CN RN : Type) := CM CN RN (ℕ × ℕ)
+abbrev MCl (CN RN : Type) := OClause (FQ CN RN) (MCon CN RN) (RSym RN)
+
+def mkK (k q : ℕ) : MCon CN RN := .inr (k, q)
+def li (L : List (CSym CN RN)) : List (MCon CN RN) := L.map Sum.inl
+
+theorem mkK_inj (k : ℕ) : Function.Injective (mkK (CN := CN) (RN := RN) k) := by
+  intro a b h; simpa [mkK] using h
+
+/-- The marker clauses of family `k`. -/
+def encCl (k : ℕ) : Enc CN RN → List (MCl CN RN)
+  | .ria Gs Cs Ds _ A =>
+    (⟨onX (li Cs), [.cx (mkK k 1)]⟩ : MCl CN RN) :: markerMv A (mkK k) ++
+      [⟨onX (li Gs) ++ [.cx (mkK k 0)], onX (li Ds)⟩]
+  | .trans Gs Cs Ds T => transMarker (li Gs) (li Cs) (li Ds) T (mkK k 0)
+  | .fall Gs Ds Cs _ _ Ls => forallMarker (li Gs) (li Ds) (li Cs) Ls (mkK k 0)
+
+/-- All marker clauses of a list of families. -/
+def mkS (encs : List (Enc CN RN)) : List (MCl CN RN) :=
+  (List.finRange encs.length).flatMap (fun k => encCl k.val (encs.get k))
+
+/-- The clause of `tr` that a family encodes. -/
+def ConsOf : Enc CN RN → OClause (FSym CN RN) (CSym CN RN) (RSym RN) → Prop
+  | .ria Gs Cs Ds R _, oc => oc = consumer Gs Cs Ds R
+  | .trans Gs Cs Ds T, oc => oc = consumer Gs Cs Ds T
+  | .fall Gs Ds Cs R _ _, oc => oc = universal Gs Ds Cs R
+
+variable (intro : Concept CN RN → Bool)
+
+/-- Soundness conditions of a family: its clause is in `tr`, the automaton
+accepts only words of its role, `T` is transitive and between the literals
+and `R`. -/
+def EncOK (O : List (Axiom CN RN)) (rs : List RN) (Rb : RBox (RSym RN)) : Enc CN RN → Prop
+  | .ria Gs Cs Ds R A => consumer Gs Cs Ds R ∈ Front.tr intro O rs ∧
+      ∀ w, AccW Rb A 0 w 1 → Gen Rb R w
+  | .trans Gs Cs Ds T => consumer Gs Cs Ds T ∈ Front.tr intro O rs ∧ (T, T, T) ∈ Rb.chain
+  | .fall Gs Ds Cs R T Ls => universal Gs Ds Cs R ∈ Front.tr intro O rs ∧ (T, T, T) ∈ Rb.chain ∧
+      SubR Rb T R ∧ ∀ L ∈ Ls, SubR Rb L T
+
+/-- Completeness conditions of a family (those of `AdmAll`). -/
+def EncAdm (Rb : RBox (RSym RN)) : Enc CN RN → Prop
+  | .ria _ _ _ R A => (∀ w, Gen Rb R w → AccW Rb A 0 w 1) ∧
+      ∀ m ∈ A.moves, ∀ w, Gen Rb m.2.1 w → AccW Rb A m.1 w m.2.2
+  | .trans _ _ _ T => LetW Rb T [T]
+  | .fall _ _ _ R _ Ls => (∀ L ∈ Ls, LetW Rb L Ls) ∧
+      ∀ w, Gen Rb R w → (∃ U, w = [U]) ∨ ∀ U ∈ w, ∃ L ∈ Ls, SubR Rb U L
+
+/-- The admitted clauses of `tr`: simple body roles, a clause with its
+family, a told inclusion, a bridge whose letters have bridges. -/
+def TrAdm (encs : List (Enc CN RN)) (Rb : RBox (RSym RN)) (rs : List RN)
+    (oc : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) : Prop :=
+  (∀ a ∈ oc.body, ∀ R, roleOf a = some R → Simple Rb R) ∨
+  (∃ e ∈ encs, ConsOf e oc) ∨
+  (∃ S R, (S, R) ∈ Rb.sub ∧ oc = inclC S R) ∨
+  (∃ U, oc = bridgeC ivS U ∧ ∀ w, Gen Rb U w → ∀ V ∈ w, ∃ r ∈ rs, V = .inl r ∨ V = .inr r)
+
+end Enc
+
+
+section Mark
+
+open Front FrontQ
+
+variable {CN RN : Type} [DecidableEq CN] [DecidableEq RN] {D : Type}
+variable (K : Interp (FQ CN RN) (CSym CN RN) (RSym RN) D)
+
+/-- The clause interpretation with the markers false. -/
+def liftK : Interp (FQ CN RN) (MCon CN RN) (RSym RN) D := ⟨Sum.elim K.conc (fun _ _ => False), K.role, K.fn⟩
+
+/-- The meaning of the markers of a family (as in `ria_marker_sound`,
+`trans_marker_sound`, `forall_marker_sound`). -/
+def markDef (Rb : RBox (RSym RN)) : Enc CN RN → ℕ → D → Prop
+  | .ria _ Cs _ _ A, q => mset (liftK K) Rb A (li Cs) q
+  | .trans _ Cs _ T, _ => fun x => ∃ y, (liftK K).role T x y ∧ ∀ C ∈ li Cs, (liftK K).conc C y
+  | .fall _ Ds Cs _ T _, _ => fun x => ∀ y, (liftK K).role T x y →
+      (∀ C ∈ li Ds, (liftK K).conc C y) → ∃ C ∈ li Cs, (liftK K).conc C y
+
+/-- The markers of all families. -/
+def markM (Rb : RBox (RSym RN)) (encs : List (Enc CN RN)) : ℕ × ℕ → D → Prop
+  | (k, q) => if hk : k < encs.length then markDef K Rb (encs.get ⟨k, hk⟩) q else fun _ => False
+
+/-- The marker states a family uses: every state for an automaton, `0`
+otherwise. -/
+def EncQ : Enc CN RN → ℕ → Prop
+  | .ria .., _ => True
+  | _, q => q = 0
+
+/-- The concept symbols of family `k` are names, definers, or its own markers. -/
+theorem encCl_syms (k : ℕ) (e : Enc CN RN) :
+    ∀ oc ∈ encCl k e, ∀ a ∈ oc.body ++ oc.head, ∀ B, a.conSym = some B →
+      (∃ c, B = .inl c) ∨ ∃ q, B = mkK k q ∧ EncQ e q := by
+  intro oc hoc a ha B hB
+  have hli : ∀ (L : List (CSym CN RN)) (b : MCon CN RN), b ∈ li L → ∃ c, b = .inl c := by
+    intro L b hb; simp only [li, List.mem_map] at hb; obtain ⟨c, -, rfl⟩ := hb; exact ⟨c, rfl⟩
+  have hX : ∀ (L : List (CSym CN RN)) (a : OA (FQ CN RN) (MCon CN RN) (RSym RN)),
+      a ∈ (onX (li L) : List (OA (FQ CN RN) (MCon CN RN) (RSym RN))) → a.conSym = some B →
+      ∃ c, B = .inl c := by
+    intro L a ha h
+    simp only [onX, List.mem_map] at ha; obtain ⟨b, hb, rfl⟩ := ha
+    simp only [OA.conSym, Option.some.injEq] at h; subst h; exact hli L b hb
+  have hZ : ∀ (L : List (CSym CN RN)) (a : OA (FQ CN RN) (MCon CN RN) (RSym RN)),
+      a ∈ (onZ (li L) : List (OA (FQ CN RN) (MCon CN RN) (RSym RN))) → a.conSym = some B →
+      ∃ c, B = .inl c := by
+    intro L a ha h
+    simp only [onZ, List.mem_map] at ha; obtain ⟨b, hb, rfl⟩ := ha
+    simp only [OA.conSym, Option.some.injEq] at h; subst h; exact hli L b hb
+  have hmk : ∀ q, (OA.cx (mkK k q) : OA (FQ CN RN) (MCon CN RN) (RSym RN)).conSym = some B →
+      B = mkK k q := fun q h => by simpa [OA.conSym] using h.symm
+  cases e with
+  | ria Gs Cs Ds R A =>
+    simp only [encCl, List.cons_append, List.mem_cons, List.mem_append, List.mem_singleton,
+      List.not_mem_nil, or_false] at hoc
+    rcases hoc with rfl | (hoc | rfl)
+    · rcases List.mem_append.1 ha with ha | ha
+      · exact Or.inl (hX Cs a ha hB)
+      · simp only [List.mem_singleton] at ha; subst ha; exact Or.inr ⟨1, hmk 1 hB, trivial⟩
+    · simp only [markerMv, List.mem_append, List.mem_map] at hoc
+      rcases hoc with ⟨m, -, rfl⟩ | ⟨p, -, rfl⟩
+      · simp only [List.cons_append, List.singleton_append, List.nil_append, List.mem_cons, List.mem_singleton,
+          List.not_mem_nil, or_false] at ha
+        rcases ha with rfl | rfl | rfl
+        · simp [OA.conSym] at hB
+        · exact Or.inr ⟨m.2.2, by simpa [OA.conSym] using hB.symm, trivial⟩
+        · exact Or.inr ⟨_, hmk _ hB, trivial⟩
+      · simp only [List.singleton_append, List.nil_append, List.mem_cons, List.mem_singleton, List.not_mem_nil,
+          or_false] at ha
+        rcases ha with rfl | rfl <;> exact Or.inr ⟨_, hmk _ hB, trivial⟩
+    · rcases List.mem_append.1 ha with ha | ha
+      · rcases List.mem_append.1 ha with ha | ha
+        · exact Or.inl (hX Gs a ha hB)
+        · simp only [List.mem_singleton] at ha; subst ha; exact Or.inr ⟨0, hmk 0 hB, trivial⟩
+      · exact Or.inl (hX Ds a ha hB)
+  | trans Gs Cs Ds T =>
+    simp only [encCl, transMarker, List.mem_cons, List.mem_singleton, List.not_mem_nil,
+      or_false] at hoc
+    rcases hoc with rfl | rfl | rfl
+    · simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append, List.mem_singleton, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | (ha | rfl)
+      · simp [OA.conSym] at hB
+      · exact Or.inl (hZ Cs a ha hB)
+      · exact Or.inr ⟨0, hmk 0 hB, rfl⟩
+    · simp only [List.cons_append, List.singleton_append, List.nil_append, List.mem_cons, List.mem_singleton,
+        List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl | rfl
+      · simp [OA.conSym] at hB
+      · exact Or.inr ⟨0, by simpa [OA.conSym] using hB.symm, rfl⟩
+      · exact Or.inr ⟨0, hmk 0 hB, rfl⟩
+    · rcases List.mem_append.1 ha with ha | ha
+      · rcases List.mem_append.1 ha with ha | ha
+        · exact Or.inl (hX Gs a ha hB)
+        · simp only [List.mem_singleton] at ha; subst ha; exact Or.inr ⟨0, hmk 0 hB, rfl⟩
+      · exact Or.inl (hX Ds a ha hB)
+  | fall Gs Ds Cs R T Ls =>
+    simp only [encCl, forallMarker, List.mem_cons, List.mem_flatMap, List.mem_singleton,
+      List.not_mem_nil, or_false] at hoc
+    rcases hoc with rfl | ⟨L, -, rfl | rfl⟩
+    · rcases List.mem_append.1 ha with ha | ha
+      · exact Or.inl (hX Gs a ha hB)
+      · simp only [List.mem_singleton] at ha; subst ha; exact Or.inr ⟨0, hmk 0 hB, rfl⟩
+    · simp only [List.cons_append, List.mem_cons, List.mem_append] at ha
+      rcases ha with rfl | rfl | ha | ha
+      · exact Or.inr ⟨0, hmk 0 hB, rfl⟩
+      · simp [OA.conSym] at hB
+      · exact Or.inl (hZ Ds a ha hB)
+      · exact Or.inl (hZ Cs a ha hB)
+    · simp only [List.cons_append, List.singleton_append, List.nil_append, List.mem_cons, List.mem_singleton,
+        List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl | rfl
+      · exact Or.inr ⟨0, hmk 0 hB, rfl⟩
+      · simp [OA.conSym] at hB
+      · exact Or.inr ⟨0, by simpa [OA.conSym] using hB.symm, rfl⟩
+
+theorem consumer_sem {F Con Rol : Type} [DecidableEq Con] {I : Interp F Con Rol D}
+    {Gs Cs Ds : List Con} {R : Rol} (h : Model I [consumer Gs Cs Ds R]) :
+    ∀ d e, (∀ G ∈ Gs, I.conc G d) → I.role R d e → (∀ C ∈ Cs, I.conc C e) → ∃ B ∈ Ds, I.conc B d := by
+  intro d e hG hR hC
+  obtain ⟨a, ha, hh⟩ := h _ (List.mem_singleton_self _) d (fun _ => e) (by
+    intro a ha
+    simp only [consumer, List.mem_append, List.mem_cons] at ha
+    rcases ha with ha | rfl | ha
+    · exact (holds_onX I Gs d _).2 hG a ha
+    · exact hR
+    · exact (holds_onZ I Cs d _).2 hC a ha)
+  simp only [consumer, onX, List.mem_map] at ha
+  obtain ⟨B, hB, rfl⟩ := ha
+  exact ⟨B, hB, hh⟩
+
+variable (intro : Concept CN RN → Bool)
+
+/-- **KM's marker families are definable** (`ria_marker_sound`,
+`trans_marker_sound`, `forall_marker_sound`, one marker block per family). -/
+theorem markSound_mkS {O : List (Axiom CN RN)} {rs : List RN} {Rb : RBox (RSym RN)}
+    {encs : List (Enc CN RN)} (hok : ∀ e ∈ encs, EncOK intro O rs Rb e) :
+    MarkSound intro Rb O rs (mkS encs) := by
+  intro D K htr hR
+  refine ⟨markM K Rb encs, ?_⟩
+  intro oc hoc
+  obtain ⟨k, -, hk⟩ := List.mem_flatMap.1 hoc
+  suffices H : Model (extM K (markM K Rb encs)) (encCl k.val (encs.get k)) from H oc hk
+  have hok' := hok _ (List.get_mem encs k)
+  have hget : ∀ q, markM K Rb encs (k.val, q) = markDef K Rb (encs.get k) q := fun q => by
+    simp only [markM, dif_pos k.2]
+  have hsyms := encCl_syms k.val (encs.get k)
+  generalize encs.get k = e at hok' hget hsyms
+  have hRl : RModel (liftK K) Rb := hR
+  have htrl : Model (liftK K) ((Front.tr intro O rs).map (mapOC Sum.inl Sum.inl id)) :=
+    (model_push_iff Sum.inl Sum.inl id (J := liftK K)).1 htr
+  have hone : ∀ c ∈ Front.tr intro O rs, Model (liftK K) [mapOC Sum.inl Sum.inl id c] :=
+    fun c hc oc' h => htrl oc' (by
+      simp only [List.mem_singleton] at h; subst h; exact List.mem_map_of_mem hc)
+  have hfr : ∀ (L : List (CSym CN RN)) q, mkK k.val q ∉ li L := by
+    intro L q h; simp [li, mkK] at h
+  cases e with
+  | ria Gs Cs Ds R A =>
+    obtain ⟨hc, hacc⟩ := hok'
+    have hcons := consumer_sem (by simpa only [mapOC_consumer] using hone _ hc)
+    obtain ⟨-, hm⟩ := ria_marker_sound (I := liftK K) (Rb := Rb) (Gs := li Gs) (Cs := li Cs)
+      (Ds := li Ds) (mkK_inj k.val) (fun q => ⟨hfr Gs q, hfr Cs q, hfr Ds q⟩) hRl hacc hcons
+    refine model_congr (J := updR (liftK K) (mkK k.val) (mset (liftK K) Rb A (li Cs)))
+      (J' := extM K (markM K Rb encs)) (L := encCl k.val (.ria Gs Cs Ds R A)) rfl rfl
+      (fun oc hoc a ha B hB => ?_) hm
+    rcases hsyms oc hoc a ha B hB with ⟨c, rfl⟩ | ⟨q, rfl, -⟩
+    · rw [updR_ne _ (fun q h => by simp [mkK] at h)]; rfl
+    · rw [updR_mk (mkK_inj _)]
+      show _ = markM K Rb encs (k.val, q)
+      rw [hget]; rfl
+  | trans Gs Cs Ds T =>
+    obtain ⟨hc, hch⟩ := hok'
+    have htrans : Transitive (liftK K) T := fun a b c h1 h2 => hR.2 _ hch a b c h1 h2
+    have hsrc : Model (liftK K) [consumer (li Gs) (li Cs) (li Ds) T] := by
+      simpa only [mapOC_consumer] using hone _ hc
+    obtain ⟨hm, -, -, -⟩ := trans_marker_sound (liftK K) (P := mkK k.val 0)
+      ⟨hfr Gs 0, hfr Cs 0, hfr Ds 0⟩ htrans hsrc
+    refine model_congr (J := upd (liftK K) (mkK k.val 0) (fun x => ∃ y, (liftK K).role T x y ∧ ∀ C ∈ li Cs, (liftK K).conc C y))
+      (J' := extM K (markM K Rb encs)) (L := encCl k.val (.trans Gs Cs Ds T)) rfl rfl
+      (fun oc hoc a ha B hB => ?_) hm
+    rcases hsyms oc hoc a ha B hB with ⟨c, rfl⟩ | ⟨q, rfl, hq⟩
+    · rw [upd_conc_ne _ _ (by simp [mkK])]; rfl
+    · cases hq
+      rw [upd_conc_eq]
+      show _ = markM K Rb encs (k.val, 0)
+      rw [hget]; rfl
+  | fall Gs Ds Cs R T Ls =>
+    obtain ⟨hc, hch, hTR, hLT⟩ := hok'
+    have htrans : Transitive (liftK K) T := fun a b c h1 h2 => hR.2 _ hch a b c h1 h2
+    have hsrc : Model (liftK K) [universal (li Gs) (li Ds) (li Cs) R] := by
+      simpa only [mapOC_universal] using hone _ hc
+    obtain ⟨hm, -, -, -⟩ := forall_marker_sound (liftK K) (M := mkK k.val 0)
+      ⟨hfr Gs 0, hfr Ds 0, hfr Cs 0⟩ htrans (fun a b h => subR_sem hRl.1 hTR h)
+      (fun L hL a b h => subR_sem hRl.1 (hLT L hL) h) hsrc
+    refine model_congr (J := upd (liftK K) (mkK k.val 0) (fun x => ∀ y, (liftK K).role T x y → (∀ C ∈ li Ds, (liftK K).conc C y) → ∃ C ∈ li Cs, (liftK K).conc C y))
+      (J' := extM K (markM K Rb encs)) (L := encCl k.val (.fall Gs Ds Cs R T Ls)) rfl rfl
+      (fun oc hoc a ha B hB => ?_) hm
+    rcases hsyms oc hoc a ha B hB with ⟨c, rfl⟩ | ⟨q, rfl, hq⟩
+    · rw [upd_conc_ne _ _ (by simp [mkK])]; rfl
+    · cases hq
+      rw [upd_conc_eq]
+      show _ = markM K Rb encs (k.val, 0)
+      rw [hget]; rfl
+
+end Mark
+
+
+section Adm
+
+open Front FrontQ
+
+variable {CN RN : Type} [DecidableEq CN] [DecidableEq RN]
+variable {intro : Concept CN RN → Bool} {O : List (Axiom CN RN)} {rs : List RN}
+  {Rb : RBox (RSym RN)} {encs : List (Enc CN RN)}
+
+theorem roleOf_mapOA {F Con Rol F' Con' : Type} (φF : F → F') (φC : Con → Con') (a : OA F Con Rol) :
+    roleOf (mapOA φF φC id a) = roleOf a := by
+  cases a <;> rfl
+
+theorem roleOf_onX {F Con Rol : Type} (L : List Con) :
+    ∀ a ∈ (onX L : List (OA F Con Rol)), roleOf a = none := by
+  intro a ha; simp only [onX, List.mem_map] at ha; obtain ⟨b, -, rfl⟩ := ha; rfl
+
+theorem admS_free {O' : List (MCl CN RN)} {oc : MCl CN RN} (h : ∀ a ∈ oc.body, roleOf a = none) :
+    AdmS ivS Rb O' oc :=
+  Or.inl (Or.inl (Or.inl (fun a ha R hR => by rw [h a ha] at hR; cases hR)))
+
+theorem mapOC_inclC (S R : RSym RN) :
+    mapOC (Sum.inl : FSym CN RN → FQ CN RN) (Sum.inl : CSym CN RN → MCon CN RN) id
+      (inclC S R : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) = inclC S R := rfl
+
+theorem mapOC_bridgeC (U : RSym RN) :
+    mapOC (Sum.inl : FSym CN RN → FQ CN RN) (Sum.inl : CSym CN RN → MCon CN RN) id
+      (bridgeC ivS U : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) = bridgeC ivS U := rfl
+
+theorem mem_frS_tr {c : OClause (FSym CN RN) (CSym CN RN) (RSym RN)} (h : c ∈ Front.tr intro O rs) :
+    mapOC Sum.inl Sum.inl id c ∈ frS intro O rs (mkS encs) :=
+  List.mem_append_left _ (List.mem_map_of_mem h)
+
+theorem mem_frS_enc (k : Fin encs.length) {c : MCl CN RN} (h : c ∈ encCl k.val (encs.get k)) :
+    c ∈ frS intro O rs (mkS encs) :=
+  List.mem_append_right _ (List.mem_flatMap.2 ⟨k, List.mem_finRange _, h⟩)
+
+theorem bridge_mem_tr {r : RN} (hr : r ∈ rs) (V : RSym RN) (hV : V = .inl r ∨ V = .inr r) :
+    (bridgeC ivS V : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs := by
+  refine List.mem_append_right _ (List.mem_flatMap.2 ⟨r, hr, ?_⟩)
+  rcases hV with rfl | rfl <;> simp [bridges, bridgeC, ivS]
+
+/-- **Admissibility of KM's equality-free clauses**: `tr`'s clauses meeting
+`TrAdm` and the marker families meeting `EncAdm`. -/
+theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
+    (henc : ∀ e ∈ encs, EncAdm Rb e) (hmir : Mirror ivS Rb) :
+    ∀ oc ∈ frS intro O rs (mkS encs), AdmS ivS Rb (frS intro O rs (mkS encs)) oc := by
+  intro oc hoc
+  rcases List.mem_append.1 hoc with h | h
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 h
+    rcases htr c hc with hs | ⟨e, he, hce⟩ | ⟨S, R, hSR, rfl⟩ | ⟨U, rfl, hU⟩
+    · refine Or.inl (Or.inl (Or.inl (fun a ha R hR => ?_)))
+      obtain ⟨a0, ha0, rfl⟩ := List.mem_map.1 ha
+      exact hs a0 ha0 R (by rw [← hR, roleOf_mapOA])
+    · obtain ⟨k, rfl⟩ := List.get_of_mem he
+      have hin := fun c (h : c ∈ encCl k.val (encs.get k)) => mem_frS_enc (intro := intro) (O := O) (rs := rs) k h
+      have ha := henc _ (List.get_mem encs k)
+      generalize encs.get k = e at hce ha hin
+      cases e with
+      | ria Gs Cs Ds R A =>
+        cases hce
+        rw [mapOC_consumer]
+        refine Or.inl (Or.inl (Or.inr (Or.inl ⟨li Gs, li Cs, li Ds, R, A, mkK k.val, rfl, ha.1,
+          hin _ (by simp [encCl]), fun c hc => hin c (by simp [encCl, hc]),
+          hin _ (by simp [encCl])⟩)))
+      | trans Gs Cs Ds T =>
+        cases hce
+        rw [mapOC_consumer]
+        exact Or.inl (Or.inr (Or.inl ⟨li Gs, li Cs, li Ds, T, mkK k.val 0, rfl,
+          hin _ (by simp [encCl, transMarker]), hin _ (by simp [encCl, transMarker]),
+          Or.inr (hin _ (by simp [encCl, transMarker])), ha⟩))
+      | fall Gs Ds Cs R T Ls =>
+        cases hce
+        rw [mapOC_universal]
+        have hp : ∀ L ∈ Ls, (propC (mkK k.val 0) L : MCl CN RN) ∈ frS intro O rs (mkS encs) ∧
+            (universal [mkK k.val 0] (li Ds) (li Cs) L : MCl CN RN) ∈ frS intro O rs (mkS encs) := by
+          intro L hL
+          refine ⟨hin _ ?_, hin _ ?_⟩ <;>
+          · simp only [encCl, forallMarker, List.mem_cons, List.mem_flatMap]
+            exact Or.inr ⟨L, hL, by simp [propC, universal, onX]⟩
+        exact Or.inl (Or.inr (Or.inr (Or.inl ⟨li Gs, li Ds, li Cs, R, Ls, mkK k.val 0, rfl,
+          Or.inr (hin _ (by simp [encCl, forallMarker])), hp, ha.2⟩)))
+    · rw [mapOC_inclC]
+      exact Or.inl (Or.inl (Or.inr (Or.inr (Or.inr ⟨S, R, hSR, rfl⟩))))
+    · rw [mapOC_bridgeC]
+      refine bridge_adm hmir (fun w hw V hV => ?_)
+      obtain ⟨r, hr, hV'⟩ := hU w hw V hV
+      rw [← mapOC_bridgeC]
+      exact mem_frS_tr (bridge_mem_tr hr V hV')
+  · obtain ⟨k, -, hk⟩ := List.mem_flatMap.1 h
+    have hin := fun c (h : c ∈ encCl k.val (encs.get k)) => mem_frS_enc (intro := intro) (O := O) (rs := rs) k h
+    have ha := henc _ (List.get_mem encs k)
+    generalize encs.get k = e at hk ha hin
+    cases e with
+    | ria Gs Cs Ds R A =>
+      simp only [encCl, List.cons_append, List.mem_cons, List.mem_append, List.mem_singleton,
+        List.not_mem_nil, or_false] at hk
+      rcases hk with rfl | (hk | rfl)
+      · exact admS_free (roleOf_onX _)
+      · simp only [markerMv, List.mem_append, List.mem_map] at hk
+        rcases hk with ⟨m, hm, rfl⟩ | ⟨p, -, rfl⟩
+        · exact Or.inl (Or.inl (Or.inr (Or.inr (Or.inl ⟨m.2.1, A, mkK k.val, m.1, m.2.2, rfl,
+            ha.2 m hm, fun c hc => hin c (by simp [encCl, hc])⟩))))
+        · exact admS_free (by simp [roleOf])
+      · refine admS_free (fun a ha' => ?_)
+        rcases List.mem_append.1 ha' with ha' | ha'
+        · exact roleOf_onX _ a ha'
+        · simp only [List.mem_singleton] at ha'; subst ha'; rfl
+    | trans Gs Cs Ds T =>
+      have h1 := hin _ (by simp [encCl, transMarker] : (⟨.out T (.z 0) :: onZ (li Cs), [.cx (mkK k.val 0)]⟩ : MCl CN RN) ∈ _)
+      have h2 := hin _ (by simp [encCl, transMarker] : (⟨[.out T (.z 0), .cn (mkK k.val 0) (.z 0)], [.cx (mkK k.val 0)]⟩ : MCl CN RN) ∈ _)
+      simp only [encCl, transMarker, List.mem_cons, List.mem_singleton, List.not_mem_nil,
+        or_false] at hk
+      rcases hk with rfl | rfl | rfl
+      · exact Or.inl (Or.inr (Or.inl ⟨[], li Cs, [mkK k.val 0], T, mkK k.val 0, rfl, h1, h2,
+          Or.inl rfl, ha⟩))
+      · exact Or.inl (Or.inr (Or.inl ⟨[], [mkK k.val 0], [mkK k.val 0], T, mkK k.val 0, rfl, h2, h2,
+          Or.inl rfl, ha⟩))
+      · refine admS_free (fun a ha' => ?_)
+        rcases List.mem_append.1 ha' with ha' | ha'
+        · exact roleOf_onX _ a ha'
+        · simp only [List.mem_singleton] at ha'; subst ha'; rfl
+    | fall Gs Ds Cs R T Ls =>
+      have hp : ∀ L ∈ Ls, (propC (mkK k.val 0) L : MCl CN RN) ∈ frS intro O rs (mkS encs) ∧
+          (universal [mkK k.val 0] (li Ds) (li Cs) L : MCl CN RN) ∈ frS intro O rs (mkS encs) := by
+        intro L hL
+        refine ⟨hin _ ?_, hin _ ?_⟩ <;>
+        · simp only [encCl, forallMarker, List.mem_cons, List.mem_flatMap]
+          exact Or.inr ⟨L, hL, by simp [propC, universal, onX]⟩
+      simp only [encCl, forallMarker, List.mem_cons, List.mem_flatMap, List.mem_singleton,
+        List.not_mem_nil, or_false] at hk
+      rcases hk with rfl | ⟨L, hL, rfl | rfl⟩
+      · exact admS_free (roleOf_onX _)
+      · exact Or.inl (Or.inr (Or.inr (Or.inl ⟨[mkK k.val 0], li Ds, li Cs, L, Ls, mkK k.val 0, rfl,
+          Or.inl rfl, hp, fun w hw => Or.inr (ha.1 L hL w hw)⟩)))
+      · exact Or.inl (Or.inr (Or.inr (Or.inr ⟨L, Ls, mkK k.val 0, rfl, fun L' hL' => (hp L' hL').1,
+          ha.1 L hL⟩)))
+
+end Adm
+
+
+section Guard
+
+open Front FrontQ
+
+variable {CN RN : Type} [DecidableEq CN] [DecidableEq RN]
+
+theorem guarded_of {F Con Rol : Type} {oc : OClause F Con Rol}
+    (ht : ∀ a ∈ oc.body ++ oc.head, a.term? = none ∨ a.term? = some (.z 0))
+    (hg : (∀ a ∈ oc.body ++ oc.head, a.term? = none) ∨ ∃ S, OA.out S (.z 0) ∈ oc.body) :
+    oc.Guarded := by
+  refine ⟨fun a ha => ?_, fun a ha j hj => ?_⟩
+  · rcases ht a (List.mem_append_left _ ha) with h | h <;> simp [OA.hasF, h]
+  · rcases hg with hg | ⟨S, hS⟩
+    · rw [hg a ha] at hj; cases hj
+    · rcases ht a ha with h | h
+      · rw [h] at hj; cases hj
+      · rw [h] at hj; cases hj; exact ⟨_, hS, rfl⟩
+
+theorem onX_term {F Con Rol : Type} (L : List Con) : ∀ a ∈ (onX L : List (OA F Con Rol)), a.term? = none := by
+  intro a ha; simp only [onX, List.mem_map] at ha; obtain ⟨b, -, rfl⟩ := ha; rfl
+
+theorem onZ_term {F Con Rol : Type} (L : List Con) :
+    ∀ a ∈ (onZ L : List (OA F Con Rol)), a.term? = some (.z 0) := by
+  intro a ha; simp only [onZ, List.mem_map] at ha; obtain ⟨b, -, rfl⟩ := ha; rfl
+
+/-- Every marker clause is guarded. -/
+theorem mkS_guarded (encs : List (Enc CN RN)) : ∀ oc ∈ mkS encs, oc.Guarded := by
+  intro oc hoc
+  obtain ⟨k, -, hk⟩ := List.mem_flatMap.1 hoc
+  generalize encs.get k = e at hk
+  have hX := @onX_term (FQ CN RN) (MCon CN RN) (RSym RN)
+  have hZ := @onZ_term (FQ CN RN) (MCon CN RN) (RSym RN)
+  cases e with
+  | ria Gs Cs Ds R A =>
+    simp only [encCl, List.cons_append, List.mem_cons, List.mem_append, List.mem_singleton,
+      List.not_mem_nil, or_false] at hk
+    rcases hk with rfl | (hk | rfl)
+    · refine guarded_of (fun a ha => Or.inl ?_) (Or.inl fun a ha => ?_) <;>
+      · rcases List.mem_append.1 ha with ha | ha
+        · exact hX _ a ha
+        · simp only [List.mem_singleton] at ha; subst ha; rfl
+    · simp only [markerMv, List.mem_append, List.mem_map] at hk
+      rcases hk with ⟨m, -, rfl⟩ | ⟨p, -, rfl⟩
+      · refine guarded_of (fun a ha => ?_) (Or.inr ⟨m.2.1, by simp⟩)
+        simp only [List.cons_append, List.singleton_append, List.nil_append, List.mem_cons,
+          List.mem_singleton, List.not_mem_nil, or_false] at ha
+        rcases ha with rfl | rfl | rfl <;> simp [OA.term?]
+      · refine guarded_of (fun a ha => Or.inl ?_) (Or.inl fun a ha => ?_) <;>
+        · simp only [List.singleton_append, List.nil_append, List.mem_cons, List.mem_singleton,
+            List.not_mem_nil, or_false] at ha
+          rcases ha with rfl | rfl <;> rfl
+    · refine guarded_of (fun a ha => Or.inl ?_) (Or.inl fun a ha => ?_) <;>
+      · rcases List.mem_append.1 ha with ha | ha
+        · rcases List.mem_append.1 ha with ha | ha
+          · exact hX _ a ha
+          · simp only [List.mem_singleton] at ha; subst ha; rfl
+        · exact hX _ a ha
+  | trans Gs Cs Ds T =>
+    simp only [encCl, transMarker, List.mem_cons, List.mem_singleton, List.not_mem_nil,
+      or_false] at hk
+    rcases hk with rfl | rfl | rfl
+    · refine guarded_of (fun a ha => ?_) (Or.inr ⟨T, by simp⟩)
+      simp only [List.cons_append, List.mem_cons, List.mem_append, List.mem_singleton,
+        List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | (ha | rfl)
+      · exact Or.inr rfl
+      · exact Or.inr (hZ _ a ha)
+      · exact Or.inl rfl
+    · refine guarded_of (fun a ha => ?_) (Or.inr ⟨T, by simp⟩)
+      simp only [List.cons_append, List.singleton_append, List.nil_append, List.mem_cons,
+        List.mem_singleton, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl | rfl <;> simp [OA.term?]
+    · refine guarded_of (fun a ha => Or.inl ?_) (Or.inl fun a ha => ?_) <;>
+      · rcases List.mem_append.1 ha with ha | ha
+        · rcases List.mem_append.1 ha with ha | ha
+          · exact hX _ a ha
+          · simp only [List.mem_singleton] at ha; subst ha; rfl
+        · exact hX _ a ha
+  | fall Gs Ds Cs R T Ls =>
+    simp only [encCl, forallMarker, List.mem_cons, List.mem_flatMap, List.mem_singleton,
+      List.not_mem_nil, or_false] at hk
+    rcases hk with rfl | ⟨L, -, rfl | rfl⟩
+    · refine guarded_of (fun a ha => Or.inl ?_) (Or.inl fun a ha => ?_) <;>
+      · rcases List.mem_append.1 ha with ha | ha
+        · exact hX _ a ha
+        · simp only [List.mem_singleton] at ha; subst ha; rfl
+    · refine guarded_of (fun a ha => ?_) (Or.inr ⟨L, by simp⟩)
+      simp only [List.cons_append, List.mem_cons, List.mem_append] at ha
+      rcases ha with rfl | rfl | ha | ha
+      · exact Or.inl rfl
+      · exact Or.inr rfl
+      · exact Or.inr (hZ _ a ha)
+      · exact Or.inr (hZ _ a ha)
+    · refine guarded_of (fun a ha => ?_) (Or.inr ⟨L, by simp⟩)
+      simp only [List.cons_append, List.singleton_append, List.nil_append, List.mem_cons,
+        List.mem_singleton, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl | rfl <;> simp [OA.term?]
+
+end Guard
+
+
+/-! ## SRIQ end to end with KM's marker families -/
+
+section EndToEndEnc
+
+open Front FrontQ EqRust EqProc
+
+variable {CN RN : Type} [DecidableEq CN] [DecidableEq RN] [Fintype CN]
+variable {intro : Concept CN RN → Bool} {O : List (Axiom CN RN)} {rs : List RN}
+  {X : List (CAx CN RN)} {Rb : RBox (RSym RN)} {encs : List (Enc CN RN)}
+
+/-- A `__ria__` family with KM's automaton (`kmAut` over the representative
+configuration) meets both conditions whenever the builder's fail-closed flag
+is unset (`km_rep_lang`). -/
+theorem enc_ria_km {ns : RSym RN → Bool} {rep : RSym RN → RSym RN} (h : RepOK Rb ns rep) {n : ℕ}
+    {t : RSym RN} (hnc : nc (repCfg Rb ns rep) n [] (rep t) = true) (Gs Cs Ds : List (CSym CN RN)) :
+    EncAdm Rb (.ria Gs Cs Ds t (kmAut (repCfg Rb ns rep) n (rep t))) ∧
+      ∀ w, AccW Rb (kmAut (repCfg Rb ns rep) n (rep t)) 0 w 1 → Gen Rb t w :=
+  let hl := km_rep_lang h hnc
+  ⟨⟨hl.1, hl.2.1⟩, hl.2.2⟩
+
+theorem hsub_frS (hsubT : ∀ p ∈ Rb.sub,
+    (inclC p.1 p.2 : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs) :
+    ∀ p ∈ Rb.sub, inclC p.1 p.2 ∈ frS intro O rs (mkS encs) := by
+  intro p hp
+  rw [← mapOC_inclC]
+  exact mem_frS_tr (hsubT p hp)
+
+attribute [local irreducible] saturateE runE
+
+variable {fr : GF (kmS intro O rs X (mkS encs)) → ℕ} {rid : GR (kmS intro O rs X (mkS encs)) → ℕ}
+
+local notation "RE" => rustSetupE (finLE (kmS intro O rs X (mkS encs)) (symsS intro O rs X (mkS encs))) fr rid
+
+/-- **SRIQ end to end with KM's marker families, subsumption for every
+pair.** For ALCHI axioms with role inclusions and inverse roles, number
+restrictions over simple roles, and a mirrored RBox with chains and
+transitivity whose inverse roles have bridges, encoded by `__ria__`,
+`__trans__` and `∀` marker families (`encs`) that meet their soundness
+(`EncOK`) and completeness (`EncAdm`) conditions, with every clause of
+`tr` admitted (`TrAdm`): one saturation of the engine's run gives `A ⊑ B`
+exactly, for all `A`, `B`. -/
+theorem km_sriq_enc_entails_iff (hfr : Function.Injective fr) (hrid : Function.Injective rid)
+    (hcov : Covers O rs) (hneg : NegCover intro O)
+    (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
+    (henc : ∀ e ∈ encs, EncOK intro O rs Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
+    (hsubT : ∀ p ∈ Rb.sub,
+      (inclC p.1 p.2 : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs)
+    (hX : CardSimple Rb X) (hinv : InvBridged Rb rs) (A B : CN) :
+    (PClause.bot ∈ saturateE RE (.inl (some (sname intro O rs X (mkS encs) A))) ∨
+      unitG (.p (.c (sname intro O rs X (mkS encs) B)) none) ∈
+        saturateE RE (.inl (some (sname intro O rs X (mkS encs) A)))) ↔ SEntails O X Rb A B :=
+  km_sriq_rust_entails_iff hfr hrid hcov hneg
+    (adm_frS htr (fun e he => (henc e he).2) hmir) (hsub_frS hsubT) hX hinv
+    (markSound_mkS intro (fun e he => (henc e he).1)) (mkS_guarded encs) A B
+
+theorem km_sriq_enc_unsat_iff (hfr : Function.Injective fr) (hrid : Function.Injective rid)
+    (hcov : Covers O rs) (hneg : NegCover intro O)
+    (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
+    (henc : ∀ e ∈ encs, EncOK intro O rs Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
+    (hsubT : ∀ p ∈ Rb.sub,
+      (inclC p.1 p.2 : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs)
+    (hX : CardSimple Rb X) (hinv : InvBridged Rb rs) (A : CN) :
+    PClause.bot ∈ saturateE RE (.inl (some (sname intro O rs X (mkS encs) A))) ↔ SUnsat O X Rb A :=
+  km_sriq_rust_unsat_iff hfr hrid hcov hneg
+    (adm_frS htr (fun e he => (henc e he).2) hmir) (hsub_frS hsubT) hX hinv
+    (markSound_mkS intro (fun e he => (henc e he).1)) (mkS_guarded encs) A
+
+theorem km_sriq_enc_consistent_iff (hfr : Function.Injective fr) (hrid : Function.Injective rid)
+    (hcov : Covers O rs) (hneg : NegCover intro O)
+    (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
+    (henc : ∀ e ∈ encs, EncOK intro O rs Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
+    (hsubT : ∀ p ∈ Rb.sub,
+      (inclC p.1 p.2 : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs)
+    (hX : CardSimple Rb X) (hinv : InvBridged Rb rs) :
+    PClause.bot ∉ saturateE RE (.inl none) ↔ SConsistent O X Rb :=
+  km_sriq_rust_consistent_iff hfr hrid hcov hneg
+    (adm_frS htr (fun e he => (henc e he).2) hmir) (hsub_frS hsubT) hX hinv
+    (markSound_mkS intro (fun e he => (henc e he).1)) (mkS_guarded encs)
+
+end EndToEndEnc
+
 end ContextCalculus.CBAlg.FrontSRIQ
