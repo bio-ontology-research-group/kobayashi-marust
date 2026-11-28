@@ -1518,6 +1518,23 @@ fn classify_sparse_horn_reader<R: BufRead>(
     if saw_unimplemented_nf4_rbox && !existential_rules.is_empty() {
         return Ok(None);
     }
+    // A named union `D ≡ A1 ⊔ … ⊔ An` is read only through the common-super
+    // rule below (`D ⊑ X` when every `Ai ⊑ X`). Together with a conjunctive,
+    // mixed or existential-left rule the union also acts by case analysis:
+    // `D ≡ A1 ⊔ A2`, `A1 ⊓ E ⊑ Z`, `A2 ⊓ E ⊑ Z` entail `D ⊓ E ⊑ Z`, which
+    // that rule never derives (docs/EL-ALGORITHM-PROOF.md, C6). Decline.
+    if !union_rules.is_empty()
+        && (!horn_rules.is_empty() || !mixed_rules.is_empty() || !existential_rules.is_empty())
+    {
+        return Ok(None);
+    }
+    // Individuals are typed below by closing their asserted classes under the
+    // saturated graph and the conjunctive rules. A mixed rule with an
+    // existential operand would also need the individual's role successors,
+    // which this reader does not compute (C5). Decline.
+    if !assertions.is_empty() && mixed_rules.iter().any(|rule| !rule.existential.is_empty()) {
+        return Ok(None);
+    }
     // A finite nominal definition is taxonomy-inert in this positive Horn
     // fragment when every enumerated individual has exactly the defined class
     // as its only explicit named type. The assertions already provide the
@@ -1738,14 +1755,39 @@ fn classify_sparse_horn_reader<R: BufRead>(
             by_individual.entry(individual.clone()).or_default().push(*class);
         }
         for classes in by_individual.into_values() {
+            // Close the individual's types under the graph AND the
+            // conjunctive rules: `i : A`, `i : B`, `A ⊓ B ⊑ C` makes `i : C`
+            // even though no class reaches both `A` and `B` (C5).
             let mut types = vec![false; names.len()];
             let mut stack = classes;
-            while let Some(class) = stack.pop() {
-                if types[class as usize] {
-                    continue;
+            loop {
+                while let Some(class) = stack.pop() {
+                    if types[class as usize] {
+                        continue;
+                    }
+                    types[class as usize] = true;
+                    stack.extend(outgoing[class as usize].iter().copied());
                 }
-                types[class as usize] = true;
-                stack.extend(outgoing[class as usize].iter().copied());
+                for rule in &horn_rules {
+                    if let Some(head) = rule.head {
+                        if !types[head as usize]
+                            && rule.body.iter().all(|operand| types[*operand as usize])
+                        {
+                            stack.push(head);
+                        }
+                    }
+                }
+                for rule in &mixed_rules {
+                    if rule.existential.is_empty()
+                        && !types[rule.head as usize]
+                        && rule.named.iter().all(|operand| types[*operand as usize])
+                    {
+                        stack.push(rule.head);
+                    }
+                }
+                if stack.is_empty() {
+                    break;
+                }
             }
             if horn_rules.iter().any(|rule| {
                 rule.head.is_none() && rule.body.iter().all(|operand| types[*operand as usize])
@@ -2232,11 +2274,21 @@ SubClassOf(<http://e/E> ObjectSomeValuesFrom(<http://e/r> <http://e/F>))
 EquivalentClasses(<http://e/A> ObjectIntersectionOf(<http://e/C> ObjectSomeValuesFrom(<http://e/r> <http://e/F>)))
 )
 "#;
-        let result = classify_sparse_horn_reader(std::io::Cursor::new(text), 6, true)
-            .expect("reader")
-            .expect("accepted mixed fragment");
+        // A union together with a mixed rule is declined (C6).
         assert!(
-            classify_sparse_horn_reader(std::io::Cursor::new(text), 6, false)
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 6, true)
+                .expect("reader")
+                .is_none()
+        );
+        let text = text.replace(
+            "EquivalentClasses(<http://e/A> ObjectIntersectionOf(<http://e/C> ObjectSomeValuesFrom(<http://e/r> <http://e/F>)))\n",
+            "",
+        );
+        let result = classify_sparse_horn_reader(std::io::Cursor::new(&text), 6, true)
+            .expect("reader")
+            .expect("accepted union fragment");
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(&text), 6, false)
                 .expect("reader")
                 .is_none()
         );
@@ -2250,7 +2302,60 @@ EquivalentClasses(<http://e/A> ObjectIntersectionOf(<http://e/C> ObjectSomeValue
         };
         let reaches = |sub: &str, sup: &str| forward_reach(id(sub) as u32, &graph)[id(sup)];
         assert!(reaches("http://e/D", "http://e/C"));
-        assert!(reaches("http://e/E", "http://e/A"));
+    }
+
+    #[test]
+    fn sparse_horn_declines_a_union_that_feeds_a_conjunction() {
+        let _test_env = crate::test_env::write();
+        // `Def ≡ A1 ⊔ A2`, `A1 ⊓ E ⊑ Z`, `A2 ⊓ E ⊑ Z`, `C ⊑ Def`, `C ⊑ E`
+        // entail `C ⊑ Z`, which the common-super rule misses (C6).
+        let text = r#"Ontology(
+Declaration(Class(<http://e/Def>))
+Declaration(Class(<http://e/A1>))
+Declaration(Class(<http://e/A2>))
+Declaration(Class(<http://e/E>))
+Declaration(Class(<http://e/Z>))
+Declaration(Class(<http://e/C>))
+EquivalentClasses(<http://e/Def> ObjectUnionOf(<http://e/A1> <http://e/A2>))
+SubClassOf(ObjectIntersectionOf(<http://e/A1> <http://e/E>) <http://e/Z>)
+SubClassOf(ObjectIntersectionOf(<http://e/A2> <http://e/E>) <http://e/Z>)
+SubClassOf(<http://e/C> <http://e/Def>)
+SubClassOf(<http://e/C> <http://e/E>)
+)
+"#;
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 6, true)
+                .expect("reader")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn sparse_horn_types_individuals_through_conjunctions() {
+        let _test_env = crate::test_env::write();
+        // `i : A`, `i : B`, `A ⊓ B ⊑ C`, `C ⊓ A ⊑ ⊥` is inconsistent, though
+        // no class reaches both `A` and `B` (C5).
+        let text = r#"Ontology(
+Declaration(Class(<http://e/A>))
+Declaration(Class(<http://e/B>))
+Declaration(Class(<http://e/C>))
+SubClassOf(ObjectIntersectionOf(<http://e/A> <http://e/B>) <http://e/C>)
+SubClassOf(ObjectIntersectionOf(<http://e/C> <http://e/A>) owl:Nothing)
+ClassAssertion(<http://e/A> <http://e/i>)
+ClassAssertion(<http://e/B> <http://e/i>)
+)
+"#;
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 3, true)
+                .expect("reader")
+                .is_none()
+        );
+        let consistent = text.replace("ClassAssertion(<http://e/B> <http://e/i>)\n", "");
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(consistent), 3, true)
+                .expect("reader")
+                .is_some()
+        );
     }
 
     #[test]

@@ -249,18 +249,50 @@ existential its own definer and Skolem function, so this is not reachable from
 OWL input today; it is a frontend-contract assumption that Rust does not
 check. The Lean recognizer declines such input.
 
-**C3. Classes equivalent to `owl:Thing` are not published.** Rust prints no
-row for `TOP`, so `SubClassOf(owl:Thing :G)` yields an empty classification
-(`G ≡ owl:Thing` is not reported; with other classes present only their
-`X ⊑ G` rows show it). Whether this is a gap depends on the output contract;
-the Lean readout proves the `⊤` row exact as well (`readSub_iff` covers
-`c = ⊤`), so publishing it would be covered.
+**C3. Classes equivalent to `owl:Thing` are not published (missing output).**
+Rust prints no row for `TOP`, so `SubClassOf(owl:Thing :G)` with `:G`, `:A`
+declared yields only `:A ⊑ :G`; `:G ≡ owl:Thing` is not reported. The same
+holds on every route tried (`elc`, `cb_plain1`, `ht_general`, `lean`), so this
+is a gap of the shared output contract, not of the ELC worker alone.
+
+Intended output contract: for a consistent ontology the classification states
+every entailed subsumption between named classes and the two built-ins, that
+is (a) `A ⊑ B` for named `A ≠ B` (field `subsumptions`), (b) `A ⊑ owl:Nothing`
+(field `unsatisfiable`), and (c) `owl:Thing ⊑ A`, i.e. `A ≡ owl:Thing`
+(missing today; proposed as a field `equivalent_to_thing`, serialized only
+when non-empty so the current shape is unchanged otherwise). For an
+inconsistent ontology `consistent: false` stands for every subsumption.
+`ELWorklist.readSub_iff` already proves the `⊤` row exact (`c = ⊤` is a
+context of the universe), so the ELC side of (c) is covered by the proof.
+
+Not fixed on this branch: it needs a new field in `Classification`, the ELC
+result (`ElResult`, the compact binary worker wire), the CB, HT and flat
+route results, and every consumer (Protégé plugin, oracle comparison); that is
+not small. Recommended as a separate change.
 
 **C4. Rust does not seed the `⊥` context.** `init_state` skips `BOTTOM`, so an
 edge to filler `⊥` (`A ⊑ ∃R.⊥`) would not make `A` unsatisfiable. The Rust
 frontend never emits such an NF3 (an existential with filler `owl:Nothing`
 gets a definer with empty head), so it is unreachable except through C1. The
 Lean model seeds every context.
+
+**C5. Sparse-Horn reader misses ABox inconsistency (soundness bug, fixed on
+this branch).** `classify_sparse_horn_reader` typed an individual by closing
+its asserted classes under the class graph only, not under conjunction rules.
+`i : A`, `i : B`, `A ⊓ B ⊑ C`, `C ⊓ A ⊑ ⊥` (inconsistent) was answered
+`consistent: true` on a 27 MB generated source (route `sparse_horn_taxonomy`;
+the full pipeline answers `consistent: false`). Fix: close individual types
+under the conjunctive rules too, and decline when assertions meet a mixed rule
+with an existential operand.
+
+**C6. Sparse-Horn reader misses subsumptions through unions (completeness
+bug, fixed on this branch by declining).** A union definition is used only
+through the common-super rule. `Def ≡ A1 ⊔ A2`, `A1 ⊓ E ⊑ Z`, `A2 ⊓ E ⊑ Z`,
+`C ⊑ Def`, `C ⊑ E` entails `C ⊑ Z`; on a 141 MB generated source the reader
+(route `sparse_horn_taxonomy`) omits it, the full pipeline reports it. Fix:
+the reader now declines when a union definition occurs together with a
+conjunctive, mixed or existential-left rule. This may send some large
+mixed-definition sources to the full pipeline (slower, exact).
 
 ## 4. Assumptions
 
