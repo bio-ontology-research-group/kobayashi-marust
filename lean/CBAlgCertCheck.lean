@@ -1,4 +1,4 @@
-import ContextCalculus.CBAlg.CertCheck
+import ContextCalculus.CBAlg.CertHist
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -123,6 +123,95 @@ def decSnap (j : Json) :
 
 end
 
+/-- Decode the insertion history into checked events.  Premise clause ids
+are mapped to the latest earlier event of that clause in that context; the
+mapping is untrusted (the checker re-checks every premise's clause). -/
+def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
+    Except String (Array (Ev (Fin nf) (Fin nc) (Fin nr)) × List (List Nat)) := do
+  let ordD ← (← getArr j "ordinary_clause_arena").mapM (decClause nf nc nr)
+  let rootD ← (← getArr j "root_clause_arena").mapM (decClause nf nc nr)
+  let ctxJ ← getArr j "contexts"
+  let roots ← ctxJ.mapM (fun c => do (← c.getObjVal? "root").getBool?)
+  let hist ← getArr j "insertion_history"
+  let mut last : Std.HashMap (Nat × Nat) Nat := {}
+  let mut evs : Array (Ev (Fin nf) (Fin nc) (Fin nr)) := #[]
+  for e in hist do
+    let v ← getNat e "context_index"
+    let cid ← getNat e "clause_id"
+    let root := roots[v]!
+    let cl ← match (if root then rootD else ordD)[cid]? with
+      | some l => pure l
+      | none => throw s!"history clause {cid} out of range"
+    let k := evs.size
+    let origin ← (← e.getObjVal? "origin_hint").getStr?
+    let hint := match e.getObjVal? "rule_hint" with
+      | .ok (.str h) => h
+      | _ => ""
+    let evid := match e.getObjVal? "rule_evidence" with
+      | .ok Json.null => none
+      | .ok x => some x
+      | .error _ => none
+    let premOf (ctx id : Nat) : Except String Nat :=
+      match last.get? (ctx, id) with
+      | some i => pure i
+      | none => throw s!"premise clause {id} of context {ctx} has no earlier event"
+    let just ← match evid with
+      | some ev =>
+        let kind ← (← ev.getObjVal? "kind").getStr?
+        match kind with
+        | "hyper" =>
+          let ko ← getNat ev "ontology_index"
+          let σl ← (← getArr ev "substitution").toList.filterMapM (fun p => do
+            let var ← getNat p "variable_id"
+            let val ← getNat p "value"
+            if var == X then return none
+            return some (Y - var, ← decNT nf val))
+          let ids ← (← getArr ev "context_clause_ids").toList.mapM (·.getNat?)
+          let ms ← (← getArr ev "matched_predicates").toList.mapM (decLA nf nc nr)
+          let prem ← (ms.zip ids).mapM (fun (m, i) => do return (m, ← premOf v i))
+          pure (Just.hyper ko σl prem)
+        | "pred" =>
+          let su ← getNat ev "sender_context_index"
+          let sid ← getNat ev "sender_clause_id"
+          let lab ← getNat ev "edge_label"
+          let i ← toFin nf (lab - FBASE) "function"
+          let sj ← premOf su sid
+          let f ← match evs[sj]? with
+            | some f => pure f
+            | none => throw "pred: sender event missing"
+          let kw : List (LA (Fin nf) (Fin nc) (Fin nr)) := match s.ctxs[f.ctx]? with
+            | some cf => cf.core
+            | none => []
+          let atoms := f.cl.1 ++ kw
+          let ids ← (← getArr ev "provider_clause_ids").toList.mapM (·.getNat?)
+          let ms ← (← getArr ev "matched_predicates").toList.mapM (decLA nf nc nr)
+          let prem ← (ms.zip ids).mapM (fun (m, pid) => do
+            match atoms.find? (fun a => up i a == m) with
+            | some a => return (a, ← premOf v pid)
+            | none => throw s!"pred: matched atom without a successor atom")
+          pure (Just.pred sj i prem)
+        | other => throw s!"unsupported rule evidence {other}"
+      | none =>
+        if origin == "core" then pure Just.core
+        else if origin == "ontology_fact" then
+          pure (Just.hyper ((← (← e.getObjVal? "origin_index").getNat?)) [] [])
+        else if cl.1.any (fun a => cl.2.contains a) then pure Just.taut
+        else if cl.1.isEmpty then pure Just.core
+        else throw s!"event {k}: no justification (origin {origin}, rule {hint})"
+    evs := evs.push ⟨v, cl, just⟩
+    last := last.insert (v, cid) k
+  -- the event of every final clause
+  let mut wit : Array (List Nat) := #[]
+  let mut idx := 0
+  for c in ctxJ do
+    let ids ← (← getArr c "retained_clause_ids").toList.mapM (·.getNat?)
+    let ws ← ids.mapM (fun i => match last.get? (idx, i) with
+      | some k => pure k
+      | none => throw s!"final clause {i} of context {idx} has no event")
+    wit := wit.push ws
+    idx := idx + 1
+  return (evs, wit.toList)
+
 /-- Published rows of `km engine` output: name ↦ superclass names. -/
 def published (j : Json) : Except String (Std.HashMap String (Array String)) := do
   let subs ← j.getObjVal? "subsumptions"
@@ -143,6 +232,17 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
   let (s, qs) ← decSnap nf nc nr snapJ
   let ok := s.check Fin.val Fin.val
   if !ok then return (false, "closure or shape check failed")
+  let histRes : Option (Except String Bool) :=
+    match snapJ.getObjVal? "insertion_history" with
+    | .ok (.arr a) => if a.isEmpty then none else some (do
+        let (evs, wit) ← decHist nf nc nr snapJ s
+        return (s.histOK evs && s.finalOK evs wit))
+    | _ => none
+  let soundChecked ← match histRes with
+    | some (.ok true) => pure true
+    | some (.ok false) => return (false, "history check failed")
+    | some (.error e) => return (false, s!"history: {e}")
+    | none => pure false
   let pub ← match outJ with
     | some o => do pure (some (← published o))
     | none => pure none
@@ -176,11 +276,15 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
               let bn := names[b]!
               if b != a && bn != "owl:Thing" && !row.contains bn then
                 missing := missing.push s!"{aname} ⊑ {bn} entailed (unit) but not published"
+            if soundChecked then
+              for bn in row do
+                if !(units.any (fun b => names[b]! == bn)) then
+                  missing := missing.push s!"{aname} ⊑ {bn} published but no unit (not shown entailed)"
         | none => pure ()
       | none => pure ()
     idx := idx + 1
   let msg := s!"accepted: {s.ctxs.length} contexts, {roots} roots, ontology {s.O.length} clauses; " ++
-    s!"consistent witness {consistentWitness}; missing {missing.size}" ++
+    s!"consistent witness {consistentWitness}; positive half checked {soundChecked}; problems {missing.size}" ++
     (if missing.isEmpty then "" else "\n" ++ "\n".intercalate (missing.toList.take 20))
   return (missing.isEmpty, msg)
 
