@@ -750,6 +750,32 @@ theorem nv_forall_marker : Model (FrontTrans.upd tI 2 (fun x => ∀ y, tI.role 0
       simp only [List.mem_singleton] at hoc; subst hoc
       exact ⟨.cn 1 (.z 0), by simp [universal, onZ], rfl⟩)).1
 
+/-- An encoded existential consumer `A ⊓ ∃T.C ⊑ B` with its `__trans__`
+marker `P` (concepts `A = 0`, `C = 1`, `B = 2`, `P = 3`). -/
+def tO : List (OClause (Fin 1) (Fin 4) (Fin 1)) :=
+  [consumer [0] [1] [2] 0, ⟨[.out 0 (.z 0), .cn 1 (.z 0)], [.cx 3]⟩,
+    ⟨[.out 0 (.z 0), .cn 3 (.z 0)], [.cx 3]⟩, ⟨[.cx 0, .cx 3], [.cx 2]⟩]
+
+/-- Every clause of `tO` has an admissible shape, so `entails_trans_iff`
+applies: `tO` has the same name consequences with `T` transitive. -/
+theorem tO_adm : ∀ oc ∈ tO, AdmC (fun _ => True) tO oc := by
+  intro oc hoc
+  simp only [tO, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hoc
+  rcases hoc with rfl | rfl | rfl | rfl
+  · exact Or.inr (Or.inl ⟨[0], [1], [2], 0, 3, trivial, rfl, by simp [tO, onZ], by simp [tO, onZ],
+      Or.inr (by simp [tO, onX])⟩)
+  · exact Or.inr (Or.inl ⟨[], [1], [3], 0, 3, trivial, rfl, by simp [tO, onZ], by simp [tO, onZ],
+      Or.inl rfl⟩)
+  · exact Or.inr (Or.inl ⟨[], [3], [3], 0, 3, trivial, rfl, by simp [tO, onZ], by simp [tO, onZ],
+      Or.inl rfl⟩)
+  · exact Or.inl (fun a ha R hR => by
+      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl <;> cases hR)
+
+theorem nv_entails_trans : Entails tO 0 2 ↔ ∀ (D : Type) (I : Interp (Fin 1) (Fin 4) (Fin 1) D),
+    Model I tO → (∀ T, (fun _ => True) T → Transitive I T) → ∀ d, I.conc 0 d → I.conc 2 d :=
+  entails_trans_iff tO_adm 0 2
+
 end TransNV
 
 /-! ## The procedure with equality -/
