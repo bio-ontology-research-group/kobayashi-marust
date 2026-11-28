@@ -2742,6 +2742,138 @@ hypothesis (`hscan` and its analogues); the demand gate; `PredOrig`;
 merge hypotheses as cover bodies (the bridge case of `rsucc_covered`, inside
 H3).
 
+### 4.35 Soundness over KM's extended atoms; the two-way readout (`CBAlg/SoundB.lean`, `NVSoundB.lean`)
+
+Added 2026-11-28 (twenty-third session). Work item 1.
+
+**Semantics** (`holdsB`). An atom of `XB` is read in a first-order model `I`
+with Skolem functions, an assignment `w` of the individuals with
+`{o}^I = {w o}` (`NomW`), and values `p` of `y`, `d` of `x`: `B(o)` is
+`w o ∈ B^I`, `R(x, o)` is `(d, w o) ∈ R^I`, `R(o, x)` likewise,
+`f_i(x) ≈ o` is `f_i^I(d) = w o`, `R(f_i(x), o)` and `R(o, f_i(x))` read the
+successor `f_i^I(d)`; local atoms as in `holdsL`. A clause is **valid** for a
+core `K` (`ValidB`) when it holds at every such `(I, w, p, d)` with `I` a
+model of the ontology clauses and the core true. The ground context is the
+context with the empty core.
+
+**Rules are sound.** Every rule of the nominal mode in the Lean model is
+`resA` (hyperresolution, free atoms kept in the body) against a side clause.
+**`resA_validB`**: valid premises and a valid side clause give a valid
+conclusion (any `free`); `validB_cut`, `validB_weaken` for binary steps. The
+side clauses are valid:
+
+* `inst_validB`: an ontology clause with the neighbour at `y`, at `f_i(x)` or
+  at an individual (`z ↦ o`, the Hyper of `LocClB`); `instR_validB`: the same
+  after the Eq rewrite `f_i(x) ↦ o` (`instX ρ`), with the equalities used in
+  the body — so `LocClB`'s composed Hyper is sound once its equality
+  premises `Γ → f_i(x) ≈ o` are resolved too;
+* `eq_cn_validB`, `eq_out_validB`: congruence of `f_i(x) ≈ o` for
+  `B(f_i(x))`, `R(x, f_i(x))`, `R(f_i(x), x)`; `nomEq_validB`: the Nom rule
+  `{o}(f_i(x)) ↔ f_i(x) ≈ o`; `nomSelf_validB`: `→ {o}(o)`;
+  `nomX_validB`: ground atoms read at an `x` in `{o}`;
+* `inv_validB`: an ontology clause with the centre at `o` and the neighbour at
+  the context's `x` (`invX`, the ground context's Hyper after r-Succ), for
+  clauses without Skolem terms;
+* **`pred_validB`**: a valid successor clause over `IfcB`, mapped by `upB i`
+  with the successor's core in the body, is valid in every parent — the side
+  clause of `PredGClG` (`holdsB_upB`: `upB i` is the parent's view of the
+  child at `f_i^I(d)`, including `R(x, o) ↦ R(f_i(x), o)`);
+* `validB_unit`, `validB_hyp`: core units, Succ and r-Succ hypotheses;
+  `validB_mono`: a ground-context clause is valid in every context, so
+  r-Pred, Join and `KMDeliver` are sound.
+
+**`run_validB`**: if every clause of a later state is kept or valid whenever
+the earlier state is valid, all clauses of all states are valid; subsumption
+deletion only removes clauses.
+
+**Readout.** **`entailsNom_of_validB`**: a valid `Γ → Δ` in the context with
+core `{Q(x)}`, `Γ ⊆ {Q(x)}`, `Δ ⊆ {B(x)}`, gives `EntailsNom O nom Q B`.
+**`not_consistentNom_of_validB`**: a valid empty clause in the ground context
+refutes `ConsistentNom` (needs one individual). **`posnom_entails_iff`**:
+with the soundness invariant on the query context, the conclusion of
+`posnom_model_fullS` and the query context's valuation good for its clauses,
+the context holds such a clause iff `O ⊨ Q ⊑ B` (singleton nominals), under
+KM's readout convention `hB` (a clause with `B(x)` maximal has `B(x)` as its
+only head atom and its body in the core). **`posnom_consistent_iff`**: the
+ground context lacks the empty clause iff `O` is consistent, given that a run
+without it meets `posnom_model_fullS`. The admitted language is that of
+`posnom_model_fullS`: `RShape` clauses (no number restrictions, H5), no true
+equality literal at any element (H3); `inv_validB` adds: the clauses r-Succ
+instantiates at an individual have no Skolem terms.
+
+Non-vacuity: `nv_chain` derives `A ⊑ C` from `A ⊑ ∃r.{o}`, `{o} ⊑ B`,
+`∃r.B ⊑ C` through `→ {o}(f(x))`, `→ f(x) ≈ o`, `→ R(x, o)`, the ground
+`→ B(o)` and Hyper with `z ↦ o`, every step from the lemmas above;
+`nv_entails_iff`, `nv_not_entails_iff`, `nv_consistent_iff` apply both iffs
+to the instance of section 4.32 (`A ⊑ D` read off `→ D(x)`; `A ⊑ {o}` neither
+derived nor entailed; consistent).
+
+**Finding (modelling gap, not a counterexample).** `PredGClG` asks for the
+Pred conclusion with every ground body atom copied verbatim. KM copies a
+ground body atom only when the parent has no clause with that atom maximal
+(`pred_from_neighbor`, `pred_local`: `copies_verbatim` only if the provider
+list is empty); with a provider it resolves the atom like any other. The
+verbatim conclusion is then not derived, and `PredGClG` can fail on KM's
+final state. The resolved conclusion is still sound (`resA_validB` with
+`free` = false on that atom); completeness then needs the provider to be
+supported in the parent, which for ground atoms holds through r-Succ and
+r-Pred (the provider is pushed or covered, and the ground clause comes back).
+Not argued in Lean. Probes `sb3`–`sb5` exercise this case (below).
+
+### 4.36 Fairness of KM's loop as an activation obligation (`CBAlg/Fair.lean`, `NVFair.lean`)
+
+Added 2026-11-28 (twenty-third session). Work item 2.
+
+KM does not enumerate inferences globally; each inference has a finite set of
+**tokens** that make its premises available, and the engine performs it when
+one of them becomes available. Tokens: a clause worked off in a context
+(`saturate_inner` pops it from `todo`), a pool entry scanned by a receiver
+(`propagate_inner` from `succ_hwm`, `pred_hwm`, `rsucc_hwm`, and the grown
+`pushed` sets of `dirty_edges`), a Pred payload arriving
+(`apply_pred_payload`, `neighbor_pred_seen`), and the creation of a context.
+`FiresOnActivation`: an applicable inference whose tokens are all active
+after step `k`, one of them newly, is performed at step `k` (its conclusion
+is subsumed in the next state, counting `todo` and pending messages).
+
+* **`fired_before`**: under that obligation, an inference whose tokens are
+  all active at `n` was performed at some `k < n`. The proof is an induction
+  on `n` and needs no queue discipline; tokens may be deactivated and
+  reactivated (subsumption deletion, re-derivation).
+* **`subsumed_at`**: with `Mono` (section 4.34) the conclusion is subsumed at
+  `n`. At quiescence — empty `todo`, no message, every high-water mark at the
+  end of its pool, which `KMEngine::snapshot`'s test asserts — the state is
+  the worked-off set.
+* **`hyperCl_of_fair`**: every `HyperCl` instance (and so `LocClB`,
+  `HyperFull`, `RPredCl`, `PredGClG`, which share the `resA` shape) holds on
+  the quiescent worked-off set. **`predArr_of_fair`**: a rule with a premise
+  from another context (Pred, r-Pred); its two engine paths, the arrival
+  joining worked-off premises (`pred_from_neighbor`) and a new worked-off
+  premise joining stored arrivals (`pred_local` over
+  `neighbor_pred_body_index`), are the two cases of the obligation.
+* `NVFair`: a run that meets the obligation (`fair_run`,
+  `nv_hyperCl_of_fair`); a loop that works off a premise without performing
+  the inference ends in a state that is not closed (`nv_unfair`).
+
+**Trusted in engine.rs** (the obligation, rule by rule; read, not proved):
+Hyper, Eq and Factor on the given clause against the worked-off clauses
+(`saturate_inner`); Pred arrival against the worked-off index and the late
+premise against `neighbor_pred_body_index` (`pred_local` pins the occurrence
+equal to the new maximal atom, the other occurrences range over all current
+providers); Succ and r-Succ from the pool tails beyond `succ_hwm` and
+`rsucc_hwm`; Pred sends on edges whose `pushed` set grew (`dirty_edges`,
+`edge_seen`); the message loop of `run_for` runs until no message is left.
+`KM_MSG_CAP` truncation and `stop_on_global_refutation` end the run without
+quiescence; the former is reported (`message_truncated`), the latter only
+fixes the inconsistent answer. Not modelled: duplicate-arrival skipping
+(`neighbor_pred_seen`) is sound for fairness because a duplicate payload has
+the same tokens.
+
+**Diagnostic.** `KM_DIAG_LOOP=1` (off by default; the only engine change)
+prints at the end of `run_for` the number of exchange-cut hits, how many of
+the covering ground clauses were later deleted (the replaced-cover path), and
+how many r-Succ hypotheses `h → h` are no longer in the ground context (the
+deleted-hypothesis path, `nv_rsuccCl_lost`).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
