@@ -982,6 +982,26 @@ clauses, and `AdmAll` for clauses with equality (number restrictions take
 simple roles, so their clauses have simple bodies; equality heads are not
 changed by `closeR`).
 
+**Update (merge of `goal/frontend-automata`, 6148d591).** The consumer
+builder of `chain_consumer_automaton_clauses` now works over letter
+representatives exactly as `regular_role_automaton_clauses` does;
+`lossy_cut` and `sub_cut` are gone. The coverage regression described above
+(`u6`, `gen2.py` seeds 6, 12, 20 refused) is fixed: those inputs are
+answered again, and only `c8` and `a3` are still refused (an unfolding that
+meets its stack through a chain operand). Lean: `CBAlg/FrontRIAConsumer.lean`,
+`km_consumer_lang` (whenever the flag is unset, the letter automaton accepts
+exactly the letter words of its letter; no rank or regularity hypothesis)
+and `km_consumer_sound`; details in docs/FRONTEND-AUTOMATA.md. The
+paragraphs above about `lossy_cut` describe the binary before the merge.
+Probes rerun on the merged binary (merge commit `0e536e20`, logs
+`$HOME/tmp/cb-algorithm/probe10{a,b,c}.log`): `chain_probes`,
+`trans_probes`, `univ_probes` 58 of 60 runs equal to `ht_full` on the default
+route and `cb_plain1` (`u4`, `u6` now answered and equal), `c8` refused by
+both routes; `sriq_probes` and `nominal_probes` equal wherever both routes
+answer (`cb_plain1` refuses every input with individuals, `ht_full` refuses
+`a1`); `abox_probes` `g1`–`g10` unchanged (section 4.20). No wrong answer.
+`lake build ContextCalculus` completes on the merge.
+
 ### 4.18 SRIQ end to end (`CBAlg/FrontSRIQ.lean`, `CBAlg/NVSRIQ.lean`)
 
 Added 2026-11-28 (eighth session). The composition planned at the end of
