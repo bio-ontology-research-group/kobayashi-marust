@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (fifty-eight modules, about 24,200 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (sixty-four modules, about 25,500 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -260,6 +260,26 @@ merged nominal names are equated with the representative's
 (`fconsistentN_iff`, `fentailsN_iff`), and the engine's `⊤ ⊑ {o}` step adds
 only entailed equalities (`forced_singleton`, `singleton_consistent_iff`).
 Eight new probes agree with HermiT on both routes.
+
+Sixteenth session (2026-11-28, section 4.28): **`SyncOK` is the wrong
+target; the engine's rules give redirection.** The context clause language
+is extended by individual terms (`B(o)`, `r(x, o)`, `r(o, x)`,
+`f_i(x) ≈ o`), with Pred of DL8 and the Eq rewrite of `f_i(x)` to `o`
+(`SyncEq`). Proved: under closure under these rules and agreement of the
+extended clauses with the ground context's model, the valuation that reads
+every successor placed in `{o}` **at `o`** satisfies every clause of the
+context (`redir_sat`). Counterexample: a context closed under the same
+rules, with a candidate model and an agreeing extended valuation, in which
+the successor in `{o}` has a name that `o` lacks (`nv_sync_not_derivable`:
+`→ B(f) ∨ C(f)`, the context picks `B(f)`, the ground context picks
+`C(o)`). So no proof of `SyncOK` from the engine's rules exists; the
+completeness proof must build the model by redirecting successors to
+individuals, which is not done. The agreement itself reduces to the
+ground context holding the residues of realised contexts
+(`agree_of_residue`), which is what r-Succ and r-Pred must give; that step
+is not done either. Eight new probes (`sync_probes/sy1`–`sy8`, among them
+`A ⊑ ∃r.({o} ⊓ (B ⊔ C))` with `C(o)`, where `A ⊑ ∃r.C` holds only because
+the successor is `o`) agree with HermiT on both routes.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -1962,6 +1982,88 @@ individuals (`sn3`, `sn6`), `{o}(a)` with a nominal consumer (`sn4`, the
 a nominal (`sn5`), `⊤ ⊑ {o, p}` with `DifferentIndividuals` (`sn7`). The
 default and `nominals` routes agree with `ht_full` and HermiT on all eight.
 
+### 4.28 Individual terms in ordinary contexts; redirection instead of `SyncOK` (`CBAlg/SyncEq.lean`)
+
+Added 2026-11-28 (sixteenth session). Item 1 of the work plan, partly.
+
+**The extended language.** `XA`: the atoms `LA` of an ordinary context
+plus ground concept atoms `B(o)`, role atoms `r(x, o)`, `r(o, x)` and
+equalities `f_i(x) ≈ o`. `rwA ρ`: the Eq rewrite of every position
+`f_i(x)` with `ρ i = some o` to `o` (the engine's order has `f(x) ≻ o`, so
+Eq rewrites only this way). `eqDL8 nom ρ c`: the clause the engine derives
+from a context clause `c` by Pred of DL8 (`nom o(f_i(x)) → f_i(x) ≈ o`,
+KM's `Pr` extension) and one Eq step per rewritten position, the equality
+resolved against the DL8 clause: `⋀ nom (ρ i)(f_i(x)) ∧ ρ(body) →
+ρ(head)`. `EqDL8Cl`: the extended clause set `SE` of the context subsumes
+`eqDL8 nom ρ c` for every clause `c` and every `ρ`. `AgreeX J J0 V`: the
+extended valuation `V` agrees with the candidate model `J` on `LA` atoms
+and with the ground context's model `J0` on `B(o)`.
+
+**`redir_sat`**: under `EqDL8Cl`, `AgreeX` and `V` satisfying `SE`, for
+every `ρ` that redirects only successors that `J` puts into the nominal
+(`RedirOK`), the valuation `a ↦ V (rwA ρ a)` satisfies every clause of the
+context. `redir_conc`: in particular a unit `→ B(f_i)` gives `B(o)` in the
+ground model when `f_i(x)` is in `{o}`.
+
+**`SyncOK` does not follow** (`nv_sync_not_derivable`). One context with
+clauses `→ {o}(f)` and `→ B(f) ∨ C(f)`, order `C(f) ≺ B(f)`; the
+candidate model picks `B(f)`; the ground context's model has `{o}(o)` and
+`C(o)`, not `B(o)`; `SE` holds the context's clauses and their Eq/DL8
+images `{o}(f) → {o}(o)`, `{o}(f) → B(o) ∨ C(o)`; `V` (the candidate model
+plus the ground model) satisfies `SE`. All hypotheses of `redir_sat` hold
+(`nv_redir`: the redirected valuation reads `C`, not `B`, at the
+successor), but `SyncOK.ctx` fails at `B`. The successor element of the
+forest of `PosNomForest` therefore need not have the names of `o` in any
+engine state; what the rules give is that the clauses hold when the
+successor **is** `o`. (`SyncOK.rootSucc` fails the same way at a root's
+successor, argued from the same clauses in the ground context but not
+formalised, and `SyncOK.root` by `nv_sync_fails`.) The readouts of
+section 4.27 stay correct as conditional theorems, but their hypothesis
+is not met by the engine's states in general; they apply where no
+candidate model puts a successor into a nominal with a choice that the
+ground context makes differently (for example Horn ontologies whose
+ground context derives the same names; not formalised).
+
+**Ground agreement from residues** (`agree_of_residue`). If the bodies of
+the extended clauses have no ground atoms (true for Sequoia contexts,
+whose bodies are over `x`) and every extended clause whose body holds
+either has a true non-ground head atom or has its ground head part in the
+ground context (modulo subsumption), then the extended valuation with the
+ground atoms read in the ground context's candidate model `Jr` satisfies
+every extended clause. The residue condition is what the paper's r-Succ
+(the hypotheses `A → A` pushed by realised contexts) and r-Pred must
+establish; with the hypothesis-free `Jr` of `Ground.lean` it is false in
+general (a realised context `A` with `A ⊑ ∃r.({o} ⊓ B)` needs `B(o)`,
+which the ground context derives only from the hypothesis), so the ground
+context's model must be chosen against the hypotheses of the realised
+contexts. Not done.
+
+**What a completeness proof needs from here** (in order): (R1) the local
+redirection, done (`redir_sat`); (R2) ground agreement: a ground model that
+satisfies the residues of every realised context, from r-Succ and r-Pred
+(the paper's construction of the model of `v_r`); (R3) the predecessor side
+at `o`: Hyper at `x` with `y = o` over ground facts (`∃r.F ⊑ E` with `F(o)`
+true in the ground context; Join with r-Pred'ed facts) and the inverse
+side (`r(y, o)` hypotheses, `B(y)` conclusions); (R4) a forest whose
+successors in `{o}` are the root `o` (redirected edges) and its model
+proof. Then name-uniformity is not needed: the redirected model has the
+nominal semantics directly.
+
+**Non-vacuity.** `nv_redir`, `nv_redir_conc` (the instance above),
+`nv_agree_residue` (the ground state of `NVPosNomForest` holds the residue
+`→ {o₀}(o₀)`).
+
+**Probes** (`tools/cb_differential/sync_probes/sy1`–`sy8`, binary
+`/mnt/data1/leechuck/km-work/cb-algorithm-target/release/km`, engine
+unchanged, log `$HOME/tmp/cb-algorithm/s16/probes.log`): a nominal reached
+through an ABox individual's successor (`sy1`: inconsistent; `sy2`, `sy3`
+with a disjunction), the same without an ABox (`sy4`), with an inverse role
+(`sy5`), the pattern of `nv_sync_not_derivable` (`sy6`: `A ⊑ ∃r.({o} ⊓ (B ⊔
+C))`, `C(o)`, so `A ⊑ ∃r.C` and not `o ∈ B`), names of `o` read through
+the successor (`sy7`: `A ⊑ ∃r.(C ⊓ B)`), and a nominal two steps down
+(`sy8`). Default and `nominals` routes agree with `ht_full` and HermiT 1.4
+on all eight.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -2238,6 +2340,21 @@ numbers.
    (the readouts here are over a closed state or a `GroundProc` run, not
    the `Composed` tuning).
 
+15. Sixteenth session: item 1 of the work plan changed shape. `SyncOK`
+   is **not** derivable from the engine's rules (`nv_sync_not_derivable`,
+   section 4.28); what Eq on `f(x) ≈ o` with DL8-Pred gives is
+   redirection (`redir_sat`). **Still open, first in the work plan**: (R2)
+   a ground model that agrees with the residues of all realised contexts
+   (r-Succ hypotheses, r-Pred; `agree_of_residue` reduces agreement to
+   this), (R3) Hyper and Join over ground facts at `x` with `y = o`, and
+   inverse roles at `o`, (R4) the redirected forest and its model proof;
+   then the readouts for positive nominals without `SyncOK`. Not started
+   this session: KM's query contexts with merge hypotheses (item 2),
+   number restrictions, Eq between individuals and Nom in the ground
+   context (item 3), the positive route in the composed statement
+   (item 4; adding it under `SyncOK` would compose a hypothesis that
+   engine states do not meet, so it waits for R2–R4).
+
 ## 7. Building and checking
 
 ```bash
@@ -2330,6 +2447,7 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
 `nv_inert`: `[propext, Quot.sound]`; `guard_consumer`, `der_inv`,
 `der_drop`, `der_no_eq`, `nv_quot`: `[propext]`. Thirteenth session: `rmodel_copy`, `copy_modelS`, `nsriD_consistent_iff`, `nsriD_entails_iff`, `km_nsriD_run_consistent`, `km_nsriD_run_entails`, `nv_nsriD_bot`, `nv_nsriD_free`, `nv_raw_closure`, `stateP_entails_iff`, `stateP_unsat_iff`, `groundP_consistent_iff`, `groundP_entailsA_iff`, `km_composed_consistent`, `km_composed_entails`, `nv_composed_tbox`, `nv_composed_ground`, `nv_nom1_nonuniform`: `[propext, Classical.choice, Quot.sound]`; `nv_raw_unit`, `rbox_closure`, `rawG_valid`, `gext_quot`, `quot_model`, `merge_modelN`, `posnom_consistent_iff`, `posnom_entails_iff`, `nv_nom1_8`: `[propext, Quot.sound]`; `nv_nom1_entails`: `[propext]` (file `$HOME/tmp/cb-algorithm/ax13.lean`). Fourteenth session (file `$HOME/tmp/cb-algorithm/ax14.lean`): `nv_aUniform_strict`, `pos_fconsistentI`, `pos_fentailsI`, `km_composedI_consistent`, `km_composedI_entails`, `nv_composedI_skip`, `nv_composedI_tbox`: `[propext, Classical.choice, Quot.sound]`; `quot_modelS`, `merge_modelNS`, `posnomS_consistent_iff`, `posnomS_entails_iff`, `nv_nom1_8A`, `nv_nom1_not_aUniform`, `fconsistentI_iff`, `fentailsI_iff`: `[propext, Quot.sound]`; `gext_quot_bool`, `nv_nom1_shallow`: `[propext]`. `lake build ContextCalculus` completes (9126 jobs, log `$HOME/tmp/cb-algorithm/full14.log`). Fifteenth session (file `$HOME/tmp/cb-algorithm/ax15.lean`, log `$HOME/tmp/cb-algorithm/s15/full15.log`): `forest_names`, `forest_aUni`, `sync_ctx_of_clauses`, `ground_complete_uni`, `model8A_of_clauses`, `clauses_of_N`, `validN_of_validG`, `posnom_ground_consistent_iff`, `entailsN_iff_fresh`, `posnom_ground_entails_iff`, `gsat_consistentU_iff`, `consistentAU_iff_N`, `nv_ground_uni`, `nv_sync_fails`, `nv_collapsed`, `nv_repN`, `nv_merged_entails`: `[propext, Classical.choice, Quot.sound]`; `fconsistentN_iff`, `fentailsN_iff`, `singleton_consistent_iff`, `singleton_entails_iff`, `nv_not_repOK`, `nv_singleton`: `[propext, Quot.sound]`; `collapsed_diff_inconsistent`, `collapsed_diff_entails`, `forced_singleton`: no axioms. `lake build ContextCalculus` completes (9131 jobs).
+Sixteenth session (file `$HOME/tmp/cb-algorithm/ax16.lean`): `redir_sat`, `redir_conc`, `agree_of_residue`, `nv_sync_not_derivable`, `nv_redir`, `nv_redir_conc`, `nv_agree_residue`: `[propext, Classical.choice, Quot.sound]`.
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
