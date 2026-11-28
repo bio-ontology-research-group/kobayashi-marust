@@ -58,7 +58,7 @@ structure NFinal (T : XTerm) (G : NGraph) : Prop where
   tree : ∀ x k, x ++ [k] ∈ G.nodes → x ≠ [] → x ∈ G.nodes
   nom_unb : ∀ o ∈ G.nodes, o.length = 1 → ¬ G.blk o
   down : ∀ x k, G.blk x → G.blk (x ++ [k])
-  rep_node : ∀ x k, ¬ G.blk x → x ++ [k] ∈ G.nodes →
+  rep_node : ∀ x k, x ≠ [] → ¬ G.blk x → x ++ [k] ∈ G.nodes →
     G.rep (x ++ [k]) ∈ G.nodes ∧ ¬ G.blk (G.rep (x ++ [k])) ∧ 2 ≤ (G.rep (x ++ [k])).length
   rep_self : ∀ y, ¬ G.blk y → G.rep y = y
   /-- Pairwise blocking; the parent of a blocked node is blockable. -/
@@ -147,7 +147,7 @@ theorem NPath.tl_spec {p : QPath} (h : NPath G p) :
   | step k hq hy ih =>
       rename_i e q
       simp only [tl, tl', List.headD_cons] at ih ⊢
-      obtain ⟨hn, hb, hlen⟩ := hG.rep_node e.1 k ih.2.1 hy
+      obtain ⟨hn, hb, hlen⟩ := hG.rep_node e.1 k (node_ne_nil hG ih.1) ih.2.1 hy
       have hne := node_ne_nil hG ih.1
       refine ⟨hn, hb, ?_, hy, fun h => by simp at h, fun _ => ⟨hlen, ?_⟩⟩
       · by_cases hyb : G.blk (e.1 ++ [k])
@@ -161,8 +161,8 @@ theorem NPath.nom_of_len {p : QPath} (h : NPath G p) (hl : (tl p).length = 1) :
   cases h with
   | nom _ _ => rfl
   | step k hq hy =>
-      have := (hq.tl_spec hG).2.1
-      have := (hG.rep_node _ k this hy).2.2
+      have h1 := (hq.tl_spec hG).2.1
+      have := (hG.rep_node _ k (node_ne_nil hG (hq.tl_spec hG).1) h1 hy).2.2
       simp only [tl, List.headD_cons] at hl this
       omega
 
@@ -176,7 +176,7 @@ theorem NPath.pred_spec {e : QNode × QNode} {q : QPath} (h : NPath G (e :: q)) 
       rename_i e' q'
       have ih := hq'.tl_spec hG
       simp only [tl, List.headD_cons] at ih
-      obtain ⟨_, _, hlen⟩ := hG.rep_node e'.1 k ih.2.1 hy
+      obtain ⟨_, _, hlen⟩ := hG.rep_node e'.1 k (node_ne_nil hG ih.1) ih.2.1 hy
       refine ⟨hq', k, rfl, rfl, hlen, ?_⟩
       by_cases hyb : G.blk (e'.1 ++ [k])
       · have := hG.pairwise e'.1 k ih.2.1 hy hyb
