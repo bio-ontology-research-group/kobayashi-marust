@@ -47,6 +47,8 @@ import ContextCalculus.CBAlg.RawChains
 import ContextCalculus.CBAlg.NVNomSRIDiff
 import ContextCalculus.CBAlg.Composed
 import ContextCalculus.CBAlg.NVComposed
+import ContextCalculus.CBAlg.ComposedI
+import ContextCalculus.CBAlg.NVComposedI
 import ContextCalculus.CBAlg.PosNomMerge
 import ContextCalculus.CBAlg.NVPosNom
 import ContextCalculus.CBAlg.PosNomShallow
