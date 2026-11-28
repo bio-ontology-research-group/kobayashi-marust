@@ -110,7 +110,7 @@ theorem regC : RegAut oC autC where
     · exact (sound1 I hrb _ x y hrun).1 rfl
     · exact (sound2 I hrb _ x y hrun).1 rfl
 
-theorem fragC : ChFrag oC aC autC 2 [0, 1, 2] where
+theorem fragC (inds : List Nat) : ChFrag oC aC autC 2 inds where
   reg := regC
   gcis := by
     intro g hg
@@ -157,7 +157,7 @@ theorem rchain_nonvacuous :
     OWL.Inconsistent (oC.toOWL nmS nmS nmS aC) := by
   have hinc : OWL.Inconsistent (oC.toOWL nmS nmS nmS aC) :=
     (xinc_iff_owl nmS_inj nmS_inj nmS_inj).1 incC
-  obtain ⟨h1, -, h3⟩ := owl_rchain_exact nmS_inj nmS_inj nmS_inj fragC
+  obtain ⟨h1, -, h3⟩ := owl_rchain_exact nmS_inj nmS_inj nmS_inj (fragC [0, 1, 2])
     (by simp [aC]) (by simp [aC]) (by simp [aC]) (i₀ := 0) (by simp)
   exact ⟨h1, h3.2 hinc, hinc⟩
 
