@@ -627,6 +627,19 @@ buffers, clash and non-clash). Not covered: termination of `sh_type`'s outer
 loop (partial correctness; it terminates because every pushed head is
 unmarked and is marked by the next closure).
 
+Speed (release `km`, old from 7855b677, new from 95e30e8e, 120 s limit,
+cores 12-23, `tools/bench_flat.py`, best of two interleaved runs): on the
+25 corpus files of the route `sparse_horn_taxonomy`, 225.7 s old, 227.9 s
+new (+1.0%, single files 0.985-1.057; the 1.057 is ore_ont_1559, which has
+neither assertions nor unions, so it runs no changed code); output
+byte-identical (md5) on all 25. The six that run the ABox typing
+(ore_ont_3377, 3560, 5519, 6477, 6948, 9809; up to 214 804 class
+assertions): 22.3 s old, 22.5 s new. No corpus file of this route has a
+union definition, so the union path has no corpus measurement (a synthetic
+35 MB file with 30 unions did not reach this route; its work per round is
+the same searches as before). With the new default, `engine_check.py`
+shows `engine=serial` on all 13 panel files that reach the completion.
+
 No `sorry`, no new axiom, no `native_decide`; `#print axioms`
 (`FlatCore/Axioms.lean`, now 34 theorems): `propext`, `Classical.choice`,
 `Quot.sound`.
