@@ -685,6 +685,10 @@ theorem nv_entailsE : EntailsE eO 0 0 ↔ unitG (.p (.c 0) none) ∈ est.S false
     rcases hc with rfl | rfl | rfl | rfl <;> simp [eU, eE, eA] at ha <;> subst ha <;>
       first | exact absurd rfl hne | decide)
 
+/-- `unsatE_iff` applies: `A` is satisfiable, read off the root. -/
+theorem nv_unsatE : UnsatE eO 0 ↔ PClause.bot ∈ est.S false :=
+  unsatE_iff est_closed (fun _ => est_shape) eO_guarded eO_ineq rfl est_sound
+
 end EqGlobalNV
 
 end ContextCalculus.CBAlg.NonVacuity
