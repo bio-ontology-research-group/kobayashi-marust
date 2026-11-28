@@ -792,6 +792,7 @@ Datatypes (`DType.lean`), the bridge's atomic fragment:
   `ddata_subsumption` — the same for `a ⊑ b` with respect to TBox and ABox
   (`DEntails`), through a fresh individual.  `ddata_nonvacuous` — every
   hypothesis holds for `A₀ ⊑ ≥2 p.D`, `D` the even numbers.
+* The bridge's gate is wider (finite ranges, literals; section 7).
 * Not done: the link of `IsDModel` to `OWL.Interp` (`dprop`, `drExt` of a
   datatype map) and an OWL statement; literals; finite data ranges with
   fewer values than `qBound`; the claim that the bridge's gate admits only
@@ -1222,6 +1223,31 @@ non-entailment (`A ⊓ ∃s.∃r.¬B` satisfiable).  `km classify --lines`
 expected answer on all seven, at once.  No counterexample for the chain
 part; the automaton conditions of `RegAut` were not checked against
 `role_chain_automata.rs` line by line.
+
+**Datatype gate and finite ranges (2026-11-28, fifth pass,
+`tests/konclude-ht-datatypes/`).**  Reading `exact_atomic_datatype_bridge_fragment`
+(`bridge.rs`): the gate admits the families `finite` and `boolean`
+(it defers only data-property *probes* on roles with a finite range), and it
+admits literal value concepts (`__dt__val__…`, families `double`,
+`decimal`, `anyURI`, …).  So the gate is **wider than `DType`**: finite ranges
+below `qBound` and literals reach the bridge, and `ddata_exact` does not cover
+them (its `hreal` fails for `xsd:boolean` with `≥3`).  This is a gap in the
+proof, not a wrong answer: on four probes the bridge and the default route
+gave the right taxonomy (`A ⊑ ≥3 p.xsd:boolean`: `A` unsatisfiable;
+`≥2 p` with `∀p.{true}` and range boolean: unsatisfiable;
+`≥2 p.xsd:integer ⊓ ≥3 p.xsd:boolean`: unsatisfiable; the bridge defers the
+unqualified `≥3 p` with a boolean range).  To close the gap the Lean
+datatype theory needs value counts per type (`axD` plus a size function,
+the port's value-count cells) instead of the uniform lower bound.
+
+**Port checks requested (2026-11-28, fifth pass).**
+(a) Datatype gate admits only the proved shape: **fails** — see the
+paragraph above (finite ranges, literals).  (b) Role automata meet
+`RegAut`: **not verified by reading** `role_chain_automata.rs` (not done
+for lack of time); seven probes pass (above).  Note that the hierarchy
+condition `RegAut.sub` is what the plain `∀` rule over sub-role edges
+already does for a transition concept `∀r.q'`.  (c) Told pass and model
+cache within `Told` / complete states: **not checked**.
 
 The budget runs of item 2 are not proofs of non-termination (a run may finish with
 more time), but they are inputs inside the bridge's language on which the

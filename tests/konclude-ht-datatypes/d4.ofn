@@ -1,0 +1,12 @@
+Prefix(:=<http://example.org/d#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/d>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:X))
+Declaration(DataProperty(:p))
+SubClassOf(:A DataMinCardinality(2 :p xsd:integer))
+SubClassOf(:B DataMinCardinality(3 :p xsd:boolean))
+EquivalentClasses(:X ObjectIntersectionOf(:A :B))
+)
