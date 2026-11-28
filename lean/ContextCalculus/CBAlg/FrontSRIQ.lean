@@ -250,10 +250,17 @@ def cardQ (X : List (CAx CN RN)) : List (OClauseE (FQ CN RN) (CSym CN RN) (RSym 
 
 variable (intro : Concept CN RN → Bool)
 
-/-- The equality-free clauses: `Front.tr`'s and the marker clauses. -/
-def frS (O : List (Axiom CN RN)) (rs : List RN) (Mk : List (OClause (FQ CN RN) (CM CN RN MK) (RSym RN))) :
+/-- Equality-free clauses over a base list `Tc` of `Front`'s clauses and
+the marker clauses. -/
+def frB (Tc : List (OClause (FSym CN RN) (CSym CN RN) (RSym RN)))
+    (Mk : List (OClause (FQ CN RN) (CM CN RN MK) (RSym RN))) :
     List (OClause (FQ CN RN) (CM CN RN MK) (RSym RN)) :=
-  (Front.tr intro O rs).map (mapOC Sum.inl Sum.inl id) ++ Mk
+  Tc.map (mapOC Sum.inl Sum.inl id) ++ Mk
+
+/-- The equality-free clauses: `Front.tr`'s and the marker clauses. -/
+abbrev frS (O : List (Axiom CN RN)) (rs : List RN) (Mk : List (OClause (FQ CN RN) (CM CN RN MK) (RSym RN))) :
+    List (OClause (FQ CN RN) (CM CN RN MK) (RSym RN)) :=
+  frB (Front.tr intro O rs) Mk
 
 /-- **KM's clause set for SRIQ**: `tr`'s clauses, the markers and the
 cardinality clauses; no chain or transitivity axiom. -/
@@ -269,9 +276,9 @@ def extM {D : Type} (K : Interp (FQ CN RN) (CSym CN RN) (RSym RN) D) (m : MK →
 
 /-- **The markers are definable** in every model of `tr`'s clauses and the
 RBox. -/
-def MarkSound (Rb : RBox (RSym RN)) (O : List (Axiom CN RN)) (rs : List RN)
+def MarkSound (Tc : List (OClause (FSym CN RN) (CSym CN RN) (RSym RN))) (Rb : RBox (RSym RN))
     (Mk : List (OClause (FQ CN RN) (CM CN RN MK) (RSym RN))) : Prop :=
-  ∀ (D : Type) (K : Interp (FQ CN RN) (CSym CN RN) (RSym RN) D), Model (resI K) (Front.tr intro O rs) →
+  ∀ (D : Type) (K : Interp (FQ CN RN) (CSym CN RN) (RSym RN) D), Model (resI K) Tc →
     RModel K Rb → ∃ m : MK → D → Prop, Model (extM K m) Mk
 
 /-- Number restrictions over simple roles. -/
@@ -451,7 +458,7 @@ theorem src_of_km (hcov : Covers O rs) (hneg : NegCover intro O)
 
 /-- **Soundness direction**: every model of the source extends to a model of
 KM's clause set with the same class names. -/
-theorem km_of_src (hms : MarkSound intro Rb O rs Mk) {D : Type} {I : DInterp CN RN D}
+theorem km_of_src (hms : MarkSound (Front.tr intro O rs) Rb Mk) {D : Type} {I : DInterp CN RN D}
     (hI : SModel I O X Rb) :
     ∃ J : Interp (FQ CN RN) (CM CN RN MK) (RSym RN) D, ModelE J (kmS intro O rs X Mk) ∧
       ∀ A, J.conc (.inl (.inl A)) = I.conc A := by
@@ -472,7 +479,7 @@ variable {intro}
 theorem sriq_entails_iff (hcov : Covers O rs) (hneg : NegCover intro O)
     (hadm : ∀ oc ∈ frS intro O rs Mk, AdmS ivS Rb (frS intro O rs Mk) oc)
     (hsubO : ∀ p ∈ Rb.sub, inclC p.1 p.2 ∈ frS intro O rs Mk) (hX : CardSimple Rb X)
-    (hinv : InvBridged Rb rs) (hms : MarkSound intro Rb O rs Mk) (A B : CN) :
+    (hinv : InvBridged Rb rs) (hms : MarkSound (Front.tr intro O rs) Rb Mk) (A B : CN) :
     EntailsE (kmS intro O rs X Mk) (.inl (.inl A)) (.inl (.inl B)) ↔ SEntails O X Rb A B := by
   constructor
   · intro h D I hI d hA
@@ -487,7 +494,7 @@ theorem sriq_entails_iff (hcov : Covers O rs) (hneg : NegCover intro O)
 theorem sriq_unsat_iff (hcov : Covers O rs) (hneg : NegCover intro O)
     (hadm : ∀ oc ∈ frS intro O rs Mk, AdmS ivS Rb (frS intro O rs Mk) oc)
     (hsubO : ∀ p ∈ Rb.sub, inclC p.1 p.2 ∈ frS intro O rs Mk) (hX : CardSimple Rb X)
-    (hinv : InvBridged Rb rs) (hms : MarkSound intro Rb O rs Mk) (A : CN) :
+    (hinv : InvBridged Rb rs) (hms : MarkSound (Front.tr intro O rs) Rb Mk) (A : CN) :
     UnsatE (kmS intro O rs X Mk) (.inl (.inl A)) ↔ SUnsat O X Rb A := by
   constructor
   · intro h D I hI d hA
@@ -500,7 +507,7 @@ theorem sriq_unsat_iff (hcov : Covers O rs) (hneg : NegCover intro O)
 theorem sriq_consistent_iff (hcov : Covers O rs) (hneg : NegCover intro O)
     (hadm : ∀ oc ∈ frS intro O rs Mk, AdmS ivS Rb (frS intro O rs Mk) oc)
     (hsubO : ∀ p ∈ Rb.sub, inclC p.1 p.2 ∈ frS intro O rs Mk) (hX : CardSimple Rb X)
-    (hinv : InvBridged Rb rs) (hms : MarkSound intro Rb O rs Mk) :
+    (hinv : InvBridged Rb rs) (hms : MarkSound (Front.tr intro O rs) Rb Mk) :
     (∃ (D : Type) (J : Interp (FQ CN RN) (CM CN RN MK) (RSym RN) D),
       ModelE J (kmS intro O rs X Mk) ∧ Nonempty D) ↔ SConsistent O X Rb := by
   constructor
@@ -611,7 +618,7 @@ theorem km_sriq_rust_entails_iff (hfr : Function.Injective fr) (hrid : Function.
     (hcov : Covers O rs) (hneg : NegCover intro O)
     (hadm : ∀ oc ∈ frS intro O rs Mk, AdmS ivS Rb (frS intro O rs Mk) oc)
     (hsubO : ∀ p ∈ Rb.sub, inclC p.1 p.2 ∈ frS intro O rs Mk) (hX : CardSimple Rb X)
-    (hinv : InvBridged Rb rs) (hms : MarkSound intro Rb O rs Mk) (hmg : ∀ oc ∈ Mk, oc.Guarded)
+    (hinv : InvBridged Rb rs) (hms : MarkSound (Front.tr intro O rs) Rb Mk) (hmg : ∀ oc ∈ Mk, oc.Guarded)
     (A B : CN) :
     (PClause.bot ∈ saturateE RS (.inl (some (sname intro O rs X Mk A))) ∨
       unitG (.p (.c (sname intro O rs X Mk B)) none) ∈
@@ -623,7 +630,7 @@ theorem km_sriq_rust_unsat_iff (hfr : Function.Injective fr) (hrid : Function.In
     (hcov : Covers O rs) (hneg : NegCover intro O)
     (hadm : ∀ oc ∈ frS intro O rs Mk, AdmS ivS Rb (frS intro O rs Mk) oc)
     (hsubO : ∀ p ∈ Rb.sub, inclC p.1 p.2 ∈ frS intro O rs Mk) (hX : CardSimple Rb X)
-    (hinv : InvBridged Rb rs) (hms : MarkSound intro Rb O rs Mk) (hmg : ∀ oc ∈ Mk, oc.Guarded)
+    (hinv : InvBridged Rb rs) (hms : MarkSound (Front.tr intro O rs) Rb Mk) (hmg : ∀ oc ∈ Mk, oc.Guarded)
     (A : CN) :
     PClause.bot ∈ saturateE RS (.inl (some (sname intro O rs X Mk A))) ↔ SUnsat O X Rb A := by
   exact (km_gen_rust_unsat_iff (kmS_guarded hmg) kmS_ineq Finset.subset_union_left hfr hrid
@@ -633,7 +640,7 @@ theorem km_sriq_rust_consistent_iff (hfr : Function.Injective fr) (hrid : Functi
     (hcov : Covers O rs) (hneg : NegCover intro O)
     (hadm : ∀ oc ∈ frS intro O rs Mk, AdmS ivS Rb (frS intro O rs Mk) oc)
     (hsubO : ∀ p ∈ Rb.sub, inclC p.1 p.2 ∈ frS intro O rs Mk) (hX : CardSimple Rb X)
-    (hinv : InvBridged Rb rs) (hms : MarkSound intro Rb O rs Mk) (hmg : ∀ oc ∈ Mk, oc.Guarded) :
+    (hinv : InvBridged Rb rs) (hms : MarkSound (Front.tr intro O rs) Rb Mk) (hmg : ∀ oc ∈ Mk, oc.Guarded) :
     PClause.bot ∉ saturateE RS (.inl none) ↔ SConsistent O X Rb := by
   exact (km_gen_rust_consistent_iff (kmS_guarded hmg) kmS_ineq Finset.subset_union_left hfr
     hrid).trans (sriq_consistent_iff hcov hneg hadm hsubO hX hinv hms)
@@ -748,11 +755,12 @@ variable (intro : Concept CN RN → Bool)
 /-- Soundness conditions of a family: its clause is in `tr`, the automaton
 accepts only words of its role, `T` is transitive and between the literals
 and `R`. -/
-def EncOK (O : List (Axiom CN RN)) (rs : List RN) (Rb : RBox (RSym RN)) : Enc CN RN → Prop
-  | .ria Gs Cs Ds R A => consumer Gs Cs Ds R ∈ Front.tr intro O rs ∧
+def EncOK (Tc : List (OClause (FSym CN RN) (CSym CN RN) (RSym RN))) (Rb : RBox (RSym RN)) :
+    Enc CN RN → Prop
+  | .ria Gs Cs Ds R A => consumer Gs Cs Ds R ∈ Tc ∧
       ∀ w, AccW Rb A 0 w 1 → Gen Rb R w
-  | .trans Gs Cs Ds T => consumer Gs Cs Ds T ∈ Front.tr intro O rs ∧ (T, T, T) ∈ Rb.chain
-  | .fall Gs Ds Cs R T Ls => universal Gs Ds Cs R ∈ Front.tr intro O rs ∧ (T, T, T) ∈ Rb.chain ∧
+  | .trans Gs Cs Ds T => consumer Gs Cs Ds T ∈ Tc ∧ (T, T, T) ∈ Rb.chain
+  | .fall Gs Ds Cs R T Ls => universal Gs Ds Cs R ∈ Tc ∧ (T, T, T) ∈ Rb.chain ∧
       SubR Rb T R ∧ ∀ L ∈ Ls, SubR Rb L T
 
 /-- Completeness conditions of a family (those of `AdmAll`). -/
@@ -907,9 +915,9 @@ variable (intro : Concept CN RN → Bool)
 
 /-- **KM's marker families are definable** (`ria_marker_sound`,
 `trans_marker_sound`, `forall_marker_sound`, one marker block per family). -/
-theorem markSound_mkS {O : List (Axiom CN RN)} {rs : List RN} {Rb : RBox (RSym RN)}
-    {encs : List (Enc CN RN)} (hok : ∀ e ∈ encs, EncOK intro O rs Rb e) :
-    MarkSound intro Rb O rs (mkS encs) := by
+theorem markSound_mkS {Tc : List (OClause (FSym CN RN) (CSym CN RN) (RSym RN))} {Rb : RBox (RSym RN)}
+    {encs : List (Enc CN RN)} (hok : ∀ e ∈ encs, EncOK Tc Rb e) :
+    MarkSound Tc Rb (mkS encs) := by
   intro D K htr hR
   refine ⟨markM K Rb encs, ?_⟩
   intro oc hoc
@@ -921,9 +929,9 @@ theorem markSound_mkS {O : List (Axiom CN RN)} {rs : List RN} {Rb : RBox (RSym R
   have hsyms := encCl_syms k.val (encs.get k)
   generalize encs.get k = e at hok' hget hsyms
   have hRl : RModel (liftK K) Rb := hR
-  have htrl : Model (liftK K) ((Front.tr intro O rs).map (mapOC Sum.inl Sum.inl id)) :=
+  have htrl : Model (liftK K) (Tc.map (mapOC Sum.inl Sum.inl id)) :=
     (model_push_iff Sum.inl Sum.inl id (J := liftK K)).1 htr
-  have hone : ∀ c ∈ Front.tr intro O rs, Model (liftK K) [mapOC Sum.inl Sum.inl id c] :=
+  have hone : ∀ c ∈ Tc, Model (liftK K) [mapOC Sum.inl Sum.inl id c] :=
     fun c hc oc' h => htrl oc' (by
       simp only [List.mem_singleton] at h; subst h; exact List.mem_map_of_mem hc)
   have hfr : ∀ (L : List (CSym CN RN)) q, mkK k.val q ∉ li L := by
@@ -1007,13 +1015,23 @@ theorem mapOC_bridgeC (U : RSym RN) :
     mapOC (Sum.inl : FSym CN RN → FQ CN RN) (Sum.inl : CSym CN RN → MCon CN RN) id
       (bridgeC ivS U : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) = bridgeC ivS U := rfl
 
-theorem mem_frS_tr {c : OClause (FSym CN RN) (CSym CN RN) (RSym RN)} (h : c ∈ Front.tr intro O rs) :
-    mapOC Sum.inl Sum.inl id c ∈ frS intro O rs (mkS encs) :=
+variable {Tc : List (OClause (FSym CN RN) (CSym CN RN) (RSym RN))}
+
+theorem mem_frB_T {c : OClause (FSym CN RN) (CSym CN RN) (RSym RN)} (h : c ∈ Tc) :
+    mapOC Sum.inl Sum.inl id c ∈ frB Tc (mkS encs) :=
   List.mem_append_left _ (List.mem_map_of_mem h)
 
-theorem mem_frS_enc (k : Fin encs.length) {c : MCl CN RN} (h : c ∈ encCl k.val (encs.get k)) :
-    c ∈ frS intro O rs (mkS encs) :=
+theorem mem_frB_enc (k : Fin encs.length) {c : MCl CN RN} (h : c ∈ encCl k.val (encs.get k)) :
+    c ∈ frB Tc (mkS encs) :=
   List.mem_append_right _ (List.mem_flatMap.2 ⟨k, List.mem_finRange _, h⟩)
+
+theorem mem_frS_tr {c : OClause (FSym CN RN) (CSym CN RN) (RSym RN)} (h : c ∈ Front.tr intro O rs) :
+    mapOC Sum.inl Sum.inl id c ∈ frS intro O rs (mkS encs) := mem_frB_T h
+
+theorem bridge_mem_T (hbr : ∀ r ∈ rs, ∀ oc ∈ bridges r, oc ∈ Tc) {r : RN} (hr : r ∈ rs)
+    (V : RSym RN) (hV : V = .inl r ∨ V = .inr r) :
+    (bridgeC ivS V : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Tc := by
+  rcases hV with rfl | rfl <;> exact hbr r hr _ (by simp [bridges, bridgeC, ivS])
 
 theorem bridge_mem_tr {r : RN} (hr : r ∈ rs) (V : RSym RN) (hV : V = .inl r ∨ V = .inr r) :
     (bridgeC ivS V : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs := by
@@ -1022,9 +1040,10 @@ theorem bridge_mem_tr {r : RN} (hr : r ∈ rs) (V : RSym RN) (hV : V = .inl r �
 
 /-- **Admissibility of KM's equality-free clauses**: `tr`'s clauses meeting
 `TrAdm` and the marker families meeting `EncAdm`. -/
-theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
+theorem adm_frB (htr : ∀ oc ∈ Tc, TrAdm encs Rb rs oc)
+    (hbr : ∀ r ∈ rs, ∀ oc ∈ bridges r, oc ∈ Tc)
     (henc : ∀ e ∈ encs, EncAdm Rb e) (hmir : Mirror ivS Rb) :
-    ∀ oc ∈ frS intro O rs (mkS encs), AdmS ivS Rb (frS intro O rs (mkS encs)) oc := by
+    ∀ oc ∈ frB Tc (mkS encs), AdmS ivS Rb (frB Tc (mkS encs)) oc := by
   intro oc hoc
   rcases List.mem_append.1 hoc with h | h
   · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 h
@@ -1033,7 +1052,7 @@ theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
       obtain ⟨a0, ha0, rfl⟩ := List.mem_map.1 ha
       exact hs a0 ha0 R (by rw [← hR, roleOf_mapOA])
     · obtain ⟨k, rfl⟩ := List.get_of_mem he
-      have hin := fun c (h : c ∈ encCl k.val (encs.get k)) => mem_frS_enc (intro := intro) (O := O) (rs := rs) k h
+      have hin := fun c (h : c ∈ encCl k.val (encs.get k)) => mem_frB_enc (Tc := Tc) k h
       have ha := henc _ (List.get_mem encs k)
       generalize encs.get k = e at hce ha hin
       cases e with
@@ -1052,8 +1071,8 @@ theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
       | fall Gs Ds Cs R T Ls =>
         cases hce
         rw [mapOC_universal]
-        have hp : ∀ L ∈ Ls, (propC (mkK k.val 0) L : MCl CN RN) ∈ frS intro O rs (mkS encs) ∧
-            (universal [mkK k.val 0] (li Ds) (li Cs) L : MCl CN RN) ∈ frS intro O rs (mkS encs) := by
+        have hp : ∀ L ∈ Ls, (propC (mkK k.val 0) L : MCl CN RN) ∈ frB Tc (mkS encs) ∧
+            (universal [mkK k.val 0] (li Ds) (li Cs) L : MCl CN RN) ∈ frB Tc (mkS encs) := by
           intro L hL
           refine ⟨hin _ ?_, hin _ ?_⟩ <;>
           · simp only [encCl, forallMarker, List.mem_cons, List.mem_flatMap]
@@ -1066,9 +1085,9 @@ theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
       refine bridge_adm hmir (fun w hw V hV => ?_)
       obtain ⟨r, hr, hV'⟩ := hU w hw V hV
       rw [← mapOC_bridgeC]
-      exact mem_frS_tr (bridge_mem_tr hr V hV')
+      exact mem_frB_T (bridge_mem_T hbr hr V hV')
   · obtain ⟨k, -, hk⟩ := List.mem_flatMap.1 h
-    have hin := fun c (h : c ∈ encCl k.val (encs.get k)) => mem_frS_enc (intro := intro) (O := O) (rs := rs) k h
+    have hin := fun c (h : c ∈ encCl k.val (encs.get k)) => mem_frB_enc (Tc := Tc) k h
     have ha := henc _ (List.get_mem encs k)
     generalize encs.get k = e at hk ha hin
     cases e with
@@ -1101,8 +1120,8 @@ theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
         · exact roleOf_onX _ a ha'
         · simp only [List.mem_singleton] at ha'; subst ha'; rfl
     | fall Gs Ds Cs R T Ls =>
-      have hp : ∀ L ∈ Ls, (propC (mkK k.val 0) L : MCl CN RN) ∈ frS intro O rs (mkS encs) ∧
-          (universal [mkK k.val 0] (li Ds) (li Cs) L : MCl CN RN) ∈ frS intro O rs (mkS encs) := by
+      have hp : ∀ L ∈ Ls, (propC (mkK k.val 0) L : MCl CN RN) ∈ frB Tc (mkS encs) ∧
+          (universal [mkK k.val 0] (li Ds) (li Cs) L : MCl CN RN) ∈ frB Tc (mkS encs) := by
         intro L hL
         refine ⟨hin _ ?_, hin _ ?_⟩ <;>
         · simp only [encCl, forallMarker, List.mem_cons, List.mem_flatMap]
@@ -1115,6 +1134,11 @@ theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
           Or.inl rfl, hp, fun w hw => Or.inr (ha.1 L hL w hw)⟩)))
       · exact Or.inl (Or.inr (Or.inr (Or.inr ⟨L, Ls, mkK k.val 0, rfl, fun L' hL' => (hp L' hL').1,
           ha.1 L hL⟩)))
+
+theorem adm_frS (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
+    (henc : ∀ e ∈ encs, EncAdm Rb e) (hmir : Mirror ivS Rb) :
+    ∀ oc ∈ frS intro O rs (mkS encs), AdmS ivS Rb (frS intro O rs (mkS encs)) oc :=
+  adm_frB htr (fun r hr oc hoc => List.mem_append_right _ (List.mem_flatMap.2 ⟨r, hr, hoc⟩)) henc hmir
 
 end Adm
 
@@ -1264,7 +1288,7 @@ exactly, for all `A`, `B`. -/
 theorem km_sriq_enc_entails_iff (hfr : Function.Injective fr) (hrid : Function.Injective rid)
     (hcov : Covers O rs) (hneg : NegCover intro O)
     (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
-    (henc : ∀ e ∈ encs, EncOK intro O rs Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
+    (henc : ∀ e ∈ encs, EncOK (Front.tr intro O rs) Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
     (hsubT : ∀ p ∈ Rb.sub,
       (inclC p.1 p.2 : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs)
     (hX : CardSimple Rb X) (hinv : InvBridged Rb rs) (A B : CN) :
@@ -1273,31 +1297,31 @@ theorem km_sriq_enc_entails_iff (hfr : Function.Injective fr) (hrid : Function.I
         saturateE RE (.inl (some (sname intro O rs X (mkS encs) A)))) ↔ SEntails O X Rb A B :=
   km_sriq_rust_entails_iff hfr hrid hcov hneg
     (adm_frS htr (fun e he => (henc e he).2) hmir) (hsub_frS hsubT) hX hinv
-    (markSound_mkS intro (fun e he => (henc e he).1)) (mkS_guarded encs) A B
+    (markSound_mkS (fun e he => (henc e he).1)) (mkS_guarded encs) A B
 
 theorem km_sriq_enc_unsat_iff (hfr : Function.Injective fr) (hrid : Function.Injective rid)
     (hcov : Covers O rs) (hneg : NegCover intro O)
     (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
-    (henc : ∀ e ∈ encs, EncOK intro O rs Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
+    (henc : ∀ e ∈ encs, EncOK (Front.tr intro O rs) Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
     (hsubT : ∀ p ∈ Rb.sub,
       (inclC p.1 p.2 : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs)
     (hX : CardSimple Rb X) (hinv : InvBridged Rb rs) (A : CN) :
     PClause.bot ∈ saturateE RE (.inl (some (sname intro O rs X (mkS encs) A))) ↔ SUnsat O X Rb A :=
   km_sriq_rust_unsat_iff hfr hrid hcov hneg
     (adm_frS htr (fun e he => (henc e he).2) hmir) (hsub_frS hsubT) hX hinv
-    (markSound_mkS intro (fun e he => (henc e he).1)) (mkS_guarded encs) A
+    (markSound_mkS (fun e he => (henc e he).1)) (mkS_guarded encs) A
 
 theorem km_sriq_enc_consistent_iff (hfr : Function.Injective fr) (hrid : Function.Injective rid)
     (hcov : Covers O rs) (hneg : NegCover intro O)
     (htr : ∀ oc ∈ Front.tr intro O rs, TrAdm encs Rb rs oc)
-    (henc : ∀ e ∈ encs, EncOK intro O rs Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
+    (henc : ∀ e ∈ encs, EncOK (Front.tr intro O rs) Rb e ∧ EncAdm Rb e) (hmir : Mirror ivS Rb)
     (hsubT : ∀ p ∈ Rb.sub,
       (inclC p.1 p.2 : OClause (FSym CN RN) (CSym CN RN) (RSym RN)) ∈ Front.tr intro O rs)
     (hX : CardSimple Rb X) (hinv : InvBridged Rb rs) :
     PClause.bot ∉ saturateE RE (.inl none) ↔ SConsistent O X Rb :=
   km_sriq_rust_consistent_iff hfr hrid hcov hneg
     (adm_frS htr (fun e he => (henc e he).2) hmir) (hsub_frS hsubT) hX hinv
-    (markSound_mkS intro (fun e he => (henc e he).1)) (mkS_guarded encs)
+    (markSound_mkS (fun e he => (henc e he).1)) (mkS_guarded encs)
 
 end EndToEndEnc
 
