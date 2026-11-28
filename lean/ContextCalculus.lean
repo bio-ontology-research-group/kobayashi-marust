@@ -37,6 +37,7 @@ import ContextCalculus.CBAlg.GroundKM
 import ContextCalculus.CBAlg.NVGround
 import ContextCalculus.CBAlg.AboxSep
 import ContextCalculus.CBAlg.NVAboxSep
+import ContextCalculus.CBAlg.GroundSRI
 import ContextCalculus.ExchangeEquality
 import ContextCalculus.ExchangeCut
 import ContextCalculus.CompletenessClause

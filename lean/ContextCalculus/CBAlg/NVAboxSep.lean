@@ -1,5 +1,6 @@
 import ContextCalculus.CBAlg.AboxSep
 import ContextCalculus.CBAlg.NVSRIQ
+import ContextCalculus.CBAlg.GroundSRI
 
 /-!
 # Non-vacuity of the ABox shortcuts (`AboxSep`)
@@ -106,3 +107,52 @@ theorem nv_precheck :
     (Or.inr (Or.inr (by simp)))
 
 end ContextCalculus.CBAlg.AboxSep.NV
+
+/-! ## Non-vacuity of `GroundSRI`: an RBox with transitivity and an ABox -/
+
+namespace ContextCalculus.CBAlg.GroundSRI.NV
+
+set_option maxRecDepth 100000
+
+attribute [local irreducible] Ground.gsaturate Ground.grun
+
+open ContextCalculus.PropRes ContextCalculus.CBAlg FrontTrans FrontRIA Front FrontQ FrontSRIQ
+  FrontQG FrontSRIQG FrontABox AboxSep Ground FrontSRIQ.NV
+
+/-- The ABox `t(a, b)`, `t(b, c)`, `C(c)`, `A(a)` over the SRIQ probe `t1`. -/
+def tAb : ABox N3 N3 (Fin 3) := ⟨[(.atom 1, 2), (.atom 0, 0)], [(.name 0, 0, 1), (.name 0, 1, 2)]⟩
+
+theorem t_entails : SGEntailsA sO [] sRb tAb [] 0 2 := by
+  intro D I ind hI d hA
+  obtain ⟨⟨⟨hD, -⟩, hR⟩, -⟩ := hI
+  have h1 : ∀ d, gext I (.atom 0) d → gext I (.ex (.name 0) (.ex (.name 0) (.atom 1))) d :=
+    hD (.sub (.atom 0) (.ex (.name 0) (.ex (.name 0) (.atom 1)))) (by simp [sO])
+  have h2 : ∀ d, gext I (.ex (.name 1) (.atom 1)) d → gext I (.atom 2) d :=
+    hD (.sub (.ex (.name 1) (.atom 1)) (.atom 2)) (by simp [sO])
+  have h3 : ∀ d e, evalR I (.name 0) d e → evalR I (.name 1) d e :=
+    hD (.rsub (.name 0) (.name 1)) (by simp [sO])
+  obtain ⟨e, he, f, hf, hC⟩ := h1 d hA
+  have htt : I.role 0 d f := hR.2 (.inl 0, .inl 0, .inl 0) (by simp [sRb]) d e f he hf
+  exact h2 d ⟨f, h3 d f htt, hC⟩
+
+theorem t_ab : AtomicAB sRs tAb :=
+  ⟨by intro p hp; simp [tAb] at hp; rcases hp with rfl | rfl <;> exact ⟨_, rfl⟩,
+    by intro p hp; simp [tAb] at hp; rcases hp with rfl | rfl <;> simp [RoleOK]⟩
+
+/-- **Non-vacuity of `km_sri_abox_run_entails`**: every hypothesis holds for
+`t1` with the ABox, and the engine's run with the ground context reports
+`A ⊑ D`. -/
+theorem nv_sri_abox :
+    PClause.bot ∈ (kmGRun (frS sIntro sO sRs (mkS sEncs)) (trAS (MK := ℕ × ℕ) tAb)
+        (namesEX N3 N3) (fid _) (fid _) (fun _ => true) (fun _ => true) (fun _ _ => False)).1 ∨
+      PClause.bot ∈ (kmGRun (frS sIntro sO sRs (mkS sEncs)) (trAS (MK := ℕ × ℕ) tAb)
+        (namesEX N3 N3) (fid _) (fid _) (fun _ => true) (fun _ => true) (fun _ _ => False)).2
+        (.inl (some (pull _ (.inl (.inl 0))))) ∨
+      unitC (.cx (pull _ (.inl (.inl 2)))) ∈
+        (kmGRun (frS sIntro sO sRs (mkS sEncs)) (trAS (MK := ℕ × ℕ) tAb)
+        (namesEX N3 N3) (fid _) (fid _) (fun _ => true) (fun _ => true) (fun _ _ => False)).2
+        (.inl (some (pull _ (.inl (.inl 0))))) :=
+  (km_sri_abox_run_entails rfl rfl s_cov s_neg s_trAdm s_enc s_mirror s_subT s_inv t_ab
+    (fun _ h => h) (fun _ _ _ h _ => h) 0 2).1 t_entails
+
+end ContextCalculus.CBAlg.GroundSRI.NV
