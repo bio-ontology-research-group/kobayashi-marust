@@ -229,6 +229,11 @@ comparison.
    itself queued and lifted to `c`, and the proof needs only the direct
    super-roles (the `RulesOK.roles` contract). The doc comment "computed
    once ... closure" overstates what the index holds.
+3. Third session (flat searches): no answer-changing mismatch. The five
+   former searches computed the same sets as the proved one; the old
+   disjointness screen allocated two `n`-length tables per disjoint pair
+   (quadratic on many pairs), the new one reuses two tables with
+   generations.
 
 ## 8. Speed
 
