@@ -1184,10 +1184,22 @@ Disjoint data properties with value counts (`DCountDisj.lean`, `DCountDisjNV.lea
   meets the Rust requirement meets `DMapOK`'s first alternative.  Not
   covered: (i) a finite cell with fewer values than the Rust bound is
   admitted by `DMapOK` only through a count limit, which in Lean needs the
-  count axioms on a super-role (`SupD`); whether the Rust declines such cells
-  or encodes the joint count was not checked; (ii) `SupD` is a hypothesis on
+  count axioms on a super-role (`SupD`).  Reading of the Rust
+  (`goal/konclude-refine`, `bridge.rs`): `cell_literals_and_requirement` is
+  called only from the decimal-tower check (`decimal_cells_exact`: a cell
+  whose free capacity is below the requirement defers, also the
+  per-role-group path) and the IEEE float/double check (cells lacking values
+  defer).  So for these families a cell below the bound is **declined**
+  (pass).  The boolean and other finite enumerated families are not checked
+  against the bound on that path; the bridge then relies on the engine's
+  disjointness clash between value nodes.  Not established either way; a
+  probe to run on the Rust: two disjoint boolean data properties both forced
+  to `"true"` (the input of `ddataC_disj_nonvacuous`, expected inconsistent),
+  and the same with `xsd:boolean` replaced by `integer[1,1]` written as a
+  finite enumeration; (ii) `SupD` is a hypothesis on
   the input: adding a fresh super-role of all data roles is conservative
-  (interpret it as the union), not proved in Lean; (iii) the correspondence
+  (interpret it as the union), not proved in Lean (coordinator item, not
+  done: context budget); (iii) the correspondence
   of the bridge's source quantifiers with `dqL` is the usual bridge
   refinement obligation.
 
