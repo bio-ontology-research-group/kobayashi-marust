@@ -99,7 +99,7 @@ theorem sRoot_noClash : ¬ sRoot.Clash tK.rias := by
 /-- **The guarded generating step is enabled**: `≥2 R.C` at the saturated
 root. -/
 theorem kprio_tK_gen : ∃ Gs, KPStep (kB tK) tK clK sRoot Gs := by
-  refine ⟨_, KPStep.gen (x := []) (s := sGe) (n := 2) (r := rR) (f := sC) sRoot_noClash sRoot_noPL ?_ ?_ ?_ ?_
+  refine ⟨_, KPStep.gen_old (x := []) (s := sGe) (n := 2) (r := rR) (f := sC) sRoot_noClash sRoot_noPL ?_ ?_ ?_ ?_
     (by rfl) ?_ ?_⟩
   · intro v hv hne; exact absurd (List.prefix_nil.1 hv) hne
   · simp [sRoot_alive]

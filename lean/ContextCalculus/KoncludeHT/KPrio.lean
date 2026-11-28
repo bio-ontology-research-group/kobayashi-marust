@@ -10,16 +10,24 @@ the same blocking (an ancestor candidate passing `KTest`, nothing else) and
 adds the port's priorities as guards of the generating rules (`KPStep.gen`):
 
 * the state is clash-free (a branch stops at its first clash);
-* no non-generating rule is applicable anywhere (`PLStep`: the port's
-  deterministic and branching rules and the `≤` merge have higher priority
-  than `∃` and `≥`);
-* no generating rule is applicable at a proper ancestor of the node
-  (ancestors are expanded before their descendants are tested).
+* every proper ancestor of the node is quiet (`Quiet`: its `∀`, transitive
+  `∀`, choose and `≤` rules are saturated and no generating rule is
+  applicable there).
+
+This is the port's scheduler as the refinement found it: the shallowest node
+with pending work is processed first, so a node generates only when its
+ancestors have no pending work; the node itself, its siblings and deeper
+nodes may still have pending rules, and within one node the qualified and
+`n ≥ 2` `≤` merges (priority 3) may run after `∃` (4) and `≥` (5).  (The
+eighth pass used stronger guards, no non-generating rule anywhere;
+`KPStep.gen_old` shows they imply these.)
 
 Under these guards a node that pairwise ancestor blocking blocks also passes
-`KTest` against the same ancestor, by the a-path (`ktest_of_pw`): the
-saturation of `∀`, the transitive `∀`, choose and merge at the blocked node
-and the blocker gives B2 and B3a, and the expanded blocker gives B4.  So every
+`KTest` against the same ancestor, by the a-path (`ktest_of_pw`): only the
+blocker, a proper ancestor of the generating node, is used — its `∀`,
+transitive `∀`, choose and merge rules on its parent (whose label equals the
+label of the blocked node's parent) give B2 and B3a, and its generating rules
+give B4.  So every
 generating step is a step of the pairwise search `QStep` (`pnot_blk`), the
 measure of `QTerm` decreases (`pnext_wellFounded`), and a final clash-free
 state is complete for `QStep` (`pcomplete_of_final`), so `qmodel_of_complete`
@@ -86,11 +94,29 @@ def GenApp (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S : QS) (x : 
   x ∈ S.alive ∧ ¬ BBlk B S x ∧ ∃ s ∈ S.label x, ∃ n r f, s.genPart = some (n, r, f) ∧
     ¬ S.Req T.rias x n r f ∧ ∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created
 
+/-- `v` has no pending work of the kinds the blocking test reads: its `∀`,
+transitive `∀`, choose and `≤` rules are saturated and no generating rule
+is applicable at `v`.  This is what the port's scheduler guarantees for the
+ancestors of a node when that node generates (shallowest node with pending
+work first); it says nothing about the node itself, its siblings or deeper
+nodes. -/
+structure Quiet (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S : QS) (v : QNode) : Prop where
+  all : ∀ s ∈ S.label v, ∀ R f, s.allFiller = some (R, f) → ∀ u, S.Nbr T.rias v R u →
+    f ∈ S.label u
+  trans : ∀ s ∈ S.label v, ∀ Q f, s.allFiller = some (Q, f) → ∀ R : Role, R.name ∈ T.trans →
+    SubRole T.rias R Q → ∀ u, S.Nbr T.rias v R u → s.retarget R ∈ S.label u
+  choose : ∀ s ∈ S.label v, ∀ n R c, s.atMostPart = some (n, R, c) → ∀ u, S.Nbr T.rias v R u →
+    (⟨c, false⟩ : XS) ∈ S.label u ∨ (⟨c, true⟩ : XS) ∈ S.label u
+  merge : ∀ s ∈ S.label v, ∀ n R c, s.atMostPart = some (n, R, c) → ∀ ys : List QNode,
+    ys.Nodup → ys.length = n + 1 → (∀ u ∈ ys, S.Nbr T.rias v R u ∧ (⟨c, false⟩ : XS) ∈ S.label u) →
+    ∀ y ∈ ys, ∀ z ∈ ys, y ≠ z → S.Neq y z
+  gen : ¬ GenApp B T cl S v
+
 /-- **The test-only search under the port's priorities.** -/
 inductive KPStep (B : QS → QNode → Prop) (T : XTerm) (cl : List XS) (S : QS) : List QS → Prop
   | lab {Gs} : PLStep B T cl S Gs → KPStep B T cl S Gs
-  | gen {x s n r f} : ¬ S.Clash T.rias → (¬ ∃ Gs, PLStep B T cl S Gs) →
-      (∀ v, v <+: x → v ≠ x → ¬ GenApp B T cl S v) →
+  | gen {x s n r f} : ¬ S.Clash T.rias →
+      (∀ v, v <+: x → v ≠ x → v ∈ S.alive → Quiet B T cl S v) →
       x ∈ S.alive → ¬ BBlk B S x → s ∈ S.label x → s.genPart = some (n, r, f) →
       ¬ S.Req T.rias x n r f → (∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created) →
       KPStep B T cl S [S.gen x (cl.idxOf s) n r f]
@@ -290,21 +316,19 @@ theorem plmerge_applicable {x : QNode} (hx : x ∈ S.alive) (hi : ¬ BInd B S x)
 
 /-! ## Under the guards, pairwise blocking implies Konclude's test -/
 
-/-- **The key lemma.**  If the guards of a generating step hold, a node that
-pairwise blocking blocks by the ancestor `w` passes `KTest` against `w`
-(a-path). -/
-theorem ktest_of_pw (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (hpl : ¬ ∃ Gs, PLStep B T cl S Gs)
-    {x' w' : QNode} {k j : Nat} (hza : x' ++ [k] ∈ S.alive) (hwa : w' ++ [j] ∈ S.alive)
-    (hKIz : ¬ BInd B S (x' ++ [k])) (hKIw : ¬ BInd B S (w' ++ [j]))
-    (hKBw : ¬ BBlk B S (w' ++ [j])) (hgw : ¬ GenApp B T cl S (w' ++ [j]))
+/-- **The key lemma.**  If the blocker `w' ++ [j]` of a pairwise-blocked
+node `x' ++ [k]` is quiet and not blocked, and the state is clash-free, the
+node passes `KTest` against the blocker (a-path).  B2 and B3a come from the
+rules at the blocker on its parent (whose label is the label of the parent
+of the blocked node), B4 from the blocker's generating rules. -/
+theorem ktest_of_pw (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias)
+    {x' w' : QNode} {k j : Nat} (hwa : w' ++ [j] ∈ S.alive)
+    (hwq : Quiet B T cl S (w' ++ [j])) (hKBw : ¬ BBlk B S (w' ++ [j]))
     (hl : S.label (w' ++ [j]) = S.label (x' ++ [k])) (hlp : S.label w' = S.label x')
     (he : S.erole (w' ++ [j]) = S.erole (x' ++ [k])) :
     KTest T S.toQG0 x' k (w' ++ [j]) := by
   have h0 := hq.inv.toInv0
-  have hxa : x' ∈ S.alive := h0.tree x' k hza
   have hwa' : w' ∈ S.alive := h0.tree w' j hwa
-  have nbrZ : ∀ (R : Role), ∀ r' ∈ S.erole (x' ++ [k]), SubRole T.rias r'.inverse R →
-      S.Nbr T.rias (x' ++ [k]) R x' := fun R r' hr' hsub => ⟨hza, hxa, Or.inr ⟨k, rfl, r', hr', hsub⟩⟩
   have nbrW : ∀ (R : Role), ∀ r' ∈ S.erole (x' ++ [k]), SubRole T.rias r'.inverse R →
       S.Nbr T.rias (w' ++ [j]) R w' := fun R r' hr' hsub =>
     ⟨hwa, hwa', Or.inr ⟨j, rfl, r', he ▸ hr', hsub⟩⟩
@@ -313,19 +337,18 @@ theorem ktest_of_pw (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (hpl : ¬ ∃ G
   refine ⟨?_, ?_, Or.inr ⟨?_, ?_⟩⟩
   · show S.label (x' ++ [k]) ⊆ S.label (w' ++ [j]); rw [hl]
   · intro s hs S' f hf r' hr'
-    have hsz : s ∈ S.label (x' ++ [k]) := hl ▸ hs
-    refine ⟨fun hsub => ?_, fun R htr h1 h2 => ?_⟩
-    · by_contra hn
-      exact hpl ⟨_, PLStep.all hza hKIz hsz hf (nbrZ S' r' hr' hsub) hn⟩
-    · by_contra hn
-      exact hpl ⟨_, PLStep.allTrans hza hKIz hsz hf htr h2 (nbrZ R r' hr' h1) hn⟩
+    show (_ → f ∈ S.label x') ∧ ∀ R, _ → _ → _ → s.retarget R ∈ S.label x'
+    rw [← hlp]
+    exact ⟨fun hsub => hwq.all s hs S' f hf w' (nbrW S' r' hr' hsub),
+      fun R htr h1 h2 => hwq.trans s hs S' f hf R htr h2 w' (nbrW R r' hr' h1)⟩
   · intro s hs n S' c hp r' hr' hsub
-    have hsz : s ∈ S.label (x' ++ [k]) := hl ▸ hs
     by_cases hc1 : (⟨c, true⟩ : XS) ∈ S.label x'
     · exact Or.inl hc1
     right
     have hc0 : (⟨c, false⟩ : XS) ∈ S.label x' := by
-      by_contra hc0; exact hpl ⟨_, PLStep.choose hza hKIz hsz hp (nbrZ S' r' hr' hsub) hc0 hc1⟩
+      rcases hwq.choose s hs n S' c hp w' (nbrW S' r' hr' hsub) with h | h
+      · exact hlp ▸ h
+      · exact absurd (hlp ▸ h) hc1
     intro ys hnd hall
     by_contra hlen; push Not at hlen
     set ys' := w' :: ys.take n
@@ -341,18 +364,16 @@ theorem ktest_of_pw (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (hpl : ¬ ∃ G
       · exact ⟨nbrW S' r' hr' hsub, hlp ▸ hc0⟩
       · obtain ⟨⟨hzn, k'', hk'', r'', h1, h2⟩, hzc⟩ := hall y (List.mem_of_mem_take hy)
         exact ⟨⟨hwa, hzn, Or.inl ⟨k'', hk'', r'', h1, h2⟩⟩, hzc⟩
-    by_cases hpair : ∃ y ∈ ys', ∃ z ∈ ys', y ≠ z ∧ ¬ S.Neq y z
-    · exact hpl (plmerge_applicable hwa hKIw hs hp hnd' hlen' hall' hpair)
-    · push Not at hpair
-      exact hnc ⟨_, hwa, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-        ⟨s, hs, n, S', c, hp, ys', hnd', hlen', hpair, hall'⟩))))⟩
+    exact hnc ⟨_, hwa, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨s, hs, n, S', c, hp, ys', hnd', hlen', hwq.merge s hs n S' c hp ys' hnd' hlen' hall',
+        hall'⟩))))⟩
   · intro s hs n S' f hg
     have hreq : S.Req T.rias (w' ++ [j]) n S' f := by
       by_contra hreq
       by_cases hc : ∃ v ∈ QS.genPos (w' ++ [j]) (cl.idxOf s) n, v ∈ S.created
       · exact hreq (hq.req _ hwa s hs n S' f hg hc)
       · push Not at hc
-        exact hgw ⟨hwa, hKBw, s, hs, n, S', f, hg, hreq, hc⟩
+        exact hwq.gen ⟨hwa, hKBw, s, hs, n, S', f, hg, hreq, hc⟩
     obtain ⟨zs, hnd, hlen, hall, -⟩ := hreq
     by_cases hu : w' ∈ zs
     · left
@@ -367,6 +388,32 @@ theorem ktest_of_pw (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (hpl : ¬ ∃ G
         have : z = w' := ((List.append_inj' hj' rfl).1).symm
         exact this ▸ hz
 
+/-- Saturation and no applicable generating rule give quietness. -/
+theorem quiet_of (hpl : ¬ ∃ Gs, PLStep B T cl S Gs) {v : QNode} (hv : v ∈ S.alive)
+    (hi : ¬ BInd B S v) (hg : ¬ GenApp B T cl S v) : Quiet B T cl S v where
+  all s hs R f hf u hu := by
+    by_contra hn; exact hpl ⟨_, .all hv hi hs hf hu hn⟩
+  trans s hs Q f hf R htr hsub u hu := by
+    by_contra hn; exact hpl ⟨_, .allTrans hv hi hs hf htr hsub hu hn⟩
+  choose s hs n R c hp u hu := by
+    by_contra hn; push Not at hn; exact hpl ⟨_, .choose hv hi hs hp hu hn.1 hn.2⟩
+  merge s hs n R c hp ys hnd hlen hall := by
+    by_contra hn; push Not at hn
+    obtain ⟨y, hy, z, hz, hyz, hq⟩ := hn
+    exact hpl (plmerge_applicable hv hi hs hp hnd hlen hall ⟨y, hy, z, hz, hyz, hq⟩)
+  gen := hg
+
+/-- The generating step under the stronger guards of the eighth pass (no
+non-generating rule anywhere, no generating rule at a proper ancestor). -/
+theorem KPStep.gen_old {x s n r f} (hnc : ¬ S.Clash T.rias) (hpl : ¬ ∃ Gs, PLStep B T cl S Gs)
+    (hpre : ∀ v, v <+: x → v ≠ x → ¬ GenApp B T cl S v)
+    (hx : x ∈ S.alive) (hkb : ¬ BBlk B S x) (hs : s ∈ S.label x) (hp : s.genPart = some (n, r, f))
+    (hreq : ¬ S.Req T.rias x n r f) (hfresh : ∀ v ∈ QS.genPos x (cl.idxOf s) n, v ∉ S.created) :
+    KPStep B T cl S [S.gen x (cl.idxOf s) n r f] :=
+  .gen hnc (fun v hv hne hva => quiet_of hpl hva
+    (fun h => hkb (by obtain ⟨u, hu, -, hd⟩ := h; exact ⟨u, hu.trans hv, hd⟩)) (hpre v hv hne))
+    hx hkb hs hp hreq hfresh
+
 theorem kind_prefix {v x : QNode} (hv : v <+: x) (h : BInd B S v) : BBlk B S x := by
   obtain ⟨u, hu, -, hd⟩ := h; exact ⟨u, hu.trans hv, hd⟩
 
@@ -376,8 +423,8 @@ theorem kblk_prefix {v x : QNode} (hv : v <+: x) (h : BBlk B S v) : BBlk B S x :
 /-- **Under the guards, the generating step is a step of the pairwise
 search**: a node not blocked by Konclude's test is not blocked by pairwise
 blocking or by the test (`QS.Blk`). -/
-theorem pnot_blk (hB : BAnc B T) (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (hpl : ¬ ∃ Gs, PLStep B T cl S Gs)
-    {x : QNode} (hx : x ∈ S.alive) (hpre : ∀ v, v <+: x → v ≠ x → ¬ GenApp B T cl S v)
+theorem pnot_blk (hB : BAnc B T) (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias)
+    {x : QNode} (hx : x ∈ S.alive) (hpre : ∀ v, v <+: x → v ≠ x → v ∈ S.alive → Quiet B T cl S v)
     (hkb : ¬ BBlk B S x) : ¬ S.Blk T x := by
   have h0 := hq.inv.toInv0
   rintro ⟨z, hzx, w, hwz, hw0, hz0, hpw | hkt⟩
@@ -403,8 +450,7 @@ theorem pnot_blk (hB : BAnc B T) (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (h
     intro h
     have h1 := hwz.length_le; have h2 := hzx.length_le
     rw [h] at h1; simp at h1 h2; omega
-  exact ktest_of_pw hq hnc hpl hza hwa (fun h => hkb (kind_prefix hzx h))
-    (fun h => hkb (kind_prefix hwx h)) (fun h => hkb (kblk_prefix hwx h)) (hpre _ hwx hwne)
+  exact ktest_of_pw hq hnc hwa (hpre _ hwx hwne hwa) (fun h => hkb (kblk_prefix hwx h))
     hl hlp he
 
 /-! ## Invariants, soundness and termination of the priority search -/
@@ -412,14 +458,14 @@ theorem pnot_blk (hB : BAnc B T) (hq : QAll T cl S) (hnc : ¬ S.Clash T.rias) (h
 theorem KPStep.inv0 {Gs : List QS} (h : KPStep B T cl S Gs) (h0 : S.Inv0) : ∀ S' ∈ Gs, S'.Inv0 := by
   cases h with
   | lab h => exact h.inv0 h0
-  | gen _ _ _ hx => intro S' hS'; simp at hS'; subst hS'; exact h0.gen hx _ _ _ _
+  | gen _ _ hx => intro S' hS'; simp at hS'; subst hS'; exact h0.gen hx _ _ _ _
 
 theorem KPStep.sound {D : Type} {Gs : List QS} (h : KPStep B T cl S Gs) (h0 : S.Inv0) (I : XInterp D)
     (hI : I.modelsTerm T) {f : QNode → D} (hR : S.Realizes I f) :
     ∃ S' ∈ Gs, ∃ f' : QNode → D, S'.Realizes I f' ∧ f' [] = f [] := by
   cases h with
   | lab h => exact h.sound I hI hR
-  | gen _ _ _ hx _ hs hp _ hfresh =>
+  | gen _ _ hx _ hs hp _ hfresh =>
       obtain ⟨l, hl, hll, hall⟩ := XS.genPart_sound I hp (hR.1 _ hx _ hs)
       obtain ⟨f', hR', hold⟩ := hR.gen h0 hx hfresh hl hll hall
       exact ⟨_, List.mem_singleton_self _, f', hR', hold _ (h0.aliveC h0.root)⟩
@@ -428,10 +474,10 @@ theorem KPStep.qinv_measure (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} 
     (hq : QAll T cl S) : ∀ S' ∈ Gs, QInv cl S' ∧ qμ cl S' < qμ cl S := by
   cases h with
   | lab h => exact h.qinv_measure hcl hq.inv
-  | @gen x s n r f hnc hpl hpre hx hkb hs hp hreq hfresh =>
+  | @gen x s n r f hnc hpre hx hkb hs hp hreq hfresh =>
       intro S' hS'
       simp at hS'; subst hS'
-      have hb := pnot_blk hB hq hnc hpl hx hpre hkb
+      have hb := pnot_blk hB hq hnc hx hpre hkb
       have hsc := hq.inv.labels _ _ hs
       have hn : 0 < n := by
         rcases Nat.eq_zero_or_pos n with h | h
@@ -444,7 +490,7 @@ theorem KPStep.qall (hB : BAnc B T) (hcl : XClosed T cl) {Gs : List QS} (hs : KP
   have hm := hs.qinv_measure hB hcl h
   cases hs with
   | lab hs => exact hs.qall hcl h
-  | @gen x s n r f _ _ _ hx _ hs' hp _ hfresh =>
+  | @gen x s n r f _ _ hx _ hs' hp _ hfresh =>
       intro S' hS'
       have hinv := (hm S' hS').1
       simp at hS'; subst hS'
@@ -527,7 +573,7 @@ theorem pcomplete_of_final (hBK : BSub B T) (hnc : ¬ S.Clash T.rias) (hfin : ¬
       have hex : ∃ m, ∃ v, GenApp B T cl S v ∧ v.length = m :=
         ⟨_, x, ⟨hx, fun h => hb (kblk_blk hBK h), s, hs, n, r, f, hp, hreq, hfresh⟩, rfl⟩
       obtain ⟨v, ⟨hva, hkb, s', hs', n', r', f', hp', hreq', hfresh'⟩, hvl⟩ := Nat.find_spec hex
-      refine hfin ⟨_, KPStep.gen hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
+      refine hfin ⟨_, KPStep.gen_old hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
       intro u hu hne hg
       have hlt : u.length < v.length := by
         rcases Nat.lt_or_ge u.length v.length with h | h
