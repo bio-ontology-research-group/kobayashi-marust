@@ -47,6 +47,14 @@ def sEncs : List (Enc N3 N3) :=
   [.trans [] [qn E2] [qn E1] (.inl 0), .trans [] [.inl 1] [qn E2] (.inl 0),
     .ria [] [.inl 1] [qn E3] (.inl 1) sAut]
 
+/-- Faithfulness: the Lean builder's automaton for `r` is the one `km ofn`
+prints for this ontology (`tools/cb_differential/sriq_probes/nv1.ofn`:
+moves `2 -r-> 3`, `4 -t-> 5`, ε `0→2, 3→1, 2→4, 5→3, 5→4`), and KM emits
+`__trans__` families for the two consumers over `t`, as `sEncs` does. -/
+theorem sAut_eq : sAut.moves = [(2, .inl 1, 3), (4, .inl 0, 5)] ∧
+    sAut.eps = [(0, 2), (3, 1), (2, 4), (5, 3), (5, 4)] := by
+  decide +kernel
+
 theorem sRep_ok : RepOK sRb sNs id :=
   ⟨fun _ => .refl, fun _ => .refl, fun _ => rfl, by decide, by decide⟩
 

@@ -1031,7 +1031,13 @@ them, `augment_with_chains`).
   `r` (`sNc` by `decide +kernel`). Every hypothesis holds (`s_trAdm`
   enumerates all 19 clauses of `tr`), `A ⊑ D` holds in the source
   (`s_entails`), so `nv_sriq_entails`: the saturated query context of `A`
-  holds the empty clause or `→ D(x)`.
+  holds the empty clause or `→ D(x)`. Faithfulness: for the same ontology
+  (`tools/cb_differential/sriq_probes/nv1.ofn`) `km ofn` emits `__trans__`
+  families for the two consumers over `t` and a `__ria__` family for `r`, as
+  `sEncs` does, and its automaton is the Lean builder's (`sAut_eq`, by
+  `decide +kernel`). KM rewrites `t⁻ ⊑ r⁻` to `t ⊑ r` and emits no bridges
+  when inverse roles occur only in the RBox; the model keeps the inverse
+  inclusion and the bridges, which changes no answer.
 
 Admitted language and what is not covered. Admitted: every input whose
 clauses meet `TrAdm` with families of the three kinds and whose builder
@@ -1328,7 +1334,7 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `km_sriq_rust_entails_iff`, `markSound_mkS`, `km_sriq_enc_entails_iff`,
 `km_sriq_enc_unsat_iff`, `km_sriq_enc_consistent_iff`, `nv_sriq_entails`:
 `[propext, Classical.choice, Quot.sound]`; `closeS_model`, `adm_frS`,
-`mkS_guarded`: `[propext, Quot.sound]`; `closeR_modelE`, `sNc`: `[propext]`;
+`mkS_guarded`: `[propext, Quot.sound]`; `closeR_modelE`, `sNc`, `sAut_eq`: `[propext]`;
 `trQG_entails_iff`, `km_qg_rust_entails_iff`, `km_qg_rust_unsat_iff`,
 `km_qg_rust_consistent_iff`, `nv_qg_unsat`, `km_sriqg_enc_entails_iff`,
 `km_sriqg_enc_unsat_iff`, `km_sriqg_enc_consistent_iff`, `nv_sriqg_unsat`:
