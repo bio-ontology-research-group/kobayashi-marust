@@ -80,6 +80,7 @@ published by the bridge.
 | `KoncludeHT/QTab.lean` | SHIQ tableaux (Horrocks–Sattler–Tobies style local conditions over an arbitrary domain and edge relation) and their canonical model: truth lemma `QTab.truth`, `qtab_model` |
 | `KoncludeHT/QOpt.lean` | Konclude's optimized SHIQ blocking B1–B5 (`OFinal`: c-path B3c+B5 or a-path B3a+B4 per blocked node, anywhere blockers) and the mixed unravelling/folding tableau `otab`; `opt_model` |
 | `KoncludeHT/NModel.lean` | SHOIQ + Self completeness core: finished nominal forests (`NFinal`: nominal nodes at depth 1, blockable trees below, lateral edges with a nominal end, pairwise blocking, NN condition) and their model with ABox (`nmodel_of_final`) |
+| `KoncludeHT/NOWL.lean` | SHOIQ + Self with ABox against OWL: `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` |
 | `KoncludeHT/QLazy.lean` | lazy unfolding of `CCEQ` definitions (`A → D`, `¬A → ¬D`) is complete on any tableau (`lazy_model`); the partial-equivalence marker read-off is correct (`cceq_refutes`) |
 | `KoncludeHT/XClosure.lean` | closure construction for the full object language (`xcl_closed`) and the unconditional SHIQ headline theorems |
 | `KoncludeHT/Certified.lean` | classification exactness for an arbitrary blocking status, with every verdict backed by a closed search or a `FoldSpec` open witness (the refinement-ready statement) |
@@ -246,6 +247,10 @@ SHOIQ + Self model construction (`QTab.lean`, `NModel.lean`):
   `R'⁻ ⊑ R`), so the `≤`/`≥` counts, `∀` and domain conditions see loops;
   `¬∃R.Self` requires a simple `R` and no `R`-edge from the node to itself.
   So `nmodel_of_final` covers SROIQ without role chains (SHOIQ + Self).
+* `xtoOWL_modelA`, `owl_shoiq_consistent`, `owl_shoiq_nonsubsumption` —
+  against OWL: a finished graph over the TOP encoding whose individual nodes
+  carry the ABox certifies OWL consistency of TBox plus ABox, and every
+  non-subsumption shown at an unblocked node is correct.
 
 `CCEQ` hosts and the partial-equivalence read-off (`QTab.lean`, `QLazy.lean`):
 
