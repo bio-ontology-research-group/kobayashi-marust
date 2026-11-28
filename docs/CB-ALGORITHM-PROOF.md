@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (forty-two modules, about 21,400 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (forty-seven modules, about 22,400 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -171,6 +171,27 @@ probes agree with HermiT on the CB routes; **`ht_full` is wrong on two**
 chain: it reports consistent). Positive nominals (r-Succ, r-Pred, Join,
 Nom), `SameIndividual` and number restrictions with an ABox are still not
 done.
+
+Twelfth session (2026-11-28, section 4.24): **negative role assertions
+with chains and transitivity, DL8 with equality in the model, and
+`SameIndividual`**. KM's guard for `¬t(a, b)` is exactly the marker
+families' consumer shape, and preprocess.rs gives it an automaton family;
+with that, a negative assertion over a chain target or a transitive role
+sees every entailed edge, also through anonymous elements, and consistency
+and every subsumption are read off one run (`km_nsri_run_consistent`,
+`km_nsri_run_entails`; instance: `Trans(r)`, `r(a,b)`, `r(b,c)`, `¬r(a,c)`).
+Over a clause language with equality atoms and individual terms, and with
+every rule described by what its conclusion is made of, DL8 never yields a
+kept clause and no equation is ever derived when nominals are negative
+(`der_inv`, `der_drop`): the step that section 4.23 argued in words is now
+a theorem. The engine's eager `SameIndividual` quotient (union-find,
+renaming to representatives) is exact for every TBox language of section
+4.21, and with an RBox it gives the answers from one run
+(`km_same_run_consistent`, `km_same_run_entails`). Probes: eleven new ones
+agree with HermiT on the CB routes; **`ht_full` is wrong on eight more**
+(deep chain loops with a negative assertion, `SameIndividual` with
+transitivity or a chain). Positive nominals are still **not** proved
+(twelve probes agree with HermiT); see section 6, item 11.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -1430,8 +1451,9 @@ context, at `o`, with head `o ≈ o`, which the engine drops as a tautology
 the constraints `a ≈ b → ⊥` never fire. The engine's run on KM's clauses is
 therefore its run on the clauses without DL8 and without the inequality
 constraints, which are individual-free: the ground context of section 4.20
-applies unchanged. This step is an argument about the engine, not a Lean
-theorem (the Lean clause language has no equality atoms).
+applies unchanged. This step is an argument about the engine; since the twelfth
+session it is a Lean theorem over a clause language with equality atoms
+(`DL8Inert.der_drop`, section 4.24), given the shapes of the rules.
 
 **Proved** (`NomNeg.lean`). Source: ALCHI axioms, class assertions of any
 concept, role assertions over named or inverse roles (`FrontABox`), negative
@@ -1478,8 +1500,8 @@ there stay exact for the engine's final state by the following argument
 clause, so a state closed for a larger clause set is closed for the smaller
 one, and `ground_complete` applies to any closed state; the extra clauses
 only add valid conclusions. Negative role assertions together with chains
-or transitivity are not covered by a Lean theorem (`NomNeg` has no RBox
-chains); the probes below include them.
+or transitivity are covered since the twelfth session (section 4.24,
+`NomSRI`: through the guard's automaton family, not the raw clauses).
 
 **Not covered.** Positive nominals (`A ⊑ ∃r.{o}`, `A ⊑ {o}`, enumerations
 on the right, `hasValue` on the right): DL8 fires in ordinary contexts and
@@ -1504,6 +1526,101 @@ version `r∘s ⊑ t`, `r(a,b)`, `s(b,c)`, `¬t(a,c)`) are inconsistent (HermiT,
 CB), `ht_full` reports them consistent, also with `KM_NOMINALS=1` and with
 the Konclude bridge off. Not fixed (the HT route is outside this proof);
 recorded here as a counterexample to `ht_full`.
+
+### 4.24 Negative assertions with an RBox, DL8 with equality, `SameIndividual` (`CBAlg/NomSRI.lean`, `NVNomSRI.lean`, `DL8Inert.lean`, `SameInd.lean`, `NVSameInd.lean`)
+
+Added 2026-11-28 (twelfth session). Items 1 (last part) and 2 of the work
+plan.
+
+**Negative role assertions with chains and transitivity** (`NomSRI`). The
+guard `__nom__a(x) ∧ t(x,y) ∧ __nom__b(y) → ⊥` is literally
+`consumer [nom a] [nom b] [] t` (`guard_consumer`), the clause shape the
+`__ria__`/`__trans__` families encode, and preprocess.rs runs
+`chain_consumer_automaton_clauses` on the guards (`ChainConsumerPass::Abox`).
+So the clause set is `frB Tc (mkS encs)` with `Tc = Front.tr ++ guards`
+(`tcN`), the facts are the ABox and DL7 (`trASN`), DL8 is dropped. Source
+(`SModelN`): ALCHI axioms with nominals only negatively, a mirrored RBox of
+chains and transitivity, class-name and role assertions, negative
+assertions over any named role, read in the RBox-closed model.
+`src_of_kmN` (RBox closure of a model of the clauses, then shrinking the
+nominal names: the guard reads the closed roles, so `¬t(a,b)` holds with
+every entailed edge), `kmN_of_src` (Skolem expansion; the guards hold;
+markers definable for `Tc`), `nsri_consistent_iff`, `nsri_entails_iff`,
+**`km_nsri_run_consistent`**, **`km_nsri_run_entails`** (the engine's run
+with the ground context, hypotheses as in section 4.22 with `Tc` for
+`Front.tr`: every clause of `Tc`, guards included, admitted by `TrAdm`, so a
+guard over a non-simple role needs its family). Non-vacuity (`NVNomSRI`):
+probe `nn10` (`Trans(r)`, `r(a,b)`, `r(b,c)`, `¬r(a,c)`, guard with a
+`__trans__` family): the run's ground context holds the empty clause
+(`nv_nsri_bot`); without `r(b,c)` it does not (`nv_nsri_free`);
+`nv_nsri_entails`.
+
+The raw chain and transitivity clauses that preprocess.rs keeps in this
+mode (`keep_chains`) are not x-centred, so they are outside the Lean clause
+language; the theorems are for the run without them. They change no
+readout of the engine's final state, by an argument that is not
+mechanised: they are true in every RBox-closed model, so every conclusion
+they help derive is valid for the source (soundness of the readouts), and
+the closure conditions are per clause, so a state closed for the larger
+clause set is closed for the smaller one, to which `ground_complete`
+applies (completeness). The probes `nn19`–`nn24` (loops of depth one to
+three through anonymous elements below an individual: chains
+`r∘s∘s⁻∘r⁻ ⊑ t`, `r∘s∘q∘q⁻∘s⁻∘r⁻ ⊑ t`, transitivity with inverse
+sub-roles, a loop continuing to a second individual) show the automaton
+family doing the work the raw clauses cannot (they see one level below an
+individual).
+
+**DL8 is inert, with equality in the model** (`DL8Inert`). A clause
+language with atoms `C(t)`, `R(s,t)`, `s ≈ t` over any terms with
+individuals; every rule is described by its conclusion (`Inf`): head atoms
+of premises under a term map that fixes individuals (Core, Succ, the offer,
+r-Succ, Pred, r-Pred, Join cases 1–2), an instantiated ontology clause with
+every body atom matched by a premise head and the whole head kept (Hyper in
+any context, ground facts), a rule needing a head equation in a premise
+(Eq, Factor, Join case 3, the merge rules), Nom (an ontology head equation
+whose instance does not end in an individual, as engine.rs fires it on
+`y ≈ y`, `y ≈ f(o)`); kept clauses have no `s ≈ s` in the head (`Kept`).
+If every ontology clause other than DL8 has only allowed head atoms (no
+equation, `__nom__o(t)` only at `t = o`; `OntOK`), then every kept clause
+satisfies the same (`der_inv`), no kept clause has a head equation
+(`der_no_eq`), DL8 never contributes (its body `__nom__o(σx)` is matched
+only at `σx = o`, giving `o ≈ o`, dropped; `dl8_dead`), clauses with an
+equation in the body (`a ≈ b → ⊥`) never fire, and every kept clause has
+a derivation without DL8 and without them (`der_drop`). Instance
+(`nv_der_B`, `nv_inert`): DL7, DL8, `r(a,o)`, `r(x,z) ∧ __nom__o(z) → B(x)`
+derive `B(a)` without DL8. What is not mechanised: that the engine's rules
+have these shapes (by reading engine.rs; the list above).
+
+**`SameIndividual`** (`SameInd`). engine.rs
+`merge_asserted_ground_equalities` merges the unit ground equations by
+union-find and renames every individual to its class's least member before
+saturation. With a quotient map (`QuotOK`: `SameIndividual` pairs share a
+representative, every individual is linked to its own by a chain of
+pairs), the ontology with its ABox and identity assertions has exactly the
+answers of the renamed ABox and renamed `DifferentIndividuals` pairs, for
+the whole source language of section 4.21 (number restrictions included):
+`quot_consistent_iff`, `quot_entails_iff`. With an RBox and only
+`SameIndividual` pairs, composed with section 4.22:
+**`km_same_run_consistent`**, **`km_same_run_entails`**. Non-vacuity:
+`nv_quot` (a collapsed `DifferentIndividuals` pair is inconsistent),
+`nv_same_run` (probe `t1` with `t(a,b)`, `t(b',c)`, `SameIndividual(b,b')`).
+
+**Probes** (binary `km10`, CB routes `default` and `nominals`, `ht_full`,
+HermiT 1.4; logs `$HOME/tmp/cb-algorithm/p12`–`p14`): `nomneg_probes/nn19`–`nn24`
+(negative assertions against chain or transitive edges through anonymous
+loops; all inconsistent per HermiT): **CB agrees on all six, `ht_full` is
+wrong on all six**. `posnom_probes/pn1`–`pn12` (positive nominals: two
+existentials into one nominal, `A ⊑ {o}` twice with a disjointness,
+`hasValue` with an inverse universal at the nominal, an enumeration
+against asserted complements, a conditional nominal label through a
+conjunction, a disjunctive filler at a nominal, a class assertion of a
+nominal, transitivity through a nominal, inverse-functional into a
+nominal, two levels of nominal fillers): all twelve agree with HermiT and
+`ht_full`. `same_probes/si1`–`si5` (`SameIndividual` with transitivity and
+a universal assertion, with a chain and a negative assertion, functional
+roles, a `SameIndividual`/`DifferentIndividuals` cycle, merged labels):
+CB agrees with HermiT on all five; **`ht_full` reports `si1` and `si2`
+consistent** (HermiT and CB: inconsistent).
 
 ## 5. Where the Rust engine departs from the model
 
@@ -1704,6 +1821,29 @@ numbers.
    together with chains and transitivity (and the `ht_full` wrong answer
    on them, section 4.23); the composed SROIQ-minus-Self theorem.
 
+11. Twelfth session: done are negative role assertions with chains and
+   transitivity (section 4.24, with the raw chain clauses argued but not
+   mechanised), the DL8 argument with equality atoms in the model, and the
+   `SameIndividual` quotient (with an RBox end to end). **Not done** and
+   still first in the work plan: positive nominals. What the proof needs,
+   from reading the engine and the paper: (a) a context clause language
+   with individual terms and `x ≈ o`, `y ≈ o` atoms (the `DL8Inert`
+   language is a start, but it has no contexts); (b) the ground context
+   receiving hypotheses from ordinary contexts (r-Succ), so `ShapeGr.body`
+   (no bodies in the ground context) no longer holds and the candidate model
+   of the ground context must be chosen against the hypotheses announced
+   by realised elements; (c) the model construction that identifies an
+   element whose context derives `x ≈ o` with `o` (Join case 3 and
+   condition (*) of r-Succ), which is where the paper's argument is
+   longest. No counterexample was found on twelve positive-nominal probes.
+   Also open: number restrictions and Nom in the ground context (equality
+   between individuals beyond the eager quotient), `DifferentIndividuals`
+   together with an RBox (the copy construction of `NomNeg` should extend:
+   pulling roles back along a map keeps every Horn role axiom), and the
+   composed SROIQ-minus-Self theorem (item 3 of the work plan; the pieces
+   with the engine's real order exist for the fragments of sections
+   4.18–4.24, but not one statement over their union).
+
 ## 7. Building and checking
 
 ```bash
@@ -1788,7 +1928,14 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `km_nom_run_entails`, `km_nomD_run_consistent`, `km_nomD_run_entails`,
 `nv_nom_bot`, `nv_nom_free`, `nv_neg_bot`, `nv_diff_free`:
 `[propext, Classical.choice, Quot.sound]`; `trTN_guarded`:
-`[propext, Quot.sound]`; `ext_shrink`: `[propext]`.
+`[propext, Quot.sound]`; `ext_shrink`: `[propext]`. Twelfth session:
+`src_of_kmN`, `kmN_of_src`, `nsri_consistent_iff`, `nsri_entails_iff`,
+`km_nsri_run_consistent`, `km_nsri_run_entails`, `nv_nsri_bot`,
+`nv_nsri_free`, `nv_nsri_entails`, `km_same_run_consistent`,
+`km_same_run_entails`, `nv_same_run`: `[propext, Classical.choice,
+Quot.sound]`; `quot_consistent_iff`, `quot_entails_iff`, `nv_der_B`,
+`nv_inert`: `[propext, Quot.sound]`; `guard_consumer`, `der_inv`,
+`der_drop`, `der_no_eq`, `nv_quot`: `[propext]`.
 `lake build ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
