@@ -298,6 +298,33 @@ with HermiT and every certificate rejection is explained above.
    affects performance everywhere); the algorithm side would need a
    `KPStep` variant with the guard "ancestors saturated, ≤ at the node may
    follow".
+4. **Ninth pass: when a node creates successors, its ancestors have no
+   applicable ∀, transitive ∀, choose, ≤ or ∃/≥ rule and there is no clash**
+   (by reading `strategy.rs`, `process/node.rs` `le_priority`, `u31.rs`).
+   * Clash: pass — a clash stops the task before the next rule.
+   * Class tests (`conf_strict_indi_node_processing = true`): pass *given
+     queue completeness* — the next node is the shallowest one with any
+     pending concept, so when a node generates, every ancestor has an empty
+     processing queue. That equals "no applicable rule" only if every rule
+     made applicable by a later change (a new neighbour for `≤`/choose, a
+     back-propagated `∀` over an inverse role) re-queues the concept at the
+     ancestor (reapply queues). That completeness was not checked line by
+     line.
+   * Consistency/ABox tests (`conf_cons_restricted_non_strict_indi_node_processing = true`):
+     **fails by reading** — the non-strict order compares concept priority
+     first, so a deeper node's `∃` (priority 4) can be taken while an
+     ancestor still holds a `≤n`, `n ≥ 2` or qualified (3) or `¬≥` (3) concept.
+     No input was built that shows an effect; answers are unaffected in any
+     case (strategy-free soundness and exactness), only the termination
+     argument is.
+
+## 7c. `--export-model` panic
+
+`model_export.rs` indexed past the element list when harvested bridge
+components disagree (seed-1 inputs 0127, 0138, 0144, 0186). The writer now
+declines such a raw model (status `declined`) and the cell test is bounds
+safe; test `engine/tests/export_model_edge_bounds.rs`. The root cause (which
+harvest step produces an index past the merged element list) is not found.
 
 ## 8. Reproducing
 
