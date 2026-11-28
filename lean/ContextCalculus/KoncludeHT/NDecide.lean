@@ -27,6 +27,12 @@ open NS
 
 variable {T : XTerm} {cl : List XS} {inds : List Nat} {A : XABox} {S : NS}
 
+def SelfOK (cl : List XS) (r : Role) : Prop :=
+  (⟨.self r, false⟩ : XS) ∈ cl ∧ (⟨.self r.inverse, false⟩ : XS) ∈ cl
+
+theorem SelfOK.inv {cl : List XS} {r : Role} (h : SelfOK cl r) : SelfOK cl r.inverse :=
+  ⟨h.2, by rw [Role.inverse_inverse]; exact h.1⟩
+
 /-- The invariant of reachable states (for an ABox `A` over `inds`). -/
 structure NInv (cl : List XS) (inds : List Nat) (A : XABox) (S : NS) : Prop
     extends S.Inv0 where
@@ -37,10 +43,15 @@ structure NInv (cl : List XS) (inds : List Nat) (A : XABox) (S : NS) : Prop
   latSym : ∀ u v, ∀ r ∈ S.lat u v, r.inverse ∈ S.lat v u
   indA : ∀ i ∈ inds, S.ind i ∈ S.alive ∧ (S.ind i).length = 1 ∧
     (⟨.nom i, false⟩ : XS) ∈ S.label (S.ind i)
+  indN : ∀ i, i ∉ inds → S.ind i = []
   labels : ∀ x ∈ S.alive, ∀ s ∈ S.label x, s ∈ cl
-  types : ∀ p ∈ A.types, (⟨p.2, false⟩ : XS) ∈ S.label (S.ind p.1)
-  roles : ∀ p ∈ A.roles, p.1 ∈ S.lat (S.ind p.2.1) (S.ind p.2.2)
-  diff : ∀ p ∈ A.diff, (S.ind p.1, S.ind p.2) ∈ S.neq
+  types : ∀ p ∈ A.types, p.1 ∈ inds → (⟨p.2, false⟩ : XS) ∈ S.label (S.ind p.1)
+  roles : ∀ p ∈ A.roles, p.2.1 ∈ inds → p.2.2 ∈ inds → p.1 ∈ S.lat (S.ind p.2.1) (S.ind p.2.2)
+  diff : ∀ p ∈ A.diff, p.1 ∈ inds → p.2 ∈ inds → (S.ind p.1, S.ind p.2) ∈ S.neq
+  /-- Every edge role has its `Self` concepts in the closure (for merges of a
+  node into its parent). -/
+  eroleR : ∀ v, ∀ r ∈ S.erole v, SelfOK cl r
+  latR : ∀ u v, ∀ r ∈ S.lat u v, SelfOK cl r
 
 def NComplete (T : XTerm) (cl : List XS) (S : NS) : Prop := ¬ ∃ Gs, NStep T cl S Gs
 
@@ -498,16 +509,16 @@ theorem nmodel_of_complete {O : XTBox} (hI : NInv cl inds A S) (hcomp : NComplet
   have hG := nfinal_of_complete hI hcomp hnc hi₀ hnoW hselfS hsimple hnom
   refine nmodel_of_final hG hch hpos ?_ ?_ ?_
   · intro p hp
-    rw [toNG_ind (hAt p hp)]; exact hI.types p hp
+    rw [toNG_ind (hAt p hp)]; exact hI.types p hp (hAt p hp)
   · intro p hp
     rw [toNG_ind (hAr p hp).1, toNG_ind (hAr p hp).2]
     have h1 := hI.indA _ (hAr p hp).1
     have h2 := hI.indA _ (hAr p hp).2
     exact toNG_lat.2 ⟨⟨h1.1, h2.1, NS.not_blk_short (by omega), NS.not_blk_short (by omega)⟩,
-      hI.roles p hp⟩
+      hI.roles p hp (hAr p hp).1 (hAr p hp).2⟩
   · intro p hp heq
     rw [toNG_ind (hAd p hp).1, toNG_ind (hAd p hp).2] at heq
-    have h := hI.diff p hp
+    have h := hI.diff p hp (hAd p hp).1 (hAd p hp).2
     rw [heq] at h
     exact hnc ⟨_, (hI.indA _ (hAd p hp).2).1, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))⟩
 
