@@ -254,7 +254,21 @@ comparison.
    recognizer `ELCommonSourceRecognizer` and the OWL-level
    `kmClassify` chain (their import closure reaches `KMCommonRoutingSource`,
    not tried under 4.36), so `to_nf`'s output and the OWL source are joined
-   to `ELCompletion` by the hand comparison of item 4.
+   to `ELCompletion` by the hand comparison of item 4. Fifth session: tried.
+   With the recognizer added to the `lean-aeneas` library (and
+   `globs := #[.andSubmodules ContextCalculus]`), its import closure (207
+   files, 80 000 lines) mostly compiles under 4.36, but at least 11 shared
+   files fail: `ELNormalization`, `Hypertableau`, `CBALCEncoding` (3 `simpa`
+   closings that 4.36 no longer accepts by unfolding; one-line fixes, `exact`
+   or `simp only …; exact`), then `HypertableauConceptRenaming`,
+   `ELRawNormalization`, `HypertableauSkolemDefinerProjection`,
+   `HypertableauEqualityModel`, `HypertableauRefutationCertificate`,
+   `CBEqEncoding`, `HypertableauBlockingCertificate`,
+   `HypertableauPreprocessing` (unsolved goals and `simpa` mismatches; two
+   of these runs also hit memory limits). Fixing them means editing shared
+   main-project sources and rechecking them under 4.30; not done (the probe
+   edits were reverted). Failed list:
+   `$HOME/tmp/el-refine/logs/probe5-failed.txt`.
 
 ## 6. Counterexamples
 
