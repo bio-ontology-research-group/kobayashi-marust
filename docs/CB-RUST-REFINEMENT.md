@@ -1,0 +1,211 @@
+# Rust refinement of the CB engine
+
+Goal: tie what KM's consequence-based engine (`engine/src/engine.rs`,
+`calc.rs`, `clause.rs`, `reasoner.rs`) publishes to the Lean theorems of
+`docs/CB-ALGORITHM-PROOF.md`, so that the soundness and completeness results
+apply to the actual Rust output and not only to the Lean model of it.
+
+Status (2026-11-28, first session, branch `goal/cb-refine`): **method chosen
+(per-run certificates checked against the CBAlg completeness theorem); the
+checker for the equality-free, individual-free fragment is proved and runs**.
+On the 23 corpus ontologies listed in section 5 it accepts the engine's
+terminal state on 14, finds no missing subsumption on any of them, and rejects
+both tampered inputs tried. It covers the completeness half of a published
+classification (nothing entailed is missing, "satisfiable" and "consistent"
+are right); the soundness half is section 6, item 1.
+
+## 1. Method and why
+
+| method | what success proves | fits this code? |
+|---|---|---|
+| (a) Charon + Aeneas on a rewritten saturation core (as `docs/EL-RUST-REFINEMENT.md` on `goal/el-algorithm`) | the translated Rust functions compute the model's result for every input | No, not now. The CB loop is `engine.rs` (17,000 lines): per-context clause layers shared through `Arc`, back-subsumption masks, a redundancy trie, hash-map postings, a message queue with high-water marks, a central successor strategy keyed by trigger sets, r-Succ/r-Pred with demand gates. EL's rewrite was a 1,000-line loop with three store traits; here the stores and the scheduling *are* the algorithm, and the fairness argument (section 4.36 of the proof doc) is about them. Aeneas also runs on Lean 4.36, the CBAlg library on 4.30 with Mathlib; moving 33,000 lines of CBAlg is a project of its own. |
+| (b) Verus / Creusot / Kani | invariants of the Rust code | No: rewrite in a verifier dialect, and the link to the Lean theorems would be informal. |
+| (c) per-run certificate: the engine's terminal state, checked by a Lean-proved checker against the CBAlg closure conditions | *this run's* published answer is exact for the clause set it saturated | Yes. **Chosen.** |
+
+Why (c) fits the CB proof in particular. `docs/CB-ALGORITHM-PROOF.md` already
+states its completeness theorem for *any* context structure, not for a run of
+the Lean procedure: `completeness` (and `state_*_iff`, section 4.8) takes a
+state that is closed modulo subsumption (`ClosedG`) with the shape conditions
+(`Shape`). Everything the refinement proof would have had to show about
+engine.rs — that rules fire fairly (section 4.36), that subsumption deletion
+keeps closure (4.34), that trigger skip, class-hypothesis dropping and unpushed
+reachability concepts leave covering clauses (4.8) — is a property of the
+*final state*, and a final state is finite and can be checked. The engine's
+snapshot is then only a witness: a wrong or forged state is rejected, a
+correct one proves the answer, whatever the Rust did to get there.
+
+The existing CB certificate checkers (`lean/CB*Check.lean`,
+`docs/CB-CERTIFICATION.md`) check the same snapshot (`KM_CB_LIVE_STATE`)
+against a different completeness theory: nested-term clauses
+(`CheckerTerm`), a source-level canonical model
+(`CBSourceEqualityFreeCompleteness`), Hyper closure over *all* substitutions
+including `σ(x) ≠ x`. That theory is stricter than the calculus and rejects
+correct runs (defect B2 of `docs/CB-CERTIFICATION.md`: the six closure
+checkers reject `D ⊑ ∃r.A`), and it is not connected to the CBAlg theorems.
+So the new checker reuses the snapshot format, not the old closure checkers.
+Their soundness half (`CBLiveInsertionDerivation`: every retained clause has
+a checked derivation) is the natural partner for the positive half of the
+answer; see section 6.
+
+Hybrid kept open: if a part of the Rust becomes the bottleneck of checking
+(e.g. a certificate too large to write), that part can move to Aeneas later;
+nothing in (c) prevents it.
+
+## 2. What is proved
+
+Lean files (main project, Lean 4.30.0-rc2):
+
+| file | content |
+|---|---|
+| `lean/ContextCalculus/CBAlg/Cert.lean` | `StateOK` (what a checker must establish about one state and one order: strict partial order with interface atoms downward closed, `ClosedG` or (`Closed0G`, `NoOfferShape`, no backward roles), guarded ontology, roots never edge targets, root clauses with empty body and no `y` atom, interface bodies and cores elsewhere); `cert_model` (ranks built from the order, then `completeness`/`completeness0`); `cert_sat`, `cert_consistent`, `cert_not_entails`; `kmOrd` = `rustLt` with every atom over `y` at the bottom and incomparable concepts (calc.rs `pred_lteq_base` since `f09e6252`, default regime) and its properties |
+| `lean/ContextCalculus/CBAlg/CertCheck.lean` | the decoded snapshot `Snap` (ontology clauses, per context: clause lists, core, successor edges, root flag); KM's order as a Boolean function (`ltB_iff`); Boolean checks for Core, core facts, Hyper (`hyperOK_sound`: enumerates substitutions over the context's terms and premise choices over maximal clauses, skipping clauses whose body symbols are not maximal anywhere), Pred (`predOK_sound`), Succ with covering clauses (decided directly on `SuccCovers`, fast path `covers_of_hyp`), r-Succ, the no-offer shape, guardedness, shape; `check`; **`check_sound`**: `check = true → StateOK O st kmOrd isRoot`; **`check_entails`**, **`check_unsat`**, **`check_consistent`** |
+| `lean/CBAlgCertCheck.lean` | executable `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]` (lakefile entry) |
+
+Statement in words. If `check` accepts the decoded snapshot, then for every
+root context `q` whose core is `{A(x)}`:
+
+* if the clause set entails `A ⊑ B`, then `q` holds the empty clause or the
+  unit `→ B(x)` (`check_entails`);
+* if `A` is unsatisfiable, `q` holds the empty clause (`check_unsat`);
+* if some root lacks the empty clause, the clause set is consistent
+  (`check_consistent`).
+
+The executable then checks the worker's published rows against this: every
+unit `→ B(x)` of the root of `A` must be published in the row of `A`, and
+`owl:Nothing` wherever the root holds the empty clause. An accepted run
+therefore publishes every entailed subsumption, every unsatisfiable class and
+a correct "consistent", for every class that has a root context.
+
+No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
+
+## 3. What is trusted
+
+* Lean's kernel and compiler (the checker runs as compiled code).
+* The decoder in `CBAlgCertCheck.lean`: the term layout of calc.rs
+  (`X = 2^16−1`, `Y = X−1`, neighbour variables `Y−i`, Skolem terms from
+  `2^20`), the reading of `source_ontology` as the clause list the engine
+  saturated, of `concept_names` as the name table, and of the root's
+  `query_concept`. It fixes *what* the theorem is about.
+* That `source_ontology` is the engine's input. `Engine::prepare` can add
+  clauses (domain singletons, ground equalities) only with individuals, which
+  the decoder rejects; the frontend's clausification (OWL → clauses) is the
+  subject of the proof doc's frontend theorems (`km_sriq_enc_entails_iff`,
+  `km_sriqg_enc_entails_iff`, `FrontPosS`), not of this checker.
+* The comparison of units with the published rows (string match on names);
+  the orchestrator's later mapping of the worker's rows to `km classify`
+  output (filtering internal names, IRIs).
+* **Not trusted**: engine.rs, calc.rs, clause.rs, the snapshot writer, the
+  order the engine used, its scheduling, deletion and optimisations. The
+  snapshot is a witness; the order is recomputed by the checker.
+
+What is *not* covered: the positive half (a published subsumption is
+entailed; section 6, item 1), classes without a root context (they are not
+in the snapshot's roots and the checker says nothing about them), and inputs
+outside the fragment (below).
+
+## 4. Fragment
+
+Accepted: clauses of `CBAlg/Basic.lean` (`OClause.Guarded`): concept and
+role atoms between `x` and `y`/`z_j`/`f_i(x)`; no equality, no individual,
+no `R(x,x)`, no ground context. The decoder reports `UNSUPPORTED` otherwise.
+Order: default regime only (concepts on one term incomparable). Runs in the
+Sequoia regime (`KM_SEQ_ORDER`, chosen by some routes) are rejected because
+the engine performed fewer inferences than `kmOrd` asks for; supporting them
+needs the `sequoiaTie` instance of `rustLt` (`RustInstances.lean` has its
+lemmas) as a second order of the checker.
+
+## 5. Results on corpus ontologies (2026-11-28)
+
+Binary: `goal/cb-refine` at `7389f08b` (engine unchanged), release build,
+`/mnt/data1/leechuck/km-work/cb-refine-bin/km-base`. For each ontology:
+`km classify` with `KM_KEEP_CLAUSES` to keep the worker input, then
+`km engine` on it with `KM_CB_LIVE_STATE`, then the checker. Corpus:
+`v150-corpus/files/`; list `tools/cb_refine/corpus.txt` (the 13 ontologies
+the CB engine publishes by default on the ORE-592 routing run of
+`goal/ht-usage-test`, plus 10 that route to CB under the checker modes).
+Driver `tools/cb_refine/snapshots.sh`; snapshots in
+`/mnt/data1/leechuck/km-work/cb-refine-snap/`.
+
+| result | ontologies |
+|---|---|
+| accepted, no missing subsumption | 14: 338, 1034, 1618, 1793, 2228, 2237, 2333, 2557, 4897, 5404, 13277, 13759, 15098, 15791 |
+| in the fragment, checker did not finish in 10 min | 1: 1272 (30,916 contexts, 773,241 clauses) |
+| unsupported: equality (functional roles, number restrictions) | 7: 2195, 2678, 3231, 3640, 3931, 7639, 10951 |
+| rejected: Sequoia order regime | 1: 6246 (also 2678) |
+
+Checker time (Lean, compiled): under 1 s on 11 inputs, 6 s (1618), 10 s
+(4897), 104 s (2333: 2,783 contexts), 120 s (5404). The engine itself takes
+0.02–0.4 s on these. The cost is the list-based data (context lookup by
+`List.get`, subsumption by linear scan, every ontology clause tried against
+every context); section 6, item 3.
+
+Speed of the engine: no Rust change was made, so the default path is
+unchanged. `km engine` with `KM_CB_LIVE_STATE` (one engine, one thread,
+snapshot written) against without: worker outputs byte-identical on all 23;
+time 0.02 → 0.02 s typical, 1.37 → 6.54 s on 1272, 3.26 → 3.68 s on 6246.
+
+Tampering: dropping one published superclass from a row of 1793's worker
+output gives `REJECT … missing 1` (`AbessiveCase ⊑ Abstract entailed (unit)
+but not published`); deleting one unit clause from a root of 1793's snapshot
+gives `REJECT closure or shape check failed`.
+
+**Counterexamples: none.** On every accepted run the engine's terminal
+state is closed under the CBAlg rules with KM's order, and every unit is
+published. In particular, on these runs the trigger skip, class-hypothesis
+dropping, unpushed reachability concepts, subsumption deletion and the
+scheduling of engine.rs (sections 4.8, 4.34, 4.36, 5 of the proof doc) left
+the state closed: for these runs, the fairness rule of section 4.36 and the
+covering-clause conditions no longer need to be trusted.
+
+A Python prototype of the same conditions (`tools/cb_refine/closure_proto.py`,
+untrusted) agrees with the Lean checker on all inputs both finished.
+
+## 6. What remains
+
+1. **Positive half.** Published subsumptions entailed: either (a) check the
+   snapshot's `insertion_history` (Hyper, Pred evidence, core and hypothesis
+   seeds) in the CBAlg language with `hyper_valid`/`pred_valid`
+   (`Procedure.lean`), which needs `certificate_history` on during the run, or
+   (b) reuse the existing `CBLiveInsertionDerivation` checker and prove the
+   semantic bridge between `CheckerTerm` clauses and CBAlg clauses. (a) is
+   simpler and keeps one theory.
+2. **Equality** (7 of 23 inputs): a checker for `EqGlobal.ClosedE` /
+   `ShapeE` with the order `engLt` of `EqRust.lean` (Eq, Factor, Ineq,
+   Hyper with equality heads), then `completenessE`.
+3. **Checker speed**: arrays for contexts, an index of ontology clauses by
+   first body symbol checked as untrusted data (no HashMap lemmas needed:
+   the checker verifies the index covers every clause), hash sets for
+   subsumption candidates. Target: checker time within a small factor of the
+   engine's.
+4. **Sequoia regime**: `sequoiaTie` as a second order (named concepts
+   incomparable, so the readout still holds for named `B`).
+5. **Scope added by the coordinator (2026-11-28)**: deriving the engine-state
+   conditions of the nominal proof from engine.rs — `PosRunOK`
+   (sections 4.37–4.39 of the proof doc), `PredOrig`, the demand gate, the
+   fairness rule (4.36), the structural fields H4, the readout rank
+   condition, delivery-based supports at non-root elements. With this
+   method each of these becomes a per-run check on the snapshot (the ground
+   context and the extended atoms `XB`), as done here for `ClosedG`; first
+   step: decode the ground context and individual terms, then check
+   `PosRunOK`'s closure fields the way `check` checks `ClosedG`.
+6. **Frontend shapes**: check per run that `source_ontology` is KM's
+   encoding of the source (`frS`), or prove the frontend emits only the
+   admitted shapes (`TrAdm`); today trusted.
+7. **Wiring**: an opt-in `KM_CB_CBALG_CHECKER` gate in `cli.rs` next to the
+   existing `KM_CB_LEAN_*` gates, failing closed.
+
+## 7. Building and checking
+
+```bash
+cd lean
+lake build ContextCalculus.CBAlg.CertCheck cbalg-cert-check
+.lake/build/bin/cbalg-cert-check SNAPSHOT.json ENGINE_OUT.json
+```
+
+Snapshots: `KM_CB_LIVE_STATE=snap.json km engine < clauses.json > out.json`
+(worker input from `KM_KEEP_CLAUSES=dir km classify …`).
+
+Axioms (file `$HOME/tmp/cb-refine/ax.lean`): `cert_model`,
+`cert_not_entails`, `check_sound`, `check_entails`, `check_unsat`,
+`check_consistent`, `hyperOK_sound`, `predOK_sound`:
+`[propext, Classical.choice, Quot.sound]`.

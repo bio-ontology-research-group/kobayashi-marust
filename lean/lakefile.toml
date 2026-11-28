@@ -520,3 +520,7 @@ root = "KMOWLGeneralQueryPublication"
 [[lean_exe]]
 name = "km-owl-general-query-batch-publication"
 root = "KMOWLGeneralQueryBatchPublication"
+
+[[lean_exe]]
+name = "cbalg-cert-check"
+root = "CBAlgCertCheck"
