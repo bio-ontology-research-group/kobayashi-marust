@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (ten modules, about 4,600 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (twelve modules, about 5,300 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -39,6 +39,13 @@ ALCHI in negation normal form (definers, Skolem functions, inverse-role
 bridges) is proved to preserve and reflect subsumption between class names,
 unsatisfiability of class names and consistency, and every clause it emits
 lies in the fragment above (section 4.6).
+
+Equality (number restrictions, functionality) is covered only partly: the
+engine's Eq, Factor, Ineq and Hyper with equality heads are sound and
+saturation terminates (section 4.10), but completeness is open, because the
+engine's literal order is not the one the published completeness proof
+needs. Every conditional theorem has a concrete instance that meets its
+hypotheses (section 4.11).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -375,6 +382,27 @@ construction, or change `lteq` so that an inequation lies above every
 equation with the same larger side (two lines; then the paper's construction
 applies to the equality layer). Neither is done here.
 
+### 4.11 Non-vacuity (`CBAlg/NonVacuity.lean`)
+
+Every conditional theorem above is shown to have satisfiable hypotheses on
+a concrete instance: the ontology `⊤ ⊑ ∃r.B` (clauses `→ r(x,f(x))`,
+`→ B(f(x))`), a query context for `B` and one successor context that is its
+own successor (core `{B(x), r(y,x)}`, clauses including the offered
+hypothesis `B(y) → B(y)` and the unit `→ r(y,x)`). `nv_closed` proves it
+`ClosedG` (all six conditions, with a real edge, a loop and Pred),
+`nv_shape` proves `Shape` (ranks with interface atoms first), `nv_sound` the
+soundness of the root clauses. Consequences derived through the theorems:
+`nv_completeness` (`completeness` gives a model with `B` true and `C` false
+at the root), `nv_completeness0` (the no-offer theorem on the same
+structure), `nv_not_entails` (`state_entails_iff` reads off `B ⋢ C`),
+`nv_sat` (`state_unsat_iff`). The four covering lemmas (`covers_unit`,
+`covers_partner`, `covers_class_drop`, `covers_pred`) are applied to
+concrete clauses, the equality rules to a valid premise, and the side
+conditions of `km_alchi_entails_iff` (`Covers`, `NegCover`) are proved for
+the ALCHI ontology `A ⊑ ∃r⁻.(B ⊓ ∀r.A)`. The procedure-level theorems
+(`km_*_iff`) need only guardedness, which `tr_guarded` gives for every
+ALCHI ontology.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -471,10 +499,14 @@ numbers.
 
 ## 6. What remains
 
-1. Equality: number restrictions, functionality, Eq, Ineq, Factor, the
-   `x ≈ y` predecessor trigger. The completeness proof needs the rewrite-
-   system model of the paper; the existing `CompletenessEq.lean` and
-   `CompletenessTermRewriting.lean` are pieces of it.
+1. Equality: soundness and termination done (section 4.10). Completeness
+   is open: the engine's literal order puts `s ≉ u` below `s ≈ t` for
+   `u < t`, unlike the paper, so the paper's rewrite-system model does not
+   apply; either a new model construction for the engine's order or a
+   two-line change of `lteq` (then the paper's construction applies) is
+   needed, followed by the unfolding with merged successors, exact readouts
+   and the frontend for cardinalities. Also open: the `x ≈ y` predecessor
+   trigger (Self and reflexive roles).
 2. Nominals: the ground context, Join, r-Succ, r-Pred, Nom, and the order
    rules R2/R3 (`CompletenessExchange.lean` covers the propositional exchange
    core only).
@@ -514,8 +546,12 @@ lake build ContextCalculus.CBAlg.RustInstances
 `polRun_consistent`, `polRun_guarded`, `km_alchi_pol_entails_iff`,
 `km_alchi_pol_unsat_iff`, `km_alchi_pol_consistent_iff`:
 `[propext, Classical.choice, Quot.sound]`; `tr_guarded`, `perFSetup_wf`,
-`pol_model_fwd`: `[propext, Quot.sound]`. `lake build ContextCalculus`
-completes (9078 jobs).
+`pol_model_fwd`: `[propext, Quot.sound]`. Since 2026-11-28 (second
+session) also `supPos_valid`, `supNeg_valid`, `factor_valid`, `ineq_valid`,
+`hyperE_valid`, `iterate_fixed`, `nv_closed`, `nv_shape`, `nv_completeness`,
+`nv_completeness0`, `nv_not_entails`, `nv_sat`:
+`[propext, Classical.choice, Quot.sound]`; `holdsE_rwA`, `OF_covers`:
+`[propext]`. `lake build ContextCalculus` completes (9080 jobs).
 
 ## 8. Cover check on real runs (2026-11-28)
 
