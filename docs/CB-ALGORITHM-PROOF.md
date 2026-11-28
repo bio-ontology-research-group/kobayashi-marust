@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (eighteen modules, about 9,400 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (twenty-one modules, about 10,800 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -47,9 +47,15 @@ completeness is proved at the clause level: every closed context structure
 whose root lacks the empty clause has a model of the ontology, with the
 exact readouts for subsumption and unsatisfiability, under the ontology
 condition that every head inequation comes with clauses creating its two
-Skolem terms (section 4.10). The frontend for cardinalities and the link to
-the procedure are not proved. Every conditional theorem has a concrete
-instance that meets its hypotheses (section 4.11).
+Skolem terms (section 4.10). Since the fourth session (2026-11-28) this is
+composed end to end (section 4.13): the saturation procedure with equality
+terminates, its fixed point is closed, every clause is sound and the shape
+conditions hold (`EqProc`), and for an ontology of ALCHI axioms plus
+cardinality axioms in KM's normal form (`A ⊑ ≥ n r.B`, `A ⊑ ≤ n r.B`,
+`≥ n r.B ⊑ A`, `Functional(r)`) the published answers of any such run are
+exactly the DL answers (`km_q_entails_iff`, `km_q_unsat_iff`,
+`km_q_consistent_iff`). Every conditional theorem has a concrete instance
+that meets its hypotheses (section 4.11).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -471,10 +477,14 @@ unsatisfiable iff the empty clause is there). Non-vacuity:
 for `⊤ ⊑ ∃r`, twice, with `f_1(x) ≈ f_0(x)` (both Skolem terms denote one
 child) and a query concept with its offer.
 
-Not done for equality: the translation between the engine's clause type
-(`EA` in `Equality.lean`, used by the soundness theorems) and `MA`, a
-procedure-level theorem (saturation reaches a `ClosedE` state) with
-equality, and the frontend for cardinalities (section 6).
+Fourth session: Hyper with equality heads now orients each instantiated
+head equation by the term order and handles trivial ones as the engine does
+(`instQ` uses `EqFlat.ori`; a head `t ≈ t` makes the instance a tautology,
+which is not derived; a head `t ≉ t` is dropped, `Triv`); `hyper_local` and
+`modelE_sat` were adapted. The procedure and the frontend are in
+section 4.13. The `EA` clause type of `Equality.lean` is no longer needed
+for the chain: `EqProc` proves soundness of every rule directly on the
+`MA`/`GC` clauses the completeness proof uses, so no translation is needed.
 
 ### 4.11 Non-vacuity (`CBAlg/NonVacuity.lean`)
 
@@ -534,6 +544,69 @@ non-transitive super-role of a transitive role, inverses, a universal over a
 super-role, a two-step hierarchy, a symmetric super-role;
 `tools/cb_differential/trans_probes/`): route `cb_plain1` and `ht_full` give
 the same subsumptions on all six (binary of 171324c2).
+
+### 4.13 Equality end to end (`CBAlg/EqProc.lean`, `CBAlg/FrontQ.lean`, `CBAlg/FrontQEnd.lean`)
+
+Added 2026-11-28 (fourth session).
+
+**The procedure with equality** (`EqProc`). A run (`SetupE`: ontology
+clauses with equality, ranks of the Skolem symbols, a literal rank per
+context, cores, root contexts, strategy) adds in each round every clause
+derivable in one step by Core, Hyper with equality heads, Eq into an
+equation, an inequation or a predicate atom, Factor, Succ, the offer and
+Pred; successors are chosen by the strategy from the fact triggers and all
+triggers, as in `Procedure.lean`. Conditions (`SetupE.WF`): guarded
+clauses, injective Skolem ranks, every rank meets `OrdOK` (the engine's
+`lteq` since 171324c2), interface cores without `R(x,x)`, root cores without
+`y`, and the two strategy conditions. Proved: `saturateE_fixed` (fixed point
+after (contexts) × (clauses) rounds), `closedE_of_fixed` (`ClosedE`),
+`validE_run` (every clause valid for its core; soundness of Hyper, Eq,
+Factor, Pred over the local-term semantics), `shapeE_of` (`ShapeE` for every
+root without the empty clause: equations oriented and between neighbour
+terms, roots without body atoms and without `y`, no `R(x,x)`), and the exact
+readouts `kmE_unsat_iff`, `kmE_entails_iff` (for `B` with `B(x)` below the
+other concept atoms over `x` in the root's rank), `kmE_consistent_iff`.
+
+**The frontend** (`FrontQ`). Cardinality axioms `CAx` in KM's normal form
+with names `A`, `B` and a named role `r`; `trQ` = `Front.tr`'s clauses
+(lifted to clauses with equality) plus, for the `k`-th cardinality axiom,
+FrontCard's clauses with Skolem symbols `(k, i)`. `trQ_entails_iff`,
+`trQ_unsat_iff`, `trQ_consistent_iff`: the translation preserves and
+reflects subsumption between names, unsatisfiability and consistency
+(Skolem expansion with chosen witnesses for every `≥` axiom; reduct in the
+other direction). `trQ_guarded`, `trQ_ineq`: the side conditions
+`GuardedE` and `IneqOK` hold for every such ontology.
+
+**End to end** (`FrontQEnd`). Renaming invariance with equality
+(`entailsE_map`, `unsatE_map`, `consistentE_map`, `guardedE_map`,
+`ineqOK_map`), interning into finite types (`finLE`, `kmClausesQ`), and
+`km_q_entails_iff`, `km_q_unsat_iff`, `km_q_consistent_iff`: for an ontology
+`(O, X)` of ALCHI axioms and cardinality axioms (inverted roles with
+bridges, `NegCover`), and any run `P` of the procedure with equality on
+KM's interned clause set meeting `SetupE.WF`, the saturated query context of
+`A` holds the empty clause iff `A` is unsatisfiable, holds the empty clause
+or `→ B(x)` iff `A ⊑ B` (for `B(x)` least among the concept atoms over `x`
+in the root's rank), and the `⊤` context lacks the empty clause iff the
+ontology is consistent.
+
+Lean detail: `saturateE` unfolds to a huge iteration; statements that
+mention it in a concrete instance need `attribute [local irreducible]
+saturateE runE`, or elaboration runs into `whnf` (NonVacuity, FrontQEnd).
+
+Limits of this composition: (1) the rank is total, so one run reads off
+`A ⊑ B` exactly for the `B` whose atom is least in that rank; the engine's
+partial order (concepts over `x` incomparable) would give every `B` at
+once, which needs the procedure over a partial order with the closure
+proved for every linear extension (not done); (2) the cardinality axioms
+take named roles and names (inverse roles in number restrictions, qualified
+fillers that are not names before definer introduction, and KM's options
+for native cardinality rules are not covered); (3) no concrete Rust
+instance of `SetupE` (KM's `lteq` as a rank, the central strategy) is
+built, and no theorem says the Rust clausifier emits exactly `trQ`.
+Non-vacuity: `eP_wf`, `nv_kmE_unsat`, `nv_kmE_entails` (a run on the
+ontology of section 4.10's instance meeting every hypothesis; the theorems
+then show the saturated query context is free of the empty clause and holds
+`→ A(x)`).
 
 ## 5. Where the Rust engine departs from the model
 
@@ -631,13 +704,12 @@ numbers.
 
 ## 6. What remains
 
-1. Equality: soundness, termination, clause-level completeness and exact
-   readouts done (section 4.10). Open: the frontend for cardinalities
-   (KM's clauses for `≤ n R.C`, `≥ n R.C`, functional roles, and a proof that
-   they meet `GuardedE` and `IneqOK`), the translation from the engine's
-   `EA` clauses to `MA`, the procedure-level statement (a saturation run
-   reaches a `ClosedE` state), and the `x ≈ y` predecessor trigger (Self and
-   reflexive roles).
+1. Equality: done end to end for ALCHI plus cardinality axioms in normal
+   form (sections 4.10, 4.13). Open: the procedure over the engine's partial
+   literal order (every `B` read off from one run), a concrete Rust instance
+   of `SetupE`, inverse roles and complex fillers in number restrictions,
+   KM's native cardinality options, and the `x ≈ y` predecessor trigger
+   (Self and reflexive roles).
 2. Nominals: the ground context, Join, r-Succ, r-Pred, Nom, and the order
    rules R2/R3 (`CompletenessExchange.lean` covers the propositional exchange
    core only).
@@ -692,7 +764,13 @@ Quot.sound]`. Third session: `EqFlat.step`, `pred_model`, `nv_pred_model`,
 `nv_forall_marker`: `[propext, Classical.choice, Quot.sound]`;
 `atLeast_sound`, `atLeastCl_ineq`, `trans_marker_sound`,
 `forall_marker_sound`: `[propext, Quot.sound]`; `functional_iff`:
-`[propext]`. `lake build ContextCalculus` completes.
+`[propext]`. Fourth session: `saturateE_fixed`, `closedE_of_fixed`,
+`validE_run`, `shapeE_of`, `kmE_unsat_iff`, `kmE_entails_iff`,
+`kmE_consistent_iff`, `trQ_entails_iff`, `trQ_unsat_iff`,
+`trQ_consistent_iff`, `entailsE_map`, `km_q_entails_iff`, `km_q_unsat_iff`,
+`km_q_consistent_iff`: `[propext, Classical.choice, Quot.sound]`;
+`trQ_guarded`, `trQ_ineq`: `[propext, Quot.sound]`. `lake build
+ContextCalculus` completes.
 
 ## 8. Cover check on real runs (2026-11-28)
 
