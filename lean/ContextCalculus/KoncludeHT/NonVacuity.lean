@@ -1,0 +1,241 @@
+import ContextCalculus.KoncludeHT.NClosure
+import ContextCalculus.KoncludeHT.QOpt
+import ContextCalculus.KoncludeHT.QChain
+import ContextCalculus.KoncludeHT.QLazy
+
+/-!
+# Non-vacuity of the finished-graph conditions
+
+Each "finished graph ⇒ model" theorem is only as good as its hypothesis is
+satisfiable.  This file exhibits concrete graphs and states meeting each
+condition (`NFinal`, `QFinal`, `OFinal`, `QTab`, and the hypotheses of
+`nfinal_of_complete` / `n_consistent_of_complete` on a real search
+state), so a defect like the unsatisfiable `NFinal` of 2026-11 is caught by
+the build.
+-/
+
+namespace ContextCalculus.KoncludeHT
+
+/-- The empty terminology. -/
+def T0 : XTerm := ⟨[], [], [], [], []⟩
+
+/-- A two-node nominal forest: the nominal `[0]` and a tree child `[0, 1]`
+over role `0`, both labelled `A₀`. -/
+def ngEx : NGraph where
+  nodes := {[0], [0, 1]}
+  label _ := {⟨.atom 0, false⟩}
+  erole v := if v = [0, 1] then {⟨0, false⟩} else ∅
+  blk _ := False
+  rep v := v
+  lat _ _ := ∅
+  ind _ := [0]
+
+theorem nfinal_nonvacuous : NFinal T0 ngEx := by
+  refine
+    { root_out := by simp [ngEx]
+      tree := ?_
+      nom_unb := by simp [ngEx]
+      down := by simp [ngEx]
+      rep_node := ?_
+      rep_self := by simp [ngEx]
+      pairwise := by simp [ngEx]
+      lat_symm := by simp [ngEx]
+      lat_node := by simp [ngEx]
+      lat_tree := by simp [ngEx]
+      ind_node := by simp [ngEx]
+      noW := by simp [ngEx, XS.NoW]
+      selfNeg := by simp [ngEx]
+      nomPos := by simp [ngEx]
+      nomNeg := by simp [ngEx]
+      clash := by simp [ngEx]
+      not := by simp [ngEx, XS.notPart]
+      and := by simp [ngEx, XS.andParts]
+      or := by simp [ngEx, XS.orParts]
+      rule := by simp [T0]
+      domain := by simp [T0]
+      all := by simp [ngEx, XS.allFiller]
+      allTrans := by simp [ngEx, XS.allFiller]
+      atLeast := by simp [ngEx, XS.atLeastPart]
+      ex := by simp [ngEx, XS.exFiller]
+      atMost := by simp [ngEx, XS.atMostPart]
+      nn := by simp [ngEx, XS.atMostPart] }
+  · intro x k hx hne
+    simp only [ngEx, Finset.mem_insert, Finset.mem_singleton] at hx ⊢
+    rcases hx with h | h
+    · cases x with
+      | nil => exact absurd rfl hne
+      | cons a x => simp at h
+    · cases x with
+      | nil => exact absurd rfl hne
+      | cons a x => simp at h; obtain ⟨rfl, h⟩ := h; cases x <;> simp_all
+  · intro x k hne _ hx
+    simp only [ngEx, Finset.mem_insert, Finset.mem_singleton] at hx ⊢
+    rcases hx with h | h
+    · cases x with
+      | nil => exact absurd rfl hne
+      | cons a x => simp at h
+    · exact ⟨Or.inr h, not_false, by rw [h]; simp⟩
+
+/-- A two-node SHIQ graph: root `[]` and child `[1]` over role `0`. -/
+def qgEx : QGraph where
+  nodes := {[], [1]}
+  label _ := {⟨.atom 0, false⟩}
+  erole v := if v = [1] then {⟨0, false⟩} else ∅
+  blk _ := False
+  rep v := v
+
+theorem qfinal_nonvacuous : QFinal T0 qgEx := by
+  refine
+    { root := by simp [qgEx]
+      tree := ?_
+      root_unb := by simp [qgEx]
+      down := by simp [qgEx]
+      rep_node := ?_
+      rep_self := by simp [qgEx]
+      shiq := by simp [qgEx, XS.Shiq]
+      clash := by simp [qgEx]
+      not := by simp [qgEx, XS.notPart]
+      and := by simp [qgEx, XS.andParts]
+      or := by simp [qgEx, XS.orParts]
+      rule := by simp [T0]
+      domain := by simp [T0]
+      all := by simp [qgEx, XS.allFiller]
+      allTrans := by simp [qgEx, XS.allFiller]
+      ex := by simp [qgEx, XS.exFiller]
+      atLeast := by simp [qgEx, XS.atLeastPart]
+      atMost := by simp [qgEx, XS.atMostPart]
+      pairwise := by simp [qgEx] }
+  · intro x k hx
+    simp only [qgEx, Finset.mem_insert, Finset.mem_singleton] at hx ⊢
+    rcases hx with h | h
+    · simp at h
+    · cases x with
+      | nil => exact Or.inl rfl
+      | cons a x => simp at h
+  · intro x k _ hx
+    exact ⟨hx, not_false, by simp [qgEx]⟩
+
+theorem ofinal_nonvacuous : OFinal T0 qgEx (fun _ => False) := by
+  have h := qfinal_nonvacuous
+  refine
+    { root := h.root, tree := h.tree, root_unb := h.root_unb, down := h.down
+      rep_node := by simp [QGraph.DB, qgEx]
+      rep_self := h.rep_self
+      cb_blk := by simp
+      sub := by simp [QGraph.DB, qgEx]
+      b2 := by simp [QGraph.DB, qgEx]
+      b3c := by simp [QGraph.DB, qgEx]
+      b5 := by simp [QGraph.DB, qgEx]
+      b3a := by simp [QGraph.DB, qgEx]
+      b4 := by simp [QGraph.DB, qgEx]
+      shiq := h.shiq, clash := h.clash, not := h.not, and := h.and, or := h.or
+      rule := h.rule, domain := h.domain, all := h.all, allTrans := h.allTrans
+      ex := h.ex, atLeast := h.atLeast, atMost := h.atMost }
+
+/-- A one-element tableau with an `r₀`-loop labelled `A₀`. -/
+def qtabEx : QTab T0 Unit where
+  L _ := {⟨.atom 0, false⟩}
+  E _ _ _ := True
+  ind _ := ()
+  symm := by simp
+  mono := by simp
+  noW := by simp [XS.NoW]
+  nomPos := by simp
+  nomNeg := by simp
+  selfPos := by simp
+  selfNeg := by simp
+  clash := by simp
+  not := by simp [XS.notPart]
+  and := by simp [XS.andParts]
+  or := by simp [XS.orParts]
+  rule := by simp [T0]
+  domain := by simp [T0]
+  all := by simp [XS.allFiller]
+  allTrans := by simp [XS.allFiller]
+  ex := by simp [XS.exFiller]
+  atLeast := by simp [XS.atLeastPart]
+  atMost := by simp [XS.atMostPart]
+
+/-! ## A real search state meets the hypotheses of `nfinal_of_complete` -/
+
+/-- The ABox `A₀(a₀)`. -/
+def aEx : XABox := ⟨[(0, .atom 0)], [], []⟩
+
+def clEx : List XS := [⟨.nom 0, false⟩, ⟨.atom 0, false⟩]
+
+theorem init_lab {x : QNode} {s : XS} (h : s ∈ (NS.init aEx [0]).label x) :
+    (s = ⟨.nom 0, false⟩ ∨ s = ⟨.atom 0, false⟩) ∧ x = indPos 0 := by
+  simp only [NS.init, aEx, Finset.mem_union, List.mem_toFinset, List.mem_map, List.mem_filter,
+    List.mem_cons, List.not_mem_nil, or_false, decide_eq_true_eq] at h
+  rcases h with ⟨i, ⟨rfl, h⟩, rfl⟩ | ⟨p, ⟨rfl, -, h⟩, rfl⟩
+  · exact ⟨Or.inl rfl, h.symm⟩
+  · exact ⟨Or.inr rfl, h.symm⟩
+
+theorem init_complete_ex : NComplete T0 clEx (NS.init aEx [0]) ∧
+    ¬ (NS.init aEx [0]).Clash T0.rias := by
+  have part : ∀ {x : QNode} {s : XS}, s ∈ (NS.init aEx [0]).label x →
+      s.notPart = none ∧ s.andParts = none ∧ s.orParts = none ∧ s.allFiller = none ∧
+      s.atMostPart = none ∧ s.genPart = none := by
+    intro x s h
+    rcases (init_lab h).1 with rfl | rfl <;>
+      simp [XS.notPart, XS.andParts, XS.orParts, XS.allFiller, XS.atMostPart, XS.genPart,
+        XS.exFiller, XS.atLeastPart]
+  constructor
+  · rintro ⟨Gs, h⟩
+    cases h with
+    | not _ _ hs hp => rw [(part hs).1] at hp; cases hp
+    | and _ _ hs hp => rw [(part hs).2.1] at hp; cases hp
+    | and₂ _ _ hs hp => rw [(part hs).2.1] at hp; cases hp
+    | or _ _ hs hp => rw [(part hs).2.2.1] at hp; cases hp
+    | all _ _ hs hp => rw [(part hs).2.2.2.1] at hp; cases hp
+    | allTrans _ _ hs hp => rw [(part hs).2.2.2.1] at hp; cases hp
+    | rule _ _ hρ => simp [T0] at hρ
+    | domain _ _ hδ => simp [T0] at hδ
+    | choose _ _ hs hp => rw [(part hs).2.2.2.2.1] at hp; cases hp
+    | gen _ _ _ hs hp => rw [(part hs).2.2.2.2.2] at hp; cases hp
+    | merge _ _ hs hp => rw [(part hs).2.2.2.2.1] at hp; cases hp
+    | nn _ _ _ hs hp => rw [(part hs).2.2.2.2.1] at hp; cases hp
+    | @nom x i _ _ hs _ hne =>
+        obtain ⟨h1, rfl⟩ := init_lab hs
+        simp at h1
+        subst h1
+        exact hne (by simp [NS.init])
+  · rintro ⟨x, _, ⟨c, h1, h2⟩ | h | h | ⟨r, c, h⟩ | h | ⟨r, h, _⟩ | ⟨s, hs, n, r, c, hp, -⟩⟩
+    · rcases (init_lab h2).1 with h | h <;> simp at h
+    · rcases (init_lab h).1 with h | h <;> simp at h
+    · rcases (init_lab h).1 with h | h <;> simp at h
+    · rcases (init_lab h).1 with h | h <;> simp at h
+    · simp [NS.init, aEx] at h
+    · rcases (init_lab h).1 with h | h <;> simp at h
+    · rw [(part hs).2.2.2.2.1] at hp; cases hp
+
+theorem clEx_closed : NClosed T0 clEx := by
+  have hp : ∀ s ∈ clEx, s.notPart = none ∧ s.andParts = none ∧ s.orParts = none ∧
+      s.allFiller = none ∧ s.atMostPart = none ∧ s.genPart = none := by
+    intro s hs
+    simp only [clEx, List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl <;>
+      simp [XS.notPart, XS.andParts, XS.orParts, XS.allFiller, XS.atMostPart, XS.genPart,
+        XS.exFiller, XS.atLeastPart]
+  refine
+    { not := ?_, and := ?_, or := ?_, all := ?_, trans := ?_, rule := by simp [T0],
+      domain := by simp [T0], choose := ?_, gen := ?_, nn := ?_, selfGen := ?_,
+      selfAtMost := ?_ } <;> intro s hs <;> have := hp s hs <;> intros <;> simp_all
+
+/-- **Non-vacuity of `n_consistent_of_complete`**: its hypotheses hold for
+the initial state of `A₀(a₀)` over the empty terminology, so the theorem
+yields a model. -/
+theorem n_consistent_nonvacuous : ∃ (D : Type) (I : XInterp D), I.modelsTBox ⟨[], [], [], []⟩ ∧
+    I.modelsABox aEx := by
+  obtain ⟨hcomp, hnc⟩ := init_complete_ex
+  obtain ⟨D, I, hO, hA, -⟩ := n_consistent_of_complete (O := ⟨[], [], [], []⟩) clEx_closed
+    Relation.ReflTransGen.refl hcomp hnc (i₀ := 0) (by simp)
+    (by intro s hs; simp [clEx] at hs; rcases hs with rfl | rfl <;> trivial)
+    (by simp [clEx]) (by intro s hs n r c hp; simp [clEx] at hs; rcases hs with rfl | rfl <;>
+      simp [XS.atMostPart] at hp)
+    (by intro i b h; simp [clEx] at h; simp [h.1]) (by simp [clEx]) rfl
+    (by intro D I _; exact ⟨by simp, by simp, by simp, by simp⟩)
+    (by simp [aEx, clEx]) (by simp [aEx]) (by simp [aEx])
+  exact ⟨D, I, hO, hA⟩
+
+end ContextCalculus.KoncludeHT
