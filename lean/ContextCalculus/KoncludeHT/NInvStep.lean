@@ -360,4 +360,86 @@ theorem NInv.merge (hI : NInv cl inds A S) {y z : QNode} (hy : y ∈ S.alive) (h
       eroleR := heR
       latR := hlR }
 
+/-! ## Every rule keeps the invariant -/
+
+theorem canMerge_ok {x y z : QNode} (hne : y ≠ z) (hc : CanMerge x y z) :
+    ¬ y <+: z ∧ (y.length = 1 → z.length = 1) ∧
+      (2 ≤ y.length → z.length = 1 ∨ z = y.dropLast ∨ TreeRel y.dropLast z) := by
+  have hd : ∀ v : QNode, v.dropLast.length = v.length - 1 := fun v => List.length_dropLast
+  rcases hc with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2, h3, h4⟩
+  · exact ⟨fun hp => hne (hp.eq_of_length (by omega)), fun _ => h2, fun h => by omega⟩
+  · exact ⟨fun hp => by have := hp.length_le; omega, fun h => by omega, fun _ => Or.inl h2⟩
+  · refine ⟨fun hp => by have := hp.length_le; have := hd y; rw [← h2] at this; omega,
+      fun h => by omega, fun _ => Or.inr (Or.inl h2)⟩
+  · have hy := hd y; rw [h3] at hy
+    refine ⟨fun hp => ?_, fun h => by omega, fun _ => Or.inr (Or.inr ?_)⟩
+    · rcases h4 with h4 | h4
+      · have hz := hd z; rw [h4] at hz
+        exact hne (hp.eq_of_length (by omega))
+      · have hx := hd x; rw [h4] at hx
+        have := hp.length_le; omega
+    · rw [h3]
+      rcases h4 with h4 | h4
+      · exact Or.inl ⟨h2, h4.symm⟩
+      · have hx := hd x; rw [h4] at hx
+        exact Or.inr ⟨by omega, h4.symm⟩
+
+theorem NStep.ninv (hcl : NClosed T cl) {Gs : List NS} (h : NStep T cl S Gs)
+    (hI : NInv cl inds A S) : ∀ S' ∈ Gs, NInv cl inds A S' := by
+  intro S' hS'
+  have hc := hcl.toXClosed
+  have lab : ∀ {x s}, x ∈ S.alive → s ∈ S.label x → s ∈ cl := fun hx hs => hI.labels _ hx _ hs
+  cases h with
+  | not hx _ hs hp =>
+      simp at hS'; subst hS'; exact hI.addLabel hx (hc.not _ (lab hx hs) _ hp)
+  | and hx _ hs hp =>
+      simp at hS'; subst hS'; exact hI.addLabel hx (hc.and _ (lab hx hs) _ _ hp).1
+  | and₂ hx _ hs hp =>
+      simp at hS'; subst hS'; exact hI.addLabel hx (hc.and _ (lab hx hs) _ _ hp).2
+  | or hx _ hs hp =>
+      simp at hS'
+      rcases hS' with rfl | rfl
+      · exact hI.addLabel hx (hc.or _ (lab hx hs) _ _ hp).1
+      · exact hI.addLabel hx (hc.or _ (lab hx hs) _ _ hp).2
+  | all hx _ hs hf hn =>
+      simp at hS'; subst hS'; exact hI.addLabel hn.2.1 (hc.all _ (lab hx hs) _ _ hf)
+  | allTrans hx _ hs hf htr _ hn =>
+      simp at hS'; subst hS'; exact hI.addLabel hn.2.1 (hc.trans _ (lab hx hs) _ _ hf _ htr)
+  | rule hx _ hρ =>
+      simp at hS'; subst hS'; exact hI.addLabel hx (hc.rule _ hρ)
+  | domain hx _ hδ =>
+      simp at hS'; subst hS'; exact hI.addLabel hx (hc.domain _ hδ)
+  | choose hx _ hs hp hn =>
+      simp at hS'
+      rcases hS' with rfl | rfl
+      · exact hI.addLabel hn.2.1 (hc.choose _ (lab hx hs) _ _ _ hp).1
+      · exact hI.addLabel hn.2.1 (hc.choose _ (lab hx hs) _ _ _ hp).2
+  | @gen x s n r f g hx _ hs hp _ hfresh =>
+      simp at hS'; subst hS'
+      refine hI.mkN hx hfresh (hc.gen _ (lab hx hs) _ _ _ hp) (hcl.selfGen _ (lab hx hs) _ _ _ hp) ?_
+      intro v hv
+      obtain ⟨i, _, rfl⟩ := genPosG_mem.1 hv
+      have : x ≠ [] := fun h => hI.nilA (h ▸ hx)
+      have : x.length ≠ 0 := by simpa using this
+      exact Or.inl ⟨by simp; omega, by simp⟩
+  | merge hx _ _ _ _ _ hall _ _ honly =>
+      obtain ⟨y, hy, z, hz, hyz, _, hcan, rfl⟩ := honly S' hS'
+      obtain ⟨h1, h2, h3⟩ := canMerge_ok hyz hcan
+      exact hI.merge (hall y hy).1.2.1 (hall z hz).1.2.1 h1 h2 h3
+  | @nom x i hx _ _ hi hne =>
+      simp at hS'; subst hS'
+      have hii : i ∈ inds := by
+        by_contra h; rw [hI.indN i h] at hi; exact hI.nilA hi
+      have hl := (hI.indA i hii).2.1
+      have hxn : x ≠ [] := fun h => hI.nilA (h ▸ hx)
+      exact hI.merge hx hi (fun hp => hne (prefix_short hxn hl hp)) (fun _ => hl)
+        (fun _ => Or.inl hl)
+  | @nn x y s n r c g hx _ hs hp _ _ _ _ _ hfresh =>
+      obtain ⟨m, hm1, hmn, rfl⟩ := mem_nnAlts.1 hS'
+      have hI' := hI.mkN (r := r) (fl := ⟨c, false⟩) (ps := nnPos x (cl.idxOf s) g m) hx
+        (fun v hv => hfresh v (nnPos_mono hmn hv)) (hc.choose _ (lab hx hs) _ _ _ hp).1
+        (hcl.selfAtMost _ (lab hx hs) _ _ _ hp) (fun v hv => Or.inr (nnPos_shape hv))
+      refine hI'.addLabel ?_ (hcl.nn _ (lab hx hs) _ _ _ hp m hm1 hmn)
+      simp only [NS.mkN, NS.addE, NS.mk0]; exact Finset.mem_union_left _ hx
+
 end ContextCalculus.KoncludeHT
