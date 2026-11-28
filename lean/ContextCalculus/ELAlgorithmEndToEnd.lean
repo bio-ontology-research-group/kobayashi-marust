@@ -1,6 +1,7 @@
 import ContextCalculus.ELWorklist
 import ContextCalculus.OWLFrontend.ELTranslateCorrect
 import ContextCalculus.ELCommonSourceRecognizer
+import ContextCalculus.ELTaxonomyEdgeElision
 
 /-!
 # End-to-end exactness of the ELC algorithm
@@ -154,6 +155,33 @@ theorem clauseELClassify_exact {named : List Nat} {source : List CheckerTerm.FCL
     · rw [recognizeEL_unsat_iff named source _ hR]
       exact inconsistent_iff
 
+/-! ## Edge elision -/
+
+open ContextCalculus.ELCompletion in
+/-- Entailment is derivability of `bottom` or of the target. -/
+theorem entailsSub_iff_sub {top bottom : Nat} {O : ELWorklist.Ontology} (a b : Nat) :
+    EntailsSub (top := top) (bottom := bottom) O a b ↔
+      Sub top bottom O a bottom ∨ Sub top bottom O a b := by
+  constructor
+  · exact subsumption_complete a b
+  · rintro (hb | hs) Domain I hI x hx
+    · exact absurd (sub_sound hI hb x hx) (I.bottom_false x)
+    · exact sub_sound hI hs x hx
+
+open ContextCalculus.ELCompletion in
+/-- **Edge elision.** When no edge can contribute a class fact
+(`TaxonomyEdgeSafe`), saturating only the NF1/NF2 projection publishes the
+exact reading for the full ontology. -/
+theorem classProjection_readSub_iff {top bottom : Nat} {named : List Nat}
+    {O : ELWorklist.Ontology} (safe : TaxonomyEdgeSafe top bottom O) {c : Nat}
+    (hc : c ∈ ELReference.contextUniverse top bottom named (classProjection O)) (d : Nat) :
+    readSub (inconsistent top bottom named (classProjection O)) top bottom
+        (row top (classify top bottom named (classProjection O)).facts c) c d = true ↔
+      EntailsSub (top := top) (bottom := bottom) O c d := by
+  rw [readSub_iff hc, entailsSub_iff_sub, entailsSub_iff_sub,
+    ← sub_iff_classProjection safe, ← sub_iff_classProjection safe]
+
+#print axioms classProjection_readSub_iff
 #print axioms translateEL_indices
 #print axioms owlELClassify_exact
 #print axioms owlELClassify_isSome

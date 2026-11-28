@@ -1,0 +1,323 @@
+# The ELC (EL++) classification algorithm: Lean proof status
+
+Goal: a Lean proof that KM's ELK-style EL++ procedure is sound, complete and
+terminating for the language it admits, from the source ontology to the
+published classification, at the level of the algorithm (a Lean model of
+`engine/src/elcomplete.rs`). A refinement proof of the Rust code against the
+Lean model is a later, separate task; section 6 states the intended
+correspondence.
+
+Status (2026-11-28): the algorithm-level chain is closed for two source
+languages, OWL EL (Lean OWL syntax and direct semantics) and the frontend
+clause language that Rust `to_nf` reads. All theorems below are free of
+`sorry`, new axioms and `native_decide`; `#print axioms` lists only `propext`,
+`Classical.choice`, `Quot.sound`.
+
+## 1. The admitted language
+
+### 1.1 Clause level (Rust `to_nf`, `elcomplete.rs`; screen `is_pure_el_shape`)
+
+The ELC worker reads the frontend's JSON clauses (`JClause`: body ⇒ head,
+atoms `C(t)`, `R(s,t)`, `s = t`; terms variables, Skolem terms `f(x)`,
+individuals, auxiliaries). With certificates off (the pure EL route) it
+answers only if every clause has one of the shapes below; any other clause is
+"residual" and the worker declines. `x, y, z` are pairwise distinct
+variables; `A, B, Ai, C` concept names; `R, S, T` role names.
+
+| clause | normal form |
+|---|---|
+| `[] ⇒ C(x)` | `⊤ ⊑ C` (NF1 with sub `TOP`) |
+| `A(x) ⇒ C(x)` | NF1 `A ⊑ C` |
+| `A(x), B(x) ⇒ C(x)` | NF2 `A ⊓ B ⊑ C` |
+| `A1(x),…,An(x) ⇒ C(x)`, n ≥ 3 | NF2 chain over sorted names through auxiliaries `__conj__…` |
+| `A(x) ⇒ []` | NF5 `A ⊑ ⊥` |
+| `A1(x),…,An(x) ⇒ []`, n ≥ 2 | NF2 chain ending in `⊥` |
+| `A(x) ⇒ R(x,f(x))` with `A(x) ⇒ B(f(x))` | NF3 `A ⊑ ∃R.B` (the two halves keyed by `(A, f)`) |
+| `A(x) ⇒ R(x,f(x))` alone | NF3 `A ⊑ ∃R.⊤` |
+| `R(x,y), B(y) ⇒ C(x)` (either body order) | NF4 `∃R.B ⊑ C` |
+| `R(x,y) ⇒ C(x)` | NF4 `∃R.⊤ ⊑ C` (ObjectPropertyDomain) |
+| `R(x,y) ⇒ S(x,y)` | NF6 `R ⊑ S` |
+| `R(x,y), S(y,z) ⇒ T(x,z)` (either body order) | NF7 `R ∘ S ⊑ T` |
+| `[] ⇒ R(x,x)` | reflexive role `R` |
+
+Rejected to the residual (pure route declines): any equality atom, a
+disjunctive head, variable mismatches (`A(x), B(y) ⇒ C(x)`, head on the role
+target, self-loop bodies `R(x,x), A(x) ⇒ B(x)`), inverse bridges
+`R(x,y) ⇒ S(y,x)`, ranges `R(x,y) ⇒ B(y)`, individuals and auxiliary terms, a
+filler half `A(x) ⇒ B(f(x))` without its role half (`to_nf` returns `None`).
+
+The Lean recognizer of this language is `ELCommonSourceRecognizer.recognizeEL`
+(over the common clause source `List FCL`, into which `ELCheckerTermEmbedding`
+embeds the raw frontend clauses with equal truth conditions). It accepts the
+same table, with three deliberate differences that make it fail closed where
+Rust does not check:
+
+1. A Skolem function must occur in exactly one role half and at most one
+   filler half, with the same body concept. Rust keys halves by
+   `(body concept, function)` and overwrites a second role or filler half
+   silently. See counterexample C2.
+2. `⊤`/`⊥` are chosen from the source (first total clause, first NF5
+   concept) or fresh, never by name. Rust interns the strings `⊤`/`⊥` as
+   `TOP`/`BOTTOM`. See counterexample C1.
+3. Auxiliary concepts of n-ary conjunctions are fresh per occurrence in Lean;
+   Rust shares an auxiliary among identical sorted prefixes. Both are
+   conservative extensions (the shared auxiliary is the conjunction of its
+   prefix in every model), so the taxonomy over source names is the same.
+
+### 1.2 OWL level
+
+`OWL.Ontology.isEL` (`lean/ContextCalculus/OWL/Fragment.lean`): class
+expressions built from class IRIs, `owl:Thing`, `owl:Nothing`,
+`ObjectIntersectionOf` (any arity) and `ObjectSomeValuesFrom` over a named
+property; axioms `SubClassOf`, `EquivalentClasses`, `DisjointClasses`,
+`ObjectPropertyDomain` (named property), `SubObjectPropertyOf` with a
+non-empty chain of named properties (chains longer than two are split through
+fresh roles), `EquivalentObjectProperties`, `TransitiveObjectProperty`,
+`ReflexiveObjectProperty` (added 2026-11-28, matching the Rust EL route) and
+declarations. Anything else (ranges, inverses, symmetry, nominals, number
+restrictions, data, ABox) makes `translateEL` return `none`.
+
+This is the OWL image of the clause table: the Rust frontend maps exactly
+these axioms to the shapes above (ranges, inverses and symmetry produce
+residual clauses, so the pure route declines on them too).
+
+### 1.3 The flat direct route (`orchestrate/flat_nf1.rs`)
+
+The direct classifier for giant flat taxonomies reads a strict line grammar:
+prefixes, one ontology header, class and object-property declarations, named
+`SubClassOf(A B)`, existential leaves `SubClassOf(A ObjectSomeValuesFrom(r
+B))`, and a positive simple RBox; `A ⊑ owl:Thing` and `owl:Nothing ⊑ A` are
+dropped as valid. Lean: `ELFlatNF1.flatNF1Leaf_sub_iff_flatReach` and
+`flatNF1RBox_sub_iff_flatReach` prove that on this fragment the completion
+relation equals reachability in the named-edge graph (edge-only components
+removed by `ELTaxonomyEdgeElision.sub_iff_classProjection`). The same file's
+sparse-Horn and mixed-definition readers are separate procedures (section 5).
+
+## 2. Proof chain and theorem names
+
+```
+OWL EL ontology ──translateEL──▶ NF1–NF7 ──ELWorklist.classify──▶ rows + flag
+frontend clauses ──recognizeEL──▶ NF1–NF7 ──ELWorklist.classify──▶ rows + flag
+```
+
+### 2.1 Normalization (existing)
+
+| theorem | file | plain statement |
+|---|---|---|
+| `translateEL_correct` | `OWLFrontend/ELTranslateCorrect.lean` | For requested classes `A`, `B`: the OWL EL ontology entails `A ⊑ B` (direct semantics) iff the normal forms entail it. |
+| `translateEL_isSome` | same | Every OWL EL ontology is translated. |
+| `recognizeEL_entails_iff` | `ELCommonSourceRecognizer.lean` | When the recognizer accepts a clause set, the clauses entail `A ⊑ B` iff the recognized normal forms do (n-ary conjunctions and Skolem pairs included). |
+| `recognizeEL_unsat_iff` | same | The clause set has no model iff the normal forms are inconsistent. |
+| `compileConjunction_*`, `rawExistentialPair_sat_iff` | `ELNormalization.lean`, `ELRawNormalization.lean` | Conservativity of the conjunction chain; the Skolem pair is equisatisfiable with `A ⊑ ∃R.B`. |
+
+### 2.2 Completion calculus (existing)
+
+| theorem | file | plain statement |
+|---|---|---|
+| `sub_sound`, `edge_sound` | `ELCompletion.lean` | Every derived label fact and edge holds in every model. |
+| `canon_models`, `subsumption_complete` | same | The alive contexts form a model; an entailed `A ⊑ B` is derived, or `A ⊑ ⊥` is. |
+| `top_bottom_sound`, `top_bottom_complete` | same | `⊤ ⊑ ⊥` is derived iff the ontology has no model. |
+| `entails_iff_materialized_on`, `unsat_iff_materialized_on` | `ELCompletionRelativeRefinement.lean` | A store that is sound and closed on a universe containing the fillers gives the exact taxonomy and inconsistency flag. |
+
+### 2.3 The worklist algorithm (new, `ELWorklist.lean`)
+
+`ELWorklist.saturate top bottom O U` runs a worklist with Rust's rule
+discipline (section 6) for `2 * bound U R + 1` iterations, where
+`bound U R = |U|² + |U|·|R|·|U|` counts the possible facts.
+
+| theorem | plain statement |
+|---|---|
+| `saturate_queue_nil` | **Termination**: the queue is empty when the budget ends (the measure `2·(bound − facts) + queue` drops at every iteration). |
+| `saturate_sound` | **Soundness**: every stored label fact and edge is derivable. |
+| `saturate_closedOn` | **Completeness**: the final store is closed under every rule on the context universe. |
+| `saturate_sub_iff`, `saturate_edge_iff` | The stored label and edges of every context are exactly the derivable ones. |
+| `saturate_entails_iff` | For every context `a`: `O ⊨ a ⊑ b` iff `⊥` or `b` is in the stored label of `a`. |
+| `saturate_unsat_iff` | `O` is inconsistent iff `⊥` is in the label of `⊤`. |
+
+Assumptions: the universe `U` contains `⊤`, `⊥` and every concept of `O`
+(`UniverseOK`); `classify` uses `contextUniverse`, which does. No
+assumption on the ontology.
+
+Key invariant (`Inv`, `ClosedMod`): every rule instance whose premises have all
+been processed (stored and no longer queued) has its conclusion stored, and
+every processed label fact `X ∈ L(c)` has registered its NF4 propagations
+`(c, R, E)` for `∃R.X ⊑ E`. The generic step lemma `step_inv` reduces the
+preservation to `Fires`: processing an item fires every instance in which it is
+a premise and whose other premises are stored (for the NF4 propagation join:
+processed).
+
+### 2.4 Readout (new, `ELWorklist.lean`)
+
+Rust publishes for every context other than `⊤`, `⊥` the row
+`sub_super[c] \ {c, ⊤}` (with `⊥` printed as `owl:Nothing`) and the flag
+`⊥ ∈ sub_super[⊤]`. `readSub` is the consumer's reading: inconsistent flag,
+or `owl:Nothing` in the row, or `d = c`, `d = ⊤`, or `d` in the row.
+
+| theorem | plain statement |
+|---|---|
+| `readSub_iff` | For every context `c` of the universe and every `d`: the published reading of `c ⊑ d` holds iff `O ⊨ c ⊑ d`. |
+| `rows_exact`, `rows_cover` | Every published row is exact; every requested class other than `⊤`/`⊥` has a row. |
+| `bottom_mem_row_iff` | `owl:Nothing` is in the row of `c` iff `c` is unsatisfiable (`c ≠ ⊥`, `⊤ ≠ ⊥`). |
+| `readSub_equiv_iff` | Two classes are published as equivalent iff they are equivalent. |
+| `inconsistent_iff` | The flag is set iff the ontology is inconsistent. |
+| `classProjection_readSub_iff` | Edge elision: if no edge can contribute a class fact (`TaxonomyEdgeSafe`), saturating only NF1/NF2 gives the same exact reading. |
+
+### 2.5 End to end (new, `ELAlgorithmEndToEnd.lean`)
+
+| theorem | plain statement |
+|---|---|
+| `owlELClassify_exact` | For every OWL EL ontology and requested class list, every published bit `named[i] ⊑ named[j]` equals OWL 2 direct-semantics entailment. |
+| `owlELClassify_isSome` | The procedure answers on every OWL EL ontology. |
+| `owlELClassify_unsat`, `owlELClassify_inconsistent` | With requested IRIs the ontology does not mention, the bits read off class unsatisfiability and ontology inconsistency. |
+| `clauseELClassify_exact` | Whenever the recognizer accepts a frontend clause set, every published bit between requested names equals clause entailment, and the flag equals clause-set inconsistency. |
+
+### 2.6 The acyclic NF1 fast path (new, `ELAcyclicNF1.lean`)
+
+`acyclic_nf1_taxonomy` answers NF1-only inputs (no roles, no NF1 out of
+`TOP`, none into `BOTTOM`) without the worklist: drop self-loops and edges into
+`TOP`, order the concepts topologically (Kahn; decline on a cycle), and union
+successor closures in reverse order. The Lean model `acyclicNF1` uses an
+unverified order generator whose output is checked (`isTopo`); it declines
+when the check fails, exactly where Rust declines.
+
+| theorem | plain statement |
+|---|---|
+| `mem_closure_iff` | Over a topological order, the reverse-order union is exactly strict reachability. |
+| `flatReach_keptEdges_iff` | Dropping self-loops and edges into `⊤` keeps reachability to every class other than `⊤`. |
+| `acyclicNF1_exact` | Whenever the fast path answers, for every concept `c ≠ ⊥` the reading `d = c ∨ d = ⊤ ∨ d ∈ row c` is exactly `O ⊨ c ⊑ d`. |
+| `acyclicNF1_consistent` | The fast path's `inconsistent: false` is exact. |
+
+Refinement obligation: Kahn's order (when it contains every concept) passes
+`isTopo`.
+
+## 3. Counterexamples found (Rust, not the Lean model)
+
+**C1. Source classes named `⊤` or `⊥` (soundness bug).** The interner of
+`elcomplete.rs` reserves the strings `⊤` (U+22A4) and `⊥` (U+22A5) for
+`TOP`/`BOTTOM`, but `frontend/iri.rs::reserved_internal_prefix` does not
+escape them. A legal IRI with that local part collides:
+
+```
+Prefix(:=<http://e.org/>)
+Ontology(<http://e.org/o>
+SubClassOf(:A <http://e.org/⊥>)
+SubClassOf(:B <http://e.org/⊤>)
+SubClassOf(<http://e.org/⊤> :C)
+)
+```
+
+`km classify` (default route and `--route elc`, binary of 27 Oct 2026; the
+source of `iri.rs` is unchanged since) answers `:A` unsatisfiable and
+`:A ⊑ :C`; neither is entailed (only `:B ⊑ :C` is). Fix: add `⊤` and `⊥` to
+`reserved_internal_prefix` (done on this branch, see section 7).
+
+**C2. Duplicate Skolem halves (incompleteness at clause level).** `to_nf`
+keys existential halves by `(body concept, function)` and keeps only the last
+role half and the last filler half. The clause set
+`A(x) ⇒ R(x,f(x))`, `A(x) ⇒ B(f(x))`, `A(x) ⇒ C(f(x))`,
+`R(x,y), B(y) ⇒ D(x)` entails `A ⊑ D`, but `to_nf` reads only `A ⊑ ∃R.C`
+and misses it; a function shared by two body concepts loses
+`A ⊓ B ⊑ ∃R.(C ⊓ D)` the same way. The current frontend gives every
+existential its own definer and Skolem function, so this is not reachable from
+OWL input today; it is a frontend-contract assumption that Rust does not
+check. The Lean recognizer declines such input.
+
+**C3. Classes equivalent to `owl:Thing` are not published.** Rust prints no
+row for `TOP`, so `SubClassOf(owl:Thing :G)` yields an empty classification
+(`G ≡ owl:Thing` is not reported; with other classes present only their
+`X ⊑ G` rows show it). Whether this is a gap depends on the output contract;
+the Lean readout proves the `⊤` row exact as well (`readSub_iff` covers
+`c = ⊤`), so publishing it would be covered.
+
+**C4. Rust does not seed the `⊥` context.** `init_state` skips `BOTTOM`, so an
+edge to filler `⊥` (`A ⊑ ∃R.⊥`) would not make `A` unsatisfiable. The Rust
+frontend never emits such an NF3 (an existential with filler `owl:Nothing`
+gets a definer with empty head), so it is unreachable except through C1. The
+Lean model seeds every context.
+
+## 4. Assumptions
+
+- The ELC semantics (`ELCompletion.Interp`) interprets the two distinguished
+  concepts as total and empty. On the clause route this is justified by
+  `recognizeEL` choosing them from the source or fresh; on the OWL route by
+  `translateEL` reserving the indices.
+- Termination is stated with an explicit budget (`2 · bound + 1`), not
+  well-founded recursion; `saturate_queue_nil` proves the budget is never the
+  reason the loop stops.
+- Sets are lists in the model (membership tests by `decide`), so the model is
+  executable but not fast; speed is a refinement concern.
+
+## 5. What remains
+
+Algorithm level:
+
+1. The Rust frontend's OWL-to-clause step (`frontend/normalise.rs`,
+   definers `Q_i`, Skolem functions `f_Q_i`) is not modeled; the Lean
+   algorithm uses its own structural transformation `translateEL` instead.
+   Closing this needs a model of the Rust normaliser on the EL fragment or a
+   proof that its output is accepted by `recognizeEL` with the same
+   entailments.
+2. The fast path's order generator is checked, not proved (`isTopo`); proving
+   Kahn's algorithm topological would remove the check.
+3. The flat route's graph algorithm (`canonicalize_graph`, grouped output)
+   and its sparse-Horn reader (`classify_sparse_horn_reader`, its own named
+   saturation with NF2/NF3/NF4 and ABox rows) have semantic theorems
+   (`ELFlatNF1`, `ELMixedTaxonomy`) but no algorithm model.
+4. Inverse-bridge preprocessing and vacuous-role pruning
+   (`prepare_inverse_bridges`) run only with certificates on; they are outside
+   the pure route.
+
+Refinement level (later task): sections 6 and the list of differences below.
+
+## 6. Intended correspondence with `run_inner` (refinement plan)
+
+| Rust (`elcomplete.rs`) | Lean model (`ELWorklist.lean`) |
+|---|---|
+| `Item::Sub(c,d)`, `Item::Edge(c,r,d)` | `Item.sub c d`, `Item.edge c r d` |
+| `sub_super[c]`, `edges[c]` | `WS.facts` (one duplicate-free list) |
+| `in_by_role[(d,r)]`, `in_roles[d]` | `parents`, `inEdges` (filters of `facts`) |
+| `edges[d]` scan for NF7 | `outEdges` |
+| `prop[(c,R)]` (ELK propagations) | `WS.prop` |
+| `worklist` (FIFO or per-context) | `WS.queue` (order irrelevant to the proof) |
+| `add_sub`, `add_edge`: insert, push if new | `WS.add` |
+| `Idx::rules_of(d)`: `nf1_sups`, `nf2_cand`, `bottom`, `nf3_edges`, `nf4_axioms` | `nf1Sups`, `nf2Cands`, `Clause.nf5 d ∈ O`, `nf3Edges`, `nf4Axioms` |
+| `nf7_by_pair`, `role_supers`/`role_sub` | `nf7Sups`, `nf6Sups` |
+| `init_state` (`C ⊑ C`, `C ⊑ ⊤`) + `seed_reflexive_edges` | `init` / `initItems` |
+| Sub arm: NF1, NF2, NF5, NF3, ⊥ back-propagation, NF4 registration + sub-side join | `subConcls` + registration in `process` |
+| Edge arm: NF4 `prop` join, ⊥ check, NF7 (both positions), role lift | `edgeConcls` |
+| `sub_super` readout in `classify_inner_mode_dense` | `row`, `rows`, `inconsistent` |
+
+Differences the refinement proof must bridge (none changes the fixpoint):
+
+1. Rust closes the role hierarchy once (`role_sub`, `reflexive_closed`) and
+   lifts an edge to every super-role at once, and NF7 concludes all
+   super-roles of the chain's role. The model lifts one NF6 step per processed
+   edge. Obligation: `role_sub` is the reflexive-transitive closure of NF6.
+2. Rust applies conclusions immediately while scanning; the model computes the
+   conclusions of one item against the store at pop time. `step_inv` needs
+   only that a step adds derivable facts, queues exactly the new ones, keeps
+   the rest of the queue, and adds at least the `Fires` conclusions. A Rust
+   step satisfies this, so the refinement can target `step_inv` directly.
+3. Rust skips the `⊥` context (C4); equal results when no NF3 filler is `⊥`.
+4. Rust's `fire_edge_nf4_batch` (frontier batching), the context-parallel
+   engine and fresh inverse witnesses (certificate modes) are further
+   schedules of the same rule instances or lie outside the pure route.
+5. Hash sets versus lists: an abstraction function from Rust's tables to
+   `WS`.
+
+## 7. Rust change on this branch
+
+`frontend/iri.rs::reserved_internal_prefix` also escapes `⊤` and `⊥`, so a
+source class with that name becomes `km_src_⊤` / `km_src_⊥` and can no longer
+collide with the ELC interner's reserved symbols (C1).
+
+## 8. Files
+
+- `lean/ContextCalculus/ELWorklist.lean` — worklist, termination, exactness, readout.
+- `lean/ContextCalculus/ELAlgorithmEndToEnd.lean` — OWL EL and clause-level end-to-end theorems, edge elision.
+- `lean/ContextCalculus/ELAcyclicNF1.lean` — the NF1-only fast path.
+- `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
+- Existing: `ELCompletion*.lean`, `ELNormalization.lean`, `ELRawNormalization.lean`,
+  `ELCommonSourceRecognizer.lean`, `ELCheckerTermEmbedding.lean`,
+  `ELTaxonomyEdgeElision.lean`, `ELFlatNF1.lean`, `ELReferenceSaturation.lean`
+  (the earlier check-and-fallback reference procedure).
