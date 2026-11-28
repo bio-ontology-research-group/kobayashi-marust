@@ -2303,13 +2303,20 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             let mut nn_tp = TrackPointId::NONE;
             let mut first: Option<(EdgeId, NodeId)> = None;
             let mut has_blockable = false;
+            let x_level = calc_alg_context.process_context().node(x).individual_nominal_level();
             for &(link, succ) in &links {
                 if !requires_nn && creator_id(calc_alg_context, link) != Some(x_id) {
                     requires_nn = true;
                     nn_tp = calc_alg_context.process_context().edge(link).get_dependency_track_point();
                 }
                 let n = calc_alg_context.process_context().node(succ);
-                if first.is_none() && n.is_nominal_individual_node() {
+                // The merge target is a nominal of level at most
+                // `level x + 1` (Lean `RStep.ni`); Konclude takes the first
+                // nominal successor of any level.
+                if first.is_none()
+                    && n.is_nominal_individual_node()
+                    && n.individual_nominal_level() <= x_level + 1
+                {
                     first = Some((link, succ));
                 }
                 if n.is_blockable_individual() {
@@ -2452,21 +2459,27 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             return NnRuleOutcome::Functional;
         }
 
-        // --- mergeMergingIndividualNodes with fixedNominalMerging (cpp
-        // 15201-15257, 15331-15560), docs/HYBRID-CB-HT.md section 24.
-        // Konclude keeps the NN state in the at-most restriction's
-        // branching-merging specification: the distinct set is fixed once,
-        // gets `cardinality` new-representative slots, and every candidate is
-        // decided one at a time against it (merge into a representative, or
-        // become a new one while a slot remains). The port keeps the same
-        // state on the nominal node (`nn_atmost_states`, epoch-journaled).
-        let concept = calc_alg_context.process_context().con_desc(con_des).get_concept();
-        let state_idx = calc_alg_context
-            .process_context()
-            .node(x)
-            .nn_atmost_states
-            .iter()
-            .position(|s| s.concept == concept && s.negate == negate);
+        // --- The restricted new-nominal step (Lean `RStep.ni`, NStrat.lean;
+        // docs/KONCLUDE-PORT-FIXES.md, task 3), in place of Konclude's
+        // fixed distinct set with its slot budget (cpp 15201-15257,
+        // 15331-15560). A side (lateral) candidate is a qualified blockable
+        // `R`-neighbour `y` of the nominal `x` that `x` did not create (it
+        // reaches `x` from outside; the probe root is one). For the first
+        // side candidate the step branches over
+        //   (a) merging `y` into a nominal `R`-neighbour `z` of `x` with the
+        //       qualifier whose nominal level is at most `level x + 1` (one
+        //       alternative per mergeable `z`), and
+        //   (b) turning `y` into a new nominal of level `level x + 1`, the
+        //       `i`-th one made for `(x, ≤)`, unequal to every such `z`
+        //       (`ht_nn_make_representative`).
+        // The step applies whatever the count; while a side candidate is
+        // left, the pairwise at-most merge below does not run, so a `≤` merge
+        // at a nominal never takes a side candidate. Nominal neighbours and
+        // the nominal's own blockable successors are left to that merge,
+        // whose nominal pairs keep the lower level (`ht_orient_nominal_merge_pair`).
+        // More than `n` new nominals are pairwise unequal and qualified, so
+        // the at-most rule clashes on them: the step cannot repeat without
+        // bound at one `(x, ≤)`.
         let qualified = self.ht_role_successors_with_concepts(
             x,
             role,
@@ -2474,165 +2487,88 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             negate,
             calc_alg_context,
         );
-        // The probe root (Konclude's constructed node) is a candidate like
-        // every other blockable neighbour. Konclude keeps the constructed
-        // node as the target of `getMergedIndividualNodes` (cpp 21003-21006),
-        // but the new-nominal arm moves a candidate with
-        // `getIntoEmptyMergedIndividualNode` (cpp 15448, 21047-21063), which
-        // calls `mergeIndividualNodeInto` directly and so converts the
-        // constructed node too. Keeping the root blockable was a port
-        // deviation and unsound (docs/KONCLUDE-PORT-FIXES.md, wrong answer
-        // 1): the root stayed a blockable `R`-neighbour of the nominal and
-        // blocked its own successors, whose unravelled copies are further
-        // `R`-neighbours the bound forbids. The bridge reads the probe result
-        // from the root's merge target (`native_completion_merge_target`).
-        let state_idx = match state_idx {
-            Some(i) => i,
-            None => {
-                // fixedNominalMerging (cpp 15201): a qualified candidate that
-                // is blockable and the creator of its link
-                // (`isCandidateBlockableAndCreator`).
-                let links = self.ht_role_successor_links(x, role, calc_alg_context);
-                let fixed = links.iter().any(|&(link, succ)| {
-                    qualified.contains(&succ)
-                        && calc_alg_context.process_context().node(succ).is_blockable_individual()
-                        && creator_id(calc_alg_context, link)
-                            == Some(calc_alg_context.process_context().node(succ).individual_node_id())
-                });
-                if !fixed {
-                    return NnRuleOutcome::NotApplicable;
-                }
-                // requiresNNInitialization: the distinct set is cleared and
-                // fixed, with `cardinality` slots (cpp 15219-15233).
-                let states = &mut calc_alg_context.process_context_mut().node_mut(x).nn_atmost_states;
-                states.push(super::super::process::node::NnAtmostState {
-                    concept,
-                    negate,
-                    reps: Vec::new(),
-                    slots: cardinality,
-                    base_tp: TrackPointId::NONE,
-                    relocation_tps: Vec::new(),
-                });
-                if trace {
-                    eprintln!(
-                        "NN-RULE atmost: distinct set fixed at nominal {} (card {})",
-                        x_id, cardinality
-                    );
-                }
-                states.len() - 1
-            }
-        };
-        // Relocate representatives that were merged away (cpp 15293-15327):
-        // a representative stands for its up-to-date node; two that became
-        // one count once. Konclude never returns the slot of a relocated
-        // representative (`tmpCardinality = distinctCount`, cpp 15313-15316).
-        let old_reps = calc_alg_context.process_context().node(x).nn_atmost_states[state_idx]
-            .reps
-            .clone();
-        let live: Vec<NodeId> = self
-            .ht_role_successor_links(x, role, calc_alg_context)
-            .into_iter()
-            .map(|(_, n)| n)
-            .collect();
-        let mut reps: Vec<NodeId> = Vec::with_capacity(old_reps.len());
-        let mut lost_tps: Vec<TrackPointId> = Vec::new();
-        for r in old_reps.iter().copied() {
-            // Follow the merge chain (`getCorrectedNominalIndividualNode`,
-            // cpp 16280-16294), collecting each merge's dependency.
-            let mut n = self.get_up_to_date_individual(r, calc_alg_context);
-            let mut chain_tps: Vec<TrackPointId> = Vec::new();
-            for _ in 0..64 {
-                let (merged, into_id, tp) = {
-                    let node = calc_alg_context.process_context().node(n);
-                    (
-                        node.has_merged_into_individual_node_id(),
-                        node.merged_into_individual_node_id(),
-                        node.merged_dependency_track_point(),
-                    )
-                };
-                if !merged {
-                    break;
-                }
-                if tp.is_some() {
-                    chain_tps.push(tp);
-                }
-                let m = calc_alg_context.get_up_to_date_individual_by_id(into_id);
-                if m.is_none() || m == n {
-                    break;
-                }
-                n = m;
-            }
-            if live.contains(&n) && !reps.contains(&n) {
-                reps.push(n);
-            } else {
-                lost_tps.extend(chain_tps);
-            }
-        }
-        if reps != old_reps || !lost_tps.is_empty() {
-            let st = &mut calc_alg_context.process_context_mut().node_mut(x).nn_atmost_states[state_idx];
-            st.reps = reps.clone();
-            for tp in lost_tps {
-                if !st.relocation_tps.contains(&tp) {
-                    st.relocation_tps.push(tp);
-                }
-            }
-        }
-        let slots = calc_alg_context.process_context().node(x).nn_atmost_states[state_idx].slots;
-        // The next merging candidate: a qualified neighbour outside the
-        // distinct set (`takeNextMergingCandidateNodeLinker`, link order).
-        let cand = qualified.iter().copied().find(|&n| {
-            if reps.contains(&n) {
-                return false;
-            }
-            let node = calc_alg_context.process_context().node(n);
-            !node.has_merged_into_individual_node_id()
+        let x_level = calc_alg_context.process_context().node(x).individual_nominal_level();
+        let links = self.ht_role_successor_links(x, role, calc_alg_context);
+        let cand = links.iter().find_map(|&(link, succ)| {
+            let node = calc_alg_context.process_context().node(succ);
+            let side = qualified.contains(&succ)
+                && node.is_blockable_individual()
+                && !node.has_merged_into_individual_node_id()
                 && !node.has_purged_blocked_processing_restriction_flags()
+                && creator_id(calc_alg_context, link) != Some(x_id);
+            if side { Some(succ) } else { None }
         });
         let Some(cand) = cand else {
             return NnRuleOutcome::NotApplicable;
         };
-        // The mergeable representatives (`isIndividualNodesMergeable`, cpp
-        // 15381-15418). The caller recomputes them with the clash causes.
+        let zs = self.ht_nn_level_targets(x, cand, &qualified, calc_alg_context);
         let mut mergeable: Vec<NodeId> = Vec::new();
-        for &r in &reps {
+        for &z in &zs {
             let mut scratch: ClashDescId = Id::NONE;
-            if self.ht_individuals_mergeable_with_clashes(r, cand, &mut scratch, calc_alg_context) {
-                mergeable.push(r);
+            if self.ht_individuals_mergeable_with_clashes(z, cand, &mut scratch, calc_alg_context) {
+                mergeable.push(z);
             }
             if calc_alg_context.has_pending_signal() {
                 return NnRuleOutcome::Signalled;
             }
         }
-        // The alternatives in the order of Konclude's task list (each new task
-        // is prepended, cpp 15527-15560): the distinct (new representative)
-        // branch first while a slot remains, then the merges into the
-        // mergeable representatives, last one first. Without a mergeable
-        // representative and without a slot the list is empty: the at-most
-        // clash (cpp 15485-15490).
+        // Alternative order as before: the merges first (last target
+        // first, Konclude's prepended task list), the new nominal last;
+        // `KM_HT_NN_DISTINCT_FIRST` puts the new nominal first.
         let mut alternatives: Vec<(NodeId, NodeId)> = Vec::new();
         let distinct_first = super::ht_nn_distinct_first();
-        if distinct_first && slots > 0 {
+        if distinct_first {
             alternatives.push((NodeId::NONE, cand));
         }
-        for &r in &mergeable {
-            alternatives.push(self.ht_nn_merge_direction(r, cand, calc_alg_context));
+        for &z in mergeable.iter().rev() {
+            alternatives.push((z, cand));
         }
-        if !distinct_first && slots > 0 {
+        if !distinct_first {
             alternatives.push((NodeId::NONE, cand));
         }
         if trace {
             eprintln!(
-                "NN-RULE atmost: candidate {} at nominal {} (card {}, reps {}, slots {}, alternatives {}, base_tp {:?})",
+                "NN-RULE atmost: candidate {} at nominal {} level {} (card {}, targets {}, mergeable {})",
                 calc_alg_context.process_context().node(cand).individual_node_id(),
                 x_id,
+                x_level,
                 cardinality,
-                reps.len(),
-                slots,
-                alternatives.len(),
-                calc_alg_context.process_context().node(x).nn_atmost_states[state_idx].base_tp
+                zs.len(),
+                mergeable.len()
             );
         }
-        NnRuleOutcome::Decide { cand, reps, alternatives }
+        let _ = dep_track_point;
+        NnRuleOutcome::Decide { cand, reps: zs, alternatives }
+    }
+
+    /// The merge targets of the restricted new-nominal step at `x` for the
+    /// side candidate `cand`: the qualified nominal `R`-neighbours of `x`
+    /// (`qualified`, already filtered by the qualifier) of nominal level at
+    /// most `level x + 1`, up to date and alive, without `cand`.
+    fn ht_nn_level_targets(
+        &self,
+        x: NodeId,
+        cand: NodeId,
+        qualified: &[NodeId],
+        calc_alg_context: &CalculationAlgorithmContextBase,
+    ) -> Vec<NodeId> {
+        let pc = calc_alg_context.process_context();
+        let max_level = pc.node(x).individual_nominal_level() + 1;
+        let mut zs: Vec<NodeId> = Vec::new();
+        for &z in qualified {
+            let node = pc.node(z);
+            if z == cand
+                || zs.contains(&z)
+                || !node.is_nominal_individual_node()
+                || node.has_merged_into_individual_node_id()
+                || node.has_purged_blocked_processing_restriction_flags()
+                || node.individual_nominal_level() > max_level
+            {
+                continue;
+            }
+            zs.push(z);
+        }
+        zs
     }
 
     /// The new-representative alternative of one NN-rule decision (section
@@ -2646,22 +2582,25 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         &mut self,
         x: NodeId,
         cand: NodeId,
+        role: RoleId,
+        concept_linker: &[NegLink<ConceptId>],
         con_des: ConDescId,
         negate: bool,
         merge_tp: TrackPointId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
         let concept = calc_alg_context.process_context().con_desc(con_des).get_concept();
-        let Some(state_idx) = calc_alg_context
-            .process_context()
-            .node(x)
-            .nn_atmost_states
-            .iter()
-            .position(|s| s.concept == concept && s.negate == negate)
-        else {
-            return;
-        };
         let cand = self.get_up_to_date_individual(cand, calc_alg_context);
+        // The merge targets of the decision (`ht_nn_level_targets`), read
+        // before the conversion: the state is the one the decision saw.
+        let qualified = self.ht_role_successors_with_concepts(
+            x,
+            role,
+            concept_linker,
+            negate,
+            calc_alg_context,
+        );
+        let zs = self.ht_nn_level_targets(x, cand, &qualified, calc_alg_context);
         let rep = if calc_alg_context.process_context().node(cand).is_nominal_individual_node() {
             cand
         } else {
@@ -2706,10 +2645,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             if super::ht_nn_trace_enabled() {
                 eprintln!(
-                    "NN-RULE atmost: blockable {} moved into new nominal {} at nominal {}",
+                    "NN-RULE atmost: blockable {} moved into new nominal {} at nominal {} (level {})",
                     calc_alg_context.process_context().node(cand).individual_node_id(),
                     calc_alg_context.process_context().node(nominal).individual_node_id(),
                     calc_alg_context.process_context().node(x).individual_node_id(),
+                    calc_alg_context.process_context().node(nominal).individual_nominal_level(),
                 );
             }
             self.ht_relocate_incoming_links(x, cand, nominal, merge_tp, calc_alg_context);
@@ -2722,11 +2662,49 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             }
             nominal
         };
-        let state = &mut calc_alg_context.process_context_mut().node_mut(x).nn_atmost_states[state_idx];
-        if !state.reps.contains(&rep) {
-            state.reps.push(rep);
+        // The new nominal is unequal to every merge target of the decision
+        // (`RStep.ni`), under the alternative's dependency.
+        for z in zs {
+            let z = self.get_up_to_date_individual(z, calc_alg_context);
+            if z != rep {
+                self.ht_make_individuals_distinct(&[rep, z], merge_tp, calc_alg_context);
+            }
         }
-        state.slots -= 1;
+        // The `i`-th new nominal of `(x, ≤)`: the Lean step names it by the
+        // position `niPos x k i`; the port records the list per restriction
+        // (journaled with `x`), which gives `i`.
+        let pos = calc_alg_context
+            .process_context()
+            .node(x)
+            .nn_atmost_states
+            .iter()
+            .position(|s| s.concept == concept && s.negate == negate);
+        let states = &mut calc_alg_context.process_context_mut().node_mut(x).nn_atmost_states;
+        let idx = match pos {
+            Some(i) => i,
+            None => {
+                states.push(super::super::process::node::NnAtmostState {
+                    concept,
+                    negate,
+                    reps: Vec::new(),
+                    slots: 0,
+                    base_tp: TrackPointId::NONE,
+                    relocation_tps: Vec::new(),
+                });
+                states.len() - 1
+            }
+        };
+        states[idx].reps.push(rep);
+        if super::ht_nn_trace_enabled() {
+            let i = calc_alg_context.process_context().node(x).nn_atmost_states[idx].reps.len() - 1;
+            eprintln!(
+                "NN-RULE atmost: new nominal {} is position ({}, {}, {})",
+                calc_alg_context.process_context().node(rep).individual_node_id(),
+                calc_alg_context.process_context().node(x).individual_node_id(),
+                calc_alg_context.ontology_arenas().concept(concept).get_concept_tag(),
+                i
+            );
+        }
     }
 
     /// The direction of an NN-rule merge of candidate `cand` into
@@ -3470,6 +3448,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 self.ht_nn_make_representative(
                     *process_indi,
                     from,
+                    role,
+                    concept_linker,
                     con_des,
                     negate,
                     add_tp,
