@@ -588,3 +588,21 @@ apply to those two departures. Typical failure, gen.py seed 20, query `C0`:
 the clause `→ Q_2(f(x)) ∨ Q_6(f(x))` has `Q_6(f(x))` maximal, `Q_6` was
 dropped for `Q_5` (`Q_5 → Q_6`), but the only clause with `Q_5(f(x))`
 maximal is `→ Q_5(f(x)) ∨ Q_8(x)`, whose `Q_8(x)` is not in the first clause.
+
+## 9. CB against the hypertableau route (2026-11-28, second session)
+
+Earlier differential tests compared the CB route only with itself (section
+5). `tools/cb_differential/run_ref.sh` compares KM's CB route with KM's
+hypertableau route `ht_full`, an independent procedure, on random small
+ontologies (20 s limit per run, binary of commit `e28acd53`, outputs
+normalised by `norm.py`):
+
+| ontologies | CB route | compared | disagreements | skipped (time limit or unsupported) |
+|---|---|---|---|---|
+| `gen_eq.py`: number restrictions (n ≤ 3), functional and inverse-functional roles, inverses, role inclusions; 300 | `cb_plain1` | 264 | 0 | 36 (31 CB time-outs) |
+| `gen2.py`: transitivity, inverses, role inclusions (section 5); 300 | `cb_plain1` | 289 | 0 | 11 (all CB time-outs) |
+| `gen_mix.py`: nominals and ABox, Self with reflexive/irreflexive roles, data properties; first 91 (run stopped) | `nominals` | 60 | 0 | 31 (14 CB time-outs on nominal inputs, most others `ht_full` refusing data properties) |
+
+No answer differs. The CB time-outs on inputs of five to ten axioms are a
+performance observation, not a correctness one. The layer simulations of
+section 4.10 are `eq_layer_sim.py` and `eq_layer_closed.py`.
