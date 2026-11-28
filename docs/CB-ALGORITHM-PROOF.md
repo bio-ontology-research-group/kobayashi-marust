@@ -1241,3 +1241,13 @@ when this was written): 232 compared with `ht_full`, 236 with the old order,
 `gen2.py` seeds 0–154: 149 compared, 0 differences, same time (30.6 s
 against 30.5 s). No `gen*.py` generator produces told-equivalent roles, so
 these runs do not exercise the fix; the probes of section 4.16 do.
+
+Seventh-session addendum (2026-11-28, log `$HOME/tmp/cb-algorithm/d9/gen2.log`;
+route `cb_plain1`, 20 s limit, binary of `f736a38d`, the merged role
+automata, against `ht_full`): `gen2.py` seeds 0–149, 141 compared, **0
+differences**, 9 skipped: 6 CB time-outs (seeds 33, 44, 74, 110, 145, 148)
+and 3 new refusals (seeds 6, 12, 20: both routes decline because a chain
+consumer is now dropped; see the coverage regression in section 4.17).
+Probes after the change: `chain_probes` (17 files), `trans_probes` (6) and
+`univ_probes/u1`–`u5` agree with `ht_full` on the default route and on
+`cb_plain1`; `c8` and `u4`, `u6` are marked `DROPPED` (section 4.17).
