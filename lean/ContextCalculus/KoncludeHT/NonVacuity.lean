@@ -1,4 +1,5 @@
 import ContextCalculus.KoncludeHT.NFrag
+import ContextCalculus.KoncludeHT.NReq
 import ContextCalculus.KoncludeHT.QOpt
 import ContextCalculus.KoncludeHT.QChain
 import ContextCalculus.KoncludeHT.QLazy
@@ -373,5 +374,93 @@ theorem frag_nonvacuous {cn rn inm : Nat → OWL.IRI} (hcn : Function.Injective 
       exact ⟨trivial, by simp, by simp, by simp⟩)
     (by simp [aEx]) (by simp [aEx]) (by simp [aEx]) (i₀ := 0) (by simp)
     Relation.ReflTransGen.refl hcomp hnc
+
+/-! ## The requirement invariant (`NStep.req_keep`) on a real run -/
+
+def clLoop : List XS := [⟨.nom 0, false⟩, sLoop, ⟨.atom 1, false⟩, ⟨.self ⟨0, false⟩, false⟩,
+  ⟨.self ⟨0, true⟩, false⟩]
+
+theorem clLoop_closed : NClosed tLoop clLoop := by
+  refine
+    { not := ?_, and := ?_, or := ?_, all := ?_, trans := ?_, rule := by simp [tLoop, clLoop],
+      domain := by simp [tLoop], choose := ?_, gen := ?_, nn := ?_, selfGen := ?_,
+      selfAtMost := ?_ } <;> intro s hs <;> simp only [clLoop, List.mem_cons, List.not_mem_nil,
+      or_false] at hs <;> rcases hs with rfl | rfl | rfl | rfl | rfl <;>
+    simp [XS.notPart, XS.andParts, XS.orParts, XS.allFiller, XS.atMostPart, XS.genPart,
+      XS.exFiller, XS.atLeastPart, sLoop, clLoop, SelfOK, Role.inverse]
+
+theorem clLoop_pos {s : XS} (h : s ∈ clLoop) : s.neg = false ∧ s.atMostPart = none ∧
+    s.c ≠ .bottom := by
+  simp only [clLoop, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl <;> simp [XS.atMostPart, sLoop]
+
+/-- A state of `NInv` whose labels lie in `clLoop` and whose inequalities
+are irreflexive does not clash. -/
+theorem no_clash_loop {S : NS} (hI : NInv clLoop [0] aLoop S)
+    (hneq : ∀ p ∈ S.neq, p.1 ≠ p.2) : ¬ S.Clash tLoop.rias := by
+  rintro ⟨x, hx, ⟨c, -, h⟩ | h | h | ⟨r, c, h⟩ | h | ⟨r, h, -⟩ | ⟨s, hs, n, r, c, hp, -⟩⟩
+  · simpa using (clLoop_pos (hI.labels x hx _ h)).1
+  · simpa using (clLoop_pos (hI.labels x hx _ h)).2.2
+  · simpa using (clLoop_pos (hI.labels x hx _ h)).1
+  · simpa using (clLoop_pos (hI.labels x hx _ h)).1
+  · exact hneq _ h rfl
+  · simpa using (clLoop_pos (hI.labels x hx _ h)).1
+  · rw [(clLoop_pos (hI.labels x hx _ hs)).2.1] at hp; cases hp
+
+/-- **Non-vacuity of `NStep.req_keep`**: after the generating rule at the
+individual `o` of `(≥2 R.C)(o)` (state `S`, invariant `NInv`), the rule
+`C → {o}` at a new successor gives a clash-free state `S'` in which `o` is
+alive, and `o`'s requirement `≥2 R.C`, satisfied in `S`, is satisfied in
+`S'`. -/
+theorem req_keep_nonvacuous : ∃ (S : NS) (Gs : List NS) (S' : NS),
+    NInv clLoop [0] aLoop S ∧ NStep tLoop clLoop S Gs ∧ S' ∈ Gs ∧ ¬ S'.Clash tLoop.rias ∧
+    indPos 0 ∈ S'.alive ∧ S.Req tLoop.rias (indPos 0) 2 ⟨0, false⟩ ⟨.atom 1, false⟩ ∧
+    S'.Req tLoop.rias (indPos 0) 2 ⟨0, false⟩ ⟨.atom 1, false⟩ := by
+  classical
+  have hI0 : NInv clLoop [0] aLoop (NS.init aLoop [0]) :=
+    NInv.init (by intro p hp _; simp [aLoop] at hp; subst hp; simp [clLoop, sLoop])
+      (by simp [clLoop]) (by simp [aLoop])
+  set S0 := NS.init aLoop [0]
+  set o := indPos 0
+  set k := clLoop.idxOf sLoop
+  obtain ⟨g, hg⟩ := exists_fresh_gen S0.created o k 2
+  have hfa : ∀ v ∈ genPosG o k g 2, v ∉ S0.alive := fun v hv ha => hg v hv (hI0.aliveC ha)
+  have ho : o ∈ S0.alive := by simp [S0, o, NS.init]
+  have hs : sLoop ∈ S0.label o := by simp [S0, o, NS.init, aLoop, sLoop]
+  set f : XS := ⟨.atom 1, false⟩
+  set S1 := S0.mkN o ⟨0, false⟩ f (genPosG o k g 2)
+  have hgen : NStep tLoop clLoop S0 [S1] := by
+    refine NStep.gen g ho (NS.not_blk_short (by simp [o, indPos])) hs
+      (by simp [sLoop, XS.genPart, XS.exFiller, XS.atLeastPart, f]) ?_ hg
+    rintro ⟨zs, hnd, hlen, hz, -⟩
+    have : ∀ z ∈ zs, z = o := by
+      intro z hz'
+      have := (hz z hz').1.1.2.1
+      simp [S0, NS.init, o] at this ⊢; exact this
+    match zs, hlen with
+    | [a, b], _ => simp [this a (by simp), this b (by simp)] at hnd
+  have hI1 : NInv clLoop [0] aLoop S1 := hgen.ninv clLoop_closed hI0 _ (by simp)
+  have hq1 : S1.Req tLoop.rias o 2 ⟨0, false⟩ f := gen_req ho hfa
+  set y := o ++ [Nat.pair k (Nat.pair g 0)]
+  have hy : y ∈ genPosG o k g 2 := NS.genPosG_mem.2 ⟨0, by omega, rfl⟩
+  have hya : y ∈ S1.alive := mkN_alive.2 (Or.inr hy)
+  set S2 := S1.addLabel y ⟨.nom 0, false⟩
+  have hrule : NStep tLoop clLoop S1 [S2] :=
+    NStep.rule (ρ := ⟨[f], ⟨.nom 0, false⟩⟩) hya
+      (NS.not_ind_of_not_blk (NS.not_blk_short (by simp [y, o, indPos])))
+      (by simp [tLoop, f]) (by rw [mkN_label hy]; simp)
+      (by rw [mkN_label hy]; simp [f])
+  have hI2 : NInv clLoop [0] aLoop S2 := hrule.ninv clLoop_closed hI1 _ (by simp)
+  have hnc : ¬ S2.Clash tLoop.rias := by
+    apply no_clash_loop hI2
+    intro p hp
+    simp only [S2, S1, NS.addLabel, NS.mkN, NS.addE, NS.mk0, Finset.mem_union,
+      Finset.mem_filter] at hp
+    rcases hp with hp | ⟨-, hp⟩
+    · simp [S0, NS.init, aLoop] at hp
+    · exact hp
+  have ho2 : o ∈ S2.alive := show o ∈ S1.alive from mkN_alive.2 (Or.inl ho)
+  exact ⟨S1, [S2], S2, hI1, hrule, by simp, hnc, ho2, hq1,
+    hrule.req_keep hI1 (by simp) hnc ho2 hq1⟩
 
 end ContextCalculus.KoncludeHT
