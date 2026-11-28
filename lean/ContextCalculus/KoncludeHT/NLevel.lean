@@ -1,0 +1,339 @@
+import ContextCalculus.KoncludeHT.NStrat
+
+/-!
+# The level invariant and the nominal bound for the restricted search
+
+Horrocks–Sattler's termination argument for the restricted relation
+`RStep` (`NStrat`), with levels read off canonical positions (`nlvl`):
+
+* every created nominal position is an individual position or `niPos x k i`
+  with `x` a created nominal position and `k < |cl|`, of level at most
+  `nDepth cl` (`LInv.shape`, `LInv.lvl`);
+* a blockable node `u` with a lateral edge to a nominal `v` has
+  `|u| + level v ≤ nDepth cl` (`LInv.latD`);
+* the node of every individual has level 0 (`LInv.indL`);
+* for an alive nominal `x` and closure index `k`, the positions `niPos x k _`
+  created so far are matched by a pairwise-unequal list of nominal
+  `r`-neighbours of `x` with `c` of level at most `level x + 1`, where `≤n r.c`
+  is the `k`-th closure entry and is in the label of `x` (`LInv.lists`); so in
+  a clash-free state there are at most `n` of them, and at most `N + 1`
+  in every reachable state (`LInv.cntB`).
+
+From this, the created nominal positions of level `ℓ + 1` are at most
+`|cl| · (N + 1)` times those of level `ℓ`, which bounds `nomC` on every
+reachable state and discharges `rnextC_acc_of_bound`.
+-/
+
+namespace ContextCalculus.KoncludeHT
+
+open NS
+
+noncomputable section
+
+open Classical
+
+variable {T : XTerm} {cl : List XS} {inds : List Nat} {A : XABox} {S S' : NS}
+
+/-- The number of created positions `niPos x k _`. -/
+def NS.cnt (S : NS) (x : QNode) (k : Nat) : Nat :=
+  (S.created.filter fun v => ∃ i, v = niPos x k i).card
+
+/-- The sum of the numbers of the `≤` entries of the closure (a bound on each). -/
+def atMostMax (cl : List XS) : Nat := (cl.map fun s => (s.atMostPart.map (·.1)).getD 0).sum
+
+theorem le_atMostMax {s : XS} (hs : s ∈ cl) {n : Nat} {r : Role} {c : XC}
+    (hp : s.atMostPart = some (n, r, c)) : n ≤ atMostMax cl := by
+  unfold atMostMax
+  have : (s.atMostPart.map (·.1)).getD 0 = n := by rw [hp]; rfl
+  rw [← this]
+  exact List.le_sum_of_mem (List.mem_map.2 ⟨s, hs, rfl⟩)
+
+/-- The level invariant. -/
+structure LInv (cl : List XS) (inds : List Nat) (H : List RIA) (S : NS) : Prop where
+  shape : ∀ v ∈ S.created, v.length = 1 → (∃ i ∈ inds, v = indPos i) ∨
+    ∃ x k i, x ∈ S.created ∧ x.length = 1 ∧ k < cl.length ∧ v = niPos x k i
+  lvl : ∀ v ∈ S.created, v.length = 1 → nlvl v ≤ nDepth cl
+  latD : ∀ u ∈ S.alive, ∀ v ∈ S.alive, ∀ r ∈ S.lat u v, 2 ≤ u.length →
+    u.length + nlvl v ≤ nDepth cl
+  indL : ∀ i ∈ inds, nlvl (S.ind i) = 0
+  cntB : ∀ x : QNode, x.length = 1 → ∀ k, S.cnt x k ≤ atMostMax cl + 1
+  lists : ∀ x ∈ S.alive, x.length = 1 → ∀ k, 0 < S.cnt x k → ∃ s ∈ S.label x,
+    cl.idxOf s = k ∧ ∃ n r c, s.atMostPart = some (n, r, c) ∧ ∃ zs : List QNode, zs.Nodup ∧
+      zs.length = S.cnt x k ∧ (∀ z ∈ zs, S.NIW H x r c z) ∧
+      ∀ a ∈ zs, ∀ b ∈ zs, a ≠ b → S.Neq a b
+
+/-! ## Merges -/
+
+theorem merge_created {y w : QNode} : (S.merge y w).created = S.created := rfl
+
+theorem merge_cnt {y w x : QNode} {k : Nat} : (S.merge y w).cnt x k = S.cnt x k := rfl
+
+theorem merge_ind {y w : QNode} (i : Nat) : (S.merge y w).ind i = redirect y w (S.ind i) := rfl
+
+theorem merge_neq_of {y w a b : QNode} (h : S.Neq a b) :
+    (S.merge y w).Neq (redirect y w a) (redirect y w b) := by
+  rcases h with h | h
+  · left; show _ ∈ S.neq.image _
+    exact Finset.mem_image_of_mem (fun p : QNode × QNode => (redirect y w p.1, redirect y w p.2)) h
+  · right; show _ ∈ S.neq.image _
+    exact Finset.mem_image_of_mem (fun p : QNode × QNode => (redirect y w p.1, redirect y w p.2)) h
+
+/-- A lateral edge of the merged state is old or comes from `mergeE`. -/
+theorem merge_lat_cases {y w u v : QNode} {r : Role} (hr : r ∈ (S.merge y w).lat u v) :
+    r ∈ S.lat u v ∨ (¬ TreeRel u v ∧ (r ∈ S.mergeE y w u v ∨ r.inverse ∈ S.mergeE y w v u)) :=
+  addE_lat_cases (S := S.merge0 y w) hr
+
+theorem len_dropLast (v : QNode) : v.dropLast.length = v.length - 1 := List.length_dropLast
+
+/-- The depth–level bound survives a merge under the side conditions `H1`–`H3`. -/
+theorem latD_merge (hI : NInv cl inds A S) {Dp : Nat}
+    (hL : ∀ u ∈ S.alive, ∀ v ∈ S.alive, ∀ r ∈ S.lat u v, 2 ≤ u.length → u.length + nlvl v ≤ Dp)
+    {y w : QNode} (hy : y ∈ S.alive) (hw : w ∈ S.alive) (hyw : ¬ y <+: w)
+    (hok1 : y.length = 1 → w.length = 1)
+    (hok2 : 2 ≤ y.length → w.length = 1 ∨ w = y.dropLast ∨ TreeRel y.dropLast w)
+    (H1 : 2 ≤ w.length → w.length ≤ y.length) (H2 : y.length = 1 → nlvl w ≤ nlvl y)
+    (H3 : 3 ≤ y.length → w.length = 1 → w ≠ y.dropLast → ¬ TreeRel y.dropLast w →
+      y.length - 1 + nlvl w ≤ Dp) :
+    ∀ u ∈ (S.merge y w).alive, ∀ v ∈ (S.merge y w).alive, ∀ r ∈ (S.merge y w).lat u v,
+      2 ≤ u.length → u.length + nlvl v ≤ Dp := by
+  have hI' := hI.merge hy hw hyw hok1 hok2
+  have hyn : y.length ≠ 0 := by
+    intro h; exact hI.nilA (List.eq_nil_of_length_eq_zero h ▸ hy)
+  intro u hu v hv r hr hu2
+  have hv1 : v.length = 1 := ((hI'.latShape u hu v hv r hr).1).resolve_left (by omega)
+  have hu' := (merge_alive.1 hu).1
+  have hv' := (merge_alive.1 hv).1
+  rcases merge_lat_cases hr with hr | ⟨htr, hr | hr⟩
+  · exact hL u hu' v hv' r hr hu2
+  · rcases mergeE_cases hr with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, rfl, h⟩ | ⟨hl, rfl, rfl, hne, _⟩
+    · have hy2 : 2 ≤ y.length := by
+        by_contra hc; have := hok1 (by omega); omega
+      have := hL y hy v hv' r h hy2
+      have := H1 hu2; omega
+    · have hy1 : y.length = 1 := ((hI.latShape u hu' y hy r h).1).resolve_left (by omega)
+      have := hL u hu' y hy r h hu2
+      have := H2 hy1; omega
+    · omega
+    · have hl' := len_dropLast y
+      have := H3 (by omega) hv1 hne htr; omega
+  · rcases mergeE_cases hr with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, rfl, h⟩ | ⟨hl, rfl, rfl, hne, _⟩
+    · have hy1 : y.length = 1 := ((hI.latShape y hy u hu' _ h).1).resolve_right (by omega)
+      have h' := hI.latSym _ _ _ h
+      rw [Role.inverse_inverse] at h'
+      have := hL u hu' y hy r h' hu2
+      have := H2 hy1; omega
+    · have hy2 : 2 ≤ y.length := by
+        by_contra hc; have := hok1 (by omega); omega
+      have h' := hI.latSym _ _ _ h
+      rw [Role.inverse_inverse] at h'
+      have := hL y hy v hv' r h' hy2
+      have := H1 hu2; omega
+    · omega
+    · rcases hok2 hl with h1 | h1 | h1
+      · omega
+      · exact absurd h1 hne
+      · exact absurd (treeRel_symm.1 h1) htr
+
+/-- A merge redirects a pairwise-unequal list of NI partners of an alive
+nominal `x` to such a list. -/
+theorem niw_merge (hI : NInv cl inds A S) {H : List RIA} {y w x z : QNode} {r : Role} {c : XC}
+    (hy : y ∈ S.alive) (hw : w ∈ S.alive) (hyw : ¬ y <+: w)
+    (hok : y.length = 1 → w.length = 1 ∧ nlvl w ≤ nlvl y)
+    (hx : x ∈ (S.merge y w).alive) (hx1 : x.length = 1) (hz : S.NIW H x r c z) :
+    (S.merge y w).NIW H x r c (redirect y w z) := by
+  have hyn : y ≠ [] := fun h => hI.nilA (h ▸ hy)
+  have hwa : w ∈ (S.merge y w).alive := merge_alive.2 ⟨hw, hyw⟩
+  have hxy : x ≠ y := fun h => (merge_alive.1 hx).2 (h ▸ List.prefix_refl _)
+  obtain ⟨hn, hc, hz1, hlv⟩ := hz
+  unfold redirect
+  split_ifs with h
+  · subst h
+    obtain ⟨hw1, hwl⟩ := hok hz1
+    refine ⟨⟨hx, hwa, ?_⟩, ?_, hw1, by omega⟩
+    · obtain ⟨-, -, hc'⟩ := hn
+      rcases hc' with ⟨k, he, -⟩ | ⟨k, he, -⟩ | ⟨r', hr', hs⟩ | ⟨he, -⟩
+      · have := congrArg List.length he; simp at this; omega
+      · have := congrArg List.length he; simp at this; omega
+      · refine Or.inr (Or.inr (Or.inl ⟨r', ?_, hs⟩))
+        refine addE_E_sub (S := S.merge0 z w) ?_ (mergeE_mem2 hr')
+        unfold TreeRel; omega
+      · exact absurd he.symm hxy
+    · rw [merge_label, if_pos rfl]
+      exact Finset.mem_union_left _ (Finset.mem_union_right _ hc)
+  · have hza : z ∈ (S.merge y w).alive :=
+      merge_alive.2 ⟨hn.2.1, fun hp => h (prefix_short hyn hz1 hp).symm⟩
+    exact ⟨merge_nbr_keep hx hza hn, merge_label_sup _ _ _ _ hc, hz1, hlv⟩
+
+theorem list_merge (hI : NInv cl inds A S) {H : List RIA} {y w x : QNode} {r : Role} {c : XC}
+    (hy : y ∈ S.alive) (hw : w ∈ S.alive) (hyw : ¬ y <+: w)
+    (hok : y.length = 1 → w.length = 1 ∧ nlvl w ≤ nlvl y) (hnq : ¬ S.Neq y w)
+    (hx : x ∈ (S.merge y w).alive) (hx1 : x.length = 1) {zs : List QNode} (hnd : zs.Nodup)
+    (hz : ∀ z ∈ zs, S.NIW H x r c z) (hpw : ∀ a ∈ zs, ∀ b ∈ zs, a ≠ b → S.Neq a b) :
+    (zs.map (redirect y w)).Nodup ∧ (zs.map (redirect y w)).length = zs.length ∧
+      (∀ z ∈ zs.map (redirect y w), (S.merge y w).NIW H x r c z) ∧
+      ∀ a ∈ zs.map (redirect y w), ∀ b ∈ zs.map (redirect y w), a ≠ b → (S.merge y w).Neq a b := by
+  refine ⟨hnd.map_on ?_, List.length_map _, ?_, ?_⟩
+  · intro a ha b hb hab
+    by_contra hne
+    unfold redirect at hab
+    split_ifs at hab with h1 h2 h2
+    · exact hne (h1.trans h2.symm)
+    · subst h1; subst hab; exact hnq (hpw _ ha _ hb hne)
+    · subst h2; subst hab; exact hnq ((hpw _ ha _ hb hne).symm)
+    · exact hne hab
+  · intro z hz'
+    obtain ⟨z0, hz0, rfl⟩ := List.mem_map.1 hz'
+    exact niw_merge hI hy hw hyw hok hx hx1 (hz z0 hz0)
+  · intro a ha b hb hab
+    obtain ⟨a0, ha0, rfl⟩ := List.mem_map.1 ha
+    obtain ⟨b0, hb0, rfl⟩ := List.mem_map.1 hb
+    exact merge_neq_of (hpw a0 ha0 b0 hb0 (fun h => hab (h ▸ rfl)))
+
+
+theorem LInv.merge {H : List RIA} (hL : LInv cl inds H S) (hI : NInv cl inds A S) {y w : QNode}
+    (hy : y ∈ S.alive) (hw : w ∈ S.alive) (hyw : ¬ y <+: w)
+    (hok1 : y.length = 1 → w.length = 1)
+    (hok2 : 2 ≤ y.length → w.length = 1 ∨ w = y.dropLast ∨ TreeRel y.dropLast w)
+    (H1 : 2 ≤ w.length → w.length ≤ y.length) (H2 : y.length = 1 → nlvl w ≤ nlvl y)
+    (H3 : 3 ≤ y.length → w.length = 1 → w ≠ y.dropLast → ¬ TreeRel y.dropLast w →
+      y.length - 1 + nlvl w ≤ nDepth cl) (hnq : ¬ S.Neq y w) :
+    LInv cl inds H (S.merge y w) where
+  shape := hL.shape
+  lvl := hL.lvl
+  latD := latD_merge hI hL.latD hy hw hyw hok1 hok2 H1 H2 H3
+  indL := by
+    intro i hi
+    rw [merge_ind]; unfold redirect
+    split_ifs with h
+    · have h1 := (hI.indA i hi).2.1
+      rw [h] at h1
+      have := H2 h1; have := hL.indL i hi; rw [h] at this; omega
+    · exact hL.indL i hi
+  cntB := hL.cntB
+  lists := by
+    intro x hx hx1 k hk
+    obtain ⟨s, hs, hidx, n, r, c, hp, zs, hnd, hlen, hz, hpw⟩ :=
+      hL.lists x (merge_alive.1 hx).1 hx1 k hk
+    obtain ⟨h1, h2, h3, h4⟩ := list_merge hI hy hw hyw (fun h => ⟨hok1 h, H2 h⟩) hnq hx hx1 hnd hz hpw
+    exact ⟨s, merge_label_sup _ _ _ _ hs, hidx, n, r, c, hp, _, h1, h2.trans hlen, h3, h4⟩
+
+
+/-! ## Extensions (the label rules and the generating rule) -/
+
+theorem cnt_eq_of {S S' : NS}
+    (hcr : ∀ v, v.length = 1 → (v ∈ S'.created ↔ v ∈ S.created)) (x : QNode) (k : Nat) :
+    S'.cnt x k = S.cnt x k := by
+  unfold NS.cnt; congr 1; ext v
+  simp only [Finset.mem_filter]
+  constructor
+  · rintro ⟨h1, i, rfl⟩; exact ⟨(hcr _ (niPos_length _ _ _)).1 h1, i, rfl⟩
+  · rintro ⟨h1, i, rfl⟩; exact ⟨(hcr _ (niPos_length _ _ _)).2 h1, i, rfl⟩
+
+theorem LInv.ext {H : List RIA} (hL : LInv cl inds H S) (hE : NExt S S')
+    (hcr : ∀ v, v.length = 1 → (v ∈ S'.created ↔ v ∈ S.created))
+    (hal : ∀ x ∈ S'.alive, x.length = 1 → x ∈ S.alive)
+    (hlat : ∀ u ∈ S'.alive, ∀ v ∈ S'.alive, ∀ r ∈ S'.lat u v,
+      u ∈ S.alive ∧ v ∈ S.alive ∧ r ∈ S.lat u v)
+    (hind : S'.ind = S.ind) : LInv cl inds H S' where
+  shape := by
+    intro v hv hv1
+    rcases hL.shape v ((hcr v hv1).1 hv) hv1 with h | ⟨x, k, i, hx, hx1, hk, he⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨x, k, i, (hcr x hx1).2 hx, hx1, hk, he⟩
+  lvl := fun v hv hv1 => hL.lvl v ((hcr v hv1).1 hv) hv1
+  latD := by
+    intro u hu v hv r hr hu2
+    obtain ⟨hu', hv', hr'⟩ := hlat u hu v hv r hr
+    exact hL.latD u hu' v hv' r hr' hu2
+  indL := fun i hi => by rw [hind]; exact hL.indL i hi
+  cntB := fun x hx k => by rw [cnt_eq_of hcr]; exact hL.cntB x hx k
+  lists := by
+    intro x hx hx1 k hk
+    rw [cnt_eq_of hcr] at hk ⊢
+    obtain ⟨s, hs, hidx, n, r, c, hp, zs, hnd, hlen, hz, hpw⟩ := hL.lists x (hal x hx hx1) hx1 k hk
+    refine ⟨s, hE.label _ (hal x hx hx1) hs, hidx, n, r, c, hp, zs, hnd, hlen, fun z hz' => ?_,
+      fun a ha b hb hab => hE.neqP (hpw a ha b hb hab)⟩
+    obtain ⟨hn, hc, h1, h2⟩ := hz z hz'
+    exact ⟨hE.nbr hn, hE.label _ hn.2.1 hc, h1, h2⟩
+
+theorem LInv.addLabel {H : List RIA} (hL : LInv cl inds H S) (v : QNode) (p : XS) :
+    LInv cl inds H (S.addLabel v p) :=
+  hL.ext (NExt.addLabel S v p) (fun _ _ => Iff.rfl) (fun _ hx _ => hx)
+    (fun _ hu _ hv _ hr => ⟨hu, hv, hr⟩) rfl
+
+theorem LInv.mkN_tree {H : List RIA} (hL : LInv cl inds H S) (h0 : S.Inv0) {x : QNode} {r : Role}
+    {f : XS} {ps : List QNode} (hps : ∀ v ∈ ps, v ∉ S.created ∧ 2 ≤ v.length ∧ v.dropLast = x) :
+    LInv cl inds H (S.mkN x r f ps) := by
+  have hnot : ∀ u v, ∀ t ∈ NS.newE x r ps u v, TreeRel u v := by
+    intro u v t ht
+    simp only [NS.newE] at ht
+    split_ifs at ht with h
+    · obtain ⟨rfl, hv⟩ := h
+      exact Or.inl ⟨(hps v hv).2.1, (hps v hv).2.2.symm⟩
+    · simp at ht
+  refine hL.ext (NExt.mkN S x r f fun v hv ha => (hps v hv).1 (h0.aliveC ha)) ?_ ?_ ?_ rfl
+  · intro v hv1
+    simp only [NS.mkN, NS.addE, NS.mk0, Finset.mem_union, List.mem_toFinset]
+    constructor
+    · rintro (h | h)
+      · exact h
+      · have := (hps v h).2.1; omega
+    · exact Or.inl
+  · intro v hv hv1
+    simp only [NS.mkN, NS.addE, NS.mk0, Finset.mem_union, List.mem_toFinset] at hv
+    rcases hv with hv | hv
+    · exact hv
+    · have := (hps v hv).2.1; omega
+  · intro u hu v hv t ht
+    have ht' : t ∈ S.lat u v := by
+      rcases addE_lat_cases (S := S.mk0 f ps) ht with ht | ⟨htr, ht | ht⟩
+      · exact ht
+      · exact absurd (hnot u v t ht) htr
+      · exact absurd (treeRel_symm.1 (hnot v u _ ht)) htr
+    obtain ⟨hu', hv'⟩ := h0.latC u v t ht'
+    have hal : ∀ w ∈ (S.mkN x r f ps).alive, w ∈ S.created → w ∈ S.alive := by
+      intro w hw hc
+      simp only [NS.mkN, NS.addE, NS.mk0, Finset.mem_union, List.mem_toFinset] at hw
+      exact hw.resolve_right fun h => (hps w h).1 hc
+    exact ⟨hal u hu hu', hal v hv hv', ht'⟩
+
+theorem NStep.base_shape (hI : NInv cl inds A S) {Gs : List NS} (h : NStep T cl S Gs)
+    (hk : ∀ S' ∈ Gs, NExt S S' ∧ nomC S' = nomC S) (hS' : S' ∈ Gs) :
+    (∃ v p, S' = S.addLabel v p) ∨ ∃ x r f ps, x ∈ S.alive ∧
+      (∀ v ∈ ps, v ∉ S.created ∧ 2 ≤ v.length ∧ v.dropLast = x) ∧ S' = S.mkN x r f ps := by
+  cases h with
+  | not => simp at hS'; exact Or.inl ⟨_, _, hS'⟩
+  | and => simp at hS'; exact Or.inl ⟨_, _, hS'⟩
+  | and₂ => simp at hS'; exact Or.inl ⟨_, _, hS'⟩
+  | or => simp at hS'; rcases hS' with h | h <;> exact Or.inl ⟨_, _, h⟩
+  | all => simp at hS'; exact Or.inl ⟨_, _, hS'⟩
+  | allTrans => simp at hS'; exact Or.inl ⟨_, _, hS'⟩
+  | rule => simp at hS'; exact Or.inl ⟨_, _, hS'⟩
+  | domain => simp at hS'; exact Or.inl ⟨_, _, hS'⟩
+  | choose => simp at hS'; rcases hS' with h | h <;> exact Or.inl ⟨_, _, h⟩
+  | @gen x s n r f g hx _ _ _ _ hfresh =>
+      simp at hS'
+      refine Or.inr ⟨x, r, f, _, hx, fun v hv => ?_, hS'⟩
+      obtain ⟨i, _, rfl⟩ := genPosG_mem.1 hv
+      have : x ≠ [] := fun h => hI.nilA (h ▸ hx)
+      have : x.length ≠ 0 := by simpa using this
+      exact ⟨hfresh _ hv, by simp; omega, by simp⟩
+  | merge _ _ _ _ _ _ hall _ _ honly =>
+      exfalso
+      obtain ⟨y, hy, z, -, -, -, -, rfl⟩ := honly S' hS'
+      exact (merge_alive.1 ((hk _ hS').1.alive (hall y hy).1.2.1)).2 (List.prefix_refl _)
+  | @nom x i hx =>
+      exfalso
+      simp at hS'; subst hS'
+      exact (merge_alive.1 ((hk _ (List.mem_singleton_self _)).1.alive hx)).2 (List.prefix_refl _)
+  | @nn x y s n r c g hx _ hs hp _ _ _ _ _ hfresh =>
+      exfalso
+      obtain ⟨m, hm1, hmn, rfl⟩ := mem_nnAlts.1 hS'
+      have := nn_nomC_lt (S := S) (r := r) (c := c) hm1 hmn hfresh
+      have := (hk _ hS').2; omega
+
+theorem Neq.symm' {a b : QNode} (h : S.Neq a b) : S.Neq b a := h.elim Or.inr Or.inl
+
+end
+
+end ContextCalculus.KoncludeHT
