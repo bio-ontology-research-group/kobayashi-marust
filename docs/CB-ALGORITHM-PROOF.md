@@ -2665,6 +2665,83 @@ across two individuals in both directions (`pp9`). Default, `nominals` and
 exchange cut actually skipped a push on these runs (`KM_DIAG_CUT` prints
 only the pushes it did not skip).
 
+### 4.34 A model of KM's saturation loop with subsumption deletion; ground supports from r-Succ; the counter-model readout (`CBAlg/EngineLoop.lean`, `NVEngineLoop.lean`)
+
+Added 2026-11-28 (twenty-second session). Work items 1 (one engine model for
+the remaining hypotheses), 2 (readout, one direction).
+
+**The loop.** Each context's clause set is a sequence of states; a step keeps
+the set, inserts a clause, or deletes a clause that another clause of the set
+subsumes (`LoopStep`). **`mono_of_steps`**: every clause ever present is
+subsumed by a clause of every later state (`Mono`). Every closure condition of
+`posnom_model_full` that is stated "the conclusion is subsumed in the final
+state" (`LocClB`, `HyperFull`, `RPredCl`, `PredGClG`) is therefore preserved
+by subsumption deletion: if the inference was performed at some time, its
+conclusion is subsumed at the end (`subX_mono`). Two conditions are decided
+at scan time and needed an argument:
+
+* **(*) and the r-Succ hypothesis.** **`starOK_of_later`**: a (*)-blocker
+  at scan time leaves a blocker in every later state, so (*) at the end
+  implies (*) at scan time. `RSuccCl` asks for the hypothesis `a → a` *as a
+  member* of the ground context, which subsumption deletion does not keep
+  (`nv_rsuccCl_lost`: `→ a` deletes `a → a`). `RSuccClS` asks for it up to
+  subsumption; **`rsuccClS_of_run`** derives it from the scan-time decision.
+  **`hyp_prem`**, **`inv_fullS`**: the inverse obligation still holds — a
+  subsumer `→ a` is the Hyper premise, a subsumer with empty head (`a →`)
+  is refuted through r-Pred and the sender's support of `a`.
+  **`inv_of_rulesB_fullS`**, **`realOK_of_forest_fullS`**,
+  **`posnom_model_fullS`**: the end-to-end model with `RSuccClS`.
+* **The exchange cut after subsumption** (section 4.33, open item (i)).
+  **`rsuccPushCl_of_run`**: the scan-time decision (pushed, blocked by (*),
+  or covered by a ground clause `e`) gives `RSuccPushCl` at the end, for
+  monotone pushes and with `KMDeliver` at the end. If `e` is later replaced
+  by a strengthening `e'` that keeps the atom, `e'` is a cover; if `e'` drops
+  it, `e'`'s body is pushed, r-Pred delivers `e'` to the receiver, and the
+  delivered clause blocks the push. This is the informal argument of the
+  comment on `rsucc_covered` in engine.rs, now a theorem.
+  `nv_cover_replaced`: a run where the cover `C(o) → B(o)` is deleted for
+  `C(o) →`.
+
+**Ground supports** (section 4.33, the link `RSuccPushCl` ⇒ `GSupp`).
+**`gsupp_of_hyp`**: a true pushed atom is supported by its hypothesis or by
+the clause that subsumed it. **`gsupp_ann_of_rsucc`**: a true announced
+atom that the receiver supports is pushed, cannot be blocked, or is covered
+(the cover is the support). **`gsupp_all`**, **`root_ground_gsupp`**: the
+ground model of `root_ground_cut` supports every true ground atom (produced
+atoms through `produced_suppG`). **`gsupp_mapC`**, **`hgs_of_root`**: the
+supports transfer to the element language (the ground context over
+`Con × Ind` mapped by `embGB`), which is `posnom_model_full`'s `hgs`.
+**`root_suppQ`** (item (iii) of section 4.33): the candidate model of a
+context without interface (the query context) supports every true atom,
+ground atoms included, which is the receiver hypothesis `hsuppQ`.
+
+**Readout.** `EntailsNom`, `ConsistentNom` (models in which every nominal
+is a singleton). **`posnom_readout`**: the conclusion of `posnom_model_fullS`
+and a query valuation with `B(x)` false refute `O ⊨ Q ⊑ B` and show `O`
+consistent; `nv_posnom_readout` on the instance of section 4.32. This is the
+completeness direction of the two-way readout for KM's shallow normal form
+with positive nominals, admitted language: `RShape` clauses (no number
+restrictions, H5) and no true equality literal at any element (`hneq`, H3).
+The soundness direction (a derived `Q → B` implies `EntailsNom`) needs the
+soundness of the rules over `XB` (semantics of `B(o)`, `R(x, o)`,
+`R(f_i(x), o)`, `f_i(x) ≈ o` relative to a context's core) and is **not**
+done.
+
+**Probes** (`tools/cb_differential/loop_probes/ls1`–`ls4`, same binary and
+oracle as section 4.33, log `$HOME/tmp/cb-algorithm/s22/probes.log`): the
+pushed `C(o)` already an ABox fact (`ls1`, hypothesis subsumed), refuted by
+the ABox (`ls2`), a cover `{o} ⊓ C ⊑ B` whose body the ground context later
+refutes (`ls3`; control `ls4`). Default, `nominals` and `ht_full` agree with
+HermiT on all four. Not checked: whether the engine took the subsumed or
+replaced-cover path on these runs (no diagnostic prints it).
+
+What this does not cover: that engine.rs performs every inference whose
+premises are in the final state at some time (fairness of the
+`succ_hwm`/pool scheduling) — the loop model takes it as the run's
+hypothesis (`hscan` and its analogues); the demand gate; `PredOrig`;
+merge hypotheses as cover bodies (the bridge case of `rsucc_covered`, inside
+H3).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -3047,6 +3124,24 @@ numbers.
    nominals over `XB`); then `x ≈ o` atoms and merge hypotheses, number
    restrictions, Eq and Nom in the ground context.
 
+21. Twenty-second session: done is one model of KM's loop with subsumption
+   deletion (section 4.34): every "subsumed at the end" closure survives
+   deletion; the r-Succ hypothesis survives only up to subsumption
+   (`RSuccCl` fails after deletion, `nv_rsuccCl_lost`), and the end-to-end
+   model is re-proved with the weaker `RSuccClS` (`posnom_model_fullS`); the
+   exchange cut decided at scan time gives `RSuccPushCl` at the end although
+   the cover is later strengthened (`rsuccPushCl_of_run`); `GSupp` follows
+   from r-Succ (`root_ground_gsupp`, `hgs_of_root`); the query context
+   supports its ground atoms (`root_suppQ`); and the counter-model readout
+   (`posnom_readout`). No counterexample (four probes agree with HermiT); no
+   engine change. **Still open, first in the work plan**: fairness of
+   engine.rs's scheduling as a refinement statement (today the run's
+   hypothesis), `PredOrig` from the engine, the demand gate, the structural
+   fields (H4) of `posnom_model_full`, the soundness direction of the
+   readout over `XB`, a source-level frontend for positive nominals and the
+   positive route in the composed theorem; then `x ≈ o` atoms and merge
+   hypotheses, number restrictions, Eq and Nom in the ground context.
+
 ## 7. Building and checking
 
 ```bash
@@ -3147,6 +3242,8 @@ Nineteenth session (file `$HOME/tmp/cb-algorithm/ax19.lean`, log `$HOME/tmp/cb-a
 Twentieth session (file `$HOME/tmp/cb-algorithm/ax20.lean`, log `$HOME/tmp/cb-algorithm/s20/ax20.log`): `ground_stepG`, `ground_forestG`, `rootG_good`, `ground_forestB`, `root_forestB`, `loc_of_clB`, `inv_of_rulesB`, `realOK_of_forest`, `forest_model`, `forest_sat`, `deliverG`, `ground_forestD`, `posnom_model`, `nv_old_not_lower`, `nv_no_supp_c1`, `nv_root_forestB`, `nv_realOK`, `nv_forest_sat`, `nv_posnom_model`, `nv_deliverCl`, `nv_deliver`: `[propext, Classical.choice, Quot.sound]`; `termMajor_of_lv`, `ifcX_not_lower`: `[propext, Quot.sound]`; `ifcB_lower`, `real_gnd_ifc`, `upB_ng`: `[propext]`. `lake build ContextCalculus` completes (9147 jobs, log `$HOME/tmp/cb-algorithm/s20/full20.log`).
 
 Twenty-first session (file `$HOME/tmp/cb-algorithm/ax21.lean`, log `$HOME/tmp/cb-algorithm/s21/ax21.log`): `iface_sat_cut`, `root_ground_cut_rank`, `root_ground_cut`, `pushCut_of_rsucc`, `pushCut_of_pushOK`, `root_ground_rsucc`, `root_groundX_rsucc`, `nv_root_ground_rsucc`, `nv_rsucc_needed`, `deliverG`, `coversG_of_pred`, `deliverCl_of_pred`, `posnom_model`, `nv_deliverCl`, `nv_deliver`, `nv_deliverCl_pred`, `inv_full`, `hyperCl_of_full`, `inv_of_rulesB_full`, `realOK_of_forest_full`, `posnom_model_full`, `nv_inv_full`, `nv_not_hyperCl`: `[propext, Classical.choice, Quot.sound]`; `upB_injOn`: `[propext]`. `lake build ContextCalculus` completes (9151 jobs, log `$HOME/tmp/cb-algorithm/s21/full21.log`).
+
+Twenty-second session (file `$HOME/tmp/cb-algorithm/ax22.lean`, log `$HOME/tmp/cb-algorithm/s22/ax22.log`): `mono_of_steps`, `starOK_of_later`, `rsuccClS_of_run`, `hyp_prem`, `inv_fullS`, `rsuccPushCl_of_run`, `gsupp_of_hyp`, `gsupp_ann_of_rsucc`, `gsupp_all`, `root_ground_gsupp`, `gsupp_mapC`, `root_suppQ`, `hgs_of_root`, `inv_of_rulesB_fullS`, `realOK_of_forest_fullS`, `posnom_model_fullS`, `nv_rsuccCl_lost`, `nv_cover_replaced`, `nv_posnom_readout`: `[propext, Classical.choice, Quot.sound]`; `posnom_readout`: no axioms. `lake build ContextCalculus` completes (9153 jobs, log `$HOME/tmp/cb-algorithm/s22/full22.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
