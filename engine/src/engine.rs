@@ -10998,7 +10998,7 @@ impl Engine {
 
         let mut pred_trigger_literals = Vec::new();
         let mut see_predicate = |predicate: Pred| {
-            if predicate.is_pred_trigger(&self.sig) {
+            if crate::calc::is_pred_bottom(&predicate, &self.sig) {
                 pred_trigger_literals.push(Lit::P(predicate));
             }
         };
