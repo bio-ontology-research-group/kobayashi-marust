@@ -476,3 +476,268 @@ theorem edge_lift_ok (hR : RulesOK IR rules O) (l : L) (k : K) (c r d : U32)
 end Both
 
 end ELCore
+
+namespace ELCore
+
+open Aeneas Aeneas.Std Result ControlFlow
+open elcore
+open ContextCalculus.ELCompletion
+
+variable {R L K : Type}
+  {IR : elcore.CoreRules R} {IL : elcore.CoreLabels L} {IK : elcore.CoreLinks K}
+  {rules : R} {O : Ontology Nat Nat}
+  {sub : L → Nat → Nat → Prop} {queue : L → List Item}
+  {edge : K → Nat → Nat → Nat → Prop} {prop : K → Nat → Nat → Nat → Prop}
+
+local notation "S" => stOf sub queue edge prop
+
+/-- `core_role_run_end`: the end of the run of axioms with role `role`
+starting at `hi`. -/
+theorem role_run_end_ok (axs : Slice (Array U32 2#usize)) (role : U32) (hi : Usize)
+    (hhi : hi.val ≤ axs.length) :
+    WP.spec (elcore.core_role_run_end axs role hi) fun h =>
+      hi.val ≤ h.val ∧ h.val ≤ axs.length ∧
+      ∀ m (hm : m < axs.length), hi.val ≤ m → m < h.val → fst2 (axs.val[m]'hm) = role.val := by
+  unfold elcore.core_role_run_end elcore.core_role_run_end_loop
+  apply loop.spec_decr_nat (fun h : Usize => axs.length - h.val)
+    (fun h => hi.val ≤ h.val ∧ h.val ≤ axs.length ∧
+      ∀ m (hm : m < axs.length), hi.val ≤ m → m < h.val → fst2 (axs.val[m]'hm) = role.val)
+  · rintro h ⟨h1, h2, h3⟩
+    simp only [elcore.core_role_run_end_loop.body]
+    by_cases hlt : h.val < axs.length
+    · have hlt' : h < Slice.len axs := by
+        show h.val < (Slice.len axs).val; rw [Slice.len_val]; exact hlt
+      rw [if_pos hlt']
+      apply WP.spec_bind (Slice.index_usize_spec axs h hlt)
+      rintro x rfl
+      apply WP.spec_bind (Array.index_usize_spec _ 0#usize (arr_lt0 _))
+      rintro r0 hr0
+      by_cases heq : r0 = role
+      · rw [if_pos heq]
+        apply WP.spec_bind (incr_spec h (slice_len_le axs) hlt)
+        rintro h' hh'
+        simp only [WP.spec_ok]
+        refine ⟨⟨by omega, by omega, fun m hm hm1 hm2 => ?_⟩, by omega⟩
+        by_cases hmh : m < h.val
+        · exact h3 m hm hm1 hmh
+        · have : m = h.val := by omega
+          subst this
+          rw [← arr_get0 _ (arr_lt0 _), ← hr0, heq]
+      · rw [if_neg heq]
+        simp only [WP.spec_ok]
+        exact ⟨h1, h2, h3⟩
+    · have hlt' : ¬ h < Slice.len axs := by
+        intro hh; apply hlt
+        have : h.val < (Slice.len axs).val := hh
+        rwa [Slice.len_val] at this
+      rw [if_neg hlt']
+      simp only [WP.spec_ok]
+      exact ⟨h1, h2, h3⟩
+  · exact ⟨le_refl _, hhi, fun m hm hm1 hm2 => absurd hm2 (by omega)⟩
+
+section NF4
+
+variable (hL : LabelsOK IL sub queue) (k : K)
+include hL
+
+/-- `core_sub_nf4_group`: the conclusions `axs[m].1` for `m ∈ [lo, hi)` at
+every parent in `ps`. -/
+theorem nf4_group_ok (l : L) (axs : Slice (Array U32 2#usize)) (lo hi : Usize)
+    (ps : Slice U32) (hhi : hi.val ≤ axs.length)
+    (hgood : Good TOP BOT O (S l k))
+    (hder : ∀ p ∈ ps.val, ∀ m (hm : m < axs.length), lo.val ≤ m → m < hi.val →
+      Sub TOP BOT O p.val (snd2 (axs.val[m]'hm))) :
+    WP.spec (elcore.core_sub_nf4_group IL l axs lo hi ps) fun l' =>
+      Good TOP BOT O (S l' k) ∧ Grow (S l k) (S l' k) ∧
+      ∀ p ∈ ps.val, ∀ m (hm : m < axs.length), lo.val ≤ m → m < hi.val →
+        sub l' p.val (snd2 (axs.val[m]'hm)) := by
+  unfold elcore.core_sub_nf4_group elcore.core_sub_nf4_group_loop0
+  apply WP.spec_mono (foreach_spec ps.length (fun x : L × Usize => x.2.val) (fun x => x.1) _
+    (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+    (fun j l' => ∀ hj : j < ps.length, ∀ m (hm : m < axs.length), lo.val ≤ m → m < hi.val →
+        sub l' (ps.val[j]'hj).val (snd2 (axs.val[m]'hm)))
+    (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
+    (fun j a b hab hP hj m hm h1 h2 => hab.sub (hP hj m hm h1 h2)) ?_ ?_ (l, 0#usize) hgood)
+  · rintro l' ⟨hg, hgr, hP⟩
+    refine ⟨hg, hgr, fun p hp m hm h1 h2 => ?_⟩
+    obtain ⟨j, hj, rfl⟩ := exists_index hp
+    exact hP j (Nat.zero_le _) hj hj m hm h1 h2
+  · rintro ⟨l1, j⟩ hI hj
+    simp only at hI hj
+    simp only [elcore.core_sub_nf4_group_loop0.body]
+    have hlt : j < Slice.len ps := by
+      show j.val < (Slice.len ps).val
+      rw [Slice.len_val]; exact hj
+    rw [if_pos hlt]
+    -- the inner loop over `k ∈ [lo, hi)`
+    apply WP.spec_bind (foreach_from_spec hi.val (fun x : L × Usize => x.2.val) (fun x => x.1)
+      (fun x => elcore.core_sub_nf4_group_loop0_loop0.body IL axs hi ps j x.1 x.2)
+      (fun l' => Good TOP BOT O (S l' k)) (fun a b => Grow (S a k) (S b k))
+      (fun m l' => ∀ hm : m < axs.length, sub l' (ps.val[j.val]'hj).val (snd2 (axs.val[m]'hm)))
+      (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
+      (fun m a b hab hP hm => hab.sub (hP hm)) (l1, lo) ?_ ?_ hI)
+    · rintro l2 ⟨hg2, hgr2, hP2⟩
+      apply WP.spec_bind (incr_spec j (slice_len_le ps) hj)
+      rintro j' hj'
+      simp only [WP.spec_ok]
+      exact ⟨(l2, j'), rfl, by simpa using hj', hg2, hgr2,
+        fun _ m hm h1 h2 => hP2 m h1 h2 hm⟩
+    · rintro ⟨l2, kk⟩ hI2 hlo hk
+      simp only at hI2 hlo hk
+      simp only [elcore.core_sub_nf4_group_loop0_loop0.body]
+      rw [if_pos (show kk < hi from hk)]
+      have hka : kk.val < axs.length := by omega
+      apply WP.spec_bind (Slice.index_usize_spec ps j hj)
+      rintro p rfl
+      apply WP.spec_bind (Slice.index_usize_spec axs kk hka)
+      rintro x rfl
+      apply WP.spec_bind (Array.index_usize_spec _ 1#usize (arr_lt1 _))
+      rintro e he
+      have hev : e.val = snd2 (axs.val[kk.val]) := by rw [he]; exact arr_get1 _ _
+      have hd : Sub TOP BOT O (ps.val[j.val]).val e.val := by
+        rw [hev]; exact hder _ (List.getElem_mem hj) kk.val hka hlo hk
+      apply WP.spec_bind (add_sub_ok hL l2 k _ e hI2 hd)
+      rintro l3 ⟨hg3, hgr3, hs3⟩
+      apply WP.spec_bind (incr_spec kk (n := axs.length) (by have := slice_len_le axs; omega) hka)
+      rintro kk' hkk'
+      simp only [WP.spec_ok]
+      exact ⟨(l3, kk'), rfl, by simpa using hkk', hg3, hgr3, fun _ => by rw [← hev]; exact hs3⟩
+    · rintro ⟨l2, kk⟩ _ hk
+      simp only at hk
+      simp only [elcore.core_sub_nf4_group_loop0_loop0.body]
+      rw [if_neg (show ¬ kk < hi from hk)]
+      simp
+  · rintro ⟨l1, j⟩ hI hj
+    simp only at hI hj
+    simp only [elcore.core_sub_nf4_group_loop0.body]
+    have hlt : ¬ j < Slice.len ps := by
+      intro h; apply hj
+      have : j.val < (Slice.len ps).val := h
+      rwa [Slice.len_val] at this
+    rw [if_neg hlt]
+    simp
+
+/-- **NF4, sub side**: register the propagations of `d` at `c`, then join
+them with every backward link of `c`. -/
+theorem sub_nf4_ok (hK : LinksOK IK edge prop) (hR : RulesOK IR rules O) (l : L) (c d : U32)
+    (hgood : Good TOP BOT O (S l k)) (hcd : sub l c.val d.val) :
+    WP.spec (elcore.core_sub_nf4 IR IL IK rules l k c d) fun p =>
+      Good TOP BOT O (S p.1 p.2) ∧ Grow (S l k) (S p.1 p.2) ∧
+      (∀ r e, Clause.nf4 r d.val e ∈ O → prop p.2 c.val r e) ∧
+      (∀ a r e, edge k a r c.val → Clause.nf4 r d.val e ∈ O → sub p.1 a e) := by
+  unfold elcore.core_sub_nf4
+  apply WP.spec_bind (hR.nf4 d)
+  intro axs haxs
+  have hcd' : Sub TOP BOT O c.val d.val := hgood.sound (.sub _ _) hcd
+  have hn4 : (Slice.len axs).val = axs.length := Slice.len_val axs
+  -- registration
+  unfold elcore.core_sub_nf4_loop0
+  apply WP.spec_bind (foreach_spec axs.length (fun x : K × Usize => x.2.val) (fun x => x.1)
+    (fun x => elcore.core_sub_nf4_loop0.body IK c axs (Slice.len axs) x.1 x.2)
+    (fun k' => Good TOP BOT O (S l k') ∧ edge k' = edge k) (fun a b => Grow (S l a) (S l b))
+    (fun j k' => ∀ hj : j < axs.length, prop k' c.val (fst2 (axs.val[j]'hj)) (snd2 (axs.val[j]'hj)))
+    (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
+    (fun j a b hab hP hj => hab.prop (hP hj)) ?_ ?_ (k, 0#usize) ⟨hgood, rfl⟩)
+  rotate_left
+  · rintro ⟨k1, i⟩ ⟨hI, hE⟩ hi
+    simp only at hI hE hi
+    simp only [elcore.core_sub_nf4_loop0.body]
+    rw [if_pos (show i < Slice.len axs by show i.val < (Slice.len axs).val; omega)]
+    apply WP.spec_bind (Slice.index_usize_spec axs i hi)
+    rintro x rfl
+    apply WP.spec_bind (Array.index_usize_spec _ 0#usize (arr_lt0 _))
+    rintro r hr
+    apply WP.spec_bind (Array.index_usize_spec _ 1#usize (arr_lt1 _))
+    rintro e he
+    have hrv : r.val = fst2 (axs.val[i.val]) := by rw [hr]; exact arr_get0 _ _
+    have hev : e.val = snd2 (axs.val[i.val]) := by rw [he]; exact arr_get1 _ _
+    have hax : Clause.nf4 r.val d.val e.val ∈ O := by
+      rw [hrv, hev]; exact (haxs _ _).mp ⟨_, List.getElem_mem hi, rfl, rfl⟩
+    apply WP.spec_bind (push_prop_ok hK l k1 c r e hI ⟨d.val, hcd', hax⟩)
+    rintro k2 ⟨hg2, hgr2, hp2, hE2⟩
+    apply WP.spec_bind (incr_spec i (slice_len_le axs) hi)
+    rintro i' hi'
+    simp only [WP.spec_ok]
+    rw [hrv, hev] at hp2
+    exact ⟨(k2, i'), rfl, by simpa using hi', ⟨hg2, hE2.trans hE⟩, hgr2, fun _ => hp2⟩
+  · rintro ⟨k1, i⟩ _ hi
+    simp only at hi
+    simp only [elcore.core_sub_nf4_loop0.body]
+    rw [if_neg (show ¬ i < Slice.len axs by show ¬ i.val < (Slice.len axs).val; omega)]
+    simp
+  rintro k1 ⟨⟨hg1, hE1⟩, hgr1, hreg⟩
+  have hreg' : ∀ r e, Clause.nf4 r d.val e ∈ O → prop k1 c.val r e := by
+    intro r e h
+    obtain ⟨x, hx, rfl, rfl⟩ := (haxs r e).mpr h
+    obtain ⟨j, hj, rfl⟩ := exists_index hx
+    exact hreg j (Nat.zero_le _) hj hj
+  apply WP.spec_bind (hK.in_roles k1 c)
+  intro roles hroles
+  apply WP.spec_bind (core.slice.Slice.is_empty_spec roles)
+  intro b hb
+  cases b with
+  | true =>
+    show WP.spec (ok (l, k1)) _
+    rw [WP.spec_ok]
+    refine ⟨hg1, hgr1, hreg', fun a r e he _ => ?_⟩
+    obtain ⟨x, hx, -⟩ := hroles a r (by rw [hE1]; exact he)
+    have : roles.length = 0 := by simpa using hb.symm
+    simp [Slice.length] at this
+    simp [this] at hx
+  | false =>
+    -- the group loop
+    apply WP.spec_bind (foreach_jump_spec axs.length (fun x : L × Usize => x.2.val) (fun x => x.1)
+      (fun x => elcore.core_sub_nf4_loop1.body IL IK k1 c axs (Slice.len axs) x.1 x.2)
+      (fun l' => Good TOP BOT O (S l' k1)) (fun a b => Grow (S a k1) (S b k1))
+      (fun m l' => ∀ hm : m < axs.length, ∀ a, edge k1 a (fst2 (axs.val[m]'hm)) c.val →
+        sub l' a (snd2 (axs.val[m]'hm)))
+      (fun _ => Grow.refl _) (fun _ _ _ h₁ h₂ => h₁.trans h₂)
+      (fun m a b hab hP hm x hx => hab.sub (hP hm x hx)) ?_ ?_ (l, 0#usize) hg1)
+    rotate_left
+    · rintro ⟨l1, lo⟩ hI hlo
+      simp only at hI hlo
+      simp only [elcore.core_sub_nf4_loop1.body]
+      rw [if_pos (show lo < Slice.len axs by show lo.val < (Slice.len axs).val; omega)]
+      apply WP.spec_bind (Slice.index_usize_spec axs lo hlo)
+      rintro x rfl
+      apply WP.spec_bind (Array.index_usize_spec _ 0#usize (arr_lt0 _))
+      rintro role hrole
+      have hrolev : role.val = fst2 (axs.val[lo.val]) := by rw [hrole]; exact arr_get0 _ _
+      apply WP.spec_bind (incr_spec lo (slice_len_le axs) hlo)
+      rintro lo1 hlo1
+      apply WP.spec_bind (role_run_end_ok axs role lo1 (by omega))
+      rintro hi ⟨hhi1, hhi2, hrun⟩
+      apply WP.spec_bind (hK.parents k1 c role)
+      intro ps hps
+      have hall : ∀ m (hm : m < axs.length), lo.val ≤ m → m < hi.val → fst2 (axs.val[m]'hm) = role.val := by
+        intro m hm h1 h2
+        by_cases hm0 : m = lo.val
+        · subst hm0; exact hrolev.symm
+        · exact hrun m hm (by omega) h2
+      apply WP.spec_bind (nf4_group_ok hL k1 l1 axs lo hi ps hhi2 hI (fun p hp m hm h1 h2 => by
+        have hedge := (hps _).mp ⟨p, hp, rfl⟩
+        have hax : Clause.nf4 role.val d.val (snd2 (axs.val[m]'hm)) ∈ O := by
+          rw [← hall m hm h1 h2]; exact (haxs _ _).mp ⟨_, List.getElem_mem hm, rfl, rfl⟩
+        exact Sub.nf4 (hg1.sound (.edge _ _ _) hedge) hcd' hax))
+      rintro l2 ⟨hg2, hgr2, hs2⟩
+      simp only [WP.spec_ok]
+      refine ⟨(l2, hi), rfl, by simp only; omega, hg2, hgr2, fun m h1 h2 hm a ha => ?_⟩
+      rw [hall m hm h1 h2] at ha
+      obtain ⟨p, hp, rfl⟩ := (hps a).mpr ha
+      exact hs2 p hp m hm h1 h2
+    · rintro ⟨l1, lo⟩ _ hlo
+      simp only at hlo
+      simp only [elcore.core_sub_nf4_loop1.body]
+      rw [if_neg (show ¬ lo < Slice.len axs by show ¬ lo.val < (Slice.len axs).val; omega)]
+      simp
+    rintro l2 ⟨hg2, hgr2, hjoin⟩
+    simp only [WP.spec_ok]
+    refine ⟨hg2, hgr1.trans hgr2, fun r e h => hgr2.prop (hreg' r e h), fun a r e he hax => ?_⟩
+    obtain ⟨x, hx, hr, he'⟩ := (haxs r e).mpr hax
+    obtain ⟨j, hj, rfl⟩ := exists_index hx
+    have := hjoin j (Nat.zero_le _) hj hj a (by rw [hr, hE1]; exact he)
+    rwa [he'] at this
+
+end NF4
+
+end ELCore

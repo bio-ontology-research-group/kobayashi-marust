@@ -119,14 +119,15 @@ theorem push_prop_ok (hK : LinksOK IK edge prop) (l : L) (k : K) (c r e : U32)
     (hgood : Good TOP BOT O (S l k))
     (hder : ∃ x, Sub TOP BOT O c.val x ∧ Clause.nf4 r.val x e.val ∈ O) :
     WP.spec (IK.push_prop k c r e) fun k' =>
-      Good TOP BOT O (S l k') ∧ Grow (S l k) (S l k') ∧ prop k' c.val r.val e.val := by
+      Good TOP BOT O (S l k') ∧ Grow (S l k) (S l k') ∧ prop k' c.val r.val e.val ∧
+      edge k' = edge k := by
   apply WP.spec_mono (hK.push_prop k c r e)
   rintro k' ⟨he, hp⟩
   have hst : ∀ x, (S l k').stored x ↔ (S l k).stored x := by
     intro x; cases x <;> simp [St.stored, stOf, he]
   refine ⟨⟨fun x hx => hgood.sound x ((hst x).mp hx), ?_, fun x hx => (hst x).mpr (hgood.queued x hx)⟩,
     ⟨fun hx => (hst _).mpr hx, ?_, id, fun hx hn => absurd ((hst _).mp hx) hn⟩,
-    (hp _ _ _).mpr (Or.inr ⟨rfl, rfl, rfl⟩)⟩
+    (hp _ _ _).mpr (Or.inr ⟨rfl, rfl, rfl⟩), he⟩
   · intro a s x h
     rcases (hp a s x).mp h with h | ⟨rfl, rfl, rfl⟩
     · exact hgood.propSound h
@@ -153,6 +154,36 @@ theorem foreach_spec {α T : Type} (n : Nat) (idx : α → Nat) (st : α → T)
   · rintro x ⟨hIs, hQ, hle, hP⟩
     by_cases hi : idx x < n
     · apply WP.spec_mono (hstep x hIs hi)
+      rintro r ⟨x', rfl, hi', hI', hQ', hP'⟩
+      refine ⟨⟨hI', htrans _ _ _ hQ hQ', by omega, ?_⟩, by omega⟩
+      intro j hj hj'
+      by_cases hji : j < idx x
+      · exact hmono j _ _ hQ' (hP j hj hji)
+      · have : j = idx x := by omega
+        subst this; exact hP'
+    · apply WP.spec_mono (hdone x hIs hi)
+      rintro r rfl
+      exact ⟨hIs, hQ, fun j hj hjn => hP j hj (by omega)⟩
+  · exact ⟨hI, hrefl _, le_refl _, fun j hj hj' => absurd hj' (by omega)⟩
+
+/-- `foreach_spec` for a loop that starts at `idx x₀`, whose body may use
+`idx x₀ ≤ idx x`. -/
+theorem foreach_from_spec {α T : Type} (n : Nat) (idx : α → Nat) (st : α → T)
+    (body : α → Result (ControlFlow α T))
+    (I : T → Prop) (Q : T → T → Prop) (P : Nat → T → Prop)
+    (hrefl : ∀ s, Q s s) (htrans : ∀ a b c, Q a b → Q b c → Q a c)
+    (hmono : ∀ j a b, Q a b → P j a → P j b) (x0 : α)
+    (hstep : ∀ x, I (st x) → idx x0 ≤ idx x → idx x < n → WP.spec (body x) fun r =>
+      ∃ x', r = cont x' ∧ idx x' = idx x + 1 ∧ I (st x') ∧ Q (st x) (st x') ∧ P (idx x) (st x'))
+    (hdone : ∀ x, I (st x) → ¬ idx x < n → WP.spec (body x) fun r => r = done (st x))
+    (hI : I (st x0)) :
+    WP.spec (loop body x0) fun s => I s ∧ Q (st x0) s ∧ ∀ j, idx x0 ≤ j → j < n → P j s := by
+  have := foreach_spec n idx st body (fun s => I s) Q P hrefl htrans hmono
+  apply loop.spec_decr_nat (fun x => n - idx x)
+    (fun x => I (st x) ∧ Q (st x0) (st x) ∧ idx x0 ≤ idx x ∧ ∀ j, idx x0 ≤ j → j < idx x → P j (st x))
+  · rintro x ⟨hIs, hQ, hle, hP⟩
+    by_cases hi : idx x < n
+    · apply WP.spec_mono (hstep x hIs hle hi)
       rintro r ⟨x', rfl, hi', hI', hQ', hP'⟩
       refine ⟨⟨hI', htrans _ _ _ hQ hQ', by omega, ?_⟩, by omega⟩
       intro j hj hj'
