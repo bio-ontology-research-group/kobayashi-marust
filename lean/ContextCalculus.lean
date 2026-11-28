@@ -42,6 +42,9 @@ import ContextCalculus.CBAlg.NomNeg
 import ContextCalculus.CBAlg.NVNomNeg
 import ContextCalculus.CBAlg.NomSRI
 import ContextCalculus.CBAlg.NVNomSRI
+import ContextCalculus.CBAlg.NomSRIDiff
+import ContextCalculus.CBAlg.RawChains
+import ContextCalculus.CBAlg.NVNomSRIDiff
 import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.CBAlg.SameInd
 import ContextCalculus.CBAlg.NVSameInd
