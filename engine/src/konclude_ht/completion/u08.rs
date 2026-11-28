@@ -2474,28 +2474,18 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             negate,
             calc_alg_context,
         );
-        // The constructed node (the probe root) is never merged away
-        // (`mOptMergeConstructedIndividualNode` off: `getMergedIndividualNodes`
-        // keeps it as the target, cpp 21003-21006), so Konclude never turns
-        // it into a new nominal; neither does the port. The bridge's probes
-        // do not register their root as the constructed node; a probe root is
-        // the blockable node without an ancestor, and it is kept for the same
-        // reason (it stays with the pairwise at-most merge below).
-        let constructed = calc_alg_context
-            .processing_data_box()
-            .constructed_individual_node();
-        let constructed_id = if constructed.is_none() {
-            None
-        } else {
-            Some(calc_alg_context.process_context().node(constructed).individual_node_id())
-        };
-        let opt_merge_constructed = self.opt_merge_constructed_individual_node;
-        let is_kept_root = |ctx: &CalculationAlgorithmContextBase, n: NodeId| -> bool {
-            let node = ctx.process_context().node(n);
-            node.is_blockable_individual()
-                && ((!opt_merge_constructed && constructed_id == Some(node.individual_node_id()))
-                    || node.ancestor_link.is_none())
-        };
+        // The probe root (Konclude's constructed node) is a candidate like
+        // every other blockable neighbour. Konclude keeps the constructed
+        // node as the target of `getMergedIndividualNodes` (cpp 21003-21006),
+        // but the new-nominal arm moves a candidate with
+        // `getIntoEmptyMergedIndividualNode` (cpp 15448, 21047-21063), which
+        // calls `mergeIndividualNodeInto` directly and so converts the
+        // constructed node too. Keeping the root blockable was a port
+        // deviation and unsound (docs/KONCLUDE-PORT-FIXES.md, wrong answer
+        // 1): the root stayed a blockable `R`-neighbour of the nominal and
+        // blocked its own successors, whose unravelled copies are further
+        // `R`-neighbours the bound forbids. The bridge reads the probe result
+        // from the root's merge target (`native_completion_merge_target`).
         let state_idx = match state_idx {
             Some(i) => i,
             None => {
@@ -2506,7 +2496,6 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 let fixed = links.iter().any(|&(link, succ)| {
                     qualified.contains(&succ)
                         && calc_alg_context.process_context().node(succ).is_blockable_individual()
-                        && !is_kept_root(calc_alg_context, succ)
                         && creator_id(calc_alg_context, link)
                             == Some(calc_alg_context.process_context().node(succ).individual_node_id())
                 });
@@ -2592,7 +2581,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         // The next merging candidate: a qualified neighbour outside the
         // distinct set (`takeNextMergingCandidateNodeLinker`, link order).
         let cand = qualified.iter().copied().find(|&n| {
-            if reps.contains(&n) || is_kept_root(calc_alg_context, n) {
+            if reps.contains(&n) {
                 return false;
             }
             let node = calc_alg_context.process_context().node(n);
