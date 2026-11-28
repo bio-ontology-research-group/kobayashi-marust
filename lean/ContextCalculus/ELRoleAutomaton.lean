@@ -189,6 +189,19 @@ theorem gadget_consumerOK {M : Nat → Con} {g : Gadget Con Rol} (hJ : models J 
 
 end Gadget
 
+/-- Semantic soundness of a gadget: in every model of `O`, a run from the
+start to the final state is a `t`-edge. -/
+def RunSound (O : Ontology Con Rol) (g : Gadget Con Rol) : Prop :=
+  ∀ {D : Type} {top bot : Con} (I : Interp D Con Rol top bot), models I O →
+    ∀ x y, Run g.A I.role g.A.start x g.A.final y → I.role g.t x y
+
+/-- Word-level soundness (every accepted word is below `t`) gives `RunSound`. -/
+theorem runSound_of_words {O : Ontology Con Rol} {g : Gadget Con Rol}
+    (h : ∀ w, Acc g.A g.A.start w g.A.final → Below O w g.t) : RunSound O g := by
+  intro D top bot I hI x y hrun
+  obtain ⟨w, hw, hp⟩ := acc_of_run hrun
+  exact below_sound hI (h w hw) x y hp
+
 /-! ## Definability of a family of automata -/
 
 section Family
@@ -232,14 +245,14 @@ theorem markI_mk {mk : ι → Nat → Con} {unmark : Con → Option (ι × Nat)}
   simp [markI, hmk]
 
 /-- **Definability.** If every word a gadget accepts is below its role and
-every head is a consumer of `O`, the marker interpretation of a model of `O`
+every head is a consumer of `O` (`RunSound`), the marker interpretation of a model of `O`
 is a model of the base clauses (taken from `O`) and of every gadget. -/
 theorem family_models {mk : ι → Nat → Con} {unmark : Con → Option (ι × Nat)}
     (hmk : ∀ i q, unmark (mk i q) = some (i, q)) {G : ι → Gadget Con Rol} {ids : List ι}
     {O base : Ontology Con Rol} (hbase : ∀ cl ∈ base, cl ∈ O)
     (hfresh : ∀ cl ∈ O, ∀ k ∈ clauseConcepts cl, unmark k = none)
     (hc : ∀ i ∈ ids, unmark (G i).c = none ∧ ∀ d ∈ (G i).ds, unmark d = none)
-    (hsound : ∀ i ∈ ids, ∀ w, Acc (G i).A (G i).A.start w (G i).A.final → Below O w (G i).t)
+    (hsound : ∀ i ∈ ids, RunSound O (G i))
     (hhead : ∀ i ∈ ids, ∀ d ∈ (G i).ds, Clause.nf4 (G i).t (G i).c d ∈ O)
     (I : Interp D Con Rol top bot) (hI : models I O) (htop : unmark top = none)
     (hbot : unmark bot = none) :
@@ -264,8 +277,7 @@ theorem family_models {mk : ι → Nat → Con} {unmark : Con → Option (ι × 
       exact (markI_mk hmk i q x).mpr ⟨y, Run.eps he hrun, hy⟩
     · intro x hs
       obtain ⟨y, hrun, hy⟩ := (markI_mk hmk i _ x).mp hs
-      obtain ⟨w, hw, hp⟩ := acc_of_run hrun
-      have ht : I.role (G i).t x y := below_sound hI (hsound i hi w hw) x y hp
+      have ht : I.role (G i).t x y := hsound i hi I hI x y hrun
       rw [markI_none (hdi d hd)]
       exact hI _ (hhead i hi d hd) x ⟨y, ht, hy⟩
 
@@ -291,7 +303,7 @@ theorem automatonEncode_entailsSub_iff {ι : Type} {top bot : Con} {mk : ι → 
     (hrefl : ∀ r, Clause.reflexive r ∈ O → Clause.reflexive r ∈ base)
     (hfresh : ∀ cl ∈ O, ∀ k ∈ clauseConcepts cl, unmark k = none)
     (hc : ∀ i ∈ ids, unmark (G i).c = none ∧ ∀ d ∈ (G i).ds, unmark d = none)
-    (hsound : ∀ i ∈ ids, ∀ w, Acc (G i).A (G i).A.start w (G i).A.final → Below O w (G i).t)
+    (hsound : ∀ i ∈ ids, RunSound O (G i))
     (hhead : ∀ i ∈ ids, ∀ d ∈ (G i).ds, Clause.nf4 (G i).t (G i).c d ∈ O)
     (hcons : ∀ t c d, Clause.nf4 t c d ∈ O →
       (Simple O t ∧ Clause.nf4 t c d ∈ base) ∨
@@ -327,7 +339,7 @@ theorem automatonEncode_unsat_iff {ι : Type} {top bot : Con} {mk : ι → Nat �
     (hrefl : ∀ r, Clause.reflexive r ∈ O → Clause.reflexive r ∈ base)
     (hfresh : ∀ cl ∈ O, ∀ k ∈ clauseConcepts cl, unmark k = none)
     (hc : ∀ i ∈ ids, unmark (G i).c = none ∧ ∀ d ∈ (G i).ds, unmark d = none)
-    (hsound : ∀ i ∈ ids, ∀ w, Acc (G i).A (G i).A.start w (G i).A.final → Below O w (G i).t)
+    (hsound : ∀ i ∈ ids, RunSound O (G i))
     (hhead : ∀ i ∈ ids, ∀ d ∈ (G i).ds, Clause.nf4 (G i).t (G i).c d ∈ O)
     (hcons : ∀ t c d, Clause.nf4 t c d ∈ O →
       (Simple O t ∧ Clause.nf4 t c d ∈ base) ∨

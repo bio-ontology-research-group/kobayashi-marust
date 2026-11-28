@@ -1,6 +1,6 @@
 import ContextCalculus.ELKMClausifyTotal
 import ContextCalculus.ELRoleMarkers
-import ContextCalculus.ELRoleAutomaton
+import ContextCalculus.ELRoleAutomatonBuild
 import ContextCalculus.ELSparseHornUnion
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELEmptyTaxonomy
@@ -256,7 +256,7 @@ example : EntailsSub (top := (0, 5)) (bottom := (0, 6)) A₀ (0, 2) (0, 3) ↔
         rcases h with rfl | rfl <;> simp only [clauseConcepts, List.mem_cons, List.not_mem_nil,
           or_false] at hk <;> rcases hk with rfl | rfl <;> rfl)
     (by intro i _; simp [gad₀, unmark₀])
-    (by intro i _ w hw; exact (nfa₀_sound _ _ _ hw rfl).1 rfl)
+    (by intro i _; exact runSound_of_words fun w hw => (nfa₀_sound _ _ _ hw rfl).1 rfl)
     (by intro i _ d hd; simp [gad₀] at hd; subst hd; simp [A₀, gad₀])
     (by
       intro t c d h
@@ -266,6 +266,26 @@ example : EntailsSub (top := (0, 5)) (bottom := (0, 6)) A₀ (0, 2) (0, 3) ↔
       exact Or.inr ⟨0, by simp, rfl, rfl, by simp [gad₀],
         fun w hw => nfa₀_cover w 0 hw rfl⟩)
     (by decide) (by decide)
+
+/-- `unfold_runSound`: tables read off an ontology with a sub-role `1 ⊑ 0`, a
+chain `2 ∘ 3 ⊑ 0` and transitivity of `0` (`TablesOf` holds), and Rust's
+unfolding then yields a non-empty automaton. -/
+def RB₀ : Ontology (Nat × Nat) Nat := [.nf6 1 0, .nf7 2 3 0, .nf7 0 0 0]
+
+def tab₀ : RoleTables Nat :=
+  ⟨fun u => if u = 0 then [1] else [], fun u => if u = 0 then [(2, 3)] else [],
+    fun u => u = 0 || u = 1, fun u => u = 0⟩
+
+theorem tab₀_ok : TablesOf tab₀ RB₀ := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro u v h; by_cases hu : u = 0 <;> simp_all [tab₀, RB₀]
+  · intro u r s h; by_cases hu : u = 0 <;> simp_all [tab₀, RB₀]
+  · intro u h; simp_all [tab₀, RB₀]
+
+example : (roleNFA tab₀ 3 0).moves.length = 4 := by decide
+
+example (c : Nat × Nat) : RunSound RB₀ ⟨roleNFA tab₀ 3 0, 0, c, []⟩ :=
+  unfold_runSound tab₀_ok 3 0 c []
 
 end Automaton
 
