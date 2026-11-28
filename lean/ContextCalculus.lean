@@ -24,6 +24,7 @@ import ContextCalculus.ELWorklist
 import ContextCalculus.ELAlgorithmEndToEnd
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELFlatDirect
+import ContextCalculus.ELKMClausify
 import ContextCalculus.ELWorklistTests
 import ContextCalculus.ELCommonSourceRecognizer
 import ContextCalculus.ELCommonSourceRecognizerTests

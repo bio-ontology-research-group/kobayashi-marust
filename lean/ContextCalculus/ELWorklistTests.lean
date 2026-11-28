@@ -1,6 +1,7 @@
 import ContextCalculus.ELWorklist
 import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELFlatDirect
+import ContextCalculus.ELKMClausify
 
 /-!
 # Executable checks of the ELC worklist and the acyclic NF1 fast path
@@ -65,3 +66,43 @@ def O : Ontology := ⟨[.subClassOf (.cls "A") (.cls "B"), .subClassOf (.cls "B"
 #guard (flatDirect ⟨O.axioms ++ [.subClassOf (.cls "E") (.cls "B")]⟩).isNone
 
 end ContextCalculus.ELFlatDirectTests
+
+namespace ContextCalculus.ELKMClausifyTests
+open ContextCalculus ContextCalculus.OWL ContextCalculus.ELKMClausify ContextCalculus.ELAlgorithm
+
+/-- A mixed EL ontology: nested existentials, intersections, `owl:Nothing`,
+equivalence, disjointness, domain, a three-role chain, transitivity and a
+reflexive role. -/
+def O : Ontology := ⟨[
+  .subClassOf (.cls "A") (.some (.named "r") (.and [.cls "B", .cls "C"])),
+  .subClassOf (.some (.named "r") (.cls "B")) (.cls "D"),
+  .subClassOf (.cls "E") (.some (.named "r") .nothing),
+  .equivalentClasses [.cls "G", .and [.cls "A", .cls "D"]],
+  .disjointClasses [.cls "H", .cls "D"],
+  .subClassOf (.cls "J") (.cls "H"), .subClassOf (.cls "J") (.cls "A"),
+  .domain (.named "s") (.cls "K"),
+  .subObjectPropertyOf [.named "r", .named "s", .named "t"] (.named "s"),
+  .transitive (.named "t"), .reflexive (.named "u"),
+  .subClassOf (.some (.named "u") (.cls "A")) (.cls "L")]⟩
+
+def req : List IRI := ["A", "B", "C", "D", "E", "G", "H", "J", "K", "L"]
+
+def kmPairs : Option (List (IRI × IRI)) :=
+  (kmClassify O req).map fun (K, R, _) =>
+    req.flatMap fun a => (req.filter fun b => b != a &&
+      clauseELBit (req.map fun a => K.U.idxOf (ELExpr.cls a)) R
+        (K.U.idxOf (ELExpr.cls a)) (K.U.idxOf (ELExpr.cls b))).map fun b => (a, b)
+
+def owlPairs : Option (List (IRI × IRI)) :=
+  (owlELClassify O req).map fun (T, _) =>
+    (List.range T.named.length).flatMap fun i =>
+      ((List.range T.named.length).filter fun j => j != i && owlELBit T i j).map
+        fun j => (T.named[i]!, T.named[j]!)
+
+-- KM's clausification is accepted by the recognizer and agrees with the
+-- direct OWL route.
+#guard kmPairs.isSome
+#guard kmPairs == owlPairs
+#guard (kmPairs.getD []).contains ("A", "L") && (kmPairs.getD []).contains ("J", "E")
+
+end ContextCalculus.ELKMClausifyTests

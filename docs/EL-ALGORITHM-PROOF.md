@@ -9,7 +9,8 @@ correspondence.
 
 Status (2026-11-28): the algorithm-level chain is closed for two source
 languages, OWL EL (Lean OWL syntax and direct semantics) and the frontend
-clause language that Rust `to_nf` reads. All theorems below are free of
+clause language that Rust `to_nf` reads, and from OWL EL through a model of
+KM's own clausification (`kmClassify_exact`). All theorems below are free of
 `sorry`, new axioms and `native_decide`; `#print axioms` lists only `propext`,
 `Classical.choice`, `Quot.sound`.
 
@@ -213,6 +214,37 @@ search (`dfs`: mark the source, pop, skip seen, push successors).
 | `flatDirect_exact` | Whenever the route answers, `a = b ∨ b ∈ row a` is exactly OWL 2 direct-semantics subsumption, for all classes. |
 | `flatDirect_consistent` | Whenever the route answers, the ontology is consistent and no class is unsatisfiable. |
 
+### 2.8 KM's own clausification (new, `ELKMClausify.lean`)
+
+`kmClausify` implements the Rust frontend's EL clause scheme on Lean OWL
+syntax: one definer per distinct complex subexpression (shared, as in
+Rust) with a full definition (`Q ≡ C1 ⊓ … ⊓ Cn`, `Q ≡ ∃r.C` with its own
+Skolem function, `Q ≡ ⊤`, `Q ≡ ⊥`); `SubClassOf` as `X_C ⊑ X_D`;
+`EquivalentClasses` both ways; `DisjointClasses` as `X_{Ci ⊓ Cj} ⊑ X_⊥`;
+domains as `X_{∃r.⊤} ⊑ X_C`; role inclusions, chains split from the right
+through fresh roles, transitivity `r ∘ r ⊑ r`, reflexivity `[] ⇒ r(x,x)`,
+equivalent properties both ways. The output is a list of first-order clauses
+in exactly the JSON shapes the Rust frontend emits.
+
+| theorem | plain statement |
+|---|---|
+| `desugar_sat` | The axiom rewriting (disjointness, domains, equivalences, transitivity, reflexivity) preserves satisfaction. |
+| `modelOf_valid` | Every OWL model gives a model of the clauses (Skolem functions chosen from the existential witnesses). |
+| `interpOf_sat`, `ext_interpOf` | Every model of the clauses gives an OWL model in which each definer denotes its expression. |
+| `kmClausify_entails_iff` | For requested classes, the clauses entail `a ⊑ b` iff the OWL ontology does (direct semantics). |
+| `kmClassify_exact` | **End to end from OWL through KM's translation**: whenever the pipeline (clausify, recognize, worklist, readout) answers, every published bit is OWL subsumption. |
+
+Not proved: that the recognizer accepts every `kmClausify` output (so that
+the pipeline always answers). Executable checks (`ELWorklistTests`) confirm
+acceptance and agreement with the direct OWL route on a mixed example.
+
+Rust passes not modelled: the RBox automata and transitivity propagations
+(`__trans__…`, `__ria__…` concept clauses in place of `r ∘ r ⊑ r`),
+vacuous-role pruning, absorption, hoisting and the other `normalise.rs`
+passes. A refinement proof must show each of them preserves the named
+classification (the propagation encodings are standard ELK-style
+equi-entailing encodings, but this is not proved here).
+
 ## 3. Counterexamples found (Rust, not the Lean model)
 
 **C1. Source classes named `⊤` or `⊥` (soundness bug).** The interner of
@@ -323,16 +355,14 @@ without this branch's changes (checked on
 
 Algorithm level:
 
-1. The Rust frontend's OWL-to-clause step (`frontend/normalise.rs`,
-   definers `Q_i`, Skolem functions `f_Q_i`) is not modeled; the Lean
-   algorithm uses its own structural transformation `translateEL` instead.
-   Closing this needs a model of the Rust normaliser on the EL fragment or a
-   proof that its output is accepted by `recognizeEL` with the same
-   entailments.
+1. The Rust frontend's OWL-to-clause step is modelled for its core scheme
+   (2.8) with `kmClassify_exact`; open: recognizer acceptance of every
+   output, and the Rust RBox-automaton / propagation / pruning passes.
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
 3. The flat route's direct graph classifier is modelled (2.7). Its
-   sparse-Horn reader (`classify_sparse_horn_reader`) and the other screens
-   (positive-ABox and pure-leaf empty taxonomies) are not yet.
+   sparse-Horn reader has no Lean model yet; three bugs found in it (C5-C7)
+   are fixed on this branch by closing individual types and by declining.
+   The positive-ABox and pure-leaf empty-taxonomy screens are not modelled.
 4. Inverse-bridge preprocessing and vacuous-role pruning
    (`prepare_inverse_bridges`) run only with certificates on; they are outside
    the pure route.
@@ -389,6 +419,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELAlgorithmEndToEnd.lean` — OWL EL and clause-level end-to-end theorems, edge elision.
 - `lean/ContextCalculus/ELAcyclicNF1.lean` — the NF1-only fast path.
 - `lean/ContextCalculus/ELFlatDirect.lean` — the flat direct route.
+- `lean/ContextCalculus/ELKMClausify.lean` — KM's EL clausification and the end-to-end theorem through it.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.
 - Existing: `ELCompletion*.lean`, `ELNormalization.lean`, `ELRawNormalization.lean`,
   `ELCommonSourceRecognizer.lean`, `ELCheckerTermEmbedding.lean`,
