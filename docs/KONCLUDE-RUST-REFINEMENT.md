@@ -346,6 +346,49 @@ with HermiT and every certificate rejection is explained above.
      case (strategy-free soundness and exactness), only the termination
      argument is.
 
+## 7d. Tenth pass: rules made applicable later re-queue at the node (item 5)
+
+Checked by reading `completion/u08.rs` `ht_install_role_successor_edge`,
+`completion/u35.rs` (link creation), `process/context.rs`
+`node_install_individual_link`, and by probes.
+
+* Every production link creation goes through
+  `create_new_individuals_links_reapplyed` (callers in `u09`, `u16`, `u25`,
+  `u34`, `u35`, `u36`) or the u08 installer, and every one of them consumes
+  the per-role reapply queue of the node that gains the neighbour
+  (`apply_reapply_queue_concepts_restricted`): the source's queue for the
+  link role and for every non-inverted indirect super-role, the
+  destination's queue for every inverted indirect super-role, and the
+  destination's queue for the inverse role over the mirror link (so an armed
+  `∀R⁻.C` or `≤n R⁻` at the destination fires back over the new link). The
+  non-reapplying variants (`install_individual_node_role_link`,
+  `create_new_individuals_links`) are used only in self-tests. Merge
+  relocation (`u10.rs`) installs with `install_individual_node_role_link_reapplied`
+  and consumes the queue.
+* `node_install_individual_link` consumes only the queue of the exact link
+  role; the super-role coverage depends on the indirect super-role lists
+  carrying inverted entries. Not proved from the code; probed instead.
+* Probes (`R ⊑ S`, `R ⊑ S⁻`, late links to a nominal carrying `∀S⁻.C`,
+  `≤0 S⁻.¬C`, `≤1 S⁻` with `∃S⁻.C`, and late links by a `≤1 S` merge of an
+  `R`-successor into an `S`-successor that carries `∀S⁻.C` or `≤0 S⁻.¬C`,
+  9 inputs): `A ⊑ C` published on the bridge and the default route in all,
+  and the refutation certificate accepts every one.
+* Not closed: completeness of the inverted entries of the super-role lists
+  for every RBox shape (role chains, equivalent inverse roles).
+
+## 7e. Datatypes in the certificates (item 3): what blocks it
+
+`EntailsSub`, `Unsatisfiable` and `Inconsistent` of `OWL/Semantics.lean`
+quantify over *every* datatype map. Under that reading `integer[1,9]` need
+not have nine values, so a positive claim that depends on the value space
+(the `d17` pigeonhole) is not entailed in Lean's sense, and no sound
+refutation checker for that target can accept it. Datatype-free reasoning
+over data properties (`∃p.r ⊓ ∀p.¬r`, functional data properties) is
+entailed and could get rules; the value-space reasoning needs a target with
+a fixed datatype map (`DCountOWL`'s two-sorted map is the natural one). The
+model checker refuses data axioms for the same reason (it evaluates under
+the trivial map). Not built.
+
 ## 7c. `--export-model` panic
 
 `model_export.rs` indexed past the element list when harvested bridge
