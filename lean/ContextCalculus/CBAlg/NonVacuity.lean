@@ -4,6 +4,7 @@ import ContextCalculus.CBAlg.Rename
 import ContextCalculus.CBAlg.NoOffer
 import ContextCalculus.CBAlg.EqLayer
 import ContextCalculus.CBAlg.EqFlat
+import ContextCalculus.CBAlg.EqPred
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -399,5 +400,78 @@ theorem OF_negCover : Front.NegCover (fun _ => true) OF := by
 /-- The end-to-end readout theorem applies to this ontology. -/
 example (fr rr bwd fwd) (A B : Fin 2) := km_alchi_entails_iff (intro := fun _ => true) (O := OF)
   (rs := [0]) fr rr bwd fwd OF_covers OF_negCover A B
+
+/-! ## The per-context model with equality and predicate atoms -/
+
+/-- Terms `y = 0 < x = 1 < f = 2`, one concept `B`; the clauses `→ f ≈ y`,
+`→ B(f)` and `→ B(y)` (the last over the interface), closed under Eq into
+predicate atoms. -/
+def pS : Finset (EqPred.MC (Fin 3) (Fin 1)) :=
+  {⟨∅, {.e 2 0}⟩, ⟨∅, {.p 0 2}⟩, ⟨∅, {.p 0 0}⟩}
+
+def plr : Bool × EqPred.MA (Fin 3) (Fin 1) → ℕ
+  | (b, .e a c) => 10 * a + (if b then 0 else 3) + c
+  | (_, .p _ u) => 10 * u + 7
+
+theorem pS_ord : EqPred.OrdOK (fun t : Fin 3 => (t : ℕ)) plr := by
+  refine ⟨⟨Fin.val_injective, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> (try unfold EqPred.flr) <;> unfold plr <;> decide
+
+theorem pS_neg {c : EqPred.MC (Fin 3) (Fin 1)} (hc : c ∈ pS) : c.neg = ∅ := by
+  simp only [pS, Finset.mem_insert, Finset.mem_singleton] at hc
+  rcases hc with rfl | rfl | rfl <;> rfl
+
+theorem pS_e {c : EqPred.MC (Fin 3) (Fin 1)} (hc : c ∈ pS) {a b : Fin 3}
+    (h : EqPred.MA.e a b ∈ c.pos) : a = 2 ∧ b = 0 ∧ c = ⟨∅, {.e 2 0}⟩ := by
+  simp only [pS, Finset.mem_insert, Finset.mem_singleton] at hc
+  rcases hc with rfl | rfl | rfl <;> simp at h
+  exact ⟨h.1, h.2, rfl⟩
+
+theorem pS_p {c : EqPred.MC (Fin 3) (Fin 1)} (hc : c ∈ pS) {q : Fin 1}
+    (h : EqPred.MA.p q 2 ∈ c.pos) : c = ⟨∅, {.p 0 2}⟩ := by
+  simp only [pS, Finset.mem_insert, Finset.mem_singleton] at hc
+  rcases hc with rfl | rfl | rfl <;> simp at h
+  rfl
+
+theorem pS_closed : EqPred.Closed (fun t : Fin 3 => (t : ℕ)) plr pS := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro c₀ h₀ c h s t u hM₀ hM hne
+    have e₀ := pS_e h₀ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+    have e := pS_e h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
+    exact absurd (e.2.1.trans e₀.2.1.symm) hne
+  · intro c₀ h₀ c h s t u hM₀ hM
+    have hn := ((EqPred.mem_mlits.1 hM.1).resolve_left (by simp)).2
+    rw [pS_neg h] at hn; simp at hn
+  · intro c h s t t' hM ht' hne
+    have e := pS_e h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
+    have e' := pS_e h ht'
+    exact absurd (e'.2.1.trans e.2.1.symm) hne
+  · intro c₀ h₀ c h s t q hM₀ hM
+    obtain ⟨rfl, rfl, rfl⟩ := pS_e h₀ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
+    obtain rfl := pS_p h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
+    obtain rfl : q = 0 := Subsingleton.elim _ _
+    exact ⟨⟨∅, {.p 0 0}⟩, by simp [pS], by simp, by decide⟩
+
+/-- `pred_model` applies: the model sends `f` to `y` and makes `B(y)` true. -/
+theorem nv_pred_model : ∃ (nf : Fin 3 → Fin 3) (J : Fin 1 → Fin 3 → Prop), nf 2 = 0 ∧ J 0 0 := by
+  obtain ⟨nf, J, -, -, hlow, hj, hsat, -⟩ := EqPred.pred_model (k₀ := 2) (J₀ := fun _ _ => True)
+    pS_ord
+    (fun c hc a b hab => by
+      rw [pS_neg hc, Finset.empty_union] at hab
+      obtain ⟨rfl, rfl, -⟩ := pS_e hc hab; decide)
+    (fun c hc q u h => by rw [pS_neg hc] at h; simp at h)
+    pS_closed
+    (fun c hc hlev => by
+      simp only [pS, Finset.mem_insert, Finset.mem_singleton] at hc
+      rcases hc with rfl | rfl | rfl
+      · exact absurd (hlev (.e 2 0) (by simp)) (by decide)
+      · exact absurd (hlev (.p 0 2) (by simp)) (by decide)
+      · intro _; exact ⟨.p 0 0, by simp, trivial⟩)
+  obtain ⟨a, ha, hat⟩ := hsat ⟨∅, {.e 2 0}⟩ (by simp [pS]) (by simp)
+  simp only [Finset.mem_singleton] at ha
+  subst ha
+  refine ⟨nf, J, ?_, (hj 0 0 (by decide)).2 trivial⟩
+  have h0 : nf 0 = 0 := hlow 0 (by decide)
+  have : nf 2 = nf 0 := hat
+  rw [this, h0]
 
 end ContextCalculus.CBAlg.NonVacuity
