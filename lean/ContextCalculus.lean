@@ -76,6 +76,8 @@ import ContextCalculus.CBAlg.GroundReal
 import ContextCalculus.CBAlg.NVGroundReal
 import ContextCalculus.CBAlg.GroundPush
 import ContextCalculus.CBAlg.NVGroundPush
+import ContextCalculus.CBAlg.GroundHyper
+import ContextCalculus.CBAlg.NVGroundHyper
 import ContextCalculus.CBAlg.DL8Inert
 import ContextCalculus.CBAlg.SameInd
 import ContextCalculus.CBAlg.NVSameInd
