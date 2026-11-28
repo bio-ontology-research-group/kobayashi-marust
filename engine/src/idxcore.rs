@@ -130,6 +130,24 @@ pub fn ix_items1(nf1: &[[u32; 2]]) -> Vec<[u32; 4]> {
     items
 }
 
+/// `n` zero items (the output buffer of the first pass).
+pub fn ix_zeros4(n: usize) -> Vec<[u32; 4]> {
+    let mut v: Vec<[u32; 4]> = Vec::new();
+    while v.len() < n {
+        v.push([0u32; 4]);
+    }
+    v
+}
+
+/// `n` zero pairs (the output buffer of the second pass).
+pub fn ix_zeros2(n: usize) -> Vec<[u32; 2]> {
+    let mut v: Vec<[u32; 2]> = Vec::new();
+    while v.len() < n {
+        v.push([0u32; 2]);
+    }
+    v
+}
+
 /// Build the index. `nf2` holds `[a, b, c]` for `a ⊓ b ⊑ c`, `nf3`
 /// `[a, r, f]` for `a ⊑ ∃r.f`, `nf4` `[r, f, e]` for `∃r.f ⊑ e`, `nf5` the
 /// `a ⊑ ⊥`; every id is below `width`.
@@ -144,10 +162,10 @@ pub fn ix_build(
     // NF2/NF3/NF4: by the sort column, then (stably) by the key
     let items = ix_items(nf2, nf3, nf4);
     let off_s = ix_offsets(&items, 1, width);
-    let mut sorted: Vec<[u32; 4]> = vec![[0u32; 4]; items.len()];
+    let mut sorted: Vec<[u32; 4]> = ix_zeros4(items.len());
     ix_fill(&items, 1, &off_s, &mut sorted);
     let off = ix_offsets(&sorted, 0, 3 * width);
-    let mut pairs: Vec<[u32; 2]> = vec![[0u32; 2]; sorted.len()];
+    let mut pairs: Vec<[u32; 2]> = ix_zeros2(sorted.len());
     ix_fill(&sorted, 0, &off, &mut pairs);
     // NF1
     let items1 = ix_items1(nf1);
@@ -192,17 +210,32 @@ pub fn ix_nf1_sups(ix: &IxCore, d: u32) -> &[u32] {
 
 /// The NF2 candidates `[partner, sup]` of `d`, sorted by partner.
 pub fn ix_nf2_cands(ix: &IxCore, d: u32) -> &[[u32; 2]] {
-    ix_seg2(&ix.off, &ix.pairs, 3 * (d as usize))
+    let k = d as usize;
+    if k < ix.bottom.len() {
+        ix_seg2(&ix.off, &ix.pairs, 3 * k)
+    } else {
+        &ix.pairs[0..0]
+    }
 }
 
 /// The NF3 edges `[role, filler]` of `d`.
 pub fn ix_nf3_edges(ix: &IxCore, d: u32) -> &[[u32; 2]] {
-    ix_seg2(&ix.off, &ix.pairs, 3 * (d as usize) + 1)
+    let k = d as usize;
+    if k < ix.bottom.len() {
+        ix_seg2(&ix.off, &ix.pairs, 3 * k + 1)
+    } else {
+        &ix.pairs[0..0]
+    }
 }
 
 /// The NF4 axioms `[role, sup]` with filler `d`, sorted by role.
 pub fn ix_nf4_axioms(ix: &IxCore, d: u32) -> &[[u32; 2]] {
-    ix_seg2(&ix.off, &ix.pairs, 3 * (d as usize) + 2)
+    let k = d as usize;
+    if k < ix.bottom.len() {
+        ix_seg2(&ix.off, &ix.pairs, 3 * k + 2)
+    } else {
+        &ix.pairs[0..0]
+    }
 }
 
 /// Whether `d ⊑ ⊥` is an axiom.

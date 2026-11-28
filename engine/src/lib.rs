@@ -14,6 +14,7 @@ pub mod cli;
 pub mod elcomplete;
 pub mod elcore;
 pub mod flatcore;
+pub mod idxcore;
 pub mod sparsecore;
 #[cfg(test)]
 mod flatcore_tests;

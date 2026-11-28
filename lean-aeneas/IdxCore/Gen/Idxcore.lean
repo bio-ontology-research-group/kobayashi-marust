@@ -463,8 +463,82 @@ def idxcore.ix_items1
   idxcore.ix_items1_loop nf1 (alloc.vec.Vec.new (Array Std.U32 4#usize))
     0#usize
 
+/-- [idxcore::idxcore::ix_zeros4]: loop body 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 136:4-138:5
+    Visibility: public -/
+@[rust_loop_body]
+def idxcore.ix_zeros4_loop.body
+  (n : Std.Usize) (v : alloc.vec.Vec (Array Std.U32 4#usize)) :
+  Result (ControlFlow (alloc.vec.Vec (Array Std.U32 4#usize)) (alloc.vec.Vec
+    (Array Std.U32 4#usize)))
+  := do
+  let i := alloc.vec.Vec.len v
+  if i < n
+  then
+    let a := Array.repeat 4#usize 0#u32
+    let v1 ← alloc.vec.Vec.push v a
+    ok (cont v1)
+  else ok (done v)
+
+/-- [idxcore::idxcore::ix_zeros4]: loop 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 136:4-138:5
+    Visibility: public -/
+@[rust_loop]
+def idxcore.ix_zeros4_loop
+  (n : Std.Usize) (v : alloc.vec.Vec (Array Std.U32 4#usize)) :
+  Result (alloc.vec.Vec (Array Std.U32 4#usize))
+  := do
+  loop
+    (fun v1 => idxcore.ix_zeros4_loop.body n v1)
+    v
+
+/-- [idxcore::idxcore::ix_zeros4]:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 134:0-140:1
+    Visibility: public -/
+@[reducible]
+def idxcore.ix_zeros4
+  (n : Std.Usize) : Result (alloc.vec.Vec (Array Std.U32 4#usize)) := do
+  idxcore.ix_zeros4_loop n (alloc.vec.Vec.new (Array Std.U32 4#usize))
+
+/-- [idxcore::idxcore::ix_zeros2]: loop body 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 145:4-147:5
+    Visibility: public -/
+@[rust_loop_body]
+def idxcore.ix_zeros2_loop.body
+  (n : Std.Usize) (v : alloc.vec.Vec (Array Std.U32 2#usize)) :
+  Result (ControlFlow (alloc.vec.Vec (Array Std.U32 2#usize)) (alloc.vec.Vec
+    (Array Std.U32 2#usize)))
+  := do
+  let i := alloc.vec.Vec.len v
+  if i < n
+  then
+    let a := Array.repeat 2#usize 0#u32
+    let v1 ← alloc.vec.Vec.push v a
+    ok (cont v1)
+  else ok (done v)
+
+/-- [idxcore::idxcore::ix_zeros2]: loop 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 145:4-147:5
+    Visibility: public -/
+@[rust_loop]
+def idxcore.ix_zeros2_loop
+  (n : Std.Usize) (v : alloc.vec.Vec (Array Std.U32 2#usize)) :
+  Result (alloc.vec.Vec (Array Std.U32 2#usize))
+  := do
+  loop
+    (fun v1 => idxcore.ix_zeros2_loop.body n v1)
+    v
+
+/-- [idxcore::idxcore::ix_zeros2]:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 143:0-149:1
+    Visibility: public -/
+@[reducible]
+def idxcore.ix_zeros2
+  (n : Std.Usize) : Result (alloc.vec.Vec (Array Std.U32 2#usize)) := do
+  idxcore.ix_zeros2_loop n (alloc.vec.Vec.new (Array Std.U32 2#usize))
+
 /-- [idxcore::idxcore::ix_build]: loop body 0:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 160:4-163:5
+    Source: 'src/../../../engine/src/idxcore.rs', lines 178:4-181:5
     Visibility: public -/
 @[rust_loop_body]
 def idxcore.ix_build_loop.body
@@ -485,7 +559,7 @@ def idxcore.ix_build_loop.body
   else ok (done bottom)
 
 /-- [idxcore::idxcore::ix_build]: loop 0:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 160:4-163:5
+    Source: 'src/../../../engine/src/idxcore.rs', lines 178:4-181:5
     Visibility: public -/
 @[rust_loop]
 def idxcore.ix_build_loop
@@ -497,7 +571,7 @@ def idxcore.ix_build_loop
     (bottom, i)
 
 /-- [idxcore::idxcore::ix_build]:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 136:0-172:1
+    Source: 'src/../../../engine/src/idxcore.rs', lines 154:0-190:1
     Visibility: public -/
 def idxcore.ix_build
   (nf1 : Slice (Array Std.U32 2#usize)) (nf2 : Slice (Array Std.U32 3#usize))
@@ -508,11 +582,8 @@ def idxcore.ix_build
   let items ← idxcore.ix_items nf2 nf3 nf4
   let s := alloc.vec.Vec.deref items
   let off_s ← idxcore.ix_offsets s 1#usize width
-  let a := Array.repeat 4#usize 0#u32
   let i := alloc.vec.Vec.len items
-  let sorted ←
-    alloc.vec.from_elem_global (core.clone.CloneArray 4#usize
-      core.clone.CloneU32) a i
+  let sorted ← idxcore.ix_zeros4 i
   let s1 := alloc.vec.Vec.deref items
   let s2 := alloc.vec.Vec.deref off_s
   let sorted1 ←
@@ -521,11 +592,8 @@ def idxcore.ix_build
   let s3 := alloc.vec.Vec.deref sorted1
   let i1 ← 3#usize * width
   let off ← idxcore.ix_offsets s3 0#usize i1
-  let a1 := Array.repeat 2#usize 0#u32
   let i2 := alloc.vec.Vec.len sorted1
-  let pairs ←
-    alloc.vec.from_elem_global (core.clone.CloneArray 2#usize
-      core.clone.CloneU32) a1 i2
+  let pairs ← idxcore.ix_zeros2 i2
   let s4 := alloc.vec.Vec.deref sorted1
   let s5 := alloc.vec.Vec.deref off
   let pairs1 ←
@@ -555,7 +623,7 @@ def idxcore.ix_build
     }
 
 /-- [idxcore::idxcore::ix_seg2]:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 175:0-181:1
+    Source: 'src/../../../engine/src/idxcore.rs', lines 193:0-199:1
     Visibility: public -/
 def idxcore.ix_seg2
   (off : Slice Std.U32) (data : Slice (Array Std.U32 2#usize)) (k : Std.Usize)
@@ -577,7 +645,7 @@ def idxcore.ix_seg2
       (Array Std.U32 2#usize)) data { start := 0#usize, «end» := 0#usize }
 
 /-- [idxcore::idxcore::ix_nf1_sups]:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 184:0-191:1
+    Source: 'src/../../../engine/src/idxcore.rs', lines 202:0-209:1
     Visibility: public -/
 def idxcore.ix_nf1_sups
   (ix : idxcore.IxCore) (d : Std.U32) : Result (Slice Std.U32) := do
@@ -601,48 +669,66 @@ def idxcore.ix_nf1_sups
       ix.sups { start := 0#usize, «end» := 0#usize }
 
 /-- [idxcore::idxcore::ix_nf2_cands]:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 194:0-196:1
+    Source: 'src/../../../engine/src/idxcore.rs', lines 212:0-219:1
     Visibility: public -/
 def idxcore.ix_nf2_cands
   (ix : idxcore.IxCore) (d : Std.U32) :
   Result (Slice (Array Std.U32 2#usize))
   := do
-  let s := alloc.vec.Vec.deref ix.off
-  let s1 := alloc.vec.Vec.deref ix.pairs
-  let i ← lift (UScalar.cast .Usize d)
-  let i1 ← 3#usize * i
-  idxcore.ix_seg2 s s1 i1
+  let k ← lift (UScalar.cast .Usize d)
+  let i := alloc.vec.Vec.len ix.bottom
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref ix.off
+    let s1 := alloc.vec.Vec.deref ix.pairs
+    let i1 ← 3#usize * k
+    idxcore.ix_seg2 s s1 i1
+  else
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U32 2#usize)) ix.pairs { start := 0#usize, «end» := 0#usize }
 
 /-- [idxcore::idxcore::ix_nf3_edges]:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 199:0-201:1
+    Source: 'src/../../../engine/src/idxcore.rs', lines 222:0-229:1
     Visibility: public -/
 def idxcore.ix_nf3_edges
   (ix : idxcore.IxCore) (d : Std.U32) :
   Result (Slice (Array Std.U32 2#usize))
   := do
-  let s := alloc.vec.Vec.deref ix.off
-  let s1 := alloc.vec.Vec.deref ix.pairs
-  let i ← lift (UScalar.cast .Usize d)
-  let i1 ← 3#usize * i
-  let i2 ← i1 + 1#usize
-  idxcore.ix_seg2 s s1 i2
+  let k ← lift (UScalar.cast .Usize d)
+  let i := alloc.vec.Vec.len ix.bottom
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref ix.off
+    let s1 := alloc.vec.Vec.deref ix.pairs
+    let i1 ← 3#usize * k
+    let i2 ← i1 + 1#usize
+    idxcore.ix_seg2 s s1 i2
+  else
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U32 2#usize)) ix.pairs { start := 0#usize, «end» := 0#usize }
 
 /-- [idxcore::idxcore::ix_nf4_axioms]:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 204:0-206:1
+    Source: 'src/../../../engine/src/idxcore.rs', lines 232:0-239:1
     Visibility: public -/
 def idxcore.ix_nf4_axioms
   (ix : idxcore.IxCore) (d : Std.U32) :
   Result (Slice (Array Std.U32 2#usize))
   := do
-  let s := alloc.vec.Vec.deref ix.off
-  let s1 := alloc.vec.Vec.deref ix.pairs
-  let i ← lift (UScalar.cast .Usize d)
-  let i1 ← 3#usize * i
-  let i2 ← i1 + 2#usize
-  idxcore.ix_seg2 s s1 i2
+  let k ← lift (UScalar.cast .Usize d)
+  let i := alloc.vec.Vec.len ix.bottom
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref ix.off
+    let s1 := alloc.vec.Vec.deref ix.pairs
+    let i1 ← 3#usize * k
+    let i2 ← i1 + 2#usize
+    idxcore.ix_seg2 s s1 i2
+  else
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U32 2#usize)) ix.pairs { start := 0#usize, «end» := 0#usize }
 
 /-- [idxcore::idxcore::ix_nf5]:
-    Source: 'src/../../../engine/src/idxcore.rs', lines 209:0-216:1
+    Source: 'src/../../../engine/src/idxcore.rs', lines 242:0-249:1
     Visibility: public -/
 def idxcore.ix_nf5 (ix : idxcore.IxCore) (d : Std.U32) : Result Bool := do
   let k ← lift (UScalar.cast .Usize d)

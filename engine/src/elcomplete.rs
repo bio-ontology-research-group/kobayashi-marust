@@ -1803,12 +1803,19 @@ struct Idx {
     /// Symbol id -> offset of its record in `pool`, or `NO_RULES`. Dense (four
     /// bytes per interned symbol) so the per-item lookup of the Sub arm stays
     /// in cache, while records exist only for symbols that trigger a rule.
+    #[cfg(test)]
     rule_slot: Vec<u32>,
     /// Every rule record back to back, in ascending trigger order: a header of
     /// `RULE_HEADER_WORDS` words, then the trigger's NF1 conclusions, NF2
     /// candidate pairs, NF3 pairs and NF4 pairs. One allocation for the whole
     /// terminology; a typical trigger's record spans a cache line or two.
+    #[cfg(test)]
     pool: Vec<u32>,
+    /// The per-trigger NF1-NF5 lists as built by the proved counting sorts
+    /// of `idxcore` (`lean-aeneas/IdxCore/`); `rules_of` and the
+    /// `CoreRules` impl read these. (`rule_slot`/`pool`: the former
+    /// construction, kept in tests as the reference.)
+    ix: crate::idxcore::IxCore,
     /// Whether any NF4 axiom exists: the edge-side join and its frontier batch
     /// are skipped entirely otherwise.
     has_nf4: bool,
@@ -1823,12 +1830,11 @@ struct Idx {
 }
 
 impl Idx {
-    /// Number of records in `pool` (symbols that trigger at least one rule).
+    /// Number of symbols that trigger at least one rule.
     #[cfg(test)]
     fn rule_count(&self) -> usize {
-        self.rule_slot
-            .iter()
-            .filter(|&&slot| slot != NO_RULES)
+        (0..self.ix.bottom.len() as u32)
+            .filter(|&d| self.rules_of(d).is_some())
             .count()
     }
 
@@ -1843,6 +1849,33 @@ impl Idx {
     /// nothing.
     #[inline]
     fn rules_of(&self, d: u32) -> Option<ConceptRules<'_>> {
+        use crate::idxcore as ic;
+        let ix = &self.ix;
+        if d as usize >= ix.bottom.len() {
+            return None;
+        }
+        let rules = ConceptRules {
+            nf1_sups: ic::ix_nf1_sups(ix, d),
+            nf2_cand: ic::ix_nf2_cands(ix, d),
+            nf3_edges: ic::ix_nf3_edges(ix, d),
+            nf4_axioms: ic::ix_nf4_axioms(ix, d),
+            bottom: ix.bottom[d as usize],
+        };
+        if rules.nf1_sups.is_empty()
+            && rules.nf2_cand.is_empty()
+            && rules.nf3_edges.is_empty()
+            && rules.nf4_axioms.is_empty()
+            && !rules.bottom
+        {
+            None
+        } else {
+            Some(rules)
+        }
+    }
+
+    /// The former pooled record of `d` (reference of the tests).
+    #[cfg(test)]
+    fn pooled_rules_of(&self, d: u32) -> Option<ConceptRules<'_>> {
         match self.rule_slot.get(d as usize) {
             Some(&slot) if slot != NO_RULES => Some(self.record_at(slot as usize)),
             _ => None,
@@ -1850,7 +1883,7 @@ impl Idx {
     }
 
     /// The record whose header starts at `offset` in `pool`.
-    #[inline]
+    #[cfg(test)]
     fn record_at(&self, offset: usize) -> ConceptRules<'_> {
         let pool = &self.pool;
         let head = pool[offset];
@@ -3265,7 +3298,10 @@ fn pool_push_pair(pool: &mut [u32], at: &mut u32, first: u32, second: u32) {
 }
 
 /// Build the read-only rule indexes (including the role-hierarchy closure).
-fn build_idx(nfs: &Nfs, n: usize) -> Idx {
+/// The former pooled construction of the per-trigger lists (reference of
+/// the tests): `(rule_slot, pool)`.
+#[cfg(test)]
+fn build_pool(nfs: &Nfs, n: usize) -> (Vec<u32>, Vec<u32>) {
     // ----- per-trigger rule records, back to back in one pool -----
     // Two linear passes over the normal forms: count the entries of every
     // trigger's four lists, then place each record at its offset and fill
@@ -3312,7 +3348,6 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
     for &sub in &nfs.nf5 {
         bottom[sub as usize] = true;
     }
-    let has_nf4 = !nfs.nf4.is_empty();
     // Records are laid out in ascending symbol order (a deterministic layout
     // that keeps neighbouring triggers adjacent).
     let mut rule_slot = vec![NO_RULES; width];
@@ -3393,6 +3428,41 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
             .0
             .sort_unstable();
     }
+    (rule_slot, pool)
+}
+
+fn build_idx(nfs: &Nfs, n: usize) -> Idx {
+    // ----- per-trigger rule lists: the proved counting sorts of `idxcore` -----
+    // (NF1 in axiom order, NF2 sorted by partner, NF3 in axiom order, NF4
+    // sorted by role; `lean-aeneas/IdxCore/`). The table width covers every
+    // id the lists mention, so that every key is in range.
+    let width = nfs
+        .nf1
+        .iter()
+        .flat_map(|a| [a.sub, a.sup])
+        .chain(nfs.nf2.iter().flat_map(|a| [a.sub1, a.sub2, a.sup]))
+        .chain(nfs.nf3.iter().flat_map(|a| [a.sub, a.role, a.filler]))
+        .chain(nfs.nf4.iter().flat_map(|a| [a.role, a.filler, a.sup]))
+        .chain(nfs.nf5.iter().copied())
+        .map(|id| id as usize + 1)
+        .max()
+        .map_or(n, |last| n.max(last));
+    let entries = 2 * nfs.nf2.len() + nfs.nf3.len() + nfs.nf4.len();
+    assert!(
+        3 * width + 3 <= u32::MAX as usize
+            && entries <= u32::MAX as usize
+            && nfs.nf1.len() <= u32::MAX as usize,
+        "EL rule index of width {width} with {entries} entries exceeds the u32 range"
+    );
+    let nf1: Vec<[u32; 2]> = nfs.nf1.iter().map(|a| [a.sub, a.sup]).collect();
+    let nf2: Vec<[u32; 3]> = nfs.nf2.iter().map(|a| [a.sub1, a.sub2, a.sup]).collect();
+    let nf3: Vec<[u32; 3]> = nfs.nf3.iter().map(|a| [a.sub, a.role, a.filler]).collect();
+    let nf4: Vec<[u32; 3]> = nfs.nf4.iter().map(|a| [a.role, a.filler, a.sup]).collect();
+    let ix = crate::idxcore::ix_build(&nf1, &nf2, &nf3, &nf4, &nfs.nf5, width);
+    drop((nf1, nf2, nf3, nf4));
+    #[cfg(test)]
+    let (rule_slot, pool) = build_pool(nfs, n);
+    let has_nf4 = !nfs.nf4.is_empty();
     let mut nf7_by_pair: HashMap<(u32, u32), Vec<u32>> = HashMap::default();
     for a in &nfs.nf7 {
         nf7_by_pair.entry((a.r1, a.r2)).or_default().push(a.sup);
@@ -3440,8 +3510,11 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
         .map(|sups| sups.iter().copied().collect())
         .collect();
     Idx {
+        #[cfg(test)]
         rule_slot,
+        #[cfg(test)]
         pool,
+        ix,
         has_nf4,
         nf7_by_pair,
         role_sub,
@@ -3861,23 +3934,23 @@ fn release<T: Send + 'static>(value: T, background: bool) {
 impl elcore::CoreRules for Idx {
     #[inline]
     fn nf1_sups(&self, d: u32) -> &[u32] {
-        self.rules_of(d).map_or(&[], |rules| rules.nf1_sups)
+        crate::idxcore::ix_nf1_sups(&self.ix, d)
     }
     #[inline]
     fn nf2_cands(&self, d: u32) -> &[[u32; 2]] {
-        self.rules_of(d).map_or(&[], |rules| rules.nf2_cand)
+        crate::idxcore::ix_nf2_cands(&self.ix, d)
     }
     #[inline]
     fn nf5(&self, d: u32) -> bool {
-        self.rules_of(d).is_some_and(|rules| rules.bottom)
+        crate::idxcore::ix_nf5(&self.ix, d)
     }
     #[inline]
     fn nf3_edges(&self, d: u32) -> &[[u32; 2]] {
-        self.rules_of(d).map_or(&[], |rules| rules.nf3_edges)
+        crate::idxcore::ix_nf3_edges(&self.ix, d)
     }
     #[inline]
     fn nf4_axioms(&self, d: u32) -> &[[u32; 2]] {
-        self.rules_of(d).map_or(&[], |rules| rules.nf4_axioms)
+        crate::idxcore::ix_nf4_axioms(&self.ix, d)
     }
     #[inline]
     fn has_nf4(&self) -> bool {
@@ -18201,9 +18274,12 @@ mod tests {
         }
     }
 
-    /// Every record of the pooled index equals the direct construction, entry
-    /// for entry and in the same order; records are packed back to back in
-    /// ascending trigger order and account for the whole pool.
+    /// Every record of the pooled index (the former construction) equals the
+    /// direct construction, entry for entry and in the same order; records
+    /// are packed back to back in ascending trigger order and account for the
+    /// whole pool. The proved `idxcore` lists hold the same records: NF1 and
+    /// NF3 in the same order, NF2 and NF4 the same multiset, sorted by the
+    /// first component (partner, role).
     fn assert_pool_matches_direct(nfs: &Nfs, n: usize) {
         let idx = build_idx(nfs, n);
         let width = idx.rule_slot.len();
@@ -18211,14 +18287,28 @@ mod tests {
         let mut records = 0usize;
         let mut next = 0usize;
         for d in 0..width as u32 {
-            match (direct_rules(nfs, d), idx.rules_of(d)) {
-                (None, None) => {}
-                (Some((nf1, nf2, nf3, nf4, bottom)), Some(rules)) => {
+            match (direct_rules(nfs, d), idx.pooled_rules_of(d), idx.rules_of(d)) {
+                (None, None, None) => {}
+                (Some((nf1, nf2, nf3, nf4, bottom)), Some(rules), Some(proved)) => {
                     assert_eq!(rules.nf1_sups, &nf1[..], "NF1 of {d}");
                     assert_eq!(rules.nf2_cand, &nf2[..], "NF2 of {d}");
                     assert_eq!(rules.nf3_edges, &nf3[..], "NF3 of {d}");
                     assert_eq!(rules.nf4_axioms, &nf4[..], "NF4 of {d}");
                     assert_eq!(rules.bottom, bottom, "NF5 of {d}");
+                    assert_eq!(proved.nf1_sups, &nf1[..], "idxcore NF1 of {d}");
+                    assert_eq!(proved.nf3_edges, &nf3[..], "idxcore NF3 of {d}");
+                    assert_eq!(proved.bottom, bottom, "idxcore NF5 of {d}");
+                    for (got, want, what) in
+                        [(proved.nf2_cand, &nf2, "NF2"), (proved.nf4_axioms, &nf4, "NF4")]
+                    {
+                        assert!(
+                            got.windows(2).all(|w| w[0][0] <= w[1][0]),
+                            "idxcore {what} of {d} not sorted by its first component"
+                        );
+                        let mut sorted = got.to_vec();
+                        sorted.sort_unstable();
+                        assert_eq!(&sorted, want, "idxcore {what} of {d}");
+                    }
                     let slot = idx.rule_slot[d as usize] as usize;
                     assert_eq!(slot, next, "record of {d} is not packed");
                     next = slot
@@ -18227,10 +18317,11 @@ mod tests {
                         + 2 * (nf2.len() + nf3.len() + nf4.len());
                     records += 1;
                 }
-                (direct, pooled) => panic!(
-                    "trigger {d}: direct record {} but pooled record {}",
+                (direct, pooled, proved) => panic!(
+                    "trigger {d}: direct record {} but pooled record {} and idxcore record {}",
                     direct.is_some(),
-                    pooled.is_some()
+                    pooled.is_some(),
+                    proved.is_some()
                 ),
             }
         }
