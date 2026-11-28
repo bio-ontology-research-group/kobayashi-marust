@@ -1553,6 +1553,18 @@ fn classify_sparse_horn_reader<R: BufRead>(
         if saw_existential_assertion {
             return Ok(None);
         }
+        // The argument also needs a one-element counter-model per class,
+        // which existentials break: `D ≡ {i}`, `i : D`, `A ⊑ D`, `A ⊑ ∃r.D`,
+        // `∃r.A ⊑ C` entail `A ⊑ C` (every `A` and its `r`-successor are `i`),
+        // which the rounds below never derive (docs/EL-ALGORITHM-PROOF.md,
+        // C9). Decline nominals together with any existential.
+        if !existentials.is_empty()
+            || !existential_rules.is_empty()
+            || mixed_rules.iter().any(|rule| !rule.existential.is_empty())
+            || !transitive_roles.is_empty()
+        {
+            return Ok(None);
+        }
         let mut explicit: HashMap<&str, Vec<u32>> = HashMap::new();
         for (individual, class) in &assertions {
             explicit
@@ -2416,6 +2428,38 @@ SubClassOf(<http://e/A> <http://e/B>)
                 .expect("reader")
                 .is_none()
         );
+    }
+
+    /// C9 (docs/EL-ALGORITHM-PROOF.md): a singleton nominal is not
+    /// taxonomy-inert together with existentials. `D ≡ {i}`, `i : D`,
+    /// `A ⊑ D`, `A ⊑ ∃r.D`, `∃r.A ⊑ C` entail `A ⊑ C`: every `A` is `i`, its
+    /// `r`-successor is `i` as well, so `i ∈ ∃r.A`.
+    #[test]
+    fn sparse_horn_nominal_with_existentials_is_not_inert() {
+        let _test_env = crate::test_env::write();
+        let text = r#"Ontology(
+Declaration(Class(<http://e/A>))
+Declaration(Class(<http://e/C>))
+Declaration(Class(<http://e/D>))
+Declaration(ObjectProperty(<http://e/r>))
+EquivalentClasses(<http://e/D> ObjectOneOf(<http://e/i>))
+ClassAssertion(<http://e/D> <http://e/i>)
+SubClassOf(<http://e/A> <http://e/D>)
+SubClassOf(<http://e/A> ObjectSomeValuesFrom(<http://e/r> <http://e/D>))
+SubClassOf(ObjectSomeValuesFrom(<http://e/r> <http://e/A>) <http://e/C>)
+)
+"#;
+        let out = classify_sparse_horn_reader(std::io::Cursor::new(text), 2, true).expect("reader");
+        if let Some(out) = out {
+            let a = out.iris.iter().position(|n| n.as_ref().ends_with("/A")).expect("A") as u32;
+            let c = out.iris.iter().position(|n| n.as_ref().ends_with("/C")).expect("C") as u32;
+            let row = out.rows.get(&a).cloned().unwrap_or_default();
+            let reach = out
+                .reachability_graph
+                .as_ref()
+                .is_some_and(|g| g.get(a as usize).is_some_and(|s| s.contains(&c)));
+            assert!(row.contains(&c) || reach, "A ⊑ C missing: rows {:?}", out.rows);
+        }
     }
 
     #[test]
