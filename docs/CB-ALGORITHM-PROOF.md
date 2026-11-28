@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (thirty modules, about 16,500 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (thirty-six modules, about 19,400 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -111,6 +111,25 @@ hypothesis (`nv_sriq_entails`). Number restrictions now also take inverse
 roles and complex fillers and left-hand sides (`FrontQG`,
 `km_qg_rust_entails_iff`), also together with the RBox
 (`FrontSRIQG`, `km_sriqg_enc_entails_iff`). No probe found a wrong answer.
+
+Ninth session (2026-11-28, section 4.20): **the nominal ground context for
+an ABox**. For a TBox without individuals, KM's `nominals` route keeps the
+ABox as ground facts in one ground context; no ordinary context then ever
+derives a ground atom, so r-Succ, r-Pred, Join and Nom never fire. Modelled
+and proved: the ground context (Hyper at every individual, Succ into
+successors of `f(o)`, Pred back, the offer of an individual's labels), the
+model built from a closed state (a forest: one root per individual, the
+unfoldings of `Completeness.lean` below), rule soundness, termination of the
+combined saturation, and exact readouts from **one run**: the ontology with
+its ABox is consistent iff the ground context lacks the empty clause, and
+`A ⊑ B` holds with the ABox iff the ground context holds the empty clause or
+the query context of `A` holds the empty clause or `→ B(x)`
+(`km_ground_consistent_iff`, `km_ground_entailsA_iff`). With KM's ABox
+encoding this runs from an ALCHI ontology with class and role assertions to
+the published answers (`km_abox_run_consistent`, `km_abox_run_entails`).
+Ten ABox probes agree with HermiT 1.4 and `ht_full`. Nominals in the TBox
+(r-Succ, r-Pred, Join, Nom), equality in the ground context, and items 2–5
+of the work plan are **not** done (section 6, item 8).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -1116,6 +1135,114 @@ functional role, a two-cycle with a universal): the default and `nominals`
 routes report inconsistency as HermiT does (`ht_full` refuses `a1`,
 `cb_plain1` refuses all three because it drops ABox axioms).
 
+
+### 4.20 The ground context for an ABox (`CBAlg/Forest.lean`, `Ground.lean`, `GroundProc.lean`, `FrontABox.lean`, `GroundKM.lean`, `NVGround.lean`)
+
+Added 2026-11-28 (ninth session). Item 1 of the work plan, for the part that
+needs no TBox nominals.
+
+**Why the ABox case is separate.** With `KM_NOMINALS=1` the frontend keeps
+`ClassAssertion(C, a)` as the ground fact `→ Q_C(a)` (with the definer
+clauses of `C`) and `ObjectPropertyAssertion(R, a, b)` as `→ R(a, b)`
+(parse.rs `Axiom::ConceptAssertion`, `Axiom::RoleAssertion`). When no TBox
+clause mentions an individual, the ordinary contexts never see a ground
+atom: their clauses come from Hyper on individual-free clauses with
+`σ(x) = x`, from Pred, and from the ground context's Succ hypotheses over
+`x` and `y`. So r-Succ, r-Pred, Join and Nom never fire, and the only new
+part is the ground context `v_r` itself.
+
+**Model of the ground context** (`Ground.lean`). Ground terms `o`, `f_k(o)`;
+ground atoms `B(t)`, `R(s, t)`; `instG o σ` instantiates an ontology clause
+with `σ(x) = o` and the neighbour variables sent to individuals or to
+`f_k(o)`. `ClosedGr`: closure of the ground context modulo subsumption
+under the ABox units, Hyper (`hyperResG`), Succ for a maximal atom over
+`f_i(o)` with `σ = {x ↦ f_i(o), y ↦ o}` (a covering clause `CoverG`, as
+`SuccCovers`), the offer of a maximal `B(o)` to every successor of `o`
+(engine.rs `individual_labels_every_edge`), Pred from a successor back
+(`predResG`, `upG`) and the successor's core facts. `ShapeGr`: no bodies in
+the ground context (nothing is sent into it), no empty clause, and an
+injective rank extending the ground order.
+
+**Forest model** (`Forest.lean`). Generic in the root data: one root per
+individual with values `J0 o` (the ground context's candidate model read
+from `x ↦ o`) and role atoms `RI` between individuals; below each root the
+unfolding of ordinary contexts, started from the successors of `f_i(o)`.
+`ForestOK` asks the Pred, Succ and successor-existence conditions of a parent
+at the roots (`iface0`, `deliv0`, `alive0`) and `ClosedG` for the ordinary
+contexts; `forest_model`: the forest is a model of the ontology once every
+local instance at a root holds (`rootInst`). Below the roots the proof is
+`Completeness.model_sat` with the root given; at a root, a guarded clause
+reaches only the root's children and other roots (`rootF_guard`), and its
+atoms evaluate as the ground atoms of `instG` (`holdsO_root_iff`,
+`rval_viewG`).
+
+**Completeness and readouts** (`Ground.lean`). `forestOK_of` proves
+`ForestOK` from `ClosedGr` (`jr_iface`: Pred makes a successor's interface
+clauses true; `jr_deliver`: Succ covers and the offer give the successor its
+supports; `jr_inst`: Hyper makes every ground instance true).
+`ground_complete`: a closed state whose ground context lacks the empty
+clause has a model of the TBox and the ABox. Rule soundness:
+`abox_valid`, `hyperG_valid`, `predG_valid`. `ground_consistent_iff`:
+consistency iff no empty clause. `entailsA_iff`: with an ABox and a guarded,
+individual-free TBox, `A ⊑ B` holds iff the ontology is inconsistent or the
+TBox alone entails it (disjoint union of models, `sumI_model`).
+
+**Procedure** (`GroundProc.lean`). The state is the ground clause set and the
+ordinary clause sets; one round adds to the ground context the ABox units,
+Hyper and Pred resolvents, and to the ordinary contexts `Procedure.round`
+plus the ground context's Succ hypotheses and offers. Successors of `f_i(o)`
+are chosen by a strategy from the fact triggers and all triggers.
+`gsaturate_fixed` (termination within `gbound` rounds), `closedGr_of_fixed`,
+`closedG_of_fixed`, `ginv_run`, `gvalid_run`; `gsat_consistent_iff`,
+`gsat_entails_iff`, `gsat_unsat_iff`, `gsat_entailsA_iff`: one run gives
+consistency with the ABox and every subsumption with the ABox.
+
+**The engine's run** (`GroundKM.lean`). `kmG`: the central strategy for the
+ordinary contexts and for the successors of the `f_i(o)`, the engine's
+literal order `rustLt` in the ordinary contexts, the offer on, and any strict
+partial order in the ground context (every such order has an injective rank
+extending it, `ground_rank`; the engine's term-major order on ground atoms is
+one). `km_ground_consistent_iff`, `km_ground_entailsA_iff`.
+
+**End to end** (`FrontABox.lean`, `GroundKM.lean`). `trT` (`Front.tr` and the
+definer clauses of the asserted concepts) and `trA` (the facts); with an
+inverse role in an assertion the fact is over the inverse copy, which the
+bridges make equivalent to KM's `r(b, a)`. `abox_consistent_iff`,
+`abox_entails_iff`, `km_abox_entails_iff`; after interning the symbols of the
+clauses and the facts (`finT`, `finA`, `consistentA_map`, `entailsA_map`):
+**`km_abox_run_consistent`**, **`km_abox_run_entails`** — for an ALCHI
+ontology with an ABox whose inverted roles are bridged and whose left-hand
+sides get the `∀` introduction, consistency and every subsumption between
+class names are read off one run exactly.
+
+**Non-vacuity** (`NVGround.lean`). `nv_ground_bot`: KM's clauses for
+`A ⊑ ∃r.B`, `B ⊑ ⊥` with ABox `A(a)`: the ontology is inconsistent, so the
+saturated ground context of the engine's run holds the empty clause (which
+can only come by Pred from the successor of `f(a)`); `nv_ground_consistent`:
+the same clauses without the ABox give no empty clause; `nv_abox_run`: the
+source-level theorem applies to `A ⊑ ⊥` with `A(a)`.
+
+What the model does not cover: TBox nominals (`{o}`, `hasValue`, DL7, DL8),
+equality and number restrictions in the ground context (merging of
+individuals, Nom), negative role assertions and individual (in)equality
+assertions, RBox chains and transitivity together with the ABox (the probes
+include one), the offer switched off in ordinary contexts (the engine turns
+it off when no clause reads a role backwards; the theorems are for runs with
+it on), and the engine's ABox shortcuts (the `abox_consistency` precheck and
+the router's skip of a strictly positive ABox, docs/NOMINALS-CB.md).
+
+Probes (`tools/cb_differential/abox_probes/g1`–`g10`, binary of `f736a38d`,
+default and `nominals` routes against `ht_full`, and HermiT 1.4): a label of
+an individual reached back through an inverse universal on its successor,
+role assertions read by existentials and universals, an inverse role
+assertion, a consistent ABox next to TBox subsumptions (classification
+unchanged), a transitive role chain of assertions, a disjunctive assertion,
+two levels of successors below an individual. All ten agree with `ht_full`
+and HermiT (seven inconsistent, three consistent with the same
+subsumptions); on `g2` the `nominals` route declines (exit 3, "positive EL
+ABox consistency certificate declined") and the default route answers. No
+wrong answer.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -1283,6 +1410,17 @@ numbers.
    the marker families and `TrAdm` per ontology; the refinement statement
    that preprocess.rs emits exactly those families is open.
 
+8. Ninth session: nominals in the TBox (the ground context with r-Succ,
+   r-Pred, Join and Nom; individuals in ordinary contexts), equality and
+   Nom in the ground context, and the end-to-end SROIQ-minus-Self theorem
+   are **not** done; done is the ABox with an individual-free ALCHI TBox
+   (section 4.20). Items 2–5 of the work plan (Self and reflexive or
+   irreflexive roles with the `x ≈ y` trigger, data properties, the
+   deterministic `__riaf__`/`__riab__` families, `transitive_chain_compose_clauses`
+   and `role_automaton_reachability_clauses`, a proof that preprocess.rs
+   emits exactly the modelled clause shapes for every input, and the
+   final-state covers) remain open as in item 7.
+
 ## 7. Building and checking
 
 ```bash
@@ -1346,6 +1484,13 @@ Quot.sound]`; `closeR_model`, `entails_ria_iff`, `unsat_ria_iff`,
 `trQG_entails_iff`, `km_qg_rust_entails_iff`, `km_qg_rust_unsat_iff`,
 `km_qg_rust_consistent_iff`, `nv_qg_unsat`, `km_sriqg_enc_entails_iff`,
 `km_sriqg_enc_unsat_iff`, `km_sriqg_enc_consistent_iff`, `nv_sriqg_unsat`:
+`[propext, Classical.choice, Quot.sound]`. Ninth session: `forest_model`,
+`ground_complete`, `ground_consistent_iff`, `hyperG_valid`, `predG_valid`,
+`entailsA_iff`, `gsaturate_fixed`, `closedGr_of_fixed`,
+`gsat_consistent_iff`, `gsat_entails_iff`, `gsat_entailsA_iff`,
+`km_ground_consistent_iff`, `km_ground_entailsA_iff`, `abox_consistent_iff`,
+`km_abox_entails_iff`, `km_abox_run_consistent`, `km_abox_run_entails`,
+`nv_ground_bot`, `nv_ground_consistent`, `nv_abox_run`:
 `[propext, Classical.choice, Quot.sound]`.
 `lake build ContextCalculus` completes.
 
