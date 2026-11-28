@@ -450,7 +450,7 @@ theorem req_keep_nonvacuous : ∃ (S : NS) (Gs : List NS) (S' : NS),
   set S2 := S1.addLabel y ⟨.nom 0, false⟩
   have hrule : NStep tLoop clLoop S1 [S2] :=
     NStep.rule (ρ := ⟨[f], ⟨.nom 0, false⟩⟩) hya
-      (NS.not_ind_of_not_blk (NS.not_blk_short (by simp [y, o, indPos])))
+      trivial
       (by simp [tLoop, f]) (by rw [mkN_label hy]; simp)
       (by rw [mkN_label hy]; simp [f])
   have hI2 : NInv clLoop [0] aLoop S2 := hrule.ninv clLoop_closed hI1 _ (by simp)

@@ -96,6 +96,14 @@ def DBlk (y : QNode) : Prop := ∃ w, S.BlockedBy y w
 def Blk (y : QNode) : Prop := ∃ z, z <+: y ∧ S.DBlk z
 def Ind (y : QNode) : Prop := ∃ z, z <+: y ∧ z ≠ y ∧ S.DBlk z
 
+/-- The side condition of the non-generating rules: none.  They apply at
+every alive node, also below a blocked node; this makes the relation larger
+than one that skips indirectly blocked nodes, so its termination covers every
+such restriction, and it contains the non-generating steps of the port's
+search, which skips the nodes *its* blocking (Konclude's test) blocks
+(`KPortN.lean`). -/
+def Act (_S : NS) (_y : QNode) : Prop := True
+
 /-- The neighbours that count for a generating rule: at a nominal node, only
 children and nominals (blockable lateral neighbours may become blocked). -/
 def RNbr (x : QNode) (r : Role) (z : QNode) : Prop :=
@@ -180,24 +188,24 @@ def NS.nnAlts (S : NS) (x : QNode) (k g n : Nat) (r : Role) (c : XC) : List NS :
 
 /-- The SHOIQ + Self rule relation. -/
 inductive NStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
-  | not {x s p} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.notPart = some p →
+  | not {x s p} : x ∈ S.alive → S.Act x → s ∈ S.label x → s.notPart = some p →
       p ∉ S.label x → NStep T cl S [S.addLabel x p]
-  | and {x s p q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.andParts = some (p, q) →
+  | and {x s p q} : x ∈ S.alive → S.Act x → s ∈ S.label x → s.andParts = some (p, q) →
       p ∉ S.label x → NStep T cl S [S.addLabel x p]
-  | and₂ {x s p q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.andParts = some (p, q) →
+  | and₂ {x s p q} : x ∈ S.alive → S.Act x → s ∈ S.label x → s.andParts = some (p, q) →
       q ∉ S.label x → NStep T cl S [S.addLabel x q]
-  | or {x s p q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.orParts = some (p, q) →
+  | or {x s p q} : x ∈ S.alive → S.Act x → s ∈ S.label x → s.orParts = some (p, q) →
       p ∉ S.label x → q ∉ S.label x → NStep T cl S [S.addLabel x p, S.addLabel x q]
-  | all {x y s f r} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x → s.allFiller = some (r, f) →
+  | all {x y s f r} : x ∈ S.alive → S.Act x → s ∈ S.label x → s.allFiller = some (r, f) →
       S.Nbr T.rias x r y → f ∉ S.label y → NStep T cl S [S.addLabel y f]
-  | allTrans {x y s f R Q} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x →
+  | allTrans {x y s f R Q} : x ∈ S.alive → S.Act x → s ∈ S.label x →
       s.allFiller = some (Q, f) → R.name ∈ T.trans → SubRole T.rias R Q → S.Nbr T.rias x R y →
       s.retarget R ∉ S.label y → NStep T cl S [S.addLabel y (s.retarget R)]
-  | rule {x} {ρ : XLRule} : x ∈ S.alive → ¬ S.Ind x → ρ ∈ T.rules →
+  | rule {x} {ρ : XLRule} : x ∈ S.alive → S.Act x → ρ ∈ T.rules →
       (∀ t ∈ ρ.trig, t ∈ S.label x) → ρ.cons ∉ S.label x → NStep T cl S [S.addLabel x ρ.cons]
-  | domain {x y} {δ : XDomainRule} : x ∈ S.alive → ¬ S.Ind x → δ ∈ T.domains →
+  | domain {x y} {δ : XDomainRule} : x ∈ S.alive → S.Act x → δ ∈ T.domains →
       S.Nbr T.rias x δ.role y → δ.cons ∉ S.label x → NStep T cl S [S.addLabel x δ.cons]
-  | choose {x y s n r c} : x ∈ S.alive → ¬ S.Ind x → s ∈ S.label x →
+  | choose {x y s n r c} : x ∈ S.alive → S.Act x → s ∈ S.label x →
       s.atMostPart = some (n, r, c) → S.Nbr T.rias x r y → (⟨c, false⟩ : XS) ∉ S.label y →
       (⟨c, true⟩ : XS) ∉ S.label y →
       NStep T cl S [S.addLabel y ⟨c, false⟩, S.addLabel y ⟨c, true⟩]
@@ -205,7 +213,7 @@ inductive NStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
       s.genPart = some (n, r, f) → ¬ S.Req T.rias x n r f →
       (∀ v ∈ genPosG x (cl.idxOf s) g n, v ∉ S.created) →
       NStep T cl S [S.mkN x r f (genPosG x (cl.idxOf s) g n)]
-  | merge {x s n r c} {ys : List QNode} {Gs : List NS} : x ∈ S.alive → ¬ S.Ind x →
+  | merge {x s n r c} {ys : List QNode} {Gs : List NS} : x ∈ S.alive → S.Act x →
       s ∈ S.label x → s.atMostPart = some (n, r, c) → ys.Nodup → ys.length = n + 1 →
       (∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y) →
       (∃ y ∈ ys, ∃ z ∈ ys, y ≠ z ∧ ¬ S.Neq y z) →
@@ -215,7 +223,7 @@ inductive NStep (T : XTerm) (cl : List XS) (S : NS) : List NS → Prop
         S' = S.merge y z) →
       NStep T cl S Gs
   /-- The nominal rule: a node with `{i}` is merged into the node of `i`. -/
-  | nom {x i} : x ∈ S.alive → ¬ S.Ind x → (⟨.nom i, false⟩ : XS) ∈ S.label x →
+  | nom {x i} : x ∈ S.alive → S.Act x → (⟨.nom i, false⟩ : XS) ∈ S.label x →
       S.ind i ∈ S.alive → x ≠ S.ind i → NStep T cl S [S.merge x (S.ind i)]
   /-- The NN rule at a nominal node. -/
   | nn {x y s n r c} (g : Nat) : x ∈ S.alive → x.length = 1 → s ∈ S.label x →

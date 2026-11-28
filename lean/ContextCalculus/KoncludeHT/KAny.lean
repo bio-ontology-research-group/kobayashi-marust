@@ -89,7 +89,7 @@ theorem req_of_final (h : QAll T cl S) (hnc : ¬ S.Clash T.rias)
   have hex : ∃ m, ∃ v, GenApp B T cl S v ∧ v.length = m :=
     ⟨_, x, ⟨hx, hb, s, hs, n, r, f, hp, hreq, hc⟩, rfl⟩
   obtain ⟨v, ⟨hva, hkb, s', hs', n', r', f', hp', hreq', hfresh'⟩, hvl⟩ := Nat.find_spec hex
-  refine hfin ⟨_, KPStep.gen hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
+  refine hfin ⟨_, KPStep.gen_old hnc hpl ?_ hva hkb hs' hp' hreq' hfresh'⟩
   intro u hu hne hg
   have hlt : u.length < v.length := by
     rcases Nat.lt_or_ge u.length v.length with h | h

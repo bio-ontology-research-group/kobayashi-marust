@@ -557,3 +557,5 @@ import ContextCalculus.KoncludeHT.KLoop
 import ContextCalculus.KoncludeHT.KPrio
 import ContextCalculus.KoncludeHT.KPrioNV
 import ContextCalculus.KoncludeHT.KAny
+import ContextCalculus.KoncludeHT.KPortN
+import ContextCalculus.KoncludeHT.KPortNV
