@@ -741,6 +741,10 @@ Refinement level (later task): sections 6 and the list of differences below.
 
 ## 6. Intended correspondence with `run_inner` (refinement plan)
 
+Carried out for the serial loop: see `docs/EL-RUST-REFINEMENT.md`
+(`ELCore.core_saturate_exact`, a proof about the Aeneas translation of
+`engine/src/elcore.rs`, which `run_inner` now calls on the pure route).
+
 | Rust (`elcomplete.rs`) | Lean model (`ELWorklist.lean`) |
 |---|---|
 | `Item::Sub(c,d)`, `Item::Edge(c,r,d)` | `Item.sub c d`, `Item.edge c r d` |

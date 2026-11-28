@@ -5,9 +5,19 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-28, first session): method chosen, rule loop factored into a
-translatable module that the engine now runs, Charon and Aeneas installed,
-translation produced; proof in progress (section 4).
+Status (2026-11-28, first session): **the serial rule loop that runs on the
+pure EL route is proved.** `ELCore.core_saturate_exact`
+(`lean-aeneas/ELCore/Main.lean`) is a Lean theorem about the Aeneas
+translation of `engine/src/elcore.rs::core_saturate`: for trait instances
+meeting the contracts, from a good, all-queued start store seeded on a
+context set `U` that contains every NF3 filler, if the loop returns then it
+did not panic, and for every `a ∈ U` and every `b`, `b` or `⊥` is in the
+returned label of `a` exactly when the normal forms entail `a ⊑ b` (OWL-style
+model semantics of `ELCompletion`), and `⊥ ∈ L(⊤)` exactly when they are
+inconsistent. No `sorry`, no new axiom, no `native_decide`; `#print axioms`
+(`ELCore/Axioms.lean`) lists only `propext`, `Classical.choice`,
+`Quot.sound` for every theorem. What is trusted is in section 2; what is
+left in section 5.
 
 ## 1. Method and why
 
@@ -26,8 +36,8 @@ The chosen shape:
   and one small function per rule block: `core_sub_nf1`, `core_fire_nf2`,
   `core_sub_nf5`, `core_sub_nf3`, `core_sub_bottom_back`, `core_sub_nf4`
   with `core_role_run_end` and `core_sub_nf4_group`, `core_edge_nf4`,
-  `core_edge_bottom`, `core_edge_nf7_out`, `core_edge_nf7_in` with
-  `core_chain_preds`, `core_edge_lift`, `core_fire_nf7`, `core_add_edge`) in
+  `core_edge_bottom`, `core_edge_nf7_out`, `core_edge_nf7_in`,
+  `core_edge_lift`, `core_fire_nf7`, `core_add_edge`) in
   the subset Aeneas translates: `while` loops over slices, `Vec`, no
   closures, no standard collections. The rule order and the facts added are
   those of the former `run_inner` body (now `run_legacy`). One function per
@@ -61,9 +71,15 @@ The chosen shape:
   arithmetic, slices, `Vec::new`, `Vec::push`, `Vec::len`, indexing).
 * The trait implementations in `elcomplete.rs` (about 150 lines of thin
   wrappers over `HashSet`, `ContextRoleMap` and the worklist) meet the
-  contracts on the traits. This is the hash-set layer that no current Rust
-  verifier models; it is reviewed, and the differential tests compare the
-  two loops.
+  contracts on the traits, including that they return without panicking on
+  the ids the loop passes (all ids are interned symbols below the table
+  width). This is the hash-set layer that no current Rust verifier models;
+  it is reviewed, and the differential test compares the two loops.
+* The Aeneas library axioms are not used: `#print axioms` shows none.
+* One edit to the local Aeneas checkout: `AeneasMeta/Async.lean` no longer
+  imports the test module `AeneasMeta.Async.Test` (it needs about 200
+  threads, more than the strict overcommit limit on this machine allowed);
+  a test file, no definitions used by the proof.
 * `build_idx` meets the `CoreRules` contract (rule lists per trigger, NF2
   candidates sorted by partner, `role_supers(r)` between the direct NF6
   super-roles and the reflexive-transitive closure). Not yet proved.
@@ -84,45 +100,92 @@ The chosen shape:
 
 ## 4. Proof status
 
-Lean files (`lean-aeneas/ELCore/`):
+Lean files (`lean-aeneas/ELCore/`), all compiled with Lean 4.36.0 against
+the Aeneas library at commit b434e6e8:
 
-| file | content | status |
-|---|---|---|
-| `Gen/Elcore.lean` | Aeneas output for `elcore.rs` (generated, do not edit) | generated, 76 definitions |
-| `Abstract.lean` | abstract store `St`, `Good`, `ClosedMod`, `Inv`, `Fires`, `Grow`; `step_inv` (a step that keeps the store good, only extends it and fires the popped item's rules keeps the invariant); `final_exact` (invariant + empty queue + seeding ⇒ exact subsumers and inconsistency flag, via `entails_iff_materialized_on`) | compiles, no sorry |
-| `Spec.lean` | the trait contracts `RulesOK`, `LabelsOK`, `LinksOK` (one Lean clause per Rust doc-comment contract); `loop_dspec` (partial-correctness rule for Aeneas `loop`); `saturate_loop_inv`: the translated `core_saturate` keeps `Inv` and returns with an empty queue, given `ArmsOK` | written, compiling |
-| `Ops.lean` | `add_sub_ok`, `add_edge_ok` (about the translated `core_add_edge`), `push_prop_ok`; `foreach_spec`, the generic index-loop rule | written, compiling |
-| `Arms.lean` | one lemma per rule block: NF1 (`addAll_loop_ok`, `sub_nf1_ok`), NF5, ⊥ over an edge, edge-side NF4 so far | in progress |
+| file | content |
+|---|---|
+| `Gen/Elcore.lean` | Aeneas output for `elcore.rs` (generated; regenerate, do not edit) |
+| `Abstract.lean` | abstract store `St`; `Good` (sound facts and propagations, queue ⊆ store), `ClosedMod` (closure modulo the queue, as `ELWorklist`), `Inv`, `Fires` (what one processed item must conclude), `Grow` (extension, new facts queued); `step_inv`; `inv_of_all_queued`; `final_exact` (invariant + empty queue + seeding ⇒ `entails_iff_materialized_on`, `unsat_iff_materialized_on`) |
+| `Spec.lean` | trait contracts `RulesOK`, `LabelsOK`, `LinksOK`; `loop_dspec` (partial-correctness rule for Aeneas `loop`, by `loop.fixpoint_induct`); `saturate_loop_inv` (the translated main loop keeps `Inv` and monotonicity and returns with an empty queue, given `ArmsOK`) |
+| `Ops.lean` | `add_sub_ok`, `add_edge_ok` (the translated `core_add_edge`), `push_prop_ok`; loop rules `foreach_spec`, `foreach_from_spec`, `foreach_jump_spec`; `incr_spec` |
+| `Arms.lean` | one lemma per rule block: `sub_nf1_ok`, `fire_nf2_ok` (scan side `nf2_scan_ok`; label side `nf2_label_ok` with the binary search `nf2_search_ok` and run scan `nf2_fwd_ok`, using the sortedness clause), `sub_nf5_ok`, `sub_nf3_ok`, `sub_bottom_back_ok`, `sub_nf4_ok` (registration, `role_run_end_ok`, `nf4_group_ok`), `edge_nf4_ok`, `edge_bottom_ok`, `fire_nf7_ok`, `edge_nf7_out_ok`, `edge_lift_ok` |
+| `SubArm.lean`, `EdgeArm.lean` | `sub_arm_ok`, `edge_nf7_in_ok`, `edge_arm_ok`, `armsOK`: each arm fires every rule instance of its item (`Fires`) |
+| `Main.lean` | `core_saturate_exact` |
+| `Axioms.lean` | `#print axioms` for every theorem above |
 
-The main loop is proved for partial correctness (`dspec`: if it returns, the
-result is right, and it does not panic); every inner loop and arm is proved
-for total correctness (`spec`). Termination of the main loop is not claimed
-here; it is the finite-fact-space argument of `ELWorklist.saturate_queue_nil`
-and needs only that every id is below the symbol count.
+Rust functions covered by machine-checked proofs (of their Aeneas
+translation): every function of `elcore.rs` (`core_saturate`,
+`core_process_sub`, `core_process_edge`, `core_sub_nf1`, `core_fire_nf2`,
+`core_sub_nf5`, `core_sub_nf3`, `core_sub_bottom_back`, `core_sub_nf4`,
+`core_role_run_end`, `core_sub_nf4_group`, `core_edge_nf4`,
+`core_edge_bottom`, `core_edge_nf7_out`, `core_edge_nf7_in`,
+`core_edge_lift`, `core_fire_nf7`, `core_add_edge`). Partial correctness
+for the main loop (it may run forever; it never returns a wrong store and
+never panics), total correctness for everything inside one item.
+
+Refinement gaps of `EL-ALGORITHM-PROOF.md` section 6, now: (1) role
+closure: only the `role_supers` contract is used (direct NF6 super-roles,
+chain conclusions contain themselves, everything is above `r`); (2)
+immediate application: proved directly on the translated code; (3) the `⊥`
+context: the theorem is for contexts in `U`, and needs every NF3 filler in
+`U` (with `U` = concept names without `⊥`, this is C4's condition); (5)
+hash sets: replaced by the contracts.
+
+Rust change made for the proof (same rule instances, same fixpoint): the
+NF7 second-position block copies the in-roles of `c` and, per composable
+role, its parents (`in_roles_vec`, `parents_vec`) instead of collecting all
+`(parent, role)` pairs into one vector first; the old form needed a bound on
+the vector's length that the contracts cannot give. Differential unit test
+`translated_core_loop_matches_the_legacy_loop_on_random_terminologies`
+compares labels, edges and item counts with the old loop under both
+worklist disciplines.
 
 ## 5. What remains
 
-1. Arms: NF2 (scan side, and the label-side binary search, which needs the
-   sortedness clause of `RulesOK.nf2`), NF3, ⊥ back-propagation, NF4
-   registration and sub-side join (`core_role_run_end`,
-   `core_sub_nf4_group`), NF7 both positions, role lift; then `ArmsOK`.
-2. The end-to-end statement for the Rust entry point: `init_state` and
-   `seed_reflexive_edges` build an all-queued good store
-   (`inv_of_all_queued`), and the readout of `classify_inner_mode_dense`.
-3. `build_idx` against `RulesOK` (pool layout, role closure), `to_nf`,
-   `flat_nf1.rs`, frontend clausification: not started.
-4. `chain_consumer_automaton_clauses` refuse condition: not started.
+1. The start store and the readout. `init_state` (`C ⊑ C`, `C ⊑ ⊤` for
+   every concept but `⊥`) and `seed_reflexive_edges` build what
+   `core_saturate_exact` assumes (good, every fact queued, seeded on `U`);
+   argued, not proved. The row readout of `classify_inner_mode_dense`
+   (`sub_super[c] \ {c, ⊤}`, flag `⊥ ∈ sub_super[⊤]`) is the reading whose
+   exactness `ELWorklist.readSub_iff` proves from the same two facts; the
+   Rust readout code itself is not translated.
+2. `build_idx` against `RulesOK` (pool layout, NF2/NF4 sorting, role
+   closure) and the trait impls against their contracts: trusted (section 2).
+   Next candidate for translation: `build_idx` reads `Nfs` vectors only, but
+   uses `HashMap` for `nf7_by_pair` and the role closure.
+3. Termination of the main loop (a finite-fact measure as in
+   `ELWorklist.saturate_queue_nil`; needs every id below the symbol count in
+   the contracts).
+4. `to_nf`, `flat_nf1.rs` fast paths, frontend EL clausification: not
+   started (they work on strings, JSON and hash maps; the same pattern, a
+   translatable core behind contracts, applies).
+5. `chain_consumer_automaton_clauses` refuse condition: not started.
+6. The proof lives on Lean 4.36.0; the main project is on 4.30.0-rc2. The
+   shared calculus files are compiled by both; moving the main project to
+   the newer toolchain would put everything in one build.
 
 ## 6. Counterexamples
 
-None so far.
+None: the translated loop meets the model everywhere. One observation about
+`build_idx` (not an answer change): its role-closure loop copies
+`role_sub[sup]` only when `sup` is newly inserted into `role_sub[r]`, so with
+`a ⊑ b`, `b ⊑ c` and `a` visited before `b`, `role_sub[a] = {a, b}` misses
+`c`. The answers do not change, because the lifted `b`-edge is itself
+queued and lifted to `c`, and the proof needs only the direct super-roles
+(the `RulesOK.roles` contract). The doc comment "computed once ... closure"
+overstates what the index holds.
 
 ## 7. Reproducing
 
 ```
-# tools (under $HOME/opt): Charon at the commit in aeneas/charon-pin,
-# nightly-2026-11-25, OCaml 5.3.0 via opam, Lean 4.36.0 via elan.
-cd verify/elcore-charon && charon cargo --preset=aeneas --dest-file elcore.llbc
-aeneas -backend lean -dest ../../lean-aeneas/ELCore elcore.llbc
-cd ../../lean-aeneas && lake build
+# tools (under $HOME/opt): Aeneas b434e6e8, Charon d8d7ce8d (aeneas/charon-pin),
+# rustup nightly-2026-11-25 for Charon, OCaml 5.3.0 via opam (gmp built
+# under $HOME/opt/gmp), Lean 4.36.0 via elan; lean-aeneas/aeneas-lib is a
+# symlink to $HOME/opt/aeneas/backends/lean.
+cd verify/elcore-charon && CARGO_HOME=$HOME/opt/cargo-home charon cargo --preset=aeneas --dest-file elcore.llbc
+cd ../.. && $HOME/opt/aeneas/bin/aeneas -backend lean -dest lean-aeneas/ELCore/Gen verify/elcore-charon/elcore.llbc
+cd lean-aeneas && lake build ELCore.Main ELCore.Axioms
 ```
+After any change to `elcore.rs`, regenerate `Gen/Elcore.lean` and rebuild:
+the proofs refer to the generated definitions by name.
