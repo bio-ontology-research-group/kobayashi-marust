@@ -245,12 +245,40 @@ Totality (`ELKMClausifyTotal.lean`, 2026-11-28):
 | `kmClausify_isSome` | The clausification is defined on every OWL EL ontology. |
 | `kmClassify_total_exact` | **For every OWL EL ontology the pipeline answers, and every published bit between requested classes is OWL 2 direct-semantics subsumption.** |
 
-Rust passes not modelled: the RBox automata and transitivity propagations
-(`__trans__…`, `__ria__…` concept clauses in place of `r ∘ r ⊑ r`),
-vacuous-role pruning, absorption, hoisting and the other `normalise.rs`
-passes. A refinement proof must show each of them preserves the named
-classification (the propagation encodings are standard ELK-style
-equi-entailing encodings, but this is not proved here).
+### 2.8a Role-chain elimination by markers and role pruning (new, `ELRoleMarkers.lean`)
+
+On the EL route `augment_with_chains_retaining_role_axioms` removes every raw
+composition `r ∘ s ⊑ t` (chains and transitivity) from the clause stream and
+adds marker clauses over fresh concepts; role inclusions and reflexivity stay
+(checked on `km ofn` output: `__trans__r__C`, `__chain__s__C`, `__ria__…`).
+The model works on NF1–NF7.
+
+| theorem | plain statement |
+|---|---|
+| `below_sound` | In a model, a path along a word below `t` (by inclusions, compositions, reflexivity) is a `t`-edge. |
+| `closeI_models` | A model of the rewritten ontology, with each role re-read as "a word below it connects the elements", is a model of the original, provided the concept axioms and edges are kept and every consumer fires along every word (`ConsumerOK`). |
+| `entailsSub_iff_of_encoding`, `unsat_iff_of_encoding` | **Framework**: a rewriting that keeps concept axioms and edges, whose markers are definable from the original (`Extends`) and cover every consumer (`Covers`), preserves every subsumption between non-marker concepts and the consistency verdict. |
+| `consumerOK_simple` | A consumer on a role with no composition below it needs only the kept raw consumer. |
+| `consumerOK_trans`, `trans_extend` | `transitivity_clauses` (`∃R.C ⊑ P`, `∃R.P ⊑ P`, `P ⊑ D`) is complete when every composition below `R` is a transitivity axiom of its own super-role, and sound (`P := ∃R.C`) when `R` is transitive. |
+| `consumerOK_chain`, `chain_extend` | `chain_clauses` (`∃S.C ⊑ Q`, `∃R.Q ⊑ D` per chain `R ∘ S ⊑ T`) is complete when the chain components are simple, and sound (`Q := ∃S.C`). |
+| `transEncode_entailsSub_iff` | Concrete instance: dropping every composition and adding the three transitivity markers for one transitive consumer (all other consumers on simple roles) preserves the classification. |
+| `prune_vacuous_entailsSub_iff`, `prune_vacuous_unsat_iff` | Deleting every axiom that reads a role no axiom produces (`elcomplete.rs::prune_vacuous_role_clauses`) preserves subsumptions and consistency (empty those roles). |
+
+Not proved: that Rust's regular role automata (`regular_role_automaton_clauses`,
+`chain_consumer_automaton_clauses`, `domain_consumer_chain_clauses`) satisfy
+`ConsumerOK`; they cover the consumers outside the two one-level instances
+(super-roles of non-simple roles, chains over non-simple roles, transitive
+chain targets, domain consumers of chain targets). The framework reduces
+their correctness to that one property per consumer. Probes on the release
+binary (`km classify --route elc`, 33 small ontologies: transitivity under
+sub- and super-roles, equivalent roles, left/right-recursive chains, chains
+of length 3 and 4, nested chains, reflexive components, transitive chain
+components and targets, domain consumers, consumers into `owl:Nothing`)
+all gave the entailed answer; no counterexample found.
+
+Absorption (`trigger_absorb`) is off unless `KM_TRIGGER_ABSORB` is set, so it
+is not on the default EL route; hoisting and the other `normalise.rs` passes
+are not modelled.
 
 ### 2.9 The sparse-Horn reader (new, `ELSparseHorn.lean`)
 
@@ -404,8 +432,10 @@ Algorithm level:
 
 1. The Rust frontend's OWL-to-clause step is modelled for its core scheme
    (2.8) with `kmClassify_exact` and `kmClassify_total_exact` (the pipeline
-   answers on all of OWL EL; closed 2026-11-28); open: the Rust
-   RBox-automaton / propagation / pruning passes.
+   answers on all of OWL EL; closed 2026-11-28). The chain/transitivity
+   rewriting is modelled with a framework theorem and the two one-level
+   Rust encodings, vacuous-role pruning is proved (2.8a); open: that the
+   regular role automata meet the framework's `ConsumerOK`.
 2. (closed 2026-11-28: the fast path's order generator is proved correct.)
 3. The flat route's direct classifier (2.7) and the Horn core of its
    sparse-Horn reader (2.9) are modelled and proved exact; the sparse
@@ -413,9 +443,8 @@ Algorithm level:
    positive-ABox and pure-leaf screens are proved exact (2.10), on Lean OWL
    syntax rather than on their line grammar.
 5. Still open after the 2026-11-28 follow-up (recognizer totality is now
-   closed, `ELKMClausifyTotal`): models of the frontend's extra
-   rewriting passes (transitivity and chain re-encoding as concept
-   propagation, unused-role pruning, absorption); the sparse-Horn reader's
+   closed, `ELKMClausifyTotal`; the rewriting passes are covered by 2.8a
+   except the regular role automata): the sparse-Horn reader's
    union definitions, nominals and ABox check. C6 keeps its coarse decline;
    C3 stays documented and unfixed (coordinator decision).
 4. Inverse-bridge preprocessing and vacuous-role pruning
@@ -476,6 +505,7 @@ collide with the ELC interner's reserved symbols (C1). The unit test
 - `lean/ContextCalculus/ELFlatDirect.lean` — the flat direct route.
 - `lean/ContextCalculus/ELKMClausify.lean` — KM's EL clausification and the end-to-end theorem through it.
 - `lean/ContextCalculus/ELKMClausifyTotal.lean` — the recognizer accepts every clausification output; the pipeline answers on all of OWL EL.
+- `lean/ContextCalculus/ELRoleMarkers.lean` — role-chain elimination by markers (framework, transitivity and chain instances), vacuous-role pruning.
 - `lean/ContextCalculus/ELSparseHorn.lean` — the sparse-Horn reader's Horn core.
 - `lean/ContextCalculus/ELEmptyTaxonomy.lean` — the empty-taxonomy screens.
 - `lean/ContextCalculus/OWL/Fragment.lean`, `OWLFrontend/ELTranslate*.lean` — `ReflexiveObjectProperty` added to the EL fragment.

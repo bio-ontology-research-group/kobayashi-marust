@@ -26,6 +26,7 @@ import ContextCalculus.ELAcyclicNF1
 import ContextCalculus.ELFlatDirect
 import ContextCalculus.ELKMClausify
 import ContextCalculus.ELKMClausifyTotal
+import ContextCalculus.ELRoleMarkers
 import ContextCalculus.ELSparseHorn
 import ContextCalculus.ELEmptyTaxonomy
 import ContextCalculus.ELWorklistTests
