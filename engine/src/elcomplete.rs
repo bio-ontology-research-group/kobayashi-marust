@@ -13965,6 +13965,14 @@ fn classify_inner_mode_dense(
     // the serial construction order (see `context_parallel_plan`); it seeds its
     // own shards, so the serial state is not built at all on that path.
     let parallel_workers = context_parallel_workers(cert, lean_cert_requested, n);
+    if elc_timing {
+        // Which engine saturates: the proved serial loop or the unproved
+        // context-parallel one (docs/EL-RUST-REFINEMENT.md, section 8).
+        match parallel_workers {
+            Some(workers) => eprintln!("KM_ELC_TIMING engine=context_parallel workers={workers}"),
+            None => eprintln!("KM_ELC_TIMING engine=serial"),
+        }
+    }
     let mut seeded = match parallel_workers {
         Some(_) => None,
         None => {

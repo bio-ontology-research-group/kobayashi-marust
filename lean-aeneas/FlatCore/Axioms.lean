@@ -1,5 +1,6 @@
 import FlatCore.Row
 import FlatCore.SparseLink
+import FlatCore.Link
 
 /-! `#print axioms` for every theorem of `FlatCore` (expected: at most
 `propext`, `Classical.choice`, `Quot.sound`). -/
@@ -25,3 +26,4 @@ import FlatCore.SparseLink
 #print axioms FlatCore.saturate_spec
 #print axioms FlatCore.sparse_rows_exact
 #print axioms FlatCore.sparse_consistent
+#print axioms FlatCore.row_iff_reached
