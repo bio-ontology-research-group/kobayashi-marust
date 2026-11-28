@@ -408,3 +408,81 @@ theorem nn_nreq {x : QNode} (hx : x ∈ S.alive) (hl : x.length = 1) {H : List R
   simp [NS.newE, hp]
 
 end ContextCalculus.KoncludeHT
+
+namespace ContextCalculus.KoncludeHT
+
+open NS
+
+variable {cl : List XS} {inds : List Nat} {A : XABox} {S : NS}
+
+/-! ## The NN requirement moves with a merged nominal -/
+
+/-- When a nominal `y` is merged into `z` (unequal-free), its NN requirement
+holds at `z`. -/
+theorem merge_nreq_target (hI : NInv cl inds A S) {y z : QNode} (hy : y ∈ S.alive)
+    (hz : z ∈ S.alive) (hyz : y ≠ z) (hnp : ¬ y <+: z) (hyl : y.length = 1)
+    (hzl : z.length = 1) (hneq : ¬ S.Neq y z) {H : List RIA} {m : Nat} {r : Role} {c : XC}
+    (hq : S.NReq H y m r c) : (S.merge y z).NReq H z m r c := by
+  obtain ⟨zs, hnd, hlen, hzs, hpw⟩ := hq
+  have hyn : y ≠ [] := fun h => hI.nilA (h ▸ hy)
+  have hz' : z ∈ (S.merge y z).alive := merge_alive.2 ⟨hz, hnp⟩
+  have hlz : ∀ {s : XS}, s ∈ S.label y → s ∈ (S.merge y z).label z := by
+    intro s hs; rw [merge_label, if_pos rfl]; simp [hs]
+  refine ⟨zs.map (redirect y z), hnd.map_on (redirect_inj_on hyz hpw hneq), by simp [hlen],
+    ?_, ?_⟩
+  · intro w' hw'
+    obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hw'
+    obtain ⟨hn, hf, hl⟩ := hzs w hw
+    have hwS := hn.2.1
+    -- the image of `w` is alive, nominal and carries `c`
+    have hw'' : redirect y z w ∈ (S.merge y z).alive ∧ (redirect y z w).length = 1 ∧
+        (⟨c, false⟩ : XS) ∈ (S.merge y z).label (redirect y z w) := by
+      by_cases hwy : w = y
+      · subst hwy; rw [show redirect w z w = z from if_pos rfl]; exact ⟨hz', hzl, hlz hf⟩
+      · rw [show redirect y z w = w from if_neg hwy]
+        exact ⟨merge_alive.2 ⟨hwS, fun hp => hwy (prefix_short hyn hl hp).symm⟩, hl,
+          merge_label_sup S y z w hf⟩
+    refine ⟨?_, hw''.2.2, hw''.2.1⟩
+    obtain ⟨-, -, hc⟩ := hn
+    rcases hc with ⟨k, rfl, -⟩ | ⟨k, rfl, -⟩ | ⟨r', hr', hs⟩ | ⟨rfl, r', hr', hs⟩
+    · simp only [List.length_append, List.length_singleton] at hl; omega
+    · simp at hyl; subst hyl; exact absurd hwS hI.nilA
+    · by_cases hwy : w = y
+      · subst hwy
+        rw [show redirect w z w = z from if_pos rfl]
+        exact addE_nbr (mergeE_mem3 hr') hs hz' hz'
+      · rw [show redirect y z w = w from if_neg hwy]
+        rw [show redirect y z w = w from if_neg hwy] at hw''
+        exact addE_nbr (mergeE_mem1 hr') hs hz' hw''.1
+    · rw [show redirect w z w = z from if_pos rfl]
+      exact ⟨hz', hz', Or.inr (Or.inr (Or.inr ⟨rfl, r', hlz hr', hs⟩))⟩
+  · intro a' ha' b' hb' hab
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.1 ha'
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hb'
+    exact merge_neq (hpw a ha b hb fun h => hab (h ▸ rfl))
+
+/-- **The NN requirement of a nominal survives every step into a clash-free
+state**, at the nominal itself or, if it was merged, at its merge target,
+together with its `≤m R.C`. -/
+theorem NStep.nreq_moves {T : XTerm} (hI : NInv cl inds A S) {Gs : List NS}
+    (h : NStep T cl S Gs) {S' : NS} (hS' : S' ∈ Gs) (hnc : ¬ S'.Clash T.rias) {x : QNode}
+    (hx : x ∈ S.alive) (hxl : x.length = 1) {H : List RIA} {m : Nat} {r : Role} {c : XC}
+    (hq : S.NReq H x m r c) (hm : (⟨.atMost m r c, false⟩ : XS) ∈ S.label x) :
+    ∃ x' ∈ S'.alive, x'.length = 1 ∧ S'.NReq H x' m r c ∧
+      (⟨.atMost m r c, false⟩ : XS) ∈ S'.label x' := by
+  rcases h.merge_cases hI hS' with he | ⟨y, z, rfl, hy, hz, hyz, hnp, h1, -, hcl⟩
+  · exact ⟨x, he.alive hx, hxl, he.nreq hq, he.label x hx hm⟩
+  · have hneq : ¬ S.Neq y z := fun hn => hcl hn hnc
+    by_cases hxa : x ∈ (S.merge y z).alive
+    · exact ⟨x, hxa, hxl, merge_nreq hI hy hz hyz hnp h1 hneq hxa hq,
+        merge_label_sup S y z x hm⟩
+    · have hyx : y <+: x := by
+        by_contra hp; exact hxa (merge_alive.2 ⟨hx, hp⟩)
+      have hyn : y ≠ [] := fun h => hI.nilA (h ▸ hy)
+      have hxy := prefix_short hyn hxl hyx
+      subst hxy
+      refine ⟨z, merge_alive.2 ⟨hz, hnp⟩, h1 hxl,
+        merge_nreq_target hI hy hz hyz hnp hxl (h1 hxl) hneq hq, ?_⟩
+      rw [merge_label, if_pos rfl]; simp [hm]
+
+end ContextCalculus.KoncludeHT
