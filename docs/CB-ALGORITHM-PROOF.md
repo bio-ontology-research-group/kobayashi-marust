@@ -1432,3 +1432,15 @@ consumer is now dropped; see the coverage regression in section 4.17).
 Probes after the change: `chain_probes` (17 files), `trans_probes` (6) and
 `univ_probes/u1`–`u5` agree with `ht_full` on the default route and on
 `cb_plain1`; `c8` and `u4`, `u6` are marked `DROPPED` (section 4.17).
+
+Eighth-session addendum (2026-11-28, log `$HOME/tmp/cb-algorithm/d10/gen2.log`;
+route `cb_plain1`, 20 s limit, binary of `f736a38d` against `ht_full`):
+`gen2.py` seeds 150–299, 134 compared, **0 differences**, 16 skipped: 6 CB
+time-outs and 10 seeds that both routes refuse (a chain consumer dropped
+by the fail-closed builder, as seeds 6, 12, 20 in the seventh session).
+Together with seeds 0–149 the merged role automata have been compared on
+275 random ontologies without a wrong answer. The hand-written probes of
+section 4.19 (`sriq_probes/`: `s1`–`s7`, `q1`–`q7`, `a1`–`a3`, Self,
+reflexive, irreflexive and data-property probes `x1`–`x8`, nominal probes
+with inverse number restrictions `n1`–`n4`) agree with `ht_full` where it
+answers and with HermiT 1.4 on all of them.
