@@ -546,6 +546,11 @@ certificate routes and the giant's NF4 frontier batch keep their construction
 order, and `context_parallel_plan` still declines the mode for them
 independently. A failed thread spawn still reverts to the serial engine.
 
+Since 2026-11-28 the automatic schedule is opt-in (`KM_ELC_PAR_AUTO=1`):
+by default the bare EL route runs the machine-checked serial loop, which on
+this panel loses no answer and costs 1.2% wall in total
+(docs/EL-RUST-REFINEMENT.md, sections 8 and 11).
+
 Over all 592 retained source profiles the selector changes no route and arms
 exactly ten ontologies, all measured in paired panels and all on the bare EL
 route. The integrated sweep established 4802 as a fifth recovery in addition

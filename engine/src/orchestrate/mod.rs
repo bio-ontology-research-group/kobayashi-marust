@@ -1187,6 +1187,11 @@ fn use_atomic_inproc_elc(
     structured || flat_small
 }
 
+/// Opt-in to the profile-tuned context-parallel schedule of the bare EL route
+/// (off by default, so published bare-EL answers come from the proved serial
+/// loop).
+const ELC_PAR_AUTO_ENV: &str = "KM_ELC_PAR_AUTO";
+
 /// Context-parallel EL saturation for one classification, or `None` to keep the
 /// serial engine.
 ///
@@ -1197,7 +1202,12 @@ fn use_atomic_inproc_elc(
 /// * An explicit `KM_ELC_PAR_CTX` is the caller's A/B arm and always wins. It
 ///   is captured before route selection clears the route keys, so a requested
 ///   worker count (including `0`, the serial baseline) survives on every route.
-/// * Without a request, only the bare EL route is scheduled. The certified
+/// * Without a request the serial loop runs: it is the machine-checked one
+///   (`elcore::core_saturate`, docs/EL-RUST-REFINEMENT.md), and on the panel
+///   the automatic schedule was tuned on it is no slower within the 120 s
+///   limit (docs/EL-RUST-REFINEMENT.md section 8). [`ELC_PAR_AUTO_ENV`]`=1`
+///   (`auto_opt_in`) restores the profile-tuned schedule below.
+/// * Under that opt-in, only the bare EL route is scheduled. The certified
 ///   routes construct a repair fork in derivation order, and the EL worker
 ///   itself declines the parallel engine under any certificate, `KM_ELC_FIFO`
 ///   or `KM_ELC_PAR_NF4`; arming them here would be inert at best.
@@ -1207,12 +1217,13 @@ fn elc_context_parallel_setting(
     selected_route: crate::routing::Route,
     profile: &crate::frontend::profile::OntologyProfile,
     request: Option<&std::ffi::OsStr>,
+    auto_opt_in: bool,
     available: usize,
 ) -> Option<std::ffi::OsString> {
     if let Some(request) = request {
         return Some(request.to_os_string());
     }
-    if selected_route != crate::routing::Route::Elc {
+    if !auto_opt_in || selected_route != crate::routing::Route::Elc {
         return None;
     }
     crate::routing::elc_context_parallel_workers(profile, available).map(std::ffi::OsString::from)
@@ -3535,6 +3546,7 @@ fn classify_with_evidence_inner(
             selected_route,
             &meta.profile,
             elc_par_ctx_request.as_deref(),
+            std::env::var_os(ELC_PAR_AUTO_ENV).is_some_and(|value| value == "1"),
             std::thread::available_parallelism().map_or(1, |parallelism| parallelism.get()),
         ) {
             std::env::set_var("KM_ELC_PAR_CTX", workers);
@@ -6385,7 +6397,7 @@ mod tests {
         let _test_env = crate::test_env::write();
         let profile = context_parallel_panel_profile();
         assert_eq!(
-            elc_context_parallel_setting(crate::routing::Route::Elc, &profile, None, 16).as_deref(),
+            elc_context_parallel_setting(crate::routing::Route::Elc, &profile, None, true, 16).as_deref(),
             Some(std::ffi::OsStr::new("8"))
         );
         // The certificate routes keep their construction order, and every
@@ -6400,7 +6412,7 @@ mod tests {
             crate::routing::Route::Manual,
         ] {
             assert_eq!(
-                elc_context_parallel_setting(route, &profile, None, 16),
+                elc_context_parallel_setting(route, &profile, None, true, 16),
                 None,
                 "{route} armed the context-parallel EL schedule"
             );
@@ -6412,8 +6424,26 @@ mod tests {
         // profile must be small in both measures to stay outside the family.
         small.source.distinct_classes = 1_000;
         assert_eq!(
-            elc_context_parallel_setting(crate::routing::Route::Elc, &small, None, 16),
+            elc_context_parallel_setting(crate::routing::Route::Elc, &small, None, true, 16),
             None
+        );
+    }
+
+    /// Without `KM_ELC_PAR_AUTO=1` the bare EL route keeps the proved serial
+    /// loop, also on a profile inside the measured panel family.
+    #[test]
+    fn the_bare_el_route_runs_the_proved_serial_loop_by_default() {
+        let _test_env = crate::test_env::write();
+        let profile = context_parallel_panel_profile();
+        for available in [4, 8, 16, 64] {
+            assert_eq!(
+                elc_context_parallel_setting(crate::routing::Route::Elc, &profile, None, false, available),
+                None
+            );
+        }
+        assert_eq!(
+            elc_context_parallel_setting(crate::routing::Route::Elc, &profile, None, true, 16).as_deref(),
+            Some(std::ffi::OsStr::new("8"))
         );
     }
 
@@ -6432,6 +6462,7 @@ mod tests {
                     route,
                     &profile,
                     Some(std::ffi::OsStr::new(requested)),
+                    false,
                     16
                 )
                 .as_deref(),
@@ -6446,7 +6477,7 @@ mod tests {
         let _test_env = crate::test_env::write();
         let profile = context_parallel_panel_profile();
         let workers = |available| {
-            elc_context_parallel_setting(crate::routing::Route::Elc, &profile, None, available)
+            elc_context_parallel_setting(crate::routing::Route::Elc, &profile, None, true, available)
         };
         assert_eq!(workers(16).as_deref(), Some(std::ffi::OsStr::new("8")));
         assert_eq!(workers(8).as_deref(), Some(std::ffi::OsStr::new("8")));
