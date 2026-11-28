@@ -7,6 +7,7 @@ import ContextCalculus.CBAlg.EqFlat
 import ContextCalculus.CBAlg.EqPred
 import ContextCalculus.CBAlg.EqGlobal
 import ContextCalculus.CBAlg.FrontCard
+import ContextCalculus.CBAlg.FrontTrans
 
 /-!
 # Non-vacuity of the conditional theorems
@@ -717,5 +718,37 @@ theorem nv_atLeast_ineq : ∀ oc ∈ atLeastCl (F := Fin 2) (0 : Fin 2) 1 (0 : F
   atLeastCl_ineq (fun _ h => h)
 
 end CardNV
+
+/-! ## Transitivity markers -/
+
+section TransNV
+
+open FrontTrans
+
+/-- Two elements, the full relation for every role, concept `1` everywhere:
+the consumer `T(x,y) ∧ C₀(y) → C₁(x)` and the universal
+`R(x,y) → C₁(y)` hold with `T` transitive, so both markers (concept `2`)
+are definable. -/
+def tI : Interp (Fin 1) (Fin 3) (Fin 1) (Fin 2) :=
+  ⟨fun B _ => B = 1, fun _ _ _ => True, fun _ d => d⟩
+
+theorem nv_trans_marker : Model (FrontTrans.upd tI 2 (fun x => ∃ y, tI.role 0 x y ∧ ∀ C ∈ [0], tI.conc C y))
+    (transMarker [] [0] [1] 0 2) :=
+  (trans_marker_sound tI (Gs := []) (Cs := [0]) (Ds := [1]) (T := 0) (P := 2) (by decide)
+    (fun _ _ _ _ _ => trivial) (by
+      intro oc hoc d e _
+      simp only [List.mem_singleton] at hoc; subst hoc
+      exact ⟨.cx 1, by simp [consumer, onX], rfl⟩)).1
+
+theorem nv_forall_marker : Model (FrontTrans.upd tI 2 (fun x => ∀ y, tI.role 0 x y →
+    (∀ C ∈ ([] : List (Fin 3)), tI.conc C y) → ∃ C ∈ [1], tI.conc C y))
+    (forallMarker [] [] [1] [0] 2) :=
+  (forall_marker_sound tI (Gs := []) (Ds := []) (Cs := [1]) (R := 0) (T := 0) (Ls := [0]) (M := 2)
+    (by decide) (fun _ _ _ _ _ => trivial) (fun _ _ h => h) (fun _ _ _ _ h => h) (by
+      intro oc hoc d e _
+      simp only [List.mem_singleton] at hoc; subst hoc
+      exact ⟨.cn 1 (.z 0), by simp [universal, onZ], rfl⟩)).1
+
+end TransNV
 
 end ContextCalculus.CBAlg.NonVacuity
