@@ -5,7 +5,15 @@ Goal: tie the Rust code of `engine/src/konclude_ht/` (entry
 `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, so that what the Rust publishes is
 covered by machine-checked theorems.
 
-Status (2026-11-28, second session): refutation certificates for the
+Status (2026-11-28, third session): **the KPortW non-termination is fixed**
+(section 7g: the optimized blocking test counted the blocker's link to a
+merged-away node; with blocking working, a wrong answer that the C++ Konclude
+also gives appeared and is fixed in the satisfiable expander cache); the 5500
+generated inputs still agree with HermiT wherever both answer, no wrong
+answer (section 6d); certificates: nominal lines shared in a base file
+(3.6 GB → 316 MB on `ore_ont_15615`), the positive checker proves only the
+transitive reduction and looks pre-checked pairs up in a hash set
+(`ore_ont_2228` 20.4 s → 2.0 s; section 6e). Second-session status: refutation certificates for the
 positive half are proved (`checkPos_sound`) and run (section 4, 6b): 283 of
 288 answered inputs accepted, 235 inputs with the whole classification
 proved exact; on 40 corpus ontologies the writer costs a median 1.54× and
@@ -300,6 +308,54 @@ time; table `cert-overhead-40.tsv`), `--route ht_bridge`, 120 s:
   rejection); `ore_ont_2228`: 483 positive claims, 174252 steps, 19 s. So on
   real ontologies the certificates are mostly not yet obtained; the search
   producer is the bottleneck (section 4).
+
+### 6d. 5500 generated inputs after the KPortW fix (third session)
+
+`tests/konclude-ht-nn/run.py` over batches 1-3 (`gen.py` seeds 1-3), binary
+`e5c41ad0`, one thread, 60 s, 12 GB virtual, 10 in parallel on 12 cores,
+HermiT 1.4.6; compared with the batch results of the previous fix pass
+(`results-2026-11-28/batch*-after`, with the rerun of 137 inputs):
+
+| outcome | previous | now |
+|---|---|---|
+| agree with HermiT | 5355 | 5350 |
+| wrong answer | 0 | 0 |
+| bridge does not take the input, or no answer within its budgets (HermiT answered) | 60 + 22 | 82 |
+| km answered, HermiT failed or timed out | 49 | 54 |
+| other (both failed, km time-out) | 14 | 14 |
+
+The five fewer agreements are HermiT failures under the heavier load (six
+inputs where HermiT timed out or failed now, km's answers unchanged) and one
+input (`2-1404`) that needs 22 s on both binaries and ran into the 30 s
+phase budget under load. No input changed from agree to a different answer.
+km's total time on the inputs both runs answered: 655 s before, 643 s now.
+
+### 6e. Certificate size and checker speed (third session)
+
+* **Writer.** Elements are named by node id; the lines of nominal nodes are
+  written once into `base-<pid>-<n>.jsonl` and a fixpoint whose nominal part
+  (element lines and edges among them) equals the base refers to it in its
+  header (`"base"`); the model checker's decoder prepends the base (decoder,
+  untrusted). `ore_ont_15615`: 4228 files, 3.6 GB → 316 MB (4228 of 4228
+  fixpoints use the base); writing time unchanged (about 48 s against 0.6 s
+  without certificates: building the lines, not the I/O). A fixpoint whose
+  element types (sets of source classes) were all written twice already is
+  skipped (`KM_HT_CERT_ALL=1`, `KM_HT_CERT_TYPE_COPIES`); and
+  `tests/konclude-ht-cert/prune.py` deletes files that cover no needed
+  separation. Neither helps much on corpus ontologies: every class test
+  contributes its own subject's witness (15615: 4459 → 4228 files; prune
+  keeps 3434).
+* **Positive checker.** `PosCert.via` lets a published pair `(a, b)` be
+  split at `m` (`a ⊑ m`, `m ⊑ b`, depth at most the number of rows;
+  `okSubN_sound` by transitivity of `EntailsSub`), and `PosCert.direct`
+  lists pairs whose proofs are checked once and then looked up in a hash set
+  (`okTable_sound`, via `Std.HashSet.contains_ofList`). The producer plans
+  the splits (through the superclass with most superclasses among those with
+  fewer than `a`) and searches proofs only for the transitive reduction; its
+  duplicate test hashes facts structurally (was `reprStr`). `ore_ont_2228`:
+  483 claims, 94 proved directly, 174252 → 33182 steps, 20.4 s → 2.0 s.
+  `#print axioms checkPos_sound`: `propext`, `Classical.choice`,
+  `Quot.sound`. A hand-made false subsumption is still rejected.
 
 ### 4b. Next: tableau certificates for inputs without a finite model
 
