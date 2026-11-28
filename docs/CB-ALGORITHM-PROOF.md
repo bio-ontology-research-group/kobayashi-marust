@@ -995,3 +995,13 @@ need an external Lean checker) fail identically on the unchanged engine.
 The CB time-outs on inputs of five to ten axioms are a
 performance observation, not a correctness one. The layer simulations of
 section 4.10 are `eq_layer_sim.py` and `eq_layer_closed.py`.
+
+Fifth session probes (`tools/cb_differential/nominal_probes/n1`–`n8`,
+default route, binary of 171324c2, against HermiT 1.4 through the oracle of
+branch `goal/konclude-ht-algorithm`): existentials to a nominal shared by two
+classes, `hasValue` with a universal over the inverse at the nominal,
+inverse-functional roles into a nominal, an enumerated class, Self with
+reflexive and irreflexive roles, a transitive ABox chain read by a nominal
+consumer, `≤ 1` with `hasValue` forcing a filler onto a nominal, `≤ 1` with
+two different nominals. All eight agree; no counterexample. The nominal
+calculus itself (section 6, item 2) is still not modelled in Lean.
