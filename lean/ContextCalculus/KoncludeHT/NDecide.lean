@@ -306,4 +306,209 @@ theorem no_lat_C (hcomp : NComplete T cl S) (hnc : ¬ S.Clash T.rias) {x : QNode
   · obtain ⟨g, hg⟩ := exists_fresh_nn S.created x (cl.idxOf s) n
     exact hcomp ⟨_, .nn g hx hxl hs hp ht htl htd hc hsat hg⟩
 
+/-! ## The extraction -/
+
+theorem toNG_ind {i₀ i : Nat} (hi : i ∈ inds) : (S.toNG inds i₀).ind i = S.ind i := by
+  classical
+  simp only [NS.toNG, if_pos hi]
+
+theorem toNG_ind' {i₀ i : Nat} : (S.toNG inds i₀).ind i = S.ind i ∨
+    (S.toNG inds i₀).ind i = S.ind i₀ := by
+  classical
+  simp only [NS.toNG]; split_ifs <;> simp
+
+/-- **A complete clash-free SHOIQ + Self state is a finished nominal forest.** -/
+theorem nfinal_of_complete (hI : NInv cl inds A S) (hcomp : NComplete T cl S)
+    (hnc : ¬ S.Clash T.rias) {i₀ : Nat} (hi₀ : i₀ ∈ inds)
+    (hnoW : ∀ s ∈ cl, s.NoW) (hselfS : ∀ r, (⟨.self r, true⟩ : XS) ∈ cl → Simple T r)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
+    (hnom : ∀ i b, (⟨.nom i, b⟩ : XS) ∈ cl → i ∈ inds) :
+    NFinal T (S.toNG inds i₀) := by
+  classical
+  have nclash : ∀ x ∈ S.alive, _ := fun x hx => fun hcx => hnc ⟨x, hx, hcx⟩
+  have ni : ∀ {x}, ¬ S.Blk x → ¬ S.Ind x := fun h => NS.not_ind_of_not_blk h
+  refine
+    { root_out := hI.nilA
+      tree := hI.tree
+      nom_unb := fun o _ hl => NS.not_blk_short (by omega)
+      down := fun x k hb => NS.blk_prefix (List.prefix_append _ _) hb
+      rep_node := ?_
+      rep_self := ?_
+      pairwise := ?_
+      lat_symm := ?_
+      lat_node := ?_
+      lat_tree := ?_
+      ind_node := ?_
+      noW := fun x hx _ s hs => hnoW s (hI.labels x hx s hs)
+      selfNeg := ?_
+      nomPos := ?_
+      nomNeg := ?_
+      clash := ?_
+      not := ?_
+      and := ?_
+      or := ?_
+      rule := ?_
+      domain := ?_
+      all := ?_
+      allTrans := ?_
+      atLeast := ?_
+      ex := ?_
+      atMost := ?_
+      nn := ?_ }
+  · intro x k hxn hx hy
+    show S.rep (x ++ [k]) ∈ S.alive ∧ ¬ S.Blk (S.rep (x ++ [k])) ∧ 2 ≤ (S.rep (x ++ [k])).length
+    have hxa : x ∈ S.alive := hI.tree x k hy hxn
+    by_cases hd : S.DBlk (x ++ [k])
+    · have hb := NS.rep_spec hd
+      unfold NS.BlockedBy at hb
+      rw [List.dropLast_concat] at hb
+      refine ⟨hI.alive_prefix hxa hb.1 ?_, fun h' => hx (NS.blk_prefix hb.1 h'), hb.2.1⟩
+      intro h; have := hb.2.1; rw [h] at this; simp at this
+    · have : S.rep (x ++ [k]) = x ++ [k] := by simp [NS.rep, hd]
+      rw [this]
+      refine ⟨hy, fun h' => hd ((NS.blk_child hx).1 h'), ?_⟩
+      have : x.length ≠ 0 := by simpa using hxn
+      simp; omega
+  · intro y hy
+    show S.rep y = y
+    have : ¬ S.DBlk y := fun h' => hy ⟨y, List.prefix_refl _, h'⟩
+    simp [NS.rep, this]
+  · intro x k hx _ hb
+    have hbb := NS.rep_spec ((NS.blk_child hx).1 hb)
+    unfold NS.BlockedBy at hbb
+    rw [List.dropLast_concat] at hbb
+    exact ⟨hbb.2.2.1, hbb.2.2.2.1, hbb.2.2.2.2, by have := hbb.1.length_le; have := hbb.2.1; omega⟩
+  · intro x y r hr
+    obtain ⟨⟨hx, hy, hbx, hby⟩, hr⟩ := toNG_lat.1 hr
+    exact toNG_lat.2 ⟨⟨hy, hx, hby, hbx⟩, hI.latSym x y r hr⟩
+  · intro x y r hr
+    obtain ⟨⟨hx, hy, hbx, hby⟩, hr⟩ := toNG_lat.1 hr
+    exact ⟨hx, hy, hbx, hby, (hI.latShape x hx y hy r hr).1⟩
+  · intro x y r hr heq
+    obtain ⟨⟨hx, hy, _, _⟩, hr⟩ := toNG_lat.1 hr
+    have htr := (hI.latShape x hx y hy r hr).2
+    by_cases hl : 2 ≤ x.length
+    · exact htr (Or.inr ⟨hl, heq⟩)
+    · have : x.dropLast = [] := by
+        rw [← List.length_eq_zero_iff, List.length_dropLast]; omega
+      rw [heq, this] at hy; exact hI.nilA hy
+  · intro i
+    rcases toNG_ind' (S := S) (inds := inds) (i₀ := i₀) (i := i) with h | h
+    · rw [h]
+      by_cases hi : i ∈ inds
+      · exact ⟨(hI.indA i hi).1, (hI.indA i hi).2.1⟩
+      · have : (S.toNG inds i₀).ind i = S.ind i₀ := by simp [NS.toNG, hi]
+        rw [← h, this]; exact ⟨(hI.indA i₀ hi₀).1, (hI.indA i₀ hi₀).2.1⟩
+    · rw [h]; exact ⟨(hI.indA i₀ hi₀).1, (hI.indA i₀ hi₀).2.1⟩
+  · intro x hx _ r hs
+    exact ⟨hselfS r (hI.labels x hx _ hs), fun hn => nclash x hx
+      (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨r, hs, toNG_nnbr hx hn⟩))))))⟩
+  · intro x hx hb i hs
+    have hi := hnom i false (hI.labels x hx _ hs)
+    rw [toNG_ind hi]
+    by_contra hne
+    exact hcomp ⟨_, .nom hx (ni hb) hs (hI.indA i hi).1 hne⟩
+  · intro x hx _ i hs heq
+    have hi := hnom i true (hI.labels x hx _ hs)
+    rw [toNG_ind hi] at heq
+    have h2 := (hI.indA i hi).2.2
+    rw [← heq] at h2
+    exact nclash x hx (Or.inl ⟨_, h2, hs⟩)
+  · intro x hx _
+    refine ⟨fun c hc => nclash x hx (Or.inl ⟨c, hc⟩), fun hc => nclash x hx (Or.inr (Or.inl hc)),
+      fun hc => nclash x hx (Or.inr (Or.inr (Or.inl hc))),
+      fun r c hc => nclash x hx (Or.inr (Or.inr (Or.inr (Or.inl ⟨r, c, hc⟩))))⟩
+  · intro x hx hb s hs p hp
+    by_contra hn; exact hcomp ⟨_, .not hx (ni hb) hs hp hn⟩
+  · intro x hx hb s hs p q hp
+    constructor
+    · by_contra hn; exact hcomp ⟨_, .and hx (ni hb) hs hp hn⟩
+    · by_contra hn; exact hcomp ⟨_, .and₂ hx (ni hb) hs hp hn⟩
+  · intro x hx hb s hs p q hp
+    by_contra hn; push Not at hn
+    exact hcomp ⟨_, .or hx (ni hb) hs hp hn.1 hn.2⟩
+  · intro x hx hb ρ hρ _ ht
+    by_contra hn; exact hcomp ⟨_, .rule hx (ni hb) hρ ht hn⟩
+  · intro x hx hb δ hδ y hn'
+    by_contra hn; exact hcomp ⟨_, .domain hx (ni hb) hδ (toNG_nnbr hx hn') hn⟩
+  · intro x hx hb s hs r f hf y hn'
+    by_contra hn; exact hcomp ⟨_, .all hx (ni hb) hs hf (toNG_nnbr hx hn') hn⟩
+  · intro x hx hb s hs Q f hf R htr hsub y hn'
+    by_contra hn; exact hcomp ⟨_, .allTrans hx (ni hb) hs hf htr hsub (toNG_nnbr hx hn') hn⟩
+  · intro x hx hb s hs n r f hp
+    obtain ⟨zs, hnd, hlen, hall, _⟩ := req_of_complete hcomp hx hb hs (XS.genPart_atLeast hp)
+    exact ⟨zs, hnd, hlen, fun z hz => ⟨rnbr_to_nnbr hI hb (hall z hz).1, (hall z hz).2⟩⟩
+  · intro x hx hb s hs r f hf
+    obtain ⟨zs, _, hlen, hall, _⟩ := req_of_complete hcomp hx hb hs (XS.genPart_ex hf)
+    match zs, hlen with
+    | [z], _ => exact ⟨z, rnbr_to_nnbr hI hb (hall z (by simp)).1, (hall z (by simp)).2⟩
+  · intro x hx hb s hs n r c hp
+    refine ⟨hsimple s (hI.labels x hx s hs) n r c hp, ?_⟩
+    intro ys hnd hall
+    by_contra hlen; push Not at hlen
+    have hpos : ∀ y ∈ ys, S.Nbr T.rias x r y ∧ (⟨c, false⟩ : XS) ∈ S.label y := by
+      intro y hy
+      have hn' := toNG_nnbr hx (hall y hy).1
+      refine ⟨hn', ?_⟩
+      by_contra hn
+      exact hcomp ⟨_, .choose hx (ni hb) hs hp hn' hn (hall y hy).2⟩
+    have hcls : ∀ y ∈ ys, Cls x y := by
+      intro y hy
+      rcases nnbr_cls hI hx (hall y hy).1 with h | ⟨h1, h2, h3⟩
+      · exact h
+      · exact (no_lat_C hcomp hnc hx h1 hs hp (hpos y hy).1 h2 h3 (hpos y hy).2).elim
+    set ys' := ys.take (n + 1)
+    have hnd' : ys'.Nodup := hnd.sublist (List.take_sublist _ _)
+    have hlen' : ys'.length = n + 1 := by simp [ys']; omega
+    have hsub : ∀ y ∈ ys', y ∈ ys := fun y hy => List.mem_of_mem_take hy
+    have hx1 : 1 ≤ x.length := by
+      have : x ≠ [] := fun h => hI.nilA (h ▸ hx)
+      have : x.length ≠ 0 := by simpa using this
+      omega
+    by_cases hpair : ∃ y ∈ ys', ∃ z ∈ ys', y ≠ z ∧ ¬ S.Neq y z
+    · exact hcomp (nmerge_applicable hx (ni hb) hs hp hnd' hlen' (fun y hy => hpos y (hsub y hy))
+        hpair (fun y hy z hz hyz _ => pair_merge hx1 (hcls y (hsub y hy)) (hcls z (hsub z hz)) hyz))
+    · push Not at hpair
+      exact nclash x hx (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+        ⟨s, hs, n, r, c, hp, ys', hnd', hlen', hpair, fun y hy => hpos y (hsub y hy)⟩))))))
+  · intro o ho hol s hs n r c hp t htl r' hr' hsub
+    obtain ⟨⟨_, ht, _, _⟩, hr⟩ := toNG_lat.1 hr'
+    have hn' : S.Nbr T.rias o r t := ⟨ho, ht, Or.inr (Or.inr (Or.inl ⟨r', hr, hsub⟩))⟩
+    have htd : t.dropLast ≠ o := fun h =>
+      (hI.latShape o ho t ht r' hr).2 (Or.inl ⟨htl, h.symm⟩)
+    by_contra hn
+    have hc : (⟨c, false⟩ : XS) ∈ S.label t := by
+      by_contra hc
+      exact hcomp ⟨_, .choose ho (ni (NS.not_blk_short (by omega))) hs hp hn' hc hn⟩
+    exact no_lat_C hcomp hnc ho hol hs hp hn' htl htd hc
+
+/-- **A complete clash-free SHOIQ + Self state has a model of TBox and
+ABox**, in which every unblocked node's label holds. -/
+theorem nmodel_of_complete {O : XTBox} (hI : NInv cl inds A S) (hcomp : NComplete T cl S)
+    (hnc : ¬ S.Clash T.rias) {i₀ : Nat} (hi₀ : i₀ ∈ inds)
+    (hnoW : ∀ s ∈ cl, s.NoW) (hselfS : ∀ r, (⟨.self r, true⟩ : XS) ∈ cl → Simple T r)
+    (hsimple : ∀ s ∈ cl, ∀ n r c, s.atMostPart = some (n, r, c) → Simple T r)
+    (hnom : ∀ i b, (⟨.nom i, b⟩ : XS) ∈ cl → i ∈ inds) (hch : T.chains = [])
+    (hpos : ∀ (D : Type) (I : XInterp D), I.modelsPosTerm T → I.modelsTBox O)
+    (hAt : ∀ p ∈ A.types, p.1 ∈ inds) (hAr : ∀ p ∈ A.roles, p.2.1 ∈ inds ∧ p.2.2 ∈ inds)
+    (hAd : ∀ p ∈ A.diff, p.1 ∈ inds ∧ p.2 ∈ inds) :
+    ∃ (D : Type) (I : XInterp D), I.modelsTBox O ∧ I.modelsABox A ∧
+      ∀ x ∈ S.alive, ¬ S.Blk x → ∃ d : D, (∀ s ∈ S.label x, I.satS s d) ∧
+        ∀ a, I.sat (.atom a) d ↔ (⟨.atom a, false⟩ : XS) ∈ S.label x := by
+  have hG := nfinal_of_complete hI hcomp hnc hi₀ hnoW hselfS hsimple hnom
+  refine nmodel_of_final hG hch hpos ?_ ?_ ?_
+  · intro p hp
+    rw [toNG_ind (hAt p hp)]; exact hI.types p hp
+  · intro p hp
+    rw [toNG_ind (hAr p hp).1, toNG_ind (hAr p hp).2]
+    have h1 := hI.indA _ (hAr p hp).1
+    have h2 := hI.indA _ (hAr p hp).2
+    exact toNG_lat.2 ⟨⟨h1.1, h2.1, NS.not_blk_short (by omega), NS.not_blk_short (by omega)⟩,
+      hI.roles p hp⟩
+  · intro p hp heq
+    rw [toNG_ind (hAd p hp).1, toNG_ind (hAd p hp).2] at heq
+    have h := hI.diff p hp
+    rw [heq] at h
+    exact hnc ⟨_, (hI.indA _ (hAd p hp).2).1, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))⟩
+
 end ContextCalculus.KoncludeHT
