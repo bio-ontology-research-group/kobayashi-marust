@@ -210,7 +210,7 @@ def Good (v : Ctx) (J : (LA F Con Rol) → Prop) : Prop :=
   (∀ c ∈ st.S v, c.sat J) ∧ (∀ a, J a → Supp (ord v) (st.S v) J a)
 
 /-- Interface clauses of a child hold under the parent's values (Pred). -/
-theorem child_interface (hcl : Closed O st ord) (hsh : Shape st ord rk q)
+theorem child_interface (hcl : ClosedG O st ord) (hsh : Shape st ord rk q)
     {u v : Ctx} {i : F} {Jp : (LA F Con Rol) → Prop} (hgood : Good (st := st) (ord := ord) u Jp)
     (hs : st.succ u i = some v) :
     ∀ c ∈ st.S v, (∀ a ∈ lits c, a.isV = true) → c.sat (fun a => Jp (up i a)) := by
@@ -262,35 +262,6 @@ theorem child_interface (hcl : Closed O st ord) (hsh : Shape st ord rk q)
   · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.1 h
     exact ⟨b, hb, hJx⟩
 
-/-- Delivery: an interface atom of the child whose parent image is supported
-has a subsumed hypothesis in the child (Succ for successor atoms, r-Succ for
-the predecessor's own concepts). -/
-theorem deliver (hcl : Closed O st ord) {u v : Ctx} {i : F} {Jp : (LA F Con Rol) → Prop}
-    (hs : st.succ u i = some v) {a : (LA F Con Rol)} (ha : a.isV = true)
-    (hsupp : Supp (ord u) (st.S u) Jp (up i a)) :
-    Subsumed (hyp a) (st.S v) := by
-  obtain ⟨c, hc, hmax, -, -⟩ := hsupp
-  cases a with
-  | cx B =>
-    obtain ⟨v', hv', hsub⟩ := hcl.succ u c hc i (up i (.cx B)) (by simp [up, LA.isF]) hmax
-    rw [hs] at hv'; cases hv'; simpa [up, down] using hsub
-  | cn B n =>
-    cases n with
-    | f _ => simp [LA.isV] at ha
-    | y => exact hcl.rsucc u c hc B (by simpa [up] using hmax) i v hs
-  | out R n =>
-    cases n with
-    | f _ => simp [LA.isV] at ha
-    | y =>
-      obtain ⟨v', hv', hsub⟩ := hcl.succ u c hc i (up i (.out R .y)) (by simp [up, LA.isF]) hmax
-      rw [hs] at hv'; cases hv'; simpa [up, down] using hsub
-  | inn R n =>
-    cases n with
-    | f _ => simp [LA.isV] at ha
-    | y =>
-      obtain ⟨v', hv', hsub⟩ := hcl.succ u c hc i (up i (.inn R .y)) (by simp [up, LA.isF]) hmax
-      rw [hs] at hv'; cases hv'; simpa [up, down] using hsub
-
 /-- A subsumed hypothesis of a true atom is a support, given that the clause
 set is satisfied. -/
 theorem supp_of_hyp {lt : (LA F Con Rol) → (LA F Con Rol) → Prop} (hirr : ∀ a, ¬ lt a a) {S : Finset (PClause (LA F Con Rol))}
@@ -306,8 +277,71 @@ theorem supp_of_hyp {lt : (LA F Con Rol) → (LA F Con Rol) → Prop} (hirr : �
     absurd (hdp' b hb) hne⟩
   rw [hdp' b hb]; exact hirr _
 
+/-- A covering clause gives the child a support for `down a` when the
+parent's clause `c` supports `a`. -/
+theorem supp_of_covers {u v : Ctx} {i : F} {Jp Jc : (LA F Con Rol) → Prop}
+    (hirr : ∀ a, ¬ ord v a a) (hsatp : ∀ c ∈ st.S u, c.sat Jp)
+    (hsatc : ∀ c ∈ st.S v, c.sat Jc) (hJc : ∀ b, b.isV = true → (Jc b ↔ Jp (up i b)))
+    {c d : PClause (LA F Con Rol)} {a : LA F Con Rol}
+    (hcn : ∀ b ∈ c.neg, Jp b) (hcp : ∀ b ∈ c.pos, b ≠ a → ¬ Jp b)
+    (hd : d ∈ st.S v) (hcov : Covers ord st u i v c a d) :
+    Supp (ord v) (st.S v) Jc (down a) := by
+  classical
+  obtain ⟨h1, h2, h3⟩ := hcov
+  have hrest : ∀ x ∈ c.pos.erase a, ¬ Jp x := fun x hx =>
+    hcp x (Finset.mem_erase.1 hx).2 (Finset.mem_erase.1 hx).1
+  have hbody : ∀ b ∈ d.neg, Jc b := by
+    intro b hb
+    obtain ⟨hV, e, he, -, hen, hep⟩ := h1 b hb
+    obtain ⟨x, hx, hJx⟩ := hsatp e he (fun y hy => hcn y (hen hy))
+    by_cases hxb : x = up i b
+    · exact (hJc b hV).2 (hxb ▸ hJx)
+    · exact absurd hJx (hrest x (hep (Finset.mem_erase.2 ⟨hxb, hx⟩)))
+  have hoth : ∀ b ∈ d.pos, b ≠ down a → ¬ Jc b := fun b hb hne hJ =>
+    hrest _ (h2 b hb hne).2 ((hJc b (h2 b hb hne).1).1 hJ)
+  obtain ⟨x, hx, hJx⟩ := hsatc d hd hbody
+  have hxa : x = down a := by
+    by_contra hne; exact hoth x hx hne hJx
+  subst hxa
+  refine ⟨d, hd, ⟨hx, fun b hb => ?_⟩, hbody, hoth⟩
+  by_cases hb' : b = down a
+  · subst hb'; exact hirr _
+  · exact h3 b hb hb'
+
+/-- Delivery: an interface atom of the child whose parent image is supported
+is supported in the child (generalised Succ for successor atoms, r-Succ for
+the predecessor's own concepts). -/
+theorem deliver (hcl : ClosedG O st ord) {u v : Ctx} {i : F} {Jp Jc : (LA F Con Rol) → Prop}
+    (hirr : ∀ a, ¬ ord v a a) (hsatp : ∀ c ∈ st.S u, c.sat Jp)
+    (hsatc : ∀ c ∈ st.S v, c.sat Jc) (hJc : ∀ b, b.isV = true → (Jc b ↔ Jp (up i b)))
+    (hs : st.succ u i = some v) {a : (LA F Con Rol)} (ha : a.isV = true) (hJa : Jc a)
+    (hsupp : Supp (ord u) (st.S u) Jp (up i a)) :
+    Supp (ord v) (st.S v) Jc a := by
+  obtain ⟨c, hc, hmax, hcn, hcp⟩ := hsupp
+  have viaSucc : (up i a).isF i = true → down (up i a) = a → Supp (ord v) (st.S v) Jc a := by
+    intro hF hdu
+    obtain ⟨v', hv', d, hd, hcov⟩ := hcl.succ u c hc i (up i a) hF hmax
+    rw [hs] at hv'; cases hv'
+    have := supp_of_covers hirr hsatp hsatc hJc hcn hcp hd hcov
+    rwa [hdu] at this
+  cases a with
+  | cx B => exact viaSucc (by simp [up, LA.isF]) rfl
+  | cn B n =>
+    cases n with
+    | f _ => simp [LA.isV] at ha
+    | y =>
+      exact supp_of_hyp hirr hsatc hJa (hcl.rsucc u c hc B (by simpa [up] using hmax) i v hs)
+  | out R n =>
+    cases n with
+    | f _ => simp [LA.isV] at ha
+    | y => exact viaSucc (by simp [up, LA.isF]) rfl
+  | inn R n =>
+    cases n with
+    | f _ => simp [LA.isV] at ha
+    | y => exact viaSucc (by simp [up, LA.isF]) rfl
+
 /-- Every node satisfies its context's clauses and supports its true atoms. -/
-theorem node_good (hcl : Closed O st ord) (hsh : Shape st ord rk q) :
+theorem node_good (hcl : ClosedG O st ord) (hsh : Shape st ord rk q) :
     ∀ (w : List F) (v : Ctx) (J : (LA F Con Rol) → Prop), nodeOf st rk q w = some (v, J) →
       Good (st := st) (ord := ord) v J ∧ (w = [] → v = q) ∧ (w ≠ [] → v ≠ q) := by
   classical
@@ -338,7 +372,9 @@ theorem node_good (hcl : Closed O st ord) (hsh : Shape st ord rk q) :
     by_cases hV : a.isV = true
     · have hJ : Jp (up i a) :=
         (ItrueOver_of_V (rk v) (st.S v) (fun a => a.isV = true) (fun a => Jp (up i a)) hV).1 ha
-      exact supp_of_hyp (hsh.irrefl v) hsat ha (deliver hcl hs hV (hgood.2 _ hJ))
+      exact deliver hcl (hsh.irrefl v) hgood.1 hsat
+        (fun b hb => ItrueOver_of_V (rk v) (st.S v) (fun a => a.isV = true)
+          (fun a => Jp (up i a)) hb) hs hV ha (hgood.2 _ hJ)
     · exact produced_supp (rk v) (st.S v) _ _ (ord v) (hsh.irrefl v) (hsh.ordOK v) hV ha
 
 end Unfold
@@ -611,7 +647,7 @@ theorem inst_isF (σ : ℕ → NT F) (a : OA F Con Rol) (i : F) (h : a.term? = s
   | inn _ t => cases t <;> simp_all [inst, instT, OA.term?, LA.isF]
 
 /-- A true local atom over `f_i(x)` makes the child `f_i :: w` a node. -/
-theorem alive_of_true (hcl : Closed O st ord) (hsh : Shape st ord rk q)
+theorem alive_of_true (hcl : ClosedG O st ord) (hsh : Shape st ord rk q)
     {w : List F} {v : Ctx} {J : LA F Con Rol → Prop} (h : nodeOf st rk q w = some (v, J))
     {i : F} {x : LA F Con Rol} (hx : x.isF i = true) (hJ : J x) : Alive st rk q (i :: w) := by
   classical
@@ -629,7 +665,7 @@ theorem alive_of_true (hcl : Closed O st ord) (hsh : Shape st ord rk q)
     rw [hs] at hv'; cases hv'
 
 /-- **The unfolding is a model of the ontology.** -/
-theorem model_sat (hcl : Closed O st ord) (hsh : Shape st ord rk q)
+theorem model_sat (hcl : ClosedG O st ord) (hsh : Shape st ord rk q)
     (hg : ∀ oc ∈ O, oc.Guarded) : Model (model st rk q) O := by
   classical
   intro oc hoc d e hbody
@@ -668,7 +704,7 @@ theorem model_sat (hcl : Closed O st ord) (hsh : Shape st ord rk q)
   exact (agree hnode _ (hnok a hab hfa)).1 hJx
 
 /-- The root satisfies the core of the root context. -/
-theorem model_core (hcl : Closed O st ord) (hsh : Shape st ord rk q) {A : Con}
+theorem model_core (hcl : ClosedG O st ord) (hsh : Shape st ord rk q) {A : Con}
     (hA : LA.cx A ∈ st.core q) : (model st rk q).conc A (root st rk q) := by
   obtain ⟨hgood, -, -⟩ := node_good hcl hsh [] q _ (nodeOf_nil st rk q)
   obtain ⟨d, hd, hdn, hdp⟩ := hcl.core q _ hA
@@ -710,7 +746,7 @@ whose root context `q` does not contain `⊥` has a model of the ontology in
 which the root's core concepts hold at an element; when `B(x)` is rank-least
 among the head atoms of the root and the unit `→ B(x)` is absent, `B` fails
 there. -/
-theorem completeness (hcl : Closed O st ord) (hsh : Shape st ord rk q)
+theorem completeness (hcl : ClosedG O st ord) (hsh : Shape st ord rk q)
     (hg : ∀ oc ∈ O, oc.Guarded) :
     ∃ (D : Type) (I : Interp F Con Rol D) (d : D), Model I O ∧
       (∀ A, LA.cx A ∈ st.core q → I.conc A d) ∧
@@ -719,6 +755,15 @@ theorem completeness (hcl : Closed O st ord) (hsh : Shape st ord rk q)
   ⟨Dom st rk q, model st rk q, root st rk q, model_sat hcl hsh hg,
     fun _ hA => model_core hcl hsh hA,
     fun _ hmin hunit => model_readout hsh.rootBody hmin hunit⟩
+
+/-- Completeness for the model's own closure (Succ by hypotheses). -/
+theorem completeness_hyp (hcl : Closed O st ord) (hsh : Shape st ord rk q)
+    (hg : ∀ oc ∈ O, oc.Guarded) :
+    ∃ (D : Type) (I : Interp F Con Rol D) (d : D), Model I O ∧
+      (∀ A, LA.cx A ∈ st.core q → I.conc A d) ∧
+      ∀ B, (∀ c ∈ st.S q, ∀ a ∈ c.pos, a ≠ .cx B → rk q (.cx B) < rk q a) →
+        unitC (.cx B) ∉ st.S q → ¬ I.conc B d :=
+  completeness hcl.toG hsh hg
 
 end Global
 

@@ -350,4 +350,134 @@ structure Closed {Ctx : Type} (O : List (OClause F Con Rol))
     Subsumed (predRes i c (st.core v) prem) (st.S u)
   coreFact : ∀ u i v, st.succ u i = some v → ∀ a ∈ st.core v, Subsumed (unitC (up i a)) (st.S u)
 
+/-! ## Generalised Succ: covering clauses
+
+The engine does not always send the hypothesis `down a → down a` for a
+maximal successor atom `a`: it skips a concept the successor already derives
+(trigger skip), drops a conditional trigger implied by a kept one
+(class-hypothesis dropping), and never pushes reachability concepts without
+the label offer.  What the model construction needs from Succ is only that
+the child supports `down a` whenever the parent's clause `c` produces `a`.
+`Covers` is a syntactic sufficient condition for that: a clause `d` of the
+successor whose body atoms are forced at the parent by clauses that `c`
+subsumes, and whose other head atoms are other head atoms of `c`. -/
+
+/-- `d`, a clause of the successor `v` of `u` along `f_i`, covers the atom
+`a` of the clause `c` of `u`. -/
+def Covers {Ctx : Type} (ord : Ctx → LA F Con Rol → LA F Con Rol → Prop)
+    (st : CState F Con Rol Ctx) (u : Ctx) (i : F) (v : Ctx)
+    (c : PClause (LA F Con Rol)) (a : LA F Con Rol) (d : PClause (LA F Con Rol)) : Prop :=
+  (∀ b ∈ d.neg, b.isV = true ∧ ∃ e ∈ st.S u, MaxIn (ord u) e (up i b) ∧ e.neg ⊆ c.neg ∧
+      e.pos.erase (up i b) ⊆ c.pos.erase a) ∧
+  (∀ b ∈ d.pos, b ≠ down a → b.isV = true ∧ up i b ∈ c.pos.erase a) ∧
+  (∀ b ∈ d.pos, b ≠ down a → ¬ ord v (down a) b)
+
+/-- The generalised Succ condition: the current successor holds a covering
+clause. -/
+def SuccCov {Ctx : Type} (st : CState F Con Rol Ctx)
+    (ord : Ctx → LA F Con Rol → LA F Con Rol → Prop) : Prop :=
+  ∀ u, ∀ c ∈ st.S u, ∀ (i : F) (a : LA F Con Rol), a.isF i = true → MaxIn (ord u) c a →
+    ∃ v, st.succ u i = some v ∧ ∃ d ∈ st.S v, Covers ord st u i v c a d
+
+/-- Closure with the generalised Succ condition. -/
+structure ClosedG {Ctx : Type} (O : List (OClause F Con Rol))
+    (st : CState F Con Rol Ctx) (ord : Ctx → LA F Con Rol → LA F Con Rol → Prop) : Prop where
+  core : ∀ v, ∀ a ∈ st.core v, Subsumed (unitC a) (st.S v)
+  hyper : ∀ v, ∀ oc ∈ O, ∀ (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol)),
+    (∀ a ∈ instBody σ oc, prem a ∈ st.S v ∧ MaxIn (ord v) (prem a) a) →
+    Set.InjOn prem ↑(instBody σ oc) →
+    Subsumed (hyperRes σ oc prem) (st.S v)
+  succ : SuccCov st ord
+  rsucc : ∀ u, ∀ c ∈ st.S u, ∀ B, MaxIn (ord u) c (.cx B) → ∀ i v, st.succ u i = some v →
+    Subsumed (hyp (.cn B .y)) (st.S v)
+  pred : ∀ u i v, st.succ u i = some v → ∀ c ∈ st.S v,
+    (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
+    ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
+    (∀ a ∈ c.neg ∪ st.core v, prem a ∈ st.S u ∧ MaxIn (ord u) (prem a) (up i a)) →
+    Set.InjOn prem ↑(c.neg ∪ st.core v) →
+    Subsumed (predRes i c (st.core v) prem) (st.S u)
+  coreFact : ∀ u i v, st.succ u i = some v → ∀ a ∈ st.core v, Subsumed (unitC (up i a)) (st.S u)
+
+/-- A subsumed hypothesis covers. -/
+theorem covers_of_hyp {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop}
+    {st : CState F Con Rol Ctx} {u v : Ctx} {i : F} {c : PClause (LA F Con Rol)}
+    {a : LA F Con Rol} (hc : c ∈ st.S u) (ha : a.isF i = true) (hmax : MaxIn (ord u) c a)
+    (hsub : Subsumed (hyp (down a)) (st.S v)) : ∃ d ∈ st.S v, Covers ord st u i v c a d := by
+  obtain ⟨d, hd, hdn, hdp⟩ := hsub
+  refine ⟨d, hd, fun b hb => ?_, fun b hb hne => ?_, fun b hb hne => ?_⟩
+  · have hb' : b = down a := by simpa [hyp] using hdn hb
+    subst hb'
+    refine ⟨down_isV ha, c, hc, ?_, subset_rfl, ?_⟩
+    · rw [up_down ha]; exact hmax
+    · rw [up_down ha]
+  · exact absurd (by simpa [hyp] using hdp hb) hne
+  · exact absurd (by simpa [hyp] using hdp hb) hne
+
+/-- The model's closure gives the generalised one. -/
+theorem Closed.toG {Ctx : Type} {O : List (OClause F Con Rol)} {st : CState F Con Rol Ctx}
+    {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop} (h : Closed O st ord) : ClosedG O st ord :=
+  ⟨h.core, h.hyper, fun u c hc i a ha hmax => by
+    obtain ⟨v, hv, hsub⟩ := h.succ u c hc i a ha hmax
+    exact ⟨v, hv, covers_of_hyp hc ha hmax hsub⟩, h.rsucc, h.pred, h.coreFact⟩
+
+/-- **Trigger skip.**  A unit `→ down a` in the successor covers `a`. -/
+theorem covers_unit {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop}
+    {st : CState F Con Rol Ctx} {u v : Ctx} {i : F} {c : PClause (LA F Con Rol)}
+    {a : LA F Con Rol} (hsub : Subsumed (unitC (down a)) (st.S v)) :
+    ∃ d ∈ st.S v, Covers ord st u i v c a d := by
+  obtain ⟨d, hd, hdn, hdp⟩ := hsub
+  refine ⟨d, hd, fun b hb => ?_, fun b hb hne => ?_, fun b hb hne => ?_⟩
+  · simpa [unitC] using hdn hb
+  · exact absurd (by simpa [unitC] using hdp hb) hne
+  · exact absurd (by simpa [unitC] using hdp hb) hne
+
+/-- **Class-hypothesis dropping.**  A partner trigger `p` over the same
+`f_i` whose hypothesis reached the successor, a successor clause `down p →
+down a` (from a one-premise ontology clause), and a clause `e` of the
+predecessor that has `p` maximal under the condition of `c` together cover
+`a`. -/
+theorem covers_partner {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop}
+    {st : CState F Con Rol Ctx} {u v : Ctx} {i : F} {c e : PClause (LA F Con Rol)}
+    {a p : LA F Con Rol} (hp : p.isF i = true)
+    (himp : Subsumed ⟨{down p}, {down a}⟩ (st.S v))
+    (he : e ∈ st.S u) (hemax : MaxIn (ord u) e p) (hen : e.neg ⊆ c.neg)
+    (hep : e.pos.erase p ⊆ c.pos.erase a) :
+    ∃ d ∈ st.S v, Covers ord st u i v c a d := by
+  obtain ⟨d, hd, hdn, hdp⟩ := himp
+  refine ⟨d, hd, fun b hb => ?_, fun b hb hne => ?_, fun b hb hne => ?_⟩
+  · have hb' : b = down p := by simpa using hdn hb
+    subst hb'
+    refine ⟨down_isV hp, e, he, ?_, hen, ?_⟩
+    · rw [up_down hp]; exact hemax
+    · rw [up_down hp]; exact hep
+  · exact absurd (by simpa using hdp hb) hne
+  · exact absurd (by simpa using hdp hb) hne
+
+/-- **Unpushed successor atoms answered by Pred.**  A function-free clause
+`d` of the successor whose Pred image (body and successor core resolved by
+`prem`) is contained in `c`, with `down a` maximal in `d` and no premise
+holding `a` besides its resolved atom, covers `a`.  This is the situation of
+a reachability concept `P(f(x))` that comes back from the successor. -/
+theorem covers_pred {Ctx : Type} {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop}
+    {st : CState F Con Rol Ctx} {u v : Ctx} {i : F} {c d : PClause (LA F Con Rol)}
+    {a : LA F Con Rol} (prem : LA F Con Rol → PClause (LA F Con Rol)) (hd : d ∈ st.S v)
+    (hneg : ∀ b ∈ d.neg, b.isV = true) (hpos : ∀ b ∈ d.pos, b.isV = true)
+    (hprem : ∀ b ∈ d.neg, prem b ∈ st.S u ∧ MaxIn (ord u) (prem b) (up i b))
+    (hsubN : (predRes i d (st.core v) prem).neg ⊆ c.neg)
+    (hsubP : (predRes i d (st.core v) prem).pos ⊆ c.pos)
+    (hnoA : ∀ b ∈ d.neg, a ∉ (prem b).pos.erase (up i b))
+    (hnoA' : ∀ b ∈ d.pos, b ≠ down a → up i b ≠ a)
+    (hmaxd : ∀ b ∈ d.pos, b ≠ down a → ¬ ord v (down a) b) :
+    ∃ d' ∈ st.S v, Covers ord st u i v c a d' := by
+  refine ⟨d, hd, fun b hb => ⟨hneg b hb, prem b, (hprem b hb).1, (hprem b hb).2, ?_, ?_⟩,
+    fun b hb hne => ⟨hpos b hb, ?_⟩, hmaxd⟩
+  · intro x hx
+    exact hsubN (Finset.mem_biUnion.2 ⟨b, Finset.mem_union_left _ hb, hx⟩)
+  · intro x hx
+    refine Finset.mem_erase.2 ⟨fun h => hnoA b hb (h ▸ hx), ?_⟩
+    exact hsubP (Finset.mem_union_left _
+      (Finset.mem_biUnion.2 ⟨b, Finset.mem_union_left _ hb, hx⟩))
+  · refine Finset.mem_erase.2 ⟨hnoA' b hb hne, ?_⟩
+    exact hsubP (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hb))
+
 end ContextCalculus.CBAlg

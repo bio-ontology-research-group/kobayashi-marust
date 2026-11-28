@@ -6,6 +6,7 @@ import ContextCalculus.CompletenessExchange
 import ContextCalculus.CBAlg.RustInstances
 import ContextCalculus.CBAlg.Front
 import ContextCalculus.CBAlg.Rename
+import ContextCalculus.CBAlg.Deviations
 import ContextCalculus.ExchangeEquality
 import ContextCalculus.ExchangeCut
 import ContextCalculus.CompletenessClause

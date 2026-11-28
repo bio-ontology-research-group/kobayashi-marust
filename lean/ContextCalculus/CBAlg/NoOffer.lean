@@ -45,6 +45,33 @@ theorem Closed.toClosed0 {O : List (OClause F Con Rol)} {st : CState F Con Rol C
     {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop} (h : Closed O st ord) : Closed0 O st ord :=
   ⟨h.core, h.hyper, h.succ, h.pred, h.coreFact⟩
 
+/-- Closure without the offer, with the generalised Succ condition. -/
+structure Closed0G (O : List (OClause F Con Rol)) (st : CState F Con Rol Ctx)
+    (ord : Ctx → LA F Con Rol → LA F Con Rol → Prop) : Prop where
+  core : ∀ v, ∀ a ∈ st.core v, Subsumed (unitC a) (st.S v)
+  hyper : ∀ v, ∀ oc ∈ O, ∀ (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol)),
+    (∀ a ∈ instBody σ oc, prem a ∈ st.S v ∧ MaxIn (ord v) (prem a) a) →
+    Set.InjOn prem ↑(instBody σ oc) →
+    Subsumed (hyperRes σ oc prem) (st.S v)
+  succ : SuccCov st ord
+  pred : ∀ u i v, st.succ u i = some v → ∀ c ∈ st.S v,
+    (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
+    ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
+    (∀ a ∈ c.neg ∪ st.core v, prem a ∈ st.S u ∧ MaxIn (ord u) (prem a) (up i a)) →
+    Set.InjOn prem ↑(c.neg ∪ st.core v) →
+    Subsumed (predRes i c (st.core v) prem) (st.S u)
+  coreFact : ∀ u i v, st.succ u i = some v → ∀ a ∈ st.core v, Subsumed (unitC (up i a)) (st.S u)
+
+theorem Closed0.toG {O : List (OClause F Con Rol)} {st : CState F Con Rol Ctx}
+    {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop} (h : Closed0 O st ord) : Closed0G O st ord :=
+  ⟨h.core, h.hyper, fun u c hc i a ha hmax => by
+    obtain ⟨v, hv, hsub⟩ := h.succ u c hc i a ha hmax
+    exact ⟨v, hv, covers_of_hyp hc ha hmax hsub⟩, h.pred, h.coreFact⟩
+
+theorem ClosedG.toClosed0G {O : List (OClause F Con Rol)} {st : CState F Con Rol Ctx}
+    {ord : Ctx → LA F Con Rol → LA F Con Rol → Prop} (h : ClosedG O st ord) : Closed0G O st ord :=
+  ⟨h.core, h.hyper, h.succ, h.pred, h.coreFact⟩
+
 /-- Atoms of the form `B(y)`. -/
 def isCnY : LA F Con Rol → Bool
   | .cn _ .y => true
@@ -167,7 +194,7 @@ theorem not_produced {rk' : LA F Con Rol → ℕ} {S : Finset (PClause (LA F Con
   · exact hV h
   · exact hno c hc hsm.1
 
-theorem child_interface0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q)
+theorem child_interface0 (hcl : Closed0G O st ord) (hsh : Shape st ord rk q)
     {u v : Ctx} {i : F} {Jp : LA F Con Rol → Prop} (hgood : Good0 st ord u Jp)
     (hs : st.succ u i = some v) :
     ∀ c ∈ st.S v, (∀ a ∈ lits c, a.isV = true) → c.sat (fun a => Jp (up i a)) := by
@@ -219,15 +246,21 @@ theorem child_interface0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q)
   · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.1 h
     exact ⟨b, hb, hJx⟩
 
-theorem deliver0 (hcl : Closed0 O st ord) {u v : Ctx} {i : F} {Jp : LA F Con Rol → Prop}
+theorem deliver0 (hcl : Closed0G O st ord) {u v : Ctx} {i : F} {Jp Jc : LA F Con Rol → Prop}
+    (hirr : ∀ a, ¬ ord v a a) (hsatp : ∀ c ∈ st.S u, c.sat Jp)
+    (hsatc : ∀ c ∈ st.S v, c.sat Jc) (hJc : ∀ b, b.isV = true → (Jc b ↔ Jp (up i b)))
     (hs : st.succ u i = some v) {a : LA F Con Rol} (ha : a.isV = true) (hcy : isCnY a = false)
     (hsupp : Supp (ord u) (st.S u) Jp (up i a)) :
-    Subsumed (hyp a) (st.S v) := by
-  obtain ⟨c, hc, hmax, -, -⟩ := hsupp
+    Supp (ord v) (st.S v) Jc a := by
+  obtain ⟨c, hc, hmax, hcn, hcp⟩ := hsupp
+  have viaSucc : (up i a).isF i = true → down (up i a) = a → Supp (ord v) (st.S v) Jc a := by
+    intro hF hdu
+    obtain ⟨v', hv', d, hd, hcov⟩ := hcl.succ u c hc i (up i a) hF hmax
+    rw [hs] at hv'; cases hv'
+    have := supp_of_covers hirr hsatp hsatc hJc hcn hcp hd hcov
+    rwa [hdu] at this
   cases a with
-  | cx B =>
-    obtain ⟨v', hv', hsub⟩ := hcl.succ u c hc i (up i (.cx B)) (by simp [up, LA.isF]) hmax
-    rw [hs] at hv'; cases hv'; simpa [up, down] using hsub
+  | cx B => exact viaSucc (by simp [up, LA.isF]) rfl
   | cn B n =>
     cases n with
     | f _ => simp [LA.isV] at ha
@@ -235,17 +268,13 @@ theorem deliver0 (hcl : Closed0 O st ord) {u v : Ctx} {i : F} {Jp : LA F Con Rol
   | out R n =>
     cases n with
     | f _ => simp [LA.isV] at ha
-    | y =>
-      obtain ⟨v', hv', hsub⟩ := hcl.succ u c hc i (up i (.out R .y)) (by simp [up, LA.isF]) hmax
-      rw [hs] at hv'; cases hv'; simpa [up, down] using hsub
+    | y => exact viaSucc (by simp [up, LA.isF]) rfl
   | inn R n =>
     cases n with
     | f _ => simp [LA.isV] at ha
-    | y =>
-      obtain ⟨v', hv', hsub⟩ := hcl.succ u c hc i (up i (.inn R .y)) (by simp [up, LA.isF]) hmax
-      rw [hs] at hv'; cases hv'; simpa [up, down] using hsub
+    | y => exact viaSucc (by simp [up, LA.isF]) rfl
 
-theorem node_good0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st) :
+theorem node_good0 (hcl : Closed0G O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st) :
     ∀ (w : List F) (v : Ctx) (J : LA F Con Rol → Prop), nodeOf st rk q w = some (v, J) →
       Good0 st ord v J := by
   classical
@@ -280,8 +309,9 @@ theorem node_good0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : NoO
     · by_cases hV : a.isV = true
       · have hJ : Jp (up i a) :=
           (ItrueOver_of_V (rk v) (st.S v) (fun a => a.isV = true) (fun a => Jp (up i a)) hV).1 ha
-        exact supp_of_hyp (hsh.irrefl v) hsat ha
-          (deliver0 hcl hs hV hcy (hgood.2.1 _ hJ (up_not_cnY i a hV)))
+        exact deliver0 hcl (hsh.irrefl v) hgood.1 hsat
+          (fun b hb => ItrueOver_of_V (rk v) (st.S v) (fun a => a.isV = true)
+            (fun a => Jp (up i a)) hb) hs hV hcy (hgood.2.1 _ hJ (up_not_cnY i a hV))
       · exact produced_supp (rk v) (st.S v) _ _ (ord v) (hsh.irrefl v) (hsh.ordOK v) hV ha
     · have hJ' := (ItrueOver_of_V (rk v) (st.S v) (fun a => a.isV = true) (fun a => Jp (up i a))
         (a := .out R .y) rfl).1 hJ
@@ -289,7 +319,7 @@ theorem node_good0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : NoO
     · exact not_produced (by simp [LA.isV]) (fun c hc hm => by
         have := hno.noInnF v c hc _ hm; simp [isInnF] at this)
 
-theorem alive_of_true0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st)
+theorem alive_of_true0 (hcl : Closed0G O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st)
     {w : List F} {v : Ctx} {J : LA F Con Rol → Prop} (h : nodeOf st rk q w = some (v, J))
     {i : F} {x : LA F Con Rol} (hx : x.isF i = true) (hJ : J x) : Alive st rk q (i :: w) := by
   classical
@@ -312,7 +342,7 @@ theorem alive_of_true0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno :
     obtain ⟨v', hv', -⟩ := hcl.succ v c hc i x hx hmax
     rw [hs] at hv'; cases hv'
 
-theorem model_sat0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st)
+theorem model_sat0 (hcl : Closed0G O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st)
     (hg : ∀ oc ∈ O, oc.Guarded) (hni : ∀ oc ∈ O, oc.NoInn) : Model (model st rk q) O := by
   classical
   intro oc hoc d e hbody
@@ -353,7 +383,7 @@ theorem model_sat0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : NoO
 
 /-- **Completeness without the label offer**, for ontologies without backward
 role atoms and context structures meeting the no-offer shape invariants. -/
-theorem completeness0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st)
+theorem completeness0 (hcl : Closed0G O st ord) (hsh : Shape st ord rk q) (hno : NoOfferShape st)
     (hg : ∀ oc ∈ O, oc.Guarded) (hni : ∀ oc ∈ O, oc.NoInn) :
     ∃ (D : Type) (I : Interp F Con Rol D) (d : D), Model I O ∧
       (∀ A, LA.cx A ∈ st.core q → I.conc A d) ∧
@@ -367,6 +397,15 @@ theorem completeness0 (hcl : Closed0 O st ord) (hsh : Shape st ord rk q) (hno : 
   have : x = .cx A := by simpa [unitC] using hdp hx
   subst this
   exact (Jof_iff (nodeOf_nil st rk q) _).2 hJx
+
+/-- Completeness without the offer for the model's own closure. -/
+theorem completeness0_hyp (hcl : Closed0 O st ord) (hsh : Shape st ord rk q)
+    (hno : NoOfferShape st) (hg : ∀ oc ∈ O, oc.Guarded) (hni : ∀ oc ∈ O, oc.NoInn) :
+    ∃ (D : Type) (I : Interp F Con Rol D) (d : D), Model I O ∧
+      (∀ A, LA.cx A ∈ st.core q → I.conc A d) ∧
+      ∀ B, (∀ c ∈ st.S q, ∀ a ∈ c.pos, a ≠ .cx B → rk q (.cx B) < rk q a) →
+        unitC (.cx B) ∉ st.S q → ¬ I.conc B d :=
+  completeness0 hcl.toG hsh hno hg hni
 
 end
 

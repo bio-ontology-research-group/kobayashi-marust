@@ -183,11 +183,11 @@ theorem saturate_model (hwf : P.WF) (ho : OrdSpec P) (hok : OfferOK P) {r : Ctx}
       ∀ B, (∀ c ∈ (stateOf P S).S r, ∀ a ∈ c.pos, a ≠ .cx B → rk r (.cx B) < rk r a) →
         unitC (.cx B) ∉ (stateOf P S).S r → ¬ I.conc B d := by
     by_cases hoff : P.offer = true
-    · exact completeness (closed_of_fixed hwf hoff hfix) hshape hwf.guarded
+    · exact completeness (closed_of_fixed hwf hoff hfix).toG hshape hwf.guarded
     · have hoff' : P.offer = false := by simpa using hoff
       have hinv := noOfferInv_run hwf hoff' (hok hoff')
         (bound (F := F) (Con := Con) (Rol := Rol) (Ctx := Ctx))
-      exact completeness0 (closed0_of_fixed hwf hfix) hshape
+      exact completeness0 (closed0_of_fixed hwf hfix).toG hshape
         ⟨fun v c hc a ha => (hinv v c hc a ha).1, fun v c hc a ha => (hinv v c hc a ha).2⟩
         hwf.guarded (hok hoff').1
   refine ⟨D, I, d, hm, hcore, fun B hmin hunit => hread B ?_ hunit⟩
