@@ -418,6 +418,11 @@ a closure declines.
 
 The fuel of `tyLoop` is a Lean artifact (Rust's loop has none; running out
 declines, which is safe).
+Refinement (2026-11-28): the Rust rounds themselves (`engine/src/sparsecore.rs`,
+called by the reader whenever no union definition is present) are proved
+against `additions`, `clash` and `canon_sat` of this model, on their Aeneas
+translation, with termination; see `docs/EL-RUST-REFINEMENT.md` section 10
+(`FlatCore.saturate_total_spec`, `sparse_rows_exact`).
 Not covered: the OWL line parser,
 and that the round budget (`|V|² + 1`) never runs out (declining on budget is
 safe).
