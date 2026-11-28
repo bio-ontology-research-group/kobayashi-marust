@@ -2,6 +2,7 @@ import ContextCalculus.KoncludeHT.RDisj
 import ContextCalculus.KoncludeHT.NRExactNV
 import ContextCalculus.KoncludeHT.RDisjChain
 import ContextCalculus.KoncludeHT.RChainNV
+import ContextCalculus.KoncludeHT.RPort
 
 /-!
 # Non-vacuity of the role-disjointness theorems
@@ -105,6 +106,18 @@ theorem rchain_disj_nonvacuous :
     (RChainNV.fragC [0, 1, 2]) (by simp [RChainNV.aC]) (by simp [RChainNV.aC])
     (by simp [RChainNV.aC]) (i₀ := 0) (by simp) hsimp hfree
   exact ⟨h3.2 hinc, hinc⟩
+
+include hcn hrn hinm in
+/-- **Non-vacuity of `owl_bport_exact_of_complete`**: the restricted search
+as the port search (`P = RStep`) on `A₀ ⊑ ≤1 R.A₁`, `A₀(a₀)`. -/
+theorem bport_nonvacuous :
+    Acc (fun S' S => BNextC (xtop oCnt) (RStep (xtop oCnt) (nclFrag oCnt aEx [0] [])) S S')
+        (NS.init aEx [0]) ∧
+      (BCloses (xtop oCnt) (RStep (xtop oCnt) (nclFrag oCnt aEx [0] [])) (NS.init aEx [0]) ↔
+        OWL.Inconsistent (oCnt.toOWL cn rn inm aEx)) :=
+  owl_bport_exact_of_complete (E := []) hcn hrn hinm portSound_rstep (oCnt_frag [0]) (aEx_ok [0])
+    (by simp [aEx]) (by simp [aEx]) (by simp [aEx]) (i₀ := 0) (by simp)
+    (fun _ _ hf _ => rstep_final_complete hf)
 
 end RDisjNV
 

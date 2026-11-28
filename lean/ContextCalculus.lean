@@ -550,5 +550,6 @@ import ContextCalculus.KoncludeHT.DCountPol
 import ContextCalculus.KoncludeHT.DCountPolNV
 import ContextCalculus.KoncludeHT.RDisj
 import ContextCalculus.KoncludeHT.RDisjChain
+import ContextCalculus.KoncludeHT.RPort
 import ContextCalculus.KoncludeHT.RDisjNV
 import ContextCalculus.KoncludeHT.DTypeDisj
