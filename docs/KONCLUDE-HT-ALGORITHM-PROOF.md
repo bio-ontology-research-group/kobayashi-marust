@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search for non-termination of `km classify --route ht_bridge` found inputs on which the port runs into its time budget while HermiT answers (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (4740 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -870,11 +870,34 @@ HermiT answered within 60 s.  Found:
    (no conversion is remembered: every new candidate is converted again),
    not like an unbounded number of alive nominals; it may be an
    exponential search rather than an infinite one.
-   These are not proofs of non-termination (a run may finish with more
-   time), but they are inputs inside the bridge's language on which the
-   port's search does not finish within its budgets while HermiT decides
-   them in under a second.  In production the budget turns them into a
-   defer, so no wrong answer comes from them.
+3. **Wrong answer caused by the NN step (missing subsumptions).**  Batch 3
+   (seed 3, `hard`; 1240 of 2000 inputs run when this was written: 1212
+   agreed, 1 differed, 15 budget runs, 10 of them answered by HermiT).
+   `found/wrong-nn-3-1157-min.ofn` (11 axioms; original
+   `found/wrong-nn-3-1157.ofn`): `A(o)`, `A ⊑ ∃s.A`, `A ⊑ ∃r.{o}`,
+   `{o} ⊑ ≤3 r⁻.A`, `s` functional, `A ⊑ ∃s⁻.B`, `B ⊑ ∃s⁻.B`,
+   `B ⊑ ∃t.{o}`, `{o} ⊑ ≤1 t⁻.B`, `E ⊑ ∃s.{q}`, `s ⊑ t`,
+   `E ⊑ ∃r.C ⊓ B`.  Since `s ⊑ t`, every `B` is a `t`-predecessor of `o`
+   and `o` has at most one, so there is one `B` element `b`; it has an
+   `s`-predecessor in `B`, so `s(b, b)`; `o` has an `s`-predecessor in `B`,
+   so `s(b, o)`; `s` is functional, so `b = o ∈ A`: `B ⊑ A`, `E ⊑ A`.
+   HermiT: `A ⊑ B`, `B ⊑ A`, `E ⊑ A`, `E ⊑ B`.  km (route `ht_bridge` and
+   the default route): `A ⊑ B`, `E ⊑ B` only.  With the NN step off
+   (`KM_HT_NO_NN_RULE=1`) km gives HermiT's answer, so the lazy NN step
+   makes the class test of `B` open wrongly (about ten conversions or
+   nominal successors in the run).  In the model this would be an unsound
+   open answer: a complete clash-free port state for `B ⊓ ¬A` cannot exist
+   (`owl_p_consistent` would turn it into a model), so the port's state
+   reported as a model is not complete in the sense of `PComplete` (a rule
+   still applies) or the conversion does not keep the edges (the candidate's
+   `s`/`t` edges must move to the new nominal, `NS.convert` = `mkN` then
+   `merge`).  Port-side diagnosis not done.
+
+The budget runs of item 2 are not proofs of non-termination (a run may finish with
+more time), but they are inputs inside the bridge's language on which the
+port's search does not finish within its budgets while HermiT decides
+them in under a second.  In production the budget turns them into a
+defer, so no wrong answer comes from them.
 
 Strategy deviation recorded
 2026-11-28 (not a wrong answer): the port does not use Horrocks–Sattler's
