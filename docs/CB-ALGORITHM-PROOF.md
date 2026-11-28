@@ -3992,8 +3992,9 @@ numbers.
    **Still open, in order**: number restrictions on loop roles (`x ≈ z`
    atoms in `OClauseE` and the `x ≈ y` trigger, a change to the equality
    pipeline `EA`/`EqGlobal`/`EqProc`/`EqRust`, whose context terms have no
-   `x` among the neighbours; probes `l2`–`l5`, `l7`, `sf10`, `sf11`, `sf14`,
-   `x7` agree); number restrictions with nominals (H5); true equality
+   `x` among the neighbours; the engine already sends `x ≈ y` to the
+   predecessor as the paper's trigger, engine.rs `pred_pool_eligible`;
+   probes `l2`–`l5`, `l7`, `sf10`, `sf11`, `sf14`, `x7` agree); number restrictions with nominals (H5); true equality
    literals at elements (H3) and ground-context Hyper with Skolem terms;
    Self with individuals (the two-copy model of the loop elimination
    duplicates nominals, so it needs a new model construction); the
@@ -4114,7 +4115,7 @@ Twenty-sixth session (file `$HOME/tmp/cb-algorithm/s26/ax.lean`): `elimS_entails
 
 Twenty-seventh session (file `$HOME/tmp/cb-algorithm/s27/ax.lean`, log `$HOME/tmp/cb-algorithm/s27/ax.log`): `sriqgx_entails_iff`, `sriqgx_unsat_iff`, `sriqgx_consistent_iff`, `km_sriqgx_entails_iff`, `km_sriqgx_unsat_iff`, `km_sriqgx_consistent_iff`, `km_srix_entails_iff`, `km_srix_unsat_iff`, `km_sriqgx_neg_entails_iff`, `km_sriqgx_neg_unsat_iff`, `nv_srix_entails`, `nv_sriqgx_neg_unsat`, `km_composedX_entails`, `km_composedX_consistent`, `nv_routeX`, `nv_selfHyp`, `sing_entails_iff`, `sing_unsat_iff`, `sing_consistent_iff`, `km_sing_entails_iff`, `nv_sing`, `nv_sing_merge`: `[propext, Classical.choice, Quot.sound]`; `loopOK_noCard`, `loopOK_negX`, `instE_inst`, `hyper_fwd`, `hyper_bwd`, `hyperE_fwd`, `hyperE_bwd`, `nv_hyperSelf`, `sing_rshape`: `[propext, Quot.sound]`; `trX_injective`, `nv_fentailsX`: `[propext]`; `fentailsX_self`: no axioms. `lake build ContextCalculus` completes (9179 jobs, log `$HOME/tmp/cb-algorithm/s27/full26.log`).
 
-Twenty-eighth session (file `$HOME/tmp/cb-algorithm/s28/ax.lean`, log `$HOME/tmp/cb-algorithm/s28/ax.log`): `km_sriqgx_src_entails_iff`, `km_sriqgx_src_unsat_iff`, `km_sriqgx_src_consistent_iff`, `selfHyp_of_src`, `km_composedXL_entails`, `km_composedXL_consistent`, `nv_sriqgx_src_entails`, `nv_routeXL`, `nv_selfHypS`: `[propext, Classical.choice, Quot.sound]`; `loopOK_src`, `headUp_trG`, `noVar_mkS`, `loopOK_cardG`: `[propext, Quot.sound]`; `nv_fentailsXL`: `[propext]`. FULLBUILD
+Twenty-eighth session (file `$HOME/tmp/cb-algorithm/s28/ax.lean`, log `$HOME/tmp/cb-algorithm/s28/ax.log`): `km_sriqgx_src_entails_iff`, `km_sriqgx_src_unsat_iff`, `km_sriqgx_src_consistent_iff`, `selfHyp_of_src`, `km_composedXL_entails`, `km_composedXL_consistent`, `nv_sriqgx_src_entails`, `nv_routeXL`, `nv_selfHypS`: `[propext, Classical.choice, Quot.sound]`; `loopOK_src`, `headUp_trG`, `noVar_mkS`, `loopOK_cardG`: `[propext, Quot.sound]`; `nv_fentailsXL`: `[propext]`. `lake build ContextCalculus` completes (9182 jobs, log `$HOME/tmp/cb-algorithm/s28/full28.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
