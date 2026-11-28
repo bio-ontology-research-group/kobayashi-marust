@@ -99,4 +99,12 @@ theorem nv_neg_bot (hL : L = trTN nom intro0 [] [] Ab1 [((), false, true)])
   exact incons3 ((km_nom_run_consistent hL hAf inj cov0 ncov0 (abok Ab1 rfl (by simp))
     ⟨fun _ h => by simp at h, by simp, by simp⟩ (fun _ h => h) (fun _ _ _ h _ => h)).2 h)
 
+/-- **`DifferentIndividuals(a, o)` next to the consistent example: still
+consistent, read off the same run.** -/
+theorem nv_diff_free (hL : L = trTN nom intro0 O1 [] Ab2 []) (hAf : Af = trAN nom S Ab2) :
+    PClause.bot ∉ (kmGRun L Af (namesN (Option Bool) Unit) fr rr bwd fwd (fun _ _ => False)).1 :=
+  (km_nomD_run_consistent hL hAf inj cov ncov (abok Ab2 rfl (by simp)) (src Ab2 rfl S [] (by simp))
+    (diffs := [(false, true)]) (by simp) (fun _ h => h) (fun _ _ _ h _ => h)).1
+    ((diff_consistent_iff inj (src Ab2 rfl S [] (by simp)) (by simp)).2 cons2)
+
 end ContextCalculus.CBAlg.NVNomNeg
