@@ -5,7 +5,7 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-28, sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
+Status (2026-11-29, sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, `build_idx`'s rule lists proved (`IdxCore`), section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
 route, and its start store, are proved with total correctness**, and since
 the third session **the graph search behind every published row of the
 flat fast paths** (`flat_nf1.rs`, `acyclic_nf1_taxonomy`) and the flat
@@ -99,7 +99,11 @@ The chosen shape:
   a larger id (`Good.bnd`). Not proved: this is the hash-set layer that no
   current Rust verifier models. It is reviewed, and the differential test
   compares the translated loop with the old one.
-* `build_idx` and `to_nf` meet `RulesOK` and the input hypotheses of
+* Since the sixth session the NF1-NF5 and `has_nf4` fields of `RulesOK`
+  are proved for the index lists (`IdxCore`, section 12), up to the slice
+  conversion and the one-line delegations. Still trusted: `build_idx`'s
+  NF7 map and role closure (`nf7_sups`, `has_nf7`, `role_supers`), and
+  `to_nf` against the input hypotheses of
   `core_init_exact`: every id below the width `n`, every NF3 filler a seeded
   context other than `⊥`, `⊤` seeded, the reflexive-role list holding every
   reflexive role and only roles above one, `role_supers(r)` between the
@@ -203,10 +207,12 @@ comparison.
    flag `⊥ ∈ sub_super[⊤]`) is the reading whose exactness
    `core_init_exact` states; the readout code itself (string mapping, compact
    output) is not translated.
-2. `build_idx`, `to_nf` against `RulesOK` and the input hypotheses: checked
-   at run time in debug builds and by a unit test, not proved. A proof would
-   move the pool construction (two counting passes, an in-subset sort) and
-   the role closure (hash sets) into the Aeneas subset.
+2. `build_idx`, `to_nf` against `RulesOK` and the input hypotheses: since
+   the sixth session the per-trigger lists (`RulesOK.nf1` … `nf5`,
+   `has_nf4`) are proved (`IdxCore`, section 12). Still checked only at run
+   time in debug builds and by a unit test: the NF7 map, the role closure
+   (`role_supers`, hash sets) and the reflexive-role list, and `to_nf`'s
+   seeding/width hypotheses.
 3. The trait impls (`CoreLabelsView`, `CoreLinksView`) against `LabelsOK W`
    and `LinksOK W`: trusted (hash sets).
 4. `to_nf` against `ELCommonSourceRecognizer` (the Lean recognizer of the
@@ -730,23 +736,65 @@ function (`classifyClause` is an 18-way match); it is held by the text check
 of `check_recognizer_copy.py` only. This matters for which sources the
 route accepts, not for the correctness of what it answers.
 
-**`build_idx` in the Aeneas subset (in progress).** `engine/src/idxcore.rs`
+**`build_idx`'s rule lists in the Aeneas subset.** `engine/src/idxcore.rs`
 (new; Charon crate `verify/idxcore-charon/`, generated Lean
 `lean-aeneas/IdxCore/Gen/`, proofs `lean-aeneas/IdxCore/`, lib `IdxCore`)
-builds the per-trigger rule lists of `build_idx` (NF1, NF2, NF3, NF4, NF5)
-by stable counting sorts instead of the pool with headers and per-record
-`sort_unstable`: items `[key, sort, a, b]` (NF2 under both operands with key
-`3·trigger`, NF3 `3·sub + 1`, NF4 `3·filler + 2`, so one table holds the
-three pair lists of a trigger next to each other), one pass keyed by the
-sort column (partner, role) and one keyed by the key; NF1 keyed by the
-subclass; NF5 a bool table. Proved so far:
+builds the per-trigger NF1-NF5 lists of `build_idx` by stable counting sorts
+instead of the pool with headers and per-record `sort_unstable`: items
+`[key, sort, a, b]` (NF2 under both operands with key `3·trigger`, NF3
+`3·sub + 1`, NF4 `3·filler + 2`, so one table holds a trigger's three pair
+lists next to each other), one pass keyed by the sort column (partner,
+role), one keyed by the key; NF1 keyed by the subclass; NF5 a bool table.
+`build_idx` now calls `ix_build`, `rules_of` and the `CoreRules` impl call
+the accessors `ix_nf1_sups` … `ix_nf5`. The former pool is built only in
+tests, as the reference (`build_pool`, `pooled_rules_of`).
 
 | theorem (`IdxCore.`) | plain statement |
 |---|---|
-| `offsets_spec` | `ix_offsets` returns `W + 1` offsets, entry `k` = number of items with key below `k` (total) |
-| `fill_spec` | `ix_fill` (generic over the `IxOut` contract `OutOK`) places a permutation `σ` of the items such that the segment `cntLt k ≤ p < cntLt (k + 1)` holds exactly the items with key `k`, in input order (`σ` increasing on every segment); total |
-| `out1_ok`, `out2_ok`, `out4_ok` | the three `IxOut` instances (`Vec<u32>`, `Vec<[u32; 2]>`, `Vec<[u32; 4]>`) meet `OutOK` |
+| `offsets_spec` | `ix_offsets` returns `W + 1` offsets, entry `k` = number of items with key below `k` |
+| `fill_spec` | `ix_fill` (generic over the `IxOut` contract `OutOK`) places a permutation `σ` of the items: segment `cntLt k ≤ p < cntLt (k + 1)` holds exactly the items with key `k`, in input order |
+| `out1_ok`, `out2_ok`, `out4_ok` | the three `IxOut` instances meet `OutOK` |
+| `items_spec`, `items1_spec`, `zeros4_spec`, `zeros2_spec` | the item tables hold exactly the items of the axioms (both NF2 orientations); the zero buffers have the requested length |
+| `build_spec` | **`ix_build`** returns an `IxOK` index: offsets monotone and in range; for every `d < W` the segment `3d` holds exactly the NF2 candidates of `d` (either operand position) sorted by partner, `3d + 1` its NF3 edges, `3d + 2` the NF4 axioms with filler `d`, the NF1 segment its NF1 conclusions; the bool table is NF5; `has_nf4` iff NF4 is non-empty |
+| `nf1_sups_spec`, `nf2_cands_spec`, `nf3_edges_spec`, `nf4_axioms_spec`, `nf5_spec`, `has_nf4_spec` | **the accessors**, for every `d : u32`, in the shape of the `RulesOK` fields `nf1`, `nf2` (with the sortedness clause), `nf3`, `nf4`, `nf5`, `has_nf4` (`ELCore.Lists`, `Lists2`), for the axioms read off the slices |
 
-Not yet: the specs of `ix_items`, `ix_items1`, `ix_build` and the accessors
-`ix_nf1_sups` … `ix_nf5` against the `RulesOK` fields; `build_idx` does not
-call `idxcore` yet (so no speed change and no answer change so far).
+Hypotheses (`BuildHyp`): every id below `W`, `3W + 3 ≤ u32::MAX`, the entry
+counts within `u32` (asserted in `build_idx`). All total; no `sorry`, no
+new axiom; `#print axioms` (`IdxCore/Axioms.lean`, 17 theorems): `propext`,
+`Classical.choice`, `Quot.sound`. Trusted on this path: the conversion of
+`Nfs` to the four slices (`map(|a| [a.sub, a.sup])` and so on, four lines),
+the width computation (maximum id + 1), and the one-line delegations of
+`Idx`'s `CoreRules` methods `nf1_sups` … `nf5`, `has_nf4` to the accessors.
+Still trusted in `RulesOK`: `nf7_sups`/`has_nf7` (`HashMap`) and
+`role_supers` (the role closure over hash sets).
+
+Change in behaviour: NF2 and NF4 lists are now sorted by their first
+component only (ties in axiom order) instead of lexicographically; the
+proof needs only the first; same lists as multisets
+(`assert_pool_matches_direct` compares the new lists with the pool and a
+direct construction on 36 random terminologies). The table width now also
+covers role and conclusion ids. Speed (release `km`, old from 99244651 =
+`km-s5`, new from ea114c0b, 120 s, cores 12-23, `tools/bench_flat.py`, best of
+two interleaved runs, the 33 corpus files of at least 32 MB that route to
+`elc`): 220.8 s old, 212.9 s new (-3.6%), per file 0.86-1.07, largest
+(ore_ont_12898) 60.2 s to 54.2 s; output byte-identical (md5) on all 33. The
+later commits only guard the accessors by the width and fill the zero
+buffers by pushes. Raw: `$HOME/tmp/el-refine/bench-s6-idx.jsonl`.
+
+**Reproducing the sixth session.** `cd verify/idxcore-charon && charon
+cargo --preset=aeneas --dest-file idxcore.llbc`, then `aeneas -backend lean
+-dest lean-aeneas/IdxCore/Gen verify/idxcore-charon/idxcore.llbc`, then
+`lake build IdxCore.Axioms FlatCore.Axioms
+ContextCalculus.ELCommonSourceRecognizerCopy` in `lean-aeneas`, and `lake
+build ContextCalculus.ELCommonSourceRecognizerCopyLink` in `lean` (4.30);
+`python3 tools/check_recognizer_copy.py`.
+
+**Not done this session (task items 2-4).** `to_nf` against the copy's
+`recognizeEL` (needs `to_nf` in the subset over an interned clause
+representation; the copy now makes the statement expressible in
+`lean-aeneas`); the readout of `classify_inner_mode_dense` (labels to
+published rows: string mapping); the NF7 map and the role closure of
+`build_idx`; the verified line parser for the flat path, the
+empty-taxonomy screens and the nominal check (item 3); the frontend EL
+clausification against `ELKMClausify` (item 4). No counterexample (no
+answer-changing mismatch) was found this session.
