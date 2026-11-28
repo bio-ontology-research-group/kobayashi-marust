@@ -1,0 +1,6 @@
+Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/rt4>
+Declaration(Class(:Q)) Declaration(Class(:W)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(Class(:E)) Declaration(Class(:F)) Declaration(Class(:Y)) Declaration(Class(:Z)) Declaration(Class(:Z2)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:u)) Declaration(ObjectProperty(:k)) Declaration(NamedIndividual(:o)) Declaration(NamedIndividual(:p))
+SubClassOf(:W ObjectOneOf(:o)) ClassAssertion(ObjectUnionOf(:C :D) :o) DisjointClasses(:W :C) SubClassOf(:Q ObjectSomeValuesFrom(:r ObjectIntersectionOf(ObjectOneOf(:o) :W))) SubClassOf(:Q ObjectSomeValuesFrom(:t :Y)) SubClassOf(:Y ObjectSomeValuesFrom(:u ObjectOneOf(:o))) SubClassOf(ObjectSomeValuesFrom(:u :D) :Z2) SubClassOf(ObjectSomeValuesFrom(:t :Z2) :Z)
+)
