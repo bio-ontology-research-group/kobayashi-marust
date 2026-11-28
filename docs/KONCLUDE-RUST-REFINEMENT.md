@@ -5,7 +5,11 @@ Goal: tie the Rust code of `engine/src/konclude_ht/` (entry
 `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, so that what the Rust publishes is
 covered by machine-checked theorems.
 
-Status (2026-11-28, first session, branch `goal/konclude-refine`): method
+Status (2026-11-28, second session): refutation certificates for the
+positive half are proved (`checkPos_sound`) and run (section 4, 6b): 283 of
+288 answered inputs accepted, 235 inputs with the whole classification
+proved exact; the KPortW input makes the bridge defer, also in class tests
+(section 7f). First-session status: method
 chosen (section 1); the **model certificate** for the negative half of a
 published classification is proved and runs end to end (section 3): on 300
 generated nominal/number-restriction inputs it certifies 237 of the 260
@@ -244,6 +248,34 @@ So a run that publishes a missing subsumption cannot get a certificate,
 and the rejected graphs are exactly the finished graphs that were not
 finished in the Lean sense (obligation 2).
 
+### 6b. Refutation certificates: results (second session)
+
+Same 300 inputs, published answers of the fixed binary, checker
+`km-ht-ref-cert-check` with fuel 200000 and depth 8, 60 s per input:
+
+| outcome | inputs |
+|---|---|
+| accepted: every positive claim proved | 283 of 288 answered inputs |
+| search ran out of time (no claim certified, nothing wrong found) | 5 (`0059`, `0069`, `0103`, `0149`, `0152`) |
+
+Total checker time 325 s for 288 inputs (median about 0.1 s). Joined with
+the model certificate (section 6): **235 inputs have the whole published
+classification proved exact** (both halves accepted), 26 of the 28
+published-inconsistent inputs are proved inconsistent, 22 have the positive
+half proved and the negative half rejected (the cases of section 6).
+
+`found/` inputs (60 s for `km`, 120 s for the checker): on the pre-fix binary
+(`02287e2a`) every positive claim of `wrong-1738*` and `wrong-nn-3-1157*` is
+accepted, as expected: its bug is a *missing* subsumption, which only the
+model certificate can catch (section 6: it does). On the fixed binary the
+extra subsumptions of `wrong-1738*` are not certified within 120 s (search
+too weak, not a rejection of a wrong claim); `wrong-nn-3-1157*` accepted;
+`budget-*` and `nn-budget-0320` get no answer from `km` within 60 s.
+Wrong-claim sanity check: a hand-made classification claiming a false
+subsumption, a false unsatisfiable class and a false inconsistency is
+rejected for exactly those three claims. No rejection exposed a wrong
+answer.
+
 ### 4b. Next: tableau certificates for inputs without a finite model
 
 `NFinal` (`NModel.lean`) is a finite description of a possibly infinite
@@ -388,6 +420,38 @@ entailed and could get rules; the value-space reasoning needs a target with
 a fixed datatype map (`DCountOWL`'s two-sorted map is the natural one). The
 model checker refuses data axioms for the same reason (it evaluates under
 the trivial map). Not built.
+
+## 7f. KPortW input: the bridge does not terminate (also in class tests)
+
+Input of the algorithm agent (`KPortW.lean`, `kportNW_not_acc`): ABox
+`a : C`; `C ⊑ F`, `C ⊑ ∃R.C`, `C ⊑ ∃R⁻.G`, `C ⊑ ≤1 R⁻.F`, `G ⊑ F`, and
+variants (`tests/konclude-ht-nn/found/loop-kportw-w*.ofn`). HermiT answers
+all in under 1 s (`C ⊑ F`, `C ⊑ G`, `G ⊑ F`); the default route answers in
+20 ms (another engine). The bridge **defers after its 30 s read-off
+budget** on every variant: with the ABox in the consistency phase, and
+without ABox (`w2`, smallest `w6`: `C ⊑ ∃R.C`, `C ⊑ ∃R⁻.G`, `C ⊑ ≤1 R⁻`) in
+the class test of `C` (6565 nodes after 30 s, one choose/merge branching
+per level). No wrong answer, only no answer.
+
+So the non-termination is not specific to the consistency-test order: it
+also happens under the strict class-test order, and with the *unqualified*
+`≤1 R⁻` (priority 5.5, already before `∃` at the node). A diagnostic switch
+running every `≤` and `¬≥` before the node's generating rules
+(priority 5.5) changed nothing on any variant, so the proposed scheduler
+change was not made (reverted). The mechanism is open: the merge at each new
+level targets the parent (`R⁻`-neighbours: the parent and the generated
+`G`-node), and pairwise blocking does not stop the chain. Candidates to
+check next: blocking tests after a merge into the parent (stale block
+status), the parent-blocking obligation below.
+
+**Blocked by the own parent (obligation of the algorithm agent).**
+`tests/konclude-ht-nn/found/selfloop-parent-block.ofn` (`A ⊑ ∃R.A`,
+`A ⊑ ¬∃R.Self`, `R` irreflexive): the port blocks the successor by its own
+parent; the published answer is right (HermiT agrees), but the folded
+finite structure has an `R` self-loop and the model certificate rejects all
+three structures. No input found where it changes an answer (unravelling
+never creates a self-loop); it costs certificates only, and needs either a
+two-copy folding in the writer or the tableau certificate of 4b.
 
 ## 7c. `--export-model` panic
 
