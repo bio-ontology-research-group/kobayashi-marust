@@ -1,33 +1,39 @@
 import ContextCalculus.CBAlg.FrontRIA
 
 /-!
-# KM's automaton builder (`build` in `regular_role_automaton_clauses`) is sound for every RBox
+# KM's automaton builder (`build` in `regular_role_automaton_clauses`): both language conditions
 
 `bld` is a transcription of the Rust `build` (engine/src/frontend/preprocess.rs,
-`regular_role_automaton_clauses`): a call for role `ρ` between states `fr`
-and `to` takes two fresh states `a`, `b`, adds `fr → a`, `b → to` (ε) and the
-move `a -ρ-> b`; if `ρ` is on the unfolding stack it stops there; otherwise
-it unfolds every (non-simple) told sub-role between `a` and `b`, every chain
-`r ∘ s ⊑ ρ` (`r = ρ`: `s` looped at `b`; `s = ρ`: `r` looped at `a`; else
-`r` from `a` to a fresh `mid` and `s` from `mid` to `b`; `ρ ∘ ρ` is skipped,
-transitivity is the flag `trans`), and adds `b → a` when `ρ` is transitive.
-The Rust function recurses on the stack; `bld` takes fuel (with fuel at least
-the number of roles plus one it never runs out, and running out only drops
-edges).  `BCfg` holds the inputs (`sub_roles` filtered by `non_simple`,
-`chains_into`, `trans`).
+`regular_role_automaton_clauses`, since 2026-11-28 unfolding told-equivalent
+roles together): a call for role `ρ` between states `fr` and `to` takes two
+fresh states `a`, `b`, adds `fr → a`, `b → to` (ε) and the move `a -ρ-> b`;
+if `ρ` is on the unfolding stack it stops there; otherwise it pushes the
+class `cls ρ` of roles told-equivalent to `ρ`, unfolds every non-simple told
+sub-role of a member that is not a member between `a` and `b`, every chain
+`r ∘ s ⊑ m` into a member (`r` a member: `s` looped at `b`; `s` a member: `r`
+looped at `a`; else `r` from `a` to a fresh `mid` and `s` from `mid` to `b`),
+and adds `b → a` when a member is transitive or a chain of two members ends
+in a member.  `BCfg` holds these inputs at the level of the class (`subs ρ`,
+`chains ρ` with member positions written `ρ`, `trans ρ`).  The Rust function
+recurses on the stack; `bld` takes fuel (enough fuel never runs out; running
+out only drops edges).
 
-`bld_sound`: if the configuration is read off an RBox (every listed sub-role
-is a told inclusion, every listed chain a chain of the RBox, every
-transitive role carries its chain `ρ ∘ ρ ⊑ ρ`), then every word that KM's
-automaton for `R` accepts from `0` to `1` is a word of `R`.  This holds for
-**every** RBox, regular or not, and for any fuel: the proof assigns to every
-state the set of words that may have been read on arrival (`Respects`) and
-checks each edge.  With `ria_marker_sound` this gives `km_ria_sound`: the
-`__ria__` markers that KM emits for a consumer add no wrong answer, for
-every RBox.
-
-`bld_t1`: for probe `t1` the builder produces exactly the automaton
-`NonVacuity.rA` (copied from `km ofn`).
+* `bld_sound`, `km_ria_sound`: if every listed sub-role, chain and loop is
+  backed by the RBox (`CfgOK`), every word the automaton for `R` accepts
+  from `0` to `1` is a word of `R` — for **every** RBox, regular or not, and
+  any fuel; so the `__ria__` markers add no wrong answer
+  (`ria_marker_sound`).  The proof assigns to every state the words that may
+  have been read on arrival (`Respects`) and checks each edge.
+* `bld_comp`, `bld_moves`, `km_ria_lang`: if the configuration lists
+  everything the RBox has (`CfgComp`) and the unfolding order between
+  classes has a rank (no cycle through non-simple roles other than told
+  equivalence; this holds for the regular hierarchies KM admits), the
+  automaton accepts every word of `R` and every move reads every word of its
+  role between its states: the two conditions `AdmR` asks of a consumer and
+  of a marker move.
+* `bld_t1`, `nv_bld_sound`, `nv_km_ria_lang`: for probe `t1` the builder
+  produces exactly the automaton `NonVacuity.rA` (copied from `km ofn`) and
+  meets all three conditions.
 -/
 
 namespace ContextCalculus.CBAlg.FrontRIA
@@ -48,6 +54,7 @@ structure Nfa (Rol : Type) where
 /-- The builder's inputs: (non-simple) told sub-roles, chains into a role,
 transitivity. -/
 structure BCfg (Rol : Type) where
+  cls : Rol → List Rol
   subs : Rol → List Rol
   chains : Rol → List (Rol × Rol)
   trans : Rol → Bool
@@ -62,7 +69,7 @@ def bld (C : BCfg Rol) : ℕ → List Rol → Rol → ℕ → ℕ → Nfa Rol �
     let b := N.states + 1
     let N₁ : Nfa Rol := ⟨N.states + 2, N.moves ++ [(a, ρ, b)], N.eps ++ [(fr, a), (b, tgt)]⟩
     if ρ ∈ st then N₁ else
-    let st' := ρ :: st
+    let st' := C.cls ρ ++ st
     let N₂ := (C.subs ρ).foldl (fun M S => bld C n st' S a b M) N₁
     let N₃ := (C.chains ρ).foldl (fun M rs =>
       if rs.1 = ρ ∧ rs.2 = ρ then M
@@ -108,9 +115,9 @@ def Pre (Rb : RBox Rol) (ρ : Rol) (fr tgt : ℕ) (N : Nfa Rol) (φ : ℕ → Li
 
 /-- Configuration read off the RBox. -/
 structure CfgOK (Rb : RBox Rol) (C : BCfg Rol) : Prop where
-  sub : ∀ ρ S, S ∈ C.subs ρ → (S, ρ) ∈ Rb.sub
-  chain : ∀ ρ r s, (r, s) ∈ C.chains ρ → (r, s, ρ) ∈ Rb.chain
-  trans : ∀ ρ, C.trans ρ = true → (ρ, ρ, ρ) ∈ Rb.chain
+  sub : ∀ ρ S, S ∈ C.subs ρ → ∀ w, Gen Rb S w → Gen Rb ρ w
+  chain : ∀ ρ r s, (r, s) ∈ C.chains ρ → ∀ w₁ w₂, Gen Rb r w₁ → Gen Rb s w₂ → Gen Rb ρ (w₁ ++ w₂)
+  trans : ∀ ρ, C.trans ρ = true → ∀ w₁ w₂, Gen Rb ρ w₁ → Gen Rb ρ w₂ → Gen Rb ρ (w₁ ++ w₂)
 
 /-- Fold of calls that each keep the invariant, given that the preconditions
 depend only on the invariant below a bound `k`. -/
@@ -207,19 +214,19 @@ theorem bld_ok {C : BCfg Rol} (hC : CfgOK Rb C) :
     have hkb : b < N₁.states := by simp [N₁, a, b]
     -- sub-role unfoldings
     obtain ⟨φ₂, h₂, hR₂, hN₂, hs₂⟩ := fold_ok (Rb := Rb) (C.subs ρ)
-      (fun S M => bld C n (ρ :: st) S a b M) N₁.states φ₁ (by
+      (fun S M => bld C n (C.cls ρ ++ st) S a b M) N₁.states φ₁ (by
         intro S hS M ψ hM hk hRM hψ
-        refine ih (ρ :: st) S a b M ψ hM hRM ⟨by omega, by omega, ?_⟩
+        refine ih (C.cls ρ ++ st) S a b M ψ hM hRM ⟨by omega, by omega, ?_⟩
         intro u v hu hv
         rw [hψ a hka, h1a] at hu; rw [hψ b hkb, h1b]
-        exact ⟨u, v, hu, Gen.sub (hC.sub ρ S hS) hv, rfl⟩) N₁ φ₁ hN₁ le_rfl hR₁ (fun _ _ => rfl)
+        exact ⟨u, v, hu, hC.sub ρ S hS v hv, rfl⟩) N₁ φ₁ hN₁ le_rfl hR₁ (fun _ _ => rfl)
     -- chains
     obtain ⟨φ₃, h₃, hR₃, hN₃, hs₃⟩ := fold_ok (Rb := Rb) (C.chains ρ)
       (fun rs M => if rs.1 = ρ ∧ rs.2 = ρ then M
-        else if rs.1 = ρ then bld C n (ρ :: st) rs.2 b b M
-        else if rs.2 = ρ then bld C n (ρ :: st) rs.1 a a M
-        else bld C n (ρ :: st) rs.2 M.states b
-          (bld C n (ρ :: st) rs.1 a M.states ⟨M.states + 1, M.moves, M.eps⟩)) N₁.states φ₁ (by
+        else if rs.1 = ρ then bld C n (C.cls ρ ++ st) rs.2 b b M
+        else if rs.2 = ρ then bld C n (C.cls ρ ++ st) rs.1 a a M
+        else bld C n (C.cls ρ ++ st) rs.2 M.states b
+          (bld C n (C.cls ρ ++ st) rs.1 a M.states ⟨M.states + 1, M.moves, M.eps⟩)) N₁.states φ₁ (by
         intro rs hrs M ψ hM hk hRM hψ
         have hch := hC.chain ρ rs.1 rs.2 hrs
         have hψa : ψ a = Φa := by rw [hψ a hka, h1a]
@@ -229,21 +236,21 @@ theorem bld_ok {C : BCfg Rol} (hC : CfgOK Rb C) :
         simp only [if_neg c1]
         by_cases c2 : rs.1 = ρ
         · simp only [if_pos c2]
-          refine ih (ρ :: st) rs.2 b b M ψ hM hRM ⟨by omega, by omega, ?_⟩
+          refine ih (C.cls ρ ++ st) rs.2 b b M ψ hM hRM ⟨by omega, by omega, ?_⟩
           intro u v hu hv
           rw [hψb] at hu ⊢
           obtain ⟨u₀, v₀, hu₀, hv₀, rfl⟩ := hu
           refine ⟨u₀, v₀ ++ v, hu₀, ?_, by simp⟩
-          have := Gen.chain hch (c2 ▸ hv₀ : Gen Rb rs.1 v₀) hv
+          have := hch _ _ (c2 ▸ hv₀ : Gen Rb rs.1 v₀) hv
           exact this
         simp only [if_neg c2]
         by_cases c3 : rs.2 = ρ
         · simp only [if_pos c3]
-          refine ih (ρ :: st) rs.1 a a M ψ hM hRM ⟨by omega, by omega, ?_⟩
+          refine ih (C.cls ρ ++ st) rs.1 a a M ψ hM hRM ⟨by omega, by omega, ?_⟩
           intro u v hu hv
           rw [hψa] at hu ⊢
           intro v' hv'
-          have := hu (v ++ v') (Gen.chain hch hv (c3 ▸ hv' : Gen Rb rs.2 v'))
+          have := hu (v ++ v') (hch _ _ hv (c3 ▸ hv' : Gen Rb rs.2 v'))
           simpa using this
         simp only [if_neg c3]
         -- a fresh middle state
@@ -264,8 +271,8 @@ theorem bld_ok {C : BCfg Rol} (hC : CfgOK Rb C) :
           rw [hmo a (by omega), hψa] at hu
           simp only [ψm, if_pos rfl]
           intro v' hv'
-          exact ⟨u, v ++ v', hu, Gen.chain hch hv hv', by simp⟩
-        obtain ⟨φ₄, h₄, hR₄, hN₄, hs₄⟩ := ih (ρ :: st) rs.1 a M.states M' ψm hM' hRM'
+          exact ⟨u, v ++ v', hu, hch _ _ hv hv', by simp⟩
+        obtain ⟨φ₄, h₄, hR₄, hN₄, hs₄⟩ := ih (C.cls ρ ++ st) rs.1 a M.states M' ψm hM' hRM'
           ⟨by omega, by omega, pre4⟩
         have pre5 : ∀ u v, φ₄ M.states u → Gen Rb rs.2 v → φ₄ b (u ++ v) := by
           intro u v hu hv
@@ -273,13 +280,13 @@ theorem bld_ok {C : BCfg Rol} (hC : CfgOK Rb C) :
           rw [h₄ b (by omega), hmo b (by omega), hψb]
           simp only [ψm, if_pos rfl] at hu
           exact hu v hv
-        obtain ⟨φ₅, h₅, hR₅, hN₅, hs₅⟩ := ih (ρ :: st) rs.2 M.states b _ φ₄ hN₄ hR₄
+        obtain ⟨φ₅, h₅, hR₅, hN₅, hs₅⟩ := ih (C.cls ρ ++ st) rs.2 M.states b _ φ₄ hN₄ hR₄
           ⟨by omega, by omega, pre5⟩
         refine ⟨φ₅, fun q hq => ?_, hR₅, hN₅, by omega⟩
         rw [h₅ q (by omega), h₄ q (by omega), hmo q hq])
       _ φ₂ hN₂ (by omega) hR₂ (fun q hq => h₂ q hq)
     -- transitivity
-    set N₃ := (C.chains ρ).foldl _ ((C.subs ρ).foldl (fun M S => bld C n (ρ :: st) S a b M) N₁)
+    set N₃ := (C.chains ρ).foldl _ ((C.subs ρ).foldl (fun M S => bld C n (C.cls ρ ++ st) S a b M) N₁)
     have hall : ∀ q < N.states, φ₃ q = φ q := fun q hq => by
       rw [h₃ q (by omega), h₂ q (by simp [N₁]; omega), h1o q hq]
     have h3a : φ₃ a = Φa := by rw [h₃ a (by omega), h₂ a hka, h1a]
@@ -296,7 +303,7 @@ theorem bld_ok {C : BCfg Rol} (hC : CfgOK Rb C) :
           rw [h3b] at hu; rw [h3a]
           obtain ⟨u₀, v, hu₀, hv, rfl⟩ := hu
           intro v' hv'
-          have := hu₀ (v ++ v') (Gen.chain (hC.trans ρ htr) hv hv')
+          have := hu₀ (v ++ v') (hC.trans ρ htr _ _ hv hv')
           simpa using this
       · refine ⟨fun m hm => hN₃.1 m hm, fun e he => ?_⟩
         rcases List.mem_append.1 he with he | he
@@ -386,8 +393,8 @@ theorem bld_succ (C : BCfg Rol) (n : ℕ) (st : List Rol) (ρ : Rol) (fr tgt : �
     bld C (n + 1) st ρ fr tgt N =
       let N₁ : Nfa Rol := ⟨N.states + 2, N.moves ++ [(N.states, ρ, N.states + 1)],
         N.eps ++ [(fr, N.states), (N.states + 1, tgt)]⟩
-      let N₃ := (C.chains ρ).foldl (fun M rs => chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M)
-        ((C.subs ρ).foldl (fun M S => bld C n (ρ :: st) S N.states (N.states + 1) M) N₁)
+      let N₃ := (C.chains ρ).foldl (fun M rs => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M)
+        ((C.subs ρ).foldl (fun M S => bld C n (C.cls ρ ++ st) S N.states (N.states + 1) M) N₁)
       if C.trans ρ then ⟨N₃.states, N₃.moves, N₃.eps ++ [(N.states + 1, N.states)]⟩ else N₃ := by
   simp only [bld, if_neg hρ, chainStep]
 
@@ -400,7 +407,7 @@ theorem bld_ext (C : BCfg Rol) : ∀ n st ρ fr tgt N, Ext N (bld C n st ρ fr t
     by_cases hρ : ρ ∈ st
     · simp only [bld, if_pos hρ]; exact ext_app N _ _ _
     rw [bld_succ C n st ρ fr tgt N hρ]
-    have hstep : ∀ rs M, Ext M (chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) := by
+    have hstep : ∀ rs M, Ext M (chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) := by
       intro rs M
       simp only [chainStep]
       split_ifs
@@ -411,9 +418,9 @@ theorem bld_ext (C : BCfg Rol) : ∀ n st ρ fr tgt N, Ext N (bld C n st ρ fr t
           (ih _ _ _ _ ⟨M.states + 1, M.moves, M.eps⟩)) (ih _ _ _ _ _)
     have h₃ := ext_trans (ext_trans (ext_app N (N.states + 2) [(N.states, ρ, N.states + 1)]
       [(fr, N.states), (N.states + 1, tgt)])
-      (fold_ext (C.subs ρ) (fun S M => bld C n (ρ :: st) S N.states (N.states + 1) M)
+      (fold_ext (C.subs ρ) (fun S M => bld C n (C.cls ρ ++ st) S N.states (N.states + 1) M)
         (fun S M => ih _ _ _ _ M) _))
-      (fold_ext (C.chains ρ) (fun rs M => chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) hstep _)
+      (fold_ext (C.chains ρ) (fun rs M => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) hstep _)
     simp only
     split_ifs
     · exact ext_trans h₃ ⟨fun m hm => hm, fun e he => List.mem_append_left _ he⟩
@@ -423,13 +430,19 @@ theorem bld_ext (C : BCfg Rol) : ∀ n st ρ fr tgt N, Ext N (bld C n st ρ fr t
 def Dep (C : BCfg Rol) (ρ σ : Rol) : Prop :=
   σ ∈ C.subs ρ ∨ ∃ rs ∈ C.chains ρ, (σ = rs.1 ∨ σ = rs.2) ∧ σ ≠ ρ
 
-/-- The configuration lists everything the RBox has: every told sub-role is
-unfolded unless simple, every chain is listed (or is the transitivity of
-`ρ`, then flagged). -/
+/-- The configuration lists everything the RBox has, at the level of the
+class `cls ρ` of roles told-equivalent to `ρ`: every told sub-role of a
+member is a member, unfolded, or simple; every chain into a member is the
+transitivity of the class (both positions members, flagged) or listed, with
+member positions written `ρ`. -/
 structure CfgComp (Rb : RBox Rol) (C : BCfg Rol) : Prop where
-  sub : ∀ S ρ, (S, ρ) ∈ Rb.sub → S ∈ C.subs ρ ∨ S = ρ ∨ Simple Rb S
-  chain : ∀ r s ρ, (r, s, ρ) ∈ Rb.chain →
-    (r = ρ ∧ s = ρ ∧ C.trans ρ = true) ∨ ((r, s) ∈ C.chains ρ ∧ ¬ (r = ρ ∧ s = ρ))
+  mem : ∀ ρ, ρ ∈ C.cls ρ
+  cls_sub : ∀ ρ m, m ∈ C.cls ρ → SubR Rb m ρ
+  sub : ∀ ρ S m, (S, m) ∈ Rb.sub → m ∈ C.cls ρ → S ∈ C.subs ρ ∨ S ∈ C.cls ρ ∨ Simple Rb S
+  chain : ∀ ρ r s m, (r, s, m) ∈ Rb.chain → m ∈ C.cls ρ →
+    (r ∈ C.cls ρ ∧ s ∈ C.cls ρ ∧ C.trans ρ = true) ∨
+      ((if r ∈ C.cls ρ then ρ else r, if s ∈ C.cls ρ then ρ else s) ∈ C.chains ρ ∧
+        ¬ (r ∈ C.cls ρ ∧ s ∈ C.cls ρ))
 
 theorem gen_single {S U : Rol} {w : List Rol} (h : Gen Rb S w) (hw : w = [U]) : SubR Rb U S := by
   induction h with
@@ -449,7 +462,7 @@ order is well founded (a rank that every unfolding step decreases; so the
 stack cut never fires) and the fuel exceeds the rank: a call for `ρ` reads
 every word of `ρ` between its own two states and between its endpoints. -/
 theorem bld_comp {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
-    (hrk : ∀ ρ σ, Dep C ρ σ → rk σ < rk ρ) :
+    (hrk : ∀ ρ σ, Dep C ρ σ → rk σ < rk ρ) (hrkc : ∀ ρ m, m ∈ C.cls ρ → rk ρ ≤ rk m) :
     ∀ n st ρ fr tgt N, rk ρ < n → (∀ τ ∈ st, rk ρ < rk τ) → ∀ w, Gen Rb ρ w →
       AccW Rb (bld C n st ρ fr tgt N).aut N.states w (N.states + 1) ∧
         AccW Rb (bld C n st ρ fr tgt N).aut fr w tgt := by
@@ -460,12 +473,12 @@ theorem bld_comp {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
     intro st ρ fr tgt N hn hst
     have hρ : ρ ∉ st := fun h => lt_irrefl _ (hst ρ h)
     set Nf := bld C (n + 1) st ρ fr tgt N with hNf
-    have hst' : ∀ σ, rk σ < rk ρ → ∀ τ ∈ ρ :: st, rk σ < rk τ := by
+    have hst' : ∀ σ, rk σ < rk ρ → ∀ τ ∈ C.cls ρ ++ st, rk σ < rk τ := by
       intro σ hσ τ hτ
-      rcases List.mem_cons.1 hτ with rfl | hτ
-      · exact hσ
+      rcases List.mem_append.1 hτ with hτ | hτ
+      · exact lt_of_lt_of_le hσ (hrkc ρ τ hτ)
       · exact lt_trans hσ (hst τ hτ)
-    have hstep : ∀ rs M, Ext M (chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) := by
+    have hstep : ∀ rs M, Ext M (chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) := by
       intro rs M
       simp only [chainStep]
       split_ifs
@@ -477,8 +490,8 @@ theorem bld_comp {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
     -- the pieces of `Nf`
     set N₁ : Nfa Rol := ⟨N.states + 2, N.moves ++ [(N.states, ρ, N.states + 1)],
         N.eps ++ [(fr, N.states), (N.states + 1, tgt)]⟩ with hN₁
-    set N₂ := (C.subs ρ).foldl (fun M S => bld C n (ρ :: st) S N.states (N.states + 1) M) N₁
-    set N₃ := (C.chains ρ).foldl (fun M rs => chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) N₂
+    set N₂ := (C.subs ρ).foldl (fun M S => bld C n (C.cls ρ ++ st) S N.states (N.states + 1) M) N₁
+    set N₃ := (C.chains ρ).foldl (fun M rs => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) N₂
     have eNf : Nf = if C.trans ρ then ⟨N₃.states, N₃.moves, N₃.eps ++ [(N.states + 1, N.states)]⟩
         else N₃ := bld_succ C n st ρ fr tgt N hρ
     have e3 : Ext N₃ Nf := by
@@ -486,68 +499,83 @@ theorem bld_comp {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
       · exact ⟨fun m hm => hm, fun e he => List.mem_append_left _ he⟩
       · exact ext_refl _
     have e2 : Ext N₂ Nf := ext_trans (fold_ext (C.chains ρ)
-      (fun rs M => chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) hstep _) e3
+      (fun rs M => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) hstep _) e3
     have e1 : Ext N₁ Nf := ext_trans (fold_ext (C.subs ρ)
-      (fun S M => bld C n (ρ :: st) S N.states (N.states + 1) M) (fun S M => bld_ext C _ _ _ _ _ M) _) e2
+      (fun S M => bld C n (C.cls ρ ++ st) S N.states (N.states + 1) M) (fun S M => bld_ext C _ _ _ _ _ M) _) e2
     have hmove : (N.states, ρ, N.states + 1) ∈ Nf.moves := e1.1 _ (by simp [N₁])
     have hin : (fr, N.states) ∈ Nf.eps := e1.2 _ (by simp [N₁])
     have hout : (N.states + 1, tgt) ∈ Nf.eps := e1.2 _ (by simp [N₁])
-    have key : ∀ ρ' w, Gen Rb ρ' w → ρ' = ρ → AccW Rb Nf.aut N.states w (N.states + 1) := by
+    have key : ∀ ρ' w, Gen Rb ρ' w → ρ' ∈ C.cls ρ → AccW Rb Nf.aut N.states w (N.states + 1) := by
       intro ρ' w h
       induction h with
       | base R =>
-        intro hR; subst hR
-        exact AccW.move hmove Relation.ReflTransGen.refl (AccW.nil _)
+        intro hR
+        exact AccW.move hmove (hC.cls_sub ρ R hR) (AccW.nil _)
       | @sub S R w hp hS ihS =>
-        intro hR; subst hR
-        rcases hC.sub S R hp with hsub | rfl | hsimp
-        · have hd : rk S < rk R := hrk R S (Or.inl hsub)
-          obtain ⟨M, hM⟩ := fold_mem _ (fun S M => bld C n (R :: st) S N.states (N.states + 1) M)
+        intro hR
+        rcases hC.sub ρ S R hp hR with hsub | hcl | hsimp
+        · have hd : rk S < rk ρ := hrk ρ S (Or.inl hsub)
+          obtain ⟨M, hM⟩ := fold_mem _ (fun S M => bld C n (C.cls ρ ++ st) S N.states (N.states + 1) M)
             (fun S M => bld_ext C _ _ _ _ _ M) hsub N₁
           exact accW_ext (ext_trans hM e2)
-            (ih (R :: st) S _ _ M (by omega) (hst' S hd) w hS).2
-        · exact ihS rfl
+            (ih (C.cls ρ ++ st) S _ _ M (by omega) (hst' S hd) w hS).2
+        · exact ihS hcl
         · obtain ⟨T, rfl⟩ := hsimp _ hS
-          exact AccW.move hmove (Relation.ReflTransGen.tail (gen_single hS rfl) hp) (AccW.nil _)
+          exact AccW.move hmove (Relation.ReflTransGen.trans
+            (Relation.ReflTransGen.tail (gen_single hS rfl) hp) (hC.cls_sub ρ R hR)) (AccW.nil _)
       | @chain r s R w₁ w₂ hp h₁ h₂ ih₁ ih₂ =>
-        intro hR; subst hR
-        rcases hC.chain r s R hp with ⟨rfl, rfl, htr⟩ | ⟨hrs, hnot⟩
+        intro hR
+        rcases hC.chain ρ r s R hp hR with ⟨hr, hs, htr⟩ | ⟨hrs, hnot⟩
         · have hba : (N.states + 1, N.states) ∈ Nf.eps := by
             rw [eNf, if_pos htr]; simp
-          exact accW_append (ih₁ rfl) (AccW.eps hba (ih₂ rfl))
-        obtain ⟨M, hM⟩ := fold_mem _ (fun rs M => chainStep C n (R :: st) R N.states (N.states + 1) rs M)
-          hstep hrs N₂
+          exact accW_append (ih₁ hr) (AccW.eps hba (ih₂ hs))
+        by_cases c2 : r ∈ C.cls ρ
+        · have c3 : s ∉ C.cls ρ := fun h => hnot ⟨c2, h⟩
+          have hsρ : s ≠ ρ := fun h => c3 (h ▸ hC.mem ρ)
+          rw [if_pos c2, if_neg c3] at hrs
+          have hd : rk s < rk ρ := hrk ρ s (Or.inr ⟨(ρ, s), hrs, Or.inr rfl, hsρ⟩)
+          obtain ⟨M, hM⟩ := fold_mem _
+            (fun rs M => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) hstep hrs N₂
+          have e : chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) (ρ, s) M =
+              bld C n (C.cls ρ ++ st) s (N.states + 1) (N.states + 1) M := by
+            simp [chainStep, hsρ]
+          have hM' := ext_trans hM e3
+          rw [e] at hM'
+          exact accW_append (ih₁ c2)
+            (accW_ext hM' (ih (C.cls ρ ++ st) s _ _ M (by omega) (hst' s hd) w₂ h₂).2)
+        have hrρ : r ≠ ρ := fun h => c2 (h ▸ hC.mem ρ)
+        by_cases c3 : s ∈ C.cls ρ
+        · rw [if_neg c2, if_pos c3] at hrs
+          have hd : rk r < rk ρ := hrk ρ r (Or.inr ⟨(r, ρ), hrs, Or.inl rfl, hrρ⟩)
+          obtain ⟨M, hM⟩ := fold_mem _
+            (fun rs M => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) hstep hrs N₂
+          have e : chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) (r, ρ) M =
+              bld C n (C.cls ρ ++ st) r N.states N.states M := by
+            simp [chainStep, hrρ]
+          have hM' := ext_trans hM e3
+          rw [e] at hM'
+          exact accW_append (accW_ext hM' (ih (C.cls ρ ++ st) r _ _ M (by omega) (hst' r hd) w₁ h₁).2)
+            (ih₂ c3)
+        have hsρ : s ≠ ρ := fun h => c3 (h ▸ hC.mem ρ)
+        rw [if_neg c2, if_neg c3] at hrs
+        have hdr : rk r < rk ρ := hrk ρ r (Or.inr ⟨(r, s), hrs, Or.inl rfl, hrρ⟩)
+        have hds : rk s < rk ρ := hrk ρ s (Or.inr ⟨(r, s), hrs, Or.inr rfl, hsρ⟩)
+        obtain ⟨M, hM⟩ := fold_mem _
+          (fun rs M => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) hstep hrs N₂
+        have e : chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) (r, s) M =
+            bld C n (C.cls ρ ++ st) s M.states (N.states + 1)
+              (bld C n (C.cls ρ ++ st) r N.states M.states ⟨M.states + 1, M.moves, M.eps⟩) := by
+          simp [chainStep, hrρ, hsρ]
         have hM' := ext_trans hM e3
-        by_cases c2 : r = R
-        · have c3 : s ≠ R := fun h => hnot ⟨c2, h⟩
-          have hd : rk s < rk R := hrk R s (Or.inr ⟨(r, s), hrs, Or.inr rfl, c3⟩)
-          have e : chainStep C n (R :: st) R N.states (N.states + 1) (r, s) M =
-              bld C n (R :: st) s (N.states + 1) (N.states + 1) M := by
-            simp only [chainStep, if_neg hnot, if_pos c2]
-          rw [e] at hM'
-          exact accW_append (ih₁ c2) (accW_ext hM' (ih (R :: st) s _ _ M (by omega) (hst' s hd) w₂ h₂).2)
-        by_cases c3 : s = R
-        · have hd : rk r < rk R := hrk R r (Or.inr ⟨(r, s), hrs, Or.inl rfl, c2⟩)
-          have e : chainStep C n (R :: st) R N.states (N.states + 1) (r, s) M =
-              bld C n (R :: st) r N.states N.states M := by
-            simp only [chainStep, if_neg hnot, if_neg c2, if_pos c3]
-          rw [e] at hM'
-          exact accW_append (accW_ext hM' (ih (R :: st) r _ _ M (by omega) (hst' r hd) w₁ h₁).2) (ih₂ c3)
-        have hdr : rk r < rk R := hrk R r (Or.inr ⟨(r, s), hrs, Or.inl rfl, c2⟩)
-        have hds : rk s < rk R := hrk R s (Or.inr ⟨(r, s), hrs, Or.inr rfl, c3⟩)
-        have e : chainStep C n (R :: st) R N.states (N.states + 1) (r, s) M =
-            bld C n (R :: st) s M.states (N.states + 1)
-              (bld C n (R :: st) r N.states M.states ⟨M.states + 1, M.moves, M.eps⟩) := by
-          simp only [chainStep, if_neg hnot, if_neg c2, if_neg c3]
         rw [e] at hM'
-        have r1 := (ih (R :: st) r N.states M.states ⟨M.states + 1, M.moves, M.eps⟩ (by omega)
+        have r1 := (ih (C.cls ρ ++ st) r N.states M.states ⟨M.states + 1, M.moves, M.eps⟩ (by omega)
           (hst' r hdr) w₁ h₁).2
-        have r2 := (ih (R :: st) s M.states (N.states + 1)
-          (bld C n (R :: st) r N.states M.states ⟨M.states + 1, M.moves, M.eps⟩) (by omega)
+        have r2 := (ih (C.cls ρ ++ st) s M.states (N.states + 1)
+          (bld C n (C.cls ρ ++ st) r N.states M.states ⟨M.states + 1, M.moves, M.eps⟩) (by omega)
           (hst' s hds) w₂ h₂).2
         exact accW_append (accW_ext (ext_trans (bld_ext C _ _ _ _ _ _) hM') r1) (accW_ext hM' r2)
     intro w hw
-    have hk := key ρ w hw rfl
+    have hk := key ρ w hw (hC.mem ρ)
     refine ⟨hk, ?_⟩
     have := AccW.eps hin (accW_append hk (AccW.eps hout (AccW.nil tgt)))
     simpa using this
@@ -580,7 +608,7 @@ theorem fold_moves {α : Type} (L : List α) (g : α → Nfa Rol → Nfa Rol) (h
 a move of the result is a move of the input or reads every word of its
 role. -/
 theorem bld_moves {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
-    (hrk : ∀ ρ σ, Dep C ρ σ → rk σ < rk ρ) :
+    (hrk : ∀ ρ σ, Dep C ρ σ → rk σ < rk ρ) (hrkc : ∀ ρ m, m ∈ C.cls ρ → rk ρ ≤ rk m) :
     ∀ n st ρ fr tgt N, rk ρ < n → (∀ τ ∈ st, rk ρ < rk τ) →
       ∀ m ∈ (bld C n st ρ fr tgt N).moves, m ∈ N.moves ∨ MvComp Rb (bld C n st ρ fr tgt N) m := by
   intro n
@@ -589,12 +617,12 @@ theorem bld_moves {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
   | succ n ih =>
     intro st ρ fr tgt N hn hst
     have hρ : ρ ∉ st := fun h => lt_irrefl _ (hst ρ h)
-    have hst' : ∀ σ, rk σ < rk ρ → ∀ τ ∈ ρ :: st, rk σ < rk τ := by
+    have hst' : ∀ σ, rk σ < rk ρ → ∀ τ ∈ C.cls ρ ++ st, rk σ < rk τ := by
       intro σ hσ τ hτ
-      rcases List.mem_cons.1 hτ with rfl | hτ
-      · exact hσ
+      rcases List.mem_append.1 hτ with hτ | hτ
+      · exact lt_of_lt_of_le hσ (hrkc ρ τ hτ)
       · exact lt_trans hσ (hst τ hτ)
-    have hext : ∀ rs M, Ext M (chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) := by
+    have hext : ∀ rs M, Ext M (chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) := by
       intro rs M
       simp only [chainStep]
       split_ifs
@@ -603,12 +631,12 @@ theorem bld_moves {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
       · exact bld_ext C _ _ _ _ _ M
       · exact ext_trans (ext_trans (ext_refl M : Ext M ⟨M.states + 1, M.moves, M.eps⟩)
           (bld_ext C _ _ _ _ _ ⟨M.states + 1, M.moves, M.eps⟩)) (bld_ext C _ _ _ _ _ _)
-    have hcomp := bld_comp hC rk hrk (n + 1) st ρ fr tgt N hn hst
+    have hcomp := bld_comp hC rk hrk hrkc (n + 1) st ρ fr tgt N hn hst
     set Nf := bld C (n + 1) st ρ fr tgt N with hNf
     set N₁ : Nfa Rol := ⟨N.states + 2, N.moves ++ [(N.states, ρ, N.states + 1)],
         N.eps ++ [(fr, N.states), (N.states + 1, tgt)]⟩ with hN₁
-    set N₂ := (C.subs ρ).foldl (fun M S => bld C n (ρ :: st) S N.states (N.states + 1) M) N₁
-    set N₃ := (C.chains ρ).foldl (fun M rs => chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) N₂
+    set N₂ := (C.subs ρ).foldl (fun M S => bld C n (C.cls ρ ++ st) S N.states (N.states + 1) M) N₁
+    set N₃ := (C.chains ρ).foldl (fun M rs => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) N₂
     have eNf : Nf = if C.trans ρ then ⟨N₃.states, N₃.moves, N₃.eps ++ [(N.states + 1, N.states)]⟩
         else N₃ := bld_succ C n st ρ fr tgt N hρ
     have e3 : Ext N₃ Nf := by
@@ -618,13 +646,13 @@ theorem bld_moves {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
     have hmv : ∀ m ∈ Nf.moves, m ∈ N₃.moves := by
       rw [eNf]; split_ifs <;> exact fun m hm => hm
     -- moves of the sub-role unfoldings
-    have h₂ := fold_moves (Rb := Rb) (C.subs ρ) (fun S M => bld C n (ρ :: st) S N.states (N.states + 1) M)
+    have h₂ := fold_moves (Rb := Rb) (C.subs ρ) (fun S M => bld C n (C.cls ρ ++ st) S N.states (N.states + 1) M)
       (fun S M => bld_ext C _ _ _ _ _ M) (fun _ => True) (fun _ _ _ _ => trivial)
-      (fun S hS M _ => ih (ρ :: st) S _ _ M (by have := hrk ρ S (Or.inl hS); omega)
+      (fun S hS M _ => ih (C.cls ρ ++ st) S _ _ M (by have := hrk ρ S (Or.inl hS); omega)
         (hst' S (hrk ρ S (Or.inl hS)))) N₁ trivial
     -- moves of the chain unfoldings
     have h₃ := fold_moves (Rb := Rb) (C.chains ρ)
-      (fun rs M => chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) hext (fun _ => True)
+      (fun rs M => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) hext (fun _ => True)
       (fun _ _ _ _ => trivial) (by
         intro rs hrs M _ m hm
         by_cases c1 : rs.1 = ρ ∧ rs.2 = ρ
@@ -633,16 +661,16 @@ theorem bld_moves {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
         · have c3 : rs.2 ≠ ρ := fun h => c1 ⟨c2, h⟩
           have hd := hrk ρ rs.2 (Or.inr ⟨rs, hrs, Or.inr rfl, c3⟩)
           simp only [chainStep, if_neg c1, if_pos c2] at hm ⊢
-          exact ih (ρ :: st) rs.2 _ _ M (by omega) (hst' _ hd) m hm
+          exact ih (C.cls ρ ++ st) rs.2 _ _ M (by omega) (hst' _ hd) m hm
         by_cases c3 : rs.2 = ρ
         · have hd := hrk ρ rs.1 (Or.inr ⟨rs, hrs, Or.inl rfl, c2⟩)
           simp only [chainStep, if_neg c1, if_neg c2, if_pos c3] at hm ⊢
-          exact ih (ρ :: st) rs.1 _ _ M (by omega) (hst' _ hd) m hm
+          exact ih (C.cls ρ ++ st) rs.1 _ _ M (by omega) (hst' _ hd) m hm
         have hdr := hrk ρ rs.1 (Or.inr ⟨rs, hrs, Or.inl rfl, c2⟩)
         have hds := hrk ρ rs.2 (Or.inr ⟨rs, hrs, Or.inr rfl, c3⟩)
         simp only [chainStep, if_neg c1, if_neg c2, if_neg c3] at hm ⊢
-        rcases ih (ρ :: st) rs.2 _ _ _ (by omega) (hst' _ hds) m hm with h | h
-        · rcases ih (ρ :: st) rs.1 _ _ _ (by omega) (hst' _ hdr) m h with h' | h'
+        rcases ih (C.cls ρ ++ st) rs.2 _ _ _ (by omega) (hst' _ hds) m hm with h | h
+        · rcases ih (C.cls ρ ++ st) rs.1 _ _ _ (by omega) (hst' _ hdr) m h with h' | h'
           · exact Or.inl h'
           · exact Or.inr (mvComp_ext (bld_ext C _ _ _ _ _ _) h')
         · exact Or.inr h) N₂ trivial
@@ -654,7 +682,7 @@ theorem bld_moves {C : BCfg Rol} (hC : CfgComp Rb C) (rk : Rol → ℕ)
         · exact Or.inl h'
         · exact Or.inr (fun w hw => (hcomp w hw).1)
       · exact Or.inr (mvComp_ext (ext_trans (fold_ext (C.chains ρ)
-          (fun rs M => chainStep C n (ρ :: st) ρ N.states (N.states + 1) rs M) hext _) e3) h')
+          (fun rs M => chainStep C n (C.cls ρ ++ st) ρ N.states (N.states + 1) rs M) hext _) e3) h')
     · exact Or.inr (mvComp_ext e3 h)
 
 /-- **KM's automaton meets both language conditions of `FrontRIA`** for every
@@ -665,14 +693,14 @@ reads every word of its role between its states (the marker-move
 condition), and it accepts only words of `R` (`bld_sound`, the condition of
 `ria_marker_sound`). -/
 theorem km_ria_lang {C : BCfg Rol} (hC : CfgOK Rb C) (hC' : CfgComp Rb C) (rk : Rol → ℕ)
-    (hrk : ∀ ρ σ, Dep C ρ σ → rk σ < rk ρ) {n : ℕ} {R : Rol} (hn : rk R < n) :
+    (hrk : ∀ ρ σ, Dep C ρ σ → rk σ < rk ρ) (hrkc : ∀ ρ m, m ∈ C.cls ρ → rk ρ ≤ rk m) {n : ℕ} {R : Rol} (hn : rk R < n) :
     (∀ w, Gen Rb R w → AccW Rb (kmAut C n R) 0 w 1) ∧
       (∀ m ∈ (kmAut C n R).moves, ∀ w, Gen Rb m.2.1 w → AccW Rb (kmAut C n R) m.1 w m.2.2) ∧
       (∀ w, AccW Rb (kmAut C n R) 0 w 1 → Gen Rb R w) := by
-  refine ⟨fun w hw => (bld_comp hC' rk hrk n [] R 0 1 ⟨2, [], []⟩ hn (by simp) w hw).2, ?_,
+  refine ⟨fun w hw => (bld_comp hC' rk hrk hrkc n [] R 0 1 ⟨2, [], []⟩ hn (by simp) w hw).2, ?_,
     bld_sound hC n R⟩
   intro m hm
-  rcases bld_moves hC' rk hrk n [] R 0 1 ⟨2, [], []⟩ hn (by simp) m hm with h | h
+  rcases bld_moves hC' rk hrk hrkc n [] R 0 1 ⟨2, [], []⟩ hn (by simp) m hm with h | h
   · simp at h
   · exact h
 
@@ -680,7 +708,7 @@ theorem km_ria_lang {C : BCfg Rol} (hC : CfgOK Rb C) (hC' : CfgComp Rb C) (rk : 
 
 /-- Probe `t1` (`Trans(t)`, `t ⊑ r`; roles `t r` = `0 1`): `sub_roles(r) =
 [t]` (`t` non-simple), no chains, `t` transitive. -/
-def t1Cfg : BCfg (Fin 2) := ⟨fun ρ => if ρ = 1 then [0] else [], fun _ => [], fun ρ => ρ = 0⟩
+def t1Cfg : BCfg (Fin 2) := ⟨fun ρ => [ρ], fun ρ => if ρ = 1 then [0] else [], fun _ => [], fun ρ => ρ = 0⟩
 
 /-- The builder reproduces the automaton that `km ofn` prints for `t1`
 (`NonVacuity.rA`: moves `2 -r-> 3`, `4 -t-> 5`; ε `0→2, 3→1, 2→4, 5→3, 5→4`). -/
@@ -692,25 +720,30 @@ theorem bld_t1 : (kmAut t1Cfg 3 1).moves = [(2, 1, 3), (4, 0, 5)] ∧
 abbrev t1Rb : RBox (Fin 2) := ⟨[(0, 1)], [(0, 0, 0)]⟩
 
 /-- `t1Cfg` is read off the RBox of `t1`. -/
-theorem t1Cfg_ok : CfgOK (⟨[(0, 1)], [(0, 0, 0)]⟩ : RBox (Fin 2)) t1Cfg := by
-  refine ⟨fun ρ S h => ?_, fun ρ r s h => by simp [t1Cfg] at h, fun ρ h => ?_⟩
-  · simp only [t1Cfg] at h; split_ifs at h with h1 <;> simp_all
-  · simp only [t1Cfg, decide_eq_true_eq] at h; subst h; simp
+theorem t1Cfg_ok : CfgOK t1Rb t1Cfg := by
+  refine ⟨fun ρ S h w hw => ?_, fun ρ r s h => by simp [t1Cfg] at h, fun ρ h w₁ w₂ h₁ h₂ => ?_⟩
+  · simp only [t1Cfg] at h
+    split_ifs at h with h1
+    · simp only [List.mem_singleton] at h; subst h; subst h1; exact Gen.sub (by simp) hw
+    · simp at h
+  · simp only [t1Cfg, decide_eq_true_eq] at h; subst h; exact Gen.chain (by simp) h₁ h₂
 
 /-- Non-vacuity of `bld_sound`: on `t1`, every word accepted from `0` to `1`
 is a word of `r`. -/
-theorem nv_bld_sound : ∀ w, AccW (⟨[(0, 1)], [(0, 0, 0)]⟩ : RBox (Fin 2)) (kmAut t1Cfg 3 1) 0 w 1 →
-    Gen (⟨[(0, 1)], [(0, 0, 0)]⟩ : RBox (Fin 2)) 1 w :=
+theorem nv_bld_sound : ∀ w, AccW t1Rb (kmAut t1Cfg 3 1) 0 w 1 → Gen t1Rb 1 w :=
   bld_sound t1Cfg_ok 3 1
 
-theorem t1Cfg_comp : CfgComp (⟨[(0, 1)], [(0, 0, 0)]⟩ : RBox (Fin 2)) t1Cfg := by
-  refine ⟨fun S ρ h => ?_, fun r s ρ h => ?_⟩
-  · simp only [List.mem_singleton, Prod.mk.injEq] at h
+theorem t1Cfg_comp : CfgComp t1Rb t1Cfg := by
+  refine ⟨fun ρ => by simp [t1Cfg], fun ρ m h => ?_, fun ρ S m h hm => ?_, fun ρ r s m h hm => ?_⟩
+  · simp only [t1Cfg, List.mem_singleton] at h; subst h; exact Relation.ReflTransGen.refl
+  · simp only [t1Cfg, List.mem_singleton] at hm; subst hm
+    simp only [List.mem_singleton, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact Or.inl (by simp [t1Cfg])
-  · simp only [List.mem_singleton, Prod.mk.injEq] at h
+  · simp only [t1Cfg, List.mem_singleton] at hm; subst hm
+    simp only [List.mem_singleton, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl⟩ := h
-    exact Or.inl ⟨rfl, rfl, by simp [t1Cfg]⟩
+    exact Or.inl ⟨by simp [t1Cfg], by simp [t1Cfg], by simp [t1Cfg]⟩
 
 theorem t1Cfg_rank : ∀ ρ σ, Dep t1Cfg ρ σ → (σ : ℕ) < (ρ : ℕ) := by
   intro ρ σ h
@@ -725,7 +758,8 @@ theorem nv_km_ria_lang :
     (∀ w, Gen t1Rb 1 w → AccW t1Rb (kmAut t1Cfg 3 1) 0 w 1) ∧
       (∀ m ∈ (kmAut t1Cfg 3 1).moves, ∀ w, Gen t1Rb m.2.1 w → AccW t1Rb (kmAut t1Cfg 3 1) m.1 w m.2.2) ∧
       (∀ w, AccW t1Rb (kmAut t1Cfg 3 1) 0 w 1 → Gen t1Rb 1 w) :=
-  km_ria_lang t1Cfg_ok t1Cfg_comp (fun ρ : Fin 2 => (ρ : ℕ)) t1Cfg_rank (n := 3) (R := 1) (by decide)
+  km_ria_lang t1Cfg_ok t1Cfg_comp (fun ρ : Fin 2 => (ρ : ℕ)) t1Cfg_rank
+    (fun ρ m h => by simp [t1Cfg] at h; subst h; exact le_rfl) (n := 3) (R := 1) (by decide)
 
 end ContextCalculus.CBAlg.FrontRIA
 
