@@ -389,8 +389,21 @@ negative one, some value of `s` (a lower normal form or a new value) makes
 every residue true. The choice is the value of the maximal equation of the
 pure-positive residue with the least maximum; a violated residue with the
 least maximum yields, by Eq with that residue, a smaller violated residue.
-The rest of the model construction (production of predicate atoms, the
-unfolding with merged successors) is not yet formalised.
+`CBAlg/EqFlat.lean` builds on it the rewrite-system model of a whole set of
+flat equational clauses (`flat_model`): ground clauses of equations and
+inequations between constants, closed under the engine's Eq into equations
+(`supP`), Eq into inequations with Ineq (`supN`) and Factor (`fact`) modulo
+subsumption, without the empty clause, have a model given by an idempotent,
+rank-decreasing normal-form map. The proof goes up the term order; at each
+term the residues of the active clauses are closed (`resSet_closed`, the
+bridge from the clause-level rules to `layer_choice`), and the chosen value
+keeps every earlier clause true. This is the equational core of the
+per-context model. Still to do for equality completeness: adding predicate
+atoms to the per-context model (production over normal forms, Eq into
+predicate atoms), the unfolding with merged successors (a Skolem term whose
+normal form is `y` or another `f_j(x)` points to that node), exact readouts,
+and the frontend for cardinalities; the per-context theorem also needs the
+interface (atoms over `x` and `y` fixed by the parent).
 
 ### 4.11 Non-vacuity (`CBAlg/NonVacuity.lean`)
 
@@ -561,7 +574,8 @@ session) also `supPos_valid`, `supNeg_valid`, `factor_valid`, `ineq_valid`,
 `hyperE_valid`, `iterate_fixed`, `nv_closed`, `nv_shape`, `nv_completeness`,
 `nv_completeness0`, `nv_not_entails`, `nv_sat`:
 `[propext, Classical.choice, Quot.sound]`; `holdsE_rwA`, `OF_covers`:
-`[propext]`. `lake build ContextCalculus` completes (9080 jobs).
+`[propext]`; `layer_choice`, `flat_model`: `[propext, Classical.choice,
+Quot.sound]`. `lake build ContextCalculus` completes (9082 jobs).
 
 ## 8. Cover check on real runs (2026-11-28)
 
@@ -613,6 +627,12 @@ normalised by `norm.py`):
 | `gen2.py`: transitivity, inverses, role inclusions (section 5); 300 | `cb_plain1` | 289 | 0 | 11 (all CB time-outs) |
 | `gen_mix.py`: nominals and ABox, Self with reflexive/irreflexive roles, data properties; first 91 (run stopped) | `nominals` | 60 | 0 | 31 (14 CB time-outs on nominal inputs, most others `ht_full` refusing data properties) |
 
-No answer differs. The CB time-outs on inputs of five to ten axioms are a
+No answer differs. After the `lteq` change (binary of commit `171324c2`)
+the first two batches were rerun on the same seeds: no answer differs from
+`ht_full`, and the skipped seeds are exactly the same (36 and 11), so the
+change did not alter time-outs at the 20 s limit. The engine's unit tests:
+3,269 pass; the 21 that fail (hypertableau and CLI certificate tests that
+need an external Lean checker) fail identically on the unchanged engine.
+The CB time-outs on inputs of five to ten axioms are a
 performance observation, not a correctness one. The layer simulations of
 section 4.10 are `eq_layer_sim.py` and `eq_layer_closed.py`.
