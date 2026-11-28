@@ -13678,26 +13678,27 @@ fn acyclic_nf1_taxonomy(
         return None;
     }
 
+    // Each row is the set of classes strictly reachable from the concept
+    // (`flatcore::flat_reach_row`, Aeneas-translated and proved in
+    // lean-aeneas/FlatCore), sorted: the reverse-topological union of the
+    // successors' closures computed the same set (ELAcyclicNF1.mem_closure_iff),
+    // and the search needs no acyclicity for its exactness.
     let mut closure = vec![Vec::<u32>::new(); n];
-    for &concept in order.iter().rev() {
-        let successors = &outgoing[concept as usize];
-        if successors.len() == 1 {
-            let sup = successors[0];
-            let mut reached = closure[sup as usize].clone();
-            match reached.binary_search(&sup) {
-                Ok(_) => {}
-                Err(at) => reached.insert(at, sup),
+    {
+        let mut seen = vec![0u32; n];
+        let mut generation = 0u32;
+        let mut stack = Vec::new();
+        let mut reached = Vec::new();
+        for &concept in &order {
+            let (next, count) = crate::flatcore::flat_reach_row(
+                &outgoing, concept, &mut seen, generation, &mut stack, &mut reached,
+            );
+            generation = next;
+            if count > 0 {
+                let mut row = reached[..count].to_vec();
+                row.sort_unstable();
+                closure[concept as usize] = row;
             }
-            closure[concept as usize] = reached;
-        } else if !successors.is_empty() {
-            let mut reached: HashSet<u32> = HashSet::default();
-            for &sup in successors {
-                reached.insert(sup);
-                reached.extend(closure[sup as usize].iter().copied());
-            }
-            let mut reached: Vec<u32> = reached.into_iter().collect();
-            reached.sort_unstable();
-            closure[concept as usize] = reached;
         }
     }
     drop(outgoing);

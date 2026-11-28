@@ -13,6 +13,9 @@ pub mod clause;
 pub mod cli;
 pub mod elcomplete;
 pub mod elcore;
+pub mod flatcore;
+#[cfg(test)]
+mod flatcore_tests;
 pub mod engine;
 pub mod frontend;
 pub mod fxhash;

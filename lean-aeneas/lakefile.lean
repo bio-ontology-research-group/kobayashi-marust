@@ -20,3 +20,7 @@ lean_lib ContextCalculus where
     `ContextCalculus.ELCompletionRelativeRefinement]
 
 @[default_target] lean_lib ELCore where
+
+/-- Proofs about the Aeneas translation of `engine/src/flatcore.rs` (the
+flat direct route's graph searches). -/
+lean_lib FlatCore where

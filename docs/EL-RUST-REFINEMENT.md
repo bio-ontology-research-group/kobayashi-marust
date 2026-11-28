@@ -5,8 +5,12 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-28, second session): **the serial rule loop of the pure EL
-route, and its start store, are proved with total correctness.**
+Status (2026-11-28, third session): **the serial rule loop of the pure EL
+route, and its start store, are proved with total correctness**, and since
+the third session **the graph search behind every published row of the
+flat fast paths** (`flat_nf1.rs`, `acyclic_nf1_taxonomy`) and the flat
+direct route's disjointness screen are proved too (`engine/src/flatcore.rs`,
+`lean-aeneas/FlatCore/`, section 9).
 `ELCore.core_init_exact` (`lean-aeneas/ELCore/Init.lean`) is a Lean theorem
 about the Aeneas translation of three functions of `engine/src/elcore.rs`, run
 in sequence on an empty store: `core_seed_labels` (`C ⊑ C`, `C ⊑ ⊤`),
@@ -184,10 +188,18 @@ comparison.
    inclusions, wrong-variable heads and self restrictions, all refused with
    exit 3, and the case of section 6); one mismatch found and fixed. Not
    proved.
-5. `flat_nf1.rs` fast paths (and `acyclic_nf1_taxonomy`, which answers
-   before the loop runs), the frontend EL clausification, and the
-   context-parallel engine (`run_context_parallel`, the default for large
-   ontologies on the bare EL route, see section 8): outside the proof.
+5. `flat_nf1.rs` fast paths: since the third session their graph searches
+   are proved (section 9): every published row of a reachability graph
+   (flat direct route, sparse-Horn reader), the flat direct route's
+   disjointness screen and its small-graph rows, and the rows of
+   `acyclic_nf1_taxonomy`. Not proved: the OWL line readers that build the
+   graph (string parsing), the sparse-Horn rounds (rule firing before the
+   readout), the empty-taxonomy screens (pure line grammar), the reversal
+   of the graph for the disjointness screen (`incoming`, five lines), the
+   per-subject driver loops (generation threading, sort, emit). The
+   frontend EL clausification and the context-parallel engine
+   (`run_context_parallel`, the default for large ontologies on the bare EL
+   route, see section 8) remain outside the proof.
 6. The `chain_consumer_automaton_clauses` refuse condition: moved to the
    frontend-automata work (another branch).
 7. The proof lives on Lean 4.36.0; the main project is on 4.30.0-rc2. The
@@ -251,6 +263,71 @@ which this comparison (and the proof) does not cover.
 cd verify/elcore-charon && PATH=$HOME/opt/aeneas/charon/bin:$PATH CARGO_HOME=$HOME/opt/cargo-home charon cargo --preset=aeneas --dest-file elcore.llbc
 cd ../.. && $HOME/opt/aeneas/bin/aeneas -backend lean -dest lean-aeneas/ELCore/Gen verify/elcore-charon/elcore.llbc
 cd lean-aeneas && lake build ELCore.Init ELCore.Axioms
+# the flat searches
+cd ../verify/flatcore-charon && PATH=$HOME/opt/aeneas/charon/bin:$PATH CARGO_HOME=$HOME/opt/cargo-home charon cargo --preset=aeneas --dest-file flatcore.llbc
+cd ../.. && $HOME/opt/aeneas/bin/aeneas -backend lean -dest lean-aeneas/FlatCore/Gen verify/flatcore-charon/flatcore.llbc
+cd lean-aeneas && lake build FlatCore.Axioms
 ```
 After any change to `elcore.rs`, regenerate `Gen/Elcore.lean` and rebuild:
 the proofs refer to the generated definitions by name.
+
+## 9. The flat route's searches (`flatcore.rs`, third session)
+
+Every published row of the flat fast paths is one graph search: the classes
+strictly reachable from the subject in the subclass graph, minus the
+subject. That search was written out four times (the streamed serializer
+`GroupedJsonTaxonomy::try_for_each_pair`, the `TaxonomyRows` conversion in
+`orchestrate/mod.rs`, the small-graph rows of `flat_nf1::classify_reader`,
+and, as a reverse-topological union, `elcomplete::acyclic_nf1_taxonomy`);
+the disjointness screen of `classify_reader` was a fifth. All five now call
+`engine/src/flatcore.rs`, which is in the Aeneas subset (a reused stack and
+output buffer with explicit depth instead of `Vec::pop`, generation marks):
+
+* `flat_reach_row(g, source, seen, gen, stack, out) -> (gen', k)`;
+* `flat_common_reach(g, a, b, seen_a, gen_a, seen_b, gen_b, stack, out)
+  -> (gen_a', gen_b', common)`, run on the reversed graph;
+* helpers `flat_buf_put`, `flat_next_gen` (clears the marks when the
+  counter would wrap), `flat_push_succ`, `flat_search`.
+
+The graph is behind a one-method trait `FlatGraph` (`succ(v)`); its impl on
+`Vec<Vec<u32>>` is `&self[v as usize]`. Charon crate
+`verify/flatcore-charon/`, generated Lean `lean-aeneas/FlatCore/Gen/`,
+proofs `lean-aeneas/FlatCore/` (lib `FlatCore`, same Lean 4.36.0 project).
+
+| theorem (`FlatCore.`) | plain statement |
+|---|---|
+| `buf_put_spec`, `push_succ_loop_spec`, `push_succ_spec` | a buffer write at depth `i` and a push of a successor list do what the list view `take depth` says |
+| `search_loop_spec` | the search loop keeps `SInv`: marks only below `gen`, the source marked, everything on the stack and in the output strictly reachable, the output exactly the marked non-source classes and duplicate-free, every marked class's successors marked or on the stack, and the budget `sp + Σ unmarked (deg + 1) ≤ edges + n`; it terminates (measure: stack depth plus that sum) |
+| `search_spec` | from a table without the mark: afterwards the marked classes are exactly the source and the classes reachable from it, and `out[..k]` lists exactly the classes `x ≠ source` strictly reachable from it, each once |
+| `next_gen_spec` | the new generation is above every mark (also across the wrap) |
+| `reach_row_spec` | **`flat_reach_row`**: under "every mark ≤ gen", returns, keeps that invariant for the new generation, and `out[..k]` is exactly `{x ≠ source : source →⁺ x}`, duplicate-free |
+| `common_reach_spec` | **`flat_common_reach`**: returns `true` exactly when some `x` has `a →* x` and `b →* x` |
+
+Hypotheses: the `FlatGraph` contract (`GraphOK`: for `v < n`, `succ(v)` is
+the list `S v`, all below `n`), the mark tables of length `n`, the source
+ids below `n`, and `edges + n ≤ usize::MAX` (stack depth cannot overflow).
+Total correctness, no `sorry`, `#print axioms` (`FlatCore/Axioms.lean`, 8
+theorems): `propext`, `Classical.choice`, `Quot.sound`.
+
+How this joins the Lean models: `ELFlatDirect.flatDirect_exact`,
+`ELSparseHorn*.…_exact` and `ELAcyclicNF1.acyclicNF1_exact` are stated
+about a row that is "the classes strictly reachable from the subject, minus
+the subject" (`mem_reached_iff`, `mem_closure_iff`). `reach_row_spec` proves
+the Rust row is exactly that set. The two statements live in different Lean
+projects (4.30 and 4.36) and are joined by this identical set description,
+not by one Lean theorem. Likewise the disjointness screen's decline
+condition "a common descendant" is `common_reach_spec` on the reversed
+graph. Trusted on this path: the `Vec<Vec<u32>>` impl of `FlatGraph`, the
+reversal building `incoming`, the driver loops (thread the generation,
+sort `out[..k]`, emit), and Charon/Aeneas/rustc as in section 2.
+
+Change in behaviour: none intended. `acyclic_nf1_taxonomy` keeps its Kahn
+cycle screen (a cycle still declines), but its rows now come from the
+search instead of the reverse-topological union; the search is exact on any
+graph, so the rows no longer depend on the topological order (the model
+row `closure` is `Plus x t`; on the acyclic graphs the screen admits, that
+equals the search's `t ≠ x ∧ Plus x t`, and on any graph the reading
+`d = c ∨ d ∈ row c` is the same for both). Differential
+unit tests: `flatcore_tests::flat_reach_row_matches_naive_reachability_across_generation_wrap`
+and `flat_common_reach_matches_naive_common_descendant` (random graphs,
+generation wrap, dirty reused buffers).

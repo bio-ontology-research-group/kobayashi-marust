@@ -185,34 +185,23 @@ impl GroupedJsonTaxonomy {
                 }
                 return Ok(());
             }
+            // One row per subject: `flatcore::flat_reach_row` (Aeneas-translated,
+            // proved in lean-aeneas/FlatCore: the classes strictly reachable
+            // from the subject other than the subject, each once). Marking the
+            // source first lets a cycle emit every equivalent peer but never
+            // `source ⊑ source`.
             let mut seen = vec![0u32; graph.len()];
             let mut generation = 0u32;
             let mut stack = Vec::new();
             let mut reached = Vec::new();
-            for (subject, successors) in graph.iter().enumerate() {
-                generation = generation.wrapping_add(1);
-                if generation == 0 {
-                    seen.fill(0);
-                    generation = 1;
-                }
-                // Taxonomy output omits reflexive pairs. Mark the
-                // source before traversal so a non-trivial cycle emits
-                // every equivalent peer but never source ⊑ source.
-                seen[subject] = generation;
-                stack.clear();
-                reached.clear();
-                stack.extend(successors.iter().copied());
-                while let Some(superclass) = stack.pop() {
-                    let index = superclass as usize;
-                    if seen[index] == generation {
-                        continue;
-                    }
-                    seen[index] = generation;
-                    reached.push(superclass);
-                    stack.extend(graph[index].iter().copied());
-                }
-                reached.sort_unstable();
-                for superclass in &reached {
+            for subject in 0..graph.len() {
+                let (next, count) = crate::flatcore::flat_reach_row(
+                    graph, subject as u32, &mut seen, generation, &mut stack, &mut reached,
+                );
+                generation = next;
+                let row = &mut reached[..count];
+                row.sort_unstable();
+                for superclass in row.iter() {
                     f(self.iris[subject].as_ref(), self.iris[*superclass as usize].as_ref())?;
                 }
             }
@@ -1637,29 +1626,21 @@ impl JsonClassification {
             };
         };
         let rows = if let Some(graph) = &g.reachability_graph {
-            let mut seen = vec![false; graph.len()];
+            // Same rows as `try_for_each_pair`, through the proved search.
+            let mut seen = vec![0u32; graph.len()];
+            let mut generation = 0u32;
             let mut out = Vec::new();
             let mut stack = Vec::new();
-            for (subject, successors) in graph.iter().enumerate() {
-                let mut reached: Vec<u32> = Vec::new();
-                seen[subject] = true;
-                stack.extend(successors.iter().copied());
-                while let Some(superclass) = stack.pop() {
-                    let index = superclass as usize;
-                    if seen[index] {
-                        continue;
-                    }
-                    seen[index] = true;
-                    reached.push(superclass);
-                    stack.extend(graph[index].iter().copied());
-                }
-                seen[subject] = false;
-                for &r in &reached {
-                    seen[r as usize] = false;
-                }
-                if !reached.is_empty() {
-                    reached.sort_unstable();
-                    out.push((subject as u32, reached));
+            let mut reached = Vec::new();
+            for subject in 0..graph.len() {
+                let (next, count) = crate::flatcore::flat_reach_row(
+                    graph, subject as u32, &mut seen, generation, &mut stack, &mut reached,
+                );
+                generation = next;
+                if count > 0 {
+                    let mut row = reached[..count].to_vec();
+                    row.sort_unstable();
+                    out.push((subject as u32, row));
                 }
             }
             out

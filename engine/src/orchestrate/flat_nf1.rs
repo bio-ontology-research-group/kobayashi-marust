@@ -2104,27 +2104,32 @@ fn classify_reader<R: BufRead>(
             incoming[sup as usize].push(sub as u32);
         }
     }
-    let reaches = |target: u32| {
-        let mut found = vec![false; n];
-        let mut stack = vec![target];
-        while let Some(concept) = stack.pop() {
-            if found[concept as usize] {
-                continue;
+    // `flatcore::flat_common_reach` (Aeneas-translated, proved in
+    // lean-aeneas/FlatCore) on the reversed graph: some class reaches both
+    // operands exactly when it answers `true`.
+    if !disjoint.is_empty() {
+        let mut seen_left = vec![0u32; n];
+        let mut seen_right = vec![0u32; n];
+        let (mut gen_left, mut gen_right) = (0u32, 0u32);
+        let mut stack = Vec::new();
+        let mut scratch = Vec::new();
+        for &(left, right) in &disjoint {
+            let (next_left, next_right, common) = crate::flatcore::flat_common_reach(
+                &incoming,
+                left,
+                right,
+                &mut seen_left,
+                gen_left,
+                &mut seen_right,
+                gen_right,
+                &mut stack,
+                &mut scratch,
+            );
+            gen_left = next_left;
+            gen_right = next_right;
+            if common {
+                return Ok(None);
             }
-            found[concept as usize] = true;
-            stack.extend(incoming[concept as usize].iter().copied());
-        }
-        found
-    };
-    for &(left, right) in &disjoint {
-        let left_sources = reaches(left);
-        let right_sources = reaches(right);
-        if left_sources
-            .iter()
-            .zip(right_sources.iter())
-            .any(|(left, right)| *left && *right)
-        {
-            return Ok(None);
         }
     }
 
@@ -2163,24 +2168,13 @@ fn classify_reader<R: BufRead>(
     let mut seen = vec![0u32; n];
     let mut generation = 0u32;
     let mut stack = Vec::new();
+    let mut reached = Vec::new();
     for concept in 0..n {
-        generation = generation.wrapping_add(1);
-        if generation == 0 {
-            seen.fill(0);
-            generation = 1;
-        }
-        seen[concept] = generation;
-        stack.clear();
-        stack.extend(outgoing[concept].iter().copied());
-        while let Some(sup) = stack.pop() {
-            let index = sup as usize;
-            if seen[index] == generation {
-                continue;
-            }
-            seen[index] = generation;
-            closure[concept].push(sup);
-            stack.extend(outgoing[index].iter().copied());
-        }
+        let (next, count) = crate::flatcore::flat_reach_row(
+            &outgoing, concept as u32, &mut seen, generation, &mut stack, &mut reached,
+        );
+        generation = next;
+        closure[concept] = reached[..count].to_vec();
         closure[concept].sort_unstable();
     }
 
