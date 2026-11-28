@@ -1,0 +1,6 @@
+Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/sk7>
+Declaration(Class(:A)) Declaration(Class(:E)) Declaration(Class(:B)) Declaration(Class(:D)) Declaration(Class(:K)) Declaration(Class(:Z)) Declaration(Class(:W)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t)) Declaration(NamedIndividual(:o)) Declaration(NamedIndividual(:p))
+SubClassOf(:A ObjectSomeValuesFrom(:s :E)) SubClassOf(:E ObjectUnionOf(ObjectSomeValuesFrom(:r ObjectOneOf(:o)) ObjectSomeValuesFrom(:t ObjectIntersectionOf(ObjectOneOf(:p) :B)))) SubClassOf(ObjectOneOf(:o) ObjectAllValuesFrom(ObjectInverseOf(:r) :D)) SubClassOf(ObjectIntersectionOf(ObjectOneOf(:p) :B) :K) ClassAssertion(ObjectUnionOf(ObjectComplementOf(:K) :W) :p) SubClassOf(:A ObjectUnionOf(ObjectSomeValuesFrom(:s :D) :Z)) SubClassOf(ObjectSomeValuesFrom(ObjectInverseOf(:s) :A) ObjectUnionOf(:D ObjectComplementOf(:E)))
+)
