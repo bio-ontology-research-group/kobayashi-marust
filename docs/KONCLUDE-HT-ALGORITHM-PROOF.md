@@ -1089,6 +1089,31 @@ Refinement obligations (not proved; each is a precise statement):
     non-generating group, and a model construction for optimized *subset*
     blocking with nominals (`NFinal` covers only pairwise-equal
     representatives).
+  - Plan for nominals in the priority search (requested after the eighth
+    pass; not started, context budget), with what the code shows:
+    (i) `KTest` is defined on `QGraph` (tree edges only); the nominal state
+    `NS` also has lateral edges (`lat`) and loops, and `NS.Nbr` reads them,
+    so a test `KTestN` on `NS` is needed whose B2/B3/B5 range over `NS.Nbr`
+    of the parent and B3a/B4 over tree children of the blocker (lateral
+    neighbours of a blockable node only arise through nominal merges, which
+    the guard puts in the non-generating group);
+    (ii) `NS.BlockedBy` requires `2 ≤ w.length` (individual positions are
+    not blockable): keep that in `KBlockedByN`;
+    (iii) non-generating group = `RStep.base` without its generating
+    constructors, `RStep.merge`, `RStep.nom`, `RStep.ni` (all with
+    `¬ BInd`); generating = `NStep.gen` with the three guards; then
+    `ktest_of_pw` carries over with `NS.Nbr` in place of `QS.Nbr` and gives
+    `KPStepN ⊆ RStep`, so termination comes from `rnextC_acc_init`;
+    (iv) completeness: a final state is not `RComplete` when the port blocks
+    by subset, so a model needs an `OFinal`-style unravelling for `NS`
+    (nominal nodes and lateral edges kept, a-blocked tree nodes jump to their
+    blocker, c-blocked ones fold), i.e. `QOpt` redone over `NModel`'s
+    domain; this is the largest piece.
+  - Plan for disjoint data with value counts (unchanged, not started): one
+    witness list per object and type over all data roles together (data top
+    role `u`, every data role below it, `⊤ ⊑ ≤k u.c` per count axiom), a new
+    `truth` case for `≤n p.c` through `u`, and `dI_disj` for the injective
+    values.
   - (3) Blocking flags of the port (`u19.rs`
     `detect_individual_node_blocked_status`, `u20.rs`
     `get_anywhere_blocking_individual_node_linked_canidate_hashed`, `u18.rs`,
