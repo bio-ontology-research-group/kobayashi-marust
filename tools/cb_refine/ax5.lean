@@ -22,3 +22,10 @@ open ContextCalculus.CBAlg
 #print axioms CheckE.NV.nv_histE
 #print axioms CheckE.NV.nv_histE_entails
 #print axioms CheckE.NV.nv_histE_eq
+#print axioms FrontCheck.front_entailsE
+#print axioms FrontCheck.front_unsatE
+#print axioms FrontCheck.front_consistentE
+#print axioms FrontCheck.modelE_of_dmodelE
+#print axioms FrontCheck.dmodelE_of_modelE
+#print axioms CheckE.NV.nv_frontOKE
+#print axioms CheckE.NV.nv_front_entailsE

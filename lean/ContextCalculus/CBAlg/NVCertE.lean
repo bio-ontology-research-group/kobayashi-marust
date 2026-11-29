@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.CertHistE
+import ContextCalculus.CBAlg.FrontCheckE
 
 /-!
 # Non-vacuity of the checker with equality without r-Succ and of `CertHistE`
@@ -16,6 +17,10 @@ import ContextCalculus.CBAlg.CertHistE
   `finalOKE` accept it (`nv_histE`); `histE_entails` gives `A ⊑ C`
   (`nv_histE_entails`), `histE_valid` the Eq conclusion `A(x) → B(f₀(x))`
   (`nv_histE_eq`).
+* `nvF`: the frontend check with a functional role: source `Functional(R)`,
+  `A ⊑ ∃R.⊤`, clause set `R(x,z₀) ∧ R(x,z₁) → z₀ ≈ z₁`, `A(x) → Q(x)`,
+  `Q(x) → R(x,f(x))` with the definer `Q = ∃R.⊤`
+  (`nv_frontOKE`), so `front_entailsE` applies (`nv_front_entailsE`).
 -/
 
 namespace ContextCalculus.CBAlg.CheckE.NV
@@ -98,5 +103,26 @@ theorem nv_histE_entails : EntailsE nvH.O 0 2 :=
 theorem nv_histE_eq : ValidG nvH.O {hA} (toMC ([], [hB0])) := by
   have := nvH.histE_valid Fin.val (fun _ => false) nvEvs nv_histE.1 3 _ rfl
   simpa [SnapE.coreAt, nvH] using this
+
+open ContextCalculus.CBAlg.FrontCheck in
+/-- Names: `A` (0); definer `Q` (1) for `∃R.⊤`. -/
+def nvF : FInE (Fin 1) (Fin 2) (Fin 1) where
+  fi := { S := #[.sub (.atom 0) (.ex (.nm 0) .top)]
+          O := #[⟨[.cx 0], [.cx 1]⟩, ⟨[.cx 1], [.out 0 (.f 0)]⟩]
+          psi := fun c => if c = 1 then some (.ex (.nm 0) .top) else none
+          owner := fun _ => some (1, .nm 0, .top)
+          shint := #[[0], []]
+          chint := #[[.cl 0, .sk 1 []]]
+          fuel := 4 }
+  OE := [⟨[.out 0 (.z 0), .out 0 (.z 1)], [], [(.z 1, .z 0)], []⟩, ⟨[.cx 0], [.cx 1], [], []⟩,
+    ⟨[.cx 1], [.out 0 (.f 0)], [], []⟩]
+  Fs := [.nm 0]
+
+open ContextCalculus.CBAlg.FrontCheck in
+theorem nv_frontOKE : frontOKE nvF = true := by decide +kernel
+
+open ContextCalculus.CBAlg.FrontCheck in
+theorem nv_front_entailsE : EntailsE nvF.OE 0 0 ↔ DEntailsE nvF.fi.S.toList nvF.Fs 0 0 :=
+  front_entailsE nv_frontOKE (by decide) (by decide)
 
 end ContextCalculus.CBAlg.CheckE.NV

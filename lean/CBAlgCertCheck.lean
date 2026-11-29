@@ -2,6 +2,7 @@ import ContextCalculus.CBAlg.CertHist
 import ContextCalculus.CBAlg.CertCheckE
 import ContextCalculus.CBAlg.CertHistE
 import ContextCalculus.CBAlg.FrontCheck
+import ContextCalculus.CBAlg.FrontCheckE
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -798,8 +799,10 @@ partial def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := do
   | [⟨k, _⟩] => throw s!"unsupported source concept {k}"
   | _ => throw s!"bad source concept {j.compress}"
 
-/-- The source axioms (concept and role inclusions). -/
-def fSource (m : FNames nc nr) (fj : Json) : Except String (Array (GAx (Fin nc) (Fin nr))) := do
+/-- The source axioms (concept and role inclusions) and the functional
+roles (`.iv r` for an inverse-functional `r`). -/
+def fSource (m : FNames nc nr) (fj : Json) :
+    Except String (Array (GAx (Fin nc) (Fin nr)) × List (DR (Fin nr))) := do
   let src ← fj.getObjVal? "source"
   match src.getObjVal? "dropped" with
   | .ok d => match d.getObj? with
@@ -807,6 +810,7 @@ def fSource (m : FNames nc nr) (fj : Json) : Except String (Array (GAx (Fin nc) 
     | .error _ => pure ()
   | .error _ => pure ()
   let mut out : Array (GAx (Fin nc) (Fin nr)) := #[]
+  let mut fs : Array (DR (Fin nr)) := #[]
   for ax in ← getArr src "axioms" do
     let a ← ax.getArr?
     let kind ← (a[0]!).getStr?
@@ -823,6 +827,11 @@ def fSource (m : FNames nc nr) (fj : Json) : Except String (Array (GAx (Fin nc) 
     | "inverse" =>
       let r ← fRolName m (← a[1]!.getStr?); let t ← fRolName m (← a[2]!.getStr?)
       out := (out.push (.rsub (.nm r) (.iv t))).push (.rsub (.iv t) (.nm r))
+    | "symmetric" =>
+      let r ← fRolName m (← a[1]!.getStr?)
+      out := out.push (.rsub (.nm r) (.iv r))
+    | "functional" => fs := fs.push (.nm (← fRolName m (← a[1]!.getStr?)))
+    | "inverse-functional" => fs := fs.push (.iv (← fRolName m (← a[1]!.getStr?)))
     | k => throw s!"unsupported source axiom {k}"
   for row in ← getArr fj "rbox" do
     let a ← row.getArr?
@@ -838,7 +847,7 @@ def fSource (m : FNames nc nr) (fj : Json) : Except String (Array (GAx (Fin nc) 
     | "range" =>
       out := out.push (.sub .top (.all (.nm (← fRolName m (← a[1]!.getStr?))) (.atom (← fCon m (← a[2]!.getStr?)))))
     | k => throw s!"unsupported RBox row {k}"
-  return out
+  return (out, fs.toList.eraseDups)
 
 /-- Definer concepts by unfolding the definers table (untrusted). -/
 def fPsi (m : FNames nc nr) (names : Array String) (fj : Json) : Except String (Array (Option (FDC nc nr))) := do
@@ -1171,7 +1180,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   let nf := (← getNat snapJ "function_count") + 1
   let nc ← getNat snapJ "concept_count"
   let nr ← getNat snapJ "role_count"
-  if ← hasEq snapJ then throw "equality (frontend check for equality not implemented)"
+  let eqRun ← hasEq snapJ
   let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
   let rnames ← (← getArr snapJ "role_names").mapM (·.getStr?)
   if names.size != nc ∨ rnames.size != nr then throw "name tables do not match the counts"
@@ -1182,8 +1191,13 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   for h : i in [0:rnames.size] do
     if hi : i < nr then rol := rol.insert rnames[i] ⟨i, hi⟩
   let m : FNames nc nr := ⟨con, rol⟩
-  let S ← fSource m fj
-  let O := ((← getArr snapJ "source_ontology").toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
+  let (S, Fs) ← fSource m fj
+  if !eqRun && !Fs.isEmpty then throw "functional roles but no clause with equality"
+  -- with equality: the clause set with equations, and its equality-free part
+  let OE ← if eqRun then (← getArr snapJ "source_ontology").toList.mapM (decOClauseE nf nc nr) else pure []
+  let ontJ ← getArr snapJ "source_ontology"
+  let O := if eqRun then (OE.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
+    else (ontJ.toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
   let psiA ← fPsi m names fj
   -- KM's datatype theory (trusted): x-only clauses over datatype names
   -- (`__dt__…`, e.g. disjointness of distinct value spaces) join the source
@@ -1212,6 +1226,17 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
         | none => pure ()
   | none => pure ()
   let fi := frontIn S O psiA
+  if eqRun then
+    let x : FrontCheck.FInE (Fin nf) (Fin nc) (Fin nr) := ⟨fi, OE, Fs⟩
+    if FrontCheck.frontOKE x then
+      return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {OE.length} clauses, {fi.lem.size} lemmas)")
+    else if !(FrontCheck.frontOK fi) then
+      return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
+    else
+      let bad := OE.find? (fun oc => !(oc.heq.isEmpty && oc.hne.isEmpty) && (match FrontCheck.funSch oc with
+        | some R => !Fs.contains R
+        | none => true))
+      return (false, s!"front checked false: clause with equality outside the functional schema or without its axiom ({bad.isSome}), or pruned bridges with functional roles ({!fi.pru.isEmpty})")
   if FrontCheck.frontOK fi then
     return (true, s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)")
   else

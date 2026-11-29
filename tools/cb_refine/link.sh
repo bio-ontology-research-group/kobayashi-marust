@@ -7,7 +7,7 @@ cd $W
 for m in "${@:2}"; do f=.lake/build/ir/${m//./\/}.c; echo "cc $f"; $LEANC -c -o $f.o.export $f -O3 -DNDEBUG -DLEAN_EXPORTING; done
 R=${TMPDIR:-$HOME/tmp}/cbalg-link.rsp
 sed 's#/mnt/data2/leechuck/km-work/goal-lean-completeness-cache/packages/plausible/#/mnt/data1/leechuck/km-work/plausible-build/#g' .lake/build/bin/cbalg-cert-check.rsp > $R
-sed -i "s|\"$W/.lake/build/ir/ContextCalculus/CBAlg/CertCheckE.c.o.export\"|\"$W/.lake/build/ir/ContextCalculus/CBAlg/EqNoOffer.c.o.export\" \"$W/.lake/build/ir/ContextCalculus/CBAlg/CertHistE.c.o.export\" &|" $R
+sed -i "s|\"$W/.lake/build/ir/ContextCalculus/CBAlg/CertCheckE.c.o.export\"|\"$W/.lake/build/ir/ContextCalculus/CBAlg/EqNoOffer.c.o.export\" \"$W/.lake/build/ir/ContextCalculus/CBAlg/CertHistE.c.o.export\" \"$W/.lake/build/ir/ContextCalculus/CBAlg/FrontCheckE.c.o.export\" &|" $R
 grep -c EqNoOffer $R
 $LEANC -o $1 @$R
 ls -la $1
