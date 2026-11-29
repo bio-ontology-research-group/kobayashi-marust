@@ -882,15 +882,14 @@ are refused, so the printed bytes are exactly the checked answer. Corpus run
 script `tests/konclude-ht-cert/certified40-one.sh`): **8 of the 33 answered
 ontologies are published certified** (both halves accepted: `2228`, `2654`,
 `10769`, `11291`, `1902`, `9002`, `13762`, `4827`); 17 hit the 600 s limit
-(the 13 negative-half time-outs, and `11889`, `13887`, `394`, `6934`, `8006`
-whose negative half alone takes 50–120 s or more and whose positive search is
-slow), 8 are refused with exit 4 (`5572`: positive half rejected; `7901`: both;
+(the 11 negative-half time-outs of 6g, and `11889`, `13887`, `394`, `6934`,
+`8006`, `11016`, where the two checkers together take longer), 8 are refused with exit 4 (`5572`: positive half rejected; `7901`: both;
 `10321`, `15672`, `178`, `541`, `9024`, `9557`: negative half rejected), and the
 7 inputs the bridge does not answer are refused as well. In every certified
 case the printed answer is byte-identical to the plain bridge answer.
 Overhead: the plain bridge takes 0.02–0.09 s on these 8 ontologies; certified
 0.6 s (`10769`) to 397 s (`4827`; negative 63 s, positive 334 s), median about
-50 s. Writing the graphs costs almost nothing (child classify 0.03–0.30 s);
+28 s. Writing the graphs costs almost nothing (child classify 0.03–0.30 s);
 the cost is the checkers (full truth tables in the negative half, proof search
 in the positive half).
 
