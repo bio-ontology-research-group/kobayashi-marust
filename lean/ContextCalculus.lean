@@ -106,6 +106,7 @@ import ContextCalculus.CBAlg.HyperSelf
 import ContextCalculus.CBAlg.DataSing
 import ContextCalculus.CBAlg.FrontSRIQXL
 import ContextCalculus.CBAlg.ComposedXL
+import ContextCalculus.CBAlg.DataSingRoute
 import ContextCalculus.CBAlg.NVFrontSRIQXL
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
