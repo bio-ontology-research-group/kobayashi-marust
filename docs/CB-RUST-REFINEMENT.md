@@ -227,7 +227,22 @@ lemmas); before the lemmas and the pure-literal pruning it took 250 s on
 6246 and failed on its deepest axiom (a five-level `∃` chain).  Every
 clause of the 12 clause sets is justified and every source axiom entailed.
 
-**Counterexamples (answer-changing): none.**
+**Counterexamples (answer-changing): none on the corpus.**  One engine
+bug found by the algorithm agent (`goal/cb-algorithm` section 4.51,
+s35_probes/l1, reproducers `~/tmp/cb-algorithm/s35/l1_d.json`, `l1_e.json`)
+was traced here: `hyper_results` pinned the triggering maximal predicate
+only at the *first* body position it unifies with.  In
+`C(y0) ∧ C(y1) ∧ p(x,y0) ∧ q(x,y1) → y0 ≈ y1` with `C` on the p- and the
+q-successor, the instance needing the trigger at `C(y1)` was found only
+when the other premise arrived later; when it had arrived first, the
+resolvent was lost and `A ⊑ ⊥` was missed (single body order, `l1_d`).
+**Fixed** (`7fe94169`): every unifying position is pinned; regression
+test `engine/tests/hyper_side_positions.rs` (single-order and both-order
+inputs).  The per-run checker **rejects** the old `l1_d` run (`REJECT
+closure or shape check (with equality) failed: context 0 (root true):
+hyper`), so certified mode would have refused it rather than publish the
+wrong answer; `l1_e` (both orders, correct answer) is refused as well, at
+r-Succ (the no-r-Succ equality variant of item 2).
 
 ### 5.0 Third session (2026-11-29)
 
