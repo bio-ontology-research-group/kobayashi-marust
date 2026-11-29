@@ -357,6 +357,26 @@ km's total time on the inputs both runs answered: 655 s before, 643 s now.
   `#print axioms checkPos_sound`: `propext`, `Classical.choice`,
   `Quot.sound`. A hand-made false subsumption is still rejected.
 
+* **The 40 corpus ontologies again** (binary `e7c1edac` writer, final
+  checkers `c556a7e8`; tables `results-2026-11-28/cert-overhead-40-session3.tsv`
+  (field separator garbled to `t` between status and seconds) and
+  `ref-cert-40-session3.tsv`): answers identical in all 40 with and without
+  saturation and the writer; 33 answered. Time on the 33: 13.9 s normal,
+  32.0 s without saturation, 164.1 s with the writer (median
+  cert/no-saturation 1.44×, was 1.54×). Certificate directories 9.2 GB →
+  1.7 GB in total (`ore_ont_1340` 2.8 GB → 29 MB, `ore_ont_15615` 3.6 GB →
+  323 MB). Model certificate: still 3 of 33 accepted (20 rejected, 8 time
+  out at 300 s, one decline, one abort of the checker on 15615's 4229
+  files); the rejections are as before data axioms, count/nominal axioms in
+  folded structures, and, newly diagnosed, individuals whose nominal nodes
+  the class tests never processed (empty label, so their class assertions
+  fail; `ore_ont_11889`, also with the old writer). Positive certificate:
+  **15 of 33 accepted** (was 13): new `ore_ont_1603` (2765 claims, 348
+  proved directly, 141 s) and `ore_ont_15672`; faster e.g. `ore_ont_9557`
+  297 s → 34 s, `ore_ont_541` 10.4 s → 1.6 s; 17 time out at 300 s (was 19),
+  `ore_ont_7901` rejected for one claim without a proof (as before). The
+  search, not the replay, is the remaining cost on the large TBoxes.
+
 ### 4b. Next: tableau certificates for inputs without a finite model
 
 `NFinal` (`NModel.lean`) is a finite description of a possibly infinite
@@ -603,6 +623,24 @@ it and fails `≤1 R⁻` (as `selfloop-parent-block` in section 7f), and
 `w1`/`w4` lack witnesses for `F`, `G`, `H` (answered without a fixpoint of
 their own). These inputs have no finite model of the tree shape the port
 builds, so they are inputs for the `NFinal` checker (section 4b).
+
+## 7h. Open after the third session
+
+* `NFinal` checker (item 3): `owl_shoiq_nonsubsumption` (`NOWL.lean`) already
+  gives the OWL statement for a finished pairwise-blocked graph over
+  `xtop O`; missing are a Bool checker with `= true → NFinal`, a translation
+  of the parsed source into an `XTBox` with a proved model correspondence,
+  and a writer emitting labels in that translation (the port's labels are
+  absorbed concepts). The KPortW inputs (section 7g) and `selfloop-parent-block`
+  need it: they have no finite model of the shape the port builds.
+* Datatypes (item 4): not started; target and obstacle as in section 7e.
+* Saturation-answered classes (item 5): the positive half does not depend on
+  saturation (the producer searches from the source); the negative half
+  still needs `KM_HT_NO_SATURATION=1` because saturation leaves no
+  completion graph to write. Not changed.
+* Writer cost: 48 s against 0.6 s on `ore_ont_15615` (building the lines);
+  nominal nodes left unprocessed by class tests should take their lines from
+  the consistency test's graph.
 
 ## 7c. `--export-model` panic
 
