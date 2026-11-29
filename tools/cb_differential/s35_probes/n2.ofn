@@ -1,0 +1,10 @@
+Prefix(:=<http://e.org/p#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://e.org/p/n2>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:o))
+SubClassOf(:A ObjectMinCardinality(2 :r :B))
+SubClassOf(ObjectSomeValuesFrom(:r ObjectOneOf(:o)) :C)
+SubClassOf(:B :D)
+ClassAssertion(:A :a)
+ObjectPropertyAssertion(:r :a :o)
+)

@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-29, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (129 files, about 41,600 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (141 files, about 45,000 lines, and `DataSingLocal.lean` beside it; no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -538,6 +538,49 @@ ontology triggers the pass, and the 64 corpus ontologies run give identical
 output. Number restrictions with nominals (H5), true equality literals
 (H3), ground-context Hyper with Skolem terms and Self with nominals,
 identity or negative assertions are not done.
+
+Thirty-fourth session (2026-11-29, section 4.50): **number restrictions
+with individuals, first part: at-least restrictions with an ABox.** No
+theorem covered number restrictions together with individuals, because the
+Lean ground context has no equality. For at-least restrictions none is
+needed: when no clause has a head equation, KM's Skolem inequation clauses
+`Q(x) ∧ f_i(x) ≈ f_j(x) → ⊥` can be dropped without changing consistency or
+any subsumption, with or without ground facts (a copy model in which the
+values of different Skolem functions never meet). The engine now drops them
+on the `nominals` route exactly under that condition (`engine/src/ineqdrop.rs`),
+and ALCHI with at-least restrictions (inverse roles, complex fillers) and an
+ABox of class and role assertions is end to end on KM's ground run
+(`km_atl_abox_run_consistent`, `_entails`) and in the router
+(`km_composedXN_*`). At-most restrictions, functionality and at-least
+restrictions on the left with individuals, and every number restriction
+with TBox nominals (the rest of H5), true equality literals (H3), Self with
+nominals and the other open items are **not** done. Fourteen new probes
+agree with HermiT; over all 398 probe files the pass applies only to
+those fourteen's admitted cases and leaves every other input unchanged. The 8 failing data-property integration tests were
+traced to commit 2703625f of this branch (section 4.50, "Tests").
+
+Thirty-fifth session (2026-11-29, sections 4.51, 4.52): **the data-property
+regression fixed, and at-least restrictions with negative nominals.** The
+frontend now writes, next to the singleton clause of a fully decided value
+(and of the `--data-properties` probe value), the guarded *local*
+singletons `p(x,y₀) ∧ q(x,y₁) ∧ v(y₀) ∧ v(y₁) → y₀ ≈ y₁` for every pair of
+data roles, and the CB reader uses them in place of the unguarded singleton
+clause; all 62 tests of the six data-property test files pass. Proved
+(`DataSingLocal`): for fully decided values the local singletons give the
+OWL answers for every axiom list (counting and disjoint data properties
+included, where the elision theorem needed a gate), and for the fresh
+probe value they give the answers of its singleton clause at every query
+element; the local singletons pass the reader, so the end-to-end theorems
+cover the clause set the engine runs on. The nominal encoding of
+`DataSing` was not used: `cb_plain1` refuses nominals and the HT bridge
+reads the singleton clause itself. Found: the engine's Hyper misses one of
+the two assignments of an asymmetric two-neighbour body (`p(x,y₀) ∧
+q(x,y₁)`), so both orders are written. At-least restrictions with an ABox
+and nominals of negative polarity are end to end on the ground run
+(`AtLeastNomNeg`, engine: `ineqdrop` leaves out inert DL8 clauses). H5
+proper (at-most, functionality, left-hand at-least with individuals, TBox
+nominals of positive polarity), H3, Self with nominals and the other open
+items are **not** done.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -4147,7 +4190,7 @@ tests); 8 integration tests fail (data-property tests in
 `data_range_corners`, `empty_and_universal_data_ranges`,
 `integer_data_rule_normalization`, `integral_datatype_difference`), and the
 same 8 fail with the pass switched off (`KM_NO_SELFQ=1`), so they are not
-caused by it. Probes (`probes_new.log`, `probes_plain.log`): all 100 Self
+caused by it (they were caused by commit 2703625f, section 4.50, "Tests"). Probes (`probes_new.log`, `probes_plain.log`): all 100 Self
 probes (every probe file with `ObjectHasSelf`, reflexive or irreflexive
 axioms, plus `s30`–`s32`; three more are invalid OWL 2 DL and refused by
 HermiT and KM alike) agree with HermiT 1.4 on `default`, `nominals` and
@@ -4176,6 +4219,294 @@ triggers the pass**: of the Self files, 13 reach the CB reader and keep
 their clauses because a loop-role set exists (`LoopOk`), 7 are outside the
 pass's language (individuals or equations with `x`), the other 31 do not
 reach the CB reader (other routes).
+
+### 4.50 At-least restrictions with an ABox on the ground route (`engine/src/ineqdrop.rs`; `CBAlg/AtLeastGround.lean`, `ComposedXN.lean`, `NVAtLeastGround.lean`, `NVComposedXN.lean`)
+
+Until this session no theorem covered number restrictions together with
+individuals: the ground route needs `X = []` (`GroundHyp.noX`), because the
+Lean ground context has no equality. KM writes `A ⊑ ≥ n r.C` as `n` Skolem
+successors and, for every pair `i < j`, the clause
+`Q(x) ∧ f_i(x) ≈ f_j(x) → ⊥` (`FrontCard.atLeastCl`, checked against
+`km ofn` output for `n = 2, 3`). Such an inequation can never be refuted
+when nothing derives an equation, so it is dropped.
+
+**Clause level** (`AtLeastGround`, section `Drop`). `NeOnly N`: no clause
+has a head equation and every head inequation is between two *different*
+Skolem terms `f(x)`, `g(x)`. `dropNe N` keeps the clauses without
+inequations.
+
+* **`consistentAE_iff`**, **`entailsAE_iff`**: for `NeOnly N` and any ground
+  facts `A`, `N` with `A` is consistent iff `dropNe N` with `A` is, and
+  `B ⊑ C` holds for `N` iff it holds for `dropNe N`. Proof: a copy model
+  (`cpI`) on `D × Option F` in which the value of `f` at `(d, _)` is
+  `(f(d), some f)`; concepts and roles read the first component, individuals
+  are `(o, none)`. Every equality-free clause holds in the copy iff it holds
+  in the original (`holdsO_cp`, `holdsG_cp`), and an inequation between
+  different Skolem symbols is always true (`modelE_cp`).
+
+**Source level.** `trQA` is `FrontQG.trQG` (ALCHI with number restrictions
+over inverse roles and complex fillers) with the definers of the asserted
+concepts, `trAQ` the ABox facts.
+
+* **`atl_consistent_iff`**, **`atl_entails_iff`**: an ontology of ALCHI
+  axioms, number restrictions of any of KM's four kinds and an ABox of class
+  and role assertions has the consistency and the subsumptions of `trQA`
+  with `trAQ` (Skolem expansion `skQG` one way, reduct `red ∘ resI` the
+  other).
+* **`trQA_neOnly`**: with only at-least restrictions (`AtLeastOnly`), KM's
+  clauses meet `NeOnly`.
+* **`km_atl_abox_run_consistent`**, **`km_atl_abox_run_entails`**: for such
+  an ontology, consistency and every `A ⊑ B` are read off one run of the
+  engine's ground context (`kmGRun`, KM's order, central strategy, any strict
+  ground order) on `dropNe (trQA …)` and `trAQ`: consistent iff the ground
+  context lacks the empty clause; `A ⊑ B` iff the ground context holds the
+  empty clause or the query context of `A` holds the empty clause or
+  `→ B(x)`.
+* **`km_composedXN_entails`**, **`km_composedXN_consistent`**: the router
+  `routeXN` sends every source that `ComposedI`'s router would send to the
+  ground run and that has at-least restrictions only, no RBox entries, no
+  Self, nominals, negative or identity assertions (`AtlOK`) to the new route,
+  and every other source where `ComposedXR` sends it; one statement covers
+  all routes.
+
+**Engine change** (`engine/src/ineqdrop.rs`, hooked into `Reasoner::new`
+and `RetainedCbReasoner::new` after the `selfq` pass, only when `selfq`
+did not apply). On the `nominals` route (`KM_NOMINALS`), when the clause set
+meets `NeOnly` (no head equation; every body equation between `f(x)` and
+`g(x)` with `f ≠ g`) and has an inequation, the engine runs on `dropNe` of
+it. Any head equation (DL8 of a TBox nominal, `≤ n`, `Functional`, `≥ n` on
+the left), and any other body equation (between individuals, or `f(x) ≈
+f(x)`), leaves the input unchanged. The retained engine refuses an addition
+(fresh engine) when the pass applied or when the addition has an equation.
+`KM_NO_INEQDROP=1` switches it off, `KM_DIAG_INEQDROP=1` reports it; unit
+test `ineqdrop::tests::drops_only_skolem_inequations`.
+
+**Non-vacuity.** `nv_atl_bot` (`A ⊑ ≥ 2 r.B`, `B ⊑ ⊥`, `A(a)`: every
+hypothesis holds and the ground context holds the empty clause),
+`nv_atl_entails` (`A ⊑ ≥ 2 r.B`, `∃r.B ⊑ C`, `A(a)`: the run reports
+`A ⊑ C`), `nv_atl_neOnly` (the clause list has an inequation clause and
+meets `NeOnly`); `nv_routeXN`, `nv_atlHyp`, `nv_xn_bot` (probe `a4`:
+`A ⊑ ≥ 2 r.B`, `∃r.B ⊑ D`, `A(a)`, `¬D(a)` is routed to the new route, meets
+every hypothesis, and its run holds the empty clause).
+
+**Probes** (`tools/cb_differential/s34_probes/a1`–`a14`, log
+`$HOME/tmp/cb-algorithm/s34/probes1.log`): at-least restrictions with an
+ABox, through inverse roles, role inclusions, complex fillers, universal
+restrictions at the individual, role assertions into the counted element,
+two levels of `≥ 2`. Default, `nominals` and `ht_full` agree with HermiT on
+all fourteen; the pass applies on the `nominals` route for `a1`–`a7`, `a11`,
+`a14` and declines, correctly, on `a8` (`≥ 2 r.{o}`: DL8), `a9`
+(`Functional`), `a10` (`≥ 2 r.B ⊑ C`), `a13` (`≤ 1 r.B`): head equations,
+and `a12` (`DifferentIndividuals`: an equation between individuals).
+
+**Tests: the 8 data-property integration tests.** Run on clean exports
+(`git archive`, file times refreshed so that cargo rebuilds; script
+`$HOME/tmp/cb-algorithm/s34/dptest.sh`, logs `$HOME/tmp/cb-algorithm/s34/dptest/`)
+of `constant_data_rule_normalization`, `data_properties_cli`,
+`data_range_corners`, `empty_and_universal_data_ranges`,
+`integer_data_rule_normalization`, `integral_datatype_difference`: all 62
+tests pass at 4eaa3789 (base of the branch), 7389f08b and 583338de; the same
+8 fail at 2703625f, 35547123 and 2f939fcb. **They started failing with
+2703625f** (twenty-ninth session: the CB clause reader drops every clause
+with an unguarded neighbour variable, the kept value singleton
+`v(y₀) ∧ v(y₁) → y₀ ≈ y₁` among them). The failures are refusals of forced
+routes (`nominals`, `cb_plain1`, `certified_nominals`: "drops 1 clause"),
+`"dropped": 1` where the test expects 0, and on `--route auto` answers
+published with `DROPPED 1` that lack a consequence (`dense_count` lacks
+`C ⊑ ⊥`, `data_property_rows_match_hermit` lacks the `DISJOINTDATAPROP`
+rows). None is a silent wrong answer: every one is flagged. Before
+2703625f the CB route kept the singleton and these inputs happened to come
+out right, but `s29_probes/v2` shows the kept singleton can lose an answer
+silently, so reverting is not a fix. Not fixed here: the fix is for the
+automatic router to send an input whose frontend keeps a value singleton to
+a route that represents it (or for the frontend to write a kept singleton
+as the nominal of `DataSing`, which `DataSing.sing_*` proves exact); both
+are routing or frontend changes outside this branch's proof work. (An
+earlier attempt in this session ran every commit from one cargo target with
+the archive's old file times; cargo then reused the first build, which
+made every commit look green. The results above are from the rerun.)
+
+**What this does not cover.** At-most restrictions, functionality and
+at-least restrictions on the left with individuals (they need equality in
+the ground context: merging, `x ≈ o` atoms, Eq and Nom, KM's `K + K''`
+extra nominals); at-least restrictions together with TBox nominals of any
+polarity (DL8 is a head equation; with negative nominals only, the
+`NomNeg` argument that DL8 is inert would let the pass ignore DL8, which is
+not done), with an RBox of chains or transitivity (KM's marker encoding is
+not composed with `trQA`), or with `SameIndividual`/`DifferentIndividuals`
+(the pass declines `a ≈ b → ⊥`). The run is the Lean model's ground
+saturation, as for every ground theorem here, not engine.rs itself.
+
+### 4.51 Kept value singletons as guarded local singletons (`engine/src/frontend/datatypes.rs`, `reasoner.rs`; `DataSingLocal.lean`, `CBAlg/DataSingRoute.lean`)
+
+Added 2026-11-29 (thirty-fifth session). Fixes the regression of 2703625f
+(section 4.50, "Tests"): 8 of the 62 tests in the six data-property test
+files failed, because the CB reader drops the unguarded singleton clause
+`v(y₀) ∧ v(y₁) → y₀ ≈ y₁` that the frontend keeps when some construct
+forces two data successors apart.
+
+**Why not the nominal of `DataSing`.** The coordinator proposed writing a
+kept singleton as the nominal `v ⊑ {o_v}`, which `DataSing.sing_*` proves
+exact. That cannot make the tests pass: `cb_plain1` (plain CB, no nominal
+machinery) must answer `complement_of_literal_and_literal_on_every_route`
+exactly and refuses every input with a nominal ("drops 1 nominal"); the HT
+bridge also reads the singleton clause itself (`datatype_singleton_clause`)
+and defers when it is missing. So the singleton clause stays in the shared
+clause stream, and a guarded replacement is added next to it.
+
+**Engine change.**
+
+* `datatypes::SingletonMode` (`Keep`, `Elide`, `Local`) replaces the Boolean
+  of `datatype_relation_clauses_with` (which keeps its old meaning). In
+  `Local` mode (no `HasKey`; set by frontend/mod.rs when the elision gate is
+  closed) every *fully decided* value keeps its singleton clause and also
+  gets its **local singletons** `p(x,y₀) ∧ q(x,y₁) ∧ v(y₀) ∧ v(y₁) → y₀ ≈ y₁`
+  for every ordered pair of data roles of the clause set (capped at 20,000
+  clauses per vocabulary). "Fully decided" is `value_fully_decided` with the
+  data-property probe value left out of the values it must be related to.
+  The probe value of `--data-properties` (a fresh literal of an unknown
+  datatype) gets local singletons in `Local` and in `Elide` mode.
+* reasoner.rs `localized_value_singletons`: the CB reader leaves out, without
+  counting, the singleton clause of every value that has a local singleton;
+  every other singleton clause is still dropped and counted (so `v1`, `v2`,
+  `v4` of `s29_probes`, whose values are undecided, stay `DROPPED ≥ 1`).
+* Rules no longer block the local form: a DL-safe rule is not in the CB
+  clause stream (the rule worker reads the singleton clause).
+* Both orders of every role pair are written. **Engine finding**: with only
+  `p(x,y₀) ∧ q(x,y₁) ∧ …` the engine missed `A ⊑ ⊥` on `s35_probes/l1`
+  (`DisjointDataProperties(p,q)`, `p` ranging over `{1}`, every element with
+  `q` value `1`, `A ⊑ ∃p.⊤`), while the clause with the roles swapped found
+  it (`$HOME/tmp/cb-algorithm/s35/l1_d.json` against `l1_e.json`/`l1_f.json`,
+  `km engine`). The symmetric-group pruning (`clause.rs sym_groups`) does not
+  apply to this clause, so some other step of the Hyper join drops one of
+  the two assignments of an asymmetric two-neighbour body. KM's own
+  normal form has no such body (its `≤ n` clauses use one role), so no
+  published answer is known to be affected; the run-level question belongs
+  to `goal/cb-refine`.
+
+**Lean** (`DataSingLocal`, two-sorted language of `TwoSortedDL`).
+
+* `AtLeast.image_inj`; **`eval_reading_iff`**: if the node reading `ρ`
+  respects the labels of every data successor and is injective on the data
+  successors of each element (`LocalInj`), every concept has the same
+  extension in the clause model and in its reading, with no gate;
+  **`reading_models_local`**: the reading is a model of every axiom list
+  of the language (counting, `DisjointDataProperties`, data assertions).
+* **`decidedReading_localInj`**: the reading `ρ⁻` of
+  `DataValueSingletonElision` is `LocalInj` under the local singletons of
+  the fully decided values (`LocalSingletons`) and `UndecidedInj` (the
+  undecided successors of one element are read apart, the datatype
+  abstraction's obligation, as `UndecidedRealizable`).
+* **`local_singleton_sound`**, **`real_model_local`**,
+  **`local_consistency_iff`**, **`local_subsumption_iff`**: for every axiom
+  list, consistency and `A ⊑ B` in OWL are exactly those of the clause
+  models with the decision clauses and the local singletons of the fully
+  decided values. Before, `DataValueSingletonElision` covered only inputs
+  that pass its gate (no construct forcing two data successors apart).
+* **`fresh_localize`**, **`fresh_subsumption_iff`** (the probe value): for
+  axioms that either mention neither the value `v` nor a probe class or are
+  probe definitions (`S ≡ ∃p.{v}`, `T ≡ S ⊓ S'`, `ProbeAx`), with no decision
+  implying `v`, a clause model with the local singletons of `v` has, for
+  every element `x`, a clause model with the singleton clause of `v` that
+  keeps every local singleton and the classes of `x` (the copy model `copyI`:
+  every other element gets copies of its data successors without `v` and
+  loses its probe classes). So over clause models the local singletons of
+  the probe value give exactly the answers of its singleton clause.
+* `CBAlg.DataSingRoute`: `locCl`, `locals`, **`locCl_accepted`** (a local
+  singleton passes the reader's guard check, unlike `singCl`),
+  **`modelE_locCl`** (what it says in a model), `reader_locals`,
+  `bodyNoF_locals`, `ineqOK_locals`, and **`km_local_entails_iff`**,
+  `km_local_unsat_iff`, `km_local_consistent_iff`: the clause set with the
+  local singletons is answered exactly by one run of the engine instance.
+* Non-vacuity: `nv_gate_fails` (`A ⊑ ≥ 2 u.{v}` closes the elision gate),
+  `nv_local_needed` (without local singletons a clause model has `A`
+  nonempty), `nv_local_unsat` (with them `A` is empty), `nv_hyps` (a model
+  meeting every hypothesis); `nv_fresh_shape`, `nv_fresh_unsat` (the
+  `DisjointDataProperties` probe of two roles with disjoint ranges is empty
+  under the local singletons of the probe value), `nv_fresh_needed` (and
+  not without them); `nv_locCl`.
+
+**What the theorems do not cover.** (1) The two parts are separate: the
+decided-value theorem is stated against OWL with `fullyDecided` relative to
+*every* data name, the probe theorem at the clause level; the frontend also
+localizes a value whose only undecided relation is to the probe value
+(`t5` of `data_properties_cli` needs it), which neither theorem covers
+alone (the argument: the probe value is seen only at the query element, so
+merging across elements changes only probe classes elsewhere). (2) The
+two-sorted language is not linked formally to KM's clause stream (as for
+the elision theorem). (3) The engine run is the Lean model's saturation,
+and the asymmetric-body finding above is outside it.
+
+**Tests.** The six data-property test files: **62 of 62 pass** (log
+`$HOME/tmp/cb-algorithm/s35/dp.log`). Probes (`s35_probes/l1`–`l7`: counting
+over value covers, disjoint data properties, functional super-properties,
+equal values of two datatypes, cross-element values; `s29_probes/v1`–`v5`,
+`data_probes/dp1`–`dp6`, `s27_probes/*`; routes default, `nominals`,
+`cb_plain1`, `ht_full`; log `$HOME/tmp/cb-algorithm/s35/probes1.log`): every
+answer agrees with HermiT, or is refused (exit 3) or published with
+`DROPPED > 0`; no silent difference. `v2` keeps its honest `DROPPED 1`.
+
+**Corpus and full tests.** On 34 corpus inputs (the 22 CB- and
+bridge-published data-valued inputs of section 4.43 and the 21 that kept
+singleton clauses before 2703625f, overlapping), the binary of this change
+and the binary of e518fb64 give byte-identical outputs on all 34, total
+wall time 19.6 s against 21.4 s (log `$HOME/tmp/cb-algorithm/s35/speed.log`).
+`cargo test --release --no-fail-fast`: 3,892 pass; the 21 failures are the
+known checker-dependent tests (`full_test.failed`).
+
+### 4.52 At-least restrictions with nominals of negative polarity (`engine/src/ineqdrop.rs`; `CBAlg/AtLeastNomNeg.lean`, `NVAtLeastNomNeg.lean`)
+
+Added 2026-11-29 (thirty-fifth session). Work item 3 of section 6, item 33
+(the first of the smaller extensions of section 4.50).
+
+KM writes a nominal `{o}` as the class name `__nom__o` with DL7
+`→ __nom__o(o)` and DL8 `__nom__o(x) → x ≈ o`. DL8 is a head equation, so
+the inequation pass of section 4.50 declined every input with a nominal.
+When every nominal occurs only negatively (`NomNeg`), DL8 can be left out.
+
+**Lean** (`AtLeastNomNeg`).
+
+* `NoNeg`, `AtlNeg`: an at-least restriction `A ⊑ ≥ n r.C` whose `A` has no
+  negated nominal name and whose `C` no positive one; `SrcAtlNeg`: nominals
+  only negatively in the axioms (`AxNeg`), the at-least restrictions and the
+  class assertions; `abN`: the ABox with the DL7 assertions.
+* `ext_shrink_rev`, `ghold_shrink`: shrinking the nominal names keeps such
+  at-least restrictions true; `shrink_modelN`: a model of the ontology with
+  the DL7 assertions, shrunk (`NomNeg.shrink`), is a model with the nominal
+  semantics (`NomOK`).
+* **`atlN_consistent_iff`**, **`atlN_entails_iff`**: the ontology with the
+  nominal semantics has the consistency and the subsumptions (between names
+  that are not nominals) of the same ontology with the DL7 assertions and no
+  nominal semantics.
+* **`km_atlN_run_consistent`**, **`km_atlN_run_entails`**: both are read off
+  one run of the engine's ground context on `dropNe (trQA … (abN …))` (KM's
+  clauses without DL8 and without the inequation clauses) and KM's facts
+  with DL7, under the hypotheses of `km_atl_abox_run_*`.
+* Non-vacuity (`NVAtLeastNomNeg`): `A ⊑ ¬{o}`, `A ⊑ ≥ 2 r.B`, `A(o)`:
+  `nv_atlN_src` (every source hypothesis holds), `nv_atlN_inconsistent`,
+  `nv_atlN_bot` (the run's ground context holds the empty clause),
+  `nv_dl7_needed` (without DL7 the ontology is consistent).
+
+**Engine change** (`ineqdrop.rs` `inert_dl8`): a DL8 clause `N(x) → x ≈ o`
+whose `N` occurs in no clause head except DL7 facts `→ N(o)` is left out
+with the inequation clauses, and the `NeOnly` check ignores it. A DL8 of a
+nominal with a positive occurrence (`A ⊑ {o}`, `≥ n r.{o}`, a class
+assertion `{o}(a)`) still blocks the pass. Unit test
+`ineqdrop::tests::drops_only_skolem_inequations` (extended).
+
+**Probes** (`s35_probes/n1`–`n5`: `A ⊑ ¬{o}` with `A(o)`, `∃r.{o} ⊑ C`,
+`¬{o}` inside a counted filler, `∀s.¬{o}` asserted, `¬{a, o}`; routes
+default, `nominals`, `ht_full`): all agree with HermiT. The pass applies on
+`n1` only: on `n2`–`n5` KM's clauses carry the nominal in a head (the
+definer of `∃r.{o}` is written in both directions, `¬{o}` through a
+definer with the excluded middle `→ Q(x) ∨ __nom__o(x)`), so the clause
+check declines although the source is in `SrcAtlNeg`; those inputs keep the
+engine's unproved nominal run. Over all 410 probe files the `nominals`
+route gives byte-identical outputs with and without this change, and the
+pass applies on the nine `s34_probes` of section 4.50 and `n1`
+(`$HOME/tmp/cb-algorithm/s35/cmp.log`, `applied.txt`). Widening the clause
+check to the definer shapes needs a clause-level version of the shrink
+argument for heads `Q(x) ∨ N(x)` (not done).
 
 ## 5. Where the Rust engine departs from the model
 
@@ -4846,6 +5177,53 @@ numbers.
    ground-context argument is needed); the `EqGlobal` Succ/Pred fields of
    the renamed state; the engine-state conditions owned by `goal/cb-refine`.
 
+33. Thirty-fourth session (section 4.50): at-least restrictions with an ABox
+   end to end on the ground route (`AtLeastGround`: inequation clauses
+   dropped, by a copy model; `ComposedXN`: in the router), with the engine
+   change `ineqdrop.rs` that makes KM's ground run the run of the theorem.
+   No counterexample (`s34_probes/a1`–`a14` agree with HermiT; over all 398
+   probe files the pass applies on 9, all in `s34_probes`, and leaves every
+   other input unchanged; the `nominals` route's differences from HermiT
+   elsewhere are refusals and the known HermiT 1.4 misses with equivalent
+   roles and chains, unchanged; log `$HOME/tmp/cb-algorithm/s34/probes_all.log`). The data-property
+   test failures come from 2703625f (section 4.50, "Tests"); not fixed.
+   **Still open, in order**: at-most restrictions, functionality and
+   left-hand at-least restrictions with individuals, and every number
+   restriction with TBox nominals (H5 proper: merging in the ground
+   context, `x ≈ o` atoms, Eq and Nom, `K + K''` extra nominals); at-least
+   restrictions with negative nominals (DL8 inert, `NomNeg`) and with an
+   RBox of chains (marker encoding composed with `trQA`); true equality
+   literals at elements (H3) and ground-context Hyper with Skolem terms;
+   Self with nominals, identity or negative assertions, or number
+   restrictions with individuals; the `EqGlobal` Succ/Pred fields of the
+   renamed state (LoopRwEq); the selfq pass's admitted language (7 corpus
+   Self files); the router fix for kept value singletons.
+
+34. Thirty-fifth session (sections 4.51, 4.52): the data-property regression
+   of 2703625f fixed by guarded local singletons (frontend `SingletonMode`,
+   reader `localized_value_singletons`), proved exact for fully decided
+   values (`DataSingLocal.local_subsumption_iff`) and for the probe value
+   (`fresh_subsumption_iff`); 62 of 62 data-property tests pass. At-least
+   restrictions with negative nominals end to end (`AtLeastNomNeg`,
+   `ineqdrop` drops inert DL8). Engine finding: asymmetric two-neighbour
+   bodies lose one Hyper assignment (worked around; owned by
+   `goal/cb-refine`). Not covered by a theorem: a value whose only undecided
+   relation is to the probe value (localized by the frontend, `t5` of
+   `data_properties_cli`), and the link of the two-sorted language to KM's
+   clause stream.
+   **Still open, in order**: at-most restrictions, functionality and
+   left-hand at-least restrictions with individuals, and number
+   restrictions with TBox nominals of positive polarity (H5 proper: merging
+   in the ground context, `x ≈ o` atoms, Eq and Nom, `K + K''` extra
+   nominals); at-least restrictions with an RBox of chains or transitivity
+   (marker encoding composed with `trQA`); undecided values on the CB route
+   (`s29_probes/v1`, `v2`, `v4`: the nominal of `DataSing` on the `nominals`
+   route); the Hyper finding of section 4.51; true equality literals (H3)
+   and ground-context Hyper with Skolem terms; Self with nominals, identity
+   or negative assertions, or number restrictions with individuals; the
+   `EqGlobal` Succ/Pred fields of the renamed state (LoopRwEq); the selfq
+   pass's admitted language (7 corpus Self files).
+
 ## 7. Building and checking
 
 ```bash
@@ -4970,6 +5348,10 @@ Thirty-first session (files `$HOME/tmp/cb-algorithm/s31/ax.lean`, `ax2.lean`, lo
 Thirty-second session (file `$HOME/tmp/cb-algorithm/s32/ax1.lean`, log `ax1.log`): `pred_model` (with the generalised `Closed.supR`), `closedE_of_fixed`, `full_rw`, `exists_kmax`, `above_l`, `km_supRF`, `km_closed_supR`, `bnd_of_isMax`, `km_closed_supR_ord`, `der_inv`, `der_hyper_elimSE`, `nv_closed`, `nv_supRF`, `nv_not_supR`, `nv_der`, `nv_hyper`: `[propext, Classical.choice, Quot.sound]`; `nv_loopOK`: `[propext, Quot.sound]`; `ren_fullRw`: `[propext]`. `lake build ContextCalculus` completes (9197 jobs, log `$HOME/tmp/cb-algorithm/s32/full.log`; the first attempt failed with "cannot allocate memory" while forking `lean`, the rerun completed).
 
 Thirty-third session (file `$HOME/tmp/cb-algorithm/s33/ax.lean`): `km_selfRoute_entails_iff`, `km_selfRoute_unsat_iff`, `km_selfRoute_consistent_iff`, `nv_route_merge`, `km_closed_supR_rlr`, `km_closed_rlr`, `nv_closed_rlr`, `nv_rlr`: `[propext, Classical.choice, Quot.sound]`. `SelfQRust` (27 `decide` checks) builds in 37 s. `lake build ContextCalculus` completes (9203 jobs, log `$HOME/tmp/cb-algorithm/s33/full.log`).
+
+Thirty-fourth session (file `$HOME/tmp/cb-algorithm/s34/ax.lean`, log `ax.log`): `atl_consistent_iff`, `atl_entails_iff`, `km_atl_abox_run_consistent`, `km_atl_abox_run_entails`, `nv_atl_bot`, `nv_atl_entails`, `km_composedXN_entails`, `km_composedXN_consistent`, `nv_routeXN`, `nv_atlHyp`, `nv_xn_bot`: `[propext, Classical.choice, Quot.sound]`; `consistentAE_iff`, `entailsAE_iff`, `modelE_cp`, `trQA_neOnly`, `nv_atl_neOnly`: `[propext, Quot.sound]`. Unit tests `ineqdrop::tests::drops_only_skolem_inequations` and `reasoner::tests::unguarded_value_singleton_is_dropped_and_counted` pass. `lake build ContextCalculus` completes (9207 jobs, log `$HOME/tmp/cb-algorithm/s34/full.log`).
+
+Thirty-fifth session (files `$HOME/tmp/cb-algorithm/s35/ax.lean`, `ax2.lean`, logs `ax.log`, `ax2.log`): `decidedReading_localInj`, `local_singleton_sound`, `local_consistency_iff`, `local_subsumption_iff`, `fresh_localize`, `fresh_subsumption_iff`, `locCl_accepted`, `reader_locals`, `km_local_entails_iff`, `km_local_unsat_iff`, `km_local_consistent_iff`, `nv_locCl`, `shrink_modelN`, `atlN_consistent_iff`, `atlN_entails_iff`, `km_atlN_run_consistent`, `km_atlN_run_entails`, `nv_atlN_bot`: `[propext, Classical.choice, Quot.sound]`; `modelE_locCl`, `nv_local_needed`, `nv_local_unsat`, `nv_fresh_needed`, `nv_dl7_needed`: `[propext, Quot.sound]`; `nv_gate_fails`, `nv_hyps`, `nv_fresh_shape`, `nv_fresh_unsat`, `ext_shrink_rev`, `ghold_shrink`, `nv_atlN_src`, `nv_atlN_inconsistent`: `[propext]`; `eval_reading_iff`, `reading_models_local`: `[Classical.choice]`; `real_model_local`: no axioms. Unit tests `frontend::datatypes::tests::local_singletons_for_decided_values`, `reasoner::tests::unguarded_value_singleton_is_dropped_and_counted` (extended), `ineqdrop::tests::drops_only_skolem_inequations` (extended) pass; `cargo test --release --no-fail-fast`: 3,892 pass, the 21 known checker-dependent failures (hypertableau and CLI certificate tests), log `$HOME/tmp/cb-algorithm/s35/full_test.log`. `lake build ContextCalculus` completes (9210 jobs, log `$HOME/tmp/cb-algorithm/s35/full.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 

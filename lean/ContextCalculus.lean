@@ -127,6 +127,14 @@ import ContextCalculus.CBAlg.LoopRwEq
 import ContextCalculus.CBAlg.NVLoopRwEq
 import ContextCalculus.CBAlg.GroundSelfSRI
 import ContextCalculus.CBAlg.ComposedXR
+import ContextCalculus.CBAlg.AtLeastGround
+import ContextCalculus.CBAlg.NVAtLeastGround
+import ContextCalculus.CBAlg.AtLeastNomNeg
+import ContextCalculus.CBAlg.NVAtLeastNomNeg
+import ContextCalculus.CBAlg.AtLeastSRI
+import ContextCalculus.CBAlg.NVAtLeastSRI
+import ContextCalculus.CBAlg.ComposedXN
+import ContextCalculus.CBAlg.NVComposedXN
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
@@ -337,6 +345,7 @@ import ContextCalculus.TwoSortedDL
 import ContextCalculus.DataValueProjection
 import ContextCalculus.DataAboxOmission
 import ContextCalculus.DataValueSingletonElision
+import ContextCalculus.DataSingLocal
 import ContextCalculus.DataRangeBoolean
 import ContextCalculus.DataRangeCells
 import ContextCalculus.DataRangeStrings

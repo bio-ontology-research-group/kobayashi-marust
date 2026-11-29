@@ -3568,6 +3568,86 @@ fn cx(name: &str) -> Atom {
 /// finite-range counting clash: a cover plus value disjointness pins each
 /// node to a value, and the singleton clauses merge nodes sharing one,
 /// contradicting the `≉` witnesses of a `≥ n` restriction.
+/// How the frontend writes the singleton of a value (docs/DATATYPES.md,
+/// "Value singletons"; docs/CB-ALGORITHM-PROOF.md section 4.51).
+#[derive(Clone, Copy, Debug)]
+pub enum SingletonMode<'a> {
+    /// Every value keeps its singleton clause.
+    Keep,
+    /// A fully decided value has no singleton clause (no construct forces
+    /// two data successors apart; `DataValueSingletonElision.lean`). The
+    /// data-property probe value keeps its singleton clause and also gets
+    /// its local singletons over these data roles.
+    Elide(&'a [String]),
+    /// Every value keeps its singleton clause; a fully decided value and the
+    /// data-property probe value also get their local singletons over these
+    /// data roles ([`local_singleton_clause`]). The caller sets it only when
+    /// no key compares values across elements (`DataSingLocal.lean`).
+    Local(&'a [String]),
+}
+
+/// Upper bound on the local singleton clauses one vocabulary may add; past
+/// it the remaining values keep only their singleton clause.
+const LOCAL_SINGLETON_LIMIT: usize = 20_000;
+
+/// The local singleton of value `name` over the data roles `p`, `q`:
+/// `p(x,y0) ∧ q(x,y1) ∧ v(y0) ∧ v(y1) → y0 ≈ y1`. Two data successors of
+/// one element that carry the value are equal. Unlike the singleton clause
+/// it is guarded (every variable is joined to `x`), so the CB engine applies
+/// it exactly; the CB reader leaves out the singleton clause of a value that
+/// has local singletons (reasoner.rs `localized_value_singletons`).
+/// `DataSingLocal.lean`: for a fully decided value, without keys, the local
+/// singletons give the answers of the singleton clause (`local_subsumption_iff`);
+/// for the fresh probe value of `--data-properties`, at every query element
+/// (`fresh_subsumption_iff`).
+pub(crate) fn local_singleton_clause(name: &str, p: &str, q: &str) -> DLClause {
+    let x = Term::Var("x".to_string());
+    let y0 = Term::Var("y0".to_string());
+    let y1 = Term::Var("y1".to_string());
+    clause(
+        [
+            Atom::Role(p.to_string(), x.clone(), y0.clone()),
+            Atom::Role(q.to_string(), x, y1.clone()),
+            Atom::Concept(name.to_string(), y0.clone()),
+            Atom::Concept(name.to_string(), y1.clone()),
+        ],
+        [Atom::Eq(y0, y1)],
+    )
+}
+
+/// The singleton clauses of value `name` under `mode`. `decided` is
+/// [`value_fully_decided`] for it; `local` is the same with the
+/// data-property probe value left out of the values it must be related to
+/// (the probe value matters only at the query element, docs/CB-ALGORITHM-PROOF.md
+/// section 4.51). `budget` counts the local clauses left.
+fn push_singleton(out: &mut Vec<DLClause>, name: &str, decided: bool, local: bool, mode: SingletonMode,
+    budget: &mut usize) {
+    let local = local || is_data_property_probe_value(name);
+    let (global, local, roles): (bool, bool, &[String]) = match mode {
+        SingletonMode::Keep => (true, false, &[]),
+        SingletonMode::Elide(roles) => (!decided, !decided && local, roles),
+        SingletonMode::Local(roles) => (true, local, roles),
+    };
+    if global {
+        out.push(singleton_clause(name));
+    }
+    // Both orders of every pair: the clauses for `p, q` and `q, p` are the
+    // same clause up to renaming `y0`, `y1`, but the engine's Hyper fires
+    // the one for `p, q` only on some of its two assignments (probe
+    // s35_probes/l1: with the `p, q` order alone `A ⊑ ⊥` was missed).
+    if local && !roles.is_empty() {
+        let pairs = roles.len() * roles.len();
+        if pairs <= *budget {
+            *budget -= pairs;
+            for p in roles {
+                for q in roles {
+                    out.push(local_singleton_clause(name, p, q));
+                }
+            }
+        }
+    }
+}
+
 fn singleton_clause(name: &str) -> DLClause {
     let z1 = Term::Var("y0".to_string());
     let z2 = Term::Var("y1".to_string());
@@ -4104,7 +4184,7 @@ pub(crate) fn bridge_value_identity_key(name: &str) -> Option<String> {
 /// which turns a model of the pairwise form into a model of this one; this
 /// form entails every pairwise clause, so the converse holds trivially.
 /// Covers and range relations are the same as in the pairwise form.
-fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, elide_singletons: bool) -> Vec<DLClause> {
+fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, mode: SingletonMode) -> Vec<DLClause> {
     use std::collections::{BTreeMap, HashMap};
     let mut out: Vec<DLClause> = Vec::new();
     let ranges: Vec<(&str, &DRange)> = entries.iter().filter_map(|e| match e {
@@ -4154,10 +4234,14 @@ fn linear_value_relation_clauses(entries: &[DtEntry], cap: usize, elide_singleto
         }
     }
     let undecided: Vec<&Val> = values.iter().map(|(_, v)| v).filter(|v| value_key(v).is_none()).collect();
+    let undecided_np: Vec<&Val> = values.iter().filter(|(n, v)| value_key(v).is_none()
+        && !is_data_property_probe_value(n)).map(|(_, v)| v).collect();
+    let mut budget = LOCAL_SINGLETON_LIMIT;
     for (n, v) in &values {
-        if !(elide_singletons && value_fully_decided(v, ranges.iter().map(|(_, r)| *r), &undecided)) {
-            out.push(singleton_clause(n));
-        }
+        let keep = matches!(mode, SingletonMode::Keep);
+        let decided = !keep && value_fully_decided(v, ranges.iter().map(|(_, r)| *r), &undecided);
+        let local = !keep && (decided || value_fully_decided(v, ranges.iter().map(|(_, r)| *r), &undecided_np));
+        push_singleton(&mut out, n, decided, local, mode, &mut budget);
     }
     // Identity classes.
     let mut class_of_key: HashMap<String, usize> = HashMap::new();
@@ -4395,6 +4479,18 @@ pub fn datatype_relation_clauses_with(
     groups: Option<&[BTreeSet<String>]>,
     elide_singletons: bool,
 ) -> Vec<DLClause> {
+    datatype_relation_clauses_mode(
+        names, cap, groups, if elide_singletons { SingletonMode::Elide(&[]) } else { SingletonMode::Keep })
+}
+
+/// As [`datatype_relation_clauses_with`], with the singleton clauses
+/// written as `mode` says.
+pub fn datatype_relation_clauses_mode(
+    names: &BTreeSet<String>,
+    cap: usize,
+    groups: Option<&[BTreeSet<String>]>,
+    mode: SingletonMode,
+) -> Vec<DLClause> {
     // Boolean structure (`DataUnionOf`, `DataComplementOf`,
     // `DataIntersectionOf`): the operands join the vocabulary and the role
     // groups of the structured name, closed transitively; ordered cells
@@ -4434,7 +4530,7 @@ pub fn datatype_relation_clauses_with(
     let entries: Vec<DtEntry> = names.iter().filter_map(|n| classify_name(n)).collect();
     let value_count = entries.iter().filter(|e| matches!(e, DtEntry::Value(..))).count();
     if value_count > PAIRWISE_VALUE_LIMIT {
-        let mut out = linear_value_relation_clauses(&entries, cap, elide_singletons);
+        let mut out = linear_value_relation_clauses(&entries, cap, mode);
         append_structure_clauses(&mut out, &unions, &complements, &cell_covers);
         out.extend(vocabulary.extra.iter().cloned());
         return out;
@@ -4452,12 +4548,18 @@ pub fn datatype_relation_clauses_with(
         DtEntry::Value(_, v) if value_key(v).is_none() => Some(v),
         _ => None,
     }).collect();
-    let needs_singleton = |v: &Val| !(elide_singletons && value_fully_decided(v, range_list.iter().copied(), &undecided));
+    let undecided_np: Vec<&Val> = entries.iter().filter_map(|e| match e {
+        DtEntry::Value(n, v) if value_key(v).is_none() && !is_data_property_probe_value(n) => Some(v),
+        _ => None,
+    }).collect();
+    let decided = |v: &Val| !matches!(mode, SingletonMode::Keep)
+        && value_fully_decided(v, range_list.iter().copied(), &undecided);
+    let local = |v: &Val| !matches!(mode, SingletonMode::Keep)
+        && value_fully_decided(v, range_list.iter().copied(), &undecided_np);
+    let mut budget = LOCAL_SINGLETON_LIMIT;
     for e in &entries {
         if let DtEntry::Value(an, av) = e {
-            if needs_singleton(av) {
-                out.push(singleton_clause(an));
-            }
+            push_singleton(&mut out, an, decided(av), local(av), mode, &mut budget);
         }
     }
     for (i, a) in entries.iter().enumerate() {
@@ -4562,9 +4664,7 @@ pub fn datatype_relation_clauses_with(
             .collect();
         for f in &fresh {
             if let DtEntry::Value(fname, fval) = f {
-                if needs_singleton(fval) {
-                    out.push(singleton_clause(fname));
-                }
+                push_singleton(&mut out, fname, decided(fval), local(fval), mode, &mut budget);
             }
         }
         for f in &fresh {
@@ -4861,6 +4961,31 @@ mod tests {
         let decided = names(&["__dt__val__\"1\"^^xsd:integer", "__dt__val__\"2\"^^xsd:integer", "__dt__xsd:integer"]);
         let elided = datatype_relation_clauses_with(&decided, 8, None, true);
         assert!(!singleton(&elided, "__dt__val__\"1\"^^xsd:integer"));
+    }
+
+    #[test]
+    fn local_singletons_for_decided_values() {
+        let _test_env = crate::test_env::read();
+        let roles = vec!["p".to_string(), "q".to_string()];
+        let one = "__dt__val__\"1\"^^xsd:integer";
+        let opaque = "__dt__val__\"x\"^^ex:opaque";
+        let decided = names(&[one, "__dt__val__\"2\"^^xsd:integer", "__dt__xsd:integer"]);
+        let local = datatype_relation_clauses_mode(&decided, 8, None, SingletonMode::Local(&roles));
+        // A fully decided value keeps its singleton clause and gets the local
+        // singletons over both orders of every pair.
+        assert!(local.contains(&singleton_clause(one)));
+        for (p, q) in [("p", "p"), ("p", "q"), ("q", "p"), ("q", "q")] {
+            assert!(local.contains(&local_singleton_clause(one, p, q)));
+        }
+        // Next to an opaque value neither is fully decided: singleton clauses only.
+        let mixed = names(&[one, opaque, "__dt__xsd:integer"]);
+        let local = datatype_relation_clauses_mode(&mixed, 8, None, SingletonMode::Local(&roles));
+        assert!(local.contains(&singleton_clause(one)) && local.contains(&singleton_clause(opaque)));
+        assert!(!local.contains(&local_singleton_clause(one, "p", "q")));
+        assert!(!local.contains(&local_singleton_clause(opaque, "p", "q")));
+        // `Keep` writes what it wrote before.
+        assert_eq!(datatype_relation_clauses_mode(&mixed, 8, None, SingletonMode::Keep),
+            datatype_relation_clauses_with(&mixed, 8, None, false));
     }
 
     #[test]
