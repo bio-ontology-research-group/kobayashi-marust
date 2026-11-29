@@ -36,9 +36,18 @@ symbol.
   engine instance with the ground context (`kmG`, section 4.20) on
   `elimS O` and the renamed facts gives the answers of the TBox with loops
   and the ABox.
-* Non-vacuity: `nv_selfA` (the fact `r(a, a)` with `∃r.Self ⊑ B` gives
-  `B(a)`, so `B ⊓ C ⊑ ⊥` makes the ABox `r(a, a)`, `C(a)` inconsistent; the
-  renamed side derives the same).
+* **`aboxX_consistent_iff`**, **`aboxX_entails_iff`**: from the source,
+  ALCHI axioms with Self axioms and an ABox of class and role assertions
+  (`FrontABox`'s encoding plus `FrontSelf`'s loop clauses, `trTX`).
+* **`km_aboxX_run_consistent`**, **`km_aboxX_run_entails`**: ALCHI with Self
+  and an ABox end to end: one run of the engine with the ground context on
+  the interned loop-free instances and renamed facts gives the source
+  answers.
+* Non-vacuity: `nv_selfA` (clause level: the fact `r(a, a)` with
+  `∃r.Self ⊑ B` gives `B(a)`, so `B ⊓ C ⊑ ⊥` makes the ABox `r(a, a)`,
+  `C(a)` inconsistent; the renamed side is inconsistent too) and
+  `nv_aboxX_run` (source level: `B ⊑ ⊥`, `∃r.Self ⊑ B`, `r(a, a)`; every
+  hypothesis holds and the run's ground context holds the empty clause).
 -/
 
 namespace ContextCalculus.CBAlg.GroundSelf
@@ -465,5 +474,52 @@ theorem nv_selfA :
         · exact hc)
     simp at ha'
   exact ⟨hA, hn, fun h => hn ((elimA_consistent_iff hA).2 h)⟩
+
+section NVSource
+
+open Front FrontABox GroundSRI
+
+attribute [local irreducible] Ground.gsaturate Ground.grun
+
+/-- `B ⊑ ⊥`, `∃r.Self ⊑ B`, ABox `r(a, a)`. -/
+abbrev xO : List (Axiom Unit Unit) := [.sub (.atom ()) .bot]
+abbrev xX : List (SelfAx Unit Unit) := [.sup (.name ()) ()]
+abbrev xAb : ABox Unit Unit Unit := ⟨[], [(.name (), (), ())]⟩
+
+theorem x_inconsistent : ¬ DConsistentAX xO xX xAb := by
+  rintro ⟨D, I, ind, ⟨hM, -, hra⟩, hX⟩
+  have hr : I.role () (ind ()) (ind ()) := hra _ (List.mem_singleton_self _)
+  have hB := hX _ (List.mem_singleton_self _) (ind ()) hr
+  exact hM _ (List.mem_singleton_self _) (ind ()) hB
+
+/-- **The source-level theorem applies**: on KM's encoding of `B ⊑ ⊥`,
+`∃r.Self ⊑ B` with the ABox `r(a, a)` (renamed to the loop concept at `a`),
+every hypothesis holds and the ground context of the run holds the empty
+clause. -/
+theorem nv_aboxX_run
+    {L : List (OClause (FSym Unit Unit) (CSym Unit Unit ⊕ RSym Unit) (RSym Unit))}
+    {Af : List (GA (FSym Unit Unit) (CSym Unit Unit ⊕ RSym Unit) (RSym Unit) Unit)}
+    (hL : L = elimS (trTX (fun _ => false) xO [] xX xAb)) (hAf : Af = (trA xAb).map renA)
+    (fr : FinOf (symsF L) → ℕ) (rr : FinOf (symsRG L Af) → ℕ) (bwd fwd : FinOf (symsRG L Af) → Bool) :
+    PClause.bot ∈ (kmGRun L Af (namesX Unit Unit) fr rr bwd fwd (fun _ _ => False)).1 := by
+  by_contra h
+  refine x_inconsistent ((km_aboxX_run_consistent hL hAf ?_ ?_ ?_ ?_ (fun _ h => h)
+    (fun _ _ _ h _ => h)).2 h)
+  · intro ax hax
+    simp only [List.mem_singleton] at hax
+    subst hax
+    exact ⟨trivial, trivial⟩
+  · intro ax hax
+    simp only [List.mem_singleton] at hax
+    subst hax
+    trivial
+  · exact ⟨fun p hp => by simp at hp, fun p hp => by
+      simp only [List.mem_singleton] at hp; subst hp; trivial⟩
+  · intro x hx
+    simp only [List.mem_singleton] at hx
+    subst hx
+    trivial
+
+end NVSource
 
 end ContextCalculus.CBAlg.GroundSelf
