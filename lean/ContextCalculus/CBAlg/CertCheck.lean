@@ -260,32 +260,106 @@ def unionC (c d : PClause (LA F Con Rol)) : PClause (LA F Con Rol) := ⟨c.neg �
 
 /-- `k a p` is the contribution of premise `p` for atom `a`; every atom comes
 with its candidate premises. -/
-def dfsOK (S : List (LCl F Con Rol)) (k : LA F Con Rol → PClause (LA F Con Rol) → PClause (LA F Con Rol)) :
+def dfsOK (sub : PClause (LA F Con Rol) → Bool)
+    (k : LA F Con Rol → PClause (LA F Con Rol) → PClause (LA F Con Rol)) :
     List (LA F Con Rol × List (PClause (LA F Con Rol))) → PClause (LA F Con Rol) → Bool
-  | [], acc => subB acc S
-  | x :: l, acc => subB acc S || x.2.all (fun p => dfsOK S k l (unionC acc (k x.1 p)))
+  | [], acc => sub acc
+  | x :: l, acc => sub acc || x.2.all (fun p => dfsOK sub k l (unionC acc (k x.1 p)))
 
 theorem subsumed_mono {S : Finset (PClause (LA F Con Rol))} {c c' : PClause (LA F Con Rol)}
     (h : Subsumed c S) (hn : c.neg ⊆ c'.neg) (hp : c.pos ⊆ c'.pos) : Subsumed c' S := by
   obtain ⟨d, hd, h1, h2⟩ := h
   exact ⟨d, hd, h1.trans hn, h2.trans hp⟩
 
-theorem dfsOK_sound {S : List (LCl F Con Rol)}
+theorem dfsOK_sound {sub : PClause (LA F Con Rol) → Bool} {T : Finset (PClause (LA F Con Rol))}
+    (hsub : ∀ c, sub c = true → Subsumed c T)
     {k : LA F Con Rol → PClause (LA F Con Rol) → PClause (LA F Con Rol)} :
     ∀ (l : List (LA F Con Rol × List (PClause (LA F Con Rol)))) (acc : PClause (LA F Con Rol)),
-    dfsOK S k l acc = true → ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
+    dfsOK sub k l acc = true → ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
     (∀ x ∈ l, prem x.1 ∈ x.2) → ∀ c' : PClause (LA F Con Rol), acc.neg ⊆ c'.neg → acc.pos ⊆ c'.pos →
     (∀ x ∈ l, (k x.1 (prem x.1)).neg ⊆ c'.neg ∧ (k x.1 (prem x.1)).pos ⊆ c'.pos) →
-    Subsumed c' (S.map toPC).toFinset
-  | [], acc, h, _, _, c', hn, hp, _ => subsumed_mono (subB_sound h) hn hp
+    Subsumed c' T
+  | [], acc, h, _, _, c', hn, hp, _ => subsumed_mono (hsub _ h) hn hp
   | x :: l, acc, h, prem, hprem, c', hn, hp, hk => by
     rcases Bool.or_eq_true_iff.1 h with h1 | h1
-    · exact subsumed_mono (subB_sound h1) hn hp
+    · exact subsumed_mono (hsub _ h1) hn hp
     · have h2 := (List.all_eq_true.1 h1) (prem x.1) (hprem x List.mem_cons_self)
       have hkx := hk x List.mem_cons_self
-      exact dfsOK_sound l _ h2 prem (fun y hy => hprem y (List.mem_cons_of_mem _ hy)) c'
+      exact dfsOK_sound hsub l _ h2 prem (fun y hy => hprem y (List.mem_cons_of_mem _ hy)) c'
         (Finset.union_subset hn hkx.1) (Finset.union_subset hp hkx.2)
         (fun y hy => hk y (List.mem_cons_of_mem _ hy))
+
+/-! ### A subsumption index: clauses by their first head atom -/
+
+/-- Finset inclusion, decided by running through the first set. -/
+def inclB {α : Type} [DecidableEq α] (s t : Finset α) : Bool :=
+  @decide (∀ a ∈ s, a ∈ t) Finset.decidableDforallFinset
+
+theorem inclB_iff {α : Type} [DecidableEq α] {s t : Finset α} : inclB s t = true ↔ s ⊆ t := by
+  unfold inclB; rw [decide_eq_true_iff]; exact Iff.rfl
+
+section SubIdx
+
+variable [Hashable (LA F Con Rol)]
+
+abbrev STab (F Con Rol : Type) :=
+  Std.HashMap ℕ (List (LA F Con Rol × PClause (LA F Con Rol))) × List (PClause (LA F Con Rol))
+
+def hkeyS (a : LA F Con Rol) : ℕ := (hash a).toNat
+
+def mkSubH (S : List (LCl F Con Rol)) : STab F Con Rol :=
+  S.foldl (fun t l => match l.2 with
+    | [] => (t.1, toPC l :: t.2)
+    | a :: _ => (t.1.insert (hkeyS a) ((a, toPC l) :: t.1.getD (hkeyS a) []), t.2)) (∅, [])
+
+def subH (t : STab F Con Rol) (c : PClause (LA F Con Rol)) : Bool :=
+  t.2.any (fun d => inclB d.neg c.neg && inclB d.pos c.pos) ||
+  @decide (∃ a ∈ c.pos, ∃ d ∈ t.1.getD (hkeyS a) [], inclB d.2.neg c.neg = true ∧ inclB d.2.pos c.pos = true)
+    Finset.decidableExistsAndFinset
+
+/-- Every entry of the index is a clause of `S`. -/
+def STabIn (S : List (LCl F Con Rol)) (t : STab F Con Rol) : Prop :=
+  (∀ d ∈ t.2, d ∈ (S.map toPC).toFinset) ∧ ∀ k, ∀ x ∈ t.1.getD k [], x.2 ∈ (S.map toPC).toFinset
+
+theorem mkSubH_in_aux (S : List (LCl F Con Rol)) :
+    ∀ (R : List (LCl F Con Rol)) (t : STab F Con Rol), (∀ l ∈ R, l ∈ S) → STabIn S t →
+      STabIn S (R.foldl (fun t l => match l.2 with
+        | [] => (t.1, toPC l :: t.2)
+        | a :: _ => (t.1.insert (hkeyS a) ((a, toPC l) :: t.1.getD (hkeyS a) []), t.2)) t)
+  | [], _, _, h => h
+  | l :: R, t, hR, h => by
+    simp only [List.foldl_cons]
+    apply mkSubH_in_aux S R _ (fun m hm => hR m (List.mem_cons_of_mem _ hm))
+    have hl : toPC l ∈ (S.map toPC).toFinset :=
+      List.mem_toFinset.2 (List.mem_map_of_mem (hR l List.mem_cons_self))
+    rcases hh : l.2 with _ | ⟨a, rest⟩
+    · exact ⟨fun d hd => by
+        rcases List.mem_cons.1 hd with rfl | hd'
+        · exact hl
+        · exact h.1 d hd', h.2⟩
+    · refine ⟨h.1, fun k x hx => ?_⟩
+      simp only at hx
+      rw [Std.HashMap.getD_insert] at hx
+      split_ifs at hx with hk
+      · rcases List.mem_cons.1 hx with rfl | hx'
+        · exact hl
+        · exact h.2 _ x hx'
+      · exact h.2 k x hx
+
+theorem mkSubH_in (S : List (LCl F Con Rol)) : STabIn S (mkSubH S) :=
+  mkSubH_in_aux S S (∅, []) (fun _ h => h) ⟨by simp, fun k x hx => by simp at hx⟩
+
+theorem subH_sound {S : List (LCl F Con Rol)} {t : STab F Con Rol} (ht : STabIn S t)
+    {c : PClause (LA F Con Rol)} (h : subH t c = true) : Subsumed c (S.map toPC).toFinset := by
+  unfold subH at h
+  rcases Bool.or_eq_true_iff.1 h with h1 | h1
+  · obtain ⟨d, hd, hdc⟩ := List.any_eq_true.1 h1
+    simp only [Bool.and_eq_true, inclB_iff] at hdc
+    exact ⟨d, ht.1 d hd, hdc.1, hdc.2⟩
+  · obtain ⟨a, -, d, hd, h2, h3⟩ := @of_decide_eq_true _ Finset.decidableExistsAndFinset h1
+    exact ⟨d.2, ht.2 _ d hd, inclB_iff.1 h2, inclB_iff.1 h3⟩
+
+end SubIdx
 
 section HyperCheck
 
@@ -465,11 +539,12 @@ def injB {β : Type} [DecidableEq β] (ib : List (LA F Con Rol)) (prem : LA F Co
 
 /-- Hyper closure of one context for one ontology clause. -/
 def hyperOK (ms : List (Sym Con Rol)) (S : List (LCl F Con Rol))
-    (look : LA F Con Rol → List (PClause (LA F Con Rol))) (oc : OClause F Con Rol) : Bool :=
+    (look : LA F Con Rol → List (PClause (LA F Con Rol))) (sub : PClause (LA F Con Rol) → Bool)
+    (oc : OClause F Con Rol) : Bool :=
   oc.body.any (fun b => !(ms.contains (osym b))) ||
   (allFns NT.y (fun _ => termsOf S) (varsOf oc)).all (fun σ =>
     let ib := (oc.body.map (inst σ)).dedup
-    dfsOK S (fun a p => ⟨p.neg, p.pos.erase a⟩) (ib.map (fun a => (a, look a)))
+    dfsOK sub (fun a p => ⟨p.neg, p.pos.erase a⟩) (ib.map (fun a => (a, look a)))
       ⟨∅, instHead σ oc⟩)
 
 theorem mem_S {S : List (LCl F Con Rol)} {c : PClause (LA F Con Rol)} {a : LA F Con Rol}
@@ -483,7 +558,8 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
     {oc : OClause F Con Rol} (hg : oc.Guarded)
     (hms : ∀ x ∈ maxSyms fr rr ct S, x ∈ ms) {look : LA F Con Rol → List (PClause (LA F Con Rol))}
     (htab : ∀ l ∈ S, ∀ a, maxB fr rr ct l a = true → toPC l ∈ look a)
-    (h : hyperOK ms S look oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
+    {sub : PClause (LA F Con Rol) → Bool} (hsub : ∀ c, sub c = true → Subsumed c (S.map toPC).toFinset)
+    (h : hyperOK ms S look sub oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
     (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrdT fr rr ct) (prem a) a)
     (hinj : Set.InjOn prem ↑(instBody σ oc)) :
     Subsumed (hyperRes σ oc prem) (S.map toPC).toFinset := by
@@ -545,7 +621,7 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
       obtain ⟨l, hl, hle, hmax⟩ := mem_S fr rr ct (hp a ((hib a).1 ha))
       rw [← hle]; exact htab l hl a hmax
     have h1 := (List.all_eq_true.1 hall) σ' hσ'
-    refine dfsOK_sound _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
+    refine dfsOK_sound hsub _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
     · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
       exact hc a ha
     · show instHead σ' oc ⊆ _
@@ -560,16 +636,18 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
 /-- Pred closure of one edge `u --f_i--> v` (clause lists `Su`, `Sv`, the
 core of `v`). -/
 def predOK (Su : List (LCl F Con Rol)) (look : LA F Con Rol → List (PClause (LA F Con Rol)))
+    (sub : PClause (LA F Con Rol) → Bool)
     (i : F) (Sv : List (LCl F Con Rol)) (corev : List (LA F Con Rol)) : Bool :=
   Sv.all (fun l => !(l.1.all LA.isV && l.2.all LA.isV) ||
     let nb := (l.1 ++ corev).dedup
-    dfsOK Su (fun a p => ⟨p.neg, p.pos.erase (up i a)⟩)
+    dfsOK sub (fun a p => ⟨p.neg, p.pos.erase (up i a)⟩)
       (nb.map (fun a => (a, look (up i a)))) ⟨∅, (toPC l).pos.image (up i)⟩)
 
 theorem predOK_sound {Su Sv : List (LCl F Con Rol)} {i : F} {corev : List (LA F Con Rol)}
     {look : LA F Con Rol → List (PClause (LA F Con Rol))}
     (htab : ∀ l ∈ Su, ∀ a, maxB fr rr ct l a = true → toPC l ∈ look a)
-    (h : predOK Su look i Sv corev = true) :
+    {sub : PClause (LA F Con Rol) → Bool} (hsub : ∀ c, sub c = true → Subsumed c (Su.map toPC).toFinset)
+    (h : predOK Su look sub i Sv corev = true) :
     ∀ c ∈ (Sv.map toPC).toFinset, (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
     ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
     (∀ a ∈ c.neg ∪ corev.toFinset, prem a ∈ (Su.map toPC).toFinset ∧
@@ -591,7 +669,7 @@ theorem predOK_sound {Su Sv : List (LCl F Con Rol)} {i : F} {corev : List (LA F 
     intro a ha
     obtain ⟨m, hm, hme, hmax⟩ := mem_S fr rr ct (hp a ((hnb a).1 ha))
     rw [← hme]; exact htab m hm _ hmax
-  refine dfsOK_sound _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
+  refine dfsOK_sound hsub _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
   · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
     exact hc' a ha
   · exact Finset.subset_union_right
@@ -724,8 +802,9 @@ def candsO (ms : List (Sym Con Rol)) : List ℕ := s.empties ++ ms.flatMap (fun 
 def hyperAll [Hashable (LA F Con Rol)] (c : CtxD F Con Rol) : Bool :=
   let ms := (maxSyms fr rr ct c.S).dedup
   let tab := mkTabH fr rr ct c.S
+  let si := mkSubH c.S
   (s.candsO ms).all (fun k => match s.Oa[k]? with
-    | some oc => hyperOK ms c.S (getH tab) oc
+    | some oc => hyperOK ms c.S (getH tab) (subH si) oc
     | none => true)
 
 theorem sym_in_max {S : List (LCl F Con Rol)} {σ : ℕ → NT F}
@@ -755,11 +834,12 @@ theorem hyperAll_sound [Hashable (LA F Con Rol)] (hidx : s.idxOK = true) {c : Ct
   have h1 := (List.all_eq_true.1 h) k hkc
   rw [hk'] at h1
   exact hyperOK_sound fr rr ct hg (fun x hx => List.mem_dedup.2 hx)
-    (fun l hl a hm => mem_mkTabH fr rr ct hl hm) h1 σ prem hp hinj
+    (fun l hl a hm => mem_mkTabH fr rr ct hl hm) (fun c hc => subH_sound (mkSubH_in _) hc) h1 σ prem hp hinj
 
 def predAll [Hashable (LA F Con Rol)] (c : CtxD F Con Rol) : Bool :=
   let tab := mkTabH fr rr ct c.S
-  (s.edges c).all (fun e => predOK c.S (getH tab) e.1 (s.ctx e.2).S (s.ctx e.2).core)
+  let si := mkSubH c.S
+  (s.edges c).all (fun e => predOK c.S (getH tab) (subH si) e.1 (s.ctx e.2).S (s.ctx e.2).core)
 
 def rsuccAll (c : CtxD F Con Rol) : Bool :=
   c.S.all (fun l => l.2.all (fun a => match a with
@@ -877,6 +957,7 @@ theorem check_sound [Hashable (LA F Con Rol)] (hirr : ∀ A, ct A A = false)
     have := (hu u).2.2.2.1
     simp only [predAll, List.all_eq_true] at this
     exact predOK_sound fr rr ct (fun l hl a hm => mem_mkTabH fr rr ct hl hm)
+      (fun c hc => subH_sound (mkSubH_in _) hc)
       (this (i, v) (s.edge_of_succ hs)) c hc hn hpos prem hp hinj
   have hcf : ∀ u i v, s.st.succ u i = some v → ∀ a ∈ s.st.core v,
       Subsumed (unitC (up i a)) (s.st.S u) := by
