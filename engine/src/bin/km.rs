@@ -850,6 +850,11 @@ fn classify_cmd(rest: &[String]) {
             }
         };
         std::env::set_var("KM_CB_CBALG_CHECKER", &checker);
+        // The worker's wall cap (235 s on the no-retry CB routes) also bounds
+        // the checker it runs; a certified run gets an hour unless set.
+        if std::env::var_os("KM_CENTRAL_TIME_CAP").is_none() {
+            std::env::set_var("KM_CENTRAL_TIME_CAP", "3600");
+        }
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
