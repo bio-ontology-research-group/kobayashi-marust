@@ -92,6 +92,9 @@ structure FInT (F Con Rol : Type) where
   OE : List (OClauseE F Con Rol)
   Fs : List (DR Rol)
   Ts : List Rol
+  /-- the roles replaced by their transitive closure: the transitive roles and
+  the roles they are included in (untrusted; checked by `admB`) -/
+  Tc : List Rol := Ts
 
 variable (x : FInT F Con Rol)
 
@@ -112,26 +115,27 @@ def transB (oc : OClause F Con Rol) : Bool :=
   | _ => false
 
 def frontOKT : Bool :=
-  frontOK x.fi && (x.Fs.isEmpty || x.fi.pru.isEmpty) &&
-  x.fi.pru.all (fun p => x.Ts.contains p.1 == x.Ts.contains p.2) &&
+  frontOK x.fi && x.Fs.all (fun R => x.fi.pru.all (fun p => p.1 != R.sym)) && x.Ts.all x.Tc.contains &&
+  x.fi.pru.all (fun p => x.Tc.contains p.1 == x.Tc.contains p.2) &&
   x.OE.all (fun oc =>
     if eqFreeB oc then x.fi.O.toList.any (sameOC (toOC oc)) || transB x (toOC oc)
     else match funSch oc with
-      | some R => x.Fs.contains R && !(x.Ts.contains R.sym)
+      | some R => x.Fs.contains R && !(x.Tc.contains R.sym)
       | none => false) &&
   x.fi.O.toList.all (fun oc => x.OE.any (fun oc' => eqFreeB oc' && sameOC (toOC oc') oc)) &&
   x.Fs.all (fun R => x.OE.any (fun oc => funSch oc == some R)) &&
-  (efree x).all (admB x.Ts (efree x))
+  (efree x).all (admB x.Tc (efree x))
 
 structure OKT : Prop where
   front : frontOK x.fi = true
-  pru : x.Fs = [] ∨ x.fi.pru = []
-  pruT : ∀ p ∈ x.fi.pru, (p.1 ∈ x.Ts ↔ p.2 ∈ x.Ts)
+  pru : ∀ R ∈ x.Fs, ∀ p ∈ x.fi.pru, p.1 ≠ R.sym
+  tc : ∀ T ∈ x.Ts, T ∈ x.Tc
+  pruT : ∀ p ∈ x.fi.pru, (p.1 ∈ x.Tc ↔ p.2 ∈ x.Tc)
   cl : ∀ oc ∈ x.OE, (eqFreeB oc = true ∧ (toOC oc ∈ x.fi.O.toList ∨ transB x (toOC oc) = true)) ∨
-    ∃ R, funSch oc = some R ∧ R ∈ x.Fs ∧ R.sym ∉ x.Ts
+    ∃ R, funSch oc = some R ∧ R ∈ x.Fs ∧ R.sym ∉ x.Tc
   back : ∀ oc ∈ x.fi.O.toList, oc ∈ efree x
   fs : ∀ R ∈ x.Fs, ∃ oc ∈ x.OE, funSch oc = some R
-  adm : ∀ oc ∈ efree x, admB x.Ts (efree x) oc = true
+  adm : ∀ oc ∈ efree x, admB x.Tc (efree x) oc = true
 
 theorem mem_efree {oc : OClause F Con Rol} :
     oc ∈ efree x ↔ ∃ o ∈ x.OE, eqFreeB o = true ∧ toOC o = oc := by
@@ -140,8 +144,9 @@ theorem mem_efree {oc : OClause F Con Rol} :
 theorem okT_of (h : frontOKT x = true) : OKT x := by
   simp only [frontOKT, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
     List.isEmpty_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨hf, hp⟩, hpt⟩, hc⟩, hb⟩, hs⟩, ha⟩ := h
-  refine ⟨hf, hp, fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, ha⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨hf, hp⟩, htc⟩, hpt⟩, hc⟩, hb⟩, hs⟩, ha⟩ := h
+  refine ⟨hf, fun R hR p hp' => by simpa using hp R hR p hp', fun T hT => List.contains_iff_mem.1 (htc T hT),
+    fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, ha⟩
   · have := hpt p hp'
     rw [beq_iff_eq] at this
     constructor
@@ -250,7 +255,7 @@ inverse bridges restored is a model of the source with functional and
 transitive roles. -/
 theorem dmodelT_of_modelE (h : frontOKT x = true) {D : Type} {J : Interp F Con Rol D}
     (hJ : ModelE J x.OE) :
-    DModelT (dI (closeI (· ∈ x.Ts) (enl x.fi.pru J))) x.fi.S.toList x.Fs x.Ts := by
+    DModelT (dI (closeI (· ∈ x.Tc) (enl x.fi.pru J))) x.fi.S.toList x.Fs x.Ts := by
   have ok := okT_of x h
   have hpruOK : pruOK x.fi = true := by
     have := ok.front
@@ -292,9 +297,9 @@ theorem dmodelT_of_modelE (h : frontOKT x = true) {D : Type} {J : Interp F Con R
       exact ⟨a, ha, (hsame a (List.mem_append_right _ ha)).2 hat⟩
     · obtain ⟨_, _, _, _, _, _, _, _, he', _⟩ := funSch_spec hR
       rw [(eqFreeB_iff.1 he).1] at he'; simp at he'
-  obtain ⟨hKc, htr, -⟩ := close_modelX (𝒯 := (· ∈ x.Ts))
+  obtain ⟨hKc, htr, -⟩ := close_modelX (𝒯 := (· ∈ x.Tc))
     (fun oc hoc => admB_sound hoc (ok.adm oc hoc)) hE
-  let K := closeI (· ∈ x.Ts) (enl x.fi.pru J)
+  let K := closeI (· ∈ x.Tc) (enl x.fi.pru J)
   have hKf : Model K x.fi.O.toList := fun oc hoc => hKc oc (ok.back oc hoc)
   -- enlarging the closed model again changes nothing
   have hKK : enl x.fi.pru K = K := by
@@ -313,23 +318,28 @@ theorem dmodelT_of_modelE (h : frontOKT x = true) {D : Type} {J : Interp F Con R
               simp only at this
               subst this
               exact Or.inl h2
-          by_cases hρ : ρ ∈ x.Ts
-          · have hrT : r ∈ x.Ts := hiff.1 hρ
+          by_cases hρ : ρ ∈ x.Tc
+          · have hrT : r ∈ x.Tc := hiff.1 hρ
             exact (role_close_in hρ).2 (trans_swap hsw ((role_close_in hrT).1 h1))
-          · have hrT : r ∉ x.Ts := fun h' => hρ (hiff.2 h')
+          · have hrT : r ∉ x.Tc := fun h' => hρ (hiff.2 h')
             exact (role_close_out hρ).2 (hsw _ _ ((role_close_out hrT).1 h1))
       · exact Or.inl
     show (⟨K.conc, (enl x.fi.pru K).role, K.fn⟩ : Interp F Con Rol D) = K
     rw [hrole]
   have hD := dmodel_of_model x.fi ok.front hKf
   rw [hKK] at hD
-  refine ⟨hD, fun R hR => ?_, fun T hT => htr T hT⟩
-  have hpru : x.fi.pru = [] := by
-    rcases ok.pru with h1 | h1
-    · rw [h1] at hR; simp at hR
-    · exact h1
+  refine ⟨hD, fun R hR => ?_, fun T hT => htr T (ok.tc T hT)⟩
+  have hpru : ∀ p ∈ x.fi.pru, p.1 ≠ R.sym := ok.pru R hR
+  have hen : ∀ d e, (enl x.fi.pru J).role R.sym d e ↔ J.role R.sym d e := by
+    intro d e
+    simp only [enl]
+    constructor
+    · rintro (h1 | ⟨r, hr, -⟩)
+      · exact h1
+      · exact absurd rfl (hpru _ hr)
+    · exact Or.inl
   obtain ⟨oc, hoc, hs⟩ := ok.fs R hR
-  have hRT : R.sym ∉ x.Ts := by
+  have hRT : R.sym ∉ x.Tc := by
     rcases ok.cl oc hoc with ⟨he, -⟩ | ⟨R', hR', -, hRT⟩
     · obtain ⟨_, _, _, _, _, _, _, _, he', _⟩ := funSch_spec hs
       rw [(eqFreeB_iff.1 he).1] at he'; simp at he'
@@ -341,10 +351,10 @@ theorem dmodelT_of_modelE (h : frontOKT x = true) {D : Type} {J : Interp F Con R
     cases R with
     | nm r =>
       show K.role r d e ↔ J.role r d e
-      exact (role_close_out (𝒯 := (· ∈ x.Ts)) hRT).trans (by simp [enl, hpru, DR.sym])
+      exact (role_close_out (𝒯 := (· ∈ x.Tc)) hRT).trans (hen d e)
     | iv r =>
       show K.role r e d ↔ J.role r e d
-      exact (role_close_out (𝒯 := (· ∈ x.Ts)) hRT).trans (by simp [enl, hpru, DR.sym])
+      exact (role_close_out (𝒯 := (· ∈ x.Tc)) hRT).trans (hen e d)
   let ev : ℕ → D := fun k => if k = i then e1 else e2
   have hi : ev i = e1 := by simp [ev]
   have hj : ev j = e2 := by simp [ev, Ne.symm hij]

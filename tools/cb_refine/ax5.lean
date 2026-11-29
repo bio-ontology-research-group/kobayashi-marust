@@ -29,3 +29,14 @@ open ContextCalculus.CBAlg
 #print axioms FrontCheck.dmodelE_of_modelE
 #print axioms CheckE.NV.nv_frontOKE
 #print axioms CheckE.NV.nv_front_entailsE
+#print axioms FrontTrans.close_modelX
+#print axioms FrontTrans.admB_sound
+#print axioms FrontCheck.front_entailsT
+#print axioms FrontCheck.front_unsatT
+#print axioms FrontCheck.front_consistentT
+#print axioms FrontCheck.dmodelT_of_modelE
+#print axioms FrontCheck.modelT_of_dmodelT
+#print axioms FrontCheck.entails_liftE
+#print axioms CheckE.NV.nv_frontOKT
+#print axioms CheckE.NV.nv_admX
+#print axioms CheckE.NV.nv_front_entailsT

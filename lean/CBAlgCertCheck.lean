@@ -835,7 +835,11 @@ def fSource (m : FNames nc nr) (fj : Json) :
       out := out.push (.rsub (.nm r) (.iv r))
     | "functional" => fs := fs.push (.nm (← fRolName m (← a[1]!.getStr?)))
     | "inverse-functional" => fs := fs.push (.iv (← fRolName m (← a[1]!.getStr?)))
-    | "transitive" => ts := ts.push (← fRolName m (← a[1]!.getStr?))
+    | "transitive" =>
+      -- a role outside the clause signature: any other mention of it is refused
+      -- below (`fRolName`), so its transitivity constrains nothing
+      let rn ← a[1]!.getStr?
+      if m.rol.contains rn then ts := ts.push (← fRolName m rn)
     | k => throw s!"unsupported source axiom {k}"
   for row in ← getArr fj "rbox" do
     let a ← row.getArr?
@@ -850,7 +854,9 @@ def fSource (m : FNames nc nr) (fj : Json) :
       out := out.push (.sub (.ex (.nm (← fRolName m (← a[1]!.getStr?))) .top) (.atom (← fCon m (← a[2]!.getStr?))))
     | "range" =>
       out := out.push (.sub .top (.all (.nm (← fRolName m (← a[1]!.getStr?))) (.atom (← fCon m (← a[2]!.getStr?)))))
-    | "transitive" => ts := ts.push (← fRolName m (← a[1]!.getStr?))
+    | "transitive" =>
+      let rn ← a[1]!.getStr?
+      if m.rol.contains rn then ts := ts.push (← fRolName m rn)
     | "fenced" =>
       if (← a[1]!.getStr?) == "symmetric-role" then
         let r ← fRolName m (← a[2]!.getStr?)
@@ -1296,18 +1302,27 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   let fi := frontIn S O psiA (fun b => (names.getD b.val "").startsWith "__trans__" && (psiF b).isSome)
   if eqRun || !Ts.isEmpty then
     -- `FrontCheckT`: clauses with equality (functional roles) and transitive roles
-    let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := ⟨fi, OE, Fs, Ts⟩
+    -- the closure set: transitive roles and every role a closed role is included in
+    let mut Tc := Ts
+    for _ in [0:nr] do
+      let add := O.toList.filterMap (fun oc => match oc.body, oc.head with
+        | [.out T (.z 0)], [.out S (.z 0)] => if Tc.contains T && !Tc.contains S then some S else none
+        | [.out T (.z 0)], [.inn S (.z 0)] => if Tc.contains T && !Tc.contains S then some S else none
+        | _, _ => none)
+      if add.isEmpty then break
+      Tc := (Tc ++ add).eraseDups
+    let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := ⟨fi, OE, Fs, Ts, Tc⟩
     if FrontCheck.frontOKT x then
       return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)")
     else if !(FrontCheck.frontOK fi) then
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
     else
       let ef := FrontCheck.efree x
-      let badA := ef.find? (fun oc => !(FrontTrans.admB Ts ef oc))
+      let badA := ef.find? (fun oc => !(FrontTrans.admB Tc ef oc))
       let badC := OE.find? (fun oc => if FrontCheck.eqFreeB oc then
           !(fi.O.toList.any (FrontCheck.sameOC (FrontCheck.toOC oc)) || FrontCheck.transB x (FrontCheck.toOC oc))
         else match FrontCheck.funSch oc with
-          | some R => !(Fs.contains R && !(Ts.contains (FrontCheck.DR.sym R)))
+          | some R => !(Fs.contains R && !(Tc.contains (FrontCheck.DR.sym R)))
           | none => true)
       let showOC := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) =>
         s!"{(oc.body.map (fun a => repr a |>.pretty)).toString} -> {(oc.head.map (fun a => repr a |>.pretty)).toString}"

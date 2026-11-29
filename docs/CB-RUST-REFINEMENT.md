@@ -5,20 +5,20 @@ Goal: tie what KM's consequence-based engine (`engine/src/engine.rs`,
 `docs/CB-ALGORITHM-PROOF.md`, so that the soundness and completeness results
 apply to the actual Rust output and not only to the Lean model of it.
 
-Status (2026-11-29, fourth session, branch `goal/cb-refine`): **22 of 23
+Status (2026-11-30, fifth session, branch `goal/cb-refine`): **all 23
 CB-routed corpus ontologies have their whole published answer proved exact
-per run for the clause set the engine saturated**; 2678 is still rejected
-(equality, Sequoia order, r-Succ off).  New in the fourth session: the
-**frontend half** (section 5.0a, `FrontCheck.lean`): on **12 of the 22**
-the checker also proves, per run, that this clause set has exactly the named
-subsumptions, unsatisfiable names and consistency of the DL source the
-clausifier received, so on those runs the published answer is proved exact
-against that source.  The other 10 are outside the frontend check's fragment
-(equality from functional roles or number restrictions: 6; transitivity or
-role chains: 3; `≥ n`: 1).  **`km classify --cbalg-checker CHECKER`**
-publishes only answers the Lean-proved checker accepted and exits 6 with
-nothing published otherwise (with `KM_CB_CBALG_FRONT_REQUIRED` also the
-frontend half).  No answer error was found.
+per run for the clause set the engine saturated** (2678, equality with
+r-Succ off and equations in its contexts, is accepted since this session;
+section 5.0b).  The **frontend half** (section 5.0a) now proves the answer
+exact against the DL source on **17 of the 23**: the 12 of the fourth
+session and 2195, 2333, 3640, 3931, 10951 (functional and inverse-functional
+roles: `FrontCheckE`; transitive roles: `FrontTransX`, `FrontCheckT`).  The
+other 6 use `≥ n`/`≤ n` inside concepts (1618, 2678, 7639), role chains
+(1272, 4897: `__ria__` markers) or a complex-range RBox row (3231).
+**`km classify --cbalg-checker CHECKER`** publishes only answers the
+Lean-proved checker accepted and exits 6 with nothing published otherwise
+(with `KM_CB_CBALG_FRONT_REQUIRED` also the frontend half).  No answer
+error was found.
 
 Per-run checkers for both halves of a published CB classification: the
 completeness half (nothing entailed is missing; "unsatisfiable" and
@@ -77,6 +77,13 @@ Lean files (main project, Lean 4.30.0-rc2):
 | `lean/ContextCalculus/CBAlg/EqGlobal.lean` (changed) | `ClosedE.succ` admits a covering successor clause instead of the hypothesis (`CoversE`, **`supp_of_cover`**): the engine keeps clauses derived from a Succ hypothesis, not always the hypothesis (3640, 10951); `EqProc`, `NonVacuity` adapted (`Or.inl`) |
 | `lean/ContextCalculus/CBAlg/EqRustT.lean` | (third session) `engLtT fr rid ct`: the engine's order with equality and a concept tie (`engLtT_false`: the tie `false` is `EqRust.engLt`); `rlrT B`: concepts other than `B` ranked by the number of concepts below them (`crk`, `crk_mono`); **`rlrT_ext`** for `B` below no concept (`BMin`), **`rlrT_ordOK`**, **`rlrT_least`**.  `CertCheckE` now takes the tie `ct` throughout; its readouts ask `ct` irreflexive and transitive and, for `checkE_entails`, `B` below no concept |
 | `lean/ContextCalculus/CBAlg/FrontCheck.lean` | (fourth session) the **frontend half**.  DL syntax (`GC`, `GAx`: concepts with negation, `⊓`, `⊔`, `∃R.C`, `∀R.C`, roles and inverses; concept and role inclusions) and semantics (`DModel`, `DEntails`, `DUnsat`, `DConsistent`); `ent`: a sound test of validity under global axioms (truth tables over the atoms, `∀R.C` read as `¬∃R.¬C`, monotonicity of `∃` between atom pairs decided recursively, facts with a pure literal dropped; **`ent_sound`**); a clause over `x` and at most one neighbour joined by one role atom as its formula at `x` (`shapeOf`, `form`, **`shape_iff`**); `frontOK`: every clause holds in every source model with definers read by `psi` and Skolem functions as witness functions of their owners (**`model_of_dmodel`**), every source axiom follows from facts of the clauses, derived lemmas and, for inverse bridges the frontend pruned, enlarged roles (**`dmodel_of_model`**, `model_enl`, `lem_valid`); readouts **`front_entails`** (`Entails O A B ↔ DEntails S A B` for names `A`, `B`), **`front_unsat`**, **`front_consistent`** |
+| `lean/ContextCalculus/CBAlg/EqNoOffer.lean` | (fifth session) equality **without r-Succ**: `ClosedE0` (`ClosedE` without the r-Succ field), `NoInnE` (no backward ontology atom), `NoOutY` (no context head `R(x,y)`); `addHyp` adds `B(y) → B(y)` for every concept to every non-root context; **`closedE_addHyp`** (the enlarged structure is `ClosedE`: a hypothesis can only be a Hyper premise for `B(z_j)` with `σ(z_j) = y`, whose forward guard `R(x,z_j)` has no premise; Eq cannot rewrite `y`; Pred with a hypothesis is subsumed by its premise), **`shapeE_addHyp`**, **`completenessE0`** (same readout as `completenessE`, root unchanged) |
+| `lean/ContextCalculus/CBAlg/CertCheckE.lean` (changed) | `checkE` asks r-Succ closure **or** `noOfferB` (no backward ontology atom, no context head `R(x,y)`); `closedE0_of`, `closedE_of` (with r-Succ), **`complE_of`** (the model either way); readouts unchanged in statement |
+| `lean/ContextCalculus/CBAlg/CertHistE.lean` | (fifth session) the **positive half with equality**: events over the clauses with equations (`EvE`, `JustE`: core, taut, Hyper with equality heads `hyperG`, Pred `predG`, Eq into a predicate atom `supR`, an equation `supP`, an inequation `supN`, Factor `fact`); `evOKE` recomputes the conclusion, `weakNBE` drops `nothing` atoms (`valid_weakNE`); **`histE_valid`**, **`stateE_valid`**, **`histE_entails`**, **`histE_unsat`**, **`histE_inconsistent`** (`ValidG`, `ModelE`) |
+| `lean/ContextCalculus/CBAlg/FrontCheckE.lean` | (fifth session) frontend half with **functional and inverse-functional roles**: KM's schema `R(x,z_i) ∧ R(x,z_j) → z_i ≈ z_j` (`funSch`), `frontOKE`, `DModelE`; **`front_entailsE`**, `front_unsatE`, `front_consistentE` |
+| `lean/ContextCalculus/CBAlg/FrontTransX.lean` | (fifth session) the closure construction of `FrontTrans` for KM's actual lists: `AdmX` (an `AdmC` clause up to atom order over clauses of the list up to order, or a first-step `Γ(x) ∧ T(x,z₀) → Δ(x)`, or a last-step `T(x,z₀) ∧ ⋀C(z₀) → ⋁D(z₀)` clause), **`close_modelX`**, `admB` with **`admB_sound`** |
+| `lean/ContextCalculus/CBAlg/FrontCheckT.lean` | (fifth session) frontend half with **transitive roles** (and functional ones): markers `__trans__T__C` read as `∃T.C` (untrusted `psi`), the propagation clause `T(x,z₀) ∧ P(z₀) → P(x)` justified by transitivity (`transB`); completeness through the closure (roles of `Tc` ⊇ the transitive ones, untrusted) of the model with the pruned bridges restored (`dmodelT_of_modelE`; `enl` of the closure is the closure); **`front_entailsT`**, `front_unsatT`, `front_consistentT`; `entails_liftE` etc. for equality-free runs |
+| `lean/ContextCalculus/CBAlg/NVCertE.lean` | (fifth session) non-vacuity: a snapshot accepted by `checkE` only through `noOfferB` (`nv_checkE`, `nv_rsucc_fails`, `nv_completenessE0_hyps`, `nv_consistent`); a history with Hyper (equality head) and Eq accepted (`nv_histE`, `nv_histE_entails`, `nv_histE_eq`); `frontOKE` with a functional role (`nv_frontOKE`, `nv_front_entailsE`); `frontOKT` with a transitive role in KM's atom order (`nv_frontOKT`, `nv_admX`, `nv_front_entailsT`) |
 | `lean/CBAlgCertCheck.lean` | executable `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]` (lakefile entry); decodes the history when present, maps premise clause ids to events, and, where KM's recorded Pred evidence is missing or does not check, searches a Pred derivation itself (untrusted; `evOK` re-checks it) |
 
 Statement in words. If `check` accepts the decoded snapshot, then for every
@@ -124,11 +131,22 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   matching of source names with the snapshot's `concept_names` and
   `role_names`; KM's datatype clauses (x-only clauses over `__dt__` names,
   e.g. disjointness of distinct value spaces) taken as source axioms (the
-  datatype theory).  A source with a dropped axiom, an individual, a number
-  restriction, a transitive role or a role chain is refused (`front checked
-  false: unsupported`).  The definers table (`psi`), the Skolem owners, the
+  datatype theory).  Fifth session: `functional`/`inverse-functional`
+  axioms decoded into the role list `Fs`, `transitive` (axioms and RBox
+  rows) into `Ts`, `symmetric` and the RBox row `fenced symmetric-role R`
+  into `R ⊑ R⁻`; a `transitive R` for a role outside the clause signature is
+  skipped (any other mention of that role is refused, so its transitivity
+  constrains nothing).  A source with a dropped axiom, an individual, a
+  number restriction inside a concept, a role chain or another `fenced` row
+  is refused (`front checked false: unsupported`).  Untrusted (checked):
+  the readings `∃T.C` of the `__trans__` markers, the closure role set `Tc`.  The definers table (`psi`), the Skolem owners, the
   pruned-bridge pairs and the hint tables are untrusted.  Rows of definers
   (`Q_…`) are not DL names; the orchestrator drops them (trusted below).
+* For the positive half of a run with equations in its contexts
+  (`CertHistE`): the decoding of the history's `paramodulate` evidence
+  (`left`, `right` as `s ≈ t`; the literal's kind picks Eq into a
+  predicate atom, an equation or an inequation) and of `factor` evidence;
+  each premise and conclusion is re-checked.
 * For equality runs: the decoding of `equality`/`inequality` literals
   (head equation → positive part, head inequation → negative part, the
   engine's orientation is *checked*, `ShapeE.eqF`), and of the ontology's
@@ -172,12 +190,84 @@ With equality both regimes are supported since the third session
 (`EqRustT.engLtT` takes the concept tie; `rlrT B` ranks the concepts other
 than `B` by the number of concepts below them, which every strict partial
 order raises, so `rlrT_ext` holds for every `B` below no concept).  The
-equality checker needs r-Succ closure (`EqGlobal.ClosedE.rsucc`); the
-no-r-Succ variant of the plain checker (`completeness0`, `NoOfferShape`,
-no inverse roles) has no equality counterpart yet, so a run with equality
-and r-Succ off is rejected (2678).
+equality checker asks r-Succ closure (`EqGlobal.ClosedE.rsucc`) or, for
+ontologies without backward role atoms whose contexts never hold `R(x,y)`
+in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
+
+### 5.0b Fifth session (2026-11-30): 2678, the frontend for equality and transitivity
+
+**2678 accepted** (both halves).  Completeness half: the run has r-Succ off
+(no backward role atom in the ontology) and failed the r-Succ condition in a
+root.  `EqNoOffer.completenessE0` drops that condition by a reduction:
+adding every hypothesis `B(y) → B(y)` to every non-root context gives a
+structure that is closed *with* r-Succ and has the same root (proof in
+section 2), so `completenessE` applies to it.  `checkE` asks r-Succ closure
+or `noOfferB` (no backward ontology atom, no context head `R(x,y)`; 2678:
+0 of each).  Positive half: 2678's contexts hold equations (307 Eq events,
+all into concept atoms), so the equality-free history of the third session
+does not apply; `CertHistE` checks the history over the clauses with
+equality (Hyper with equality heads, Pred, Eq, Factor).  2678: 17,080
+events, both halves in 4.6 s.  Tampering: dropping a published superclass
+(`REJECT … entailed (unit) but not published`), adding one (`… published
+but no unit`), pointing one Eq event's premise at the equation clause
+itself (`REJECT … event 15055 (eq (predicate)) fails its check`).
+
+**Frontend half beyond ALCHI.**  (a) Functional and inverse-functional
+roles (`FrontCheckE`): KM's clause for `Functional(R)` is exactly
+`R(x,z_i) ∧ R(x,z_j) → z_i ≈ z_j` (87 such clauses on 2195, 1 on 3640);
+`frontOKE` asks each clause with an equation to be that schema for a role
+of the source's functional list and each functional role to have it; the
+rest is `frontOK` on the equality-free clauses.  (b) Transitive roles
+(`FrontTransX`, `FrontCheckT`): KM drops `Trans(T)` and replaces each
+existential consumer over `T` by a marker `P = __trans__T__C`
+(`C(z₀) ∧ T(x,z₀) → P(x)`, `P(z₀) ∧ T(x,z₀) → P(x)`, `P(x) → Q(x)`).
+Soundness reads `P` as `∃T.C` and uses `Trans(T)` for the propagation
+clause.  Completeness takes a clause model, restores the pruned inverse
+bridges (`enl`), and replaces every role of the closure set `Tc` (the
+transitive roles and the roles they are included in, e.g. `T ⊑ R` on 3931)
+by its transitive closure; every clause must be admissible (`admB`: no body
+atom over `Tc`, a bridge between roles of `Tc`, a consumer with its two
+markers, a first-step or a last-step clause, all up to atom order), so the
+closure is still a model (`close_modelX`), now with `T` transitive, and the
+pruned bridges stay restored (`enl` of the closure is the closure).
+Functional roles must lie outside `Tc` and outside the restored bridges.
+
+Results (checker `cbalg-cert-check-18`, engine `km-front2` = `85c6ca45`,
+driver `tools/cb_refine/front_all.sh`, outputs
+`/mnt/data1/leechuck/km-work/cb-refine-s7/`, log
+`/mnt/data1/leechuck/km-work/cb-refine-s5/work/front18.log`):
+
+| result | ontologies |
+|---|---|
+| answer proved exact against the DL source (both halves and the frontend) | 17: the 12 of section 5.0a and 2195 (functional), 2333 (transitive, inverse, pruned bridges), 3640, 10951 (functional, transitive, inverse), 3931 (functional, transitive, `T ⊑ R`) |
+| CB answer proved exact for the clause set; frontend refused: `≥ n`/`≤ n` inside concepts | 3: 1618, 2678, 7639 |
+| same; frontend refused: role chains (`__ria__` markers) | 2: 1272, 4897 |
+| same; frontend refused: RBox row `fenced complex-range` | 1: 3231 |
+
+Frontend time: 0.6 s (3640), 2.2 s (3931), 2.7 s (10951), 5.6 s (2333,
+996 lemmas); a first version of `admB` that tried every clause with a
+single head concept as a marker took 16 s on 3640 and over 5 min on 2333.
+Tampering: without `Trans(part_of)` in 2333's source, 411 clauses are not
+justified (`front checked false`); without one `Functional` axiom in
+2195's source, the schema clause is refused.
+
+Certified `km classify --cbalg-checker` on 2678 (checker 18): the worker
+answer is accepted, but classify exits 3 because the `cb_plain1` route
+drops 2678's ABox (157 class and 44 role assertions; "the answer would be
+approximate"), so nothing is published (fail closed, as before for a
+different reason).
+
+Build: no Lake (section 7).  `tools/cb_refine/incr_build.sh ContextCalculus`
+with the 17 modules added or changed since the last full Lake build (the
+merged `goal/cb-algorithm` files and this session's): 546 modules in the
+library's import closure, 18 compiled (those, their dependents, the root),
+no error; unchanged modules keep their oleans and were not recompiled.
+`cargo` was not run (no Rust change this session).
+
+**Counterexamples (answer-changing): none.**  No engine bug found this
+session.
 
 ### 5.0a Fourth session (2026-11-29): the frontend half
 
@@ -457,29 +547,24 @@ untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
 
-Done in the fourth session: the frontend half on the equality-free,
-transitivity-free fragment (12 inputs).  Done in the third session: 1272
-(body-atom index), equality with the Sequoia order, the certified `km
-classify` flag and its overhead.  Open, in order of value:
+Done in the fifth session: equality without r-Succ and the positive half
+with equations (2678), the frontend half with functional, inverse-functional
+and transitive roles (17 of 23).  Done in the fourth session: the frontend
+half on the equality-free, transitivity-free fragment (12 inputs).  Done in
+the third session: 1272 (body-atom index), equality with the Sequoia order,
+the certified `km classify` flag and its overhead.  Open, in order of value:
 
-1. **Frontend half beyond the ALCHI fragment** (done for 12 of 22, section
-   5.0a).  Open: (a) equality: a version of `FrontCheck` over `OClauseE`
-   and `EqGlobal.ModelE` with the schema `R(x,z₀) ∧ R(x,z₁) → z₀ ≈ z₁` for
-   `Functional(R)` and the `≤ n`/`≥ n` families (6 + 1 inputs); (b)
-   transitivity and role chains (`__trans__`, `__ria__` concepts; 3 inputs
-   plus 4 of the equality ones): the encoding is not model-equivalent, so
-   the completeness direction needs the transitive-closure construction of
-   `FrontTrans` per run (enlarge `R` to its closure and show the
-   reachability clauses keep every concept clause true), and `ent` a law
-   `∃R.∃R.C → ∃R.C`; (c) the parser and the pre-clausal rewrites stay
-   trusted (section 3).
-2. **Equality without r-Succ** (2678): an equality version of
-   `NoOffer.completeness0` (closure without r-Succ, `NoOfferShape`, no
-   inverse roles) for `EqGlobal`; then the positive half for runs whose
-   contexts hold equations (2678 has 29 context literals with equality): a
-   `CertHistE` with events for Eq, Factor, Ineq and Hyper with equality
-   heads, whose validity lemmas are in `EqProc` (`hyperG_valid`,
-   `supP_valid`, `supN_valid`, `fact_valid`, `supR_valid`, `predG_valid`).
+1. **Frontend half for the last 6**: (a) `≥ n R.C`/`≤ n R.C` inside
+   concepts (1618, 2678, 7639): DL syntax and semantics for number
+   restrictions in `FrontCheck.DC`, KM's schema clauses (`Q(x) ∧ ⋀R(x,z_i)
+   ∧ ⋀C(z_i) → ⋁ z_i ≈ z_j`, Skolem witnesses with `f_i ≉ f_j`) and a
+   validity test that knows them; (b) role chains (`__ria__` markers; 1272,
+   4897): the automaton encoding needs its own closure construction (the
+   chain's composition instead of a transitive closure); (c) the RBox row
+   `fenced complex-range` (3231); (d) the parser and the pre-clausal
+   rewrites stay trusted (section 3).
+2. The six equality runs other than 2678 still use the equality-free
+   history (no equation in a context); `CertHistE` would also accept them.
 3. **Nominal engine-state checks** (`PosRunOK`, `PredOrig`, the demand
    gate, H4, delivery supports on the ground context): not started.  No
    corpus run has an individual; the probes of `tools/cb_differential` that
@@ -511,6 +596,19 @@ cd lean
 lake build ContextCalculus.CBAlg.CertCheckE ContextCalculus.CBAlg.FrontCheck cbalg-cert-check
 .lake/build/bin/cbalg-cert-check SNAPSHOT.json ENGINE_OUT.json [FRONT.json]
 ```
+
+Since 2026-11-29 the shared package cache's `plausible` has no build and
+Lake wants to re-clone it, so the fifth session built without Lake:
+`tools/cb_refine/lenv.sh` puts every package's `.lake/build/lib/lean` and a
+private build of `plausible` (revision `86210d4`,
+`/mnt/data1/leechuck/km-work/plausible-build`) on `LEAN_PATH`; `lc MODULE`
+compiles one module with `lean` (olean, ilean, C);
+`tools/cb_refine/link.sh OUT MODULE…` compiles the given modules' C and
+relinks the checker from Lake's last response file (plausible objects
+swapped for the private build, the new modules' objects added);
+`tools/cb_refine/incr_build.sh ContextCalculus CHANGED…` compiles every
+module of the library's import closure whose olean is missing, the changed
+modules and every module importing them, in dependency order.
 
 `FRONT.json` (written by the certified worker when the input carries
 `cbalg_source`, i.e. under `KM_CBALG_FRONT`): `{"source": {"axioms",
@@ -579,5 +677,12 @@ only `propext`, `Classical.choice`, `Quot.sound` (46 lines of output, no
 other axiom).  Fourth session (same file): `FrontCheck.front_entails`,
 `front_unsat`, `front_consistent`, `ent_sound`, `shape_iff`,
 `model_of_dmodel`, `dmodel_of_model`, `model_enl`, `lem_valid`: `[propext,
-Classical.choice, Quot.sound]`.  No `sorry`, no new axiom, no
+Classical.choice, Quot.sound]`.  Fifth session (`tools/cb_refine/ax5.lean`,
+40 theorems: `completenessE0`, `closedE_addHyp`, `shapeE_addHyp`,
+`complE_of`, the rebuilt `checkE_*` readouts, `histE_valid`,
+`stateE_valid`, `histE_entails`, `histE_unsat`, `histE_inconsistent`,
+`front_entailsE/unsatE/consistentE`, `close_modelX`, `admB_sound`,
+`front_entailsT/unsatT/consistentT`, `dmodelT_of_modelE`,
+`modelT_of_dmodelT`, `entails_liftE` and the `NVCertE` witnesses): each
+depends on a subset of `[propext, Classical.choice, Quot.sound]`.  No `sorry`, no new axiom, no
 `native_decide`.
