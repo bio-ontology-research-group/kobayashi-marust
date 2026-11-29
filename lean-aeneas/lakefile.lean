@@ -41,3 +41,7 @@ lean_lib FlatCore where
 /-- Proofs about the Aeneas translation of `engine/src/idxcore.rs` (the
 per-trigger rule lists of the bare EL route's index). -/
 lean_lib IdxCore where
+
+/-- Proofs about the Aeneas translation of `engine/src/nfcore.rs` (the
+clause-to-normal-form step of the bare EL route, `to_nf`). -/
+lean_lib NfCore where

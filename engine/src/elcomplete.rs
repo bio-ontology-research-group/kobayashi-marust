@@ -970,7 +970,177 @@ fn conjunction_aux_name(names: &[String]) -> String {
     out
 }
 
+/// The string layer of [`to_nf`]'s conjunctions: operands ordered by name,
+/// and the auxiliary concept of a prefix named by [`conjunction_aux_name`]
+/// (recorded in `conjunction_origins`).
+struct NfNames<'a> {
+    it: &'a mut Interner,
+    conjunction_origins: &'a mut HashMap<u32, Vec<u32>>,
+}
+
+impl crate::nfcore::NfAux for NfNames<'_> {
+    fn nf_sort(&mut self, ids: &mut Vec<u32>) {
+        let it = &*self.it;
+        ids.sort_by(|a, b| it.name(*a).cmp(it.name(*b)));
+    }
+
+    fn nf_aux(&mut self, prefix: &[u32]) -> u32 {
+        let names: Vec<String> = prefix
+            .iter()
+            .map(|&id| self.it.name(id).to_string())
+            .collect();
+        let aux = self.it.intern(&conjunction_aux_name(&names));
+        self.conjunction_origins.insert(aux, prefix.to_vec());
+        aux
+    }
+}
+
+/// One interned term for [`crate::nfcore`]: `[0, v, 0]` a variable (`v` its
+/// index among the clause's variables), `[1, f, v]` the function `f` on the
+/// variable `v`, `[2, 0, 0]` anything else.
+fn nf_term<'a>(t: &'a JTerm, vars: &mut Vec<&'a str>, it: &mut Interner) -> [u32; 3] {
+    fn var<'a>(name: &'a str, vars: &mut Vec<&'a str>) -> u32 {
+        match vars.iter().position(|v| *v == name) {
+            Some(i) => i as u32,
+            None => {
+                vars.push(name);
+                (vars.len() - 1) as u32
+            }
+        }
+    }
+    match t {
+        JTerm::Var { name } => [0, var(name, vars), 0],
+        JTerm::Fun { function, arg } => match arg.as_ref() {
+            JTerm::Var { name } => {
+                let f = it.intern(function);
+                [1, f, var(name, vars)]
+            }
+            _ => [2, 0, 0],
+        },
+        _ => [2, 0, 0],
+    }
+}
+
+/// The interned atoms and clause bounds of `clauses` (the input of
+/// [`crate::nfcore::nf_all`]); every concept, role and function name is
+/// interned here, in atom order.
+fn nf_atoms(clauses: &[JClause], it: &mut Interner) -> (Vec<crate::nfcore::NAtom>, Vec<[u32; 3]>) {
+    let mut atoms: Vec<crate::nfcore::NAtom> = Vec::new();
+    let mut cls: Vec<[u32; 3]> = Vec::with_capacity(clauses.len());
+    let mut vars: Vec<&str> = Vec::new();
+    for c in clauses {
+        vars.clear();
+        let b0 = atoms.len() as u32;
+        for a in c.body.iter().chain(c.head.iter()) {
+            let atom = match a {
+                JAtom::Concept { concept, term } => {
+                    let p = it.intern(concept);
+                    let t = nf_term(term, &mut vars, it);
+                    [0, p, t[0], t[1], t[2], 0, 0, 0]
+                }
+                JAtom::Role {
+                    role,
+                    source,
+                    target,
+                } => {
+                    let p = it.intern(role);
+                    let s = nf_term(source, &mut vars, it);
+                    let t = nf_term(target, &mut vars, it);
+                    [1, p, s[0], s[1], s[2], t[0], t[1], t[2]]
+                }
+                JAtom::Eq { .. } => [2, 0, 0, 0, 0, 0, 0, 0],
+            };
+            atoms.push(atom);
+        }
+        let b1 = b0 + c.body.len() as u32;
+        cls.push([b0, b1, atoms.len() as u32]);
+    }
+    (atoms, cls)
+}
+
+/// Map the clause set onto EL++ normal forms (see the note above): the names
+/// are interned by [`nf_atoms`], the shapes and normal forms come from the
+/// proved [`crate::nfcore::nf_all`] (docs/EL-RUST-REFINEMENT.md section 13),
+/// and this wrapper turns its lists into [`Nfs`]. `None` when `nf_all`
+/// declines (existential halves that are not one existential per function).
 fn to_nf(
+    clauses: &[JClause],
+    it: &mut Interner,
+) -> Option<(Nfs, Vec<JClause>, HashMap<u32, (u32, u32, u32)>)> {
+    assert!(
+        clauses.len() < u32::MAX as usize,
+        "to_nf: clause count beyond the u32 range"
+    );
+    let (atoms, cls) = nf_atoms(clauses, it);
+    let width = it.len();
+    let mut conjunction_origins: HashMap<u32, Vec<u32>> = HashMap::default();
+    let mut out = crate::nfcore::nf_out_new();
+    let ok = {
+        let mut names = NfNames {
+            it,
+            conjunction_origins: &mut conjunction_origins,
+        };
+        crate::nfcore::nf_all(&atoms, &cls, width, &mut out, &mut names)
+    };
+    if !ok {
+        return None;
+    }
+    let nfs = Nfs {
+        nf1: out.nf1.iter().map(|a| Nf1 { sub: a[0], sup: a[1] }).collect(),
+        nf2: out
+            .nf2
+            .iter()
+            .map(|a| Nf2 {
+                sub1: a[0],
+                sub2: a[1],
+                sup: a[2],
+            })
+            .collect(),
+        nf3: out
+            .nf3
+            .iter()
+            .map(|a| Nf3 {
+                sub: a[0],
+                role: a[1],
+                filler: a[2],
+            })
+            .collect(),
+        nf4: out
+            .nf4
+            .iter()
+            .map(|a| Nf4 {
+                role: a[0],
+                filler: a[1],
+                sup: a[2],
+            })
+            .collect(),
+        nf5: out.nf5,
+        nf6: out.nf6.iter().map(|a| Nf6 { sub: a[0], sup: a[1] }).collect(),
+        nf7: out
+            .nf7
+            .iter()
+            .map(|a| Nf7 {
+                r1: a[0],
+                r2: a[1],
+                sup: a[2],
+            })
+            .collect(),
+        reflexive_roles: out.refl.iter().copied().collect(),
+        concept_names: out.cn.iter().copied().collect(),
+        role_names: out.rn.iter().copied().collect(),
+        conjunction_origins,
+    };
+    let residual: Vec<JClause> = out.res.iter().map(|&i| clauses[i as usize].clone()).collect();
+    let skolem_target: HashMap<u32, (u32, u32, u32)> =
+        out.sk.iter().map(|s| (s[0], (s[1], s[2], s[3]))).collect();
+    Some((nfs, residual, skolem_target))
+}
+
+/// The former `to_nf` (string-level shapes, one hash map of existential
+/// halves keyed by subject and function), kept as the reference of the
+/// differential test of the proved [`to_nf`].
+#[cfg(test)]
+fn to_nf_legacy(
     clauses: &[JClause],
     it: &mut Interner,
 ) -> Option<(Nfs, Vec<JClause>, HashMap<u32, (u32, u32, u32)>)> {
@@ -19043,6 +19213,223 @@ mod tests {
         }
     }
 
+    /// The normal forms of `to_nf`'s output by names (multisets as sorted
+    /// lists), independent of the interning order.
+    fn nf_by_names(nfs: &Nfs, it: &Interner) -> Vec<Vec<String>> {
+        let n = |id: u32| it.name(id).to_string();
+        let mut nf1: Vec<String> = nfs.nf1.iter().map(|a| format!("{} {}", n(a.sub), n(a.sup))).collect();
+        let mut nf2: Vec<String> = nfs
+            .nf2
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.sub1), n(a.sub2), n(a.sup)))
+            .collect();
+        let mut nf3: Vec<String> = nfs
+            .nf3
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.sub), n(a.role), n(a.filler)))
+            .collect();
+        let mut nf4: Vec<String> = nfs
+            .nf4
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.role), n(a.filler), n(a.sup)))
+            .collect();
+        let mut nf5: Vec<String> = nfs.nf5.iter().map(|&a| n(a)).collect();
+        let mut nf6: Vec<String> = nfs.nf6.iter().map(|a| format!("{} {}", n(a.sub), n(a.sup))).collect();
+        let mut nf7: Vec<String> = nfs
+            .nf7
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.r1), n(a.r2), n(a.sup)))
+            .collect();
+        let mut refl: Vec<String> = nfs.reflexive_roles.iter().map(|&a| n(a)).collect();
+        let mut cn: Vec<String> = nfs.concept_names.iter().map(|&a| n(a)).collect();
+        let mut rn: Vec<String> = nfs.role_names.iter().map(|&a| n(a)).collect();
+        let mut origins: Vec<String> = nfs
+            .conjunction_origins
+            .iter()
+            .map(|(&k, v)| format!("{} {:?}", n(k), v.iter().map(|&x| n(x)).collect::<Vec<_>>()))
+            .collect();
+        let mut all = vec![nf1, nf2, nf3, nf4, nf5, nf6, nf7, refl, cn, rn, origins];
+        for l in all.iter_mut() {
+            l.sort();
+        }
+        all
+    }
+
+    /// A random clause set for the `to_nf` differential test: the EL shapes
+    /// of the recogniser, their near misses (wrong variables, function terms,
+    /// individuals, equality, extra atoms) and existential halves with one
+    /// function per existential (`conflicts`: also reused functions).
+    fn random_to_nf_input(seed: u64, conflicts: bool) -> Vec<JClause> {
+        let mut st = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        let mut next = |m: u64| {
+            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (st >> 33) % m
+        };
+        let cv = |c: u64, x: &str| format!(
+            "{{\"kind\":\"concept\",\"concept\":\"C{}\",\"term\":{{\"kind\":\"var\",\"name\":\"{}\"}}}}",
+            c, x
+        );
+        let rv = |r: u64, x: &str, y: &str| format!(
+            "{{\"kind\":\"role\",\"role\":\"r{}\",\"source\":{{\"kind\":\"var\",\"name\":\"{}\"}},\"target\":{{\"kind\":\"var\",\"name\":\"{}\"}}}}",
+            r, x, y
+        );
+        let fx = |f: &str, x: &str| format!(
+            "{{\"kind\":\"fun\",\"function\":\"{}\",\"arg\":{{\"kind\":\"var\",\"name\":\"{}\"}}}}",
+            f, x
+        );
+        let mut out: Vec<String> = Vec::new();
+        let vars = ["x", "y", "z"];
+        let count = 4 + next(24);
+        for k in 0..count {
+            let a = next(6);
+            let b = next(6);
+            let c = next(6);
+            let r = next(3);
+            let s = next(3);
+            let x = vars[next(3) as usize];
+            let y = vars[next(3) as usize];
+            let z = vars[next(3) as usize];
+            let shape = next(16);
+            let clause = match shape {
+                0 => cl(&[], &[cv(a, x)]),
+                1 => cl(&[], &[rv(r, x, y)]),
+                2 => cl(&[cv(a, x)], &[]),
+                3 => {
+                    let n = 2 + next(3);
+                    let body: Vec<String> = (0..n).map(|_| cv(next(6), if next(5) == 0 { y } else { x })).collect();
+                    cl(&body, &[])
+                }
+                4 => cl(&[cv(a, x)], &[cv(b, if next(4) == 0 { y } else { x })]),
+                5 => {
+                    let n = 2 + next(3);
+                    let body: Vec<String> = (0..n).map(|_| cv(next(6), if next(6) == 0 { y } else { x })).collect();
+                    cl(&body, &[cv(c, x)])
+                }
+                6 => cl(&[rv(r, x, y)], &[cv(c, if next(4) == 0 { y } else { x })]),
+                7 => {
+                    let body = if next(2) == 0 { vec![rv(r, x, y), cv(b, z)] } else { vec![cv(b, z), rv(r, x, y)] };
+                    cl(&body, &[cv(c, x)])
+                }
+                8 => cl(&[rv(r, x, y)], &[rv(s, if next(4) == 0 { y } else { x }, y)]),
+                9 => {
+                    let body = if next(2) == 0 { vec![rv(r, x, y), rv(s, y, z)] } else { vec![rv(s, y, z), rv(r, x, y)] };
+                    cl(&body, &[rv(c % 3, if next(5) == 0 { y } else { x }, z)])
+                }
+                10 | 11 => {
+                    // both halves of one existential with its own function
+                    let f = if conflicts && next(3) == 0 { format!("f{}", next(3)) } else { format!("f_{k}") };
+                    let role = format!(
+                        "{{\"kind\":\"role\",\"role\":\"r{}\",\"source\":{{\"kind\":\"var\",\"name\":\"x\"}},\"target\":{}}}",
+                        r,
+                        fx(&f, "x")
+                    );
+                    out.push(cl(&[cv(a, "x")], &[role]));
+                    let filler = format!(
+                        "{{\"kind\":\"concept\",\"concept\":\"C{}\",\"term\":{}}}",
+                        b,
+                        fx(&f, if next(8) == 0 { "y" } else { "x" })
+                    );
+                    if shape == 10 {
+                        cl(&[cv(a, "x")], &[filler])
+                    } else {
+                        cl(&[cv(c, "x")], &[cv(a, "x")])
+                    }
+                }
+                12 => cl(&[cv(a, x), cv(b, x)], &[cv(c, x), cv(a, x)]),
+                13 => {
+                    let ind = format!("{{\"kind\":\"concept\",\"concept\":\"C{}\",\"term\":{{\"kind\":\"ind\",\"name\":\"i\"}}}}", a);
+                    cl(&[cv(b, x)], &[ind])
+                }
+                14 => {
+                    let eq = "{\"kind\":\"eq\",\"left\":{\"kind\":\"var\",\"name\":\"y\"},\"right\":{\"kind\":\"var\",\"name\":\"z\"}}".to_string();
+                    cl(&[rv(r, x, y), rv(r, x, z)], &[eq])
+                }
+                _ => cl(&[cv(a, x)], &[cv(b, x)]),
+            };
+            out.push(clause);
+        }
+        clauses(&format!("[{}]", out.join(",")))
+    }
+
+    #[test]
+    fn proved_to_nf_matches_the_legacy_to_nf_on_random_clause_sets() {
+        let _test_env = crate::test_env::write();
+        // `to_nf` (the interned shapes of `nfcore`) and `to_nf_legacy` (the
+        // former string-level scan) give the same normal forms, residual
+        // clauses and signatures, by name; with reused skolem functions the
+        // new one may decline where the old one paired halves per subject.
+        let mut agreed = 0;
+        for seed in 1..=1500u64 {
+            let conflicts = seed % 3 == 0;
+            let input = random_to_nf_input(seed, conflicts);
+            let mut it_new = Interner::new();
+            let mut it_old = Interner::new();
+            let new = to_nf(&input, &mut it_new);
+            let old = to_nf_legacy(&input, &mut it_old);
+            match (new, old) {
+                (Some((n_nfs, n_res, n_sk)), Some((o_nfs, o_res, o_sk))) => {
+                    assert_eq!(nf_by_names(&n_nfs, &it_new), nf_by_names(&o_nfs, &it_old), "seed {seed}");
+                    let js = |r: &Vec<JClause>| r.iter().map(|c| serde_json::to_string(c).unwrap()).collect::<Vec<_>>();
+                    assert_eq!(js(&n_res), js(&o_res), "seed {seed}");
+                    let sk = |m: &HashMap<u32, (u32, u32, u32)>, it: &Interner| {
+                        let mut v: Vec<String> = m
+                            .iter()
+                            .map(|(&f, &(a, r, b))| format!("{} {} {} {}", it.name(f), it.name(a), it.name(r), it.name(b)))
+                            .collect();
+                        v.sort();
+                        v
+                    };
+                    assert_eq!(sk(&n_sk, &it_new), sk(&o_sk, &it_old), "seed {seed}");
+                    agreed += 1;
+                }
+                (None, None) => {}
+                (None, Some(_)) => assert!(conflicts, "seed {seed}: the proved to_nf declined without a reused function"),
+                (Some(_), None) => panic!("seed {seed}: the proved to_nf accepted what the legacy one declined"),
+            }
+        }
+        assert!(agreed > 900, "only {agreed} agreeing cases");
+    }
+
+    #[test]
+    fn a_skolem_function_shared_by_two_subjects_declines() {
+        let _test_env = crate::test_env::write();
+        // `A(x) → R(x, f(x))`, `A(x) → B(f(x))`, `C(x) → S(x, f(x))`,
+        // `S(x, y) ∧ B(y) → D(x)`, `E ⊑ A`, `E ⊑ C`: for x in E the one witness
+        // f(x) is an R- and S-successor in B, so E ⊑ D. The former `to_nf`
+        // paired the halves per (subject, function) and read `C ⊑ ∃S.⊤`, so it
+        // missed E ⊑ D (docs/EL-RUST-REFINEMENT.md section 6). Now: decline.
+        let fx = r#"{"kind":"fun","function":"f","arg":{"kind":"var","name":"x"}}"#;
+        let role = |r: &str| format!(
+            "{{\"kind\":\"role\",\"role\":\"{r}\",\"source\":{{\"kind\":\"var\",\"name\":\"x\"}},\"target\":{fx}}}"
+        );
+        let filler = format!("{{\"kind\":\"concept\",\"concept\":\"B\",\"term\":{fx}}}");
+        let input = clauses(&format!(
+            "[{},{},{},{},{},{}]",
+            cl(&[c("A", "x")], &[role("R")]),
+            cl(&[c("A", "x")], &[filler.clone()]),
+            cl(&[c("C", "x")], &[role("S")]),
+            cl(&[r("S", "x", "y"), c("B", "y")], &[c("D", "x")]),
+            cl(&[c("E", "x")], &[c("A", "x")]),
+            cl(&[c("E", "x")], &[c("C", "x")]),
+        ));
+        let mut it = Interner::new();
+        let (legacy, _, _) = to_nf_legacy(&input, &mut it).expect("the legacy to_nf accepted");
+        assert!(legacy.nf3.iter().any(|a| it.name(a.sub) == "C" && a.filler == TOP));
+        assert!(classify(input.clone()).is_none(), "a shared skolem function must decline");
+        // Two role halves of one function: `A ⊑ ∃R1.B` was lost (last wins).
+        let input2 = clauses(&format!(
+            "[{},{},{},{}]",
+            cl(&[c("A", "x")], &[role("R1")]),
+            cl(&[c("A", "x")], &[role("R2")]),
+            cl(&[c("A", "x")], &[filler]),
+            cl(&[r("R1", "x", "y"), c("B", "y")], &[c("D", "x")]),
+        ));
+        let mut it2 = Interner::new();
+        let (legacy2, _, _) = to_nf_legacy(&input2, &mut it2).expect("the legacy to_nf accepted");
+        assert_eq!(legacy2.nf3.len(), 1, "the legacy to_nf kept one of the two role halves");
+        assert!(classify(input2).is_none(), "two role halves of one function must decline");
+    }
+
     #[test]
     fn existential_with_bottom_filler_makes_the_subject_unsatisfiable() {
         let _test_env = crate::test_env::write();
@@ -20343,10 +20730,14 @@ mod tests {
             ));
         }
         for i in 0..12u32 {
-            axioms.push(cl(&[c(&format!("D{}", i % 7), "x")], &[rf("R", "x", "f")]));
+            // One Skolem function per existential: a function shared by
+            // several existentials is not one existential, and `to_nf`
+            // declines it (docs/EL-RUST-REFINEMENT.md section 6).
+            let f = format!("f{i}");
+            axioms.push(cl(&[c(&format!("D{}", i % 7), "x")], &[rf("R", "x", &f)]));
             axioms.push(cl(
                 &[c(&format!("D{}", i % 7), "x")],
-                &[cf(&format!("E{i}"), "f", "x")],
+                &[cf(&format!("E{i}"), &f, "x")],
             ));
             axioms.push(cl(
                 &[r("R", "x", "y"), c(&format!("E{i}"), "y")],
