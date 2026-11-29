@@ -5,7 +5,10 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-29, eighth session: `to_nf`'s clause loop proved
+Status (2026-11-29, ninth session: `build_idx`'s NF7 map, role closure
+and reflexive list proved (`ix7_build`, `rolecore`), and **the bare EL
+route from the interned clause rows to the published rows is one Lean
+theorem, `Join.route_exact`** (section 15); eighth session: `to_nf`'s clause loop proved
 (`NfCore.nf_all_exact`), the readout proved (`nf_row`, `nf_flag`), and the
 end-to-end statement with its trusted list written, section 14; seventh session: `to_nf`'s shapes proved against the recogniser copy (`NfCore.classify_spec`) and the normal forms' exactness (`items_exact`), section 13; sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, `build_idx`'s rule lists proved (`IdxCore`), section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
 route, and its start store, are proved with total correctness**, and since
