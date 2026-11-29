@@ -341,6 +341,7 @@ import ContextCalculus.TwoSortedDL
 import ContextCalculus.DataValueProjection
 import ContextCalculus.DataAboxOmission
 import ContextCalculus.DataValueSingletonElision
+import ContextCalculus.DataSingLocal
 import ContextCalculus.DataRangeBoolean
 import ContextCalculus.DataRangeCells
 import ContextCalculus.DataRangeStrings
