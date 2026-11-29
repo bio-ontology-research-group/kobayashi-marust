@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.CertHist
+import ContextCalculus.CBAlg.CertCheckE
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -87,9 +88,11 @@ def decOClause (c : Json) : Except String (OClause (Fin nf) (Fin nc) (Fin nr)) :
   return ⟨b, h⟩
 
 /-- The decoded snapshot and, per context, the query concept id. -/
-def decSnap (j : Json) :
+def decSnap (j : Json) (ontO : Option (List (OClause (Fin nf) (Fin nc) (Fin nr))) := none) :
     Except String (Snap (Fin nf) (Fin nc) (Fin nr) × List (Option Nat)) := do
-  let ont ← (← getArr j "source_ontology").toList.mapM (decOClause nf nc nr)
+  let ont ← match ontO with
+    | some o => pure o
+    | none => (← getArr j "source_ontology").toList.mapM (decOClause nf nc nr)
   let ordA ← getArr j "ordinary_clause_arena"
   let rootA ← getArr j "root_clause_arena"
   let ordD ← ordA.mapM (decClause nf nc nr)
@@ -126,7 +129,8 @@ end
 /-- Decode the insertion history into checked events.  Premise clause ids
 are mapped to the latest earlier event of that clause in that context; the
 mapping is untrusted (the checker re-checks every premise's clause). -/
-def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
+def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr))
+    (omap : Nat → Except String Nat := fun k => pure k) :
     Except String (Array (Ev (Fin nf) (Fin nc) (Fin nr)) × List (List Nat)) := do
   let ordD ← (← getArr j "ordinary_clause_arena").mapM (decClause nf nc nr)
   let rootD ← (← getArr j "root_clause_arena").mapM (decClause nf nc nr)
@@ -194,7 +198,7 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
         let kind ← (← ev.getObjVal? "kind").getStr?
         match kind with
         | "hyper" =>
-          let ko ← getNat ev "ontology_index"
+          let ko ← omap (← getNat ev "ontology_index")
           let σl ← (← getArr ev "substitution").toList.filterMapM (fun p => do
             let var ← getNat p "variable_id"
             let val ← getNat p "value"
@@ -228,7 +232,7 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
       | none =>
         if origin == "core" then pure Just.core
         else if origin == "ontology_fact" then
-          pure (Just.hyper ((← (← e.getObjVal? "origin_index").getNat?)) [] [])
+          pure (Just.hyper (← omap (← (← e.getObjVal? "origin_index").getNat?)) [] [])
         else if cl.1.any (fun a => cl.2.contains a) then pure Just.taut
         else if cl.1.isEmpty then pure Just.core
         else if hint == "pred-arrival" || hint == "pred-local" then search ()
@@ -262,39 +266,35 @@ def published (j : Json) : Except String (Std.HashMap String (Array String)) := 
     m := m.insert k (← arr.mapM (·.getStr?))
   return m
 
-def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := do
-  let nf := (← getNat snapJ "function_count") + 1
-  let nc ← getNat snapJ "concept_count"
-  let nr ← getNat snapJ "role_count"
-  let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
-  if (← getNat snapJ "pending_messages") != 0 then throw "pending messages"
-  if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
-  let (s, qs) ← decSnap nf nc nr snapJ
-  let ok := s.check Fin.val Fin.val
-  if !ok then return (false, "closure or shape check failed")
-  let histRes : Option (Except String Bool) :=
-    match snapJ.getObjVal? "insertion_history" with
-    | .ok (.arr a) => if a.isEmpty then none else some (do
-        let (evs, wit) ← decHist nf nc nr snapJ s
-        if s.histOK evs && s.finalOK evs wit then return true
-        -- report the first failing event (diagnostic only)
-        let bad := (List.range evs.size).find? (fun k => match evs[k]? with
-          | some e => !(s.evOK evs k e)
-          | none => false)
-        match bad with
-        | some k =>
-          let kind := match evs[k]? with
-            | some e => match e.just with
-              | .core => "core" | .taut => "taut" | .hyper ko _ _ => s!"hyper {ko}" | .pred j _ _ => s!"pred from event {j}"
-            | none => "?"
-          throw s!"event {k} ({kind}) fails its check"
-        | none => throw "a final clause has no matching event")
-    | _ => none
-  let soundChecked ← match histRes with
-    | some (.ok true) => pure true
-    | some (.ok false) => return (false, "history check failed")
-    | some (.error e) => return (false, s!"history: {e}")
-    | none => pure false
+/-- What the comparison needs of one context: root flag, empty clause,
+concepts of the core (`none` for another atom), concepts with a unit `→ B(x)`. -/
+structure RootInfo where
+  root : Bool
+  bot : Bool
+  core : List (Option Nat)
+  units : List Nat
+
+def rootInfo (nf nc nr : Nat) (c : CtxD (Fin nf) (Fin nc) (Fin nr)) : RootInfo :=
+  ⟨c.root, c.S.any (fun l => l.1.isEmpty && l.2.isEmpty),
+    c.core.map (fun x => match x with | .cx b => some b.val | _ => none),
+    c.S.filterMap (fun l => if l.1.isEmpty then match l.2 with
+      | [.cx b] => some b.val
+      | _ => none else none)⟩
+
+open ContextCalculus.CBAlg.EqPred ContextCalculus.CBAlg.EqGlobal in
+def rootInfoE (nf nc nr : Nat) (c : CheckE.ECtxD (Fin nf) (Fin nc) (Fin nr)) : RootInfo :=
+  ⟨c.root, c.S.any (fun l => l.1.isEmpty && l.2.isEmpty),
+    c.core.map (fun x => match x with | .p (.c b) none => some b.val | _ => none),
+    c.S.filterMap (fun l => if l.1.isEmpty then match l.2 with
+      | [.p (.c b) none] => some b.val
+      | _ => none else none)⟩
+
+/-- Compare the published rows with the units: `complete` lists the roots
+of the proved completeness half, `sound` those of the proved positive half
+(`none`: not checked). -/
+def compare (names : Array String) (complete : List RootInfo) (sound : Option (List RootInfo))
+    (qs : List (Option Nat)) (outJ : Option Json) (nctx nO : Nat) :
+    Except String (Bool × String) := do
   let pub ← match outJ with
     | some o => do pure (some (← published o))
     | none => pure none
@@ -302,43 +302,201 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
   let mut consistentWitness := false
   let mut missing : Array String := #[]
   let mut idx := 0
-  for (c, q) in s.ctxs.zip qs do
+  let sl := match sound with | some l => l.map some | none => complete.map (fun _ => none)
+  for ((c, cs), q) in (complete.zip sl).zip qs do
     if c.root then
       roots := roots + 1
-      let bot := c.S.any (fun l => l.1.isEmpty && l.2.isEmpty)
-      if !bot then consistentWitness := true
+      if !c.bot then consistentWitness := true
       match q with
       | some a =>
-        if c.core.map (fun x => match x with | .cx b => some b.val | _ => none) != [some a] then
+        if c.core != [some a] then
           missing := missing.push s!"root {idx}: core is not the query concept"
         let aname := names[a]!
-        let units := c.S.filterMap (fun l =>
-          if l.1.isEmpty then match l.2 with
-            | [.cx b] => some b.val
-            | _ => none
-          else none)
         match pub with
         | some m =>
           let row := m.getD aname #[]
-          if bot then
+          if c.bot then
             if !row.contains "owl:Nothing" then
               missing := missing.push s!"{aname}: empty clause but owl:Nothing not published"
           else
-            for b in units do
+            for b in c.units do
               let bn := names[b]!
               if b != a && bn != "owl:Thing" && !row.contains bn then
                 missing := missing.push s!"{aname} ⊑ {bn} entailed (unit) but not published"
-            if soundChecked then
+          match cs with
+          | some cs =>
+            if cs.root != c.root || cs.core != c.core then
+              missing := missing.push s!"root {idx}: the two decodings differ"
+            if !cs.bot then
               for bn in row do
-                if !(units.any (fun b => names[b]! == bn)) then
+                if !(cs.units.any (fun b => names[b]! == bn)) then
                   missing := missing.push s!"{aname} ⊑ {bn} published but no unit (not shown entailed)"
+          | none => pure ()
         | none => pure ()
       | none => pure ()
     idx := idx + 1
-  let msg := s!"accepted: {s.ctxs.length} contexts, {roots} roots, ontology {s.O.length} clauses; " ++
-    s!"consistent witness {consistentWitness}; positive half checked {soundChecked}; problems {missing.size}" ++
+  let msg := s!"accepted: {nctx} contexts, {roots} roots, ontology {nO} clauses; " ++
+    s!"consistent witness {consistentWitness}; positive half checked {sound.isSome}; problems {missing.size}" ++
     (if missing.isEmpty then "" else "\n" ++ "\n".intercalate (missing.toList.take 20))
   return (missing.isEmpty, msg)
+
+/-- Run the history check on a decoded snapshot. -/
+def histCheck (nf nc nr : Nat) (snapJ : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr))
+    (omap : Nat → Except String Nat := fun k => pure k) : Except String (Option Bool) :=
+  match snapJ.getObjVal? "insertion_history" with
+  | .ok (.arr a) => if a.isEmpty then pure none else do
+      let (evs, wit) ← decHist nf nc nr snapJ s omap
+      if s.histOK evs && s.finalOK evs wit then return some true
+      -- report the first failing event (diagnostic only)
+      let bad := (List.range evs.size).find? (fun k => match evs[k]? with
+        | some e => !(s.evOK evs k e)
+        | none => false)
+      match bad with
+      | some k =>
+        let kind := match evs[k]? with
+          | some e => match e.just with
+            | .core => "core" | .taut => "taut" | .hyper ko _ _ => s!"hyper {ko}" | .pred j _ _ => s!"pred from event {j}"
+          | none => "?"
+        throw s!"event {k} ({kind}) fails its check"
+      | none => throw "a final clause has no matching event"
+  | _ => pure none
+
+/-! ## Snapshots with equality -/
+
+section E
+open ContextCalculus.CBAlg.EqPred ContextCalculus.CBAlg.EqGlobal ContextCalculus.CBAlg.CheckE
+variable (nf nc nr : Nat)
+
+def decLT (t : Nat) : Except String (EqGlobal.LT (Fin nf)) :=
+  if t == X then .ok none else do return some (← decNT nf t)
+
+/-- A context literal: `(true, a)` goes to the head (positive part),
+`(false, a)` to the negative part. -/
+def decLitE (inHead : Bool) (p : Json) : Except String (Bool × GA (Fin nf) (Fin nc) (Fin nr)) := do
+  let kind ← (← p.getObjVal? "kind").getStr?
+  match kind with
+  | "concept" =>
+    let b ← toFin nc (← getNat p "iri") "concept"
+    return (inHead, .p (.c b) (← decLT nf (← getNat p "first")))
+  | "role" =>
+    let r ← toFin nr (← getNat p "iri") "role"
+    let s ← getNat p "first"
+    let t ← getNat p "second"
+    if s == X ∧ t != X then return (inHead, .p (.o r) (← decLT nf t))
+    else if t == X ∧ s != X then return (inHead, .p (.i r) (← decLT nf s))
+    else throw s!"unsupported role atom {s} {t}"
+  | "equality" =>
+    return (inHead, .e (← decLT nf (← getNat p "first")) (← decLT nf (← getNat p "second")))
+  | "inequality" =>
+    if inHead then
+      return (false, .e (← decLT nf (← getNat p "first")) (← decLT nf (← getNat p "second")))
+    else throw "inequality in a body"
+  | k => throw s!"unsupported literal kind {k}"
+
+def decClauseE (c : Json) : Except String (ECl (Fin nf) (Fin nc) (Fin nr)) := do
+  let b ← (← getArr c "body").toList.mapM (decLitE nf nc nr false)
+  let h ← (← getArr c "head").toList.mapM (decLitE nf nc nr true)
+  let all := b ++ h
+  return (all.filterMap (fun x => if x.1 then none else some x.2),
+    all.filterMap (fun x => if x.1 then some x.2 else none))
+
+def decOClauseE (c : Json) : Except String (OClauseE (Fin nf) (Fin nc) (Fin nr)) := do
+  let b ← (← getArr c "body").toList.mapM (decOA nf nc nr)
+  let mut head := #[]
+  let mut heq := #[]
+  let mut hne := #[]
+  for p in (← getArr c "head") do
+    let kind ← (← p.getObjVal? "kind").getStr?
+    if kind == "equality" then
+      heq := heq.push ((← decOT nf (← getNat p "first")), (← decOT nf (← getNat p "second")))
+    else if kind == "inequality" then
+      hne := hne.push ((← decOT nf (← getNat p "first")), (← decOT nf (← getNat p "second")))
+    else head := head.push (← decOA nf nc nr p)
+  return ⟨b, head.toList, heq.toList, hne.toList⟩
+
+def decSnapE (j : Json) : Except String (SnapE (Fin nf) (Fin nc) (Fin nr)) := do
+  let ont ← (← getArr j "source_ontology").toList.mapM (decOClauseE nf nc nr)
+  let ordD ← (← getArr j "ordinary_clause_arena").mapM (decClauseE nf nc nr)
+  let rootD ← (← getArr j "root_clause_arena").mapM (decClauseE nf nc nr)
+  let mut out : Array (ECtxD (Fin nf) (Fin nc) (Fin nr)) := #[]
+  for c in (← getArr j "contexts") do
+    if (← (← c.getObjVal? "nominal_ground").getBool?) then throw "ground context"
+    let root ← (← c.getObjVal? "root").getBool?
+    let arena := if root then rootD else ordD
+    let S ← (← getArr c "retained_clause_ids").toList.mapM (fun i => do
+      let k ← i.getNat?
+      match arena[k]? with
+      | some l => pure l
+      | none => throw s!"clause id {k} out of range")
+    let core ← (← getArr c "core").toList.mapM (fun p => do return (← decLitE nf nc nr true p).2)
+    let succ ← (← getArr c "successors").toList.mapM (fun e => do
+      let lab ← getNat e "label"
+      let t ← getNat e "target_context"
+      if FBASE ≤ lab ∧ lab < CBASE then
+        return ((← toFin nf (lab - FBASE) "function"), t)
+      else throw s!"unsupported successor label {lab}")
+    out := out.push ⟨S, core, succ, root⟩
+  return ⟨ont, out.toList⟩
+
+def hasEq (j : Json) : Except String Bool := do
+  let isE (p : Json) : Except String Bool := do
+    let k ← (← p.getObjVal? "kind").getStr?
+    return k == "equality" || k == "inequality"
+  for c in (← getArr j "source_ontology") do
+    for p in (← getArr c "head") ++ (← getArr c "body") do
+      if ← isE p then return true
+  return false
+
+def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := do
+  let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
+  if (← getNat snapJ "pending_messages") != 0 then throw "pending messages"
+  if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
+  let sE ← decSnapE nf nc nr snapJ
+  if !(sE.checkE Fin.val Fin.val) then return (false, "closure or shape check (with equality) failed")
+  let qs ← (← getArr snapJ "contexts").toList.mapM (fun c => pure (match (c.getObjVal? "query_concept") with
+      | .ok v => v.getNat?.toOption
+      | .error _ => none))
+  -- positive half: the equality-free part of the ontology, when the run used only it
+  let O' := eqFree sE.O
+  let mut omapA : Array (Option Nat) := #[]
+  let mut n := 0
+  for oc in sE.O do
+    if oc.heq.isEmpty && oc.hne.isEmpty then
+      omapA := omapA.push (some n); n := n + 1
+    else omapA := omapA.push none
+  let omap := fun (k : Nat) => match omapA[k]? with
+    | some (some m) => (pure m : Except String Nat)
+    | _ => throw s!"derivation uses ontology clause {k} with equality"
+  let sound ← match decSnap nf nc nr snapJ (some O') with
+    | .error e => if (snapJ.getObjVal? "insertion_history" |>.toOption |>.isSome) then
+        return (false, s!"history: snapshot not equality-free ({e})") else pure none
+    | .ok (s, _) => match histCheck nf nc nr snapJ s omap with
+      | .ok (some true) => pure (some (s.ctxs.map (rootInfo nf nc nr)))
+      | .ok (some false) => return (false, "history check failed")
+      | .ok none => pure none
+      | .error e => return (false, s!"history: {e}")
+  compare names (sE.ctxs.map (rootInfoE nf nc nr)) sound qs outJ sE.ctxs.length sE.O.length
+
+end E
+
+def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := do
+  let nf := (← getNat snapJ "function_count") + 1
+  let nc ← getNat snapJ "concept_count"
+  let nr ← getNat snapJ "role_count"
+  let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
+  if (← getNat snapJ "pending_messages") != 0 then throw "pending messages"
+  if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
+  if ← hasEq snapJ then return ← runE nf nc nr snapJ outJ
+  let (s, qs) ← decSnap nf nc nr snapJ
+  let ok := s.check Fin.val Fin.val
+  if !ok then return (false, "closure or shape check failed")
+  let sound ← match histCheck nf nc nr snapJ s with
+    | .ok (some true) => pure (some (s.ctxs.map (rootInfo nf nc nr)))
+    | .ok (some false) => return (false, "history check failed")
+    | .ok none => pure none
+    | .error e => return (false, s!"history: {e}")
+  compare names (s.ctxs.map (rootInfo nf nc nr)) sound qs outJ s.ctxs.length s.O.length
+
 
 end CBAlgCertCheck
 
