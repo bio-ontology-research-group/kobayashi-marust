@@ -111,6 +111,10 @@ import ContextCalculus.CBAlg.FrontSRIQXL
 import ContextCalculus.CBAlg.ComposedXL
 import ContextCalculus.CBAlg.DataSingRoute
 import ContextCalculus.CBAlg.NVFrontSRIQXL
+import ContextCalculus.CBAlg.FrontSelfQ
+import ContextCalculus.CBAlg.FrontSRIQXQ
+import ContextCalculus.CBAlg.ComposedXQ
+import ContextCalculus.CBAlg.NVFrontSRIQXQ
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
 import ContextCalculus.CBAlg.DL8Inert
