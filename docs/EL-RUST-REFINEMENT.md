@@ -1131,6 +1131,14 @@ of `elcomplete nfcore idxcore flatcore` pass, and the new differential test
 (200 random role graphs with cycles, duplicate axioms, shared first roles,
 ids beyond the table, dirty work buffers).
 
+**Full engine suite** (`cargo test --release --no-fail-fast`): at 50e936fd
+3 901 passed, 21 failed, 12 ignored; at the base 37be814f (a clean export
+under `/mnt/data1/leechuck/km-work/base-s9`) 3 900 passed, the same 21
+failed, 12 ignored. The extra pass is the new differential test; the 21 are
+the `tableau`/`cli` tests that need a real Lean checker (as in sections 11
+and 13). Lists: `$HOME/tmp/el-refine/logs/s9-new-failed.txt`,
+`s9-base-failed.txt`.
+
 **Change in behaviour.** None on the corpus (outputs identical). On inputs
 where `to_nf`'s role signature misses a role that occurs in an NF6 axiom or
 is declared reflexive, the former hash-set closure gave that role no
