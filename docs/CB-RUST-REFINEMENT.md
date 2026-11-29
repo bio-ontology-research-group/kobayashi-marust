@@ -183,13 +183,15 @@ as before (14.7 s 10951, 14.8 s 3231, 25 s 6246, under 5 s the rest).
 
 **Certified `km classify`** (`--cbalg-checker`, section 7), measured on the
 23 (`$HOME/tmp/cb-refine/overhead.log`, `cb-refine-ovh/`): the published
-JSON equals the default route's output on all 21 accepted inputs that
-finished; 2678 exits 6 (refused).  Wall time default route → certified:
+JSON equals the default route's output on all 21 other accepted inputs
+and on 1272; 2678 exits 6 (refused).  So 22 of 23 corpus
+ontologies classify in certified mode with the default answer.  Wall time default route → certified:
 0.01–0.03 s → 0.09–0.16 s on the ten small inputs, 0.02 → 0.40 s (1618),
 0.17 → 3.2 s (2333), 0.09 → 2.6 s (3640), 0.08 → 5.1 s (3931), 0.19 → 2.6 s
 (5404), 0.02 → 3.1 s (4897), 0.11 → 15.3 s (3231), 0.26 → 16.0 s (10951),
 0.04 → 33 s (6246; the plain CB route alone takes 3.9 s there, the default
-route answers elsewhere), 3.2 s → see below (1272).  So the checker costs
+route answers elsewhere), 3.2 s → 298 s and 5.7 GB (1272; same JSON as
+the default route).  So the checker costs
 10–60 times the engine; almost all of it is the closure check of the
 completeness half on a few large contexts.  A first run on 1272 was cut off
 by the worker's wall cap (235 s, `KM_CENTRAL_TIME_CAP`) while the checker
