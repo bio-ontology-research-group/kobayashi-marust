@@ -838,6 +838,60 @@ section 6e).
   the positive-checker search (item 5), saturation-answered classes and
   datatypes with a fixed map (item 6).
 
+## 7k. Sixth session (2026-11-29): `15672` and `9024` traced
+
+**No wrong answer.** Both rejections come from two ways in which the port's
+finished graphs differ from what the checker expected, not from a wrong
+published answer (both answers agree with the default `km` route; the
+positive halves were accepted before; the mini inputs below give the right
+answer in every variant tried, `m1`..`m11`, `$HOME/tmp/konclude-refine/mini`).
+
+1. **The port's blocking is Konclude's optimized blocking, not pairwise.**
+   `is_label_concept_optimized_blocking` (`completion/u19.rs`) is the B1–B5
+   test of Horrocks and Sattler's optimized SHIQ blocking: the blocker may be
+   the blocked node's own parent (`15672`: `[20,27,57]` blocked by `[20,27]`)
+   or a node under another parent (`[20,27,56]` by `[20,26]`). The pairwise
+   check (`chkPair`) rejects these. **Fixed in Lean** (no writer change):
+   `Cert/NOCheck.lean` checks the a-path conditions of the proof doc's
+   `NOFinal` (`NOModel.lean`, Konclude's optimized blocking with nominals):
+   for every directly blocked node `y = x ++ [k]` with blocker `w`, B2 (every
+   `∀S.f` of `w` reaching back over `y`'s incoming role holds at `x`, with
+   transitive retargets), B3 (`≤ n S.c` at `w`: `x` lacks `c`, or fewer than
+   `n` other `S`-neighbours of `w` have `c`), B4 (every generating concept of
+   `w` met by `x` or by `n` neighbours of `w` other than its parent), and a
+   blockable parent; B1 and clash freedom hold by construction (a blocked
+   node's label is its blocker's). `nofinal` proves `NOFinal … (fun _ => False)`
+   (the c-path is never used); `NCore` (in `NFCheck.lean`) factors the
+   blocking-free fields of `NFinal` out of the old proof so both checks share
+   them. `checkG = check ∨ checkO`; `checkNegG` now uses it
+   (`fgG_nonsub`, `fgG_sat`, `fgG_consistent`, `checkNegG_sound`;
+   `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`).
+   Writer: a node blocked by a test root or a blocked child of a root is
+   still unfolded one step (a blockable parent is needed); blocked children
+   of the blocker are now copied as blocked by their own blockers instead of
+   skipping the unfolding (`9024`: `[0,8]` blocked by `[0,1]`).
+2. **Lazily unfolded definitions.** For `A ≡ ∀S.D ⊓ P` the port keeps `A` as
+   a `CCEQ` concept with no reverse rule: a node with `P` and no
+   `S`-neighbour never gets `A` (it gets only the partial-equivalence
+   marker), and Konclude refutes the candidate `A` by model merging in the
+   KP-set analysis, not in the graph (`BRIDGE-KPSET-SKIP … propagated-false`).
+   So the written graph fails the GCI `∀S.D ⊓ P ⊑ A` at such nodes (`15672`:
+   `agent-driven-role ≡ ∀classifies.rational-agent ⊓ role`). Minimal input
+   `m1`: `ADR ≡ ∀classifies.RA ⊓ Role`, `C ⊑ Role`, `a : Role`; the port
+   answers correctly (`C ⋢ ADR`), every graph was rejected. **Handled in the
+   untrusted driver** (`repairOnce` in `KMHTModelCertCheck.lean`), two
+   variants per graph, each checked by the proved `checkG` like any graph:
+   (a) a failing GCI whose right side is a conjunction of atoms adds those
+   atoms at the node (the defined class by its definition, as lazy unfolding
+   means); (b) at test roots, a failing GCI with a vacuous `∀S.D` on the left
+   gets a fresh `S`-child that refutes `D`: blocked by an existing node
+   without `D` that has the atoms the node's universals force (below a
+   blockable node), or a copy of such a node whose children are blocked by
+   the original's children (below a root), or an empty node. `m1` is now
+   accepted.
+
+Results after the fix: section 6h.
+
 ## 7c. `--export-model` panic
 
 `model_export.rs` indexed past the element list when harvested bridge

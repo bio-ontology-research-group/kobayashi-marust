@@ -601,32 +601,38 @@ def main (args : List String) : IO UInt32 := do
                 let rep := fun (sepAt : ContextCalculus.KoncludeHT.QNode → Bool) (raw : KMHTGraph.GRaw) => Id.run do
                   let mut r := KMHTGraph.build σ sup cs raw
                   let mut cur := raw
+                  let mut rounds := 0
                   for _ in [0:4] do
                     match r with
                     | .ok g0 =>
                       if g0.F.checkG g0.sup g0.cs g0.sl X A then break
                       let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt cur g0
                       if added == 0 then break
+                      rounds := rounds + 1
                       match KMHTGraph.build σ sup cs nr with
                       | .ok g1 => cur := nr; r := .ok g1
                       | .error _ => break
                     | .error _ => break
-                  return r
+                  return (r, rounds)
                 -- two untrusted variants: defined classes by their definitions
                 -- everywhere, and fresh separating children at the test roots
                 let indNodes := raw.ind.toList.map Prod.snd
                 let isRoot := fun (x : ContextCalculus.KoncludeHT.QNode) => x.length == 1 && !indNodes.contains x
                 let mut firstErr : Option String := none
                 let mut acc := false
+                let mut unrepaired := false
                 for sepAt in [fun (_ : ContextCalculus.KoncludeHT.QNode) => false, isRoot] do
+                  -- a graph accepted as written needs no second variant
+                  if unrepaired then break
                   match rep sepAt raw with
-                  | .ok g =>
+                  | (.ok g, rounds) =>
                     if g.F.checkG g.sup g.cs g.sl X A then
                       gs := gs ++ [g]
                       acc := true
+                      if rounds == 0 then unrepaired := true
                     else if firstErr.isNone then
                       firstErr := some s!"graph {k} rejected ({g.F.nodes.length} nodes): {KMHTGraph.why σ.inds X A g}"
-                  | .error e => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
+                  | (.error e, _) => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
                 if acc then covered := types.foldl (fun c t => c.insert t) covered
                 else if let some e := firstErr then notes := notes ++ [e]
             k := k + 1
