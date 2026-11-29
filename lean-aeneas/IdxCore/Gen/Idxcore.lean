@@ -739,4 +739,232 @@ def idxcore.ix_nf5 (ix : idxcore.IxCore) (d : Std.U32) : Result Bool := do
       ix.bottom k
   else ok false
 
+/-- [idxcore::idxcore::Ix7]
+    Source: 'src/../../../engine/src/idxcore.rs', lines 254:0-259:1
+    Visibility: public -/
+structure idxcore.Ix7 where
+  off : alloc.vec.Vec Std.U32
+  keys : alloc.vec.Vec Std.U32
+  sups : alloc.vec.Vec Std.U32
+  any : Bool
+
+/-- [idxcore::idxcore::ix7_items]: loop body 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 265:4-269:5
+    Visibility: public -/
+@[rust_loop_body]
+def idxcore.ix7_items_loop.body
+  (nf7 : Slice (Array Std.U32 3#usize))
+  (items : alloc.vec.Vec (Array Std.U32 4#usize)) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Array Std.U32 4#usize)) × Std.Usize)
+    (alloc.vec.Vec (Array Std.U32 4#usize)))
+  := do
+  let i1 := Slice.len nf7
+  if i < i1
+  then
+    let a ← Slice.index_usize nf7 i
+    let i2 ← Array.index_usize a 0#usize
+    let i3 ← Array.index_usize a 1#usize
+    let i4 ← Array.index_usize a 2#usize
+    let items1 ←
+      alloc.vec.Vec.push items (Array.make 4#usize [ i2, i3, i4, i3 ] : Array
+        Std.U32 4#usize)
+    let i5 ← i + 1#usize
+    ok (cont (items1, i5))
+  else ok (done items)
+
+/-- [idxcore::idxcore::ix7_items]: loop 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 265:4-269:5
+    Visibility: public -/
+@[rust_loop]
+def idxcore.ix7_items_loop
+  (nf7 : Slice (Array Std.U32 3#usize))
+  (items : alloc.vec.Vec (Array Std.U32 4#usize)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U32 4#usize))
+  := do
+  loop
+    (fun (items1, i1) => idxcore.ix7_items_loop.body nf7 items1 i1)
+    (items, i)
+
+/-- [idxcore::idxcore::ix7_items]:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 262:0-271:1
+    Visibility: public -/
+@[reducible]
+def idxcore.ix7_items
+  (nf7 : Slice (Array Std.U32 3#usize)) :
+  Result (alloc.vec.Vec (Array Std.U32 4#usize))
+  := do
+  idxcore.ix7_items_loop nf7 (alloc.vec.Vec.new (Array Std.U32 4#usize))
+    0#usize
+
+/-- [idxcore::idxcore::ix7_split]: loop body 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 278:4-283:5
+    Visibility: public -/
+@[rust_loop_body]
+def idxcore.ix7_split_loop.body
+  (pairs : Slice (Array Std.U32 2#usize)) (sups : alloc.vec.Vec Std.U32)
+  (keys : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × (alloc.vec.Vec Std.U32) ×
+    Std.Usize) ((alloc.vec.Vec Std.U32) × (alloc.vec.Vec Std.U32)))
+  := do
+  let i1 := Slice.len pairs
+  if i < i1
+  then
+    let x ← Slice.index_usize pairs i
+    let i2 ← Array.index_usize x 0#usize
+    let sups1 ← alloc.vec.Vec.push sups i2
+    let i3 ← Array.index_usize x 1#usize
+    let keys1 ← alloc.vec.Vec.push keys i3
+    let i4 ← i + 1#usize
+    ok (cont (sups1, keys1, i4))
+  else ok (done (sups, keys))
+
+/-- [idxcore::idxcore::ix7_split]: loop 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 278:4-283:5
+    Visibility: public -/
+@[rust_loop]
+def idxcore.ix7_split_loop
+  (pairs : Slice (Array Std.U32 2#usize)) (sups : alloc.vec.Vec Std.U32)
+  (keys : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U32) × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (sups1, keys1, i1) => idxcore.ix7_split_loop.body pairs sups1 keys1
+      i1)
+    (sups, keys, i)
+
+/-- [idxcore::idxcore::ix7_split]:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 274:0-285:1
+    Visibility: public -/
+@[reducible]
+def idxcore.ix7_split
+  (pairs : Slice (Array Std.U32 2#usize)) :
+  Result ((alloc.vec.Vec Std.U32) × (alloc.vec.Vec Std.U32))
+  := do
+  idxcore.ix7_split_loop pairs (alloc.vec.Vec.new Std.U32) (alloc.vec.Vec.new
+    Std.U32) 0#usize
+
+/-- [idxcore::idxcore::ix7_build]:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 288:0-303:1
+    Visibility: public -/
+def idxcore.ix7_build
+  (nf7 : Slice (Array Std.U32 3#usize)) (width : Std.Usize) :
+  Result idxcore.Ix7
+  := do
+  let items ← idxcore.ix7_items nf7
+  let s := alloc.vec.Vec.deref items
+  let off_s ← idxcore.ix_offsets s 1#usize width
+  let i := alloc.vec.Vec.len items
+  let sorted ← idxcore.ix_zeros4 i
+  let s1 := alloc.vec.Vec.deref items
+  let s2 := alloc.vec.Vec.deref off_s
+  let sorted1 ←
+    idxcore.ix_fill alloc.vec.VecArrayU324.Insts.IdxcoreIdxcoreIxOut s1 1#usize
+      s2 sorted
+  let s3 := alloc.vec.Vec.deref sorted1
+  let off ← idxcore.ix_offsets s3 0#usize width
+  let i1 := alloc.vec.Vec.len sorted1
+  let pairs ← idxcore.ix_zeros2 i1
+  let s4 := alloc.vec.Vec.deref sorted1
+  let s5 := alloc.vec.Vec.deref off
+  let pairs1 ←
+    idxcore.ix_fill alloc.vec.VecArrayU322.Insts.IdxcoreIdxcoreIxOut s4 0#usize
+      s5 pairs
+  let s6 := alloc.vec.Vec.deref pairs1
+  let (sups, keys) ← idxcore.ix7_split s6
+  let i2 := Slice.len nf7
+  ok { off, keys, sups, any := (i2 > 0#usize) }
+
+/-- [idxcore::idxcore::ix7_sups]: loop body 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 311:8-313:9
+    Visibility: public -/
+@[rust_loop_body]
+def idxcore.ix7_sups_loop0.body
+  (v : alloc.vec.Vec Std.U32) (r2 : Std.U32) («end» : Std.Usize)
+  (lo : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  if lo < «end»
+  then
+    let i ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v lo
+    if i < r2
+    then let lo1 ← lo + 1#usize
+         ok (cont lo1)
+    else ok (done lo)
+  else ok (done lo)
+
+/-- [idxcore::idxcore::ix7_sups]: loop 0:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 311:8-313:9
+    Visibility: public -/
+@[rust_loop]
+def idxcore.ix7_sups_loop0
+  (v : alloc.vec.Vec Std.U32) (r2 : Std.U32) («end» : Std.Usize)
+  (lo : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun lo1 => idxcore.ix7_sups_loop0.body v r2 «end» lo1)
+    lo
+
+/-- [idxcore::idxcore::ix7_sups]: loop body 1:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 315:8-317:9
+    Visibility: public -/
+@[rust_loop_body]
+def idxcore.ix7_sups_loop1.body
+  (v : alloc.vec.Vec Std.U32) (r2 : Std.U32) («end» : Std.Usize)
+  (hi : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  if hi < «end»
+  then
+    let i ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v hi
+    if i = r2
+    then let hi1 ← hi + 1#usize
+         ok (cont hi1)
+    else ok (done hi)
+  else ok (done hi)
+
+/-- [idxcore::idxcore::ix7_sups]: loop 1:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 315:8-317:9
+    Visibility: public -/
+@[rust_loop]
+def idxcore.ix7_sups_loop1
+  (v : alloc.vec.Vec Std.U32) (r2 : Std.U32) («end» : Std.Usize)
+  (hi : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun hi1 => idxcore.ix7_sups_loop1.body v r2 «end» hi1)
+    hi
+
+/-- [idxcore::idxcore::ix7_sups]:
+    Source: 'src/../../../engine/src/idxcore.rs', lines 306:0-322:1
+    Visibility: public -/
+def idxcore.ix7_sups
+  (ix : idxcore.Ix7) (r1 : Std.U32) (r2 : Std.U32) :
+  Result (Slice Std.U32)
+  := do
+  let k ← lift (UScalar.cast .Usize r1)
+  let i := alloc.vec.Vec.len ix.off
+  let i1 ← i - 1#usize
+  if k < i1
+  then
+    let i2 ← k + 1#usize
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        ix.off i2
+    let «end» ← lift (UScalar.cast .Usize i3)
+    let i4 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        ix.off k
+    let lo ← lift (UScalar.cast .Usize i4)
+    let lo1 ← idxcore.ix7_sups_loop0 ix.keys r2 «end» lo
+    let hi ← idxcore.ix7_sups_loop1 ix.keys r2 «end» lo1
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U32)
+      ix.sups { start := lo1, «end» := hi }
+  else
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U32)
+      ix.sups { start := 0#usize, «end» := 0#usize }
+
 end idxcore

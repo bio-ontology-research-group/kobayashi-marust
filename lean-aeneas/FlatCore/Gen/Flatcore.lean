@@ -282,6 +282,282 @@ def flatcore.flat_common_reach
     let b1 ← flatcore.flat_common_reach_loop seen_a1 out2 ga kb 0#usize
     ok ((ga, gb, b1), seen_a1, seen_b1, stack2, out2)
 
+/-- [flatcore::rolecore::rc_graph]: loop body 0:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 20:4-22:5
+    Visibility: public -/
+@[rust_loop_body]
+def rolecore.rc_graph_loop0.body
+  (n : Std.Usize) (g : alloc.vec.Vec (alloc.vec.Vec Std.U32)) :
+  Result (ControlFlow (alloc.vec.Vec (alloc.vec.Vec Std.U32)) (alloc.vec.Vec
+    (alloc.vec.Vec Std.U32)))
+  := do
+  let i := alloc.vec.Vec.len g
+  if i < n
+  then let g1 ← alloc.vec.Vec.push g (alloc.vec.Vec.new Std.U32)
+       ok (cont g1)
+  else ok (done g)
+
+/-- [flatcore::rolecore::rc_graph]: loop 0:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 20:4-22:5
+    Visibility: public -/
+@[rust_loop]
+def rolecore.rc_graph_loop0
+  (n : Std.Usize) (g : alloc.vec.Vec (alloc.vec.Vec Std.U32)) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun g1 => rolecore.rc_graph_loop0.body n g1)
+    g
+
+/-- [flatcore::rolecore::rc_graph]: loop body 1:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 24:4-28:5
+    Visibility: public -/
+@[rust_loop_body]
+def rolecore.rc_graph_loop1.body
+  (nf6 : Slice (Array Std.U32 2#usize))
+  (g : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec Std.U32)) × Std.Usize)
+    (alloc.vec.Vec (alloc.vec.Vec Std.U32)))
+  := do
+  let i1 := Slice.len nf6
+  if i < i1
+  then
+    let a ← Slice.index_usize nf6 i
+    let i2 ← Array.index_usize a 0#usize
+    let i3 ← lift (UScalar.cast .Usize i2)
+    let (v, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        (alloc.vec.Vec Std.U32)) g i3
+    let i4 ← Array.index_usize a 1#usize
+    let v1 ← alloc.vec.Vec.push v i4
+    let i5 ← i + 1#usize
+    let g1 := index_mut_back v1
+    ok (cont (g1, i5))
+  else ok (done g)
+
+/-- [flatcore::rolecore::rc_graph]: loop 1:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 24:4-28:5
+    Visibility: public -/
+@[rust_loop]
+def rolecore.rc_graph_loop1
+  (nf6 : Slice (Array Std.U32 2#usize))
+  (g : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (g1, i1) => rolecore.rc_graph_loop1.body nf6 g1 i1)
+    (g, i)
+
+/-- [flatcore::rolecore::rc_graph]:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 18:0-30:1
+    Visibility: public -/
+def rolecore.rc_graph
+  (nf6 : Slice (Array Std.U32 2#usize)) (n : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U32))
+  := do
+  let g ←
+    rolecore.rc_graph_loop0 n (alloc.vec.Vec.new (alloc.vec.Vec Std.U32))
+  rolecore.rc_graph_loop1 nf6 g 0#usize
+
+/-- [flatcore::rolecore::RoleClosure]
+    Source: 'src/../../../engine/src/rolecore.rs', lines 33:0-36:1
+    Visibility: public -/
+structure rolecore.RoleClosure where
+  off : alloc.vec.Vec Std.Usize
+  data : alloc.vec.Vec Std.U32
+
+/-- [flatcore::rolecore::rc_build]: loop body 1:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 53:8-56:9
+    Visibility: public -/
+@[rust_loop_body]
+def rolecore.rc_build_loop0_loop0.body
+  (out : alloc.vec.Vec Std.U32) (k : Std.Usize) (data : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  if i < k
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) out i
+    let data1 ← alloc.vec.Vec.push data i1
+    let i2 ← i + 1#usize
+    ok (cont (data1, i2))
+  else ok (done data)
+
+/-- [flatcore::rolecore::rc_build]: loop 1:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 53:8-56:9
+    Visibility: public -/
+@[rust_loop]
+def rolecore.rc_build_loop0_loop0
+  (out : alloc.vec.Vec Std.U32) (data : alloc.vec.Vec Std.U32) (k : Std.Usize)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (data1, i1) => rolecore.rc_build_loop0_loop0.body out k data1 i1)
+    (data, i)
+
+/-- [flatcore::rolecore::rc_build]: loop body 0:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 48:4-59:5
+    Visibility: public -/
+@[rust_loop_body]
+def rolecore.rc_build_loop0.body
+  (g : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (n : Std.Usize)
+  (seen : Slice Std.U32) (stack : alloc.vec.Vec Std.U32)
+  (out : alloc.vec.Vec Std.U32) (off : alloc.vec.Vec Std.Usize)
+  (data : alloc.vec.Vec Std.U32) (gen : Std.U32) (r : Std.Usize) :
+  Result (ControlFlow ((Slice Std.U32) × (alloc.vec.Vec Std.U32) ×
+    (alloc.vec.Vec Std.U32) × (alloc.vec.Vec Std.Usize) × (alloc.vec.Vec
+    Std.U32) × Std.U32 × Std.Usize) ((Slice Std.U32) × (alloc.vec.Vec
+    Std.U32) × (alloc.vec.Vec Std.U32) × (alloc.vec.Vec Std.Usize) ×
+    (alloc.vec.Vec Std.U32)))
+  := do
+  if r < n
+  then
+    let i ← lift (UScalar.cast .U32 r)
+    let ((next, k), seen1, stack1, out1) ←
+      flatcore.flat_reach_row
+        alloc.vec.VecVecU32.Insts.FlatcoreFlatcoreFlatGraph g i seen gen stack
+        out
+    let i1 ← lift (UScalar.cast .U32 r)
+    let data1 ← alloc.vec.Vec.push data i1
+    let data2 ← rolecore.rc_build_loop0_loop0 out1 data1 k 0#usize
+    let i2 := alloc.vec.Vec.len data2
+    let off1 ← alloc.vec.Vec.push off i2
+    let r1 ← r + 1#usize
+    ok (cont (seen1, stack1, out1, off1, data2, next, r1))
+  else ok (done (seen, stack, out, off, data))
+
+/-- [flatcore::rolecore::rc_build]: loop 0:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 48:4-59:5
+    Visibility: public -/
+@[rust_loop]
+def rolecore.rc_build_loop0
+  (g : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (seen : Slice Std.U32)
+  (stack : alloc.vec.Vec Std.U32) (out : alloc.vec.Vec Std.U32) (n : Std.Usize)
+  (off : alloc.vec.Vec Std.Usize) (data : alloc.vec.Vec Std.U32)
+  (gen : Std.U32) (r : Std.Usize) :
+  Result ((Slice Std.U32) × (alloc.vec.Vec Std.U32) × (alloc.vec.Vec Std.U32)
+    × (alloc.vec.Vec Std.Usize) × (alloc.vec.Vec Std.U32))
+  := do
+  loop
+    (fun (seen1, stack1, out1, off1, data1, gen1, r1) =>
+      rolecore.rc_build_loop0.body g n seen1 stack1 out1 off1 data1 gen1 r1)
+    (seen, stack, out, off, data, gen, r)
+
+/-- [flatcore::rolecore::rc_build]:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 41:0-61:1
+    Visibility: public -/
+def rolecore.rc_build
+  (g : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (seen : Slice Std.U32)
+  (stack : alloc.vec.Vec Std.U32) (out : alloc.vec.Vec Std.U32) :
+  Result (rolecore.RoleClosure × (Slice Std.U32) × (alloc.vec.Vec Std.U32) ×
+    (alloc.vec.Vec Std.U32))
+  := do
+  let n := Slice.len seen
+  let off ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.Usize) 0#usize
+  let (seen1, stack1, out1, off1, data) ←
+    rolecore.rc_build_loop0 g seen stack out n off (alloc.vec.Vec.new Std.U32)
+      core.num.U32.MAX 0#usize
+  ok ({ off := off1, data }, seen1, stack1, out1)
+
+/-- [flatcore::rolecore::rc_supers]:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 64:0-71:1
+    Visibility: public -/
+def rolecore.rc_supers
+  (rc : rolecore.RoleClosure) (r : Std.U32) : Result (Slice Std.U32) := do
+  let k ← lift (UScalar.cast .Usize r)
+  let i := alloc.vec.Vec.len rc.off
+  let i1 ← i - 1#usize
+  if k < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        rc.off k
+    let i3 ← k + 1#usize
+    let i4 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        rc.off i3
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U32)
+      rc.data { start := i2, «end» := i4 }
+  else
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U32)
+      rc.data { start := 0#usize, «end» := 0#usize }
+
+/-- [flatcore::rolecore::rc_reflexive]: loop body 1:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 81:8-84:9
+    Visibility: public -/
+@[rust_loop_body]
+def rolecore.rc_reflexive_loop0_loop0.body
+  (s : Slice Std.U32) (v : alloc.vec.Vec Std.U32) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i := Slice.len s
+  if j < i
+  then
+    let i1 ← Slice.index_usize s j
+    let v1 ← alloc.vec.Vec.push v i1
+    let j1 ← j + 1#usize
+    ok (cont (v1, j1))
+  else ok (done v)
+
+/-- [flatcore::rolecore::rc_reflexive]: loop 1:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 81:8-84:9
+    Visibility: public -/
+@[rust_loop]
+def rolecore.rc_reflexive_loop0_loop0
+  (v : alloc.vec.Vec Std.U32) (s : Slice Std.U32) (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (v1, j1) => rolecore.rc_reflexive_loop0_loop0.body s v1 j1)
+    (v, j)
+
+/-- [flatcore::rolecore::rc_reflexive]: loop body 0:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 78:4-86:5
+    Visibility: public -/
+@[rust_loop_body]
+def rolecore.rc_reflexive_loop0.body
+  (rc : rolecore.RoleClosure) (refl : Slice Std.U32)
+  (v : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i1 := Slice.len refl
+  if i < i1
+  then
+    let i2 ← Slice.index_usize refl i
+    let s ← rolecore.rc_supers rc i2
+    let v1 ← rolecore.rc_reflexive_loop0_loop0 v s 0#usize
+    let i3 ← i + 1#usize
+    ok (cont (v1, i3))
+  else ok (done v)
+
+/-- [flatcore::rolecore::rc_reflexive]: loop 0:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 78:4-86:5
+    Visibility: public -/
+@[rust_loop]
+def rolecore.rc_reflexive_loop0
+  (rc : rolecore.RoleClosure) (refl : Slice Std.U32)
+  (v : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (v1, i1) => rolecore.rc_reflexive_loop0.body rc refl v1 i1)
+    (v, i)
+
+/-- [flatcore::rolecore::rc_reflexive]:
+    Source: 'src/../../../engine/src/rolecore.rs', lines 75:0-88:1
+    Visibility: public -/
+@[reducible]
+def rolecore.rc_reflexive
+  (rc : rolecore.RoleClosure) (refl : Slice Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  rolecore.rc_reflexive_loop0 rc refl (alloc.vec.Vec.new Std.U32) 0#usize
+
 /-- [flatcore::sparsecore::SparseHornRule]
     Source: 'src/../../../engine/src/sparsecore.rs', lines 25:0-28:1
     Visibility: public -/

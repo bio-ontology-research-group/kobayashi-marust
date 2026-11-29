@@ -247,3 +247,76 @@ pub fn ix_nf5(ix: &IxCore, d: u32) -> bool {
         false
     }
 }
+
+/// The NF7 chains `r1 ∘ r2 ⊑ t`, keyed by `r1`: the segment
+/// `off[r1]..off[r1 + 1]` of `keys`/`sups` holds the `(r2, t)` of the chains
+/// with first role `r1`, sorted by `r2`.
+pub struct Ix7 {
+    pub off: Vec<u32>,
+    pub keys: Vec<u32>,
+    pub sups: Vec<u32>,
+    pub any: bool,
+}
+
+/// The NF7 items `[r1, r2, t, r2]` of the chains `[r1, r2, t]`.
+pub fn ix7_items(nf7: &[[u32; 3]]) -> Vec<[u32; 4]> {
+    let mut items: Vec<[u32; 4]> = Vec::new();
+    let mut i = 0;
+    while i < nf7.len() {
+        let a = nf7[i];
+        items.push([a[0], a[1], a[2], a[1]]);
+        i += 1;
+    }
+    items
+}
+
+/// Split the placed pairs `[t, r2]` into the two columns.
+pub fn ix7_split(pairs: &[[u32; 2]]) -> (Vec<u32>, Vec<u32>) {
+    let mut sups: Vec<u32> = Vec::new();
+    let mut keys: Vec<u32> = Vec::new();
+    let mut i = 0;
+    while i < pairs.len() {
+        let x = pairs[i];
+        sups.push(x[0]);
+        keys.push(x[1]);
+        i += 1;
+    }
+    (sups, keys)
+}
+
+/// Build the NF7 table. Every id is below `width`.
+pub fn ix7_build(nf7: &[[u32; 3]], width: usize) -> Ix7 {
+    let items = ix7_items(nf7);
+    let off_s = ix_offsets(&items, 1, width);
+    let mut sorted: Vec<[u32; 4]> = ix_zeros4(items.len());
+    ix_fill(&items, 1, &off_s, &mut sorted);
+    let off = ix_offsets(&sorted, 0, width);
+    let mut pairs: Vec<[u32; 2]> = ix_zeros2(sorted.len());
+    ix_fill(&sorted, 0, &off, &mut pairs);
+    let (sups, keys) = ix7_split(&pairs);
+    Ix7 {
+        off,
+        keys,
+        sups,
+        any: nf7.len() > 0,
+    }
+}
+
+/// The conclusions `t` of the chains `r1 ∘ r2 ⊑ t`.
+pub fn ix7_sups(ix: &Ix7, r1: u32, r2: u32) -> &[u32] {
+    let k = r1 as usize;
+    if k < ix.off.len() - 1 {
+        let end = ix.off[k + 1] as usize;
+        let mut lo = ix.off[k] as usize;
+        while lo < end && ix.keys[lo] < r2 {
+            lo += 1;
+        }
+        let mut hi = lo;
+        while hi < end && ix.keys[hi] == r2 {
+            hi += 1;
+        }
+        &ix.sups[lo..hi]
+    } else {
+        &ix.sups[0..0]
+    }
+}

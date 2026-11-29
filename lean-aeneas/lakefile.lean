@@ -48,3 +48,8 @@ without async tasks: on this machine the strict overcommit limit refuses
 the threads when other builds run. -/
 lean_lib NfCore where
   leanOptions := #[⟨`Elab.async, false⟩]
+
+/-- The joined statement of the bare EL route: `to_nf`'s normal forms, the
+index, the seeding, the rule loop and the readout in one theorem. -/
+lean_lib Join where
+  leanOptions := #[⟨`Elab.async, false⟩]
