@@ -626,6 +626,10 @@ pub(crate) struct RetainedCbReasoner {
     /// `has_ground_interface` of the retained clause set: R2 of the context
     /// regime is fixed per engine, because clause maxima are cached.
     ground_interface: bool,
+    /// The engine runs on the merge-role form of the input (`selfq`).
+    selfq: bool,
+    /// The input has a loop atom `R(x,x)`.
+    base_loop: bool,
 }
 
 impl RetainedCbReasoner {
@@ -636,6 +640,10 @@ impl RetainedCbReasoner {
     }
 
     pub(crate) fn new(input: &[JClause]) -> RetainedCbReasoner {
+        let merged = crate::selfq::prepare(input);
+        let selfq = merged.is_some();
+        let base_loop = crate::selfq::has_loop(input);
+        let input = merged.as_deref().unwrap_or(input);
         let mut builder = Builder::new();
         let clauses = builder.clauses(input);
         let internal_definer_disjunction = has_internal_definer_disjunction(&builder.sig, &clauses);
@@ -650,6 +658,8 @@ impl RetainedCbReasoner {
             engine,
             internal_definer_disjunction,
             ground_interface,
+            selfq,
+            base_loop,
         }
     }
 
@@ -673,6 +683,11 @@ impl RetainedCbReasoner {
         &mut self,
         additions: &[JClause],
     ) -> Result<RetainedInsertStats, RetainedCbBoundary> {
+        // The merge-role form is built for the whole clause set; an addition
+        // that could change whether it applies goes to a fresh engine.
+        if self.selfq || self.base_loop || crate::selfq::has_loop(additions) {
+            return Err(RetainedCbBoundary::OrderingRouterChanged);
+        }
         let mut builder = self.builder.clone();
         let dropped_before = builder.dropped;
         let clauses = builder.clauses(additions);
@@ -719,6 +734,11 @@ impl RetainedCbReasoner {
 
 impl Reasoner {
     pub fn new(input: &[JClause]) -> Reasoner {
+        // Counted roles with loops: run on the merge-role form `elimQ`
+        // (`selfq`, lean/ContextCalculus/CBAlg/FrontSelfQ.lean); every other
+        // input is used as it is.
+        let merged = crate::selfq::prepare(input);
+        let input = merged.as_deref().unwrap_or(input);
         let mut b = Builder::new();
         let clauses = b.clauses(input);
         Reasoner {

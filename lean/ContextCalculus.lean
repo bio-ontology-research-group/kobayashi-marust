@@ -119,6 +119,7 @@ import ContextCalculus.CBAlg.FrontSelfQ
 import ContextCalculus.CBAlg.FrontSRIQXQ
 import ContextCalculus.CBAlg.ComposedXQ
 import ContextCalculus.CBAlg.NVFrontSRIQXQ
+import ContextCalculus.CBAlg.SelfQRust
 import ContextCalculus.CBAlg.GroundSelfSRI
 import ContextCalculus.CBAlg.ComposedXR
 import ContextCalculus.CBAlg.NVGroundSelfSRI
