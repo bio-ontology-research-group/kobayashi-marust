@@ -165,4 +165,52 @@ theorem kmOrd_min (fr : F → ℕ) (rr : Rol → ℕ) (B : Con) (a : LA F Con Ro
     (ha : a.isY = false) : ¬ kmOrd fr rr a (.cx B) :=
   rust_readout_min (fun _ h => h) a ha
 
+/-- KM's literal order with a tie between concepts on one term given as a
+Boolean function: `incomparable` (`ct = fun _ _ => false`, the default
+regime) or the Sequoia regime (`seqB`). -/
+def kmOrdT (fr : F → ℕ) (rr : Rol → ℕ) (ct : Con → Con → Bool) : LA F Con Rol → LA F Con Rol → Prop :=
+  rustLt fr rr (fun _ => true) (fun _ => true) (fun A B => ct A B = true)
+
+section OrdT
+
+variable (fr : F → ℕ) (rr : Rol → ℕ) (ct : Con → Con → Bool)
+
+theorem kmOrdT_irrefl (hirr : ∀ A, ct A A = false) (a : LA F Con Rol) : ¬ kmOrdT fr rr ct a a :=
+  rustLt_irrefl (fun A h => by rw [hirr A] at h; exact Bool.noConfusion h) a
+
+theorem kmOrdT_trans (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true)
+    {a b c : LA F Con Rol}
+    (h1 : kmOrdT fr rr ct a b) (h2 : kmOrdT fr rr ct b c) : kmOrdT fr rr ct a c :=
+  rustLt_trans htr h1 h2
+
+theorem kmOrdT_down {a b : LA F Con Rol} (h : kmOrdT fr rr ct a b)
+    (hb : b.isV = true) : a.isV = true :=
+  rustLt_down h hb
+
+theorem kmOrdT_min {B : Con} (hB : ∀ A, ct A B = false) (a : LA F Con Rol)
+    (ha : a.isY = false) : ¬ kmOrdT fr rr ct a (.cx B) :=
+  rust_readout_min (fun A h => by rw [hB A] at h; exact Bool.noConfusion h) a ha
+
+end OrdT
+
+/-- The Sequoia tie (`KM_SEQ_ORDER`, calc.rs `pred_lteq_base`): internal
+definers ordered by iri id above named concepts, named concepts
+incomparable. -/
+def seqB (internal : Con → Bool) (cr : Con → ℕ) (A B : Con) : Bool :=
+  (internal A && internal B && decide (cr A < cr B)) || (!internal A && internal B)
+
+theorem seqB_irrefl (internal : Con → Bool) (cr : Con → ℕ) (A : Con) :
+    seqB internal cr A A = false := by
+  cases h : internal A <;> simp [seqB, h]
+
+theorem seqB_trans (internal : Con → Bool) (cr : Con → ℕ) (A B C : Con)
+    (h1 : seqB internal cr A B = true) (h2 : seqB internal cr B C = true) :
+    seqB internal cr A C = true := by
+  cases ha : internal A <;> cases hb : internal B <;> cases hc : internal C <;>
+    simp_all [seqB] <;> omega
+
+theorem seqB_named_min (internal : Con → Bool) (cr : Con → ℕ) {B : Con} (hB : internal B = false)
+    (A : Con) : seqB internal cr A B = false := by
+  simp [seqB, hB]
+
 end ContextCalculus.CBAlg.Cert

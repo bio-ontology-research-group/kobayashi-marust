@@ -24,7 +24,7 @@ variable {F Con Rol : Type} [DecidableEq F] [DecidableEq Con] [DecidableEq Rol]
 
 section Order
 
-variable (fr : F → ℕ) (rr : Rol → ℕ)
+variable (fr : F → ℕ) (rr : Rol → ℕ) (ct : Con → Con → Bool)
 
 def lex3B (a b : ℕ × ℕ × ℕ) : Bool :=
   a.1 < b.1 || (a.1 == b.1 && (a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.2.2 < b.2.2)))
@@ -34,13 +34,13 @@ theorem lex3B_iff (a b : ℕ × ℕ × ℕ) : lex3B a b = true ↔ lex3 a b := b
 
 def tieB (a b : LA F Con Rol) : Bool :=
   match conOf a, conOf b with
-  | some _, some _ => false
+  | some A, some B => ct A B
   | some _, none => true
   | none, some _ => false
   | none, none => lex3B (rkey fr rr a) (rkey fr rr b)
 
 theorem tieB_iff (a b : LA F Con Rol) :
-    tieB fr rr a b = true ↔ tie fr rr (incomparable (Con := Con)) a b := by
+    tieB fr rr ct a b = true ↔ tie fr rr (fun A B => ct A B = true) a b := by
   unfold tieB tie
   rcases conOf a with _ | A <;> rcases conOf b with _ | B <;>
     simp [incomparable, lex3B_iff]
@@ -49,16 +49,16 @@ theorem tieB_iff (a b : LA F Con Rol) :
 def ltB (a b : LA F Con Rol) : Bool :=
   (pr (fun _ => true) (fun _ => true) a && !pr (fun _ => true) (fun _ => true) b) ||
     (!pr (fun _ => true) (fun _ => true) a && !pr (fun _ => true) (fun _ => true) b &&
-      (mt fr a < mt fr b || (mt fr a == mt fr b && tieB fr rr a b)))
+      (mt fr a < mt fr b || (mt fr a == mt fr b && tieB fr rr ct a b)))
 
-theorem ltB_iff (a b : LA F Con Rol) : ltB fr rr a b = true ↔ kmOrd fr rr a b := by
-  unfold ltB kmOrd rustLt
+theorem ltB_iff (a b : LA F Con Rol) : ltB fr rr ct a b = true ↔ kmOrdT fr rr ct a b := by
+  unfold ltB kmOrdT rustLt
   rw [← tieB_iff]
   cases pr (fun _ => true) (fun _ => true) a <;> cases pr (fun _ => true) (fun _ => true) b <;>
     simp
 
-instance kmOrd_dec : DecidableRel (kmOrd (Con := Con) fr rr) :=
-  fun a b => decidable_of_iff _ (ltB_iff fr rr a b)
+instance kmOrd_dec : DecidableRel (kmOrdT fr rr ct) :=
+  fun a b => decidable_of_iff _ (ltB_iff fr rr ct a b)
 
 end Order
 
@@ -158,14 +158,14 @@ end Snap
 
 section Checks
 
-variable (fr : F → ℕ) (rr : Rol → ℕ)
+variable (fr : F → ℕ) (rr : Rol → ℕ) (ct : Con → Con → Bool)
 
 /-- `a` is a maximal head atom of the list clause `l`. -/
 def maxB (l : LCl F Con Rol) (a : LA F Con Rol) : Bool :=
-  l.2.contains a && l.2.all (fun b => !ltB fr rr a b)
+  l.2.contains a && l.2.all (fun b => !ltB fr rr ct a b)
 
 theorem maxB_iff (l : LCl F Con Rol) (a : LA F Con Rol) :
-    maxB fr rr l a = true ↔ MaxIn (kmOrd fr rr) (toPC l) a := by
+    maxB fr rr ct l a = true ↔ MaxIn (kmOrdT fr rr ct) (toPC l) a := by
   simp only [maxB, MaxIn, toPC, Bool.and_eq_true, List.contains_iff_mem, List.all_eq_true,
     Bool.not_eq_true', List.mem_toFinset]
   constructor
@@ -250,15 +250,52 @@ theorem inst_congr {σ σ' : ℕ → NT F} {a : OA F Con Rol}
     | z j => simp [inst, instT, h j (by simp [zOf, OA.term?])]
     | f i => rfl
 
+/-! ## Premise choices by depth-first search with subsumption pruning
+
+Hyper and Pred ask that the resolvent of *every* choice of premises be
+subsumed.  The resolvent grows with every premise added, so once the part
+built so far is subsumed, every completion is: the search stops there. -/
+
+def unionC (c d : PClause (LA F Con Rol)) : PClause (LA F Con Rol) := ⟨c.neg ∪ d.neg, c.pos ∪ d.pos⟩
+
+/-- `k a p` is the contribution of premise `p` for atom `a`; every atom comes
+with its candidate premises. -/
+def dfsOK (S : List (LCl F Con Rol)) (k : LA F Con Rol → PClause (LA F Con Rol) → PClause (LA F Con Rol)) :
+    List (LA F Con Rol × List (PClause (LA F Con Rol))) → PClause (LA F Con Rol) → Bool
+  | [], acc => subB acc S
+  | x :: l, acc => subB acc S || x.2.all (fun p => dfsOK S k l (unionC acc (k x.1 p)))
+
+theorem subsumed_mono {S : Finset (PClause (LA F Con Rol))} {c c' : PClause (LA F Con Rol)}
+    (h : Subsumed c S) (hn : c.neg ⊆ c'.neg) (hp : c.pos ⊆ c'.pos) : Subsumed c' S := by
+  obtain ⟨d, hd, h1, h2⟩ := h
+  exact ⟨d, hd, h1.trans hn, h2.trans hp⟩
+
+theorem dfsOK_sound {S : List (LCl F Con Rol)}
+    {k : LA F Con Rol → PClause (LA F Con Rol) → PClause (LA F Con Rol)} :
+    ∀ (l : List (LA F Con Rol × List (PClause (LA F Con Rol)))) (acc : PClause (LA F Con Rol)),
+    dfsOK S k l acc = true → ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
+    (∀ x ∈ l, prem x.1 ∈ x.2) → ∀ c' : PClause (LA F Con Rol), acc.neg ⊆ c'.neg → acc.pos ⊆ c'.pos →
+    (∀ x ∈ l, (k x.1 (prem x.1)).neg ⊆ c'.neg ∧ (k x.1 (prem x.1)).pos ⊆ c'.pos) →
+    Subsumed c' (S.map toPC).toFinset
+  | [], acc, h, _, _, c', hn, hp, _ => subsumed_mono (subB_sound h) hn hp
+  | x :: l, acc, h, prem, hprem, c', hn, hp, hk => by
+    rcases Bool.or_eq_true_iff.1 h with h1 | h1
+    · exact subsumed_mono (subB_sound h1) hn hp
+    · have h2 := (List.all_eq_true.1 h1) (prem x.1) (hprem x List.mem_cons_self)
+      have hkx := hk x List.mem_cons_self
+      exact dfsOK_sound l _ h2 prem (fun y hy => hprem y (List.mem_cons_of_mem _ hy)) c'
+        (Finset.union_subset hn hkx.1) (Finset.union_subset hp hkx.2)
+        (fun y hy => hk y (List.mem_cons_of_mem _ hy))
+
 section HyperCheck
 
-variable (fr : F → ℕ) (rr : Rol → ℕ)
+variable (fr : F → ℕ) (rr : Rol → ℕ) (ct : Con → Con → Bool)
 
 def maxSyms (S : List (LCl F Con Rol)) : List (Sym Con Rol) :=
-  S.flatMap (fun l => (l.2.filter (maxB fr rr l)).map lsym)
+  S.flatMap (fun l => (l.2.filter (maxB fr rr ct l)).map lsym)
 
 def cands (S : List (LCl F Con Rol)) (a : LA F Con Rol) : List (PClause (LA F Con Rol)) :=
-  (S.filter (fun l => maxB fr rr l a)).map toPC
+  (S.filter (fun l => maxB fr rr ct l a)).map toPC
 
 def injB {β : Type} [DecidableEq β] (ib : List (LA F Con Rol)) (prem : LA F Con Rol → β) : Bool :=
   ib.all (fun a => ib.all (fun b => !decide (prem a = prem b) || decide (a = b)))
@@ -268,20 +305,20 @@ def hyperOK (ms : List (Sym Con Rol)) (S : List (LCl F Con Rol)) (oc : OClause F
   oc.body.any (fun b => !(ms.contains (osym b))) ||
   (allFns NT.y (fun _ => termsOf S) (varsOf oc)).all (fun σ =>
     let ib := (oc.body.map (inst σ)).dedup
-    (allFns PClause.bot (cands fr rr S) ib).all (fun prem =>
-      !(injB ib prem) || subB (hyperRes σ oc prem) S))
+    dfsOK S (fun a p => ⟨p.neg, p.pos.erase a⟩) (ib.map (fun a => (a, cands fr rr ct S a)))
+      ⟨∅, instHead σ oc⟩)
 
 theorem mem_S {S : List (LCl F Con Rol)} {c : PClause (LA F Con Rol)} {a : LA F Con Rol}
-    (h : c ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrd fr rr) c a) :
-    ∃ l ∈ S, toPC l = c ∧ maxB fr rr l a = true := by
+    (h : c ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrdT fr rr ct) c a) :
+    ∃ l ∈ S, toPC l = c ∧ maxB fr rr ct l a = true := by
   obtain ⟨hc, hm⟩ := h
   obtain ⟨l, hl, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 hc)
-  exact ⟨l, hl, rfl, (maxB_iff fr rr l a).2 hm⟩
+  exact ⟨l, hl, rfl, (maxB_iff fr rr ct l a).2 hm⟩
 
 theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
     {oc : OClause F Con Rol} (hg : oc.Guarded)
-    (hms : ∀ x ∈ maxSyms fr rr S, x ∈ ms) (h : hyperOK fr rr ms S oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
-    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrd fr rr) (prem a) a)
+    (hms : ∀ x ∈ maxSyms fr rr ct S, x ∈ ms) (h : hyperOK fr rr ct ms S oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
+    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrdT fr rr ct) (prem a) a)
     (hinj : Set.InjOn prem ↑(instBody σ oc)) :
     Subsumed (hyperRes σ oc prem) (S.map toPC).toFinset := by
   have hb : ∀ b ∈ oc.body, inst σ b ∈ instBody σ oc := fun b hb =>
@@ -290,7 +327,7 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
   rcases Bool.or_eq_true_iff.1 h with hq | hall
   · exfalso
     obtain ⟨b, hbm, hsym⟩ := List.any_eq_true.1 hq
-    obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr (hp _ (hb b hbm))
+    obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr ct (hp _ (hb b hbm))
     have : osym b ∈ ms := by
       apply hms
       rw [← lsym_inst σ b]
@@ -311,7 +348,7 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
           | z k => simp at hza; rw [hza]
           | f i => simp at hza
       obtain ⟨g, hgm, hgj⟩ := hg.2 a ha j hta
-      obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr (hp _ (hb g hgm))
+      obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr ct (hp _ (hb g hgm))
       have hin : inst σ g ∈ l.2 := List.contains_iff_mem.1 (Bool.and_eq_true_iff.1 hmax).1
       have hnt : ntOf (inst σ g) = some (σ j) := by
         cases g with
@@ -337,31 +374,20 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
     let ib := (oc.body.map (inst σ')).dedup
     have hib : ∀ a, a ∈ ib ↔ a ∈ instBody σ oc := by
       intro a; simp only [ib, List.mem_dedup, instBody, hbody, List.mem_toFinset]
-    have hc : ∀ a ∈ ib, prem a ∈ cands fr rr S a := by
+    have hc : ∀ a ∈ ib, prem a ∈ cands fr rr ct S a := by
       intro a ha
-      obtain ⟨l, hl, hle, hmax⟩ := mem_S fr rr (hp a ((hib a).1 ha))
+      obtain ⟨l, hl, hle, hmax⟩ := mem_S fr rr ct (hp a ((hib a).1 ha))
       exact List.mem_map.2 ⟨l, List.mem_filter.2 ⟨hl, hmax⟩, hle⟩
-    obtain ⟨prem', hprem', hpeq⟩ := allFns_complete PClause.bot (cands fr rr S) ib prem hc
     have h1 := (List.all_eq_true.1 hall) σ' hσ'
-    have h2 := (List.all_eq_true.1 h1) prem' hprem'
-    have hinjB : injB ib prem' = true := by
-      unfold injB
-      refine List.all_eq_true.2 (fun a ha => List.all_eq_true.2 (fun b hbm => ?_))
-      by_cases he : prem' a = prem' b
-      · rw [hpeq a ha, hpeq b hbm] at he
-        simp [hinj ((hib a).1 ha) ((hib b).1 hbm) he]
-      · simp [he]
-    rw [hinjB] at h2
-    simp only [Bool.not_true, Bool.false_or] at h2
-    have hres : hyperRes σ' oc prem' = hyperRes σ oc prem := by
-      unfold hyperRes
-      rw [hIB, hIH]
-      congr 1
-      · exact Finset.biUnion_congr rfl (fun a ha => by rw [hpeq a ((hib a).2 ha)])
-      · congr 1
-        exact Finset.biUnion_congr rfl (fun a ha => by rw [hpeq a ((hib a).2 ha)])
-    rw [← hres]
-    exact subB_sound h2
+    refine dfsOK_sound _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
+    · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
+      exact hc a ha
+    · show instHead σ' oc ⊆ _
+      rw [hIH]; exact Finset.subset_union_right
+    · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
+      have ha' := (hib a).1 ha
+      exact ⟨Finset.subset_biUnion_of_mem (fun a => (prem a).neg) ha',
+        (Finset.subset_biUnion_of_mem (fun a => (prem a).pos.erase a) ha').trans Finset.subset_union_left⟩
 
 /-! ## Pred -/
 
@@ -371,15 +397,15 @@ def predOK (Su : List (LCl F Con Rol)) (i : F) (Sv : List (LCl F Con Rol))
     (corev : List (LA F Con Rol)) : Bool :=
   Sv.all (fun l => !(l.1.all LA.isV && l.2.all LA.isV) ||
     let nb := (l.1 ++ corev).dedup
-    (allFns PClause.bot (fun a => cands fr rr Su (up i a)) nb).all (fun prem =>
-      !(injB nb prem) || subB (predRes i (toPC l) corev.toFinset prem) Su))
+    dfsOK Su (fun a p => ⟨p.neg, p.pos.erase (up i a)⟩)
+      (nb.map (fun a => (a, cands fr rr ct Su (up i a)))) ⟨∅, (toPC l).pos.image (up i)⟩)
 
 theorem predOK_sound {Su Sv : List (LCl F Con Rol)} {i : F} {corev : List (LA F Con Rol)}
-    (h : predOK fr rr Su i Sv corev = true) :
+    (h : predOK fr rr ct Su i Sv corev = true) :
     ∀ c ∈ (Sv.map toPC).toFinset, (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
     ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
     (∀ a ∈ c.neg ∪ corev.toFinset, prem a ∈ (Su.map toPC).toFinset ∧
-      MaxIn (kmOrd fr rr) (prem a) (up i a)) →
+      MaxIn (kmOrdT fr rr ct) (prem a) (up i a)) →
     Set.InjOn prem ↑(c.neg ∪ corev.toFinset) →
     Subsumed (predRes i c corev.toFinset prem) (Su.map toPC).toFinset := by
   intro c hc hneg hpos prem hp hinj
@@ -393,30 +419,19 @@ theorem predOK_sound {Su Sv : List (LCl F Con Rol)} {i : F} {corev : List (LA F 
   let nb := (l.1 ++ corev).dedup
   have hnb : ∀ a, a ∈ nb ↔ a ∈ (toPC l).neg ∪ corev.toFinset := by
     intro a; simp [nb, toPC]
-  have hc' : ∀ a ∈ nb, prem a ∈ cands fr rr Su (up i a) := by
+  have hc' : ∀ a ∈ nb, prem a ∈ cands fr rr ct Su (up i a) := by
     intro a ha
-    obtain ⟨m, hm, hme, hmax⟩ := mem_S fr rr (hp a ((hnb a).1 ha))
+    obtain ⟨m, hm, hme, hmax⟩ := mem_S fr rr ct (hp a ((hnb a).1 ha))
     exact List.mem_map.2 ⟨m, List.mem_filter.2 ⟨hm, hmax⟩, hme⟩
-  obtain ⟨prem', hprem', hpeq⟩ := allFns_complete PClause.bot
-    (fun a => cands fr rr Su (up i a)) nb prem hc'
-  have h2 := (List.all_eq_true.1 h1) prem' hprem'
-  have hinjB : injB nb prem' = true := by
-    unfold injB
-    refine List.all_eq_true.2 (fun a ha => List.all_eq_true.2 (fun b hbm => ?_))
-    by_cases he : prem' a = prem' b
-    · rw [hpeq a ha, hpeq b hbm] at he
-      simp [hinj ((hnb a).1 ha) ((hnb b).1 hbm) he]
-    · simp [he]
-  rw [hinjB] at h2
-  simp only [Bool.not_true, Bool.false_or] at h2
-  have hres : predRes i (toPC l) corev.toFinset prem' = predRes i (toPC l) corev.toFinset prem := by
-    unfold predRes
-    congr 1
-    · exact Finset.biUnion_congr rfl (fun a ha => by rw [hpeq a ((hnb a).2 ha)])
-    · congr 1
-      exact Finset.biUnion_congr rfl (fun a ha => by rw [hpeq a ((hnb a).2 ha)])
-  rw [← hres]
-  exact subB_sound h2
+  refine dfsOK_sound _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
+  · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
+    exact hc' a ha
+  · exact Finset.subset_union_right
+  · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
+    have ha' := (hnb a).1 ha
+    exact ⟨Finset.subset_biUnion_of_mem (fun a => (prem a).neg) ha',
+      (Finset.subset_biUnion_of_mem (fun a => (prem a).pos.erase (up i a)) ha').trans
+        Finset.subset_union_left⟩
 
 end HyperCheck
 
@@ -488,7 +503,8 @@ theorem noInn_of {oc : OClause F Con Rol} (h : (oc.body ++ oc.head).all (fun a =
 
 namespace Snap
 
-variable (s : Snap F Con Rol) (fr : F → ℕ) (rr : Rol → ℕ)
+variable (s : Snap F Con Rol) (fr : F → ℕ) (rr : Rol → ℕ) (ct : Con → Con → Bool)
+  (ct : Con → Con → Bool)
 
 /-- Every successor edge, with its decoded target. -/
 def edges (c : CtxD F Con Rol) : List (F × s.Ctx) :=
@@ -538,61 +554,91 @@ theorem idx_cover (h : s.idxOK = true) {k : ℕ} {oc : OClause F Con Rol}
 def candsO (ms : List (Sym Con Rol)) : List ℕ := s.empties ++ ms.flatMap (fun x => (s.hidx x).toList)
 
 def hyperAll (c : CtxD F Con Rol) : Bool :=
-  let ms := (maxSyms fr rr c.S).dedup
+  let ms := (maxSyms fr rr ct c.S).dedup
   (s.candsO ms).all (fun k => match s.Oa[k]? with
-    | some oc => hyperOK fr rr ms c.S oc
+    | some oc => hyperOK fr rr ct ms c.S oc
     | none => true)
 
 theorem sym_in_max {S : List (LCl F Con Rol)} {σ : ℕ → NT F}
     {prem : LA F Con Rol → PClause (LA F Con Rol)} {oc : OClause F Con Rol}
-    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrd fr rr) (prem a) a)
-    {b : OA F Con Rol} (hb : b ∈ oc.body) : osym b ∈ maxSyms fr rr S := by
-  obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr (hp _ (List.mem_toFinset.2 (List.mem_map_of_mem hb)))
+    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrdT fr rr ct) (prem a) a)
+    {b : OA F Con Rol} (hb : b ∈ oc.body) : osym b ∈ maxSyms fr rr ct S := by
+  obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr ct (hp _ (List.mem_toFinset.2 (List.mem_map_of_mem hb)))
   rw [← lsym_inst σ b]
   exact List.mem_flatMap.2 ⟨l, hl, List.mem_map_of_mem (List.mem_filter.2
     ⟨(List.contains_iff_mem.1 (Bool.and_eq_true_iff.1 hmax).1), hmax⟩)⟩
 
 theorem hyperAll_sound (hidx : s.idxOK = true) {c : CtxD F Con Rol}
-    (h : s.hyperAll fr rr c = true) {oc : OClause F Con Rol} (hoc : oc ∈ s.O) (hg : oc.Guarded)
+    (h : s.hyperAll fr rr ct c = true) {oc : OClause F Con Rol} (hoc : oc ∈ s.O) (hg : oc.Guarded)
     (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
-    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (c.S.map toPC).toFinset ∧ MaxIn (kmOrd fr rr) (prem a) a)
+    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (c.S.map toPC).toFinset ∧ MaxIn (kmOrdT fr rr ct) (prem a) a)
     (hinj : Set.InjOn prem ↑(instBody σ oc)) :
     Subsumed (hyperRes σ oc prem) (c.S.map toPC).toFinset := by
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hoc
   have hk' : s.Oa[k]? = some oc := by rw [← Array.getElem?_toList]; exact hk
   have hc := s.idx_cover hidx hk'
-  have hkc : k ∈ s.candsO (maxSyms fr rr c.S).dedup := by
+  have hkc : k ∈ s.candsO (maxSyms fr rr ct c.S).dedup := by
     unfold candsO
     rcases hb : oc.body with _ | ⟨b, rest⟩
     · exact List.mem_append_left _ (hc.1 hb)
     · refine List.mem_append_right _ (List.mem_flatMap.2 ⟨osym b, ?_, hc.2 b rest hb⟩)
-      exact List.mem_dedup.2 (sym_in_max fr rr hp (by rw [hb]; exact List.mem_cons_self))
+      exact List.mem_dedup.2 (sym_in_max fr rr ct hp (by rw [hb]; exact List.mem_cons_self))
   have h1 := (List.all_eq_true.1 h) k hkc
   rw [hk'] at h1
-  exact hyperOK_sound fr rr hg (fun x hx => List.mem_dedup.2 hx) h1 σ prem hp hinj
+  exact hyperOK_sound fr rr ct hg (fun x hx => List.mem_dedup.2 hx) h1 σ prem hp hinj
 
 def predAll (c : CtxD F Con Rol) : Bool :=
-  (s.edges c).all (fun e => predOK fr rr c.S e.1 (s.ctx e.2).S (s.ctx e.2).core)
+  (s.edges c).all (fun e => predOK fr rr ct c.S e.1 (s.ctx e.2).S (s.ctx e.2).core)
 
 def rsuccAll (c : CtxD F Con Rol) : Bool :=
   c.S.all (fun l => l.2.all (fun a => match a with
-    | .cx B => !(maxB fr rr l a) ||
+    | .cx B => !(maxB fr rr ct l a) ||
         (s.edges c).all (fun e => subB (hyp (.cn B .y)) (s.ctx e.2).S)
     | _ => true))
 
 def noOfferShapeB (c : CtxD F Con Rol) : Bool :=
   c.S.all (fun l => l.2.all (fun a => !isInnF a && !isOutY a))
 
+/-- `d` covers the Succ obligation of the maximal head atom `a` of `l`
+along `f_i` (`SuccCovers`), decided on the clause lists. -/
+def coverLB (Su : List (LCl F Con Rol)) (i : F) (l : LCl F Con Rol) (a : LA F Con Rol)
+    (d : LCl F Con Rol) : Bool :=
+  d.1.all (fun b => b.isV && Su.any (fun e => maxB fr rr ct e (up i b) &&
+    e.1.all (fun x => l.1.contains x) &&
+    e.2.all (fun x => decide (x = up i b) || (decide (x ≠ a) && l.2.contains x)))) &&
+  d.2.all (fun b => decide (b = down a) || (b.isV && decide (up i b ≠ a) && l.2.contains (up i b))) &&
+  d.2.all (fun b => decide (b = down a) || !ltB fr rr ct (down a) b)
+
+theorem coverLB_sound {u v : s.Ctx} {i : F} {l d : LCl F Con Rol} {a : LA F Con Rol}
+    (h : coverLB fr rr ct (s.ctx u).S i l a d = true) :
+    SuccCovers (fun _ => kmOrdT fr rr ct) s.st u i v (toPC l) a (toPC d) := by
+  simp only [coverLB, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
+    decide_eq_true_eq, List.contains_iff_mem, Bool.not_eq_true'] at h
+  obtain ⟨⟨hn, hp⟩, hm⟩ := h
+  refine ⟨fun b hb => ?_, fun b hb hne => ?_, fun b hb hne hlt => ?_⟩
+  · obtain ⟨hV, e, he, ⟨hmax, hen⟩, hep⟩ := hn b (List.mem_toFinset.1 hb)
+    refine ⟨hV, toPC e, List.mem_toFinset.2 (List.mem_map_of_mem he), (maxB_iff fr rr ct e _).1 hmax,
+      fun x hx => List.mem_toFinset.2 (hen x (List.mem_toFinset.1 hx)), fun x hx => ?_⟩
+    obtain ⟨hxb, hxe⟩ := Finset.mem_erase.1 hx
+    rcases hep x (List.mem_toFinset.1 hxe) with h1 | ⟨h1, h2⟩
+    · exact absurd h1 hxb
+    · exact Finset.mem_erase.2 ⟨h1, List.mem_toFinset.2 h2⟩
+  · rcases hp b (List.mem_toFinset.1 hb) with h1 | ⟨⟨hV, hua⟩, hup⟩
+    · exact absurd h1 hne
+    · exact ⟨hV, Finset.mem_erase.2 ⟨hua, List.mem_toFinset.2 hup⟩⟩
+  · rcases hm b (List.mem_toFinset.1 hb) with h1 | h1
+    · exact hne h1
+    · have hlt' := (ltB_iff fr rr ct _ _).2 hlt; rw [hlt'] at h1; exact Bool.noConfusion h1
+
 /-- Succ closure modulo covering clauses for one context. -/
 def succAll (u : s.Ctx) : Bool :=
-  (s.ctx u).S.all (fun l => l.2.all (fun a => !(maxB fr rr l a) ||
+  (s.ctx u).S.all (fun l => l.2.all (fun a => !(maxB fr rr ct l a) ||
     match fOf a with
     | none => true
     | some i => match s.st.succ u i with
       | none => false
-      | some v => decide (Subsumed (hyp (down a)) (s.st.S v)) ||
-          decide (∃ d ∈ s.st.S v,
-            SuccCovers (fun _ => kmOrd fr rr) s.st u i v (toPC l) a d)))
+      | some v => subB (hyp (down a)) (s.ctx v).S ||
+          (s.ctx v).S.any (coverLB fr rr ct (s.ctx u).S i l a)))
 
 def shapeOK (c : CtxD F Con Rol) : Bool :=
   (s.edges c).all (fun e => !(s.ctx e.2).root) &&
@@ -605,9 +651,9 @@ def check : Bool :=
   s.O.all guardedB && s.idxOK &&
   (List.finRange s.ctxs.size).all (fun u =>
     let c := s.ctx u
-    coreOK c && s.coreFactOK c && s.hyperAll fr rr c && s.predAll fr rr c &&
-      s.succAll fr rr u && s.shapeOK c) &&
-  ((List.finRange s.ctxs.size).all (fun u => s.rsuccAll fr rr (s.ctx u)) ||
+    coreOK c && s.coreFactOK c && s.hyperAll fr rr ct c && s.predAll fr rr ct c &&
+      s.succAll fr rr ct u && s.shapeOK c) &&
+  ((List.finRange s.ctxs.size).all (fun u => s.rsuccAll fr rr ct (s.ctx u)) ||
     (s.O.all (fun oc => (oc.body ++ oc.head).all (fun a => !oaInn a)) &&
       (List.finRange s.ctxs.size).all (fun u => noOfferShapeB (s.ctx u))))
 
@@ -618,14 +664,15 @@ variable [Fintype F] [Fintype Con] [Fintype Rol]
 
 /-- **Soundness of the checker**: an accepted snapshot meets `Cert.StateOK`
 with KM's order. -/
-theorem check_sound (h : s.check fr rr = true) :
-    StateOK s.O s.st (fun _ => kmOrd fr rr) s.isRoot := by
+theorem check_sound (hirr : ∀ A, ct A A = false)
+    (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true) (h : s.check fr rr ct = true) :
+    StateOK s.O s.st (fun _ => kmOrdT fr rr ct) s.isRoot := by
   simp only [check, Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true] at h
   obtain ⟨⟨⟨hg, hidx⟩, hall⟩, hoff⟩ := h
   have hgd : ∀ oc ∈ s.O, oc.Guarded := fun oc hoc => guardedB_sound (hg oc hoc)
   have hu : ∀ u : s.Ctx, coreOK (s.ctx u) = true ∧ s.coreFactOK (s.ctx u) = true ∧
-      s.hyperAll fr rr (s.ctx u) = true ∧ s.predAll fr rr (s.ctx u) = true ∧
-      s.succAll fr rr u = true ∧ s.shapeOK (s.ctx u) = true := by
+      s.hyperAll fr rr ct (s.ctx u) = true ∧ s.predAll fr rr ct (s.ctx u) = true ∧
+      s.succAll fr rr ct u = true ∧ s.shapeOK (s.ctx u) = true := by
     intro u
     have := hall u (List.mem_finRange u)
     simp only [Bool.and_eq_true] at this
@@ -645,43 +692,44 @@ theorem check_sound (h : s.check fr rr = true) :
     simp only [coreOK, List.all_eq_true] at this
     exact subB_sound (this a (List.mem_toFinset.1 ha))
   have hhyper : ∀ v, ∀ oc ∈ s.O, ∀ (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol)),
-      (∀ a ∈ instBody σ oc, prem a ∈ s.st.S v ∧ MaxIn (kmOrd fr rr) (prem a) a) →
+      (∀ a ∈ instBody σ oc, prem a ∈ s.st.S v ∧ MaxIn (kmOrdT fr rr ct) (prem a) a) →
       Set.InjOn prem ↑(instBody σ oc) → Subsumed (hyperRes σ oc prem) (s.st.S v) := by
     intro v oc hoc σ prem hp hinj
-    exact s.hyperAll_sound fr rr hidx (hu v).2.2.1 hoc (hgd oc hoc) σ prem hp hinj
+    exact s.hyperAll_sound fr rr ct hidx (hu v).2.2.1 hoc (hgd oc hoc) σ prem hp hinj
   have hpred : ∀ u i v, s.st.succ u i = some v → ∀ c ∈ s.st.S v,
       (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
       ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
-      (∀ a ∈ c.neg ∪ s.st.core v, prem a ∈ s.st.S u ∧ MaxIn (kmOrd fr rr) (prem a) (up i a)) →
+      (∀ a ∈ c.neg ∪ s.st.core v, prem a ∈ s.st.S u ∧ MaxIn (kmOrdT fr rr ct) (prem a) (up i a)) →
       Set.InjOn prem ↑(c.neg ∪ s.st.core v) →
       Subsumed (predRes i c (s.st.core v) prem) (s.st.S u) := by
     intro u i v hs c hc hn hpos prem hp hinj
     have := (hu u).2.2.2.1
     simp only [predAll, List.all_eq_true] at this
-    exact predOK_sound fr rr (this (i, v) (s.edge_of_succ hs)) c hc hn hpos prem hp hinj
+    exact predOK_sound fr rr ct (this (i, v) (s.edge_of_succ hs)) c hc hn hpos prem hp hinj
   have hcf : ∀ u i v, s.st.succ u i = some v → ∀ a ∈ s.st.core v,
       Subsumed (unitC (up i a)) (s.st.S u) := by
     intro u i v hs a ha
     have := (hu u).2.1
     simp only [coreFactOK, List.all_eq_true] at this
     exact subB_sound (this (i, v) (s.edge_of_succ hs) a (List.mem_toFinset.1 ha))
-  have hsucc : SuccCov s.st (fun _ => kmOrd fr rr) := by
+  have hsucc : SuccCov s.st (fun _ => kmOrdT fr rr ct) := by
     intro u c hc i a ha hmax
     obtain ⟨l, hl, rfl⟩ := s.mem_st_S hc
     have := (hu u).2.2.2.2.1
     simp only [succAll, List.all_eq_true] at this
     have h1 := this l hl a (List.mem_toFinset.1 hmax.1)
-    rw [(maxB_iff fr rr l a).2 hmax, fOf_of_isF ha] at h1
+    rw [(maxB_iff fr rr ct l a).2 hmax, fOf_of_isF ha] at h1
     simp only [Bool.not_true, Bool.false_or] at h1
     rcases hv : s.st.succ u i with _ | v
     · rw [hv] at h1; exact absurd h1 (by simp)
     · rw [hv] at h1
       refine ⟨v, rfl, ?_⟩
       rcases Bool.or_eq_true_iff.1 h1 with h2 | h2
-      · exact covers_of_hyp hc ha hmax (of_decide_eq_true h2)
-      · exact of_decide_eq_true h2
-  refine ⟨fun _ a => kmOrd_irrefl fr rr a, fun _ a b c h1 h2 => kmOrd_trans fr rr h1 h2,
-    fun _ a b hab hb => kmOrd_down fr rr hab hb, ?_, hgd, ?_, ?_, ?_, ?_, ?_⟩
+      · exact covers_of_hyp hc ha hmax (subB_sound h2)
+      · obtain ⟨d, hd, hcov⟩ := List.any_eq_true.1 h2
+        exact ⟨toPC d, List.mem_toFinset.2 (List.mem_map_of_mem hd), s.coverLB_sound fr rr ct hcov⟩
+  refine ⟨fun _ a => kmOrdT_irrefl fr rr ct hirr a, fun _ a b c h1 h2 => kmOrdT_trans fr rr ct htr h1 h2,
+    fun _ a b hab hb => kmOrdT_down fr rr ct hab hb, ?_, hgd, ?_, ?_, ?_, ?_, ?_⟩
   · rcases hoff with hrs | ⟨hni, hno⟩
     · left
       refine ⟨hcore, hhyper, hsucc, ?_, hpred, hcf⟩
@@ -690,7 +738,7 @@ theorem check_sound (h : s.check fr rr = true) :
       have := hrs u (List.mem_finRange u)
       simp only [rsuccAll, List.all_eq_true] at this
       have h1 := this l hl (.cx B) (List.mem_toFinset.1 hmax.1)
-      simp only [(maxB_iff fr rr l (.cx B)).2 hmax, Bool.not_true, Bool.false_or,
+      simp only [(maxB_iff fr rr ct l (.cx B)).2 hmax, Bool.not_true, Bool.false_or,
         List.all_eq_true] at h1
       exact subB_sound (h1 (i, v) (s.edge_of_succ hs))
     · right
@@ -750,29 +798,35 @@ open ContextCalculus.PropRes ContextCalculus.CBAlg ContextCalculus.CBAlg.Cert
 
 variable {F Con Rol : Type} [DecidableEq F] [DecidableEq Con] [DecidableEq Rol]
   [Fintype F] [Fintype Con] [Fintype Rol] (s : Snap F Con Rol) (fr : F → ℕ) (rr : Rol → ℕ)
+  (ct : Con → Con → Bool)
 
 /-- **No entailed subsumption is missing.**  In an accepted snapshot, if the
 ontology entails `A ⊑ B` then every root context whose core holds `A(x)`
 holds the empty clause or the unit `→ B(x)`. -/
-theorem check_entails (h : s.check fr rr = true) {q : s.Ctx} (hq : (s.ctx q).root = true)
-    {A : Con} (hA : LA.cx A ∈ (s.ctx q).core) {B : Con} (hE : Entails s.O A B) :
+theorem check_entails (hirr : ∀ A, ct A A = false)
+    (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true)
+    (h : s.check fr rr ct = true) {q : s.Ctx} (hq : (s.ctx q).root = true)
+    {A : Con} (hA : LA.cx A ∈ (s.ctx q).core) {B : Con} (hB : ∀ A, ct A B = false)
+    (hE : Entails s.O A B) :
     PClause.bot ∈ s.st.S q ∨ unitC (.cx B) ∈ s.st.S q := by
   by_contra hno
   push_neg at hno
-  exact cert_not_entails (s.check_sound fr rr h) hq hno.1 (List.mem_toFinset.2 hA)
-    (fun a ha => kmOrd_min fr rr B a ha) hno.2 hE
+  exact cert_not_entails (s.check_sound fr rr ct hirr htr h) hq hno.1 (List.mem_toFinset.2 hA)
+    (fun a ha => kmOrdT_min fr rr ct hB a ha) hno.2 hE
 
 /-- **No unsatisfiable class is missing.** -/
-theorem check_unsat (h : s.check fr rr = true) {q : s.Ctx} (hq : (s.ctx q).root = true)
+theorem check_unsat (hirr : ∀ A, ct A A = false)
+    (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true) (h : s.check fr rr ct = true) {q : s.Ctx} (hq : (s.ctx q).root = true)
     {A : Con} (hA : LA.cx A ∈ (s.ctx q).core) (hU : Unsat s.O A) :
     PClause.bot ∈ s.st.S q := by
   by_contra hbot
-  exact cert_sat (s.check_sound fr rr h) hq hbot (List.mem_toFinset.2 hA) hU
+  exact cert_sat (s.check_sound fr rr ct hirr htr h) hq hbot (List.mem_toFinset.2 hA) hU
 
 /-- **Consistency.**  A root without the empty clause makes the ontology
 consistent. -/
-theorem check_consistent (h : s.check fr rr = true) {q : s.Ctx} (hq : (s.ctx q).root = true)
+theorem check_consistent (hirr : ∀ A, ct A A = false)
+    (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true) (h : s.check fr rr ct = true) {q : s.Ctx} (hq : (s.ctx q).root = true)
     (hbot : PClause.bot ∉ s.st.S q) : Consistent s.O :=
-  cert_consistent (s.check_sound fr rr h) hq hbot
+  cert_consistent (s.check_sound fr rr ct hirr htr h) hq hbot
 
 end ContextCalculus.CBAlg.Check.Snap

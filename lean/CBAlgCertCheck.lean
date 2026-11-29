@@ -529,7 +529,15 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
   if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
   if ← hasEq snapJ then return ← runE nf nc nr snapJ outJ
   let (s, qs) ← decSnap nf nc nr snapJ
-  let ok := s.check Fin.val Fin.val
+  -- the concept tie of the run's order (calc.rs `pred_lteq_base`)
+  let rmode ← (← snapJ.getObjVal? "root_concept_order_mode").getStr?
+  let nmode ← (← snapJ.getObjVal? "non_root_concept_order_mode").getStr?
+  if rmode != nmode then throw s!"concept order modes differ: root {rmode}, non-root {nmode}"
+  let internalA ← (← getArr snapJ "concept_internal").mapM (·.getBool?)
+  if rmode != "incomparable" && rmode != "sequoia" then throw s!"unsupported concept order mode {rmode}"
+  let ct : Fin nc → Fin nc → Bool := if rmode == "sequoia"
+    then Cert.seqB (fun b => internalA.getD b.val false) Fin.val else fun _ _ => false
+  let ok := s.check Fin.val Fin.val ct
   if !ok then return (false, "closure or shape check failed")
   let sound ← match histCheck nf nc nr snapJ s with
     | .ok (some true) => pure (some (s.ctxs.toList.map (rootInfo nf nc nr)))
