@@ -68,7 +68,7 @@ fn main() {
         // Phase-2 byte-identity gate vs engine/py/cb_to_ht.py)
         Some("cb_to_ht") => cb_to_ht_cmd(),
         _ => {
-            eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] <ontology>");
+            eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> subclass <SUB> <SUPER>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> unsatisfiable <CLASS>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> inconsistent");
@@ -572,7 +572,7 @@ fn cb_to_ht_cmd() {
 }
 
 fn classify_help() {
-    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] <ontology>");
+    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
     println!();
     println!("  --lines             tab-separated line output (default: JSON)");
     println!("  --json-edges        JSON whose subsumptions are graph edges (take their transitive closure)");
@@ -656,6 +656,7 @@ fn classify_cmd(rest: &[String]) {
     let mut top = false;
     let mut export_model: Option<String> = None;
     let mut export_model_budget: Option<f64> = None;
+    let mut cbalg_checker: Option<String> = None;
     let mut iris = match orchestrate::output_names::IriMode::from_env() {
         Ok(mode) => mode,
         Err(error) => {
@@ -690,6 +691,19 @@ fn classify_cmd(rest: &[String]) {
                 exit(2);
             }
             "--lines" => lines = true,
+            "--cbalg-checker" => {
+                index += 1;
+                match rest.get(index) {
+                    Some(path) => cbalg_checker = Some(path.clone()),
+                    None => {
+                        eprintln!("--cbalg-checker requires the path of cbalg-cert-check");
+                        exit(2);
+                    }
+                }
+            }
+            value if value.starts_with("--cbalg-checker=") => {
+                cbalg_checker = Some(value.trim_start_matches("--cbalg-checker=").to_string());
+            }
             "--realize" | "--realize=all" => realize = Some(orchestrate::realize::TypeMode::All),
             "--realize=direct" => realize = Some(orchestrate::realize::TypeMode::Direct),
             value if value.starts_with("--realize=") => {
@@ -790,7 +804,7 @@ fn classify_cmd(rest: &[String]) {
         exit(2);
     }
     let Some(ontology) = ontology else {
-        eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] <ontology>");
+        eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
         exit(2);
     };
     let strict_classification = std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1")
@@ -821,6 +835,48 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
         }
+    };
+    // --cbalg-checker PATH: certified CB classification
+    // (docs/CB-RUST-REFINEMENT.md). Every CB worker runs under the
+    // fail-closed gate (`KM_CB_CBALG_CHECKER`); the route defaults to the
+    // CB engine alone (`cb_plain1`); the answer is published only when at
+    // least one worker answer was accepted and none was refused.
+    let cbalg_log = cbalg_checker.as_ref().map(|checker| {
+        let checker = match std::fs::canonicalize(checker) {
+            Ok(path) => path,
+            Err(error) => {
+                eprintln!("--cbalg-checker {checker}: {error}");
+                exit(2);
+            }
+        };
+        std::env::set_var("KM_CB_CBALG_CHECKER", &checker);
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let log = std::env::temp_dir().join(format!("km-cbalg-log-{}-{stamp}", std::process::id()));
+        let _ = std::fs::remove_file(&log);
+        std::env::set_var("KM_CB_CBALG_LOG", &log);
+        if route.is_none() && std::env::var_os("KM_ROUTE").is_none() {
+            route = Some("cb_plain1");
+        }
+        log
+    });
+    let cbalg_gate = |log: &Option<std::path::PathBuf>| {
+        let Some(log) = log else { return };
+        let text = std::fs::read_to_string(log).unwrap_or_default();
+        let _ = std::fs::remove_file(log);
+        let accepted = text.lines().filter(|l| l.starts_with("ACCEPT")).count();
+        let refused: Vec<&str> = text.lines().filter(|l| !l.starts_with("ACCEPT")).collect();
+        if let Some(first) = refused.first() {
+            eprintln!("certified CB classification refused: {first}");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        if accepted == 0 {
+            eprintln!("certified CB classification refused: no CB worker answer was checked");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        eprintln!("certified CB classification: {accepted} worker answer(s) accepted");
     };
     if let Some(requested) = route {
         if let Err(error) = requested.parse::<kobayashi_marust::routing::Route>() {
@@ -897,6 +953,7 @@ fn classify_cmd(rest: &[String]) {
             different,
         );
         lean_gate(lean_run);
+        cbalg_gate(&cbalg_log);
         match realized {
             Ok(mut res) => {
                 if let Some(names) = &full_iris {
@@ -932,6 +989,7 @@ fn classify_cmd(rest: &[String]) {
     if !lines {
         let classified = orchestrate::classify_json(&cfg, Path::new(ontology));
         lean_gate(lean_run);
+        cbalg_gate(&cbalg_log);
         match classified {
             Ok(mut res) => {
                 frontend_gate(res.frontend_check_gate(Path::new(ontology)));
@@ -974,6 +1032,7 @@ fn classify_cmd(rest: &[String]) {
     }
     let classified = orchestrate::classify(&cfg, Path::new(ontology));
     lean_gate(lean_run);
+    cbalg_gate(&cbalg_log);
     match classified {
         Ok(mut res) => {
             frontend_gate(res.frontend_check_gate(Path::new(ontology)));

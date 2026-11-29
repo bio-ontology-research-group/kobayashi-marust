@@ -932,6 +932,22 @@ fn cbalg_gate_setup() -> Option<CbalgGate> {
     Some(CbalgGate { checker, dir, snapshot, keep: std::env::var_os("KM_CB_CBALG_KEEP").is_some() })
 }
 
+/// Append one line to the certified-classify log (`KM_CB_CBALG_LOG`, set by
+/// `km classify --cbalg-checker`), which the supervisor reads before it
+/// publishes. A log that cannot be written refuses the run.
+fn cbalg_log(line: &str) {
+    let Some(path) = std::env::var_os("KM_CB_CBALG_LOG") else { return };
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| writeln!(f, "{}", line.replace('\n', " ")));
+    if let Err(error) = written {
+        eprintln!("CB CBAlg certification refused: cannot write the log: {error}");
+        exit(5);
+    }
+}
+
 /// Run the checker on the snapshot and the serialised answer; refuse (exit 5,
 /// nothing published) unless it accepts.
 fn cbalg_gate_check(gate: &CbalgGate, bytes: &[u8]) {
@@ -955,15 +971,18 @@ fn cbalg_gate_check(gate: &CbalgGate, bytes: &[u8]) {
             let line = text.lines().next().unwrap_or("").to_string();
             if output.status.success() && line.starts_with("ACCEPT") && line.contains("positive half checked true") {
                 eprintln!("CB CBAlg certification: {line}");
+                cbalg_log(&format!("ACCEPT {line}"));
                 cleanup();
             } else {
                 eprintln!("CB CBAlg certification refused: {}", text.trim());
+                cbalg_log(&format!("REFUSE {line}"));
                 cleanup();
                 exit(5);
             }
         }
         Err(error) => {
             eprintln!("CB CBAlg certification refused: cannot run the checker: {error}");
+            cbalg_log(&format!("REFUSE cannot run the checker: {error}"));
             cleanup();
             exit(5);
         }

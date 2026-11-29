@@ -4414,6 +4414,7 @@ fn finite_cover_certificate_mode(env: impl Fn(&str) -> Option<std::ffi::OsString
         || set("KM_REQUIRE_LEAN_CHECKERS")
         || set("KM_CB_LEAN_REQUIRED")
         || set("KM_CB_CERT_BUNDLE")
+        || set("KM_CB_CBALG_CHECKER")
         || (set("KM_EXPORT_MODEL_ACTIVE") && !set("KM_EXPORT_ABOX_ONLY"))
 }
 
