@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-29, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (141 files, about 45,000 lines, and `DataSingLocal.lean` beside it; no `sorry`,
+`lean/ContextCalculus/CBAlg/` (147 files, about 46,000 lines, and `DataSingLocal.lean` beside it; no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -581,6 +581,27 @@ and nominals of negative polarity are end to end on the ground run
 proper (at-most, functionality, left-hand at-least with individuals, TBox
 nominals of positive polarity), H3, Self with nominals and the other open
 items are **not** done.
+
+Thirty-sixth session (2026-11-29, sections 4.53, 4.54): **at-least
+restrictions with an RBox, and a wrong answer of the DL8 check fixed.**
+At-least restrictions with an RBox of role inclusions, chains and
+transitivity (KM's marker encoding) and an ABox of class-name and role
+assertions are end to end on KM's ground run with the inequation pass
+(`km_atlS_abox_run_consistent`, `_entails`) and in the router
+(`km_composedXS_*`). Probing the DL8 check of the previous session found a
+**silent wrong answer**: it let KM's fact `→ __nom__o(a)` (the class
+assertion `{o}(a)`) through, so DL8 was left out and `s36_probes/p1`
+(inconsistent) was answered "consistent" on the default and `nominals`
+routes. The check is now a Lean-proved clause-level condition
+(`NomShrink`: a model of the clauses without DL8 shrinks to one with DL8
+when every head occurrence of a nominal name is DL7 at its own individual
+or one of KM's definer shapes for hasValue and conjunction on the left),
+which fixes `p1` and also admits `∃r.{o} ⊑ C` and `C ⊓ {o} ⊑ …` with
+at-least restrictions (`km_pin_run_*`). Over all 428 probe files the
+`nominals` route gives byte-identical output with and without the change
+except `p1`. H5 proper (at-most, functionality, left-hand at-least with
+individuals, positive TBox nominals), H3, the link of the two-sorted data
+model to the clause stream and the open Self items are **not** done.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -4507,6 +4528,158 @@ pass applies on the nine `s34_probes` of section 4.50 and `n1`
 (`$HOME/tmp/cb-algorithm/s35/cmp.log`, `applied.txt`). Widening the clause
 check to the definer shapes needs a clause-level version of the shrink
 argument for heads `Q(x) ∨ N(x)` (not done).
+**Correction (thirty-sixth session, section 4.54):** the check above
+skipped every ground fact `→ M(a)`, so KM's fact `→ __nom__o(a)` for a
+class assertion `{o}(a)` did not block it, and DL8 was left out although
+it forces `a = o`: a silent wrong answer (`s36_probes/p1`, "consistent"
+for an inconsistent input). Replaced by the Lean-checked condition of
+section 4.54, which also admits KM's definer shapes.
+
+### 4.53 At-least restrictions with an RBox of chains and transitivity and an ABox (`CBAlg/AtLeastSRI.lean`, `NVAtLeastSRI.lean`)
+
+Added 2026-11-29 (thirty-sixth session). Work item 2 of the list of section
+6, item 34: the at-least route of section 4.50 composed with KM's marker
+encoding of an RBox (section 4.21).
+
+KM's clause set is `FrontSRIQG.kmSG` (the clauses of `trG`, the
+`__ria__`/`__trans__`/`∀` marker clauses, the cardinality clauses), the
+facts are `GroundSRI.trAS` (class-name and role assertions).
+
+* `src_of_kmGA`, `kmGA_of_src`: the two model directions with an ABox. A
+  model of the clauses and facts is closed under the RBox
+  (`closeS_model`, `closeR_modelE`), which keeps every concept and adds
+  role pairs only, so the facts stay true; its reduct is a source model.
+  A source model's Skolem expansion `skQG` with the markers read by
+  `MarkSound` is a model of the clauses and keeps the facts.
+* **`sriqgA_consistent_iff`**, **`sriqgA_entails_iff`**: the source (ALCHI
+  axioms, number restrictions of KM's four kinds over simple roles, role
+  inclusions, chains, transitivity, class-name and role assertions) has the
+  consistency and the subsumptions of `kmSG` with the facts.
+* **`kmSG_neOnly`**: with at-least restrictions only, `kmSG` meets `NeOnly`
+  (marker clauses are equality-free).
+* **`km_atlS_abox_run_consistent`**, **`km_atlS_abox_run_entails`**: both
+  are read off one run of the engine's ground context on
+  `dropNe (kmSG …)` and the facts, under the hypotheses of
+  `km_sriqg_enc_*` (marker families with `EncOK`/`EncAdm`, every clause
+  `TrAdm`, mirrored RBox, inverse roles bridged) and `AtomicAB`.
+  `AtLeastOnly` makes `CardSimpleG` automatic, so the counted roles need
+  not be simple in the theorem (OWL 2 DL asks it anyway).
+* Non-vacuity (`NVAtLeastSRI`): the SRIQ probe `t1` (`A ⊑ ∃t.∃t.C`,
+  `Trans(t)`, `t ⊑ r`, `∃r.C ⊑ D`, KM's automaton and `__trans__`
+  families) with `D ⊑ ≥ 2 s.C` and the ABox `t(a,b)`, `t(b,c)`, `C(c)`,
+  `A(a)`: `nv_atlS_hyps` (the clause list has an inequation clause, meets
+  `NeOnly`, every hypothesis holds), `nv_atlS_entails` (the run reports
+  `A ⊑ D`, which needs the transitivity), `nv_atlS_consistent`.
+
+**Router** (`CBAlg/ComposedXS.lean`, `NVComposedXS.lean`). `routeXS`
+sends every source that `ComposedI`'s router sends to the ground run and
+that has at-least restrictions only, a non-empty RBox, class assertions of
+class names, no Self, nominals, negative or identity assertions (`AtlSOK`)
+to the new route (`.atlS`), and every other source where `ComposedXN`
+sends it. **`km_composedXS_entails`**, **`km_composedXS_consistent`**: one
+statement for all routes, with the new route's hypotheses `AtlSHyp`.
+Non-vacuity: `nv_routeXS` (the instance above is routed to `.atlS`),
+`nv_atlSHyp` (every hypothesis holds for any interning and strict ground
+order). Instantiating the run theorem through the router's `TuneS` made the
+kernel run out of memory (22 GB cap), so the reported answer on this
+instance is witnessed by `nv_atlS_entails` for a fixed interning instead.
+
+**Engine.** No change: `ineqdrop` already applies, the marker clauses have no
+equation. **Probes** (`tools/cb_differential/s36_probes/c1`–`c8`:
+transitivity and chains with `≥ n` on a simple sub-role, inverse counted
+roles, role assertions into the chain, two levels of `≥ 2`; log
+`$HOME/tmp/cb-algorithm/s36/probes2.log`, `probes1.log`): default,
+`nominals` and `ht_full` agree with HermiT on all eight, and the pass
+applies on `nominals` on all eight. (A first version of five probes put
+`≥ n` on the transitive role itself; HermiT and KM both refuse that input
+as outside OWL 2 DL, `probes1_ill.log`.)
+
+**Not covered.** Class assertions of complex concepts with the RBox (the
+theorem takes `AtomicAB`, as `GroundSRI` does; `AtLeastGround` takes
+complex ones without RBox), Self, nominals, identity assertions.
+
+### 4.54 DL8 for KM's definer shapes; a wrong answer of the previous check (`engine/src/ineqdrop.rs`; `CBAlg/NomShrink.lean`, `NVNomShrink.lean`)
+
+Added 2026-11-29 (thirty-sixth session). Work item 2 of the list of section
+6, item 34 (widen `inert_dl8` to KM's definer shapes, with proof).
+
+**Counterexample to 273d63b5.** The DL8 check of section 4.52 skipped every
+ground fact `→ M(a)` when it looked for head occurrences of a nominal name,
+whatever `M` and `a` were. KM writes the class assertion `{o}(a)` as the
+fact `→ __nom__o(a)`, so DL8 was left out although it forces `a = o`. Probe
+`s36_probes/p1` (`{o}(a)`, `r(o,b)`, `∃r.⊤ ⊑ D`, `¬D(a)`, `A ⊑ ≥ 2 s.B`,
+`A(a)`) is inconsistent; the binary of 273d63b5 answered **consistent** on
+the default and the `nominals` routes, silently (the binary before it
+declined and answered right). Fixed by the new check.
+
+**The shapes.** With `∃r.{o} ⊑ C` (hasValue on the left) KM writes the
+definer `Q` both ways: `Q(x) → r(x, f(x))`, `Q(x) → N(f(x))`,
+`N(y) ∧ r(x,y) → Q(x)`; with `C ⊓ {o} ⊑ …` the conjunction definer
+`Q(x) → N(x)`, `C(x) ∧ N(x) → Q(x)`. Both put `N` in a head although the
+nominal is negative, so the old check declined (`s35_probes/n2`, `n4`).
+
+**Lean** (`NomShrink`, over KM's clauses with equality `OClauseE` and
+ground facts, any types).
+
+* Shrink data: `pin : Con → Option Ind` (the nominal names and the
+  conjunction definers of a nominal), `exd : Con → Option (Rol × Ind)` (the
+  existential definers, `Q ↦ (r, o)`), `skf : F → Option Con` (their
+  Skolem functions). `SafeC`: no Skolem term of a definer in a body or an
+  equation, and every head atom is (a) plain (no shrunk name, no such
+  Skolem term), (b) a pinned name at `x` under a body atom pinned to the
+  same individual, (c) an existential definer at `x` under `N(y) ∧ r(x,y)`
+  with `N` pinned to its individual, (d) `r(x, f(x))` or (e) `N(f(x))`
+  (with the fact `N(o)`) of a definer under `Q(x)`. `SafeF`: no such
+  Skolem term, and a shrunk name only in the fact `P(o)` of a pinned name
+  at its own individual.
+* `shI`: pinned names shrink to `{o}`, an existential definer to the
+  elements with an `r`-edge to `o`, its Skolem function goes to `o` there.
+  **`model_shI`**: every safe clause and fact stays true, and every pinned
+  name lies inside its individual (DL8).
+* **`consistentP_iff`**, **`entailsP_iff`**: with the DL8 semantics of the
+  listed nominals (`Dl8OK`) the clauses and facts have the consistency and
+  the subsumptions `B ⊑ C` with `B` not shrunk of the clauses without it.
+* **`km_pin_run_consistent`**, **`km_pin_run_entails`**: with `NeOnly`
+  these are read off one run of the engine's ground context on `dropNe`
+  of the clauses (KM's clauses without DL8 and the inequation clauses).
+* Non-vacuity (`NVNomShrink`): KM's clauses for `∃r.{o} ⊑ C`, `C ⊑ ⊥`,
+  `r(a,o)`: `nv_safe` (every hypothesis), `nv_pin_bot` (the run's ground
+  context holds the empty clause), `nv_old_fails` (`N` is in a head, so
+  the old condition fails).
+
+**Engine change** (`ineqdrop.rs` `inert_dl8`, now the Lean check): the shrink
+data is read off KM's shapes (nominal names from DL8; `Q(x) → N(f(x))`
+with `Q(x) → r(x, f(x))` for an existential definer; `Q(x) → N(x)` for a
+conjunction definer; only KM definer names `Q_…`, which are reserved and
+never published, so a published subsumption is always from a name that
+is not shrunk), then every clause and ground clause is checked against
+`SafeC`/`SafeF`. All or nothing: if one fails, no DL8 is left out and the
+head equation blocks the pass. Unit test
+`ineqdrop::tests::drops_only_skolem_inequations` (extended: the fact
+`{o}(a)` blocks; KM's `∃r.{o}` and `C ⊓ {o}` definers pass; the same with a
+user class or an unpinned head blocks).
+
+**Probes** (log `$HOME/tmp/cb-algorithm/s36/probes3.log`, `probes4.log`;
+routes default, `nominals`, `ht_full`): `s35_probes/n1`–`n5`, `s36_probes/p1`,
+`p2` (`{o}(a)` with a direct consequence), `h1`–`h8` (hasValue on the left
+with at-least restrictions, inverse roles, two nominals, a role
+assertion into the nominal, hasValue on the right): every answer agrees
+with HermiT except `p1` on `ht_full`, which refuses (exit 3). The pass now
+applies on `n1`, `n2`, `n4`, `h1`–`h3`, `h5`, `h7`, `h8`, and declines on
+`n3`, `n5` (complement definer `→ Q(x) ∨ N(x)` whose `Q` is read in another
+body: growing `Q` would cascade, not admitted), `h4`, `h6` (hasValue on the
+right, a positive nominal), `p1`, `p2`.
+Over all 428 probe files, the `nominals` route gives byte-identical output
+with the binaries of 273d63b5 and of this change except `p1` (the fix)
+(`$HOME/tmp/cb-algorithm/s36/cmp.log`, `cmp2.log`); the pass applies on 26
+files with the new binary against 20 with the old one: newly on `n2`, `n4`,
+`h1`–`h3`, `h5`, `h7`, `h8`, no longer on `p1`, `p2` (both `{o}(a)`;
+`applied.log`).
+
+**Not covered.** Complement definers of a nominal (`¬{o}` inside a
+conjunction or a filler, `n3`, `n5`), inverse-role existential definers
+written with `inn` atoms, and every positive nominal. The run is the Lean
+model's ground saturation, as everywhere.
 
 ## 5. Where the Rust engine departs from the model
 
@@ -5223,6 +5396,32 @@ numbers.
    or negative assertions, or number restrictions with individuals; the
    `EqGlobal` Succ/Pred fields of the renamed state (LoopRwEq); the selfq
    pass's admitted language (7 corpus Self files).
+
+35. Thirty-sixth session (sections 4.53, 4.54): at-least restrictions with
+   an RBox of chains and transitivity and an ABox end to end
+   (`AtLeastSRI`) and in the router (`ComposedXS`); the DL8 check of
+   273d63b5 was unsound (`{o}(a)` let through, `s36_probes/p1`) and is
+   replaced by the Lean condition `NomShrink.SafeC`/`SafeF`, which also
+   admits KM's definer shapes for negative nominals (hasValue and
+   conjunction on the left). Why H5 proper was not started: every case
+   left (at-most and functionality at an individual, `≥ n r.B ⊑ A` with
+   role assertions, positive nominals) needs a Skolem term of an
+   individual merged with an individual or two individuals merged in the
+   ground context (probe-level argument: `A ⊑ ∃r.B`, `≥ 2 r.B ⊑ ⊥`,
+   `A(a)`, `r(a,b)`, `B(b)` is consistent only with `f(a) = b`, so no copy
+   or shrink model avoids equality); that is the equational ground model
+   (`EqFlat`/`EqPred` over ground terms) plus the forest with merged
+   successors and Nom, a multi-session construction.
+   **Still open, in order**: H5 proper (equality in the ground context:
+   merging, `x ≈ o` atoms, Eq and Nom, `K + K''`); complement definers of a
+   nominal (`n3`, `n5`: the excluded middle `→ Q(x) ∨ N(x)` with `Q` read
+   in another body needs a growing shrink); complex class assertions with
+   an RBox; the probe-value-only undecided case (`t5`) and the link of the
+   two-sorted data model to KM's clause stream; H3 and ground-context Hyper
+   with Skolem terms; Self with nominals, identity, negative assertions or
+   number restrictions with individuals; the `EqGlobal` Succ/Pred fields
+   of the renamed state (LoopRwEq); the selfq pass's admitted language
+   (7 corpus Self files).
 
 ## 7. Building and checking
 
