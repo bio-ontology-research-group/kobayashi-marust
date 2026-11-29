@@ -297,15 +297,97 @@ def maxSyms (S : List (LCl F Con Rol)) : List (Sym Con Rol) :=
 def cands (S : List (LCl F Con Rol)) (a : LA F Con Rol) : List (PClause (LA F Con Rol)) :=
   (S.filter (fun l => maxB fr rr ct l a)).map toPC
 
+/-! ### A table of candidate premises: clauses grouped by maximal head atom -/
+
+def insT (a : LA F Con Rol) (p : PClause (LA F Con Rol)) :
+    List (LA F Con Rol × List (PClause (LA F Con Rol))) → List (LA F Con Rol × List (PClause (LA F Con Rol)))
+  | [] => [(a, [p])]
+  | (b, ps) :: t => if a = b then (b, p :: ps) :: t else (b, ps) :: insT a p t
+
+def getT (a : LA F Con Rol) :
+    List (LA F Con Rol × List (PClause (LA F Con Rol))) → List (PClause (LA F Con Rol))
+  | [] => []
+  | (b, ps) :: t => if a = b then ps else getT a t
+
+theorem getT_insT (a b : LA F Con Rol) (p : PClause (LA F Con Rol)) :
+    ∀ T, getT b (insT a p T) = if b = a then p :: getT b T else getT b T
+  | [] => by by_cases h : b = a <;> simp [insT, getT, h]
+  | (c, ps) :: t => by
+    by_cases hac : a = c
+    · subst hac
+      by_cases h : b = a <;> simp [insT, getT, h]
+    · by_cases hbc : b = c
+      · subst hbc
+        have : ¬ b = a := fun h => hac h.symm
+        simp [insT, getT, hac, this]
+      · simp only [insT, hac, if_false, getT, hbc]
+        exact getT_insT a b p t
+
+/-- Insert `p` under each atom of `as`. -/
+def insAll (p : PClause (LA F Con Rol)) (as : List (LA F Con Rol))
+    (T : List (LA F Con Rol × List (PClause (LA F Con Rol)))) :
+    List (LA F Con Rol × List (PClause (LA F Con Rol))) :=
+  as.foldl (fun T a => insT a p T) T
+
+theorem getT_insAll_mono (p : PClause (LA F Con Rol)) (b : LA F Con Rol) :
+    ∀ (as : List (LA F Con Rol)) T, ∀ x ∈ getT b T, x ∈ getT b (insAll p as T)
+  | [], _, x, hx => hx
+  | a :: as, T, x, hx => by
+    unfold insAll at *
+    simp only [List.foldl_cons]
+    apply getT_insAll_mono p b as
+    rw [getT_insT]
+    split_ifs <;> simp [hx]
+
+theorem getT_insAll_mem (p : PClause (LA F Con Rol)) (b : LA F Con Rol) :
+    ∀ (as : List (LA F Con Rol)) T, b ∈ as → p ∈ getT b (insAll p as T)
+  | [], _, h => absurd h (by simp)
+  | a :: as, T, h => by
+    unfold insAll
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.1 h with rfl | h'
+    · apply getT_insAll_mono p b as
+      rw [getT_insT]; simp
+    · exact getT_insAll_mem p b as _ h'
+
+/-- The candidate table of a clause list. -/
+def mkTab (S : List (LCl F Con Rol)) : List (LA F Con Rol × List (PClause (LA F Con Rol))) :=
+  S.foldl (fun T l => insAll (toPC l) (l.2.filter (maxB fr rr ct l)) T) []
+
+theorem mkTab_mono_aux (b : LA F Con Rol) :
+    ∀ (S : List (LCl F Con Rol)) T, ∀ x ∈ getT b T,
+      x ∈ getT b (S.foldl (fun T l => insAll (toPC l) (l.2.filter (maxB fr rr ct l)) T) T)
+  | [], _, _, hx => hx
+  | l :: S, T, x, hx => by
+    simp only [List.foldl_cons]
+    exact mkTab_mono_aux b S _ x (getT_insAll_mono _ b _ T x hx)
+
+theorem mem_mkTab_aux (a : LA F Con Rol) :
+    ∀ (S : List (LCl F Con Rol)) T, ∀ l ∈ S, maxB fr rr ct l a = true →
+      toPC l ∈ getT a (S.foldl (fun T l => insAll (toPC l) (l.2.filter (maxB fr rr ct l)) T) T)
+  | [], _, _, h, _ => absurd h (by simp)
+  | m :: S, T, l, hl, hm => by
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.1 hl with rfl | hl'
+    · apply mkTab_mono_aux
+      apply getT_insAll_mem
+      exact List.mem_filter.2 ⟨List.contains_iff_mem.1 (Bool.and_eq_true_iff.1 hm).1, hm⟩
+    · exact mem_mkTab_aux a S _ l hl' hm
+
+theorem mem_mkTab {S : List (LCl F Con Rol)} {l : LCl F Con Rol} {a : LA F Con Rol} (hl : l ∈ S)
+    (hm : maxB fr rr ct l a = true) : toPC l ∈ getT a (mkTab fr rr ct S) :=
+  mem_mkTab_aux fr rr ct a S [] l hl hm
+
 def injB {β : Type} [DecidableEq β] (ib : List (LA F Con Rol)) (prem : LA F Con Rol → β) : Bool :=
   ib.all (fun a => ib.all (fun b => !decide (prem a = prem b) || decide (a = b)))
 
 /-- Hyper closure of one context for one ontology clause. -/
-def hyperOK (ms : List (Sym Con Rol)) (S : List (LCl F Con Rol)) (oc : OClause F Con Rol) : Bool :=
+def hyperOK (ms : List (Sym Con Rol)) (S : List (LCl F Con Rol))
+    (tab : List (LA F Con Rol × List (PClause (LA F Con Rol)))) (oc : OClause F Con Rol) : Bool :=
   oc.body.any (fun b => !(ms.contains (osym b))) ||
   (allFns NT.y (fun _ => termsOf S) (varsOf oc)).all (fun σ =>
     let ib := (oc.body.map (inst σ)).dedup
-    dfsOK S (fun a p => ⟨p.neg, p.pos.erase a⟩) (ib.map (fun a => (a, cands fr rr ct S a)))
+    dfsOK S (fun a p => ⟨p.neg, p.pos.erase a⟩) (ib.map (fun a => (a, getT a tab)))
       ⟨∅, instHead σ oc⟩)
 
 theorem mem_S {S : List (LCl F Con Rol)} {c : PClause (LA F Con Rol)} {a : LA F Con Rol}
@@ -317,7 +399,9 @@ theorem mem_S {S : List (LCl F Con Rol)} {c : PClause (LA F Con Rol)} {a : LA F 
 
 theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
     {oc : OClause F Con Rol} (hg : oc.Guarded)
-    (hms : ∀ x ∈ maxSyms fr rr ct S, x ∈ ms) (h : hyperOK fr rr ct ms S oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
+    (hms : ∀ x ∈ maxSyms fr rr ct S, x ∈ ms) {tab : List (LA F Con Rol × List (PClause (LA F Con Rol)))}
+    (htab : ∀ l ∈ S, ∀ a, maxB fr rr ct l a = true → toPC l ∈ getT a tab)
+    (h : hyperOK ms S tab oc = true) (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
     (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrdT fr rr ct) (prem a) a)
     (hinj : Set.InjOn prem ↑(instBody σ oc)) :
     Subsumed (hyperRes σ oc prem) (S.map toPC).toFinset := by
@@ -374,10 +458,10 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
     let ib := (oc.body.map (inst σ')).dedup
     have hib : ∀ a, a ∈ ib ↔ a ∈ instBody σ oc := by
       intro a; simp only [ib, List.mem_dedup, instBody, hbody, List.mem_toFinset]
-    have hc : ∀ a ∈ ib, prem a ∈ cands fr rr ct S a := by
+    have hc : ∀ a ∈ ib, prem a ∈ getT a tab := by
       intro a ha
       obtain ⟨l, hl, hle, hmax⟩ := mem_S fr rr ct (hp a ((hib a).1 ha))
-      exact List.mem_map.2 ⟨l, List.mem_filter.2 ⟨hl, hmax⟩, hle⟩
+      rw [← hle]; exact htab l hl a hmax
     have h1 := (List.all_eq_true.1 hall) σ' hσ'
     refine dfsOK_sound _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
     · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
@@ -393,15 +477,17 @@ theorem hyperOK_sound {ms : List (Sym Con Rol)} {S : List (LCl F Con Rol)}
 
 /-- Pred closure of one edge `u --f_i--> v` (clause lists `Su`, `Sv`, the
 core of `v`). -/
-def predOK (Su : List (LCl F Con Rol)) (i : F) (Sv : List (LCl F Con Rol))
-    (corev : List (LA F Con Rol)) : Bool :=
+def predOK (Su : List (LCl F Con Rol)) (tab : List (LA F Con Rol × List (PClause (LA F Con Rol))))
+    (i : F) (Sv : List (LCl F Con Rol)) (corev : List (LA F Con Rol)) : Bool :=
   Sv.all (fun l => !(l.1.all LA.isV && l.2.all LA.isV) ||
     let nb := (l.1 ++ corev).dedup
     dfsOK Su (fun a p => ⟨p.neg, p.pos.erase (up i a)⟩)
-      (nb.map (fun a => (a, cands fr rr ct Su (up i a)))) ⟨∅, (toPC l).pos.image (up i)⟩)
+      (nb.map (fun a => (a, getT (up i a) tab))) ⟨∅, (toPC l).pos.image (up i)⟩)
 
 theorem predOK_sound {Su Sv : List (LCl F Con Rol)} {i : F} {corev : List (LA F Con Rol)}
-    (h : predOK fr rr ct Su i Sv corev = true) :
+    {tab : List (LA F Con Rol × List (PClause (LA F Con Rol)))}
+    (htab : ∀ l ∈ Su, ∀ a, maxB fr rr ct l a = true → toPC l ∈ getT a tab)
+    (h : predOK Su tab i Sv corev = true) :
     ∀ c ∈ (Sv.map toPC).toFinset, (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
     ∀ prem : LA F Con Rol → PClause (LA F Con Rol),
     (∀ a ∈ c.neg ∪ corev.toFinset, prem a ∈ (Su.map toPC).toFinset ∧
@@ -419,10 +505,10 @@ theorem predOK_sound {Su Sv : List (LCl F Con Rol)} {i : F} {corev : List (LA F 
   let nb := (l.1 ++ corev).dedup
   have hnb : ∀ a, a ∈ nb ↔ a ∈ (toPC l).neg ∪ corev.toFinset := by
     intro a; simp [nb, toPC]
-  have hc' : ∀ a ∈ nb, prem a ∈ cands fr rr ct Su (up i a) := by
+  have hc' : ∀ a ∈ nb, prem a ∈ getT (up i a) tab := by
     intro a ha
     obtain ⟨m, hm, hme, hmax⟩ := mem_S fr rr ct (hp a ((hnb a).1 ha))
-    exact List.mem_map.2 ⟨m, List.mem_filter.2 ⟨hm, hmax⟩, hme⟩
+    rw [← hme]; exact htab m hm _ hmax
   refine dfsOK_sound _ _ h1 prem (fun x hx => ?_) _ (by simp) ?_ (fun x hx => ?_)
   · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
     exact hc' a ha
@@ -555,8 +641,9 @@ def candsO (ms : List (Sym Con Rol)) : List ℕ := s.empties ++ ms.flatMap (fun 
 
 def hyperAll (c : CtxD F Con Rol) : Bool :=
   let ms := (maxSyms fr rr ct c.S).dedup
+  let tab := mkTab fr rr ct c.S
   (s.candsO ms).all (fun k => match s.Oa[k]? with
-    | some oc => hyperOK fr rr ct ms c.S oc
+    | some oc => hyperOK ms c.S tab oc
     | none => true)
 
 theorem sym_in_max {S : List (LCl F Con Rol)} {σ : ℕ → NT F}
@@ -585,10 +672,12 @@ theorem hyperAll_sound (hidx : s.idxOK = true) {c : CtxD F Con Rol}
       exact List.mem_dedup.2 (sym_in_max fr rr ct hp (by rw [hb]; exact List.mem_cons_self))
   have h1 := (List.all_eq_true.1 h) k hkc
   rw [hk'] at h1
-  exact hyperOK_sound fr rr ct hg (fun x hx => List.mem_dedup.2 hx) h1 σ prem hp hinj
+  exact hyperOK_sound fr rr ct hg (fun x hx => List.mem_dedup.2 hx)
+    (fun l hl a hm => mem_mkTab fr rr ct hl hm) h1 σ prem hp hinj
 
 def predAll (c : CtxD F Con Rol) : Bool :=
-  (s.edges c).all (fun e => predOK fr rr ct c.S e.1 (s.ctx e.2).S (s.ctx e.2).core)
+  let tab := mkTab fr rr ct c.S
+  (s.edges c).all (fun e => predOK c.S tab e.1 (s.ctx e.2).S (s.ctx e.2).core)
 
 def rsuccAll (c : CtxD F Con Rol) : Bool :=
   c.S.all (fun l => l.2.all (fun a => match a with
@@ -705,7 +794,8 @@ theorem check_sound (hirr : ∀ A, ct A A = false)
     intro u i v hs c hc hn hpos prem hp hinj
     have := (hu u).2.2.2.1
     simp only [predAll, List.all_eq_true] at this
-    exact predOK_sound fr rr ct (this (i, v) (s.edge_of_succ hs)) c hc hn hpos prem hp hinj
+    exact predOK_sound fr rr ct (fun l hl a hm => mem_mkTab fr rr ct hl hm)
+      (this (i, v) (s.edge_of_succ hs)) c hc hn hpos prem hp hinj
   have hcf : ∀ u i v, s.st.succ u i = some v → ∀ a ∈ s.st.core v,
       Subsumed (unitC (up i a)) (s.st.S u) := by
     intro u i v hs a ha
