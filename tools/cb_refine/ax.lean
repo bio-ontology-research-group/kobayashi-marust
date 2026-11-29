@@ -36,3 +36,14 @@ open ContextCalculus.CBAlg
 #print axioms EqGlobal.completenessE
 #print axioms EqGlobal.supp_of_cover
 #print axioms EqRust.kmE_entails_iff_eng
+#print axioms Check.predCl_sound
+#print axioms Check.predOKI_sound
+#print axioms Check.mem_mkPIdx
+#print axioms Check.pback_up
+#print axioms Check.mem_dedupH
+#print axioms Check.Snap.pix_get
+#print axioms EqRustT.rlrT_ext
+#print axioms EqRustT.rlrT_ordOK
+#print axioms EqRustT.rlrT_least
+#print axioms EqRustT.engLtT_false
+#print axioms EqRustT.crk_mono

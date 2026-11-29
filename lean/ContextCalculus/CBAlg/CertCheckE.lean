@@ -466,7 +466,7 @@ theorem eqOK_sound (hfr : Function.Injective fr) (hirr : ∀ A, ct A A = false)
     have := (hall.2 l hl).1 _ (posOf hm.1)
     simp only [emxlB_of_ismax fr rid ct hfr hirr htr B hB hm, decide_true, Bool.and_true, Bool.not_true,
       Bool.false_or] at this
-    exact subB_sound this
+    exact Or.inl (subB_sound this)
 
 end EqRules
 

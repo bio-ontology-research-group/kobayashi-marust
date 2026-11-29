@@ -857,8 +857,16 @@ fn classify_cmd(rest: &[String]) {
         let log = std::env::temp_dir().join(format!("km-cbalg-log-{}-{stamp}", std::process::id()));
         let _ = std::fs::remove_file(&log);
         std::env::set_var("KM_CB_CBALG_LOG", &log);
-        if route.is_none() && std::env::var_os("KM_ROUTE").is_none() {
+        // Only the plain CB routes: no EL, HT or tableau arm can answer.
+        let requested = route
+            .map(str::to_string)
+            .or_else(|| std::env::var("KM_ROUTE").ok())
+            .unwrap_or_default();
+        if requested.is_empty() {
             route = Some("cb_plain1");
+        } else if !requested.starts_with("cb_plain") {
+            eprintln!("--cbalg-checker takes the routes cb_plain1, cb_plain8, cb_plain16 only, got {requested:?}");
+            exit(2);
         }
         log
     });
