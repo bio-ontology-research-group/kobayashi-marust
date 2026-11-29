@@ -103,6 +103,7 @@ import ContextCalculus.CBAlg.NVFrontSRIQX
 import ContextCalculus.CBAlg.ComposedX
 import ContextCalculus.CBAlg.NVComposedX
 import ContextCalculus.CBAlg.HyperSelf
+import ContextCalculus.CBAlg.HyperSelfRun
 import ContextCalculus.CBAlg.DataSing
 import ContextCalculus.CBAlg.FrontSRIQXL
 import ContextCalculus.CBAlg.ComposedXL
