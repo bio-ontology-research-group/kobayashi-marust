@@ -6440,217 +6440,222 @@ impl Engine {
         for &oci in ontology_candidates {
             let oc = &self.ont.clauses[oci];
             let n = oc.body.len();
-            // pick the first body position that can unify with `max` for the side condition
-            let side_pos = match (0..n).find(|&i| can_unify(&oc.body[i], &max)) {
-                Some(p) => p,
-                None => continue,
-            };
-            // Pin the triggering maximal predicate as Sequoia's side
-            // condition before looking up the other body atoms. Saturation
-            // invokes Hyper once for every maximal predicate, so allowing all
-            // of the side clause's other maxima here only re-enumerates the
-            // same resolvents. The early binding also enables exact and
-            // one-endpoint postings in the nominal ground context.
-            let mut sigma = CentralSubst::new(self.ground_ctx == Some(id));
-            if !unify(&mut sigma, &oc.body[side_pos], &max) {
-                continue;
-            }
-            // candidate (matched max-head-predicate) lists per body position
-            let mut candidates: Vec<Vec<(usize, Pred)>> = Vec::with_capacity(n);
-            let mut ok = true;
-            for i in 0..n {
-                if i == side_pos {
-                    candidates.push(vec![(usize::MAX, max)]);
-                } else {
-                    let mut v = Vec::new();
-                    let wanted = oc.body[i].apply(&|term| sigma.apply(term));
-                    let (cand, exact) = match (oc.body[i], wanted) {
-                        (Pred::Concept { t, .. }, wanted) if hyper_term_determined(t, &sigma) => {
-                            (ctx.max_head_pred(wanted), true)
-                        }
-                        (
-                            Pred::Role { s, t, .. },
-                            wanted @ Pred::Role {
-                                iri,
-                                s: wanted_s,
-                                t: wanted_t,
-                            },
-                        ) => {
-                            let source_fixed = hyper_term_determined(s, &sigma);
-                            let target_fixed = hyper_term_determined(t, &sigma);
-                            if source_fixed && target_fixed {
+            // Pin `max` at EVERY body position it unifies with, not only the
+            // first: the instance that needs `max` at a later position (e.g.
+            // `C(y1)` in `C(y0) ∧ C(y1) ∧ p(x,y0) ∧ q(x,y1) → y0 ≈ y1` with
+            // `C(f)` for the q-successor `f`) is otherwise found only when
+            // the other premise arrives later; if it was there first, the
+            // resolvent was lost (s35_probes/l1: `A ⊑ ⊥` missed).
+            let side_positions: SmallVec<[usize; 4]> =
+                (0..n).filter(|&i| can_unify(&oc.body[i], &max)).collect();
+            for side_pos in side_positions {
+                // Pin the triggering maximal predicate as Sequoia's side
+                // condition before looking up the other body atoms. Saturation
+                // invokes Hyper once for every maximal predicate, so allowing all
+                // of the side clause's other maxima here only re-enumerates the
+                // same resolvents. The early binding also enables exact and
+                // one-endpoint postings in the nominal ground context.
+                let mut sigma = CentralSubst::new(self.ground_ctx == Some(id));
+                if !unify(&mut sigma, &oc.body[side_pos], &max) {
+                    continue;
+                }
+                // candidate (matched max-head-predicate) lists per body position
+                let mut candidates: Vec<Vec<(usize, Pred)>> = Vec::with_capacity(n);
+                let mut ok = true;
+                for i in 0..n {
+                    if i == side_pos {
+                        candidates.push(vec![(usize::MAX, max)]);
+                    } else {
+                        let mut v = Vec::new();
+                        let wanted = oc.body[i].apply(&|term| sigma.apply(term));
+                        let (cand, exact) = match (oc.body[i], wanted) {
+                            (Pred::Concept { t, .. }, wanted) if hyper_term_determined(t, &sigma) => {
                                 (ctx.max_head_pred(wanted), true)
-                            } else if source_fixed && (is_individual(wanted_s) || is_comp(wanted_s))
-                            {
-                                (ctx.ground_role_source((iri, wanted_s)), false)
-                            } else if target_fixed && (is_individual(wanted_t) || is_comp(wanted_t))
-                            {
-                                (ctx.ground_role_target((iri, wanted_t)), false)
-                            } else {
-                                (ctx.head_role(iri), false)
                             }
-                        }
-                        (Pred::Concept { iri, .. }, _) => (ctx.head_concept(iri), false),
-                        (Pred::Role { iri, .. }, _) => (ctx.head_role(iri), false),
-                    };
-                    // Ground context: the side clause is also a candidate at
-                    // non-side positions (given-clause semantics, S_v ∪ {C}).
-                    // Elsewhere this self-pairing is provably redundant — two
-                    // distinct max heads yield a resolvent the side clause
-                    // subsumes, the same head twice instantiates a head
-                    // equality to a tautology — but in the ground context the
-                    // same-head pair `S(o,y), S(o,y)` instantiates `z_i ≈ z_j`
-                    // to `y ≈ y`, the Nom-rule trigger, which must fire.
-                    // Place the side clause first in the ground context so the
-                    // pure `y ≈ y` firing (with empty residual head) establishes
-                    // its `NomCover` before composite `f(o')` candidates with
-                    // weaker sort/residual heads.
-                    if self.ground_ctx == Some(id) {
-                        for (p, _) in side.max_head_predicates() {
-                            let mark = sigma.mark();
-                            if unify(&mut sigma, &oc.body[i], &p) {
-                                v.push((usize::MAX, p));
+                            (
+                                Pred::Role { s, t, .. },
+                                wanted @ Pred::Role {
+                                    iri,
+                                    s: wanted_s,
+                                    t: wanted_t,
+                                },
+                            ) => {
+                                let source_fixed = hyper_term_determined(s, &sigma);
+                                let target_fixed = hyper_term_determined(t, &sigma);
+                                if source_fixed && target_fixed {
+                                    (ctx.max_head_pred(wanted), true)
+                                } else if source_fixed && (is_individual(wanted_s) || is_comp(wanted_s))
+                                {
+                                    (ctx.ground_role_source((iri, wanted_s)), false)
+                                } else if target_fixed && (is_individual(wanted_t) || is_comp(wanted_t))
+                                {
+                                    (ctx.ground_role_target((iri, wanted_t)), false)
+                                } else {
+                                    (ctx.head_role(iri), false)
+                                }
                             }
-                            sigma.rollback(mark);
-                        }
-                    }
-                    for ci in cand.iter() {
-                        if exact {
-                            v.push((ci as usize, wanted));
-                        } else {
-                            for (p, _) in arena[ci as usize].max_head_predicates() {
-                                // Probe compatibility with the side binding
-                                // via the append-only trail rather than a
-                                // clone: `add` only appends, so rolling back
-                                // to `mark` leaves `sigma` in its exact
-                                // pre-probe (side-bound) state for the next
-                                // candidate.
+                            (Pred::Concept { iri, .. }, _) => (ctx.head_concept(iri), false),
+                            (Pred::Role { iri, .. }, _) => (ctx.head_role(iri), false),
+                        };
+                        // Ground context: the side clause is also a candidate at
+                        // non-side positions (given-clause semantics, S_v ∪ {C}).
+                        // Elsewhere this self-pairing is provably redundant — two
+                        // distinct max heads yield a resolvent the side clause
+                        // subsumes, the same head twice instantiates a head
+                        // equality to a tautology — but in the ground context the
+                        // same-head pair `S(o,y), S(o,y)` instantiates `z_i ≈ z_j`
+                        // to `y ≈ y`, the Nom-rule trigger, which must fire.
+                        // Place the side clause first in the ground context so the
+                        // pure `y ≈ y` firing (with empty residual head) establishes
+                        // its `NomCover` before composite `f(o')` candidates with
+                        // weaker sort/residual heads.
+                        if self.ground_ctx == Some(id) {
+                            for (p, _) in side.max_head_predicates() {
                                 let mark = sigma.mark();
                                 if unify(&mut sigma, &oc.body[i], &p) {
-                                    v.push((ci as usize, p));
+                                    v.push((usize::MAX, p));
                                 }
                                 sigma.rollback(mark);
                             }
                         }
-                    }
-                    if self.ground_ctx != Some(id) {
-                        // Outside the ground context the side clause is
-                        // still a premise for a second body position when the
-                        // SAME maximal predicate `max` matches it: Sequoia's
-                        // given-clause loop pairs the side clause with itself.
-                        // Distinct maxima of the side clause only rebuild the
-                        // side clause, but one head used twice drops it once
-                        // from the resolvent, which the side clause does not
-                        // subsume: `→ r(x,x)` with `r(x,z) ∧ r(z,x) → ⊥`
-                        // (asymmetry) must yield `→ ⊥`. Without this the
-                        // self-loop instance of a two-atom body was lost.
-                        let mark = sigma.mark();
-                        if unify(&mut sigma, &oc.body[i], &max) {
-                            v.push((usize::MAX, max));
+                        for ci in cand.iter() {
+                            if exact {
+                                v.push((ci as usize, wanted));
+                            } else {
+                                for (p, _) in arena[ci as usize].max_head_predicates() {
+                                    // Probe compatibility with the side binding
+                                    // via the append-only trail rather than a
+                                    // clone: `add` only appends, so rolling back
+                                    // to `mark` leaves `sigma` in its exact
+                                    // pre-probe (side-bound) state for the next
+                                    // candidate.
+                                    let mark = sigma.mark();
+                                    if unify(&mut sigma, &oc.body[i], &p) {
+                                        v.push((ci as usize, p));
+                                    }
+                                    sigma.rollback(mark);
+                                }
+                            }
                         }
-                        sigma.rollback(mark);
+                        if self.ground_ctx != Some(id) {
+                            // Outside the ground context the side clause is
+                            // still a premise for a second body position when the
+                            // SAME maximal predicate `max` matches it: Sequoia's
+                            // given-clause loop pairs the side clause with itself.
+                            // Distinct maxima of the side clause only rebuild the
+                            // side clause, but one head used twice drops it once
+                            // from the resolvent, which the side clause does not
+                            // subsume: `→ r(x,x)` with `r(x,z) ∧ r(z,x) → ⊥`
+                            // (asymmetry) must yield `→ ⊥`. Without this the
+                            // self-loop instance of a two-atom body was lost.
+                            let mark = sigma.mark();
+                            if unify(&mut sigma, &oc.body[i], &max) {
+                                v.push((usize::MAX, max));
+                            }
+                            sigma.rollback(mark);
+                        }
+                        if v.is_empty() {
+                            ok = false;
+                            break;
+                        }
+                        candidates.push(v);
                     }
-                    if v.is_empty() {
-                        ok = false;
-                        break;
+                }
+                if !ok {
+                    continue;
+                }
+                let widths: SmallVec<[usize; 8]> = candidates.iter().map(Vec::len).collect();
+                let product = widths
+                    .iter()
+                    .fold(1u128, |acc, &width| acc.saturating_mul(width as u128));
+                // Exact semijoin reduction of the independently built postings (see
+                // the module block above `reduce_hyper_candidates`).  Gated on the
+                // raw product only as a cost heuristic: the narrowed lists are
+                // subsequences of the raw ones and every dropped candidate is in no
+                // unifiable combination, so running or skipping this changes
+                // nothing about what the join emits.
+                if narrow
+                    && n >= 2
+                    && product >= HYPER_REDUCE_MIN_PRODUCT
+                    && !reduce_hyper_candidates(oc, &mut candidates, &sigma)
+                {
+                    continue;
+                }
+                if let Some(threshold) = hyper_product_trace_threshold() {
+                    if product >= threshold {
+                        let narrowed_widths: SmallVec<[usize; 8]> =
+                            candidates.iter().map(Vec::len).collect();
+                        let narrowed_product = narrowed_widths
+                            .iter()
+                            .fold(1u128, |acc, &width| acc.saturating_mul(width as u128));
+                        eprintln!(
+                            "KM_HYPER_PRODUCT ctx={} oci={} max={:?} side=({},{}) \
+                             widths={:?} product={} narrowed_widths={:?} narrowed_product={} \
+                             body={:?} head={:?}",
+                            id,
+                            oci,
+                            max,
+                            side.body.len(),
+                            side.head.len(),
+                            widths,
+                            product,
+                            narrowed_widths,
+                            narrowed_product,
+                            oc.body,
+                            oc.head,
+                        );
                     }
-                    candidates.push(v);
                 }
+                // Enumerate the unifiable combinations by a backtracking *join* rather
+                // than the full cartesian product: extend the central substitution one
+                // body position at a time, and at each position only descend into the
+                // candidates whose match is consistent with the bindings already made
+                // (shared neighbour variables, e.g. `y` in `R(x,y) ∧ C(y)`).  This
+                // yields exactly the same set of resolvents as iterating the product
+                // and filtering by `unify` -- the failed combinations were precisely
+                // those skipped here -- but never materialises the doomed branches,
+                // which on number restrictions (`R(x,y1) ∧ C(y1) ∧ R(x,y2) ∧ C(y2)`)
+                // is the difference between `(#successors)^k` and the number of
+                // genuinely unifiable tuples.  Positions are visited fewest-candidates
+                // first so the most constraining atoms bind earliest.
+                //
+                // The order is keyed on the RAW widths, deliberately not on the
+                // narrowed ones: with the position order fixed and every narrowed
+                // list a subsequence of its raw list, the join descends through the
+                // identical leaves in the identical sequence as the generic join,
+                // so `out` is emitted element-for-element the same.  (Re-keying on
+                // the narrowed widths would only permute a join whose branching is
+                // already down to the genuine witnesses.)
+                let mut order: Vec<usize> = (0..n).collect();
+                order.sort_by_key(|&i| widths[i]);
+                let mut chosen = vec![0usize; n];
+                let mut determined = DeterminedIndex::new(narrow);
+                // side-position variables are exempt from symmetric-group pruning
+                let exempt: Vec<Term> = if oc.sym_groups.is_empty() {
+                    Vec::new()
+                } else {
+                    match oc.body[side_pos] {
+                        Pred::Concept { t, .. } => vec![t],
+                        Pred::Role { s, t, .. } => vec![s, t],
+                    }
+                };
+                self.hyper_join(
+                    id,
+                    side_id,
+                    oci,
+                    side,
+                    oc,
+                    &candidates,
+                    &order,
+                    0,
+                    &mut sigma,
+                    &exempt,
+                    &mut chosen,
+                    root,
+                    &mut determined,
+                    &mut out,
+                );
             }
-            if !ok {
-                continue;
-            }
-            let widths: SmallVec<[usize; 8]> = candidates.iter().map(Vec::len).collect();
-            let product = widths
-                .iter()
-                .fold(1u128, |acc, &width| acc.saturating_mul(width as u128));
-            // Exact semijoin reduction of the independently built postings (see
-            // the module block above `reduce_hyper_candidates`).  Gated on the
-            // raw product only as a cost heuristic: the narrowed lists are
-            // subsequences of the raw ones and every dropped candidate is in no
-            // unifiable combination, so running or skipping this changes
-            // nothing about what the join emits.
-            if narrow
-                && n >= 2
-                && product >= HYPER_REDUCE_MIN_PRODUCT
-                && !reduce_hyper_candidates(oc, &mut candidates, &sigma)
-            {
-                continue;
-            }
-            if let Some(threshold) = hyper_product_trace_threshold() {
-                if product >= threshold {
-                    let narrowed_widths: SmallVec<[usize; 8]> =
-                        candidates.iter().map(Vec::len).collect();
-                    let narrowed_product = narrowed_widths
-                        .iter()
-                        .fold(1u128, |acc, &width| acc.saturating_mul(width as u128));
-                    eprintln!(
-                        "KM_HYPER_PRODUCT ctx={} oci={} max={:?} side=({},{}) \
-                         widths={:?} product={} narrowed_widths={:?} narrowed_product={} \
-                         body={:?} head={:?}",
-                        id,
-                        oci,
-                        max,
-                        side.body.len(),
-                        side.head.len(),
-                        widths,
-                        product,
-                        narrowed_widths,
-                        narrowed_product,
-                        oc.body,
-                        oc.head,
-                    );
-                }
-            }
-            // Enumerate the unifiable combinations by a backtracking *join* rather
-            // than the full cartesian product: extend the central substitution one
-            // body position at a time, and at each position only descend into the
-            // candidates whose match is consistent with the bindings already made
-            // (shared neighbour variables, e.g. `y` in `R(x,y) ∧ C(y)`).  This
-            // yields exactly the same set of resolvents as iterating the product
-            // and filtering by `unify` -- the failed combinations were precisely
-            // those skipped here -- but never materialises the doomed branches,
-            // which on number restrictions (`R(x,y1) ∧ C(y1) ∧ R(x,y2) ∧ C(y2)`)
-            // is the difference between `(#successors)^k` and the number of
-            // genuinely unifiable tuples.  Positions are visited fewest-candidates
-            // first so the most constraining atoms bind earliest.
-            //
-            // The order is keyed on the RAW widths, deliberately not on the
-            // narrowed ones: with the position order fixed and every narrowed
-            // list a subsequence of its raw list, the join descends through the
-            // identical leaves in the identical sequence as the generic join,
-            // so `out` is emitted element-for-element the same.  (Re-keying on
-            // the narrowed widths would only permute a join whose branching is
-            // already down to the genuine witnesses.)
-            let mut order: Vec<usize> = (0..n).collect();
-            order.sort_by_key(|&i| widths[i]);
-            let mut chosen = vec![0usize; n];
-            let mut determined = DeterminedIndex::new(narrow);
-            // side-position variables are exempt from symmetric-group pruning
-            let exempt: Vec<Term> = if oc.sym_groups.is_empty() {
-                Vec::new()
-            } else {
-                match oc.body[side_pos] {
-                    Pred::Concept { t, .. } => vec![t],
-                    Pred::Role { s, t, .. } => vec![s, t],
-                }
-            };
-            self.hyper_join(
-                id,
-                side_id,
-                oci,
-                side,
-                oc,
-                &candidates,
-                &order,
-                0,
-                &mut sigma,
-                &exempt,
-                &mut chosen,
-                root,
-                &mut determined,
-                &mut out,
-            );
         }
         out
     }

@@ -350,7 +350,12 @@ impl Clausifier {
         role: Option<String>,
         n: Option<i64>,
     ) {
-        if self.trigger_absorb || (self.native_cardinality_only && self.card) {
+        // Also under KM_CBALG_FRONT: the per-run frontend check reads each
+        // definer's concept from this table (metadata only).
+        if self.trigger_absorb
+            || (self.native_cardinality_only && self.card)
+            || super::cbalg_source::enabled()
+        {
             self.hooks.definers.push(crate::json_io::DefinerMeta {
                 marker: marker.to_string(),
                 kind,
