@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
-Status 2026-11-29, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (147 files, about 46,000 lines, and `DataSingLocal.lean` beside it; no `sorry`,
+Status 2026-11-30, branch `goal/cb-algorithm`. Lean sources:
+`lean/ContextCalculus/CBAlg/` (151 files, about 46,900 lines, and `DataSingLocal.lean` beside it; no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -602,6 +602,21 @@ at-least restrictions (`km_pin_run_*`). Over all 428 probe files the
 except `p1`. H5 proper (at-most, functionality, left-hand at-least with
 individuals, positive TBox nominals), H3, the link of the two-sorted data
 model to the clause stream and the open Self items are **not** done.
+
+Thirty-seventh session (2026-11-30, section 4.55): **complex class
+assertions with an RBox.** Class assertions of complex concepts (KM's
+asserted-concept definers) together with an RBox of role inclusions, chains
+and transitivity, at-least restrictions and role assertions are end to end
+on KM's ground run (`km_atlSC_abox_run_consistent`, `_entails`; the
+class-name theorems of sections 4.22 and 4.53 are the special case,
+`kmSGA_atomic`) and in the router (`km_composedXSC_*`), with a concrete
+inconsistent instance that needs the transitivity (`nv_atlSC_bot`). Ten new
+probes agree with HermiT on the CB routes; one of them exposed a **silent
+wrong answer of the hypertableau route `ht_full`** (not the CB route):
+`Trans(t)`, `t(a,b)`, `t(b,c)`, `(¬C)(c)`, `(∀t.C)(a)` is answered
+"consistent" (`s37_probes/k10`), recorded, not fixed (section 4.55).
+Complement definers of nominals, H5 proper, H3 and the Self items remain
+open.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -4684,7 +4699,7 @@ conjunction or a filler, `n3`, `n5`), inverse-role existential definers
 written with `inn` atoms, and every positive nominal. The run is the Lean
 model's ground saturation, as everywhere.
 
-### 4.55 Complex class assertions with an RBox (`CBAlg/AtLeastSRIC.lean`, `NVAtLeastSRIC.lean`)
+### 4.55 Complex class assertions with an RBox (`CBAlg/AtLeastSRIC.lean`, `NVAtLeastSRIC.lean`, `ComposedXSC.lean`, `NVComposedXSC.lean`)
 
 Added 2026-11-30 (thirty-seventh session). Work item of section 6, item 35
 ("complex class assertions with an RBox").
@@ -4722,6 +4737,20 @@ base list of the marker encoding.
   the transitivity of `t`), `nv_atlSC_bot` (the run's ground context holds
   the empty clause), `nv_atlSC_entails` (the subsumption theorem
   instantiates on the same instance).
+
+**Router** (`CBAlg/ComposedXSC.lean`, `NVComposedXSC.lean`). `routeXSC`
+sends every source that meets the conditions of `.atlS` except the
+class-name one (`AtlSCOK`: at-least restrictions only, a non-empty RBox, no
+Self, nominals, negative or identity assertions) and that `routeXS` does
+not send to `.atlS`, when `ComposedI`'s router sends it to the ground run,
+to the new route `.atlSC`, and every other source where `routeXS` sends it.
+**`km_composedXSC_entails`**, **`km_composedXSC_consistent`**: one statement
+for all routes, with the new route's hypotheses `AtlSCHyp`. Non-vacuity:
+`nv_routeXSC` (the instance above goes to `.atlSC`; `nv_not_atlS`: not to
+`.atlS`), `nv_atlSCHyp` (every hypothesis holds for any interning and strict
+ground order). As in section 4.53 the run's verdict on the instance is
+witnessed for a fixed interning (`nv_atlSC_bot`), not through the router's
+tune.
 
 **Engine.** No change. **Probes** (`tools/cb_differential/s37_probes/k1`–`k9`;
 log `$HOME/tmp/cb-algorithm/s37/probes1.log`; binary `km-s36-new`; routes
@@ -5499,6 +5528,33 @@ numbers.
    of the renamed state (LoopRwEq); the selfq pass's admitted language
    (7 corpus Self files).
 
+36. Thirty-seventh session (section 4.55): complex class assertions with an
+   RBox end to end (`AtLeastSRIC`) and in the router (`ComposedXSC`). Probes
+   `s37_probes/k1`–`k10` agree with HermiT on the default and `nominals`
+   routes; `ht_full` answers `k2` and `k10` wrongly ("consistent"), a
+   hypertableau-route bug left to the `konclude-*` branches. Why the
+   complement definers of nominals (`s35_probes/n3`, `n5`) were not done:
+   KM writes `¬{o}` as `Q` with `Q(x) ∧ N(x) → ⊥` and `→ Q(x) ∨ N(x)`;
+   after the shrink of `N` to `{o}` the second clause forces `Q` to grow on
+   the removed elements, and `Q` is read in other definer bodies
+   (`B(x) ∧ Q(x) → Q_1(x)` in `n3`, `Q_2 ∧ Q_3 → Q_1` in `n5`), so every
+   definer above it must be recomputed from its definition. That is the
+   source-level argument of `AtLeastNomNeg` (reduct, shrink, Skolem
+   expansion), which already covers `n3` and `n5` as sources
+   (`SrcAtlNeg`); what is missing is either a clause-level recomputation
+   theorem over KM's definer system, or a source-level polarity flag from
+   the frontend to `ineqdrop` (the pass sees clauses only).
+   **Still open, in order**: H5 proper (equality in the ground context:
+   merging, `x ≈ o` atoms, Eq and Nom, `K + K''`); complement definers of a
+   nominal (above); complex class assertions on the Self routes
+   (`GroundSelfSRI` keeps `AtomicAB`); the probe-value-only undecided case
+   (`t5`) and the link of the two-sorted data model to KM's clause stream;
+   H3 and ground-context Hyper with Skolem terms; Self with nominals,
+   identity, negative assertions or number restrictions with individuals;
+   the `EqGlobal` Succ/Pred fields of the renamed state (LoopRwEq); the
+   selfq pass's admitted language (7 corpus Self files); the `ht_full`
+   bug of `k10`.
+
 ## 7. Building and checking
 
 ```bash
@@ -5629,6 +5685,8 @@ Thirty-fourth session (file `$HOME/tmp/cb-algorithm/s34/ax.lean`, log `ax.log`):
 Thirty-fifth session (files `$HOME/tmp/cb-algorithm/s35/ax.lean`, `ax2.lean`, logs `ax.log`, `ax2.log`): `decidedReading_localInj`, `local_singleton_sound`, `local_consistency_iff`, `local_subsumption_iff`, `fresh_localize`, `fresh_subsumption_iff`, `locCl_accepted`, `reader_locals`, `km_local_entails_iff`, `km_local_unsat_iff`, `km_local_consistent_iff`, `nv_locCl`, `shrink_modelN`, `atlN_consistent_iff`, `atlN_entails_iff`, `km_atlN_run_consistent`, `km_atlN_run_entails`, `nv_atlN_bot`: `[propext, Classical.choice, Quot.sound]`; `modelE_locCl`, `nv_local_needed`, `nv_local_unsat`, `nv_fresh_needed`, `nv_dl7_needed`: `[propext, Quot.sound]`; `nv_gate_fails`, `nv_hyps`, `nv_fresh_shape`, `nv_fresh_unsat`, `ext_shrink_rev`, `ghold_shrink`, `nv_atlN_src`, `nv_atlN_inconsistent`: `[propext]`; `eval_reading_iff`, `reading_models_local`: `[Classical.choice]`; `real_model_local`: no axioms. Unit tests `frontend::datatypes::tests::local_singletons_for_decided_values`, `reasoner::tests::unguarded_value_singleton_is_dropped_and_counted` (extended), `ineqdrop::tests::drops_only_skolem_inequations` (extended) pass; `cargo test --release --no-fail-fast`: 3,892 pass, the 21 known checker-dependent failures (hypertableau and CLI certificate tests), log `$HOME/tmp/cb-algorithm/s35/full_test.log`. `lake build ContextCalculus` completes (9210 jobs, log `$HOME/tmp/cb-algorithm/s35/full.log`).
 
 Thirty-sixth session (file `$HOME/tmp/cb-algorithm/s36/ax.lean`, log `ax.log`): `src_of_kmGA`, `kmGA_of_src`, `sriqgA_consistent_iff`, `sriqgA_entails_iff`, `km_atlS_abox_run_consistent`, `km_atlS_abox_run_entails`, `nv_atlS_hyps`, `nv_atlS_entails`, `nv_atlS_consistent`, `clause_shI`, `model_shI`, `consistentP_iff`, `entailsP_iff`, `km_pin_run_consistent`, `km_pin_run_entails`, `nv_pin_bot`: `[propext, Classical.choice, Quot.sound]`; `kmSG_neOnly`, `nv_safe`: `[propext, Quot.sound]`; `nv_old_fails`: `[propext]`. The `#print axioms` run for `km_composedXS_entails`, `km_composedXS_consistent`, `nv_routeXS`, `nv_atlSHyp` (file `ax2.lean`) did **not** complete: `lake env lean` re-cloned the shared package `plausible` (revision 86210d4a, the manifest's) into `lean/.lake/packages` and its build directory is now missing; the run was stopped there and the package was not rebuilt (shared cache, left to the coordinator). These four use no `sorry` and no new axiom (grep), and build. Unit test `ineqdrop::tests::drops_only_skolem_inequations` (extended) passes; `cargo test --release --no-fail-fast`: 3,892 pass, the same 21 known checker-dependent failures (`full_test.failed`). `lake build ContextCalculus` completes (9216 jobs, log `$HOME/tmp/cb-algorithm/s36/full.log`), before the package incident.
+
+Thirty-seventh session (files `$HOME/tmp/cb-algorithm/s37/ax.lean`, `ax2.lean`, `ax3.lean`, logs `ax.log`, `ax2.log`, `ax3.log`). Lake was not used: the shared package cache's `plausible` has no build, so every file was compiled with `lean` directly, `LEAN_PATH` pointing at the shared packages' build directories and at the private build of `plausible` 86210d4 (`/mnt/data1/leechuck/km-work/plausible-build`), script `$HOME/tmp/cb-algorithm/s37/lenv.sh`. `src_of_kmGAC`, `kmGAC_of_src`, `sriqgAC_consistent_iff`, `sriqgAC_entails_iff`, `km_atlSC_abox_run_consistent`, `km_atlSC_abox_run_entails`, `k_trAdm`, `k_enc`, `nv_atlSC_bot`, `nv_atlSC_entails`, `km_composedXSC_entails`, `km_composedXSC_consistent`, `fconsistentX_atlSC`, `nv_routeXSC`, `nv_not_atlS`, `nv_atlSCHyp`, and the four left over from the thirty-sixth session (`km_composedXS_entails`, `km_composedXS_consistent`, `nv_routeXS`, `nv_atlSHyp`): `[propext, Classical.choice, Quot.sound]`; `trGA_atomic`, `kmSGA_atomic`, `kmSGA_neOnly`, `kmSGA_guarded`, `encOK_mono`, `nv_not_atomic`, `k_incons`: `[propext, Quot.sound]`; `aboxOK_of_atomic`, `k_ab`: `[propext]`. The four new modules compile; the root file `lean/ContextCalculus.lean` with the new imports compiles against the existing build (log `$HOME/tmp/cb-algorithm/s37/root.log`). No full `lake build`; no engine change, so no `cargo test`.
 
 ## 8. Cover check on real runs (2026-11-28)
 
