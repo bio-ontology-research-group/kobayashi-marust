@@ -439,6 +439,18 @@ and reflexive roles, inverse-functional Self roles, a chain over a
 functional Self role, `≥ 2` with a loop, Self with an ABox) agree with
 HermiT on the default, `nominals`, `ht_full` and plain CB routes.
 
+Twenty-ninth session (2026-11-29, section 4.43): **a lost answer from
+value singletons, fixed by declining.** A data value whose range
+memberships KM cannot decide keeps the clause `v(y₀) ∧ v(y₁) → y₀ ≈ y₁`;
+the CB route matched it within one context only and published a
+consistent taxonomy without `A ⊑ ⊥` (probe `s29_probes/v2`). The CB clause
+reader now drops every clause with an unguarded neighbour variable, so such
+an input is published with `DROPPED ≥ 1`; the frontend elides the
+singletons of decided values on every input (not only with data
+assertions), so data-valued TBoxes stay on the route. Lean (`DataSingRoute`):
+the reader's check is exactly the guard of the equality theorems, and the
+route's answers are exact for every clause set it accepts.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -3485,6 +3497,85 @@ with functionality in an ABox. The ones outside the condition (`l2`–`l5`,
 `l7`) are answered correctly too, so the engine handles `x ≈ z` correctly
 on them; all agree with HermiT 1.4.
 
+### 4.43 Value singletons: the CB route declines what it cannot guard (`CBAlg/DataSingRoute.lean`)
+
+Added 2026-11-29 (twenty-ninth session). Work item 1 of section 6, item 28.
+
+**Counterexample.** `tools/cb_differential/s29_probes/v2`: `A ⊑ ∃r.B ⊓ ∃s.C`,
+`B ⊑ ∃dp.{"été"} ⊓ ∀dp.xsd:Name`, `C ⊑ ∃dp.{"été"} ⊓ ∀dp.¬xsd:Name`. KM's
+datatype oracle cannot decide whether the string `"été"` is an `xsd:Name`
+(non-ASCII), so the frontend keeps the singleton clause of the value; the
+two data nodes lie in two contexts, Hyper never matches the clause across
+them, and the CB route published `CONSISTENT 1`, `DROPPED 0` without
+`A ⊑ ⊥`. HermiT and KM's `ht_full` find `A ⊑ ⊥` (HermiT also `C ⊑ ⊥`,
+which every KM route misses: the membership is undecided for KM's oracle,
+a datatype gap outside this document). Values whose memberships are all
+decided lose nothing in the probes (`v5`, `s27_probes/d1`–`d3`,
+`data_probes/dp1`–`dp6`).
+
+**Engine change.**
+
+* reasoner.rs `guarded_neighbours`: the CB clause reader drops, and counts,
+  every clause with a neighbour variable that no body role atom joins to
+  `x`; a kept singleton is such a clause, so the CB answer carries
+  `DROPPED ≥ 1` and is never published as complete.
+* frontend/mod.rs: the singleton elision of docs/DATATYPES.md ("Value
+  singletons", proved in `DataValueSingletonElision.lean` without reference
+  to data assertions) now applies to every input, not only to inputs with
+  data-property assertions. On the 150 corpus inputs that the CB race or the
+  bridge publishes, 21 kept singleton clauses before; 2 keep them after
+  (ore_ont_178 and 9635, both published by the bridge), all others have none.
+* orchestrate/race.rs: the merge of a partial EL answer with the CB residue
+  run took the EL worker's `dropped` count and lost the residue engine's;
+  it now keeps the larger one (both the racing and the sequential merge).
+  Without this, `v4` published `DROPPED 0` with the singleton dropped.
+
+Effect: `v1`, `v2`, `v4` now publish `DROPPED 1` or `2` (honest, no silent
+missing answer). `v4` (two data successors of one element with the same
+undecided value and contradictory labels) was answered correctly before by
+the local instantiation and is now only marked incomplete: the bridge
+defers on it and the production route has no fallback to `ht_full`, which
+answers it. The default route therefore loses that answer, openly.
+
+**Lean** (`DataSingRoute`).
+
+* `nbrGuardB`: the reader's check as a Boolean function on `OClauseE`.
+* **`guardedE_iff`**: a clause is `GuardedE` iff its body has no Skolem term
+  and it passes the check.
+* `singCl_declined`, **`withSing_declined`**: the singleton clause fails the
+  check, so a clause set with a kept singleton is declined.
+* **`km_reader_entails_iff`**, `km_reader_unsat_iff`,
+  `km_reader_consistent_iff`: for every clause set the reader accepts whole
+  (`ReaderOK`), with Skolem-free bodies and `IneqOK`, one run of the engine
+  instance with equality gives exactly the answers. So the guard hypothesis
+  of the equality theorems is discharged by the route's own admission check.
+* Non-vacuity: `nv_reader` (functionality passes, functionality with a
+  singleton is declined); `DataSing.nv_sing_merge` shows that the singleton
+  changes an answer, so declining it is necessary.
+
+**Probes** (`s29_probes/v1`–`v5`, routes default, `nominals`, `ht_full`,
+`cb_plain1`, against HermiT 1.4): see above; `v5` (a singleton range forced
+from two elements, decided values) agrees everywhere.
+
+**Differential and speed** (binary of 2703625f against the binary of
+ecd2a002, 20 s limit, logs `$HOME/tmp/cb-algorithm/s29/diff-mix.log`,
+`speed.log`). `gen_mix.py` seeds 0–149 (nominals, ABox, Self, data
+properties), default route: 119 seeds answered by both binaries and by
+`ht_full`, **0 differences** to `ht_full`, 0 differences between the two
+binaries, no `DROPPED > 0`; 5 seeds answered only by the new binary (the old
+one ran past 20 s), 3 by neither. Corpus: the 13 inputs that the CB route
+publishes (`cb:inproc` in
+results/benchmarks/2026-11-28-ht-engine-usage/default-592.tsv) and the 11
+data-valued ones whose singletons are now elided: identical answers on all
+24, total wall time 3.9 s against 5.2 s. Engine unit tests: 3,275 pass; the
+21 known failures (hypertableau and CLI certificate tests that need an
+external Lean checker) are unchanged; `incr_session`'s opaque-literal test
+now expects `dropped 1` on its (exact) inconsistent answer.
+
+**Not done.** The composed router theorems (`ComposedXL`) have no data
+properties in their source language, so this result is stated for the
+clause sets the reader accepts, not as a field of `SelfHypS`.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -4002,6 +4093,27 @@ numbers.
    or a completeness proof of the local instantiation; the engine-state
    conditions owned by `goal/cb-refine`.
 
+28. Twenty-ninth session (section 4.43): value singletons. A kept singleton
+   lost `A ⊑ ⊥` silently (`s29_probes/v2`); the CB reader now declines every
+   unguarded clause (published as `DROPPED`), the frontend elides the
+   singletons of decided values on every input, and the EL/CB residue merge
+   keeps the engine's dropped count. Lean: `DataSingRoute`
+   (`km_reader_entails_iff`: exact answers for every clause set the reader
+   accepts). Cost: `v4`-type inputs (two successors of one element sharing an
+   undecided value) are now published as incomplete instead of answered;
+   `ht_full` answers them, the production route has no fallback to it.
+   Started, not checked: `HyperSelfRun` (the Hyper step of the
+   no-foreign-loop invariant of `HyperSelf`: a foreign head loop needs a
+   foreign body loop; draft at `$HOME/tmp/cb-algorithm/s29/HyperSelfRun.lean.draft`,
+   it did not compile at the last attempt, two case fixes pending).
+   **Still open, in order**: number restrictions on loop roles (`x ≈ z` in
+   `EqGlobal`: `ShapeE.eqF` forbids equality atoms with `x`, and the local
+   models `LocalOK` never map a term to `x`, so the change is to the model
+   construction, not only to the rules); number restrictions with nominals
+   (H5); true equality literals (H3) and ground-context Hyper with Skolem
+   terms; Self with individuals; the run-level steps of `HyperSelf`; a
+   fallback from a declined CB answer to `ht_full`.
+
 ## 7. Building and checking
 
 ```bash
@@ -4116,6 +4228,8 @@ Twenty-sixth session (file `$HOME/tmp/cb-algorithm/s26/ax.lean`): `elimS_entails
 Twenty-seventh session (file `$HOME/tmp/cb-algorithm/s27/ax.lean`, log `$HOME/tmp/cb-algorithm/s27/ax.log`): `sriqgx_entails_iff`, `sriqgx_unsat_iff`, `sriqgx_consistent_iff`, `km_sriqgx_entails_iff`, `km_sriqgx_unsat_iff`, `km_sriqgx_consistent_iff`, `km_srix_entails_iff`, `km_srix_unsat_iff`, `km_sriqgx_neg_entails_iff`, `km_sriqgx_neg_unsat_iff`, `nv_srix_entails`, `nv_sriqgx_neg_unsat`, `km_composedX_entails`, `km_composedX_consistent`, `nv_routeX`, `nv_selfHyp`, `sing_entails_iff`, `sing_unsat_iff`, `sing_consistent_iff`, `km_sing_entails_iff`, `nv_sing`, `nv_sing_merge`: `[propext, Classical.choice, Quot.sound]`; `loopOK_noCard`, `loopOK_negX`, `instE_inst`, `hyper_fwd`, `hyper_bwd`, `hyperE_fwd`, `hyperE_bwd`, `nv_hyperSelf`, `sing_rshape`: `[propext, Quot.sound]`; `trX_injective`, `nv_fentailsX`: `[propext]`; `fentailsX_self`: no axioms. `lake build ContextCalculus` completes (9179 jobs, log `$HOME/tmp/cb-algorithm/s27/full26.log`).
 
 Twenty-eighth session (file `$HOME/tmp/cb-algorithm/s28/ax.lean`, log `$HOME/tmp/cb-algorithm/s28/ax.log`): `km_sriqgx_src_entails_iff`, `km_sriqgx_src_unsat_iff`, `km_sriqgx_src_consistent_iff`, `selfHyp_of_src`, `km_composedXL_entails`, `km_composedXL_consistent`, `nv_sriqgx_src_entails`, `nv_routeXL`, `nv_selfHypS`: `[propext, Classical.choice, Quot.sound]`; `loopOK_src`, `headUp_trG`, `noVar_mkS`, `loopOK_cardG`: `[propext, Quot.sound]`; `nv_fentailsXL`: `[propext]`. `lake build ContextCalculus` completes (9182 jobs, log `$HOME/tmp/cb-algorithm/s28/full28.log`).
+
+Twenty-ninth session (file `$HOME/tmp/cb-algorithm/s29/ax.lean`): `rustSetupE_wf_of_reader`, `km_reader_entails_iff`, `km_reader_unsat_iff`, `km_reader_consistent_iff`: `[propext, Classical.choice, Quot.sound]`; `guardedE_iff`, `singCl_declined`, `withSing_declined`, `guarded_of_reader`, `nv_reader`: `[propext, Quot.sound]`. `lake build ContextCalculus.CBAlg.DataSingRoute` completes. The full `lake build ContextCalculus` was **not** run: a `lake env lean` call under memory pressure (git could not allocate) made lake delete `lean/.lake/packages/LeanSearchClient` to re-clone it, and the clone failed; the package (rev `c5d5b8fe`) must be restored before the next build.
 
 ## 8. Cover check on real runs (2026-11-28)
 
