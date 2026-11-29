@@ -594,7 +594,7 @@ theorem est_closed : ClosedE eO est efr (fun _ => elr) := by
     simp [EqPred.supR, eU, eE]
   · intro u c hc i q' hpm
     obtain ⟨rfl, rfl⟩ := eS_pos_f hc hpm.1
-    exact ⟨true, rfl, eH, by simp [est, eS], by simp [hypC, downA, eH], by simp [hypC, downA, eH]⟩
+    exact ⟨true, rfl, Or.inl ⟨eH, by simp [est, eS], by simp [hypC, downA, eH], by simp [hypC, downA, eH]⟩⟩
   · intro u c hc B hpm i v hs
     obtain ⟨rfl, -, h'⟩ := eS_pos_x hc hpm.1
     simp only [PS.c.injEq] at h'

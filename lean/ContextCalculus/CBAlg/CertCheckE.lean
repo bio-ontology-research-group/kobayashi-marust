@@ -528,6 +528,47 @@ theorem predOKE_sound {Su Sv : List (ECl F Con Rol)} {i : F} {corev : List (GA F
 
 end PredCheck
 
+/-! ## Covering clauses for Succ -/
+
+section Cover
+
+variable (fr : F → ℕ) (rid : Rol → ℕ)
+
+/-- `d` (a successor clause) covers the Succ obligation of the head atom `a`
+of `l` along `f_i`, with parent clauses `Su` (`EqGlobal.CoversE`). -/
+def coverB (Su : List (ECl F Con Rol)) (i : F) (l : ECl F Con Rol) (a : GA F Con Rol)
+    (d : ECl F Con Rol) : Bool :=
+  d.2.contains (downA a) &&
+  d.1.all (fun b => isIB b && Su.any (fun e => e.1.all (fun x => l.1.contains x) &&
+    e.2.all (fun x => decide (x = upA i b) || (decide (x ≠ a) && l.2.contains x)))) &&
+  d.2.all (fun b => decide (b = downA a) || (isIB b && decide (upA i b ≠ a) && l.2.contains (upA i b) &&
+    decide (engLt fr rid (true, b) (true, downA a))))
+
+variable [Fintype F] [Fintype Con] [Fintype Rol]
+
+theorem coverB_sound (hfr : Function.Injective fr) (B : Option Con) {Su : List (ECl F Con Rol)}
+    {i : F} {l : ECl F Con Rol} {a : GA F Con Rol} {d : ECl F Con Rol}
+    (h : coverB fr rid Su i l a d = true) :
+    CoversE (Su.map toMC).toFinset (rlr fr rid B) i (toMC l) a (toMC d) := by
+  simp only [coverB, Bool.and_eq_true, List.contains_iff_mem, List.all_eq_true, List.any_eq_true,
+    Bool.or_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hda, hdn⟩, hdp⟩ := h
+  refine ⟨List.mem_toFinset.2 hda, fun b hb => ?_, fun b hb hne => ?_⟩
+  · obtain ⟨hI, e, he, hen, hep⟩ := hdn b (List.mem_toFinset.1 hb)
+    refine ⟨(isIB_iff b).1 hI, toMC e, List.mem_toFinset.2 (List.mem_map_of_mem he), ?_, ?_⟩
+    · intro x hx; exact List.mem_toFinset.2 (hen x (List.mem_toFinset.1 hx))
+    · intro x hx
+      obtain ⟨hxb, hxe⟩ := Finset.mem_erase.1 hx
+      rcases hep x (List.mem_toFinset.1 hxe) with h1 | ⟨h1, h2⟩
+      · exact absurd h1 hxb
+      · exact Finset.mem_erase.2 ⟨h1, List.mem_toFinset.2 h2⟩
+  · rcases hdp b (List.mem_toFinset.1 hb) with h1 | ⟨⟨⟨hI, hua⟩, hup⟩, hlt⟩
+    · exact absurd h1 hne
+    · exact ⟨(isIB_iff b).1 hI, Finset.mem_erase.2 ⟨hua, List.mem_toFinset.2 hup⟩,
+        rlr_ext (rid := rid) hfr B hlt⟩
+
+end Cover
+
 /-! ## Ontology side conditions -/
 
 def guardedEB (oc : OClauseE F Con Rol) : Bool :=
@@ -629,7 +670,8 @@ def succAll (u : s.Ctx) : Bool :=
     | .p q (some (.f i)) => !(emxB fr rid l (.p q (some (.f i)))) ||
         match s.st.succ u i with
         | none => false
-        | some v => subB (hypC (downA (.p q (some (.f i))))) (s.ctx v).S
+        | some v => subB (hypC (downA (.p q (some (.f i))))) (s.ctx v).S ||
+            (s.ctx v).S.any (coverB fr rid (s.ctx u).S i l (.p q (some (.f i))))
     | _ => true))
 
 def rsuccAll (c : ECtxD F Con Rol) : Bool :=
@@ -706,7 +748,12 @@ theorem closedE_of (h : s.checkE fr rid = true) (hfr : Function.Injective fr) (B
     rcases hv : s.st.succ u i with _ | v
     · rw [hv] at h1; exact absurd h1 (by simp)
     · rw [hv] at h1
-      exact ⟨v, rfl, subB_sound h1⟩
+      refine ⟨v, rfl, ?_⟩
+      rcases Bool.or_eq_true_iff.1 h1 with h2 | h2
+      · exact Or.inl (subB_sound h2)
+      · obtain ⟨d, hd, hcov⟩ := List.any_eq_true.1 h2
+        exact Or.inr ⟨toMC d, List.mem_toFinset.2 (List.mem_map_of_mem hd),
+          coverB_sound fr rid hfr B hcov⟩
   · intro u c hc B' hm i v hs
     obtain ⟨l, hl, rfl, hmx⟩ := pm hc hm
     have := hf.rsucc u

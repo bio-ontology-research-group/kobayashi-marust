@@ -452,7 +452,22 @@ def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) :=
   if (← getNat snapJ "pending_messages") != 0 then throw "pending messages"
   if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
   let sE ← decSnapE nf nc nr snapJ
-  if !(sE.checkE Fin.val Fin.val) then return (false, "closure or shape check (with equality) failed")
+  if !(sE.checkE Fin.val Fin.val) then
+    -- diagnostic only: the first failing part
+    let fr : Fin nf → ℕ := Fin.val
+    let rid : Fin nr → ℕ := Fin.val
+    let mut why := if !(sE.O.all guardedEB) then "unguarded ontology clause"
+      else if !(ineqOKB sE.O) then "IneqOK" else ""
+    for u in List.finRange sE.ctxs.length do
+      if why != "" then break
+      let c := sE.ctx u
+      let parts := [("core", SnapE.coreOK c), ("coreFact", sE.coreFactOK c),
+        ("hyper", sE.hyperAll fr rid c), ("eq", eqOK fr rid c.S), ("pred", sE.predAll fr rid c),
+        ("succ", sE.succAll fr rid u), ("rsucc", sE.rsuccAll fr rid c), ("shape", sE.shapeOK fr c)]
+      match parts.find? (fun p => !p.2) with
+      | some (n, _) => why := s!"context {u.val} (root {c.root}): {n}"
+      | none => pure ()
+    return (false, s!"closure or shape check (with equality) failed: {why}")
   let qs ← (← getArr snapJ "contexts").toList.mapM (fun c => pure (match (c.getObjVal? "query_concept") with
       | .ok v => v.getNat?.toOption
       | .error _ => none))

@@ -210,8 +210,8 @@ theorem closedE_of_fixed (hwf : P.WF) {lr : Ctx → Bool × GA F Con Rol → ℕ
       Finset.mem_filter.2 ⟨Finset.mem_univ _, q, rfl, c, hc', hmax'⟩
     have hs : succE P S u i = some (P.strat u i (factsE S u i) (trigE P S u i)) := by
       unfold succE; rw [if_pos ⟨_, hmem⟩]
-    exact ⟨_, hs, subsE_self (stepE_mem hfix
-      (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc', i, q, hmax', hs, rfl⟩)))))⟩
+    exact ⟨_, hs, Or.inl (subsE_self (stepE_mem hfix
+      (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc', i, q, hmax', hs, rfl⟩))))))⟩
   · intro u c hc' B hmax i v hs
     exact subsE_self (stepE_mem hfix
       (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨u, c, hc', B, hc.mx _ _ _ hmax, i, hs, rfl⟩))))))
