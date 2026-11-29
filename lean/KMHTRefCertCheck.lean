@@ -110,6 +110,8 @@ structure Cfg where
   maxDepth : Nat
   /-- Indexed partners (untrusted search heuristic; off: every fact sharing a variable). -/
   idx : Bool := true
+  /-- Search without the ABox (heuristic for consistent inputs without nominals). -/
+  noAbox : Bool := false
   /-- Positions of the RBox and negative assertions in `axs`. -/
   rbx : Array Nat := #[]
 
@@ -436,7 +438,7 @@ end
 def root (cfg : Cfg) (goal : List Fact) : St × Array Step := Id.run do
   let mut st : St := ({} : St).addAll goal
   let mut acc : Array Step := #[]
-  let names := (cfg.O.namedIndividuals.eraseDups.map Individual.named)
+  let names := if cfg.noAbox then [] else (cfg.O.namedIndividuals.eraseDups.map Individual.named)
   let mut idx : Std.HashMap String Nat := {}
   for a in names do
     let x := st.next
@@ -534,10 +536,18 @@ def main (args : List String) : IO UInt32 := do
       let C := Ctx.of O
       let cfg : Cfg := { O, C, tbox := C.tb, axs, maxDepth := depth, rbx }
       -- untrusted: indexed search first, the unindexed search when it finds nothing
+      -- untrusted: without nominals the ABox of a consistent input cannot
+      -- matter for a class claim, so search without it first
+      let tryNoAbox := p.consistent && !(text.contains "ObjectOneOf" || text.contains "ObjectHasValue")
+        && !O.namedIndividuals.isEmpty
       let prove := fun (cfg : Cfg) (g : List Fact) (fuel : Nat) =>
-        match prove cfg g fuel with
+        let r1 := if tryNoAbox then prove { cfg with noAbox := true } g fuel else none
+        match r1 with
         | some pr => some pr
-        | none => prove { cfg with idx := false } g fuel
+        | none =>
+          match prove cfg g fuel with
+          | some pr => some pr
+          | none => prove { cfg with idx := false } g fuel
       let mut incons : Option Proof := none
       let mut unsat : Std.HashMap String Proof := {}
       let mut sub : Std.HashMap (String × String) Proof := {}

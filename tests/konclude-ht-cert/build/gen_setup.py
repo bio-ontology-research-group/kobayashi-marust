@@ -9,7 +9,7 @@ roots={'ContextCalculus':(W, W+'/.lake/build/lib/lean'),
  'Aesop':(P+'/aesop',P+'/aesop/.lake/build/lib/lean'),
  'Batteries':(P+'/batteries',P+'/batteries/.lake/build/lib/lean'),
  'Qq':(P+'/Qq',P+'/Qq/.lake/build/lib/lean'),
- 'Plausible':(P+'/plausible',P+'/plausible/.lake/build/lib/lean'),
+ 'Plausible':('/mnt/data1/leechuck/km-work/plausible-build','/mnt/data1/leechuck/km-work/plausible-build/.lake/build/lib/lean'),  # shared copy re-cloned without build 2026-11-29
  'ImportGraph':(P+'/importGraph',P+'/importGraph/.lake/build/lib/lean'),
  'ProofWidgets':(P+'/proofwidgets',P+'/proofwidgets/.lake/build/lib/lean'),
  'LeanSearchClient':('/mnt/data1/leechuck/km-work/lsc-build','/mnt/data1/leechuck/km-work/lsc-build/.lake/build/lib/lean'),
