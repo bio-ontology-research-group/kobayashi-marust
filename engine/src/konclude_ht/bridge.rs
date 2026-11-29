@@ -36063,7 +36063,8 @@ pub(crate) fn ht_cert_write_fixpoint(
             }
         }
         // A node blocked by a root (the test root) cannot be written as
-        // blocked: pairwise blocking needs a blocker with a parent. Unfold one
+        // blocked: pairwise blocking needs a blocker with a parent; nor can,
+        // in general, a blocked child of a root (see below). Unfold one
         // step instead: the node is written unblocked with the root's label
         // and lateral links, and gets one copy of every unblocked child of
         // the root, each blocked by that child (whose parent, the root, then
@@ -36073,7 +36074,10 @@ pub(crate) fn ht_cert_write_fixpoint(
         for (k, &id) in elems.iter().enumerate() {
             let Some(&b) = blocker.get(&id) else { continue };
             let (Some(pb), Some(p)) = (pos.get(&b), pos.get(&id)) else { continue };
-            if pb.len() != 1 || p.len() < 2 {
+            // also a blocked child of a root: pairwise blocking needs its
+            // parent (the root) to match the blocker's parent, which the
+            // port's (non-pairwise) blocking does not guarantee
+            if !(pb.len() == 1 || p.len() == 2) || p.len() < 2 {
                 continue;
             }
             let kids: Vec<usize> = elems
