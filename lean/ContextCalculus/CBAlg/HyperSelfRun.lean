@@ -199,6 +199,7 @@ inductive EA (F Con Rol : Type) where
   | c : Con → EqGlobal.LT F → EA F Con Rol
   | r : Rol → EqGlobal.LT F → EqGlobal.LT F → EA F Con Rol
   | e : EqGlobal.LT F → EqGlobal.LT F → EA F Con Rol
+deriving DecidableEq, Fintype
 
 /-- Substitution of terms (calc.rs `Pred::apply`, `Lit::apply`). -/
 def EA.app (φ : EqGlobal.LT F → EqGlobal.LT F) : EA F Con Rol → EA F Con Rol

@@ -455,7 +455,7 @@ theorem pS_closed : EqPred.Closed (fun t : Fin 3 => (t : ℕ)) plr pS := by
     obtain ⟨rfl, rfl, rfl⟩ := pS_e h₀ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
     obtain rfl := pS_p h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
     obtain rfl : q = 0 := Subsingleton.elim _ _
-    exact ⟨⟨∅, {.p 0 0}⟩, by simp [pS], by simp, by decide⟩
+    exact Or.inl ⟨⟨∅, {.p 0 0}⟩, by simp [pS], by simp, by decide⟩
 
 /-- `pred_model` applies: the model sends `f` to `y` and makes `B(y)` true. -/
 theorem nv_pred_model : ∃ (nf : Fin 3 → Fin 3) (J : Fin 1 → Fin 3 → Prop), nf 2 = 0 ∧ J 0 0 := by
@@ -590,7 +590,7 @@ theorem est_closed : ClosedE eO est efr (fun _ => elr) := by
   · intro c₀ h₀ c h s t q' hM₀ hM
     obtain ⟨rfl, rfl, rfl⟩ := eS_pos_e h₀ ((EqPred.mem_mlits.1 hM₀.1).resolve_right (by simp)).2
     obtain ⟨rfl, rfl⟩ := eS_pos_f h ((EqPred.mem_mlits.1 hM.1).resolve_right (by simp)).2
-    refine ⟨eU 0, by cases v <;> simp [est, eS], by simp [eU], ?_⟩
+    refine Or.inl ⟨eU 0, by cases v <;> simp [est, eS], by simp [eU], ?_⟩
     simp [EqPred.supR, eU, eE]
   · intro u c hc i q' hpm
     obtain ⟨rfl, rfl⟩ := eS_pos_f hc hpm.1

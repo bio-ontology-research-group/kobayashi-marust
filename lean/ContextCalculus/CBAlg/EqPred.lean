@@ -151,7 +151,20 @@ def fact (c : MC Tm P) (s t t' : Tm) : MC Tm P :=
 def supR (c₀ c : MC Tm P) (s t : Tm) (q : P) : MC Tm P :=
   ⟨c₀.neg ∪ c.neg, c₀.pos.erase (.e s t) ∪ insert (.p q t) (c.pos.erase (.p q s))⟩
 
-/-- Closure under the equality rules modulo subsumption. -/
+/-- Rewrite every predicate atom over `s` into `t` (KM's Eq applied until no
+predicate atom over `s` is left; on a loop `R(s, s)` KM rewrites one position
+at a time, `HyperSelfRun.ren_rw_loop`, `LoopRw`). -/
+def rwP (s t : Tm) : MA Tm P → MA Tm P
+  | .p q u => .p q (if u = s then t else u)
+  | a => a
+
+/-- Eq of `s ≈ t` into every predicate atom over `s` of `c`. -/
+def supRF (c₀ c : MC Tm P) (s t : Tm) : MC Tm P :=
+  ⟨c₀.neg ∪ c.neg, c₀.pos.erase (.e s t) ∪ c.pos.image (rwP s t)⟩
+
+/-- Closure under the equality rules modulo subsumption. Into a predicate
+atom, either the one-atom rewrite (`supR`) or the rewrite of every predicate
+atom over the term (`supRF`) is subsumed. -/
 structure Closed (S : Finset (MC Tm P)) : Prop where
   supP : ∀ c₀ ∈ S, ∀ c ∈ S, ∀ s t u, IsMax lr c₀ (true, .e s t) → IsMax lr c (true, .e s u) →
     u ≠ t → Subsumed (supP tr c₀ c s t u) S
@@ -160,7 +173,7 @@ structure Closed (S : Finset (MC Tm P)) : Prop where
   fact : ∀ c ∈ S, ∀ s t t', IsMax lr c (true, .e s t) → MA.e s t' ∈ c.pos → t' ≠ t →
     Subsumed (fact tr c s t t') S
   supR : ∀ c₀ ∈ S, ∀ c ∈ S, ∀ s t q, IsMax lr c₀ (true, .e s t) → IsMax lr c (true, .p q s) →
-    Subsumed (supR c₀ c s t q) S
+    Subsumed (supR c₀ c s t q) S ∨ Subsumed (supRF c₀ c s t) S
 
 /-- The literal order (calc.rs `lteq`). -/
 structure OrdOK : Prop where
@@ -631,64 +644,133 @@ theorem step {k : ℕ} {nf : Tm → Tm} {J : P → Tm → Prop} (hinv : Inv tr l
       intro hneg
       by_contra hpos
       push Not at hpos
-      obtain ⟨d, hd, hdn, hdp⟩ := hcl.supR c₀ hc₀ c hc s t₀ q hM₀ hM
-      have hdl : ∀ a ∈ d.neg ∪ d.pos, lev tr a < k + 1 := by
-        intro a ha
-        rcases Finset.mem_union.1 ha with h | h
-        · rcases Finset.mem_union.1 (hdn h) with h' | h'
-          · cases a with
-            | e x y =>
-              have := hlev₀ (x, y) (Finset.mem_union_left _ (mem_eqs.2 h'))
-              simp only at this; show tr x < k + 1; omega
-            | p q' u => have := ((hpl₀ q' u).2 h').1; show tr u < k + 1; omega
-          · exact hlev a (Finset.mem_union_left _ h')
-        · rcases Finset.mem_union.1 (hdp h) with h' | h'
-          · have h'' := (Finset.mem_erase.1 h').2
-            cases a with
-            | e x y =>
-              have := hlev₀ (x, y) (Finset.mem_union_right _ (mem_eqs.2 h''))
-              simp only at this; show tr x < k + 1; omega
-            | p q' u => have := ((hpl₀ q' u).1 h'').1; show tr u < k + 1; omega
-          · rcases Finset.mem_insert.1 h' with h'' | h''
-            · subst h''; show tr t₀ < k + 1; omega
-            · exact hlev a (Finset.mem_union_right _ (Finset.mem_erase.1 h'').2)
-      have hdcard : (d.pos.filter (fun a => ∃ q, a = MA.p q s)).card ≤ n := by
-        have hsub : d.pos.filter (fun a => ∃ q, a = MA.p q s) ⊆
-            (c.pos.filter (fun a => ∃ q, a = MA.p q s)).erase (.p q s) := by
+      rcases hcl.supR c₀ hc₀ c hc s t₀ q hM₀ hM with ⟨d, hd, hdn, hdp⟩ | ⟨d, hd, hdn, hdp⟩
+      · have hdl : ∀ a ∈ d.neg ∪ d.pos, lev tr a < k + 1 := by
           intro a ha
-          obtain ⟨ha, q', rfl⟩ := Finset.mem_filter.1 ha
-          rcases Finset.mem_union.1 (hdp ha) with h' | h'
-          · have := ((hpl₀ q' s).1 (Finset.mem_erase.1 h').2).1; omega
-          · rcases Finset.mem_insert.1 h' with h'' | h''
-            · simp only [MA.p.injEq] at h''; rw [h''.2] at ht₀s; exact absurd ht₀s (lt_irrefl _)
-            · obtain ⟨hne, hmem⟩ := Finset.mem_erase.1 h''
-              exact Finset.mem_erase.2 ⟨hne, Finset.mem_filter.2 ⟨hmem, q', rfl⟩⟩
-        have := Finset.card_le_card hsub
-        rw [Finset.card_erase_of_mem (Finset.mem_filter.2 ⟨hmpos, q, rfl⟩)] at this
-        omega
-      obtain ⟨a, ha, hat⟩ := ih d hd hdl hdcard (fun b hb => by
-        rcases Finset.mem_union.1 (hdn hb) with h | h
-        · cases b with
-          | e x y => exact hneg₀ (x, y) (mem_eqs.2 h)
+          rcases Finset.mem_union.1 ha with h | h
+          · rcases Finset.mem_union.1 (hdn h) with h' | h'
+            · cases a with
+              | e x y =>
+                have := hlev₀ (x, y) (Finset.mem_union_left _ (mem_eqs.2 h'))
+                simp only at this; show tr x < k + 1; omega
+              | p q' u => have := ((hpl₀ q' u).2 h').1; show tr u < k + 1; omega
+            · exact hlev a (Finset.mem_union_left _ h')
+          · rcases Finset.mem_union.1 (hdp h) with h' | h'
+            · have h'' := (Finset.mem_erase.1 h').2
+              cases a with
+              | e x y =>
+                have := hlev₀ (x, y) (Finset.mem_union_right _ (mem_eqs.2 h''))
+                simp only at this; show tr x < k + 1; omega
+              | p q' u => have := ((hpl₀ q' u).1 h'').1; show tr u < k + 1; omega
+            · rcases Finset.mem_insert.1 h' with h'' | h''
+              · subst h''; show tr t₀ < k + 1; omega
+              · exact hlev a (Finset.mem_union_right _ (Finset.mem_erase.1 h'').2)
+        have hdcard : (d.pos.filter (fun a => ∃ q, a = MA.p q s)).card ≤ n := by
+          have hsub : d.pos.filter (fun a => ∃ q, a = MA.p q s) ⊆
+              (c.pos.filter (fun a => ∃ q, a = MA.p q s)).erase (.p q s) := by
+            intro a ha
+            obtain ⟨ha, q', rfl⟩ := Finset.mem_filter.1 ha
+            rcases Finset.mem_union.1 (hdp ha) with h' | h'
+            · have := ((hpl₀ q' s).1 (Finset.mem_erase.1 h').2).1; omega
+            · rcases Finset.mem_insert.1 h' with h'' | h''
+              · simp only [MA.p.injEq] at h''; rw [h''.2] at ht₀s; exact absurd ht₀s (lt_irrefl _)
+              · obtain ⟨hne, hmem⟩ := Finset.mem_erase.1 h''
+                exact Finset.mem_erase.2 ⟨hne, Finset.mem_filter.2 ⟨hmem, q', rfl⟩⟩
+          have := Finset.card_le_card hsub
+          rw [Finset.card_erase_of_mem (Finset.mem_filter.2 ⟨hmpos, q, rfl⟩)] at this
+          omega
+        obtain ⟨a, ha, hat⟩ := ih d hd hdl hdcard (fun b hb => by
+          rcases Finset.mem_union.1 (hdn hb) with h | h
+          · cases b with
+            | e x y => exact hneg₀ (x, y) (mem_eqs.2 h)
+            | p q' u =>
+              have := (hpl₀ q' u).2 h
+              exact (V1 (.p q' u) this.1).2 this.2
+          · exact hneg b h)
+        rcases Finset.mem_union.1 (hdp ha) with h | h
+        · obtain ⟨hne, hmem⟩ := Finset.mem_erase.1 h
+          cases a with
+          | e x y =>
+            exact hpos₀ (x, y) (mem_eqs.2 hmem) (fun h' => hne (by rw [show x = s from
+              congrArg Prod.fst h', show y = t₀ from congrArg Prod.snd h'])) hat
           | p q' u =>
-            have := (hpl₀ q' u).2 h
-            exact (V1 (.p q' u) this.1).2 this.2
-        · exact hneg b h)
-      rcases Finset.mem_union.1 (hdp ha) with h | h
-      · obtain ⟨hne, hmem⟩ := Finset.mem_erase.1 h
-        cases a with
-        | e x y =>
-          exact hpos₀ (x, y) (mem_eqs.2 hmem) (fun h' => hne (by rw [show x = s from
-            congrArg Prod.fst h', show y = t₀ from congrArg Prod.snd h'])) hat
-        | p q' u =>
-          have := (hpl₀ q' u).1 hmem
-          exact this.2 ((V1 (.p q' u) this.1).1 hat)
-      · rcases Finset.mem_insert.1 h with h' | h'
-        · subst h'
-          apply hpos _ hmpos
-          show J' q (nf' s)
-          rw [← ht₀]; exact hat
-        · exact hpos a (Finset.mem_erase.1 h').2 hat
+            have := (hpl₀ q' u).1 hmem
+            exact this.2 ((V1 (.p q' u) this.1).1 hat)
+        · rcases Finset.mem_insert.1 h with h' | h'
+          · subst h'
+            apply hpos _ hmpos
+            show J' q (nf' s)
+            rw [← ht₀]; exact hat
+          · exact hpos a (Finset.mem_erase.1 h').2 hat
+      · -- the full rewrite of every predicate atom over `s` (KM's rewrite of a loop)
+        have hdl : ∀ a ∈ d.neg ∪ d.pos, lev tr a < k + 1 := by
+          intro a ha
+          rcases Finset.mem_union.1 ha with h | h
+          · rcases Finset.mem_union.1 (hdn h) with h' | h'
+            · cases a with
+              | e x y =>
+                have := hlev₀ (x, y) (Finset.mem_union_left _ (mem_eqs.2 h'))
+                simp only at this; show tr x < k + 1; omega
+              | p q' u => have := ((hpl₀ q' u).2 h').1; show tr u < k + 1; omega
+            · exact hlev a (Finset.mem_union_left _ h')
+          · rcases Finset.mem_union.1 (hdp h) with h' | h'
+            · have h'' := (Finset.mem_erase.1 h').2
+              cases a with
+              | e x y =>
+                have := hlev₀ (x, y) (Finset.mem_union_right _ (mem_eqs.2 h''))
+                simp only at this; show tr x < k + 1; omega
+              | p q' u => have := ((hpl₀ q' u).1 h'').1; show tr u < k + 1; omega
+            · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.1 h'
+              cases b with
+              | e x y => exact hlev _ (Finset.mem_union_right _ hb)
+              | p q' u =>
+                by_cases hus : u = s
+                · simp only [rwP, hus, if_true]; show tr t₀ < k + 1; omega
+                · simp only [rwP, hus, if_false]; exact hlev _ (Finset.mem_union_right _ hb)
+        have hdcard : (d.pos.filter (fun a => ∃ q, a = MA.p q s)).card ≤ n := by
+          have : d.pos.filter (fun a => ∃ q, a = MA.p q s) = ∅ := by
+            refine Finset.eq_empty_of_forall_notMem (fun a ha => ?_)
+            obtain ⟨ha, q', rfl⟩ := Finset.mem_filter.1 ha
+            rcases Finset.mem_union.1 (hdp ha) with h' | h'
+            · have := ((hpl₀ q' s).1 (Finset.mem_erase.1 h').2).1; omega
+            · obtain ⟨b, -, hb⟩ := Finset.mem_image.1 h'
+              cases b with
+              | e x y => simp [rwP] at hb
+              | p q'' u =>
+                simp only [rwP, MA.p.injEq] at hb
+                split_ifs at hb with hus
+                · rw [hb.2] at ht₀s; exact absurd ht₀s (lt_irrefl _)
+                · exact hus hb.2
+          rw [this]; simp
+        obtain ⟨a, ha, hat⟩ := ih d hd hdl hdcard (fun b hb => by
+          rcases Finset.mem_union.1 (hdn hb) with h | h
+          · cases b with
+            | e x y => exact hneg₀ (x, y) (mem_eqs.2 h)
+            | p q' u =>
+              have := (hpl₀ q' u).2 h
+              exact (V1 (.p q' u) this.1).2 this.2
+          · exact hneg b h)
+        rcases Finset.mem_union.1 (hdp ha) with h | h
+        · obtain ⟨hne, hmem⟩ := Finset.mem_erase.1 h
+          cases a with
+          | e x y =>
+            exact hpos₀ (x, y) (mem_eqs.2 hmem) (fun h' => hne (by rw [show x = s from
+              congrArg Prod.fst h', show y = t₀ from congrArg Prod.snd h'])) hat
+          | p q' u =>
+            have := (hpl₀ q' u).1 hmem
+            exact this.2 ((V1 (.p q' u) this.1).1 hat)
+        · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.1 h
+          cases b with
+          | e x y => exact hpos _ hb hat
+          | p q' u =>
+            by_cases hus : u = s
+            · subst hus
+              simp only [rwP, if_true] at hat
+              apply hpos _ hb
+              show J' q' (nf' u)
+              rw [← ht₀]; exact hat
+            · simp only [rwP, hus, if_false] at hat
+              exact hpos _ hb hat
   refine ⟨nf', J', ⟨by omega, fun u hu => ?_, hI'.idem, hI'.dec, fun u hu => ?_,
     fun q u hu => ?_, fun c hc hlev => ?_, fun q u hu1 hu2 hu3 hu4 => ?_, fun u => ?_⟩⟩
   · rw [hag u (by omega)]; exact hinv.above u (by omega)

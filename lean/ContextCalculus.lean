@@ -104,6 +104,8 @@ import ContextCalculus.CBAlg.ComposedX
 import ContextCalculus.CBAlg.NVComposedX
 import ContextCalculus.CBAlg.HyperSelf
 import ContextCalculus.CBAlg.HyperSelfRun
+import ContextCalculus.CBAlg.LoopRw
+import ContextCalculus.CBAlg.NVLoopRw
 import ContextCalculus.CBAlg.GroundSelf
 import ContextCalculus.CBAlg.ComposedXA
 import ContextCalculus.CBAlg.DataSing

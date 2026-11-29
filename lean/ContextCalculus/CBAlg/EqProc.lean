@@ -202,8 +202,8 @@ theorem closedE_of_fixed (hwf : P.WF) {lr : Ctx → Bool × GA F Con Rol → ℕ
     exact subsE_self (stepE_mem hfix (Or.inr (Or.inr (Or.inl
       (Or.inr (Or.inr (Or.inl ⟨c, h, s, t, t', hc.mxl _ _ _ hM, ht', hne, rfl⟩)))))))
   · intro c₀ h₀ c h s t q hM₀ hM
-    exact subsE_self (stepE_mem hfix (Or.inr (Or.inr (Or.inl
-      (Or.inr (Or.inr (Or.inr ⟨c₀, h₀, c, h, s, t, q, hc.mxl _ _ _ hM₀, hc.mxl _ _ _ hM, rfl⟩)))))))
+    exact Or.inl (subsE_self (stepE_mem hfix (Or.inr (Or.inr (Or.inl
+      (Or.inr (Or.inr (Or.inr ⟨c₀, h₀, c, h, s, t, q, hc.mxl _ _ _ hM₀, hc.mxl _ _ _ hM, rfl⟩))))))))
   · intro u c hc' i q hmax
     have hmax' := hc.mx _ _ _ hmax
     have hmem : downA (.p q (some (.f i))) ∈ trigE P S u i :=
