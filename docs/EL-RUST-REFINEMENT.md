@@ -1172,3 +1172,48 @@ sections 7 and 12, then `lake build Join.Axioms` in `lean-aeneas` (lib
 * The context list's seeding conditions (`RouteHyp.hcs`, `hfill`, `htop`)
   are hypotheses of `route_exact`; proving them means computing the
   contexts (`Nfs::concept_names`) in the subset from `nf_all`'s vectors.
+
+## 16. Tenth session: the seeding hypotheses discharged, the `Nfs` copy off the proved path
+
+**What changed in Rust.**
+
+* `engine/src/setupcore.rs` (new; Charon crate `verify/setupcore-charon/`,
+  Lean output `lean-aeneas/Join/Gen/Setupcore.lean`): `sc_setup` computes,
+  from the vectors of `nf_all` and the interner length `n`, the table width
+  `w` (the largest of `n`, 2 and every id plus one, with every size bound
+  of the index checked: `3w + 3 ≤ u32::MAX`, the entry counts, `w² + 1`,
+  `|NF6| + w`, `|refl|·w` within `usize`) and the context list `cs` (the
+  ids of `cn`, `⊤` and the NF3 fillers, each once, by a mark table of
+  width `w`); it answers `false` beyond a bound or at a `⊥` NF3 filler.
+  `to_nf` calls it after `nf_all` and declines (`None`) on `false`; it stores
+  `cs` and `w` in `Nfs` (`contexts`, `ctx_width`).
+* The bare EL route (`classify_inner_mode_dense`) uses `n = max(it.len(),
+  ctx_width)` (= `ctx_width`, since nothing is interned between `to_nf` and
+  the index on that route) as the width of the index and of the store, and
+  both seedings (`core_seed_labels` in `init_state`, `core_seed_reflexive` in
+  `seed_reflexive_edges`) run over the proved list `cs` (`seed_contexts`:
+  the list when it has exactly the members of `concept_names`, otherwise
+  the set as before; on the bare route, once `⊤` is inserted, it always
+  has, and the differential test asserts it).
+* `to_nf_rows` returns the vectors of `nf_all` (`NfRows`) as well, and the
+  bare EL route hands them to `build_idx_with`, which passes them unchanged
+  to `ix_build`, `ix7_build`, `rc_graph` and `rc_reflexive` with the width
+  `n`. So the index is built from exactly the vectors the Lean `Join.rest`
+  reads; the `Nfs` copy (vectors to structs and back) is no longer on the
+  proved path. The other callers (`build_idx`) convert `Nfs` as before. The
+  reflexive list is now `nf_all`'s list (with repetitions, in emission
+  order) rather than the hash set's members; `rc_reflexive`'s theorem is for
+  any list, and only the order of the seeded self-edges changes.
+
+**What is proved** (`lean-aeneas/Join/Setup.lean`; `#print axioms` in
+`Join/Axioms.lean`: `propext`, `Classical.choice`, `Quot.sound`; no
+`sorry`, no `native_decide`; all total):
+
+| theorem (`Join.`) | plain statement |
+|---|---|
+| `max1_spec`, `max2_spec`, `max3_spec` | `sc_max*` return a value at least the start and every id of the list |
+| `width_spec` | when **`sc_width`** answers `true`, its width meets `WidthOK`: every id of the nine lists below it, at least `n` and 2, and every size bound of `RouteHyp` |
+| `add_spec`, `add_all_spec`, `add_fillers_spec` | **`sc_add`** keeps `DInv` (the marks record exactly the list, which is duplicate-free and below the width) and adds exactly `x`; **`sc_add_all`** adds exactly the ids of a list; **`sc_add_fillers`**, answering `true`, adds exactly the NF3 fillers and none is `⊥` |
+| `setup_spec` | when **`sc_setup`** answers `true`: `WidthOK`, the list holds exactly the ids of `cn`, `⊤` and the NF3 fillers, each once, all below the width, no NF3 filler is `⊥` |
+| `routeHyp_of` | that answer meets **every field of `RouteHyp`** (`hH`, `hH7`, `h6`, `hr`, `hW`, `hNN`, `h6c`, `hrc`, `hcs`, `hfill`, `htop`) |
+| **`route_setup_exact`** | `nf_all`, then `sc_setup` on its vectors, then `rest` with the returned width and list: for every source concept `a` among the concept names `cn` of `nf_all`, the row of `a` holds `b` or `⊥` exactly when the source clauses entail `a ⊑ b`, and the flag on `⊤`'s label answers exactly when they have no model. **No seeding or width hypothesis is left**; the remaining hypotheses are the string layer (`AuxOK`, `Named`), the clause-row bounds, the trait contracts `LabelsOK`/`LinksOK` and the label slices (`Lists`) |

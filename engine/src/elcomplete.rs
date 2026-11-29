@@ -1074,6 +1074,45 @@ fn to_nf(
     clauses: &[JClause],
     it: &mut Interner,
 ) -> Option<(Nfs, Vec<JClause>, HashMap<u32, (u32, u32, u32)>)> {
+    to_nf_rows(clauses, it).map(|(nfs, _, residual, skolem_target)| (nfs, residual, skolem_target))
+}
+
+/// The vectors of [`crate::nfcore::nf_all`] that the proved index reads (the
+/// Lean `Join.rest` reads `o.nf1` … `o.refl`), kept by [`to_nf_rows`] so that
+/// the bare EL route hands them to [`build_idx_with`] as they are, instead of
+/// converting the [`Nfs`] copy back.
+struct NfRows {
+    nf1: Vec<[u32; 2]>,
+    nf2: Vec<[u32; 3]>,
+    nf3: Vec<[u32; 3]>,
+    nf4: Vec<[u32; 3]>,
+    nf5: Vec<u32>,
+    nf6: Vec<[u32; 2]>,
+    nf7: Vec<[u32; 3]>,
+    refl: Vec<u32>,
+}
+
+impl NfRows {
+    /// The rows of `nfs` (for the callers without the vectors of `nf_all`).
+    fn of(nfs: &Nfs) -> NfRows {
+        NfRows {
+            nf1: nfs.nf1.iter().map(|a| [a.sub, a.sup]).collect(),
+            nf2: nfs.nf2.iter().map(|a| [a.sub1, a.sub2, a.sup]).collect(),
+            nf3: nfs.nf3.iter().map(|a| [a.sub, a.role, a.filler]).collect(),
+            nf4: nfs.nf4.iter().map(|a| [a.role, a.filler, a.sup]).collect(),
+            nf5: nfs.nf5.clone(),
+            nf6: nfs.nf6.iter().map(|a| [a.sub, a.sup]).collect(),
+            nf7: nfs.nf7.iter().map(|a| [a.r1, a.r2, a.sup]).collect(),
+            refl: nfs.reflexive_roles.iter().copied().collect(),
+        }
+    }
+}
+
+/// [`to_nf`], also returning the vectors of `nf_all` ([`NfRows`]).
+fn to_nf_rows(
+    clauses: &[JClause],
+    it: &mut Interner,
+) -> Option<(Nfs, NfRows, Vec<JClause>, HashMap<u32, (u32, u32, u32)>)> {
     assert!(
         clauses.len() < u32::MAX as usize,
         "to_nf: clause count beyond the u32 range"
@@ -1140,7 +1179,7 @@ fn to_nf(
                 sup: a[2],
             })
             .collect(),
-        nf5: out.nf5,
+        nf5: out.nf5.clone(),
         nf6: out.nf6.iter().map(|a| Nf6 { sub: a[0], sup: a[1] }).collect(),
         nf7: out
             .nf7
@@ -1161,7 +1200,17 @@ fn to_nf(
     let residual: Vec<JClause> = out.res.iter().map(|&i| clauses[i as usize].clone()).collect();
     let skolem_target: HashMap<u32, (u32, u32, u32)> =
         out.sk.iter().map(|s| (s[0], (s[1], s[2], s[3]))).collect();
-    Some((nfs, residual, skolem_target))
+    let rows = NfRows {
+        nf1: out.nf1,
+        nf2: out.nf2,
+        nf3: out.nf3,
+        nf4: out.nf4,
+        nf5: out.nf5,
+        nf6: out.nf6,
+        nf7: out.nf7,
+        refl: out.refl,
+    };
+    Some((nfs, rows, residual, skolem_target))
 }
 
 /// The former `to_nf` (string-level shapes, one hash map of existential
@@ -3635,11 +3684,26 @@ fn build_pool(nfs: &Nfs, n: usize) -> (Vec<u32>, Vec<u32>) {
 }
 
 fn build_idx(nfs: &Nfs, n: usize) -> Idx {
+    build_idx_with(nfs, n, None)
+}
+
+/// [`build_idx`] over the vectors of `nf_all` when `rows` is given (the bare
+/// EL route; `n` is then the proved width of `setupcore::sc_setup`, which
+/// covers every id), otherwise over the rows of `nfs`.
+fn build_idx_with(nfs: &Nfs, n: usize, rows: Option<&NfRows>) -> Idx {
+    let own: NfRows;
+    let (rows, given) = match rows {
+        Some(r) => (r, true),
+        None => {
+            own = NfRows::of(nfs);
+            (&own, false)
+        }
+    };
     // ----- per-trigger rule lists: the proved counting sorts of `idxcore` -----
     // (NF1 in axiom order, NF2 sorted by partner, NF3 in axiom order, NF4
     // sorted by role; `lean-aeneas/IdxCore/`). The table width covers every
     // id the lists mention, so that every key is in range.
-    let width = nfs
+    let width = if given { n } else { nfs
         .nf1
         .iter()
         .flat_map(|a| [a.sub, a.sup])
@@ -3652,7 +3716,7 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
         .chain(nfs.reflexive_roles.iter().copied())
         .map(|id| id as usize + 1)
         .max()
-        .map_or(n, |last| n.max(last));
+        .map_or(n, |last| n.max(last)) };
     let entries = 2 * nfs.nf2.len() + nfs.nf3.len() + nfs.nf4.len();
     assert!(
         3 * width + 3 <= u32::MAX as usize
@@ -3660,18 +3724,13 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
             && nfs.nf1.len() <= u32::MAX as usize,
         "EL rule index of width {width} with {entries} entries exceeds the u32 range"
     );
-    let nf1: Vec<[u32; 2]> = nfs.nf1.iter().map(|a| [a.sub, a.sup]).collect();
-    let nf2: Vec<[u32; 3]> = nfs.nf2.iter().map(|a| [a.sub1, a.sub2, a.sup]).collect();
-    let nf3: Vec<[u32; 3]> = nfs.nf3.iter().map(|a| [a.sub, a.role, a.filler]).collect();
-    let nf4: Vec<[u32; 3]> = nfs.nf4.iter().map(|a| [a.role, a.filler, a.sup]).collect();
-    let ix = crate::idxcore::ix_build(&nf1, &nf2, &nf3, &nf4, &nfs.nf5, width);
-    drop((nf1, nf2, nf3, nf4));
+    let ix = crate::idxcore::ix_build(&rows.nf1, &rows.nf2, &rows.nf3, &rows.nf4, &rows.nf5, width);
     #[cfg(test)]
     let (rule_slot, pool) = build_pool(nfs, n);
     let has_nf4 = !nfs.nf4.is_empty();
     // ----- NF7 table and role hierarchy: the proved `idxcore::ix7_build`
     // and `rolecore` (lean-aeneas/IdxCore/Nf7.lean, FlatCore/Role.lean) -----
-    let refl: Vec<u32> = nfs.reflexive_roles.iter().copied().collect();
+    let refl: &[u32] = &rows.refl;
     assert!(
         nfs.nf7.len() <= u32::MAX as usize
             && width <= u32::MAX as usize
@@ -3680,17 +3739,13 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
             && nfs.nf6.len().checked_add(width).is_some_and(|s| s < usize::MAX),
         "EL role index of width {width} exceeds the u32/usize range"
     );
-    let nf7: Vec<[u32; 3]> = nfs.nf7.iter().map(|a| [a.r1, a.r2, a.sup]).collect();
-    let ix7 = crate::idxcore::ix7_build(&nf7, width);
-    drop(nf7);
-    let nf6: Vec<[u32; 2]> = nfs.nf6.iter().map(|a| [a.sub, a.sup]).collect();
-    let g6 = crate::rolecore::rc_graph(&nf6, width);
-    drop(nf6);
+    let ix7 = crate::idxcore::ix7_build(&rows.nf7, width);
+    let g6 = crate::rolecore::rc_graph(&rows.nf6, width);
     let mut seen = vec![0u32; width];
     let (mut stack, mut out) = (Vec::new(), Vec::new());
     let rc = crate::rolecore::rc_build(&g6, &mut seen, &mut stack, &mut out);
     drop((g6, seen, stack, out));
-    let refl_list = crate::rolecore::rc_reflexive(&rc, &refl);
+    let refl_list = crate::rolecore::rc_reflexive(&rc, refl);
 
     // The hash forms read by the unproved paths (legacy loop, parallel
     // engine, frontier batch), built from the proved tables.
@@ -3854,6 +3909,21 @@ fn check_core_contracts(nfs: &Nfs, idx: &Idx, n: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// The contexts to seed: the proved context list of `to_nf`
+/// (`setupcore::sc_setup`, docs/EL-RUST-REFINEMENT.md section 16) when it has
+/// exactly the members of `concept_names` (it is duplicate-free, so equal
+/// lengths and inclusion mean equal sets; this holds on the bare EL route
+/// once ⊤ is inserted), otherwise the set's members.
+fn seed_contexts(nfs: &Nfs) -> std::borrow::Cow<'_, [u32]> {
+    if nfs.contexts.len() == nfs.concept_names.len()
+        && nfs.contexts.iter().all(|c| nfs.concept_names.contains(c))
+    {
+        std::borrow::Cow::Borrowed(&nfs.contexts)
+    } else {
+        std::borrow::Cow::Owned(nfs.concept_names.iter().copied().collect())
+    }
+}
+
 /// Fresh state seeded with the Init rule R₀: C ⊑ C and C ⊑ ⊤ for every concept.
 /// The worklist discipline is the environment's (`Worklist::from_env`).
 fn init_state(nfs: &Nfs, n: usize) -> State {
@@ -3873,22 +3943,10 @@ fn init_state_with(nfs: &Nfs, n: usize, worklist: Worklist) -> State {
         sub_journal: None,
         edge_epoch: 0,
     };
-    // R₀ through the translated seeding (`elcore::core_seed_labels`), over
-    // the proved context list of `to_nf` when it has the members of
-    // `concept_names` (it is duplicate-free and its ids are in
-    // `concept_names` or ⊤, so equal lengths mean equal sets; this holds
-    // on the bare EL route once ⊤ is inserted); otherwise over the set.
-    let fallback: Vec<u32>;
-    let contexts: &[u32] = if nfs.contexts.len() == nfs.concept_names.len()
-        && nfs.contexts.iter().all(|c| nfs.concept_names.contains(c))
-    {
-        &nfs.contexts
-    } else {
-        fallback = nfs.concept_names.iter().copied().collect();
-        &fallback
-    };
+    // R₀ through the translated seeding (`elcore::core_seed_labels`).
+    let contexts = seed_contexts(nfs);
     let (mut labels, _) = st.core_views();
-    elcore::core_seed_labels(&mut labels, contexts);
+    elcore::core_seed_labels(&mut labels, &contexts);
     st
 }
 
@@ -13217,7 +13275,7 @@ fn seed_reflexive_edges(nfs: &Nfs, idx: &Idx, state: &mut State) {
     // same order as before.
     // The roles: the proved list of `rolecore::rc_reflexive` (every
     // super-role of a reflexive role, with repetitions).
-    let contexts: Vec<u32> = nfs.concept_names.iter().copied().collect();
+    let contexts = seed_contexts(nfs);
     let (mut labels, mut links) = state.core_views();
     elcore::core_seed_reflexive(&mut labels, &mut links, &contexts, &idx.refl_list);
 }
@@ -14133,7 +14191,10 @@ fn classify_inner_mode_dense(
     }
     let clauses = clauses;
     let mut it = Interner::new();
-    let (mut nfs, residual, skolem_target) = to_nf(&clauses, &mut it)?;
+    let (mut nfs, nf_rows, residual, skolem_target) = to_nf_rows(&clauses, &mut it)?;
+    // The vectors of `nf_all` for the proved index; only on the pure-EL path
+    // (nothing changes `nfs` between `to_nf` and `build_idx` there).
+    let mut nf_rows = Some(nf_rows).filter(|_| residual.is_empty());
     let rooted_batch_names: Option<Vec<String>> = match std::env::var_os("KM_ELC_PRESERVE_FILE") {
         Some(path) => {
             let text = match std::fs::read_to_string(&path) {
@@ -14240,7 +14301,8 @@ fn classify_inner_mode_dense(
     }
     let n = it.len().max(nfs.ctx_width);
     elc_sub = std::time::Instant::now();
-    let idx = build_idx(&nfs, n);
+    let idx = build_idx_with(&nfs, n, nf_rows.as_ref());
+    drop(nf_rows.take());
     #[cfg(debug_assertions)]
     if let Err(e) = check_core_contracts(&nfs, &idx, n) {
         panic!("elcore contract violated by build_idx/to_nf: {e}");
@@ -19498,6 +19560,17 @@ mod tests {
                     want.insert(TOP);
                     assert_eq!(ctx, want, "seed {seed}: contexts");
                     assert_eq!(n_nfs.ctx_width, it_new.len().max(2), "seed {seed}: width");
+                    // The index over the vectors of `nf_all` (the bare EL
+                    // route's `build_idx_with`) meets the contracts.
+                    let mut it_rows = Interner::new();
+                    let (mut r_nfs, rows, r_res, _) = to_nf_rows(&input, &mut it_rows).expect("to_nf_rows");
+                    if r_res.is_empty() {
+                        r_nfs.concept_names.insert(TOP);
+                        let w = it_rows.len().max(r_nfs.ctx_width);
+                        let idx = build_idx_with(&r_nfs, w, Some(&rows));
+                        check_core_contracts(&r_nfs, &idx, w).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+                        assert_eq!(&*seed_contexts(&r_nfs), &r_nfs.contexts[..], "seed {seed}: seeded contexts");
+                    }
                     let js = |r: &Vec<JClause>| r.iter().map(|c| serde_json::to_string(c).unwrap()).collect::<Vec<_>>();
                     assert_eq!(js(&n_res), js(&o_res), "seed {seed}");
                     let sk = |m: &HashMap<u32, (u32, u32, u32)>, it: &Interner| {
