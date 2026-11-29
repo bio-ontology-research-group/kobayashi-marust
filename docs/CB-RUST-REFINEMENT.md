@@ -137,7 +137,7 @@ Driver `tools/cb_refine/snapshots.sh`; snapshots in
 | result | ontologies |
 |---|---|
 | whole CB answer proved exact (both halves) | 13: 338, 1034, 1618, 1793, 2228, 2237, 2557, 4897, 5404, 13277, 13759, 15098, 15791 |
-| completeness half proved; positive half accepted by an earlier checker build (104 s), current build still running when this was written | 1: 2333 |
+| completeness half proved; positive half accepted by the first history checker build (104 s, before the `nothing` weakening and the Pred fallback search), the current build exceeds 25 min (the fallback search is quadratic in the context's events) | 1: 2333 |
 | in the fragment, checker did not finish in 15 min | 1: 1272 (30,916 contexts, 773,241 clauses) |
 | unsupported: equality (functional roles, number restrictions) | 7: 2195, 2678, 3231, 3640, 3931, 7639, 10951 |
 | rejected: Sequoia order regime | 1: 6246 (also 2678) |
@@ -150,7 +150,7 @@ plain run on all 23.
 
 Checker time (Lean, compiled), both halves: under 1 s on 9 inputs, 3 s
 (1793), 17 s (4897), 18 s (1618), 733 s (5404; the untrusted Pred search of
-the decoder dominates), 2333 see table. Completeness half alone: under 1 s on
+the decoder dominates), 2333 over 25 min (see table). Completeness half alone: under 1 s on
 11 inputs, 6 s (1618), 10 s (4897), 104 s (2333), 120 s (5404). The engine
 takes 0.02–0.4 s. The cost is the list-based data (context lookup by
 `List.get`, subsumption by linear scan, every ontology clause tried against
