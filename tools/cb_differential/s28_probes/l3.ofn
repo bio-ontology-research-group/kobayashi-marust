@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/l3>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(Class(:D))
+Declaration(ObjectProperty(:r))
+Declaration(ObjectProperty(:s))
+Declaration(ObjectProperty(:t))
+SubClassOf(:A ObjectHasSelf(:r))
+InverseFunctionalObjectProperty(:r)
+SubClassOf(:A ObjectSomeValuesFrom(ObjectInverseOf(:r) :B))
+)

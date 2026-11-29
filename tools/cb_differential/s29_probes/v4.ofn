@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/v4>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(Class(:D))
+Declaration(ObjectProperty(:r))
+Declaration(ObjectProperty(:s))
+Declaration(DataProperty(:dp))
+SubClassOf(:A DataSomeValuesFrom(:dp DataIntersectionOf(DataOneOf("été") xsd:Name)))
+SubClassOf(:A DataSomeValuesFrom(:dp DataIntersectionOf(DataOneOf("été") DataComplementOf(xsd:Name))))
+)

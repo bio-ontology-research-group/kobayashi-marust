@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
-Status 2026-11-28, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (sixty-four modules, about 25,500 lines, no `sorry`,
+Status 2026-11-29, branch `goal/cb-algorithm`. Lean sources:
+`lean/ContextCalculus/CBAlg/` (114 files, about 37,100 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -361,6 +361,95 @@ still assumes is listed in section 4.32: that the engine's final state meets
 those closure conditions (including `PushOK`; not derived from engine.rs),
 no element merged with an individual, no merging of individuals, and no
 number restrictions. Fourteen more probes agree with HermiT.
+
+Twenty-fifth session (2026-11-28, section 4.39): **one statement for every
+CB route.** The router now sends a source whose assertions are nominal
+axioms and whose individuals are all nominals to the positive route, so one
+theorem covers the TBox run, the positive-ABox shortcut, the ground run and
+the positive route (SROIQ without Self and without number restrictions under
+nominals), each under its own hypotheses. Two of the positive route's
+hypotheses were reduced: the obligation that resolved ground atoms have
+supports follows from KM's r-Pred by an induction over the ground supports'
+bodies, and KM's readout convention follows from one condition on the query
+context's rank. The bundle of run-state conditions was also shown satisfiable
+over KM's real clause types. Eight new probes agree with HermiT.
+
+Twenty-sixth session (2026-11-28, section 4.40): **Self, reflexive and
+irreflexive roles.** KM writes `∃R.Self` as the loop atom `R(x, x)`; the
+clause language of the proof has no such atom, and needs none: a clause set
+with loop atoms has exactly the answers of the loop-free clause set that
+names each loop by a fresh concept symbol and adds every instance of every
+clause with some neighbour variables sent to `x` (what the engine's Hyper
+with `z ↦ x` derives). With that, ALCHI with Self axioms, reflexive and
+irreflexive roles (named and inverse) is end to end (`km_self_entails_iff`
+and the unsatisfiability and consistency versions), and so is any clause set
+with equality whose counted roles carry no loops (`km_selfE_entails_iff`).
+Number restrictions on a role that has loops (the `x ≈ y` trigger), Self
+through the SRIQ marker encoding, the router, number restrictions with
+nominals and true equality literals are **not** done. Twenty new probes
+(Self, reflexive, irreflexive, with functional and inverse-functional roles,
+nominals, a chain over Self roles) and six data-property probes agree with
+HermiT; seven more with Self on a non-simple role are refused by KM as
+invalid OWL 2 DL, correctly. None is wrong.
+
+Twenty-seventh session (2026-11-29, section 4.41): **Self through the SRIQ
+encoding and in the router; the engine's Hyper on loop atoms; value
+singletons.** SRIQ (number restrictions with inverse roles and complex
+fillers, role chains, transitivity, KM's marker encoding) with Self,
+reflexive and irreflexive axioms on simple roles is end to end
+(`km_sriqgx_entails_iff`, unsatisfiability and consistency): with no number
+restrictions there is no side condition (`km_srix_*`), and with number
+restrictions none either when every Self axiom is negative
+(`km_sriqgx_neg_*`); positive Self together with number restrictions needs
+the clause-level loop-role condition (no counted role has loops). The
+router now takes Self axioms: without individuals they go to the Self run,
+with individuals the router declines (no theorem covers Self with an ABox or
+nominals), and one statement covers the five routes it does not decline
+(`km_composedX_entails`, `_consistent`). The step from KM's run on clauses
+with loop atoms to a run on the loop-free set is now proved for the Hyper
+rule: every engine instance with `z ↦ x` is, atom for atom, a model instance
+of a loop-free instance clause and back (`HyperSelf`). KM's value singleton
+clause, which no guarded theorem admits, is a nominal: `v(x) → N_v(x)` under
+the nominal semantics has the same answers and the shape of the positive
+route (`DataSing`). Number restrictions on loop roles (`x ≈ z`), number
+restrictions with nominals (H5), true equality literals (H3) and ground
+Hyper with Skolem terms are **not** done. Seventeen new probes (Self through
+chains, sub-roles, transitivity and inverses; Self in an ABox; value
+singletons; number restrictions with nominals) agree with HermiT.
+
+Twenty-eighth session (2026-11-29, section 4.42): **the loop-role condition
+from the source.** The clause-level hypothesis `LoopOK` of the SRIQ theorem
+with Self is now derived from a condition on the ontology: some set of roles
+contains every role of a positive Self axiom (`A ⊑ ∃R.Self`,
+`Reflexive(R)`), is closed upward under the told role inclusions and under
+inverses, and contains no counted role (`≤ n R.C`, `≥ n R.C ⊑ A`,
+`Functional(R)`). In OWL terms: no counted role is a told super-role of a
+Self role or of its inverse. Under it the SRIQ theorem with Self holds end to
+end (`km_sriqgx_src_entails_iff`, unsatisfiability, consistency) and so does
+the router's Self route (`km_composedXL_entails`, `_consistent`), with
+witnesses that meet every hypothesis (a reflexive role next to a functional
+one). Reading the frontend settles the value-singleton question: KM's CB
+route neither encodes a kept singleton as a nominal nor declines it; it
+keeps `v(z₁) ∧ v(z₂) → z₁ ≈ z₂` as an ordinary clause, which no
+completeness theorem here admits (section 4.42). Number restrictions on a
+role that has loops (`x ≈ z`), number restrictions with nominals (H5), true
+equality literals (H3), Self with individuals and the two run-level steps of
+`HyperSelf` are **not** done. Seven new probes (counted super-roles of Self
+and reflexive roles, inverse-functional Self roles, a chain over a
+functional Self role, `≥ 2` with a loop, Self with an ABox) agree with
+HermiT on the default, `nominals`, `ht_full` and plain CB routes.
+
+Twenty-ninth session (2026-11-29, section 4.43): **a lost answer from
+value singletons, fixed by declining.** A data value whose range
+memberships KM cannot decide keeps the clause `v(y₀) ∧ v(y₁) → y₀ ≈ y₁`;
+the CB route matched it within one context only and published a
+consistent taxonomy without `A ⊑ ⊥` (probe `s29_probes/v2`). The CB clause
+reader now drops every clause with an unguarded neighbour variable, so such
+an input is published with `DROPPED ≥ 1`; the frontend elides the
+singletons of decided values on every input (not only with data
+assertions), so data-valued TBoxes stay on the route. Lean (`DataSingRoute`):
+the reader's check is exactly the guard of the equality theorems, and the
+route's answers are exact for every clause set it accepts.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -3042,6 +3131,451 @@ dispatch to this route; no `PosRunOK` instance over the source-level clause
 types is constructed (non-vacuity of the bundle is shown on the
 hand-written clauses of `NVPredK`).
 
+### 4.39 `ProvSupp` from r-Pred; the readout from the rank; a source-level bundle; the router with the positive route (`CBAlg/ProvSuppK.lean`, `ReadoutK.lean`, `NVPosSrc.lean`, `ComposedP.lean` and their `NV*` files)
+
+Added 2026-11-28 (twenty-fifth session). Work items 1–4 of section 6 item 23.
+
+**`ProvSupp` from KM's r-Pred** (`ProvSuppK`). **`provSupp_of_rpred`**:
+`ProvSupp` holds in a receiver whose clauses are satisfied, that is closed
+under KM's r-Pred (`RPredCl (FreeK …)`), whose order treats ground atoms as
+calc.rs does (R2: ground atoms pairwise incomparable, `hG1`; whatever lies
+above one ground atom lies above every ground atom, `hG2`: term-major with
+`x < individuals < Skolem terms`), and in which every true provided ground
+atom either has a support in the receiver already or a ground support in the
+ground context whose body atoms have smaller rank (`GSuppR`). The proof is
+the induction over the bodies of the ground supports: the provided body
+atoms get supports by induction, r-Pred resolves the ground support against
+them, and the subsuming receiver clause is a support with the atom maximal.
+**`gsuppR_of_produced`**: every atom the ground model produces
+(`ItrueOver`) has such a support; **`provSupp_of_rpred_produced`**: the two
+together for a receiver whose ground atoms are the ground model's, where the
+ground model's interface (the receiver's announced atoms) is supported by
+the receiver itself (`hsuppQ` of `root_ground_gsupp` at the query root).
+Not derived: the first disjunct for a non-root element's announced atoms
+(they are interface atoms, valued by the parent, and their supports come by
+delivery). `NVProvSuppK.nv_provSupp_rpred`: the ground context
+`{→ C(o), C(o) → B(o)}`, a receiver providing both atoms
+(`A(x) → C(o)`, `A(x) → B(o)`) with the r-Pred results; the support of `B(o)`
+needs the induction.
+
+**The readout convention's body part** (`ReadoutK`). The body part cannot
+hold for every clause: Hyper with a copied ground premise puts
+`A(x) ∧ G(o) → B(x)` into the query context (probes
+`readout_probes/rb1`–`rb8`: `G(o)` from an assertion, `{o} ⊑ G`, another
+individual's `∀`, a disjunction with and without case split, through a
+successor; all agree with HermiT on default, `nominals` and `ht_full`).
+Only the clause that produces `B(x)` in the query context's candidate model
+must have the form. **`readout_of_rank`**: in `ItrueOver rk SQ ⊥ J0` (the
+query context has no interface), if every atom of smaller rank than `B(x)`
+is the core atom `A(x)`, a true `B(x)` is produced by `A(x) → B(x)` or
+`→ B(x)`. **`posnom_entails_iff_rank`**, **`posRun_entails_iff_rank`**,
+**`km_posnom_entails_rank`**: the two-way readouts with `hB` replaced by
+this rank condition and the query element's valuation being the candidate
+model of its clauses (both head and body parts now come from one order
+condition; `hB_of_least` is no longer needed). `NVReadoutK.nv_readout_rank`:
+the query context above; the old body part fails, the new theorem applies.
+
+**A bundle over the source-level clause types** (`NVPosSrc`).
+`nv_posRunOK_src`: every field of `PosRunOK` for a run state over KM's
+clause types (`FSym`, `CSym`, `RSym`) on `Front.tr` of the source `A ⊑ D`
+with one individual whose nominal is the class `{o}` (`tr_src`: the
+clausification is the one clause `A(x) → D(x)`); `nv_km_posnom_entails`:
+`km_posnom_entails` on it reads off `A ⊑ D` and the source entails it. The
+run state is the one of section 4.37 (two roots, no tree edges), so the tree
+fields (`hV`, `hcl`, `hdel`, …) hold vacuously; a non-vacuous tree over the
+source types is not built.
+
+**The router** (`ComposedP`). `PosRoute s`: no `SameIndividual`,
+negative assertions, `DifferentIndividuals`, number restrictions or ABox
+left (KM's nominal route writes assertions as nominal axioms), every
+individual a nominal, at least one individual. `routeP` is `routeI` with the
+ground run replaced by the positive route on such sources;
+**`routeP_pos`**: every positive-route source goes there.
+**`fmodelI_posR`**, **`fentailsI_posR`**, **`fconsistentI_posR`**: there the
+union's semantics is `SEntailsPS` / `SConsistentPS`.
+**`km_composedP_entails`**, **`km_composedP_consistent`**: one statement for
+the four routes (TBox, shortcut, ground, positive), each under its own
+hypotheses; on the positive route KM's answer is the readout of a run state
+(`PosTune`) meeting `PosHyp` (the hypotheses of `km_posnom_sroiq_entails`
+and `PosRunOK`) and, for a query, `PosQHyp` (root, query atom, soundness,
+readout convention). `NVComposedP.nv_routeP`: `A ⊑ ∃r.{o}`,
+`∃r.{o} ⊑ B` is routed to the positive route and entails `A ⊑ B`.
+
+Still trusted on the positive route: that KM's final state meets
+`PosRunOK` (now with `ProvSupp` reducible to `provSupp_of_rpred`'s
+hypotheses), the soundness invariant, no `KM_MSG_CAP` truncation, and the
+readout's rank condition.
+
+### 4.40 Self, reflexive and irreflexive roles; the loop atom with equality (`CBAlg/FrontSelf.lean`, `FrontSelfE.lean`, `NVFrontSelf.lean`, `NVFrontSelfE.lean`)
+
+Added 2026-11-28 (twenty-sixth session). Work item 3 of the language plan.
+
+KM's normaliser (read, not changed) writes `∃R.Self` as the atom `R(x, x)`:
+`q(x) → R(x, x)` at a positive occurrence, `R(x, x) → q(x)` at a negative
+one, a proxy `p(x) ↔ R(x, x)` under a complement;
+`ReflexiveObjectProperty(R)` as `→ R(x, x)` and
+`IrreflexiveObjectProperty(R)` as `R(x, x) → ⊥` (normalise.rs). KM refuses
+Self on a non-simple role as invalid OWL 2 DL input (probes
+`self_probes/sc1`–`sc3`, `sc5`–`sc8`: chain targets, transitive roles).
+The engine's Hyper unifies a body atom `R(x, z)` or `R(z, x)` with `R(x, x)`
+by `z ↦ x`.
+
+**Loop elimination** (`FrontSelf`). Clauses with loop atoms (`SClause`,
+atoms `SAt = OA ⊕ loop`) are mapped to `elimS O`: the loop `R(x, x)` becomes
+the concept symbol `.inr R`, and every clause gets one instance for each set
+`T` of its neighbour variables, with `z_j ↦ x` for `j ∈ T` (`instS`). These
+are the conclusions the engine's Hyper with `z ↦ x` produces.
+
+* **`elimS_entails_iff`**, **`elimS_unsat_iff`**, **`elimS_consistent_iff`**:
+  `O` and `elimS O` have the same answers. One direction reads the loop
+  symbol as the loops (`selfI`); the other builds a two-copy model
+  (`unS`): Skolem successors change the copy, so they are never their own
+  source, and the loops of a role are exactly the elements with the loop
+  symbol; the instance for the variables that denote the element itself
+  then evaluates like the clause.
+* **`elimS_guarded`**: guardedness is kept, so every CB theorem applies.
+* **`trX_entails_iff`**, `trX_unsat_iff`, `trX_consistent_iff`: an ALCHI
+  ontology with Self axioms `A ⊑ ∃R.Self`, `∃R.Self ⊑ A`, `A ⊑ ¬∃R.Self`,
+  `Reflexive(R)`, `Irreflexive(R)` (`SelfAx`, `R` named or inverse, with
+  bridges for inverse ones) has exactly the answers of `Front.tr` plus KM's
+  loop clauses.
+* **`km_self_entails_iff`**, **`km_self_unsat_iff`**,
+  **`km_self_consistent_iff`**: end to end, the readouts of the central run
+  with the engine order on the interned loop-free clause set are exactly the
+  DL answers.
+
+**With equality** (`FrontSelfE`). The two-copy model does not keep
+equations. Roles are split by a set `Lr` of loop roles: an edge of a role
+outside `Lr` always changes the copy, so the neighbours counted under it lie
+in one copy and an equation between them is one between first components; a
+role in `Lr` keeps its loops. `LoopOK Lr`: every variable of a head equation
+or inequation, and of a role atom over a role outside `Lr`, has a body guard
+over a role outside `Lr`, and loop atoms in heads are over `Lr`; in OWL
+terms, **no counted role has loops**. No variable of an equation is sent to
+`x` (`elimSE`).
+
+* **`elimSE_entailsE_iff`**, `elimSE_unsatE_iff`, `elimSE_consistentE_iff`:
+  the answers coincide under `LoopOK`.
+* **`elimSE_guardedE`**, **`elimSE_ineqOK`**: `GuardedE` and `IneqOK` (the
+  inequation-creation condition, here `IneqOKS`) are kept.
+* **`km_selfE_entails_iff`**, `km_selfE_unsat_iff`,
+  `km_selfE_consistent_iff`: one run of the engine instance with equality
+  (`km_gen_rust_*` of section 4.18) on `elimSE O` gives the answers of `O`.
+
+**Non-vacuity.** `NVFrontSelf.nv_self_entails` (`Reflexive(r)`,
+`A ⊑ ∀r.B`; probe `sf8`), `nv_self_unsat` (`A ⊑ ∃r.Self`,
+`Irreflexive(r)`; `sf3`), `nv_self_inv` (`∃r⁻.Self ⊑ B`; `sf6`):
+the readout holds on the real run. `NVFrontSelfE.nv_selfE_entails`: a loop
+role `r` with `A ⊑ ∀r.C` and a functional role `s` with a successor; every
+hypothesis holds with `Lr = {r}` and the run reads off `A ⊑ C`;
+`nv_selfE_inj`: injective `fr`, `rid` exist.
+
+**Trusted.** That KM's run on the clauses with loop atoms has the answers of
+a run on `elimS O`: the engine derives with `z ↦ x` exactly the instances'
+conclusions (a correspondence of runs, argued from engine.rs's Hyper, not
+proved; the earlier fix of a lost self-loop instance, engine.rs near
+`hyper_pairs_a_self_loop_head_with_itself`, is the kind of bug this would
+hide). KM's proxy for a negative Self is replaced by the axiom
+`A ⊑ ¬∃R.Self` over a class name (a conservative renaming).
+
+**Not covered.** Number restrictions on a role with loops (probes `sf10`,
+`sf11`, `sf14`: `Self(r)` with `Functional(r)`, `Reflexive(r)` with
+`InverseFunctional(r)`; they need `x ≈ z` instances, the paper's `x ≈ y`
+predecessor trigger, which the equality clause language `OClauseE` lacks:
+its equations are between neighbour and Skolem terms only); Self through the
+SRIQ marker encoding (`FrontSRIQ`'s `src_of_km` closes roles under the RBox;
+for simple Self roles the closure adds no loops, but this is not proved);
+Self in `ComposedP`'s source type and router; Self with nominals on the
+positive route (probe `sf9` agrees).
+
+**Data properties** (item 4, no Lean change). The CB route receives data
+properties as roles and data ranges as concept names (`__dt__…`) with the
+oracle's clauses (docs/DATATYPES.md); every such clause is an ordinary
+concept, role or equality clause, so the CB theorems already state the
+answers of this abstraction. Whether the abstraction has the OWL datatype
+answers is the business of the datatype modules (`TwoSortedDL`,
+`DataValueProjection`, `DataValueSingletonElision`; the oracle decisions and
+the generator are not proved there either). The singleton clause
+`v(z₁) ∧ v(z₂) → z₁ ≈ z₂` is not guarded, so a kept singleton puts the
+input outside every CB theorem here. Probes `data_probes/dp1`–`dp6`
+(facets, functional data property with two values, `≥ 3` booleans, a
+sub-data-property read through a nominal, disjoint ranges) agree with
+HermiT on the default and `nominals` routes (`ht_full` refuses `dp4`).
+
+### 4.41 Self through the SRIQ encoding; the router with Self; Hyper on loop atoms; value singletons (`CBAlg/FrontSRIQX.lean`, `ComposedX.lean`, `HyperSelf.lean`, `DataSing.lean`, `NVFrontSRIQX.lean`, `NVComposedX.lean`)
+
+Added 2026-11-29 (twenty-seventh session). Work items 1, 5 and 6 of the
+language plan of section 6, item 25.
+
+**Self through the SRIQ encoding** (`FrontSRIQX`). The source is
+`FrontSRIQG`'s (ALCHI, number restrictions with inverse roles and complex
+fillers, an RBox with chains and transitivity) plus Self axioms
+(`SelfAx`: `A ⊑ ∃R.Self`, `∃R.Self ⊑ A`, `A ⊑ ¬∃R.Self`, `Reflexive(R)`,
+`Irreflexive(R)`) on simple roles with bridges for inverse ones
+(`SelfOK`). KM's clause set with loop atoms is `kmSGX` = `kmSG` lifted plus
+the loop clauses `selfClG`; the loop atoms are then eliminated as in
+`FrontSelfE` (`elimGX`).
+
+* `sriqgx_entails_iff`, `_unsat_iff`, `_consistent_iff`: the clause set with
+  loop atoms has exactly the source answers. The RBox closure `closeR` keeps
+  the loop clauses because a simple role's closure is the role itself
+  (`role_closeR_simple`), so the loops of the closed model are those of the
+  clause model.
+* **`km_sriqgx_entails_iff`**, `km_sriqgx_unsat_iff`,
+  `km_sriqgx_consistent_iff`: one run of the engine instance with equality
+  on `elimGX` gives the source answers, under the clause-level loop-role
+  condition `LoopOK Lr` for some `Lr`.
+* The condition holds on its own in two cases: **without number
+  restrictions** with every role a loop role (`loopOK_noCard`;
+  `km_srix_entails_iff`, `km_srix_unsat_iff`), and **with number
+  restrictions when every Self axiom is negative** with no loop role
+  (`loopOK_negX`; `km_sriqgx_neg_entails_iff`, `_unsat_iff`).
+* Positive Self together with number restrictions needs `LoopOK` as a
+  hypothesis. (Done in the twenty-eighth session, section 4.42:
+  `km_sriqgx_src_entails_iff`.) The plan was: `Lr` must
+  contain the roles of positive Self axioms, be closed upward under the told
+  inclusions and under inverses, and contain no counted role; what remains
+  is the case analysis that `Front.tr`, the definers and KM's marker clauses
+  have head role atoms over a variable only in inclusion and bridge clauses.
+
+**The router with Self** (`ComposedX`). `SrcX` is `ComposedP`'s source with
+a list of Self axioms. `routeX`: no Self axiom, `routeP`; Self axioms and no
+individual and no `SameIndividual`, the Self run (`.self`); Self axioms with
+individuals, **declined**. `km_composedX_entails`, `km_composedX_consistent`:
+for every source that the router does not decline, the source answer iff
+KM's published answer of the picked route, under that route's hypotheses
+(`SelfHyp` for the Self route, the earlier ones otherwise).
+
+**Hyper on loop atoms** (`HyperSelf`, item 6). engine.rs `unify` binds
+`z ↦ x` when a body atom `R(x, z)`, `R(z, x)` or `C(z)` meets `R(x, x)` or
+`C(x)`. `LAX` adds the loop to the context atoms, `instE τ` is the engine's
+instantiation (`τ j = none` for `x`), `trX` renames the loop to the concept
+atom `(.inr R)(x)` and is injective (`trX_injective`).
+
+* `instE_inst`, `hyper_fwd`: the engine's instance of a clause under `τ`,
+  renamed, is the model's instance (`inst`) of the loop-free instance clause
+  with the variables `τ` sends to `x`, which is in `elimS O`.
+* `hyper_bwd`: every model instance of a clause of `elimS O` is the renamed
+  engine instance of a clause of `O`.
+* `hyperE_fwd`, `hyperE_bwd`: the same for `elimSE` and substitutions that
+  send no variable of an equation to `x`.
+
+So the Hyper inferences of the two runs have the same premises and
+conclusions up to the renaming. **Still argued, not proved**: that the other
+rules treat `R(x, x)` and `(.inr R)(x)` alike (they never look inside an
+`x`-atom), and the run invariant that under `LoopOK Lr` no loop of a role
+outside `Lr` is derived (argued in the module text: a head loop over such a
+role needs a body loop over such a role).
+
+**Value singletons** (`DataSing`, item 5). KM's singleton clause
+`v(z₀) ∧ v(z₁) → z₀ ≈ z₁` says that `v` has at most one element; that is
+`v(x) → N_v(x)` for a fresh nominal concept `N_v` under the nominal
+semantics (every nominal concept denotes exactly one element; `N_v` is the
+element of `v` if there is one, any element otherwise).
+`sing_entails_iff`, `sing_unsat_iff`, `sing_consistent_iff`: an
+equality-free clause set with the singleton clauses has exactly the answers
+of the encoded clause set (`encSing`). `sing_rshape`: the encoding keeps the
+positive route's shape, so `km_sing_entails_iff` reads the answers off a run
+state on `encSing` that meets the positive route's conditions
+(`PosRunOK`). This is a shape-compatible encoding, not a statement about
+what KM's routing does with such inputs: whether KM's CB route rewrites or
+declines a kept singleton is not checked here (section 4.42: it does
+neither, the clause is kept as it is), so until the frontend
+performs this rewrite a kept singleton on the CB route still falls outside
+the theorems. Equality next to
+the singletons (functional data properties) is outside the positive route.
+
+**Non-vacuity.** `NVFrontSRIQX.nv_srix_entails`: `∃t.B ⊑ C`, `Trans(t)`
+with KM's `__trans__` family, `Reflexive(r)`, `∃r.Self ⊑ C`; every
+hypothesis holds and the run reads off `A ⊑ C`. `nv_sriqgx_neg_unsat`: the
+instance of `nv_sriqg_unsat` (`≥ 1 s⁻.F₁`, `≤ 0 s⁻.C`, transitivity) with
+`Irreflexive(s)`; the run puts the empty clause into the query context of
+`A`. `NVComposedX.nv_routeX`, `nv_selfHyp`, `nv_fentailsX`: the first
+instance as a source of the union goes to the Self route, meets `SelfHyp`,
+and entails `A ⊑ C`. `HyperSelf.nv_hyperSelf`: `A(x) ∧ r(x, z₀) → C(z₀)`
+matched with `z₀ ↦ x`. `DataSing.nv_sing`, `nv_sing_merge`: the singleton
+of `v` changes an answer (`→ r(x, f(x))`, `→ v(f(x))`, `→ B(f(x))`,
+`C ⊑ v` give `C ⊑ B` only with the singleton), on both sides.
+
+**Probes** (`tools/cb_differential/sriqx_probes/x1`–`x8`,
+`s27_probes/d1`–`d3`, `n1`, `n2`, `h1`–`h4`, routes default, `nominals`,
+`ht_full`): Self through a sub-role, a chain `s∘s ⊑ t`, a transitive
+super-role, inverses, a counted super-role of a Self role, a negative Self
+against a sub-role's loop; value singletons (`≥ 2 dp.{1}`, two values of a
+functional data property, `∀dp.{2}` against `dp:1`); Self in an ABox
+(`r(o, o)`); number restrictions with nominals (functional role into a
+nominal, inverse-functional role into a nominal with an ABox, `≥ 2` at a
+nominal with a functional role, `≤ 1 r⁻` at a nominal). All agree with
+HermiT 1.4.
+
+### 4.42 The loop-role condition from the source; value singletons on the CB route (`CBAlg/FrontSRIQXL.lean`, `ComposedXL.lean`, `NVFrontSRIQXL.lean`)
+
+Added 2026-11-29 (twenty-eighth session). Work items 1 (second half) and 5
+of the language plan of section 6, item 26.
+
+**The source-level loop-role condition** (`FrontSRIQXL`). `LoopSrc Lr O rs
+X Xs` for a set `Lr` of role symbols:
+
+* `self`: the role of every positive Self axiom (`A ⊑ ∃R.Self`,
+  `Reflexive(R)`) is in `Lr`;
+* `up`: for every told inclusion `R ⊑ S` of `O`, `R ∈ Lr` implies `S ∈ Lr`;
+* `inv`: for every role `r` with bridges (`rs`), `r ∈ Lr` iff `r⁻ ∈ Lr`;
+* `card`: the role of every `≤ n R.C`, `≥ n R.C ⊑ A` and `Functional(R)` is
+  outside `Lr` (`≥ n` on the right-hand side counts nothing: its
+  inequations are between Skolem terms).
+
+The least such `Lr` is the closure of the positive Self roles under told
+super-roles and inverses; so the condition says that no counted role is a
+told super-role (or the inverse of one) of a positive Self role.
+
+* `headUp_trG`: in `Front.tr`, the definers and the definers of the
+  cardinality axioms, a head role atom over a neighbour variable occurs only
+  in an inclusion clause `R(x,z) → S(x,z)` and in a bridge, and is guarded by
+  the body role, which is outside `Lr` when the head role is (`up`, `inv`).
+  `noVar_defs`: the definer clauses have role heads only over Skolem terms
+  (induction over the concept).
+* `noVar_mkS`: KM's `__ria__`, `__trans__` and `∀` marker clauses have only
+  concept atoms in their heads.
+* `loopOK_cardG`: the equations of `≤ n`, `≥ n ⊑ A` and functionality are
+  over variables guarded by the counted role (`card`); `≥ n` on the right
+  has no equation variables.
+* **`loopOK_src`**: `LoopSrc Lr` gives `LoopOK Lr` for every clause of
+  `kmSGX` (the loop clauses: loop heads only for positive Self axioms,
+  `self`).
+* **`km_sriqgx_src_entails_iff`**, `km_sriqgx_src_unsat_iff`,
+  `km_sriqgx_src_consistent_iff`: `FrontSRIQX`'s end-to-end theorems with
+  `LoopSrc` in place of `LoopOK`.
+
+**In the router** (`ComposedXL`). `SelfHypS` is `SelfHyp` with
+`∃ Lr, LoopSrc Lr …` in place of the clause-level field; `selfHyp_of_src`
+turns one into the other, so **`km_composedXL_entails`** and
+`km_composedXL_consistent` are `km_composedX_entails` and `_consistent`
+with source-level hypotheses on the Self route.
+
+**Non-vacuity** (`NVFrontSRIQXL`). `Reflexive(r)`, `A ⊑ ∀r.C`,
+`Functional(s)`, `Lr = {r}`: `nv_sriqgx_src_entails` (every hypothesis
+holds and the run reads off `A ⊑ C`); as a source of the union,
+`nv_routeXL` (the router picks the Self route), `nv_selfHypS`,
+`nv_fentailsXL`.
+
+**Value singletons on the CB route** (item 5, by reading, no Lean change).
+The frontend keeps the singleton clause `v(y₀) ∧ v(y₁) → y₀ ≈ y₁` for every
+value that `value_fully_decided` (frontend/datatypes.rs) does not settle,
+and for every value when the source can force two data successors apart
+(`≥ n` with `n ≥ 2` over a data property, `DisjointDataProperties`,
+`HasKey`, DL-safe rules; `literal_profiles::distinct_data_successors_forced`).
+The CB route's clause reader (reasoner.rs, the normal-form check before
+`OntologyClause::new`) drops only clauses with a body role atom off the
+central variable or a body equality between an individual and a neighbour;
+a body of two concept atoms on neighbour variables passes. So KM's CB route
+**neither** performs `DataSing`'s nominal encoding **nor** declines a kept
+singleton: the clause goes to the engine as it is, and Hyper instantiates it
+only with terms of one context (two Skolem successors, a successor and the
+predecessor, and `x` through `z ↦ x`). The consequences are:
+
+* soundness is unaffected (`hyperE_valid` holds for every clause);
+* completeness is not covered: the clause is not guarded, so every theorem
+  of this document excludes it, and the instantiation never merges data
+  nodes of two different elements. For decided values this loses nothing in
+  the probes (data nodes are leaves whose labels are fixed by the value's
+  decided memberships), but for a value with an undecided membership two
+  subjects could give one value contradictory labels, which only a global
+  merge refutes. No probe has shown a wrong answer; none was built for
+  undecided values (opaque literals).
+* `DataSing` therefore remains an encoding that the frontend does not use;
+  closing the gap needs either that encoding in the frontend (a nominal
+  concept per kept value on the positive route) or a proof that the local
+  instantiation is complete for leaf data nodes with decided memberships.
+
+**Probes** (`tools/cb_differential/s28_probes/l1`–`l7`; routes default,
+`nominals`, `ht_full`, and `cb_plain1` for `l1`–`l5`, `l7`): a reflexive
+role next to a functional one (inside the condition); `Reflexive(r)`,
+`r ⊑ s`, `≤ 1 s` (unsatisfiable `A`); Self on an inverse-functional role;
+Self through a sub-role of a functional role with a chain `s∘s ⊑ t`;
+`≤ 1 s.B` over a super-role of a Self role; `≥ 2 s` counting a loop; Self
+with functionality in an ABox. The ones outside the condition (`l2`–`l5`,
+`l7`) are answered correctly too, so the engine handles `x ≈ z` correctly
+on them; all agree with HermiT 1.4.
+
+### 4.43 Value singletons: the CB route declines what it cannot guard (`CBAlg/DataSingRoute.lean`)
+
+Added 2026-11-29 (twenty-ninth session). Work item 1 of section 6, item 28.
+
+**Counterexample.** `tools/cb_differential/s29_probes/v2`: `A ⊑ ∃r.B ⊓ ∃s.C`,
+`B ⊑ ∃dp.{"été"} ⊓ ∀dp.xsd:Name`, `C ⊑ ∃dp.{"été"} ⊓ ∀dp.¬xsd:Name`. KM's
+datatype oracle cannot decide whether the string `"été"` is an `xsd:Name`
+(non-ASCII), so the frontend keeps the singleton clause of the value; the
+two data nodes lie in two contexts, Hyper never matches the clause across
+them, and the CB route published `CONSISTENT 1`, `DROPPED 0` without
+`A ⊑ ⊥`. HermiT and KM's `ht_full` find `A ⊑ ⊥` (HermiT also `C ⊑ ⊥`,
+which every KM route misses: the membership is undecided for KM's oracle,
+a datatype gap outside this document). Values whose memberships are all
+decided lose nothing in the probes (`v5`, `s27_probes/d1`–`d3`,
+`data_probes/dp1`–`dp6`).
+
+**Engine change.**
+
+* reasoner.rs `guarded_neighbours`: the CB clause reader drops, and counts,
+  every clause with a neighbour variable that no body role atom joins to
+  `x`; a kept singleton is such a clause, so the CB answer carries
+  `DROPPED ≥ 1` and is never published as complete.
+* frontend/mod.rs: the singleton elision of docs/DATATYPES.md ("Value
+  singletons", proved in `DataValueSingletonElision.lean` without reference
+  to data assertions) now applies to every input, not only to inputs with
+  data-property assertions. On the 150 corpus inputs that the CB race or the
+  bridge publishes, 21 kept singleton clauses before; 2 keep them after
+  (ore_ont_178 and 9635, both published by the bridge), all others have none.
+* orchestrate/race.rs: the merge of a partial EL answer with the CB residue
+  run took the EL worker's `dropped` count and lost the residue engine's;
+  it now keeps the larger one (both the racing and the sequential merge).
+  Without this, `v4` published `DROPPED 0` with the singleton dropped.
+
+Effect: `v1`, `v2`, `v4` now publish `DROPPED 1` or `2` (honest, no silent
+missing answer). `v4` (two data successors of one element with the same
+undecided value and contradictory labels) was answered correctly before by
+the local instantiation and is now only marked incomplete: the bridge
+defers on it and the production route has no fallback to `ht_full`, which
+answers it. The default route therefore loses that answer, openly.
+
+**Lean** (`DataSingRoute`).
+
+* `nbrGuardB`: the reader's check as a Boolean function on `OClauseE`.
+* **`guardedE_iff`**: a clause is `GuardedE` iff its body has no Skolem term
+  and it passes the check.
+* `singCl_declined`, **`withSing_declined`**: the singleton clause fails the
+  check, so a clause set with a kept singleton is declined.
+* **`km_reader_entails_iff`**, `km_reader_unsat_iff`,
+  `km_reader_consistent_iff`: for every clause set the reader accepts whole
+  (`ReaderOK`), with Skolem-free bodies and `IneqOK`, one run of the engine
+  instance with equality gives exactly the answers. So the guard hypothesis
+  of the equality theorems is discharged by the route's own admission check.
+* Non-vacuity: `nv_reader` (functionality passes, functionality with a
+  singleton is declined); `DataSing.nv_sing_merge` shows that the singleton
+  changes an answer, so declining it is necessary.
+
+**Probes** (`s29_probes/v1`–`v5`, routes default, `nominals`, `ht_full`,
+`cb_plain1`, against HermiT 1.4): see above; `v5` (a singleton range forced
+from two elements, decided values) agrees everywhere.
+
+**Differential and speed** (binary of 2703625f against the binary of
+ecd2a002, 20 s limit, logs `$HOME/tmp/cb-algorithm/s29/diff-mix.log`,
+`speed.log`). `gen_mix.py` seeds 0–149 (nominals, ABox, Self, data
+properties), default route: 119 seeds answered by both binaries and by
+`ht_full`, **0 differences** to `ht_full`, 0 differences between the two
+binaries, no `DROPPED > 0`; 5 seeds answered only by the new binary (the old
+one ran past 20 s), 3 by neither. Corpus: the 13 inputs that the CB route
+publishes (`cb:inproc` in
+results/benchmarks/2026-11-28-ht-engine-usage/default-592.tsv) and the 11
+data-valued ones whose singletons are now elided: identical answers on all
+24, total wall time 3.9 s against 5.2 s. Engine unit tests: 3,275 pass; the
+21 known failures (hypertableau and CLI certificate tests that need an
+external Lean checker) are unchanged; `incr_session`'s opaque-literal test
+now expects `dropped 1` on its (exact) inconsistent answer.
+
+**Not done.** The composed router theorems (`ComposedXL`) have no data
+properties in their source language, so this result is stated for the
+clause sets the reader accepts, not as a field of `SelfHypS`.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -3484,6 +4018,102 @@ numbers.
    Skolem terms; then `x ≈ o` atoms and merge hypotheses, number
    restrictions with nominals (H5), true equality literals (H3).
 
+24. Twenty-fifth session (section 4.39): `ProvSupp` from KM's r-Pred by
+   induction over the bodies of rank-decreasing ground supports
+   (`provSupp_of_rpred`), the readout convention (head and body part) from
+   one rank condition on the query context's candidate model
+   (`km_posnom_entails_rank`), `PosRunOK` over the source-level clause
+   types on `Front.tr` of a real source (`nv_posRunOK_src`), and the router
+   dispatching positive-route sources to the positive route
+   (`km_composedP_entails`, `km_composedP_consistent`: one statement for all
+   CB routes, SROIQ without Self and without number restrictions under
+   nominals). No counterexample (`readout_probes/rb1`–`rb8` agree with
+   HermiT); no engine change. **Still open, in order**: `ProvSupp`'s first
+   disjunct at non-root elements (announced ground atoms supported through
+   delivery); `PredOrig` from the engine (a provenance invariant over the run:
+   every parent clause with a maximal `f_i` atom is Succ-covered or a Pred
+   image) and the demand gate; the structural fields (H4) from a realisation
+   of the forest; a `PosRunOK` instance with a non-trivial tree over source
+   types; the rank condition of the readout from calc.rs's root order;
+   ground-context Hyper with Skolem terms; `x ≈ o` atoms and merge
+   hypotheses, number restrictions with nominals (H5), true equality
+   literals (H3), Self, data properties.
+
+25. Twenty-sixth session (section 4.40): Self, reflexive and irreflexive
+   roles end to end for ALCHI (`km_self_entails_iff`) and for any clause set
+   with equality whose counted roles have no loops (`km_selfE_entails_iff`),
+   by eliminating the loop atom. No counterexample (`self_probes/sf1`–`sf14`,
+   `sl1`–`sl5`, `sc4`, `data_probes/dp1`–`dp6` agree with HermiT; the other
+   `sc` probes are refused as non-simple Self, correctly); no engine change.
+   **Still open, in order**: number restrictions on loop roles (`x ≈ z`
+   atoms in `OClauseE`, the `x ≈ y` trigger); Self through the SRIQ markers
+   and in the router; number restrictions with nominals (H5: merge
+   hypotheses, `x ≈ o` atoms, Eq and Nom in the ground context, the Nom
+   rule's extra nominals); true equality literals at elements (H3) and
+   ground-context Hyper with Skolem terms; data properties beyond the
+   abstraction (section 4.40); and the engine-state conditions owned by
+   `goal/cb-refine`.
+
+26. Twenty-seventh session (section 4.41): Self through the SRIQ encoding
+   (`km_sriqgx_entails_iff`; without side condition for SRI with Self and
+   for negative Self with number restrictions), Self in the router
+   (`km_composedX_entails`; Self with individuals declined), the engine's
+   Hyper with `z ↦ x` as Hyper on the loop-free instances (`HyperSelf`),
+   value singletons as nominals (`DataSing`). No counterexample (seventeen
+   probes agree with HermiT); no engine change. **Still open, in order**:
+   number restrictions on loop roles (`x ≈ z` atoms in `OClauseE`, the
+   `x ≈ y` trigger; probes `sf10`, `sf11`, `sf14`, `x7` agree); the
+   source-level loop-role condition for positive Self with number
+   restrictions (section 4.41); Self with individuals; number restrictions
+   with nominals (H5: merge hypotheses, `x ≈ o` atoms, Eq and Nom in the
+   ground context, the Nom rule's extra nominals; probes `h1`–`h4` agree);
+   true equality literals at elements (H3) and ground-context Hyper with
+   Skolem terms; the run-level steps of `HyperSelf` (the other rules on loop
+   atoms, the no-foreign-loop invariant); KM performing the singleton
+   encoding (or declining kept singletons) on the CB route; the engine-state
+   conditions owned by `goal/cb-refine`.
+
+27. Twenty-eighth session (section 4.42): the loop-role condition from the
+   source (`km_sriqgx_src_entails_iff`, in the router
+   `km_composedXL_entails`): no counted role is a told super-role of a
+   positive Self role or its inverse. Value singletons: KM's CB route keeps
+   the singleton clause as an unguarded ordinary clause (neither encoded nor
+   declined), so a kept singleton is outside the completeness theorems.
+   No counterexample (seven probes agree with HermiT); no engine change.
+   **Still open, in order**: number restrictions on loop roles (`x ≈ z`
+   atoms in `OClauseE` and the `x ≈ y` trigger, a change to the equality
+   pipeline `EA`/`EqGlobal`/`EqProc`/`EqRust`, whose context terms have no
+   `x` among the neighbours; the engine already sends `x ≈ y` to the
+   predecessor as the paper's trigger, engine.rs `pred_pool_eligible`;
+   probes `l2`–`l5`, `l7`, `sf10`, `sf11`, `sf14`, `x7` agree); number restrictions with nominals (H5); true equality
+   literals at elements (H3) and ground-context Hyper with Skolem terms;
+   Self with individuals (the two-copy model of the loop elimination
+   duplicates nominals, so it needs a new model construction); the
+   run-level steps of `HyperSelf`; the singleton encoding in the frontend
+   or a completeness proof of the local instantiation; the engine-state
+   conditions owned by `goal/cb-refine`.
+
+28. Twenty-ninth session (section 4.43): value singletons. A kept singleton
+   lost `A ⊑ ⊥` silently (`s29_probes/v2`); the CB reader now declines every
+   unguarded clause (published as `DROPPED`), the frontend elides the
+   singletons of decided values on every input, and the EL/CB residue merge
+   keeps the engine's dropped count. Lean: `DataSingRoute`
+   (`km_reader_entails_iff`: exact answers for every clause set the reader
+   accepts). Cost: `v4`-type inputs (two successors of one element sharing an
+   undecided value) are now published as incomplete instead of answered;
+   `ht_full` answers them, the production route has no fallback to it.
+   Started, not checked: `HyperSelfRun` (the Hyper step of the
+   no-foreign-loop invariant of `HyperSelf`: a foreign head loop needs a
+   foreign body loop; draft at `$HOME/tmp/cb-algorithm/s29/HyperSelfRun.lean.draft`,
+   it did not compile at the last attempt, two case fixes pending).
+   **Still open, in order**: number restrictions on loop roles (`x ≈ z` in
+   `EqGlobal`: `ShapeE.eqF` forbids equality atoms with `x`, and the local
+   models `LocalOK` never map a term to `x`, so the change is to the model
+   construction, not only to the rules); number restrictions with nominals
+   (H5); true equality literals (H3) and ground-context Hyper with Skolem
+   terms; Self with individuals; the run-level steps of `HyperSelf`; a
+   fallback from a declined CB answer to `ht_full`.
+
 ## 7. Building and checking
 
 ```bash
@@ -3590,6 +4220,16 @@ Twenty-second session (file `$HOME/tmp/cb-algorithm/ax22.lean`, log `$HOME/tmp/c
 Twenty-third session (file `$HOME/tmp/cb-algorithm/ax23.lean`, log `$HOME/tmp/cb-algorithm/s23/ax23.log`): `resA_validB`, `instR_validB`, `inst_validB`, `inv_validB`, `pred_validB`, `entailsNom_of_validB`, `not_consistentNom_of_validB`, `posnom_entails_iff`, `posnom_consistent_iff`, `nv_chain`, `nv_entails_iff`, `nv_not_entails_iff`, `nv_consistent_iff`, `fired_before`, `subsumed_at`, `hyperCl_of_fair`, `predArr_of_fair`, `nv_hyperCl_of_fair`, `nv_unfair`, `predG_step_validB`, `rpred_step_validB`, `hyperFull_step_validB`, `loc_step_validB`: `[propext, Classical.choice, Quot.sound]`; `eq_cn_validB`, `eq_out_validB`, `nomEq_validB`, `nomSelf_validB`, `nomX_validB`, `run_validB`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9157 jobs, log `$HOME/tmp/cb-algorithm/s23/full23.log`).
 
 Twenty-fourth session (files `$HOME/tmp/cb-algorithm/s24/ax_a.lean`, `ax_b.lean`): `ifc_of_predK`, `ground_forestK`, `inv_fullK`, `posnom_model_fullK`, `provSupp_of_deliv`, `predK_step_validB`, `rpredK_step_validB`, `posRun_model`, `posRun_entails_iff`, `posRun_consistent_iff`, `pos_entails_iff`, `pos_consistent_iff`, `km_posnom_entails`, `km_posnom_consistent`, `posS_entails_iff`, `posS_consistent_iff`, `km_posnomS_entails`, `km_posnom_sroiq_entails`, `km_posnom_sroiq_consistent`, `nv_predK_not_predG`, `nv_provSupp_needed`, `nv_ifc_predK`, `nv_posnom_model_fullK`, `nv_posRunOK`, `nv_posRun_entails`: `[propext, Classical.choice, Quot.sound]`; `tr_rshape`, `rshape_map`, `mkS_rshape`, `hB_of_least`: `[propext, Quot.sound]`; `nv_pos_entails`: `[propext]`. `lake build ContextCalculus` completes (9162 jobs, log `$HOME/tmp/cb-algorithm/s24/full24.log`).
+
+Twenty-fifth session (file `$HOME/tmp/cb-algorithm/s25/ax_a.lean`): `provSupp_of_rpred`, `gsuppR_of_produced`, `provSupp_of_rpred_produced`, `nv_provSupp_rpred`, `readout_of_rank`, `posnom_entails_iff_rank`, `posRun_entails_iff_rank`, `km_posnom_entails_rank`, `nv_readout_rank`, `nv_posRunOK_src`, `nv_km_posnom_entails`, `routeP_pos`, `km_composedP_entails`, `km_composedP_consistent`, `nv_routeP`: `[propext, Classical.choice, Quot.sound]`; `fmodelI_posR`, `fentailsI_posR`, `fconsistentI_posR`: `[propext, Quot.sound]`; `tr_src`: `[propext]`. `lake build ContextCalculus` completes (9169 jobs, log `$HOME/tmp/cb-algorithm/s25/full25.log`).
+
+Twenty-sixth session (file `$HOME/tmp/cb-algorithm/s26/ax.lean`): `elimS_entails_iff`, `elimS_unsat_iff`, `elimS_consistent_iff`, `trX_entails_iff`, `trX_unsat_iff`, `trX_consistent_iff`, `km_self_entails_iff`, `km_self_unsat_iff`, `km_self_consistent_iff`, `nv_self_entails`, `nv_self_unsat`, `nv_self_inv`, `elimSE_entailsE_iff`, `elimSE_unsatE_iff`, `elimSE_consistentE_iff`, `km_selfE_entails_iff`, `km_selfE_unsat_iff`, `km_selfE_consistent_iff`, `nv_selfE_entails`, `nv_selfE_inj`: `[propext, Classical.choice, Quot.sound]`; `elimS_guarded`, `elimSE_guardedE`, `elimSE_ineqOK`: `[propext, Quot.sound]`. `lake build ContextCalculus` completes (9173 jobs, log `$HOME/tmp/cb-algorithm/s26/full26.log`).
+
+Twenty-seventh session (file `$HOME/tmp/cb-algorithm/s27/ax.lean`, log `$HOME/tmp/cb-algorithm/s27/ax.log`): `sriqgx_entails_iff`, `sriqgx_unsat_iff`, `sriqgx_consistent_iff`, `km_sriqgx_entails_iff`, `km_sriqgx_unsat_iff`, `km_sriqgx_consistent_iff`, `km_srix_entails_iff`, `km_srix_unsat_iff`, `km_sriqgx_neg_entails_iff`, `km_sriqgx_neg_unsat_iff`, `nv_srix_entails`, `nv_sriqgx_neg_unsat`, `km_composedX_entails`, `km_composedX_consistent`, `nv_routeX`, `nv_selfHyp`, `sing_entails_iff`, `sing_unsat_iff`, `sing_consistent_iff`, `km_sing_entails_iff`, `nv_sing`, `nv_sing_merge`: `[propext, Classical.choice, Quot.sound]`; `loopOK_noCard`, `loopOK_negX`, `instE_inst`, `hyper_fwd`, `hyper_bwd`, `hyperE_fwd`, `hyperE_bwd`, `nv_hyperSelf`, `sing_rshape`: `[propext, Quot.sound]`; `trX_injective`, `nv_fentailsX`: `[propext]`; `fentailsX_self`: no axioms. `lake build ContextCalculus` completes (9179 jobs, log `$HOME/tmp/cb-algorithm/s27/full26.log`).
+
+Twenty-eighth session (file `$HOME/tmp/cb-algorithm/s28/ax.lean`, log `$HOME/tmp/cb-algorithm/s28/ax.log`): `km_sriqgx_src_entails_iff`, `km_sriqgx_src_unsat_iff`, `km_sriqgx_src_consistent_iff`, `selfHyp_of_src`, `km_composedXL_entails`, `km_composedXL_consistent`, `nv_sriqgx_src_entails`, `nv_routeXL`, `nv_selfHypS`: `[propext, Classical.choice, Quot.sound]`; `loopOK_src`, `headUp_trG`, `noVar_mkS`, `loopOK_cardG`: `[propext, Quot.sound]`; `nv_fentailsXL`: `[propext]`. `lake build ContextCalculus` completes (9182 jobs, log `$HOME/tmp/cb-algorithm/s28/full28.log`).
+
+Twenty-ninth session (file `$HOME/tmp/cb-algorithm/s29/ax.lean`): `rustSetupE_wf_of_reader`, `km_reader_entails_iff`, `km_reader_unsat_iff`, `km_reader_consistent_iff`: `[propext, Classical.choice, Quot.sound]`; `guardedE_iff`, `singCl_declined`, `withSing_declined`, `guarded_of_reader`, `nv_reader`: `[propext, Quot.sound]`. `lake build ContextCalculus.CBAlg.DataSingRoute` completes. The full `lake build ContextCalculus` was **not** run: a `lake env lean` call under memory pressure (git could not allocate) made lake delete `lean/.lake/packages/LeanSearchClient` to re-clone it, and the clone failed; the package (rev `c5d5b8fe`) must be restored before the next build.
 
 ## 8. Cover check on real runs (2026-11-28)
 

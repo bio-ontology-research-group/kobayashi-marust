@@ -371,6 +371,19 @@ impl Builder {
             let l = self.atom_lit(a, &mut varmap)?;
             head.push(l);
         }
+        // Guard requirement: every neighbour variable of the clause occurs in
+        // a body role atom with the central variable. Hyper instantiates a
+        // neighbour variable only with a term of the context, so an
+        // unguarded one (the value singleton `v(y₀) ∧ v(y₁) → y₀ ≈ y₁`,
+        // which the frontend keeps for a value it cannot elide) would be
+        // matched within one context only, while it speaks about all
+        // elements of the model: the probe s29_probes/v2 lost
+        // `A ⊑ ⊥` that way. The completeness theorems assume this guard
+        // (`GuardedE`, docs/CB-ALGORITHM-PROOF.md section 4.43), so such a
+        // clause is dropped and counted, and the route declines.
+        if !guarded_neighbours(&body, &head) {
+            return None;
+        }
         Some(OntologyClause::new(body, head))
     }
 
@@ -411,6 +424,26 @@ impl Builder {
         }
         clauses
     }
+}
+
+/// Every neighbour variable of the clause `body → head` occurs in a body role
+/// atom together with the central variable (the guard of `GuardedE` in
+/// `lean/ContextCalculus/CBAlg/EqGlobal.lean`; `DataSingRoute.nbrGuardB`).
+fn guarded_neighbours(body: &[Pred], head: &[Lit]) -> bool {
+    let guarded = |v: Term| {
+        body.iter().any(|p| match p {
+            Pred::Role { s, t, .. } => (*s == v && is_central(*t)) || (*t == v && is_central(*s)),
+            Pred::Concept { .. } => false,
+        })
+    };
+    let ok = |t: Term| !is_neighbour(t) || guarded(t);
+    body.iter().all(|p| match p {
+        Pred::Concept { t, .. } => ok(*t),
+        Pred::Role { s, t, .. } => ok(*s) && ok(*t),
+    }) && head.iter().all(|l| match l {
+        Lit::P(Pred::Concept { t, .. }) => ok(*t),
+        Lit::P(Pred::Role { s, t, .. }) | Lit::Eq { s, t } | Lit::Ineq { s, t } => ok(*s) && ok(*t),
+    })
 }
 
 /// Shape of a clause's ground (individual-bearing) body atoms, for the
@@ -1681,6 +1714,26 @@ mod tests {
 
     fn ind(n: &str) -> JTerm {
         JTerm::Ind { name: n.into() }
+    }
+
+    #[test]
+    fn unguarded_value_singleton_is_dropped_and_counted() {
+        let _test_env = crate::test_env::read();
+        let eq = |a: JTerm, b: JTerm| JAtom::Eq { left: a, right: b };
+        // The kept value singleton `v(y0) ∧ v(y1) → y0 ≈ y1` (probe
+        // s29_probes/v2): no body role joins `y0`, `y1` to `x`.
+        let singleton = cl(vec![c("__dt__val__v", vn("y0")), c("__dt__val__v", vn("y1"))],
+            vec![eq(vn("y0"), vn("y1"))]);
+        // Guarded shapes stay: `≤ 1 R` and `∀R.C` over neighbour variables.
+        let at_most = cl(vec![c("A", vx()), r("R", vx(), vn("y0")), r("R", vx(), vn("y1"))],
+            vec![eq(vn("y0"), vn("y1"))]);
+        let forall = cl(vec![c("A", vx()), r("R", vn("y"), vx())], vec![c("C", vn("y"))]);
+        // An unguarded variable only in the head is dropped too.
+        let head_only = cl(vec![c("A", vx())], vec![c("C", vn("z"))]);
+        let rr = Reasoner::new(&[singleton.clone(), at_most.clone(), forall.clone(), head_only]);
+        assert_eq!(rr.dropped_unsupported(), 2);
+        let rr = Reasoner::new(&[at_most, forall]);
+        assert_eq!(rr.dropped_unsupported(), 0);
     }
 
     #[test]

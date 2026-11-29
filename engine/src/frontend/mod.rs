@@ -1803,8 +1803,12 @@ fn ofn_to_clauses_representation_with(
     // Value singleton clauses are needed only when some construct can force
     // two data successors of one element apart (or a key or rule compares
     // values across elements); see `datatypes::datatype_relation_clauses_with`.
-    let elide_value_singletons = converted_data_assertions > 0
-        && !profile.source.axiom_types.contains_key("HasKey")
+    // The elision theorem (docs/DATATYPES.md, "Value singletons";
+    // DataValueSingletonElision.lean) does not depend on data assertions, so
+    // it applies to TBox values too. The CB clause reader drops a kept
+    // singleton as unguarded (reasoner.rs `guarded_neighbours`), so eliding
+    // here keeps TBox-only data inputs on the CB route.
+    let elide_value_singletons = !profile.source.axiom_types.contains_key("HasKey")
         && profile.source.rule_axioms == 0
         && !literal_profiles::distinct_data_successors_forced(
             &ontology.axioms_iter().collect::<Vec<_>>(),
