@@ -1342,3 +1342,38 @@ that was not attempted.
   axioms to published rows. None of (a)-(c) was started.
 * **The verified line parser, the empty-taxonomy screens, the nominal check
   (task item 4).** All string-level (section 5, item 5); not started.
+
+### Next: a per-run frontend check (requested after the tenth session; not built)
+
+Instead of porting `normalise.rs`, a Lean-proved checker run per ontology
+(the pattern of the CB branch, `cb-refine` `CBAlg/FrontCheck.lean`): input
+the parsed OWL axioms and the worker clauses, accept only if the clauses
+are an EL normal form of the source with fresh names, so that
+`route_setup_exact` plus the check gives exactness against the OWL source.
+
+Probe (tenth session, `ore_ont_8982`, the smallest of the 33, worker clauses
+from `KM_ELC_LEAN_CERT_OUT`, field `source_ontology`, 242 745 clauses):
+every clause has one of the `kmClausify` shapes (`Cx → Cx` 196 560;
+`r(x,y), C(y) → Q(x)` 15 480; role and filler halves 15 200 each;
+conjunctions 295; role inclusions 9; one `⊥` clause). But the set is
+**polarity-reduced**: 280 `∃` definers have only the backward clause and no
+halves, so it is a subset of `kmClausify`'s clauses under a renaming, not
+equal to it. Consequences for the design:
+
+* a syntactic check "every worker clause, renamed by an untrusted map
+  (KM name → `kmClausify` index: classes to `U.idxOf (.cls a)`, definers to
+  their expression, Skolem functions to their definer, roles to `RU`), is a
+  clause of `kmClausify O requested`" is cheap and gives **soundness**
+  (worker entailment ⇒ OWL entailment) once an injective-renaming lemma for
+  `Entails` is proved (model transport over `FTerm`/`FLit`);
+* **completeness** needs more: either the CB-style semantic half (every
+  source axiom entailed by facts of the clauses, through a small sound
+  validity test for EL, with derived lemmas `Q ⊑ ψ_Q`, `ψ_Q ⊑ Q` bottom-up
+  by polarity), or a Lean proof that the polarity-reduced clausification is
+  complete for named subsumption.
+* plumbing: the checker is a Lean executable in the main project (4.30,
+  where `ELKMClausify` compiles); the worker writes the source axioms (as
+  `normalise` receives them) and the clause list with names; a fail-closed
+  mode publishes only when the checker answers true. Cost to watch: the
+  certificate for `ore_ont_8982` (34 MB OWL) is 198 MB of JSON; a compact
+  dump of only the source axioms and clauses is needed.
