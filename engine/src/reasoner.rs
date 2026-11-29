@@ -630,6 +630,9 @@ pub(crate) struct RetainedCbReasoner {
     selfq: bool,
     /// The input has a loop atom `R(x,x)`.
     base_loop: bool,
+    /// The engine runs on the input without its Skolem inequation clauses
+    /// (`ineqdrop`).
+    ineqdrop: bool,
 }
 
 impl RetainedCbReasoner {
@@ -644,6 +647,10 @@ impl RetainedCbReasoner {
         let selfq = merged.is_some();
         let base_loop = crate::selfq::has_loop(input);
         let input = merged.as_deref().unwrap_or(input);
+        // Skolem inequations on the ground route: `dropNe` (`ineqdrop`).
+        let dropped = if selfq { None } else { crate::ineqdrop::prepare(input) };
+        let ineqdrop = dropped.is_some();
+        let input = dropped.as_deref().unwrap_or(input);
         let mut builder = Builder::new();
         let clauses = builder.clauses(input);
         let internal_definer_disjunction = has_internal_definer_disjunction(&builder.sig, &clauses);
@@ -660,6 +667,7 @@ impl RetainedCbReasoner {
             ground_interface,
             selfq,
             base_loop,
+            ineqdrop,
         }
     }
 
@@ -686,6 +694,12 @@ impl RetainedCbReasoner {
         // The merge-role form is built for the whole clause set; an addition
         // that could change whether it applies goes to a fresh engine.
         if self.selfq || self.base_loop || crate::selfq::has_loop(additions) {
+            return Err(RetainedCbBoundary::OrderingRouterChanged);
+        }
+        // Likewise for the inequation pass on the ground route.
+        if self.ineqdrop
+            || (std::env::var_os("KM_NOMINALS").is_some() && crate::ineqdrop::has_equation(additions))
+        {
             return Err(RetainedCbBoundary::OrderingRouterChanged);
         }
         let mut builder = self.builder.clone();
@@ -739,6 +753,10 @@ impl Reasoner {
         // input is used as it is.
         let merged = crate::selfq::prepare(input);
         let input = merged.as_deref().unwrap_or(input);
+        // On the ground route, Skolem inequations without head equations are
+        // left out (`ineqdrop`, lean/ContextCalculus/CBAlg/AtLeastGround.lean).
+        let dropped = if merged.is_some() { None } else { crate::ineqdrop::prepare(input) };
+        let input = dropped.as_deref().unwrap_or(input);
         let mut b = Builder::new();
         let clauses = b.clauses(input);
         Reasoner {
