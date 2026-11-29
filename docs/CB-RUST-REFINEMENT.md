@@ -244,6 +244,21 @@ hyper`), so certified mode would have refused it rather than publish the
 wrong answer; `l1_e` (both orders, correct answer) is refused as well, at
 r-Succ (the no-r-Succ equality variant of item 2).
 
+Builds and tests (fourth session): `lake build ContextCalculus` before the
+merge of `goal/cb-algorithm` (`e51dcaa0`): 9203 jobs, no error.  After the
+merge (`85c6ca45`) `cargo test --release`: 3895 passed, 21 failed, the
+same 21 library tests that fail on `goal/cb-algorithm` (hypertableau and
+CB-derivation Lean-evidence tests); the 28 data-property failures of the
+pre-merge run are fixed by the merged `1763c58d`.  Certified classify with
+`KM_CB_CBALG_FRONT_REQUIRED` (`km-front2` = `85c6ca45`): 338, 1793, 5404,
+6246, 13277 publish the default answer; 15791 refuses on the `cb_plain1`
+route (its ABox stays in the source there; on the automatic route the
+frontend half accepts it); 1618 refuses (`≥ n`).  The post-merge `lake
+build` was stopped: Lake tried to re-clone `plausible` in the shared
+package cache (it reported a changed URL) and failed on memory; the
+re-cloned checkout is at the manifest revision `86210d4` but has no build
+outputs.
+
 ### 5.0 Third session (2026-11-29)
 
 Checker `cbalg-cert-check-10` (= `aa30f094`), engine `km-cert` (=
