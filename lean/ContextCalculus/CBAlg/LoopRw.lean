@@ -578,4 +578,50 @@ theorem km_supRF {tk : EqGlobal.LT F → ℕ} {rr : Rol → ℕ} (hinj : Functio
       simp only at hk1 h2
       rw [hk1, h2]
 
+/-- The positive part of a renamed clause comes from head literals. -/
+theorem mem_renC_pos {c : KC F Con Rol} {g : EqGlobal.GA F (Con ⊕ Rol) Rol} (h : g ∈ (renC c).pos) :
+    ∃ k ∈ c.head, k.1 = true ∧ ren k.2 = some g := by
+  simp only [renC, Finset.mem_biUnion, Finset.mem_filter, Option.mem_toFinset, Option.mem_def] at h
+  obtain ⟨k, ⟨hk, hk1⟩, hg⟩ := h
+  exact ⟨k, hk, hk1, hg⟩
+
+/-- **The renamed state of a KM state closed under its one-position Eq
+satisfies the predicate part of `EqPred.Closed`** (the field `supR`, through
+its full-rewrite disjunct), for any rank whose maximal equations are KM's
+maximal equations (`hcomp`) and under which a maximal predicate atom over
+`s` bounds the clause's terms by `s` (`hbnd`, the term-major condition
+`EqPred.OrdOK.pp`, `pe`), when no equation mentions `x` (`heqx`, the
+loop-role fragment). -/
+theorem km_closed_supR {fr : F → ℕ} {rr : Rol → ℕ} (hfr : Function.Injective fr)
+    (hrr : Function.Injective rr) {lr : Bool × EqGlobal.GA F (Con ⊕ Rol) Rol → ℕ}
+    {S : Finset (KC F Con Rol)}
+    (hw : ∀ c ∈ S, ∀ k ∈ c.head, isP k.2 = true → k.1 = true)
+    (hor : ∀ c ∈ S, ∀ k ∈ c.head, ∀ s t, k.2 = .e s t → EqGlobal.trk fr t < EqGlobal.trk fr s)
+    (heqx : ∀ c ∈ S, ∀ k ∈ c.head, ∀ s t, k.2 = .e s t → s ≠ none ∧ t ≠ none)
+    (hEq : EqClosed (EqGlobal.trk fr) rr S)
+    (hcomp : ∀ c ∈ S, AllRen c → ∀ s t, EqPred.IsMax lr (renC c) (true, .e s t) →
+      KMax (EqGlobal.trk fr) rr c.head (true, .e s t))
+    (hbnd : ∀ c ∈ S, AllRen c → ∀ q s, EqPred.IsMax lr (renC c) (true, .p q s) →
+      ∀ k ∈ c.head, Bnd (EqGlobal.trk fr) s k) :
+    ∀ c₀ ∈ renS S, ∀ c ∈ renS S, ∀ s t q, EqPred.IsMax lr c₀ (true, .e s t) →
+      EqPred.IsMax lr c (true, .p q s) →
+      EqPred.Subsumed (EqPred.supR c₀ c s t q) (renS S) ∨
+        EqPred.Subsumed (EqPred.supRF c₀ c s t) (renS S) := by
+  classical
+  intro c₀' hc₀' c' hc' s t q hM₀ hM
+  obtain ⟨c₀, hc₀f, rfl⟩ := Finset.mem_image.1 hc₀'
+  obtain ⟨c, hcf, rfl⟩ := Finset.mem_image.1 hc'
+  obtain ⟨hc₀, hR₀⟩ := Finset.mem_filter.1 hc₀f
+  obtain ⟨hc, hR⟩ := Finset.mem_filter.1 hcf
+  have hK₀ := hcomp c₀ hc₀ hR₀ s t hM₀
+  have hst := hor c₀ hc₀ _ hK₀.1 s t rfl
+  have hx := heqx c₀ hc₀ _ hK₀.1 s t rfl
+  obtain ⟨i, rfl⟩ : ∃ i, s = some (.f i) := by
+    rcases s with _ | _ | i
+    · exact absurd rfl hx.1
+    · simp [EqGlobal.trk] at hst
+    · exact ⟨i, rfl⟩
+  exact Or.inr (km_supRF (EqGlobal.trk_inj hfr) hrr hw hor hEq rfl hx.2 hc₀ hc hK₀
+    (hbnd c hc hR q _ hM) hR₀ hR)
+
 end ContextCalculus.CBAlg.LoopRw
