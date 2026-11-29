@@ -1,0 +1,10 @@
+Prefix(:=<http://e.org/p#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+Ontology(<http://e.org/p/l4>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(DataProperty(:p)) Declaration(DataProperty(:q)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+SubClassOf(:A DataMinCardinality(2 :p DataOneOf("1"^^xsd:integer "2"^^xsd:integer)))
+SubClassOf(:A DataAllValuesFrom(:p DataComplementOf(DataOneOf("2"^^xsd:integer))))
+SubClassOf(:B DataMinCardinality(2 :p DataOneOf("1"^^xsd:integer "2"^^xsd:integer)))
+)

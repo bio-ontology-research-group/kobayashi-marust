@@ -396,7 +396,11 @@ impl Builder {
         // superclass even when `⊤` has one. `C(x) → C(x)` adds no constraint.
         // See results/agents/2026-11-03/cb-s974 (forced `ht_rules` route).
         let mut orphans: Vec<String> = Vec::new();
+        let localized = localized_value_singletons(input);
         for clause in input {
+            if !localized.is_empty() && value_singleton_of(clause).is_some_and(|v| localized.contains(v)) {
+                continue;
+            }
             match self.clause(clause) {
                 Some(clause) => clauses.push(clause),
                 None => {
@@ -424,6 +428,56 @@ impl Builder {
         }
         clauses
     }
+}
+
+/// The value `v` of a value singleton clause `v(y₀) ∧ v(y₁) → y₀ ≈ y₁`
+/// (`datatypes::singleton_clause`).
+fn value_singleton_of(c: &JClause) -> Option<&str> {
+    let ([JAtom::Concept { concept: a, term: s }, JAtom::Concept { concept: b, term: t }], [JAtom::Eq { left, right }]) =
+        (c.body.as_slice(), c.head.as_slice())
+    else {
+        return None;
+    };
+    let var = |t: &JTerm| matches!(t, JTerm::Var { name } if name != "x");
+    (a == b && a.starts_with("__dt__val__") && var(s) && var(t) && s != t
+        && ((left == s && right == t) || (left == t && right == s)))
+        .then_some(a.as_str())
+}
+
+/// The values whose guarded local singletons
+/// `p(x,y₀) ∧ q(x,y₁) ∧ v(y₀) ∧ v(y₁) → y₀ ≈ y₁` the frontend wrote
+/// (`datatypes::SingletonMode::Local`: a fully decided value, no key, no
+/// rule). For them the local singletons give the answers of the unguarded
+/// singleton clause (`lean/ContextCalculus/DataSingLocal.lean`), so the
+/// reader leaves the singleton clause out without counting it; every other
+/// singleton clause is dropped and counted (`guarded_neighbours`).
+fn localized_value_singletons(input: &[JClause]) -> BTreeSet<&str> {
+    let mut out = BTreeSet::new();
+    for c in input {
+        let ([JAtom::Eq { left, right }], 4) = (c.head.as_slice(), c.body.len()) else { continue };
+        let var = |t: &JTerm, x: bool| matches!(t, JTerm::Var { name } if (name == "x") == x);
+        if left == right || !var(left, false) || !var(right, false) {
+            continue;
+        }
+        // Each of `y₀`, `y₁` has one role atom from `x` and one value atom.
+        let mut value: Option<&str> = None;
+        let ok = [left, right].iter().all(|y| {
+            let roles = c.body.iter().filter(|a| matches!(a,
+                JAtom::Role { source, target, .. } if var(source, true) && target == *y)).count();
+            let values: Vec<&str> = c.body.iter().filter_map(|a| match a {
+                JAtom::Concept { concept, term } if term == *y && concept.starts_with("__dt__val__") =>
+                    Some(concept.as_str()),
+                _ => None,
+            }).collect();
+            roles == 1 && values.len() == 1 && *value.get_or_insert(values[0]) == values[0]
+        });
+        if ok {
+            if let Some(v) = value {
+                out.insert(v);
+            }
+        }
+    }
+    out
 }
 
 /// Every neighbour variable of the clause `body → head` occurs in a body role
@@ -1772,6 +1826,17 @@ mod tests {
         assert_eq!(rr.dropped_unsupported(), 2);
         let rr = Reasoner::new(&[at_most, forall]);
         assert_eq!(rr.dropped_unsupported(), 0);
+        // With a local singleton of the value (`datatypes::SingletonMode::Local`)
+        // the singleton clause is left out without being counted.
+        let local = cl(vec![r("p", vx(), vn("y0")), r("q", vx(), vn("y1")),
+            c("__dt__val__v", vn("y0")), c("__dt__val__v", vn("y1"))], vec![eq(vn("y0"), vn("y1"))]);
+        let rr = Reasoner::new(&[singleton.clone(), local.clone()]);
+        assert_eq!(rr.dropped_unsupported(), 0);
+        // A local singleton of another value does not cover it.
+        let other = cl(vec![r("p", vx(), vn("y0")), r("q", vx(), vn("y1")),
+            c("__dt__val__w", vn("y0")), c("__dt__val__w", vn("y1"))], vec![eq(vn("y0"), vn("y1"))]);
+        let rr = Reasoner::new(&[singleton, other]);
+        assert_eq!(rr.dropped_unsupported(), 1);
     }
 
     #[test]

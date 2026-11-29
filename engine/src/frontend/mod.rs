@@ -1813,6 +1813,15 @@ fn ofn_to_clauses_representation_with(
         && !literal_profiles::distinct_data_successors_forced(
             &ontology.axioms_iter().collect::<Vec<_>>(),
         );
+    // When the singleton is needed (some construct forces two data
+    // successors apart) but no key and no remaining DL-safe rule compares
+    // values across elements, a fully decided value also gets its guarded
+    // local singletons (`datatypes::SingletonMode::Local`), which the CB
+    // reader uses in place of the unguarded singleton clause
+    // (docs/CB-ALGORITHM-PROOF.md section 4.51, `DataSingLocal.lean`).
+    // A DL-safe rule stays out of the CB clause stream (it goes to the rule
+    // worker, which reads the singleton clause), so it does not block this.
+    let local_value_singletons = !profile.source.axiom_types.contains_key("HasKey");
     let data_count_bound = literal_profiles::data_count_bound(&ontology.axioms_iter().collect::<Vec<_>>());
     let projected_data_assertions = ontology.take_projected_data_assertions();
     drop(ontology); // the syntax AST is dead once clausified
@@ -2253,8 +2262,33 @@ fn ofn_to_clauses_representation_with(
                     .entry("data cardinality over a range without an exact cover".to_string())
                     .or_default() += beyond.len() as u64;
             }
-            tbox.extend(datatypes::datatype_relation_clauses_with(
-                &dt_names, cover_cap, Some(&groups), elide_value_singletons,
+            // The data roles of the clause set, for the local singletons.
+            let local_roles: Vec<String> = if local_value_singletons {
+                let data: BTreeSet<&str> =
+                    data_property_raw.iter().filter_map(|raw| reg.assigned(raw)).collect();
+                let mut used: BTreeSet<String> = BTreeSet::new();
+                for c in &tbox {
+                    for atom in c.body.iter().chain(c.head.iter()) {
+                        if let Atom::Role(name, ..) = atom {
+                            if data.contains(name.as_str()) {
+                                used.insert(name.clone());
+                            }
+                        }
+                    }
+                }
+                used.into_iter().collect()
+            } else {
+                Vec::new()
+            };
+            let mode = if elide_value_singletons {
+                datatypes::SingletonMode::Elide(&local_roles)
+            } else if local_value_singletons {
+                datatypes::SingletonMode::Local(&local_roles)
+            } else {
+                datatypes::SingletonMode::Keep
+            };
+            tbox.extend(datatypes::datatype_relation_clauses_mode(
+                &dt_names, cover_cap, Some(&groups), mode,
             ));
         }
     }
