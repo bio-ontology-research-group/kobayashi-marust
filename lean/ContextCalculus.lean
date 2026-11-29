@@ -127,6 +127,10 @@ import ContextCalculus.CBAlg.LoopRwEq
 import ContextCalculus.CBAlg.NVLoopRwEq
 import ContextCalculus.CBAlg.GroundSelfSRI
 import ContextCalculus.CBAlg.ComposedXR
+import ContextCalculus.CBAlg.AtLeastGround
+import ContextCalculus.CBAlg.NVAtLeastGround
+import ContextCalculus.CBAlg.ComposedXN
+import ContextCalculus.CBAlg.NVComposedXN
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
