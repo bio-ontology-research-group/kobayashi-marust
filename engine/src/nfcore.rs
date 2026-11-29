@@ -466,3 +466,29 @@ pub fn nf_all<A: NfAux>(
     }
     nf_pair(out, width)
 }
+
+/// The published row of the subject `cid` (the readout of
+/// `elcomplete::classify_inner_mode_dense`): every member of its label
+/// `sups` other than `cid` itself and `⊤`, in label order, appended to `out`.
+pub fn nf_row(sups: &[u32], cid: u32, out: &mut Vec<u32>) {
+    let mut i = 0;
+    while i < sups.len() {
+        let d = sups[i];
+        if d != cid && d != NF_TOP {
+            out.push(d);
+        }
+        i += 1;
+    }
+}
+
+/// The inconsistency flag: `⊥` is in the label of `⊤`.
+pub fn nf_flag(top_label: &[u32]) -> bool {
+    let mut i = 0;
+    while i < top_label.len() {
+        if top_label[i] == NF_BOTTOM {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}

@@ -1,6 +1,7 @@
 import NfCore.Final
 import NfCore.ClassifySpec
 import NfCore.All
+import NfCore.Readout
 
 /-! `#print axioms` of the `NfCore` theorems. -/
 
@@ -20,3 +21,6 @@ import NfCore.All
 #print axioms NfCore.pair_spec
 #print axioms NfCore.all_loop_spec
 #print axioms NfCore.nf_all_exact
+#print axioms NfCore.row_spec
+#print axioms NfCore.row_mem
+#print axioms NfCore.flag_spec

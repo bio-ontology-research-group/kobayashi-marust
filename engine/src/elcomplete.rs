@@ -14480,7 +14480,10 @@ fn classify_inner_mode_dense(
     }
     // An inconsistent EL subset makes the full ontology inconsistent
     // (monotonicity), so that answer is exact without a certificate.
-    let el_inconsistent = res.sub_super[TOP as usize].contains(&BOTTOM);
+    let el_inconsistent = {
+        let top_label: Vec<u32> = res.sub_super[TOP as usize].iter().copied().collect();
+        crate::nfcore::nf_flag(&top_label)
+    };
     if !rcs.is_empty() && !el_inconsistent {
         if debug {
             eprintln!("KM_ELC_CERT checking {} residual clauses", rcs.len());
@@ -14686,11 +14689,12 @@ fn classify_inner_mode_dense(
         let mut rows = Vec::with_capacity(order.len());
         for cid in order {
             let sups = std::mem::take(&mut sub_super[cid as usize]);
-            let out: Vec<u32> = sups
-                .iter()
-                .copied()
-                .filter(|&d| d != cid && d != TOP)
-                .collect();
+            // The row is the proved `nf_row` of the label (hash-set
+            // iteration into a slice: trusted).
+            let label: Vec<u32> = sups.iter().copied().collect();
+            drop(sups);
+            let mut out: Vec<u32> = Vec::with_capacity(label.len());
+            crate::nfcore::nf_row(&label, cid, &mut out);
             // A public subject keeps its row even with no superclass, so the
             // orchestrator's coverage guard sees every declared class.
             if !out.is_empty() || !crate::calc::is_internal_concept(&names[cid as usize]) {
@@ -14741,17 +14745,22 @@ fn classify_inner_mode_dense(
         // Concept nodes always hold themselves and ⊤; role and function names
         // share the interner but have no node.
         let concept_node = !sups.is_empty();
-        let mut out = Vec::new();
-        for &d in sups.iter() {
-            if d == cid || d == TOP {
-                continue;
-            }
-            out.push(if d == BOTTOM {
-                "owl:Nothing".to_string()
-            } else {
-                it.name(d).to_string()
-            });
-        }
+        // The row's ids are the proved `nf_row` of the label (hash-set
+        // iteration into a slice and the id-to-name map: trusted).
+        let label: Vec<u32> = sups.iter().copied().collect();
+        drop(sups);
+        let mut row: Vec<u32> = Vec::with_capacity(label.len());
+        crate::nfcore::nf_row(&label, cid, &mut row);
+        let out: Vec<String> = row
+            .iter()
+            .map(|&d| {
+                if d == BOTTOM {
+                    "owl:Nothing".to_string()
+                } else {
+                    it.name(d).to_string()
+                }
+            })
+            .collect();
         // A public subject keeps its row even with no superclass, so the
         // orchestrator's coverage guard sees every declared class.
         if !out.is_empty()

@@ -1341,4 +1341,86 @@ def nfcore.nf_all
   let (b, out2) ← nfcore.nf_pair out1 width
   ok (b, out2, aux1)
 
+/-- [nfcore::nfcore::nf_row]: loop body 0:
+    Source: 'src/../../../engine/src/nfcore.rs', lines 475:4-481:5
+    Visibility: public -/
+@[rust_loop_body]
+def nfcore.nf_row_loop.body
+  (sups : Slice Std.U32) (cid : Std.U32) (out : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i1 := Slice.len sups
+  if i < i1
+  then
+    let d ← Slice.index_usize sups i
+    let out1 ←
+      if d != cid
+      then if d != nfcore.NF_TOP
+           then alloc.vec.Vec.push out d
+           else ok out
+      else ok out
+    let i2 ← i + 1#usize
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [nfcore::nfcore::nf_row]: loop 0:
+    Source: 'src/../../../engine/src/nfcore.rs', lines 475:4-481:5
+    Visibility: public -/
+@[rust_loop]
+def nfcore.nf_row_loop
+  (sups : Slice Std.U32) (cid : Std.U32) (out : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, i1) => nfcore.nf_row_loop.body sups cid out1 i1)
+    (out, i)
+
+/-- [nfcore::nfcore::nf_row]:
+    Source: 'src/../../../engine/src/nfcore.rs', lines 473:0-482:1
+    Visibility: public -/
+@[reducible]
+def nfcore.nf_row
+  (sups : Slice Std.U32) (cid : Std.U32) (out : alloc.vec.Vec Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  nfcore.nf_row_loop sups cid out 0#usize
+
+/-- [nfcore::nfcore::nf_flag]: loop body 0:
+    Source: 'src/../../../engine/src/nfcore.rs', lines 487:4-494:1
+    Visibility: public -/
+@[rust_loop_body]
+def nfcore.nf_flag_loop.body
+  (top_label : Slice Std.U32) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len top_label
+  if i < i1
+  then
+    let i2 ← Slice.index_usize top_label i
+    if i2 = nfcore.NF_BOTTOM
+    then ok (done true)
+    else let i3 ← i + 1#usize
+         ok (cont i3)
+  else ok (done false)
+
+/-- [nfcore::nfcore::nf_flag]: loop 0:
+    Source: 'src/../../../engine/src/nfcore.rs', lines 487:4-494:1
+    Visibility: public -/
+@[rust_loop]
+def nfcore.nf_flag_loop
+  (top_label : Slice Std.U32) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => nfcore.nf_flag_loop.body top_label i1)
+    i
+
+/-- [nfcore::nfcore::nf_flag]:
+    Source: 'src/../../../engine/src/nfcore.rs', lines 485:0-494:1
+    Visibility: public -/
+@[reducible]
+def nfcore.nf_flag (top_label : Slice Std.U32) : Result Bool := do
+  nfcore.nf_flag_loop top_label 0#usize
+
 end nfcore
