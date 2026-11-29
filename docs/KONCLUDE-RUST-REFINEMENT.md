@@ -773,6 +773,44 @@ row only.
   `lake build` attempt re-cloned the `LeanSearchClient` source into the shared
   cache (no build there).
 
+## 7j. Fifth session (2026-11-29)
+
+* **Empty individual labels (item 1): fixed in the writer.** Nominal nodes
+  flagged `PRF_SYNCHRONIZEDBACKENPROCESSINGDELAYING` take their label from
+  the algorithm's backend replay (`native_nominal_backend_replay`: the cached
+  full concept set, asserted and deterministic cached concepts, the own
+  nominal) and their links from its cached neighbour roles; every nominal
+  node also gets its ABox role assertions as links (with the neighbour
+  expansion blocked by the backend synchronization they are not installed
+  in the graph). `ht_cert_write_fixpoint` now takes the replay map (call in
+  `completion/u02.rs`). Untrusted like the rest of the writer. Effect:
+  `ore_ont_11889` accepted (580 of 581 graphs); the others: section 6g.
+* **Test-root blockers (item 4): handled in the writer, no Lean change.** A
+  node blocked by a root is written unblocked with the root's label, `Self`
+  roles and lateral links, plus one copy of every unblocked child of the
+  root, each blocked by that child (blocker of length 2, its parent the root,
+  whose label must equal the copy's parent's: the checker tests this).
+  `selfloop-parent-block` is now accepted (3 of 3 graphs); `w2` still
+  accepted.
+* **Checker speed (part of item 2), proofs unchanged except one:**
+  (a) the driver's label table was a map from nodes to sets, and every
+  insertion copied the shared inner set (quadratic per node); now one flat
+  set of (concept, node) pairs. (b) The driver checks the graphs first and
+  decodes and checks the finite structures only if the graphs alone do not
+  certify the claim (`ore_ont_11889`: 202 s → 36 s). (c) `iterR` (the
+  super-role iteration inside the proved `chkRoles`) stops at its fixpoint
+  instead of always running `2|H|+2` rounds; `iterR_sound`, `iterR_mem`
+  re-proved; `#print axioms` of `fg_nonsub`, `fg_sat`, `fg_consistent`,
+  `checkNegG_sound`: `propext`, `Classical.choice`, `Quot.sound`.
+  The port-label (Hintikka) check of item 2 is **not built**: it needs a new
+  soundness theorem (truth lemma in one direction over labels, with
+  defaults for absent atoms) and the terminology link from the port's
+  absorbed concepts; the remaining cost is the full truth table over the
+  closure at every node.
+* **Not started this session:** role chains in the graph checker (item 3),
+  the positive-checker search (item 5), saturation-answered classes and
+  datatypes with a fixed map (item 6).
+
 ## 7c. `--export-model` panic
 
 `model_export.rs` indexed past the element list when harvested bridge

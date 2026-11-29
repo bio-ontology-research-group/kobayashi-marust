@@ -39,9 +39,10 @@ def supStep (H : List RIA) (s : Role) : List Role :=
 def growR (H : List RIA) (U : List Role) : List Role :=
   U ++ ((U.flatMap (supStep H)).filter fun t => !U.contains t)
 
+/-- Iterate `growR`, stopping as soon as nothing new is added. -/
 def iterR (H : List RIA) : List Role → Nat → List Role
   | U, 0 => U
-  | U, n + 1 => iterR H (growR H U) n
+  | U, n + 1 => if (growR H U).length == U.length then U else iterR H (growR H U) n
 
 /-- The candidate super-roles of `r`. -/
 def supsOf (H : List RIA) (r : Role) : List Role := iterR H [r] (2 * H.length + 2)
@@ -74,6 +75,9 @@ theorem iterR_sound {H : List RIA} {r : Role} :
     ∀ {U : List Role} (n : Nat), (∀ s ∈ U, SubRole H r s) → ∀ s ∈ iterR H U n, SubRole H r s
   | U, 0, h => h
   | U, n + 1, h => by
+      simp only [iterR]
+      split
+      · exact h
       refine iterR_sound n ?_
       intro s hs
       simp only [growR, List.mem_append, List.mem_filter, List.mem_flatMap] at hs
@@ -86,7 +90,11 @@ theorem supsOf_sound {H : List RIA} {r s : Role} (h : s ∈ supsOf H r) : SubRol
 
 theorem iterR_mem {H : List RIA} : ∀ {U : List Role} (n : Nat) {s : Role}, s ∈ U → s ∈ iterR H U n
   | U, 0, _, h => h
-  | U, n + 1, _, h => iterR_mem n (List.mem_append_left _ h)
+  | U, n + 1, _, h => by
+      simp only [iterR]
+      split
+      · exact h
+      · exact iterR_mem n (List.mem_append_left _ h)
 
 theorem supsOf_complete {H : List RIA} {r s : Role} (hc : closedR H (supsOf H r) = true)
     (h : SubRole H r s) : s ∈ supsOf H r := by
