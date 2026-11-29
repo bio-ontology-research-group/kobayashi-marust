@@ -35637,7 +35637,15 @@ fn ht_cert_set_names(tin: &TInput) {
         return;
     }
     if let Ok(mut slot) = HT_CERT_NAMES.lock() {
-        let iri_map = slot.take().map(|n| n.iri_map).unwrap_or_default();
+        let mut iri_map = slot.take().map(|n| n.iri_map).unwrap_or_default();
+        if iri_map.is_empty() {
+            // child process: the parent left the map in the directory
+            if let Some(dir) = ht_cert_dir() {
+                if let Ok(text) = std::fs::read_to_string(std::path::Path::new(&dir).join("iri-map.json")) {
+                    iri_map = serde_json::from_str(&text).unwrap_or_default();
+                }
+            }
+        }
         *slot = Some(HtCertNames {
             concepts: tin.concepts.clone(),
             roles: tin.roles.clone(),
@@ -35650,6 +35658,13 @@ fn ht_cert_set_names(tin: &TInput) {
 /// The frontend's map from internal short names to source names, so that
 /// certificate files name source entities (set by the orchestrator).
 pub(crate) fn ht_cert_set_iri_map(map: HashMap<String, String>) {
+    // The tableau may run in a child process (`spawn_ht`), which does not
+    // see this static: leave the map in the certificate directory as well.
+    if let Some(dir) = ht_cert_dir() {
+        if let Ok(text) = serde_json::to_string(&map) {
+            let _ = std::fs::write(std::path::Path::new(&dir).join("iri-map.json"), text);
+        }
+    }
     if let Ok(mut slot) = HT_CERT_NAMES.lock() {
         match slot.as_mut() {
             Some(n) => n.iri_map = map,

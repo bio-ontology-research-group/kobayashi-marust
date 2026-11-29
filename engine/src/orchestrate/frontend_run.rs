@@ -684,6 +684,14 @@ fn run_ofn_split_cached_once(
     // large ontologies (19 s → 5 s).
     let meta_bytes = std::fs::read(meta.path())?;
     let meta_parsed: Meta = serde_json::from_slice(&meta_bytes)?;
+    // Certificate mode: the graph writer names classes by the same map as
+    // the in-process path (without it, it wrote internal local names, which
+    // the checker cannot resolve: ore_ont_2397 left every witness unnamed).
+    if crate::konclude_ht::bridge::ht_cert_dir().is_some() {
+        crate::konclude_ht::bridge::ht_cert_set_iri_map(
+            meta_parsed.iri_map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        );
+    }
     let elc_binary = std::fs::metadata(elc_binary.path())
         .ok()
         .filter(|metadata| metadata.len() > 8)

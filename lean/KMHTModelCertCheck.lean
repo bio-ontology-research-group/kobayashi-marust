@@ -615,7 +615,7 @@ def main (args : List String) : IO UInt32 := do
             " / ".intercalate (bad.map fun ax => s!"{((toString (repr ax)).replace "\n" " ").take 160}")]
         | some (X, A) =>
           let st := KMHTGraph.supTable X σ.roles.length
-          let sup : ContextCalculus.KoncludeHT.Role → List ContextCalculus.KoncludeHT.Role := fun r => st.getD r (supsOf X.rias r)
+          let sup : ContextCalculus.KoncludeHT.Role → List ContextCalculus.KoncludeHT.Role := fun r => match st.get? r with | some l => l | none => supsOf X.rias r
           let cs := KMHTGraph.closure X A sup σ.cls.length
           let sl := FG.selfs cs.toList
           let mut gixM : Std.HashMap Nat (List ContextCalculus.KoncludeHT.XGCI) := {}
