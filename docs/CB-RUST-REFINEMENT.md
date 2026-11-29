@@ -166,7 +166,7 @@ checker on snapshot and output.  Snapshots in
 | whole CB answer proved exact (both halves), default order | 20: 338, 1034, 1618, 1793, 2195=, 2228, 2237, 2333, 2557, 3231=, 3640=, 3931=, 4897, 5404, 7639=, 10951=, 13277, 13759, 15098, 15791 (`=`: with equality) |
 | whole CB answer proved exact, Sequoia order | 1: 6246 |
 | rejected: equality *and* Sequoia order (not supported, section 4) | 1: 2678 |
-| 1272 (30,916 contexts, 773,241 clauses) | see below |
+| 1272 (30,916 contexts, 773,241 clauses) | checker did not finish (over 10 min CPU with `cbalg-cert-check-7`, over 40 min before the indexes); see below |
 
 With the history on, the worker's output was byte-identical to the plain
 run on all 23.  On the six equality runs other than 2678 no context clause
@@ -179,7 +179,8 @@ Checker time (both halves, compiled Lean, checker `cbalg-cert-check-5` =
 `$HOME/tmp/cb-refine/all5.log`): under 0.4 s on 14 inputs, 2.0 s 5404
 (0.6 s), 2.1 s 3640 (0.1 s), 3.0 s 2333 (0.7 s), 3.2 s 4897 (0.8 s),
 4.1 s 3931 (0.1 s), 13.5 s 3231 (0.5 s), 13.7 s 10951 (0.6 s), 24 s 6246
-(8.3 s).  Before this session: 733 s on 5404, over 25 min on 2333, 18 s on
+(8.3 s; completeness half alone 16 s with `cbalg-cert-check-7`, which adds
+a hashed symbol dedup).  Before this session: 733 s on 5404, over 25 min on 2333, 18 s on
 1618 (now 0.3 s).  What made the difference (all proved, section 2): the
 `decide` on Finset inclusion picked the `Fintype` instance and enumerated
 every atom of the signature (history check: 40 s → 0.2 s on 2195); the
@@ -192,6 +193,16 @@ depth-first search instead of enumerating every combination (6246: over
 context: 6246 139 s → 17.5 s for the completeness half); linear (not
 quadratic) history decoding.  The equality checker (3231, 10951) still
 enumerates premise combinations (`allFns`); the same DFS would apply.
+
+Why 1272 is still slow: three contexts hold 37,463–38,477 clauses and are
+the successor of many contexts (61,550 edges in all).  The Pred condition
+is per edge and per function-free clause of the successor, so the checker
+visits about 6.7·10⁹ (edge, clause, atom) triples, almost all vacuous (a
+body atom without a premise in that parent).  Fix (not done): index each
+successor's clauses by their first body atom once, and per edge visit only
+the buckets of the parent's maximal atoms over `f_i` (pulled down), plus the
+clauses with empty body; soundness needs only that a skipped clause has a
+body atom without a premise (`down (up i b) = b` for interface atoms).
 
 Certified mode (`KM_CB_CBALG_CHECKER`, section 7): on 338, 1793, 2195,
 3640, 5404 the published bytes equal the plain run and the worker exits 0;
@@ -288,8 +299,8 @@ speed (item 3, except 1272 and the slow 6246), the Sequoia order (item 4),
 the opt-in fail-closed gate (item 7).  Open, in order of value:
 
 1. **1272** (30,916 contexts): see section 5.1; the cost is the Pred check
-   on contexts with many successors.  Next step: index the subsumption scan
-   of `dfsOK` (clauses by first head atom, as `mkTabH` does for premises).
+   over the clauses of three 38,000-clause successor contexts, once per
+   incoming edge.  Next step: the body-atom index described there.
 2. **Equality with the Sequoia order** (2678): `EqRust.rlr` puts `B` first
    and the other concepts in an arbitrary order; a rank that extends
    `engLt` with the Sequoia tie (internal definers by iri above named
@@ -364,7 +375,8 @@ Axioms (file `tools/cb_refine/ax.lean`, 2026-11-29): `cert_model`,
 `cert_not_entails`, `check_sound`, `check_entails`, `check_unsat`,
 `check_consistent`, `hyperOK_sound`, `predOK_sound`, `hist_valid`,
 `state_valid`, `hist_entails`, `hist_unsat`, `hist_inconsistent`,
-`hyperAll_sound`, `coverLB_sound`, `dfsOK_sound`, `mem_mkTabH`,
+`hyperAll_sound`, `coverLB_sound`, `dfsOK_sound`, `subH_sound`,
+`mkSubH_in`, `mem_mkTabH`, `mem_dedupS`,
 `kmOrdT_min`, `CheckE.SnapE.closedE_of`, `shapeE_of`, `checkE_entails`,
 `checkE_unsat`, `checkE_consistent`, `EqGlobal.completenessE`,
 `supp_of_cover`, `EqRust.kmE_entails_iff_eng`: `[propext,

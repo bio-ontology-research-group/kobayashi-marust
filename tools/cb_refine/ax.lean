@@ -20,6 +20,7 @@ open ContextCalculus.CBAlg
 #print axioms Check.dfsOK_sound
 #print axioms Check.subH_sound
 #print axioms Check.mkSubH_in
+#print axioms Check.Snap.mem_dedupS
 #print axioms Check.mem_mkTabH
 #print axioms Check.nthOKB_sound
 #print axioms Cert.seqB_trans
