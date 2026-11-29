@@ -1,0 +1,7 @@
+ore_ont_1793.owl
+ore_ont_2195.owl
+ore_ont_2228.owl
+ore_ont_2237.owl
+ore_ont_2557.owl
+ore_ont_4897.owl
+ore_ont_6246.owl

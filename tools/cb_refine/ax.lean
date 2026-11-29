@@ -18,7 +18,7 @@ open ContextCalculus.CBAlg
 #print axioms Check.Snap.hyperAll_sound
 #print axioms Check.Snap.coverLB_sound
 #print axioms Check.dfsOK_sound
-#print axioms Check.mem_mkTab
+#print axioms Check.mem_mkTabH
 #print axioms Check.nthOKB_sound
 #print axioms Cert.seqB_trans
 #print axioms Cert.kmOrdT_min

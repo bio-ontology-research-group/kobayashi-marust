@@ -5,16 +5,18 @@ Goal: tie what KM's consequence-based engine (`engine/src/engine.rs`,
 `docs/CB-ALGORITHM-PROOF.md`, so that the soundness and completeness results
 apply to the actual Rust output and not only to the Lean model of it.
 
-Status (2026-11-29, first session, branch `goal/cb-refine`): **method chosen
-(per-run certificates checked against the CBAlg theorems); the checker for
-the equality-free, individual-free fragment is proved and runs, for both
-halves of a published classification**: the completeness half (nothing
-entailed is missing, "satisfiable" and "consistent" are right) from the
-terminal state (`CertCheck`), the soundness half (every published superclass
-and unsatisfiable class is entailed) from the insertion history
-(`CertHist`). On the 23 corpus ontologies of section 5 the whole published
-CB answer is proved exact for 13, no answer error was found, and both
-tampered inputs tried are rejected.
+Status (2026-11-29, second session, branch `goal/cb-refine`, after merging
+`goal/cb-algorithm` at `3892d7b5`): **per-run checkers for both halves of a
+published CB classification, now with equality (functional roles, number
+restrictions) and with the Sequoia literal order, fast enough for the whole
+corpus, and a fail-closed certified mode in `km engine`.**  The completeness
+half (nothing entailed is missing; "unsatisfiable" and "consistent" are right)
+comes from the terminal state (`CertCheck`, `CertCheckE`), the soundness half
+(every published superclass and unsatisfiable class is entailed) from the
+insertion history (`CertHist`).  Corpus (section 5): the whole published CB
+answer is proved exact for **20 of 23** ontologies (13 before), the
+completeness half for one more (6246, Sequoia order; positive half see
+section 5); no answer error was found.
 
 ## 1. Method and why
 
@@ -60,8 +62,10 @@ Lean files (main project, Lean 4.30.0-rc2):
 | file | content |
 |---|---|
 | `lean/ContextCalculus/CBAlg/Cert.lean` | `StateOK` (what a checker must establish about one state and one order: strict partial order with interface atoms downward closed, `ClosedG` or (`Closed0G`, `NoOfferShape`, no backward roles), guarded ontology, roots never edge targets, root clauses with empty body and no `y` atom, interface bodies and cores elsewhere); `cert_model` (ranks built from the order, then `completeness`/`completeness0`); `cert_sat`, `cert_consistent`, `cert_not_entails`; `kmOrd` = `rustLt` with every atom over `y` at the bottom and incomparable concepts (calc.rs `pred_lteq_base` since `f09e6252`, default regime) and its properties |
-| `lean/ContextCalculus/CBAlg/CertCheck.lean` | the decoded snapshot `Snap` (ontology clauses, per context: clause lists, core, successor edges, root flag); KM's order as a Boolean function (`ltB_iff`); Boolean checks for Core, core facts, Hyper (`hyperOK_sound`: enumerates substitutions over the context's terms and premise choices over maximal clauses, skipping clauses whose body symbols are not maximal anywhere), Pred (`predOK_sound`), Succ with covering clauses (decided directly on `SuccCovers`, fast path `covers_of_hyp`), r-Succ, the no-offer shape, guardedness, shape; `check`; **`check_sound`**: `check = true → StateOK O st kmOrd isRoot`; **`check_entails`**, **`check_unsat`**, **`check_consistent`** |
-| `lean/ContextCalculus/CBAlg/CertHist.lean` | the positive half: events (context, clause, justification `core`, `taut` for Succ/r-Succ hypotheses, `hyper k σ prem`, `pred j i prem`, premises are earlier events); `evOK` recomputes `hyperRes`/`predRes` and asks that the recorded clause weaken it, also dropping head atoms of concepts with an ontology clause `B(x) → ⊥` (`weakNB`, `valid_weakN`: KM's `filter_head` drops `nothing` concepts); **`hist_valid`** (every event valid for its context's core, by `hyper_valid`, `pred_valid`), **`state_valid`** (every final clause, through a per-clause event witness), **`hist_entails`**, **`hist_unsat`**, **`hist_inconsistent`** |
+| `lean/ContextCalculus/CBAlg/CertCheck.lean` | (second session: contexts and ontology in arrays; a checked ontology index for Hyper (`idxOK`, `hyperAll_sound`); premise choices by depth-first search that stops once the partial resolvent is subsumed (`dfsOK_sound`); candidate premises from a table grouped by maximal head atom (`mkTab`, `mem_mkTab`); Succ covers decided on lists (`coverLB_sound`); the order takes a concept tie `ct`, `kmOrdT`, so the Sequoia order is a second instance) the decoded snapshot `Snap` (ontology clauses, per context: clause lists, core, successor edges, root flag); KM's order as a Boolean function (`ltB_iff`); Boolean checks for Core, core facts, Hyper (`hyperOK_sound`: enumerates substitutions over the context's terms and premise choices over maximal clauses, skipping clauses whose body symbols are not maximal anywhere), Pred (`predOK_sound`), Succ with covering clauses (decided directly on `SuccCovers`, fast path `covers_of_hyp`), r-Succ, the no-offer shape, guardedness, shape; `check`; **`check_sound`**: `check = true → StateOK O st kmOrd isRoot`; **`check_entails`**, **`check_unsat`**, **`check_consistent`** |
+| `lean/ContextCalculus/CBAlg/CertHist.lean` | (second session: the `nothing` concepts come from a checked table, `nthOKB`; Finset inclusion decided by running through the first set, `subF` — the instance found before enumerated the whole atom type and made the history check 200 times slower) the positive half: events (context, clause, justification `core`, `taut` for Succ/r-Succ hypotheses, `hyper k σ prem`, `pred j i prem`, premises are earlier events); `evOK` recomputes `hyperRes`/`predRes` and asks that the recorded clause weaken it, also dropping head atoms of concepts with an ontology clause `B(x) → ⊥` (`weakNB`, `valid_weakN`: KM's `filter_head` drops `nothing` concepts); **`hist_valid`** (every event valid for its context's core, by `hyper_valid`, `pred_valid`), **`state_valid`** (every final clause, through a per-clause event witness), **`hist_entails`**, **`hist_unsat`**, **`hist_inconsistent`** |
+| `lean/ContextCalculus/CBAlg/CertCheckE.lean` | the checker **with equality**: the snapshot decoded into the ground clauses of `EqGlobal` (equations between local terms, predicate atoms over one term) and ontology clauses with head equations/inequations (`OClauseE`); `checkE` checks every rule of `EqGlobal.ClosedE` (Hyper with equality heads, Eq into equations, inequations and predicate atoms, Factor, Succ with covering clauses, r-Succ, Pred, core facts) for every premise maximal in the *engine's* order `EqRust.engLt`, the shape `ShapeE`, `GuardedE` and `IneqOK`; since every literal maximal for the rank `rlr B` is maximal for `engLt` (`rlr_ext`), **`closedE_of`** and **`shapeE_of`** give `ClosedE`/`ShapeE` for `rlr B` and every `B` at once, and `completenessE` the readouts **`checkE_entails`**, **`checkE_unsat`**, **`checkE_consistent`**; `eqFree` with **`entailsE_of_eqFree`**, `unsatE_of_eqFree`, `not_consistentE_of_eqFree` (a model with equality is a model of the equality-free clauses: the positive half of a run whose derivations use only those clauses) |
+| `lean/ContextCalculus/CBAlg/EqGlobal.lean` (changed) | `ClosedE.succ` admits a covering successor clause instead of the hypothesis (`CoversE`, **`supp_of_cover`**): the engine keeps clauses derived from a Succ hypothesis, not always the hypothesis (3640, 10951); `EqProc`, `NonVacuity` adapted (`Or.inl`) |
 | `lean/CBAlgCertCheck.lean` | executable `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]` (lakefile entry); decodes the history when present, maps premise clause ids to events, and, where KM's recorded Pred evidence is missing or does not check, searches a Pred derivation itself (untrusted; `evOK` re-checks it) |
 
 Statement in words. If `check` accepts the decoded snapshot, then for every
@@ -100,6 +104,20 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   the decoder rejects; the frontend's clausification (OWL → clauses) is the
   subject of the proof doc's frontend theorems (`km_sriq_enc_entails_iff`,
   `km_sriqg_enc_entails_iff`, `FrontPosS`), not of this checker.
+* For equality runs: the decoding of `equality`/`inequality` literals
+  (head equation → positive part, head inequation → negative part, the
+  engine's orientation is *checked*, `ShapeE.eqF`), and of the ontology's
+  head (in)equations into `heq`/`hne`.  For the positive half of an
+  equality run the decoder builds the equality-free snapshot over
+  `eqFree O` (computed by the Lean function) and maps ontology indices to
+  it; a derivation that names a clause with equality is refused.
+* The concept order regime: read from the snapshot
+  (`root_concept_order_mode`, `non_root_concept_order_mode`, must agree;
+  `incomparable` or `sequoia` with `concept_internal`).  Picking the wrong
+  regime cannot make a wrong answer pass: both are strict partial orders
+  (proved), and the readout lemma then applies to whichever was used.
+* Untrusted lookup data that the checker verifies before use: the ontology
+  index (`idxOK`), the `nothing` concept table (`nthOKB`).
 * The comparison of units with the published rows (string match on names);
   the orchestrator's later mapping of the worker's rows to `km classify`
   output (filtering internal names, IRIs).
@@ -114,13 +132,20 @@ outside the fragment (below).
 ## 4. Fragment
 
 Accepted: clauses of `CBAlg/Basic.lean` (`OClause.Guarded`): concept and
-role atoms between `x` and `y`/`z_j`/`f_i(x)`; no equality, no individual,
-no `R(x,x)`, no ground context. The decoder reports `UNSUPPORTED` otherwise.
-Order: default regime only (concepts on one term incomparable). Runs in the
-Sequoia regime (`KM_SEQ_ORDER`, chosen by some routes) are rejected because
-the engine performed fewer inferences than `kmOrd` asks for; supporting them
-needs the `sequoiaTie` instance of `rustLt` (`RustInstances.lean` has its
-lemmas) as a second order of the checker.
+role atoms between `x` and `y`/`z_j`/`f_i(x)`; and, with `CertCheckE`,
+clauses with head equations and inequations between neighbour variables and
+Skolem terms (`OClauseE`, `GuardedE`, `IneqOK`: functional roles,
+`≤ n R.C`, `≥ n R.C` in KM's normal form).  No individual, no `R(x,x)`, no
+ground context: the decoder reports `UNSUPPORTED`.
+
+Orders: the default regime (concepts on one term incomparable) and the
+Sequoia regime (`KM_SEQ_ORDER`: internal definers ordered by iri above
+named concepts, named concepts incomparable; `Cert.seqB`).  In the Sequoia
+regime the completeness readout holds for named concepts `B` only
+(`kmOrdT_min` needs `B` below no concept), which are the published ones.
+With equality only the default regime is supported (`EqRust.engLt` has
+concepts incomparable; the Sequoia rank for `rlr` is not built), so 2678
+(equality and Sequoia) is rejected.
 
 ## 5. Results on corpus ontologies (2026-11-28/29)
 

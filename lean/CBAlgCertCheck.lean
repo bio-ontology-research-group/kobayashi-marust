@@ -19,6 +19,8 @@ only a witness.
 open Lean
 open ContextCalculus.PropRes ContextCalculus.CBAlg ContextCalculus.CBAlg.Check
 
+deriving instance Hashable for ContextCalculus.CBAlg.NT, ContextCalculus.CBAlg.LA
+
 namespace CBAlgCertCheck
 
 def X : Nat := 65535
