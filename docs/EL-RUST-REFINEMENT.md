@@ -1032,6 +1032,9 @@ ore_ont_15976); output byte-identical (md5) on all 33, every run exit 0.
 Raw: `$HOME/tmp/el-refine/bench-s8.jsonl`. The proofs of `nf_emit`,
 `nf_chain`, `nf_pair` and `nf_all` needed no Rust change. No
 answer-changing mismatch was found this session (no new counterexample).
+Unit tests (release, filter `elcomplete nfcore`): 135 passed, 0 failed
+(including the differential `proved_to_nf_matches_the_legacy_to_nf_*`).
+The full engine suite was not rerun this session.
 
 ### Not reached this session
 
