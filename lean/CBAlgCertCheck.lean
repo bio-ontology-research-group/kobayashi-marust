@@ -1,5 +1,6 @@
 import ContextCalculus.CBAlg.CertHist
 import ContextCalculus.CBAlg.CertCheckE
+import ContextCalculus.CBAlg.CertHistE
 import ContextCalculus.CBAlg.FrontCheck
 
 /-!
@@ -468,6 +469,10 @@ def decSnapE (j : Json) : Except String (SnapE (Fin nf) (Fin nc) (Fin nr)) := do
     out := out.push ⟨S, core, succ, root⟩
   return ⟨ont, out⟩
 
+/-- Concepts with an ontology clause `B(x) → ⊥` (untrusted; `nthOKEB` checks it). -/
+def nthE (O : List (OClauseE (Fin nf) (Fin nc) (Fin nr))) : Fin nc → Bool := fun b =>
+  O.any (fun oc => decide (oc.body = [.cx b]) && oc.head.isEmpty && oc.heq.isEmpty && oc.hne.isEmpty)
+
 def hasEq (j : Json) : Except String Bool := do
   let isE (p : Json) : Except String Bool := do
     let k ← (← p.getObjVal? "kind").getStr?
@@ -488,6 +493,166 @@ def concTie (nc : Nat) (snapJ : Json) : Except String (Fin nc → Fin nc → Boo
   return (if rmode == "sequoia"
     then Cert.seqB (fun b => internalA.getD b.val false) Fin.val else fun _ _ => false)
 
+/-- Decode the insertion history into events over the clauses with equality
+(`CertHistE`).  As `decHist`: premise ids map to the latest earlier event of
+that clause in that context; the mapping is untrusted. -/
+def decHistE (j : Json) (s : SnapE (Fin nf) (Fin nc) (Fin nr)) :
+    Except String (Array (EvE (Fin nf) (Fin nc) (Fin nr)) × List (List Nat)) := do
+  let ordD ← (← getArr j "ordinary_clause_arena").mapM (decClauseE nf nc nr)
+  let rootD ← (← getArr j "root_clause_arena").mapM (decClauseE nf nc nr)
+  let ctxJ ← getArr j "contexts"
+  let roots ← ctxJ.mapM (fun c => do (← c.getObjVal? "root").getBool?)
+  let hist ← getArr j "insertion_history"
+  let mut last : Std.HashMap (Nat × Nat) Nat := {}
+  let mut byCtx : Array (Array Nat) := Array.replicate ctxJ.size #[]
+  let mut senders : Array (Array (Nat × Fin nf)) := Array.replicate ctxJ.size #[]
+  let mut widx := 0
+  for c in ctxJ do
+    for pe in (← getArr c "predecessors") do
+      let u ← getNat pe "predecessor_context"
+      let lab ← getNat pe "label"
+      if FBASE ≤ lab ∧ lab < CBASE then
+        let i ← toFin nf (lab - FBASE) "function"
+        senders := senders.modify u (·.push (widx, i))
+    widx := widx + 1
+  let mut evs : Array (EvE (Fin nf) (Fin nc) (Fin nr)) := #[]
+  for e in hist do
+    let v ← getNat e "context_index"
+    let cid ← getNat e "clause_id"
+    let root := roots[v]!
+    let cl ← match (if root then rootD else ordD)[cid]? with
+      | some l => pure l
+      | none => throw s!"history clause {cid} out of range"
+    let k := evs.size
+    let origin ← (← e.getObjVal? "origin_hint").getStr?
+    let hint := match e.getObjVal? "rule_hint" with
+      | .ok (.str h) => h
+      | _ => ""
+    let evid := match e.getObjVal? "rule_evidence" with
+      | .ok Json.null => none
+      | .ok x => some x
+      | .error _ => none
+    let premOf (ctx id : Nat) : Except String Nat :=
+      match last.get? (ctx, id) with
+      | some i => pure i
+      | none => throw s!"premise clause {id} of context {ctx} has no earlier event"
+    let search := fun (_ : Unit) => (show Except String (JustE (Fin nf) (Fin nc) (Fin nr)) from do
+          -- untrusted search for a Pred derivation; `evOKE` re-checks it
+          let sub (a b : List (GA (Fin nf) (Fin nc) (Fin nr))) := a.all (fun x => b.contains x)
+          let provFor (m : GA (Fin nf) (Fin nc) (Fin nr)) : Option Nat :=
+            (byCtx.getD v #[]).toList.reverse.find? (fun j => match evs[j]? with
+              | some g => g.cl.2.contains m && sub g.cl.1 cl.1 && sub (g.cl.2.erase m) cl.2
+              | none => false)
+          let found := (senders.getD v #[]).toList.findSome? (fun (w, i) =>
+            let kw := s.coreL w
+            (byCtx.getD w #[]).toList.reverse.findSome? (fun j => match evs[j]? with
+              | some f =>
+                if (f.cl.1 ++ f.cl.2).all SnapE.ifB && sub (f.cl.2.map (upA i)) cl.2 then
+                  match (f.cl.1 ++ kw).mapM (fun a => (provFor (upA i a)).map (fun p => (a, p))) with
+                  | some prem => some (JustE.pred j i prem)
+                  | none => none
+                else none
+              | none => none))
+          match found with
+          | some jst => pure jst
+          | none => throw s!"event {k}: no justification found (rule {hint})")
+    let just0 ← match evid with
+      | some ev =>
+        let kind ← (← ev.getObjVal? "kind").getStr?
+        match kind with
+        | "hyper" =>
+          let ko ← getNat ev "ontology_index"
+          let σl ← (← getArr ev "substitution").toList.filterMapM (fun p => do
+            let var ← getNat p "variable_id"
+            let val ← getNat p "value"
+            if var == X then return none
+            return some (Y - var, ← decNT nf val))
+          let ids ← (← getArr ev "context_clause_ids").toList.mapM (·.getNat?)
+          let ms ← (← getArr ev "matched_predicates").toList.mapM (fun p => do
+            return (← decLitE nf nc nr false p).2)
+          let prem ← (ms.zip ids).mapM (fun (m, i) => do return (m, ← premOf v i))
+          pure (JustE.hyper ko σl prem)
+        | "pred" =>
+          let su ← getNat ev "sender_context_index"
+          let sid ← getNat ev "sender_clause_id"
+          let lab ← getNat ev "edge_label"
+          let i ← toFin nf (lab - FBASE) "function"
+          let sj ← premOf su sid
+          let f ← match evs[sj]? with
+            | some f => pure f
+            | none => throw "pred: sender event missing"
+          let atoms := f.cl.1 ++ s.coreL f.ctx
+          let ids ← (← getArr ev "provider_clause_ids").toList.mapM (·.getNat?)
+          let ms ← (← getArr ev "matched_predicates").toList.mapM (fun p => do
+            return (← decLitE nf nc nr false p).2)
+          let prem ← (ms.zip ids).mapM (fun (m, pid) => do
+            match atoms.find? (fun a => upA i a == m) with
+            | some a => return (a, ← premOf v pid)
+            | none => throw s!"pred: matched atom without a successor atom")
+          pure (JustE.pred sj i prem)
+        | "paramodulate" =>
+          let j₀ ← premOf v (← getNat ev "equality_clause_id")
+          let j₁ ← premOf v (← getNat ev "other_clause_id")
+          let a ← decLT nf (← getNat ev "left")
+          let b ← decLT nf (← getNat ev "right")
+          let lit ← ev.getObjVal? "literal"
+          let lk ← (← lit.getObjVal? "kind").getStr?
+          let lt := (← decLitE nf nc nr true lit).2
+          pure (match lt with
+            | .p q _ => JustE.supR j₀ j₁ a b q
+            | .e _ u => if lk == "inequality" then JustE.supN j₀ j₁ a b u else JustE.supP j₀ j₁ a b u)
+        | "factor" =>
+          let j ← premOf v (← getNat ev "source_clause_id")
+          pure (JustE.fact j (← decLT nf (← getNat ev "common")) (← decLT nf (← getNat ev "first"))
+            (← decLT nf (← getNat ev "second")))
+        | other => throw s!"unsupported rule evidence {other}"
+      | none =>
+        if origin == "core" then pure JustE.core
+        else if origin == "ontology_fact" then
+          pure (JustE.hyper (← (← e.getObjVal? "origin_index").getNat?) [] [])
+        else if cl.1.any (fun a => cl.2.contains a) then pure JustE.taut
+        else if cl.1.isEmpty then pure JustE.core
+        else if hint == "pred-arrival" || hint == "pred-local" then search ()
+        else throw s!"event {k}: no justification (origin {origin}, rule {hint})"
+    let isPred := hint == "pred-arrival" || hint == "pred-local"
+    let just ← if !isPred || s.evOKE Fin.val (nthE nf nc nr s.O) evs k ⟨v, cl, just0⟩ then pure just0
+      else search ()
+    evs := evs.push ⟨v, cl, just⟩
+    last := last.insert (v, cid) k
+    byCtx := byCtx.modify v (·.push k)
+  let mut wit : Array (List Nat) := #[]
+  let mut idx := 0
+  for c in ctxJ do
+    let ids ← (← getArr c "retained_clause_ids").toList.mapM (·.getNat?)
+    let ws ← ids.mapM (fun i => match last.get? (idx, i) with
+      | some k => pure k
+      | none => throw s!"final clause {i} of context {idx} has no event")
+    wit := wit.push ws
+    idx := idx + 1
+  return (evs, wit.toList)
+
+/-- The history check with equality (`SnapE.histOKE`, `finalOKE`). -/
+def histCheckE (snapJ : Json) (s : SnapE (Fin nf) (Fin nc) (Fin nr)) : Except String (Option Bool) :=
+  match snapJ.getObjVal? "insertion_history" with
+  | .ok (.arr a) => if a.isEmpty then pure none else do
+      let (evs, wit) ← decHistE nf nc nr snapJ s
+      let nth := nthE nf nc nr s.O
+      if s.histOKE Fin.val nth evs && s.finalOKE evs wit then return some true
+      let bad := (List.range evs.size).find? (fun k => match evs[k]? with
+        | some e => !(s.evOKE Fin.val nth evs k e)
+        | none => false)
+      match bad with
+      | some k =>
+        let kind := match evs[k]? with
+          | some e => match e.just with
+            | .core => "core" | .taut => "taut" | .hyper ko _ _ => s!"hyper {ko}"
+            | .pred j _ _ => s!"pred from event {j}" | .supR .. => "eq (predicate)"
+            | .supP .. => "eq (equation)" | .supN .. => "eq (inequation)" | .fact .. => "factor"
+          | none => "?"
+        throw s!"event {k} ({kind}) fails its check"
+      | none => throw (if !(nthOKEB s.O nth) then "nothing table" else "a final clause has no matching event")
+  | _ => pure none
+
 def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := do
   let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
   if (← getNat snapJ "pending_messages") != 0 then throw "pending messages"
@@ -505,10 +670,14 @@ def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) :=
       let c := sE.ctx u
       let parts := [("core", SnapE.coreOK c), ("coreFact", sE.coreFactOK c),
         ("hyper", sE.hyperAll fr rid ct c), ("eq", eqOK fr rid ct c.S), ("pred", sE.predAll fr rid ct c),
-        ("succ", sE.succAll fr rid ct u), ("rsucc", sE.rsuccAll fr rid ct c), ("shape", sE.shapeOK fr c)]
+        ("succ", sE.succAll fr rid ct u), ("shape", sE.shapeOK fr c)]
       match parts.find? (fun p => !p.2) with
       | some (n, _) => why := s!"context {u.val} (root {c.root}): {n}"
       | none => pure ()
+    if why == "" then
+      let bad := (List.finRange sE.ctxs.size).find? (fun u => !(sE.rsuccAll fr rid ct (sE.ctx u)))
+      let badY := (List.finRange sE.ctxs.size).find? (fun u => !(SnapE.noOutYB (sE.ctx u)))
+      why := s!"rsucc (context {bad.map (·.val)}) and not offer-free (backward ontology atom: {!(SnapE.noInnB sE.O)}, head R(x,y) in context {badY.map (·.val)})"
     return (false, s!"closure or shape check (with equality) failed: {why}")
   let qs ← (← getArr snapJ "contexts").toList.mapM (fun c => pure (match (c.getObjVal? "query_concept") with
       | .ok v => v.getNat?.toOption
@@ -524,14 +693,22 @@ def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) :=
   let omap := fun (k : Nat) => match omapA[k]? with
     | some (some m) => (pure m : Except String Nat)
     | _ => throw s!"derivation uses ontology clause {k} with equality"
-  let sound ← match decSnap nf nc nr snapJ (some O') with
+  let viaFree : Except String (Option (List RootInfo)) := match decSnap nf nc nr snapJ (some O') with
     | .error e => if (snapJ.getObjVal? "insertion_history" |>.toOption |>.isSome) then
-        return (false, s!"history: snapshot not equality-free ({e})") else pure none
+        throw s!"snapshot not equality-free ({e})" else pure none
     | .ok (s, _) => match histCheck nf nc nr snapJ s omap with
       | .ok (some true) => pure (some (s.ctxs.toList.map (rootInfo nf nc nr)))
-      | .ok (some false) => return (false, "history check failed")
+      | .ok (some false) => throw "history check failed"
       | .ok none => pure none
-      | .error e => return (false, s!"history: {e}")
+      | .error e => throw e
+  -- else the history over the clauses with equality (`CertHistE`)
+  let sound ← match viaFree with
+    | .ok r => pure r
+    | .error e1 => match histCheckE nf nc nr snapJ sE with
+      | .ok (some true) => pure (some (sE.ctxs.toList.map (rootInfoE nf nc nr)))
+      | .ok (some false) => return (false, s!"history check (with equality) failed")
+      | .ok none => pure none
+      | .error e2 => return (false, s!"history: {e1}; with equality: {e2}")
   compare names (sE.ctxs.toList.map (rootInfoE nf nc nr)) sound qs outJ sE.ctxs.size sE.O.length
 
 end E

@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.EqRustT
+import ContextCalculus.CBAlg.EqNoOffer
 import ContextCalculus.CBAlg.CertCheck
 
 /-!
@@ -16,7 +17,9 @@ for every premise that is maximal in the *engine's* order `EqRust.engLt`
 the rank `rlr B` is maximal for `engLt` (`rlr_ext`), acceptance gives
 `ClosedE` and `ShapeE` for `rlr B` and every `B` at once (`checkE_sound`),
 and `completenessE` gives the readouts `checkE_entails`, `checkE_unsat`,
-`checkE_consistent`.  The data is a witness: nothing about how it was
+`checkE_consistent`.  Runs with r-Succ off (no backward role atom in the
+ontology) pass without r-Succ closure when no context clause holds `R(x,y)`
+in its head (`noOfferB`; `EqNoOffer.completenessE0`).  The data is a witness: nothing about how it was
 produced is assumed.
 -/
 
@@ -691,13 +694,31 @@ def shapeOK (c : ECtxD F Con Rol) : Bool :=
   (if c.root then c.S.all (fun l => l.1.all (fun a => !isPB a) && (l.1 ++ l.2).all (fun a => !mentionsYB a))
    else c.S.all (fun l => l.1.all (fun a => !isPB a || isIB a)))
 
-/-- **The checker with equality.** -/
+/-- The ontology has no backward role atom in a body. -/
+def noInnB (O : List (OClauseE F Con Rol)) : Bool :=
+  O.all (fun oc => oc.body.all (fun a => match a with
+    | .inn _ _ => false
+    | _ => true))
+
+/-- No clause of the context holds `R(x,y)` in its head. -/
+def noOutYB (c : ECtxD F Con Rol) : Bool :=
+  c.S.all (fun l => l.2.all (fun a => match a with
+    | .p (.o _) (some .y) => false
+    | _ => true))
+
+/-- Without r-Succ: no backward role atom, no clause head `R(x,y)`. -/
+def noOfferB : Bool :=
+  noInnB s.O && (List.finRange s.ctxs.size).all (fun u => noOutYB (s.ctx u))
+
+/-- **The checker with equality.** r-Succ closure is asked unless the run
+needs none (`noOfferB`). -/
 def checkE : Bool :=
   s.O.all guardedEB && ineqOKB s.O &&
   (List.finRange s.ctxs.size).all (fun u =>
     let c := s.ctx u
     coreOK c && s.coreFactOK c && s.hyperAll fr rid ct c && eqOK fr rid ct c.S && s.predAll fr rid ct c &&
-      s.succAll fr rid ct u && s.rsuccAll fr rid ct c && s.shapeOK fr c)
+      s.succAll fr rid ct u && s.shapeOK fr c) &&
+  ((List.finRange s.ctxs.size).all (fun u => s.rsuccAll fr rid ct (s.ctx u)) || s.noOfferB)
 
 structure Facts : Prop where
   guarded : ∀ oc ∈ s.O, GuardedE oc
@@ -708,31 +729,49 @@ structure Facts : Prop where
   eq : ∀ u, eqOK fr rid ct (s.ctx u).S = true
   pred : ∀ u, s.predAll fr rid ct (s.ctx u) = true
   succ : ∀ u, s.succAll fr rid ct u = true
-  rsucc : ∀ u, s.rsuccAll fr rid ct (s.ctx u) = true
+  rsucc : (∀ u, s.rsuccAll fr rid ct (s.ctx u) = true) ∨ s.noOfferB = true
   shape : ∀ u, s.shapeOK fr (s.ctx u) = true
 
 theorem facts_of (h : s.checkE fr rid ct = true) : s.Facts fr rid ct := by
-  simp only [checkE, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨hg, hi⟩, hall⟩ := h
+  simp only [checkE, Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true] at h
+  obtain ⟨⟨⟨hg, hi⟩, hall⟩, hr⟩ := h
   have hu := fun u => hall u (List.mem_finRange u)
   simp only [Bool.and_eq_true] at hu
-  exact ⟨fun oc hoc => guardedEB_sound (hg oc hoc), ineqOKB_sound hi, fun u => (hu u).1.1.1.1.1.1.1,
-    fun u => (hu u).1.1.1.1.1.1.2, fun u => (hu u).1.1.1.1.1.2, fun u => (hu u).1.1.1.1.2,
-    fun u => (hu u).1.1.1.2, fun u => (hu u).1.1.2, fun u => (hu u).1.2, fun u => (hu u).2⟩
+  exact ⟨fun oc hoc => guardedEB_sound (hg oc hoc), ineqOKB_sound hi, fun u => (hu u).1.1.1.1.1.1,
+    fun u => (hu u).1.1.1.1.1.2, fun u => (hu u).1.1.1.1.2, fun u => (hu u).1.1.1.2,
+    fun u => (hu u).1.1.2, fun u => (hu u).1.2,
+    hr.imp (fun h u => h u (List.mem_finRange u)) id, fun u => (hu u).2⟩
+
+theorem noInnB_sound {O : List (OClauseE F Con Rol)} (h : noInnB O = true) : NoInnE O := by
+  intro oc hoc a ha R t hat
+  simp only [noInnB, List.all_eq_true] at h
+  have := h oc hoc a ha
+  rw [hat] at this
+  exact Bool.noConfusion this
+
+theorem noOutY_of (h : s.noOfferB = true) : NoOutY s.st := by
+  intro v c hc R hm
+  simp only [noOfferB, Bool.and_eq_true, List.all_eq_true] at h
+  have hv := h.2 v (List.mem_finRange v)
+  obtain ⟨l, hl, rfl⟩ := s.mem_st_S hc
+  simp only [noOutYB, List.all_eq_true] at hv
+  have := hv l hl _ (List.mem_toFinset.1 hm)
+  exact Bool.noConfusion this
 
 variable [Fintype F] [Fintype Con] [Fintype Rol]
 
-/-- **Closure**: an accepted snapshot is closed for the rank `rlr B`, for every `B`. -/
-theorem closedE_of (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr) (hirr : ∀ A, ct A A = false)
+/-- **Closure without r-Succ**: an accepted snapshot is closed for the rank
+`rlr B`, for every `B`. -/
+theorem closedE0_of (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr) (hirr : ∀ A, ct A A = false)
     (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true) (B : Option Con) (hB : BMin ct B) :
-    ClosedE s.O s.st fr (fun _ => rlrT fr rid ct B) := by
+    ClosedE0 s.O s.st fr (fun _ => rlrT fr rid ct B) := by
   have hf := s.facts_of fr rid ct h
   have pm : ∀ {u : s.Ctx} {c : GC F Con Rol}, c ∈ s.st.S u → ∀ {a}, PMax (rlrT fr rid ct B) c a →
       ∃ l ∈ (s.ctx u).S, toMC l = c ∧ emxB fr rid ct l a = true := by
     intro u c hc a hm
     obtain ⟨l, hl, rfl⟩ := s.mem_st_S hc
     exact ⟨l, hl, rfl, emxB_of_pmax fr rid ct hfr hirr htr B hB hm⟩
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro v a ha
     have := hf.core v
     simp only [coreOK, List.all_eq_true] at this
@@ -759,13 +798,6 @@ theorem closedE_of (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr)
       · obtain ⟨d, hd, hcov⟩ := List.any_eq_true.1 h2
         exact Or.inr ⟨toMC d, List.mem_toFinset.2 (List.mem_map_of_mem hd),
           coverB_sound fr rid ct hfr hirr htr B hB hcov⟩
-  · intro u c hc B' hm i v hs
-    obtain ⟨l, hl, rfl, hmx⟩ := pm hc hm
-    have := hf.rsucc u
-    simp only [rsuccAll, List.all_eq_true] at this
-    have h1 := this l hl _ (List.contains_iff_mem.1 (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hmx).1).1)
-    simp only [hmx, Bool.not_true, Bool.false_or, List.all_eq_true] at h1
-    exact subB_sound (h1 (i, v) (s.edge_of_succ hs))
   · intro u i v hs c hc hI prem hp hinj
     have := hf.pred u
     simp only [predAll, List.all_eq_true] at this
@@ -775,6 +807,22 @@ theorem closedE_of (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr)
     have := hf.coreFact u
     simp only [coreFactOK, List.all_eq_true] at this
     exact subB_sound (this (i, v) (s.edge_of_succ hs) a (List.mem_toFinset.1 ha))
+
+/-- **Closure with r-Succ**, when every context passed the r-Succ check. -/
+theorem closedE_of (h : s.checkE fr rid ct = true) (hr : ∀ u, s.rsuccAll fr rid ct (s.ctx u) = true)
+    (hfr : Function.Injective fr) (hirr : ∀ A, ct A A = false)
+    (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true) (B : Option Con) (hB : BMin ct B) :
+    ClosedE s.O s.st fr (fun _ => rlrT fr rid ct B) := by
+  have h0 := s.closedE0_of fr rid ct h hfr hirr htr B hB
+  refine ⟨h0.core, h0.hyper, h0.eq, h0.succ, ?_, h0.pred, h0.coreFact⟩
+  intro u c hc B' hm i v hs
+  obtain ⟨l, hl, rfl⟩ := s.mem_st_S hc
+  have hmx := emxB_of_pmax fr rid ct hfr hirr htr B hB hm
+  have := hr u
+  simp only [rsuccAll, List.all_eq_true] at this
+  have h1 := this l hl _ (List.contains_iff_mem.1 (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hmx).1).1)
+  simp only [hmx, Bool.not_true, Bool.false_or, List.all_eq_true] at h1
+  exact subB_sound (h1 (i, v) (s.edge_of_succ hs))
 
 /-- **Shape**: every root context without the empty clause meets `ShapeE`. -/
 theorem shapeE_of (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr)
@@ -886,6 +934,26 @@ theorem root_min (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr)
     · exact absurd (by simp [MentionsY]) (hsh.rootNoY c hc _ (Finset.mem_union_right _ ha))
     · exact hord.pp true true (.c B) q' none (some (.f j)) (by simp [trk])
 
+/-- The model of an accepted snapshot, with or without r-Succ closure. -/
+theorem complE_of (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr)
+    (hirr : ∀ A, ct A A = false) (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true)
+    (hrid : Function.Injective rid) {q : s.Ctx} (hq : (s.ctx q).root = true)
+    (hbot : PClause.bot ∉ s.st.S q) (B : Option Con) (hB : BMin ct B) :
+    ∃ (D : Type) (I : Interp F Con Rol D) (d : D), ModelE I s.O ∧
+      (∀ A, MA.p (.c A) none ∈ s.st.core q → I.conc A d) ∧
+      ∀ B', (∀ c ∈ s.st.S q, ∀ a ∈ c.pos, a ≠ .p (.c B') none →
+          rk (rlrT fr rid ct B) (.p (.c B') none) < rk (rlrT fr rid ct B) a) →
+        unitG (.p (.c B') none) ∉ s.st.S q → ¬ I.conc B' d := by
+  have hf := s.facts_of fr rid ct h
+  rcases hf.rsucc with hr | hno
+  · exact completenessE (s.closedE_of fr rid ct h hr hfr hirr htr B hB)
+      (s.shapeE_of fr rid ct h hfr hrid B hq hbot) hf.guarded hf.ineq
+  · have hni : noInnB s.O = true := by
+      simp only [noOfferB, Bool.and_eq_true] at hno; exact hno.1
+    exact completenessE0 (s.closedE0_of fr rid ct h hfr hirr htr B hB)
+      (s.shapeE_of fr rid ct h hfr hrid B hq hbot) hf.guarded hf.ineq (noInnB_sound hni)
+      (s.noOutY_of hno)
+
 /-- **No entailed subsumption is missing (with equality).** -/
 theorem checkE_entails (h : s.checkE fr rid ct = true) (hfr : Function.Injective fr)
     (hirr : ∀ A, ct A A = false) (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true)
@@ -894,9 +962,8 @@ theorem checkE_entails (h : s.checkE fr rid ct = true) (hfr : Function.Injective
     PClause.bot ∈ s.st.S q ∨ unitG (.p (.c B) none) ∈ s.st.S q := by
   by_contra hno
   push Not at hno
-  have hf := s.facts_of fr rid ct h
-  obtain ⟨D, I, d, hm, hcore, hread⟩ := completenessE (s.closedE_of fr rid ct h hfr hirr htr (some B) (fun C D hD => by cases hD; exact hB C))
-    (s.shapeE_of fr rid ct h hfr hrid (some B) hq hno.1) hf.guarded hf.ineq
+  obtain ⟨D, I, d, hm, hcore, hread⟩ := s.complE_of fr rid ct h hfr hirr htr hrid hq hno.1 (some B)
+    (fun C D hD => by cases hD; exact hB C)
   exact hread B (s.root_min fr rid ct h hfr hrid hq hno.1 B) hno.2
     (hE D I hm d (hcore A (List.mem_toFinset.2 hA)))
 
@@ -907,9 +974,7 @@ theorem checkE_unsat (h : s.checkE fr rid ct = true) (hfr : Function.Injective f
     {A : Con} (hA : MA.p (.c A) none ∈ (s.ctx q).core) (hU : UnsatE s.O A) :
     PClause.bot ∈ s.st.S q := by
   by_contra hno
-  have hf := s.facts_of fr rid ct h
-  obtain ⟨D, I, d, hm, hcore, -⟩ := completenessE (s.closedE_of fr rid ct h hfr hirr htr none bmin_none)
-    (s.shapeE_of fr rid ct h hfr hrid none hq hno) hf.guarded hf.ineq
+  obtain ⟨D, I, d, hm, hcore, -⟩ := s.complE_of fr rid ct h hfr hirr htr hrid hq hno none bmin_none
   exact hU D I hm d (hcore A (List.mem_toFinset.2 hA))
 
 /-- **Consistency (with equality).** -/
@@ -917,9 +982,7 @@ theorem checkE_consistent (h : s.checkE fr rid ct = true) (hfr : Function.Inject
     (hirr : ∀ A, ct A A = false) (htr : ∀ A B C, ct A B = true → ct B C = true → ct A C = true)
     (hrid : Function.Injective rid) {q : s.Ctx} (hq : (s.ctx q).root = true)
     (hbot : PClause.bot ∉ s.st.S q) : ConsistentE s.O := by
-  have hf := s.facts_of fr rid ct h
-  obtain ⟨D, I, d, hm, -, -⟩ := completenessE (s.closedE_of fr rid ct h hfr hirr htr none bmin_none)
-    (s.shapeE_of fr rid ct h hfr hrid none hq hbot) hf.guarded hf.ineq
+  obtain ⟨D, I, d, hm, -, -⟩ := s.complE_of fr rid ct h hfr hirr htr hrid hq hbot none bmin_none
   exact ⟨D, I, hm, ⟨d⟩⟩
 
 end ContextCalculus.CBAlg.CheckE.SnapE
