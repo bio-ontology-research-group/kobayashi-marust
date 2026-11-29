@@ -912,6 +912,13 @@ cores 12-23, `tools/bench_flat.py`, best of two interleaved runs, the same
 ore_ont_1579, 2.4 s to 2.7 s); output byte-identical (md5) on all 33. Raw:
 `$HOME/tmp/el-refine/bench-s7-nf.jsonl`.
 
+**Full engine suite** (`cargo test --release --no-fail-fast`): at 422a0994
+3 900 passed, 21 failed, 12 ignored; at the base 3ec646e5 (a clean export
+under `/mnt/data1/leechuck/km-work/base-s7`) 3 898 passed, the same 21
+failed, 12 ignored. The two extra passes are the new tests; the 21 are the
+`tableau`/`cli` tests that need a real Lean checker (section 11). Lists:
+`$HOME/tmp/el-refine/logs/s7-new-failed.txt`, `s7-base-failed.txt`.
+
 **Lean build note.** `lean_lib NfCore` sets `Elab.async = false`: with other
 builds running, the strict overcommit limit refused Lean's elaboration
 threads ("failed to create thread").
