@@ -624,4 +624,96 @@ theorem km_closed_supR {fr : F → ℕ} {rr : Rol → ℕ} (hfr : Function.Injec
   exact Or.inr (km_supRF (EqGlobal.trk_inj hfr) hrr hw hor hEq rfl hx.2 hc₀ hc hK₀
     (hbnd c hc hR q _ hM) hR₀ hR)
 
+/-- **`hbnd` from the rank conditions.** Under the term-major conditions of
+`EqPred.OrdOK` (`pp`, `pe`), a maximal predicate atom over a Skolem term `s`
+in a renamed clause bounds every term of the KM clause by `s` (a role atom
+`R(x, t)` renamed `(.o R)(t)` loses its `x`, whose rank `1` is below every
+Skolem term). -/
+theorem bnd_of_isMax {fr : F → ℕ} {lr : Bool × EqGlobal.GA F (Con ⊕ Rol) Rol → ℕ}
+    (hord : EqPred.OrdOK (EqGlobal.trk fr) lr) {c : KC F Con Rol} (hR : AllRen c)
+    (hor : ∀ k ∈ c.head, ∀ s t, k.2 = .e s t → EqGlobal.trk fr t < EqGlobal.trk fr s)
+    {q : EqGlobal.PS (Con ⊕ Rol) Rol} {i : F}
+    (hM : EqPred.IsMax lr (renC c) (true, .p q (some (.f i)))) :
+    ∀ k ∈ c.head, Bnd (EqGlobal.trk fr) (some (.f i)) k := by
+  classical
+  intro k hk
+  obtain ⟨g, hg⟩ := Option.ne_none_iff_exists'.1 (hR.2 k hk)
+  have hmem : (k.1, g) ∈ EqPred.mlits (renC c) := by
+    rcases k with ⟨b, a⟩
+    cases b
+    · refine EqPred.mem_mlits.2 (Or.inr ⟨rfl, ?_⟩)
+      simp only [renC, Finset.mem_union, Finset.mem_biUnion, Finset.mem_filter,
+        Option.mem_toFinset, Option.mem_def]
+      exact Or.inr ⟨(false, a), ⟨hk, rfl⟩, hg⟩
+    · refine EqPred.mem_mlits.2 (Or.inl ⟨rfl, ?_⟩)
+      simp only [renC, Finset.mem_biUnion, Finset.mem_filter, Option.mem_toFinset, Option.mem_def]
+      exact ⟨(true, a), ⟨hk, rfl⟩, hg⟩
+  have hle := hM.2 _ hmem
+  have hs2 : 2 ≤ EqGlobal.trk fr (some (.f i)) := by simp [EqGlobal.trk]
+  -- the rank bound on the renamed atom
+  have hp : ∀ q' u, g = .p q' u → EqGlobal.trk fr u ≤ EqGlobal.trk fr (some (.f i)) := by
+    intro q' u hgu
+    by_contra h
+    have := hord.pp true k.1 q q' (some (.f i)) u (not_le.1 h)
+    rw [hgu] at hle; omega
+  have he : ∀ a b, g = .e a b → EqGlobal.trk fr a ≤ EqGlobal.trk fr (some (.f i)) := by
+    intro a b hgab
+    by_contra h
+    have := hord.pe k.1 true a b q (some (.f i)) (not_le.1 h)
+    rw [hgab] at hle; omega
+  intro u hu
+  rcases k with ⟨b, ⟨B, t⟩ | ⟨R, s, t⟩ | ⟨s, t⟩⟩
+  · simp only [ren, Option.some.injEq] at hg
+    simp only [tms, List.mem_singleton] at hu; subst hu
+    exact hp _ _ hg.symm
+  · simp only [ren] at hg
+    simp only [tms, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hu
+    have hx : EqGlobal.trk fr (none : EqGlobal.LT F) ≤ EqGlobal.trk fr (some (.f i)) := by
+      simp [EqGlobal.trk]
+    split_ifs at hg with h1 h2 h3 <;> simp only [Option.some.injEq, reduceCtorEq] at hg
+    · subst h1; rcases hu with rfl | rfl <;> exact hp _ _ hg.symm
+    · subst h2; rcases hu with rfl | rfl
+      · exact hx
+      · exact hp _ _ hg.symm
+    · subst h3; rcases hu with rfl | rfl
+      · exact hp _ _ hg.symm
+      · exact hx
+  · simp only [ren, Option.some.injEq] at hg
+    have h1 := he s t hg.symm
+    have h2 := hor _ hk s t rfl
+    simp only [tms, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl <;> omega
+
+/-- **`km_closed_supR` with the bound from the rank**: only KM's maximal
+equations (`hcomp`) remain a hypothesis on the rank. -/
+theorem km_closed_supR_ord {fr : F → ℕ} {rr : Rol → ℕ} (hfr : Function.Injective fr)
+    (hrr : Function.Injective rr) {lr : Bool × EqGlobal.GA F (Con ⊕ Rol) Rol → ℕ}
+    (hord : EqPred.OrdOK (EqGlobal.trk fr) lr) {S : Finset (KC F Con Rol)}
+    (hw : ∀ c ∈ S, ∀ k ∈ c.head, isP k.2 = true → k.1 = true)
+    (hor : ∀ c ∈ S, ∀ k ∈ c.head, ∀ s t, k.2 = .e s t → EqGlobal.trk fr t < EqGlobal.trk fr s)
+    (heqx : ∀ c ∈ S, ∀ k ∈ c.head, ∀ s t, k.2 = .e s t → s ≠ none ∧ t ≠ none)
+    (hEq : EqClosed (EqGlobal.trk fr) rr S)
+    (hcomp : ∀ c ∈ S, AllRen c → ∀ s t, EqPred.IsMax lr (renC c) (true, .e s t) →
+      KMax (EqGlobal.trk fr) rr c.head (true, .e s t)) :
+    ∀ c₀ ∈ renS S, ∀ c ∈ renS S, ∀ s t q, EqPred.IsMax lr c₀ (true, .e s t) →
+      EqPred.IsMax lr c (true, .p q s) →
+      EqPred.Subsumed (EqPred.supR c₀ c s t q) (renS S) ∨
+        EqPred.Subsumed (EqPred.supRF c₀ c s t) (renS S) := by
+  classical
+  intro c₀' hc₀' c' hc' s t q hM₀ hM
+  obtain ⟨c₀, hc₀f, rfl⟩ := Finset.mem_image.1 hc₀'
+  obtain ⟨c, hcf, rfl⟩ := Finset.mem_image.1 hc'
+  obtain ⟨hc₀, hR₀⟩ := Finset.mem_filter.1 hc₀f
+  obtain ⟨hc, hR⟩ := Finset.mem_filter.1 hcf
+  have hK₀ := hcomp c₀ hc₀ hR₀ s t hM₀
+  have hst := hor c₀ hc₀ _ hK₀.1 s t rfl
+  have hx := heqx c₀ hc₀ _ hK₀.1 s t rfl
+  obtain ⟨i, rfl⟩ : ∃ i, s = some (.f i) := by
+    rcases s with _ | _ | i
+    · exact absurd rfl hx.1
+    · simp [EqGlobal.trk] at hst
+    · exact ⟨i, rfl⟩
+  exact Or.inr (km_supRF (EqGlobal.trk_inj hfr) hrr hw hor hEq rfl hx.2 hc₀ hc hK₀
+    (bnd_of_isMax hord hR (hor c hc) hM) hR₀ hR)
+
 end ContextCalculus.CBAlg.LoopRw
