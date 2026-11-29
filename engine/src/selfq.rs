@@ -180,7 +180,8 @@ fn eq_vars(c: &JClause) -> Vec<&str> {
     out
 }
 
-/// Some loop-role set `Lr` makes every clause meet `LoopOK Lr`. The
+/// Some loop-role set `Lr` makes every clause meet `LoopOK Lr`
+/// (`SelfQRoute.loopOKb`, `loopOK_of_b`). The
 /// conditions on `Lr` other than the guard of the equation variables are
 /// Horn (`R(x,x)` in a head puts `R` into `Lr`; a role atom over `v` whose
 /// body guards of `v` all lie in `Lr` puts its role into `Lr`), and the
@@ -215,7 +216,19 @@ pub fn loop_ok_exists(clauses: &[JClause]) -> bool {
             break;
         }
     }
-    clauses.iter().all(|c| eq_vars(c).into_iter().all(|v| nguard(&lr, c, v)))
+    // `SelfQRoute.loopOKb lr` on every clause (conditions 2 and 3 hold by
+    // the construction of `lr`; they are tested as the Lean test states them)
+    clauses.iter().all(|c| {
+        eq_vars(c).into_iter().all(|v| nguard(&lr, c, v))
+            && c.body.iter().chain(c.head.iter()).all(|a| match atom_var(a) {
+                Some(v) => match role_at(a, v) {
+                    Some(r) => lr.contains(r) || nguard(&lr, c, v),
+                    None => true,
+                },
+                None => true,
+            })
+            && c.head.iter().all(|a| loop_role(a).is_none_or(|r| lr.contains(r)))
+    })
 }
 
 /// `List.sublists` order: `sublists [a,b] = [[], [a], [b], [a,b]]`.
