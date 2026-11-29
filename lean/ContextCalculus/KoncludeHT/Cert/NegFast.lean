@@ -1,4 +1,5 @@
 import ContextCalculus.KoncludeHT.Cert.NegGraph
+import ContextCalculus.KoncludeHT.Cert.NLazy
 
 /-!
 # The negative half without the cubic name loop
@@ -104,14 +105,61 @@ def rowF (names : List IRI) (fs : List FModel) (ca : Array IRI) (ix : Std.HashMa
            | some n => n == row.iri || sp.contains n || sepB fs row.iri n
            | none => false)
 
-def checkNegF (O : Ontology) (ms : List FModel) (σ : Sig) (gs : List GC) (p : Publication)
+/-- The check over a list of graphs each of which passes `checkG`. -/
+def checkNegC (O : Ontology) (ms : List FModel) (σ : Sig) (hl : List GC) (p : Publication)
     (nx : NIx) : Bool :=
   let fs := goodModels O ms
-  let hl := goodGraphs O σ gs
   let names := O.classNames
   (nx.ca.toList == σ.cls) && (!fs.isEmpty || !hl.isEmpty) && signatureB O p &&
     names.all (fun b => (lkI nx.ca nx.ix b).isSome) &&
     p.rows.all (rowF names fs nx.ca nx.ix hl.toArray nx.wix)
+
+def checkNegF (O : Ontology) (ms : List FModel) (σ : Sig) (gs : List GC) (p : Publication)
+    (nx : NIx) : Bool :=
+  checkNegC O ms σ (goodGraphs O σ gs) p nx
+
+/-- Common data of the graphs checked without a table (`NLazy.lean`). -/
+structure LCom where
+  sup : Role → List Role
+  cs : Std.HashSet XC
+  sl : List Role
+  gix : Std.HashMap Nat (List XGCI)
+
+/-- The graphs that pass the lazy check, as graph certificates of their lazy tables. -/
+def goodLazy (O : Ontology) (σ : Sig) (lc : LCom) (fs : List FG) : List GC :=
+  match σ.trOnt O with
+  | some (X, A) =>
+    if σ.ok && FG.lzGlob lc.sup lc.sl lc.cs X A lc.gix then
+      let cl := lc.cs.toList
+      let cnt := cl.filter FG.isCnt
+      let qs := cl.filter FG.isQ
+      let rest := X.gcis.filter fun g => (FG.key g.lhs).isNone
+      (fs.filter fun F => F.lzOK lc.sup lc.sl lc.cs X A cnt qs lc.gix rest).map
+        fun F => ⟨F.lazy lc.sup lc.sl, lc.sup, lc.cs, lc.sl⟩
+    else []
+  | none => []
+
+theorem goodLazy_spec {O : Ontology} {σ : Sig} {lc : LCom} {fs : List FG} {g : GC}
+    (hg : g ∈ goodLazy O σ lc fs) :
+    ∃ X A, σ.trOnt O = some (X, A) ∧ σ.ok = true ∧ g.F.checkG g.sup g.cs g.sl X A = true := by
+  simp only [goodLazy] at hg
+  split at hg
+  · rename_i X A htr
+    split at hg
+    · rename_i hok
+      simp only [Bool.and_eq_true] at hok
+      simp only [List.mem_map, List.mem_filter] at hg
+      obtain ⟨F, ⟨-, hF⟩, rfl⟩ := hg
+      refine ⟨X, A, htr, hok.1, ?_⟩
+      exact FG.lzOK_checkG F lc.sup lc.sl lc.cs
+        (fun c hc h => List.mem_filter.2 ⟨hc, h⟩) (fun c hc h => List.mem_filter.2 ⟨hc, h⟩)
+        (fun g hg h => List.mem_filter.2 ⟨hg, by simp [h]⟩) hok.2 hF
+    · simp at hg
+  · simp at hg
+
+def checkNegL (O : Ontology) (ms : List FModel) (σ : Sig) (lc : LCom) (fs : List FG)
+    (gs : List GC) (p : Publication) (nx : NIx) : Bool :=
+  checkNegC O ms σ (goodLazy O σ lc fs ++ goodGraphs O σ gs) p nx
 
 theorem rowSlow_ok {O : Ontology} {fs : List FModel} (hm : fs.all (fun M => M.2.checkModel O) = true)
     {a : IRI} {supers : List IRI} (h : rowSlow O.classNames fs a supers = true) :
@@ -123,12 +171,13 @@ theorem rowSlow_ok {O : Ontology} {fs : List FModel} (hm : fs.all (fun M => M.2.
   · exact absurd (List.contains_iff_mem.1 hb') hns
   · exact not_sub_of_sep hm hb'
 
-theorem checkNegF_sound {O : Ontology} {ms : List FModel} {σ : Sig} {gs : List GC} {p : Publication}
-    {nx : NIx} (h : checkNegF O ms σ gs p nx = true) : NegExact O p := by
-  simp only [checkNegF, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at h
+theorem checkNegC_sound {O : Ontology} {ms : List FModel} {σ : Sig} {hl : List GC} {p : Publication}
+    {nx : NIx}
+    (hgood : ∀ g ∈ hl, ∃ X A, σ.trOnt O = some (X, A) ∧ σ.ok = true ∧ g.F.checkG g.sup g.cs g.sl X A = true)
+    (h : checkNegC O ms σ hl p nx = true) : NegExact O p := by
+  simp only [checkNegC, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at h
   obtain ⟨⟨⟨⟨hca, hne⟩, hsig⟩, hnames⟩, hrows⟩ := h
   have hm := goodModels_all O ms
-  have hgs : ∀ g ∈ goodGraphs O σ gs, g ∈ goodGraphs O σ gs := fun _ h => h
   generalize goodModels O ms = fs at hne hm hrows
   refine ⟨?_, ((signatureB_exact O p).1 hsig).2.1, ?_⟩
   · intro hi
@@ -138,10 +187,10 @@ theorem checkNegF_sound {O : Ontology} {ms : List FModel} {σ : Sig} {gs : List 
       | cons M _ =>
         exact hi DatatypeMap.trivial (Fin (M.1 + 1)) (M.2.meaning _)
           (model_of_check hm (List.mem_cons_self ..))
-    · cases hl : goodGraphs O σ gs with
-      | nil => rw [hl] at hne; simp at hne
+    · cases hl with
+      | nil => simp at hne
       | cons g _ =>
-        obtain ⟨X, A, htr, hσ, hch⟩ := goodGraphs_spec (hgs g (by rw [hl]; exact List.mem_cons_self ..))
+        obtain ⟨X, A, htr, hσ, hch⟩ := hgood g (List.mem_cons_self ..)
         exact FG.fgG_consistent hσ htr hch hi
   · intro row hrow supers hsup
     have hr := List.all_eq_true.1 hrows row hrow
@@ -152,7 +201,7 @@ theorem checkNegF_sound {O : Ontology} {ms : List FModel} {σ : Sig} {gs : List 
       split at hr
       · exact rowSlow_ok hm hr
       · rename_i w0 ws' hws
-        have hw0 : w0 ∈ wsOf (goodGraphs O σ gs).toArray nx.wix i := by rw [hws]; exact List.mem_cons_self ..
+        have hw0 : w0 ∈ wsOf hl.toArray nx.wix i := by rw [hws]; exact List.mem_cons_self ..
         have spec := fun {w} (hw : w ∈ w0 :: ws') => by
           rw [← hws] at hw
           exact wsOf_spec hw
@@ -160,7 +209,7 @@ theorem checkNegF_sound {O : Ontology} {ms : List FModel} {σ : Sig} {gs : List 
         -- every witness lies in an accepted graph
         have good : ∀ w ∈ w0 :: ws', ∃ X A, σ.trOnt O = some (X, A) ∧ σ.ok = true ∧
             w.1.F.checkG w.1.sup w.1.cs w.1.sl X A = true := fun w hw =>
-          goodGraphs_spec (by simpa using (spec hw).1)
+          hgood _ (by simpa using (spec hw).1)
         have sepw : ∀ w ∈ w0 :: ws', ∀ j, w.1.F.tab (.atom j) w.2 = false →
             ¬ OWL.EntailsSub O row.iri (σ.cn j) := by
           intro w hw j hj
@@ -196,6 +245,20 @@ theorem checkNegF_sound {O : Ontology} {ms : List FModel} {σ : Sig} {gs : List 
                 exact absurd (List.contains_iff_mem.1 hr') hnot
               · exact not_sub_of_sep hm hr'
 
+theorem checkNegF_sound {O : Ontology} {ms : List FModel} {σ : Sig} {gs : List GC} {p : Publication}
+    {nx : NIx} (h : checkNegF O ms σ gs p nx = true) : NegExact O p :=
+  checkNegC_sound (fun _ hg => goodGraphs_spec hg) h
+
+/-- The negative half from finite models, lazily checked graphs and table graphs. -/
+theorem checkNegL_sound {O : Ontology} {ms : List FModel} {σ : Sig} {lc : LCom} {fs : List FG}
+    {gs : List GC} {p : Publication} {nx : NIx} (h : checkNegL O ms σ lc fs gs p nx = true) :
+    NegExact O p :=
+  checkNegC_sound (fun g hg => by
+    rcases List.mem_append.1 hg with hg | hg
+    · exact goodLazy_spec hg
+    · exact goodGraphs_spec hg) h
+
 end ContextCalculus.KoncludeHT.Cert
 
 #print axioms ContextCalculus.KoncludeHT.Cert.checkNegF_sound
+#print axioms ContextCalculus.KoncludeHT.Cert.checkNegL_sound

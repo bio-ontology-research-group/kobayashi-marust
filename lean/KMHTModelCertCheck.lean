@@ -421,6 +421,31 @@ def build (σ : Sig) (sup : Role → List Role) (cs : Std.HashSet XC) (g : GRaw)
       for x in trues do T := T.insert (k, x)
   return ⟨mkFG g σ.inds.length dflt cid T, sup, cs, sl⟩
 
+/-- The graph without a label table (atoms and `Self` concepts only): the
+proved lazy check evaluates everything else (`NLazy.lean`). -/
+def buildL (σ : Sig) (sup : Role → List Role) (sl : List Role) (g : GRaw) : Except String FG := do
+  let dflt ← match g.order.toList.find? (·.length == 1) with
+    | some d => pure d
+    | none => throw "graph without a root"
+  let selfC : List XC := sl.map XC.self
+  let cid : Std.HashMap XC Nat := selfC.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
+  let F0 := mkFG g σ.inds.length dflt cid {}
+  let unb := g.order.toList.filter fun x => !F0.blkB x
+  let mut T : Std.HashSet (Nat × QNode) := {}
+  for x in unb do
+    let sr := g.selfr.getD x []
+    for c in selfC do
+      match c with
+      | .self r => if sr.any (fun r0 => (sup r0).contains r || (sup r0.inverse).contains r) then
+          T := T.insert (cid.getD c 0, x)
+      | _ => pure ()
+  for _ in [0:3] do
+    let F := mkFG g σ.inds.length dflt cid T
+    for c in selfC do
+      for x in unb do
+        if F.evalOne sup sl x c then T := T.insert (cid.getD c 0, x)
+  return mkFG g σ.inds.length dflt cid T
+
 /-- Atoms of a concept. -/
 def atomsOf : XC → List Nat
   | .atom a => [a]
@@ -539,6 +564,12 @@ def why (σinds : List IRI) (X : XTBox) (A : XABox) (gc : GC) : String := Id.run
 
 end KMHTGraph
 
+def checkNegLz (O : ContextCalculus.OWL.Ontology) (ms : List FModel) (σ : Sig) (lc : Option LCom)
+    (fs : List FG) (p : Publication) (nx : NIx) : Bool :=
+  match lc with
+  | some lc => checkNegL O ms σ lc fs [] p nx
+  | none => checkNegF O ms σ [] p nx
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | source :: exportFile :: classification :: more =>
@@ -575,6 +606,8 @@ def main (args : List String) : IO UInt32 := do
         let σ := KMHTGraph.sigOf O
         let mut notes : List String := []
         let mut gs : List GC := []
+        let mut fsL : List FG := []
+        let mut lcO : Option LCom := none
         match σ.trOnt O with
         | none =>
           let bad := (O.axioms.filter (fun ax => (σ.trAx ax).isNone)).take 3
@@ -584,6 +617,20 @@ def main (args : List String) : IO UInt32 := do
           let st := KMHTGraph.supTable X σ.roles.length
           let sup : ContextCalculus.KoncludeHT.Role → List ContextCalculus.KoncludeHT.Role := fun r => st.getD r (supsOf X.rias r)
           let cs := KMHTGraph.closure X A sup σ.cls.length
+          let sl := FG.selfs cs.toList
+          let mut gixM : Std.HashMap Nat (List ContextCalculus.KoncludeHT.XGCI) := {}
+          for g in X.gcis do
+            if let some a := FG.key g.lhs then gixM := gixM.insert a (g :: gixM.getD a [])
+          let gix := gixM
+          let lc : LCom := ⟨sup, cs, sl, gix⟩
+          lcO := some lc
+          if !FG.lzGlob sup sl cs X A gix then
+            notes := notes ++ ["closure check failed"]
+          let cl := cs.toList
+          let cnt := cl.filter FG.isCnt
+          let qs := cl.filter FG.isQ
+          let rest := X.gcis.filter fun g => (FG.key g.lhs).isNone
+          let lzOk := fun (F : FG) => F.lzOK sup sl cs X A cnt qs gix rest
           let mut k := 0
           -- untrusted selection: a graph none of whose written node types (named
           -- classes of unblocked nodes) is new w.r.t. the accepted graphs is skipped
@@ -600,44 +647,43 @@ def main (args : List String) : IO UInt32 := do
               else
                 -- untrusted: up to three rounds of `repairOnce` on a rejected graph
                 let rep := fun (sepAt : ContextCalculus.KoncludeHT.QNode → Bool) (raw : KMHTGraph.GRaw) => Id.run do
-                  let mut r := KMHTGraph.build σ sup cs raw
+                  let mut r := KMHTGraph.buildL σ sup sl raw
                   let mut cur := raw
                   let mut rounds := 0
                   let mut okG := false
                   for _ in [0:4] do
                     match r with
-                    | .ok g0 =>
-                      if g0.F.checkG g0.sup g0.cs g0.sl X A then okG := true; break
-                      let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt cur g0
+                    | .ok F0 =>
+                      if lzOk F0 then okG := true; break
+                      let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt cur ⟨F0.lazy sup sl, sup, cs, sl⟩
                       if added == 0 then break
                       rounds := rounds + 1
-                      match KMHTGraph.build σ sup cs nr with
-                      | .ok g1 => cur := nr; r := .ok g1
+                      match KMHTGraph.buildL σ sup sl nr with
+                      | .ok F1 => cur := nr; r := .ok F1
                       | .error _ => break
                     | .error _ => break
                   return (r, rounds, okG)
-                -- two untrusted variants: defined classes by their definitions
-                -- everywhere, and fresh separating children at the test roots
                 let indNodes := raw.ind.toList.map Prod.snd
                 let isRoot := fun (x : ContextCalculus.KoncludeHT.QNode) => x.length == 1 && !indNodes.contains x
                 let mut firstErr : Option String := none
                 let mut acc := false
                 let mut unrepaired := false
                 for sepAt in [fun (_ : ContextCalculus.KoncludeHT.QNode) => false, isRoot] do
-                  -- a graph accepted as written needs no second variant
                   if unrepaired then break
                   match rep sepAt raw with
-                  | (.ok g, rounds, okG) =>
+                  | (.ok F, rounds, okG) =>
                     if okG then
-                      gs := gs ++ [g]
+                      fsL := F :: fsL
                       acc := true
                       if rounds == 0 then unrepaired := true
                     else if firstErr.isNone then
-                      firstErr := some s!"graph {k} rejected ({g.F.nodes.length} nodes): {KMHTGraph.why σ.inds X A g}"
+                      firstErr := some s!"graph {k} rejected ({F.nodes.length} nodes): {KMHTGraph.why σ.inds X A ⟨F.lazy sup sl, sup, cs, sl⟩}"
                   | (.error e, _, _) => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
                 if acc then covered := types.foldl (fun c t => c.insert t) covered
                 else if let some e := firstErr then notes := notes ++ [e]
             k := k + 1
+          fsL := fsL.reverse
+          gs := fsL.map fun F => ⟨F.lazy sup sl, sup, cs, sl⟩
           if skipped > 0 then notes := notes ++ [s!"{skipped} graphs skipped (no new node type)"]
         -- untrusted indexes for the proved `checkNegF`
         let ca := σ.cls.toArray
@@ -688,10 +734,10 @@ def main (args : List String) : IO UInt32 := do
               if let some u := srt.find? (fun u => !tabAt u.2 j) then chosen := chosen.push u.2
           wix := wix.insert i chosen.toList
         let nx : NIx := ⟨ca, ix, wix⟩
-        if !gs.isEmpty && checkNegF O ms0 σ gs p nx then
+        if !gs.isEmpty && checkNegLz O ms0 σ lcO fsL p nx then
           return (status, s!"{gs.length} of {gtexts.length} graphs (finite structures not needed:", true, [])
         let ms ← allMs ()
-        let ok := checkNegF O ms σ gs p nx
+        let ok := checkNegLz O ms σ lcO fsL p nx
         let fs := goodModels O ms
         let mut out := notes
         if !ok then
