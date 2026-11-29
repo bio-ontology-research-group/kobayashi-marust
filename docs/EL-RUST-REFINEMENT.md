@@ -5,7 +5,12 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-29, ninth session: `build_idx`'s NF7 map, role closure
+Status (2026-11-30, tenth session: the width and the context list are
+computed by proved code (`setupcore::sc_setup`, `Join.setup_spec`), so
+**`Join.route_setup_exact` states the bare EL route from the interned clause
+rows to the published rows with no seeding or width hypothesis**, and the
+index is built from `nf_all`'s vectors directly (no `Nfs` round trip),
+section 16; ninth session: `build_idx`'s NF7 map, role closure
 and reflexive list proved (`ix7_build`, `rolecore`), and **the bare EL
 route from the interned clause rows to the published rows is one Lean
 theorem, `Join.route_exact`** (section 15); eighth session: `to_nf`'s clause loop proved
@@ -108,12 +113,9 @@ The chosen shape:
   hypotheses of `core_init_exact` are proved for the index
   (`Join.rulesOK`, `Join.refl_ok`, section 15), up to the slice conversions
   and the one-line delegations of the `CoreRules` impl (mirrored by the Lean
-  instance `Join.IR`). Still trusted: the context list's seeding conditions
-  (every context below the width, every NF3 filler a context other than `⊥`,
-  `⊤` a context) and the width computation (largest id plus one); hypotheses
-  `RouteHyp.hcs`, `hfill`, `htop` of `Join.route_exact`, **checked at run
-  time** in debug builds (`check_core_contracts`) and by the unit test
-  `build_idx_meets_the_elcore_contracts_on_random_terminologies`.
+  instance `Join.IR`). Since the tenth session the context list's seeding
+  conditions and the width (all of `RouteHyp`) are proved for what the Rust
+  builds (`setupcore::sc_setup`, `Join.routeHyp_of`, section 16).
 * Sparse-Horn rounds (section 10): the `SparseGraph` impl `SparseAdjacency`
   in `flat_nf1.rs` meets `SGOK`/`CommitOK` (`incoming` is the reversal of
   `outgoing`, `commit` pushes each pair to both), the conversion of the
@@ -132,9 +134,11 @@ The chosen shape:
   vector-length bounds). Trusted: the interning and atom rows (`nf_atoms`),
   the `NfAux` impl `NfNames` (contract `AuxOK`: `nf_sort` permutes,
   `nf_aux` an injective function of the operand list with values at least
-  2), the wrapper's conversion of the vectors to `Nfs`, and the hypothesis
+  2), and the hypothesis
   that no source concept is interned as `⊤`/`⊥` or collides with an
-  auxiliary name (`Named`).
+  auxiliary name (`Named`). (The wrapper's conversion of the vectors to
+  `Nfs` is off the proved path since the tenth session: the index reads
+  `nf_all`'s vectors, section 16.)
 * Readout (section 14): the row filter and the inconsistency flag are
   proved (`nf_row`, `nf_flag`); trusted: copying each label's hash set into
   a slice, the id-to-name map (`it.name`, `⊥` printed as `owl:Nothing`),
@@ -224,9 +228,8 @@ comparison.
    the id-to-name map stay trusted.
 2. `build_idx`, `to_nf` against `RulesOK` and the input hypotheses: since
    the ninth session every `RulesOK` field and the reflexive list are proved
-   (`Join.rulesOK`, `Join.refl_ok`, section 15). Still checked only at run
-   time in debug builds and by a unit test: the context list's seeding
-   conditions (`RouteHyp.hcs`, `hfill`, `htop`).
+   (`Join.rulesOK`, `Join.refl_ok`, section 15), and since the tenth the
+   seeding conditions and the width (`Join.routeHyp_of`, section 16).
 3. The trait impls (`CoreLabelsView`, `CoreLinksView`) against `LabelsOK W`
    and `LinksOK W`: trusted (hash sets).
 4. `to_nf` against `ELCommonSourceRecognizer`: proved since the eighth
@@ -1109,7 +1112,8 @@ path:
 * the `CoreRules` impl's one-line delegations (mirrored by `Join.IR`);
 * `RouteHyp`: ids below the width (the Rust width is the largest id plus
   one) and the counts asserted in `build_idx`, and the context list's
-  seeding conditions (checked in debug builds, not proved);
+  seeding conditions (checked in debug builds, not proved; **proved since
+  the tenth session**, section 16);
 * the store trait impls (`LabelsOK`, `LinksOK`, hash sets);
 * the id-to-name map, the keep test for empty rows and the sort of the
   published rows; the JSON parse before and the serialisation after; the
@@ -1171,7 +1175,8 @@ sections 7 and 12, then `lake build Join.Axioms` in `lean-aeneas` (lib
   item 5).
 * The context list's seeding conditions (`RouteHyp.hcs`, `hfill`, `htop`)
   are hypotheses of `route_exact`; proving them means computing the
-  contexts (`Nfs::concept_names`) in the subset from `nf_all`'s vectors.
+  contexts (`Nfs::concept_names`) in the subset from `nf_all`'s vectors
+  (done in the tenth session, section 16).
 
 ## 16. Tenth session: the seeding hypotheses discharged, the `Nfs` copy off the proved path
 
@@ -1217,3 +1222,112 @@ sections 7 and 12, then `lake build Join.Axioms` in `lean-aeneas` (lib
 | `setup_spec` | when **`sc_setup`** answers `true`: `WidthOK`, the list holds exactly the ids of `cn`, `⊤` and the NF3 fillers, each once, all below the width, no NF3 filler is `⊥` |
 | `routeHyp_of` | that answer meets **every field of `RouteHyp`** (`hH`, `hH7`, `h6`, `hr`, `hW`, `hNN`, `h6c`, `hrc`, `hcs`, `hfill`, `htop`) |
 | **`route_setup_exact`** | `nf_all`, then `sc_setup` on its vectors, then `rest` with the returned width and list: for every source concept `a` among the concept names `cn` of `nf_all`, the row of `a` holds `b` or `⊥` exactly when the source clauses entail `a ⊑ b`, and the flag on `⊤`'s label answers exactly when they have no model. **No seeding or width hypothesis is left**; the remaining hypotheses are the string layer (`AuxOK`, `Named`), the clause-row bounds, the trait contracts `LabelsOK`/`LinksOK` and the label slices (`Lists`) |
+
+### The end-to-end statement after the tenth session
+
+Input boundary (unchanged): the worker clause set `clauses: Vec<JClause>`
+after the JSON parse, certificate mode off, the bare EL route
+(`classify_inner_mode_dense`, serial completion). Output: the published
+rows and the inconsistency flag. One Lean theorem, `Join.route_setup_exact`,
+now covers the chain
+
+`nf_all` → `sc_setup` → `ix_build`, `ix7_build`, `rc_graph`, `rc_build`,
+`rc_reflexive` → `core_seed_labels`, `core_seed_reflexive` →
+`core_saturate` → `nf_row` / `nf_flag`,
+
+with the Rust passing each function's output to the next unchanged (the
+vectors of `nf_all` to `sc_setup` and to the index, the width and context
+list of `sc_setup` to the index, the store and both seedings).
+
+Trusted on this path, all of it (shorter than in section 15: the seeding
+hypotheses, the width computation and the `Nfs` round trip are gone):
+
+* Charon, Aeneas, rustc, the Aeneas library's primitive models;
+* `nf_atoms` (string interning, atom rows) and `NfNames` (`AuxOK`, every
+  source concept `Named`): a `HashMap<String, u32>` layer;
+* glue lines between the proved functions: `n = max(it.len(), ctx_width)`
+  (equal to `ctx_width` because `sc_setup` was called with `it.len()` and
+  nothing is interned in between), `seed_contexts` returning the proved
+  list (asserted by the differential test), `seed_reflexive_edges` skipping
+  `core_seed_reflexive` when the reflexive list is empty (the call would
+  do nothing), and the `CoreRules` impl's one-line delegations (mirrored
+  by `Join.IR`);
+* the store trait impls (`LabelsOK`, `LinksOK`: hash sets) and the copy of
+  each label's hash set into the slice read by `nf_row`/`nf_flag`
+  (`Lists`);
+* the readout's string layer: the id-to-name map, the keep test for empty
+  rows (`is_internal_concept`), the sort by name; the JSON parse before and
+  the serialisation after;
+* the recogniser copy's agreement with the original on which sources are
+  accepted (section 12, text check).
+
+Rows are proved for the concept names `cn` of `nf_all` (the contexts other
+than `⊤`); the Rust publishes rows for the ids whose label is non-empty,
+which are the seeded contexts.
+
+Not covered, as before: certificate modes, residual clauses, the
+context-parallel engine (opt-in), the early answer `acyclic_nf1_taxonomy`,
+the flat routes (sections 9-11 cover their searches and rounds), and
+everything before the worker clauses (the frontend, below).
+
+**Speed and outputs.** Release `km`, old `km-s9` (built from 630ff8b3, the
+Rust state before this session), new `km-s10` (from 39d67920), 120 s
+limit, cores 12-23, `tools/bench_flat.py`, best of two interleaved runs,
+the same 33 corpus files as in sections 12-15: 254.7 s old, 241.8 s new
+(-5.1%; the machine was more loaded than in the ninth session, both arms
+alike), per file new/old 0.87-1.02 (the 1.02 on ore_ont_6835, 2.17 s to
+2.22 s; the 0.87 on ore_ont_11315, 6.3 s to 5.5 s); output byte-identical
+(md5) on all 33, every run exit 0. Raw: `$HOME/tmp/el-refine/bench-s10.jsonl`.
+Unit tests (release, filter `elcomplete nfcore idxcore flatcore
+setupcore`): 138 passed, 0 failed; the differential test of `to_nf` now
+also checks, on 1 000 random clause sets, that the proved context list has
+no duplicate and exactly the members of `concept_names ∪ {⊤}`, that the
+width is the interner's length, that the index built from `nf_all`'s
+vectors meets every `elcore` contract (`check_core_contracts`), and that
+`seed_contexts` returns the proved list.
+
+**Change in behaviour.** None on the corpus (outputs identical). `to_nf`
+now declines (instead of `build_idx` panicking) beyond the index's size
+bounds; the entry-count bounds of `sc_width` are a little stricter than the
+former asserts (each count below 2^31, instead of the sum within 2^32),
+far beyond any input. No answer-changing mismatch was found (no new
+counterexample).
+
+**Reproducing.** `$HOME/tmp/el-refine/gen-setup.sh` (Charon in
+`verify/setupcore-charon`, then Aeneas into `lean-aeneas/Join/Gen`), then
+`lake build Join.Axioms` in `lean-aeneas` (`Join.Setup` alone builds in
+about two minutes once `Join.Route` is built).
+
+### Item 2 of the task: what Aeneas allows
+
+Moved off the trusted list: the `Nfs` round trip (the bare route's index
+now reads `nf_all`'s vectors) and the width computation (`sc_width`).
+Left, because they are hash-map or string code that Aeneas does not model
+(no `HashMap`, `HashSet` or `String` in its library): `nf_atoms`'s
+interning, the label copy out of the hash sets, the id-to-name map, the
+keep test (a string prefix test) and the sort by name. Shrinking these
+further would mean replacing the data structures (for example a sorted
+`Vec<(u32, u32)>` store instead of the label hash sets, or interning by a
+proved sort of the names), a performance change on the saturation path
+that was not attempted.
+
+### Not reached in the tenth session
+
+* **Frontend EL clausification against `ELKMClausify` (task item 3).** The
+  Rust side is `frontend/normalise.rs` (2 925 lines, over `Concept`/`Atom`
+  trees with `String` names, plus the RBox and absorption passes that the
+  model leaves out) and the model `ELKMClausify.lean` imports
+  `ELAlgorithmEndToEnd` and Mathlib under Lean 4.30; its import closure
+  reaches `KMCommonRoutingSource`, which does not compile under the
+  `lean-aeneas` toolchain (section 5, item 7: at least 11 shared files
+  fail). A proof therefore needs, in order: (a) the shared files ported so
+  that `ELKMClausify` compiles under 4.36 (edits to main-project sources,
+  rechecked under 4.30); (b) an interned EL axiom type in the Aeneas subset
+  (class expressions as id trees in flat arrays, as `NAtom` rows are for
+  clauses) produced from the parsed ontology by a trusted string layer;
+  (c) the definer scheme of `kmClausify` written over it in the subset,
+  emitting `nf_atoms`-style atom rows directly, so that its output is
+  `route_setup_exact`'s input `cls` and the chain reaches from parsed OWL
+  axioms to published rows. None of (a)-(c) was started.
+* **The verified line parser, the empty-taxonomy screens, the nominal check
+  (task item 4).** All string-level (section 5, item 5); not started.
