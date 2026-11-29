@@ -276,6 +276,7 @@ structure Inv (S : Finset (MC Tm P)) (k₀ : ℕ) (J₀ : P → Tm → Prop) (k 
   sat : ∀ c ∈ S, (∀ a ∈ c.neg ∪ c.pos, lev tr a < k) → c.sat (val nf J)
   supp : ∀ q u, k₀ ≤ tr u → tr u < k → nf u = u → J q u → Supp lr S nf J q u
   side : ∀ u, nf u = u ∨ ∃ c ∈ S, ∃ a, MA.e a (nf u) ∈ c.neg ∪ c.pos
+  red : ∀ u, nf u ≠ u → ∃ c ∈ S, ∃ t, MA.e u t ∈ c.pos
 
 variable (tr) in
 /-- Every predicate atom of `c` lies below `k` and is false. -/
@@ -353,7 +354,7 @@ theorem step {k : ℕ} {nf : Tm → Tm} {J : P → Tm → Prop} (hinv : Inv tr l
   swap
   · refine ⟨nf, J, ⟨by have := hinv.kge; omega, fun u hu => hinv.above u (by omega), hinv.idem,
       hinv.dec, hinv.low0, hinv.jint, fun c hc hlow => hinv.sat c hc (fun a ha => ?_),
-      fun q u h1 h2 h3 h4 => hinv.supp q u h1 ?_ h3 h4, hinv.side⟩⟩
+      fun q u h1 h2 h3 h4 => hinv.supp q u h1 ?_ h3 h4, hinv.side, hinv.red⟩⟩
     · rcases lt_or_eq_of_le (Nat.lt_succ_iff.1 (hlow a ha)) with h | h
       · exact h
       · cases a with
@@ -772,7 +773,8 @@ theorem step {k : ℕ} {nf : Tm → Tm} {J : P → Tm → Prop} (hinv : Inv tr l
             · simp only [rwP, hus, if_false] at hat
               exact hpos _ hb hat
   refine ⟨nf', J', ⟨by omega, fun u hu => ?_, hI'.idem, hI'.dec, fun u hu => ?_,
-    fun q u hu => ?_, fun c hc hlev => ?_, fun q u hu1 hu2 hu3 hu4 => ?_, fun u => ?_⟩⟩
+    fun q u hu => ?_, fun c hc hlev => ?_, fun q u hu1 hu2 hu3 hu4 => ?_, fun u => ?_,
+    fun u hu => ?_⟩⟩
   · rw [hag u (by omega)]; exact hinv.above u (by omega)
   · rw [hag' u (by omega)]; exact hinv.low0 u hu
   · rw [hJ'low q u (by omega)]; exact hinv.jint q u hu
@@ -821,6 +823,12 @@ theorem step {k : ℕ} {nf : Tm → Tm} {J : P → Tm → Prop} (hinv : Inv tr l
       · rw [h]; exact ⟨c₀, hc₀, u, Finset.mem_union_right _ he₀⟩
       · exact h
     · rw [hag u hu]; exact hinv.side u
+  · by_cases hk : tr u = k
+    · obtain rfl : u = s := hord.flat.tinj (hk.trans hs.symm)
+      obtain ⟨c₀', hc₀', t₀, hM₀', -, -, -, -⟩ := hprod u hs hu
+      obtain ⟨c₀, hc₀, -, rfl⟩ := mem_flatSet.1 hc₀'
+      exact ⟨c₀, hc₀, t₀, mem_eqs.1 ((EqFlat.mem_lits.1 hM₀'.1).resolve_right (by simp)).2⟩
+    · rw [hag u hk] at hu; exact hinv.red u hu
 
 end Step
 
@@ -830,7 +838,7 @@ theorem inv_base {S : Finset (MC Tm P)} {k₀ : ℕ} {J₀ : P → Tm → Prop}
     (hint : ∀ c ∈ S, (∀ a ∈ c.neg ∪ c.pos, lev tr a < k₀) → c.sat (val id J₀)) :
     Inv tr lr S k₀ J₀ k₀ id J₀ :=
   ⟨le_rfl, fun _ _ => rfl, fun _ => rfl, fun _ => le_rfl, fun _ _ => rfl, fun _ _ _ => Iff.rfl,
-    hint, fun _ _ h1 h2 => absurd h2 (not_lt.2 h1), fun _ => Or.inl rfl⟩
+    hint, fun _ _ h1 h2 => absurd h2 (not_lt.2 h1), fun _ => Or.inl rfl, fun _ h => absurd rfl h⟩
 
 /-- **The per-context model with equality.** -/
 theorem pred_model [Fintype Tm] {S : Finset (MC Tm P)} (hord : OrdOK tr lr)
@@ -855,6 +863,36 @@ theorem pred_model [Fintype Tm] {S : Finset (MC Tm P)} (hord : OrdOK tr lr)
     have := Finset.le_sup (f := tr) (Finset.mem_univ u); omega
   refine ⟨nf, J, h.idem, h.dec, h.low0, h.jint, fun c hc => h.sat c hc (fun a _ => ?_),
     fun q u h1 h2 h3 => h.supp q u h1 (hbig u) h2 h3, h.side⟩
+  cases a with
+  | e x _ => exact hbig x
+  | p _ u => exact hbig u
+
+/-- **`pred_model` with the reduced terms named**: a term that the
+normal-form map moves is the larger side of an equation in a head of `S`
+(so a term that is the larger side of no head equation is its own normal
+form). -/
+theorem pred_model_red [Fintype Tm] {S : Finset (MC Tm P)} (hord : OrdOK tr lr)
+    (hor : ∀ c ∈ S, ∀ a b, MA.e a b ∈ c.neg ∪ c.pos → tr b < tr a)
+    {k₀ : ℕ} (hnegp : ∀ c ∈ S, ∀ q u, MA.p q u ∈ c.neg → tr u < k₀) (hcl : Closed tr lr S)
+    {J₀ : P → Tm → Prop}
+    (hint : ∀ c ∈ S, (∀ a ∈ c.neg ∪ c.pos, lev tr a < k₀) → c.sat (val id J₀)) :
+    ∃ (nf : Tm → Tm) (J : P → Tm → Prop), (∀ u, nf (nf u) = nf u) ∧ (∀ u, tr (nf u) ≤ tr u) ∧
+      (∀ u, tr u < k₀ → nf u = u) ∧ (∀ q u, tr u < k₀ → (J q u ↔ J₀ q u)) ∧
+      (∀ c ∈ S, c.sat (val nf J)) ∧
+      (∀ q u, k₀ ≤ tr u → nf u = u → J q u → Supp lr S nf J q u) ∧
+      (∀ u, nf u ≠ u → ∃ c ∈ S, ∃ t, MA.e u t ∈ c.pos) := by
+  have key : ∀ n, ∃ nf J, Inv tr lr S k₀ J₀ (k₀ + n) nf J := by
+    intro n
+    induction n with
+    | zero => exact ⟨id, J₀, inv_base (lr := lr) hint⟩
+    | succ n ih =>
+      obtain ⟨nf, J, h⟩ := ih
+      exact step hord hor hnegp hcl h
+  obtain ⟨nf, J, h⟩ := key (Finset.univ.sup tr + 1)
+  have hbig : ∀ u, tr u < k₀ + (Finset.univ.sup tr + 1) := fun u => by
+    have := Finset.le_sup (f := tr) (Finset.mem_univ u); omega
+  refine ⟨nf, J, h.idem, h.dec, h.low0, h.jint, fun c hc => h.sat c hc (fun a _ => ?_),
+    fun q u h1 h2 h3 => h.supp q u h1 (hbig u) h2 h3, h.red⟩
   cases a with
   | e x _ => exact hbig x
   | p _ u => exact hbig u

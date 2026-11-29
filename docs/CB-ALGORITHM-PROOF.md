@@ -4786,6 +4786,82 @@ the hypertableau and Konclude-bridge path (`orchestrate/race.rs`,
 assertions together with the RBox, and complex assertions on the Self
 route (`GroundSelfSRI` keeps `AtomicAB`).
 
+### 4.56 H5, step 1: the ground context's candidate model with merging (`CBAlg/GroundEq.lean`, `NVGroundEq.lean`; addition to `EqPred.lean`)
+
+Added 2026-11-30 (thirty-seventh session, second part). First step of H5
+proper (number restrictions with individuals: equality in the ground
+context). Item 35 explains why no copy or shrink model suffices:
+`A ⊑ ∃r.B`, `A ⊑ ≤ 1 r.B`, `A(a)`, `r(a, b)`, `B(b)` has models only with
+`f(a) = b`.
+
+**The representation.** Every atom of KM's ground context has at most one
+position that Eq may rewrite next to a fixed individual: `B(t)`, `R(o, t)`,
+`R(t, o)` (Eq never rewrites an individual inside a Skolem term,
+docs/NOMINALS-CB.md section 2). So a ground clause with equality is a
+clause of `EqPred` (section 4.10) over the terms `GT F Ind` with predicate
+symbols `GP` (`c B`, `out R o`, `inn R o`); `encA` encodes a ground atom.
+
+**`EqPred.pred_model_red`** (new, beside the unchanged `pred_model`): the
+per-context model also names the reduced terms: a term that the normal-form
+map moves is the larger side of a head equation of the clause set (new
+invariant field `Inv.red`, carried through `step` from `EqFlat.step`'s
+productive clause). The 123 modules that import `EqPred` were recompiled
+against the change (log `$HOME/tmp/cb-algorithm/s37/rebuild1.log`).
+
+**`GroundEq`.**
+
+* **`ground_eq_model`**: a set of ground clauses with equality that is
+  closed under KM's Eq and Factor modulo subsumption (`EqPred.Closed`),
+  oriented, without predicate atoms in bodies (the ground context of a
+  TBox without nominals derives none: its clauses come from Hyper over
+  facts) and without the empty clause has a normal-form map `nf` and a
+  valuation `J` that satisfy every clause, with a productive clause for
+  every true atom over an irreducible term; if no head equation has an
+  individual as its larger side, `nf` fixes every individual (no two
+  individuals are merged).
+* `gI`: the interpretation on the normal forms (`B` by `J`, `R` by either
+  encoding, `f_k(o)` denotes `nf (f_k(o))`); **`evG_gI`** (every ground term
+  denotes its normal form), **`holdsG_of_val`** (an encoded atom true in the
+  candidate valuation is true in `gI`), `role_of_out`, `role_of_inn`,
+  **`holdsG_c_iff`**, **`evG_eq_iff`** (exact for concept atoms and
+  equations).
+* Non-vacuity (`NVGroundEq`): the ground context of the example above after
+  Hyper and Eq (`→ r(a, f(a))`, `→ B(f(a))`, `→ r(a, b)`, `→ B(b)`,
+  `→ f(a) ≈ b`) with a concrete literal order (`gS_ord`) is closed
+  (`gS_closed`), and **`nv_ground_merge`**: the model sends `f(a)` to `b`,
+  fixes both individuals, and has `r(a, b)` and `B(b)`.
+
+**Probes** (`s37_probes/e1`–`e3`, routes default and `nominals`, log
+`$HOME/tmp/cb-algorithm/s37/probes_e.log`): an existential merged into an
+asserted successor against a complement of its filler (`e1`), the same read
+back through an inverse role (`e2`), a functional role whose existential's
+successor is an asserted individual carrying `∀s.¬D` (`e3`). All agree with
+HermiT; the inequation pass declines all three (head equation), as it must.
+
+**The plan for the rest of H5** (each a session-sized step):
+
+1. (this step) the candidate model of the ground context with merging.
+2. Hyper at individuals over `gI`: every ontology clause holds at every
+   individual element when the ground clause set is closed under Hyper
+   with neighbours sent to normal forms. Obstacle found: a role atom
+   between two individuals has two encodings (`out R a (b)` and
+   `inn R b (a)`); KM's state has one atom `R(a, b)`, but `EqPred`'s Eq
+   into `R(f(a'), b)` produces the `inn` form while Hyper instances at
+   `a` read the `out` form. The ground clause set must be taken with both
+   encodings of every individual–individual role atom (closure of the
+   encoded set under Eq then follows from KM's), or `GP` must be
+   re-canonicalised after Eq.
+3. The forest below the irreducible Skolem terms: the ordinary contexts
+   with equality (`EqGlobal`) at `f_k(o)` with `nf (f_k(o)) = f_k(o)`; a
+   reducible `f_k(o)` is redirected to its normal form (as in
+   `Redirect`, section 4.29).
+4. The interface: Pred atoms `y ≈ o` and the at-most restrictions of
+   successor contexts that count their predecessor; `r-Pred` (section
+   4.37) with equations.
+5. Rule soundness (Eq, Factor, Ineq in the ground context; `hyperE_valid`
+   lifted), the engine's run, and the readout; then individual merges
+   (`hind` dropped: re-encode atoms whose fixed individual is rewritten).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -5555,6 +5631,28 @@ numbers.
    selfq pass's admitted language (7 corpus Self files); the `ht_full`
    bug of `k10`.
 
+37. Thirty-seventh session, second part (section 4.56): H5 proper started:
+   the candidate model of the ground context with merging
+   (`GroundEq.ground_eq_model`, `nv_ground_merge`: `f(a)` merged into `b`),
+   on `EqPred.pred_model_red`. Steps 2–5 of the plan of section 4.56 are
+   open (Hyper at individuals with both encodings of individual–individual
+   role atoms; the forest below irreducible Skolem terms; the `y ≈ o`
+   interface; rule soundness, run and readout; individual merges).
+   Complement definers of nominals (item 36) were not started; what was
+   found: KM's `polarity_definers` pass (docs/NOMINALS-CB.md section 11)
+   already removes the excluded middle `→ Q ∨ N` when `Q ≡ ¬N` occurs in
+   bodies only in its definition and in complement constraints, and after
+   that the clauses would pass `NomShrink.SafeC`. On `n3` it declines
+   because of the backward clause `B(x) ∧ Q₂(x) → Q₁(x)` of the conjunction
+   definer `Q₁ ≡ B ⊓ ¬{o}`, which KM emits although `Q₁` occurs only
+   positively (filler of `≥ 2 r`); on `n5` because of `Q₂ ∧ Q₃ → Q₁` for
+   `¬{a, o} = ¬{a} ⊓ ¬{o}`. Two routes: a clause-level grow-and-shrink
+   theorem where `Q` and the definers above it grow on the removed
+   elements of `N` (least fixpoint over clauses at `x`), or a
+   Plaisted–Greenbaum step that drops backward clauses of definers that
+   occur only positively, after which the existing polarity pass and
+   `SafeC` apply.
+
 ## 7. Building and checking
 
 ```bash
@@ -5687,6 +5785,8 @@ Thirty-fifth session (files `$HOME/tmp/cb-algorithm/s35/ax.lean`, `ax2.lean`, lo
 Thirty-sixth session (file `$HOME/tmp/cb-algorithm/s36/ax.lean`, log `ax.log`): `src_of_kmGA`, `kmGA_of_src`, `sriqgA_consistent_iff`, `sriqgA_entails_iff`, `km_atlS_abox_run_consistent`, `km_atlS_abox_run_entails`, `nv_atlS_hyps`, `nv_atlS_entails`, `nv_atlS_consistent`, `clause_shI`, `model_shI`, `consistentP_iff`, `entailsP_iff`, `km_pin_run_consistent`, `km_pin_run_entails`, `nv_pin_bot`: `[propext, Classical.choice, Quot.sound]`; `kmSG_neOnly`, `nv_safe`: `[propext, Quot.sound]`; `nv_old_fails`: `[propext]`. The `#print axioms` run for `km_composedXS_entails`, `km_composedXS_consistent`, `nv_routeXS`, `nv_atlSHyp` (file `ax2.lean`) did **not** complete: `lake env lean` re-cloned the shared package `plausible` (revision 86210d4a, the manifest's) into `lean/.lake/packages` and its build directory is now missing; the run was stopped there and the package was not rebuilt (shared cache, left to the coordinator). These four use no `sorry` and no new axiom (grep), and build. Unit test `ineqdrop::tests::drops_only_skolem_inequations` (extended) passes; `cargo test --release --no-fail-fast`: 3,892 pass, the same 21 known checker-dependent failures (`full_test.failed`). `lake build ContextCalculus` completes (9216 jobs, log `$HOME/tmp/cb-algorithm/s36/full.log`), before the package incident.
 
 Thirty-seventh session (files `$HOME/tmp/cb-algorithm/s37/ax.lean`, `ax2.lean`, `ax3.lean`, logs `ax.log`, `ax2.log`, `ax3.log`). Lake was not used: the shared package cache's `plausible` has no build, so every file was compiled with `lean` directly, `LEAN_PATH` pointing at the shared packages' build directories and at the private build of `plausible` 86210d4 (`/mnt/data1/leechuck/km-work/plausible-build`), script `$HOME/tmp/cb-algorithm/s37/lenv.sh`. `src_of_kmGAC`, `kmGAC_of_src`, `sriqgAC_consistent_iff`, `sriqgAC_entails_iff`, `km_atlSC_abox_run_consistent`, `km_atlSC_abox_run_entails`, `k_trAdm`, `k_enc`, `nv_atlSC_bot`, `nv_atlSC_entails`, `km_composedXSC_entails`, `km_composedXSC_consistent`, `fconsistentX_atlSC`, `nv_routeXSC`, `nv_not_atlS`, `nv_atlSCHyp`, and the four left over from the thirty-sixth session (`km_composedXS_entails`, `km_composedXS_consistent`, `nv_routeXS`, `nv_atlSHyp`): `[propext, Classical.choice, Quot.sound]`; `trGA_atomic`, `kmSGA_atomic`, `kmSGA_neOnly`, `kmSGA_guarded`, `encOK_mono`, `nv_not_atomic`, `k_incons`: `[propext, Quot.sound]`; `aboxOK_of_atomic`, `k_ab`: `[propext]`. The four new modules compile; the root file `lean/ContextCalculus.lean` with the new imports compiles against the existing build (log `$HOME/tmp/cb-algorithm/s37/root.log`). No full `lake build`; no engine change, so no `cargo test`.
+
+Thirty-seventh session, second part (file `$HOME/tmp/cb-algorithm/s37/ax4.lean`): `EqPred.pred_model_red`, `EqPred.pred_model`, `ground_eq_model`, `gS_ord`, `gS_closed`, `nv_ground_merge`: `[propext, Classical.choice, Quot.sound]`; `holdsG_of_val`: `[propext]`; `evG_gI`, `holdsG_c_iff`, `evG_eq_iff`, `role_of_out`, `role_of_inn`: no axioms. After the change to `EqPred.lean` all 123 modules that import it were recompiled in dependency order with `lean` directly (script `$HOME/tmp/cb-algorithm/s37/rebuild.py`, log `rebuild1.log`, per-module logs `rebuild/`): no failure.
 
 ## 8. Cover check on real runs (2026-11-28)
 
