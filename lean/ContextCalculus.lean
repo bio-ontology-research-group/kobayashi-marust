@@ -145,6 +145,8 @@ import ContextCalculus.CBAlg.ComposedXSC
 import ContextCalculus.CBAlg.NVComposedXSC
 import ContextCalculus.CBAlg.GroundEq
 import ContextCalculus.CBAlg.NVGroundEq
+import ContextCalculus.CBAlg.GroundEqKM
+import ContextCalculus.CBAlg.NVGroundEqKM
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
