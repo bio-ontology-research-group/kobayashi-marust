@@ -124,17 +124,19 @@ structure LCom where
   cs : Std.HashSet XC
   sl : List Role
   gix : Std.HashMap Nat (List XGCI)
+  /-- Roles whose super-role table is checked once (`lzGlob`). -/
+  good : Std.HashSet Role
 
 /-- The graphs that pass the lazy check, as graph certificates of their lazy tables. -/
 def goodLazy (O : Ontology) (σ : Sig) (lc : LCom) (fs : List FG) : List GC :=
   match σ.trOnt O with
   | some (X, A) =>
-    if σ.ok && FG.lzGlob lc.sup lc.sl lc.cs X A lc.gix then
+    if σ.ok && FG.lzGlob lc.sup lc.sl lc.cs X A lc.gix lc.good then
       let cl := lc.cs.toList
       let cnt := cl.filter FG.isCnt
       let qs := cl.filter FG.isQ
       let rest := X.gcis.filter fun g => (FG.key g.lhs).isNone
-      (fs.filter fun F => F.lzOK lc.sup lc.sl lc.cs X A cnt qs lc.gix rest).map
+      (fs.filter fun F => F.lzOK lc.sup lc.sl lc.cs X A cnt qs lc.gix rest lc.good).map
         fun F => ⟨F.lazy lc.sup lc.sl, lc.sup, lc.cs, lc.sl⟩
     else []
   | none => []
@@ -258,7 +260,20 @@ theorem checkNegL_sound {O : Ontology} {ms : List FModel} {σ : Sig} {lc : LCom}
     · exact goodLazy_spec hg
     · exact goodGraphs_spec hg) h
 
+/-- The negative half from the lazily checked graphs, computed once by the driver. -/
+theorem checkNegC_lazy_sound {O : Ontology} {ms : List FModel} {σ : Sig} {lc : LCom} {fs : List FG}
+    {p : Publication} {nx : NIx} (h : checkNegC O ms σ (goodLazy O σ lc fs) p nx = true) :
+    NegExact O p :=
+  checkNegC_sound (fun _ hg => goodLazy_spec hg) h
+
+/-- The negative half from finite models alone. -/
+theorem checkNegC_nil_sound {O : Ontology} {ms : List FModel} {σ : Sig} {p : Publication}
+    {nx : NIx} (h : checkNegC O ms σ [] p nx = true) : NegExact O p :=
+  checkNegC_sound (fun _ hg => by simp at hg) h
+
 end ContextCalculus.KoncludeHT.Cert
 
+#print axioms ContextCalculus.KoncludeHT.Cert.checkNegC_lazy_sound
+#print axioms ContextCalculus.KoncludeHT.Cert.checkNegC_nil_sound
 #print axioms ContextCalculus.KoncludeHT.Cert.checkNegF_sound
 #print axioms ContextCalculus.KoncludeHT.Cert.checkNegL_sound

@@ -466,6 +466,7 @@ a GCI whose left side holds through a universal `∀S.D`, add a fresh
 `S`-child carrying only the atoms that universals of the node force on it.
 The checker then evaluates and checks the extended graph like any other. -/
 def repairOnce (X : XTBox) (sup : Role → List Role) (cs : Std.HashSet XC) (sepAt : QNode → Bool)
+    (gix : Std.HashMap Nat (List XGCI)) (rest : List XGCI)
     (g : GRaw) (gc : GC) : GRaw × Nat := Id.run do
   let F := gc.F
   let g0 := g
@@ -474,7 +475,9 @@ def repairOnce (X : XTBox) (sup : Role → List Role) (cs : Std.HashSet XC) (sep
   let mut fresh := (g.order.toList.map fun x => x.getLastD 0).foldl max 0 + 1
   for x in g.order.toList do
     if F.blkB x then continue
-    for gi in X.gcis do
+    -- only GCIs whose left side can hold at `x` (indexed by a needed atom)
+    let gs := rest ++ (F.atm x).toList.flatMap (fun a => gix.getD a [])
+    for gi in gs do
       if F.tab (FG.gciC gi) x then continue
       -- away from the separation nodes: the defined class by its definition
       -- (lazy unfolding), when the right side is a conjunction of atoms
@@ -564,11 +567,12 @@ def why (σinds : List IRI) (X : XTBox) (A : XABox) (gc : GC) : String := Id.run
 
 end KMHTGraph
 
-def checkNegLz (O : ContextCalculus.OWL.Ontology) (ms : List FModel) (σ : Sig) (lc : Option LCom)
-    (fs : List FG) (p : Publication) (nx : NIx) : Bool :=
+/-- The accepted lazily checked graphs, computed once (`goodLazy`; sound by
+`checkNegC_lazy_sound`, and `checkNegC_nil_sound` without graphs). -/
+def lazyGraphs (O : ContextCalculus.OWL.Ontology) (σ : Sig) (lc : Option LCom) (fs : List FG) : List GC :=
   match lc with
-  | some lc => checkNegL O ms σ lc fs [] p nx
-  | none => checkNegF O ms σ [] p nx
+  | some lc => goodLazy O σ lc fs
+  | none => []
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -622,21 +626,28 @@ def main (args : List String) : IO UInt32 := do
           for g in X.gcis do
             if let some a := FG.key g.lhs then gixM := gixM.insert a (g :: gixM.getD a [])
           let gix := gixM
-          let lc : LCom := ⟨sup, cs, sl, gix⟩
+          -- untrusted: every role (and inverse) of the signature, checked once in `lzGlob`
+          let good : Std.HashSet ContextCalculus.KoncludeHT.Role := (List.range σ.roles.length).foldl (fun st n =>
+            let r : ContextCalculus.KoncludeHT.Role := ⟨n, false⟩
+            let st := if FG.roleOK sup X r then st.insert r else st
+            if FG.roleOK sup X r.inverse then st.insert r.inverse else st) {}
+          let lc : LCom := ⟨sup, cs, sl, gix, good⟩
           lcO := some lc
-          if !FG.lzGlob sup sl cs X A gix then
+          if !FG.lzGlob sup sl cs X A gix good then
             notes := notes ++ ["closure check failed"]
           let cl := cs.toList
           let cnt := cl.filter FG.isCnt
           let qs := cl.filter FG.isQ
           let rest := X.gcis.filter fun g => (FG.key g.lhs).isNone
-          let lzOk := fun (F : FG) => F.lzOK sup sl cs X A cnt qs gix rest
+          let lzOk := fun (F : FG) => F.lzOK sup sl cs X A cnt qs gix rest good
           let mut k := 0
           -- untrusted selection: a graph none of whose written node types (named
           -- classes of unblocked nodes) is new w.r.t. the accepted graphs is skipped
           let mut covered : Std.HashSet (List Nat) := {}
           let mut skipped := 0
           for t in gtexts do
+            if k % 500 == 0 then
+              dbg_trace s!"graphs {k} of {gtexts.length}: {fsL.length} accepted, {skipped} skipped, {notes.length} notes"
             let lines ← (t.splitOn "\n").filter (fun l => !l.trimAscii.isEmpty) |>.mapM Json.parse
             match (KMHTGraph.decode pfx σ lines.toArray).map (KMHTGraph.sameFill O σ) with
             | .error e => notes := notes ++ [s!"graph {k} declined: {e}"]
@@ -655,7 +666,7 @@ def main (args : List String) : IO UInt32 := do
                     match r with
                     | .ok F0 =>
                       if lzOk F0 then okG := true; break
-                      let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt cur ⟨F0.lazy sup sl, sup, cs, sl⟩
+                      let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt gix rest cur ⟨F0.lazy sup sl, sup, cs, sl⟩
                       if added == 0 then break
                       rounds := rounds + 1
                       match KMHTGraph.buildL σ sup sl nr with
@@ -676,11 +687,13 @@ def main (args : List String) : IO UInt32 := do
                       fsL := F :: fsL
                       acc := true
                       if rounds == 0 then unrepaired := true
-                    else if firstErr.isNone then
+                    else if firstErr.isNone && notes.length < 25 then
                       firstErr := some s!"graph {k} rejected ({F.nodes.length} nodes): {KMHTGraph.why σ.inds X A ⟨F.lazy sup sl, sup, cs, sl⟩}"
                   | (.error e, _, _) => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
                 if acc then covered := types.foldl (fun c t => c.insert t) covered
-                else if let some e := firstErr then notes := notes ++ [e]
+                else if let some e := firstErr then
+                  dbg_trace e.take 300
+                  notes := notes ++ [e]
             k := k + 1
           fsL := fsL.reverse
           gs := fsL.map fun F => ⟨F.lazy sup sl, sup, cs, sl⟩
@@ -695,9 +708,15 @@ def main (args : List String) : IO UInt32 := do
             if g.F.blkB x then continue
             let ats := g.F.atm x
             for a in ats.toList do
+              -- erase first so that the array is unshared and `push` is in place
               let cur := wl.getD a #[]
-              if cur.size < 32 then wl := wl.insert a (cur.push (ats.size, gi, x))
+              wl := wl.erase a
+              wl := wl.insert a (cur.push (ats.size, gi, x))
           gi := gi + 1
+        -- every witness per atom (for the rows the capped index leaves open)
+        dbg_trace s!"all graphs read: {gs.length}"
+        let wAll := wl
+        wl := wl.fold (fun m a arr => if arr.size ≤ 32 then m else m.insert a (arr.extract 0 32)) wl
         let wix : Std.HashMap Nat (List (Nat × ContextCalculus.KoncludeHT.QNode)) := wl.fold (fun m a arr =>
           m.insert a ((arr.qsort fun u v => u.1 < v.1).toList.map fun u => u.2)) {}
         let mut wix := wix
@@ -707,16 +726,12 @@ def main (args : List String) : IO UInt32 := do
         let names0 := O.classNames
         let hs0 := gs.toArray
         let fs0 := goodModels O ms0
+        dbg_trace s!"graph loop done; {p.rows.length} rows"
         for row in p.rows do
           if rowF names0 fs0 ca ix hs0 wix row then continue
           let some supers := row.supers | continue
           let some i := lkI ca ix row.iri | continue
-          let mut all : Array (Nat × Nat × ContextCalculus.KoncludeHT.QNode) := #[]
-          let mut gj := 0
-          for g in gs do
-            for x in g.F.nodes do
-              if !g.F.blkB x && g.F.tab (.atom i) x then all := all.push ((g.F.atm x).size, gj, x)
-            gj := gj + 1
+          let all := wAll.getD i #[]
           if all.isEmpty then continue
           let srt := all.qsort fun u v => u.1 < v.1
           let w0 := srt[0]!
@@ -733,11 +748,14 @@ def main (args : List String) : IO UInt32 := do
             if chosen.all (fun u => tabAt u j) then
               if let some u := srt.find? (fun u => !tabAt u.2 j) then chosen := chosen.push u.2
           wix := wix.insert i chosen.toList
+        dbg_trace s!"witness index done ({gs.length} graphs)"
         let nx : NIx := ⟨ca, ix, wix⟩
-        if !gs.isEmpty && checkNegLz O ms0 σ lcO fsL p nx then
+        let gl := lazyGraphs O σ lcO fsL
+        dbg_trace s!"graphs re-checked: {gl.length}"
+        if !gs.isEmpty && checkNegC O ms0 σ gl p nx then
           return (status, s!"{gs.length} of {gtexts.length} graphs (finite structures not needed:", true, [])
         let ms ← allMs ()
-        let ok := checkNegLz O ms σ lcO fsL p nx
+        let ok := checkNegC O ms σ gl p nx
         let fs := goodModels O ms
         let mut out := notes
         if !ok then

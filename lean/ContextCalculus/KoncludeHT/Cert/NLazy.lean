@@ -116,6 +116,216 @@ theorem optC_of {trans : List Nat} {y x w : QNode} {c : XC} (h : isQ c = false) 
   cases c <;> cases b <;> simp_all [isQ, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller,
     XS.atLeastPart]
 
+/-! ## Role-relevance filter for the optimized-blocking conditions
+
+At a directly blocked node `y` with blocker `w`, B2 and B3 for a quantifier
+`Q S.d` of `w` only matter when `S` is a super-role of the inverse of `y`'s
+incoming role (or of a transitive role below it), and B4 only when `w`'s
+parent is an `S`-neighbour of `w` (otherwise the neighbours of `w` other than
+its parent are all its `S`-neighbours, so the evaluation of `Q S.d` at `w`
+already gives the count).  Quantifiers whose role is in neither list hold
+without evaluation (`optC_skip`). -/
+
+/-- The role of a quantifier or number restriction. -/
+def qRole : XC → Option Role
+  | .all r _ | .some r _ | .atLeast _ r _ | .atMost _ r _ => some r
+  | _ => none
+
+/-- Roles for which B2 and B3 at a node blocking `y` can say something. -/
+def relL (trans : List Nat) (y : QNode) : List Role :=
+  (F.erole y).flatMap fun r' =>
+    sup r'.inverse ++ ((transR trans).filter fun R => (sup r'.inverse).contains R).flatMap sup
+
+/-- Roles by which `w`'s parent can be a neighbour of `w`. -/
+def parL (w : QNode) : List Role :=
+  (F.erole w).flatMap (fun r' => sup r'.inverse) ++
+  ((F.adj w).filter (·.1 == w.dropLast)).flatMap (fun p => sup p.2) ++
+  sl.flatMap (fun r' => sup r' ++ sup r'.inverse)
+
+theorem relL_inv {trans : List Nat} {y : QNode} {r' S : Role} (hr : r' ∈ F.erole y)
+    (hS : S ∉ F.relL sup trans y) : (sup r'.inverse).contains S = false := by
+  cases h : (sup r'.inverse).contains S
+  · rfl
+  · exact absurd (List.mem_flatMap.2 ⟨r', hr, List.mem_append_left _ (List.contains_iff_mem.1 h)⟩) hS
+
+theorem relL_trans {trans : List Nat} {y : QNode} {r' S R : Role} (hr : r' ∈ F.erole y)
+    (hS : S ∉ F.relL sup trans y) (hR : R ∈ transR trans) (hRr : (sup r'.inverse).contains R = true) :
+    (sup R).contains S = false := by
+  cases h : (sup R).contains S
+  · rfl
+  · refine absurd (List.mem_flatMap.2 ⟨r', hr, List.mem_append_right _ ?_⟩) hS
+    exact List.mem_flatMap.2 ⟨R, List.mem_filter.2 ⟨hR, hRr⟩, List.contains_iff_mem.1 h⟩
+
+theorem parL_nb {w : QNode} {S : Role} (hS : S ∉ F.parL sup sl w) :
+    F.nbB sup sl w S w.dropLast = false := by
+  simp only [parL, List.mem_append, List.mem_flatMap, List.mem_filter, beq_iff_eq, not_or,
+    not_exists, not_and] at hS
+  obtain ⟨⟨h2, h3⟩, h4⟩ := hS
+  cases h : F.nbB sup sl w S w.dropLast
+  · rfl
+  · exfalso
+    simp only [nbB, treeB, latB, loopE, loopB, Bool.or_eq_true, Bool.and_eq_true, List.any_eq_true,
+      beq_iff_eq, bne_iff_ne, ne_eq, List.contains_iff_mem] at h
+    rcases h with ⟨-, (⟨⟨hne, heq⟩, -⟩ | ⟨-, r', hr, hs⟩)⟩ | ⟨-, p, hp, hp1, hs⟩ |
+      ⟨-, r', hr, -, hs⟩
+    · -- the parent's parent is never `w` itself
+      have hl := congrArg List.length heq
+      simp only [List.length_dropLast] at hl
+      have : w.length ≠ 0 := fun h0 => hne (by simp [List.length_eq_zero_iff.1 h0])
+      omega
+    · exact h2 r' hr hs
+    · exact h3 p ⟨hp, hp1⟩ hs
+    · rcases hs with hs | hs
+      · exact (h4 r' hr).1 hs
+      · exact (h4 r' hr).2 hs
+
+/-- Without the parent as an `S`-neighbour, the other `S`-neighbours are all of them. -/
+theorem oSuccs_lazy {w : QNode} {S : Role} {d : XC} {b : Bool} (hd : cs.contains d = true)
+    (hp : F.nbB sup sl w S w.dropLast = false) :
+    (F.lazy sup sl).oSuccs sup cs sl w S ⟨d, b⟩ =
+      ((F.cands w).filter fun z => F.nbB sup sl w S z && (b == !F.evL sup sl d (F.rep z))).dedup := by
+  simp only [oSuccs, labB, lazy_nbB, lazy_cands, lazy_rep, lazy_tab, hd, Bool.true_and]
+  congr 1
+  apply List.filter_congr
+  intro z _
+  cases hn : F.nbB sup sl w S z
+  · rfl
+  · have : z ≠ w.dropLast := by rintro rfl; rw [hp] at hn; cases hn
+    simp [this]
+
+theorem len_pos_of_any {l : List QNode} {P : QNode → Bool} (h : l.any P = true) :
+    1 ≤ (l.filter P).dedup.length := by
+  obtain ⟨z, hz, hpz⟩ := List.any_eq_true.1 h
+  exact List.length_pos_of_mem (List.mem_dedup.2 (List.mem_filter.2 ⟨hz, hpz⟩))
+
+/-- **Quantifiers with an unrelated role meet B2–B4 without evaluation.** -/
+theorem optC_skip {trans : List Nat} {y x w : QNode} {c : XC} {S : Role} (hq : qRole c = some S)
+    (hR : S ∉ (F.lazy sup sl).relL sup trans y) (hP : S ∉ (F.lazy sup sl).parL sup sl w)
+    (hsub : ∀ d ∈ subs c, cs.contains d = true) :
+    (F.lazy sup sl).optC sup cs sl trans y x w c = true := by
+  have hp := parL_nb (F.lazy sup sl) sup sl hP
+  rw [lazy_nbB] at hp
+  have hinv : ∀ r' ∈ (F.lazy sup sl).erole y, (sup r'.inverse).contains S = false :=
+    fun r' hr => relL_inv _ sup hr hR
+  have htr : ∀ r' ∈ (F.lazy sup sl).erole y, ∀ R ∈ transR trans,
+      R ∉ sup r'.inverse ∨ S ∉ sup R := by
+    intro r' hr R hRm
+    by_cases h : R ∈ sup r'.inverse
+    · right
+      have := relL_trans _ sup hr hR hRm (List.contains_iff_mem.2 h)
+      simpa using this
+    · exact Or.inl h
+  have hinv' : ∀ r' ∈ (F.lazy sup sl).erole y, S ∉ sup r'.inverse := fun r' hr => by
+    simpa using hinv r' hr
+  have hev : ∀ d, (fun z => F.nbB sup sl w S z && (false == !F.evL sup sl d (F.rep z))) =
+      (fun z => F.nbB sup sl w S z && F.evL sup sl d (F.rep z)) := by
+    intro d; funext z; cases F.evL sup sl d (F.rep z) <;> rfl
+  cases c with
+  | all r0 d =>
+    simp only [qRole, Option.some.injEq] at hq; cases hq
+    have hd := hsub d (by simp [subs])
+    simp only [optC]
+    cases hb : (F.lazy sup sl).tab (.all S d) w
+    · -- `¬∀S.d` at `w`: generating
+      simp only [Bool.not_false, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller, Bool.true_and]
+      rw [oSuccs_lazy F sup sl cs hd hp]
+      rw [lazy_tab] at hb
+      simp only [evL, List.all_eq_false, Bool.or_eq_true, Bool.not_eq_true', not_or] at hb
+      obtain ⟨z, hz, hz1, hz2⟩ := hb
+      have hany : (F.cands w).any (fun z => F.nbB sup sl w S z && (true == !F.evL sup sl d (F.rep z)))
+          = true := List.any_eq_true.2 ⟨z, hz, by simp_all⟩
+      simp only [Bool.or_eq_true, decide_eq_true_eq]
+      exact Or.inr (len_pos_of_any hany)
+    · simp only [Bool.not_true, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller, XS.atLeastPart,
+        Bool.and_true, List.all_eq_true]
+      intro r' hr
+      simp only [hinv r' hr, Bool.not_false, Bool.true_and, Bool.true_or, List.all_eq_true]
+      intro R hRm
+      rcases htr r' hr R hRm with h | h <;> simp [h]
+  | some r0 d =>
+    simp only [qRole, Option.some.injEq] at hq; cases hq
+    have hd := hsub d (by simp [subs])
+    simp only [optC]
+    cases hb : (F.lazy sup sl).tab (.some S d) w
+    · simp only [Bool.not_false, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller, XS.atLeastPart,
+        Bool.and_true, List.all_eq_true]
+      intro r' hr
+      simp only [hinv r' hr, Bool.not_false, Bool.true_and, Bool.true_or, List.all_eq_true]
+      intro R hRm
+      rcases htr r' hr R hRm with h | h <;> simp [h]
+    · simp only [Bool.not_true, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller, Bool.true_and]
+      rw [oSuccs_lazy F sup sl cs hd hp]
+      rw [lazy_tab] at hb
+      simp only [evL] at hb
+      obtain ⟨z, hz, hpz⟩ := List.any_eq_true.1 hb
+      have hany : (F.cands w).any (fun z => F.nbB sup sl w S z && (false == !F.evL sup sl d (F.rep z)))
+          = true := List.any_eq_true.2 ⟨z, hz, by simp_all⟩
+      simp only [Bool.or_eq_true, decide_eq_true_eq]
+      exact Or.inr (len_pos_of_any hany)
+  | atLeast n r0 d =>
+    simp only [qRole, Option.some.injEq] at hq; cases hq
+    have hd := hsub d (by simp [subs])
+    simp only [optC]
+    cases hb : (F.lazy sup sl).tab (.atLeast n S d) w
+    · cases n <;> simp only [Bool.not_false, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller,
+        XS.atLeastPart, Bool.and_true, Bool.true_and, List.all_eq_true]
+      intro r' hr; simp [hinv' r' hr]
+    · simp only [Bool.not_true, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller, XS.atLeastPart,
+        Bool.true_and]
+      rw [oSuccs_lazy F sup sl cs hd hp]
+      rw [lazy_tab] at hb
+      simp only [evL, decide_eq_true_eq] at hb
+      simp only [Bool.or_eq_true, decide_eq_true_eq]
+      right
+      rw [hev]; exact hb
+  | atMost n r0 d =>
+    simp only [qRole, Option.some.injEq] at hq; cases hq
+    have hd := hsub d (by simp [subs])
+    simp only [optC]
+    cases hb : (F.lazy sup sl).tab (.atMost n S d) w
+    · simp only [Bool.not_false, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller,
+        XS.atLeastPart, Bool.true_and]
+      rw [oSuccs_lazy F sup sl cs hd hp]
+      rw [lazy_tab] at hb
+      simp only [evL, decide_eq_false_iff_not, Nat.not_le] at hb
+      simp only [Bool.or_eq_true, decide_eq_true_eq]
+      right
+      rw [hev]; exact hb
+    · simp only [Bool.not_true, XS.allFiller, XS.atMostPart, XS.genPart, XS.exFiller,
+        XS.atLeastPart, Bool.and_true, Bool.true_and, List.all_eq_true]
+      intro r' hr
+      simp [hinv' r' hr]
+  | _ => simp [qRole] at hq
+
+/-- B2–B4 at the blocker, skipping quantifiers with an unrelated role. -/
+def optF (trans : List Nat) (y x w : QNode) (R P : Std.HashSet Role) (c : XC) : Bool :=
+  (match qRole c with
+   | some S => !R.contains S && !P.contains S
+   | none => false) || F.optC sup cs sl trans y x w c
+
+/-- The optimized-blocking conditions at a directly blocked node `y`. -/
+def optY (trans : List Nat) (qs : List XC) (y : QNode) : Bool :=
+  let R := Std.HashSet.ofList (F.relL sup trans y)
+  let P := Std.HashSet.ofList (F.parL sup sl (F.rep y))
+  qs.all (F.optF sup sl cs trans y y.dropLast (F.rep y) R P)
+
+theorem optY_optC {trans : List Nat} {qs : List XC} {y : QNode} {c : XC} (hc : c ∈ qs)
+    (hsub : ∀ d ∈ subs c, cs.contains d = true)
+    (h : (F.lazy sup sl).optY sup sl cs trans qs y = true) :
+    (F.lazy sup sl).optC sup cs sl trans y y.dropLast ((F.lazy sup sl).rep y) c = true := by
+  have h1 := List.all_eq_true.1 h c hc
+  simp only [optF, Bool.or_eq_true] at h1
+  rcases h1 with h1 | h1
+  · split at h1
+    · rename_i S hS
+      simp only [Bool.and_eq_true, Bool.not_eq_true', Std.HashSet.contains_ofList] at h1
+      obtain ⟨h1a, h1b⟩ := h1
+      refine optC_skip F sup sl cs hS (fun hm => ?_) (fun hm => ?_) hsub
+      · rw [List.contains_iff_mem.2 hm] at h1a; cases h1a
+      · rw [List.contains_iff_mem.2 hm] at h1b; cases h1b
+    · cases h1
+  · exact h1
+
 /-- Per-graph part of the lazy check (on `F`; the theorems are about `F.lazy`). -/
 def lzNode (X : XTBox) (cnt qs : List XC) (gix : Std.HashMap Nat (List XGCI)) (rest : List XGCI)
     (x : QNode) : Bool :=
@@ -127,38 +337,51 @@ def lzNode (X : XTBox) (cnt qs : List XC) (gix : Std.HashMap Nat (List XGCI)) (r
    rest.all (fun g => L.tab (gciC g) x) &&
    (F.atm x).toList.all (fun a => (gix.getD a []).all fun g => L.tab (gciC g) x))
 
+/-- The super-role table is right at `r` (checked once per role, `lzGlob`). -/
+def roleOK (X : XTBox) (r : Role) : Bool :=
+  (sup r == supsOf X.rias r) && (sup r.inverse == supsOf X.rias r.inverse) &&
+    closedR X.rias (supsOf X.rias r) && closedR X.rias (supsOf X.rias r.inverse)
+
 def lzOK (X : XTBox) (A : XABox) (cnt qs : List XC) (gix : Std.HashMap Nat (List XGCI))
-    (rest : List XGCI) : Bool :=
+    (rest : List XGCI) (good : Std.HashSet Role) : Bool :=
   let L := F.lazy sup sl
   X.chains.isEmpty &&
-  (L.leftRoles sl X.trans).all (fun r =>
-    (sup r == supsOf X.rias r) && (sup r.inverse == supsOf X.rias r.inverse) &&
-    closedR X.rias (supsOf X.rias r) && closedR X.rias (supsOf X.rias r.inverse)) &&
+  (L.leftRoles sl X.trans).all (fun r => good.contains r) &&
   L.chkShape && L.chkLat && L.chkABox A &&
   L.nodes.all (F.lzNode sup sl X cnt qs gix rest) &&
   (L.nodes.all (fun y => y.dropLast == [] || L.blkB y.dropLast || !L.blkB y ||
-      (3 ≤ y.length && qs.all (L.optC sup cs sl X.trans y y.dropLast (L.rep y)))) ||
+      (3 ≤ y.length && L.optY sup sl cs X.trans qs y)) ||
    L.chkPair cs)
 
 /-- The closure-only conditions, checked once for all graphs. -/
-def lzGlob (X : XTBox) (A : XABox) (gix : Std.HashMap Nat (List XGCI)) : Bool :=
+def lzGlob (X : XTBox) (A : XABox) (gix : Std.HashMap Nat (List XGCI)) (good : Std.HashSet Role) :
+    Bool :=
   chkClosure sup cs sl X A && (countRoles cs.toList).all (simpleB sup X.trans) &&
+  good.toList.all (roleOK sup X) &&
   X.gcis.all (fun g => match key g.lhs with
     | some a => (gix.getD a []).contains g
     | none => true)
 
 theorem lzOK_checkG {X : XTBox} {A : XABox} {cnt qs : List XC} {gix : Std.HashMap Nat (List XGCI)}
-    {rest : List XGCI}
+    {rest : List XGCI} {good : Std.HashSet Role}
     (hcnt : ∀ c ∈ cs.toList, isCnt c = true → c ∈ cnt)
     (hqs : ∀ c ∈ cs.toList, isQ c = true → c ∈ qs)
     (hrest : ∀ g ∈ X.gcis, key g.lhs = none → g ∈ rest)
-    (hg : lzGlob sup sl cs X A gix = true)
-    (h : F.lzOK sup sl cs X A cnt qs gix rest = true) :
+    (hg : lzGlob sup sl cs X A gix good = true)
+    (h : F.lzOK sup sl cs X A cnt qs gix rest good = true) :
     (F.lazy sup sl).checkG sup cs sl X A = true := by
   simp only [lzGlob, Bool.and_eq_true] at hg
-  obtain ⟨⟨hclo, hsimp⟩, hgix⟩ := hg
+  obtain ⟨⟨⟨hclo, hsimp⟩, hgood⟩, hgix⟩ := hg
   simp only [lzOK, Bool.and_eq_true, Bool.or_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨hch, hroles⟩, hsh⟩, hlat⟩, hab⟩, hnodes⟩, hblk⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨hch, hroles0⟩, hsh⟩, hlat⟩, hab⟩, hnodes⟩, hblk⟩ := h
+  have hroles : ((F.lazy sup sl).leftRoles sl X.trans).all (fun r =>
+      (sup r == supsOf X.rias r) && (sup r.inverse == supsOf X.rias r.inverse) &&
+      closedR X.rias (supsOf X.rias r) && closedR X.rias (supsOf X.rias r.inverse)) = true := by
+    refine List.all_eq_true.2 fun r hr => ?_
+    have h1 := List.all_eq_true.1 hroles0 r hr
+    have h2 := List.all_eq_true.1 hgood r
+      (Std.HashSet.mem_toList.2 (Std.HashSet.contains_iff_mem.1 h1))
+    simpa [roleOK] using h2
   have hsl : sl = selfs cs.toList := by
     simp only [chkClosure, Bool.and_eq_true, beq_iff_eq] at hclo; exact hclo.1.1.1
   have hcore : (F.lazy sup sl).core sup cs sl X A = true := by
@@ -213,7 +436,10 @@ theorem lzOK_checkG {X : XTBox} {A : XABox} {cnt qs : List XC} {gix : Std.HashMa
     · refine Or.inr ⟨h3, fun c hc => ?_⟩
       cases hqc : isQ c
       · exact optC_of _ sup sl cs hqc
-      · exact hq c (hqs c hc hqc)
+      · have hsubc : ∀ d ∈ subs c, cs.contains d = true := by
+          simp only [chkClosure, Bool.and_eq_true, List.all_eq_true] at hclo
+          exact (hclo.1.1.2 c hc).1.2
+        exact optY_optC F sup sl cs (hqs c hc hqc) hsubc hq
   · left
     simp only [check, Bool.and_eq_true]
     exact ⟨hcore, hpair⟩
@@ -223,3 +449,4 @@ end FG
 end ContextCalculus.KoncludeHT.Cert
 
 #print axioms ContextCalculus.KoncludeHT.Cert.FG.lzOK_checkG
+#print axioms ContextCalculus.KoncludeHT.Cert.FG.optC_skip
