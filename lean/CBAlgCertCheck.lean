@@ -739,6 +739,20 @@ def exAtoms : FDC nc nr → List (FDC nc nr)
   | .all r c => .ex r (neg c) :: exAtoms c
   | _ => []
 
+/-- Subformulas outside the fillers of `∃`/`∀`. -/
+def xsubs : FDC nc nr → List (FDC nc nr)
+  | .and c e => .and c e :: (xsubs c ++ xsubs e)
+  | .or c e => .or c e :: (xsubs c ++ xsubs e)
+  | c => [c]
+
+/-- Subformulas outside fillers, and those of the fillers one level down. -/
+def nearSubs (c : FDC nc nr) : List (FDC nc nr) :=
+  let xs := xsubs c
+  xs ++ xs.flatMap fun t => match t with
+    | .ex _ f => xsubs f ++ xsubs (neg f)
+    | .all _ f => xsubs f ++ xsubs (neg f)
+    | _ => []
+
 def gnames : FGC nc nr → List (Fin nc)
   | .atom a => [a]
   | .not c => gnames c
@@ -754,7 +768,7 @@ def clSyms (oc : OClause (Fin nf) (Fin nc) (Fin nr)) : List (Fin nc) :=
     | .cn b _ => some b
     | _ => none
 
-def frontFuel : Nat := 8
+def frontFuel : Nat := 4
 
 /-- Build the frontend check's input with its untrusted hints. -/
 def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fin nc) (Fin nr)))
@@ -784,11 +798,13 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
     | .rsub _ _ => rsubs := rsubs.push k
   -- soundness hints: per clause, one justifying axiom
   let mut shint : Array (List Nat) := #[]
+  let mut sfuel : Array Nat := #[]
   for oc in O do
     match shapeOf oc with
     | some x =>
       let φ := form (psiC psi) x
-      if ent frontFuel [] φ then shint := shint.push []
+      if ent 2 [] φ then shint := shint.push []; sfuel := sfuel.push 2
+      else if ent frontFuel [] φ then shint := shint.push []; sfuel := sfuel.push frontFuel
       else
         -- candidates ranked by the number of shared names
         let ns := (namesOf φ).eraseDups
@@ -798,10 +814,10 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
         for t in (exAtoms φ).eraseDups do
           for k in byEx.getD t #[] do cnt := cnt.insert k (cnt.getD k 0 + 100)
         let cands := (cnt.toList.toArray.qsort (fun x y => x.2 > y.2 || (x.2 == y.2 && x.1 < y.1))).toList.map (·.1)
-        match (cands.take 16).find? (fun k => ent frontFuel (axF S [k]) φ) with
-        | some k => shint := shint.push [k]
-        | none => shint := shint.push []
-    | none => shint := shint.push rsubs.toList
+        match (cands.take 16).find? (fun k => ent 3 (axF S [k]) φ) with
+        | some k => shint := shint.push [k]; sfuel := sfuel.push 3
+        | none => shint := shint.push []; sfuel := sfuel.push 0
+    | none => shint := shint.push rsubs.toList; sfuel := sfuel.push frontFuel
   -- completeness hints: per axiom, the facts over its symbols
   let mut psiIdx : Std.HashMap (FDC nc nr) (Array (Fin nc)) := {}
   for h : i in [0:psiA.size] do
@@ -819,42 +835,91 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
     | some (s, _, g) => skOf := skOf.insert (s.val, g.val) ((skOf.getD (s.val, g.val) #[]).push i)
     | none => pure ()
     if (rinc oc).isSome then rincs := rincs.push i
+  -- symbols of a set of formulas: names, and markers of their subformulas
+  let symsOf := fun (fs : List (FDC nc nr)) (ns : List (Fin nc)) => Id.run do
+    let mut syms : Std.HashSet Nat := {}
+    for a in ns do syms := syms.insert a.val
+    for f in fs do
+      for a in namesOf f do syms := syms.insert a.val
+      for t in subterms f do
+        for q in psiIdx.getD t #[] do syms := syms.insert q.val
+        for q in psiIdx.getD (neg t) #[] do syms := syms.insert q.val
+    return syms
+  -- facts of the clauses whose symbols all lie in `syms`
+  let factsOver := fun (syms : Std.HashSet Nat) => Id.run do
+    let mut facts : Array (FSrc × FDC nc nr) := #[]
+    let mut seen : Std.HashSet Nat := {}
+    for a in syms.toList do
+      for i in bySym.getD a #[] do
+        if !seen.contains i then
+          seen := seen.insert i
+          let some oc := O[i]? | continue
+          if (clSyms oc).all (fun b => syms.contains b.val) then
+            let src : Option FSrc := if (shapeOf oc).isSome then some (.cl i)
+              else match skHead oc with
+                | some (s, _, g) => some (.sk i (skOf.getD (s.val, g.val) #[]).toList)
+                | none => none
+            match src with
+            | some src => match factOf O src with
+              | some φ => facts := facts.push (src, φ)
+              | none => pure ()
+            | none => pure ()
+    return facts.toList
+  -- lemmas: each definer below and above its concept, smaller concepts first
+  let markers := ((List.range nc).filterMap fun q =>
+    if h : q < nc then (psiA.getD q none).map (fun c => ((⟨q, h⟩ : Fin nc), c)) else none).toArray
+  let dsz : FDC nc nr → Nat := fun c => (subterms c).length
+  let markers := markers.qsort (fun x y => dsz x.2 < dsz y.2)
+  let mut lem : Array (FDC nc nr × List FSrc × Nat) := #[]
+  let mut lemOf : Std.HashMap Nat (List Nat) := {}
+  let mut done : Std.HashSet (Nat × Bool) := {}
+  for _round in [0:3] do
+    for (q, c) in markers do
+      for up in [true, false] do
+        if done.contains (q.val, up) then continue
+        let φ : FDC nc nr := if up then .or (.natom q) c else .or (neg c) (.atom q)
+        let syms := symsOf [c] [q]
+        let facts := (factsOver syms).filter fun (src, _) => match src with
+          | .cl i => match O[i]? with | some oc => (clSyms oc).contains q | none => false
+          | .sk i _ => match O[i]? >>= skHead with | some (s, _, _) => s == q | none => false
+          | .lem _ => false
+        -- lemmas of the definers one level down
+        let near := (nearSubs c).flatMap fun t => (psiIdx.getD t #[]).toList ++ (psiIdx.getD (neg t) #[]).toList
+        let lems := near.eraseDups.flatMap fun x => if x == q then [] else lemOf.getD x.val []
+        let srcs := facts.map (·.1) ++ lems.map FSrc.lem
+        let fs := facts.map (·.2) ++ lems.filterMap fun j => (lem[j]?).map (·.1)
+        if ent 3 fs φ then
+          lemOf := lemOf.insert q.val (lem.size :: lemOf.getD q.val [])
+          lem := lem.push (φ, srcs, 3)
+          done := done.insert (q.val, up)
   let mut chint : Array (List FSrc) := #[]
+  let mut cfuel : Array Nat := #[]
   for ax in S do
     match ax with
     | .sub c e =>
       let f := axForm c e
-      let subs := subterms f ++ subterms (nnf true c) ++ subterms (nnf false e)
-      let mut syms : Std.HashSet Nat := {}
-      for a in gnames c ++ gnames e do syms := syms.insert a.val
-      for t in subs do
-        for q in psiIdx.getD t #[] do syms := syms.insert q.val
-        for q in psiIdx.getD (neg t) #[] do syms := syms.insert q.val
-      -- markers whose concept is built from the symbols found (one round)
-      let mut facts : Array FSrc := #[]
-      let mut seen : Std.HashSet Nat := {}
-      for a in syms.toList do
-        for i in bySym.getD a #[] do
-          if !seen.contains i then
-            seen := seen.insert i
-            let some oc := O[i]? | continue
-            if (clSyms oc).all (fun b => syms.contains b.val) then
-              if (shapeOf oc).isSome then facts := facts.push (.cl i)
-              else match skHead oc with
-                | some (s, _, g) => facts := facts.push (.sk i (skOf.getD (s.val, g.val) #[]).toList)
-                | none => pure ()
+      let syms := symsOf [f, nnf true c, nnf false e] (gnames c ++ gnames e)
+      let withF := factsOver syms
+      let lems := (syms.toList.flatMap fun x => lemOf.getD x []).map fun j =>
+        (FSrc.lem j, ((lem[j]?).map (·.1)).getD .top)
       -- the smallest tier of facts that entails the axiom
       let goalAt := atomsOf f
       let mAt : List (FDC nc nr) := syms.toList.filterMap fun q =>
         if h : q < nc then (if (psiA.getD q none).isSome then some (.atom ⟨q, h⟩) else none) else none
-      let withF := facts.toList.filterMap fun src => (factOf O src).map (src, ·)
       let t0 := withF.filter fun (_, φ) => (atomsOf φ).all fun a => goalAt.contains a || mAt.contains a
       let t1 := withF.filter fun (_, φ) => (atomsOf φ).all (fun a => goalAt.contains a || mAt.contains a) ||
         (atomsOf φ).any (fun a => mAt.contains a)
-      let tiers := [t0, t1, withF]
-      let pick := tiers.find? fun t => ent frontFuel (t.map (·.2)) f
-      chint := chint.push ((pick.getD withF).map (·.1))
-    | .rsub _ _ => chint := chint.push (rincs.toList.map .cl)
+      -- lemmas of the definers of the goal's subformulas outside fillers
+      let tops := (xsubs f ++ xsubs (nnf true c) ++ xsubs (nnf false e)).eraseDups
+      let topQ := (tops.flatMap fun t => (psiIdx.getD t #[]).toList ++ (psiIdx.getD (neg t) #[]).toList).eraseDups
+      let lemTop := (topQ.flatMap fun q => lemOf.getD q.val []).map fun j =>
+        (FSrc.lem j, ((lem[j]?).map (·.1)).getD .top)
+      let tiers := [(t0, 2), (t0 ++ lemTop, 3), (t0 ++ lems, 3), (t1 ++ lems, 3), (withF ++ lems, 3)]
+      let pick := tiers.find? fun (t, n) => ent n (t.map (·.2)) f
+      let (t, n) := pick.getD (withF ++ lems, 3)
+      chint := chint.push (t.map (·.1))
+      cfuel := cfuel.push n
+    | .rsub _ _ => chint := chint.push (rincs.toList.map .cl); cfuel := cfuel.push 1
   -- inverse bridges the frontend pruned: enlarge the role with its partner's converse
   let rpairs := rincs.toList.filterMap fun i => O[i]? >>= rinc
   let mut pru : List (Fin nr × Fin nr) := []
@@ -867,7 +932,7 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
         | .iv a, .nm b => pru := (b, a) :: pru
         | _, _ => pure ()
     | _ => pure ()
-  return ⟨S, O, psi, owner, shint, chint, frontFuel, pru.eraseDups⟩
+  return ⟨S, O, psi, owner, shint, chint, frontFuel, pru.eraseDups, sfuel, cfuel, lem⟩
 
 def showDR (rn : Array String) : DR (Fin nr) → String
   | .nm r => rn.getD r.val s!"r{r.val}"
@@ -913,7 +978,7 @@ def frontWhy (fi : FIn (Fin nf) (Fin nc) (Fin nr)) (names : Array String) (rname
   for h : k in [0:fi.S.size] do
     if !axiomOK fi k fi.S[k] then
       if badA == 0 then
-        let facts := (fi.chint[k]?.getD []).filterMap (factOf fi.O)
+        let facts := ((fi.chint[k]?.getD []).filter (fun x => match x with | .lem _ => true | _ => false)).filterMap (factL fi)
         let goal := match fi.S[k] with
           | .sub c e => showDC names rnames (axForm c e)
           | .rsub _ _ => "role inclusion"
@@ -956,9 +1021,9 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   | none => pure ()
   let fi := frontIn S O psiA
   if FrontCheck.frontOK fi then
-    return (true, s!"front checked true ({S.size} source axioms, {O.size} clauses)")
+    return (true, s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)")
   else
-    return (false, s!"front checked false: {frontWhy fi names rnames}")
+    return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
 
 end CBAlgCertCheck
 

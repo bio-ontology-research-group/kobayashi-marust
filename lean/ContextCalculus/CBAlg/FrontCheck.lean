@@ -320,8 +320,10 @@ def oneCons (ent : DC Con Rol → Bool) (m : DC Con Rol) : List (PCl Con Rol) :=
   | .ex _ c => if ent (neg c) = true then [[(false, m)]] else []
   | _ => []
 
-def modalCons (ent : DC Con Rol → Bool) (L : List (DC Con Rol)) : List (PCl Con Rol) :=
-  L.flatMap fun m1 => oneCons ent m1 ++ L.flatMap fun m2 => pairCons ent m1 m2
+/-- The laws among the atoms `L`; pairs only where one atom is a focus atom. -/
+def modalCons (ent : DC Con Rol → Bool) (Fo L : List (DC Con Rol)) : List (PCl Con Rol) :=
+  L.flatMap fun m1 => oneCons ent m1 ++
+    (L.filter fun m2 => Fo.contains m1 || Fo.contains m2).flatMap fun m2 => pairCons ent m1 m2
 
 
 section PclLemmas
@@ -379,21 +381,23 @@ theorem oneCons_mem {ent : DC Con Rol → Bool} {m : DC Con Rol} {c : PCl Con Ro
   · simp at hc
 
 theorem modalCons_sound {D : Type} (I : DI Con Rol D) (d : D) {ent : DC Con Rol → Bool}
-    (hv : ∀ ψ, ent ψ = true → ∀ d, ext I ψ d) (L : List (DC Con Rol)) :
-    ∀ c ∈ modalCons ent L, pcl (rv I d) c = true ∧ ∀ p ∈ c, p.2 ∈ L := by
+    (hv : ∀ ψ, ent ψ = true → ∀ d, ext I ψ d) (Fo L : List (DC Con Rol)) :
+    ∀ c ∈ modalCons ent Fo L, pcl (rv I d) c = true ∧ ∀ p ∈ c, p.2 ∈ L := by
   intro c hc
   simp only [modalCons, List.mem_flatMap, List.mem_append] at hc
   obtain ⟨m1, hm1, hc⟩ := hc
   rcases hc with hc | ⟨m2, hm2, hc⟩
-  · obtain ⟨R, a, rfl, he, rfl⟩ := oneCons_mem hc
-    refine ⟨(pcl_f I d _).2 ?_, by simp [hm1]⟩
-    rintro ⟨e, -, ha⟩; exact (ext_neg I a e).1 (hv _ he e) ha
-  · obtain ⟨R, a, b, rfl, rfl, he, rfl⟩ := pairCons_mem hc
+  swap
+  · replace hm2 := List.mem_of_mem_filter hm2
+    obtain ⟨R, a, b, rfl, rfl, he, rfl⟩ := pairCons_mem hc
     refine ⟨(pcl_ft I d _ _).2 ?_, fun p hp => ?_⟩
     · rintro ⟨e, hr, ha⟩
       exact ⟨e, hr, ((hv _ he e).resolve_left (by rw [ext_neg]; exact not_not.2 ha))⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl <;> assumption
+  · obtain ⟨R, a, rfl, he, rfl⟩ := oneCons_mem hc
+    refine ⟨(pcl_f I d _).2 ?_, by simp [hm1]⟩
+    rintro ⟨e, -, ha⟩; exact (ext_neg I a e).1 (hv _ he e) ha
 
 /-- The largest number of atoms of one truth table. -/
 def maxAtoms : ℕ := 18
@@ -413,17 +417,41 @@ the facts is sound; this one keeps the truth tables small). -/
 def pruneRound (Γ : List (DC Con Rol)) (φ : DC Con Rol) : List (DC Con Rol) :=
   let fa := atomsOf φ
   let all := Γ.filterMap lits
+  -- a literal is matched by an opposite occurrence; for `∃` atoms, by any
+  -- positive `∃` over the same role (monotonicity) or in `φ`
+  let posEx : List (DR Rol) := (fa ++ all.flatten.filterMap (fun (b, m) => if b then some m else none)).filterMap
+    fun m => match m with
+      | .ex R _ => some R
+      | _ => none
   Γ.filter fun γ =>
     match lits γ with
     | none => true
-    | some ls => ls.all fun (b, m) => fa.contains m || all.any (fun l => l.contains (!b, m))
+    | some ls => ls.all fun (b, m) => fa.contains m || all.any (fun l => l.contains (!b, m)) ||
+        match b, m with
+        | true, .ex _ _ => true
+        | false, .ex R _ => posEx.contains R
+        | _, _ => false
 
-def pruneG (Γ : List (DC Con Rol)) (φ : DC Con Rol) : List (DC Con Rol) :=
-  pruneRound (pruneRound (pruneRound Γ φ) φ) φ
+/-- Pure-literal rounds until nothing changes (at most `|Γ|` rounds). -/
+def pruneIt (φ : DC Con Rol) : ℕ → List (DC Con Rol) → List (DC Con Rol)
+  | 0, Γ => Γ
+  | n + 1, Γ =>
+    let Γ' := pruneRound Γ φ
+    if Γ'.length = Γ.length then Γ' else pruneIt φ n Γ'
 
-theorem mem_pruneG {Γ : List (DC Con Rol)} {φ γ : DC Con Rol} (h : γ ∈ pruneG Γ φ) : γ ∈ Γ := by
-  unfold pruneG pruneRound at h
-  exact List.mem_of_mem_filter (List.mem_of_mem_filter (List.mem_of_mem_filter h))
+def pruneG (Γ : List (DC Con Rol)) (φ : DC Con Rol) : List (DC Con Rol) := pruneIt φ Γ.length Γ
+
+theorem mem_pruneIt {φ : DC Con Rol} : ∀ (n : ℕ) {Γ : List (DC Con Rol)} {γ : DC Con Rol},
+    γ ∈ pruneIt φ n Γ → γ ∈ Γ
+  | 0, _, _, h => h
+  | n + 1, Γ, γ, h => by
+    simp only [pruneIt] at h
+    split_ifs at h
+    · exact List.mem_of_mem_filter h
+    · exact List.mem_of_mem_filter (mem_pruneIt n h)
+
+theorem mem_pruneG {Γ : List (DC Con Rol)} {φ γ : DC Con Rol} (h : γ ∈ pruneG Γ φ) : γ ∈ Γ :=
+  mem_pruneIt _ h
 
 /-- Validity of `φ` at every element of every interpretation where all of
 `Γ` holds everywhere (sound, incomplete; `n` bounds the nesting). -/
@@ -434,7 +462,7 @@ def ent : ℕ → List (DC Con Rol) → DC Con Rol → Bool
     let L := (G.flatMap atomsOf ++ atomsOf φ).dedup
     if L.length > maxAtoms then false
     else
-      let cons := modalCons (ent n Γ) L
+      let cons := modalCons (ent n Γ) (atomsOf φ) L
       allA L (fun _ => false) (fun σ => !(G.all (pv σ) && cons.all (pcl σ)) || pv σ φ)
 
 theorem ent_sound : ∀ (n : ℕ) (Γ : List (DC Con Rol)) (φ : DC Con Rol), ent n Γ φ = true →
@@ -450,10 +478,10 @@ theorem ent_sound : ∀ (n : ℕ) (Γ : List (DC Con Rol)) (φ : DC Con Rol), en
     set G := pruneG Γ φ with hGdef
     have hGΓ : ∀ γ ∈ G, ∀ d, ext I γ d := fun γ hγ => hΓ γ (mem_pruneG hγ)
     set L := (G.flatMap atomsOf ++ atomsOf φ).dedup with hL
-    set cons := modalCons (ent n Γ) L
+    set cons := modalCons (ent n Γ) (atomsOf φ) L
     -- the recursive test is valid
     have hv : ∀ ψ, ent n Γ ψ = true → ∀ d, ext I ψ d := fun ψ hψ => ih Γ ψ hψ D I hΓ
-    have hms := modalCons_sound I d hv L
+    have hms := modalCons_sound I d hv (atomsOf φ) L
     have hcons : ∀ c ∈ cons, pcl (rv I d) c = true := fun c hc => (hms c hc).1
     have hf := allA_sound _ L (fun _ => false) h
       (fun m => if m ∈ L then rv I d m else false) (fun m hm => by simp [hm])
@@ -794,6 +822,8 @@ theorem rinc_spec {oc : OClause F Con Rol} {R T : DR Rol} (h : rinc oc = some (R
 inductive FSrc where
   | cl : ℕ → FSrc
   | sk : ℕ → List ℕ → FSrc
+  /-- an earlier derived lemma -/
+  | lem : ℕ → FSrc
 
 variable [DecidableEq F]
 
@@ -813,6 +843,7 @@ def factOf (O : Array (OClause F Con Rol)) : FSrc → Option (DC Con Rol)
     match O[i]? >>= skHead with
     | some (s, R, g) => some (.or (.natom s) (.ex R (conj ((skPs O s g js).map .atom))))
     | none => none
+  | .lem _ => none
 
 theorem model_mem {D : Type} {J : Interp F Con Rol D} {O : Array (OClause F Con Rol)}
     (hJ : Model J O.toList) {i : ℕ} {oc : OClause F Con Rol} (h : O[i]? = some oc) :
@@ -864,6 +895,7 @@ theorem factOf_sound {D : Type} {J : Interp F Con Rol D} {O : Array (OClause F C
           · simp at hj
       · left; exact hs
     · simp at h
+  | lem _ => simp [factOf] at h
 
 /-! ## The check -/
 
@@ -900,6 +932,11 @@ structure FIn (F Con Rol : Type) where
   /-- role pairs `(s, r)` whose missing inverse bridge `r(x,y) → s(y,x)` is
   restored by enlarging `s` with the converse of `r` (pruned dead bridges) -/
   pru : List (Rol × Rol) := []
+  /-- per clause and per axiom: the nesting bound of `ent` (default `fuel`) -/
+  sfuel : Array ℕ := #[]
+  cfuel : Array ℕ := #[]
+  /-- derived lemmas: formula, sources (facts and earlier lemmas), bound -/
+  lem : Array (DC Con Rol × List FSrc × ℕ) := #[]
 
 variable (fi : FIn F Con Rol)
 
@@ -913,7 +950,7 @@ def ownerOK (s : Con) (R : DR Rol) (g : F) : Option (DC Con Rol) :=
 def clauseOK (i : ℕ) (oc : OClause F Con Rol) : Bool :=
   let ks := fi.shint[i]?.getD []
   match shapeOf oc with
-  | some x => ent fi.fuel (axF fi.S ks) (form (psiC fi.psi) x)
+  | some x => ent (fi.sfuel[i]?.getD fi.fuel) (axF fi.S ks) (form (psiC fi.psi) x)
   | none =>
     match skHead oc with
     | some (s, R, g) => (ownerOK fi s R g).isSome
@@ -931,6 +968,21 @@ def clauseOK (i : ℕ) (oc : OClause F Con Rol) : Bool :=
         | some (R, T) => rsubIn fi.S ks R T
         | none => false
 
+/-- Facts and lemmas. -/
+def factL (src : FSrc) : Option (DC Con Rol) :=
+  match src with
+  | .lem j => (fi.lem[j]?).map (·.1)
+  | src => factOf fi.O src
+
+/-- Every lemma follows from facts and earlier lemmas. -/
+def lemOK : Bool :=
+  (List.range fi.lem.size).all fun j =>
+    match fi.lem[j]? with
+    | some (φ, srcs, n) =>
+      srcs.all (fun s => match s with | .lem j' => decide (j' < j) | _ => true) &&
+        ent n (srcs.filterMap (factL fi)) φ
+    | none => false
+
 def DR.sym : DR Rol → Rol
   | .nm r => r
   | .iv r => r
@@ -938,14 +990,15 @@ def DR.sym : DR Rol → Rol
 def axiomOK (k : ℕ) (ax : GAx Con Rol) : Bool :=
   let hs := fi.chint[k]?.getD []
   match ax with
-  | .sub c e => ent fi.fuel (hs.filterMap (factOf fi.O)) (axForm c e)
+  | .sub c e => ent (fi.cfuel[k]?.getD fi.fuel) (hs.filterMap (factL fi)) (axForm c e)
   | .rsub R T => (hs.any fun h =>
       match h with
       | .cl i =>
         match fi.O[i]? >>= rinc with
         | some (R', T') => roleMatch R T R' T'
         | none => false
-      | .sk _ _ => false) ||
+      | .sk _ _ => false
+      | .lem _ => false) ||
     fi.pru.any fun p => roleMatch R T (.nm p.2) (.iv p.1)
 
 /-- A clause that reads an enlarged role is a bridge into its partner. -/
@@ -975,14 +1028,14 @@ def frontOK : Bool :=
   (List.range fi.S.size).all (fun k => match fi.S[k]? with
     | some ax => axiomOK fi k ax
     | none => false) &&
-  pruOK fi
+  pruOK fi && lemOK fi
 
 theorem frontOK_clauses (h : frontOK fi = true) {oc : OClause F Con Rol} (hoc : oc ∈ fi.O.toList) :
     ∃ i, clauseOK fi i oc = true := by
   simp only [frontOK, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
   obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hoc
   simp only [Array.length_toList] at hi
-  have := h.1.1 i hi
+  have := h.1.1.1 i hi
   rw [show fi.O[i]? = some oc by rw [Array.getElem?_eq_getElem hi]; simp [← hget]] at this
   exact ⟨i, this⟩
 
@@ -991,7 +1044,7 @@ theorem frontOK_axioms (h : frontOK fi = true) {ax : GAx Con Rol} (hax : ax ∈ 
   simp only [frontOK, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
   obtain ⟨k, hk, hget⟩ := List.getElem_of_mem hax
   simp only [Array.length_toList] at hk
-  have := h.1.2 k hk
+  have := h.1.1.2 k hk
   rw [show fi.S[k]? = some ax by rw [Array.getElem?_eq_getElem hk]; simp [← hget]] at this
   exact ⟨k, this⟩
 
@@ -1082,9 +1135,48 @@ theorem model_enl (h : pruOK fi = true) {D : Type} {J : Interp F Con Rol D}
     obtain ⟨a, ha, hh⟩ := hcl (fun a ha => (hsame a ha).1 (hb a ha))
     exact ⟨a, ha, holds_mono fi.pru J a hh⟩
 
+theorem lem_valid (hl : lemOK fi = true) {D : Type} {J : Interp F Con Rol D}
+    (hJ : Model J fi.O.toList) :
+    ∀ (j : ℕ) (φ : DC Con Rol) (srcs : List FSrc) (n : ℕ), fi.lem[j]? = some (φ, srcs, n) →
+      ∀ d, ext (dI J) φ d := by
+  intro j
+  induction j using Nat.strong_induction_on with
+  | _ j ih =>
+    intro φ srcs n hj
+    simp only [lemOK, List.all_eq_true, List.mem_range] at hl
+    have hjlt : j < fi.lem.size := (Array.getElem?_eq_some_iff.1 hj).1
+    have := hl j hjlt
+    rw [hj] at this
+    simp only [Bool.and_eq_true, List.all_eq_true] at this
+    obtain ⟨hord, he⟩ := this
+    refine ent_sound _ _ _ he D _ ?_
+    intro γ hγ
+    obtain ⟨src, hsrc, hs⟩ := List.mem_filterMap.1 hγ
+    cases src with
+    | lem j' =>
+      have hlt : j' < j := by simpa using hord _ hsrc
+      simp only [factL] at hs
+      obtain ⟨⟨φ', srcs', n'⟩, hj', rfl⟩ := Option.map_eq_some_iff.1 hs
+      exact ih j' hlt φ' srcs' n' hj'
+    | cl i => exact factOf_sound hJ (by simpa [factL] using hs)
+    | sk i js => exact factOf_sound hJ (by simpa [factL] using hs)
+
+theorem factL_sound (hl : lemOK fi = true) {D : Type} {J : Interp F Con Rol D}
+    (hJ : Model J fi.O.toList) {src : FSrc} {φ : DC Con Rol} (h : factL fi src = some φ) :
+    ∀ d, ext (dI J) φ d := by
+  cases src with
+  | lem j =>
+    simp only [factL] at h
+    obtain ⟨⟨φ', srcs', n'⟩, hj', rfl⟩ := Option.map_eq_some_iff.1 h
+    exact lem_valid fi hl hJ j φ' srcs' n' hj'
+  | cl i => exact factOf_sound hJ (by simpa [factL] using h)
+  | sk i js => exact factOf_sound hJ (by simpa [factL] using h)
+
 theorem dmodel_of_model (h : frontOK fi = true) {D : Type} {J : Interp F Con Rol D}
     (hJ0 : Model J fi.O.toList) : DModel (dI (enl fi.pru J)) fi.S.toList := by
   have hpru : pruOK fi = true := by
+    simp only [frontOK, Bool.and_eq_true] at h; exact h.1.2
+  have hlem : lemOK fi = true := by
     simp only [frontOK, Bool.and_eq_true] at h; exact h.2
   have hJ := model_enl fi hpru hJ0
   intro ax hax
@@ -1095,7 +1187,7 @@ theorem dmodel_of_model (h : frontOK fi = true) {D : Type} {J : Interp F Con Rol
     refine (axForm_iff _ c e).1 (ent_sound _ _ _ hk D _ ?_)
     intro γ hγ
     obtain ⟨src, -, hs⟩ := List.mem_filterMap.1 hγ
-    exact factOf_sound hJ hs
+    exact factL_sound fi hlem hJ hs
   | rsub R T =>
     simp only [axiomOK, Bool.or_eq_true] at hk
     rcases hk with hk | hk
@@ -1103,6 +1195,7 @@ theorem dmodel_of_model (h : frontOK fi = true) {D : Type} {J : Interp F Con Rol
       obtain ⟨src, -, hsrc⟩ := hk
       cases src with
       | sk _ _ => simp at hsrc
+      | lem _ => simp at hsrc
       | cl i =>
         simp only at hsrc
         split at hsrc
