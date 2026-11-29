@@ -4892,6 +4892,65 @@ strict maximum in `EqPred`'s order need not be one in KM's; the transfer
 needs KM's order on such atoms (or Hyper closure for every encoding as an
 engine-state condition, as `HypClosed` states it).
 
+**KM's order on ground atoms, read from calc.rs (for the Hyper half of
+the link).** `lteq`/`pred_lteq_base`: atoms over `y` at the bottom; two
+concepts over the same term incomparable (unless `KM_SEQ_ORDER` or a
+root-ordered mode); otherwise **term-major on the largest term**
+(`Pred::max_term` = `max(s, t)` for a role atom, term ids `x, y <`
+individuals `<` Skolem terms `f(x)` `<` composites `f(o)`); at equal largest
+term a concept lies below a role atom, role atoms lexicographic on
+`(s, t, iri)`; equations below predicate atoms whose largest term is at
+least the equation's larger side; on the `nominals` route the context regime
+(R2, `ground_interface_order`) additionally drops every comparison between
+two ground atoms unless the individuals of the smaller are among those of
+the larger (a partial order). So KM ranks `R(a, o)` at `max(a, o)`, one
+level for the one atom.
+
+**Why the Hyper half does not follow from `encClosed`'s argument.** Any
+rank `lr` that extends KM's (partial) order makes a strict `lr`-maximum a
+KM maximum, which is what Hyper's premises need. `EqPred` ranks a
+predicate atom at the level of its rewritable term (`OrdOK.pp`), so of the
+two encodings of `R(a, o)` only the one whose rewritable term is
+`max(a, o)` sits at KM's level; the other sits lower. The encoded set must
+contain the lower one (Eq into `R(f(o'), o)` with `f(o') ≈ a`, `a < o`,
+produces `inn R o (a)`), and a productive clause can then hold literals
+encoded below their KM level, so a strict `lr`-maximum need not be a KM
+maximum (a literal `R(b, o₂)` encoded at `b` may be KM-above the
+premise). Counter-instances were not built. Three ways on:
+(A) re-canonicalise in `EqPred`: let Eq into a predicate atom map `p q s` to
+a chosen `p q' t'` (here `inn R o (a)` to `out R a (o)` when `a < o`); the
+step proof of `EqPred` copies the atoms over `s` from `nf s` with the same
+symbol `q`, so this generalises `EqPred.step` (largest change, cleanest
+result); (B) state Hyper closure for every encoding (`HypClosed`) as an
+engine-state condition and check it on KM's final state at run time, as
+`KM_CHECK_SUCC_COVER` does for covering clauses (section 4.8); (C) restrict
+to inputs where no individual–individual role atom is a Hyper body premise
+in the ground context (no ontology body reads a role atom between two
+individuals: no `∃R.C ⊑ D`/`∀R.C` over roles of role assertions); weakest.
+
+**Handover for step 3 (the forest), not started.** `EqGlobal` builds the
+model of an ordinary context structure as paths from one root `q`
+(`nodeOf`: the root gets `localM q 0 (fun _ _ => False)`, a child along `f_i`
+gets `localM v 2 (childJ i nf J)` when `f_i(x)` is irreducible and some atom
+over it is true; `Facts`, `facts_root`, `facts_child`, `node_facts` prove the
+clauses at every node; `modelE`, `DomE`, `gden` the interpretation with
+merged successors). For the ground context the roots are the irreducible
+`f_k(o)` of `ground_eq_model` with a true atom: each needs
+`localM v 2 J₀` with `v` the ground state's successor of `(o, k)` and
+`J₀` read from `gI` (`B(x) ↦ J (c B) (f_k(o))`, `B(y) ↦ J (c B) (o)`,
+`R(y, x) ↦ J (out R o) (f_k(o))`, `R(x, y) ↦ J (inn R o) (f_k(o))`). What has to
+be generalised: `nodeOf` with a list of roots and their interfaces (or a
+copy of it starting at a given `(v, J₀)`), `Facts.root` replaced by the
+interface condition at the roots, and a `facts_child` for the first step
+that uses the ground context's Succ and Pred closure (`Ground.ClosedGr`'s
+`succ`, `pred`, `coreFact`, now with equations) in place of `ClosedE` at the
+parent. The domain is then the individuals, plus the alive paths below
+each root; a reducible `f_k(o)` denotes `nf (f_k(o))` (an individual, or
+another root), as `gden` does for merged successors. Step 4 (`y ≈ o`, a
+successor context merging into its predecessor individual) is excluded by
+`EqGlobal`'s `Facts.root`-style condition `nf (f_i) ≠ y` at the roots and
+must be added as a hypothesis first.
+
 **The plan for the rest of H5** (each a session-sized step):
 
 1. (this step) the candidate model of the ground context with merging.
@@ -5686,7 +5745,9 @@ numbers.
    (`geq_hyper`, `nv_geq_hyper`); probes `x1`–`x6` show that KM handles the
    Eq-produced role atom (no engine bug); the link of KM's ground state to
    the encoded clauses for Eq (`GroundEqKM.encClosed`,
-   `km_ground_eq_model`, `nv_km_merge`); the Hyper part of the link is open. Steps 3–5 of the plan of section
+   `km_ground_eq_model`, `nv_km_merge`); the Hyper part of the link is open
+   (KM's order read from calc.rs; why the encoding breaks the transfer and
+   three ways on, section 4.56); step 3 has a handover there. Steps 3–5 of the plan of section
    4.56 are open (the forest below irreducible Skolem terms; the `y ≈ o`
    interface; rule soundness, run and readout; individual merges).
    Complement definers of nominals (item 36) were not started; what was
