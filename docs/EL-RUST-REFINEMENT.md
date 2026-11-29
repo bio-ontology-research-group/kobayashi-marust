@@ -1143,3 +1143,21 @@ differs; no counterexample was constructed.
 sections 7 and 12, then `lake build Join.Axioms` in `lean-aeneas` (lib
 `Join`, `Elab.async = false`; it builds the import closure of `ELCore`,
 `IdxCore`, `FlatCore.Role` and `NfCore.All`).
+
+### Not reached in the ninth session
+
+* Task item 3, the frontend EL clausification against `ELKMClausify`
+  (`lean/ContextCalculus/ELKMClausify.lean`, 1 099 lines, and
+  `ELKMClausifyTotal.lean`, 605: OWL axioms desugared to `Core`, EL
+  expressions flattened with definers, the clause shapes `valid_sub`,
+  `valid_conj`, `valid_roleHalf`/`valid_fillerHalf`, `valid_exLeft`,
+  `valid_roleSub`, `valid_chain`, `valid_refl`). The Rust side works on
+  strings and `HashMap`s; a proof needs, as for `to_nf`, an interned
+  representation in the Aeneas subset first. The join point exists: the
+  worker clauses are `route_exact`'s input `cls` (through `nf_atoms`).
+* Task item 4: the verified line parser for the flat path, the
+  empty-taxonomy screens and the nominal check (all string-level; section 5,
+  item 5).
+* The context list's seeding conditions (`RouteHyp.hcs`, `hfill`, `htop`)
+  are hypotheses of `route_exact`; proving them means computing the
+  contexts (`Nfs::concept_names`) in the subset from `nf_all`'s vectors.
