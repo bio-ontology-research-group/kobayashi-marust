@@ -5,7 +5,14 @@ Goal: tie the Rust code of `engine/src/konclude_ht/` (entry
 `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, so that what the Rust publishes is
 covered by machine-checked theorems.
 
-Status (2026-11-29, fifth session): **negative half accepted for 11 of the 33
+Status (2026-11-29, sixth session): the two untraced rejections (`15672`,
+`9024`) are **not wrong answers**: the port blocks with Konclude's optimized
+blocking (now covered by a proved check, `Cert/NOCheck.lean`, `NOFinal` of the
+proof doc) and keeps definitions `A ≡ ∀S.D ⊓ P` lazily unfolded (handled by
+an untrusted, checked repair in the driver); section 7k. **`km classify
+--certified`** publishes the bridge answer only when both Lean checkers accept
+it: 8 of 33 answered corpus ontologies certified, overhead section 6h.
+Negative half still 11 of 33 (section 6h). Fifth session: **negative half accepted for 11 of the 33
 answered corpus ontologies** (was 6; section 6g): delayed individuals' labels
 and ABox links come from the backend cache, root blockers are unfolded, and
 the checker is faster (flat label table, graphs before finite structures,
@@ -838,6 +845,55 @@ section 6e).
   the positive-checker search (item 5), saturation-answered classes and
   datatypes with a fixed map (item 6).
 
+### 6h. Graph certificates and certified mode on the 40 corpus ontologies (sixth session)
+
+Writer of commit `63af054c` (`km9`), checker `chk9` (proofs of `d8927dc8`:
+pairwise or optimized blocking; driver with the lazy-unfolding repair of
+section 7k); 120 s `km`, 300 s checker, 4 ontologies at a time on CPUs 36–47
+(table `results-2026-11-28/graph-cert-40-session6.tsv`, script
+`tests/konclude-ht-cert/graph40-one8.sh`).
+
+| outcome (33 answered) | ontologies |
+|---|---|
+| negative half accepted | **11** (unchanged): `2228`, `10769`, `11291`, `11889`, `13762`, `13887`, `1902`, `2654`, `4827`, `5572`, `9002` |
+| checker timed out at 300 s | 13: the 11 of 6g and now `15672`, `9024` (the repair variants cost time) |
+| rejected: classes that need data values | 6 (`178`, `7901`, `8006`, `9557`, `10321`, `11016`); `7901` is down to 2 classes without a witness (`Score`, `UnificationXref`; 97 of 99 graphs accepted) |
+| rejected: role chains | 3 (`394`, `541`, `6934`) |
+
+`15672` and `9024` without a time limit (900 s): `15672` 96 of 180 graphs
+accepted (was 0), 16 classes without a witness and 3 unseparated pairs left;
+the remaining rejected graphs fail GCIs at the fresh children of the repair
+(a fresh node needs successors of its own, e.g. `∃`-consequences of its
+atoms) or optimized blocking at a few nodes. `9024`: 101 of 329 graphs
+accepted (was 99), 34 classes without a witness, 5 unseparated pairs; graphs
+fail range-like GCIs `⊤ ⊑ ∀r.C` and the transitive-role condition. So item 1
+is traced and its two causes are handled (one proved, one by an untrusted
+repair that is checked), but neither ontology is accepted yet.
+
+**Certified mode** (`km classify --certified ONT`, `engine/src/bin/km.rs`,
+`certified_classify`): a child `km classify --route ht_bridge --iris full`
+with `KM_HT_NO_SATURATION=1 KM_HT_CERT_GRAPH=1` writes the graphs; the
+negative checker (`KM_CERT_NEG_CHECKER`) and the positive checker
+(`KM_CERT_POS_CHECKER`) run on the source and the answer; the JSON answer is
+printed only if both exit 0, otherwise stdout stays empty, the reason goes to
+stderr and the exit code is 4 (fail-closed). Options other than the ontology
+are refused, so the printed bytes are exactly the checked answer. Corpus run
+(600 s per ontology, 3 at a time; `results-2026-11-28/certified-40-session6.tsv`,
+script `tests/konclude-ht-cert/certified40-one.sh`): **8 of the 33 answered
+ontologies are published certified** (both halves accepted: `2228`, `2654`,
+`10769`, `11291`, `1902`, `9002`, `13762`, `4827`); 17 hit the 600 s limit
+(the 13 negative-half time-outs, and `11889`, `13887`, `394`, `6934`, `8006`
+whose negative half alone takes 50–120 s or more and whose positive search is
+slow), 8 are refused with exit 4 (`5572`: positive half rejected; `7901`: both;
+`10321`, `15672`, `178`, `541`, `9024`, `9557`: negative half rejected), and the
+7 inputs the bridge does not answer are refused as well. In every certified
+case the printed answer is byte-identical to the plain bridge answer.
+Overhead: the plain bridge takes 0.02–0.09 s on these 8 ontologies; certified
+0.6 s (`10769`) to 397 s (`4827`; negative 63 s, positive 334 s), median about
+50 s. Writing the graphs costs almost nothing (child classify 0.03–0.30 s);
+the cost is the checkers (full truth tables in the negative half, proof search
+in the positive half).
+
 ## 7k. Sixth session (2026-11-29): `15672` and `9024` traced
 
 **No wrong answer.** Both rejections come from two ways in which the port's
@@ -891,6 +947,23 @@ answer in every variant tried, `m1`..`m11`, `$HOME/tmp/konclude-refine/mini`).
    accepted.
 
 Results after the fix: section 6h.
+
+### 7l. Open after the sixth session
+
+* Items 1 and 6 done (above). Not started this session: the port-label
+  (Hintikka) negative check (item 2: needs a one-direction truth lemma over
+  partial labels and the terminology link; it is now also what would remove
+  the lazy-unfolding repair, since partial labels need no value for defined
+  classes), role chains in the graph checker (item 3: `T.chains = []` is a
+  hypothesis of `nmodel_of_final` and `nomodel_of_final`), the positive search
+  (item 4), datatypes with a fixed map and saturation-answered classes
+  (item 5; `7901` is down to two classes needing values).
+* The repair of section 7k leaves fresh nodes without successors of their
+  own; graphs whose fresh node needs `∃`-consequences stay rejected
+  (`15672`). A port-side fix would be to run, in certificate mode, the probe
+  `C ⊓ ¬A` for each candidate `A` refuted by model merging, so the graph with
+  the refuting successor is written by the port itself.
+* The certified mode has no time budget of its own; the caller bounds it.
 
 ## 7c. `--export-model` panic
 
