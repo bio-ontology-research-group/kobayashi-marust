@@ -230,6 +230,13 @@ struct Nfs {
     role_names: HashSet<u32>,
     /// Exact source-prefix identity of every generated conjunction concept.
     conjunction_origins: HashMap<u32, Vec<u32>>,
+    /// The context list of the bare EL route, from the proved
+    /// `setupcore::sc_setup` (the ids of `concept_names`, `⊤` and the NF3
+    /// fillers, each once; `Join.setup_spec`). Empty when not built by
+    /// [`to_nf`].
+    contexts: Vec<u32>,
+    /// The table width of `sc_setup` (every id of the normal forms below it).
+    ctx_width: usize,
 }
 
 /// Set view of direct normal forms. Most addition transactions extend this set
@@ -1093,6 +1100,17 @@ fn to_nf(
     if !ok {
         return None;
     }
+    // The width and the context list, by the proved `setupcore::sc_setup`
+    // (docs/EL-RUST-REFINEMENT.md section 16): `false` only beyond the size
+    // bounds of the index or at a `⊥` NF3 filler (which `nf_pair` never
+    // writes).
+    let (setup_ok, ctx_width, contexts) = crate::setupcore::sc_setup(
+        &out.nf1, &out.nf2, &out.nf3, &out.nf4, &out.nf5, &out.nf6, &out.nf7, &out.refl, &out.cn,
+        it.len(),
+    );
+    if !setup_ok {
+        return None;
+    }
     let nfs = Nfs {
         nf1: out.nf1.iter().map(|a| Nf1 { sub: a[0], sup: a[1] }).collect(),
         nf2: out
@@ -1137,6 +1155,8 @@ fn to_nf(
         concept_names: out.cn.iter().copied().collect(),
         role_names: out.rn.iter().copied().collect(),
         conjunction_origins,
+        contexts,
+        ctx_width,
     };
     let residual: Vec<JClause> = out.res.iter().map(|&i| clauses[i as usize].clone()).collect();
     let skolem_target: HashMap<u32, (u32, u32, u32)> =
@@ -1615,6 +1635,8 @@ fn to_nf_legacy(
             concept_names,
             role_names,
             conjunction_origins,
+            contexts: Vec::new(),
+            ctx_width: 0,
         },
         residual,
         skolem_target,
@@ -3851,10 +3873,22 @@ fn init_state_with(nfs: &Nfs, n: usize, worklist: Worklist) -> State {
         sub_journal: None,
         edge_epoch: 0,
     };
-    // R₀ through the translated seeding (`elcore::core_seed_labels`).
-    let contexts: Vec<u32> = nfs.concept_names.iter().copied().collect();
+    // R₀ through the translated seeding (`elcore::core_seed_labels`), over
+    // the proved context list of `to_nf` when it has the members of
+    // `concept_names` (it is duplicate-free and its ids are in
+    // `concept_names` or ⊤, so equal lengths mean equal sets; this holds
+    // on the bare EL route once ⊤ is inserted); otherwise over the set.
+    let fallback: Vec<u32>;
+    let contexts: &[u32] = if nfs.contexts.len() == nfs.concept_names.len()
+        && nfs.contexts.iter().all(|c| nfs.concept_names.contains(c))
+    {
+        &nfs.contexts
+    } else {
+        fallback = nfs.concept_names.iter().copied().collect();
+        &fallback
+    };
     let (mut labels, _) = st.core_views();
-    elcore::core_seed_labels(&mut labels, &contexts);
+    elcore::core_seed_labels(&mut labels, contexts);
     st
 }
 
@@ -14204,7 +14238,7 @@ fn classify_inner_mode_dense(
         );
         DEBUG_ADD_SUB_COUNT.store(0, Ordering::Relaxed);
     }
-    let n = it.len();
+    let n = it.len().max(nfs.ctx_width);
     elc_sub = std::time::Instant::now();
     let idx = build_idx(&nfs, n);
     #[cfg(debug_assertions)]
@@ -14883,6 +14917,8 @@ mod tests {
             concept_names: concepts,
             role_names: roles,
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let idx = build_idx(&nfs, 7);
         let mut state = init_state(&nfs, 7);
@@ -15511,6 +15547,8 @@ mod tests {
             concept_names: concepts,
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let result = acyclic_nf1_taxonomy(&nfs, true, &interner, false, true, false)
             .expect("compact NF1 result");
@@ -17214,6 +17252,8 @@ mod tests {
             reflexive_roles: HashSet::default(),
             concept_names: HashSet::default(), role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let idx = build_idx(&nfs, 16);
         let mut st = state_of(16, &[], &[]);
@@ -17315,6 +17355,8 @@ mod tests {
             concept_names: HashSet::default(),
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let prov = HashMap::from_iter([
             ((1, source_guard), 3),
@@ -17904,6 +17946,8 @@ mod tests {
             concept_names: HashSet::default(),
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         }
     }
 
@@ -18315,6 +18359,8 @@ mod tests {
             concept_names: HashSet::default(),
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let idx = build_idx(&nfs, 8);
         assert_eq!(idx.rule_count(), 3);
@@ -19443,6 +19489,15 @@ mod tests {
             match (new, old) {
                 (Some((n_nfs, n_res, n_sk)), Some((o_nfs, o_res, o_sk))) => {
                     assert_eq!(nf_by_names(&n_nfs, &it_new), nf_by_names(&o_nfs, &it_old), "seed {seed}");
+                    // The proved context list (`setupcore::sc_setup`): each id
+                    // once, exactly the concept names and ⊤ (the NF3 fillers
+                    // are concept names), width the interner's length.
+                    let ctx: HashSet<u32> = n_nfs.contexts.iter().copied().collect();
+                    assert_eq!(ctx.len(), n_nfs.contexts.len(), "seed {seed}: duplicate context");
+                    let mut want = n_nfs.concept_names.clone();
+                    want.insert(TOP);
+                    assert_eq!(ctx, want, "seed {seed}: contexts");
+                    assert_eq!(n_nfs.ctx_width, it_new.len().max(2), "seed {seed}: width");
                     let js = |r: &Vec<JClause>| r.iter().map(|c| serde_json::to_string(c).unwrap()).collect::<Vec<_>>();
                     assert_eq!(js(&n_res), js(&o_res), "seed {seed}");
                     let sk = |m: &HashMap<u32, (u32, u32, u32)>, it: &Interner| {

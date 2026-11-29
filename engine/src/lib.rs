@@ -17,6 +17,7 @@ pub mod flatcore;
 pub mod idxcore;
 pub mod nfcore;
 pub mod rolecore;
+pub mod setupcore;
 pub mod sparsecore;
 #[cfg(test)]
 mod flatcore_tests;
