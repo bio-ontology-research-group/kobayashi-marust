@@ -262,7 +262,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     self.ht_graph_dump("fixpoint", calc_alg_context);
                 }
                 if super::super::bridge::ht_cert_dir().is_some() {
-                    super::super::bridge::ht_cert_write_fixpoint(calc_alg_context);
+                    let replay = std::sync::Arc::clone(&self.native_nominal_backend_replay);
+                    super::super::bridge::ht_cert_write_fixpoint(calc_alg_context, &replay);
                 }
                 return true;
             }

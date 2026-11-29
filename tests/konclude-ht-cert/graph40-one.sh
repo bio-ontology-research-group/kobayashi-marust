@@ -14,7 +14,7 @@ crc=-; cs=-
 if [ $krc -eq 0 ] && [ $nf -gt 0 ]; then
   s=$(date +%s.%N)
   find $W/cert -name 'fix-*.jsonl' -o -name 'gfix-*.jsonl' | sort > $W/files.txt
-  systemd-run --user --scope -q -p MemoryMax=30G taskset -c 36-47 timeout 300 $CHK $C/$o $W/none.jsonl $W/cert.json $(cat $W/files.txt) > $W/chk.out 2>&1
+  systemd-run --user --scope -q -p MemoryMax=30G taskset -c 36-47 timeout 300 $CHK $C/$o $W/none.jsonl $W/cert.json @$W/files.txt > $W/chk.out 2>&1
   crc=$?; e=$(date +%s.%N); cs=$(echo "$e - $s" | bc)
 fi
 head1=$(head -1 $W/chk.out 2>/dev/null | cut -c1-120)

@@ -35665,7 +35665,10 @@ pub(crate) fn ht_cert_set_iri_map(map: HashMap<String, String>) {
     }
 }
 
-pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) {
+pub(crate) fn ht_cert_write_fixpoint(
+    ctx: &mut CalculationAlgorithmContextBase,
+    replay: &HashMap<Cint64, super::completion::algorithm::NativeNominalBackendReplay>,
+) {
     let Some(dir) = ht_cert_dir() else { return };
     let guard = match HT_CERT_NAMES.lock() {
         Ok(g) => g,
@@ -35762,6 +35765,84 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
     };
     let mut classes: Vec<Vec<String>> = vec![Vec::new(); elems.len()];
     let mut edges: HashSet<(usize, String, usize)> = HashSet::default();
+    // Nominal nodes whose processing is delayed by the backend
+    // synchronization (`PRF_SYNCHRONIZEDBACKENPROCESSINGDELAYING`) have an
+    // empty label in the graph: Konclude keeps their state in the backend
+    // cache (the recorded ABox model). Their label is the cached concept set
+    // plus the own nominal, and their links are the cached neighbour roles
+    // to other individuals (untrusted, like everything here).
+    // ABox role assertions of every nominal node are written as links too:
+    // with the neighbour expansion blocked by the backend synchronization
+    // they are not installed in the graph.
+    let mut replay_edges: Vec<(usize, String, usize)> = Vec::new();
+    for (k, &id) in elems.iter().enumerate() {
+        let node = current(ctx, id);
+        let n = ctx.process_context().node(node);
+        if !n.is_nominal_individual_node() {
+            continue;
+        }
+        let onto = ctx.ontology_arenas();
+        let ind = n.nominal_individual();
+        let from_onto: &[RoleAssertion] =
+            if ind.is_some() { &onto.individual(ind).assertion_role_linker } else { &[] };
+        let mut asserted: Vec<(RoleId, Cint64)> = n
+            .assertion_role_assertions()
+            .iter()
+            .chain(from_onto.iter())
+            .filter(|a| a.role.is_some() && a.individual.is_some())
+            .map(|a| (a.role, onto.individual(a.individual).get_individual_id()))
+            .collect();
+        if let Some(r) = replay.get(&-id) {
+            asserted.extend(r.role_assertions.iter().copied());
+        }
+        for (role, nb) in asserted {
+            let Some(o) = resolve(ctx, -nb) else { continue };
+            let Some(&ok) = index.get(&o) else { continue };
+            if let Some(e) = decode_role(onto.role(role).get_role_tag(), k, ok) {
+                replay_edges.push(e);
+            }
+        }
+        if !n.has_partial_processing_restriction_flags(
+            IndividualProcessNode::PRF_SYNCHRONIZEDBACKENPROCESSINGDELAYING,
+        ) {
+            continue;
+        }
+        let Some(r) = replay.get(&-id) else { continue };
+        let mut push_concept = |c: ConceptId, classes: &mut Vec<Vec<String>>| {
+            if c.is_some() {
+                let tag = onto.concept(c).get_concept_tag();
+                if tag >= TAG_BASE && tag < TAG_BASE + n_named {
+                    classes[k].push(names.concepts[(tag - TAG_BASE) as usize].clone());
+                }
+            }
+        };
+        for &(c, neg, _) in r.cached_concept_values.iter() {
+            if !neg {
+                push_concept(c, &mut classes);
+            }
+        }
+        for &(c, neg) in r.asserted_concepts.iter().chain(r.deterministic_cached_concepts.iter()) {
+            if !neg {
+                push_concept(c, &mut classes);
+            }
+        }
+        push_concept(r.own_nominal_concept, &mut classes);
+        for &(nb, role, inv, _) in &r.cached_neighbour_roles {
+            if role.is_none() {
+                continue;
+            }
+            let Some(o) = resolve(ctx, -nb) else { continue };
+            let Some(&ok) = index.get(&o) else { continue };
+            let tag = onto.role(role).get_role_tag();
+            let e = if inv { decode_role(tag, ok, k) } else { decode_role(tag, k, ok) };
+            if let Some(e) = e {
+                replay_edges.push(e);
+            }
+        }
+    }
+    for e in &replay_edges {
+        edges.insert(e.clone());
+    }
     for (k, &id) in elems.iter().enumerate() {
         let label_id = blocker.get(&id).copied().unwrap_or(id);
         let node = current(ctx, label_id);
@@ -35959,6 +36040,11 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
             }
             let _ = k;
         }
+        for (f, r, t) in &replay_edges {
+            if f != t && !r.starts_with("__") {
+                lat.insert((*f, name(r), *t));
+            }
+        }
         for (k, c) in classes.iter().enumerate() {
             if blocker.contains_key(&elems[k]) {
                 continue;
@@ -35976,6 +36062,50 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
                 selfr.entry(*f).or_default().insert(name(r));
             }
         }
+        // A node blocked by a root (the test root) cannot be written as
+        // blocked: pairwise blocking needs a blocker with a parent. Unfold one
+        // step instead: the node is written unblocked with the root's label
+        // and lateral links, and gets one copy of every unblocked child of
+        // the root, each blocked by that child (whose parent, the root, then
+        // has the label of the copy's parent). Untrusted; the checker decides.
+        let mut unfold: HashMap<usize, Vec<(Vec<usize>, usize)>> = HashMap::default();
+        let mut fresh = elems.len();
+        for (k, &id) in elems.iter().enumerate() {
+            let Some(&b) = blocker.get(&id) else { continue };
+            let (Some(pb), Some(p)) = (pos.get(&b), pos.get(&id)) else { continue };
+            if pb.len() != 1 || p.len() < 2 {
+                continue;
+            }
+            let kids: Vec<usize> = elems
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| parent.get(c) == Some(&b))
+                .map(|(ck, _)| ck)
+                .collect();
+            if kids.iter().any(|&ck| ck != k && blocker.contains_key(&elems[ck])) {
+                continue;
+            }
+            let mut copies = Vec::new();
+            for ck in kids {
+                let mut cp = p.clone();
+                cp.push(fresh);
+                fresh += 1;
+                copies.push((cp, ck));
+            }
+            unfold.insert(k, copies);
+        }
+        for (&k, _) in &unfold {
+            let b = index[&blocker[&elems[k]]];
+            let extra: Vec<(usize, String, usize)> = lat
+                .iter()
+                .filter(|(f, _, t)| *f == b || *t == b)
+                .map(|(f, r, t)| (if *f == b { k } else { *f }, r.clone(), if *t == b { k } else { *t }))
+                .collect();
+            lat.extend(extra);
+            if let Some(sr) = selfr.get(&b).cloned() {
+                selfr.insert(k, sr);
+            }
+        }
         let mut g = String::new();
         g.push_str(&serde_json::json!({"kind": "graph", "format": "km-graph-v1", "nodes": elems.len()}).to_string());
         g.push('\n');
@@ -35983,7 +36113,8 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
             let Some(p) = pos.get(&id) else { continue };
             let mut cls: Vec<String> = Vec::new();
             let mut inds: Vec<String> = Vec::new();
-            if !blocker.contains_key(&id) {
+            let unfolded = unfold.contains_key(&k);
+            if !blocker.contains_key(&id) || unfolded {
                 for c in &classes[k] {
                     if let Some(a) = c.strip_prefix("__nom__") {
                         inds.push(name(a));
@@ -36001,13 +36132,25 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
                 .map(|s| s.iter().map(|(r, i)| serde_json::json!([r, i])).collect())
                 .unwrap_or_default();
             let sr: Vec<&String> = selfr.get(&k).map(|s| s.iter().collect()).unwrap_or_default();
-            let bl = blocker.get(&id).and_then(|b| pos.get(b)).cloned();
+            let bl = if unfolded { None } else { blocker.get(&id).and_then(|b| pos.get(b)).cloned() };
             g.push_str(
                 &serde_json::json!({"kind": "gnode", "pos": p, "cls": cls, "inds": inds,
                     "erole": er, "selfr": sr, "blocker": bl})
                 .to_string(),
             );
             g.push('\n');
+            for (cp, ck) in unfold.get(&k).map(|v| v.as_slice()).unwrap_or(&[]) {
+                let cer: Vec<serde_json::Value> = erole
+                    .get(ck)
+                    .map(|s| s.iter().map(|(r, i)| serde_json::json!([r, i])).collect())
+                    .unwrap_or_default();
+                g.push_str(
+                    &serde_json::json!({"kind": "gnode", "pos": cp, "cls": [], "inds": [],
+                        "erole": cer, "selfr": [], "blocker": pos.get(&elems[*ck])})
+                    .to_string(),
+                );
+                g.push('\n');
+            }
         }
         for (f, r, t) in &lat {
             let (Some(pf), Some(pt)) = (pos.get(&elems[*f]), pos.get(&elems[*t])) else { continue };

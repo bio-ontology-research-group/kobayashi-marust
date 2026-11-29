@@ -365,7 +365,7 @@ def sameFill (O : Ontology) (σ : Sig) (g : GRaw) : GRaw := Id.run do
   return g
 
 def mkFG (g : GRaw) (nInd : Nat) (dflt : QNode) (cid : Std.HashMap XC Nat)
-    (T : Std.HashMap QNode (Std.HashSet Nat)) : FG where
+    (T : Std.HashSet (Nat × QNode)) : FG where
   ns := g.ns
   kids x := g.kids.getD x []
   erole x := g.erole.getD x []
@@ -376,7 +376,7 @@ def mkFG (g : GRaw) (nInd : Nat) (dflt : QNode) (cid : Std.HashMap XC Nat)
   indF i := g.ind.getD i dflt
   dflt := dflt
   tab c x := match cid.get? c with
-    | some k => (T.getD x {}).contains k
+    | some k => T.contains (k, x)
     | none => false
 
 /-- Build the graph certificate: the label table by evaluation, smallest concepts first. -/
@@ -390,26 +390,26 @@ def build (σ : Sig) (sup : Role → List Role) (cs : Std.HashSet XC) (g : GRaw)
   let cid : Std.HashMap XC Nat := sorted.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
   let F0 := mkFG g σ.inds.length dflt cid {}
   let unb := g.order.toList.filter fun x => !F0.blkB x
-  let mut T : Std.HashMap QNode (Std.HashSet Nat) := {}
+  -- one flat set of (concept id, node) pairs: a nested set per node would be
+  -- copied on every insertion (it is shared with the map), quadratic per node
+  let mut T : Std.HashSet (Nat × QNode) := {}
   -- atoms and written Self roles
   for x in unb do
-    let mut s : Std.HashSet Nat := {}
     let atm := g.atoms.getD x {}
     let sr := g.selfr.getD x []
     for c in sorted do
       match c with
-      | .atom a => if atm.contains a then s := s.insert (cid.getD c 0)
+      | .atom a => if atm.contains a then T := T.insert (cid.getD c 0, x)
       | .self r => if sr.any (fun r0 => (sup r0).contains r || (sup r0.inverse).contains r) then
-          s := s.insert (cid.getD c 0)
+          T := T.insert (cid.getD c 0, x)
       | _ => pure ()
-    T := T.insert x s
   -- Self concepts through lateral loops, to a fixpoint
   for _ in [0:3] do
     let F := mkFG g σ.inds.length dflt cid T
     for c in sorted do
       if let .self _ := c then
         for x in unb do
-          if F.evalOne sup sl x c then T := T.insert x ((T.getD x {}).insert (cid.getD c 0))
+          if F.evalOne sup sl x c then T := T.insert (cid.getD c 0, x)
   for c in sorted do
     match c with
     | .atom _ | .self _ => pure ()
@@ -417,7 +417,7 @@ def build (σ : Sig) (sup : Role → List Role) (cs : Std.HashSet XC) (g : GRaw)
       let F := mkFG g σ.inds.length dflt cid T
       let k := cid.getD c 0
       let trues := unb.filter fun x => F.evalOne sup sl x c
-      for x in trues do T := T.insert x ((T.getD x {}).insert k)
+      for x in trues do T := T.insert (k, x)
   return ⟨mkFG g σ.inds.length dflt cid T, sup, cs, sl⟩
 
 /-- Why a graph fails the check (reporting only). -/
@@ -479,11 +479,15 @@ def main (args : List String) : IO UInt32 := do
       let result : Except String (String × String × Bool × List String) := do
         let O ← ContextCalculus.OWL.parse text
         let pfx := KMHTModelCert.prefixes text
-        let (status, ms) ← KMHTModelCert.readExport pfx ex
-        let extra ← exs.mapM (KMHTModelCert.readExport pfx)
-        let ms := ms ++ (extra.map (·.2)).flatten
+        let (status, ms0) ← KMHTModelCert.readExport pfx ex
         let p ← KMHTModelCert.decodeClassification O (← Json.parse cl)
+        -- the finite structures are decoded and checked only when the graphs
+        -- alone do not certify the claim (untrusted selection)
+        let allMs : Unit → Except String (List _) := fun _ => do
+          let extra ← exs.mapM (KMHTModelCert.readExport pfx)
+          return ms0 ++ (extra.map (·.2)).flatten
         if gtexts.isEmpty then
+          let ms ← allMs ()
           let ok := checkNeg O ms p
           return (status, s!"{(goodModels O ms).length} of {ms.length}", ok, if ok then [] else KMHTModelCert.diagnose O ms p)
         let σ := KMHTGraph.sigOf O
@@ -521,6 +525,9 @@ def main (args : List String) : IO UInt32 := do
                 | .error e => notes := notes ++ [s!"graph {k} declined: {e}"]
             k := k + 1
           if skipped > 0 then notes := notes ++ [s!"{skipped} graphs skipped (no new node type)"]
+        if !gs.isEmpty && checkNegG O ms0 σ gs p then
+          return (status, s!"{gs.length} of {gtexts.length} graphs (finite structures not needed:", true, [])
+        let ms ← allMs ()
         let ok := checkNegG O ms σ gs p
         let fs := goodModels O ms
         let mut out := notes
