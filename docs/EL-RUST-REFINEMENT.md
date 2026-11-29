@@ -218,10 +218,9 @@ comparison.
 
 ## 5. What remains
 
-1. The row readout of `classify_inner_mode_dense` (`sub_super[c] \ {c, ⊤}`,
-   flag `⊥ ∈ sub_super[⊤]`) is the reading whose exactness
-   `core_init_exact` states; the readout code itself (string mapping, compact
-   output) is not translated.
+1. The row readout: since the eighth session the row filter and the flag
+   are proved (`nf_row`, `nf_flag`, section 14); the label-to-slice copy and
+   the id-to-name map stay trusted.
 2. `build_idx`, `to_nf` against `RulesOK` and the input hypotheses: since
    the sixth session the per-trigger lists (`RulesOK.nf1` … `nf5`,
    `has_nf4`) are proved (`IdxCore`, section 12). Still checked only at run
@@ -230,15 +229,10 @@ comparison.
    seeding/width hypotheses.
 3. The trait impls (`CoreLabelsView`, `CoreLinksView`) against `LabelsOK W`
    and `LinksOK W`: trusted (hash sets).
-4. `to_nf` against `ELCommonSourceRecognizer`: since the seventh session
-   the shapes are proved and the normal forms' exactness is proved for
-   classified items (section 13); the Aeneas-level specs of the emission,
-   chain, pairing and clause loop remain. Before: compared by hand, shape by shape (its table of
-   accepted clauses), and probed through the elc worker with 16 small clause
-   sets (7 EL shapes with known answers, 8 non-EL shapes such as inverse
-   inclusions, wrong-variable heads and self restrictions, all refused with
-   exit 3, and the case of section 6); one mismatch found and fixed. Not
-   proved.
+4. `to_nf` against `ELCommonSourceRecognizer`: proved since the eighth
+   session (`NfCore.nf_all_exact`, section 14) against the recogniser copy;
+   the copy's agreement with the original on which sources are accepted is a
+   text check (section 12).
 5. `flat_nf1.rs` fast paths: since the third session their graph searches
    are proved (section 9): every published row of a reachability graph
    (flat direct route, sparse-Horn reader), the flat direct route's
