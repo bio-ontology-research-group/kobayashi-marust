@@ -5,7 +5,17 @@ Goal: tie the Rust code of `engine/src/konclude_ht/` (entry
 `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, so that what the Rust publishes is
 covered by machine-checked theorems.
 
-Status (2026-11-29, sixth session): the two untraced rejections (`15672`,
+Status (2026-11-29, seventh session): both checkers are much faster and
+still proved (section 6i): the negative half no longer loops cubically over
+the signature (`checkNegF`) and checks graphs without a label table
+(`NLazy.lean`, `checkNegL_sound`); the positive replay no longer rebuilds the
+internalised TBox per step. The certificate writer wrote local names instead
+of IRIs whenever the tableau ran in a child process (fixed). Certified mode:
+**9 of 33** answered corpus ontologies published certified (was 8), median
+overhead 20 s; negative half 11 accepted, 10 time out, 12 rejected; no wrong
+answer found.
+
+Sixth session: the two untraced rejections (`15672`,
 `9024`) are **not wrong answers**: the port blocks with Konclude's optimized
 blocking (now covered by a proved check, `Cert/NOCheck.lean`, `NOFinal` of the
 proof doc) and keeps definitions `A ≡ ∀S.D ⊓ P` lazily unfolded (handled by
@@ -963,6 +973,99 @@ Results after the fix: section 6h.
   `C ⊓ ¬A` for each candidate `A` refuted by model merging, so the graph with
   the refuting successor is written by the port itself.
 * The certified mode has no time budget of its own; the caller bounds it.
+
+### 6i. Seventh session (2026-11-29): speed of both checkers, certified mode again
+
+Binaries: writer `km14` (commit `c8ded63a` + the certified-mode change of
+`08f50819`), negative checker `chk13` (`c8ded63a`), positive checker `pos14`
+(`08f50819`). Negative half alone: 120 s `km`, 300 s checker, 4 at a time on
+CPUs 36–47 (`results-2026-11-28/graph-cert-40-session7.tsv`). Certified mode:
+600 s per ontology, 3 at a time, `KM_REF_THREADS=3`
+(`results-2026-11-28/certified-40-session7.tsv`, script
+`tests/konclude-ht-cert/certified40-one.sh`).
+
+**What was slow and what changed** (all proofs re-checked, `#print axioms`
+`propext`, `Classical.choice`, `Quot.sound` for `checkNegF_sound`,
+`checkNegL_sound`, `FG.lzOK_checkG`, `checkPos_sound`):
+
+1. *Negative half, outer loop cubic in the signature.* `checkNegG` looked every
+   class name up linearly in the signature for every pair (rows × classes ×
+   classes) and recomputed the class names per row. `checkNegF`/`checkNegC`
+   (`Cert/NegFast.lean`): names indexed by an untrusted map whose answers are
+   re-checked against an array equal to the signature list; witnesses come from
+   an untrusted index and are re-checked (unblocked node of an accepted graph
+   with the atom); per row only the atoms of one witness are visited (a class
+   whose atom is absent there is separated by that witness). This needed the
+   atoms of a node to be listable: `FG` now has `atm` (atoms) and `tabO` (the
+   rest), `FG.tab` is a definition; all earlier proofs unchanged.
+2. *Negative half, the label table.* The graph check re-verified a table over
+   the whole closure at every node (closure × nodes per graph).
+   `Cert/NLazy.lean`: the table is *defined* by evaluating the concept over
+   the graph (`FG.lazy`, `evL`), so it agrees with one evaluation step by
+   definition (`lazy_eval`) except at `Self` concepts (checked); per node only
+   the GCIs remain, indexed by an atom the left side needs (`key`: a GCI whose
+   left side needs an atom the node lacks holds there), plus the NN condition
+   on the closure's number restrictions at nominal nodes and the
+   transitive-role condition on its quantifiers (only with transitive roles);
+   per blocked node the optimized-blocking conditions on the closure's
+   quantifiers (other concepts satisfy them trivially, `optC_of`), or pairwise
+   blocking as before. The closure-only conditions are checked once for all
+   graphs (`lzGlob`). `lzOK_checkG`: the cheap check implies the full
+   `checkG` of the lazy graph, so `fgG_nonsub`/`fgG_sat`/`fgG_consistent`
+   apply unchanged; `checkNegL_sound` gives `NegExact`. The driver builds no
+   table any more (atoms and `Self` roles only).
+3. *Writer: local names instead of IRIs* on large inputs. When the frontend
+   runs as a subprocess or the tableau runs in a child process (`spawn_ht`),
+   the certificate writer never received the frontend's name map and wrote
+   internal local names, which the checker cannot resolve (`ore_ont_2397`:
+   every class without a witness). The map is now set on every frontend path
+   and left in the certificate directory (`iri-map.json`) for child processes.
+4. *Driver*: the super-role lookup computed its default (`supsOf`) eagerly on
+   every call; one graph check per variant instead of two.
+5. *Positive half, the replay.* `check` looked the internalised TBox up with
+   `(tboxCE O)[k]?`, recomputing the whole internalised TBox at every `gci`
+   step. `RefCert.Ctx` carries the TBox and the axioms as arrays with proofs
+   that they are the source's lists; `checkPosC_sound`, `checkPos_sound`
+   re-proved. `ore_ont_4827`: 334 s → 21 s (search 1.2 M steps).
+6. *Positive half, the search (untrusted)*: rule partners indexed (clash
+   partners by variable and concept hash, rule partners by variable, RBox
+   axioms by position), the unindexed search as fallback, goals in parallel
+   (`KM_REF_THREADS`). Certified mode runs both checkers at the same time.
+
+**Negative half alone** (33 answered): 11 accepted (the same 11 as in 6h),
+now all but one in under 4 s (`11889` 97 s → 1.0 s, `13887` 112 s → 1.0 s,
+`4827` 63 s → 3.6 s; `13762` 109 s, accepted by finite structures because the
+graph route declines role chains); 10 time out at 300 s (`1340`, `2313`,
+`2397`, `2627`, `10781`, `11623`, `15491`, and `12698`, `13035`, `15615`,
+which have role chains and so fall back to the slow finite structures); 12
+rejected (data values: `178`, `7901`, `8006`, `9557`, `10321`, `11016`; role
+chains: `394`, `541`, `6934`; `15672`, `9024`, `1603`: graphs failing as in
+7k, no longer time-outs). No rejection showed a wrong answer.
+
+**Certified mode** (33 answered; both checkers at the same time):
+
+| outcome | ontologies |
+|---|---|
+| published certified (both halves accepted) | **9** (was 8): `2228`, `2654`, `10769`, `11291`, `1902`, `9002`, `13762`, `4827`, new `5572` |
+| refused, negative half rejected (positive accepted) | 7: `10321`, `178`, `9557`, `541`, `15672`, `9024`, `1603` |
+| refused, both rejected | 1: `7901` |
+| 600 s limit | 16: `394`, `11889`, `13887`, `13035`, `11016`, `8006`, `6934`, `11623`, `1340`, `15615`, `10781`, `2313`, `15491`, `2397`, `12698`, `2627` |
+
+Positive half where it finished: 16 of 17 accepted (was 15 of 33 with 300 s
+each; `1603` 141 s → 10 s, `5572` now accepted). `11889` and `13887` have the
+negative half in 1 s but the positive search runs past 600 s. Overhead on the
+9 certified: plain bridge 0.02–0.35 s, certified 0.16 s (`11291`) to 110 s
+(`13762`, finite structures), median 20 s (was 28 s); `4827` 397 s → 20 s.
+Every certified answer is byte-identical to the plain bridge answer.
+
+**What is left slow.** Negative half: per blocked node the optimized-blocking
+conditions evaluate every quantifier of the closure at the blocker (`2397`:
+15.5 k blocked nodes, 4.5 k distinct blockers in 3000 graphs); a relevance
+filter by role (a quantifier whose role is unrelated to the blocked node's
+incoming role and to the blocker's parent satisfies B2–B4 without
+evaluation) is the next step; decoding 78 k graph files (`2627`) costs
+minutes by itself. Positive half: the search (`11889`, `13887` need more
+than 600 s; the replay is no longer the cost).
 
 ## 7c. `--export-model` panic
 
