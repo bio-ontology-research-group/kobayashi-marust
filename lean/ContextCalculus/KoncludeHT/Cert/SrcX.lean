@@ -140,6 +140,12 @@ def trC : ClassExpr → Option XC
   | .exact n r c => match σ.trR r, trC c with
     | some r, some c => some (.and (.atLeast n r c) (.atMost n r c))
     | _, _ => none
+  | .dataSome (.named _) _ => some .bottom
+  | .dataAll (.named _) _ => some .top
+  | .dataHasValue (.named _) _ => some .bottom
+  | .dataMin n (.named _) _ => some (if n = 0 then .top else .bottom)
+  | .dataMax _ (.named _) _ => some .top
+  | .dataExact n (.named _) _ => some (if n = 0 then .top else .bottom)
   | _ => none
 def trCs : List ClassExpr → Option (List XC)
   | [] => some []
@@ -227,6 +233,12 @@ def trAx : Axiom → Option Piece
   | .negativeObjectPropertyAssertion r a b => match σ.trR r, σ.trI a, σ.trI b with
     | some x, some i, some j => some { types := [(i, .not (.some x (.nom j)))] }
     | _, _, _ => none
+  | .subDataPropertyOf (.named _) _ | .dataDomain (.named _) _ | .dataRange (.named _) _
+  | .functionalData (.named _) | .negativeDataPropertyAssertion (.named _) _ _ => some {}
+  | .equivalentDataProperties ps | .disjointDataProperties ps =>
+      if ps.all (fun p => match p with | .named _ => true | _ => false) then some {} else none
+  | .hasKey _ _ ps =>
+      if ps.any (fun p => match p with | .named _ => true | _ => false) then some {} else none
   | _ => none
 
 /-- The translation of the whole source. -/
@@ -330,7 +342,7 @@ theorem atMost_iff {r : Role} {p : ObjProp} (hr : σ.trR p = some r) {c : XC} {d
   simp only [XInterp.sat, AtMost, σ.trR_rel J hr, hc]
 
 mutual
-theorem trC_sat : ∀ {c : ClassExpr} {x : XC}, σ.trC c = some x → ∀ y : Dom,
+theorem trC_sat (hnd : ∀ (p : IRI) (x : Dom) (v : Dm.Val), ¬ J.dprop p x v) : ∀ {c : ClassExpr} {x : XC}, σ.trC c = some x → ∀ y : Dom,
     ((σ.XJ J).sat x y ↔ J.ext c y)
   | .cls a, x, h, y => by
       simp only [trC, Option.map_eq_some_iff] at h
@@ -343,30 +355,30 @@ theorem trC_sat : ∀ {c : ClassExpr} {x : XC}, σ.trC c = some x → ∀ y : Do
       obtain ⟨l, hl, rfl⟩ := h
       rw [foldr_and_sat]
       simp only [OWL.Interp.ext]
-      exact (trCs_all hl y).1
+      exact (trCs_all hnd hl y).1
   | .or cs, x, h, y => by
       simp only [trC, Option.map_eq_some_iff] at h
       obtain ⟨l, hl, rfl⟩ := h
       rw [foldr_or_sat]
       simp only [OWL.Interp.ext]
-      exact (trCs_all hl y).2
+      exact (trCs_all hnd hl y).2
   | .not c, x, h, y => by
       simp only [trC, Option.map_eq_some_iff] at h
       obtain ⟨d, hd, rfl⟩ := h
-      simp only [XInterp.sat, OWL.Interp.ext, trC_sat hd y]
+      simp only [XInterp.sat, OWL.Interp.ext, trC_sat hnd hd y]
   | .some p c, x, h, y => by
       simp only [trC] at h
       split at h
       · rename_i r d hr hd
         cases h
-        simp only [XInterp.sat, OWL.Interp.ext, σ.trR_rel J hr, trC_sat hd]
+        simp only [XInterp.sat, OWL.Interp.ext, σ.trR_rel J hr, trC_sat hnd hd]
       · cases h
   | .all p c, x, h, y => by
       simp only [trC] at h
       split at h
       · rename_i r d hr hd
         cases h
-        simp only [XInterp.sat, OWL.Interp.ext, σ.trR_rel J hr, trC_sat hd]
+        simp only [XInterp.sat, OWL.Interp.ext, σ.trR_rel J hr, trC_sat hnd hd]
       · cases h
   | .oneOf as, x, h, y => by
       simp only [trC, Option.map_eq_some_iff] at h
@@ -388,14 +400,14 @@ theorem trC_sat : ∀ {c : ClassExpr} {x : XC}, σ.trC c = some x → ∀ y : Do
       split at h
       · rename_i r d hr hd
         cases h
-        rw [σ.atLeast_iff J hr (trC_sat hd)]; simp only [OWL.Interp.ext]
+        rw [σ.atLeast_iff J hr (trC_sat hnd hd)]; simp only [OWL.Interp.ext]
       · cases h
   | .max n p c, x, h, y => by
       simp only [trC] at h
       split at h
       · rename_i r d hr hd
         cases h
-        rw [σ.atMost_iff J hr (trC_sat hd)]; simp only [OWL.Interp.ext]
+        rw [σ.atMost_iff J hr (trC_sat hnd hd)]; simp only [OWL.Interp.ext]
       · cases h
   | .exact n p c, x, h, y => by
       simp only [trC] at h
@@ -403,11 +415,56 @@ theorem trC_sat : ∀ {c : ClassExpr} {x : XC}, σ.trC c = some x → ∀ y : Do
       · rename_i r d hr hd
         cases h
         simp only [XInterp.sat.eq_6]
-        rw [σ.atLeast_iff J hr (trC_sat hd), σ.atMost_iff J hr (trC_sat hd)]; simp only [OWL.Interp.ext]
+        rw [σ.atLeast_iff J hr (trC_sat hnd hd), σ.atMost_iff J hr (trC_sat hnd hd)]; simp only [OWL.Interp.ext]
       · cases h
-  | .dataSome .., _, h, _ | .dataAll .., _, h, _ | .dataHasValue .., _, h, _
-  | .dataMin .., _, h, _ | .dataMax .., _, h, _ | .dataExact .., _, h, _ => by simp [trC] at h
-theorem trCs_all : ∀ {cs : List ClassExpr} {l : List XC}, σ.trCs cs = some l → ∀ y : Dom,
+  | .dataSome dp r, x, h, y => by
+      cases dp <;> simp [trC] at h
+      subst h; simp [XInterp.sat, OWL.Interp.ext, OWL.Interp.dp, hnd]
+  | .dataAll dp r, x, h, y => by
+      cases dp <;> simp [trC] at h
+      subst h; simp [XInterp.sat, OWL.Interp.ext, OWL.Interp.dp, hnd]
+  | .dataHasValue dp l, x, h, y => by
+      cases dp <;> simp [trC] at h
+      subst h; simp [XInterp.sat, OWL.Interp.ext, OWL.Interp.dp, hnd]
+  | .dataMin n dp r, x, h, y => by
+      cases dp <;> simp [trC] at h
+      subst h
+      simp only [OWL.Interp.ext, OWL.Interp.dp, AtLeast]
+      by_cases hn : n = 0
+      · subst hn; simp [XInterp.sat]
+      · simp only [hn, if_false, XInterp.sat, false_iff, not_exists, not_and]
+        intro l _ hl hall
+        cases l with
+        | nil => simp at hl; exact hn hl.symm
+        | cons v _ => exact hnd _ _ _ (hall v (by simp)).1
+  | .dataMax n dp r, x, h, y => by
+      cases dp <;> simp [trC] at h
+      subst h
+      simp only [OWL.Interp.ext, OWL.Interp.dp, AtMost, XInterp.sat, true_iff]
+      intro l _ hall
+      cases l with
+      | nil => simp
+      | cons v _ => exact absurd (hall v (by simp)).1 (hnd _ _ _)
+  | .dataExact n dp r, x, h, y => by
+      cases dp <;> simp [trC] at h
+      subst h
+      rename_i q
+      simp only [OWL.Interp.ext, OWL.Interp.dp, AtLeast, AtMost]
+      have hmax : ∀ l : List Dm.Val, l.Nodup → (∀ v ∈ l, J.dprop q y v ∧ J.drExt r v) → l.length ≤ n :=
+        fun l _ hall => by
+          cases l with
+          | nil => simp
+          | cons v _ => exact absurd (hall v (by simp)).1 (hnd _ _ _)
+      constructor
+      · intro hs
+        by_cases hn : n = 0
+        · subst hn; exact ⟨⟨[], by simp⟩, hmax⟩
+        · simp [hn, XInterp.sat] at hs
+      · rintro ⟨⟨l, -, hl, hall⟩, -⟩
+        cases l with
+        | nil => simp at hl; subst hl; simp [XInterp.sat]
+        | cons v _ => exact absurd (hall v (by simp)).1 (hnd _ _ _)
+theorem trCs_all (hnd : ∀ (p : IRI) (x : Dom) (v : Dm.Val), ¬ J.dprop p x v) : ∀ {cs : List ClassExpr} {l : List XC}, σ.trCs cs = some l → ∀ y : Dom,
     ((∀ c ∈ l, (σ.XJ J).sat c y) ↔ ∀ c, c ∈ cs → J.ext c y) ∧
     ((∃ c ∈ l, (σ.XJ J).sat c y) ↔ ∃ c, ∃ _ : c ∈ cs, J.ext c y)
   | [], l, h, y => by simp [trCs] at h; subst h; simp
@@ -416,8 +473,8 @@ theorem trCs_all : ∀ {cs : List ClassExpr} {l : List XC}, σ.trCs cs = some l 
       split at h
       · rename_i x l' hx hl
         cases h
-        have ih := trCs_all hl y
-        have hc := trC_sat hx y
+        have ih := trCs_all hnd hl y
+        have hc := trC_sat hnd hx y
         simp only [List.mem_cons, forall_eq_or_imp, exists_eq_or_imp, exists_prop] at ih ⊢
         rw [hc, ih.1, ih.2]
         exact ⟨Iff.rfl, by simp⟩
@@ -440,14 +497,14 @@ def Holds (p : Piece) : Prop :=
   (∀ t ∈ p.roles, (σ.XJ J).rel t.1 ((σ.XJ J).ind t.2.1) ((σ.XJ J).ind t.2.2)) ∧
   (∀ d ∈ p.diff, (σ.XJ J).ind d.1 ≠ (σ.XJ J).ind d.2)
 
-theorem gci2_sound {c d : ClassExpr} {g : XGCI} (h : σ.gci2 c d = some g)
+theorem gci2_sound (hnd : ∀ (p : IRI) (x : Dom) (v : Dm.Val), ¬ J.dprop p x v) {c d : ClassExpr} {g : XGCI} (h : σ.gci2 c d = some g)
     (hg : ∀ x, (σ.XJ J).sat g.lhs x → (σ.XJ J).sat g.rhs x) : ∀ x, J.ext c x → J.ext d x := by
   simp only [gci2] at h
   split at h
   · rename_i x y hx hy
     cases h
     intro z hz
-    rw [← σ.trC_sat J hy]; rw [← σ.trC_sat J hx] at hz; exact hg z hz
+    rw [← σ.trC_sat J hnd hy]; rw [← σ.trC_sat J hnd hx] at hz; exact hg z hz
   · cases h
 
 theorem ria2_sound {r s : ObjProp} {a : RIA} (h : σ.ria2 r s = some a)
@@ -469,44 +526,50 @@ theorem ind2_sound {a b : Individual} {d : Nat × Nat} (h : σ.ind2 a b = some d
     rwa [σ.trI_ind J hx, σ.trI_ind J hy] at hd
   · cases h
 
+theorem pw_of_mem {α : Type} {R : α → α → Prop} :
+    ∀ {l : List α}, (∀ a ∈ l, ∀ b ∈ l, R a b) → l.Pairwise R
+  | [], _ => List.Pairwise.nil
+  | a :: l, h => List.Pairwise.cons (fun b hb => h a (List.mem_cons_self ..) b (List.mem_cons_of_mem _ hb))
+      (pw_of_mem fun x hx y hy => h x (List.mem_cons_of_mem _ hx) y (List.mem_cons_of_mem _ hy))
+
 theorem atMost1 {P : Dom → Prop} (h : ∀ l : List Dom, l.Nodup → (∀ y ∈ l, P y) → l.length ≤ 1)
     {y z : Dom} (hy : P y) (hz : P z) : y = z := by
   by_contra hne
   have := h [y, z] (by simp [hne]) (by simp [hy, hz])
   simp at this
 
-theorem trAx_sound {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.Holds J p)
+theorem trAx_sound (hnd : ∀ (p : IRI) (x : Dom) (v : Dm.Val), ¬ J.dprop p x v) {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.Holds J p)
     (N : List IRI) : J.sat N ax := by
   obtain ⟨hg, hr, ht, hty, hro, hdi⟩ := hp
   cases ax with
   | subClassOf c d =>
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨g, hg', rfl⟩ := h
-      exact σ.gci2_sound J hg' (hg g (by simp))
+      exact σ.gci2_sound J hnd hg' (hg g (by simp))
   | equivalentClasses cs =>
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨gs, hgs, rfl⟩ := h
       intro c hc d hd
       obtain ⟨g, hgm, hg'⟩ := omap_mem hgs _ (mem_allPairs hc hd)
-      exact σ.gci2_sound J hg' (hg g hgm)
+      exact σ.gci2_sound J hnd hg' (hg g hgm)
   | disjointClasses cs =>
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨gs, hgs, rfl⟩ := h
       refine pairwise_of_pairsL fun q hq x hx => ?_
       obtain ⟨g, hgm, hg'⟩ := omap_mem hgs _ hq
-      have := σ.gci2_sound J hg' (hg g hgm) x
+      have := σ.gci2_sound J hnd hg' (hg g hgm) x
       simp [OWL.Interp.ext] at this
       exact this hx.1 hx.2
   | domain r c =>
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨g, hg', rfl⟩ := h
       intro x y hxy
-      exact σ.gci2_sound J hg' (hg g (by simp)) x (by simp only [OWL.Interp.ext]; exact ⟨y, hxy, trivial⟩)
+      exact σ.gci2_sound J hnd hg' (hg g (by simp)) x (by simp only [OWL.Interp.ext]; exact ⟨y, hxy, trivial⟩)
   | range r c =>
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨g, hg', rfl⟩ := h
       intro x y hxy
-      have := σ.gci2_sound J hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
+      have := σ.gci2_sound J hnd hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
       simp only [OWL.Interp.ext] at this
       exact this y hxy
   | subObjectPropertyOf rs s =>
@@ -561,12 +624,12 @@ theorem trAx_sound {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.H
       · rename_i g₁ g₂ gs h1 h2 h3
         cases h
         refine ⟨fun x => ⟨fun hx => ?_, fun hx => ?_⟩, pairwise_of_pairsL fun q hq x hx => ?_⟩
-        · have := σ.gci2_sound J h1 (hg g₁ (by simp)) x (by simpa [OWL.Interp.ext] using hx)
+        · have := σ.gci2_sound J hnd h1 (hg g₁ (by simp)) x (by simpa [OWL.Interp.ext] using hx)
           simpa [OWL.Interp.ext] using this
-        · have := σ.gci2_sound J h2 (hg g₂ (by simp)) x (by simpa [OWL.Interp.ext] using hx)
+        · have := σ.gci2_sound J hnd h2 (hg g₂ (by simp)) x (by simpa [OWL.Interp.ext] using hx)
           simpa [OWL.Interp.ext] using this
         · obtain ⟨g, hgm, hg'⟩ := omap_mem h3 _ hq
-          have := σ.gci2_sound J hg' (hg g (by simp [hgm])) x
+          have := σ.gci2_sound J hnd hg' (hg g (by simp [hgm])) x
           simp [OWL.Interp.ext] at this
           exact this hx.1 hx.2
       · cases h
@@ -574,7 +637,7 @@ theorem trAx_sound {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.H
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨g, hg', rfl⟩ := h
       intro x y z hy hz
-      have := σ.gci2_sound J hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
+      have := σ.gci2_sound J hnd hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
       simp only [OWL.Interp.ext, AtMost] at this
       exact atMost1 this ⟨hy, trivial⟩ ⟨hz, trivial⟩
   | inverseFunctional r =>
@@ -583,14 +646,14 @@ theorem trAx_sound {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.H
         simp only [trAx, Option.map_eq_some_iff] at h
         obtain ⟨g, hg', rfl⟩ := h
         intro x y z hy hz
-        have := σ.gci2_sound J hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
+        have := σ.gci2_sound J hnd hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
         simp only [OWL.Interp.ext, AtMost, OWL.Interp.prop] at this
         exact atMost1 this ⟨hy, trivial⟩ ⟨hz, trivial⟩
       | inv n =>
         simp only [trAx, Option.map_eq_some_iff] at h
         obtain ⟨g, hg', rfl⟩ := h
         intro x y z hy hz
-        have := σ.gci2_sound J hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
+        have := σ.gci2_sound J hnd hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
         simp only [OWL.Interp.ext, AtMost, OWL.Interp.prop] at this hy hz
         exact atMost1 this ⟨hy, trivial⟩ ⟨hz, trivial⟩
       | top => simp [trAx] at h
@@ -599,13 +662,13 @@ theorem trAx_sound {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.H
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨g, hg', rfl⟩ := h
       intro x
-      have := σ.gci2_sound J hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
+      have := σ.gci2_sound J hnd hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
       simpa [OWL.Interp.ext] using this
   | irreflexive r =>
       simp only [trAx, Option.map_eq_some_iff] at h
       obtain ⟨g, hg', rfl⟩ := h
       intro x
-      have := σ.gci2_sound J hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
+      have := σ.gci2_sound J hnd hg' (hg g (by simp)) x (by simp [OWL.Interp.ext])
       simpa [OWL.Interp.ext] using this
   | sameIndividual as =>
       simp only [trAx, Option.map_eq_some_iff] at h
@@ -633,7 +696,7 @@ theorem trAx_sound {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.H
         cases h
         have := hty (i, x) (by simp)
         simp only at this
-        rwa [σ.trC_sat J hx, σ.trI_ind J hi] at this
+        rwa [σ.trC_sat J hnd hx, σ.trI_ind J hi] at this
       · cases h
   | objectPropertyAssertion r a b =>
       simp only [trAx] at h
@@ -654,10 +717,56 @@ theorem trAx_sound {ax : Axiom} {p : Piece} (h : σ.trAx ax = some p) (hp : σ.H
           exists_eq_right] at this
         exact this
       · cases h
+  | subDataPropertyOf dp q =>
+      cases dp <;> simp [trAx] at h
+      intro x v hv; exact absurd hv (hnd _ _ _)
+  | dataDomain dp c =>
+      cases dp <;> simp [trAx] at h
+      intro x v hv; exact absurd hv (hnd _ _ _)
+  | dataRange dp r =>
+      cases dp <;> simp [trAx] at h
+      intro x v hv; exact absurd hv (hnd _ _ _)
+  | functionalData dp =>
+      cases dp <;> simp [trAx] at h
+      intro x v w hv; exact absurd hv (hnd _ _ _)
+  | negativeDataPropertyAssertion dp a l =>
+      cases dp <;> simp [trAx] at h
+      rintro ⟨v, -, hv⟩; exact hnd _ _ _ hv
+  | equivalentDataProperties ps =>
+      simp only [trAx] at h
+      split at h
+      · rename_i hall
+        intro q hq q' _ x v hv
+        have := List.all_eq_true.1 hall q hq
+        cases q with
+        | named n => exact absurd hv (hnd _ _ _)
+        | _ => simp at this
+      · cases h
+  | disjointDataProperties ps =>
+      simp only [trAx] at h
+      split at h
+      · rename_i hall
+        refine pw_of_mem fun q hq q' _ x v hv => ?_
+        have := List.all_eq_true.1 hall q hq
+        cases q with
+        | named n => exact hnd _ _ _ hv.1
+        | _ => simp at this
+      · cases h
+  | hasKey c rs ps =>
+      simp only [trAx] at h
+      split at h
+      · rename_i hany
+        obtain ⟨q, hq, hqn⟩ := List.any_eq_true.1 hany
+        intro x y _ _ _ _ _ hp
+        obtain ⟨v, hv, -⟩ := hp q hq
+        cases q with
+        | named n => exact absurd hv (hnd _ _ _)
+        | _ => simp at hqn
+      · cases h
   | _ => simp [trAx] at h
 
 /-- **Every model of the translation is a model of the source.** -/
-theorem trOnt_model {O : Ontology} {X : XTBox} {A : XABox} (h : σ.trOnt O = some (X, A))
+theorem trOnt_model (hnd : ∀ (p : IRI) (x : Dom) (v : Dm.Val), ¬ J.dprop p x v) {O : Ontology} {X : XTBox} {A : XABox} (h : σ.trOnt O = some (X, A))
     (hm : OWL.Model (X.toOWL σ.cn σ.rn σ.inm A) J) : OWL.Model O J := by
   simp only [trOnt, Option.map_eq_some_iff] at h
   obtain ⟨ps, hps, he⟩ := h
@@ -666,25 +775,13 @@ theorem trOnt_model {O : Ontology} {X : XTBox} {A : XABox} (h : σ.trOnt O = som
   obtain ⟨⟨hg, hr, ht, -⟩, hty, hro, hdi⟩ := xofOWL_models J hm
   intro ax hax
   obtain ⟨p, hp, hpa⟩ := omap_mem hps ax hax
-  refine σ.trAx_sound J hpa ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ _
+  refine σ.trAx_sound J hnd hpa ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ _
   · exact fun g hgm => hg g (List.mem_flatMap.2 ⟨p, hp, hgm⟩)
   · exact fun a ham => hr a (List.mem_flatMap.2 ⟨p, hp, ham⟩)
   · exact fun n hn => ht n (List.mem_flatMap.2 ⟨p, hp, hn⟩)
   · exact fun t htm => hty t (List.mem_flatMap.2 ⟨p, hp, htm⟩)
   · exact fun t htm => hro t (List.mem_flatMap.2 ⟨p, hp, htm⟩)
   · exact fun d hdm => hdi d (List.mem_flatMap.2 ⟨p, hp, hdm⟩)
-
-theorem entailsSub_of_tr {O : Ontology} {X : XTBox} {A : XABox} (h : σ.trOnt O = some (X, A))
-    {a b : IRI} (he : OWL.EntailsSub O a b) : OWL.EntailsSub (X.toOWL σ.cn σ.rn σ.inm A) a b :=
-  fun D Dom _ J hm => he D Dom J (σ.trOnt_model J h hm)
-
-theorem unsat_of_tr {O : Ontology} {X : XTBox} {A : XABox} (h : σ.trOnt O = some (X, A))
-    {a : IRI} (he : OWL.Unsatisfiable O a) : OWL.Unsatisfiable (X.toOWL σ.cn σ.rn σ.inm A) a :=
-  fun D Dom _ J hm => he D Dom J (σ.trOnt_model J h hm)
-
-theorem inconsistent_of_tr {O : Ontology} {X : XTBox} {A : XABox} (h : σ.trOnt O = some (X, A))
-    (he : OWL.Inconsistent O) : OWL.Inconsistent (X.toOWL σ.cn σ.rn σ.inm A) :=
-  fun D Dom _ J hm => he D Dom J (σ.trOnt_model J h hm)
 
 end Sig
 

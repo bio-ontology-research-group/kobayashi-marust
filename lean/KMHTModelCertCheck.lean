@@ -447,7 +447,10 @@ def main (args : List String) : IO UInt32 := do
         let mut notes : List String := []
         let mut gs : List GC := []
         match σ.trOnt O with
-        | none => notes := notes ++ ["graphs ignored: the source is outside the translation (data, keys, chains, disjoint roles, anonymous individuals)"]
+        | none =>
+          let bad := (O.axioms.filter (fun ax => (σ.trAx ax).isNone)).take 3
+          notes := notes ++ ["graphs ignored: the source is outside the translation: " ++
+            " / ".intercalate (bad.map fun ax => s!"{((toString (repr ax)).replace "\n" " ").take 160}")]
         | some (X, A) =>
           let st := KMHTGraph.supTable X σ.roles.length
           let sup : ContextCalculus.KoncludeHT.Role → List ContextCalculus.KoncludeHT.Role := fun r => st.getD r (supsOf X.rias r)

@@ -956,6 +956,23 @@ section OWLLink
 variable {F : FG} {sup : Role → List Role} {cs : Std.HashSet XC} {sl : List Role}
   {X : XTBox} {A : XABox} {σ : Sig} {O : OWL.Ontology}
 
+/-- The model of a checked graph, as an OWL model of the source (with no data values). -/
+theorem fg_model (hσ : σ.ok = true) (htr : σ.trOnt O = some (X, A))
+    (h : F.check sup cs sl X A = true) {x : QNode} (hx : F.mem x = true) (hxb : F.blkB x = false) :
+    ∃ (D : Type) (J : OWL.Interp OWL.DatatypeMap.trivial D) (d : D), OWL.Model O J ∧
+      ∀ a, (J.cls (σ.cn a) d ↔ (⟨.atom a, false⟩ : XS) ∈ (F.toNG cs.toList).label x) := by
+  have hk := ok_of_check h
+  obtain ⟨D, I, hO, hA, hmod⟩ := nmodel_of_final (nfinal hk) hk.chains (xtop_complete X)
+    (abox_types hk) (abox_roles hk) (abox_diff hk)
+  obtain ⟨d, -, hat⟩ := hmod x ((mem_G hk).2 (mem_nodes.2 hx)) (by simp [toNG, hxb])
+  have hm := xtoOWL_modelA (σ.cn_inj hσ) (σ.rn_inj hσ) (σ.inm_inj hσ) I d hO hA
+  refine ⟨D, _, d, σ.trOnt_model _ (fun _ _ _ h => h) htr hm, fun a => ?_⟩
+  constructor
+  · rintro ⟨a', ha', hd⟩
+    rw [σ.cn_inj hσ ha'] at hd
+    exact (hat a).1 hd
+  · intro hl; exact ⟨a, rfl, (hat a).2 hl⟩
+
 /-- **A checked graph refutes a subsumption of the source.** -/
 theorem fg_nonsub (hσ : σ.ok = true) (htr : σ.trOnt O = some (X, A))
     (h : F.check sup cs sl X A = true) {x : QNode} (hx : F.mem x = true) (hxb : F.blkB x = false)
@@ -963,11 +980,11 @@ theorem fg_nonsub (hσ : σ.ok = true) (htr : σ.trOnt O = some (X, A))
     (htb : F.tab (.atom b) x = false) : ¬ OWL.EntailsSub O (σ.cn a) (σ.cn b) := by
   have hk := ok_of_check h
   intro he
-  refine owl_shoiq_nonsubsumption (σ.cn_inj hσ) (σ.rn_inj hσ) (σ.inm_inj hσ) (nfinal hk) hk.chains
-    (abox_types hk) (abox_roles hk) (abox_diff hk) ((mem_G hk).2 (mem_nodes.2 hx))
-    (by simp [toNG, hxb]) (a := a) (b := b) ?_ ?_ (σ.entailsSub_of_tr htr he)
-  · rw [label_unb hk hxb, lab_pos]; exact ⟨mem_cl.2 ha, hta⟩
-  · rw [label_unb hk hxb, lab_pos]; simp [htb]
+  obtain ⟨D, J, d, hm, hat⟩ := fg_model hσ htr h hx hxb
+  have hb := (hat b).1 (@he OWL.DatatypeMap.trivial D ⟨d⟩ J hm d ((hat a).2 (by
+    rw [label_unb hk hxb, lab_pos]; exact ⟨mem_cl.2 ha, hta⟩)))
+  rw [label_unb hk hxb, lab_pos] at hb
+  rw [htb] at hb; cases hb.2
 
 /-- **A checked graph shows a source class satisfiable.** -/
 theorem fg_sat (hσ : σ.ok = true) (htr : σ.trOnt O = some (X, A))
@@ -976,22 +993,22 @@ theorem fg_sat (hσ : σ.ok = true) (htr : σ.trOnt O = some (X, A))
     ¬ OWL.Unsatisfiable O (σ.cn a) := by
   have hk := ok_of_check h
   intro hu
-  have hu' := σ.unsat_of_tr htr hu
-  obtain ⟨D, I, hO, hA, hmod⟩ := nmodel_of_final (nfinal hk) hk.chains (xtop_complete X)
-    (abox_types hk) (abox_roles hk) (abox_diff hk)
-  obtain ⟨d, -, hat⟩ := hmod x ((mem_G hk).2 (mem_nodes.2 hx)) (by simp [toNG, hxb])
-  have hm := xtoOWL_modelA (σ.cn_inj hσ) (σ.rn_inj hσ) (σ.inm_inj hσ) I d hO hA
-  have hlab : (⟨.atom a, false⟩ : XS) ∈ (F.toNG cs.toList).label x := by
-    rw [label_unb hk hxb, lab_pos]; exact ⟨mem_cl.2 ha, hta⟩
-  exact @hu' OWL.DatatypeMap.trivial D ⟨d⟩ _ hm d ⟨a, rfl, (hat a).2 hlab⟩
+  obtain ⟨D, J, d, hm, hat⟩ := fg_model hσ htr h hx hxb
+  exact @hu OWL.DatatypeMap.trivial D ⟨d⟩ J hm d ((hat a).2 (by
+    rw [label_unb hk hxb, lab_pos]; exact ⟨mem_cl.2 ha, hta⟩))
 
 /-- **A checked graph shows the source consistent.** -/
 theorem fg_consistent (hσ : σ.ok = true) (htr : σ.trOnt O = some (X, A))
     (h : F.check sup cs sl X A = true) : ¬ OWL.Inconsistent O := by
   have hk := ok_of_check h
   intro hi
-  exact owl_shoiq_consistent (σ.cn_inj hσ) (σ.rn_inj hσ) (σ.inm_inj hσ) (nfinal hk) hk.chains
-    (abox_types hk) (abox_roles hk) (abox_diff hk) (σ.inconsistent_of_tr htr hi)
+  have hd : F.mem F.dflt = true := hk.dflt1
+  have hdb : F.blkB F.dflt = false := by
+    rcases ((hk.shape _ (mem_nodes.2 hd)).1).2 with h' | h'
+    · exact absurd hk.dflt2 h'
+    · exact h'
+  obtain ⟨D, J, d, hm, -⟩ := fg_model hσ htr h hd hdb
+  exact @hi OWL.DatatypeMap.trivial D ⟨d⟩ J hm
 
 end OWLLink
 
