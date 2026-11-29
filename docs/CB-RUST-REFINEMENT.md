@@ -147,7 +147,58 @@ With equality only the default regime is supported (`EqRust.engLt` has
 concepts incomparable; the Sequoia rank for `rlr` is not built), so 2678
 (equality and Sequoia) is rejected.
 
-## 5. Results on corpus ontologies (2026-11-28/29)
+## 5. Results on corpus ontologies
+
+### 5.1 Second session (2026-11-29, after the merge of `goal/cb-algorithm`)
+
+Binary `km-merged` = `goal/cb-refine` at `a5b6c7c4` (merge of the CB
+reader guard `2703625f`), release build; checker `cbalg-cert-check-4`
+(`7538f59e`); both in `/mnt/data1/leechuck/km-work/cb-refine-bin/`.
+Driver `tools/cb_refine/run_all.sh KM CHECKER OUTDIR LIST TIMEOUT`: keeps
+the worker input (`KM_KEEP_CLAUSES`), runs `km engine` plain and with
+`KM_CB_HISTORY=1 KM_CB_LIVE_STATE`, compares the two outputs, runs the
+checker on snapshot and output.  Snapshots in
+`/mnt/data1/leechuck/km-work/cb-refine-snap2/`, log
+`$HOME/tmp/cb-refine/all4.log`.
+
+| result | ontologies |
+|---|---|
+| whole CB answer proved exact (both halves), default order | 20: 338, 1034, 1618, 1793, 2195=, 2228, 2237, 2333, 2557, 3231=, 3640=, 3931=, 4897, 5404, 7639=, 10951=, 13277, 13759, 15098, 15791 (`=`: with equality) |
+| whole CB answer proved exact, Sequoia order | 1: 6246 |
+| rejected: equality *and* Sequoia order (not supported, section 4) | 1: 2678 |
+| 1272 (30,916 contexts, 773,241 clauses) | see below |
+
+With the history on, the worker's output was byte-identical to the plain
+run on all 23.  On the six equality runs other than 2678 no context clause
+holds an equation (functional and `≤ n` clauses fire only trivially), and
+every recorded derivation uses equality-free ontology clauses, so the
+positive half goes through `eqFree` (section 2).
+
+Checker time (both halves, compiled Lean; engine time in brackets):
+under 0.4 s on 14 inputs, 2.2 s 3640 (0.1 s), 3.7 s 2333 (0.7 s), 4.4 s
+3931 (0.2 s), 4.8 s 4897 (0.9 s), 5.0 s 5404 (0.6 s), 13.9 s 3231
+(0.5 s), 14.4 s 10951 (0.7 s), 153 s 6246 (8.9 s).  Before this session:
+733 s on 5404, over 25 min on 2333, 18 s on 1618 (now 0.4 s).  What made
+the difference (all proved, section 2): the `decide` on Finset inclusion
+picked the `Fintype` instance and enumerated every atom of the signature
+(history check: 40 s → 0.2 s on 2195); the Succ check recomputed the
+successor's clause Finset for every head atom (5404 completeness: 120 s →
+8 s); contexts and ontology in arrays instead of lists; a checked ontology
+index for Hyper; premise choices by pruned depth-first search instead of
+enumerating every combination (6246: over 300 s → 180 s); candidate
+premises from a table; linear (not quadratic) history decoding.  6246 stays
+slow: its contexts hold up to 2,451 clauses and Pred and Hyper search many
+premise combinations; the remaining cost is the linear subsumption scan
+inside the search.
+
+Certified mode (`KM_CB_CBALG_CHECKER`, section 7): on 338, 1793, 2195,
+3640, 5404 the published bytes equal the plain run and the worker exits 0;
+with a checker that fails (`/bin/false`) or is missing, the worker prints
+nothing and exits 5.
+
+**Counterexamples (answer-changing): none** in this session either.
+
+### 5.2 First session (2026-11-28/29)
 
 Binary: `goal/cb-refine` at `7389f08b` (engine unchanged), release build,
 `/mnt/data1/leechuck/km-work/cb-refine-bin/km-base`. For each ontology:
@@ -230,49 +281,92 @@ untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
 
-1. **Positive half: done** (`CertHist`). Open: record Pred providers at
-   derivation time instead of reconstructing them afterwards (the
-   reconstruction misses 1–2 % of Pred events, and the decoder's fallback
-   search is the slowest part of checking 5404).
-2. **Equality** (7 of 23 inputs): a checker for `EqGlobal.ClosedE` /
-   `ShapeE` with the order `engLt` of `EqRust.lean` (Eq, Factor, Ineq,
-   Hyper with equality heads), then `completenessE`.
-3. **Checker speed**: arrays for contexts, an index of ontology clauses by
-   first body symbol checked as untrusted data (no HashMap lemmas needed:
-   the checker verifies the index covers every clause), hash sets for
-   subsumption candidates. Target: checker time within a small factor of the
-   engine's.
-4. **Sequoia regime**: `sequoiaTie` as a second order (named concepts
-   incomparable, so the readout still holds for named `B`).
-5. **Scope added by the coordinator (2026-11-28)**: deriving the engine-state
-   conditions of the nominal proof from engine.rs — `PosRunOK`
-   (sections 4.37–4.39 of the proof doc), `PredOrig`, the demand gate, the
-   fairness rule (4.36), the structural fields H4, the readout rank
-   condition, delivery-based supports at non-root elements. With this
-   method each of these becomes a per-run check on the snapshot (the ground
-   context and the extended atoms `XB`), as done here for `ClosedG`; first
-   step: decode the ground context and individual terms, then check
-   `PosRunOK`'s closure fields the way `check` checks `ClosedG`.
-6. **Frontend shapes**: check per run that `source_ontology` is KM's
-   encoding of the source (`frS`), or prove the frontend emits only the
-   admitted shapes (`TrAdm`); today trusted.
-7. **Wiring**: an opt-in `KM_CB_CBALG_CHECKER` gate in `cli.rs` next to the
-   existing `KM_CB_LEAN_*` gates, failing closed.
+Done in the second session: equality (item 2 of the first list), checker
+speed (item 3, except 1272 and the slow 6246), the Sequoia order (item 4),
+the opt-in fail-closed gate (item 7).  Open, in order of value:
+
+1. **1272** (30,916 contexts): see section 5.1; the cost is the Pred check
+   on contexts with many successors.  Next step: index the subsumption scan
+   of `dfsOK` (clauses by first head atom, as `mkTabH` does for premises).
+2. **Equality with the Sequoia order** (2678): `EqRust.rlr` puts `B` first
+   and the other concepts in an arbitrary order; a rank that extends
+   `engLt` with the Sequoia tie (internal definers by iri above named
+   concepts) and proves `rlr_ordOK`/`rlr_least` for named `B` would let
+   `CertCheckE` take the tie as `CertCheck` does.
+3. **Positive half for runs with equations in context clauses**: today a
+   run whose history uses an ontology clause with equality (or whose
+   contexts hold equations) is refused for the positive half (2678 only in
+   the corpus).  A `CertHistE` with events for Eq, Factor, Ineq and Hyper
+   with equality heads has its validity lemmas ready in `EqProc`
+   (`hyperG_valid`, `supP_valid`, `supN_valid`, `fact_valid`, `supR_valid`,
+   `predG_valid`).
+4. **Record Pred providers at derivation time** (engine.rs, opt-in): not
+   done.  The evidence is reconstructed right after each Pred
+   (`pred_rule_evidence`, exact-match search over the providers), misses
+   1–2 % of events, and the decoder searches those itself; after the speed
+   work above this costs well under a second on every corpus input, so it
+   is no longer the bottleneck.  Doing it means carrying a provider path
+   through `pred_from_neighbor_ordered`, `pred_local_inner` and
+   `PredResultBuffer` (whose antichain pruning replaces partials) — about
+   200 lines of engine code, byte-identical output to be checked on the
+   corpus.
+5. **Nominal engine-state conditions as per-run checks** (`PosRunOK`,
+   `PredOrig`, the demand gate, H4, delivery supports on the ground
+   context): not started.  None of the 23 corpus runs has a ground context
+   or an individual (the decoder rejects both), so there is no run to test
+   it on here; first step unchanged: decode the ground context and the
+   individual terms, then check `PosRunOK`'s closure fields the way `check`
+   checks `ClosedG`.
+6. **Frontend shapes per run**: not started; `source_ontology` is still
+   trusted to be KM's encoding of the OWL input (section 3).  The checker
+   does verify per run that the clause set it reasons about is guarded
+   (`guardedB`, `guardedEB`) and meets `IneqOK`.  A per-run check would
+   decode the typed source (`cb_typed_source`), compute the encoding of
+   `FrontSRIQ`/`FrontCard` in Lean and compare it with `source_ontology`.
+7. Classes without a root context are still outside every check.
 
 ## 7. Building and checking
 
 ```bash
 cd lean
-lake build ContextCalculus.CBAlg.CertCheck cbalg-cert-check
+lake build ContextCalculus.CBAlg.CertCheckE cbalg-cert-check
 .lake/build/bin/cbalg-cert-check SNAPSHOT.json ENGINE_OUT.json
 ```
 
-Snapshots: `KM_CB_LIVE_STATE=snap.json km engine < clauses.json > out.json`
-(worker input from `KM_KEEP_CLAUSES=dir km classify …`).
+Snapshots: `KM_CB_HISTORY=1 KM_CB_LIVE_STATE=snap.json km engine <
+clauses.json > out.json` (worker input from `KM_KEEP_CLAUSES=dir km
+classify …`).  The executable picks the equality checker when the ontology
+has an equality or inequality literal, the order from the snapshot's
+concept order modes.  Output `ACCEPT …; positive half checked true; problems
+0` means both halves hold for every root; `REJECT` names the first failing
+part (diagnostic only); `UNSUPPORTED` means outside the fragment.
 
-Axioms (file `tools/cb_refine/ax.lean`): `cert_model`,
+**Certified mode** (`engine/src/cli.rs`, opt-in):
+
+```bash
+KM_CB_CBALG_CHECKER=/path/to/cbalg-cert-check km engine < clauses.json
+```
+
+turns the history and the snapshot on (in `KM_CB_CBALG_DIR`, default the
+system temporary directory, removed afterwards unless `KM_CB_CBALG_KEEP`),
+serialises the answer, runs the checker on both, and publishes the answer
+only when the checker accepts with the positive half checked; otherwise it
+prints nothing and exits 5 (as the existing `KM_CB_LEAN_REQUIRED` gate does
+on rejection).  The `km classify` orchestrator is not changed: it treats
+exit 5 like any refusing worker.
+
+Full library build after the `ClosedE.succ` change: `lake build
+ContextCalculus`, 9183 jobs, no error (2026-11-29).
+
+Axioms (file `tools/cb_refine/ax.lean`, 2026-11-29): `cert_model`,
 `cert_not_entails`, `check_sound`, `check_entails`, `check_unsat`,
 `check_consistent`, `hyperOK_sound`, `predOK_sound`, `hist_valid`,
 `state_valid`, `hist_entails`, `hist_unsat`, `hist_inconsistent`,
-`valid_weakN`:
-`[propext, Classical.choice, Quot.sound]`.
+`hyperAll_sound`, `coverLB_sound`, `dfsOK_sound`, `mem_mkTabH`,
+`kmOrdT_min`, `CheckE.SnapE.closedE_of`, `shapeE_of`, `checkE_entails`,
+`checkE_unsat`, `checkE_consistent`, `EqGlobal.completenessE`,
+`supp_of_cover`, `EqRust.kmE_entails_iff_eng`: `[propext,
+Classical.choice, Quot.sound]`; `valid_weakN`, `nthOKB_sound`,
+`seqB_trans`, `entailsE_of_eqFree`, `unsatE_of_eqFree`,
+`not_consistentE_of_eqFree`: `[propext, Quot.sound]`.  No `sorry`, no new
+axiom, no `native_decide`.
