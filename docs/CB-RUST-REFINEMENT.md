@@ -5,14 +5,20 @@ Goal: tie what KM's consequence-based engine (`engine/src/engine.rs`,
 `docs/CB-ALGORITHM-PROOF.md`, so that the soundness and completeness results
 apply to the actual Rust output and not only to the Lean model of it.
 
-Status (2026-11-29, third session, branch `goal/cb-refine`, after merging
-`goal/cb-algorithm` at `aea4d774`): **22 of 23 CB-routed corpus ontologies
-have their whole published answer proved exact per run** (21 before; 1272
-now finishes, 280 s); 2678 is still rejected (equality with the Sequoia
-order is now supported, but that run has r-Succ switched off and the
-equality checker has no no-r-Succ variant).  **`km classify --cbalg-checker
-CHECKER`** publishes only answers the Lean-proved checker accepted and exits
-6 with nothing published otherwise.  No answer error was found.
+Status (2026-11-29, fourth session, branch `goal/cb-refine`): **22 of 23
+CB-routed corpus ontologies have their whole published answer proved exact
+per run for the clause set the engine saturated**; 2678 is still rejected
+(equality, Sequoia order, r-Succ off).  New in the fourth session: the
+**frontend half** (section 5.0a, `FrontCheck.lean`): on **12 of the 22**
+the checker also proves, per run, that this clause set has exactly the named
+subsumptions, unsatisfiable names and consistency of the DL source the
+clausifier received, so on those runs the published answer is proved exact
+against that source.  The other 10 are outside the frontend check's fragment
+(equality from functional roles or number restrictions: 6; transitivity or
+role chains: 3; `≥ n`: 1).  **`km classify --cbalg-checker CHECKER`**
+publishes only answers the Lean-proved checker accepted and exits 6 with
+nothing published otherwise (with `KM_CB_CBALG_FRONT_REQUIRED` also the
+frontend half).  No answer error was found.
 
 Per-run checkers for both halves of a published CB classification: the
 completeness half (nothing entailed is missing; "unsatisfiable" and
@@ -70,6 +76,7 @@ Lean files (main project, Lean 4.30.0-rc2):
 | `lean/ContextCalculus/CBAlg/CertCheckE.lean` | the checker **with equality**: the snapshot decoded into the ground clauses of `EqGlobal` (equations between local terms, predicate atoms over one term) and ontology clauses with head equations/inequations (`OClauseE`); `checkE` checks every rule of `EqGlobal.ClosedE` (Hyper with equality heads, Eq into equations, inequations and predicate atoms, Factor, Succ with covering clauses, r-Succ, Pred, core facts) for every premise maximal in the *engine's* order `EqRust.engLt`, the shape `ShapeE`, `GuardedE` and `IneqOK`; since every literal maximal for the rank `rlr B` is maximal for `engLt` (`rlr_ext`), **`closedE_of`** and **`shapeE_of`** give `ClosedE`/`ShapeE` for `rlr B` and every `B` at once, and `completenessE` the readouts **`checkE_entails`**, **`checkE_unsat`**, **`checkE_consistent`**; `eqFree` with **`entailsE_of_eqFree`**, `unsatE_of_eqFree`, `not_consistentE_of_eqFree` (a model with equality is a model of the equality-free clauses: the positive half of a run whose derivations use only those clauses) |
 | `lean/ContextCalculus/CBAlg/EqGlobal.lean` (changed) | `ClosedE.succ` admits a covering successor clause instead of the hypothesis (`CoversE`, **`supp_of_cover`**): the engine keeps clauses derived from a Succ hypothesis, not always the hypothesis (3640, 10951); `EqProc`, `NonVacuity` adapted (`Or.inl`) |
 | `lean/ContextCalculus/CBAlg/EqRustT.lean` | (third session) `engLtT fr rid ct`: the engine's order with equality and a concept tie (`engLtT_false`: the tie `false` is `EqRust.engLt`); `rlrT B`: concepts other than `B` ranked by the number of concepts below them (`crk`, `crk_mono`); **`rlrT_ext`** for `B` below no concept (`BMin`), **`rlrT_ordOK`**, **`rlrT_least`**.  `CertCheckE` now takes the tie `ct` throughout; its readouts ask `ct` irreflexive and transitive and, for `checkE_entails`, `B` below no concept |
+| `lean/ContextCalculus/CBAlg/FrontCheck.lean` | (fourth session) the **frontend half**.  DL syntax (`GC`, `GAx`: concepts with negation, `⊓`, `⊔`, `∃R.C`, `∀R.C`, roles and inverses; concept and role inclusions) and semantics (`DModel`, `DEntails`, `DUnsat`, `DConsistent`); `ent`: a sound test of validity under global axioms (truth tables over the atoms, `∀R.C` read as `¬∃R.¬C`, monotonicity of `∃` between atom pairs decided recursively, facts with a pure literal dropped; **`ent_sound`**); a clause over `x` and at most one neighbour joined by one role atom as its formula at `x` (`shapeOf`, `form`, **`shape_iff`**); `frontOK`: every clause holds in every source model with definers read by `psi` and Skolem functions as witness functions of their owners (**`model_of_dmodel`**), every source axiom follows from facts of the clauses, derived lemmas and, for inverse bridges the frontend pruned, enlarged roles (**`dmodel_of_model`**, `model_enl`, `lem_valid`); readouts **`front_entails`** (`Entails O A B ↔ DEntails S A B` for names `A`, `B`), **`front_unsat`**, **`front_consistent`** |
 | `lean/CBAlgCertCheck.lean` | executable `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]` (lakefile entry); decodes the history when present, maps premise clause ids to events, and, where KM's recorded Pred evidence is missing or does not check, searches a Pred derivation itself (untrusted; `evOK` re-checks it) |
 
 Statement in words. If `check` accepts the decoded snapshot, then for every
@@ -105,9 +112,23 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   `query_concept`. It fixes *what* the theorem is about.
 * That `source_ontology` is the engine's input. `Engine::prepare` can add
   clauses (domain singletons, ground equalities) only with individuals, which
-  the decoder rejects; the frontend's clausification (OWL → clauses) is the
-  subject of the proof doc's frontend theorems (`km_sriq_enc_entails_iff`,
-  `km_sriqg_enc_entails_iff`, `FrontPosS`), not of this checker.
+  the decoder rejects.
+* **Frontend half** (fourth session; where it accepts, the clausification
+  is *checked*, not trusted): the parser and the source-level rewrites
+  before clausification (top-role elision, rule lowering, datatype
+  definition inlining, ABox removal; no-ops or absent on the 12 inputs),
+  i.e. that `cbalg_source` is the OWL file's content; the decoding of
+  `front.json` (`fSource`: n-ary `⊓`/`⊔` folded into binary ones,
+  equivalence as two inclusions, disjointness as `C ⊓ D ⊑ ⊥`, the RBox rows
+  `subrole`, `inverse`, `domain` as `∃r.⊤ ⊑ A`, `range` as `⊤ ⊑ ∀r.A`);
+  matching of source names with the snapshot's `concept_names` and
+  `role_names`; KM's datatype clauses (x-only clauses over `__dt__` names,
+  e.g. disjointness of distinct value spaces) taken as source axioms (the
+  datatype theory).  A source with a dropped axiom, an individual, a number
+  restriction, a transitive role or a role chain is refused (`front checked
+  false: unsupported`).  The definers table (`psi`), the Skolem owners, the
+  pruned-bridge pairs and the hint tables are untrusted.  Rows of definers
+  (`Q_…`) are not DL names; the orchestrator drops them (trusted below).
 * For equality runs: the decoding of `equality`/`inequality` literals
   (head equation → positive part, head inequation → negative part, the
   engine's orientation is *checked*, `ShapeE.eqF`), and of the ontology's
@@ -157,6 +178,56 @@ no inverse roles) has no equality counterpart yet, so a run with equality
 and r-Succ off is rejected (2678).
 
 ## 5. Results on corpus ontologies
+
+### 5.0a Fourth session (2026-11-29): the frontend half
+
+Method (`FrontCheck.lean`, section 2): a per-run check, not a model of the
+clausifier.  `normalise` is 2,900 lines with trigger absorption (DNF of
+antecedents, contrapositives, negative disjuncts moved into bodies),
+polarity-dependent definers, shared restriction definers and the `∀`
+introduction family; the clause stream is further pruned
+(`prune_dead_inverse_bridges`) and extended (domain/range, datatype
+clauses).  Matching `FrontSRIQG.kmSG` exactly would have needed all of that
+in Lean plus deciders for its side conditions.  Instead the checker shows
+the two model inclusions directly: every clause is valid in every model of
+the source once definers are read as their concepts (soundness of the
+clause set), and every source axiom holds in every model of the clause set
+(completeness), by small validity tests whose soundness is proved.
+Untrusted hints keep the tests small: per clause one source axiom, per
+axiom the facts over its symbols, and derived lemmas `Q ⊑ ψ_Q`, `ψ_Q ⊑ Q`
+for definers bottom-up, so a deep axiom is checked one level at a time.
+Inverse bridges the frontend pruned (6246: 10 of 68 directions) are
+restored by enlarging the role with its partner's converse, still a model
+of the clause set because only the partner bridge reads that role
+(`pruOK`, `model_enl`).
+
+Plumbing: `KM_CBALG_FRONT` (set by `km classify --cbalg-checker`) makes the
+frontend record the ontology as `normalise` receives it
+(`frontend/cbalg_source.rs`, field `cbalg_source` of the worker input); the
+snapshot carries `role_names`; the certified worker writes `front.json`
+(source, RBox rows, definers) and runs `cbalg-cert-check SNAPSHOT ANSWER
+FRONT`, which reports `front checked true|false` on its first line;
+`KM_CB_CBALG_FRONT_REQUIRED` makes the gate require it.
+
+Results (checker `cbalg-cert-check-13` = `8a67d016`, engine `km-front` =
+`4aaea9df`, driver `tools/cb_refine/front_all.sh`, snapshots
+`/mnt/data1/leechuck/km-work/cb-refine-front/`, logs
+`$HOME/tmp/cb-refine/front1.log`, `front2.log`):
+
+| result | ontologies |
+|---|---|
+| answer proved exact against the DL source (both halves and the frontend) | 12: 338, 1034, 1793, 2228, 2237, 2557, 5404, 6246, 13277, 13759, 15098, 15791 |
+| frontend half refused: equality (functional roles, `≤ n`) | 6: 2195, 3231, 3640, 3931, 7639, 10951 |
+| frontend half refused: transitive roles or role chains | 3: 1272, 2333, 4897 |
+| frontend half refused: `≥ n` | 1: 1618 |
+| CB answer rejected (as before) | 1: 2678 |
+
+The frontend half takes 9–190 ms on the 12 (1.1 s on 6246, 163 derived
+lemmas); before the lemmas and the pure-literal pruning it took 250 s on
+6246 and failed on its deepest axiom (a five-level `∃` chain).  Every
+clause of the 12 clause sets is justified and every source axiom entailed.
+
+**Counterexamples (answer-changing): none.**
 
 ### 5.0 Third session (2026-11-29)
 
@@ -356,23 +427,22 @@ untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
 
-Done in the third session: 1272 (body-atom index), equality with the
-Sequoia order, the certified `km classify` flag and its overhead.  Open, in
-order of value:
+Done in the fourth session: the frontend half on the equality-free,
+transitivity-free fragment (12 inputs).  Done in the third session: 1272
+(body-atom index), equality with the Sequoia order, the certified `km
+classify` flag and its overhead.  Open, in order of value:
 
-1. **Frontend shapes per run** (the main trusted gap): not started;
-   `source_ontology` is still trusted to be KM's encoding of the OWL input
-   (section 3).  The theorem to link is clause-level and needs no saturation:
-   `FrontSRIQG.sriqg_entails_iff` (`EntailsE (kmSG intro O rs X Mk) A B ↔
-   SGEntails O X Rb A B`, similarly `FrontSRIQ`, `FrontPos`).  Plan: decode
-   the typed source (`cb_typed_source` in the worker input, or
-   `KM_CB_DUMP_TYPED_SOURCE`) into `O`, `rs`, `X`, `Rb`, the marker list;
-   compute `kmSG` in Lean; decide its side conditions (`Covers`,
-   `NegCover`, `CovG`, `NegG`, `AdmS`, the RBox inclusions, `CardSimpleG`,
-   `InvBridged`, `MarkSound`) by Boolean functions with soundness lemmas;
-   compare `kmSG` with the decoded `source_ontology` under an injective
-   symbol map (`entailsE_map`).  Then the checker's readouts transfer to the
-   DL source.  Most of the work is the side-condition deciders.
+1. **Frontend half beyond the ALCHI fragment** (done for 12 of 22, section
+   5.0a).  Open: (a) equality: a version of `FrontCheck` over `OClauseE`
+   and `EqGlobal.ModelE` with the schema `R(x,z₀) ∧ R(x,z₁) → z₀ ≈ z₁` for
+   `Functional(R)` and the `≤ n`/`≥ n` families (6 + 1 inputs); (b)
+   transitivity and role chains (`__trans__`, `__ria__` concepts; 3 inputs
+   plus 4 of the equality ones): the encoding is not model-equivalent, so
+   the completeness direction needs the transitive-closure construction of
+   `FrontTrans` per run (enlarge `R` to its closure and show the
+   reachability clauses keep every concept clause true), and `ent` a law
+   `∃R.∃R.C → ∃R.C`; (c) the parser and the pre-clausal rewrites stay
+   trusted (section 3).
 2. **Equality without r-Succ** (2678): an equality version of
    `NoOffer.completeness0` (closure without r-Succ, `NoOfferShape`, no
    inverse roles) for `EqGlobal`; then the positive half for runs whose
@@ -408,9 +478,14 @@ order of value:
 
 ```bash
 cd lean
-lake build ContextCalculus.CBAlg.CertCheckE cbalg-cert-check
-.lake/build/bin/cbalg-cert-check SNAPSHOT.json ENGINE_OUT.json
+lake build ContextCalculus.CBAlg.CertCheckE ContextCalculus.CBAlg.FrontCheck cbalg-cert-check
+.lake/build/bin/cbalg-cert-check SNAPSHOT.json ENGINE_OUT.json [FRONT.json]
 ```
+
+`FRONT.json` (written by the certified worker when the input carries
+`cbalg_source`, i.e. under `KM_CBALG_FRONT`): `{"source": {"axioms",
+"dropped"}, "rbox", "definers"}`; the first output line then ends with
+`front checked true (…)` or `front checked false: …`.
 
 Snapshots: `KM_CB_HISTORY=1 KM_CB_LIVE_STATE=snap.json km engine <
 clauses.json > out.json` (worker input from `KM_KEEP_CLAUSES=dir km
@@ -471,4 +546,8 @@ file, after the merge): `predCl_sound`, `predOKI_sound`, `mem_mkPIdx`,
 `pix_get`, `mem_dedupH`, `pback_up`, `EqRustT.rlrT_ext`, `rlrT_ordOK`,
 `rlrT_least`, `engLtT_false`, `crk_mono` and the rebuilt `CheckE` readouts:
 only `propext`, `Classical.choice`, `Quot.sound` (46 lines of output, no
-other axiom).  No `sorry`, no new axiom, no `native_decide`.
+other axiom).  Fourth session (same file): `FrontCheck.front_entails`,
+`front_unsat`, `front_consistent`, `ent_sound`, `shape_iff`,
+`model_of_dmodel`, `dmodel_of_model`, `model_enl`, `lem_valid`: `[propext,
+Classical.choice, Quot.sound]`.  No `sorry`, no new axiom, no
+`native_decide`.
