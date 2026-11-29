@@ -5,7 +5,7 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-29, sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, `build_idx`'s rule lists proved (`IdxCore`), section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
+Status (2026-11-29, seventh session: `to_nf`'s shapes proved against the recogniser copy (`NfCore.classify_spec`) and the normal forms' exactness (`items_exact`), section 13; sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, `build_idx`'s rule lists proved (`IdxCore`), section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
 route, and its start store, are proved with total correctness**, and since
 the third session **the graph search behind every published row of the
 flat fast paths** (`flat_nf1.rs`, `acyclic_nf1_taxonomy`) and the flat
@@ -124,6 +124,14 @@ The chosen shape:
   per-individual driver (grouping the assertions, filling the stack with
   the individual's classes), and the reader's ABox guards (C5/C7 declines,
   hypotheses `hexs`, `hmix` of `sparse_abox_exact`).
+* `to_nf` (section 13, seventh session): the shapes are proved
+  (`NfCore.classify_spec`, against the recogniser copy's `classifyClause`)
+  and the exactness of the normal forms for classified items
+  (`items_exact`); trusted: the interning and atom rows (`nf_atoms`), the
+  `NfAux` impl `NfNames` (sort by name, auxiliary names; injective, values
+  at least 2), the conversion of the lists to `Nfs`, and, not yet proved,
+  the emission, chain, pairing and clause loop (`nf_emit`, `nf_chain`,
+  `nf_pair`, `nf_all`; differential test only).
 * The Aeneas library axioms are not used: `#print axioms` shows none.
 * One edit to the local Aeneas checkout: `AeneasMeta/Async.lean` no longer
   imports the test module `AeneasMeta.Async.Test` (it needs about 200
@@ -215,8 +223,10 @@ comparison.
    seeding/width hypotheses.
 3. The trait impls (`CoreLabelsView`, `CoreLinksView`) against `LabelsOK W`
    and `LinksOK W`: trusted (hash sets).
-4. `to_nf` against `ELCommonSourceRecognizer` (the Lean recognizer of the
-   common clause source): compared by hand, shape by shape (its table of
+4. `to_nf` against `ELCommonSourceRecognizer`: since the seventh session
+   the shapes are proved and the normal forms' exactness is proved for
+   classified items (section 13); the Aeneas-level specs of the emission,
+   chain, pairing and clause loop remain. Before: compared by hand, shape by shape (its table of
    accepted clauses), and probed through the elc worker with 16 small clause
    sets (7 EL shapes with known answers, 8 non-EL shapes such as inverse
    inclusions, wrong-variable heads and self restrictions, all refused with
@@ -310,6 +320,16 @@ comparison.
    proved rounds compute the same per-round edge sets as the former loop
    (differential test, 400 random rule sets; byte-identical output on the
    25 corpus files that take the route).
+
+5. Seventh session (`to_nf`): **a Skolem function shared by two
+   existentials lost consequences** (fixed by declining). The former
+   pairing per (subject, function), last half wins, read
+   `A(x) → R(x,f(x))`, `A(x) → B(f(x))`, `C(x) → S(x,f(x))` as
+   `A ⊑ ∃R.B`, `C ⊑ ∃S.⊤`; the source (one function `f`) also entails
+   `E ⊑ D` from `E ⊑ A`, `E ⊑ C`, `S(x,y) ∧ B(y) → D(x)`. Direct worker
+   input only (the frontend gives each existential its own function; no
+   corpus output changed). Test
+   `a_skolem_function_shared_by_two_subjects_declines`; section 13.
 
 ## 8. Speed
 
@@ -807,3 +827,102 @@ published rows: string mapping); the NF7 map and the role closure of
 empty-taxonomy screens and the nominal check (item 3); the frontend EL
 clausification against `ELKMClausify` (item 4). No counterexample (no
 answer-changing mismatch) was found this session.
+
+## 13. Seventh session: `to_nf` in the Aeneas subset, its shapes proved
+
+**What changed in Rust.** `elcomplete::to_nf` is now a thin string layer
+over `engine/src/nfcore.rs` (Charon crate `verify/nfcore-charon/`, generated
+Lean `lean-aeneas/NfCore/Gen/`, proofs `lean-aeneas/NfCore/`, lib `NfCore`):
+
+* `nf_atoms` (trusted, string layer) interns every concept, role and
+  function name of the clause set in atom order and writes each atom as a
+  row `[kind, pred, s_kind, s_a, s_b, t_kind, t_a, t_b]`, each clause as
+  `[b0, b1, h1]` (variables numbered per clause, individuals and nested
+  functions as "other" terms, equality atoms as "other" atoms);
+* `nf_classify` (proved) reads one clause as one shape of the recogniser
+  copy or as residual; `nf_emit` appends its normal forms; `nf_chain` the
+  NF2 chain of a conjunction (operands ordered and auxiliary concepts named
+  through the trait `NfAux`, whose impl `NfNames` sorts by name and interns
+  `conjunction_aux_name`, as before); `nf_pair` joins the existential halves;
+  `nf_all` runs them over the clause set;
+* the wrapper turns the lists into `Nfs` (residual clauses by index, the
+  signature sets, `skolem_target` from the joined existentials).
+
+The former scan is `to_nf_legacy` (test only). Differential test
+`proved_to_nf_matches_the_legacy_to_nf_on_random_clause_sets` (1500 random
+clause sets with the recogniser's shapes and their near misses: wrong
+variables, function terms, individuals, equality, extra atoms): same normal
+forms, residual clauses, signatures, conjunction origins and Skolem targets
+by name, except where a Skolem function is reused (below).
+
+**Change in behaviour (counterexample 5, section 6).** The former pairing of
+the existential halves was keyed by (subject, function) and kept the last
+half of each kind. With a function shared by two subjects
+(`A(x) → R(x, f(x))`, `A(x) → B(f(x))`, `C(x) → S(x, f(x))`,
+`S(x, y) ∧ B(y) → D(x)`, `E ⊑ A`, `E ⊑ C`) the one witness `f(x)` of an
+`x` in `E` is an `R`- and `S`-successor in `B`, so the source entails
+`E ⊑ D`; the former reading `C ⊑ ∃S.⊤` missed it. With two role halves of
+one function the first was dropped (`A ⊑ ∃R1.B` lost). Now `nf_pair`
+declines (the route answers nothing) when a function has two different role
+halves, two different filler halves, halves with different subjects, or a
+filler half without a role half. The OWL frontend gives every existential
+its own function; on the 33 corpus files below no output changed. Test
+`a_skolem_function_shared_by_two_subjects_declines`; the fixture of
+`context_parallel_classification_is_byte_identical_across_worker_counts`
+reused one function for twelve existentials and now uses one per
+existential.
+
+**What is proved** (`#print axioms`, `NfCore/Axioms.lean`: `propext`,
+`Classical.choice`, `Quot.sound`; no `sorry`, no `native_decide`):
+
+| theorem (`NfCore.`) | plain statement |
+|---|---|
+| `nf_cv_spec`, `nf_rvv_spec`, `all_cv_spec` | the atom tests and the body scan do what their names say |
+| `classify_spec` | **`nf_classify`**: for in-range bounds it returns (no panic), and the code is 0 (residual) or names an item `codeItem` that is exactly `classifyClause (readC atoms b0 b1 h1)` of the recogniser copy (16 accepted shapes, both body orders of NF4 and NF7, conjunctions of any length via `extractConceptVarLits`) |
+| `sem_models` | an EL model (`⊤ = 0`, `⊥ = 1`) of the normal forms `ont` gives a source model of the items (Skolem functions chosen) |
+| `sem_interp` | a source model of the items gives an EL model of `ont` (`interpOf`: auxiliary concepts read as their conjunctions) |
+| `items_exact` | if every source clause has its recogniser item and every item comes from a clause, the items emit their `Emit` lists and the pairing satisfies `PairOK`, then `ont` has exactly the source's entailments between named concepts (`Source.Entails`, the main project's `KMCommonRoutingSource.Entails` by `ELCommonSourceRecognizerCopyLink`) and is inconsistent exactly when the source is |
+
+`readC` (`NfCore/Read.lean`) is the boundary: the common-source clause an
+atom row stands for. Hypotheses of `items_exact`: `NfAux` contract (the
+auxiliary concept is an injective function `A` of the operand list with
+values at least 2), every item concept `Named` (at least 2, i.e. no source
+concept is interned as `⊤` or `⊥`, and no source name collides with an
+auxiliary name).
+
+**Not proved yet (the gap of this step).** The Aeneas-level specs of
+`nf_emit`, `nf_chain`, `nf_pair` and the clause loop of `nf_all`, i.e. that
+the Rust lists are the `Emit` lists of the classified items and that
+`nf_pair` answering means `PairOK`. The statements are fixed by
+`items_exact` (`Emit`, `PairOK`, `Ab`); the proofs need, besides the list
+bookkeeping, length bounds on every pushed vector (Aeneas' `Vec::push` fails
+at `usize::MAX`). Until then this step is covered by `classify_spec` (the
+shapes, where the earlier wiring bugs were) plus the differential test for
+the emission and pairing.
+
+**Trusted on this path:** `nf_atoms` (interning and atom rows, about 60
+lines), `NfNames` (sort by name, auxiliary naming; contract above), the
+wrapper's conversion of the lists to `Nfs` (residual by index, sets from the
+id lists), and, until proved, `nf_emit`/`nf_chain`/`nf_pair`/`nf_all`.
+
+**Speed** (release `km`, old `km-s6c` = 3ec646e5, new from 1fa78286, 120 s,
+cores 12-23, `tools/bench_flat.py`, best of two interleaved runs, the same
+33 corpus files of at least 32 MB that route to `elc` as in section 12):
+205.8 s old, 206.0 s new (+0.1%), per file 0.94-1.11 (the 1.11 on
+ore_ont_1579, 2.4 s to 2.7 s); output byte-identical (md5) on all 33. Raw:
+`$HOME/tmp/el-refine/bench-s7-nf.jsonl`.
+
+**Lean build note.** `lean_lib NfCore` sets `Elab.async = false`: with other
+builds running, the strict overcommit limit refused Lean's elaboration
+threads ("failed to create thread").
+
+**Reproducing.** `cd verify/nfcore-charon && charon cargo --preset=aeneas
+--dest-file nfcore.llbc`, `aeneas -backend lean -dest lean-aeneas/NfCore/Gen
+verify/nfcore-charon/nfcore.llbc`, `lake build NfCore.Axioms` in
+`lean-aeneas` (`classify_spec` takes about 3 minutes).
+
+**Not reached this session** (task items 2-5): the readout from labels to
+rows; the NF7 map, role closure and reflexive-role list of `build_idx`; the
+verified line parser, the empty-taxonomy screens and the nominal check; the
+frontend EL clausification. The end-to-end statement (to_nf through the
+readout) is therefore not written yet.

@@ -43,5 +43,8 @@ per-trigger rule lists of the bare EL route's index). -/
 lean_lib IdxCore where
 
 /-- Proofs about the Aeneas translation of `engine/src/nfcore.rs` (the
-clause-to-normal-form step of the bare EL route, `to_nf`). -/
+clause-to-normal-form step of the bare EL route, `to_nf`). Elaborated
+without async tasks: on this machine the strict overcommit limit refuses
+the threads when other builds run. -/
 lean_lib NfCore where
+  leanOptions := #[⟨`Elab.async, false⟩]

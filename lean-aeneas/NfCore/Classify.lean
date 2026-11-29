@@ -22,6 +22,15 @@ theorem gv (a : At) (j : Nat) (h : j < 8) : g a j = (a.val[j]'(by rw [len8]; exa
   have hl : j < a.val.length := by rw [len8]; exact h
   simp [g, List.getElem?_eq_getElem hl]
 
+theorem gv0 (a : At) : g a 0 = (a.val[0]'(by rw [len8]; decide)).val := gv a 0 (by decide)
+theorem gv1 (a : At) : g a 1 = (a.val[1]'(by rw [len8]; decide)).val := gv a 1 (by decide)
+theorem gv2 (a : At) : g a 2 = (a.val[2]'(by rw [len8]; decide)).val := gv a 2 (by decide)
+theorem gv3 (a : At) : g a 3 = (a.val[3]'(by rw [len8]; decide)).val := gv a 3 (by decide)
+theorem gv4 (a : At) : g a 4 = (a.val[4]'(by rw [len8]; decide)).val := gv a 4 (by decide)
+theorem gv5 (a : At) : g a 5 = (a.val[5]'(by rw [len8]; decide)).val := gv a 5 (by decide)
+theorem gv6 (a : At) : g a 6 = (a.val[6]'(by rw [len8]; decide)).val := gv a 6 (by decide)
+theorem gv7 (a : At) : g a 7 = (a.val[7]'(by rw [len8]; decide)).val := gv a 7 (by decide)
+
 def g4 (a : Array U32 4#usize) (j : Nat) : Nat := (a.val.getD j 0#u32).val
 
 /-- The item a code names (`nf_classify`'s doc comment); `ids` the body's concepts. -/
@@ -285,15 +294,16 @@ theorem leaf3 (hh : h1 = b1) (hb : b1 = b0 + 1) (hk : b0 < L.length)
   simp only [List.map_cons, List.map_nil, readA_cv h0 h2]
   simp [classifyClause, classifyClauseWithProof]
 
-theorem leaf4 {v : Nat} (hh : h1 = b1) (hb : ¬ b1 - b0 = 0) (hb1 : ¬ b1 - b0 = 1) (h01 : b0 ≤ b1)
+theorem leaf4 (hh : h1 = b1) (hb : ¬ b1 - b0 = 0) (hb1 : ¬ b1 - b0 = 1) (h01 : b0 ≤ b1)
     (hl : h1 ≤ L.length)
-    (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] v)
+    (hk0 : b0 < L.length)
+    (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] (g L[b0] 3))
     (hlen : [4#u32, 0#u32, 0#u32, 0#u32].length = 4) :
     CodeOK L b0 b1 h1 (Array.make 4#usize [4#u32, 0#u32, 0#u32, 0#u32] hlen) := by
   subst h1
   have hr := leaf_conj (h1 := b1) hl (Nat.le_refl _) hall
   have hn := ids_len (L := L) (b0 := b0) hl
-  have hc : readC L b0 b1 b1 = ⟨conceptVarLits (v : Int) (bodyIds L b0 b1), []⟩ := by
+  have hc : readC L b0 b1 b1 = ⟨conceptVarLits ((g L[b0] 3 : Nat) : Int) (bodyIds L b0 b1), []⟩ := by
     rw [readC_eq rfl (seg_zero L b1), List.map_nil, hr]
   generalize hI : bodyIds L b0 b1 = I at hc hn
   match I with
@@ -309,9 +319,8 @@ theorem leaf4 {v : Nat} (hh : h1 = b1) (hb : ¬ b1 - b0 = 0) (hb1 : ¬ b1 - b0 =
       rw [hc]
       exact cls_naryConjBottom _ _ _ _ _
 
-theorem leaf5 {v : Nat} (hh : h1 = b1 + 1) (hb : b1 = b0 + 1) (hk : b1 < L.length)
-    (h0 : g L[b1] 0 = 0) (h2 : g L[b1] 2 = 0) (hv : g L[b1] 3 = v)
-    (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] v)
+theorem leaf5 (hh : h1 = b1 + 1) (hb : b1 = b0 + 1) (hk : b1 < L.length)
+    (h0 : g L[b1] 0 = 0) (h2 : g L[b1] 2 = 0)     (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] (g L[b1] 3))
     (hx : x.val = g L[b0] 1) (hy : y.val = g L[b1] 1)
     (hlen : [5#u32, x, y, 0#u32].length = 4) :
     CodeOK L b0 b1 h1 (Array.make 4#usize [5#u32, x, y, 0#u32] hlen) := by
@@ -320,11 +329,10 @@ theorem leaf5 {v : Nat} (hh : h1 = b1 + 1) (hb : b1 = b0 + 1) (hk : b1 < L.lengt
   apply codeok_of x y _ _ rfl hlen (it := .nf1 (g L[b0] 1) (g L[b0 + 1] 1)) (by simp [tagItem, hx, hy])
   rw [readC_eq (seg_one L b0 (by omega)) (seg_one L (b0 + 1) hk)]
   simp only [List.map_cons, List.map_nil, readA_cv h0 h2, readA_cv c0 c2]
-  simp [c3, hv, classifyClause, classifyClauseWithProof]
+  simp [c3, classifyClause, classifyClauseWithProof]
 
-theorem leaf6 {v : Nat} (hh : h1 = b1 + 1) (hb : b1 = b0 + 2) (hk : b1 < L.length)
-    (h0 : g L[b1] 0 = 0) (h2 : g L[b1] 2 = 0) (hv : g L[b1] 3 = v)
-    (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] v)
+theorem leaf6 (hh : h1 = b1 + 1) (hb : b1 = b0 + 2) (hk : b1 < L.length)
+    (h0 : g L[b1] 0 = 0) (h2 : g L[b1] 2 = 0)     (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] (g L[b1] 3))
     (hx : x.val = g L[b0] 1) (hy : y.val = g L[b0 + 1] 1) (hz : z.val = g L[b1] 1)
     (hlen : [6#u32, x, y, z].length = 4) :
     CodeOK L b0 b1 h1 (Array.make 4#usize [6#u32, x, y, z] hlen) := by
@@ -335,20 +343,19 @@ theorem leaf6 {v : Nat} (hh : h1 = b1 + 1) (hb : b1 = b0 + 2) (hk : b1 < L.lengt
     (by simp [tagItem, hx, hy, hz])
   rw [readC_eq (seg_two L b0 (by omega)) (seg_one L (b0 + 2) hk)]
   simp only [List.map_cons, List.map_nil, readA_cv h0 h2, readA_cv c0 c2, readA_cv d0 d2]
-  simp [c3, d3, hv, classifyClause, classifyClauseWithProof]
+  simp [c3, d3, classifyClause, classifyClauseWithProof]
 
-theorem leaf7 {v : Nat} (hh : h1 = b1 + 1) (h01 : b0 ≤ b1) (hb : ¬ b1 - b0 = 1) (hb2 : ¬ b1 - b0 = 2)
+theorem leaf7 (hh : h1 = b1 + 1) (h01 : b0 ≤ b1) (hb : ¬ b1 - b0 = 1) (hb2 : ¬ b1 - b0 = 2)
     (hb0 : ¬ b1 - b0 = 0) (hk : b1 < L.length)
-    (h0 : g L[b1] 0 = 0) (h2 : g L[b1] 2 = 0) (hv : g L[b1] 3 = v)
-    (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] v)
+    (h0 : g L[b1] 0 = 0) (h2 : g L[b1] 2 = 0)     (hall : ∀ k (hk : k < L.length), b0 ≤ k → k < b1 → CVat L[k] (g L[b1] 3))
     (hx : x.val = g L[b1] 1) (hlen : [7#u32, x, 0#u32, 0#u32].length = 4) :
     CodeOK L b0 b1 h1 (Array.make 4#usize [7#u32, x, 0#u32, 0#u32] hlen) := by
   subst h1
   have hr := leaf_conj (h1 := b1) (by omega) (Nat.le_refl _) hall
   have hn := ids_len (L := L) (b0 := b0) (by omega : b1 ≤ L.length)
   have hc : readC L b0 b1 (b1 + 1) =
-      ⟨conceptVarLits (v : Int) (bodyIds L b0 b1), [.P (.concept (g L[b1] 1) (.var (v : Int)))]⟩ := by
-    rw [readC_eq rfl (seg_one L b1 hk), List.map_cons, List.map_nil, readA_cv h0 h2, hv, hr]
+      ⟨conceptVarLits ((g L[b1] 3 : Nat) : Int) (bodyIds L b0 b1), [.P (.concept (g L[b1] 1) (.var ((g L[b1] 3 : Nat) : Int)))]⟩ := by
+    rw [readC_eq rfl (seg_one L b1 hk), List.map_cons, List.map_nil, readA_cv h0 h2, hr]
   generalize hI : bodyIds L b0 b1 = I at hc hn
   match I with
   | [] => simp at hn; omega
