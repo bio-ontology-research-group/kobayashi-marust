@@ -295,9 +295,64 @@ def chkABox (A : XABox) : Bool :=
   A.roles.all (fun p => (F.adj (F.indN p.2.1)).contains (F.indN p.2.2, p.1)) &&
   A.diff.all (fun p => F.indN p.1 != F.indN p.2)
 
-def check (X : XTBox) (A : XABox) : Bool :=
+/-- Everything but the blocking condition. -/
+def core (X : XTBox) (A : XABox) : Bool :=
   X.chains.isEmpty && F.chkRoles sup cs sl X && chkClosure sup cs sl X A && F.chkShape &&
-  F.chkPair cs && F.chkLat && F.chkABox A && F.nodes.all (F.chkNode sup cs sl X)
+  F.chkLat && F.chkABox A && F.nodes.all (F.chkNode sup cs sl X)
+
+def check (X : XTBox) (A : XABox) : Bool :=
+  F.core sup cs sl X A && F.chkPair cs
+
+/-- `NFinal` without the blocking condition (shared by pairwise and optimized blocking). -/
+structure NCore (T : XTerm) (G : NGraph) : Prop where
+  root_out : [] ∉ G.nodes
+  tree : ∀ x k, x ++ [k] ∈ G.nodes → x ≠ [] → x ∈ G.nodes
+  nom_unb : ∀ o ∈ G.nodes, o.length = 1 → ¬ G.blk o
+  down : ∀ x k, G.blk x → G.blk (x ++ [k])
+  rep_node : ∀ x k, x ≠ [] → ¬ G.blk x → x ++ [k] ∈ G.nodes →
+    G.rep (x ++ [k]) ∈ G.nodes ∧ ¬ G.blk (G.rep (x ++ [k])) ∧ 2 ≤ (G.rep (x ++ [k])).length
+  rep_self : ∀ y, ¬ G.blk y → G.rep y = y
+  lat_symm : ∀ x y r, r ∈ G.lat x y → r.inverse ∈ G.lat y x
+  lat_node : ∀ x y r, r ∈ G.lat x y →
+    x ∈ G.nodes ∧ y ∈ G.nodes ∧ ¬ G.blk x ∧ ¬ G.blk y ∧ (x.length = 1 ∨ y.length = 1)
+  /-- A lateral edge never doubles a tree edge. -/
+  lat_tree : ∀ x y r, r ∈ G.lat x y → y ≠ x.dropLast
+  ind_node : ∀ i, G.ind i ∈ G.nodes ∧ (G.ind i).length = 1
+  noW : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, s.NoW
+  /-- `¬∃R.Self`: a simple role (OWL's global restriction) and no `R`-edge
+  from the node to itself (no `Self` loop, no reflexive ABox edge). -/
+  selfNeg : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ r, (⟨.self r, true⟩ : XS) ∈ G.label x →
+    Simple T r ∧ ¬ G.NNbr T.rias x r x
+  nomPos : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ i, (⟨.nom i, false⟩ : XS) ∈ G.label x → x = G.ind i
+  nomNeg : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ i, (⟨.nom i, true⟩ : XS) ∈ G.label x → x ≠ G.ind i
+  clash : ∀ x ∈ G.nodes, ¬ G.blk x →
+    (∀ c, ¬ ((⟨c, false⟩ : XS) ∈ G.label x ∧ (⟨c, true⟩ : XS) ∈ G.label x)) ∧
+    (⟨.bottom, false⟩ : XS) ∉ G.label x ∧ (⟨.top, true⟩ : XS) ∉ G.label x ∧
+    ∀ r c, (⟨.atLeast 0 r c, true⟩ : XS) ∉ G.label x
+  not : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ p, s.notPart = some p → p ∈ G.label x
+  and : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ p q, s.andParts = some (p, q) →
+    p ∈ G.label x ∧ q ∈ G.label x
+  or : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ p q, s.orParts = some (p, q) →
+    p ∈ G.label x ∨ q ∈ G.label x
+  rule : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ ρ ∈ T.rules, ρ.PosTrig → (∀ t ∈ ρ.trig, t ∈ G.label x) →
+    ρ.cons ∈ G.label x
+  domain : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ δ ∈ T.domains, ∀ y, G.NNbr T.rias x δ.role y →
+    δ.cons ∈ G.label x
+  all : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ r f, s.allFiller = some (r, f) →
+    ∀ y, G.NNbr T.rias x r y → f ∈ G.label y
+  allTrans : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ S f, s.allFiller = some (S, f) →
+    ∀ R : Role, R.name ∈ T.trans → SubRole T.rias R S → ∀ y, G.NNbr T.rias x R y →
+      s.retarget R ∈ G.label y
+  atLeast : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ n r f, s.atLeastPart = some (n, r, f) →
+    ∃ ys : List QNode, ys.Nodup ∧ ys.length = n ∧ ∀ y ∈ ys, G.NNbr T.rias x r y ∧ f ∈ G.label y
+  ex : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ r f, s.exFiller = some (r, f) →
+    ∃ y, G.NNbr T.rias x r y ∧ f ∈ G.label y
+  atMost : ∀ x ∈ G.nodes, ¬ G.blk x → ∀ s ∈ G.label x, ∀ n r c, s.atMostPart = some (n, r, c) →
+    Simple T r ∧ ∀ ys : List QNode, ys.Nodup →
+      (∀ y ∈ ys, G.NNbr T.rias x r y ∧ (⟨c, true⟩ : XS) ∉ G.label y) → ys.length ≤ n
+  /-- What the NN rule establishes at nominal nodes. -/
+  nn : ∀ o ∈ G.nodes, o.length = 1 → ∀ s ∈ G.label o, ∀ n r c, s.atMostPart = some (n, r, c) →
+    ∀ t, 2 ≤ t.length → ∀ r' ∈ G.lat o t, SubRole T.rias r' r → (⟨c, true⟩ : XS) ∈ G.label t
 
 /-! ## Soundness -/
 
@@ -366,11 +421,6 @@ structure Ok (F : FG) (sup : Role → List Role) (cs : Std.HashSet XC) (sl : Lis
   dflt1 : F.mem F.dflt = true
   dflt2 : List.length F.dflt = 1
   inds : ∀ x < F.nInd, F.mem (F.indF x) = true ∧ List.length (F.indF x) = 1
-  pair : ∀ x ∈ F.nodes,
-    ((List.dropLast x = [] ∨ F.blkB (List.dropLast x) = true) ∨ F.blkB x = false) ∨
-      ((3 ≤ List.length x ∧
-        ∀ x_1 ∈ cs.toList, F.tab x_1 (F.rep (List.dropLast (F.rep x))) = F.tab x_1 (List.dropLast x)) ∧
-        ∀ x_1 ∈ F.erole (F.rep x), x_1 ∈ F.erole x) ∧ ∀ x_1 ∈ F.erole x, x_1 ∈ F.erole (F.rep x)
   lat : ∀ x ∈ F.nodes, ∀ x_1 ∈ F.adj x,
     (((((x, x_1.2.inverse) ∈ F.adj x_1.1 ∧ F.mem x_1.1 = true) ∧ F.blkB x = false) ∧ F.blkB x_1.1 = false) ∧
       (List.length x = 1 ∨ List.length x_1.1 = 1)) ∧ ¬x_1.1 = List.dropLast x
@@ -381,13 +431,32 @@ structure Ok (F : FG) (sup : Role → List Role) (cs : Std.HashSet XC) (sl : Lis
     (∀ x_1 ∈ cs.toList, (F.tab x_1 x = F.evalOne sup sl x x_1 ∧ (¬List.length x = 1 ∨ F.nnOK sup x x_1 = true)) ∧
       F.transOK sup sl X x x_1 = true) ∧ ∀ x_1 ∈ X.gcis, F.tab (gciC x_1) x = true
 
-theorem ok_of_check (h : F.check sup cs sl X A = true) : Ok F sup cs sl X A := by
-  simp only [check, chkRoles, chkClosure, chkShape, chkPair, chkLat, chkABox, chkNode,
+theorem ok_of_core (h : F.core sup cs sl X A = true) : Ok F sup cs sl X A := by
+  simp only [core, chkRoles, chkClosure, chkShape, chkLat, chkABox, chkNode,
     Bool.and_eq_true, List.all_eq_true, List.isEmpty_iff, beq_iff_eq, Bool.or_eq_true,
     Bool.not_eq_true', decide_eq_true_eq, bne_iff_ne, ne_eq, List.contains_iff_mem,
     List.mem_range] at h
   casesm* _ ∧ _
   constructor <;> assumption
+
+theorem ok_of_check (h : F.check sup cs sl X A = true) : Ok F sup cs sl X A :=
+  ok_of_core (by simp only [check, Bool.and_eq_true] at h; exact h.1)
+
+/-- The pairwise blocking condition, unpacked. -/
+def PairOk (F : FG) (cs : Std.HashSet XC) : Prop :=
+  ∀ x ∈ F.nodes,
+    ((List.dropLast x = [] ∨ F.blkB (List.dropLast x) = true) ∨ F.blkB x = false) ∨
+      ((3 ≤ List.length x ∧
+        ∀ x_1 ∈ cs.toList, F.tab x_1 (F.rep (List.dropLast (F.rep x))) = F.tab x_1 (List.dropLast x)) ∧
+        ∀ x_1 ∈ F.erole (F.rep x), x_1 ∈ F.erole x) ∧ ∀ x_1 ∈ F.erole x, x_1 ∈ F.erole (F.rep x)
+
+theorem pair_of_chk (h : F.chkPair cs = true) : PairOk F cs := by
+  simp only [chkPair, PairOk, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, Bool.or_eq_true,
+    Bool.not_eq_true', decide_eq_true_eq, List.contains_iff_mem] at h ⊢
+  exact h
+
+theorem pair_of_check (h : F.check sup cs sl X A = true) : PairOk F cs := by
+  simp only [check, Bool.and_eq_true] at h; exact pair_of_chk h.2
 
 /-! ### Roles and neighbours -/
 
@@ -603,7 +672,7 @@ theorem atMost_of {x : QNode} (hx : x ∈ F.nodes) (hb : F.blkB x = false) {n : 
     exact ⟨cand_of_nnbr hk hx hb h1, (nnbr_iff hk hx hb r y).1 h1, tab_of_not_neg hk hc h2⟩
   exact Nat.le_trans (List.subperm_of_subset hnd hsub).length_le h
 
-theorem nfinal : NFinal (xtop X) (F.toNG cs.toList) := by
+theorem ncore : NCore (xtop X) (F.toNG cs.toList) := by
   have hG : ∀ z, z ∈ (F.toNG cs.toList).nodes ↔ F.mem z = true := fun z => by
     rw [← mem_nodes]; exact mem_G hk
   have hblk : ∀ z, (F.toNG cs.toList).blk z ↔ F.blkB z = true := fun z => Iff.rfl
@@ -641,35 +710,6 @@ theorem nfinal : NFinal (xtop X) (F.toNG cs.toList) := by
     · rw [hxb] at h; cases h
     · exact ⟨(hG _).2 h1, (hunb _).2 h2, h3⟩
   · intro y hy; exact rep_unb ((hunb y).1 hy)
-  · intro x k hxb hy hyb
-    rw [hunb] at hxb; rw [hblk] at hyb
-    have hy' := hnod hy
-    have hx0 : x ≠ [] := by
-      intro h; subst h
-      have := ((hk.shape _ hy').1).2
-      simp only [List.nil_append, List.length_singleton, not_true_eq_false, false_or] at this hyb
-      rw [this] at hyb; cases hyb
-    have hrep := (hk.shape _ hy').2
-    simp only [List.dropLast_concat] at hrep
-    rcases hrep with (h | h) | ⟨⟨hr1, hr2⟩, hr3⟩
-    · exact absurd h hx0
-    · rw [hxb] at h; cases h
-    rcases hk.pair _ hy' with ((h | h) | h) | ⟨⟨⟨h3, htab⟩, he1⟩, he2⟩
-    · simp at h; exact absurd h hx0
-    · simp only [List.dropLast_concat] at h; rw [hxb] at h; cases h
-    · rw [hyb] at h; cases h
-    simp only [List.dropLast_concat] at htab
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · show F.lab cs.toList (F.rep (F.rep (x ++ [k]))) = F.lab cs.toList (F.rep (x ++ [k]))
-      rw [rep_unb hr2]
-    · show F.lab cs.toList (F.rep (F.rep (x ++ [k])).dropLast) = F.lab cs.toList (F.rep x)
-      rw [rep_unb hxb]
-      simp only [lab]
-      congr 1
-      exact List.map_congr_left fun c hc => by rw [htab c hc]
-    · show (F.erole (F.rep (x ++ [k]))).toFinset = (F.erole (x ++ [k])).toFinset
-      ext r; simp only [List.mem_toFinset]; exact ⟨he1 r, he2 r⟩
-    · simp at h3; omega
   · intro x y r h
     obtain ⟨hmx, hp⟩ := (lat_iff hk).1 h
     obtain ⟨⟨⟨⟨⟨h1, h2⟩, -⟩, -⟩, -⟩, -⟩ := hk.lat x (mem_nodes.2 hmx) (y, r) hp
@@ -928,6 +968,48 @@ theorem nfinal : NFinal (xtop X) (F.toNG cs.toList) := by
       simp only [nnOK, hs.2, Bool.not_true, Bool.false_or] at h1
       exact neg_of_tab hk (sub_mem hk hs.1 (by simp [subs])) (key h1)
 
+theorem nfinal (hp : PairOk F cs) : NFinal (xtop X) (F.toNG cs.toList) := by
+  have hc := ncore hk
+  have hG : ∀ z, z ∈ (F.toNG cs.toList).nodes ↔ F.mem z = true := fun z => by
+    rw [← mem_nodes]; exact mem_G hk
+  have hblk : ∀ z, (F.toNG cs.toList).blk z ↔ F.blkB z = true := fun z => Iff.rfl
+  have hunb : ∀ z, ¬ (F.toNG cs.toList).blk z ↔ F.blkB z = false := fun z => by
+    rw [hblk]; simp
+  have hlab : ∀ {z}, F.blkB z = false → (F.toNG cs.toList).label z = F.lab cs.toList z :=
+    fun hz => label_unb hk hz
+  have hnod : ∀ {z}, z ∈ (F.toNG cs.toList).nodes → z ∈ F.nodes := fun hz => mem_nodes.2 ((hG _).1 hz)
+  have hrias : (xtop X).rias = X.rias := rfl
+  refine { root_out := hc.root_out, tree := hc.tree, nom_unb := hc.nom_unb, down := hc.down, rep_node := hc.rep_node, rep_self := hc.rep_self, lat_symm := hc.lat_symm, lat_node := hc.lat_node, lat_tree := hc.lat_tree, ind_node := hc.ind_node, noW := hc.noW, selfNeg := hc.selfNeg, nomPos := hc.nomPos, nomNeg := hc.nomNeg, clash := hc.clash, not := hc.not, and := hc.and, or := hc.or, rule := hc.rule, domain := hc.domain, all := hc.all, allTrans := hc.allTrans, atLeast := hc.atLeast, ex := hc.ex, atMost := hc.atMost, nn := hc.nn, pairwise := ?_ }
+  intro x k hxb hy hyb
+  rw [hunb] at hxb; rw [hblk] at hyb
+  have hy' := hnod hy
+  have hx0 : x ≠ [] := by
+    intro h; subst h
+    have := ((hk.shape _ hy').1).2
+    simp only [List.nil_append, List.length_singleton, not_true_eq_false, false_or] at this hyb
+    rw [this] at hyb; cases hyb
+  have hrep := (hk.shape _ hy').2
+  simp only [List.dropLast_concat] at hrep
+  rcases hrep with (h | h) | ⟨⟨hr1, hr2⟩, hr3⟩
+  · exact absurd h hx0
+  · rw [hxb] at h; cases h
+  rcases hp _ hy' with ((h | h) | h) | ⟨⟨⟨h3, htab⟩, he1⟩, he2⟩
+  · simp at h; exact absurd h hx0
+  · simp only [List.dropLast_concat] at h; rw [hxb] at h; cases h
+  · rw [hyb] at h; cases h
+  simp only [List.dropLast_concat] at htab
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · show F.lab cs.toList (F.rep (F.rep (x ++ [k]))) = F.lab cs.toList (F.rep (x ++ [k]))
+    rw [rep_unb hr2]
+  · show F.lab cs.toList (F.rep (F.rep (x ++ [k])).dropLast) = F.lab cs.toList (F.rep x)
+    rw [rep_unb hxb]
+    simp only [lab]
+    congr 1
+    exact List.map_congr_left fun c hc => by rw [htab c hc]
+  · show (F.erole (F.rep (x ++ [k]))).toFinset = (F.erole (x ++ [k])).toFinset
+    ext r; simp only [List.mem_toFinset]; exact ⟨he1 r, he2 r⟩
+  · simp at h3; omega
+
 /-! ### Against the source -/
 
 theorem abox_types : ∀ p ∈ A.types,
@@ -970,7 +1052,7 @@ theorem fg_model (hσ : σ.ok = true) (htr : σ.trOnt O = some (X, A))
     ∃ (D : Type) (J : OWL.Interp OWL.DatatypeMap.trivial D) (d : D), OWL.Model O J ∧
       ∀ a, (J.cls (σ.cn a) d ↔ (⟨.atom a, false⟩ : XS) ∈ (F.toNG cs.toList).label x) := by
   have hk := ok_of_check h
-  obtain ⟨D, I, hO, hA, hmod⟩ := nmodel_of_final (nfinal hk) hk.chains (xtop_complete X)
+  obtain ⟨D, I, hO, hA, hmod⟩ := nmodel_of_final (nfinal hk (pair_of_check h)) hk.chains (xtop_complete X)
     (abox_types hk) (abox_roles hk) (abox_diff hk)
   obtain ⟨d, -, hat⟩ := hmod x ((mem_G hk).2 (mem_nodes.2 hx)) (by simp [toNG, hxb])
   have hm := xtoOWL_modelA (σ.cn_inj hσ) (σ.rn_inj hσ) (σ.inm_inj hσ) I d hO hA

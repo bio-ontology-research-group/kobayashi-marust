@@ -1,5 +1,5 @@
 import ContextCalculus.KoncludeHT.Cert.ModelCert
-import ContextCalculus.KoncludeHT.Cert.NFCheck
+import ContextCalculus.KoncludeHT.Cert.NOCheck
 
 /-!
 # The negative half from finite models and checked graphs
@@ -7,7 +7,7 @@ import ContextCalculus.KoncludeHT.Cert.NFCheck
 `checkNegG` extends `checkNeg` (`ModelCert.lean`): a satisfiable row or an
 unpublished pair may be witnessed by a finite structure that is a model of
 the source (as before) or by an unblocked node of a graph certificate that
-passes `FG.check` for the translation of the source (`NFCheck.lean`).  The
+passes `FG.checkG` (pairwise or optimized blocking) for the translation of the source (`NFCheck.lean`, `NOCheck.lean`).  The
 signature `σ`, the graphs and all their tables are untrusted; the
 translation `σ.trOnt O` is computed inside the check.  `checkNegG_sound`:
 an accepted certificate proves `NegExact`, as `checkNeg_sound` does.
@@ -49,7 +49,7 @@ def gSep (σ : Sig) (ws : List (GC × QNode)) (b : IRI) : Bool :=
 /-- The graphs that pass the check (all, or none when the source is outside the translation). -/
 def goodGraphs (O : Ontology) (σ : Sig) (gs : List GC) : List GC :=
   match σ.trOnt O with
-  | some (X, A) => if σ.ok then gs.filter fun g => g.F.check g.sup g.cs g.sl X A else []
+  | some (X, A) => if σ.ok then gs.filter fun g => g.F.checkG g.sup g.cs g.sl X A else []
   | none => []
 
 def rowNegG (O : Ontology) (ms : List FModel) (σ : Sig) (gs : List GC) (row : PublicationRow) : Bool :=
@@ -66,7 +66,7 @@ def checkNegG (O : Ontology) (ms : List FModel) (σ : Sig) (gs : List GC) (p : P
   (!fs.isEmpty || !hs.isEmpty) && signatureB O p && p.rows.all (rowNegG O fs σ hs)
 
 theorem goodGraphs_spec {O : Ontology} {σ : Sig} {gs : List GC} {g : GC} (hg : g ∈ goodGraphs O σ gs) :
-    ∃ X A, σ.trOnt O = some (X, A) ∧ σ.ok = true ∧ g.F.check g.sup g.cs g.sl X A = true := by
+    ∃ X A, σ.trOnt O = some (X, A) ∧ σ.ok = true ∧ g.F.checkG g.sup g.cs g.sl X A = true := by
   simp only [goodGraphs] at hg
   split at hg
   · rename_i X A h
@@ -98,7 +98,7 @@ theorem gwit_sat {O : Ontology} {σ : Sig} {gs : List GC} {a : IRI}
   obtain ⟨w, hw⟩ := List.exists_mem_of_ne_nil _ hne
   obtain ⟨i, rfl, hg, hc, hm, hb, ht⟩ := gWits_spec hgs hw
   obtain ⟨X, A, htr, hσ, hch⟩ := goodGraphs_spec (hgs _ hg)
-  exact FG.fg_sat hσ htr hch hm hb hc ht
+  exact FG.fgG_sat hσ htr hch hm hb hc ht
 
 theorem gsep_nonsub {O : Ontology} {σ : Sig} {gs : List GC} {a b : IRI}
     (hgs : ∀ g ∈ gs, g ∈ goodGraphs O σ gs) (hs : gSep σ (gWits σ gs a) b = true) :
@@ -110,14 +110,14 @@ theorem gsep_nonsub {O : Ontology} {σ : Sig} {gs : List GC} {a b : IRI}
     obtain ⟨i, rfl, hg, hc, hm, hb, ht⟩ := gWits_spec hgs hw
     obtain ⟨X, A, htr, hσ, hch⟩ := goodGraphs_spec (hgs _ hg)
     rw [← nameAt_idxIn hj]
-    exact FG.fg_nonsub hσ htr hch hm hb hc ht (by simpa using hwb)
+    exact FG.fgG_nonsub hσ htr hch hm hb hc ht (by simpa using hwb)
   · cases hs
 
 theorem goodGraphs_idem (O : Ontology) (σ : Sig) (gs : List GC) :
     ∀ g ∈ goodGraphs O σ gs, g ∈ goodGraphs O σ (goodGraphs O σ gs) := by
   intro g hg
   obtain ⟨X, A, htr, hσ, hch⟩ := goodGraphs_spec hg
-  have e : ∀ l, goodGraphs O σ l = l.filter (fun g => g.F.check g.sup g.cs g.sl X A) := fun l => by
+  have e : ∀ l, goodGraphs O σ l = l.filter (fun g => g.F.checkG g.sup g.cs g.sl X A) := fun l => by
     simp [goodGraphs, htr, hσ]
   rw [e] at hg ⊢
   rw [e]
@@ -148,7 +148,7 @@ theorem checkNegG_sound {O : Ontology} {ms : List FModel} {σ : Sig} {gs : List 
       | nil => simp at hne
       | cons g _ =>
         obtain ⟨X, A, htr, hσ, hch⟩ := goodGraphs_spec (hgs' g (List.mem_cons_self ..))
-        exact FG.fg_consistent hσ htr hch hi
+        exact FG.fgG_consistent hσ htr hch hi
   · intro row hrow supers hsup
     have hr := List.all_eq_true.1 hrows row hrow
     simp only [rowNegG, hsup, Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true, Bool.not_eq_true',

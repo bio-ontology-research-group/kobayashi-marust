@@ -427,7 +427,15 @@ def why (σinds : List IRI) (X : XTBox) (A : XABox) (gc : GC) : String := Id.run
   if !F.chkRoles gc.sup gc.cs gc.sl X then return "roles (super-role table or a non-simple role in a count)"
   if !FG.chkClosure gc.sup gc.cs gc.sl X A then return "closure"
   if !F.chkShape then return "shape (forest, blockers, individuals)"
-  if !F.chkPair gc.cs then
+  if !F.chkPair gc.cs && !F.chkOpt gc.sup gc.cs gc.sl X.trans then
+    let badO := F.nodes.find? fun y => !(y.dropLast == [] || F.blkB y.dropLast || !F.blkB y ||
+      (3 ≤ y.length && gc.cs.toList.all (F.optC gc.sup gc.cs gc.sl X.trans y y.dropLast (F.rep y))))
+    let cO := match badO with
+      | some y => (gc.cs.toList.find? fun c => !F.optC gc.sup gc.cs gc.sl X.trans y y.dropLast (F.rep y) c).map
+          (fun c => s!"{F.tab c (F.rep y)} {(toString (repr c)).take 120}")
+      | none => none
+    return s!"optimized blocking fails at {badO} blocked by {badO.map F.rep} ({cO})"
+  if false then
     let bad := F.nodes.find? fun y => !(y.dropLast == [] || F.blkB y.dropLast || !F.blkB y ||
       (3 ≤ y.length && gc.cs.toList.all (fun c => F.tab c (F.rep (F.rep y).dropLast) == F.tab c y.dropLast) &&
        (F.erole (F.rep y)).all (fun r => (F.erole y).contains r) &&
@@ -518,7 +526,7 @@ def main (args : List String) : IO UInt32 := do
               else
                 match KMHTGraph.build σ sup cs raw with
                 | .ok g =>
-                  if g.F.check g.sup g.cs g.sl X A then
+                  if g.F.checkG g.sup g.cs g.sl X A then
                     gs := gs ++ [g]
                     covered := types.foldl (fun c t => c.insert t) covered
                   else notes := notes ++ [s!"graph {k} rejected: {KMHTGraph.why σ.inds X A g}"]
