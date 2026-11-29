@@ -639,12 +639,15 @@ def main (args : List String) : IO UInt32 := do
           let cnt := cl.filter FG.isCnt
           let qs := cl.filter FG.isQ
           let rest := X.gcis.filter fun g => (FG.key g.lhs).isNone
-          let lzOk := fun (F : FG) => F.lzOK sup sl cs X A cnt qs gix rest good
+          let qt := qs.filter (FG.transRel sup X.trans)
+          let lzOk := fun (F : FG) => F.lzOK sup sl cs X A cnt qs qt gix rest good
           let mut k := 0
           -- untrusted selection: a graph none of whose written node types (named
           -- classes of unblocked nodes) is new w.r.t. the accepted graphs is skipped
           let mut covered : Std.HashSet (List Nat) := {}
           let mut skipped := 0
+          let mut repTried := 0
+          let mut repWon := 0
           for t in gtexts do
             if k % 500 == 0 then
               dbg_trace s!"graphs {k} of {gtexts.length}: {fsL.length} accepted, {skipped} skipped, {notes.length} notes"
@@ -657,15 +660,18 @@ def main (args : List String) : IO UInt32 := do
               if types.all covered.contains then skipped := skipped + 1
               else
                 -- untrusted: up to three rounds of `repairOnce` on a rejected graph
+                -- (repairs stop being tried once 20 rejected graphs had none that helped)
+                let maxRounds := if repTried ≥ 20 && repWon == 0 then 0 else 4
                 let rep := fun (sepAt : ContextCalculus.KoncludeHT.QNode → Bool) (raw : KMHTGraph.GRaw) => Id.run do
                   let mut r := KMHTGraph.buildL σ sup sl raw
                   let mut cur := raw
                   let mut rounds := 0
                   let mut okG := false
-                  for _ in [0:4] do
+                  for i in [0:maxRounds+1] do
                     match r with
                     | .ok F0 =>
                       if lzOk F0 then okG := true; break
+                      if i == maxRounds then break
                       let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt gix rest cur ⟨F0.lazy sup sl, sup, cs, sl⟩
                       if added == 0 then break
                       rounds := rounds + 1
@@ -680,7 +686,11 @@ def main (args : List String) : IO UInt32 := do
                 let mut acc := false
                 let mut unrepaired := false
                 for sepAt in [fun (_ : ContextCalculus.KoncludeHT.QNode) => false, isRoot] do
-                  if unrepaired then break
+                  if unrepaired || maxRounds == 0 then
+                    if !acc && maxRounds == 0 && firstErr.isNone then
+                      if let .ok F := KMHTGraph.buildL σ sup sl raw then
+                        if lzOk F then fsL := F :: fsL; acc := true
+                    break
                   match rep sepAt raw with
                   | (.ok F, rounds, okG) =>
                     if okG then
@@ -690,6 +700,9 @@ def main (args : List String) : IO UInt32 := do
                     else if firstErr.isNone && notes.length < 25 then
                       firstErr := some s!"graph {k} rejected ({F.nodes.length} nodes): {KMHTGraph.why σ.inds X A ⟨F.lazy sup sl, sup, cs, sl⟩}"
                   | (.error e, _, _) => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
+                if maxRounds > 0 && !unrepaired then
+                  repTried := repTried + 1
+                  if acc then repWon := repWon + 1
                 if acc then covered := types.foldl (fun c t => c.insert t) covered
                 else if let some e := firstErr then
                   dbg_trace e.take 300

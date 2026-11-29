@@ -136,7 +136,8 @@ def goodLazy (O : Ontology) (σ : Sig) (lc : LCom) (fs : List FG) : List GC :=
       let cnt := cl.filter FG.isCnt
       let qs := cl.filter FG.isQ
       let rest := X.gcis.filter fun g => (FG.key g.lhs).isNone
-      (fs.filter fun F => F.lzOK lc.sup lc.sl lc.cs X A cnt qs lc.gix rest lc.good).map
+      let qt := qs.filter (FG.transRel lc.sup X.trans)
+      (fs.filter fun F => F.lzOK lc.sup lc.sl lc.cs X A cnt qs qt lc.gix rest lc.good).map
         fun F => ⟨F.lazy lc.sup lc.sl, lc.sup, lc.cs, lc.sl⟩
     else []
   | none => []
@@ -155,6 +156,7 @@ theorem goodLazy_spec {O : Ontology} {σ : Sig} {lc : LCom} {fs : List FG} {g : 
       refine ⟨X, A, htr, hok.1, ?_⟩
       exact FG.lzOK_checkG F lc.sup lc.sl lc.cs
         (fun c hc h => List.mem_filter.2 ⟨hc, h⟩) (fun c hc h => List.mem_filter.2 ⟨hc, h⟩)
+        (fun c hc h ht => List.mem_filter.2 ⟨List.mem_filter.2 ⟨hc, h⟩, ht⟩)
         (fun g hg h => List.mem_filter.2 ⟨hg, by simp [h]⟩) hok.2 hF
     · simp at hg
   · simp at hg

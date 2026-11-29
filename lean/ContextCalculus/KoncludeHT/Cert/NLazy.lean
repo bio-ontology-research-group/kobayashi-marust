@@ -326,6 +326,26 @@ theorem optY_optC {trans : List Nat} {qs : List XC} {y : QNode} {c : XC} (hc : c
     · cases h1
   · exact h1
 
+/-- A quantifier whose role is a super-role of a transitive role. -/
+def transRel (trans : List Nat) (c : XC) : Bool :=
+  match qRole c with
+  | some S => (transR trans).any fun R => (sup R).contains S
+  | none => false
+
+/-- The transitive-role condition holds without evaluation for other concepts. -/
+theorem transOK_rel {X : XTBox} {x : QNode} {c : XC} (h : transRel sup X.trans c = false) :
+    F.transOK sup sl X x c = true := by
+  cases c with
+  | all S d =>
+    simp only [transRel, qRole, List.any_eq_false] at h
+    simp only [transOK, Bool.or_eq_true, List.all_eq_true]
+    exact Or.inr fun R hR => Or.inl (by simpa using h R hR)
+  | some S d =>
+    simp only [transRel, qRole, List.any_eq_false] at h
+    simp only [transOK, Bool.or_eq_true, List.all_eq_true]
+    exact Or.inr fun R hR => Or.inl (by simpa using h R hR)
+  | _ => rfl
+
 /-- Per-graph part of the lazy check (on `F`; the theorems are about `F.lazy`). -/
 def lzNode (X : XTBox) (cnt qs : List XC) (gix : Std.HashMap Nat (List XGCI)) (rest : List XGCI)
     (x : QNode) : Bool :=
@@ -342,13 +362,13 @@ def roleOK (X : XTBox) (r : Role) : Bool :=
   (sup r == supsOf X.rias r) && (sup r.inverse == supsOf X.rias r.inverse) &&
     closedR X.rias (supsOf X.rias r) && closedR X.rias (supsOf X.rias r.inverse)
 
-def lzOK (X : XTBox) (A : XABox) (cnt qs : List XC) (gix : Std.HashMap Nat (List XGCI))
+def lzOK (X : XTBox) (A : XABox) (cnt qs qt : List XC) (gix : Std.HashMap Nat (List XGCI))
     (rest : List XGCI) (good : Std.HashSet Role) : Bool :=
   let L := F.lazy sup sl
   X.chains.isEmpty &&
   (L.leftRoles sl X.trans).all (fun r => good.contains r) &&
   L.chkShape && L.chkLat && L.chkABox A &&
-  L.nodes.all (F.lzNode sup sl X cnt qs gix rest) &&
+  L.nodes.all (F.lzNode sup sl X cnt qt gix rest) &&
   (L.nodes.all (fun y => y.dropLast == [] || L.blkB y.dropLast || !L.blkB y ||
       (3 ≤ y.length && L.optY sup sl cs X.trans qs y)) ||
    L.chkPair cs)
@@ -362,13 +382,14 @@ def lzGlob (X : XTBox) (A : XABox) (gix : Std.HashMap Nat (List XGCI)) (good : S
     | some a => (gix.getD a []).contains g
     | none => true)
 
-theorem lzOK_checkG {X : XTBox} {A : XABox} {cnt qs : List XC} {gix : Std.HashMap Nat (List XGCI)}
+theorem lzOK_checkG {X : XTBox} {A : XABox} {cnt qs qt : List XC} {gix : Std.HashMap Nat (List XGCI)}
     {rest : List XGCI} {good : Std.HashSet Role}
     (hcnt : ∀ c ∈ cs.toList, isCnt c = true → c ∈ cnt)
     (hqs : ∀ c ∈ cs.toList, isQ c = true → c ∈ qs)
+    (hqt : ∀ c ∈ cs.toList, isQ c = true → transRel sup X.trans c = true → c ∈ qt)
     (hrest : ∀ g ∈ X.gcis, key g.lhs = none → g ∈ rest)
     (hg : lzGlob sup sl cs X A gix good = true)
-    (h : F.lzOK sup sl cs X A cnt qs gix rest good = true) :
+    (h : F.lzOK sup sl cs X A cnt qs qt gix rest good = true) :
     (F.lazy sup sl).checkG sup cs sl X A = true := by
   simp only [lzGlob, Bool.and_eq_true] at hg
   obtain ⟨⟨⟨hclo, hsimp⟩, hgood⟩, hgix⟩ := hg
@@ -408,7 +429,9 @@ theorem lzOK_checkG {X : XTBox} {A : XABox} {cnt qs : List XC} {gix : Std.HashMa
       · exact transOK_of _ sup sl (Or.inr (by simpa using htr))
       · cases hq : isQ c
         · exact transOK_of _ sup sl (Or.inl hq)
-        · exact htr c (hqs c hc hq)
+        · cases ht : transRel sup X.trans c
+          · exact transOK_rel _ sup sl ht
+          · exact htr c (hqt c hc hq ht)
     · cases hk : key g.lhs with
       | none => exact hrs g (hrest g hgm hk)
       | some a =>

@@ -18969,7 +18969,14 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 // cpp 194-199 and readCalculationConfig cpp 536-539.
                 algo.conf_sat_exp_cache_retrieval = true;
                 algo.conf_sat_exp_cache_concept_expansion = true;
-                algo.conf_sat_exp_cache_satisfiable_blocking = !(export_active && prepare_only);
+                // `KM_HT_CERT_NO_SATCACHE_BLOCKING` (certificate experiments): a
+                // node blocked by the satisfiable-expansion cache is left
+                // unexpanded in a certificate graph, so the graph fails its
+                // existentials there (`2397`: `Artery` nodes without
+                // successors). The switch turns only the blocking by the cache
+                // off (`2397`: 26 s -> more than 300 s, so not the default).
+                algo.conf_sat_exp_cache_satisfiable_blocking = !(export_active && prepare_only)
+                    && std::env::var_os("KM_HT_CERT_NO_SATCACHE_BLOCKING").is_none();
                 algo.conf_sat_exp_cache_writing = true;
             }
             // Saturation-node coupling (task #24 wave 2): Konclude's production
