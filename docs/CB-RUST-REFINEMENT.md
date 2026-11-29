@@ -191,9 +191,10 @@ ontologies classify in certified mode with the default answer.  Wall time defaul
 (5404), 0.02 → 3.1 s (4897), 0.11 → 15.3 s (3231), 0.26 → 16.0 s (10951),
 0.04 → 33 s (6246; the plain CB route alone takes 3.9 s there, the default
 route answers elsewhere), 3.2 s → 298 s and 5.7 GB (1272; same JSON as
-the default route).  So the checker costs
-10–60 times the engine; almost all of it is the closure check of the
-completeness half on a few large contexts.  A first run on 1272 was cut off
+the default route).  Against the plain CB route (`cb_plain1`, same
+engine without history and checker) certified mode takes 8–60 times as long
+(8.5 s → 298 s on 1272, 0.26 → 15.3 s on 3231); the checker dominates (on
+6246 two thirds of it is the completeness half, section 5.1).  A first run on 1272 was cut off
 by the worker's wall cap (235 s, `KM_CENTRAL_TIME_CAP`) while the checker
 ran, and classify refused (fail closed); the flag now raises the cap to an
 hour.
