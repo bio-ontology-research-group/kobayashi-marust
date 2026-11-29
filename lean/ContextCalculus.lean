@@ -123,6 +123,8 @@ import ContextCalculus.CBAlg.SelfQRust
 import ContextCalculus.CBAlg.SelfQRoute
 import ContextCalculus.CBAlg.LoopRwOrd
 import ContextCalculus.CBAlg.NVLoopRwOrd
+import ContextCalculus.CBAlg.LoopRwEq
+import ContextCalculus.CBAlg.NVLoopRwEq
 import ContextCalculus.CBAlg.GroundSelfSRI
 import ContextCalculus.CBAlg.ComposedXR
 import ContextCalculus.CBAlg.NVGroundSelfSRI
