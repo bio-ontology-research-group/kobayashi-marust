@@ -4684,6 +4684,79 @@ conjunction or a filler, `n3`, `n5`), inverse-role existential definers
 written with `inn` atoms, and every positive nominal. The run is the Lean
 model's ground saturation, as everywhere.
 
+### 4.55 Complex class assertions with an RBox (`CBAlg/AtLeastSRIC.lean`, `NVAtLeastSRIC.lean`)
+
+Added 2026-11-30 (thirty-seventh session). Work item of section 6, item 35
+("complex class assertions with an RBox").
+
+`GroundSRI` and `AtLeastSRI` (sections 4.22, 4.53) took class assertions of
+class names only (`AtomicAB`). KM writes an asserted complex concept `C(a)`
+as the fact `qn (nnf C)(a)` and the definer clauses of `nnf C`
+(`Front.defs`), as `FrontABox.trT`/`trA` do without an RBox; the facts
+`GroundSRI.trAS` already have this form. The definer clauses now join the
+base list of the marker encoding.
+
+* `trGA`: `trG`'s clauses and the definers of the asserted concepts;
+  `kmSGA`: the clauses `frB (trGA …) Mk` with the cardinality clauses.
+  `trGA_atomic`, `kmSGA_atomic`: with class-name assertions `kmSGA = kmSG`,
+  so `AtLeastSRI` is the special case; `aboxOK_of_atomic`.
+* `src_of_kmGAC`, `kmGAC_of_src`: the two model directions with an RBox and
+  an ABox of complex class assertions (`ABoxOK`). The RBox closure keeps
+  every concept and adds role pairs only; the admissibility hypothesis
+  (`AdmS`, via `TrAdm` on every clause of `trGA`) ranges over the asserted
+  concepts' definers too, so an asserted `∀` over a non-simple role needs
+  its marker family exactly as a TBox one does. The reduct reads the
+  asserted concepts through `FrontABox.red_modelA`.
+* **`sriqgAC_consistent_iff`**, **`sriqgAC_entails_iff`**.
+* `kmSGA_neOnly`, `kmSGA_guarded`, `encOK_mono` (a family stays sound for a
+  larger base list).
+* **`km_atlSC_abox_run_consistent`**, **`km_atlSC_abox_run_entails`**: both
+  read off one run of the engine's ground context on `dropNe (kmSGA …)` and
+  the facts, under the hypotheses of `km_atlS_abox_run_*` with `ABoxOK` in
+  place of `AtomicAB` and `TrAdm`/`EncOK` over `trGA`.
+* Non-vacuity (`NVAtLeastSRIC`): the instance of section 4.53 (`Trans(t)`,
+  `t ⊑ r`, `∃r.C ⊑ D`, `A ⊑ ∃t.∃t.C`, `D ⊑ ≥ 2 s.C`, KM's families) with the
+  ABox `t(a, b)`, `(∃t.C)(b)`, `(¬D)(a)` (probe `s37_probes/k1`):
+  `nv_not_atomic` (outside `AtomicAB`), `k_ab`, `k_trAdm`, `k_enc` (the
+  hypotheses that change), `k_incons` (the source is inconsistent, through
+  the transitivity of `t`), `nv_atlSC_bot` (the run's ground context holds
+  the empty clause), `nv_atlSC_entails` (the subsumption theorem
+  instantiates on the same instance).
+
+**Engine.** No change. **Probes** (`tools/cb_differential/s37_probes/k1`–`k9`;
+log `$HOME/tmp/cb-algorithm/s37/probes1.log`; binary `km-s36-new`; routes
+default, `nominals`, `ht_full`): an asserted `∃t.C` read through
+transitivity and a role inclusion, an asserted `∀t.¬C` over a transitive
+role along a role-assertion chain, asserted chains `r∘s ⊑ u` with `∃` and
+`∀`, a disjunction, an asserted `A ⊓ ∀t.E` with `A ⊑ ≥ 2 s.B`, an inverse
+transitive `∃t⁻.C`, a nested `∃t.(B ⊓ ∃t.∃t.¬C)` with `B ⊑ ∀t.C`. Default and
+`nominals` agree with HermiT on all nine (the inequation pass applies on
+`k6`, `k8`).
+
+**Finding (not on the CB route): a silent wrong answer of `ht_full`.** On
+`k2` the route `ht_full` answers **consistent** (exit 0, `DROPPED 0`) for an
+inconsistent input; HermiT, the default route and `nominals` answer
+inconsistent. Smallest form (`s37_probes/k10`): `Trans(t)`, `t(a, b)`,
+`t(b, c)`, `(¬C)(c)`, `(∀t.C)(a)`, nothing else. The binaries of the 28th,
+33rd, 35th and 36th sessions all answer the same. Diagnosis so far: the
+Konclude bridge defers ("nominal metadata is not covered by the native
+source path"; with any further TBox axiom, e.g. `D ⊑ E`, it does not defer
+and answers right), so the answer comes from the HT feature path that
+follows the defer. Its input (`KM_DUMP_TIN`) has the `__forall__` marker
+clauses removed by `cb_to_ht::convert` (transitivity is side data
+`transitive: [t]`), and the asserted `∀t.C` is not carried along the two
+role assertions. With one role assertion the answer is right. Running the
+`tableau` worker by hand on the dumped input does not reproduce the
+route's native-ABox set-up (it answers consistent even on inputs the route
+gets right), so the exact place is not located. Not fixed here: the code is
+the hypertableau and Konclude-bridge path (`orchestrate/race.rs`,
+`cb_to_ht.rs`, `hypertableau.rs`), outside the CB model and worked on by the
+`konclude-*` branches; the probe is the regression test for that fix.
+
+**Not covered.** Class assertions with nominals, Self or identity
+assertions together with the RBox, and complex assertions on the Self
+route (`GroundSelfSRI` keeps `AtomicAB`).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before

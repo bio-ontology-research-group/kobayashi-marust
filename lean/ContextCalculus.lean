@@ -133,6 +133,8 @@ import ContextCalculus.CBAlg.AtLeastNomNeg
 import ContextCalculus.CBAlg.NVAtLeastNomNeg
 import ContextCalculus.CBAlg.AtLeastSRI
 import ContextCalculus.CBAlg.NVAtLeastSRI
+import ContextCalculus.CBAlg.AtLeastSRIC
+import ContextCalculus.CBAlg.NVAtLeastSRIC
 import ContextCalculus.CBAlg.NomShrink
 import ContextCalculus.CBAlg.NVNomShrink
 import ContextCalculus.CBAlg.ComposedXN
