@@ -124,14 +124,19 @@ The chosen shape:
   per-individual driver (grouping the assertions, filling the stack with
   the individual's classes), and the reader's ABox guards (C5/C7 declines,
   hypotheses `hexs`, `hmix` of `sparse_abox_exact`).
-* `to_nf` (section 13, seventh session): the shapes are proved
-  (`NfCore.classify_spec`, against the recogniser copy's `classifyClause`)
-  and the exactness of the normal forms for classified items
-  (`items_exact`); trusted: the interning and atom rows (`nf_atoms`), the
-  `NfAux` impl `NfNames` (sort by name, auxiliary names; injective, values
-  at least 2), the conversion of the lists to `Nfs`, and, not yet proved,
-  the emission, chain, pairing and clause loop (`nf_emit`, `nf_chain`,
-  `nf_pair`, `nf_all`; differential test only).
+* `to_nf` (sections 13, 14): since the eighth session the whole clause
+  loop is proved (`NfCore.nf_all_exact`: shapes, emission, chains, pairing,
+  vector-length bounds). Trusted: the interning and atom rows (`nf_atoms`),
+  the `NfAux` impl `NfNames` (contract `AuxOK`: `nf_sort` permutes,
+  `nf_aux` an injective function of the operand list with values at least
+  2), the wrapper's conversion of the vectors to `Nfs`, and the hypothesis
+  that no source concept is interned as `⊤`/`⊥` or collides with an
+  auxiliary name (`Named`).
+* Readout (section 14): the row filter and the inconsistency flag are
+  proved (`nf_row`, `nf_flag`); trusted: copying each label's hash set into
+  a slice, the id-to-name map (`it.name`, `⊥` printed as `owl:Nothing`),
+  the keep test for empty rows (`is_internal_concept`), and the sort of the
+  compact rows by name.
 * The Aeneas library axioms are not used: `#print axioms` shows none.
 * One edit to the local Aeneas checkout: `AeneasMeta/Async.lean` no longer
   imports the test module `AeneasMeta.Async.Test` (it needs about 200
@@ -933,3 +938,106 @@ rows; the NF7 map, role closure and reflexive-role list of `build_idx`; the
 verified line parser, the empty-taxonomy screens and the nominal check; the
 frontend EL clausification. The end-to-end statement (to_nf through the
 readout) is therefore not written yet.
+
+## 14. Eighth session: `to_nf` closed, the readout, the end-to-end statement
+
+**`to_nf`'s clause loop proved** (`lean-aeneas/NfCore/Out.lean`,
+`Pair.lean`, `All.lean`; `#print axioms` in `NfCore/Axioms.lean`, 19
+theorems: `propext`, `Classical.choice`, `Quot.sound`; no `sorry`, no
+`native_decide`). All total (the Rust returns, no panic), with explicit
+vector-length bounds.
+
+| theorem (`NfCore.`) | plain statement |
+|---|---|
+| `chain_spec` | `nf_chain` appends to `nf2` exactly `chain A p t` for a permutation `p` of the body's concepts (the `NfAux` contract `AuxOK`: `nf_sort` permutes, `nf_aux` returns `A prefix`), and touches only `nf2` and `cn` |
+| `emit_spec` | `nf_emit` on a classified clause appends exactly the `Emit` lists of the recogniser's item (all 13 tags, both chain targets), on a residual clause records its index; `nf3` and `sk` untouched; at most `4·(body length) + 4` new entries |
+| `roles_spec`, `fills_spec` | the two table passes of `nf_pair`: when they answer `true`, every role half `(f, a, r)` has `f < width` and the tables hold its unique `(a, r)`; every filler half has a role half with the same subject and its unique filler (`RInv`, `FInv`) |
+| `pemit_spec`, `pairok_of`, `pair_spec` | the emission pass appends `a ⊑ ∃r.b` (or `a ⊑ ⊥` when `b = ⊥`, `b = ⊤` when no filler half) once per function; **`nf_pair` answering `true` establishes `PairOK`** for the appended NF3/NF5 lists |
+| `all_loop_spec` | the clause loop keeps: the output is `Ab.sum` of `Emit` lists of the items of the clauses so far, every item comes from a clause, and while no clause was residual every clause has its item |
+| **`nf_all_exact`** | for a string layer meeting `AuxOK` (`A` injective, values at least 2), clause rows in range, `cls.len · (4·atoms.len + 9) ≤ usize::MAX`, every recognised item's concepts `Named`, and an empty start output: `nf_all` returns, and when it answers `true` with no residual clause, the EL ontology of the returned vectors (`ontO`) has exactly the entailments between named concepts of the source clauses `srcOf atoms cls` (`Source.Entails`, = `KMCommonRoutingSource.Entails` by `ELCommonSourceRecognizerCopyLink`), and is inconsistent exactly when the source is |
+| `row_spec`, `row_mem`, `flag_spec` | **the readout**: `nf_row sups c` appends exactly the members of the label other than `c` and `⊤`, in label order; `nf_flag l` is `true` exactly when `⊥ ∈ l` |
+
+Rust changes: `nfcore.rs` gains `nf_row` and `nf_flag`, and
+`classify_inner_mode_dense` computes every published row (compact and
+string form) and the inconsistency flag through them (each label's hash
+set is first copied into a slice). `to_nf` asserts the size bound of
+`nf_all_exact` (`checked_mul`; it holds for any input below about 2^30
+atoms and clauses on a 64-bit target).
+
+### The end-to-end statement (what is covered, from where to where)
+
+Input boundary: the clause set `clauses: Vec<JClause>` as the ELC worker
+receives it (after the JSON parse), certificate mode off, on the bare EL
+route `classify_inner_mode_dense` (serial completion, the default since the
+fifth session). Output: the published rows (subject, superclasses; compact
+id rows or the string map) and the inconsistency flag.
+
+Chain of Rust functions, with what covers each link:
+
+| step | Rust | covered by |
+|---|---|---|
+| 1. interning | `nf_atoms` (string names to ids, atom rows) | **trusted** (about 60 lines); `readC` states what the rows mean |
+| 2. normal forms | `nfcore::nf_all` (`nf_classify`, `nf_emit`, `nf_chain`, `nf_pair*`) | **proved**: `nf_all_exact` (source clauses to `ontO`) |
+| 3. lists to `Nfs` | the wrapper of `to_nf` (vectors to `Nfs`, sets of names) | trusted (field copies) |
+| 4. early answer | `acyclic_nf1_taxonomy` (only NF1 rules) | its search proved (section 9); its applicability test and output conversion trusted |
+| 5. rule index | `build_idx`: NF1-NF5 lists by `idxcore::ix_build` | **proved** (`IdxCore.build_spec` and the accessor specs, the `RulesOK` fields `nf1`-`nf5`, `has_nf4`) |
+| 5'. | `build_idx`: NF7 map, role closure `role_supers`, reflexive list | **trusted**, checked in debug builds (`check_core_contracts`) and by a unit test |
+| 6. completion | `init_state` (`core_seed_labels`, `core_seed_reflexive`), `core_saturate` and all of `elcore.rs` | **proved**: `ELCore.core_init_exact` (total), for trait impls meeting `LabelsOK`/`LinksOK` (trusted hash-set layer, about 110 lines) |
+| 7. readout | `nf_flag` on `L(⊤)`, `nf_row` on every `L(c)` | **proved** (`flag_spec`, `row_mem`); label-to-slice copy, id-to-name map, keep test, name sort trusted |
+
+Composed statement (the Lean theorems are joined by the trusted links
+above, not by one Lean theorem): for a worker clause set on which the route
+answers (no residual clause, `nf_pair` does not decline, every source
+concept name interned at id 2 or more and distinct from the auxiliary
+names), for every source concept `c` with a published row and every source
+concept `d` other than `c`:
+
+* `d` or `owl:Nothing` is in the published row of `c` exactly when the
+  source clause set entails `c ⊑ d` (`KMCommonRoutingSource.Entails`);
+* the inconsistency flag is set exactly when the source clause set has no
+  model.
+
+Proof of the composition: `nf_all_exact` gives `Entails src c d ↔
+EntailsSub ontO c d` (and the same for inconsistency); `ontO` is the `O` of
+`core_init_exact` once steps 3 and 5' hold (the `Nfs` are the vectors; the
+index meets `RulesOK O`, NF1-NF5 by `IdxCore`, the rest trusted) and the
+seeding hypotheses hold (checked in debug builds: ids below the width, every
+NF3 filler a seeded context other than `⊥` (`nf_pair` writes `a ⊑ ⊥` for a
+`⊥` filler), `⊤` seeded, the reflexive list); `core_init_exact` gives
+`EntailsSub O c d ↔ ⊥ ∈ L(c) ∨ d ∈ L(c)` for seeded `c ≠ ⊥`; `row_mem`
+gives `d ∈ row(c) ↔ d ∈ L(c) ∧ d ≠ c ∧ d ≠ ⊤`. Superclasses that are
+auxiliary concepts (internal names) can appear in a row; the statement says
+nothing about them (they are not source concepts).
+
+Full trusted list for this statement: Charon, Aeneas, rustc and the Aeneas
+library's primitive models; `nf_atoms`; `NfNames` (`AuxOK`); the `Nfs`
+conversion; the hypothesis that `⊤`/`⊥` are not source names (the worker
+reads a concept named `⊤`/`⊥` as the top/bottom concept, the source
+semantics as an ordinary name: such inputs are outside the statement); the
+`build_idx` slice conversion, width computation and one-line accessor
+delegations; the NF7 map, role closure and reflexive list (`RulesOK.nf7`,
+`has_nf7`, `roles`, `hrefl`/`hrs`); the store trait impls (`LabelsOK`,
+`LinksOK`); the label-to-slice copy, id-to-name map, keep test and sort of
+the readout; the JSON parse before and the serialisation after; the
+recogniser copy's agreement with the original on *which* sources are
+accepted (section 12; text check only). Not covered: certificate modes,
+residual clauses, the context-parallel engine (opt-in), the flat routes
+(sections 9-11 cover their searches and rounds separately).
+
+### Speed and outputs
+
+(see below, filled in after the measurement)
+
+### Not reached this session
+
+The NF7 map, role closure and reflexive list of `build_idx` (task item 3),
+the verified line parser, the empty-taxonomy screens and the nominal check,
+and the frontend EL clausification (item 5). A route for item 3: compute
+`role_supers(r)` as `{r}` plus the NF6 reachability of `r` with the proved
+search of `flatcore.rs` (`flat_reach_row`, section 9) over a CSR of the NF6
+axioms, and the NF7 map as an `idxcore`-style counting sort keyed by the
+role pair; both then meet the `RulesOK` fields by the existing theorems.
+
+**Reproducing.** As in section 13 (`charon`, `aeneas` for `nfcore`), then
+`lake build NfCore.Axioms` in `lean-aeneas` (about 9 minutes from a clean
+`NfCore`; `classify_spec` and `emit_spec` dominate).

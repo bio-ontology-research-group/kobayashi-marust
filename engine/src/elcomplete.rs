@@ -1072,6 +1072,14 @@ fn to_nf(
         "to_nf: clause count beyond the u32 range"
     );
     let (atoms, cls) = nf_atoms(clauses, it);
+    // The size hypothesis of `NfCore.nf_all_exact` (no vector of the output
+    // reaches `usize::MAX`).
+    assert!(
+        cls.len()
+            .checked_mul(4 * atoms.len() + 9)
+            .is_some(),
+        "to_nf: clause set beyond the proved size bound"
+    );
     let width = it.len();
     let mut conjunction_origins: HashMap<u32, Vec<u32>> = HashMap::default();
     let mut out = crate::nfcore::nf_out_new();
