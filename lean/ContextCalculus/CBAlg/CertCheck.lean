@@ -779,6 +779,67 @@ def coreOK (c : CtxD F Con Rol) : Bool := c.core.all (fun a => subB (unitC a) c.
 def coreFactOK (c : CtxD F Con Rol) : Bool :=
   (s.edges c).all (fun e => (s.ctx e.2).core.all (fun a => subB (unitC (up e.1 a)) c.S))
 
+/-- A representative atom of a symbol, to hash symbols. -/
+def symRep : Sym Con Rol → LA F Con Rol
+  | .cx B => .cx B
+  | .cn B => .cn B .y
+  | .out R => .out R .y
+  | .inn R => .inn R .y
+
+/-- Duplicate removal through a hash map (exact by the stored symbol). -/
+def dedupS [Hashable (LA F Con Rol)] (l : List (Sym Con Rol)) : List (Sym Con Rol) :=
+  (l.foldl (fun (t : Std.HashMap ℕ (List (Sym Con Rol)) × List (Sym Con Rol)) x =>
+    let k := (hash (symRep (F := F) x)).toNat
+    if (t.1.getD k []).contains x then t else (t.1.insert k (x :: t.1.getD k []), x :: t.2))
+    (∅, [])).2
+
+theorem dedupS_aux [Hashable (LA F Con Rol)] :
+    ∀ (l : List (Sym Con Rol)) (t : Std.HashMap ℕ (List (Sym Con Rol)) × List (Sym Con Rol)),
+    (∀ k, ∀ y ∈ t.1.getD k [], y ∈ t.2) →
+    (∀ y ∈ l, y ∈ (l.foldl (fun (t : Std.HashMap ℕ (List (Sym Con Rol)) × List (Sym Con Rol)) x =>
+      let k := (hash (symRep (F := F) x)).toNat
+      if (t.1.getD k []).contains x then t else (t.1.insert k (x :: t.1.getD k []), x :: t.2)) t).2) ∧
+    (∀ k, ∀ y ∈ t.1.getD k [], y ∈ (l.foldl (fun (t : Std.HashMap ℕ (List (Sym Con Rol)) × List (Sym Con Rol)) x =>
+      let k := (hash (symRep (F := F) x)).toNat
+      if (t.1.getD k []).contains x then t else (t.1.insert k (x :: t.1.getD k []), x :: t.2)) t).2)
+  | [], t, h => ⟨fun _ hy => absurd hy (by simp), h⟩
+  | x :: l, t, h => by
+    simp only [List.foldl_cons]
+    set k := (hash (symRep (F := F) x)).toNat
+    by_cases hx : (t.1.getD k []).contains x = true
+    · rw [if_pos hx]
+      obtain ⟨ih1, ih2⟩ := dedupS_aux l t h
+      exact ⟨fun y hy => by
+        rcases List.mem_cons.1 hy with rfl | hy'
+        · exact ih2 k y (List.contains_iff_mem.1 hx)
+        · exact ih1 y hy', ih2⟩
+    · rw [if_neg hx]
+      have h' : ∀ k', ∀ y ∈ (t.1.insert k (x :: t.1.getD k [])).getD k' [], y ∈ x :: t.2 := by
+        intro k' y hy
+        rw [Std.HashMap.getD_insert] at hy
+        split_ifs at hy with hk
+        · have hkk : k = k' := by simpa using hk
+          subst hkk
+          rcases List.mem_cons.1 hy with rfl | hy'
+          · exact List.mem_cons_self
+          · exact List.mem_cons_of_mem _ (h k y hy')
+        · exact List.mem_cons_of_mem _ (h k' y hy)
+      obtain ⟨ih1, ih2⟩ := dedupS_aux l (t.1.insert k (x :: t.1.getD k []), x :: t.2) h'
+      refine ⟨fun y hy => ?_, fun k' y hy => ih2 k' y ?_⟩
+      · rcases List.mem_cons.1 hy with rfl | hy'
+        · apply ih2 k
+          rw [Std.HashMap.getD_insert]; simp
+        · exact ih1 y hy'
+      · rw [Std.HashMap.getD_insert]
+        split_ifs with hk
+        · have hkk : k = k' := by simpa using hk
+          subst hkk; exact List.mem_cons_of_mem _ hy
+        · exact hy
+
+theorem mem_dedupS [Hashable (LA F Con Rol)] {l : List (Sym Con Rol)} {x : Sym Con Rol} (h : x ∈ l) :
+    x ∈ dedupS (F := F) l :=
+  (dedupS_aux (F := F) l (∅, []) (fun k y hy => by simp at hy)).1 x h
+
 /-- The ontology index covers every clause: an empty body is listed in
 `empties`, any other clause sits at `hpos[k]` of the bucket of its first
 body symbol. -/
@@ -812,7 +873,7 @@ theorem idx_cover (h : s.idxOK = true) {k : ℕ} {oc : OClause F Con Rol}
 def candsO (ms : List (Sym Con Rol)) : List ℕ := s.empties ++ ms.flatMap (fun x => (s.hidx x).toList)
 
 def hyperAll [Hashable (LA F Con Rol)] (c : CtxD F Con Rol) : Bool :=
-  let ms := (maxSyms fr rr ct c.S).dedup
+  let ms := dedupS (F := F) (maxSyms fr rr ct c.S)
   let tab := mkTabH fr rr ct c.S
   let si := mkSubH c.S
   (s.candsO ms).all (fun k => match s.Oa[k]? with
@@ -837,15 +898,15 @@ theorem hyperAll_sound [Hashable (LA F Con Rol)] (hidx : s.idxOK = true) {c : Ct
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hoc
   have hk' : s.Oa[k]? = some oc := by rw [← Array.getElem?_toList]; exact hk
   have hc := s.idx_cover hidx hk'
-  have hkc : k ∈ s.candsO (maxSyms fr rr ct c.S).dedup := by
+  have hkc : k ∈ s.candsO (dedupS (F := F) (maxSyms fr rr ct c.S)) := by
     unfold candsO
     rcases hb : oc.body with _ | ⟨b, rest⟩
     · exact List.mem_append_left _ (hc.1 hb)
     · refine List.mem_append_right _ (List.mem_flatMap.2 ⟨osym b, ?_, hc.2 b rest hb⟩)
-      exact List.mem_dedup.2 (sym_in_max fr rr ct hp (by rw [hb]; exact List.mem_cons_self))
+      exact mem_dedupS (sym_in_max fr rr ct hp (by rw [hb]; exact List.mem_cons_self))
   have h1 := (List.all_eq_true.1 h) k hkc
   rw [hk'] at h1
-  exact hyperOK_sound fr rr ct hg (fun x hx => List.mem_dedup.2 hx)
+  exact hyperOK_sound fr rr ct hg (fun x hx => mem_dedupS hx)
     (fun l hl a hm => mem_mkTabH fr rr ct hl hm) (fun c hc => subH_sound (mkSubH_in _) hc) h1 σ prem hp hinj
 
 def predAll [Hashable (LA F Con Rol)] (c : CtxD F Con Rol) : Bool :=
