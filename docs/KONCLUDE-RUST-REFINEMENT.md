@@ -5,7 +5,11 @@ Goal: tie the Rust code of `engine/src/konclude_ht/` (entry
 `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, so that what the Rust publishes is
 covered by machine-checked theorems.
 
-Status (2026-11-29, fourth session): **graph certificates for the negative
+Status (2026-11-29, fifth session): **negative half accepted for 11 of the 33
+answered corpus ontologies** (was 6; section 6g): delayed individuals' labels
+and ABox links come from the backend cache, root blockers are unfolded, and
+the checker is faster (flat label table, graphs before finite structures,
+super-role iteration stopping at its fixpoint; section 7j). Fourth session: **graph certificates for the negative
 half are proved and run** (section 4c, 6f): a Bool checker for the hypotheses
 of `NFinal (xtop X)` over the port's finished graph (`Cert/NFCheck.lean`:
 `nfinal`, `fg_nonsub`, `fg_sat`, `fg_consistent`), a proved translation of the
@@ -772,6 +776,29 @@ row only.
   missing package objects compiled into `lsc-build/objs`). One early
   `lake build` attempt re-cloned the `LeanSearchClient` source into the shared
   cache (no build there).
+
+### 6g. Graph certificates on the 40 corpus ontologies (fifth session)
+
+Writer of commit `0dc41d5b`, checker `chk7` (driver of `0dc41d5b`, proofs of
+`63ec92d0`); same protocol as 6f (120 s `km`, 300 s checker, table
+`results-2026-11-28/graph-cert-40-session5.tsv`).
+
+| outcome (33 answered) | ontologies |
+|---|---|
+| negative half accepted | **11** (was 6): `2228`, `11291`, `4827` (298 s → 55 s), `10769`, `13762`, `2654`, new `11889`, `13887`, `5572`, `1902`, `9002` |
+| checker timed out at 300 s | 11 (`1340`, `1603`, `2313`, `2397`, `2627`, `10781`, `11623`, `12698`, `13035`, `15491`, `15615`) |
+| rejected: classes that need data values | 6 (`178`, `7901`, `8006`, `9557`, `10321`, `11016`) |
+| rejected: role chains | 3 (`394`, `541`, `6934`) |
+| rejected, no longer a time-out | 2: `15672` (a root node fails a GCI with a `∀` on the left; a few graphs fail pairwise blocking), `9024` (pairwise blocking and GCIs at deep nodes; 99 of 329 graphs accepted, rows left without witness) |
+
+All five empty-label rejections of 6f are accepted. The rejections of
+`15672` and `9024` were not traced to the end (certificate directories are
+deleted after each run); the positive half of both was accepted before and
+HermiT-free evidence of a wrong answer was not found, so they are recorded as
+writer/blocking gaps (the port's blocking is not pairwise, obligation O-B3),
+not as counterexamples. Unfolding blocked children of roots as well
+(`573776e3`) changed neither. The positive half was not re-run (15 of 33,
+section 6e).
 
 ## 7j. Fifth session (2026-11-29)
 
