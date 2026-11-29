@@ -3843,8 +3843,9 @@ equation with `x` remains.
   with the merge role; its hypotheses `SelfHypQ` are `SelfHypS` without the
   loop roles.
 
-**What this does not say about KM.** KM's engine does not build `elimQ`: it
-runs on the clauses with loop atoms, sends `x ≈ y` to the predecessor and
+**What this does not say about KM** (until the thirty-third session; since
+then KM's CB engine runs on `elimQ` for these inputs, section 4.49). KM's
+engine did not build `elimQ`: it ran on the clauses with loop atoms, sends `x ≈ y` to the predecessor and
 rewrites with `f(x) ≈ x`. The theorems above are about the Lean model of the
 engine's run on `elimQ`; that this run and KM's run publish the same answers
 is supported by probes, not proved. Item 29's plan (merging a successor into
