@@ -245,7 +245,9 @@ lake build ContextCalculus.CBAlg.CertCheck cbalg-cert-check
 Snapshots: `KM_CB_LIVE_STATE=snap.json km engine < clauses.json > out.json`
 (worker input from `KM_KEEP_CLAUSES=dir km classify …`).
 
-Axioms (file `$HOME/tmp/cb-refine/ax.lean`): `cert_model`,
+Axioms (file `tools/cb_refine/ax.lean`): `cert_model`,
 `cert_not_entails`, `check_sound`, `check_entails`, `check_unsat`,
-`check_consistent`, `hyperOK_sound`, `predOK_sound`:
+`check_consistent`, `hyperOK_sound`, `predOK_sound`, `hist_valid`,
+`state_valid`, `hist_entails`, `hist_unsat`, `hist_inconsistent`,
+`valid_weakN`:
 `[propext, Classical.choice, Quot.sound]`.
