@@ -131,6 +131,8 @@ import ContextCalculus.CBAlg.AtLeastGround
 import ContextCalculus.CBAlg.NVAtLeastGround
 import ContextCalculus.CBAlg.AtLeastNomNeg
 import ContextCalculus.CBAlg.NVAtLeastNomNeg
+import ContextCalculus.CBAlg.AtLeastSRI
+import ContextCalculus.CBAlg.NVAtLeastSRI
 import ContextCalculus.CBAlg.ComposedXN
 import ContextCalculus.CBAlg.NVComposedXN
 import ContextCalculus.CBAlg.NVGroundSelfSRI
