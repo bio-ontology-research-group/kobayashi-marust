@@ -4469,7 +4469,10 @@ mod tests {
         std::env::remove_var("KM_UNKNOWN_DATATYPES");
         assert_eq!(free_lines[0]["status"], "ok");
         assert_eq!(free_lines[0]["result"]["consistent"], false);
-        assert_eq!(free_lines[0]["result"]["dropped"], 0);
+        // The opaque literal keeps its value singleton, which the CB clause
+        // reader drops as unguarded (reasoner.rs `guarded_neighbours`); an
+        // inconsistency found without a clause is still exact.
+        assert_eq!(free_lines[0]["result"]["dropped"], 1);
     }
 
     fn session_lenient_mode_admits_hermit_inputs() {
