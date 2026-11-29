@@ -1293,10 +1293,14 @@ former asserts (each count below 2^31, instead of the sum within 2^32),
 far beyond any input. No answer-changing mismatch was found (no new
 counterexample).
 
-**Reproducing.** `$HOME/tmp/el-refine/gen-setup.sh` (Charon in
-`verify/setupcore-charon`, then Aeneas into `lean-aeneas/Join/Gen`), then
-`lake build Join.Axioms` in `lean-aeneas` (`Join.Setup` alone builds in
-about two minutes once `Join.Route` is built).
+**Reproducing.**
+```
+cd verify/setupcore-charon && PATH=$HOME/opt/aeneas/charon/bin:$PATH CARGO_HOME=$HOME/opt/cargo-home charon cargo --preset=aeneas --dest-file setupcore.llbc
+cd ../.. && $HOME/opt/aeneas/bin/aeneas -backend lean -dest lean-aeneas/Join/Gen verify/setupcore-charon/setupcore.llbc
+cd lean-aeneas && lake build Join.Axioms
+```
+(`Join.Setup` alone builds in about two minutes once `Join.Route` is
+built.)
 
 ### Item 2 of the task: what Aeneas allows
 
