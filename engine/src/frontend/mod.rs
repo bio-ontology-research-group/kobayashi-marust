@@ -10,6 +10,7 @@ pub mod abox_consistency;
 pub mod bottom_prepass;
 pub(crate) mod builtin_aliases;
 pub mod clauses;
+pub mod el_front;
 pub mod conformance;
 pub mod data_abox;
 pub mod data_range;
@@ -1811,6 +1812,8 @@ fn ofn_to_clauses_representation_with(
         );
     let data_count_bound = literal_profiles::data_count_bound(&ontology.axioms_iter().collect::<Vec<_>>());
     let projected_data_assertions = ontology.take_projected_data_assertions();
+    let mut el_front_source = el_front::enabled()
+        .then(|| el_front::source(&ontology, &hooks.el_front_definers));
     drop(ontology); // the syntax AST is dead once clausified
     t.lap("normalise");
     // Under KM_NOMINALS the ground ABox + nominal defining clauses enter the
@@ -1899,6 +1902,9 @@ fn ofn_to_clauses_representation_with(
     // the TInput role table.
     if elide_top_role {
         top_role::elide_vacuous_rbox_rows(&mut rbox, &reg);
+    }
+    if let Some(source) = el_front_source.take() {
+        el_front::finish(source, &rbox);
     }
     // asserted-ABox inconsistency: named-disjointness clash (abox_consistency)
     // or datatype range/functionality clash (data_abox); both sound prechecks.

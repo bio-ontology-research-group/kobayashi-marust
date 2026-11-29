@@ -12,6 +12,7 @@ pub mod cb_source;
 pub mod clause;
 pub mod cli;
 pub mod elcomplete;
+pub mod elfront;
 pub mod elcore;
 pub mod flatcore;
 pub mod idxcore;

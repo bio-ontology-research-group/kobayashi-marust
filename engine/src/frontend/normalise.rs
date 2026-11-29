@@ -25,6 +25,9 @@ use crate::json_io::DefinerKind;
 /// fields that affect the emitted clause set / nominal preprocessing.
 #[derive(Default)]
 pub struct GroundHooks {
+    /// `KM_ELFRONT_SRC`: the definer map `Q_i ≡ C` for the per-run EL
+    /// frontend check (`super::el_front`); empty otherwise.
+    pub el_front_definers: Vec<(String, Concept)>,
     /// Map `__nom__a -> a`. Order-insensitive; consumed by nominal preprocessing.
     pub nominal_to_individual: HashMap<String, String>,
     /// Exact proxy mapping for named individuals seen only in source ABox
@@ -2197,6 +2200,13 @@ pub fn normalise_with_native_cardinality(
         polarity_definers(&mut clausifier.clauses, &mut abox_clauses, &pairs);
     }
 
+    if super::el_front::enabled() {
+        clausifier.hooks.el_front_definers = clausifier
+            .reified
+            .iter()
+            .map(|(c, q)| (q.clone(), c.clone()))
+            .collect();
+    }
     (clausifier.clauses, abox_clauses, clausifier.hooks)
 }
 

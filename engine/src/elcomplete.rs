@@ -14192,6 +14192,38 @@ fn classify_inner_mode_dense(
     let clauses = clauses;
     let mut it = Interner::new();
     let (mut nfs, nf_rows, residual, skolem_target) = to_nf_rows(&clauses, &mut it)?;
+    // `km classify --el-front-checker`: the per-run frontend check
+    // (docs/EL-RUST-REFINEMENT.md section 17). It reads the rows `nf_all`
+    // read (re-interned on a copy of the interner: every name is already
+    // there, so the ids are the same and `it` is left unchanged).
+    let el_front = crate::elfront::requested();
+    if el_front {
+        let verdict = if !residual.is_empty() {
+            Err(format!("{} residual clause(s) outside EL", residual.len()))
+        } else {
+            let mut copy = Interner { map: it.map.clone(), names: it.names.clone() };
+            let (atoms, cls) = nf_atoms(&clauses, &mut copy);
+            if copy.len() != it.len() {
+                Err("the clause rows changed the interner".to_string())
+            } else {
+                crate::elfront::check_run(&copy.names, &atoms, &cls)
+            }
+        };
+        match verdict {
+            Ok(line) => {
+                eprintln!("KM_ELFRONT {line}");
+                if !crate::elfront::log(&format!("ACCEPT {line}")) {
+                    eprintln!("KM_ELFRONT refused: cannot write the log");
+                    return None;
+                }
+            }
+            Err(reason) => {
+                eprintln!("KM_ELFRONT refused: {reason}");
+                crate::elfront::log(&format!("REFUSE {reason}"));
+                return None;
+            }
+        }
+    }
     // The vectors of `nf_all` for the proved index; only on the pure-EL path
     // (nothing changes `nfs` between `to_nf` and `build_idx` there).
     let mut nf_rows = Some(nf_rows).filter(|_| residual.is_empty());
@@ -14227,7 +14259,9 @@ fn classify_inner_mode_dense(
     // mentions it explicitly. The inconsistency readout queries TOP ⊑ BOTTOM,
     // so omitting this initialization could miss an ontology-level clash.
     nfs.concept_names.insert(TOP);
-    if let Some(result) = acyclic_nf1_taxonomy(
+    if el_front {
+        // the early answer below is not on the proved path
+    } else if let Some(result) = acyclic_nf1_taxonomy(
         &nfs,
         residual.is_empty(),
         &it,
