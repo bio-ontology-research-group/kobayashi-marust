@@ -760,6 +760,12 @@ pub fn run_engine() {
         }
     }
     let export_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+    // KM_CB_CBALG_CHECKER=<cbalg-cert-check>: fail-closed certified mode
+    // (docs/CB-RUST-REFINEMENT.md). The run keeps its insertion history and
+    // writes its terminal snapshot; the answer is published only when the
+    // Lean-proved checker accepts it (both halves: nothing entailed missing,
+    // nothing published unentailed); otherwise the worker refuses (exit 5).
+    let cbalg = cbalg_gate_setup();
     let mut r = Reasoner::new(&input.clauses);
     // Likewise the parsed `JClause` block (String-owning IRIs, several times
     // the raw JSON size) is fully interned into the Reasoner; drop it before
@@ -857,6 +863,17 @@ pub fn run_engine() {
     };
 
     let t4 = std::time::Instant::now();
+    if let Some(gate) = cbalg {
+        // Certified mode: serialise, check, then publish the checked bytes.
+        let mut bytes = serde_json::to_vec(&out).expect("serialise output");
+        bytes.push(b'\n');
+        cbalg_gate_check(&gate, &bytes);
+        let stdout = std::io::stdout();
+        let mut h = std::io::BufWriter::new(stdout.lock());
+        h.write_all(&bytes).expect("write output");
+        h.flush().expect("flush stdout");
+        return;
+    }
     // Stream the serialisation: `to_string` materialised the whole output as
     // one extra String (identical bytes either way).
     let stdout = std::io::stdout();
@@ -873,6 +890,83 @@ pub fn run_engine() {
             t_extract.as_secs_f64() * 1e3,
             t4.elapsed().as_secs_f64() * 1e3,
         );
+    }
+}
+
+/// The fail-closed CBAlg gate of `km engine` (`KM_CB_CBALG_CHECKER`).
+struct CbalgGate {
+    checker: std::ffi::OsString,
+    dir: std::path::PathBuf,
+    snapshot: std::path::PathBuf,
+    keep: bool,
+}
+
+fn cbalg_gate_setup() -> Option<CbalgGate> {
+    let checker = std::env::var_os("KM_CB_CBALG_CHECKER")?;
+    // The checker's positive half needs the insertion history.
+    if std::env::var_os("KM_CB_HISTORY").is_none() {
+        std::env::set_var("KM_CB_HISTORY", "1");
+    }
+    let base = std::env::var_os("KM_CB_CBALG_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let dir = base.join(format!("km-cbalg-{}-{stamp}", std::process::id()));
+    if let Err(error) = std::fs::create_dir_all(&dir) {
+        eprintln!("CB CBAlg certification refused: cannot create {}: {error}", dir.display());
+        exit(5);
+    }
+    // The engine retains one whole-classification engine (sequential run)
+    // and writes the terminal snapshot only under KM_CB_LIVE_STATE.
+    let snapshot = match std::env::var_os("KM_CB_LIVE_STATE") {
+        Some(path) => std::path::PathBuf::from(path),
+        None => {
+            let path = dir.join("snapshot.json");
+            std::env::set_var("KM_CB_LIVE_STATE", &path);
+            path
+        }
+    };
+    Some(CbalgGate { checker, dir, snapshot, keep: std::env::var_os("KM_CB_CBALG_KEEP").is_some() })
+}
+
+/// Run the checker on the snapshot and the serialised answer; refuse (exit 5,
+/// nothing published) unless it accepts.
+fn cbalg_gate_check(gate: &CbalgGate, bytes: &[u8]) {
+    let answer = gate.dir.join("answer.json");
+    if let Err(error) = std::fs::write(&answer, bytes) {
+        eprintln!("CB CBAlg certification refused: cannot write the answer: {error}");
+        exit(5);
+    }
+    let result = std::process::Command::new(&gate.checker)
+        .arg(&gate.snapshot)
+        .arg(&answer)
+        .output();
+    let cleanup = || {
+        if !gate.keep {
+            let _ = std::fs::remove_dir_all(&gate.dir);
+        }
+    };
+    match result {
+        Ok(output) => {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let line = text.lines().next().unwrap_or("").to_string();
+            if output.status.success() && line.starts_with("ACCEPT") && line.contains("positive half checked true") {
+                eprintln!("CB CBAlg certification: {line}");
+                cleanup();
+            } else {
+                eprintln!("CB CBAlg certification refused: {}", text.trim());
+                cleanup();
+                exit(5);
+            }
+        }
+        Err(error) => {
+            eprintln!("CB CBAlg certification refused: cannot run the checker: {error}");
+            cleanup();
+            exit(5);
+        }
     }
 }
 
