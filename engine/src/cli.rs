@@ -765,7 +765,10 @@ pub fn run_engine() {
     // writes its terminal snapshot; the answer is published only when the
     // Lean-proved checker accepts it (both halves: nothing entailed missing,
     // nothing published unentailed); otherwise the worker refuses (exit 5).
-    let cbalg = cbalg_gate_setup();
+    let mut cbalg = cbalg_gate_setup();
+    if let Some(gate) = cbalg.as_mut() {
+        cbalg_write_front(gate, &input);
+    }
     let mut r = Reasoner::new(&input.clauses);
     // Likewise the parsed `JClause` block (String-owning IRIs, several times
     // the raw JSON size) is fully interned into the Reasoner; drop it before
@@ -899,6 +902,30 @@ struct CbalgGate {
     dir: std::path::PathBuf,
     snapshot: std::path::PathBuf,
     keep: bool,
+    /// The DL source of the frontend check (`cbalg_source` of the input).
+    front: Option<std::path::PathBuf>,
+}
+
+/// Write the frontend's DL source with the RBox rows and definers of the
+/// input, for the checker's frontend half (`FrontCheck.lean`).
+fn cbalg_write_front(gate: &mut CbalgGate, input: &crate::json_io::JInput) {
+    let Some(source) = input.cbalg_source.as_ref() else { return };
+    let path = gate.dir.join("front.json");
+    let doc = serde_json::json!({
+        "source": source,
+        "rbox": input.rbox,
+        "definers": input.definers,
+    });
+    match std::fs::File::create(&path)
+        .map_err(|e| e.to_string())
+        .and_then(|f| serde_json::to_writer(std::io::BufWriter::new(f), &doc).map_err(|e| e.to_string()))
+    {
+        Ok(()) => gate.front = Some(path),
+        Err(error) => {
+            eprintln!("CB CBAlg certification refused: cannot write the frontend source: {error}");
+            exit(5);
+        }
+    }
 }
 
 fn cbalg_gate_setup() -> Option<CbalgGate> {
@@ -929,7 +956,13 @@ fn cbalg_gate_setup() -> Option<CbalgGate> {
             path
         }
     };
-    Some(CbalgGate { checker, dir, snapshot, keep: std::env::var_os("KM_CB_CBALG_KEEP").is_some() })
+    Some(CbalgGate {
+        checker,
+        dir,
+        snapshot,
+        keep: std::env::var_os("KM_CB_CBALG_KEEP").is_some(),
+        front: None,
+    })
 }
 
 /// Append one line to the certified-classify log (`KM_CB_CBALG_LOG`, set by
@@ -956,10 +989,15 @@ fn cbalg_gate_check(gate: &CbalgGate, bytes: &[u8]) {
         eprintln!("CB CBAlg certification refused: cannot write the answer: {error}");
         exit(5);
     }
-    let result = std::process::Command::new(&gate.checker)
-        .arg(&gate.snapshot)
-        .arg(&answer)
-        .output();
+    let mut command = std::process::Command::new(&gate.checker);
+    command.arg(&gate.snapshot).arg(&answer);
+    if let Some(front) = &gate.front {
+        command.arg(front);
+    }
+    let result = command.output();
+    // KM_CB_CBALG_FRONT_REQUIRED: also require the frontend half (the
+    // clause set is KM's encoding of the DL source).
+    let front_required = std::env::var_os("KM_CB_CBALG_FRONT_REQUIRED").is_some();
     let cleanup = || {
         if !gate.keep {
             let _ = std::fs::remove_dir_all(&gate.dir);
@@ -969,7 +1007,11 @@ fn cbalg_gate_check(gate: &CbalgGate, bytes: &[u8]) {
         Ok(output) => {
             let text = String::from_utf8_lossy(&output.stdout);
             let line = text.lines().next().unwrap_or("").to_string();
-            if output.status.success() && line.starts_with("ACCEPT") && line.contains("positive half checked true") {
+            if output.status.success()
+                && line.starts_with("ACCEPT")
+                && line.contains("positive half checked true")
+                && (!front_required || line.contains("front checked true"))
+            {
                 eprintln!("CB CBAlg certification: {line}");
                 cbalg_log(&format!("ACCEPT {line}"));
                 cleanup();
@@ -5731,6 +5773,7 @@ mod cb_derivation_candidate_tests {
             comp_ind_bits: 17,
             concept_count: 1,
             concept_names: vec!["A".to_string()],
+            role_names: Vec::new(),
             concept_internal: vec![false],
             forward_role_succ_trigger: Vec::new(),
             backward_role_succ_trigger: Vec::new(),
@@ -6019,6 +6062,7 @@ mod cb_derivation_candidate_tests {
             comp_ind_bits: 17,
             concept_count: 2,
             concept_names: vec!["A".into(), "B".into()],
+            role_names: Vec::new(),
             concept_internal: vec![false, false],
             forward_role_succ_trigger: Vec::new(),
             backward_role_succ_trigger: Vec::new(),
@@ -6109,6 +6153,7 @@ mod cb_derivation_candidate_tests {
             comp_ind_bits: 17,
             concept_count: 2,
             concept_names: vec!["A".into(), "B".into()],
+            role_names: Vec::new(),
             concept_internal: vec![false, false],
             forward_role_succ_trigger: Vec::new(),
             backward_role_succ_trigger: Vec::new(),

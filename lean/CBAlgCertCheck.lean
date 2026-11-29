@@ -1,5 +1,6 @@
 import ContextCalculus.CBAlg.CertHist
 import ContextCalculus.CBAlg.CertCheckE
+import ContextCalculus.CBAlg.FrontCheck
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -20,6 +21,7 @@ open Lean
 open ContextCalculus.PropRes ContextCalculus.CBAlg ContextCalculus.CBAlg.Check
 
 deriving instance Hashable for ContextCalculus.CBAlg.NT, ContextCalculus.CBAlg.LA
+deriving instance Hashable for ContextCalculus.CBAlg.FrontCheck.DR, ContextCalculus.CBAlg.FrontCheck.DC
 
 namespace CBAlgCertCheck
 
@@ -554,6 +556,410 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
   compare names (s.ctxs.toList.map (rootInfo nf nc nr)) sound qs outJ s.ctxs.size s.O.length
 
 
+/-! ## The frontend half (`FrontCheck.frontOK`)
+
+Decoding of the frontend's DL source (`front.json`: the ontology as the
+clausifier received it, the RBox rows and the definers table) is trusted
+like the snapshot decoding: it fixes what the theorem is about.  The definer
+concepts `psi`, the Skolem owners and both hint tables are untrusted. -/
+
+section Front
+open ContextCalculus.CBAlg.FrontCheck
+variable (nf nc nr : Nat)
+
+abbrev FDC := DC (Fin nc) (Fin nr)
+abbrev FGC := GC (Fin nc) (Fin nr)
+
+structure FNames where
+  con : Std.HashMap String (Fin nc)
+  rol : Std.HashMap String (Fin nr)
+
+variable {nf nc nr}
+
+def fCon (m : FNames nc nr) (a : String) : Except String (Fin nc) :=
+  match m.con[a]? with
+  | some c => pure c
+  | none => throw s!"source concept {a} not in the clause signature"
+
+def fRolName (m : FNames nc nr) (r : String) : Except String (Fin nr) :=
+  match m.rol[r]? with
+  | some c => pure c
+  | none => throw s!"source role {r} not in the clause signature"
+
+def fRole (m : FNames nc nr) (j : Json) : Except String (DR (Fin nr)) := do
+  match j.getObjVal? "Name" with
+  | .ok v => return .nm (← fRolName m (← v.getStr?))
+  | .error _ => match j.getObjVal? "Inverse" with
+    | .ok v => return .iv (← fRolName m (← v.getStr?))
+    | .error _ => throw s!"unsupported role {j.compress}"
+
+partial def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := do
+  match j with
+  | .str "Top" => return .top
+  | .str "Bottom" => return .bot
+  | _ =>
+  let obj ← j.getObj?
+  match obj.toArray.toList with
+  | [⟨"Name", v⟩] => return .atom (← fCon m (← v.getStr?))
+  | [⟨"Not", v⟩] => return .not (← fGC m v)
+  | [⟨"And", v⟩] =>
+    let cs ← (← v.getArr?).toList.mapM (fGC m)
+    return match cs.reverse with
+      | [] => .top
+      | c :: rest => rest.foldl (fun acc d => .and d acc) c
+  | [⟨"Or", v⟩] =>
+    let cs ← (← v.getArr?).toList.mapM (fGC m)
+    return match cs.reverse with
+      | [] => .bot
+      | c :: rest => rest.foldl (fun acc d => .or d acc) c
+  | [⟨"Exists", v⟩] =>
+    let a ← v.getArr?
+    if h : a.size = 2 then return .ex (← fRole m a[0]) (← fGC m a[1]) else throw "Exists arity"
+  | [⟨"Forall", v⟩] =>
+    let a ← v.getArr?
+    if h : a.size = 2 then return .all (← fRole m a[0]) (← fGC m a[1]) else throw "Forall arity"
+  | [⟨k, _⟩] => throw s!"unsupported source concept {k}"
+  | _ => throw s!"bad source concept {j.compress}"
+
+/-- The source axioms (concept and role inclusions). -/
+def fSource (m : FNames nc nr) (fj : Json) : Except String (Array (GAx (Fin nc) (Fin nr))) := do
+  let src ← fj.getObjVal? "source"
+  match src.getObjVal? "dropped" with
+  | .ok d => match d.getObj? with
+    | .ok o => if o.size != 0 then throw s!"the parser dropped source axioms: {d.compress}"
+    | .error _ => pure ()
+  | .error _ => pure ()
+  let mut out : Array (GAx (Fin nc) (Fin nr)) := #[]
+  for ax in ← getArr src "axioms" do
+    let a ← ax.getArr?
+    let kind ← (a[0]!).getStr?
+    match kind with
+    | "sub" => out := out.push (.sub (← fGC m a[1]!) (← fGC m a[2]!))
+    | "equiv" =>
+      let c ← fGC m a[1]!; let d ← fGC m a[2]!
+      out := (out.push (.sub c d)).push (.sub d c)
+    | "disjoint" =>
+      let c ← fGC m a[1]!; let d ← fGC m a[2]!
+      out := out.push (.sub (.and c d) .bot)
+    | "rsub" =>
+      out := out.push (.rsub (.nm (← fRolName m (← a[1]!.getStr?))) (.nm (← fRolName m (← a[2]!.getStr?))))
+    | "inverse" =>
+      let r ← fRolName m (← a[1]!.getStr?); let t ← fRolName m (← a[2]!.getStr?)
+      out := (out.push (.rsub (.nm r) (.iv t))).push (.rsub (.iv t) (.nm r))
+    | k => throw s!"unsupported source axiom {k}"
+  for row in ← getArr fj "rbox" do
+    let a ← row.getArr?
+    let k ← (a[0]!).getStr?
+    match k with
+    | "subrole" =>
+      out := out.push (.rsub (.nm (← fRolName m (← a[1]!.getStr?))) (.nm (← fRolName m (← a[2]!.getStr?))))
+    | "inverse" =>
+      let r ← fRolName m (← a[1]!.getStr?); let t ← fRolName m (← a[2]!.getStr?)
+      out := (out.push (.rsub (.nm r) (.iv t))).push (.rsub (.iv t) (.nm r))
+    | "domain" =>
+      out := out.push (.sub (.ex (.nm (← fRolName m (← a[1]!.getStr?))) .top) (.atom (← fCon m (← a[2]!.getStr?))))
+    | "range" =>
+      out := out.push (.sub .top (.all (.nm (← fRolName m (← a[1]!.getStr?))) (.atom (← fCon m (← a[2]!.getStr?)))))
+    | k => throw s!"unsupported RBox row {k}"
+  return out
+
+/-- Definer concepts by unfolding the definers table (untrusted). -/
+def fPsi (m : FNames nc nr) (names : Array String) (fj : Json) : Except String (Array (Option (FDC nc nr))) := do
+  let defs ← match fj.getObjVal? "definers" with
+    | .ok v => v.getArr?
+    | .error _ => pure #[]
+  let mut tbl : Std.HashMap String Json := {}
+  for d in defs do tbl := tbl.insert (← (← d.getObjVal? "marker").getStr?) d
+  let mut memo : Std.HashMap String (FDC nc nr) := {}
+  -- definitions in table order; an operand defined later is unfolded on demand
+  let rec go (fuel : Nat) (memo : Std.HashMap String (FDC nc nr)) (mk : String) :
+      Except String (FDC nc nr × Std.HashMap String (FDC nc nr)) := do
+    match memo[mk]? with
+    | some c => return (c, memo)
+    | none =>
+    match fuel with
+    | 0 => throw "definers too deep or cyclic"
+    | fuel + 1 =>
+    match tbl[mk]? with
+    | none => return (.atom (← fCon m mk), memo)
+    | some d =>
+      let kind ← (← d.getObjVal? "kind").getStr?
+      let ops ← match d.getObjVal? "operands" with
+        | .ok v => do (← v.getArr?).toList.mapM (·.getStr?)
+        | .error _ => pure []
+      let mut memo := memo
+      let mut cs : List (FDC nc nr) := []
+      for o in ops do
+        let (c, memo') ← go fuel memo o
+        memo := memo'; cs := cs ++ [c]
+      let role : Except String (DR (Fin nr)) := do
+        let r ← (← d.getObjVal? "role").getStr?
+        return .nm (← fRolName m r)
+      let c : FDC nc nr ← match kind, cs with
+        | "top", _ => pure .top
+        | "bottom", _ => pure .bot
+        | "not", [c] => pure (neg c)
+        | "and", xs => pure (conj xs)
+        | "or", xs => pure (disj xs)
+        | "exists", [c] => do let r ← role; pure (DC.ex r c)
+        | "forall", [c] => do let r ← role; pure (DC.all r c)
+        | k, _ => throw s!"definer kind {k}"
+      return (c, memo.insert mk c)
+  let mut out : Array (Option (FDC nc nr)) := Array.replicate nc none
+  for h : i in [0:names.size] do
+    let n := names[i]
+    if tbl.contains n then
+      match go (defs.size + 1) memo n with
+      | .ok (c, memo') => memo := memo'; out := out.set! i (some c)
+      | .error _ => pure ()
+  return out
+
+/-- Concept names in a formula (including fillers). -/
+def namesOf : FDC nc nr → List (Fin nc)
+  | .atom a => [a]
+  | .natom a => [a]
+  | .and c e => namesOf c ++ namesOf e
+  | .or c e => namesOf c ++ namesOf e
+  | .ex _ c => namesOf c
+  | .all _ c => namesOf c
+  | _ => []
+
+def subterms : FDC nc nr → List (FDC nc nr)
+  | .and c e => .and c e :: (subterms c ++ subterms e)
+  | .or c e => .or c e :: (subterms c ++ subterms e)
+  | .ex r c => .ex r c :: subterms c
+  | .all r c => .all r c :: subterms c
+  | c => [c]
+
+/-- The `∃` atoms of a formula and of its fillers (`∀R.C` as `∃R.¬C`). -/
+def exAtoms : FDC nc nr → List (FDC nc nr)
+  | .and c e => exAtoms c ++ exAtoms e
+  | .or c e => exAtoms c ++ exAtoms e
+  | .ex r c => .ex r c :: exAtoms c
+  | .all r c => .ex r (neg c) :: exAtoms c
+  | _ => []
+
+def gnames : FGC nc nr → List (Fin nc)
+  | .atom a => [a]
+  | .not c => gnames c
+  | .and c e => gnames c ++ gnames e
+  | .or c e => gnames c ++ gnames e
+  | .ex _ c => gnames c
+  | .all _ c => gnames c
+  | _ => []
+
+def clSyms (oc : OClause (Fin nf) (Fin nc) (Fin nr)) : List (Fin nc) :=
+  (oc.body ++ oc.head).filterMap fun a => match a with
+    | .cx b => some b
+    | .cn b _ => some b
+    | _ => none
+
+def frontFuel : Nat := 8
+
+/-- Build the frontend check's input with its untrusted hints. -/
+def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fin nc) (Fin nr)))
+    (psiA : Array (Option (FDC nc nr))) : FIn (Fin nf) (Fin nc) (Fin nr) := Id.run do
+  let psi : Fin nc → Option (FDC nc nr) := fun c => psiA.getD c.val none
+  -- Skolem owners
+  let mut ownA : Array (Option (Fin nc × DR (Fin nr) × FDC nc nr)) := Array.replicate nf none
+  for oc in O do
+    match skHead oc with
+    | some (s, R, g) =>
+      match psi s with
+      | some (.ex R' G) => if R' == R then ownA := ownA.set! g.val (some (s, R, G))
+      | _ => pure ()
+    | none => pure ()
+  let owner : Fin nf → Option (Fin nc × DR (Fin nr) × FDC nc nr) := fun g => ownA.getD g.val none
+  -- axiom index by concept name and by `∃` atom
+  let mut byName : Std.HashMap Nat (Array Nat) := {}
+  let mut byEx : Std.HashMap (FDC nc nr) (Array Nat) := {}
+  let mut rsubs : Array Nat := #[]
+  for h : k in [0:S.size] do
+    match S[k] with
+    | .sub c e =>
+      for a in (gnames c ++ gnames e).eraseDups do
+        byName := byName.insert a.val ((byName.getD a.val #[]).push k)
+      for t in (exAtoms (axForm c e) ++ exAtoms (nnf true c) ++ exAtoms (nnf false e)).eraseDups do
+        byEx := byEx.insert t ((byEx.getD t #[]).push k)
+    | .rsub _ _ => rsubs := rsubs.push k
+  -- soundness hints: per clause, one justifying axiom
+  let mut shint : Array (List Nat) := #[]
+  for oc in O do
+    match shapeOf oc with
+    | some x =>
+      let φ := form (psiC psi) x
+      if ent frontFuel [] φ then shint := shint.push []
+      else
+        -- candidates ranked by the number of shared names
+        let ns := (namesOf φ).eraseDups
+        let mut cnt : Std.HashMap Nat Nat := {}
+        for a in ns do
+          for k in byName.getD a.val #[] do cnt := cnt.insert k (cnt.getD k 0 + 1)
+        for t in (exAtoms φ).eraseDups do
+          for k in byEx.getD t #[] do cnt := cnt.insert k (cnt.getD k 0 + 100)
+        let cands := (cnt.toList.toArray.qsort (fun x y => x.2 > y.2 || (x.2 == y.2 && x.1 < y.1))).toList.map (·.1)
+        match (cands.take 16).find? (fun k => ent frontFuel (axF S [k]) φ) with
+        | some k => shint := shint.push [k]
+        | none => shint := shint.push []
+    | none => shint := shint.push rsubs.toList
+  -- completeness hints: per axiom, the facts over its symbols
+  let mut psiIdx : Std.HashMap (FDC nc nr) (Array (Fin nc)) := {}
+  for h : i in [0:psiA.size] do
+    match psiA[i] with
+    | some c => if hi : i < nc then psiIdx := psiIdx.insert c ((psiIdx.getD c #[]).push ⟨i, hi⟩)
+    | none => pure ()
+  let mut bySym : Std.HashMap Nat (Array Nat) := {}
+  let mut skOf : Std.HashMap (Nat × Nat) (Array Nat) := {}
+  let mut rincs : Array Nat := #[]
+  for h : i in [0:O.size] do
+    let oc := O[i]
+    for a in (clSyms oc).eraseDups do
+      bySym := bySym.insert a.val ((bySym.getD a.val #[]).push i)
+    match skConc oc with
+    | some (s, _, g) => skOf := skOf.insert (s.val, g.val) ((skOf.getD (s.val, g.val) #[]).push i)
+    | none => pure ()
+    if (rinc oc).isSome then rincs := rincs.push i
+  let mut chint : Array (List FSrc) := #[]
+  for ax in S do
+    match ax with
+    | .sub c e =>
+      let f := axForm c e
+      let subs := subterms f ++ subterms (nnf true c) ++ subterms (nnf false e)
+      let mut syms : Std.HashSet Nat := {}
+      for a in gnames c ++ gnames e do syms := syms.insert a.val
+      for t in subs do
+        for q in psiIdx.getD t #[] do syms := syms.insert q.val
+        for q in psiIdx.getD (neg t) #[] do syms := syms.insert q.val
+      -- markers whose concept is built from the symbols found (one round)
+      let mut facts : Array FSrc := #[]
+      let mut seen : Std.HashSet Nat := {}
+      for a in syms.toList do
+        for i in bySym.getD a #[] do
+          if !seen.contains i then
+            seen := seen.insert i
+            let some oc := O[i]? | continue
+            if (clSyms oc).all (fun b => syms.contains b.val) then
+              if (shapeOf oc).isSome then facts := facts.push (.cl i)
+              else match skHead oc with
+                | some (s, _, g) => facts := facts.push (.sk i (skOf.getD (s.val, g.val) #[]).toList)
+                | none => pure ()
+      -- the smallest tier of facts that entails the axiom
+      let goalAt := atomsOf f
+      let mAt : List (FDC nc nr) := syms.toList.filterMap fun q =>
+        if h : q < nc then (if (psiA.getD q none).isSome then some (.atom ⟨q, h⟩) else none) else none
+      let withF := facts.toList.filterMap fun src => (factOf O src).map (src, ·)
+      let t0 := withF.filter fun (_, φ) => (atomsOf φ).all fun a => goalAt.contains a || mAt.contains a
+      let t1 := withF.filter fun (_, φ) => (atomsOf φ).all (fun a => goalAt.contains a || mAt.contains a) ||
+        (atomsOf φ).any (fun a => mAt.contains a)
+      let tiers := [t0, t1, withF]
+      let pick := tiers.find? fun t => ent frontFuel (t.map (·.2)) f
+      chint := chint.push ((pick.getD withF).map (·.1))
+    | .rsub _ _ => chint := chint.push (rincs.toList.map .cl)
+  -- inverse bridges the frontend pruned: enlarge the role with its partner's converse
+  let rpairs := rincs.toList.filterMap fun i => O[i]? >>= rinc
+  let mut pru : List (Fin nr × Fin nr) := []
+  for ax in S do
+    match ax with
+    | .rsub R T =>
+      if !(rpairs.any fun (R', T') => roleMatch R T R' T') then
+        match R, T with
+        | .nm a, .iv b => pru := (b, a) :: pru
+        | .iv a, .nm b => pru := (b, a) :: pru
+        | _, _ => pure ()
+    | _ => pure ()
+  return ⟨S, O, psi, owner, shint, chint, frontFuel, pru.eraseDups⟩
+
+def showDR (rn : Array String) : DR (Fin nr) → String
+  | .nm r => rn.getD r.val s!"r{r.val}"
+  | .iv r => rn.getD r.val s!"r{r.val}" ++ "⁻"
+
+def showDC (cn rn : Array String) : FDC nc nr → String
+  | .top => "⊤"
+  | .bot => "⊥"
+  | .atom a => cn.getD a.val "?"
+  | .natom a => "¬" ++ cn.getD a.val "?"
+  | .and c e => "(" ++ showDC cn rn c ++ " ⊓ " ++ showDC cn rn e ++ ")"
+  | .or c e => "(" ++ showDC cn rn c ++ " ⊔ " ++ showDC cn rn e ++ ")"
+  | .ex r c => "∃" ++ showDR rn r ++ "." ++ showDC cn rn c
+  | .all r c => "∀" ++ showDR rn r ++ "." ++ showDC cn rn c
+
+/-- The first clause and the first axiom that fail (diagnostic only). -/
+def frontWhy (fi : FIn (Fin nf) (Fin nc) (Fin nr)) (names : Array String) (rnames : Array String) : String := Id.run do
+  let show_ (oc : OClause (Fin nf) (Fin nc) (Fin nr)) : String :=
+    let a := fun (x : OA (Fin nf) (Fin nc) (Fin nr)) => match x with
+      | .cx b => names[b.val]!
+      | .cn b t => names[b.val]! ++ "(" ++ (match t with | .z j => s!"z{j}" | .f g => s!"f{g.val}") ++ ")"
+      | .out r t => rnames.getD r.val s!"r{r.val}" ++ "(x," ++ (match t with | .z j => s!"z{j}" | .f g => s!"f{g.val}") ++ ")"
+      | .inn r t => rnames.getD r.val s!"r{r.val}" ++ "(" ++ (match t with | .z j => s!"z{j}" | .f g => s!"f{g.val}") ++ ",x)"
+    ", ".intercalate (oc.body.map a) ++ " -> " ++ " | ".intercalate (oc.head.map a)
+  let mut bad := 0
+  let mut first := ""
+  for h : i in [0:fi.O.size] do
+    if !clauseOK fi i fi.O[i] then
+      if bad == 0 then
+        let oc := fi.O[i]
+        let psis := (clSyms oc).eraseDups.map fun b =>
+          s!"{names.getD b.val "?"} = {match fi.psi b with | some c => showDC names rnames c | none => "name"}"
+        let owners := (oc.head.filterMap fun a => match a with
+          | .out _ (.f g) => some g | .inn _ (.f g) => some g | .cn _ (.f g) => some g | _ => none).map fun g =>
+          s!"f{g.val} owner {match fi.owner g with | some (q, r, G) => s!"{names.getD q.val "?"} {showDR rnames r} {showDC names rnames G}" | none => "none"}"
+        let form := match shapeOf oc with
+          | some x => s!" formula {showDC names rnames (form (psiC fi.psi) x)}; hint {fi.shint[i]?.getD []}"
+          | none => ""
+        first := s!"clause {i} not justified: {show_ oc} [{", ".intercalate psis}] [{", ".intercalate owners}]{form}"
+      bad := bad + 1
+  let mut badA := 0
+  let mut firstA := ""
+  for h : k in [0:fi.S.size] do
+    if !axiomOK fi k fi.S[k] then
+      if badA == 0 then
+        let facts := (fi.chint[k]?.getD []).filterMap (factOf fi.O)
+        let goal := match fi.S[k] with
+          | .sub c e => showDC names rnames (axForm c e)
+          | .rsub _ _ => "role inclusion"
+        firstA := s!"source axiom {k} not entailed by the clauses: {goal} from {facts.length} facts: " ++
+          "; ".intercalate ((facts.take 12).map (showDC names rnames))
+      badA := badA + 1
+  return s!"{bad} clauses not justified, {badA} source axioms not entailed; {first}; {firstA}"
+
+end Front
+
+/-- The frontend half: decode, check `frontOK`, report. -/
+def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × String) := do
+  let nf := (← getNat snapJ "function_count") + 1
+  let nc ← getNat snapJ "concept_count"
+  let nr ← getNat snapJ "role_count"
+  if ← hasEq snapJ then throw "equality (frontend check for equality not implemented)"
+  let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
+  let rnames ← (← getArr snapJ "role_names").mapM (·.getStr?)
+  if names.size != nc ∨ rnames.size != nr then throw "name tables do not match the counts"
+  let mut con : Std.HashMap String (Fin nc) := {}
+  for h : i in [0:names.size] do
+    if hi : i < nc then con := con.insert names[i] ⟨i, hi⟩
+  let mut rol : Std.HashMap String (Fin nr) := {}
+  for h : i in [0:rnames.size] do
+    if hi : i < nr then rol := rol.insert rnames[i] ⟨i, hi⟩
+  let m : FNames nc nr := ⟨con, rol⟩
+  let S ← fSource m fj
+  let O := ((← getArr snapJ "source_ontology").toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
+  let psiA ← fPsi m names fj
+  -- published names must be source names, not definers
+  match outJ with
+  | some o =>
+    let pub ← published o
+    for (k, row) in pub.toList do
+      for n in k :: row.toList do
+        match con[n]? with
+        | some c => if (psiA.getD c.val none).isSome && !(n.startsWith "Q_") then
+            throw s!"published name {n} is a definer"
+        | none => pure ()
+  | none => pure ()
+  let fi := frontIn S O psiA
+  if FrontCheck.frontOK fi then
+    return (true, s!"front checked true ({S.size} source axioms, {O.size} clauses)")
+  else
+    return (false, s!"front checked false: {frontWhy fi names rnames}")
+
 end CBAlgCertCheck
 
 def main (args : List String) : IO UInt32 := do
@@ -562,10 +968,16 @@ def main (args : List String) : IO UInt32 := do
     let t0 ← IO.monoMsNow
     let input ← IO.FS.readFile snap
     let outJ ← match rest with
-      | [o] => do
+      | o :: _ => do
         match Json.parse (← IO.FS.readFile o) with
         | .ok j => pure (some j)
         | .error e => IO.eprintln s!"cannot parse engine output: {e}"; return 2
+      | _ => pure none
+    let frontJ ← match rest with
+      | [_, f] => do
+        match Json.parse (← IO.FS.readFile f) with
+        | .ok j => pure (some j)
+        | .error e => IO.eprintln s!"cannot parse frontend source: {e}"; return 2
       | _ => pure none
     match Json.parse input with
     | .error e => IO.eprintln s!"cannot parse snapshot: {e}"; return 2
@@ -574,6 +986,19 @@ def main (args : List String) : IO UInt32 := do
       | .error e => IO.println s!"UNSUPPORTED {e}"; return 3
       | .ok (ok, msg) =>
         let t1 ← IO.monoMsNow
-        IO.println s!"{if ok then "ACCEPT" else "REJECT"} {msg} ({t1 - t0} ms)"
+        -- the frontend half, reported on the same first line
+        let fmsg := match frontJ with
+          | some fj => if ok then
+              match CBAlgCertCheck.frontRun j fj outJ with
+              | .ok (_, m) => "; " ++ m
+              | .error e => s!"; front checked false: unsupported: {e}"
+            else ""
+          | none => ""
+        let t2 ← IO.monoMsNow
+        let (first, more) := match msg.splitOn "\n" with
+          | f :: r => (f, r)
+          | [] => (msg, [])
+        IO.println s!"{if ok then "ACCEPT" else "REJECT"} {first}{fmsg} ({t1 - t0} ms{if frontJ.isSome && ok then s!", front {t2 - t1} ms" else ""})"
+        for l in more do IO.println l
         return (if ok then 0 else 1)
-  | _ => IO.eprintln "usage: cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]"; return 2
+  | _ => IO.eprintln "usage: cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json [FRONT.json]]"; return 2

@@ -4596,6 +4596,9 @@ pub struct CbLiveTerminalSnapshot {
     pub concept_count: usize,
     /// Exact name interner consumed by the production taxonomy readout.
     pub concept_names: Vec<String>,
+    /// Role name interner (role ids of `source_ontology`), read by the
+    /// frontend half of the CBAlg checker (`FrontCheck.lean`).
+    pub role_names: Vec<String>,
     /// Ordering metadata consumed by the source-bound Lean closure checker.
     pub concept_internal: Vec<bool>,
     pub forward_role_succ_trigger: Vec<bool>,
@@ -11101,6 +11104,7 @@ impl Engine {
             comp_ind_bits: active_comp_ind_bits(),
             concept_count: self.sig.concept_names.len(),
             concept_names: self.sig.concept_names.clone(),
+            role_names: self.sig.role_names.clone(),
             concept_internal: self.sig.concept_internal.clone(),
             forward_role_succ_trigger: self.sig.forward_role_succ_trigger.clone(),
             backward_role_succ_trigger: self.sig.backward_role_succ_trigger.clone(),
