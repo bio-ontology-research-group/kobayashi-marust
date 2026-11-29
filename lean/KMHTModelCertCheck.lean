@@ -4,7 +4,7 @@ import Std.Data.HashSet
 import ContextCalculus.OWL.Parse
 import ContextCalculus.KoncludeHT.Cert.ModelCert
 import ContextCalculus.KoncludeHT.Cert.Decode
-import ContextCalculus.KoncludeHT.Cert.NegGraph
+import ContextCalculus.KoncludeHT.Cert.NegFast
 
 /-!
 `km-ht-model-cert-check SOURCE.ofn EXPORT.jsonl CLASSIFICATION.json [EXPORT.jsonl ...]`
@@ -375,7 +375,8 @@ def mkFG (g : GRaw) (nInd : Nat) (dflt : QNode) (cid : Std.HashMap XC Nat)
   nInd := nInd
   indF i := g.ind.getD i dflt
   dflt := dflt
-  tab c x := match cid.get? c with
+  atm x := g.atoms.getD x {}
+  tabO c x := match cid.get? c with
     | some k => T.contains (k, x)
     | none => false
 
@@ -602,10 +603,11 @@ def main (args : List String) : IO UInt32 := do
                   let mut r := KMHTGraph.build σ sup cs raw
                   let mut cur := raw
                   let mut rounds := 0
+                  let mut okG := false
                   for _ in [0:4] do
                     match r with
                     | .ok g0 =>
-                      if g0.F.checkG g0.sup g0.cs g0.sl X A then break
+                      if g0.F.checkG g0.sup g0.cs g0.sl X A then okG := true; break
                       let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt cur g0
                       if added == 0 then break
                       rounds := rounds + 1
@@ -613,7 +615,7 @@ def main (args : List String) : IO UInt32 := do
                       | .ok g1 => cur := nr; r := .ok g1
                       | .error _ => break
                     | .error _ => break
-                  return (r, rounds)
+                  return (r, rounds, okG)
                 -- two untrusted variants: defined classes by their definitions
                 -- everywhere, and fresh separating children at the test roots
                 let indNodes := raw.ind.toList.map Prod.snd
@@ -625,35 +627,96 @@ def main (args : List String) : IO UInt32 := do
                   -- a graph accepted as written needs no second variant
                   if unrepaired then break
                   match rep sepAt raw with
-                  | (.ok g, rounds) =>
-                    if g.F.checkG g.sup g.cs g.sl X A then
+                  | (.ok g, rounds, okG) =>
+                    if okG then
                       gs := gs ++ [g]
                       acc := true
                       if rounds == 0 then unrepaired := true
                     else if firstErr.isNone then
                       firstErr := some s!"graph {k} rejected ({g.F.nodes.length} nodes): {KMHTGraph.why σ.inds X A g}"
-                  | (.error e, _) => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
+                  | (.error e, _, _) => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
                 if acc then covered := types.foldl (fun c t => c.insert t) covered
                 else if let some e := firstErr then notes := notes ++ [e]
             k := k + 1
           if skipped > 0 then notes := notes ++ [s!"{skipped} graphs skipped (no new node type)"]
-        if !gs.isEmpty && checkNegG O ms0 σ gs p then
+        -- untrusted indexes for the proved `checkNegF`
+        let ca := σ.cls.toArray
+        let ix : Std.HashMap IRI Nat := σ.cls.foldl (fun (m, k) c => (m.insertIfNew c k, k + 1)) ({}, 0) |>.1
+        let mut wl : Std.HashMap Nat (Array (Nat × Nat × ContextCalculus.KoncludeHT.QNode)) := {}
+        let mut gi := 0
+        for g in gs do
+          for x in g.F.nodes do
+            if g.F.blkB x then continue
+            let ats := g.F.atm x
+            for a in ats.toList do
+              let cur := wl.getD a #[]
+              if cur.size < 32 then wl := wl.insert a (cur.push (ats.size, gi, x))
+          gi := gi + 1
+        let wix : Std.HashMap Nat (List (Nat × ContextCalculus.KoncludeHT.QNode)) := wl.fold (fun m a arr =>
+          m.insert a ((arr.qsort fun u v => u.1 < v.1).toList.map fun u => u.2)) {}
+        let mut wix := wix
+        -- rows the capped index does not certify: all witnesses of the row's
+        -- class, then a greedy choice (smallest atom set first, then one
+        -- witness per atom still common to all chosen ones); untrusted
+        let names0 := O.classNames
+        let hs0 := gs.toArray
+        let fs0 := goodModels O ms0
+        for row in p.rows do
+          if rowF names0 fs0 ca ix hs0 wix row then continue
+          let some supers := row.supers | continue
+          let some i := lkI ca ix row.iri | continue
+          let mut all : Array (Nat × Nat × ContextCalculus.KoncludeHT.QNode) := #[]
+          let mut gj := 0
+          for g in gs do
+            for x in g.F.nodes do
+              if !g.F.blkB x && g.F.tab (.atom i) x then all := all.push ((g.F.atm x).size, gj, x)
+            gj := gj + 1
+          if all.isEmpty then continue
+          let srt := all.qsort fun u v => u.1 < v.1
+          let w0 := srt[0]!
+          let mut chosen : Array (Nat × ContextCalculus.KoncludeHT.QNode) := #[w0.2]
+          let tabAt := fun (u : Nat × ContextCalculus.KoncludeHT.QNode) (j : Nat) =>
+            match hs0[u.1]? with
+            | some g => g.F.tab (.atom j) u.2
+            | none => true
+          let atoms0 := match hs0[w0.2.1]? with
+            | some g => (g.F.atm w0.2.2).toList
+            | none => []
+          for j in atoms0 do
+            if j == i || supers.contains ((ca[j]?).getD "") then continue
+            if chosen.all (fun u => tabAt u j) then
+              if let some u := srt.find? (fun u => !tabAt u.2 j) then chosen := chosen.push u.2
+          wix := wix.insert i chosen.toList
+        let nx : NIx := ⟨ca, ix, wix⟩
+        if !gs.isEmpty && checkNegF O ms0 σ gs p nx then
           return (status, s!"{gs.length} of {gtexts.length} graphs (finite structures not needed:", true, [])
         let ms ← allMs ()
-        let ok := checkNegG O ms σ gs p
+        let ok := checkNegF O ms σ gs p nx
         let fs := goodModels O ms
         let mut out := notes
         if !ok then
+          let names := O.classNames
+          let hs := gs.toArray
+          let mut nbad := 0
           for row in p.rows do
+            if nbad ≥ 60 then break
+            if rowF names fs ca ix hs wix row then continue
+            nbad := nbad + 1
             match row.supers with
             | none => pure ()
             | some supers =>
-              let ws := gWits σ gs row.iri
-              if !(witB fs row.iri || !ws.isEmpty) then out := out ++ [s!"no element in satisfiable class {row.iri}"]
-              else
-                for b in O.classNames do
-                  if !(b == row.iri || supers.contains b || sepB fs row.iri b || gSep σ ws b) then
-                    out := out ++ [s!"unseparated: {row.iri} not published below {b}"]
+              match lkI ca ix row.iri with
+              | none => out := out ++ [s!"no element in satisfiable class {row.iri} (not in the signature)"]
+              | some i =>
+                match wsOf hs wix i with
+                | [] => if !witB fs row.iri then out := out ++ [s!"no element in satisfiable class {row.iri}"]
+                        else out := out ++ [s!"unseparated (finite models only): {row.iri}"]
+                | w0 :: ws' =>
+                  for j in (w0.1.F.atm w0.2).toList do
+                    if (w0 :: ws').all (fun w => w.1.F.tab (.atom j) w.2) then
+                      let n := (ca[j]?).getD "?"
+                      if !(n == row.iri || supers.contains n || sepB fs row.iri n) then
+                        out := out ++ [s!"unseparated: {row.iri} not published below {n}"]
         return (status, s!"{fs.length} of {ms.length} structures, {gs.length} of {gtexts.length} graphs", ok, out)
       match result with
       | .ok (st, k, true, _) =>

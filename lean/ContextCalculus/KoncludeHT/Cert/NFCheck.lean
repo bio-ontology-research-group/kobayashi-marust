@@ -126,12 +126,22 @@ structure FG where
   indF : Nat → QNode
   /-- A nominal node standing for every other individual name. -/
   dflt : QNode
-  /-- The label table over the closure. -/
-  tab : XC → QNode → Bool
+  /-- The named classes (atoms) of a node. -/
+  atm : QNode → Std.HashSet Nat
+  /-- The label table over the closure, for concepts other than atoms. -/
+  tabO : XC → QNode → Bool
 
 namespace FG
 
 variable (F : FG)
+
+/-- The label table: atoms from `atm` (so the atoms of a node can be listed),
+everything else from `tabO`. -/
+def tab : XC → QNode → Bool
+  | .atom a, x => (F.atm x).contains a
+  | c, x => F.tabO c x
+
+theorem tab_atom (a : Nat) (x : QNode) : F.tab (.atom a) x = (F.atm x).contains a := rfl
 
 def nodes : List QNode := F.ns.toList
 def mem (x : QNode) : Bool := F.ns.contains x
