@@ -14,7 +14,7 @@ blocking.  The port blocks by Konclude's optimized test.  Here:
   `NS.KBlockedBy` keeps `2 ≤ w.length` of `NS.BlockedBy`, so individual and
   nominal positions are never blocked and never block.
 * `KPStepN B` is the port's search for a direct blocking `B` that blocks at
-  least what ancestor `KTestN` blocks (`NBAnc`): every non-generating rule of
+  least what the a-path of ancestor `KTestN` blocks (`NBAnc`): every non-generating rule of
   the restricted search (`NGStep`: the label rules, the `≤` merge including
   merges into nominals, the nominal rule, the restricted new-nominal step) at a
   node that `B` does not block indirectly, and the generating rule at a node
@@ -96,13 +96,17 @@ def NBBlk (B : NS → QNode → Prop) (S : NS) (y : QNode) : Prop := ∃ z, z <+
 
 def NBInd (B : NS → QNode → Prop) (S : NS) (y : QNode) : Prop := ∃ z, z <+: y ∧ z ≠ y ∧ B S z
 
-/-- `B` blocks at least what Konclude's test against an ancestor blocks. -/
-def NBAnc (B : NS → QNode → Prop) (T : XTerm) : Prop := ∀ S y w, NS.KBlockedBy T S y w → B S y
+/-- `B` blocks at least what Konclude's test against an ancestor blocks by
+its a-path (B1, B2, B3a, B4). -/
+def NBAnc (B : NS → QNode → Prop) (T : XTerm) : Prop :=
+  ∀ S y w, w <+: y.dropLast → 2 ≤ w.length → S.KN1 y w → S.KN2 T y w → S.KN3a T y w →
+    S.KN4 T y w → B S y
 
 /-- Direct blocking by Konclude's test against an ancestor. -/
 def nkB (T : XTerm) : NS → QNode → Prop := fun S y => S.KDBlk T y
 
-theorem nkB_anc (T : XTerm) : NBAnc (nkB T) T := fun _ _ w h => ⟨w, h⟩
+theorem nkB_anc (T : XTerm) : NBAnc (nkB T) T :=
+  fun _ _ w h1 h2 b1 b2 b3 b4 => ⟨w, h1, h2, b1, b2, Or.inr ⟨b3, b4⟩⟩
 
 /-- The non-generating rules of the restricted search, applied at `x`. -/
 inductive NGStep (T : XTerm) (cl : List XS) (S : NS) (x : QNode) : List NS → Prop
@@ -219,7 +223,8 @@ theorem ktest_of_pwN (hI : NInv cl inds A S) (hnc : ¬ S.Clash T.rias)
     (hwb : ¬ NBBlk B S (w' ++ [j]))
     (hl : S.label (w' ++ [j]) = S.label (x' ++ [k])) (hlp : S.label w' = S.label x')
     (he : S.erole (w' ++ [j]) = S.erole (x' ++ [k])) :
-    S.KTestN T (x' ++ [k]) (w' ++ [j]) := by
+    S.KN1 (x' ++ [k]) (w' ++ [j]) ∧ S.KN2 T (x' ++ [k]) (w' ++ [j]) ∧
+      S.KN3a T (x' ++ [k]) (w' ++ [j]) ∧ S.KN4 T (x' ++ [k]) (w' ++ [j]) := by
   have e1 : (x' ++ [k]).dropLast = x' := List.dropLast_concat
   have e3 : (w' ++ [j]).dropLast = w' := List.dropLast_concat
   have hwn : w' ≠ [] := by intro h; subst h; simp at hw2
@@ -227,7 +232,7 @@ theorem ktest_of_pwN (hI : NInv cl inds A S) (hnc : ¬ S.Clash T.rias)
   have nbrW : ∀ (R : Role), ∀ r' ∈ S.erole (x' ++ [k]), SubRole T.rias r'.inverse R →
       S.Nbr T.rias (w' ++ [j]) R w' := fun R r' hr' hsub =>
     ⟨hwa, hwa', Or.inr (Or.inl ⟨j, rfl, r', he ▸ hr', hsub⟩)⟩
-  refine ⟨?_, ?_, Or.inr ⟨?_, ?_⟩⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · show S.label (x' ++ [k]) ⊆ S.label (w' ++ [j]); rw [hl]
   · intro s hs R f hf r' hr'
     rw [e1, ← hlp]
@@ -294,7 +299,8 @@ theorem pnot_blkN (hB : NBAnc B T) (hI : NInv cl inds A S) (hnc : ¬ S.Clash T.r
     (hkb : ¬ NBBlk B S x) : ¬ S.Blk x := by
   rintro ⟨z, hzx, w, hwz, hw2, hl, hlp, he⟩
   apply hkb
-  refine ⟨z, hzx, hB _ _ w ⟨hwz, hw2, ?_⟩⟩
+  suffices h : S.KN1 z w ∧ S.KN2 T z w ∧ S.KN3a T z w ∧ S.KN4 T z w from
+    ⟨z, hzx, hB _ _ w hwz hw2 h.1 h.2.1 h.2.2.1 h.2.2.2⟩
   have hz0 : z ≠ [] := by
     intro h; subst h; have := hwz.length_le
     simp only [List.dropLast_nil, List.length_nil] at this; omega

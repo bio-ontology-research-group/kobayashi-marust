@@ -1,6 +1,6 @@
 # Konclude-port hypertableau: algorithm-level proof
 
-Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest (ninth pass): **the port's actual scheduler guard** — a node generates when its proper ancestors are quiet (no pending `∀`, transitive `∀`, choose, `≤` or generating rule there), nothing required of the node itself, its siblings or deeper nodes, `≤` merges free to run after `∃`/`≥` within a node — suffices for termination and exactness for SHIQ (`KPrio`: `KPStep.gen` now has this guard, `ktest_of_pw` uses only the blocker; `kprio_subsumption_owl`, `pa_subsumption_owl` hold for it; witness `kprio_pending_gen`: a generating step while a rule is pending); **nominals in the port search**: Konclude's test on the nominal state (`KPortN`: `KTestN`, blockers of length at least 2), the same guard, every step of the port search is a step of the restricted search (`kportN_rstep`), so it terminates from every ABox and closes only on inconsistent inputs (`kportN_acc_init`, `kportN_inconsistent`, `kportN_decide`; witness `kportN_gen_nonvacuous`); for this the non-generating rules of `NStep`/`RStep` now apply at every alive node (`NS.Act`, no indirect-blocking condition), a larger relation for which all earlier theorems still build; open: the model at final states of the nominal port search (subset blocking with nominals), disjoint data with counts; before that (eighth pass): **blocking by Konclude's optimized test alone** does not terminate without priorities (`KLoop`: `kNext_not_acc`, the `b1` example machine-checked) and, **under the port's priorities** (generating rules last, ancestors before descendants), terminates and is exact for every SHIQ TBox against OWL with no hypothesis on final states (`KPrio`: `pnot_blk`, `pnext_wellFounded`, `kprio_subsumption_owl`; witnesses `KPrioNV`); the port's blocking flags checked condition by condition (section 6, eighth pass); with **anywhere blockers** exact as well whenever the blockers are valid (`KAny`: `pa_subsumption_owl`, genuine anywhere witness `pa_nonvacuous_any`); open: nominals for the priority search, disjoint data with counts; before that (seventh pass): **role disjointness, asymmetry and irreflexivity** — disjoint object roles are a clash of the restricted search, termination carries over and consistency, subsumption and classification are exact against OWL with `DisjointObjectProperties` (`RDisj`: `owl_rdisj_exact`, `owl_rdisj_subsumption`; with regular chains `RDisjChain`: `owl_rchain_disj_exact`), asymmetry is the pair `(R, R⁻)` and irreflexivity the GCI `⊤ ⊑ ¬∃R.Self` (`owl_asym_iff`, `owl_irr_iff`), disjoint data properties with datatypes (`DTypeDisj`: `ddata_disj_exact`); **value counts need only forced witnesses** (`DCountPol`: `ddataC_exactP` with `qForce`, which counts a `≤n` only at negative polarity, so the port's 2-value cells cannot change an answer through the qMax mismatch); **the port's blocking** as a restriction of the restricted search (`RPort`: `owl_bport_exact_of_model`) with the obligations it leaves; **two counterexamples** with disjoint data properties (section 7: `d17` wrong on the bridge and the default route, `d16` wrong on the default route); before that: **datatypes with value counts per type and the OWL link** — finite ranges (`xsd:boolean`, enumerated integer intervals) and literals (`__dt__val__`, `DataHasValue`, data assertions) are count axioms `(c, k)` (at most `k` values satisfy `c`), translated to `⊤ ⊑ ≤k p.c` per data role (`DCount`: `dElimC`, `dElimC_sound`, `CCtx.model`, `ddataC_exact`, `ddataC_subsumption`; only `qMax` values, the largest witness count of one quantifier, are needed for uncapped types), and the two-sorted semantics is linked to `OWL.Interp`'s `dprop`/`drExt` over a fixed datatype map (`DCountOWL`: `hasD_iff_owl`, `dentails_iff_owl`, `ddataC_owl_exact`, `ddataC_owl_subsumption`, `owl_dataHasValue`, `owl_dataAssertion`); witnesses with `xsd:boolean` (`dcount_nonvacuous`, `dcount_sub_nonvacuous`); known subsumers with the port's definition-containment rule (`NReuseK`: `Known`, `rkanswerK_exact`); port checks of the role automata, the told pass and the model cache (section 7); before that: **the bridge's atomic datatype fragment** — data properties and atomic data ranges under a two-sorted semantics (`DType`: `IsDModel`), translated to the object language (`dElim`: data nodes marked `Dat`, guarded GCIs, the datatype theory `axD`), exact in both directions (`dElim_sound`, `DCtx.model`) when every type allowed by `axD` has at least `qBound` values, so the restricted search decides consistency and subsumption of the datatype fragment (`ddata_exact`, `ddata_subsumption`; witness `ddata_nonvacuous`); before that: **SROIQ + Self with regular role chains** — the automaton states of Konclude's role automata are fresh atoms of a translated TBox (`RChain`: `chElim`, exact in both directions, `chElim_sound`, `chElim_complete`), so the restricted search on the translated input terminates and decides consistency, subsumption and classification against OWL *with the chains* (`owl_rchain_exact`, `owl_rchain_classify`; witness with the recursive chain `R ∘ S ⊑ R`, `rchain_nonvacuous`); model reuse across subjects and told subsumers are sound and the KP-set answer using both is exact and total (`NReuse`: `refuted_sound`, `told_sound`, `rkanswer_exact`, `rkanswer_exists`; with chains `RChainKP`: `rchain_kanswer_exact`); before that: termination of the strategy-restricted search is proved (`NLevel`: the level invariant `LInv` on every clash-free reachable state, the bound `nomBound` on created nominal positions, `rnextC_acc_init`), so SHOIQ + Self consistency, subsumption with respect to TBox and ABox, classification and the KP-set answer are exact against OWL under the restricted strategy with number restrictions and without any termination hypothesis (`NRExact`: `owl_rport_exact_full`, `owl_r_subsumption_exact`, `owl_r_classify`; `NRKPSet`: `ranswer_exact`, `ranswer_exists`); the NI witness is reachable through the restricted relation (`ni_nonvacuous_r`); before that: the strategy-restricted new-nominal step (`NStrat`, `RStep`: soundness, invariant, measure, finished states complete, exact OWL consistency given termination, termination given a nominal bound; witness `ni_nonvacuous`); before that: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
+Status (2026-11-28, branch `goal/konclude-ht-algorithm`; latest (eleventh pass): **a fresh data super-role is conservative** (`DCountSup`: `supD_conservative`, `ddataC_disj_exact_fresh` without `SupD` on user input; witness `ddataC_disj_fresh_nonvacuous`), and **16 Rust probes of finite boolean / enumerated cells with disjoint data properties agree with HermiT** on the bridge and default routes (section 7); before that (tenth pass): **disjoint data properties with value counts** — one joint witness list per object and type across the data roles, values standing for its positions (`DCountDisj`: `dI_disj`, `dElimC_iff_disj`, `ddataC_disj_exact`; witness `ddataC_disj_nonvacuous`, two disjoint boolean roles both forced to `"true"`, the search closes); hypothesis per type: `dMax` values (for each data role the largest quantifier cost, summed over the roles; `dMax ≤ qBound`) or a count limit, with a data super-role carrying the count axioms; the Rust's fixed bound (sum of all quantifier costs + 2) is at least `dMax`; **nominal exactness of the port search** — a final clash-free state of `KPStepN` with valid blockers is a finished graph with Konclude's optimized blocking and nominals (`KPortNE.kportN_nofinal`), which has a model (`NOModel.nomodel_of_final`: unravelling with copies of a-path blockers, folding of c-path-blocked nodes, nominal nodes single elements with their lateral edges), so consistency, subsumption and classification of the port search with nominals are exact against OWL (`owl_kportN_exact`, `owl_kportN_subsumption`, `owl_kportN_classify`; witnesses `KPortNEV`, blocking `nkBV`); new obligation: a node is never blocked by its own parent through the c-path alone (the fold would be a loop, which `¬∃R.Self` forbids); **the weaker scheduler loses termination** (`KPortW.kportNW_not_acc`: ancestors may keep pending `≤` merges while a deeper node generates — machine-checked infinite run); before that (ninth pass): **the port's actual scheduler guard** — a node generates when its proper ancestors are quiet (no pending `∀`, transitive `∀`, choose, `≤` or generating rule there), nothing required of the node itself, its siblings or deeper nodes, `≤` merges free to run after `∃`/`≥` within a node — suffices for termination and exactness for SHIQ (`KPrio`: `KPStep.gen` now has this guard, `ktest_of_pw` uses only the blocker; `kprio_subsumption_owl`, `pa_subsumption_owl` hold for it; witness `kprio_pending_gen`: a generating step while a rule is pending); **nominals in the port search**: Konclude's test on the nominal state (`KPortN`: `KTestN`, blockers of length at least 2), the same guard, every step of the port search is a step of the restricted search (`kportN_rstep`), so it terminates from every ABox and closes only on inconsistent inputs (`kportN_acc_init`, `kportN_inconsistent`, `kportN_decide`; witness `kportN_gen_nonvacuous`); for this the non-generating rules of `NStep`/`RStep` now apply at every alive node (`NS.Act`, no indirect-blocking condition), a larger relation for which all earlier theorems still build; open: the model at final states of the nominal port search (subset blocking with nominals), disjoint data with counts; before that (eighth pass): **blocking by Konclude's optimized test alone** does not terminate without priorities (`KLoop`: `kNext_not_acc`, the `b1` example machine-checked) and, **under the port's priorities** (generating rules last, ancestors before descendants), terminates and is exact for every SHIQ TBox against OWL with no hypothesis on final states (`KPrio`: `pnot_blk`, `pnext_wellFounded`, `kprio_subsumption_owl`; witnesses `KPrioNV`); the port's blocking flags checked condition by condition (section 6, eighth pass); with **anywhere blockers** exact as well whenever the blockers are valid (`KAny`: `pa_subsumption_owl`, genuine anywhere witness `pa_nonvacuous_any`); open: nominals for the priority search, disjoint data with counts; before that (seventh pass): **role disjointness, asymmetry and irreflexivity** — disjoint object roles are a clash of the restricted search, termination carries over and consistency, subsumption and classification are exact against OWL with `DisjointObjectProperties` (`RDisj`: `owl_rdisj_exact`, `owl_rdisj_subsumption`; with regular chains `RDisjChain`: `owl_rchain_disj_exact`), asymmetry is the pair `(R, R⁻)` and irreflexivity the GCI `⊤ ⊑ ¬∃R.Self` (`owl_asym_iff`, `owl_irr_iff`), disjoint data properties with datatypes (`DTypeDisj`: `ddata_disj_exact`); **value counts need only forced witnesses** (`DCountPol`: `ddataC_exactP` with `qForce`, which counts a `≤n` only at negative polarity, so the port's 2-value cells cannot change an answer through the qMax mismatch); **the port's blocking** as a restriction of the restricted search (`RPort`: `owl_bport_exact_of_model`) with the obligations it leaves; **two counterexamples** with disjoint data properties (section 7: `d17` wrong on the bridge and the default route, `d16` wrong on the default route); before that: **datatypes with value counts per type and the OWL link** — finite ranges (`xsd:boolean`, enumerated integer intervals) and literals (`__dt__val__`, `DataHasValue`, data assertions) are count axioms `(c, k)` (at most `k` values satisfy `c`), translated to `⊤ ⊑ ≤k p.c` per data role (`DCount`: `dElimC`, `dElimC_sound`, `CCtx.model`, `ddataC_exact`, `ddataC_subsumption`; only `qMax` values, the largest witness count of one quantifier, are needed for uncapped types), and the two-sorted semantics is linked to `OWL.Interp`'s `dprop`/`drExt` over a fixed datatype map (`DCountOWL`: `hasD_iff_owl`, `dentails_iff_owl`, `ddataC_owl_exact`, `ddataC_owl_subsumption`, `owl_dataHasValue`, `owl_dataAssertion`); witnesses with `xsd:boolean` (`dcount_nonvacuous`, `dcount_sub_nonvacuous`); known subsumers with the port's definition-containment rule (`NReuseK`: `Known`, `rkanswerK_exact`); port checks of the role automata, the told pass and the model cache (section 7); before that: **the bridge's atomic datatype fragment** — data properties and atomic data ranges under a two-sorted semantics (`DType`: `IsDModel`), translated to the object language (`dElim`: data nodes marked `Dat`, guarded GCIs, the datatype theory `axD`), exact in both directions (`dElim_sound`, `DCtx.model`) when every type allowed by `axD` has at least `qBound` values, so the restricted search decides consistency and subsumption of the datatype fragment (`ddata_exact`, `ddata_subsumption`; witness `ddata_nonvacuous`); before that: **SROIQ + Self with regular role chains** — the automaton states of Konclude's role automata are fresh atoms of a translated TBox (`RChain`: `chElim`, exact in both directions, `chElim_sound`, `chElim_complete`), so the restricted search on the translated input terminates and decides consistency, subsumption and classification against OWL *with the chains* (`owl_rchain_exact`, `owl_rchain_classify`; witness with the recursive chain `R ∘ S ⊑ R`, `rchain_nonvacuous`); model reuse across subjects and told subsumers are sound and the KP-set answer using both is exact and total (`NReuse`: `refuted_sound`, `told_sound`, `rkanswer_exact`, `rkanswer_exists`; with chains `RChainKP`: `rchain_kanswer_exact`); before that: termination of the strategy-restricted search is proved (`NLevel`: the level invariant `LInv` on every clash-free reachable state, the bound `nomBound` on created nominal positions, `rnextC_acc_init`), so SHOIQ + Self consistency, subsumption with respect to TBox and ABox, classification and the KP-set answer are exact against OWL under the restricted strategy with number restrictions and without any termination hypothesis (`NRExact`: `owl_rport_exact_full`, `owl_r_subsumption_exact`, `owl_r_classify`; `NRKPSet`: `ranswer_exact`, `ranswer_exists`); the NI witness is reachable through the restricted relation (`ni_nonvacuous_r`); before that: the strategy-restricted new-nominal step (`NStrat`, `RStep`: soundness, invariant, measure, finished states complete, exact OWL consistency given termination, termination given a nominal bound; witness `ni_nonvacuous`); before that: the port's lazy new-nominal step is a rule of a new search relation (`NLazy`: soundness, invariant, model construction, dichotomy, any strategy, termination within a nominal budget, exact OWL consistency given termination and unconditionally without number restrictions; witness `lazyNN_nonvacuous`), and a random search over NN-triggering inputs (5500 run) found two wrong answers of `km classify` on the default route (missing subsumptions; one caused by the lazy NN step) and inputs on which the port runs into its time budget while HermiT answers at once (section 7); before that: termination of the clash-free SHOIQ + Self search given a bound on created nominals, unconditional without number restrictions, so exact OWL consistency, subsumption with respect to TBox and ABox, and classification are proved outright for SHOI + nominals + `Self` + ABox (`NTerm`, `NSubOWL`); earlier: the SHOIQ + Self search with ABox (`NSearch`, `NDecide`, `NInvStep`: soundness, and a model from every complete clash-free reachable state), a fix to `NFinal` (the old statement was unsatisfiable), SHOIQ + Self model construction (`NModel`, `NOWL`), the NN rule (`XStep.nn`), role-chain tableaux (`QChain`), lazy `CCEQ` unfolding and the marker read-off (`QLazy`)): soundness,
 completeness, termination and exact subsumption tests are proved for
 **SHIQ TBoxes** (with merging/pruning and pairwise blocking); soundness of
 every positive answer for the full object language with ABoxes; and the
@@ -116,6 +116,8 @@ published by the bridge.
 | `KoncludeHT/DTypeDisj.lean` | disjoint data (and object) properties with datatypes: `DisjSorted`, `DCtx.dI_disj`, `dElim_iff_disj`, `ddata_disj_exact`, witness `ddata_disj_nonvacuous` |
 | `KoncludeHT/DCountPol.lean` | forced witness counts: `XC.fq`, `fqL`, `qForce`, `CCtx.truthP` (truth lemma at a polarity), `CCtx.modelP`, `dElimC_iffP`, `ddataC_exactP`, `ddataC_subsumptionP` |
 | `KoncludeHT/DCountPolNV.lean` | `dcountP_nonvacuous`: a type with exactly two values, no count axiom, `A₀ ⊑ ≤2 p.D`; `qMax = 3` fails (`not_dmapP_qMax`), `qForce = 1` holds |
+| `KoncludeHT/DCountSup.lean` | a fresh data super-role is conservative: `supS`, `supO`, `FreshD`, `XC.NoR`, `sat_withRole`, `isD_up`, `isD_down`, `supD_conservative`; the hypotheses of `ddataC_disj_exact` for the extended input (`dFrag_sup`, `simple_sup`, `simple_sup_u`, `sok_sup`, `dMax_sup`); `ddataC_disj_exact_fresh` (no `SupD` on user input) |
+| `KoncludeHT/DCountSupNV.lean` | `ddataC_disj_fresh_nonvacuous`: two disjoint boolean roles both forced to `"true"`, no super-role in the input, `u = 7` added by the translation, the search closes |
 | `KoncludeHT/RPort.lean` | the port's search as a restriction: `PortSound` (every step an `RStep`), `BNextC`, `BCloses`, `bport_acc`, `bcloses_rcloses`, `bport_inconsistent`, `bport_decide`, `owl_bport_exact_of_model`, `owl_bport_exact_of_complete` |
 | `KoncludeHT/NSubOWL.lean` | subsumption with respect to TBox *and ABox* through a fresh individual (`aAdd A j (A ⊓ ¬B)`, `XABox.FreshInd`): `n_subsumption_exactA`, against OWL `owl_n_subsumption_exact`; unconditional without number restrictions `owl_n_subsumption_exact_noCount`, classification `owl_n_classify_noCount` |
 | `KoncludeHT/NonVacuity.lean` | non-vacuity witnesses: concrete graphs/tableaux meeting `NFinal`, `QFinal`, `OFinal`, `QTab`, `CTab`; a real search state meeting every hypothesis of `n_consistent_of_complete` (`n_consistent_nonvacuous`); `cceq_nonvacuous` (lazy unfolding of a `CCEQ` host refutes a candidate); `frag_nonvacuous` (fragment theorem); `req_keep_nonvacuous` (requirement invariant on a real run); `frag_exact_nonvacuous` (`owl_frag_exact` on a terminating input); `nreq_moves_nonvacuous`; `unsat_exact_nonvacuous`; `noCount_nonvacuous` (TBox `A₀ ⊑ ∃R.(A₁ ⊓ {a₀})`, ABox `A₀(a₀)`: termination and exact consistency); `subOWL_nonvacuous` (same TBox and ABox, test individual `1`: termination and exact OWL subsumption) |
@@ -1063,6 +1065,175 @@ The port's scheduler guard and nominals in the port search (`KPrio.lean`, `KPrio
   `NModel`'s domain (section 6).  Hence no exactness theorem for the nominal
   port search yet.
 
+The weaker scheduler of consistency and ABox tests (`KPortW.lean`; tenth pass):
+
+* The refinement found that in consistency/ABox tests the port orders by rule
+  priority first, so a deeper node's `∃` (priority 4) may run while an
+  ancestor still holds a qualified or `n ≥ 2` `≤` merge (priority 3).
+  `QuietNW` is `QuietN` without the merge condition; `KPStepNW` is
+  `KPStepN` with `QuietNW` for the ancestors of a generating node
+  (`KPStepN.toW`: every old step is a new step).
+* **This scheduler loses termination** (`kportNW_not_acc`): with Konclude's
+  ancestor test as the blocking (`nkB`), on the ABox `a : C` and the TBox
+  `C ⊑ F`, `C ⊑ ∃R.C`, `C ⊑ ∃R⁻.G`, `C ⊑ ≤1 R⁻.F`, `G ⊑ F`, for every
+  closure list, the search has an infinite run.  The run: at the newest chain
+  node the four `C` rules, the `∃R⁻.G` child (the parent has no `G`),
+  `G ⊑ F` there, then the `∃R.C` child.  The merge of the parent and the
+  `G`-child under `≤1 R⁻.F` stays pending forever (allowed by the weaker
+  guard), so each chain node has one `R⁻`-neighbour with `F` besides its
+  parent, and Konclude's test fails for every candidate: a-path at B3a (one
+  such neighbour, not fewer than one; no `¬F` at the tested node's parent),
+  c-path at B3c (no `¬F` there).  No node is ever blocked.  Under
+  `KPStepN`'s guard the merge has to run before the deeper `∃`, and the
+  search terminates (`kportN_acc_init`).
+* Consequence for the Rust: termination of consistency/ABox tests needs the
+  pending `≤` merges of the ancestors done before a deeper node generates (or
+  some other argument specific to the port, e.g. a fairness guarantee that
+  priority-3 work is eventually done, which the guard alone does not give).
+  Whether the Rust's actual order can produce this run (the merge postponed
+  forever) is a question for the refinement: the Lean result shows only that
+  the guard "ancestors quiet up to pending merges" is not enough.
+
+Exactness of the port search with nominals (`NOModel.lean`, `KPortNE.lean`, `KPortNEV.lean`; tenth pass):
+
+* `NOFinal T G cb` (`NOModel.lean`): `NFinal`'s nominal fields (lateral
+  edges with a nominal end, nominal nodes unblocked, the NN condition, `Self`,
+  nominal concepts) without pairwise blocking, plus `OFinal`'s blocking fields
+  with B3a/B4 over `NGraph.ONbr` (neighbours of the blocker other than its
+  parent: children, lateral nominals, the blocker over a loop), clash-freeness
+  and the domain rule at directly blocked nodes, `db_par` (the parent of a
+  blocked node is blockable) and `cb_par` (a c-path blocker is not the
+  blocked node's parent).  The atMost field includes the choose rule.
+* `notab : QTab T (NODom G cb)` and `nomodel_of_final`: paths `NOPath` start at
+  nominal nodes `[(o, o)]`; an a-path-blocked child jumps to a copy of its
+  blocker, a c-path-blocked child is folded onto a fixed path of its blocker
+  (`ndp`); edges `NOE`: tree, inverse tree, fold, inverse fold, lateral (between
+  every pair of paths whose last nodes are laterally linked; nominal nodes have
+  a single path), `Self` loops.  Each QTab condition is checked by the six
+  kinds of neighbours (`noe_cases`): `∀`/domain over copies and folds by B2 and
+  the domain rule at the blocked node (`noe_graph`); `≥`/`∃` by the graph
+  witnesses mapped through `nimg` (injective via the left inverse `oback`),
+  the parent of a copy replaced by B4's witnesses, c-blocked children excluded
+  by B5 (`no_atLeast`); `≤` by the preimage argument (`no_atMost`): folds into
+  `p` excluded by B3c, blockable lateral neighbours of a nominal by the NN
+  condition, the copy's parent by B3a (its other neighbours are `ONbr`
+  neighbours of the blocker with `C`, fewer than `n`); `¬∃R.Self` needs
+  `cb_par` (folding onto the parent creates a loop).
+* `NBValid B T cl inds A` (`KPortNE.lean`): `B` blocks only nodes of length at
+  least 3, and a directly blocked node with an unblocked parent has a good
+  blocker: alive, unblocked, length at least 2, passing `KTestN`, and not the
+  node's parent unless the a-path holds.  `NBAnc` now asks `B` to block what
+  the *a-path* of Konclude's test blocks against an ancestor (the pairwise
+  key lemma `ktest_of_pwN` gives the a-path), a weaker hypothesis; all
+  ninth-pass results hold unchanged.
+* `kportN_nofinal`: a final clash-free `KPStepN` state with `NInv` and valid
+  blockers is `NOFinal` for the graph `S.toNGB B T inds i₀` (blocking
+  `NBBlk B S`, blockers chosen by `repBN`, lateral edges between unblocked
+  nodes) with `cb` = blocked by a blocker passing only the c-path.  Ingredients:
+  `req_final` (the shallowest node with a pending generating rule could
+  generate: its ancestors are quiet, `quiet_of_fin`), `merge_sat` (where no
+  non-generating rule applies, `n + 1` candidates of `≤ n` are pairwise
+  unequal; blockable lateral candidates at a nominal would fire the NI step,
+  `ni_ng`; the others are merge classes, `ng_merge`).
+* `owl_kportN_exact` (consistency), `owl_kportN_subsumption`,
+  `owl_kportN_classify`: for every SHOIQ + Self fragment input, every `B` with
+  `NBAnc` and `NBValid`, the port search terminates and closes exactly when
+  TBox plus ABox are OWL-inconsistent, resp. entail `SubClassOf(A, B)`.
+  Witnesses (`KPortNEV`): `nkBV` (Konclude's test against an ancestor without
+  c-path-only blocking by the parent) meets `NBAnc` and `NBValid`
+  (`nkBV_anc`, `nkBV_valid`) and the input `A₀ ⊑ ≤1 R.A₁`, `A₀(a₀)` meets the
+  side conditions (`kportN_exact_nonvacuous`, `kportN_subsumption_nonvacuous`).
+* Obligations for the Rust from this pass: (i) the candidate test includes
+  every ancestor passing the a-path (`NBAnc`); (ii) blockers are alive,
+  unblocked, blockable and pass the test; nominal nodes and their children are
+  never blocked (`NBValid`); (iii) **a node is not blocked by its own parent
+  through the c-path alone** — new; the port's ancestor candidates include the
+  parent, and with `¬∃R.Self` at the parent the fold is unsound as a model
+  construction (it need not make an answer wrong; not checked in the Rust).
+
+Disjoint data properties with value counts (`DCountDisj.lean`, `DCountDisjNV.lean`; tenth pass):
+
+* `CCtxD` (a copy of `DCount.CCtx` with three changes): per-role caps
+  `Mf n` (`hML`: a quantifier's cost is at most the cap of its role), a data
+  super-role `u` (`hsubu`: every data successor is a `u`-successor), and the
+  realizability hypothesis `Σ_{n ∈ S.dr} Mf n ≤ |l|` or a count limit.
+  `JW o P`, the joint witness list (deduplicated union of the per-role lists
+  `WL o n P`); `dI` relates `o` by `n` to the value at position `i` of `vl P`
+  when element `i` of `JW o P` is an `n`-successor.  `JW_len`: `JW o P` fits
+  into `vl P` (sum of per-role caps, or the count axiom on `u`).  `toD`,
+  `fromD` with `DCount`'s statements, so `truth` and `model` are `DCount`'s
+  proofs; the hierarchy and disjointness hold element-wise (`dI_disj`).
+* `roleMax O A n` (largest cost of a quantifier on `n`), `dMax S O A` (their
+  sum over the data roles); `dMax_le_qBound` (for `S.dr` without
+  duplicates), `DMapOK.mono`.
+* `dElimC_iff_disj`, `ddataC_disj_exact`: for `DFrag` inputs with a data
+  super-role (`SupD`: `⟨n, u⟩ ∈ O.rias` for every other data role) and
+  `DMapOK … (dMax S O A)` (every admissible type has `dMax` values or a count
+  limit `(c, k)` with at most `k` values), the restricted search with the
+  disjointness clash on `dElimC` terminates and closes exactly when the input
+  has no two-sorted model with the disjointness.  Witness
+  `ddataC_disj_nonvacuous` (`A₀ ⊑ ∃p.T ⊓ ∃q.T`, `p`, `q` disjoint below `u`,
+  boolean): all hypotheses hold and the search closes (the shape of `d17`;
+  without the count axiom on `u` the translation would have a model).
+* Check against the Rust bound (`cell_literals_and_requirement` on
+  `goal/konclude-refine`, the `disjoint_data` branch): it sums over every
+  quantifier occurrence of the source axioms and ABox assertions, any
+  polarity, `∃`/`∀` 1, `≥n` `max n 1`, `≤n` `n + 1`, plus 2.  `dqL` (the
+  Lean list) takes its quantifiers from the same axioms with the same costs
+  (`dcost`; `¬` does not change them).  `dMax` picks one quantifier per data
+  role, so distinct roles pick distinct occurrences and `dMax` is at most the
+  sum of their costs, which is at most the Rust bound.  Hence a cell that
+  meets the Rust requirement meets `DMapOK`'s first alternative.  Not
+  covered: (i) a finite cell with fewer values than the Rust bound is
+  admitted by `DMapOK` only through a count limit, which in Lean needs the
+  count axioms on a super-role (`SupD`).  Reading of the Rust
+  (`goal/konclude-refine`, `bridge.rs`): `cell_literals_and_requirement` is
+  called only from the decimal-tower check (`decimal_cells_exact`: a cell
+  whose free capacity is below the requirement defers, also the
+  per-role-group path) and the IEEE float/double check (cells lacking values
+  defer).  So for these families a cell below the bound is **declined**
+  (pass).  The boolean and other finite enumerated families are not checked
+  against the bound on that path; the bridge then relies on the engine's
+  disjointness clash between value nodes.  Not established either way; a
+  probe to run on the Rust: two disjoint boolean data properties both forced
+  to `"true"` (the input of `ddataC_disj_nonvacuous`, expected inconsistent),
+  and the same with `xsd:boolean` replaced by `integer[1,1]` written as a
+  finite enumeration (run in the eleventh pass, section 7); (ii) `SupD` is
+  no longer a hypothesis on the input (`DCountSup`, below); (iii) the correspondence
+  of the bridge's source quantifiers with `dqL` is the usual bridge
+  refinement obligation.
+
+A fresh data super-role is conservative (`DCountSup.lean`, `DCountSupNV.lean`; eleventh pass):
+
+* `supS S u` adds a fresh name `u` to the data roles, `supO S O u` adds the
+  inclusions `n ⊑ u` for every data role `n` (`supR`); `FreshD S O u`: `u` is
+  not a data role, not an object role and not transitive.
+* `sat_withRole`: reinterpreting the role `u` does not change the meaning of
+  a concept that does not mention `u` (`XC.NoR`); every concept of the
+  fragment avoids a fresh `u` (`noR_of_objC`).
+* `isD_up`: a two-sorted model of the input is a model of the extended
+  input once `u` is read as the union of the data roles; `isD_down`: a
+  model of the extended input is one of the input once `u` is emptied.
+  `supD_conservative`: the input has a two-sorted model with the
+  disjointness exactly when the extended input has.
+* The extended input meets every hypothesis of `ddataC_disj_exact`
+  (`dFrag_sup`, `disjSorted_sup`, `supD_sup`; simplicity: `subRole_sup`,
+  `simple_sup` for every role other than `u`, `simple_sup_u` for `u` itself,
+  since every inclusion into `u` goes through a data role; `sok_sup`; the
+  value requirement does not change, `dMax_sup`).
+* `ddataC_disj_exact_fresh`: for user input with the hypotheses of
+  `ddataC_disj_exact` **without `SupD`** and a fresh `u`, the restricted
+  search with the disjointness clash on the translation of the extended
+  input terminates and closes exactly when the original input has no
+  two-sorted model with the disjointness.  Witness
+  `ddataC_disj_fresh_nonvacuous`: the input of `ddataC_disj_nonvacuous`
+  written without a super-role (`p`, `q` disjoint, both forced to `"true"`),
+  `u = 7` added by the translation, the search closes.
+* Rust correspondence (not checked here): the theorem says what the bridge
+  must do for finite cells below its bound — either carry a joint count over
+  all data roles (what `u` does) or decline.  Section 7 (eleventh pass)
+  records what the Rust does on such inputs.
+
 ## 4. Assumptions
 
 * The semantics is the standard DL semantics on `Interp`; the source TBox
@@ -1121,6 +1292,44 @@ Refinement obligations (not proved; each is a precise statement):
    completed clash-free model or had an open test.
 
 ## 6. What remains (algorithm level)
+
+* Tenth pass (2026-11-28):
+  - Weaker scheduler (coordinator item; refinement e1495b60 on
+    `goal/konclude-refine`): **fails** — `kportNW_not_acc` (section 3,
+    `KPortW.lean`), a machine-checked infinite run when ancestors may keep
+    pending `≤` merges while a deeper node generates.
+  - Nominal exactness, plan steps 1–5: **done** (`NOModel`, `KPortNE`,
+    `KPortNEV`; section 3).  Deviations: `NBAnc` weakened to the a-path; a new
+    validity condition `cb_par`/`GoodN` (no c-path-only blocking by the parent,
+    needed for `¬∃R.Self`); B4/B3a over `ONbr` as in `KTestN`.
+  - Disjoint data properties with value counts: **done** (`DCountDisj`,
+    section 3).  Deviation from the plan below: per-role caps with the sum
+    `dMax` (at most `qBound`, and at most the Rust's fixed bound) instead of
+    `|S.dr| · qMax`, after the coordinator's note on the Rust fix; the
+    super-role is a hypothesis on the input (`SupD`) rather than a change of
+    the translation.  Earlier plan, kept for reference:  Design worked out from `DCount.lean`
+    (`CCtx.dI` gives role `n` from `o` the first `mc o n P` values of the one
+    list `vl P`, so different roles share values, which disjointness forbids):
+    1. Translation: a fresh data super-role `u` above every data role
+       (`n ⊑ u`), and the count axioms on `u` as well (`⊤ ⊑ ≤k u.c`, in
+       `cAx`), so a model of the translation has at most `k` data successors
+       of a finite type over all roles together (the missing constraint behind
+       `d17`).  Soundness: `u` is interpreted as the union of the data roles.
+    2. Construction (`CCtxD`): for each object `o` and type `P` one joint list
+       `W o P` = the deduplicated concatenation over `n ∈ S.dr` of `WL o n P`
+       (each capped at `cap P`); value `i` of `vl P` stands for the `i`-th
+       element of `W o P`; role `n` relates `o` to value `i` iff `J.role n o
+       (W o P)[i]`.  Hierarchy holds because `J` satisfies it element-wise;
+       disjointness because `J` does and the value map is injective per
+       `(o, P)` and types separate values (`norm_eq`).
+    3. Realizability: `|vl P| ≥ |S.dr| · M` for uncapped types (the sum over
+       roles, not the maximum; with `M = qMax`), and for capped types the
+       `u`-count axiom bounds `|W o P|` by `k ≤ |vl P|`.
+    4. `toD`/`fromD` with the statements of `DCount` (the `n`-successors in
+       `W o P` number at least `min (mc o n P) …` because `WL o n P ⊆ W o P`),
+       then `truth`, `model`, `dElimC_iff` and exactness with disjointness as
+       in `DTypeDisj` (`ddata_disj_exact`), witness with two disjoint data
+       roles and `xsd:boolean`.
 
 * Ninth pass (2026-11-28):
   - Port scheduler guard (coordinator item from the refinement agent,
@@ -1595,6 +1804,37 @@ Refinement obligations (not proved; each is a precise statement):
   not re-proved here.
 
 ## 7. Counterexamples
+
+**Finite cells below the bound (2026-11-28, eleventh pass,
+`tests/konclude-ht-datatypes/probes-e/e1.ofn`–`e16.ofn`, generator
+`gen_e.py`, runner `run_e.py`, answers `results-e.jsonl`).**  The open probe
+of section 3 (boolean and other enumerated finite cells, which the bridge
+does not check against its value bound).  `km` built from
+`goal/konclude-refine` at 376ac002 (working tree with two uncommitted
+scheduler edits of that worktree, `completion/mod.rs`, `strategy.rs`), run
+as `km classify --lines --route ht_bridge` and on the default route, compared
+with HermiT 1.4.6 (consistency, unsatisfiable classes, subsumptions between
+named classes; `Z ⊑ A` in every probe).  Inputs, all with pairwise disjoint
+data properties: two booleans both forced to `"true"` by `DataHasValue`
+(e1), by `∃p.{"true"}` (e2), by a one-value integer enumeration
+`DataOneOf("1")` (e3), by the facet range `integer[1,1]` (e4); three
+booleans with `∃` (e5) and with `≥1` (e6); control, two booleans with `∃`
+(e7, satisfiable); mixed `∀p.{"true"}` with `∃p.Literal` on both roles (e8),
+with boolean ranges and `∃q.{"true"}` (e9); subsumption `∃q.{"true"} ⊓
+∃p.boolean ⊑ ∃p.{"false"}` (e10); three roles over `DataOneOf(1, 2)` (e11)
+and over `integer[1,2]` (e12); `≥2 p.boolean ⊓ ∃q.boolean` (e13); ABox
+with data assertions `p(a, "true")`, `q(a, "true")` (e14) and with `A(a)`
+(e15); the definition `A ≡ hasValue(p, true) ⊓ hasValue(q, true)` (e16).
+**Result: all 16 agree with HermiT on both routes** (the forced bridge route
+answered every probe, `DROPPED 0`, no exit 3): `A`, `Z` unsatisfiable in
+e1–e6, e8, e9, e11–e13, e16; e7 satisfiable with only `Z ⊑ A`; e10 `A ⊑ C`;
+e14, e15 inconsistent.  No counterexample; the engine's disjointness clash
+between value nodes together with the exact enumerated covers enforces the
+joint count over the roles on these shapes, which is what the fresh
+super-role `u` of `ddataC_disj_exact_fresh` does in the Lean model.  Not
+shown: that this holds for every finite cell below the bound (only these
+shapes were run), and the Rust refinement of the joint count itself.
+
 
 **Disjoint data properties (2026-11-28, seventh pass,
 `tests/konclude-ht-datatypes/d16.ofn`–`d18.ofn`).**  Ten pairwise disjoint

@@ -559,3 +559,11 @@ import ContextCalculus.KoncludeHT.KPrioNV
 import ContextCalculus.KoncludeHT.KAny
 import ContextCalculus.KoncludeHT.KPortN
 import ContextCalculus.KoncludeHT.KPortNV
+import ContextCalculus.KoncludeHT.KPortW
+import ContextCalculus.KoncludeHT.NOModel
+import ContextCalculus.KoncludeHT.KPortNE
+import ContextCalculus.KoncludeHT.KPortNEV
+import ContextCalculus.KoncludeHT.DCountDisj
+import ContextCalculus.KoncludeHT.DCountDisjNV
+import ContextCalculus.KoncludeHT.DCountSup
+import ContextCalculus.KoncludeHT.DCountSupNV
