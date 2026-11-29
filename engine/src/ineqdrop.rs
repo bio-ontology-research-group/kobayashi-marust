@@ -15,6 +15,10 @@
 //! engine runs the ground context, and only when the input meets `NeOnly`
 //! (Lean `dropNe`: the clauses with a body equation are removed, every other
 //! clause is kept as it is). Every other input is returned unchanged.
+//! The DL8 clauses `N(x) → x ≈ o` of nominals of negative polarity (no
+//! clause head mentions `N` except DL7 `→ N(o)`) are left out as well
+//! (`AtLeastNomNeg.lean`), so at-least restrictions with such nominals are
+//! covered too.
 //! `KM_NO_INEQDROP=1` switches it off; `KM_DIAG_INEQDROP=1` reports what it
 //! did.
 
@@ -55,6 +59,55 @@ fn has_eq(atoms: &[JAtom]) -> bool {
     atoms.iter().any(|a| matches!(a, JAtom::Eq { .. }))
 }
 
+/// The nominal of a DL8 clause `N(x) → x ≈ o`.
+fn dl8_nominal(c: &JClause) -> Option<&str> {
+    let ([JAtom::Concept { concept, term: JTerm::Var { name } }], [JAtom::Eq { left, right }]) =
+        (c.body.as_slice(), c.head.as_slice())
+    else {
+        return None;
+    };
+    let x = |t: &JTerm| matches!(t, JTerm::Var { name } if name == "x");
+    let ind = |t: &JTerm| matches!(t, JTerm::Ind { .. });
+    (name == "x" && ((x(left) && ind(right)) || (ind(left) && x(right)))).then_some(concept.as_str())
+}
+
+/// A DL7 fact `→ N(o)`.
+fn dl7_fact(c: &JClause) -> bool {
+    c.body.is_empty()
+        && matches!(c.head.as_slice(), [JAtom::Concept { term: JTerm::Ind { .. }, .. }])
+}
+
+/// The DL8 clauses of nominals of negative polarity: `N(x) → x ≈ o` where no
+/// clause head mentions `N` except DL7 facts `→ N(o)`. Leaving them out is
+/// exact (`NomNeg`: a model of the rest becomes one with `N = {o}` by
+/// shrinking `N`, since `N` then occurs only in bodies; with at-least
+/// restrictions `lean/ContextCalculus/CBAlg/AtLeastNomNeg.lean`).
+fn inert_dl8(clauses: &[JClause]) -> std::collections::BTreeSet<usize> {
+    let mut nominals: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for c in clauses {
+        if let Some(n) = dl8_nominal(c) {
+            nominals.insert(n);
+        }
+    }
+    if nominals.is_empty() {
+        return Default::default();
+    }
+    for c in clauses {
+        if dl8_nominal(c).is_some() || dl7_fact(c) {
+            continue;
+        }
+        for a in &c.head {
+            if let JAtom::Concept { concept, .. } = a {
+                nominals.remove(concept.as_str());
+            }
+        }
+    }
+    clauses.iter().enumerate()
+        .filter(|(_, c)| dl8_nominal(c).is_some_and(|n| nominals.contains(n)))
+        .map(|(i, _)| i)
+        .collect()
+}
+
 /// Lean `NeOnly`, and some clause has an inequation.
 pub fn applies(clauses: &[JClause]) -> Result<(), Skip> {
     if std::env::var_os("KM_NO_INEQDROP").is_some() {
@@ -69,7 +122,11 @@ pub fn applies(clauses: &[JClause]) -> Result<(), Skip> {
 /// The clause-level condition alone (no environment).
 pub fn check(clauses: &[JClause]) -> Result<(), Skip> {
     let mut any = false;
-    for c in clauses {
+    let inert = inert_dl8(clauses);
+    for (i, c) in clauses.iter().enumerate() {
+        if inert.contains(&i) {
+            continue;
+        }
         if has_eq(&c.head) {
             return Err(Skip::HeadEquation);
         }
@@ -89,9 +146,14 @@ pub fn check(clauses: &[JClause]) -> Result<(), Skip> {
     }
 }
 
-/// Lean `dropNe`: the clauses without a body equation.
+/// Lean `dropNe`: the clauses without a body equation; the DL8 clauses of
+/// nominals of negative polarity are left out too (`inert_dl8`).
 pub fn drop_ne(clauses: &[JClause]) -> Vec<JClause> {
-    clauses.iter().filter(|c| !has_eq(&c.body)).cloned().collect()
+    let inert = inert_dl8(clauses);
+    clauses.iter().enumerate()
+        .filter(|(i, c)| !has_eq(&c.body) && !inert.contains(i))
+        .map(|(_, c)| c.clone())
+        .collect()
 }
 
 /// The clauses the engine runs on: `dropNe` of the input when the pass
@@ -153,7 +215,16 @@ mod tests {
             body: vec![JAtom::Concept { concept: "N".into(), term: x() }],
             head: vec![JAtom::Eq { left: x(), right: JTerm::Ind { name: "o".into() } }],
         };
-        assert_eq!(check(&[succ.clone(), ne.clone(), dl8]), Err(Skip::HeadEquation));
+        let pos = JClause { body: vec![q()], head: vec![JAtom::Concept { concept: "N".into(), term: x() }] };
+        assert_eq!(check(&[succ.clone(), ne.clone(), dl8.clone(), pos]), Err(Skip::HeadEquation));
+        // DL8 of a nominal of negative polarity (no head but DL7 mentions
+        // `N`) is inert and left out with the inequations.
+        let dl7 = JClause { body: vec![], head: vec![JAtom::Concept { concept: "N".into(),
+            term: JTerm::Ind { name: "o".into() } }] };
+        let guard = JClause { body: vec![q(), JAtom::Concept { concept: "N".into(), term: x() }], head: vec![] };
+        let input = vec![succ.clone(), ne.clone(), dl8, dl7.clone(), guard.clone()];
+        assert_eq!(check(&input), Ok(()));
+        assert!(drop_ne(&input) == vec![succ.clone(), dl7, guard]);
         // An equation between individuals (DifferentIndividuals) blocks it.
         let diff = JClause {
             body: vec![JAtom::Eq { left: JTerm::Ind { name: "a".into() }, right: JTerm::Ind { name: "b".into() } }],
