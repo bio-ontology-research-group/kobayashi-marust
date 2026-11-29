@@ -5,14 +5,16 @@ Goal: tie what KM's consequence-based engine (`engine/src/engine.rs`,
 `docs/CB-ALGORITHM-PROOF.md`, so that the soundness and completeness results
 apply to the actual Rust output and not only to the Lean model of it.
 
-Status (2026-11-28, first session, branch `goal/cb-refine`): **method chosen
-(per-run certificates checked against the CBAlg completeness theorem); the
-checker for the equality-free, individual-free fragment is proved and runs**.
-On the 23 corpus ontologies listed in section 5 it accepts the engine's
-terminal state on 14, finds no missing subsumption on any of them, and rejects
-both tampered inputs tried. It covers the completeness half of a published
-classification (nothing entailed is missing, "satisfiable" and "consistent"
-are right); the soundness half is section 6, item 1.
+Status (2026-11-29, first session, branch `goal/cb-refine`): **method chosen
+(per-run certificates checked against the CBAlg theorems); the checker for
+the equality-free, individual-free fragment is proved and runs, for both
+halves of a published classification**: the completeness half (nothing
+entailed is missing, "satisfiable" and "consistent" are right) from the
+terminal state (`CertCheck`), the soundness half (every published superclass
+and unsatisfiable class is entailed) from the insertion history
+(`CertHist`). On the 23 corpus ontologies of section 5 the whole published
+CB answer is proved exact for 13, no answer error was found, and both
+tampered inputs tried are rejected.
 
 ## 1. Method and why
 
@@ -59,7 +61,8 @@ Lean files (main project, Lean 4.30.0-rc2):
 |---|---|
 | `lean/ContextCalculus/CBAlg/Cert.lean` | `StateOK` (what a checker must establish about one state and one order: strict partial order with interface atoms downward closed, `ClosedG` or (`Closed0G`, `NoOfferShape`, no backward roles), guarded ontology, roots never edge targets, root clauses with empty body and no `y` atom, interface bodies and cores elsewhere); `cert_model` (ranks built from the order, then `completeness`/`completeness0`); `cert_sat`, `cert_consistent`, `cert_not_entails`; `kmOrd` = `rustLt` with every atom over `y` at the bottom and incomparable concepts (calc.rs `pred_lteq_base` since `f09e6252`, default regime) and its properties |
 | `lean/ContextCalculus/CBAlg/CertCheck.lean` | the decoded snapshot `Snap` (ontology clauses, per context: clause lists, core, successor edges, root flag); KM's order as a Boolean function (`ltB_iff`); Boolean checks for Core, core facts, Hyper (`hyperOK_sound`: enumerates substitutions over the context's terms and premise choices over maximal clauses, skipping clauses whose body symbols are not maximal anywhere), Pred (`predOK_sound`), Succ with covering clauses (decided directly on `SuccCovers`, fast path `covers_of_hyp`), r-Succ, the no-offer shape, guardedness, shape; `check`; **`check_sound`**: `check = true → StateOK O st kmOrd isRoot`; **`check_entails`**, **`check_unsat`**, **`check_consistent`** |
-| `lean/CBAlgCertCheck.lean` | executable `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]` (lakefile entry) |
+| `lean/ContextCalculus/CBAlg/CertHist.lean` | the positive half: events (context, clause, justification `core`, `taut` for Succ/r-Succ hypotheses, `hyper k σ prem`, `pred j i prem`, premises are earlier events); `evOK` recomputes `hyperRes`/`predRes` and asks that the recorded clause weaken it, also dropping head atoms of concepts with an ontology clause `B(x) → ⊥` (`weakNB`, `valid_weakN`: KM's `filter_head` drops `nothing` concepts); **`hist_valid`** (every event valid for its context's core, by `hyper_valid`, `pred_valid`), **`state_valid`** (every final clause, through a per-clause event witness), **`hist_entails`**, **`hist_unsat`**, **`hist_inconsistent`** |
+| `lean/CBAlgCertCheck.lean` | executable `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]` (lakefile entry); decodes the history when present, maps premise clause ids to events, and, where KM's recorded Pred evidence is missing or does not check, searches a Pred derivation itself (untrusted; `evOK` re-checks it) |
 
 Statement in words. If `check` accepts the decoded snapshot, then for every
 root context `q` whose core is `{A(x)}`:
@@ -70,11 +73,17 @@ root context `q` whose core is `{A(x)}`:
 * if some root lacks the empty clause, the clause set is consistent
   (`check_consistent`).
 
-The executable then checks the worker's published rows against this: every
-unit `→ B(x)` of the root of `A` must be published in the row of `A`, and
-`owl:Nothing` wherever the root holds the empty clause. An accepted run
-therefore publishes every entailed subsumption, every unsatisfiable class and
-a correct "consistent", for every class that has a root context.
+With an accepted history (`state_valid`), conversely, every unit
+`→ B(x)` in the root of `A` is an entailment (`hist_entails`), the empty
+clause there an unsatisfiable class (`hist_unsat`).
+
+The executable then checks the worker's published rows against both: every
+unit `→ B(x)` of the root of `A` must be published in the row of `A`, every
+published superclass must be such a unit, and `owl:Nothing` must be
+published exactly where the root holds the empty clause. An accepted run
+therefore publishes exactly the entailed superclasses and exactly the
+unsatisfiable classes, and a correct "consistent", for every class that has a
+root context.
 
 No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
 
@@ -98,8 +107,7 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   order the engine used, its scheduling, deletion and optimisations. The
   snapshot is a witness; the order is recomputed by the checker.
 
-What is *not* covered: the positive half (a published subsumption is
-entailed; section 6, item 1), classes without a root context (they are not
+What is *not* covered: classes without a root context (they are not
 in the snapshot's roots and the checker says nothing about them), and inputs
 outside the fragment (below).
 
@@ -114,7 +122,7 @@ the engine performed fewer inferences than `kmOrd` asks for; supporting them
 needs the `sequoiaTie` instance of `rustLt` (`RustInstances.lean` has its
 lemmas) as a second order of the checker.
 
-## 5. Results on corpus ontologies (2026-11-28)
+## 5. Results on corpus ontologies (2026-11-28/29)
 
 Binary: `goal/cb-refine` at `7389f08b` (engine unchanged), release build,
 `/mnt/data1/leechuck/km-work/cb-refine-bin/km-base`. For each ontology:
@@ -128,47 +136,79 @@ Driver `tools/cb_refine/snapshots.sh`; snapshots in
 
 | result | ontologies |
 |---|---|
-| accepted, no missing subsumption | 14: 338, 1034, 1618, 1793, 2228, 2237, 2333, 2557, 4897, 5404, 13277, 13759, 15098, 15791 |
-| in the fragment, checker did not finish in 10 min | 1: 1272 (30,916 contexts, 773,241 clauses) |
+| whole CB answer proved exact (both halves) | 13: 338, 1034, 1618, 1793, 2228, 2237, 2557, 4897, 5404, 13277, 13759, 15098, 15791 |
+| completeness half proved; positive half accepted by an earlier checker build (104 s), current build still running when this was written | 1: 2333 |
+| in the fragment, checker did not finish in 15 min | 1: 1272 (30,916 contexts, 773,241 clauses) |
 | unsupported: equality (functional roles, number restrictions) | 7: 2195, 2678, 3231, 3640, 3931, 7639, 10951 |
 | rejected: Sequoia order regime | 1: 6246 (also 2678) |
 
-Checker time (Lean, compiled): under 1 s on 11 inputs, 6 s (1618), 10 s
-(4897), 104 s (2333: 2,783 contexts), 120 s (5404). The engine itself takes
-0.02–0.4 s on these. The cost is the list-based data (context lookup by
+The positive half needs the run's insertion history: `KM_CB_HISTORY=1
+KM_CB_LIVE_STATE=snap.json km engine < clauses.json` (driver
+`tools/cb_refine/check_corpus.sh`). With the history on, KM keeps one engine
+without the shared base layer; the worker's output was byte-identical to the
+plain run on all 23.
+
+Checker time (Lean, compiled), both halves: under 1 s on 9 inputs, 3 s
+(1793), 17 s (4897), 18 s (1618), 733 s (5404; the untrusted Pred search of
+the decoder dominates), 2333 see table. Completeness half alone: under 1 s on
+11 inputs, 6 s (1618), 10 s (4897), 104 s (2333), 120 s (5404). The engine
+takes 0.02–0.4 s. The cost is the list-based data (context lookup by
 `List.get`, subsumption by linear scan, every ontology clause tried against
 every context); section 6, item 3.
 
-Speed of the engine: no Rust change was made, so the default path is
-unchanged. `km engine` with `KM_CB_LIVE_STATE` (one engine, one thread,
-snapshot written) against without: worker outputs byte-identical on all 23;
-time 0.02 → 0.02 s typical, 1.37 → 6.54 s on 1272, 3.26 → 3.68 s on 6246.
+Speed of the engine (`km classify`, best of 3, binary `km-base` =
+`7389f08b` against `km-fix` = `d4061326`, which adds the `KM_CB_HISTORY`
+switch and the evidence fix below; `tools/cb_refine/speed.sh`, log
+`$HOME/tmp/cb-refine/speed.log`): outputs byte-identical on all 23; total
+4.54 s against 4.47 s, every input within ±0.03 s except 15791
+(0.19 → 0.16 s) and 1272 (2.70 → 2.74 s), i.e. noise. `km engine` with
+`KM_CB_LIVE_STATE` (one engine, one thread, snapshot written) against
+without: 0.02 → 0.02 s typical, 1.37 → 6.54 s on 1272.
 
 Tampering: dropping one published superclass from a row of 1793's worker
 output gives `REJECT … missing 1` (`AbessiveCase ⊑ Abstract entailed (unit)
 but not published`); deleting one unit clause from a root of 1793's snapshot
 gives `REJECT closure or shape check failed`.
 
-**Counterexamples: none.** On every accepted run the engine's terminal
-state is closed under the CBAlg rules with KM's order, and every unit is
-published. In particular, on these runs the trigger skip, class-hypothesis
+**Counterexamples (answer-changing): none.** On every accepted run the
+engine's terminal state is closed under the CBAlg rules with KM's order, and
+every unit is published; every published superclass is a unit with a
+checked derivation. So on these runs the trigger skip, class-hypothesis
 dropping, unpushed reachability concepts, subsumption deletion and the
 scheduling of engine.rs (sections 4.8, 4.34, 4.36, 5 of the proof doc) left
-the state closed: for these runs, the fairness rule of section 4.36 and the
-covering-clause conditions no longer need to be trusted.
+the state closed: for these runs the fairness rule of section 4.36 and the
+covering-clause conditions are checked, not trusted.
+
+**Departures from the model found (none changes an answer):**
+
+1. *`nothing` concepts* (engine.rs `filter_head`): KM drops a head atom
+   `B(t)` when the ontology has `B(x) → ⊥` (seen on 5404: Hyper with
+   `Q112(x) → Q111(f(x))` recorded as the empty clause). The Lean model's
+   rules keep the atom. Sound: `valid_weakN` (CertHist) accepts exactly this
+   weakening, and the completeness half is unaffected (the recorded clause is
+   stronger).
+2. *Wrong Pred evidence* (engine.rs `find_pred_provider_path`, certificate
+   producer only): the evidence reconstruction removed the resolved atom from
+   the provider's *body* as well as its head, so a hypothesis `p → p`
+   "resolved" `p` away and the recorded provider path was one production
+   never took (5404, event 11453: payload `Bag(x) ∧ r1(f(x),x) → C10(f(x))`,
+   provider `Bag(x) → Bag(x)`, recorded clause without `Bag(x)`). Production
+   Pred (`pred_from_neighbor`) keeps the body. **Fixed** in `d4061326`
+   (provider body kept whole); the existing `CBLiveInsertionDerivation`
+   checker would have rejected such evidence (fail closed), so no published
+   answer was affected. 192 of 15,030 Pred events on 5404 carry no evidence
+   at all (the reconstruction finds no path); the decoder searches a
+   derivation itself for those.
 
 A Python prototype of the same conditions (`tools/cb_refine/closure_proto.py`,
 untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
 
-1. **Positive half.** Published subsumptions entailed: either (a) check the
-   snapshot's `insertion_history` (Hyper, Pred evidence, core and hypothesis
-   seeds) in the CBAlg language with `hyper_valid`/`pred_valid`
-   (`Procedure.lean`), which needs `certificate_history` on during the run, or
-   (b) reuse the existing `CBLiveInsertionDerivation` checker and prove the
-   semantic bridge between `CheckerTerm` clauses and CBAlg clauses. (a) is
-   simpler and keeps one theory.
+1. **Positive half: done** (`CertHist`). Open: record Pred providers at
+   derivation time instead of reconstructing them afterwards (the
+   reconstruction misses 1–2 % of Pred events, and the decoder's fallback
+   search is the slowest part of checking 5404).
 2. **Equality** (7 of 23 inputs): a checker for `EqGlobal.ClosedE` /
    `ShapeE` with the order `engLt` of `EqRust.lean` (Eq, Factor, Ineq,
    Hyper with equality heads), then `completenessE`.

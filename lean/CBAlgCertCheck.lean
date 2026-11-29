@@ -233,7 +233,8 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr)) :
         else if cl.1.isEmpty then pure Just.core
         else if hint == "pred-arrival" || hint == "pred-local" then search ()
         else throw s!"event {k}: no justification (origin {origin}, rule {hint})"
-    let just ← if s.evOK evs k ⟨v, cl, just0⟩ then pure just0
+    let isPred := hint == "pred-arrival" || hint == "pred-local"
+    let just ← if !isPred || s.evOK evs k ⟨v, cl, just0⟩ then pure just0
       else if hint == "pred-arrival" || hint == "pred-local" then search ()
       else pure just0
     evs := evs.push ⟨v, cl, just⟩
