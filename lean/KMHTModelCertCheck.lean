@@ -285,11 +285,25 @@ def decode (pfx : List (String × String)) (σ : Sig) (lines : Array Json) : Exc
   let ci : Std.HashMap IRI Nat := σ.cls.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
   let ri : Std.HashMap IRI Nat := σ.roles.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
   let ii : Std.HashMap IRI Nat := σ.inds.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
-  let role := fun (s : String) (inv : Bool) => match ri.get? (KMHTModelCert.expand pfx s) with
-    | some n => pure (⟨n, inv⟩ : Role)
+  let roleO := fun (s : String) (inv : Bool) => (ri.get? (KMHTModelCert.expand pfx s)).map fun n => (⟨n, inv⟩ : Role)
+  -- nodes reached over a role outside the signature (data roles): dropped with their subtrees
+  let mut drop : Std.HashSet QNode := {}
+  for j in lines do
+    if (j.getObjValAs? String "kind").toOption == some "gnode" then
+      let p ← natList (← j.getObjVal? "pos")
+      let er ← (← j.getObjVal? "erole").getArr?
+      for e in er do
+        let a ← e.getArr?
+        if h : a.size = 2 then
+          if (roleO (← a[0].getStr?) false).isNone then drop := drop.insert p
+  let dropped := fun (p : QNode) => p.inits.any drop.contains
+  let role := fun (s : String) (inv : Bool) => match roleO s inv with
+    | some r => pure r
     | none => throw s!"unknown role {s}"
   let mut g : GRaw := {}
   for j in lines do
+    let pos? := (j.getObjVal? "pos").toOption.bind (fun v => (natList v).toOption)
+    if pos?.any dropped then continue
     let kind := (j.getObjValAs? String "kind").toOption.getD ""
     if kind == "gnode" then
       let p ← natList (← j.getObjVal? "pos")
@@ -327,9 +341,27 @@ def decode (pfx : List (String × String)) (σ : Sig) (lines : Array Json) : Exc
     else if kind == "glat" then
       let f ← natList (← j.getObjVal? "from")
       let t ← natList (← j.getObjVal? "to")
-      let r ← role (← j.getObjValAs? String "role") false
+      if dropped f || dropped t then continue
+      let some r := roleO (← j.getObjValAs? String "role") false | continue
       g := { g with adj := (g.adj.insert f ((t, r) :: g.adj.getD f [])) }
       g := { g with adj := (g.adj.insert t ((f, r.inverse) :: g.adj.getD t [])) }
+  return g
+
+/-- Individuals the port identified with another one (`SameIndividual`) have no
+node of their own: give them the node of a partner (untrusted, checked). -/
+def sameFill (O : Ontology) (σ : Sig) (g : GRaw) : GRaw := Id.run do
+  let ii : Std.HashMap IRI Nat := σ.inds.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
+  let mut g := g
+  for _ in [0:3] do
+    for ax in O.axioms do
+      if let .sameIndividual is := ax then
+        let ks := is.filterMap fun i => match i with | .named a => ii.get? a | _ => none
+        match ks.find? (fun k => g.ind.contains k) with
+        | some k0 =>
+          let p := g.ind.getD k0 []
+          for k in ks do
+            if !g.ind.contains k then g := { g with ind := g.ind.insert k p }
+        | none => pure ()
   return g
 
 def mkFG (g : GRaw) (nInd : Nat) (dflt : QNode) (cid : Std.HashMap XC Nat)
@@ -389,7 +421,7 @@ def build (σ : Sig) (sup : Role → List Role) (cs : Std.HashSet XC) (g : GRaw)
   return ⟨mkFG g σ.inds.length dflt cid T, sup, cs, sl⟩
 
 /-- Why a graph fails the check (reporting only). -/
-def why (X : XTBox) (A : XABox) (gc : GC) : String := Id.run do
+def why (σinds : List IRI) (X : XTBox) (A : XABox) (gc : GC) : String := Id.run do
   let F := gc.F
   if !X.chains.isEmpty then return "role chains"
   if !F.chkRoles gc.sup gc.cs gc.sl X then return "roles (super-role table or a non-simple role in a count)"
@@ -406,7 +438,12 @@ def why (X : XTBox) (A : XABox) (gc : GC) : String := Id.run do
       | none => none
     return s!"pairwise blocking fails at {bad} ({c})"
   if !F.chkLat then return "lateral edges"
-  if !F.chkABox A then return "ABox at the individual nodes"
+  if !F.chkABox A then
+    if let some p := A.types.find? (fun p => !F.tab p.2 (F.indN p.1)) then
+      return s!"ABox: individual {σinds.getD p.1 "?"} at node {F.indN p.1} lacks {(toString (repr p.2)).take 160}"
+    if let some p := A.roles.find? (fun p => !(F.adj (F.indN p.2.1)).contains (F.indN p.2.2, p.1)) then
+      return s!"ABox: no lateral edge for the role assertion {repr p}"
+    return "ABox: individuals on one node that are different"
   for x in F.nodes do
     if !F.chkNode gc.sup gc.cs gc.sl X x then
       if let some g := X.gcis.find? (fun g => !F.tab (FG.gciC g) x) then
@@ -458,10 +495,10 @@ def main (args : List String) : IO UInt32 := do
           let mut k := 0
           for t in gtexts do
             let lines ← (t.splitOn "\n").filter (fun l => !l.trimAscii.isEmpty) |>.mapM Json.parse
-            match KMHTGraph.decode pfx σ lines.toArray >>= KMHTGraph.build σ sup cs with
+            match (KMHTGraph.decode pfx σ lines.toArray).map (KMHTGraph.sameFill O σ) >>= KMHTGraph.build σ sup cs with
             | .ok g =>
               if g.F.check g.sup g.cs g.sl X A then gs := gs ++ [g]
-              else notes := notes ++ [s!"graph {k} rejected: {KMHTGraph.why X A g}"]
+              else notes := notes ++ [s!"graph {k} rejected: {KMHTGraph.why σ.inds X A g}"]
             | .error e => notes := notes ++ [s!"graph {k} declined: {e}"]
             k := k + 1
         let ok := checkNegG O ms σ gs p
