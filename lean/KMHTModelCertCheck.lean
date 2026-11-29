@@ -464,6 +464,12 @@ def main (args : List String) : IO UInt32 := do
       let text ← IO.FS.readFile source
       let ex ← IO.FS.readFile exportFile
       let cl ← IO.FS.readFile classification
+      -- `@FILE` stands for the paths listed in FILE, one per line
+      let more ← more.flatMapM fun a =>
+        if a.startsWith "@" then do
+          let t ← IO.FS.readFile (a.drop 1).toString
+          pure ((t.splitOn "\n").filter (fun l => !l.trimAscii.isEmpty))
+        else pure [a]
       let exs ← more.mapM KMHTModelCert.readWithBase
       let isGraph := fun (t : String) =>
         let first := ((t.splitOn "\n").find? (fun l => !l.trimAscii.isEmpty)).getD ""
@@ -493,14 +499,28 @@ def main (args : List String) : IO UInt32 := do
           let sup : ContextCalculus.KoncludeHT.Role → List ContextCalculus.KoncludeHT.Role := fun r => st.getD r (supsOf X.rias r)
           let cs := KMHTGraph.closure X A sup σ.cls.length
           let mut k := 0
+          -- untrusted selection: a graph none of whose written node types (named
+          -- classes of unblocked nodes) is new w.r.t. the accepted graphs is skipped
+          let mut covered : Std.HashSet (List Nat) := {}
+          let mut skipped := 0
           for t in gtexts do
             let lines ← (t.splitOn "\n").filter (fun l => !l.trimAscii.isEmpty) |>.mapM Json.parse
-            match (KMHTGraph.decode pfx σ lines.toArray).map (KMHTGraph.sameFill O σ) >>= KMHTGraph.build σ sup cs with
-            | .ok g =>
-              if g.F.check g.sup g.cs g.sl X A then gs := gs ++ [g]
-              else notes := notes ++ [s!"graph {k} rejected: {KMHTGraph.why σ.inds X A g}"]
+            match (KMHTGraph.decode pfx σ lines.toArray).map (KMHTGraph.sameFill O σ) with
             | .error e => notes := notes ++ [s!"graph {k} declined: {e}"]
+            | .ok raw =>
+              let types := raw.order.toList.filter (fun x => !raw.bl.contains x) |>.map fun x =>
+                ((raw.atoms.getD x {}).toList.toArray.qsort (· < ·)).toList
+              if types.all covered.contains then skipped := skipped + 1
+              else
+                match KMHTGraph.build σ sup cs raw with
+                | .ok g =>
+                  if g.F.check g.sup g.cs g.sl X A then
+                    gs := gs ++ [g]
+                    covered := types.foldl (fun c t => c.insert t) covered
+                  else notes := notes ++ [s!"graph {k} rejected: {KMHTGraph.why σ.inds X A g}"]
+                | .error e => notes := notes ++ [s!"graph {k} declined: {e}"]
             k := k + 1
+          if skipped > 0 then notes := notes ++ [s!"{skipped} graphs skipped (no new node type)"]
         let ok := checkNegG O ms σ gs p
         let fs := goodModels O ms
         let mut out := notes
