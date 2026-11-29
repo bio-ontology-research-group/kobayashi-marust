@@ -103,12 +103,20 @@ structure Dump where
   fr : Array Nat
   deriving Inhabited
 
-/-- `owl:Nothing`-free mirror of `calc::is_internal_concept`: KM's own names. -/
-def isInternal (name : String) : Bool :=
-  let short := ((name.splitOn "#").getLast!.splitOn "/").getLast!
-  (short.startsWith "Q_" && (short.toList.drop 2).all Char.isDigit && short.length > 2) ||
-    short.startsWith "__" || short.startsWith "_aux" || short.startsWith "aux_" ||
-    short.startsWith "def_"
+/-- The last segment of a name, after its last `#` or `/`. -/
+def lastSeg (l : List Char) : List Char := (l.reverse.takeWhile fun c => c != '#' && c != '/').reverse
+
+/-- Mirror of `calc::is_internal_concept`: KM's own names (`Q_<digits>`,
+`__…`, `_aux…`, `aux_…`, `def_…`, after the last `#` or `/`). -/
+def isInternalL (l : List Char) : Bool :=
+  let s := lastSeg l
+  (match s with
+    | 'Q' :: '_' :: rest => !rest.isEmpty && rest.all Char.isDigit
+    | _ => false) ||
+  s.take 2 == ['_', '_'] || s.take 4 == ['_', 'a', 'u', 'x'] || s.take 4 == ['a', 'u', 'x', '_'] ||
+  s.take 4 == ['d', 'e', 'f', '_']
+
+def isInternal (name : String) : Bool := isInternalL name.toList
 
 def v0 : FTerm := .var 0
 def v1 : FTerm := .var 1
@@ -142,6 +150,8 @@ structure Ctx where
   nameIdx : String → Option Nat
   /-- The index of a node. -/
   nodeIdx : Node → Option Nat
+  /-- Super-roles by source role inclusions (by the role). -/
+  rsup : Nat → List Nat
 
 namespace Ctx
 
@@ -171,14 +181,28 @@ def hasAx (a : SAx) : Bool :=
 
 /-! ### Soundness: one-step consequences of the source -/
 
+/-- Role inclusion in the source, through at most `fuel` intermediate roles. -/
+def rsF : Nat → Nat → Nat → Bool
+  | 0, u, t => u == t || C.hasAx (.rsub u t)
+  | fuel + 1, u, t => u == t || C.hasAx (.rsub u t) ||
+      (C.rsup u).any fun v => C.hasAx (.rsub u v) && rsF fuel v t
+
 /-- Role inclusion (or equality) in the source. -/
-def rs (u t : Nat) : Bool := u == t || C.hasAx (.rsub u t)
+def rs (u t : Nat) : Bool := C.rsF 6 u t
 
 /-- `r1 ∘ r2 ⊑ t` in the source (transitivity included). -/
 def chainF (r1 r2 t : Nat) : Bool :=
   C.hasAx (.chain r1 r2 t) || (r1 == t && r2 == t && C.hasAx (.trans t))
 
 def disjF (a b : Nat) : Bool := C.hasAx (.disj a b) || C.hasAx (.disj b a)
+
+/-- `s ∘ u ⊑ t` through one source chain (or transitivity) and role
+inclusions on each side. -/
+def chainS (s u t : Nat) : Bool :=
+  C.chainF s u t || C.rax.any fun ax => match ax with
+    | .chain a b c => C.rs s a && C.rs u b && C.rs c t
+    | .trans a => C.rs s a && C.rs u a && C.rs a t
+    | _ => false
 
 /-- The node `n` is empty in every model of the source. -/
 def botOK (n : Nat) : Bool :=
@@ -203,7 +227,7 @@ def backOK (s n m : Nat) : Bool :=
     | .ex t c =>
         (C.rs s t && (C.nd c == .top || C.impl1 n c)) ||
         (match C.nd n with
-          | .ex u c' => C.chainF s u t && C.impl1 c' c
+          | .ex u c' => C.chainS s u t && C.impl1 c' c
           | _ => false)
     | _ => false) ||
   C.hasAx (.dom s m) || C.nd m == .top
@@ -411,7 +435,8 @@ model `M` of the clauses. -/
 def lowerTo (n b : Nat) : Bool :=
   match C.nd n with
   | .cls i => C.eps i b
-  | .top => C.findCl ⟨[], [cA b v0]⟩
+  | .top => C.findCl ⟨[], [cA b v0]⟩ ||
+      (C.inv n).any (fun q => C.eps q b && C.findCl ⟨[], [cA q v0]⟩)
   | .bot => true
   | .and cs =>
       cs.any (fun c => decide (c < n) && C.nd c == .bot) ||
@@ -542,6 +567,9 @@ def mkCtx (d : Dump) : Ctx :=
   let inv := (d.cr.foldl (init := ((∅ : Std.HashMap Nat (List Nat)), 0)) fun (m, k) r =>
     (match r with | [n] => push m n k | _ => m, k + 1)).1
   let aux := d.names.map isInternal
+  let rsup := d.axs.foldl (init := (∅ : Std.HashMap Nat (List Nat))) fun m a => match a with
+    | .rsub r s => m.insert r (s :: m.getD r [])
+    | _ => m
   let nodeIdx := (d.nodes.foldl (init := ((∅ : Std.HashMap Node Nat), 0)) fun (m, i) e =>
     (if m.contains e then m else m.insert e i, i + 1)).1
   let names := (d.names.foldl (init := ((∅ : Std.HashMap String Nat), 0)) fun (m, i) s =>
@@ -551,7 +579,8 @@ def mkCtx (d : Dump) : Ctx :=
     inv := fun n => inv.getD n [], supIdx := fun s => supIdx.getD s [],
     rax := d.axs.toList.filter isRoleAx, tab := #[], tabIdx := fun _ => none,
     tabBy := fun _ => [], aux := fun k => aux.getD k false, nameIdx := fun s => names[s]?,
-    nodeIdx := fun e => nodeIdx[e]? }
+    nodeIdx := fun e => nodeIdx[e]?,
+    rsup := fun r => rsup.getD r [] }
 
 /-- Install a table. -/
 def withTab (C : Ctx) (tab : Array (Nat × Option Nat × Nat)) : Ctx :=

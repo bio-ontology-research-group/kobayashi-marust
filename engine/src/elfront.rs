@@ -12,7 +12,7 @@
 
 use crate::frontend::el_front::{ElFrontSource, SrcAxiom};
 use crate::frontend::syntax::{Concept, Role};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
@@ -122,8 +122,8 @@ pub fn check_run(
     let n_clause_names = d.names.len();
     // the source axioms
     let mut axs: Vec<String> = Vec::new();
-    let mut trans: HashSet<u32> = HashSet::new();
-    let mut chains: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut chain_list: Vec<(u32, u32, u32)> = Vec::new();
+    let mut supers: HashMap<u32, Vec<u32>> = HashMap::new();
     for a in &src.axioms {
         let line = match a {
             SrcAxiom::Sub(c, e) => format!("s {} {}", d.concept(c)?, d.concept(e)?),
@@ -133,15 +133,19 @@ pub fn check_run(
                 let r = d.id(r);
                 format!("o {} {}", r, d.concept(c)?)
             }
-            SrcAxiom::RSub(r, s) => format!("i {} {}", d.id(r), d.id(s)),
+            SrcAxiom::RSub(r, s) => {
+                let (a, b) = (d.id(r), d.id(s));
+                supers.entry(a).or_default().push(b);
+                format!("i {a} {b}")
+            }
             SrcAxiom::Chain(r1, r2, s) => {
                 let (a1, a2, b) = (d.id(r1), d.id(r2), d.id(s));
-                chains.entry((a1, a2)).or_insert(b);
+                chain_list.push((a1, a2, b));
                 format!("h {a1} {a2} {b}")
             }
             SrcAxiom::Trans(r) => {
                 let r = d.id(r);
-                trans.insert(r);
+                chain_list.push((r, r, r));
                 format!("T {r}")
             }
             SrcAxiom::Refl(r) => format!("F {}", d.id(r)),
@@ -170,6 +174,21 @@ pub fn check_run(
         }
     }
     let is_aux = |k: u32, reading: &HashMap<u32, Vec<usize>>| !reading.contains_key(&k);
+    // the reflexive-transitive closure of the source role inclusions
+    let mut up: HashMap<u32, Vec<u32>> = HashMap::new();
+    for &r in supers.keys() {
+        let mut seen: Vec<u32> = Vec::new();
+        let mut todo = vec![r];
+        while let Some(x) = todo.pop() {
+            for &y in supers.get(&x).map(Vec::as_slice).unwrap_or(&[]) {
+                if !seen.contains(&y) && seen.len() < 64 {
+                    seen.push(y);
+                    todo.push(y);
+                }
+            }
+        }
+        up.insert(r, seen);
+    }
     // automaton states and other auxiliaries: the least readings that make
     // the clauses with them in the head true (normalised by the RBox)
     let mut aux: HashMap<u32, Vec<usize>> = HashMap::new();
@@ -229,13 +248,18 @@ pub fn check_run(
                         Vec::new()
                     }
                 };
+                let rs = |a: u32, b: u32| a == b || up.get(&a).is_some_and(|v| v.contains(&b));
                 for f in fillers {
+                    // `∃s.∃u.c` is `∃t.c` under a chain `a ∘ b ⊑ t` with `s ⊑ a`, `u ⊑ b`
+                    // (the exact chain first: the most specific reading)
                     let n = match d.nodes[f].clone() {
-                        Node::Ex(u, c) if u == s && trans.contains(&s) => f,
-                        Node::Ex(u, c) => match chains.get(&(s, u)) {
-                            Some(&t) => d.node(Node::Ex(t, c)),
-                            None => d.node(Node::Ex(s, f)),
-                        },
+                        Node::Ex(u, c) => {
+                            let exact = chain_list.iter().find(|(a, b, _)| *a == s && *b == u);
+                            match exact.or_else(|| chain_list.iter().find(|(a, b, _)| rs(s, *a) && rs(u, *b))) {
+                                Some(&(_, _, t)) => d.node(Node::Ex(t, c)),
+                                None => d.node(Node::Ex(s, f)),
+                            }
+                        }
                         _ => d.node(Node::Ex(s, f)),
                     };
                     new.push(n);

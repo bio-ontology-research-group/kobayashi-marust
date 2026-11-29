@@ -203,12 +203,23 @@ variable {DM : DatatypeMap} {Dom : Type} (I : Interp DM Dom) (C : Ctx) (N : List
   (hI : ∀ a ∈ C.d.axs.toList, I.sat N (C.d.toAx a)) (hw : C.d.WF)
 
 include hI in
+theorem rsF_sem : ∀ (fuel u t : Nat), C.rsF fuel u t = true → ∀ (x y : Dom),
+    I.role (C.d.nm u) x y → I.role (C.d.nm t) x y
+  | 0, u, t, h, x, y => by
+      simp only [Ctx.rsF, Bool.or_eq_true, beq_iff_eq] at h
+      rcases h with rfl | h
+      · exact id
+      · exact sat_rsub I C.d N (hI _ (hasAx_mem C h)) x y
+  | fuel + 1, u, t, h, x, y => by
+      simp only [Ctx.rsF, Bool.or_eq_true, beq_iff_eq, List.any_eq_true, Bool.and_eq_true] at h
+      rcases h with (rfl | h) | ⟨v, -, hv, h⟩
+      · exact id
+      · exact sat_rsub I C.d N (hI _ (hasAx_mem C h)) x y
+      · exact fun hr => rsF_sem fuel v t h x y (sat_rsub I C.d N (hI _ (hasAx_mem C hv)) x y hr)
+
+include hI in
 theorem rs_sem {u t : Nat} (h : C.rs u t = true) (x y : Dom) :
-    I.role (C.d.nm u) x y → I.role (C.d.nm t) x y := by
-  simp only [Ctx.rs, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with rfl | h
-  · exact id
-  · exact sat_rsub I C.d N (hI _ (hasAx_mem C h)) x y
+    I.role (C.d.nm u) x y → I.role (C.d.nm t) x y := rsF_sem I C N hI 6 u t h x y
 
 include hI in
 theorem chainF_sem {r1 r2 t : Nat} (h : C.chainF r1 r2 t = true) (x y z : Dom) :
@@ -225,6 +236,30 @@ theorem disjF_sem {a b : Nat} (h : C.disjF a b = true) (x : Dom) :
   rcases h with h | h
   · exact sat_disj I C.d N (hI _ (hasAx_mem C h)) x
   · exact fun ⟨h1, h2⟩ => sat_disj I C.d N (hI _ (hasAx_mem C h)) x ⟨h2, h1⟩
+
+variable (hrax : C.rax = C.d.axs.toList.filter isRoleAx)
+
+include hI hrax in
+theorem chainS_sem {s u t : Nat} (h : C.chainS s u t = true) (x y z : Dom) :
+    I.role (C.d.nm s) x y → I.role (C.d.nm u) y z → I.role (C.d.nm t) x z := by
+  intro h1 h2
+  simp only [Ctx.chainS, Bool.or_eq_true, List.any_eq_true] at h
+  rcases h with h | ⟨ax, hax, h⟩
+  · exact chainF_sem I C N hI h x y z h1 h2
+  · have hmem : ax ∈ C.d.axs.toList := by
+      rw [hrax] at hax; exact (List.mem_filter.mp hax).1
+    split at h
+    · rename_i a b c
+      simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨ha, hb⟩, hc⟩ := h
+      exact rs_sem I C N hI hc x z (sat_chain I C.d N (hI _ hmem) x y z
+        (rs_sem I C N hI ha x y h1) (rs_sem I C N hI hb y z h2))
+    · rename_i a
+      simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨ha, hb⟩, hc⟩ := h
+      exact rs_sem I C N hI hc x z (sat_trans I C.d N (hI _ hmem) x y z
+        (rs_sem I C N hI ha x y h1) (rs_sem I C N hI hb y z h2))
+    · cases h
 
 include hI hw in
 theorem botOK_sem {n : Nat} (h : C.botOK n = true) (x : Dom) : ¬ I.ext (C.d.ce n) x := by
@@ -298,7 +333,7 @@ theorem wf_and {n : Nat} {cs : List Nat} (hw : C.d.WF) (h : C.d.nd n = .and cs) 
   rw [h] at hwn
   simpa [nodeWF] using hwn
 
-include hI hw in
+include hI hw hrax in
 theorem backOK_sem {s n m : Nat} (h : C.backOK s n m = true) (x y : Dom)
     (hr : I.role (C.d.nm s) x y) (hy : I.ext (C.d.ce n) y) : I.ext (C.d.ce m) x := by
   simp only [Ctx.backOK, Bool.or_eq_true, beq_iff_eq] at h
@@ -319,7 +354,7 @@ theorem backOK_sem {s n m : Nat} (h : C.backOK s n m = true) (x y : Dom)
           obtain ⟨hch, himp⟩ := h
           obtain ⟨z, hz, hc'⟩ := (ext_ex I C.d hn (wf_ex C hw hn) y).mp hy
           exact (ext_ex I C.d hm hc x).mpr
-            ⟨z, chainF_sem I C N hI hch x y z hr hz, impl1_sem I C N hI hw himp z hc'⟩
+            ⟨z, chainS_sem I C N hI hrax hch x y z hr hz, impl1_sem I C N hI hw himp z hc'⟩
         · cases h
     · cases h
   · exact sat_dom I C.d N (hI _ (hasAx_mem C hd)) x y hr
@@ -374,6 +409,7 @@ section SoundClause
 
 variable {DM : DatatypeMap} {Dom : Type} (I : Interp DM Dom) (C : Ctx) (N : List IRI)
   (hI : ∀ a ∈ C.d.axs.toList, I.sat N (C.d.toAx a)) (hw : C.d.WF) (x0 : Dom)
+  (hrax : C.rax = C.d.axs.toList.filter isRoleAx)
 
 theorem evalC (ρ : Int → Dom) (k : Nat) (t : FTerm) :
     (MI I C x0).evalL ρ (.P (.concept k t)) ↔
@@ -386,7 +422,7 @@ theorem evalR (ρ : Int → Dom) (k : Nat) (s t : FTerm) :
 theorem evalApp (ρ : Int → Dom) (f : Nat) :
     (MI I C x0).evalT ρ (.app f (.var 0)) = sk I C (C.frd f) (ρ 0) := rfl
 
-include hI hw in
+include hI hw hrax in
 theorem headC_sem {B : List FLit} {a : Nat} {t : FTerm} (h : C.headC B a t = true)
     (ρ : Int → Dom) (hB : ∀ l ∈ B, (MI I C x0).evalL ρ l) :
     (MI I C x0).evalL ρ (.P (.concept a t)) := by
@@ -442,7 +478,7 @@ theorem headC_sem {B : List FLit} {a : Nat} {t : FTerm} (h : C.headC B a t = tru
           obtain ⟨rfl, hall⟩ := hl3
           obtain ⟨n, hn, hx⟩ := (evalC I C x0 ρ b t').mp (hB _ hl2)
           obtain ⟨m, hm, hbk⟩ := hall n hn
-          exact ⟨m, hm, backOK_sem I C N hI hw hbk _ _
+          exact ⟨m, hm, backOK_sem I C N hI hw hrax hbk _ _
             ((evalR I C x0 ρ s t1 t').mp (hB _ hl)) hx⟩
         · cases hl3
     · cases hl'
@@ -472,6 +508,7 @@ section SoundClause2
 
 variable {DM : DatatypeMap} {Dom : Type} (I : Interp DM Dom) (C : Ctx) (N : List IRI)
   (hI : ∀ a ∈ C.d.axs.toList, I.sat N (C.d.toAx a)) (hw : C.d.WF) (x0 : Dom)
+  (hrax : C.rax = C.d.axs.toList.filter isRoleAx)
 
 include hI hw in
 theorem headR_sem {B : List FLit} {s : Nat} {t1 t2 : FTerm} (h : C.headR B s t1 t2 = true)
@@ -535,7 +572,7 @@ theorem headBot_sem {B : List FLit} (h : C.headBot B = true)
       · cases hl3
     · cases hl'
 
-include hI hw in
+include hI hw hrax in
 /-- **Every checked clause holds in the clause model of a source model.** -/
 theorem sndOK_sem {c : FCL} (h : C.sndOK c = true) : valid (MI I C x0) c := by
   intro ρ hB
@@ -544,7 +581,7 @@ theorem sndOK_sem {c : FCL} (h : C.sndOK c = true) : valid (MI I C x0) c := by
   · split at hh
     · exact (headBot_sem I C N hI hw x0 hh ρ hB).elim
     · rename_i a t hhd
-      exact ⟨_, by simp [hhd], headC_sem I C N hI hw x0 hh ρ hB⟩
+      exact ⟨_, by simp [hhd], headC_sem I C N hI hw x0 hrax hh ρ hB⟩
     · rename_i s t1 t2 hhd
       exact ⟨_, by simp [hhd], headR_sem I C N hI hw x0 hh ρ hB⟩
     · cases hh
@@ -818,8 +855,12 @@ theorem lowerTo_sem : ∀ (n b : Nat), C.lowerTo n b = true → ∀ x,
     rw [ext_cls _ _ hn, J_cls M C x0 hinj (wf_cls hw hn)] at hx
     exact eps_sem M C hM h x hx
   · rename_i hn
-    have hv := hM _ (findCl_mem C h) (fun _ => x) (by simp)
-    simpa [cA, v0, TModel.evalL, TModel.evalT] using hv
+    simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true] at h
+    rcases h with h | ⟨q, -, hq, h⟩
+    · have hv := hM _ (findCl_mem C h) (fun _ => x) (by simp)
+      simpa [cA, v0, TModel.evalL, TModel.evalT] using hv
+    · have hv := hM _ (findCl_mem C h) (fun _ => x) (by simp)
+      exact eps_sem M C hM hq x (by simpa [cA, v0, TModel.evalL, TModel.evalT] using hv)
   · rename_i hn
     exact absurd hx (ext_bot _ _ hn x)
   · rename_i cs hn
@@ -872,12 +913,22 @@ variable {D : Type} (M : TModel D) (C : Ctx) (hM : ∀ c ∈ C.cl.toList, valid 
   (hw : C.d.WF) (hrax : C.rax = C.d.axs.toList.filter isRoleAx)
   (htab : ∀ e ∈ C.tab.toList, C.entryOK e = true)
 
+theorem rsF_cl : ∀ (fuel r t : Nat), C.rsF fuel r t = true → ∀ {x y : D},
+    Cl C.d M r x y → Cl C.d M t x y
+  | 0, r, t, h, x, y, hc => by
+      simp only [Ctx.rsF, Bool.or_eq_true, beq_iff_eq] at h
+      rcases h with rfl | h
+      · exact hc
+      · exact Cl.sub (hasAx_mem C h) hc
+  | fuel + 1, r, t, h, x, y, hc => by
+      simp only [Ctx.rsF, Bool.or_eq_true, beq_iff_eq, List.any_eq_true, Bool.and_eq_true] at h
+      rcases h with (rfl | h) | ⟨v, -, hv, h⟩
+      · exact hc
+      · exact Cl.sub (hasAx_mem C h) hc
+      · exact rsF_cl fuel v t h (Cl.sub (hasAx_mem C hv) hc)
+
 theorem rs_cl {r t : Nat} (h : C.rs r t = true) {x y : D} (hc : Cl C.d M r x y) :
-    Cl C.d M t x y := by
-  simp only [Ctx.rs, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with rfl | h
-  · exact hc
-  · exact Cl.sub (hasAx_mem C h) hc
+    Cl C.d M t x y := rsF_cl M C 6 r t h hc
 
 include hM hinj hw in
 theorem upperFrom_sem : ∀ (m a : Nat), C.upperFrom a m = true → ∀ x,
@@ -1152,12 +1203,12 @@ theorem conc_named {DM : DatatypeMap} {Dom : Type} (I : Interp DM Dom) (x0 : Dom
   rw [show C.crd k = [n] from hn]
   simp [ext_cls I C.d hc]
 
-include hC in
+include hC hrax in
 theorem MI_valid {DM : DatatypeMap} {Dom : Type} (I : Interp DM Dom) (hI : OWL.Model C.d.onto I)
     (x0 : Dom) : ∀ c ∈ C.cl.toList, valid (MI I C x0) c := by
   have hI' : ∀ a ∈ C.d.axs.toList, I.sat C.d.onto.namedIndividuals (C.d.toAx a) :=
     fun a ha => hI _ (List.mem_map.mpr ⟨a, ha, rfl⟩)
-  exact fun c hc => sndOK_sem I C _ hI' hC.wf x0 (hC.snd c hc)
+  exact fun c hc => sndOK_sem I C _ hI' hC.wf x0 hrax (hC.snd c hc)
 
 include hC hrax in
 /-- **Exactness of one checked run** (for any context with the checked
@@ -1166,7 +1217,7 @@ theorem ctx_exact {k1 k2 : Nat} (h1 : C.d.Named k1) (h2 : C.d.Named k2) :
     Entails C.cl.toList k1 k2 ↔ OWL.EntailsSub C.d.onto (C.d.nm k1) (C.d.nm k2) := by
   constructor
   · intro hent DM Dom _ I hI x hx
-    have := hent Dom (MI I C x) (MI_valid C hC I hI x) x ((conc_named C I x h1 x).mpr hx)
+    have := hent Dom (MI I C x) (MI_valid C hC hrax I hI x) x ((conc_named C I x h1 x).mpr hx)
     exact (conc_named C I x h2 x).mp this
   · intro hent D M hM v hv
     have hO := J_model M C hM v hC hrax
@@ -1182,7 +1233,7 @@ theorem ctx_incons :
         ¬ OWL.Model C.d.onto I) := by
   constructor
   · intro h DM Dom _ I hI
-    exact h Dom (MI I C (Classical.arbitrary Dom)) (MI_valid C hC I hI _)
+    exact h Dom (MI I C (Classical.arbitrary Dom)) (MI_valid C hC hrax I hI _)
   · intro h D _ M hM
     exact h DatatypeMap.trivial D (J M C (Classical.arbitrary D))
       (J_model M C hM _ hC hrax)
@@ -1234,5 +1285,77 @@ theorem front_covers {d : Dump} (h : check d = true) :
   rcases (checked_of h).cov c hc l hl k t hkt with h' | h'
   · exact Or.inl ((named_iff (ctxOf d) k).mp h')
   · exact Or.inr h'
+
+/-! ## Non-vacuity
+
+A dump of `A ⊑ ∃r.B`, `∃r.B ⊑ C` with KM's clauses (`A → Q`, `Q → r(x,f(x))`,
+`Q → B(f(x))`, `B(y) ∧ r(x,y) → Q(x)`, `Q → C`), checked by the kernel
+(`decide +kernel`, no native code) on a context whose indices are plain
+functions; `ex_exact` is `ctx_exact` on it: the clauses entail `A ⊑ C` iff the
+source does (both hold). -/
+
+def exDump : Dump where
+  names := #["⊤", "⊥", "A", "r", "B", "Q_0", "f_Q_0", "C"]
+  atoms := #[[0, 2, 0, 0, 0, 0, 0, 0], [0, 5, 0, 0, 0, 0, 0, 0],
+    [0, 5, 0, 0, 0, 0, 0, 0], [1, 3, 0, 0, 0, 1, 6, 0],
+    [0, 5, 0, 0, 0, 0, 0, 0], [0, 4, 1, 6, 0, 0, 0, 0],
+    [0, 4, 0, 0, 0, 0, 0, 0], [1, 3, 0, 1, 0, 0, 0, 0], [0, 5, 0, 1, 0, 0, 0, 0],
+    [0, 5, 0, 0, 0, 0, 0, 0], [0, 7, 0, 0, 0, 0, 0, 0]]
+  cls := #[[0, 1, 2], [2, 3, 4], [4, 5, 6], [6, 8, 9], [9, 10, 11]]
+  nodes := #[.cls 2, .cls 4, .ex 3 1, .cls 7]
+  axs := #[.sub 0 2, .sub 2 3]
+  cr := #[[], [], [0], [], [1], [2], [], [3]]
+  fr := #[0, 0, 0, 0, 0, 0, 2, 0]
+
+def exCl : Array FCL := (Array.range exDump.cls.size).map (readKA exDump.atoms exDump.cls)
+
+def idxIn {α : Type} [DecidableEq α] (l : List α) (a : α) : Option Nat := l.idxOf? a
+
+def exTab : Array (Nat × Option Nat × Nat) := #[(3, some 4, 5)]
+
+def exCtx : Ctx where
+  d := exDump
+  cl := exCl
+  clIdx := idxIn exCl.toList
+  axIdx := idxIn exDump.axs.toList
+  bodyIdx a := (List.range exCl.size).filter fun i =>
+    match (exCl[i]? : Option FCL) with
+    | some ⟨[.P (.concept a' (.var 0))], _⟩ => a' == a
+    | _ => false
+  headIdx q := (List.range exCl.size).filter fun i =>
+    match (exCl[i]? : Option FCL) with
+    | some ⟨_, [.P (.concept q' (.var 0))]⟩ => q' == q
+    | _ => false
+  inv n := (List.range exDump.cr.size).filter fun k => exDump.cr.getD k [] == [n]
+  supIdx _ := []
+  rax := exDump.axs.toList.filter isRoleAx
+  tab := exTab
+  tabIdx := idxIn exTab.toList
+  tabBy k := (List.range exTab.size).filter fun i =>
+    match exTab[i]? with
+    | some e => (e.1, e.2.1) == k
+    | none => false
+  aux _ := false
+  nameIdx := idxIn exDump.names.toList
+  nodeIdx := idxIn exDump.nodes.toList
+  rsup _ := []
+
+theorem exCtx_checked : checkCtx exCtx = true := by decide +kernel
+
+theorem exCtx_cl : exCtx.cl.toList = exCtx.d.Γ := by
+  show exCl.toList = exDump.Γ
+  simp [exCl, Dump.Γ, srcOf, readKA_eq]
+
+theorem exCtx_rax : exCtx.rax = exCtx.d.axs.toList.filter isRoleAx := rfl
+
+theorem ex_named_A : exDump.Named 2 := ⟨by decide, 0, rfl, rfl⟩
+theorem ex_named_C : exDump.Named 7 := ⟨by decide, 3, rfl, rfl⟩
+
+open ContextCalculus.ELCommonSourceRecognizerCopy.Source (Entails) in
+/-- The hypotheses of `ctx_exact` hold on `exCtx`. -/
+theorem ex_exact :
+    Entails exDump.Γ 2 7 ↔ OWL.EntailsSub exDump.onto (exDump.nm 2) (exDump.nm 7) := by
+  have := ctx_exact exCtx (checked_of exCtx_checked) exCtx_rax ex_named_A ex_named_C
+  rwa [exCtx_cl] at this
 
 end ContextCalculus.ELFrontCheck
