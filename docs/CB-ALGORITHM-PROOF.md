@@ -3995,6 +3995,20 @@ inverse role from another successor (`m5`), with `∃R.(∃R.Self)` (`m6`),
 without the merge (`m7`), with a conjunctive filler (`m8`). Default,
 `nominals`, `ht_full` and `cb_plain1` agree with HermiT on all eight.
 
+Probes for the open items H3 and H5 (`s32_probes/n1`–`n10`, log
+`$HOME/tmp/cb-algorithm/s32/probes2.log`; outside every theorem): a
+functional role into a nominal against a disjoint filler (`n1`), `{o}` with
+at most one `r`-predecessor and two distinct predecessors (`n2`), an
+inverse-functional role into a nominal merging two individuals (`n3`),
+`≤ 1 r` with two asserted successors that are different or disjoint
+(`n4`, `n5`), a functional role with an asserted successor against the
+existential's filler (`n6`), `≥ 2 r.B` with `B ⊑ {o}` (`n7`), Self at a
+nominal read through `≤ 1 r` (`n8`), `≤ 1 r` with an asserted loop
+`r(a, a)` (`n9`), `≤ 1 r` with `hasValue` merging the existential's
+successor into the nominal (`n10`). Default, `nominals` and `ht_full`
+agree with HermiT on all ten; `cb_plain1` refuses nine of them (exit 3,
+nominals or an ABox) and agrees on `n4`.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
