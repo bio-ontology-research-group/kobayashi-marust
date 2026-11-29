@@ -11,8 +11,8 @@ the signature (`checkNegF`) and checks graphs without a label table
 (`NLazy.lean`, `checkNegL_sound`); the positive replay no longer rebuilds the
 internalised TBox per step. The certificate writer wrote local names instead
 of IRIs whenever the tableau ran in a child process (fixed). Certified mode:
-**9 of 33** answered corpus ontologies published certified (was 8), median
-overhead 20 s; negative half 11 accepted, 10 time out, 12 rejected; no wrong
+**11 of 33** answered corpus ontologies published certified (was 8), median
+overhead 1.0 s; negative half 11 accepted, 10 time out, 12 rejected; no wrong
 answer found.
 
 Sixth session: the two untraced rejections (`15672`,
@@ -1042,21 +1042,28 @@ rejected (data values: `178`, `7901`, `8006`, `9557`, `10321`, `11016`; role
 chains: `394`, `541`, `6934`; `15672`, `9024`, `1603`: graphs failing as in
 7k, no longer time-outs). No rejection showed a wrong answer.
 
-**Certified mode** (33 answered; both checkers at the same time):
+**Certified mode** (33 answered; both checkers at the same time; final run
+with the ABox-free search of point 7, `pos15`, commit `d8d5025c`,
+`results-2026-11-28/certified-40-session7b.tsv`; the run before it,
+`certified-40-session7.tsv`, had 9):
 
 | outcome | ontologies |
 |---|---|
-| published certified (both halves accepted) | **9** (was 8): `2228`, `2654`, `10769`, `11291`, `1902`, `9002`, `13762`, `4827`, new `5572` |
+| published certified (both halves accepted) | **11** (was 8): `2228`, `2654`, `10769`, `11291`, `1902`, `9002`, `13762`, `4827`, new `5572`, `11889`, `13887` |
 | refused, negative half rejected (positive accepted) | 7: `10321`, `178`, `9557`, `541`, `15672`, `9024`, `1603` |
 | refused, both rejected | 1: `7901` |
-| 600 s limit | 16: `394`, `11889`, `13887`, `13035`, `11016`, `8006`, `6934`, `11623`, `1340`, `15615`, `10781`, `2313`, `15491`, `2397`, `12698`, `2627` |
+| 600 s limit (negative half) | 14: `394`, `13035`, `11016`, `8006`, `6934`, `11623`, `1340`, `15615`, `10781`, `2313`, `15491`, `2397`, `12698`, `2627` |
 
-Positive half where it finished: 16 of 17 accepted (was 15 of 33 with 300 s
-each; `1603` 141 s → 10 s, `5572` now accepted). `11889` and `13887` have the
-negative half in 1 s but the positive search runs past 600 s. Overhead on the
-9 certified: plain bridge 0.02–0.35 s, certified 0.16 s (`11291`) to 110 s
-(`13762`, finite structures), median 20 s (was 28 s); `4827` 397 s → 20 s.
+Positive half where it finished: 18 of 19 accepted (only `7901` rejected, one
+claim without a proof, as before). Overhead on the 11 certified: plain
+bridge 0.02–0.13 s, certified 0.16 s (`11291`) to 110 s (`13762`, finite
+structures), **median 1.0 s** (was 28 s); `4827` 397 s → 21 s.
 Every certified answer is byte-identical to the plain bridge answer.
+
+7. *Positive search without the ABox* (untrusted): for a consistent input
+   without nominals the ABox cannot matter for a class claim, so the search
+   first starts without the individuals (the proof is checked from the goal
+   facts alone either way), then with them. `11889`: more than 600 s → 2.6 s.
 
 **What is left slow.** Negative half: per blocked node the optimized-blocking
 conditions evaluate every quantifier of the closure at the blocker (`2397`:
@@ -1064,8 +1071,31 @@ conditions evaluate every quantifier of the closure at the blocker (`2397`:
 filter by role (a quantifier whose role is unrelated to the blocked node's
 incoming role and to the blocker's parent satisfies B2–B4 without
 evaluation) is the next step; decoding 78 k graph files (`2627`) costs
-minutes by itself. Positive half: the search (`11889`, `13887` need more
-than 600 s; the replay is no longer the cost).
+minutes by itself. Positive half: no time-out left where the negative half finishes.
+
+### 7m. Open after the seventh session
+
+* **Item 1 (port-label check)** was replaced by the table-free check of 6i:
+  it removes the label table (the dominant cost) without a terminology link,
+  because the labels are *defined* by evaluation over the source translation.
+  It does not remove the lazy-unfolding repair of 7k (the repair is still
+  needed for graphs where the port refuted a defined class by model merging),
+  and the port-side fix (an explicit `C ⊓ ¬A` test per candidate ruled out by
+  model merging, in certificate mode) is not built.
+* **Negative-half time-outs (10)**: optimized-blocking conditions over all
+  quantifiers of the closure per blocked node (role-relevance filter is the
+  next step, see 6i); role-chain inputs (`12698`, `13035`, `15615`) fall back
+  to the finite structures, which are slow.
+* **Role chains (item 3)** and **datatypes / saturation-answered classes
+  (item 4)**: not started this session (`T.chains = []` is still a hypothesis
+  of `nmodel_of_final`/`nomodel_of_final`).
+* **Build environment.** The shared package cache's `plausible` was
+  re-cloned without its build on 2026-11-29 22:43 (not by this worktree; no
+  `lake` command was run here). Plausible (same revision `86210d4`, as pinned)
+  is built privately in `/mnt/data1/leechuck/km-work/plausible-build` with
+  package name `plausible` (setup JSON per module, so the C symbols are
+  `initialize_plausible_*`); `tests/konclude-ht-cert/build/gen_setup.py`
+  points there.
 
 ## 7c. `--export-model` panic
 
