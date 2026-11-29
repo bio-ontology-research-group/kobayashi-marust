@@ -1815,7 +1815,11 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                     }
                     let des = pc.con_desc(cd);
                     let con = des.get_concept();
-                    labels.push(format!("{}{}", if des.is_negated() { "-" } else { "" }, onto.concept(con).get_concept_tag()));
+                    let cc = onto.concept(con);
+                    let ops: Vec<String> = cc.get_operand_list().iter().map(|l| format!("{}{}", if l.negated { "-" } else { "" }, onto.concept(l.target).get_concept_tag())).collect();
+                    let r = cc.get_role();
+                    let rt = if r.is_some() { onto.role(r).get_role_tag() } else { -1 };
+                    labels.push(format!("{}{}<{}r{}:{}>", if des.is_negated() { "-" } else { "" }, cc.get_concept_tag(), cc.get_operator_code(), rt, ops.join(" ")));
                 }
             }
             let mut links: Vec<String> = Vec::new();

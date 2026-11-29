@@ -420,6 +420,79 @@ def build (σ : Sig) (sup : Role → List Role) (cs : Std.HashSet XC) (g : GRaw)
       for x in trues do T := T.insert (k, x)
   return ⟨mkFG g σ.inds.length dflt cid T, sup, cs, sl⟩
 
+/-- Atoms of a concept. -/
+def atomsOf : XC → List Nat
+  | .atom a => [a]
+  | .not c | .some _ c | .all _ c | .atLeast _ _ c | .atMost _ _ c | .allw _ c => atomsOf c
+  | .and c d | .or c d => atomsOf c ++ atomsOf d
+  | _ => []
+
+/-- Top-level conjuncts. -/
+def conjs : XC → List XC
+  | .and c d => conjs c ++ conjs d
+  | c => [c]
+
+/-- Untrusted repair of the port's lazy unfolding: the port never adds a
+defined class `A ≡ ∀S.D ⊓ P` from its definition (Konclude refutes such a
+candidate by model merging, not in the graph), so a node with `P` and no
+`S`-neighbour fails the GCI `∀S.D ⊓ P ⊑ A`.  For every unblocked node failing
+a GCI whose left side holds through a universal `∀S.D`, add a fresh
+`S`-child carrying only the atoms that universals of the node force on it.
+The checker then evaluates and checks the extended graph like any other. -/
+def repairOnce (X : XTBox) (sup : Role → List Role) (cs : Std.HashSet XC) (sepAt : QNode → Bool)
+    (g : GRaw) (gc : GC) : GRaw × Nat := Id.run do
+  let F := gc.F
+  let g0 := g
+  let mut g := g
+  let mut added := 0
+  let mut fresh := (g.order.toList.map fun x => x.getLastD 0).foldl max 0 + 1
+  for x in g.order.toList do
+    if F.blkB x then continue
+    for gi in X.gcis do
+      if F.tab (FG.gciC gi) x then continue
+      -- away from the separation nodes: the defined class by its definition
+      -- (lazy unfolding), when the right side is a conjunction of atoms
+      let ra := conjs gi.rhs
+      if !sepAt x && ra.all (fun c => match c with | .atom _ => true | _ => false) then
+        g := { g with atoms := g.atoms.insert x (ra.foldl (fun st c => match c with
+          | .atom a => st.insert a | _ => st) (g.atoms.getD x {})) }
+        added := added + 1
+        continue
+      if !sepAt x then continue
+      match (conjs gi.lhs).find? (fun c => match c with | .all _ _ => F.tab c x | _ => false) with
+      | some (.all S D) =>
+        let y := x ++ [fresh]
+        fresh := fresh + 1
+        added := added + 1
+        let forced : Std.HashSet Nat := cs.toList.foldl (fun st c => match c with
+          | .all S' (.atom a) =>
+            if F.tab c x && (sup S).contains S' && !(atomsOf D).contains a then st.insert a else st
+          | _ => st) {}
+        g := { g with ns := g.ns.insert y, order := g.order.push y, kids := g.kids.insert x ((g.kids.getD x []) ++ [y]), erole := g.erole.insert y [S] }
+        -- prefer an existing unblocked node `z` without `D` that has the forced atoms:
+        -- `y` is blocked by it (below a blockable node) or a copy of it whose
+        -- children are blocked by `z`'s children (below a nominal node)
+        let zs := g0.order.toList.filter fun z => 2 ≤ z.length && !F.blkB z && !F.tab D z &&
+          forced.toList.all (fun a => (g0.atoms.getD z {}).contains a)
+        match zs.head? with
+        | some z =>
+          if 2 ≤ x.length then
+            g := { g with bl := g.bl.insert y, blocker := g.blocker.insert y z }
+          else
+            g := { g with atoms := g.atoms.insert y (g0.atoms.getD z {}), selfr := g.selfr.insert y (g0.selfr.getD z []) }
+            for c in g0.kids.getD z [] do
+              let yc := y ++ [fresh]
+              fresh := fresh + 1
+              let bc := if g0.bl.contains c then g0.blocker.getD c c else c
+              g := { g with ns := g.ns.insert yc, order := g.order.push yc, kids := g.kids.insert y ((g.kids.getD y []) ++ [yc]), erole := g.erole.insert yc (g0.erole.getD c []), bl := g.bl.insert yc, blocker := g.blocker.insert yc bc }
+            for (o, r) in g0.adj.getD z [] do
+              if o != x then
+                g := { g with adj := (g.adj.insert y ((g.adj.getD y []) ++ [(o, r)])).insert o ((g.adj.getD o []) ++ [(y, r.inverse)]) }
+        | none => g := { g with atoms := g.atoms.insert y forced }
+        break
+      | _ => pure ()
+  return (g, added)
+
 /-- Why a graph fails the check (reporting only). -/
 def why (σinds : List IRI) (X : XTBox) (A : XABox) (gc : GC) : String := Id.run do
   let F := gc.F
@@ -524,13 +597,38 @@ def main (args : List String) : IO UInt32 := do
                 ((raw.atoms.getD x {}).toList.toArray.qsort (· < ·)).toList
               if types.all covered.contains then skipped := skipped + 1
               else
-                match KMHTGraph.build σ sup cs raw with
-                | .ok g =>
-                  if g.F.checkG g.sup g.cs g.sl X A then
-                    gs := gs ++ [g]
-                    covered := types.foldl (fun c t => c.insert t) covered
-                  else notes := notes ++ [s!"graph {k} rejected: {KMHTGraph.why σ.inds X A g}"]
-                | .error e => notes := notes ++ [s!"graph {k} declined: {e}"]
+                -- untrusted: up to three rounds of `repairOnce` on a rejected graph
+                let rep := fun (sepAt : ContextCalculus.KoncludeHT.QNode → Bool) (raw : KMHTGraph.GRaw) => Id.run do
+                  let mut r := KMHTGraph.build σ sup cs raw
+                  let mut cur := raw
+                  for _ in [0:4] do
+                    match r with
+                    | .ok g0 =>
+                      if g0.F.checkG g0.sup g0.cs g0.sl X A then break
+                      let (nr, added) := KMHTGraph.repairOnce X sup cs sepAt cur g0
+                      if added == 0 then break
+                      match KMHTGraph.build σ sup cs nr with
+                      | .ok g1 => cur := nr; r := .ok g1
+                      | .error _ => break
+                    | .error _ => break
+                  return r
+                -- two untrusted variants: defined classes by their definitions
+                -- everywhere, and fresh separating children at the test roots
+                let indNodes := raw.ind.toList.map Prod.snd
+                let isRoot := fun (x : ContextCalculus.KoncludeHT.QNode) => x.length == 1 && !indNodes.contains x
+                let mut firstErr : Option String := none
+                let mut acc := false
+                for sepAt in [fun (_ : ContextCalculus.KoncludeHT.QNode) => false, isRoot] do
+                  match rep sepAt raw with
+                  | .ok g =>
+                    if g.F.checkG g.sup g.cs g.sl X A then
+                      gs := gs ++ [g]
+                      acc := true
+                    else if firstErr.isNone then
+                      firstErr := some s!"graph {k} rejected ({g.F.nodes.length} nodes): {KMHTGraph.why σ.inds X A g}"
+                  | .error e => if firstErr.isNone then firstErr := some s!"graph {k} declined: {e}"
+                if acc then covered := types.foldl (fun c t => c.insert t) covered
+                else if let some e := firstErr then notes := notes ++ [e]
             k := k + 1
           if skipped > 0 then notes := notes ++ [s!"{skipped} graphs skipped (no new node type)"]
         if !gs.isEmpty && checkNegG O ms0 σ gs p then
@@ -557,8 +655,12 @@ def main (args : List String) : IO UInt32 := do
         return (0 : UInt32)
       | .ok (st, k, false, why) =>
         IO.eprintln s!"model certificate rejected ({k} structures are models, export status {st})"
-        for w in why.take 20 do IO.eprintln s!"  {w}"
-        if why.length > 20 then IO.eprintln s!"  ... {why.length - 20} more"
+        -- claims left without a witness first, then the rejected graphs
+        let (gl, cl) := why.partition (·.startsWith "graph ")
+        for w in cl.take 40 do IO.eprintln s!"  {w}"
+        if cl.length > 40 then IO.eprintln s!"  ... {cl.length - 40} more claims"
+        for w in gl.take 20 do IO.eprintln s!"  {w}"
+        if gl.length > 20 then IO.eprintln s!"  ... {gl.length - 20} more"
         return (1 : UInt32)
       | .error e =>
         IO.eprintln s!"model certificate declined: {e}"

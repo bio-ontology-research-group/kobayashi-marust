@@ -36086,9 +36086,8 @@ pub(crate) fn ht_cert_write_fixpoint(
                 .filter(|(_, c)| parent.get(c) == Some(&b))
                 .map(|(ck, _)| ck)
                 .collect();
-            if kids.iter().any(|&ck| ck != k && blocker.contains_key(&elems[ck])) {
-                continue;
-            }
+            // a blocked child of the blocker is copied as blocked by its own
+            // blocker (optimized blocking only looks at the parent's label)
             let mut copies = Vec::new();
             for ck in kids {
                 let mut cp = p.clone();
@@ -36150,7 +36149,8 @@ pub(crate) fn ht_cert_write_fixpoint(
                     .unwrap_or_default();
                 g.push_str(
                     &serde_json::json!({"kind": "gnode", "pos": cp, "cls": [], "inds": [],
-                        "erole": cer, "selfr": [], "blocker": pos.get(&elems[*ck])})
+                        "erole": cer, "selfr": [],
+                        "blocker": blocker.get(&elems[*ck]).and_then(|b| pos.get(b)).or_else(|| pos.get(&elems[*ck]))})
                     .to_string(),
                 );
                 g.push('\n');
