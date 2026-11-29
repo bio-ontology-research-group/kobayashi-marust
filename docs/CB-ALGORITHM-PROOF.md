@@ -1,7 +1,7 @@
 # The CB algorithm: a Lean model and its correctness proof
 
 Status 2026-11-29, branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (118 files, about 38,500 lines, no `sorry`,
+`lean/ContextCalculus/CBAlg/` (125 files, about 40,400 lines, no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
@@ -473,6 +473,33 @@ other roles must become loops), so the change belongs in the equality model
 construction, as planned. Number restrictions with nominals (H5) and true
 equality literals (H3) are not done either. Twelve new probes agree with
 HermiT.
+
+Thirty-first session (2026-11-29, sections 4.46, 4.47): **number
+restrictions on roles with loops; Self with an ABox and an RBox.** The
+loop-role condition is gone: SRIQ with Self, reflexive and irreflexive
+axioms on simple roles and number restrictions on any simple role, the
+roles of the Self axioms included, is end to end
+(`km_sriqgxq_entails_iff`, unsatisfiability, consistency) and in the router
+(`km_composedXQ_entails`, `_consistent`). The proof does **not** follow the
+plan of item 29 (changing `EqGlobal` so that a successor can be merged into
+its node); it names the equation `x ≈ z` of an instance by a fresh **merge
+role** `E(x, z)` with congruence clauses (`B(z)` and `R(x, z)` move to `x`,
+`E` is symmetric and functional) and proves, by a model construction that
+treats every `E`-neighbour as the element itself, that the new clause set
+has the same answers (`FrontSelfQ`). The equality theorems then apply
+unchanged. The price: the theorem is about the Lean engine model's run on
+the clause set with the merge role, and KM's engine does not build that
+set; KM rewrites with `f(x) ≈ x` instead (section 4.46). No run-level
+bridge between the two is proved. Self with an ABox now also takes an RBox
+(role inclusions, inverses, chains, transitivity, KM's marker encoding) on
+the ground route (`km_sriX_abox_run_consistent`, `_entails`) and in the
+router (`km_composedXR_*`). Number restrictions with nominals (H5), true
+equality literals (H3), Self with nominals, identity assertions or number
+restrictions together with individuals, and the whole-run induction over
+loop atoms are **not** done. Nineteen new probes (`s31_probes/q1`–`q12`:
+Self with functional, inverse-functional and `≤ n` restrictions on the same
+role; `r1`–`r7`: Self with an RBox and an ABox) agree with HermiT on every
+route that answers.
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -3721,6 +3748,130 @@ those); the correspondence of the engine's whole ground run with loop atoms
 to the run on the eliminated clauses (Hyper is `hyperGS_fwd`; the other
 ground rules as in section 4.44, argued).
 
+### 4.46 Number restrictions on roles with loops: the merge role (`CBAlg/FrontSelfQ.lean`, `FrontSRIQXQ.lean`, `ComposedXQ.lean`, `NVFrontSRIQXQ.lean`)
+
+Added 2026-11-29 (thirty-first session). Item 2 of the language plan.
+
+**Why `elimSE` needs the loop-role condition.** An instance of
+`R(x,z₁) ∧ R(x,z₂) → z₁ ≈ z₂` with `z₁ ↦ x` has the head `x ≈ z₂`, an
+equation between the centre and a neighbour, which `EqGlobal` does not admit
+(`ShapeE.eqF`); dropping those instances loses answers (probe
+`s30_probes/l8`).
+
+**The merge role.** `elimQ O` (over concepts `Con ⊕ Rol`, roles
+`Option Rol`, `none` the merge role `E`) contains, for every clause of `O`
+and every set `T` of its neighbour variables, the instance with `T` sent to
+`x` (`instQ`): loop atoms become the loop symbol `.inr R` as in `FrontSelf`;
+an equation with one side sent to `x` becomes the head atom `E(x, t)` of its
+other side `t` (`eqX`); an equation with both sides sent to `x` makes the
+instance a tautology, which is left out (`trivT`). It also contains the
+congruence clauses `E(x,z) ∧ B(z) → B(x)`, `E(x,z) ∧ R(x,z) → R_self(x)`,
+`E(x,z) ∧ R(z,x) → R_self(x)` for the symbols of `O`, and
+`E(x,z₁) ∧ E(x,z₂) → z₁ ≈ z₂`, `E(x,z) → E(z,x)`. No loop atom and no
+equation with `x` remains.
+
+* `selfQ_modelE`: a model of `O` with `E` read as identity and `R_self` as
+  the loops of `R` is a model of `elimQ O`.
+* `twoC_modelE`: two copies of the domain, Skolem successors and role edges
+  between an element and itself go to the other copy, keep every guarded
+  clause set with equality and leave no Skolem function with a fixed point.
+* `red_smodelE`: from a model `J` of `elimQ O` without such fixed points,
+  `red J` drops role edges into `E`-neighbours, reads the loop of `R` off
+  `R_self`, and sends a Skolem successor that is an `E`-neighbour to the
+  element itself; it is a model of `O`. For an instance with the variables
+  `T` sent to the element, the other variables are not `E`-neighbours (their
+  guards hold in `red J`), so every atom of `O`'s clause means in `red J`
+  what its translation means in `J`; a collapsed Skolem term carries its
+  concepts and roles to the element by the congruence clauses, and two
+  collapsed Skolem terms are equal by functionality of `E`, so head
+  inequations between Skolem terms survive.
+* **`elimQ_entailsE_iff`**, **`elimQ_unsatE_iff`**,
+  **`elimQ_consistentE_iff`**: `O` and `elimQ O` have the same answers, for
+  every guarded `O` whose head inequations are between Skolem terms
+  (`HneF`, KM's `≥ n R.C`); `elimQ_guardedE`, `elimQ_ineqOK`: the shape
+  conditions of the equality procedure hold.
+* **`km_selfQ_entails_iff`** (and `unsat`, `consistent`): one run of the
+  engine instance with equality (`km_gen_rust_*`) on `elimQ O`.
+* `kmSGX_hneF` (KM's clause set for SRIQ with Self meets `HneF`), and
+  **`km_sriqgxq_entails_iff`**, **`km_sriqgxq_unsat_iff`**,
+  **`km_sriqgxq_consistent_iff`**: SRIQ with Self, reflexive and
+  irreflexive axioms on simple roles and number restrictions on simple
+  roles, **without `LoopOK` or `LoopSrc`**.
+* **`km_composedXQ_entails`**, **`km_composedXQ_consistent`**: the router of
+  `ComposedXA` with the Self route answered by the run on the clause set
+  with the merge role; its hypotheses `SelfHypQ` are `SelfHypS` without the
+  loop roles.
+
+**What this does not say about KM.** KM's engine does not build `elimQ`: it
+runs on the clauses with loop atoms, sends `x ≈ y` to the predecessor and
+rewrites with `f(x) ≈ x`. The theorems above are about the Lean model of the
+engine's run on `elimQ`; that this run and KM's run publish the same answers
+is supported by probes, not proved. Item 29's plan (merging a successor into
+its node inside `EqGlobal`) would prove it for KM's run and stays open; the
+alternative is to make the engine build `elimQ` itself for counted roles
+with loops (an engine change, not made).
+
+**Non-vacuity** (`NVFrontSRIQXQ`): `Reflexive(r)`, `Functional(r)`,
+`A ⊑ ∃r.C` (the shape of `l8`): no loop-role set exists
+(`nv_not_loopSrc`), every hypothesis of `km_sriqgxq_entails_iff` holds and
+the run reads off `A ⊑ C` (`nv_sriqgxq_entails`); as a source of the union it
+goes to the Self route (`nv_routeXQ`), meets `SelfHypQ` (`nv_selfHypQ`) and
+not `SelfHypS` (`nv_not_selfHypS`).
+
+**Probes** (`tools/cb_differential/s31_probes/q1`–`q12`, log
+`$HOME/tmp/cb-algorithm/s31/probes1.log`): inverse-functional Self roles
+(`q1`, `q7`), `≤ 1 r` and `≤ 2 r` with a loop on `r` (`q2`, `q3`, `q12`),
+functional Self roles with `∀`, disjointness, nested existentials and a
+super-role (`q4`–`q6`, `q11`), `≤ 1 r.C` and `≥ 2 r.C` with a loop (`q8`,
+`q9`), functional and inverse-functional together (`q10`). Default,
+`nominals`, `ht_full` and `cb_plain1` agree with HermiT on all twelve.
+
+### 4.47 Self with an ABox and an RBox (`CBAlg/GroundSelfSRI.lean`, `ComposedXR.lean`, `NVGroundSelfSRI.lean`)
+
+Added 2026-11-29 (thirty-first session). Item 4 of the work list, the RBox
+part.
+
+`GroundSelf`'s clause-level theorems (`elimA_*`, `km_selfA_*`) hold for any
+guarded clause set with loop atoms, so the RBox case is a frontend matter:
+KM's clause set is `GroundSRI`'s `frS` (with the automaton and marker
+families of `mkS`) and the loop clauses `selfClM` (those of
+`FrontSRIQX.selfClG` without equations).
+
+* `src_of_kmAX`, `kmAX_of_src`: the clause set with loop atoms and the ABox
+  facts have the source's models; the RBox closure keeps the loops of a
+  simple role (`role_closeR_simple`), so the Self axioms survive the
+  closure.
+* **`sriX_abox_consistent_iff`**, **`sriX_abox_entails_iff`**; and
+  **`km_sriX_abox_run_consistent`**, **`km_sriX_abox_run_entails`**: one run
+  of the engine with the ground context on the interned loop-free instances
+  and the renamed facts gives consistency and every subsumption, for ALCHI
+  axioms, an RBox (inclusions, inverses, chains, transitivity), Self axioms
+  on simple roles and an ABox of class-name and role assertions.
+* **`km_composedXR_entails`**, **`km_composedXR_consistent`**: the router
+  `routeXR` sends a source with Self axioms and individuals and without
+  number restrictions, nominals, negative role assertions or identity
+  assertions (`SelfROK`) to this route when `ComposedXA`'s `.selfA` does not
+  take it.
+
+Not covered: Self with nominals, identity assertions, negative role
+assertions, or number restrictions together with individuals (all need
+equality or nominals in the ground context, H3/H5).
+
+**Non-vacuity** (`NVGroundSelfSRI`): the SRIQ probe `t1` (`Trans(r)`,
+`r ⊑ s`, KM's automaton) with `C ⊑ ¬∃u.Self` and the ABox `A(a)`,
+`u(a, a)`; every hypothesis holds and the ground context holds the empty
+clause (`nv_sriX_abox`); as a source of the union the old router declines
+it, `routeXR` takes it (`nv_routeXR`), `nv_selfRHyp`,
+`nv_usx_inconsistent`.
+
+**Probes** (`s31_probes/r1`–`r7`, log `$HOME/tmp/cb-algorithm/s31/probes2.log`):
+the witness (`r1`), Self through a sub-role and an inverse sub-role with a
+loop assertion (`r2`, `r4`), Self with a chain (`r3`), a loop through a
+transitive super-role (`r6`), no loop (`r5`), a consistent case (`r7`).
+Default, `nominals` and `ht_full` agree with HermiT; `cb_plain1` refuses the
+ABox inputs (exit 3, `unsupported: route cb_plain1 drops … ABox assertions`),
+correctly.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -4284,6 +4435,22 @@ numbers.
    with individuals beyond `SelfAOK` (RBox, nominals, negative and identity
    assertions); the engine-state conditions owned by `goal/cb-refine`.
 
+30. Thirty-first session (sections 4.46, 4.47): number restrictions on
+   roles with loops through the merge role (`FrontSelfQ`; SRIQ with Self
+   without the loop-role condition, `km_sriqgxq_*`; router
+   `km_composedXQ_*`), and Self with an ABox and an RBox on the ground route
+   (`GroundSelfSRI`, router `km_composedXR_*`). No counterexample (nineteen
+   probes agree with HermiT), no engine change. **The merge-role theorem is
+   about the Lean engine model's run on `elimQ`, which KM does not build**:
+   the run-level link to KM's run on loop atoms with `f(x) ≈ x` (item 29's
+   `EqGlobal` change, or an engine change that builds `elimQ`) is open.
+   **Still open, in order**: that link; number restrictions with nominals
+   (H5); true equality literals (H3) and ground-context Hyper with Skolem
+   terms; Self with nominals, identity or negative assertions, or number
+   restrictions together with individuals; the whole-run induction over
+   loop atoms (`HyperSelfRun` has the per-rule steps) and the two-step loop
+   rewrite; the engine-state conditions owned by `goal/cb-refine`.
+
 ## 7. Building and checking
 
 ```bash
@@ -4402,6 +4569,8 @@ Twenty-eighth session (file `$HOME/tmp/cb-algorithm/s28/ax.lean`, log `$HOME/tmp
 Twenty-ninth session (file `$HOME/tmp/cb-algorithm/s29/ax.lean`): `rustSetupE_wf_of_reader`, `km_reader_entails_iff`, `km_reader_unsat_iff`, `km_reader_consistent_iff`: `[propext, Classical.choice, Quot.sound]`; `guardedE_iff`, `singCl_declined`, `withSing_declined`, `guarded_of_reader`, `nv_reader`: `[propext, Quot.sound]`. `lake build ContextCalculus.CBAlg.DataSingRoute` completes. The full `lake build ContextCalculus` was **not** run: a `lake env lean` call under memory pressure (git could not allocate) made lake delete `lean/.lake/packages/LeanSearchClient` to re-clone it, and the clone failed; the package (rev `c5d5b8fe`) must be restored before the next build. (Restored before the thirtieth session: `lake build ContextCalculus` completes, 9183 jobs, log `$HOME/tmp/cb-algorithm/s30/full.log` of the first build.)
 
 Thirtieth session (file `$HOME/tmp/cb-algorithm/s30/ax.lean`, log `$HOME/tmp/cb-algorithm/s30/ax.log`): `km_aboxX_run_consistent`, `km_aboxX_run_entails`, `aboxX_consistent_iff`, `aboxX_entails_iff`, `km_selfA_consistent_iff`, `km_selfA_entails_iff`, `elimA_consistent_iff`, `elimA_entails_iff`, `nv_selfA`, `nv_aboxX_run`, `km_composedXA_entails`, `km_composedXA_consistent`, `nv_selfAHyp`, `nv_routeXA`: `[propext, Classical.choice, Quot.sound]`; `hyperGS_fwd`, `instGS_ren`, `hyperE_fwd_noForeign`, `nv_noForeign`, `ren_rw`, `loop_of_up`: `[propext, Quot.sound]`; `loop_head_guard`, `eq_guard`, `hyper_noForeign`, `ren_up`, `ren_down`, `ren_offer`, `ren_rw_loop`, `loop_of_down`, `loop_of_rw`, `nv_run`, `ren_injective`: `[propext]`. `lake build ContextCalculus` completes (9186 jobs, log `$HOME/tmp/cb-algorithm/s30/full.log`).
+
+Thirty-first session (files `$HOME/tmp/cb-algorithm/s31/ax.lean`, `ax2.lean`, logs `ax.log`, `ax2.log`): `twoC_modelE`, `red_smodelE`, `elimQ_entailsE_iff`, `elimQ_unsatE_iff`, `elimQ_consistentE_iff`, `km_selfQ_entails_iff`, `km_selfQ_unsat_iff`, `km_selfQ_consistent_iff`, `km_sriqgxq_entails_iff`, `km_sriqgxq_unsat_iff`, `km_sriqgxq_consistent_iff`, `km_composedXQ_entails`, `km_composedXQ_consistent`, `nv_sriqgxq_entails`, `nv_routeXQ`, `nv_selfHypQ`, `nv_not_selfHypS`, `src_of_kmAX`, `kmAX_of_src`, `sriX_abox_consistent_iff`, `sriX_abox_entails_iff`, `km_sriX_abox_run_consistent`, `km_sriX_abox_run_entails`, `km_composedXR_entails`, `km_composedXR_consistent`, `nv_sriX_abox`, `nv_routeXR`, `nv_selfRHyp`: `[propext, Classical.choice, Quot.sound]`; `selfQ_modelE`, `elimQ_guardedE`, `elimQ_ineqOK`, `kmSGX_hneF`: `[propext, Quot.sound]`; `nv_not_loopSrc`, `nv_fentailsXQ`, `nv_usx_inconsistent`: `[propext]`. `lake build ContextCalculus` completes (9193 jobs, log `$HOME/tmp/cb-algorithm/s31/full.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
