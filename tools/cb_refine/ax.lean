@@ -1,5 +1,6 @@
 import ContextCalculus.CBAlg.CertHist
 import ContextCalculus.CBAlg.CertCheckE
+import ContextCalculus.CBAlg.FrontCheck
 open ContextCalculus.CBAlg
 #print axioms Cert.cert_model
 #print axioms Cert.cert_not_entails
@@ -47,3 +48,13 @@ open ContextCalculus.CBAlg
 #print axioms EqRustT.rlrT_least
 #print axioms EqRustT.engLtT_false
 #print axioms EqRustT.crk_mono
+-- frontend half (fourth session)
+#print axioms FrontCheck.front_entails
+#print axioms FrontCheck.front_unsat
+#print axioms FrontCheck.front_consistent
+#print axioms FrontCheck.ent_sound
+#print axioms FrontCheck.shape_iff
+#print axioms FrontCheck.model_of_dmodel
+#print axioms FrontCheck.dmodel_of_model
+#print axioms FrontCheck.model_enl
+#print axioms FrontCheck.lem_valid

@@ -1008,6 +1008,21 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   let S ← fSource m fj
   let O := ((← getArr snapJ "source_ontology").toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
   let psiA ← fPsi m names fj
+  -- KM's datatype theory (trusted): x-only clauses over datatype names
+  -- (`__dt__…`, e.g. disjointness of distinct value spaces) join the source
+  let isDt := fun (b : Fin nc) => (names.getD b.val "").startsWith "__dt__"
+  let mut S := S
+  for oc in O do
+    if (oc.body ++ oc.head).all (fun a => match a with | .cx b => isDt b | _ => false) then
+      let body : FGC nc nr := match oc.body.reverse with
+        | [] => .top
+        | a :: rest => rest.foldl (fun acc x => match x with | .cx b => .and (.atom b) acc | _ => acc)
+            (match a with | .cx b => .atom b | _ => .top)
+      let head : FGC nc nr := match oc.head.reverse with
+        | [] => .bot
+        | a :: rest => rest.foldl (fun acc x => match x with | .cx b => .or (.atom b) acc | _ => acc)
+            (match a with | .cx b => .atom b | _ => .bot)
+      S := S.push (.sub body head)
   -- published names must be source names, not definers
   match outJ with
   | some o =>
