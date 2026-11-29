@@ -5,7 +5,9 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-29, seventh session: `to_nf`'s shapes proved against the recogniser copy (`NfCore.classify_spec`) and the normal forms' exactness (`items_exact`), section 13; sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, `build_idx`'s rule lists proved (`IdxCore`), section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
+Status (2026-11-29, eighth session: `to_nf`'s clause loop proved
+(`NfCore.nf_all_exact`), the readout proved (`nf_row`, `nf_flag`), and the
+end-to-end statement with its trusted list written, section 14; seventh session: `to_nf`'s shapes proved against the recogniser copy (`NfCore.classify_spec`) and the normal forms' exactness (`items_exact`), section 13; sixth session: `sh_type` total, recogniser copy in `lean-aeneas`, `build_idx`'s rule lists proved (`IdxCore`), section 12; earlier: third session; `goal/frontend-automata` merged at d74bca5c, see EL-ALGORITHM-PROOF.md for the role-automaton change): **the serial rule loop of the pure EL
 route, and its start store, are proved with total correctness**, and since
 the third session **the graph search behind every published row of the
 flat fast paths** (`flat_nf1.rs`, `acyclic_nf1_taxonomy`) and the flat
@@ -1026,7 +1028,16 @@ residual clauses, the context-parallel engine (opt-in), the flat routes
 
 ### Speed and outputs
 
-(see below, filled in after the measurement)
+Release `km`, old `km-s7` (built from 1fa78286, the Rust state before this
+session), new from ecd94f10 (`km-s8`: readout through `nf_row`/`nf_flag`,
+size assert), 120 s limit, cores 12-23, `tools/bench_flat.py`, best of two
+interleaved runs, the same 33 corpus files of at least 32 MB that route to
+`elc` as in sections 12 and 13: 220.6 s old, 220.4 s new (-0.1%), per file
+new/old 0.93-1.08 (the 1.08 on ore_ont_3274, 4.8 s to 5.2 s; the 0.93 on
+ore_ont_15976); output byte-identical (md5) on all 33, every run exit 0.
+Raw: `$HOME/tmp/el-refine/bench-s8.jsonl`. The proofs of `nf_emit`,
+`nf_chain`, `nf_pair` and `nf_all` needed no Rust change. No
+answer-changing mismatch was found this session (no new counterexample).
 
 ### Not reached this session
 
