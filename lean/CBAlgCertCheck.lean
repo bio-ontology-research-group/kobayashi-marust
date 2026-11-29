@@ -475,12 +475,24 @@ def hasEq (j : Json) : Except String Bool := do
       if ← isE p then return true
   return false
 
+/-- The concept tie of the run's order (calc.rs `pred_lteq_base`), read
+from the snapshot's concept order modes. -/
+def concTie (nc : Nat) (snapJ : Json) : Except String (Fin nc → Fin nc → Bool) := do
+  let rmode ← (← snapJ.getObjVal? "root_concept_order_mode").getStr?
+  let nmode ← (← snapJ.getObjVal? "non_root_concept_order_mode").getStr?
+  if rmode != nmode then throw s!"concept order modes differ: root {rmode}, non-root {nmode}"
+  let internalA ← (← getArr snapJ "concept_internal").mapM (·.getBool?)
+  if rmode != "incomparable" && rmode != "sequoia" then throw s!"unsupported concept order mode {rmode}"
+  return (if rmode == "sequoia"
+    then Cert.seqB (fun b => internalA.getD b.val false) Fin.val else fun _ _ => false)
+
 def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := do
   let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
   if (← getNat snapJ "pending_messages") != 0 then throw "pending messages"
   if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
   let sE ← decSnapE nf nc nr snapJ
-  if !(sE.checkE Fin.val Fin.val) then
+  let ct ← concTie nc snapJ
+  if !(sE.checkE Fin.val Fin.val ct) then
     -- diagnostic only: the first failing part
     let fr : Fin nf → ℕ := Fin.val
     let rid : Fin nr → ℕ := Fin.val
@@ -490,8 +502,8 @@ def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) :=
       if why != "" then break
       let c := sE.ctx u
       let parts := [("core", SnapE.coreOK c), ("coreFact", sE.coreFactOK c),
-        ("hyper", sE.hyperAll fr rid c), ("eq", eqOK fr rid c.S), ("pred", sE.predAll fr rid c),
-        ("succ", sE.succAll fr rid u), ("rsucc", sE.rsuccAll fr rid c), ("shape", sE.shapeOK fr c)]
+        ("hyper", sE.hyperAll fr rid ct c), ("eq", eqOK fr rid ct c.S), ("pred", sE.predAll fr rid ct c),
+        ("succ", sE.succAll fr rid ct u), ("rsucc", sE.rsuccAll fr rid ct c), ("shape", sE.shapeOK fr c)]
       match parts.find? (fun p => !p.2) with
       | some (n, _) => why := s!"context {u.val} (root {c.root}): {n}"
       | none => pure ()
@@ -531,14 +543,7 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
   if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
   if ← hasEq snapJ then return ← runE nf nc nr snapJ outJ
   let (s, qs) ← decSnap nf nc nr snapJ
-  -- the concept tie of the run's order (calc.rs `pred_lteq_base`)
-  let rmode ← (← snapJ.getObjVal? "root_concept_order_mode").getStr?
-  let nmode ← (← snapJ.getObjVal? "non_root_concept_order_mode").getStr?
-  if rmode != nmode then throw s!"concept order modes differ: root {rmode}, non-root {nmode}"
-  let internalA ← (← getArr snapJ "concept_internal").mapM (·.getBool?)
-  if rmode != "incomparable" && rmode != "sequoia" then throw s!"unsupported concept order mode {rmode}"
-  let ct : Fin nc → Fin nc → Bool := if rmode == "sequoia"
-    then Cert.seqB (fun b => internalA.getD b.val false) Fin.val else fun _ _ => false
+  let ct ← concTie nc snapJ
   let ok := s.check Fin.val Fin.val ct
   if !ok then return (false, "closure or shape check failed")
   let sound ← match histCheck nf nc nr snapJ s with
