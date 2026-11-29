@@ -415,13 +415,24 @@ inductive Step where
   | name (a : Individual) (x : Nat)
 deriving Repr, Inhabited
 
-def apply (O : Ontology) (fs : List Fact) : Step → Option (List (List Fact))
+/-- The source with its internalised TBox and axioms as arrays (looked up by
+position in every step; the proofs say they are the lists of the source). -/
+structure Ctx where
+  O : Ontology
+  tb : Array ClassExpr
+  ax : Array Axiom
+  htb : tb.toList = tboxCE O
+  hax : ax.toList = O.axioms
+
+def Ctx.of (O : Ontology) : Ctx := ⟨O, (tboxCE O).toArray, O.axioms.toArray, by simp, by simp⟩
+
+def apply (C : Ctx) (fs : List Fact) : Step → Option (List (List Fact))
   | .dec i => fs[i]?.bind decF
   | .pair i j => match fs[i]?, fs[j]? with
       | some f, some g => pairF f g
       | _, _ => none
-  | .gci k x => (tboxCE O)[k]?.map fun c => [[.mem x c true]]
-  | .ax k is => match O.axioms[k]?, is.mapM (fs[·]?) with
+  | .gci k x => C.tb[k]?.map fun c => [[.mem x c true]]
+  | .ax k is => match C.ax[k]?, is.mapM (fs[·]?) with
       | some a, some ps => axF a ps
       | _, _ => none
   | .gen i y => if fresh fs y then fs[i]?.bind (genF · y) else none
@@ -434,14 +445,14 @@ inductive Proof where
 deriving Repr, Inhabited
 
 mutual
-def check (O : Ontology) (fs : List Fact) : Proof → Bool
+def check (C : Ctx) (fs : List Fact) : Proof → Bool
   | .node s kids =>
-    match apply O fs s with
+    match apply C fs s with
     | none => false
-    | some news => checkKids O fs news kids
-def checkKids (O : Ontology) (fs : List Fact) : List (List Fact) → List Proof → Bool
+    | some news => checkKids C fs news kids
+def checkKids (C : Ctx) (fs : List Fact) : List (List Fact) → List Proof → Bool
   | [], [] => true
-  | n :: ns, k :: ks => check O (fs ++ n) k && checkKids O fs ns ks
+  | n :: ns, k :: ks => check C (fs ++ n) k && checkKids C fs ns ks
   | _, _ => false
 end
 
@@ -814,8 +825,8 @@ theorem mapM_getElem_sat {fs : List Fact} {is : List Nat} {ps : List Fact}
       · exact hv _ (List.mem_of_getElem? hf)
       · exact ih hps' g hg
 
-theorem apply_sound {O : Ontology} (hM : Model O I) {fs : List Fact} {s : Step}
-    {news : List (List Fact)} (h : apply O fs s = some news) : StepOK I fs news := by
+theorem apply_sound {C : Ctx} (hM : Model C.O I) {fs : List Fact} {s : Step}
+    {news : List (List Fact)} (h : apply C fs s = some news) : StepOK I fs news := by
   intro v hv
   cases s with
   | dec i =>
@@ -835,12 +846,14 @@ theorem apply_sound {O : Ontology} (hM : Model O I) {fs : List Fact} {s : Step}
       simp only [apply, Option.map_eq_some_iff] at h
       obtain ⟨c, hc, rfl⟩ := h
       exact ⟨_, List.mem_singleton_self _, v, hv,
-        (sat_single I _).2 (tboxCE_sound I hM (List.mem_of_getElem? hc) _)⟩
+        (sat_single I _).2 (tboxCE_sound I hM (by
+          rw [← C.htb]; exact Array.mem_toList_iff.2 (Array.mem_of_getElem? hc)) _)⟩
   | ax k is =>
       simp only [apply] at h
       split at h
       · rename_i a ps ha hps
-        obtain ⟨n, hn, hs⟩ := axF_sound I (hM a (List.mem_of_getElem? ha)) h
+        obtain ⟨n, hn, hs⟩ := axF_sound I (hM a (by
+          rw [← C.hax]; exact Array.mem_toList_iff.2 (Array.mem_of_getElem? ha))) h
           (mapM_getElem_sat I hps hv)
         exact ⟨n, hn, v, hv, hs⟩
       · exact absurd h (by simp)
@@ -875,8 +888,8 @@ theorem apply_sound {O : Ontology} (hM : Model O I) {fs : List Fact} {s : Step}
       · exact absurd h (by simp)
 
 mutual
-theorem check_sound {O : Ontology} (hM : Model O I) :
-    ∀ {fs : List Fact} {p : Proof}, check O fs p = true → ∀ v, ¬ Sat I v fs
+theorem check_sound {C : Ctx} (hM : Model C.O I) :
+    ∀ {fs : List Fact} {p : Proof}, check C fs p = true → ∀ v, ¬ Sat I v fs
   | fs, .node s kids, h, v, hv => by
       simp only [check] at h
       split at h
@@ -884,9 +897,9 @@ theorem check_sound {O : Ontology} (hM : Model O I) :
       · rename_i news hn
         obtain ⟨n, hmem, w, hw1, hw2⟩ := apply_sound I hM hn v hv
         exact checkKids_sound hM h hmem w ((sat_append I).2 ⟨hw1, hw2⟩)
-theorem checkKids_sound {O : Ontology} (hM : Model O I) :
+theorem checkKids_sound {C : Ctx} (hM : Model C.O I) :
     ∀ {fs : List Fact} {news : List (List Fact)} {kids : List Proof},
-      checkKids O fs news kids = true → ∀ {n}, n ∈ news → ∀ w, ¬ Sat I w (fs ++ n)
+      checkKids C fs news kids = true → ∀ {n}, n ∈ news → ∀ w, ¬ Sat I w (fs ++ n)
   | _, [], [], _, _, hn, _, _ => by simp at hn
   | fs, n' :: ns, k :: ks, h, n, hn, w, hw => by
       simp only [checkKids, Bool.and_eq_true] at h
@@ -904,18 +917,18 @@ end RuleSound
 def subGoal (a b : IRI) : List Fact := [.mem 0 (.cls a) true, .mem 0 (.cls b) false]
 def unsatGoal (a : IRI) : List Fact := [.mem 0 (.cls a) true]
 
-theorem check_inconsistent {O : Ontology} {p : Proof} (h : check O [] p = true) :
-    Inconsistent O := by
+theorem check_inconsistent {C : Ctx} {p : Proof} (h : check C [] p = true) :
+    Inconsistent C.O := by
   intro D Δ _ I hM
   exact check_sound I hM h (fun _ => Classical.choice inferInstance) (by simp [Sat])
 
-theorem check_unsat {O : Ontology} {a : IRI} {p : Proof} (h : check O (unsatGoal a) p = true) :
-    Unsatisfiable O a := by
+theorem check_unsat {C : Ctx} {a : IRI} {p : Proof} (h : check C (unsatGoal a) p = true) :
+    Unsatisfiable C.O a := by
   intro D Δ _ I hM x hx
   exact check_sound I hM h (fun _ => x) (by simp [Sat, unsatGoal, Fact.holds, Interp.ext]; exact hx)
 
-theorem check_sub {O : Ontology} {a b : IRI} {p : Proof} (h : check O (subGoal a b) p = true) :
-    EntailsSub O a b := by
+theorem check_sub {C : Ctx} {a b : IRI} {p : Proof} (h : check C (subGoal a b) p = true) :
+    EntailsSub C.O a b := by
   intro D Δ _ I hM x hx
   apply Classical.byContradiction
   intro hn
@@ -935,57 +948,59 @@ structure PosCert where
   them up in a hash set instead of replaying the proof at every use. -/
   direct : List (IRI × IRI) := []
 
-def okIncons (O : Ontology) (c : PosCert) : Bool :=
+def okIncons (C : Ctx) (c : PosCert) : Bool :=
   match c.incons with
-  | some p => check O [] p
+  | some p => check C [] p
   | none => false
 
-def okUnsat (O : Ontology) (c : PosCert) (a : IRI) : Bool :=
-  okIncons O c || match c.unsat a with
-    | some p => check O (unsatGoal a) p
+def okUnsat (C : Ctx) (c : PosCert) (a : IRI) : Bool :=
+  okIncons C c || match c.unsat a with
+    | some p => check C (unsatGoal a) p
     | none => false
 
-def okSub (O : Ontology) (c : PosCert) (a b : IRI) : Bool :=
-  okUnsat O c a || match c.sub a b with
-    | some p => check O (subGoal a b) p
+def okSub (C : Ctx) (c : PosCert) (a b : IRI) : Bool :=
+  okUnsat C c a || match c.sub a b with
+    | some p => check C (subGoal a b) p
     | none => false
 
 /-- A pre-checked pair (in `t`, the hash set of `c.direct`), `okSub`, or a
 split at `c.via a b` whose halves pass with depth `n`. -/
-def okSubN (O : Ontology) (c : PosCert) (t : Std.HashSet (IRI × IRI)) : Nat → IRI → IRI → Bool
-  | 0, a, b => t.contains (a, b) || okSub O c a b
-  | n + 1, a, b => t.contains (a, b) || okSub O c a b || match c.via a b with
-    | some m => okSubN O c t n a m && okSubN O c t n m b
+def okSubN (C : Ctx) (c : PosCert) (t : Std.HashSet (IRI × IRI)) : Nat → IRI → IRI → Bool
+  | 0, a, b => t.contains (a, b) || okSub C c a b
+  | n + 1, a, b => t.contains (a, b) || okSub C c a b || match c.via a b with
+    | some m => okSubN C c t n a m && okSubN C c t n m b
     | none => false
 
 /-- Depth of the splits: enough for a chain through every row. -/
 def viaDepth (p : Publication) : Nat := p.rows.length + 1
 
-def rowPosB (O : Ontology) (c : PosCert) (t : Std.HashSet (IRI × IRI)) (p : Publication)
+def rowPosB (C : Ctx) (c : PosCert) (t : Std.HashSet (IRI × IRI)) (p : Publication)
     (row : PublicationRow) : Bool :=
   match row.supers with
-  | none => okUnsat O c row.iri
-  | some supers => supers.all (okSubN O c t (viaDepth p) row.iri)
+  | none => okUnsat C c row.iri
+  | some supers => supers.all (okSubN C c t (viaDepth p) row.iri)
 
 /-- The positive half: inconsistency if published, every published
 unsatisfiable class, every published superclass. -/
-def checkPos (O : Ontology) (c : PosCert) (p : Publication) : Bool :=
-  (p.consistent || okIncons O c) && c.direct.all (fun d => okSub O c d.1 d.2) &&
-    p.rows.all (rowPosB O c (Std.HashSet.ofList c.direct) p)
+def checkPosC (C : Ctx) (c : PosCert) (p : Publication) : Bool :=
+  (p.consistent || okIncons C c) && c.direct.all (fun d => okSub C c d.1 d.2) &&
+    p.rows.all (rowPosB C c (Std.HashSet.ofList c.direct) p)
+
+def checkPos (O : Ontology) (c : PosCert) (p : Publication) : Bool := checkPosC (Ctx.of O) c p
 
 def PosExact (O : Ontology) (p : Publication) : Prop :=
   (p.consistent = false → Inconsistent O) ∧
     ∀ row ∈ p.rows, (row.supers = none → Unsatisfiable O row.iri) ∧
       ∀ supers, row.supers = some supers → ∀ b ∈ supers, EntailsSub O row.iri b
 
-theorem okIncons_sound {O : Ontology} {c : PosCert} (h : okIncons O c = true) : Inconsistent O := by
+theorem okIncons_sound {C : Ctx} {c : PosCert} (h : okIncons C c = true) : Inconsistent C.O := by
   unfold okIncons at h
   split at h
   · exact check_inconsistent h
   · exact absurd h (by simp)
 
-theorem okUnsat_sound {O : Ontology} {c : PosCert} {a : IRI} (h : okUnsat O c a = true) :
-    Unsatisfiable O a := by
+theorem okUnsat_sound {C : Ctx} {c : PosCert} {a : IRI} (h : okUnsat C c a = true) :
+    Unsatisfiable C.O a := by
   unfold okUnsat at h
   rcases Bool.or_eq_true_iff.1 h with h | h
   · intro D Δ _ I hM; exact absurd hM (okIncons_sound h D Δ I)
@@ -993,8 +1008,8 @@ theorem okUnsat_sound {O : Ontology} {c : PosCert} {a : IRI} (h : okUnsat O c a 
     · exact check_unsat h
     · exact absurd h (by simp)
 
-theorem okSub_sound {O : Ontology} {c : PosCert} {a b : IRI} (h : okSub O c a b = true) :
-    EntailsSub O a b := by
+theorem okSub_sound {C : Ctx} {c : PosCert} {a b : IRI} (h : okSub C c a b = true) :
+    EntailsSub C.O a b := by
   unfold okSub at h
   rcases Bool.or_eq_true_iff.1 h with h | h
   · intro D Δ _ I hM x hx; exact absurd hx (okUnsat_sound h D Δ I hM x)
@@ -1002,16 +1017,16 @@ theorem okSub_sound {O : Ontology} {c : PosCert} {a b : IRI} (h : okSub O c a b 
     · exact check_sub h
     · exact absurd h (by simp)
 
-theorem okTable_sound {O : Ontology} {c : PosCert}
-    (hd : c.direct.all (fun d => okSub O c d.1 d.2) = true) {a b : IRI}
-    (h : (Std.HashSet.ofList c.direct).contains (a, b) = true) : EntailsSub O a b := by
+theorem okTable_sound {C : Ctx} {c : PosCert}
+    (hd : c.direct.all (fun d => okSub C c d.1 d.2) = true) {a b : IRI}
+    (h : (Std.HashSet.ofList c.direct).contains (a, b) = true) : EntailsSub C.O a b := by
   rw [Std.HashSet.contains_ofList, List.contains_iff_mem] at h
   exact okSub_sound (List.all_eq_true.1 hd _ h)
 
-theorem okSubN_sound {O : Ontology} {c : PosCert}
-    (hd : c.direct.all (fun d => okSub O c d.1 d.2) = true) :
-    ∀ {n : Nat} {a b : IRI}, okSubN O c (Std.HashSet.ofList c.direct) n a b = true →
-      EntailsSub O a b
+theorem okSubN_sound {C : Ctx} {c : PosCert}
+    (hd : c.direct.all (fun d => okSub C c d.1 d.2) = true) :
+    ∀ {n : Nat} {a b : IRI}, okSubN C c (Std.HashSet.ofList c.direct) n a b = true →
+      EntailsSub C.O a b
   | 0, _, _, h => by
     unfold okSubN at h
     rcases Bool.or_eq_true_iff.1 h with h | h
@@ -1031,9 +1046,9 @@ theorem okSubN_sound {O : Ontology} {c : PosCert}
         exact h2 D Δ I hM x (h1 D Δ I hM x hx)
       · exact absurd h (by simp)
 
-theorem checkPos_sound {O : Ontology} {c : PosCert} {p : Publication}
-    (h : checkPos O c p = true) : PosExact O p := by
-  unfold checkPos at h
+theorem checkPosC_sound {C : Ctx} {c : PosCert} {p : Publication}
+    (h : checkPosC C c p = true) : PosExact C.O p := by
+  unfold checkPosC at h
   rw [Bool.and_eq_true, Bool.and_eq_true] at h
   obtain ⟨⟨hc, hd⟩, hrows⟩ := h
   rw [List.all_eq_true] at hrows
@@ -1045,6 +1060,10 @@ theorem checkPos_sound {O : Ontology} {c : PosCert} {p : Publication}
     · rw [hn] at hr; exact okUnsat_sound hr
     · rw [hs] at hr
       exact okSubN_sound hd (List.all_eq_true.1 hr b hb)
+
+theorem checkPos_sound {O : Ontology} {c : PosCert} {p : Publication}
+    (h : checkPos O c p = true) : PosExact O p :=
+  checkPosC_sound (C := Ctx.of O) h
 
 end ContextCalculus.KoncludeHT.Cert
 

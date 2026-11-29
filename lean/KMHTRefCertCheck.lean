@@ -62,12 +62,21 @@ def key : Fact → UInt64
   | .neq x y => mixHash 33 (mixHash (hash x) (hash y))
   | .ind a x => mixHash 34 (mixHash (hInd a) (hash x))
 
+/-- Memberships that combine with an edge (or an individual). -/
+def univLike : ClassExpr → Bool → Bool
+  | .all .., true | .some .., false | .hasSelf _, false | .oneOf _, false => true
+  | _, _ => false
+
 structure St where
   fs : Array Fact := #[]
   keys : Std.HashSet UInt64 := {}
   cur : Nat := 0
   next : Nat := 1
   byVar : Std.HashMap Nat (Array Nat) := {}
+  /-- Membership facts by variable and concept hash (clash partners). -/
+  byMem : Std.HashMap (Nat × UInt64) (Array Nat) := {}
+  /-- Facts other than plain memberships, by variable (rule partners). -/
+  byQ : Std.HashMap Nat (Array Nat) := {}
   inds : Array Nat := #[]
   oneNeg : Array Nat := #[]
   dead : Std.HashMap Nat Nat := {}
@@ -80,7 +89,12 @@ def St.push (st : St) (f : Fact) : St :=
   let byVar := f.vars.eraseDups.foldl (fun m z => m.insert z ((m.getD z #[]).push i)) st.byVar
   let inds := match f with | .ind .. => st.inds.push i | _ => st.inds
   let oneNeg := match f with | .mem _ (.oneOf _) false => st.oneNeg.push i | _ => st.oneNeg
-  { st with fs := st.fs.push f, keys := st.keys.insert (key f), byVar, inds, oneNeg }
+  let (byMem, byQ) := match f with
+    | .mem x c pol =>
+      let bm := st.byMem.insert (x, hCE c) ((st.byMem.getD (x, hCE c) #[]).push i)
+      if univLike c pol then (bm, st.byQ.insert x ((st.byQ.getD x #[]).push i)) else (bm, st.byQ)
+    | _ => (st.byMem, f.vars.eraseDups.foldl (fun m z => m.insert z ((m.getD z #[]).push i)) st.byQ)
+  { st with fs := st.fs.push f, keys := st.keys.insert (key f), byVar, inds, oneNeg, byMem, byQ }
 
 def St.addAll (st : St) (n : List Fact) : St := n.foldl St.push st
 def St.isNew (st : St) (n : List Fact) : Bool := n.any fun f => !st.keys.contains (key f)
@@ -90,9 +104,14 @@ def St.fact (st : St) (i : Nat) : Fact := st.fs[i]!
 
 structure Cfg where
   O : Ontology
+  C : Ctx := Ctx.of O
   tbox : Array ClassExpr
   axs : Array Axiom
   maxDepth : Nat
+  /-- Indexed partners (untrusted search heuristic; off: every fact sharing a variable). -/
+  idx : Bool := true
+  /-- Positions of the RBox and negative assertions in `axs`. -/
+  rbx : Array Nat := #[]
 
 abbrev M := StateM Nat
 
@@ -195,8 +214,15 @@ def processOne (cfg : Cfg) (st0 : St) (acc0 : Array Step) : Option Step ⊕ (St 
   | _ => pure ()
   -- two-premise rules with facts sharing a variable
   let mut partners : Array Nat := #[]
-  for z in f.vars.eraseDups do
-    partners := partners ++ (st.byVar.getD z #[])
+  if cfg.idx then
+    match f with
+    | .mem x c pol =>
+      partners := st.byMem.getD (x, hCE c) #[]
+      if univLike c pol then partners := partners ++ (st.byQ.getD x #[])
+    | _ => for z in f.vars.eraseDups do partners := partners ++ (st.byQ.getD z #[])
+  else
+    for z in f.vars.eraseDups do
+      partners := partners ++ (st.byVar.getD z #[])
   match f with
   | .ind .. => partners := partners ++ st.inds ++ st.oneNeg
   | .mem _ (.oneOf _) false => partners := partners ++ st.inds
@@ -224,7 +250,7 @@ def processOne (cfg : Cfg) (st0 : St) (acc0 : Array Step) : Option Step ⊕ (St 
   if isEdge f then
     let edgeNb := partners.filter fun j => j < i && isEdge (st.fact j) &&
       !(st.fact j).vars.any (st.dead.contains ·)
-    for k in [0:cfg.axs.size] do
+    for k in (if cfg.idx then cfg.rbx else (Array.range cfg.axs.size)) do
       let a := cfg.axs[k]!
       let mut tries : Array (List Nat) := #[]
       match a with
@@ -337,7 +363,7 @@ def candOf (st : St) (i : Nat) : Option Cand := Id.run do
   | _ => return none
 
 def stepResult (cfg : Cfg) (st : St) (s : Step) : Option (List (List Fact)) :=
-  apply cfg.O st.fs.toList s
+  apply cfg.C st.fs.toList s
 
 mutual
 partial def search (cfg : Cfg) (st : St) : M (Option Proof) := do
@@ -499,7 +525,19 @@ def main (args : List String) : IO UInt32 := do
         pure (O, p) : Except String _) with
     | .error e => IO.eprintln s!"refutation certificate declined: {e}"; return 3
     | .ok (O, p) =>
-      let cfg : Cfg := { O, tbox := (tboxCE O).toArray, axs := O.axioms.toArray, maxDepth := depth }
+      let axs := O.axioms.toArray
+      let rbx := (Array.range axs.size).filter fun k => match axs[k]! with
+        | .equivalentObjectProperties _ | .inverseObjectProperties .. | .symmetric _
+        | .subObjectPropertyOf .. | .transitive _ | .disjointObjectProperties _ | .asymmetric _
+        | .negativeObjectPropertyAssertion .. => true
+        | _ => false
+      let C := Ctx.of O
+      let cfg : Cfg := { O, C, tbox := C.tb, axs, maxDepth := depth, rbx }
+      -- untrusted: indexed search first, the unindexed search when it finds nothing
+      let prove := fun (cfg : Cfg) (g : List Fact) (fuel : Nat) =>
+        match prove cfg g fuel with
+        | some pr => some pr
+        | none => prove { cfg with idx := false } g fuel
       let mut incons : Option Proof := none
       let mut unsat : Std.HashMap String Proof := {}
       let mut sub : Std.HashMap (String × String) Proof := {}
@@ -523,14 +561,22 @@ def main (args : List String) : IO UInt32 := do
               supersOf := supersOf.insert row.iri supers
       let (direct, via) := if splitOn then plan supersOf else
         (supersOf.toList.flatMap (fun (a, bs) => bs.map (a, ·)), {})
-      for (a, b) in direct do
-        match prove cfg (subGoal a b) fuel with
-        | some pr => sub := sub.insert (a, b) pr
-        | none => missing := missing.push s!"sub {a} {b}"
+      -- independent goals in parallel (KM_REF_THREADS, default 6)
+      let nth := (((← IO.getEnv "KM_REF_THREADS").bind String.toNat?).getD 6).max 1
+      let darr := direct.toArray
+      let chunk := (darr.size + nth - 1) / nth
+      let tasks := (List.range nth).map fun t =>
+        Task.spawn fun _ => (darr.extract (t * chunk) ((t + 1) * chunk)).toList.map fun (a, b) =>
+          ((a, b), prove cfg (subGoal a b) fuel)
+      for tk in tasks do
+        for ((a, b), r) in tk.get do
+          match r with
+          | some pr => sub := sub.insert (a, b) pr
+          | none => missing := missing.push s!"sub {a} {b}"
       let cert : PosCert := { incons, unsat := (unsat.get? ·), sub := fun a b => sub.get? (a, b),
                               via := fun a b => via.get? (a, b),
                               direct := direct.filter (sub.contains ·) }
-      let ok := checkPos O cert p
+      let ok := checkPosC C cert p
       let steps := (incons.map proofSize).getD 0 + (unsat.toList.map (proofSize ·.2)).foldl (· + ·) 0 +
         (sub.toList.map (proofSize ·.2)).foldl (· + ·) 0
       if ok then

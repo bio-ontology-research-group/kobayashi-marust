@@ -735,9 +735,15 @@ fn certified_classify(rest: &[String]) -> ! {
         }
     };
     let s = |p: &std::path::Path| p.display().to_string();
-    let (neg_ok, t_neg, neg_msg) =
-        run(&neg, vec![ontology.clone(), s(&none), s(&cl), format!("@{}", s(&list))]);
-    let (pos_ok, t_pos, pos_msg) = run(&pos, vec![ontology.clone(), s(&cl)]);
+    // the two checkers are independent: run them at the same time
+    let neg_args = vec![ontology.clone(), s(&none), s(&cl), format!("@{}", s(&list))];
+    let pos_args = vec![ontology.clone(), s(&cl)];
+    let ((neg_ok, t_neg, neg_msg), (pos_ok, t_pos, pos_msg)) = std::thread::scope(|sc| {
+        let hn = sc.spawn(|| run(&neg, neg_args));
+        let hp = sc.spawn(|| run(&pos, pos_args));
+        (hn.join().unwrap_or((false, 0.0, "negative checker thread failed".into())),
+         hp.join().unwrap_or((false, 0.0, "positive checker thread failed".into())))
+    });
     eprintln!(
         "CERTIFIED-MODE classify={t_classify:.2}s graphs={} negative={t_neg:.2}s ({}) positive={t_pos:.2}s ({})",
         files.len(),
