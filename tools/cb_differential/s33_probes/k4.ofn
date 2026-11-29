@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/k4>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(Class(:D))
+Declaration(ObjectProperty(:r))
+SubClassOf(:A ObjectHasSelf(:r))
+SubClassOf(:A ObjectMaxCardinality(4 :r))
+SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+SubClassOf(ObjectSomeValuesFrom(:r ObjectIntersectionOf(:B :A)) :C)
+SubClassOf(ObjectIntersectionOf(:B ObjectHasSelf(:r)) :D)
+)
