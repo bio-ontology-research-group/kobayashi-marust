@@ -5,7 +5,16 @@ Goal: tie the Rust code of `engine/src/konclude_ht/` (entry
 `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, so that what the Rust publishes is
 covered by machine-checked theorems.
 
-Status (2026-11-28, third session): **the KPortW non-termination is fixed**
+Status (2026-11-29, fourth session): **graph certificates for the negative
+half are proved and run** (section 4c, 6f): a Bool checker for the hypotheses
+of `NFinal (xtop X)` over the port's finished graph (`Cert/NFCheck.lean`:
+`nfinal`, `fg_nonsub`, `fg_sat`, `fg_consistent`), a proved translation of the
+parsed source into `XTBox`/`XABox` (`Cert/SrcX.lean`: `trOnt_model`), and the
+combined negative check over finite models and graphs (`Cert/NegGraph.lean`:
+`checkNegG_sound`); `#print axioms`: `propext`, `Classical.choice`,
+`Quot.sound`. The KPortW input `w2` (no finite model of the port's tree shape)
+is now certified; on the 40 corpus ontologies the negative half is accepted
+for 6 of 33 (was 3; 13 time out at 300 s, section 6f). Third-session status (2026-11-28): **the KPortW non-termination is fixed**
 (section 7g: the optimized blocking test counted the blocker's link to a
 merged-away node; with blocking working, a wrong answer that the C++ Konclude
 also gives appeared and is fixed in the satisfiable expander cache); the 5500
@@ -195,6 +204,72 @@ remains the way to scale; the format is the `Step`/`Proof` tree.
 Not covered: data properties (no data rule; data facts are inert, so claims
 that need data reasoning are rejected), anonymous individuals in the ABox,
 role chains of length > 2 in the search (the checker accepts any length).
+
+
+### 4c. Graph certificates for finished pairwise-blocked graphs (fourth session)
+
+**What an accepted graph proves.** `FG.check` (`lean/ContextCalculus/KoncludeHT/Cert/NFCheck.lean`)
+takes a written graph (forest positions, incoming tree roles, lateral links,
+direct blocks with their blockers, the node of every individual) and a truth
+table `tab` over a closure list; `nfinal`: if the check passes, the graph with
+labels `{⟨c, ¬tab c (rep x)⟩ | c ∈ closure}` is `NFinal (xtop X)` for the
+translation `X` of the source. Then `nmodel_of_final` gives a (possibly
+infinite, unravelled) model, and `fg_model` turns it into an OWL model of the
+*source* (`SrcX.trOnt_model`); so every unblocked node with `A` and not `B`
+refutes `A ⊑ B` (`fg_nonsub`), shows `A` satisfiable (`fg_sat`) and the source
+consistent (`fg_consistent`). `checkNegG` (`Cert/NegGraph.lean`) is `checkNeg`
+with graph witnesses added: `checkNegG_sound` gives `NegExact` (consistency,
+satisfiable rows, no missing entailed subsumption).
+
+**The check.** Labels are not written; the driver computes `tab` by evaluating
+every closure concept bottom-up over the graph (atoms and `Self` roles as the
+port wrote them), and the check re-verifies it: at every unblocked node
+`tab c x = evalOne x c` for every closure concept (Boolean operators, `∃`/`∀`
+and the counts over the graph neighbours `nbB` = tree, lateral and `Self`
+neighbours with the role hierarchy, nominals at the individual's node), every
+GCI `¬C ⊔ D` holds, the NN condition at nominal nodes, the transitive-role
+condition (`∀R.C` with `R ⊑ S` transitive propagates `∀R.C`), and directly:
+the forest shape, blockers unblocked of length at least 2, **pairwise
+blocking** (the blocker's parent and the blocked node's parent agree on the
+whole closure, equal incoming roles), lateral edges symmetric between
+unblocked nodes with a nominal end and never parallel to a tree edge, the
+ABox at the individuals' nodes, number restrictions and `Self` only on simple
+roles, and the closure closed under subconcepts and transitive retargets.
+`nbB ↔ NNbr` and the candidate list's completeness are proved
+(`nnbr_iff`, `cand_of_nnbr`); the super-role table is the proved `supsOf`
+iteration, checked closed for every role queried (`supsOf_complete`).
+
+**The translation** (`SrcX.trOnt`, proved per axiom, `trAx_sound`): class
+expressions (all object constructors; `exact` as `≥ ⊓ ≤`, `oneOf` as `⊔` of
+nominals, `hasValue` as `∃R.{a}`), subclass, equivalent, disjoint (pairs),
+disjoint union, domain, range, role inclusions of length 1, equivalent and
+inverse roles, symmetric, transitive, functional, inverse functional,
+reflexive (`⊤ ⊑ ∃R.Self`), irreflexive, class/role/negative role assertions,
+same and different individuals. Data: the graph model has no data values
+(`xtoOWLInterp` sets `dprop` empty), so data axioms that hold without values
+are translated as nothing (data domain, range, functional, sub/equivalent/
+disjoint data properties of named properties, negative data assertions, keys
+with a named data property) and data class expressions become `⊤`/`⊥`
+(`∃p.r`, `≥n p.r` with `n ≥ 1`, `hasValue` → `⊥`; `∀`, `≤`, `≥0` → `⊤`);
+`trOnt_model` carries the hypothesis "no data values" and `fg_model`
+discharges it. Not translated (the graph route then declines): data
+assertions, role chains of length > 1, disjoint and asymmetric roles,
+`owl:topObjectProperty`, anonymous individuals, datatype definitions.
+
+**Writer** (`KM_HT_CERT_GRAPH=1`, `bridge::ht_cert_write_fixpoint`, untrusted):
+`gfix-<pid>-<n>.jsonl` (`km-graph-v1`) per clash-free fixpoint: positions
+from the ancestor links (roots: nominal nodes and test roots), incoming roles
+from the links to the parent, lateral links between unblocked nodes, `Self`
+roles, blockers (the port's, resolved through merges), named classes and
+individuals of unblocked nodes. `KM_HT_CERT_ONLY_GRAPH=1` skips the finite
+files. The checker reads `gfix` files when given (`@LIST` reads paths from a
+file), drops subtrees under data roles, gives `SameIndividual` partners the
+node of the representative, and skips a graph none of whose written node
+types is new against the graphs already accepted (all untrusted).
+
+**Trusted, in addition to section 2:** nothing new: the driver, the label
+table, the signature, the super-role table and the graph selection are
+untrusted inputs of a proved Bool function; the translation is proved.
 
 ## 5. Obligations of the proof doc (section 5/6) and their status
 
@@ -641,6 +716,62 @@ builds, so they are inputs for the `NFinal` checker (section 4b).
 * Writer cost: 48 s against 0.6 s on `ore_ont_15615` (building the lines);
   nominal nodes left unprocessed by class tests should take their lines from
   the consistency test's graph.
+
+
+### 6f. Graph certificates on the 40 corpus ontologies (fourth session)
+
+Binary `km` of commit `feda19ec` (writer), checker of this session; per
+ontology `KM_HT_NO_SATURATION=1 KM_HT_CERT_GRAPH=1`, 120 s for `km`, 300 s
+for the checker on all `fix` and `gfix` files (tables
+`results-2026-11-28/graph-cert-40-session4*.tsv`, script
+`tests/konclude-ht-cert/graph40-one.sh`).
+
+| outcome (33 answered) | ontologies |
+|---|---|
+| negative half accepted (finite models or graphs) | 6: `2228`, `11291` (new, by graphs only), `4827` (new, 298 s), `10769`, `13762`, `2654` |
+| checker timed out at 300 s | 13 (`1340`, `1603`, `2313`, `2397`, `2627`, `9024`, `10781`, `11623`, `12698`, `13035`, `15491`, `15615`, `15672`) |
+| rejected: classes that need data values (data assertions, `∃p.D` forced) | 7 (`178`, `7901`, `8006`, `9557`, `10321`, `11016`; `10321` has 10 of 13 graphs accepted) |
+| rejected: role chains (outside `NFinal`) | 3 (`394`, `541`, `6934`) |
+| rejected: individuals' nodes with empty labels | 6 (`1902`, `5572`, `9002`, `11889`, `13887`; see 7i) |
+
+The KPortW input `w2` (section 7g, no finite model of the tree shape) is now
+accepted (4 of 4 graphs); `selfloop-parent-block` is still rejected: the port
+blocks a node by the test root, and `NFinal` needs blockers of length at
+least 2 (a blocker with a parent). No rejection showed a wrong answer: every
+rejected graph fails for one of the reasons above. The checker no longer
+aborts on `ore_ont_15615`; it times out (4228 graphs).
+
+**Cost.** The check is a full truth table: every closure concept at every
+node of every checked graph. `ore_ont_12698` (25005 axioms, 15450 graphs of
+2 nodes) does not finish in 300 s. Ways out: Hintikka-style partial labels
+(write the port's labels translated to source concepts and check only those;
+needs the terminology link of section 4), or checking one witness graph per
+row only.
+
+## 7i. Fourth session: open items
+
+* **Empty individual labels** (item 2, `5572`, `11889`, ...): even the first
+  fixpoint has most individual nodes with an empty label and no `__nom__`
+  concept (e.g. 39 of 47 in `5572`). The likely cause is Konclude's backend
+  synchronization (`PRF_SYNCHRONIZEDBACKENPROCESSINGDELAYING`): the
+  individuals' state lives in the backend cache, not in the graph. The writer
+  must take these nodes' labels and links from the backend cache (or from the
+  consistency test's graph). Not done.
+* **Writer speed** (item 2): not changed.
+* **Positive checker** (item 3), **saturation-answered classes** (item 4),
+  **datatypes with a fixed map** (item 5): not started this session. For
+  item 5 the graph route now covers data axioms that hold without values; the
+  remaining data obstacle is classes that need a value (`∃p.D`, data
+  assertions), which needs `DCountOWL`'s fixed map in the translation.
+* **Build environment:** `lake build` could not start `lean` (the
+  overcommit limit was reached, `cannot allocate memory`) and the shared
+  package cache had lost `LeanSearchClient`'s build. Modules were compiled with
+  `lean` directly from a generated setup file and the checker linked by hand
+  (`tests/konclude-ht-cert/build/`: `gen_setup.py`, `lb.sh`, `link.py`;
+  `LeanSearchClient` built privately in `/mnt/data1/leechuck/km-work/lsc-build`,
+  missing package objects compiled into `lsc-build/objs`). One early
+  `lake build` attempt re-cloned the `LeanSearchClient` source into the shared
+  cache (no build there).
 
 ## 7c. `--export-model` panic
 
