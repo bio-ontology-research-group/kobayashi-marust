@@ -4838,19 +4838,42 @@ back through an inverse role (`e2`), a functional role whose existential's
 successor is an asserted individual carrying `∀s.¬D` (`e3`). All agree with
 HermiT; the inequation pass declines all three (head equation), as it must.
 
+**Step 2 (Hyper at the individuals).** The model is now on the normal forms
+(`NF nf`, the subtype of terms with `nf t = t`; `gind` the individuals).
+`encS`: every encoding of a ground atom (two for a role atom between two
+individuals). `hypRes`, `HypClosed`: Hyper with equality (head equations,
+head inequations as body equations) at every individual, for every
+encoding of every body instance. **`geq_hyper`**: under `HypClosed`, every
+ontology clause with equality (`OClauseE`) whose body has no Skolem term
+holds in `gI` at every individual element for every choice of neighbours.
+`holdsO_iff_instG`, `body_enc` (a true body atom has a true encoding over a
+normal form, hence a productive clause). Non-vacuity: `gS2_ord`,
+`gS2_closed`, `gS2_hyp` (the ground clauses `→ t(a, o)` stored as
+`inn t o (a)`, the form Eq gives after `f(o) ≈ a`, `→ C(o)`, `→ D(a)` are
+closed under Eq and under Hyper with `∃t.C ⊑ D`), **`nv_geq_hyper`**:
+`t(a, o)` holds in the model through the `inn` encoding and `geq_hyper`
+gives `D(a)`.
+
+**The step-2 obstacle is not an engine bug.** Probes
+`s37_probes/x1`–`x6` (log `$HOME/tmp/cb-algorithm/s37/probes_x.log`) make
+the Eq-produced role atom necessary for an answer: `A(o)`,
+`A ⊑ ∃t⁻.B`, `t ⊑ r`, `A ⊑ ≤ 1 r⁻.B` (or `Functional(r⁻)`), `r(a, o)`,
+`B(a)`, so `f(o) = a` and `t(a, o)` holds only through the merge; read by
+`∃t.C ⊑ D` with `C(o)` and `¬D(a)` (`x1`), by an asserted `(∀t.E)(a)`
+against `¬E(o)` (`x2`), by `∃t.⊤ ⊑ D` (`x3`), consistently (`x4`), through
+`Functional(r⁻)` (`x5`), and two `t` steps on (`x6`). Default and
+`nominals` agree with HermiT on all six, and without the at-most
+restriction each of `x1`, `x2`, `x5`, `x6` is consistent (the merge is
+needed). KM keeps one atom `t(a, o)`; the two encodings are an artefact of
+the Lean representation, handled by `encS`.
+
 **The plan for the rest of H5** (each a session-sized step):
 
 1. (this step) the candidate model of the ground context with merging.
-2. Hyper at individuals over `gI`: every ontology clause holds at every
-   individual element when the ground clause set is closed under Hyper
-   with neighbours sent to normal forms. Obstacle found: a role atom
-   between two individuals has two encodings (`out R a (b)` and
-   `inn R b (a)`); KM's state has one atom `R(a, b)`, but `EqPred`'s Eq
-   into `R(f(a'), b)` produces the `inn` form while Hyper instances at
-   `a` read the `out` form. The ground clause set must be taken with both
-   encodings of every individual–individual role atom (closure of the
-   encoded set under Eq then follows from KM's), or `GP` must be
-   re-canonicalised after Eq.
+2. (done, `geq_hyper`) Hyper at individuals over `gI`, with every encoding
+   of an individual–individual role atom (`encS`). Still to show for the
+   link to KM's state: the encoded set of KM's ground clauses (every
+   encoding of every such atom) is closed under `EqPred`'s Eq when KM's is.
 3. The forest below the irreducible Skolem terms: the ordinary contexts
    with equality (`EqGlobal`) at `f_k(o)` with `nf (f_k(o)) = f_k(o)`; a
    reducible `f_k(o)` is redirected to its normal form (as in
@@ -5634,9 +5657,10 @@ numbers.
 37. Thirty-seventh session, second part (section 4.56): H5 proper started:
    the candidate model of the ground context with merging
    (`GroundEq.ground_eq_model`, `nv_ground_merge`: `f(a)` merged into `b`),
-   on `EqPred.pred_model_red`. Steps 2–5 of the plan of section 4.56 are
-   open (Hyper at individuals with both encodings of individual–individual
-   role atoms; the forest below irreducible Skolem terms; the `y ≈ o`
+   on `EqPred.pred_model_red`, and step 2, Hyper at the individuals
+   (`geq_hyper`, `nv_geq_hyper`); probes `x1`–`x6` show that KM handles the
+   Eq-produced role atom (no engine bug). Steps 3–5 of the plan of section
+   4.56 are open (the forest below irreducible Skolem terms; the `y ≈ o`
    interface; rule soundness, run and readout; individual merges).
    Complement definers of nominals (item 36) were not started; what was
    found: KM's `polarity_definers` pass (docs/NOMINALS-CB.md section 11)
@@ -5786,7 +5810,7 @@ Thirty-sixth session (file `$HOME/tmp/cb-algorithm/s36/ax.lean`, log `ax.log`): 
 
 Thirty-seventh session (files `$HOME/tmp/cb-algorithm/s37/ax.lean`, `ax2.lean`, `ax3.lean`, logs `ax.log`, `ax2.log`, `ax3.log`). Lake was not used: the shared package cache's `plausible` has no build, so every file was compiled with `lean` directly, `LEAN_PATH` pointing at the shared packages' build directories and at the private build of `plausible` 86210d4 (`/mnt/data1/leechuck/km-work/plausible-build`), script `$HOME/tmp/cb-algorithm/s37/lenv.sh`. `src_of_kmGAC`, `kmGAC_of_src`, `sriqgAC_consistent_iff`, `sriqgAC_entails_iff`, `km_atlSC_abox_run_consistent`, `km_atlSC_abox_run_entails`, `k_trAdm`, `k_enc`, `nv_atlSC_bot`, `nv_atlSC_entails`, `km_composedXSC_entails`, `km_composedXSC_consistent`, `fconsistentX_atlSC`, `nv_routeXSC`, `nv_not_atlS`, `nv_atlSCHyp`, and the four left over from the thirty-sixth session (`km_composedXS_entails`, `km_composedXS_consistent`, `nv_routeXS`, `nv_atlSHyp`): `[propext, Classical.choice, Quot.sound]`; `trGA_atomic`, `kmSGA_atomic`, `kmSGA_neOnly`, `kmSGA_guarded`, `encOK_mono`, `nv_not_atomic`, `k_incons`: `[propext, Quot.sound]`; `aboxOK_of_atomic`, `k_ab`: `[propext]`. The four new modules compile; the root file `lean/ContextCalculus.lean` with the new imports compiles against the existing build (log `$HOME/tmp/cb-algorithm/s37/root.log`). No full `lake build`; no engine change, so no `cargo test`.
 
-Thirty-seventh session, second part (file `$HOME/tmp/cb-algorithm/s37/ax4.lean`): `EqPred.pred_model_red`, `EqPred.pred_model`, `ground_eq_model`, `gS_ord`, `gS_closed`, `nv_ground_merge`: `[propext, Classical.choice, Quot.sound]`; `holdsG_of_val`: `[propext]`; `evG_gI`, `holdsG_c_iff`, `evG_eq_iff`, `role_of_out`, `role_of_inn`: no axioms. After the change to `EqPred.lean` all 123 modules that import it were recompiled in dependency order with `lean` directly (script `$HOME/tmp/cb-algorithm/s37/rebuild.py`, log `rebuild1.log`, per-module logs `rebuild/`): no failure.
+Thirty-seventh session, second part (files `$HOME/tmp/cb-algorithm/s37/ax4.lean`, `ax5.lean`): `geq_hyper`, `gS2_hyp`, `gS2_ord`, `nv_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `body_enc`: `[propext, Quot.sound]`; `holdsO_iff_instG`: no axioms; `EqPred.pred_model_red`, `EqPred.pred_model`, `ground_eq_model`, `gS_ord`, `gS_closed`, `nv_ground_merge`: `[propext, Classical.choice, Quot.sound]`; `holdsG_of_val`: `[propext]`; `evG_gI`, `holdsG_c_iff`, `evG_eq_iff`, `role_of_out`, `role_of_inn`: no axioms. After the change to `EqPred.lean` all 123 modules that import it were recompiled in dependency order with `lean` directly (script `$HOME/tmp/cb-algorithm/s37/rebuild.py`, log `rebuild1.log`, per-module logs `rebuild/`): no failure.
 
 ## 8. Cover check on real runs (2026-11-28)
 
