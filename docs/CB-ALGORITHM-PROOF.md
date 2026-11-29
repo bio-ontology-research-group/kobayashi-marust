@@ -523,6 +523,22 @@ done. Eight new probes (`s32_probes/m1`–`m8`, a successor merged into its
 predecessor that carries a loop) agree with HermiT on every route; no
 engine change.
 
+Thirty-third session (2026-11-29, section 4.49): **an engine change makes
+the merge-role theorems apply to KM's own clause set.** When a counted role
+has loops (no loop-role set meets `LoopOK`), the CB engine now runs on
+Lean's `elimQ` of KM's clauses (`engine/src/selfq.rs`), built exactly as the
+Lean definition (a `decide` check on the 27 probes where it applies); every
+other input reaches the engine byte-identically. Proved: KM's choice
+between the two forms is exact on both branches (`km_selfRoute_*`); the
+hypothesis `hcomp` of the renamed-state theorem is gone, and the renamed KM
+state meets every field of `EqPred.Closed` (Eq into predicates, equations
+and inequations, Factor) for `EqRust`'s rank (`km_closed_rlr`). All 100
+Self probes and seven new blow-up probes agree with HermiT; no corpus
+ontology triggers the pass, and the 64 corpus ontologies run give identical
+output. Number restrictions with nominals (H5), true equality literals
+(H3), ground-context Hyper with Skolem terms and Self with nominals,
+identity or negative assertions are not done.
+
 ## 2. Relationship to the Lean reference procedure
 
 The Lean reference procedure of KM 1.8.0 (`StrongGeneral.consistent`,
@@ -4804,6 +4820,31 @@ numbers.
    Pred against `EqRust`'s rank, `hcomp` of `km_closed_supR_ord`); the
    engine-state conditions owned by `goal/cb-refine`.
 
+32. Thirty-third session (section 4.49): item 1 done by the engine change
+   (the `selfq` pass hands the engine `elimQ` when no loop-role set meets
+   `LoopOK`; `SelfQRust` checks the Rust output against Lean's `elimQ` on 27
+   probes; `SelfQRoute` proves both branches exact), and the `hcomp` item
+   done for the `EqPred` fields: `LoopRwOrd.km_closed_supR_rlr` and
+   `LoopRwEq.km_closed_rlr` (the renamed KM state is `EqPred.Closed` for
+   `EqRust`'s rank, given KM's closure under its Eq rules and Factor). No
+   counterexample (100 Self probes and `s33_probes/k1`–`k7` agree with
+   HermiT). Not done, and why: the Lean model of the run is still the
+   model's saturation, not engine.rs (owned by `goal/cb-refine`); the
+   renamed-state result covers the `EqPred` fields, not `EqGlobal.ClosedE`'s
+   Succ and Pred against `EqRust`'s rank; the pass is not applied in the
+   certificate modes and on inputs outside `elimQ`'s language (individuals,
+   equations with `x`: 7 corpus files with Self keep the unproved run on
+   loop atoms there).
+
+   **Still open, in order**: number restrictions with nominals (H5); true
+   equality literals (H3) and ground-context Hyper with Skolem terms; Self
+   with nominals, identity or negative assertions, or number restrictions
+   with individuals (the two-copy model breaks nominal singletons: a Skolem
+   successor equal to its nominal element must stay in the nominal's copy,
+   while a loop at that element must go to the other copy; a merge-role or
+   ground-context argument is needed); the `EqGlobal` Succ/Pred fields of
+   the renamed state; the engine-state conditions owned by `goal/cb-refine`.
+
 ## 7. Building and checking
 
 ```bash
@@ -4926,6 +4967,8 @@ Thirtieth session (file `$HOME/tmp/cb-algorithm/s30/ax.lean`, log `$HOME/tmp/cb-
 Thirty-first session (files `$HOME/tmp/cb-algorithm/s31/ax.lean`, `ax2.lean`, logs `ax.log`, `ax2.log`): `twoC_modelE`, `red_smodelE`, `elimQ_entailsE_iff`, `elimQ_unsatE_iff`, `elimQ_consistentE_iff`, `km_selfQ_entails_iff`, `km_selfQ_unsat_iff`, `km_selfQ_consistent_iff`, `km_sriqgxq_entails_iff`, `km_sriqgxq_unsat_iff`, `km_sriqgxq_consistent_iff`, `km_composedXQ_entails`, `km_composedXQ_consistent`, `nv_sriqgxq_entails`, `nv_routeXQ`, `nv_selfHypQ`, `nv_not_selfHypS`, `src_of_kmAX`, `kmAX_of_src`, `sriX_abox_consistent_iff`, `sriX_abox_entails_iff`, `km_sriX_abox_run_consistent`, `km_sriX_abox_run_entails`, `km_composedXR_entails`, `km_composedXR_consistent`, `nv_sriX_abox`, `nv_routeXR`, `nv_selfRHyp`: `[propext, Classical.choice, Quot.sound]`; `selfQ_modelE`, `elimQ_guardedE`, `elimQ_ineqOK`, `kmSGX_hneF`: `[propext, Quot.sound]`; `nv_not_loopSrc`, `nv_fentailsXQ`, `nv_usx_inconsistent`: `[propext]`. `lake build ContextCalculus` completes (9193 jobs, log `$HOME/tmp/cb-algorithm/s31/full.log`).
 
 Thirty-second session (file `$HOME/tmp/cb-algorithm/s32/ax1.lean`, log `ax1.log`): `pred_model` (with the generalised `Closed.supR`), `closedE_of_fixed`, `full_rw`, `exists_kmax`, `above_l`, `km_supRF`, `km_closed_supR`, `bnd_of_isMax`, `km_closed_supR_ord`, `der_inv`, `der_hyper_elimSE`, `nv_closed`, `nv_supRF`, `nv_not_supR`, `nv_der`, `nv_hyper`: `[propext, Classical.choice, Quot.sound]`; `nv_loopOK`: `[propext, Quot.sound]`; `ren_fullRw`: `[propext]`. `lake build ContextCalculus` completes (9197 jobs, log `$HOME/tmp/cb-algorithm/s32/full.log`; the first attempt failed with "cannot allocate memory" while forking `lean`, the rerun completed).
+
+Thirty-third session (file `$HOME/tmp/cb-algorithm/s33/ax.lean`): `km_selfRoute_entails_iff`, `km_selfRoute_unsat_iff`, `km_selfRoute_consistent_iff`, `nv_route_merge`, `km_closed_supR_rlr`, `km_closed_rlr`, `nv_closed_rlr`, `nv_rlr`: `[propext, Classical.choice, Quot.sound]`. `SelfQRust` (27 `decide` checks) builds in 37 s. `lake build ContextCalculus` completes (9203 jobs, log `$HOME/tmp/cb-algorithm/s33/full.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
