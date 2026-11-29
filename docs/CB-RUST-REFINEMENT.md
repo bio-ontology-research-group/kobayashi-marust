@@ -174,22 +174,24 @@ holds an equation (functional and `≤ n` clauses fire only trivially), and
 every recorded derivation uses equality-free ontology clauses, so the
 positive half goes through `eqFree` (section 2).
 
-Checker time (both halves, compiled Lean; engine time in brackets):
-under 0.4 s on 14 inputs, 2.2 s 3640 (0.1 s), 3.7 s 2333 (0.7 s), 4.4 s
-3931 (0.2 s), 4.8 s 4897 (0.9 s), 5.0 s 5404 (0.6 s), 13.9 s 3231
-(0.5 s), 14.4 s 10951 (0.7 s), 153 s 6246 (8.9 s).  Before this session:
-733 s on 5404, over 25 min on 2333, 18 s on 1618 (now 0.4 s).  What made
-the difference (all proved, section 2): the `decide` on Finset inclusion
-picked the `Fintype` instance and enumerated every atom of the signature
-(history check: 40 s → 0.2 s on 2195); the Succ check recomputed the
-successor's clause Finset for every head atom (5404 completeness: 120 s →
-8 s); contexts and ontology in arrays instead of lists; a checked ontology
-index for Hyper; premise choices by pruned depth-first search instead of
-enumerating every combination (6246: over 300 s → 180 s); candidate
-premises from a table; linear (not quadratic) history decoding.  6246 stays
-slow: its contexts hold up to 2,451 clauses and Pred and Hyper search many
-premise combinations; the remaining cost is the linear subsumption scan
-inside the search.
+Checker time (both halves, compiled Lean, checker `cbalg-cert-check-5` =
+`ca052998`; engine time with history in brackets; log
+`$HOME/tmp/cb-refine/all5.log`): under 0.4 s on 14 inputs, 2.0 s 5404
+(0.6 s), 2.1 s 3640 (0.1 s), 3.0 s 2333 (0.7 s), 3.2 s 4897 (0.8 s),
+4.1 s 3931 (0.1 s), 13.5 s 3231 (0.5 s), 13.7 s 10951 (0.6 s), 24 s 6246
+(8.3 s).  Before this session: 733 s on 5404, over 25 min on 2333, 18 s on
+1618 (now 0.3 s).  What made the difference (all proved, section 2): the
+`decide` on Finset inclusion picked the `Fintype` instance and enumerated
+every atom of the signature (history check: 40 s → 0.2 s on 2195); the
+Succ check recomputed the successor's clause Finset for every head atom
+(5404 completeness: 120 s → 8 s); contexts and ontology in arrays instead
+of lists; a checked ontology index for Hyper; premise choices by pruned
+depth-first search instead of enumerating every combination (6246: over
+300 s → 180 s); candidate premises from a hash table; a subsumption index
+(clauses by first head atom, each entry shown to be a clause of the
+context: 6246 139 s → 17.5 s for the completeness half); linear (not
+quadratic) history decoding.  The equality checker (3231, 10951) still
+enumerates premise combinations (`allFns`); the same DFS would apply.
 
 Certified mode (`KM_CB_CBALG_CHECKER`, section 7): on 338, 1793, 2195,
 3640, 5404 the published bytes equal the plain run and the worker exits 0;

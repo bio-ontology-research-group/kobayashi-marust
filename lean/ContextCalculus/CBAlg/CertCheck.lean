@@ -638,8 +638,9 @@ core of `v`). -/
 def predOK (Su : List (LCl F Con Rol)) (look : LA F Con Rol → List (PClause (LA F Con Rol)))
     (sub : PClause (LA F Con Rol) → Bool)
     (i : F) (Sv : List (LCl F Con Rol)) (corev : List (LA F Con Rol)) : Bool :=
+  let cd := corev.dedup
   Sv.all (fun l => !(l.1.all LA.isV && l.2.all LA.isV) ||
-    let nb := (l.1 ++ corev).dedup
+    let nb := l.1.dedup.filter (fun a => !cd.contains a) ++ cd
     dfsOK sub (fun a p => ⟨p.neg, p.pos.erase (up i a)⟩)
       (nb.map (fun a => (a, look (up i a)))) ⟨∅, (toPC l).pos.image (up i)⟩)
 
@@ -662,9 +663,20 @@ theorem predOK_sound {Su Sv : List (LCl F Con Rol)} {i : F} {corev : List (LA F 
     exact ⟨fun a ha => hneg a (List.mem_toFinset.2 ha), fun a ha => hpos a (List.mem_toFinset.2 ha)⟩
   rw [hV] at h1
   simp only [Bool.not_true, Bool.false_or] at h1
-  let nb := (l.1 ++ corev).dedup
+  let nb := l.1.dedup.filter (fun a => !corev.dedup.contains a) ++ corev.dedup
   have hnb : ∀ a, a ∈ nb ↔ a ∈ (toPC l).neg ∪ corev.toFinset := by
-    intro a; simp [nb, toPC]
+    intro a; constructor
+    · intro ha
+      rcases List.mem_append.1 ha with h | h
+      · exact Finset.mem_union_left _ (List.mem_toFinset.2 (List.mem_dedup.1 (List.mem_filter.1 h).1))
+      · exact Finset.mem_union_right _ (List.mem_toFinset.2 (List.mem_dedup.1 h))
+    · intro ha
+      by_cases hc : a ∈ corev
+      · exact List.mem_append_right _ (List.mem_dedup.2 hc)
+      · rcases Finset.mem_union.1 ha with h | h
+        · refine List.mem_append_left _ (List.mem_filter.2 ⟨List.mem_dedup.2 (List.mem_toFinset.1 h), ?_⟩)
+          simp [List.mem_dedup, hc]
+        · exact absurd (List.mem_toFinset.1 h) hc
   have hc' : ∀ a ∈ nb, prem a ∈ look (up i a) := by
     intro a ha
     obtain ⟨m, hm, hme, hmax⟩ := mem_S fr rr ct (hp a ((hnb a).1 ha))
