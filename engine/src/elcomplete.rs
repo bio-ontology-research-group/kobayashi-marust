@@ -1999,9 +1999,12 @@ struct Idx {
     has_nf4: bool,
     nf7_by_pair: HashMap<(u32, u32), Vec<u32>>, // (r1,r2) -> [sup]
     role_sub: Vec<HashSet<u32>>,                // role -> {super roles} (computed once)
-    // `role_sub` as lists, in the sets' iteration order: the slices
-    // `CoreRules::role_supers` hands to the translated rule loop (`elcore`).
-    role_sup_list: Vec<Vec<u32>>,
+    // The proved NF7 table and role closure (`idxcore::ix7_build`,
+    // `rolecore::rc_build`), read by `CoreRules` (the translated loop), and
+    // the proved list of self-edge roles (`rolecore::rc_reflexive`).
+    ix7: crate::idxcore::Ix7,
+    rc: crate::rolecore::RoleClosure,
+    refl_list: Vec<u32>,
     // Reflexive roles closed up the hierarchy: every super-role of a declared
     // reflexive role is also reflexive (R(x,x) ∧ R⊑S ⟹ S(x,x)).
     reflexive_closed: HashSet<u32>,
@@ -3622,6 +3625,9 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
         .chain(nfs.nf3.iter().flat_map(|a| [a.sub, a.role, a.filler]))
         .chain(nfs.nf4.iter().flat_map(|a| [a.role, a.filler, a.sup]))
         .chain(nfs.nf5.iter().copied())
+        .chain(nfs.nf6.iter().flat_map(|a| [a.sub, a.sup]))
+        .chain(nfs.nf7.iter().flat_map(|a| [a.r1, a.r2, a.sup]))
+        .chain(nfs.reflexive_roles.iter().copied())
         .map(|id| id as usize + 1)
         .max()
         .map_or(n, |last| n.max(last));
@@ -3641,52 +3647,43 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
     #[cfg(test)]
     let (rule_slot, pool) = build_pool(nfs, n);
     let has_nf4 = !nfs.nf4.is_empty();
+    // ----- NF7 table and role hierarchy: the proved `idxcore::ix7_build`
+    // and `rolecore` (lean-aeneas/IdxCore/Nf7.lean, FlatCore/Role.lean) -----
+    let refl: Vec<u32> = nfs.reflexive_roles.iter().copied().collect();
+    assert!(
+        nfs.nf7.len() <= u32::MAX as usize
+            && width <= u32::MAX as usize
+            && width.checked_mul(width).is_some_and(|w2| w2 < usize::MAX)
+            && refl.len().checked_mul(width).is_some()
+            && nfs.nf6.len().checked_add(width).is_some_and(|s| s < usize::MAX),
+        "EL role index of width {width} exceeds the u32/usize range"
+    );
+    let nf7: Vec<[u32; 3]> = nfs.nf7.iter().map(|a| [a.r1, a.r2, a.sup]).collect();
+    let ix7 = crate::idxcore::ix7_build(&nf7, width);
+    drop(nf7);
+    let nf6: Vec<[u32; 2]> = nfs.nf6.iter().map(|a| [a.sub, a.sup]).collect();
+    let g6 = crate::rolecore::rc_graph(&nf6, width);
+    drop(nf6);
+    let mut seen = vec![0u32; width];
+    let (mut stack, mut out) = (Vec::new(), Vec::new());
+    let rc = crate::rolecore::rc_build(&g6, &mut seen, &mut stack, &mut out);
+    drop((g6, seen, stack, out));
+    let refl_list = crate::rolecore::rc_reflexive(&rc, &refl);
+
+    // The hash forms read by the unproved paths (legacy loop, parallel
+    // engine, frontier batch), built from the proved tables.
     let mut nf7_by_pair: HashMap<(u32, u32), Vec<u32>> = HashMap::default();
     for a in &nfs.nf7 {
         nf7_by_pair.entry((a.r1, a.r2)).or_default().push(a.sup);
     }
-
-    // ----- role hierarchy: reflexive-transitive closure of NF6 -----
     let mut role_sub: Vec<HashSet<u32>> = vec![HashSet::default(); n];
     for &r in &nfs.role_names {
-        role_sub[r as usize].insert(r);
-    }
-    let mut nf6_by_sub: HashMap<u32, Vec<u32>> = HashMap::default();
-    for a in &nfs.nf6 {
-        nf6_by_sub.entry(a.sub).or_default().push(a.sup);
-    }
-    let roles: Vec<u32> = nfs.role_names.iter().copied().collect();
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for &r in &roles {
-            let sups: Vec<u32> = nf6_by_sub.get(&r).cloned().unwrap_or_default();
-            for sup in sups {
-                if role_sub[r as usize].insert(sup) {
-                    changed = true;
-                    let trans: Vec<u32> = role_sub[sup as usize].iter().copied().collect();
-                    for s in trans {
-                        if role_sub[r as usize].insert(s) {
-                            changed = true;
-                        }
-                    }
-                }
-            }
+        if (r as usize) < n {
+            role_sub[r as usize] = crate::rolecore::rc_supers(&rc, r).iter().copied().collect();
         }
     }
+    let reflexive_closed: HashSet<u32> = refl_list.iter().copied().collect();
 
-    // Reflexive-role closure: a reflexive role's super-roles are reflexive too.
-    let mut reflexive_closed: HashSet<u32> = HashSet::default();
-    for &r in &nfs.reflexive_roles {
-        for &sup in &role_sub[r as usize] {
-            reflexive_closed.insert(sup);
-        }
-    }
-
-    let role_sup_list = role_sub
-        .iter()
-        .map(|sups| sups.iter().copied().collect())
-        .collect();
     Idx {
         #[cfg(test)]
         rule_slot,
@@ -3696,7 +3693,9 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
         has_nf4,
         nf7_by_pair,
         role_sub,
-        role_sup_list,
+        ix7,
+        rc,
+        refl_list,
         reflexive_closed,
     }
 }
@@ -3810,11 +3809,11 @@ fn check_core_contracts(nfs: &Nfs, idx: &Idx, n: usize) -> Result<(), String> {
     }
     // The seeded self-edge roles: every reflexive role, and only roles above one.
     for &r in &nfs.reflexive_roles {
-        if !idx.reflexive_closed.contains(&r) {
+        if !idx.refl_list.contains(&r) {
             return Err(format!("reflexive role {r} not seeded"));
         }
     }
-    for &r in &idx.reflexive_closed {
+    for &r in &idx.refl_list {
         let mut found = false;
         for &q in &nfs.reflexive_roles {
             let mut seen: HashSet<u32> = HashSet::default();
@@ -4132,19 +4131,19 @@ impl elcore::CoreRules for Idx {
     }
     #[inline]
     fn has_nf4(&self) -> bool {
-        self.has_nf4
+        self.ix.has_nf4
     }
     #[inline]
     fn has_nf7(&self) -> bool {
-        !self.nf7_by_pair.is_empty()
+        self.ix7.any
     }
     #[inline]
     fn nf7_sups(&self, r1: u32, r2: u32) -> &[u32] {
-        self.nf7_by_pair.get(&(r1, r2)).map_or(&[], Vec::as_slice)
+        crate::idxcore::ix7_sups(&self.ix7, r1, r2)
     }
     #[inline]
     fn role_supers(&self, r: u32) -> &[u32] {
-        self.role_sup_list.get(r as usize).map_or(&[], Vec::as_slice)
+        crate::rolecore::rc_supers(&self.rc, r)
     }
 }
 
@@ -13182,10 +13181,11 @@ fn seed_reflexive_edges(nfs: &Nfs, idx: &Idx, state: &mut State) {
     }
     // Through the translated seeding (`elcore::core_seed_reflexive`), in the
     // same order as before.
+    // The roles: the proved list of `rolecore::rc_reflexive` (every
+    // super-role of a reflexive role, with repetitions).
     let contexts: Vec<u32> = nfs.concept_names.iter().copied().collect();
-    let roles: Vec<u32> = idx.reflexive_closed.iter().copied().collect();
     let (mut labels, mut links) = state.core_views();
-    elcore::core_seed_reflexive(&mut labels, &mut links, &contexts, &roles);
+    elcore::core_seed_reflexive(&mut labels, &mut links, &contexts, &idx.refl_list);
 }
 
 fn configured_cert_mode() -> CertMode {
@@ -19227,6 +19227,63 @@ mod tests {
             let (nfs, n) = random_terminology(seed);
             let idx = build_idx(&nfs, n);
             check_core_contracts(&nfs, &idx, n).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+        }
+    }
+
+    #[test]
+    fn proved_role_closure_and_nf7_table_match_naive_forms_on_random_role_graphs() {
+        // `rolecore::rc_build`/`rc_supers`/`rc_reflexive` and
+        // `idxcore::ix7_build`/`ix7_sups` (proved in lean-aeneas) against a
+        // naive closure and a hash map, on dense random role graphs with
+        // cycles, duplicate axioms, chains sharing a first role, and ids
+        // beyond the table.
+        let mut st: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut next = |m: u64| {
+            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((st >> 33) % m) as u32
+        };
+        for _round in 0..200 {
+            let w = 1 + next(24) as usize;
+            let m6 = next(40) as usize;
+            let nf6: Vec<[u32; 2]> = (0..m6).map(|_| [next(w as u64), next(w as u64)]).collect();
+            let m7 = next(30) as usize;
+            let nf7: Vec<[u32; 3]> =
+                (0..m7).map(|_| [next(w as u64), next(w as u64), next(w as u64)]).collect();
+            let refl: Vec<u32> = (0..next(4)).map(|_| next(w as u64)).collect();
+            let g = crate::rolecore::rc_graph(&nf6, w);
+            let mut seen = vec![7u32; w];
+            let (mut stack, mut out) = (vec![3u32; 5], vec![9u32; 2]);
+            let rc = crate::rolecore::rc_build(&g, &mut seen, &mut stack, &mut out);
+            let closure = |r: u32| -> HashSet<u32> {
+                let mut seen: HashSet<u32> = HashSet::default();
+                let mut todo = vec![r];
+                while let Some(x) = todo.pop() {
+                    if seen.insert(x) {
+                        todo.extend(nf6.iter().filter(|a| a[0] == x).map(|a| a[1]));
+                    }
+                }
+                seen
+            };
+            for r in 0..(w as u32 + 3) {
+                let got: HashSet<u32> = crate::rolecore::rc_supers(&rc, r).iter().copied().collect();
+                let want = if (r as usize) < w { closure(r) } else { HashSet::default() };
+                assert_eq!(got, want, "rc_supers({r}) on width {w}");
+            }
+            let got: HashSet<u32> = crate::rolecore::rc_reflexive(&rc, &refl).into_iter().collect();
+            let want: HashSet<u32> = refl.iter().flat_map(|&r| closure(r)).collect();
+            assert_eq!(got, want, "rc_reflexive on width {w}");
+            let ix7 = crate::idxcore::ix7_build(&nf7, w);
+            assert_eq!(ix7.any, !nf7.is_empty());
+            for r1 in 0..(w as u32 + 2) {
+                for r2 in 0..(w as u32 + 2) {
+                    let mut got = crate::idxcore::ix7_sups(&ix7, r1, r2).to_vec();
+                    let mut want: Vec<u32> =
+                        nf7.iter().filter(|a| a[0] == r1 && a[1] == r2).map(|a| a[2]).collect();
+                    got.sort_unstable();
+                    want.sort_unstable();
+                    assert_eq!(got, want, "ix7_sups({r1}, {r2}) on width {w}");
+                }
+            }
         }
     }
 
