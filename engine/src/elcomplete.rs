@@ -14164,6 +14164,41 @@ fn classify_inner_mode_dense(
     compact_fixpoint_output: bool,
     dense_fixpoint_min_relations: Option<usize>,
 ) -> Option<ElResult> {
+    let out = classify_inner_mode_dense_body(
+        clauses,
+        cert,
+        debug,
+        compact_nf1_output,
+        compact_fixpoint_output,
+        dense_fixpoint_min_relations,
+    );
+    // `--el-front-checker`: the acceptance is logged only with the answer of
+    // the same run, so a later decline cannot publish another engine's answer
+    // under it.
+    if let Some(line) = crate::elfront::take_pending() {
+        match &out {
+            Some(result) if result.unresolved.is_empty() => {
+                if !crate::elfront::log(&format!("ACCEPT {line}")) {
+                    eprintln!("KM_ELFRONT refused: cannot write the log");
+                    return None;
+                }
+            }
+            _ => {
+                crate::elfront::log("REFUSE the EL route did not answer after the check");
+            }
+        }
+    }
+    out
+}
+
+fn classify_inner_mode_dense_body(
+    clauses: Vec<JClause>,
+    cert: CertMode,
+    debug: bool,
+    compact_nf1_output: bool,
+    compact_fixpoint_output: bool,
+    dense_fixpoint_min_relations: Option<usize>,
+) -> Option<ElResult> {
     let elc_timing = std::env::var_os("KM_ELC_TIMING").is_some();
     let mut elc_lap = std::time::Instant::now();
     let lean_cert_path = std::env::var_os("KM_ELC_LEAN_CERT_OUT").map(std::path::PathBuf::from);
@@ -14212,10 +14247,7 @@ fn classify_inner_mode_dense(
         match verdict {
             Ok(line) => {
                 eprintln!("KM_ELFRONT {line}");
-                if !crate::elfront::log(&format!("ACCEPT {line}")) {
-                    eprintln!("KM_ELFRONT refused: cannot write the log");
-                    return None;
-                }
+                crate::elfront::set_pending(line);
             }
             Err(reason) => {
                 eprintln!("KM_ELFRONT refused: {reason}");

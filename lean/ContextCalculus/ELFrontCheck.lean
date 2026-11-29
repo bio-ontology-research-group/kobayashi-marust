@@ -219,7 +219,12 @@ theorem rsF_sem : ∀ (fuel u t : Nat), C.rsF fuel u t = true → ∀ (x y : Dom
 
 include hI in
 theorem rs_sem {u t : Nat} (h : C.rs u t = true) (x y : Dom) :
-    I.role (C.d.nm u) x y → I.role (C.d.nm t) x y := rsF_sem I C N hI 6 u t h x y
+    I.role (C.d.nm u) x y → I.role (C.d.nm t) x y := by
+  simp only [Ctx.rs, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
+  rcases h with (rfl | h) | ⟨-, h⟩
+  · exact id
+  · exact sat_rsub I C.d N (hI _ (hasAx_mem C h)) x y
+  · exact rsF_sem I C N hI 6 u t h x y
 
 include hI in
 theorem chainF_sem {r1 r2 t : Nat} (h : C.chainF r1 r2 t = true) (x y z : Dom) :
@@ -437,11 +442,12 @@ theorem headC_sem {B : List FLit} {a : Nat} {t : FTerm} (h : C.headC B a t = tru
     split at hl'
     · rename_i b t'
       simp only [Bool.and_eq_true, beq_iff_eq, Ctx.readImpl, List.all_eq_true,
-        List.any_eq_true] at hl'
+        List.any_eq_true, Bool.or_eq_true, List.contains_iff_mem] at hl'
       obtain ⟨rfl, himp⟩ := hl'
       obtain ⟨n, hn, hx⟩ := (evalC I C x0 ρ b t').mp (hB _ hl)
-      obtain ⟨m, hm, hnm⟩ := himp n hn
-      exact ⟨m, hm, impl1_sem I C N hI hw hnm _ hx⟩
+      rcases himp n hn with hmem | ⟨m, hm, hnm⟩
+      · exact ⟨n, hmem, hx⟩
+      · exact ⟨m, hm, impl1_sem I C N hI hw hnm _ hx⟩
     · cases hl'
   · split at hand
     · rename_i m hcr
@@ -928,7 +934,12 @@ theorem rsF_cl : ∀ (fuel r t : Nat), C.rsF fuel r t = true → ∀ {x y : D},
       · exact rsF_cl fuel v t h (Cl.sub (hasAx_mem C hv) hc)
 
 theorem rs_cl {r t : Nat} (h : C.rs r t = true) {x y : D} (hc : Cl C.d M r x y) :
-    Cl C.d M t x y := rsF_cl M C 6 r t h hc
+    Cl C.d M t x y := by
+  simp only [Ctx.rs, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
+  rcases h with (rfl | h) | ⟨-, h⟩
+  · exact hc
+  · exact Cl.sub (hasAx_mem C h) hc
+  · exact rsF_cl M C 6 r t h hc
 
 include hM hinj hw in
 theorem upperFrom_sem : ∀ (m a : Nat), C.upperFrom a m = true → ∀ x,
@@ -1339,6 +1350,8 @@ def exCtx : Ctx where
   nameIdx := idxIn exDump.names.toList
   nodeIdx := idxIn exDump.nodes.toList
   rsup _ := []
+  rsupStar _ := []
+  fwdC _ := []
 
 theorem exCtx_checked : checkCtx exCtx = true := by decide +kernel
 

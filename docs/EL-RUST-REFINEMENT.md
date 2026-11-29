@@ -5,7 +5,10 @@ route computes what the Lean model computes, so that the soundness,
 completeness and termination theorems of `docs/EL-ALGORITHM-PROOF.md` apply to
 the actual Rust output.
 
-Status (2026-11-30, tenth session: the width and the context list are
+Status (2026-11-30, eleventh session: **a per-run, Lean-proved,
+fail-closed frontend check** (`km classify --el-front-checker`): a published
+EL answer is proved exact against the parsed OWL source, not only against
+the worker clauses (`ELFrontCheck.front_exact`, section 17); tenth session: the width and the context list are
 computed by proved code (`setupcore::sc_setup`, `Join.setup_spec`), so
 **`Join.route_setup_exact` states the bare EL route from the interned clause
 rows to the published rows with no seeding or width hypothesis**, and the
@@ -1343,7 +1346,7 @@ that was not attempted.
 * **The verified line parser, the empty-taxonomy screens, the nominal check
   (task item 4).** All string-level (section 5, item 5); not started.
 
-### Next: a per-run frontend check (requested after the tenth session; not built)
+### Next: a per-run frontend check (requested after the tenth session; built in the eleventh, section 17)
 
 Instead of porting `normalise.rs`, a Lean-proved checker run per ontology
 (the pattern of the CB branch, `cb-refine` `CBAlg/FrontCheck.lean`): input
@@ -1377,3 +1380,113 @@ equal to it. Consequences for the design:
   mode publishes only when the checker answers true. Cost to watch: the
   certificate for `ore_ont_8982` (34 MB OWL) is 198 MB of JSON; a compact
   dump of only the source axioms and clauses is needed.
+
+## 17. Eleventh session: the per-run frontend check
+
+**What it gives.** `km classify --el-front-checker PATH` publishes an EL
+answer only when the Lean checker `PATH` (`el-front-check`) accepted the run.
+An accepted run satisfies, with no hypothesis left beyond the trusted list
+below, `ContextCalculus.ELFrontCheck.front_exact` (main project, Lean 4.30):
+for the worker clause set `d.Γ` (the rows `nf_all` read) and the source
+ontology `d.onto` of the dump `d`,
+
+    check d = true → d.Named k1 → d.Named k2 →
+      (Source.Entails d.Γ k1 k2 ↔ OWL.EntailsSub d.onto (d.nm k1) (d.nm k2))
+
+(`Source.Entails` is `ELCommonSourceRecognizerCopy.Source.Entails`, the
+notion of `Join.route_setup_exact`), `front_incons` (the clauses have no
+model iff the source has none: the notion of the inconsistency flag of
+`route_setup_exact`) and `front_covers` (every concept of a clause is a
+named class or one of KM's own names, `isInternal`, a mirror of
+`calc::is_internal_concept`, which the readout never publishes). Composed
+textually with `Join.route_setup_exact` (lean-aeneas, Lean 4.36; the two
+projects cannot import each other, the shared definitions `FCL`, `TModel`,
+`valid`, `Source.Entails` are the same source files): a published row
+`a ⊑ b` of an accepted run holds iff the parsed source entails
+`SubClassOf(a b)` under the OWL 2 direct semantics, and the inconsistency
+flag is exact against the source. `#print axioms`: `propext`,
+`Classical.choice`, `Quot.sound`; no `sorry`, no `native_decide`.
+
+**Why not the plan of the task (syntactic membership in `kmClausify`).**
+`kmClausify` (`ELKMClausify.lean`) dedups its universe with `List.dedup` and
+numbers it with `List.idxOf`: quadratic, it cannot run on 240 000 clauses,
+and KM's clause sets are not its output under any renaming once automata
+(`__trans__`, `__ria__`, `__chain__` states) and polarity reduction enter.
+The check is semantic instead (the CB pattern, `cb-refine`
+`CBAlg/FrontCheck.lean`), and it proves both directions directly against
+`OWL.EntailsSub`, so neither an injective-renaming lemma nor the
+conservativity of `kmClausify` is needed:
+
+* *soundness* (`sndOK_sem`, `MI_valid`): every model `I` of the source is read
+  as a model `MI` of the clauses: a concept is the union of its readings
+  (untrusted hints: a named class reads as its `cls` node, a definer as its
+  expression, an automaton state as a finite union of existentials), a role
+  is its name, a Skolem function picks witnesses (`sk`, `Classical.choice`).
+  Each clause is checked by a small sound test over the source axioms
+  (`impl1`, `backOK`, `chainS`, `rs`: role inclusions in several steps,
+  chains with inclusions on each side, transitivity, domains, disjointness);
+* *completeness* (`J_model`): every model `M` of the clauses is read as an
+  OWL interpretation `J`: a class is its concept, a role is the closure `Cl`
+  of its relation under the source role axioms (inclusions, two-role chains,
+  transitivity, reflexivity, symmetry), so `J` satisfies the RBox by
+  construction. A class axiom holds by `lowerTo` (`J`-extension of a node ⊆
+  a concept: through conjunction clauses and existential back clauses) and
+  `upperFrom` (a concept ⊆ the node: through the definer's halves). The
+  existentials are what polarity reduction and the automata make hard: a
+  back clause only covers single edges, while `J`'s role is a closure. A
+  propagation table (entries `(s, b, a)`: an `s`-path into `b` ends in `a`)
+  closed under every source role axiom is a motive for an induction on `Cl`
+  (`cl_mot`); its entries are KM's back clauses, copied down the role
+  hierarchy and pruned to the self-justified part (search, untrusted), and
+  then checked (`entryOK`).
+
+Hash maps are oracles only: every lookup is re-checked against the arrays,
+so the theorems hold for any indices (`ctx_exact`, `ctx_incons` are stated
+for every context with the checked indices; `front_exact` is their instance
+at `check`). **Non-vacuity**: `exCtx_checked : checkCtx exCtx = true` by
+`decide +kernel` (kernel evaluation, no native code) on a five-clause
+example (`A ⊑ ∃r.B`, `∃r.B ⊑ C`, KM's clauses) with plain-function indices,
+and `ex_exact` is `ctx_exact` on it.
+
+**Files.** `lean/ContextCalculus/ELFrontCheckDefs.lean` (the checker, no
+Mathlib, so the executable links against `Basic` and `CheckerTerm` only),
+`lean/ContextCalculus/ELFrontCheck.lean` (the proofs),
+`lean/ELFrontCheckMain.lean` (parser and `main`; `--profile` prints phase
+times), `tools/el_front/build_checker.sh` (builds the checker without lake,
+which tries to re-clone `plausible`), `engine/src/frontend/el_front.rs` (the
+frontend writes the source as `normalise` receives it, the domain records of
+the RBox pass and the definer map, to `KM_ELFRONT_SRC`),
+`engine/src/elfront.rs` (the dump: the interner's names, the rows `nf_atoms`
+gives on a copy of the interner, so the same ids and `it` unchanged, the
+source as a hash-consed EL node table, the readings; the automaton states'
+readings are the least sets that make the clauses with them in the head
+true, normalised through the source chains), the gate in
+`classify_inner_mode_dense` (it skips the unproved early answer
+`acyclic_nf1_taxonomy` and logs `ACCEPT` only together with the route's own
+answer) and `engine/src/bin/km.rs` (`--el-front-checker`: route `elc` only,
+publishes only when the log has an `ACCEPT` and no `REFUSE`; exit 6
+otherwise).
+
+**The compact dump.** Text, one record per line: names, atom rows (8
+numbers), clause bounds, nodes, axioms, readings, Skolem readings. 20 MB for
+ore_ont_8982 (34 MB OWL; the existing certificate was 198 MB of JSON),
+119 MB for ore_ont_12567 (1.2 million clauses).
+
+**Trusted, in addition to section 16's list.** The parser (`parse.rs`, the
+IRI registry's short names, which the output maps back to IRIs) and the
+frontend's rewrites before `normalise` (the record is the ontology as
+`normalise` receives it, as in the CB check); the recorder's translation of
+`Axiom` into the dump's axioms (`el_front::source`, ten lines) and of
+`Concept` into nodes (`Dumper::concept`); the dump writer's rows being the
+rows `nf_all` read (the same function on a copy of the interner, checked to
+leave the interner's length unchanged); the checker's text parser; the
+textual identity of the main project's `srcOf`/`readA` (`ELFrontCheckDefs`)
+with `lean-aeneas/NfCore/Read.lean`. Untrusted: the definer map, the
+readings, the table, every index.
+
+**Fragment.** Source: `SubClassOf`, `EquivalentClasses`, `DisjointClasses`
+over `⊤`, `⊥`, names, `⊓`, `∃r.C` (named `r`); domains; role inclusions,
+two-role chains, transitivity, reflexivity, symmetry (a symmetric role must
+not reach an existential the check needs). Anything else (an ABox, ranges,
+inverses, longer chains, other constructors, dropped source axioms) is
+refused before the checker runs.

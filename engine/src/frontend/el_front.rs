@@ -120,3 +120,34 @@ pub fn load() -> Result<ElFrontSource, String> {
     let bytes = std::fs::read(&path).map_err(|e| format!("cannot read the source record: {e}"))?;
     serde_json::from_slice(&bytes).map_err(|e| format!("bad source record: {e}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frontend::syntax::Role;
+
+    #[test]
+    fn source_keeps_el_axioms_and_flags_the_rest() {
+        let mut o = Ontology::new();
+        let a = Concept::Name("A".into());
+        let ex = Concept::Exists(Role::Name("r".into()), Box::new(Concept::Name("B".into())));
+        o.add(Axiom::SubClassOf(a.clone(), ex.clone()));
+        o.add(Axiom::RoleInclusion("r".into(), "s".into()));
+        o.add(Axiom::RoleChain(vec!["r".into(), "s".into()], "s".into()));
+        o.add(Axiom::TransitiveRole("s".into()));
+        o.add(Axiom::ConceptAssertion(a.clone(), "i".into()));
+        let src = source(&o, &[("Q_0".into(), ex.clone())]);
+        assert_eq!(
+            src.axioms,
+            vec![
+                SrcAxiom::Sub(a, ex.clone()),
+                SrcAxiom::RSub("r".into(), "s".into()),
+                SrcAxiom::Chain("r".into(), "s".into(), "s".into()),
+                SrcAxiom::Trans("s".into()),
+            ]
+        );
+        assert_eq!(src.definers, vec![("Q_0".to_string(), ex)]);
+        // an ABox is outside the checked fragment: the check refuses
+        assert_eq!(src.unsupported, vec!["ConceptAssertion".to_string()]);
+    }
+}

@@ -382,6 +382,17 @@ pub fn check_run(
     }
 }
 
+static PENDING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Record an accepted check until the route has produced its answer.
+pub fn set_pending(line: String) {
+    *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(line);
+}
+
+pub fn take_pending() -> Option<String> {
+    PENDING.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 /// Append one line to the gate log; a log that cannot be written refuses.
 pub fn log(line: &str) -> bool {
     let Some(path) = std::env::var_os(LOG_ENV) else { return true };

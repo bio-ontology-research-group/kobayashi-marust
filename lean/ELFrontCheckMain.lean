@@ -200,8 +200,54 @@ def explain (d : Dump) : String := Id.run do
   out := out ++ s!"; uncovered {badN.size}; names {nn}"
   return out
 
+/-- Phase timings (diagnostics only). -/
+def profile (d : Dump) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let C := mkCtx d
+  IO.println s!"ctx {C.cl.size}"
+  let t1 ← IO.monoMsNow
+  let ct := candTab C
+  IO.println s!"candTab {ct.size} {t1 - t0} ms ctx"
+  let t2 ← IO.monoMsNow
+  let pt := pruneTab C ct 12
+  let t3 ← IO.monoMsNow
+  IO.println s!"prune {pt.size} cand {t2 - t1} ms prune {t3 - t2} ms"
+  let C' := withTab C pt
+  let kind (c : ContextCalculus.CheckerTerm.FCL) : Nat := match c with
+    | ⟨[.P (.concept _ (.var 0))], [.P (.concept _ (.var 0))]⟩ => 0
+    | ⟨[.P (.concept _ (.var 0))], [.P (.concept _ (.app _ _))]⟩ => 1
+    | ⟨[.P (.concept _ (.var 0))], [.P (.role _ _ _)]⟩ => 2
+    | ⟨[_, _], [.P (.concept _ (.var 1))]⟩ => 3
+    | _ => 4
+  for k in [0:5] do
+    let part := C'.cl.filter fun c => kind c == k
+    let ta ← IO.monoMsNow
+    let ok := part.all C'.sndOK
+    let tb ← IO.monoMsNow
+    IO.println s!"kind {k}: {part.size} clauses {ok} {tb - ta} ms"
+  let t4 ← IO.monoMsNow
+  IO.println s!"rax {C'.rax.length}"
+  let ta ← IO.monoMsNow
+  let b1 := C'.tab.all fun e => C'.baseOK 4 e.1 e.2.1 e.2.2
+  let tb ← IO.monoMsNow
+  IO.println s!"base {b1} {tb - ta} ms"
+  let b2 := C'.tab.all fun e => C'.rax.all (C'.entryAx e.1 e.2.1 e.2.2)
+  let tc ← IO.monoMsNow
+  IO.println s!"rax obligations {b2} {tc - tb} ms"
+  let s2 := C'.tab.all C'.entryOK
+  let t5 ← IO.monoMsNow
+  IO.println s!"tab {s2} {t5 - t4} ms"
+  let s3 := d.axs.all C'.axOK
+  let t6 ← IO.monoMsNow
+  IO.println s!"ax {s3} {t6 - t5} ms"
+
 def main (args : List String) : IO UInt32 := do
   match args with
+  | ["--profile", path] =>
+      let b ← IO.FS.readBinFile path
+      match parseDump b with
+      | .error e => IO.println e; return 1
+      | .ok d => profile d; return 0
   | [path] =>
       let t0 ← IO.monoMsNow
       let b ← IO.FS.readBinFile path

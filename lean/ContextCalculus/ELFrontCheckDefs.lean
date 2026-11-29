@@ -152,6 +152,10 @@ structure Ctx where
   nodeIdx : Node → Option Nat
   /-- Super-roles by source role inclusions (by the role). -/
   rsup : Nat → List Nat
+  /-- All super-roles (search only). -/
+  rsupStar : Nat → List Nat
+  /-- KM's own concepts reachable by at most three unary clauses (search only). -/
+  fwdC : Nat → List Nat
 
 namespace Ctx
 
@@ -187,8 +191,10 @@ def rsF : Nat → Nat → Nat → Bool
   | fuel + 1, u, t => u == t || C.hasAx (.rsub u t) ||
       (C.rsup u).any fun v => C.hasAx (.rsub u v) && rsF fuel v t
 
-/-- Role inclusion (or equality) in the source. -/
-def rs (u t : Nat) : Bool := C.rsF 6 u t
+/-- Role inclusion (or equality) in the source (the reachability oracle
+`rsupStar` only prunes the search). -/
+def rs (u t : Nat) : Bool :=
+  u == t || C.hasAx (.rsub u t) || ((C.rsupStar u).contains t && C.rsF 6 u t)
 
 /-- `r1 ∘ r2 ⊑ t` in the source (transitivity included). -/
 def chainF (r1 r2 t : Nat) : Bool :=
@@ -240,7 +246,8 @@ def roleOnly (s m : Nat) : Bool :=
   C.hasAx (.dom s m) || C.nd m == .top
 
 /-- Every reading of `b` is contained in some reading of `a`. -/
-def readImpl (b a : Nat) : Bool := (C.crd b).all fun n => (C.crd a).any fun m => C.impl1 n m
+def readImpl (b a : Nat) : Bool :=
+  (C.crd b).all fun n => (C.crd a).contains n || (C.crd a).any fun m => C.impl1 n m
 
 /-- A body concept atom on the term `t` whose readings all imply node `c`. -/
 def bodyHas (B : List FLit) (t : FTerm) (c : Nat) : Bool :=
@@ -381,20 +388,7 @@ def epsIn (b b' : Option Nat) : Bool :=
 def fwd (b : Option Nat) : List (Option Nat) :=
   match b with
   | none => [none]
-  | some b =>
-      let one := (C.bodyIdx b).filterMap fun i => match (C.cl[i]? : Option FCL) with
-        | some (Clause.mk [.P (.concept _ (.var 0))] [.P (.concept c (.var 0))]) =>
-            if C.aux c then some c else none
-        | _ => none
-      let two := one.flatMap fun c => (C.bodyIdx c).filterMap fun i => match (C.cl[i]? : Option FCL) with
-        | some (Clause.mk [.P (.concept _ (.var 0))] [.P (.concept c' (.var 0))]) =>
-            if C.aux c' then some c' else none
-        | _ => none
-      let three := two.flatMap fun c => (C.bodyIdx c).filterMap fun i => match (C.cl[i]? : Option FCL) with
-        | some (Clause.mk [.P (.concept _ (.var 0))] [.P (.concept c' (.var 0))]) =>
-            if C.aux c' then some c' else none
-        | _ => none
-      some b :: none :: (one ++ two ++ three).map some
+  | some b => some b :: none :: (C.fwdC b).map some
 
 /-- Candidate table entries for role `s` and filler `b` (search only). -/
 def cands (s : Nat) (b : Option Nat) : List Nat :=
@@ -541,6 +535,26 @@ def isRoleAx : SAx → Bool
   | .rsub .. | .chain .. | .trans _ | .refl _ | .sym _ => true
   | _ => false
 
+/-- KM's own concepts reachable from `b` by at most three unary clauses. -/
+def fwdOf (cl : Array FCL) (bodyIdx : Std.HashMap Nat (List Nat)) (aux : Array Bool) (b : Nat) :
+    List Nat :=
+  let step (xs : List Nat) : List Nat := xs.flatMap fun x => (bodyIdx.getD x []).filterMap fun i =>
+    match (cl[i]? : Option FCL) with
+    | some (Clause.mk [.P (.concept _ (.var 0))] [.P (.concept c (.var 0))]) =>
+        if aux.getD c false then some c else none
+    | _ => none
+  let one := step [b]
+  let two := step one
+  one ++ two ++ step two
+
+/-- The super-roles reachable from `todo` (search only). -/
+def closeUp (up : Std.HashMap Nat (List Nat)) : List Nat → List Nat → Nat → List Nat
+  | _, seen, 0 => seen
+  | [], seen, _ => seen
+  | x :: todo, seen, fuel + 1 =>
+      let next := (up.getD x []).filter fun y => !seen.contains y
+      closeUp up (next ++ todo) (next ++ seen) fuel
+
 def push {α : Type} [BEq α] [Hashable α] (m : Std.HashMap α (List Nat)) (k : α) (i : Nat) :
     Std.HashMap α (List Nat) :=
   m.insert k (i :: m.getD k [])
@@ -567,9 +581,12 @@ def mkCtx (d : Dump) : Ctx :=
   let inv := (d.cr.foldl (init := ((∅ : Std.HashMap Nat (List Nat)), 0)) fun (m, k) r =>
     (match r with | [n] => push m n k | _ => m, k + 1)).1
   let aux := d.names.map isInternal
+  let fwdArr := (Array.range d.names.size).map (fwdOf cl bodyIdx aux)
   let rsup := d.axs.foldl (init := (∅ : Std.HashMap Nat (List Nat))) fun m a => match a with
     | .rsub r s => m.insert r (s :: m.getD r [])
     | _ => m
+  let rstar := rsup.fold (init := (∅ : Std.HashMap Nat (List Nat))) fun m r _ =>
+    m.insert r (closeUp rsup [r] [] 64)
   let nodeIdx := (d.nodes.foldl (init := ((∅ : Std.HashMap Node Nat), 0)) fun (m, i) e =>
     (if m.contains e then m else m.insert e i, i + 1)).1
   let names := (d.names.foldl (init := ((∅ : Std.HashMap String Nat), 0)) fun (m, i) s =>
@@ -580,7 +597,9 @@ def mkCtx (d : Dump) : Ctx :=
     rax := d.axs.toList.filter isRoleAx, tab := #[], tabIdx := fun _ => none,
     tabBy := fun _ => [], aux := fun k => aux.getD k false, nameIdx := fun s => names[s]?,
     nodeIdx := fun e => nodeIdx[e]?,
-    rsup := fun r => rsup.getD r [] }
+    rsup := fun r => rsup.getD r [],
+    rsupStar := fun r => rstar.getD r [],
+    fwdC := fun b => fwdArr.getD b [] }
 
 /-- Install a table. -/
 def withTab (C : Ctx) (tab : Array (Nat × Option Nat × Nat)) : Ctx :=
@@ -625,13 +644,14 @@ def candTab (C : Ctx) : Array (Nat × Option Nat × Nat) := Id.run do
     i := i + 1
   return out
 
-/-- Drop entries that fail their obligations, until none does (search only). -/
+/-- Drop entries that fail their obligations, until none does (search only).
+The base condition does not depend on the table and is tested once. -/
 def pruneTab (C : Ctx) (tab : Array (Nat × Option Nat × Nat)) (rounds : Nat) :
     Array (Nat × Option Nat × Nat) := Id.run do
-  let mut t := tab
+  let mut t := tab.filter fun e => C.baseOK 4 e.1 e.2.1 e.2.2
   for _ in [0:rounds] do
     let C' := withTab C t
-    let t' := t.filter C'.entryOK
+    let t' := t.filter fun e => C'.rax.all (C'.entryAx e.1 e.2.1 e.2.2)
     if t'.size == t.size then return t
     t := t'
   return t
