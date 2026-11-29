@@ -45,44 +45,70 @@ structure Ev (F Con Rol : Type) where
 
 def lookupD {α β : Type} [BEq α] (d : β) (l : List (α × β)) (a : α) : β := (l.lookup a).getD d
 
-/-- A weakening: `c` subsumes `d`. -/
-def weakB (c d : PClause (LA F Con Rol)) : Bool := decide (c.neg ⊆ d.neg ∧ c.pos ⊆ d.pos)
+/-- Finset inclusion, decided by running through the first set. -/
+def subF {α : Type} [DecidableEq α] (s t : Finset α) : Bool :=
+  @decide (∀ a ∈ s, a ∈ t) Finset.decidableDforallFinset
 
-/-- An atom of a concept `B` with an ontology clause `B(x) → ⊥` (KM's
-`nothing` concepts, whose head atoms `filter_head` drops). -/
-def nothingB (O : List (OClause F Con Rol)) : LA F Con Rol → Bool
-  | .cx B => O.any (fun oc => decide (oc.body = [.cx B]) && oc.head.isEmpty)
-  | .cn B _ => O.any (fun oc => decide (oc.body = [.cx B]) && oc.head.isEmpty)
+theorem subF_iff {α : Type} [DecidableEq α] {s t : Finset α} : subF s t = true ↔ s ⊆ t := by
+  unfold subF; rw [decide_eq_true_iff]; exact Iff.rfl
+
+/-- A weakening: `c` subsumes `d`. -/
+def weakB (c d : PClause (LA F Con Rol)) : Bool := subF c.neg d.neg && subF c.pos d.pos
+
+/-- Atoms of the concepts that `nth` marks as having an ontology clause
+`B(x) → ⊥` (KM's `nothing` concepts, whose head atoms `filter_head` drops). -/
+def nthA (nth : Con → Bool) : LA F Con Rol → Bool
+  | .cx B => nth B
+  | .cn B _ => nth B
   | _ => false
 
-/-- `c` subsumes `d` once head atoms of `nothing` concepts are dropped. -/
-def weakNB (O : List (OClause F Con Rol)) (c d : PClause (LA F Con Rol)) : Bool :=
-  decide (c.neg ⊆ d.neg) && decide (∀ a ∈ c.pos, a ∈ d.pos ∨ nothingB O a = true)
+/-- `nth` marks only concepts with an ontology clause `B(x) → ⊥`. -/
+def NthOK (O : List (OClause F Con Rol)) (nth : Con → Bool) : Prop :=
+  ∀ B, nth B = true → ∃ oc ∈ O, oc.body = [.cx B] ∧ oc.head = []
 
-theorem nothing_false {O : List (OClause F Con Rol)} {a : LA F Con Rol} (h : nothingB O a = true)
+def nthOKB (O : List (OClause F Con Rol)) (nth : Con → Bool) : Bool :=
+  decide (∀ B : Con, nth B = true →
+    O.any (fun oc => decide (oc.body = [.cx B]) && oc.head.isEmpty) = true)
+
+theorem nthOKB_sound {O : List (OClause F Con Rol)} {nth : Con → Bool} (h : nthOKB O nth = true) :
+    NthOK O nth := by
+  intro B hB
+  have := (decide_eq_true_iff.1 h) B hB
+  obtain ⟨oc, hoc, hb⟩ := List.any_eq_true.1 this
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff] at hb
+  exact ⟨oc, hoc, hb.1, hb.2⟩
+
+/-- `c` subsumes `d` once head atoms of `nothing` concepts are dropped. -/
+def weakNB (nth : Con → Bool) (c d : PClause (LA F Con Rol)) : Bool :=
+  subF c.neg d.neg &&
+    @decide (∀ a ∈ c.pos, a ∈ d.pos ∨ nthA nth a = true) Finset.decidableDforallFinset
+
+theorem nothing_false {O : List (OClause F Con Rol)} {nth : Con → Bool} (hn : NthOK O nth)
+    {a : LA F Con Rol} (h : nthA nth a = true)
     {D : Type} {I : Interp F Con Rol D} (hm : Model I O) (p x : D) : ¬ holdsL I p x a := by
-  have key : ∀ B, (O.any (fun oc => decide (oc.body = [.cx B]) && oc.head.isEmpty)) = true →
-      ∀ y, ¬ I.conc B y := by
+  have key : ∀ B, nth B = true → ∀ y, ¬ I.conc B y := by
     intro B hB y hy
-    obtain ⟨oc, hoc, hb⟩ := List.any_eq_true.1 hB
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff] at hb
-    obtain ⟨z, hz, -⟩ := hm oc hoc y (fun _ => y) (by rw [hb.1]; simpa [holdsO] using hy)
-    rw [hb.2] at hz; simp at hz
+    obtain ⟨oc, hoc, hb1, hb2⟩ := hn B hB
+    obtain ⟨z, hz, -⟩ := hm oc hoc y (fun _ => y) (by rw [hb1]; simpa [holdsO] using hy)
+    rw [hb2] at hz; simp at hz
   cases a with
   | cx B => exact key B h x
   | cn B n => exact key B h _
-  | out _ _ => simp [nothingB] at h
-  | inn _ _ => simp [nothingB] at h
+  | out _ _ => simp [nthA] at h
+  | inn _ _ => simp [nthA] at h
 
-theorem valid_weakN {O : List (OClause F Con Rol)} {K : Finset (LA F Con Rol)}
-    {c d : PClause (LA F Con Rol)} (hc : Valid O K c) (h : weakNB O c d = true) :
+theorem valid_weakN {O : List (OClause F Con Rol)} {nth : Con → Bool} (hn : NthOK O nth)
+    {K : Finset (LA F Con Rol)}
+    {c d : PClause (LA F Con Rol)} (hc : Valid O K c) (h : weakNB nth c d = true) :
     Valid O K d := by
-  simp only [weakNB, Bool.and_eq_true, decide_eq_true_eq] at h
+  simp only [weakNB, Bool.and_eq_true, subF_iff] at h
+  have h2 := @of_decide_eq_true (∀ a ∈ c.pos, a ∈ d.pos ∨ nthA nth a = true)
+    Finset.decidableDforallFinset h.2
   intro D I hm p x hK hb
   obtain ⟨a, ha, hat⟩ := hc D I hm p x hK (fun b hb' => hb b (h.1 hb'))
-  rcases h.2 a ha with h1 | h1
+  rcases h2 a ha with h1 | h1
   · exact ⟨a, h1, hat⟩
-  · exact absurd hat (nothing_false h1 hm p x)
+  · exact absurd hat (nothing_false hn h1 hm p x)
 
 namespace Snap
 
@@ -107,7 +133,7 @@ def evOK (evs : Array (Ev F Con Rol)) (k : ℕ) (e : Ev F Con Rol) : Bool :=
   | .core => e.cl.1.isEmpty && e.cl.2.any (fun a => decide (a ∈ s.coreAt e.ctx))
   | .taut => e.cl.1.any (fun a => e.cl.2.contains a)
   | .hyper ko σl pl =>
-    match s.O[ko]? with
+    match s.Oa[ko]? with
     | none => false
     | some oc =>
       let σ := lookupD NT.y σl
@@ -115,7 +141,7 @@ def evOK (evs : Array (Ev F Con Rol)) (k : ℕ) (e : Ev F Con Rol) : Bool :=
       (oc.body.map (inst σ)).all (fun a => match pl.lookup a with
         | some j => premOK j e.ctx
         | none => false) &&
-      weakNB s.O (hyperRes σ oc prem) c
+      weakNB s.nth (hyperRes σ oc prem) c
   | .pred j i pl =>
     decide (j < k) && match evs[j]? with
     | none => false
@@ -131,23 +157,23 @@ def evOK (evs : Array (Ev F Con Rol)) (k : ℕ) (e : Ev F Con Rol) : Bool :=
         (fun a => match pl.lookup a with
           | some j' => premOK j' e.ctx
           | none => false) &&
-      weakNB s.O (predRes i d K prem) c
+      weakNB s.nth (predRes i d K prem) c
 
 def histOK (evs : Array (Ev F Con Rol)) : Bool :=
-  (List.range evs.size).all (fun k => match evs[k]? with
+  nthOKB s.O s.nth && (List.range evs.size).all (fun k => match evs[k]? with
     | some e => s.evOK evs k e
     | none => true)
 
 theorem valid_weak {O : List (OClause F Con Rol)} {K : Finset (LA F Con Rol)}
     {c d : PClause (LA F Con Rol)} (hc : Valid O K c) (h : weakB c d = true) : Valid O K d := by
-  simp only [weakB, decide_eq_true_eq] at h
+  simp only [weakB, Bool.and_eq_true, subF_iff] at h
   intro D I hm p x hK hb
   obtain ⟨a, ha, hat⟩ := hc D I hm p x hK (fun b hb' => hb b (h.1 hb'))
   exact ⟨a, h.2 ha, hat⟩
 
 /-- One checked event is valid when its premises are. -/
-theorem evOK_valid (evs : Array (Ev F Con Rol)) (k : ℕ) (e : Ev F Con Rol)
-    (hprev : ∀ j < k, ∀ f, evs[j]? = some f → Valid s.O (s.coreAt f.ctx) (toPC f.cl))
+theorem evOK_valid (hnth : nthOKB s.O s.nth = true) (evs : Array (Ev F Con Rol)) (k : ℕ)
+    (e : Ev F Con Rol) (hprev : ∀ j < k, ∀ f, evs[j]? = some f → Valid s.O (s.coreAt f.ctx) (toPC f.cl))
     (h : s.evOK evs k e = true) : Valid s.O (s.coreAt e.ctx) (toPC e.cl) := by
   unfold evOK at h
   have hcl : ∀ j, j < k → ∀ v, (j < k && match evs[j]? with
@@ -178,12 +204,12 @@ theorem evOK_valid (evs : Array (Ev F Con Rol)) (k : ℕ) (e : Ev F Con Rol)
     intro D I hm p x hK hb
     exact ⟨a, List.mem_toFinset.2 ha2, hb a (List.mem_toFinset.2 ha1)⟩
   · -- Hyper
-    rcases ho : s.O[ko]? with _ | oc <;> rw [ho] at h
+    rcases ho : s.Oa[ko]? with _ | oc <;> rw [ho] at h
     · exact absurd h (by simp)
     simp only [Bool.and_eq_true, List.all_eq_true] at h
     obtain ⟨hall, hw⟩ := h
-    refine valid_weakN ?_ hw
-    refine hyper_valid (List.mem_of_getElem? ho) _ _ (fun a ha => ?_)
+    refine valid_weakN (nthOKB_sound hnth) ?_ hw
+    refine hyper_valid (Array.mem_toList_iff.2 (Array.mem_of_getElem? ho)) _ _ (fun a ha => ?_)
     have ha' : a ∈ oc.body.map (inst (lookupD NT.y σl)) := List.mem_toFinset.1 ha
     have h1 := hall a ha'
     rcases hl : pl.lookup a with _ | j' <;> rw [hl] at h1
@@ -198,7 +224,7 @@ theorem evOK_valid (evs : Array (Ev F Con Rol)) (k : ℕ) (e : Ev F Con Rol)
     · exact absurd h (by simp)
     simp only [Bool.and_eq_true, List.all_eq_true] at h
     obtain ⟨⟨⟨⟨hn, hp⟩, hKv⟩, hall⟩, hw⟩ := h
-    refine valid_weakN ?_ hw
+    refine valid_weakN (nthOKB_sound hnth) ?_ hw
     have hd := hprev j hjk f hf
     have hcoreL : s.coreAt f.ctx = (match s.ctxs[f.ctx]? with
         | some cf => cf.core
@@ -239,13 +265,14 @@ theorem hist_valid (evs : Array (Ev F Con Rol)) (h : s.histOK evs = true) :
       rcases Nat.lt_or_ge k evs.size with hk | hk
       · exact hk
       · rw [Array.getElem?_eq_none hk] at he; exact absurd he (by simp)
-    have := (List.all_eq_true.1 h) k (List.mem_range.2 hk)
+    simp only [histOK, Bool.and_eq_true] at h
+    have := (List.all_eq_true.1 h.2) k (List.mem_range.2 hk)
     rw [he] at this
-    exact s.evOK_valid evs k e (fun j hj f hf => ih j hj f hf) this
+    exact s.evOK_valid h.1 evs k e (fun j hj f hf => ih j hj f hf) this
 
 /-- Final clauses that carry an event. -/
 def finalOK (evs : Array (Ev F Con Rol)) (wit : List (List ℕ)) : Bool :=
-  (List.finRange s.ctxs.length).all (fun u =>
+  (List.finRange s.ctxs.size).all (fun u =>
     ((s.ctx u).S.zip (wit.getD u.val [])).length == (s.ctx u).S.length &&
     ((s.ctx u).S.zip (wit.getD u.val [])).all (fun p => match evs[p.2]? with
       | some f => f.ctx == u.val && decide (toPC f.cl = toPC p.1)

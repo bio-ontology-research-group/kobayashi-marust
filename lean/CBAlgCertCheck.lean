@@ -87,6 +87,13 @@ def decOClause (c : Json) : Except String (OClause (Fin nf) (Fin nc) (Fin nr)) :
   let h ← (← getArr c "head").toList.mapM (decOA nf nc nr)
   return ⟨b, h⟩
 
+/-- An injective code of symbols, for the ontology index. -/
+def symCode (nc nr : Nat) : Sym (Fin nc) (Fin nr) → Nat
+  | .cx b => 4 * b.val
+  | .cn b => 4 * b.val + 1
+  | .out r => 4 * r.val + 2
+  | .inn r => 4 * r.val + 3
+
 /-- The decoded snapshot and, per context, the query concept id. -/
 def decSnap (j : Json) (ontO : Option (List (OClause (Fin nf) (Fin nc) (Fin nr))) := none) :
     Except String (Snap (Fin nf) (Fin nc) (Fin nr) × List (Option Nat)) := do
@@ -122,7 +129,26 @@ def decSnap (j : Json) (ontO : Option (List (OClause (Fin nf) (Fin nc) (Fin nr))
       | .error _ => none
     out := out.push ⟨S, core, succ, root⟩
     qs := qs.push q
-  return (⟨ont, out.toList, true⟩, qs.toList)
+  -- untrusted lookup data, checked by `nthOKB` and `idxOK`
+  let oa := ont.toArray
+  let mut nthA : Array Bool := Array.replicate nc false
+  let mut tbl : Array (Array Nat) := Array.replicate (4 * (nc + nr) + 4) #[]
+  let mut pos : Array Nat := #[]
+  let mut empties : Array Nat := #[]
+  let mut k := 0
+  for oc in oa do
+    match oc.body, oc.head with
+    | [.cx b], [] => nthA := nthA.set! b.val true
+    | _, _ => pure ()
+    match oc.body with
+    | [] => empties := empties.push k; pos := pos.push 0
+    | b :: _ =>
+      let code := symCode nc nr (osym b)
+      pos := pos.push (tbl.getD code #[]).size
+      tbl := tbl.modify code (·.push k)
+    k := k + 1
+  let nthF : Fin nc → Bool := fun b => nthA.getD b.val false
+  return (⟨oa, out, true, nthF, fun x => tbl.getD (symCode nc nr x) #[], pos, empties.toList⟩, qs.toList)
 
 end
 
@@ -138,9 +164,9 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr))
   let roots ← ctxJ.mapM (fun c => do (← c.getObjVal? "root").getBool?)
   let hist ← getArr j "insertion_history"
   let mut last : Std.HashMap (Nat × Nat) Nat := {}
-  let mut byCtx : Std.HashMap Nat (Array Nat) := {}
+  let mut byCtx : Array (Array Nat) := Array.replicate ctxJ.size #[]
   -- receiver ↦ (sender, edge label): every predecessor edge the snapshot records
-  let mut senders : Std.HashMap Nat (Array (Nat × Fin nf)) := {}
+  let mut senders : Array (Array (Nat × Fin nf)) := Array.replicate ctxJ.size #[]
   let mut widx := 0
   for c in ctxJ do
     for pe in (← getArr c "predecessors") do
@@ -148,7 +174,7 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr))
       let lab ← getNat pe "label"
       if FBASE ≤ lab ∧ lab < CBASE then
         let i ← toFin nf (lab - FBASE) "function"
-        senders := senders.insert u ((senders.getD u #[]).push (widx, i))
+        senders := senders.modify u (·.push (widx, i))
     widx := widx + 1
   let mut evs : Array (Ev (Fin nf) (Fin nc) (Fin nr)) := #[]
   for e in hist do
@@ -243,7 +269,7 @@ def decHist (nf nc nr : Nat) (j : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr))
       else pure just0
     evs := evs.push ⟨v, cl, just⟩
     last := last.insert (v, cid) k
-    byCtx := byCtx.insert v ((byCtx.getD v #[]).push k)
+    byCtx := byCtx.modify v (·.push k)
   -- the event of every final clause
   let mut wit : Array (List Nat) := #[]
   let mut idx := 0
@@ -436,7 +462,7 @@ def decSnapE (j : Json) : Except String (SnapE (Fin nf) (Fin nc) (Fin nr)) := do
         return ((← toFin nf (lab - FBASE) "function"), t)
       else throw s!"unsupported successor label {lab}")
     out := out.push ⟨S, core, succ, root⟩
-  return ⟨ont, out.toList⟩
+  return ⟨ont, out⟩
 
 def hasEq (j : Json) : Except String Bool := do
   let isE (p : Json) : Except String Bool := do
@@ -458,7 +484,7 @@ def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) :=
     let rid : Fin nr → ℕ := Fin.val
     let mut why := if !(sE.O.all guardedEB) then "unguarded ontology clause"
       else if !(ineqOKB sE.O) then "IneqOK" else ""
-    for u in List.finRange sE.ctxs.length do
+    for u in List.finRange sE.ctxs.size do
       if why != "" then break
       let c := sE.ctx u
       let parts := [("core", SnapE.coreOK c), ("coreFact", sE.coreFactOK c),
@@ -486,11 +512,11 @@ def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) :=
     | .error e => if (snapJ.getObjVal? "insertion_history" |>.toOption |>.isSome) then
         return (false, s!"history: snapshot not equality-free ({e})") else pure none
     | .ok (s, _) => match histCheck nf nc nr snapJ s omap with
-      | .ok (some true) => pure (some (s.ctxs.map (rootInfo nf nc nr)))
+      | .ok (some true) => pure (some (s.ctxs.toList.map (rootInfo nf nc nr)))
       | .ok (some false) => return (false, "history check failed")
       | .ok none => pure none
       | .error e => return (false, s!"history: {e}")
-  compare names (sE.ctxs.map (rootInfoE nf nc nr)) sound qs outJ sE.ctxs.length sE.O.length
+  compare names (sE.ctxs.toList.map (rootInfoE nf nc nr)) sound qs outJ sE.ctxs.size sE.O.length
 
 end E
 
@@ -506,11 +532,11 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := 
   let ok := s.check Fin.val Fin.val
   if !ok then return (false, "closure or shape check failed")
   let sound ← match histCheck nf nc nr snapJ s with
-    | .ok (some true) => pure (some (s.ctxs.map (rootInfo nf nc nr)))
+    | .ok (some true) => pure (some (s.ctxs.toList.map (rootInfo nf nc nr)))
     | .ok (some false) => return (false, "history check failed")
     | .ok none => pure none
     | .error e => return (false, s!"history: {e}")
-  compare names (s.ctxs.map (rootInfo nf nc nr)) sound qs outJ s.ctxs.length s.O.length
+  compare names (s.ctxs.toList.map (rootInfo nf nc nr)) sound qs outJ s.ctxs.size s.O.length
 
 
 end CBAlgCertCheck

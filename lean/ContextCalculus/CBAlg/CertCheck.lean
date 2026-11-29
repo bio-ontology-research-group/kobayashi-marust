@@ -92,21 +92,57 @@ structure CtxD (F Con Rol : Type) where
   succ : List (F × ℕ)
   root : Bool
 
-/-- A decoded snapshot. -/
+/-- Predicate symbol and kind of an atom, to skip ontology clauses whose body
+cannot be matched. -/
+inductive Sym (Con Rol : Type) where
+  | cx : Con → Sym Con Rol
+  | cn : Con → Sym Con Rol
+  | out : Rol → Sym Con Rol
+  | inn : Rol → Sym Con Rol
+deriving DecidableEq
+
+def lsym : LA F Con Rol → Sym Con Rol
+  | .cx B => .cx B
+  | .cn B _ => .cn B
+  | .out R _ => .out R
+  | .inn R _ => .inn R
+
+def osym : OA F Con Rol → Sym Con Rol
+  | .cx B => .cx B
+  | .cn B _ => .cn B
+  | .out R _ => .out R
+  | .inn R _ => .inn R
+
+theorem lsym_inst (σ : ℕ → NT F) (a : OA F Con Rol) : lsym (inst σ a) = osym a := by
+  cases a <;> rfl
+
+/-- A decoded snapshot.  The last four fields are untrusted lookup data for
+speed, each checked before use (`nthOK`, `idxOK`). -/
 structure Snap (F Con Rol : Type) where
-  O : List (OClause F Con Rol)
-  ctxs : List (CtxD F Con Rol)
+  Oa : Array (OClause F Con Rol)
+  ctxs : Array (CtxD F Con Rol)
   offer : Bool
+  /-- concepts `B` with an ontology clause `B(x) → ⊥` -/
+  nth : Con → Bool := fun _ => false
+  /-- ontology clause indices by the symbol of the first body atom -/
+  hidx : Sym Con Rol → Array ℕ := fun _ => #[]
+  /-- position of each ontology clause in its bucket -/
+  hpos : Array ℕ := #[]
+  /-- ontology clauses with empty body -/
+  empties : List ℕ := []
 
 namespace Snap
 
 variable (s : Snap F Con Rol)
 
-abbrev Ctx := Fin s.ctxs.length
+/-- The ontology clauses. -/
+def O : List (OClause F Con Rol) := s.Oa.toList
 
-def ctx (v : s.Ctx) : CtxD F Con Rol := s.ctxs.get v
+abbrev Ctx := Fin s.ctxs.size
 
-def target (t : ℕ) : Option s.Ctx := if h : t < s.ctxs.length then some ⟨t, h⟩ else none
+def ctx (v : s.Ctx) : CtxD F Con Rol := s.ctxs[v]
+
+def target (t : ℕ) : Option s.Ctx := if h : t < s.ctxs.size then some ⟨t, h⟩ else none
 
 /-- The context structure of the snapshot. -/
 def st : CState F Con Rol s.Ctx where
@@ -182,30 +218,6 @@ theorem allFns_complete {α β : Type} [DecidableEq α] (d : β) (g : α → Lis
         exact heq x ((List.mem_cons.1 hx).resolve_left hxa)
 
 /-! ## Hyper -/
-
-/-- Predicate symbol and kind of an atom, to skip ontology clauses whose body
-cannot be matched. -/
-inductive Sym (Con Rol : Type) where
-  | cx : Con → Sym Con Rol
-  | cn : Con → Sym Con Rol
-  | out : Rol → Sym Con Rol
-  | inn : Rol → Sym Con Rol
-deriving DecidableEq
-
-def lsym : LA F Con Rol → Sym Con Rol
-  | .cx B => .cx B
-  | .cn B _ => .cn B
-  | .out R _ => .out R
-  | .inn R _ => .inn R
-
-def osym : OA F Con Rol → Sym Con Rol
-  | .cx B => .cx B
-  | .cn B _ => .cn B
-  | .out R _ => .out R
-  | .inn R _ => .inn R
-
-theorem lsym_inst (σ : ℕ → NT F) (a : OA F Con Rol) : lsym (inst σ a) = osym a := by
-  cases a <;> rfl
 
 /-- The neighbour term of a local atom. -/
 def ntOf : LA F Con Rol → Option (NT F)
@@ -493,9 +505,71 @@ def coreOK (c : CtxD F Con Rol) : Bool := c.core.all (fun a => subB (unitC a) c.
 def coreFactOK (c : CtxD F Con Rol) : Bool :=
   (s.edges c).all (fun e => (s.ctx e.2).core.all (fun a => subB (unitC (up e.1 a)) c.S))
 
+/-- The ontology index covers every clause: an empty body is listed in
+`empties`, any other clause sits at `hpos[k]` of the bucket of its first
+body symbol. -/
+def idxOK : Bool :=
+  (List.range s.Oa.size).all (fun k => match s.Oa[k]? with
+    | none => true
+    | some oc => match oc.body with
+      | [] => s.empties.contains k
+      | b :: _ => match s.hpos[k]? with
+        | some j => (s.hidx (osym b))[j]? == some k
+        | none => false)
+
+theorem idx_cover (h : s.idxOK = true) {k : ℕ} {oc : OClause F Con Rol}
+    (hk : s.Oa[k]? = some oc) :
+    (oc.body = [] → k ∈ s.empties) ∧ ∀ b rest, oc.body = b :: rest → k ∈ (s.hidx (osym b)).toList := by
+  have hks : k < s.Oa.size := by
+    rcases Nat.lt_or_ge k s.Oa.size with h' | h'
+    · exact h'
+    · rw [Array.getElem?_eq_none h'] at hk; exact absurd hk (by simp)
+  have h1 := (List.all_eq_true.1 h) k (List.mem_range.2 hks)
+  rw [hk] at h1
+  refine ⟨fun hb => ?_, fun b rest hb => ?_⟩
+  · simp only [hb] at h1; exact List.contains_iff_mem.1 h1
+  · simp only [hb] at h1
+    rcases hj : s.hpos[k]? with _ | j <;> rw [hj] at h1
+    · exact absurd h1 (by simp)
+    · simp only [beq_iff_eq] at h1
+      exact Array.mem_toList_iff.2 (Array.mem_of_getElem? h1)
+
+/-- Candidate ontology clauses for a context with maximal symbols `ms`. -/
+def candsO (ms : List (Sym Con Rol)) : List ℕ := s.empties ++ ms.flatMap (fun x => (s.hidx x).toList)
+
 def hyperAll (c : CtxD F Con Rol) : Bool :=
-  let ms := maxSyms fr rr c.S
-  s.O.all (fun oc => hyperOK fr rr ms c.S oc)
+  let ms := (maxSyms fr rr c.S).dedup
+  (s.candsO ms).all (fun k => match s.Oa[k]? with
+    | some oc => hyperOK fr rr ms c.S oc
+    | none => true)
+
+theorem sym_in_max {S : List (LCl F Con Rol)} {σ : ℕ → NT F}
+    {prem : LA F Con Rol → PClause (LA F Con Rol)} {oc : OClause F Con Rol}
+    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (S.map toPC).toFinset ∧ MaxIn (kmOrd fr rr) (prem a) a)
+    {b : OA F Con Rol} (hb : b ∈ oc.body) : osym b ∈ maxSyms fr rr S := by
+  obtain ⟨l, hl, -, hmax⟩ := mem_S fr rr (hp _ (List.mem_toFinset.2 (List.mem_map_of_mem hb)))
+  rw [← lsym_inst σ b]
+  exact List.mem_flatMap.2 ⟨l, hl, List.mem_map_of_mem (List.mem_filter.2
+    ⟨(List.contains_iff_mem.1 (Bool.and_eq_true_iff.1 hmax).1), hmax⟩)⟩
+
+theorem hyperAll_sound (hidx : s.idxOK = true) {c : CtxD F Con Rol}
+    (h : s.hyperAll fr rr c = true) {oc : OClause F Con Rol} (hoc : oc ∈ s.O) (hg : oc.Guarded)
+    (σ : ℕ → NT F) (prem : LA F Con Rol → PClause (LA F Con Rol))
+    (hp : ∀ a ∈ instBody σ oc, prem a ∈ (c.S.map toPC).toFinset ∧ MaxIn (kmOrd fr rr) (prem a) a)
+    (hinj : Set.InjOn prem ↑(instBody σ oc)) :
+    Subsumed (hyperRes σ oc prem) (c.S.map toPC).toFinset := by
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hoc
+  have hk' : s.Oa[k]? = some oc := by rw [← Array.getElem?_toList]; exact hk
+  have hc := s.idx_cover hidx hk'
+  have hkc : k ∈ s.candsO (maxSyms fr rr c.S).dedup := by
+    unfold candsO
+    rcases hb : oc.body with _ | ⟨b, rest⟩
+    · exact List.mem_append_left _ (hc.1 hb)
+    · refine List.mem_append_right _ (List.mem_flatMap.2 ⟨osym b, ?_, hc.2 b rest hb⟩)
+      exact List.mem_dedup.2 (sym_in_max fr rr hp (by rw [hb]; exact List.mem_cons_self))
+  have h1 := (List.all_eq_true.1 h) k hkc
+  rw [hk'] at h1
+  exact hyperOK_sound fr rr hg (fun x hx => List.mem_dedup.2 hx) h1 σ prem hp hinj
 
 def predAll (c : CtxD F Con Rol) : Bool :=
   (s.edges c).all (fun e => predOK fr rr c.S e.1 (s.ctx e.2).S (s.ctx e.2).core)
@@ -528,14 +602,14 @@ def shapeOK (c : CtxD F Con Rol) : Bool :=
 
 /-- **The checker.** -/
 def check : Bool :=
-  s.O.all guardedB &&
-  (List.finRange s.ctxs.length).all (fun u =>
+  s.O.all guardedB && s.idxOK &&
+  (List.finRange s.ctxs.size).all (fun u =>
     let c := s.ctx u
     coreOK c && s.coreFactOK c && s.hyperAll fr rr c && s.predAll fr rr c &&
       s.succAll fr rr u && s.shapeOK c) &&
-  ((List.finRange s.ctxs.length).all (fun u => s.rsuccAll fr rr (s.ctx u)) ||
+  ((List.finRange s.ctxs.size).all (fun u => s.rsuccAll fr rr (s.ctx u)) ||
     (s.O.all (fun oc => (oc.body ++ oc.head).all (fun a => !oaInn a)) &&
-      (List.finRange s.ctxs.length).all (fun u => noOfferShapeB (s.ctx u))))
+      (List.finRange s.ctxs.size).all (fun u => noOfferShapeB (s.ctx u))))
 
 theorem mem_st_S {u : s.Ctx} {c : PClause (LA F Con Rol)} (h : c ∈ s.st.S u) :
     ∃ l ∈ (s.ctx u).S, toPC l = c := List.mem_map.1 (List.mem_toFinset.1 h)
@@ -547,7 +621,7 @@ with KM's order. -/
 theorem check_sound (h : s.check fr rr = true) :
     StateOK s.O s.st (fun _ => kmOrd fr rr) s.isRoot := by
   simp only [check, Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨hg, hall⟩, hoff⟩ := h
+  obtain ⟨⟨⟨hg, hidx⟩, hall⟩, hoff⟩ := h
   have hgd : ∀ oc ∈ s.O, oc.Guarded := fun oc hoc => guardedB_sound (hg oc hoc)
   have hu : ∀ u : s.Ctx, coreOK (s.ctx u) = true ∧ s.coreFactOK (s.ctx u) = true ∧
       s.hyperAll fr rr (s.ctx u) = true ∧ s.predAll fr rr (s.ctx u) = true ∧
@@ -574,9 +648,7 @@ theorem check_sound (h : s.check fr rr = true) :
       (∀ a ∈ instBody σ oc, prem a ∈ s.st.S v ∧ MaxIn (kmOrd fr rr) (prem a) a) →
       Set.InjOn prem ↑(instBody σ oc) → Subsumed (hyperRes σ oc prem) (s.st.S v) := by
     intro v oc hoc σ prem hp hinj
-    have := (hu v).2.2.1
-    simp only [hyperAll, List.all_eq_true] at this
-    exact hyperOK_sound fr rr (hgd oc hoc) (fun x hx => hx) (this oc hoc) σ prem hp hinj
+    exact s.hyperAll_sound fr rr hidx (hu v).2.2.1 hoc (hgd oc hoc) σ prem hp hinj
   have hpred : ∀ u i v, s.st.succ u i = some v → ∀ c ∈ s.st.S v,
       (∀ a ∈ c.neg, a.isV = true) → (∀ a ∈ c.pos, a.isV = true) →
       ∀ prem : LA F Con Rol → PClause (LA F Con Rol),

@@ -67,17 +67,17 @@ structure ECtxD (F Con Rol : Type) where
 
 structure SnapE (F Con Rol : Type) where
   O : List (OClauseE F Con Rol)
-  ctxs : List (ECtxD F Con Rol)
+  ctxs : Array (ECtxD F Con Rol)
 
 namespace SnapE
 
 variable (s : SnapE F Con Rol)
 
-abbrev Ctx := Fin s.ctxs.length
+abbrev Ctx := Fin s.ctxs.size
 
-def ctx (v : s.Ctx) : ECtxD F Con Rol := s.ctxs.get v
+def ctx (v : s.Ctx) : ECtxD F Con Rol := s.ctxs[v]
 
-def target (t : ℕ) : Option s.Ctx := if h : t < s.ctxs.length then some ⟨t, h⟩ else none
+def target (t : ℕ) : Option s.Ctx := if h : t < s.ctxs.size then some ⟨t, h⟩ else none
 
 def st : CS F Con Rol s.Ctx where
   S v := ((s.ctx v).S.map toMC).toFinset
@@ -690,7 +690,7 @@ def shapeOK (c : ECtxD F Con Rol) : Bool :=
 /-- **The checker with equality.** -/
 def checkE : Bool :=
   s.O.all guardedEB && ineqOKB s.O &&
-  (List.finRange s.ctxs.length).all (fun u =>
+  (List.finRange s.ctxs.size).all (fun u =>
     let c := s.ctx u
     coreOK c && s.coreFactOK c && s.hyperAll fr rid c && eqOK fr rid c.S && s.predAll fr rid c &&
       s.succAll fr rid u && s.rsuccAll fr rid c && s.shapeOK fr c)
