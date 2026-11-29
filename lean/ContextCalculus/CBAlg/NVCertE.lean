@@ -1,5 +1,6 @@
 import ContextCalculus.CBAlg.CertHistE
 import ContextCalculus.CBAlg.FrontCheckE
+import ContextCalculus.CBAlg.FrontCheckT
 
 /-!
 # Non-vacuity of the checker with equality without r-Succ and of `CertHistE`
@@ -20,6 +21,11 @@ import ContextCalculus.CBAlg.FrontCheckE
 * `nvF`: the frontend check with a functional role: source `Functional(R)`,
   `A ⊑ ∃R.⊤`, clause set `R(x,z₀) ∧ R(x,z₁) → z₀ ≈ z₁`, `A(x) → Q(x)`,
   `Q(x) → R(x,f(x))` with the definer `Q = ∃R.⊤`
+* `nvT`: the frontend check with a transitive role `T`: clauses
+  `C(z₀) ∧ T(x,z₀) → P(x)` and `P(z₀) ∧ T(x,z₀) → P(x)` (KM's atom order)
+  with the marker `P = ∃T.C` (`nv_frontOKT`); the closure of every clause
+  model is a model with `T` transitive (`nv_admX`), and `front_entailsT`
+  applies (`nv_front_entailsT`).
   (`nv_frontOKE`), so `front_entailsE` applies (`nv_front_entailsE`).
 -/
 
@@ -124,5 +130,30 @@ theorem nv_frontOKE : frontOKE nvF = true := by decide +kernel
 open ContextCalculus.CBAlg.FrontCheck in
 theorem nv_front_entailsE : EntailsE nvF.OE 0 0 ↔ DEntailsE nvF.fi.S.toList nvF.Fs 0 0 :=
   front_entailsE nv_frontOKE (by decide) (by decide)
+
+open ContextCalculus.CBAlg.FrontCheck in
+/-- `C` (0), the marker `P` (1) for `∃T.C`. -/
+def nvT : FInT (Fin 1) (Fin 2) (Fin 1) where
+  fi := { S := #[]
+          O := #[⟨[.cn 0 (.z 0), .out 0 (.z 0)], [.cx 1]⟩]
+          psi := fun c => if c = 1 then some (.ex (.nm 0) (.atom 0)) else none
+          owner := fun _ => none
+          shint := #[[]]
+          chint := #[]
+          fuel := 4 }
+  OE := [⟨[.cn 0 (.z 0), .out 0 (.z 0)], [.cx 1], [], []⟩, ⟨[.cn 1 (.z 0), .out 0 (.z 0)], [.cx 1], [], []⟩]
+  Fs := []
+  Ts := [0]
+
+open ContextCalculus.CBAlg.FrontCheck in
+theorem nv_frontOKT : frontOKT nvT = true := by decide +kernel
+
+open ContextCalculus.CBAlg.FrontCheck ContextCalculus.CBAlg.FrontTrans in
+theorem nv_admX : ∀ oc ∈ efree nvT, AdmX (· ∈ nvT.Ts) (efree nvT) oc :=
+  fun oc hoc => admB_sound hoc ((okT_of nvT nv_frontOKT).adm oc hoc)
+
+open ContextCalculus.CBAlg.FrontCheck in
+theorem nv_front_entailsT : EntailsE nvT.OE 0 0 ↔ DEntailsT nvT.fi.S.toList nvT.Fs nvT.Ts 0 0 :=
+  front_entailsT nv_frontOKT (by decide) (by decide)
 
 end ContextCalculus.CBAlg.CheckE.NV

@@ -3,6 +3,7 @@ import ContextCalculus.CBAlg.CertCheckE
 import ContextCalculus.CBAlg.CertHistE
 import ContextCalculus.CBAlg.FrontCheck
 import ContextCalculus.CBAlg.FrontCheckE
+import ContextCalculus.CBAlg.FrontCheckT
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -23,6 +24,7 @@ open Lean
 open ContextCalculus.PropRes ContextCalculus.CBAlg ContextCalculus.CBAlg.Check
 
 deriving instance Hashable for ContextCalculus.CBAlg.NT, ContextCalculus.CBAlg.LA
+deriving instance Repr for ContextCalculus.CBAlg.NT, ContextCalculus.CBAlg.OT, ContextCalculus.CBAlg.OA
 deriving instance Hashable for ContextCalculus.CBAlg.FrontCheck.DR, ContextCalculus.CBAlg.FrontCheck.DC
 
 namespace CBAlgCertCheck
@@ -802,7 +804,7 @@ partial def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := do
 /-- The source axioms (concept and role inclusions) and the functional
 roles (`.iv r` for an inverse-functional `r`). -/
 def fSource (m : FNames nc nr) (fj : Json) :
-    Except String (Array (GAx (Fin nc) (Fin nr)) × List (DR (Fin nr))) := do
+    Except String (Array (GAx (Fin nc) (Fin nr)) × List (DR (Fin nr)) × List (Fin nr)) := do
   let src ← fj.getObjVal? "source"
   match src.getObjVal? "dropped" with
   | .ok d => match d.getObj? with
@@ -811,6 +813,7 @@ def fSource (m : FNames nc nr) (fj : Json) :
   | .error _ => pure ()
   let mut out : Array (GAx (Fin nc) (Fin nr)) := #[]
   let mut fs : Array (DR (Fin nr)) := #[]
+  let mut ts : Array (Fin nr) := #[]
   for ax in ← getArr src "axioms" do
     let a ← ax.getArr?
     let kind ← (a[0]!).getStr?
@@ -832,6 +835,7 @@ def fSource (m : FNames nc nr) (fj : Json) :
       out := out.push (.rsub (.nm r) (.iv r))
     | "functional" => fs := fs.push (.nm (← fRolName m (← a[1]!.getStr?)))
     | "inverse-functional" => fs := fs.push (.iv (← fRolName m (← a[1]!.getStr?)))
+    | "transitive" => ts := ts.push (← fRolName m (← a[1]!.getStr?))
     | k => throw s!"unsupported source axiom {k}"
   for row in ← getArr fj "rbox" do
     let a ← row.getArr?
@@ -846,8 +850,14 @@ def fSource (m : FNames nc nr) (fj : Json) :
       out := out.push (.sub (.ex (.nm (← fRolName m (← a[1]!.getStr?))) .top) (.atom (← fCon m (← a[2]!.getStr?))))
     | "range" =>
       out := out.push (.sub .top (.all (.nm (← fRolName m (← a[1]!.getStr?))) (.atom (← fCon m (← a[2]!.getStr?)))))
+    | "transitive" => ts := ts.push (← fRolName m (← a[1]!.getStr?))
+    | "fenced" =>
+      if (← a[1]!.getStr?) == "symmetric-role" then
+        let r ← fRolName m (← a[2]!.getStr?)
+        out := out.push (.rsub (.nm r) (.iv r))
+      else throw s!"unsupported RBox row fenced {(← a[1]!.getStr?)}"
     | k => throw s!"unsupported RBox row {k}"
-  return (out, fs.toList.eraseDups)
+  return (out, fs.toList.eraseDups, ts.toList.eraseDups)
 
 /-- Definer concepts by unfolding the definers table (untrusted). -/
 def fPsi (m : FNames nc nr) (names : Array String) (fj : Json) : Except String (Array (Option (FDC nc nr))) := do
@@ -958,7 +968,8 @@ def frontFuel : Nat := 4
 
 /-- Build the frontend check's input with its untrusted hints. -/
 def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fin nc) (Fin nr)))
-    (psiA : Array (Option (FDC nc nr))) : FIn (Fin nf) (Fin nc) (Fin nr) := Id.run do
+    (psiA : Array (Option (FDC nc nr))) (isTr : Fin nc → Bool := fun _ => false) :
+    FIn (Fin nf) (Fin nc) (Fin nr) := Id.run do
   let psi : Fin nc → Option (FDC nc nr) := fun c => psiA.getD c.val none
   -- Skolem owners
   let mut ownA : Array (Option (Fin nc × DR (Fin nr) × FDC nc nr)) := Array.replicate nf none
@@ -1008,7 +1019,8 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
   let mut psiIdx : Std.HashMap (FDC nc nr) (Array (Fin nc)) := {}
   for h : i in [0:psiA.size] do
     match psiA[i] with
-    | some c => if hi : i < nc then psiIdx := psiIdx.insert c ((psiIdx.getD c #[]).push ⟨i, hi⟩)
+    | some c => if hi : i < nc then
+        if !isTr ⟨i, hi⟩ then psiIdx := psiIdx.insert c ((psiIdx.getD c #[]).push ⟨i, hi⟩)
     | none => pure ()
   let mut bySym : Std.HashMap Nat (Array Nat) := {}
   let mut skOf : Std.HashMap (Nat × Nat) (Array Nat) := {}
@@ -1059,6 +1071,31 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
   let mut lem : Array (FDC nc nr × List FSrc × Nat) := #[]
   let mut lemOf : Std.HashMap Nat (List Nat) := {}
   let mut done : Std.HashSet (Nat × Bool) := {}
+  -- `__trans__` markers `P = ∃T.G`: `∃T.G ⊑ P` from the first marker clause,
+  -- `∃T.G ⊑ Q` for the definer `Q = ∃T.G` from `P(x) → Q(x)`; no `P ⊑ ∃T.G`
+  for (q, c) in markers do
+    if !isTr q then continue
+    done := (done.insert (q.val, true)).insert (q.val, false)
+    let m1 := (List.range O.size).find? fun i => match O[i]? with
+      | some oc => oc.head == [.cx q] && !(oc.body.contains (.cn q (.z 0))) &&
+          ent 3 (match factOf O (.cl i) with | some φ => [φ] | none => []) (.or (neg c) (.atom q))
+      | none => false
+    match m1 with
+    | none => pure ()
+    | some i1 =>
+      let jP := lem.size
+      lem := lem.push (.or (neg c) (.atom q), [.cl i1], 3)
+      lemOf := lemOf.insert q.val (jP :: lemOf.getD q.val [])
+      for q' in psiIdx.getD c #[] do
+        if q' == q || isTr q' then continue
+        let m3 := (List.range O.size).find? fun i => match O[i]? with
+          | some oc => oc.body == [.cx q] && oc.head == [.cx q']
+          | none => false
+        match m3 with
+        | some i3 =>
+          lemOf := lemOf.insert q'.val (lem.size :: lemOf.getD q'.val [])
+          lem := lem.push (.or (neg c) (.atom q'), [.lem jP, .cl i3], 3)
+        | none => pure ()
   for _round in [0:3] do
     for (q, c) in markers do
       for up in [true, false] do
@@ -1191,14 +1228,45 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   for h : i in [0:rnames.size] do
     if hi : i < nr then rol := rol.insert rnames[i] ⟨i, hi⟩
   let m : FNames nc nr := ⟨con, rol⟩
-  let (S, Fs) ← fSource m fj
+  let (S, Fs, Ts) ← fSource m fj
   if !eqRun && !Fs.isEmpty then throw "functional roles but no clause with equality"
   -- with equality: the clause set with equations, and its equality-free part
   let OE ← if eqRun then (← getArr snapJ "source_ontology").toList.mapM (decOClauseE nf nc nr) else pure []
   let ontJ ← getArr snapJ "source_ontology"
   let O := if eqRun then (OE.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
     else (ontJ.toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
-  let psiA ← fPsi m names fj
+  let psiA0 ← fPsi m names fj
+  -- `__trans__` markers read as `∃T.⋀C` (untrusted; `frontOKT` checks every use)
+  let mut psiA := psiA0
+  for oc in O do
+    match oc.head with
+    | [.cx P] =>
+      if (names.getD P.val "").startsWith "__trans__" && (psiA.getD P.val none).isNone then
+        let ts := oc.body.filterMap (fun a => match a with
+          | .out T (.z 0) => if Ts.contains T then some T else none
+          | _ => none)
+        let cs := oc.body.filterMap (fun a => match a with
+          | .cn C (.z 0) => if C == P then none else some C
+          | _ => none)
+        match ts with
+        | [T] =>
+          if oc.body.length == cs.length + 1 then
+            let g : FDC nc nr := match cs.reverse with
+              | [] => .top
+              | c :: rest => rest.foldl (fun acc d => .and (FrontCheck.psiC (fun b => psiA0.getD b.val none) d) acc)
+                  (FrontCheck.psiC (fun b => psiA0.getD b.val none) c)
+            psiA := psiA.set! P.val (some (.ex (.nm T) g))
+        | _ => pure ()
+    | _ => pure ()
+  let psiF : Fin nc → Option (FDC nc nr) := fun c => psiA.getD c.val none
+  let OE := if eqRun then OE else O.toList.map FrontCheck.liftE
+  -- marker propagation clauses are justified by transitivity, not by `frontOK`
+  let isProp := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) => match oc.head with
+    | [.cx P] => match psiF P with
+      | some (.ex (.nm T) _) => Ts.contains T && FrontTrans.permB oc ⟨[.out T (.z 0), .cn P (.z 0)], [.cx P]⟩
+      | _ => false
+    | _ => false
+  let O := O.filter (fun oc => !isProp oc)
   -- KM's datatype theory (trusted): x-only clauses over datatype names
   -- (`__dt__…`, e.g. disjointness of distinct value spaces) join the source
   let isDt := fun (b : Fin nc) => (names.getD b.val "").startsWith "__dt__"
@@ -1221,22 +1289,29 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
     for (k, row) in pub.toList do
       for n in k :: row.toList do
         match con[n]? with
-        | some c => if (psiA.getD c.val none).isSome && !(n.startsWith "Q_") then
+        | some c => if (psiA0.getD c.val none).isSome && !(n.startsWith "Q_") then
             throw s!"published name {n} is a definer"
         | none => pure ()
   | none => pure ()
-  let fi := frontIn S O psiA
-  if eqRun then
-    let x : FrontCheck.FInE (Fin nf) (Fin nc) (Fin nr) := ⟨fi, OE, Fs⟩
-    if FrontCheck.frontOKE x then
-      return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {OE.length} clauses, {fi.lem.size} lemmas)")
+  let fi := frontIn S O psiA (fun b => (names.getD b.val "").startsWith "__trans__" && (psiF b).isSome)
+  if eqRun || !Ts.isEmpty then
+    -- `FrontCheckT`: clauses with equality (functional roles) and transitive roles
+    let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := ⟨fi, OE, Fs, Ts⟩
+    if FrontCheck.frontOKT x then
+      return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)")
     else if !(FrontCheck.frontOK fi) then
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
     else
-      let bad := OE.find? (fun oc => !(oc.heq.isEmpty && oc.hne.isEmpty) && (match FrontCheck.funSch oc with
-        | some R => !Fs.contains R
-        | none => true))
-      return (false, s!"front checked false: clause with equality outside the functional schema or without its axiom ({bad.isSome}), or pruned bridges with functional roles ({!fi.pru.isEmpty})")
+      let ef := FrontCheck.efree x
+      let badA := ef.find? (fun oc => !(FrontTrans.admB Ts ef oc))
+      let badC := OE.find? (fun oc => if FrontCheck.eqFreeB oc then
+          !(fi.O.toList.any (FrontCheck.sameOC (FrontCheck.toOC oc)) || FrontCheck.transB x (FrontCheck.toOC oc))
+        else match FrontCheck.funSch oc with
+          | some R => !(Fs.contains R && !(Ts.contains (FrontCheck.DR.sym R)))
+          | none => true)
+      let showOC := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) =>
+        s!"{(oc.body.map (fun a => repr a |>.pretty)).toString} -> {(oc.head.map (fun a => repr a |>.pretty)).toString}"
+      return (false, s!"front checked false: not admissible for the closure: {badA.map showOC}; clause not justified: {badC.map (fun oc => showOC (FrontCheck.toOC oc))}; pruned bridges {!fi.pru.isEmpty}")
   if FrontCheck.frontOK fi then
     return (true, s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)")
   else
