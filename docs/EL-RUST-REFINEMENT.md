@@ -101,17 +101,15 @@ The chosen shape:
   a larger id (`Good.bnd`). Not proved: this is the hash-set layer that no
   current Rust verifier models. It is reviewed, and the differential test
   compares the translated loop with the old one.
-* Since the sixth session the NF1-NF5 and `has_nf4` fields of `RulesOK`
-  are proved for the index lists (`IdxCore`, section 12), up to the slice
-  conversion and the one-line delegations. Still trusted: `build_idx`'s
-  NF7 map and role closure (`nf7_sups`, `has_nf7`, `role_supers`), and
-  `to_nf` against the input hypotheses of
-  `core_init_exact`: every id below the width `n`, every NF3 filler a seeded
-  context other than `⊥`, `⊤` seeded, the reflexive-role list holding every
-  reflexive role and only roles above one, `role_supers(r)` between the
-  direct NF6 super-roles and the reflexive-transitive closure. Not proved;
-  **checked at run time** in debug builds (`check_core_contracts`, called
-  after `build_idx` in `classify_inner_mode_dense`) and by the unit test
+* Since the ninth session every field of `RulesOK` and the reflexive-list
+  hypotheses of `core_init_exact` are proved for the index
+  (`Join.rulesOK`, `Join.refl_ok`, section 15), up to the slice conversions
+  and the one-line delegations of the `CoreRules` impl (mirrored by the Lean
+  instance `Join.IR`). Still trusted: the context list's seeding conditions
+  (every context below the width, every NF3 filler a context other than `⊥`,
+  `⊤` a context) and the width computation (largest id plus one); hypotheses
+  `RouteHyp.hcs`, `hfill`, `htop` of `Join.route_exact`, **checked at run
+  time** in debug builds (`check_core_contracts`) and by the unit test
   `build_idx_meets_the_elcore_contracts_on_random_terminologies`.
 * Sparse-Horn rounds (section 10): the `SparseGraph` impl `SparseAdjacency`
   in `flat_nf1.rs` meets `SGOK`/`CommitOK` (`incoming` is the reversal of
@@ -222,11 +220,10 @@ comparison.
    are proved (`nf_row`, `nf_flag`, section 14); the label-to-slice copy and
    the id-to-name map stay trusted.
 2. `build_idx`, `to_nf` against `RulesOK` and the input hypotheses: since
-   the sixth session the per-trigger lists (`RulesOK.nf1` … `nf5`,
-   `has_nf4`) are proved (`IdxCore`, section 12). Still checked only at run
-   time in debug builds and by a unit test: the NF7 map, the role closure
-   (`role_supers`, hash sets) and the reflexive-role list, and `to_nf`'s
-   seeding/width hypotheses.
+   the ninth session every `RulesOK` field and the reflexive list are proved
+   (`Join.rulesOK`, `Join.refl_ok`, section 15). Still checked only at run
+   time in debug builds and by a unit test: the context list's seeding
+   conditions (`RouteHyp.hcs`, `hfill`, `htop`).
 3. The trait impls (`CoreLabelsView`, `CoreLinksView`) against `LabelsOK W`
    and `LinksOK W`: trusted (hash sets).
 4. `to_nf` against `ELCommonSourceRecognizer`: proved since the eighth
@@ -981,8 +978,9 @@ Chain of Rust functions, with what covers each link:
 | 6. completion | `init_state` (`core_seed_labels`, `core_seed_reflexive`), `core_saturate` and all of `elcore.rs` | **proved**: `ELCore.core_init_exact` (total), for trait impls meeting `LabelsOK`/`LinksOK` (trusted hash-set layer, about 110 lines) |
 | 7. readout | `nf_flag` on `L(⊤)`, `nf_row` on every `L(c)` | **proved** (`flag_spec`, `row_mem`); label-to-slice copy, id-to-name map, keep test, name sort trusted |
 
-Composed statement (the Lean theorems are joined by the trusted links
-above, not by one Lean theorem): for a worker clause set on which the route
+Composed statement (eighth session: joined by the trusted links above;
+**since the ninth session one Lean theorem, `Join.route_exact`, section
+15**): for a worker clause set on which the route
 answers (no residual clause, `nf_pair` does not decline, every source
 concept name interned at id 2 or more and distinct from the auxiliary
 names), for every source concept `c` with a published row and every source
@@ -1049,3 +1047,99 @@ role pair; both then meet the `RulesOK` fields by the existing theorems.
 **Reproducing.** As in section 13 (`charon`, `aeneas` for `nfcore`), then
 `lake build NfCore.Axioms` in `lean-aeneas` (about 9 minutes from a clean
 `NfCore`; `classify_spec` and `emit_spec` dominate).
+
+## 15. Ninth session: the rest of `build_idx`, the route as one theorem
+
+**What changed in Rust.** `build_idx` now builds the NF7 map, the role
+closure and the reflexive-role list with code in the Aeneas subset:
+
+* `engine/src/idxcore.rs`: `ix7_build` (the chains `[r1, r2, t]` as items
+  `[r1, r2, t, r2]`, the two counting-sort passes of `ix_build`, by `r2` then
+  stably by `r1`, then `ix7_split` into the columns `sups`, `keys`) and
+  `ix7_sups(r1, r2)` (in the segment of `r1`, skip the keys below `r2`, take
+  the keys equal to `r2`); `has_nf7` is `ix7.any`.
+* `engine/src/rolecore.rs` (new; compiled by Charon in
+  `verify/flatcore-charon/`, so that it calls the proved search of section
+  9): `rc_graph` (the NF6 graph as `Vec<Vec<u32>>`), `rc_build` (for every id
+  `r` below the width: `r`, then the row `flat_reach_row` of `r`, stored one
+  after the other with offsets), `rc_supers` (the segment of `r`),
+  `rc_reflexive` (the segments of the reflexive roles, concatenated).
+
+The `CoreRules` impl of `Idx` delegates `nf7_sups`, `has_nf7`,
+`role_supers` (and `has_nf4`, now `ix.has_nf4`) to these, and the seeding
+reads the list of `rc_reflexive`. The hash forms `nf7_by_pair`, `role_sub`,
+`reflexive_closed` stay for the unproved paths (legacy loop, parallel
+engine, frontier batch) and are now built from the proved tables. The table
+width also covers NF6, NF7 and reflexive ids. `build_idx` asserts the bounds
+the proofs need (`width ≤ u32::MAX`, `width² < usize::MAX`, `|refl|·width`,
+`|NF6| + width` in range).
+
+**What is proved** (`#print axioms` in `lean-aeneas/Join/Axioms.lean`:
+`propext`, `Classical.choice`, `Quot.sound`; no `sorry`, no
+`native_decide`; all total):
+
+| theorem | plain statement |
+|---|---|
+| `FlatCore.graph_spec` | **`rc_graph`**: entry `v` lists the `b` of the NF6 axioms `[v, b]`, in axiom order |
+| `FlatCore.vv_graphOK` | the `Vec<Vec<u32>>` impl of `FlatGraph` meets `GraphOK` (so this impl is no longer trusted where the table is built by `rc_graph`) |
+| `FlatCore.rc_build_spec` | **`rc_build`**: for every `r` below the width the segment holds exactly `r` and the ids strictly reachable from `r` (at most `width` entries) |
+| `FlatCore.rc_supers_spec`, `rc_reflexive_spec` | **`rc_supers`** returns that segment (empty beyond the width); **`rc_reflexive`** lists exactly the ids reachable in zero or more steps from a listed id |
+| `IdxCore.build7_spec`, `sups7_spec` | **`ix7_build`**: the segment of `r1` holds exactly the `(r2, t)` of the chains with first role `r1`, sorted by `r2`; **`ix7_sups r1 r2`** lists exactly the `t` of the chains `r1 ∘ r2 ⊑ t` |
+| `Join.rulesOK` | the Lean instance `Join.IR` (the delegations of the Rust impl) on the three tables meets **every** field of `ELCore.RulesOK` for `NfCore.ontO o`, the ontology of `nf_all`'s vectors |
+| `Join.refl_ok` | the list of `rc_reflexive` meets the hypotheses `hrs`, `hrefl` of `core_init_exact` |
+| `Join.rest_exact` | the route after `to_nf` (`rest`: `ix_build`, `ix7_build`, `rc_graph`, `rc_build`, `rc_reflexive`, `core_seed_labels`, `core_seed_reflexive`, `core_saturate`) returns, and its labels are exact for `ontO o` |
+| **`Join.route_exact`** | **one theorem from the interned clause rows to the published rows**: `nf_all` returns; when it answers with no residual clause, then for every width and context list meeting `RouteHyp`, and store trait impls meeting `LabelsOK`/`LinksOK`, `rest` returns, and for every source concept `a` among the contexts the row `nf_row` of `a`'s label contains `b` or `⊥` exactly when the source clauses entail `a ⊑ b` (every source concept `b ≠ a`), and `nf_flag` on the label of `⊤` answers exactly when the source clauses have no model |
+
+So the end-to-end statement of section 14 is now a Lean theorem, not a
+chain of trusted links. Its hypotheses are what remains trusted on this
+path:
+
+* Charon, Aeneas, rustc, the Aeneas library's primitive models;
+* `nf_atoms` (interning, atom rows; `readC` states what the rows mean) and
+  `NfNames` (`AuxOK`, `A` injective with values at least 2, every source
+  concept `Named`);
+* the copies between the proved functions that the Lean theorem passes
+  directly: `nf_all`'s vectors to `Nfs` and back to the index slices
+  (`Join.rest` reads `o.nf1` … `o.refl` where the Rust goes through `Nfs`),
+  and each label's hash set to the slice given to `nf_row`/`nf_flag`
+  (hypothesis `Lists sl (sub p.1 a)`);
+* the `CoreRules` impl's one-line delegations (mirrored by `Join.IR`);
+* `RouteHyp`: ids below the width (the Rust width is the largest id plus
+  one) and the counts asserted in `build_idx`, and the context list's
+  seeding conditions (checked in debug builds, not proved);
+* the store trait impls (`LabelsOK`, `LinksOK`, hash sets);
+* the id-to-name map, the keep test for empty rows and the sort of the
+  published rows; the JSON parse before and the serialisation after; the
+  recogniser copy's agreement with the original on which sources are
+  accepted (section 12).
+
+Not covered, as before: certificate modes, residual clauses, the
+context-parallel engine (opt-in), the early answer `acyclic_nf1_taxonomy`
+(its search is proved, section 9; its applicability test is not), and the
+flat routes (sections 9-11).
+
+**Speed and outputs.** Release `km`, old `km-s8` (built from ecd94f10, the
+Rust state before this session), new `km-s9` (from 630ff8b3), 120 s limit,
+cores 12-23, `tools/bench_flat.py`, best of two interleaved runs, the same 33
+corpus files of at least 32 MB that route to `elc` as in sections 12-14:
+235.7 s old, 227.6 s new (-3.4%), per file new/old 0.76-1.10 (the 1.10 on
+ore_ont_5769, 2.0 s to 2.2 s; the 0.76 on ore_ont_8671, 6.5 s to 4.9 s);
+output byte-identical (md5) on all 33, every run exit 0. Raw:
+`$HOME/tmp/el-refine/bench-s9.jsonl`. Unit tests (release): the 137 tests
+of `elcomplete nfcore idxcore flatcore` pass, and the new differential test
+`proved_role_closure_and_nf7_table_match_naive_forms_on_random_role_graphs`
+(200 random role graphs with cycles, duplicate axioms, shared first roles,
+ids beyond the table, dirty work buffers).
+
+**Change in behaviour.** None on the corpus (outputs identical). On inputs
+where `to_nf`'s role signature misses a role that occurs in an NF6 axiom or
+is declared reflexive, the former hash-set closure gave that role no
+super-roles (and a reflexive role outside the signature no self-edges); the
+proved closure is computed for every id below the width. `to_nf` puts every
+role of an axiom into the signature, so no input is known on which this
+differs; no counterexample was constructed.
+
+**Reproducing.** `charon` and `aeneas` for `idxcore` and `flatcore` as in
+sections 7 and 12, then `lake build Join.Axioms` in `lean-aeneas` (lib
+`Join`, `Elab.async = false`; it builds the import closure of `ELCore`,
+`IdxCore`, `FlatCore.Role` and `NfCore.All`).
