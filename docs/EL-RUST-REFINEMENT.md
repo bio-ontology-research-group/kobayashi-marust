@@ -1286,6 +1286,13 @@ width is the interner's length, that the index built from `nf_all`'s
 vectors meets every `elcore` contract (`check_core_contracts`), and that
 `seed_contexts` returns the proved list.
 
+**Full engine suite** (`cargo test --release --no-fail-fast`) at
+f4736dcb: 3 901 passed, 21 failed, 12 ignored; the 21 are the same
+`tableau`/`cli` tests that need a real Lean checker as at the base of this
+session (its Rust is that of 50e936fd, where section 15 records 3 901
+passed, the same 21 failed, 12 ignored; the base was not rerun). List:
+`$HOME/tmp/el-refine/logs/s10-new-failed.txt`.
+
 **Change in behaviour.** None on the corpus (outputs identical). `to_nf`
 now declines (instead of `build_idx` panicking) beyond the index's size
 bounds; the entry-count bounds of `sc_width` are a little stricter than the
