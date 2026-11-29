@@ -35857,6 +35857,169 @@ pub(crate) fn ht_cert_write_fixpoint(ctx: &mut CalculationAlgorithmContextBase) 
             }
         }
     }
+    // `KM_HT_CERT_GRAPH=1`: also write the finished graph itself (forest
+    // positions, incoming tree roles, lateral links, direct blocks with
+    // their blockers, named classes and individuals, `Self` roles) as
+    // `gfix-<pid>-<n>.jsonl` (`km-graph-v1`), for the graph checker of
+    // `Cert/NFCheck.lean`. Untrusted: the checker recomputes the labels
+    // over the closure of the source and checks every condition.
+    if std::env::var_os("KM_HT_CERT_GRAPH").is_some() {
+        let elem_set: HashSet<Cint64> = elems.iter().copied().collect();
+        let mut parent: HashMap<Cint64, Cint64> = HashMap::default();
+        for &id in &elems {
+            let node = current(ctx, id);
+            let pc = ctx.process_context();
+            let n = pc.node(node);
+            if n.is_nominal_individual_node() {
+                continue;
+            }
+            let link = n.get_ancestor_link();
+            if link.is_none() {
+                continue;
+            }
+            let e = pc.edge(link);
+            let (s, d) = (e.get_source_individual(), e.get_destination_individual());
+            if s.is_none() || d.is_none() {
+                continue;
+            }
+            let (si, di) = (pc.node(s).individual_node_id(), pc.node(d).individual_node_id());
+            let other = if si == id { di } else { si };
+            if let Some(o) = resolve(ctx, other) {
+                if o != id && elem_set.contains(&o) {
+                    parent.insert(id, o);
+                }
+            }
+        }
+        // positions: root index, then the indices along the ancestor chain
+        let mut pos: HashMap<Cint64, Vec<usize>> = HashMap::default();
+        for &id in &elems {
+            let mut chain = vec![id];
+            let mut cur = id;
+            let mut ok = true;
+            while let Some(&p) = parent.get(&cur) {
+                if chain.len() > 100_000 || chain.contains(&p) {
+                    ok = false;
+                    break;
+                }
+                chain.push(p);
+                cur = p;
+            }
+            if ok {
+                pos.insert(id, chain.iter().rev().map(|c| index[c]).collect());
+            }
+        }
+        let mut erole: HashMap<usize, std::collections::BTreeSet<(String, bool)>> = HashMap::default();
+        let mut lat: std::collections::BTreeSet<(usize, String, usize)> = Default::default();
+        let mut selfr: HashMap<usize, std::collections::BTreeSet<String>> = HashMap::default();
+        for (k, &id) in elems.iter().enumerate() {
+            let node = current(ctx, id);
+            let pc = ctx.process_context();
+            let mut keys: Vec<Cint64> = Vec::new();
+            let mut it = pc.node_successor_iterator(node);
+            while it.has_next() {
+                let link = it.next_link(false);
+                let other = it.next_individual_id(true);
+                if link.is_some() {
+                    keys.push(other);
+                }
+            }
+            keys.sort_unstable();
+            keys.dedup();
+            for other in keys {
+                let mut rit = pc.node_successor_role_iterator(node, other);
+                while rit.has_next() {
+                    let link = rit.next(true);
+                    if link.is_none() {
+                        continue;
+                    }
+                    let e = pc.edge(link);
+                    let (s, d) = (e.get_source_individual(), e.get_destination_individual());
+                    if s.is_none() || d.is_none() {
+                        continue;
+                    }
+                    let (si, di) = (pc.node(s).individual_node_id(), pc.node(d).individual_node_id());
+                    let (Some(si), Some(di)) = (resolve(ctx, si), resolve(ctx, di)) else { continue };
+                    let (Some(&sk), Some(&dk)) = (index.get(&si), index.get(&di)) else { continue };
+                    let tag = ctx.ontology_arenas().role(e.get_link_role()).get_role_tag();
+                    let Some((f, r, t)) = decode_role(tag, sk, dk) else { continue };
+                    if r.starts_with("__") {
+                        continue;
+                    }
+                    let (fid, tid) = (elems[f], elems[t]);
+                    if f == t {
+                        selfr.entry(f).or_default().insert(name(&r));
+                    } else if parent.get(&tid) == Some(&fid) {
+                        erole.entry(t).or_default().insert((name(&r), false));
+                    } else if parent.get(&fid) == Some(&tid) {
+                        erole.entry(f).or_default().insert((name(&r), true));
+                    } else if !blocker.contains_key(&fid) && !blocker.contains_key(&tid) {
+                        lat.insert((f, name(&r), t));
+                    }
+                }
+            }
+            let _ = k;
+        }
+        for (k, c) in classes.iter().enumerate() {
+            if blocker.contains_key(&elems[k]) {
+                continue;
+            }
+            for s in c {
+                if let Some(r) = s.strip_prefix("__self__") {
+                    selfr.entry(k).or_default().insert(name(r));
+                }
+            }
+        }
+        // Self concepts of the label (operator CCSELF) were turned into
+        // k->k edges above (`edges`); take them from there.
+        for (f, r, t) in edges.iter() {
+            if f == t && !r.starts_with("__") && !blocker.contains_key(&elems[*f]) {
+                selfr.entry(*f).or_default().insert(name(r));
+            }
+        }
+        let mut g = String::new();
+        g.push_str(&serde_json::json!({"kind": "graph", "format": "km-graph-v1", "nodes": elems.len()}).to_string());
+        g.push('\n');
+        for (k, &id) in elems.iter().enumerate() {
+            let Some(p) = pos.get(&id) else { continue };
+            let mut cls: Vec<String> = Vec::new();
+            let mut inds: Vec<String> = Vec::new();
+            if !blocker.contains_key(&id) {
+                for c in &classes[k] {
+                    if let Some(a) = c.strip_prefix("__nom__") {
+                        inds.push(name(a));
+                    } else if !c.starts_with("__") {
+                        cls.push(name(c));
+                    }
+                }
+            }
+            cls.sort();
+            cls.dedup();
+            inds.sort();
+            inds.dedup();
+            let er: Vec<serde_json::Value> = erole
+                .get(&k)
+                .map(|s| s.iter().map(|(r, i)| serde_json::json!([r, i])).collect())
+                .unwrap_or_default();
+            let sr: Vec<&String> = selfr.get(&k).map(|s| s.iter().collect()).unwrap_or_default();
+            let bl = blocker.get(&id).and_then(|b| pos.get(b)).cloned();
+            g.push_str(
+                &serde_json::json!({"kind": "gnode", "pos": p, "cls": cls, "inds": inds,
+                    "erole": er, "selfr": sr, "blocker": bl})
+                .to_string(),
+            );
+            g.push('\n');
+        }
+        for (f, r, t) in &lat {
+            let (Some(pf), Some(pt)) = (pos.get(&elems[*f]), pos.get(&elems[*t])) else { continue };
+            g.push_str(&serde_json::json!({"kind": "glat", "from": pf, "to": pt, "role": r}).to_string());
+            g.push('\n');
+        }
+        let gseq = HT_CERT_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _ = std::fs::write(format!("{dir}/gfix-{}-{gseq:05}.jsonl", std::process::id()), g);
+        if std::env::var_os("KM_HT_CERT_ONLY_GRAPH").is_some() {
+            return;
+        }
+    }
     let closed = crate::engine::close_edges_under_rbox_rows(&names.rbox, elems.len(), &mut edges);
     // Keep only structures that can separate something new. The negative
     // checker needs, per satisfiable class `a` and per unpublished pair

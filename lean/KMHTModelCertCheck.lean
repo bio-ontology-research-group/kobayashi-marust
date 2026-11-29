@@ -4,6 +4,7 @@ import Std.Data.HashSet
 import ContextCalculus.OWL.Parse
 import ContextCalculus.KoncludeHT.Cert.ModelCert
 import ContextCalculus.KoncludeHT.Cert.Decode
+import ContextCalculus.KoncludeHT.Cert.NegGraph
 
 /-!
 `km-ht-model-cert-check SOURCE.ofn EXPORT.jsonl CLASSIFICATION.json [EXPORT.jsonl ...]`
@@ -172,6 +173,253 @@ def readWithBase (path : String) : IO String := do
 
 end KMHTModelCert
 
+
+/-! ## Graph certificates (`km-graph-v1`): decoding and the label table (untrusted) -/
+
+namespace KMHTGraph
+
+open ContextCalculus.KoncludeHT ContextCalculus.KoncludeHT.Cert
+
+structure Acc where
+  cls : Array IRI := #[]
+  roles : Array IRI := #[]
+  inds : Array IRI := #[]
+
+def accR (a : Acc) : ObjProp → Acc
+  | .named r | .inv r => { a with roles := a.roles.push r }
+  | _ => a
+
+def accI (a : Acc) : Individual → Acc
+  | .named i => { a with inds := a.inds.push i }
+  | _ => a
+
+partial def accC (a : Acc) : ClassExpr → Acc
+  | .cls c => { a with cls := a.cls.push c }
+  | .and cs | .or cs => cs.foldl accC a
+  | .not c => accC a c
+  | .some r c | .all r c | .min _ r c | .max _ r c | .exact _ r c => accC (accR a r) c
+  | .oneOf is => is.foldl accI a
+  | .hasValue r i => accI (accR a r) i
+  | .hasSelf r => accR a r
+  | _ => a
+
+def accAx (a : Acc) : Axiom → Acc
+  | .subClassOf c d => accC (accC a c) d
+  | .equivalentClasses cs | .disjointClasses cs => cs.foldl accC a
+  | .disjointUnion c cs => cs.foldl accC { a with cls := a.cls.push c }
+  | .domain r c | .range r c => accC (accR a r) c
+  | .subObjectPropertyOf rs r => accR (rs.foldl accR a) r
+  | .equivalentObjectProperties rs | .disjointObjectProperties rs => rs.foldl accR a
+  | .inverseObjectProperties r s => accR (accR a r) s
+  | .transitive r | .symmetric r | .functional r | .inverseFunctional r | .reflexive r
+  | .irreflexive r | .asymmetric r => accR a r
+  | .declareClass c => { a with cls := a.cls.push c }
+  | .declareObjectProperty r => { a with roles := a.roles.push r }
+  | .declareNamedIndividual i => { a with inds := a.inds.push i }
+  | .sameIndividual is | .differentIndividuals is => is.foldl accI a
+  | .classAssertion c i => accI (accC a c) i
+  | .objectPropertyAssertion r i j | .negativeObjectPropertyAssertion r i j => accI (accI (accR a r) i) j
+  | _ => a
+
+def dedupA (xs : Array IRI) : List IRI := Id.run do
+  let mut seen : Std.HashSet IRI := {}
+  let mut out : Array IRI := #[]
+  for x in xs do
+    if !seen.contains x then
+      seen := seen.insert x
+      out := out.push x
+  return out.toList
+
+def sigOf (O : Ontology) : Sig :=
+  let a := O.axioms.foldl accAx { cls := O.classNames.toArray }
+  ⟨dedupA a.cls, dedupA a.roles, dedupA a.inds⟩
+
+def xsize : XC → Nat
+  | .not c | .some _ c | .all _ c | .atLeast _ _ c | .atMost _ _ c | .allw _ c => xsize c + 1
+  | .and c d | .or c d => xsize c + xsize d + 1
+  | _ => 1
+
+def supTable (X : XTBox) (nRoles : Nat) : Std.HashMap Role (List Role) := Id.run do
+  let mut t : Std.HashMap Role (List Role) := {}
+  for n in List.range nRoles do
+    for b in [false, true] do
+      let r : Role := ⟨n, b⟩
+      t := t.insert r (supsOf X.rias r)
+  return t
+
+/-- The closure: subconcepts, retargets over transitive sub-roles. -/
+def closure (X : XTBox) (A : XABox) (sup : Role → List Role) (nCls : Nat) : Std.HashSet XC := Id.run do
+  let mut set : Std.HashSet XC := {}
+  let mut work : Array XC := (X.gcis.map FG.gciC ++ A.types.map (·.2) ++
+    (List.range nCls).map XC.atom).toArray
+  let tr := FG.transR X.trans
+  while h : work.size > 0 do
+    let c := work[work.size - 1]
+    work := work.pop
+    if set.contains c then continue
+    set := set.insert c
+    for d in FG.subs c do work := work.push d
+    match c with
+    | .all S d => for R in tr do if (sup R).contains S then work := work.push (.all R d)
+    | .some S d => for R in tr do if (sup R).contains S then work := work.push (.some R d)
+    | _ => pure ()
+  return set
+
+structure GRaw where
+  ns : Std.HashSet QNode := {}
+  order : Array QNode := #[]
+  kids : Std.HashMap QNode (List QNode) := {}
+  erole : Std.HashMap QNode (List Role) := {}
+  adj : Std.HashMap QNode (List (QNode × Role)) := {}
+  bl : Std.HashSet QNode := {}
+  blocker : Std.HashMap QNode QNode := {}
+  atoms : Std.HashMap QNode (Std.HashSet Nat) := {}
+  selfr : Std.HashMap QNode (List Role) := {}
+  ind : Std.HashMap Nat QNode := {}
+
+def natList (j : Json) : Except String (List Nat) := do
+  let a ← j.getArr?
+  a.toList.mapM fun x => x.getNat?
+
+def decode (pfx : List (String × String)) (σ : Sig) (lines : Array Json) : Except String GRaw := do
+  let ci : Std.HashMap IRI Nat := σ.cls.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
+  let ri : Std.HashMap IRI Nat := σ.roles.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
+  let ii : Std.HashMap IRI Nat := σ.inds.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
+  let role := fun (s : String) (inv : Bool) => match ri.get? (KMHTModelCert.expand pfx s) with
+    | some n => pure (⟨n, inv⟩ : Role)
+    | none => throw s!"unknown role {s}"
+  let mut g : GRaw := {}
+  for j in lines do
+    let kind := (j.getObjValAs? String "kind").toOption.getD ""
+    if kind == "gnode" then
+      let p ← natList (← j.getObjVal? "pos")
+      g := { g with ns := g.ns.insert p, order := g.order.push p }
+      if p.dropLast != [] then
+        g := { g with kids := g.kids.insert p.dropLast (p :: g.kids.getD p.dropLast []) }
+      let cls ← j.getObjValAs? (Array String) "cls"
+      let mut atm : Std.HashSet Nat := {}
+      for c in cls do
+        match ci.get? (KMHTModelCert.expand pfx c) with
+        | some k => atm := atm.insert k
+        | none => pure ()
+      g := { g with atoms := g.atoms.insert p atm }
+      let inds ← j.getObjValAs? (Array String) "inds"
+      for i in inds do
+        match ii.get? (KMHTModelCert.expand pfx i) with
+        | some k => g := { g with ind := g.ind.insert k p }
+        | none => pure ()
+      let er ← (← j.getObjVal? "erole").getArr?
+      let mut rs : List Role := []
+      for e in er do
+        let a ← e.getArr?
+        if h : a.size = 2 then
+          rs := (← role (← a[0].getStr?) (← a[1].getBool?)) :: rs
+      g := { g with erole := g.erole.insert p rs }
+      let sr ← j.getObjValAs? (Array String) "selfr"
+      let mut ss : List Role := []
+      for s in sr do ss := (← role s false) :: ss
+      g := { g with selfr := g.selfr.insert p ss }
+      match j.getObjVal? "blocker" with
+      | .ok .null | .error _ => pure ()
+      | .ok b =>
+        let bp ← natList b
+        g := { g with bl := g.bl.insert p, blocker := g.blocker.insert p bp }
+    else if kind == "glat" then
+      let f ← natList (← j.getObjVal? "from")
+      let t ← natList (← j.getObjVal? "to")
+      let r ← role (← j.getObjValAs? String "role") false
+      g := { g with adj := (g.adj.insert f ((t, r) :: g.adj.getD f [])) }
+      g := { g with adj := (g.adj.insert t ((f, r.inverse) :: g.adj.getD t [])) }
+  return g
+
+def mkFG (g : GRaw) (nInd : Nat) (dflt : QNode) (cid : Std.HashMap XC Nat)
+    (T : Std.HashMap QNode (Std.HashSet Nat)) : FG where
+  ns := g.ns
+  kids x := g.kids.getD x []
+  erole x := g.erole.getD x []
+  adj x := g.adj.getD x []
+  bl x := g.bl.contains x
+  blocker x := g.blocker.getD x x
+  nInd := nInd
+  indF i := g.ind.getD i dflt
+  dflt := dflt
+  tab c x := match cid.get? c with
+    | some k => (T.getD x {}).contains k
+    | none => false
+
+/-- Build the graph certificate: the label table by evaluation, smallest concepts first. -/
+def build (σ : Sig) (sup : Role → List Role) (cs : Std.HashSet XC) (g : GRaw) : Except String GC := do
+  let dflt ← match g.order.toList.find? (·.length == 1) with
+    | some d => pure d
+    | none => throw "graph without a root"
+  let cl := cs.toList
+  let sl := FG.selfs cl
+  let sorted := (cl.toArray.qsort fun a b => xsize a < xsize b).toList
+  let cid : Std.HashMap XC Nat := sorted.foldl (fun (m, k) c => (m.insert c k, k + 1)) ({}, 0) |>.1
+  let F0 := mkFG g σ.inds.length dflt cid {}
+  let unb := g.order.toList.filter fun x => !F0.blkB x
+  let mut T : Std.HashMap QNode (Std.HashSet Nat) := {}
+  -- atoms and written Self roles
+  for x in unb do
+    let mut s : Std.HashSet Nat := {}
+    let atm := g.atoms.getD x {}
+    let sr := g.selfr.getD x []
+    for c in sorted do
+      match c with
+      | .atom a => if atm.contains a then s := s.insert (cid.getD c 0)
+      | .self r => if sr.any (fun r0 => (sup r0).contains r || (sup r0.inverse).contains r) then
+          s := s.insert (cid.getD c 0)
+      | _ => pure ()
+    T := T.insert x s
+  -- Self concepts through lateral loops, to a fixpoint
+  for _ in [0:3] do
+    let F := mkFG g σ.inds.length dflt cid T
+    for c in sorted do
+      if let .self _ := c then
+        for x in unb do
+          if F.evalOne sup sl x c then T := T.insert x ((T.getD x {}).insert (cid.getD c 0))
+  for c in sorted do
+    match c with
+    | .atom _ | .self _ => pure ()
+    | _ =>
+      let F := mkFG g σ.inds.length dflt cid T
+      let k := cid.getD c 0
+      let trues := unb.filter fun x => F.evalOne sup sl x c
+      for x in trues do T := T.insert x ((T.getD x {}).insert k)
+  return ⟨mkFG g σ.inds.length dflt cid T, sup, cs, sl⟩
+
+/-- Why a graph fails the check (reporting only). -/
+def why (X : XTBox) (A : XABox) (gc : GC) : String := Id.run do
+  let F := gc.F
+  if !X.chains.isEmpty then return "role chains"
+  if !F.chkRoles gc.sup gc.cs gc.sl X then return "roles (super-role table or a non-simple role in a count)"
+  if !FG.chkClosure gc.sup gc.cs gc.sl X A then return "closure"
+  if !F.chkShape then return "shape (forest, blockers, individuals)"
+  if !F.chkPair gc.cs then
+    let bad := F.nodes.find? fun y => !(y.dropLast == [] || F.blkB y.dropLast || !F.blkB y ||
+      (3 ≤ y.length && gc.cs.toList.all (fun c => F.tab c (F.rep (F.rep y).dropLast) == F.tab c y.dropLast) &&
+       (F.erole (F.rep y)).all (fun r => (F.erole y).contains r) &&
+       (F.erole y).all (fun r => (F.erole (F.rep y)).contains r)))
+    let c := match bad with
+      | some y => (gc.cs.toList.find? fun c => F.tab c (F.rep (F.rep y).dropLast) != F.tab c y.dropLast).map
+          (fun c => (toString (repr c)).take 120)
+      | none => none
+    return s!"pairwise blocking fails at {bad} ({c})"
+  if !F.chkLat then return "lateral edges"
+  if !F.chkABox A then return "ABox at the individual nodes"
+  for x in F.nodes do
+    if !F.chkNode gc.sup gc.cs gc.sl X x then
+      if let some g := X.gcis.find? (fun g => !F.tab (FG.gciC g) x) then
+        return s!"node {x} fails a GCI: {(toString (repr (FG.gciC g))).take 200}"
+      if let some c := gc.cs.toList.find? (fun c => F.tab c x != F.evalOne gc.sup gc.sl x c) then
+        return s!"node {x}: table differs from evaluation at {(toString (repr c)).take 160}"
+      if let some c := gc.cs.toList.find? (fun c => x.length == 1 && !F.nnOK gc.sup x c) then
+        return s!"node {x}: NN condition at {(toString (repr c)).take 160}"
+      return s!"node {x}: transitive role condition"
+  return "?"
+
+end KMHTGraph
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | source :: exportFile :: classification :: more =>
@@ -180,6 +428,11 @@ def main (args : List String) : IO UInt32 := do
       let ex ← IO.FS.readFile exportFile
       let cl ← IO.FS.readFile classification
       let exs ← more.mapM KMHTModelCert.readWithBase
+      let isGraph := fun (t : String) =>
+        let first := ((t.splitOn "\n").find? (fun l => !l.trimAscii.isEmpty)).getD ""
+        ((Json.parse first).toOption.bind (fun j => (j.getObjValAs? String "kind").toOption)) == some "graph"
+      let gtexts := exs.filter isGraph
+      let exs := exs.filter (!isGraph ·)
       let result : Except String (String × String × Bool × List String) := do
         let O ← ContextCalculus.OWL.parse text
         let pfx := KMHTModelCert.prefixes text
@@ -187,8 +440,42 @@ def main (args : List String) : IO UInt32 := do
         let extra ← exs.mapM (KMHTModelCert.readExport pfx)
         let ms := ms ++ (extra.map (·.2)).flatten
         let p ← KMHTModelCert.decodeClassification O (← Json.parse cl)
-        let ok := checkNeg O ms p
-        pure (status, s!"{(goodModels O ms).length} of {ms.length}", ok, if ok then [] else KMHTModelCert.diagnose O ms p)
+        if gtexts.isEmpty then
+          let ok := checkNeg O ms p
+          return (status, s!"{(goodModels O ms).length} of {ms.length}", ok, if ok then [] else KMHTModelCert.diagnose O ms p)
+        let σ := KMHTGraph.sigOf O
+        let mut notes : List String := []
+        let mut gs : List GC := []
+        match σ.trOnt O with
+        | none => notes := notes ++ ["graphs ignored: the source is outside the translation (data, keys, chains, disjoint roles, anonymous individuals)"]
+        | some (X, A) =>
+          let st := KMHTGraph.supTable X σ.roles.length
+          let sup : ContextCalculus.KoncludeHT.Role → List ContextCalculus.KoncludeHT.Role := fun r => st.getD r (supsOf X.rias r)
+          let cs := KMHTGraph.closure X A sup σ.cls.length
+          let mut k := 0
+          for t in gtexts do
+            let lines ← (t.splitOn "\n").filter (fun l => !l.trimAscii.isEmpty) |>.mapM Json.parse
+            match KMHTGraph.decode pfx σ lines.toArray >>= KMHTGraph.build σ sup cs with
+            | .ok g =>
+              if g.F.check g.sup g.cs g.sl X A then gs := gs ++ [g]
+              else notes := notes ++ [s!"graph {k} rejected: {KMHTGraph.why X A g}"]
+            | .error e => notes := notes ++ [s!"graph {k} declined: {e}"]
+            k := k + 1
+        let ok := checkNegG O ms σ gs p
+        let fs := goodModels O ms
+        let mut out := notes
+        if !ok then
+          for row in p.rows do
+            match row.supers with
+            | none => pure ()
+            | some supers =>
+              let ws := gWits σ gs row.iri
+              if !(witB fs row.iri || !ws.isEmpty) then out := out ++ [s!"no element in satisfiable class {row.iri}"]
+              else
+                for b in O.classNames do
+                  if !(b == row.iri || supers.contains b || sepB fs row.iri b || gSep σ ws b) then
+                    out := out ++ [s!"unseparated: {row.iri} not published below {b}"]
+        return (status, s!"{fs.length} of {ms.length} structures, {gs.length} of {gtexts.length} graphs", ok, out)
       match result with
       | .ok (st, k, true, _) =>
         IO.println s!"model certificate accepted ({k} structures are models, export status {st})"
