@@ -172,6 +172,8 @@ import ContextCalculus.CBAlg.ComposedXD
 import ContextCalculus.CBAlg.NVComposedXD
 import ContextCalculus.CBAlg.ComposedXP
 import ContextCalculus.CBAlg.NVComposedXP
+import ContextCalculus.CBAlg.ComposedXC
+import ContextCalculus.CBAlg.NVComposedXC
 import ContextCalculus.CBAlg.GroundEqMerge
 import ContextCalculus.CBAlg.NVGroundEqMerge
 import ContextCalculus.CBAlg.GroundEqJust

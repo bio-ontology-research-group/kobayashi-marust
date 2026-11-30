@@ -41,7 +41,7 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | TBox only (SRIQ, number restrictions included), no Self | covered (`.tbox`) | 666 | 55 |
 | TBox with Self, reflexive or irreflexive roles | covered (`.self`, selfq pass); residual open, see (e) | 13 | 77 |
 | ABox (identity and negative assertions included), no X, no nominals, class assertions of class names | covered (`.skip`, `.ground`) | 414 | 27 |
-| as above with complex class assertions | **open** (`.ground` asks `AtomicAB`), see (c) | 27 | 22 |
+| as above with complex class assertions | covered (`.gc`, section 4.59; was silently open) | 27 | 22 |
 | ABox with at-least restrictions, no nominals or identity | covered (`.atl`, `.atlS`, `.atlSC`) | 1 | 20 |
 | ABox with at-most or functional roles, no RBox, no nominals or identity | covered (`.eq`, H5) | 0 | 43 |
 | ABox with at-most or functional roles and an RBox | declined (`GapRoute`) | 21 | 12 |
@@ -55,9 +55,9 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
 | DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
 
-Covered: 1,148 corpus inputs (67 %; 1,096 before section 4.58), declined
-79, open 481 (data 437, complex class assertions 30 including the 3 with
-Self, rules and keys 13, role constraints 1).
+Covered: 1,175 corpus inputs (69 %; 1,096 before sections 4.58 and 4.59),
+declined 79, open 454 (data 437, rules and keys 13, Self with complex
+class assertions and an RBox 3, role constraints 1).
 
 **Open items, in order of the inputs they affect** (each with the earlier
 name used in this document):
@@ -78,8 +78,10 @@ name used in this document):
   nominals (item 37 of section 6, `s35_probes/n3`, `n5`), at-least with
   negative nominals (`AtLeastNomNeg`, proved but not in the router), H5 with
   an RBox.
-* (c) Complex class assertions without number restrictions (27; 3 more with
-  Self and an RBox): `.ground` asks `AtomicAB`, `.selfR` too.
+* (c) *Done for 27 (section 4.59).* Complex class assertions without
+  number restrictions: now `.gc`. Open: the 3 with Self and an RBox
+  (`.selfR` asks `AtomicAB`), and complex assertions with nominals,
+  identity or negative assertions (none in the corpus).
 * (d) Self with nominals, identity, negative assertions, or with number
   restrictions and individuals (12).
 * (e) Self in the TBox (13): covered when a loop-role set meets `LoopOK` or
@@ -6427,6 +6429,39 @@ two-element enumeration against complement assertions, an inconsistent
 `{o}` with `∀r.⊥` at `o`): default (`ht_bridge` answers) and forced
 `nominals` (the CB engine answers) agree with HermiT 1.4 on all four (log
 `s47/logs/probes_pa.log`, binary `km-s45`). No engine change.
+
+### 4.59 Complex class assertions without number restrictions (`CBAlg/ComposedXC.lean`, `NVComposedXC.lean`)
+
+Forty-seventh session, item (c) of section 0. **The gap.** An ABox with a
+class assertion of a complex concept, without number restrictions,
+nominals, Self, identity or negative assertions, went to `.ground`, whose
+`GroundHyp.ab` (`AtomicAB`) it fails (27 corpus inputs, 22 probe files;
+`routeXP_of_gc`). The route `.atlSC` of section 4.55 did not take it only
+because `AtlSCOK` asks for `X ≠ []` and a non-empty RBox; its run theorems
+`km_atlSC_abox_run_*` ask only `AtLeastOnly X`, true for `X = []`. So
+`s37_probes/k1` (complex assertions with `Trans(t)`, no number
+restriction), used as the witness of section 4.55, was in fact not on that
+route.
+
+**The route.** `GcOK`, `GcRoute` (the ground run's sources with complex
+class assertions and none of the above), `routeXC` (`.gc` first, then
+`routeXP`), `fentailsX_gc`, `fconsistentX_gc`, **`km_composedXC_entails`**,
+**`km_composedXC_consistent`**: KM's ground run with the asserted
+concepts' definers (`runSC`, the run of `.atlSC`) decides them under
+`AtlSCHyp`; every inherited hypothesis is now asked for only off `.gc`.
+Non-vacuity (`ComposedXC.NV`): the source of `AtLeastSRIC.NV` without its
+at-least restriction (`Trans(t)`, `t ⊑ r`, `∃r.C ⊑ D`, `t(a, b)`,
+`(∃t.C)(b)`, `(¬D)(a)`): `nv_gcRoute`, `nv_old_route`, `nv_atlSCHyp0` (all
+hypotheses of the route, any interning and strict order), `nv_gc_incons`,
+`nv_gc_bot` (KM's run holds the empty clause), `nv_composedXC` (the
+composed theorem applies with the new route's hypothesis only and says
+"inconsistent"). Axioms `[propext, Classical.choice, Quot.sound]` or fewer
+(`s47/ax47b.lean`). Probes: the eight `s37_probes` without number
+restrictions (`k1`–`k5`, `k7`, `k9`, `k10`) agree with HermiT on the
+default and forced `nominals` routes (`s47/logs/probes_gc.log`). Still
+open: complex class assertions together with nominals, identity or
+negative assertions (the ground route keeps `AtomicAB`), and with Self and
+an RBox (`.selfR` keeps `AtomicAB`; 3 corpus inputs).
 
 ## 5. Where the Rust engine departs from the model
 
