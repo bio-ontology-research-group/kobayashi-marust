@@ -5468,6 +5468,108 @@ model). Then the model with merged individuals (`GroundEqModel`: `tden`,
 (item (i): predicate symbols indexed by normal forms), and dropping
 `NoIndK`.
 
+**Merges in non-unit clauses: what KM produces, and a justification
+invariant that Factor keeps (forty-second session; `CBAlg/GroundEqJust.lean`,
+`NVGroundEqJust.lean`).**
+
+*Probes (task 0).* `KM_DUMP_WO` on the forced `nominals` route (binary
+`km-s41`, ground context `ctx 0`; script
+`tools/cb_differential/s42_probes/dump.sh`) on the merge probes
+`s39_probes/y1`–`y4`, `s40_probes/m1`–`m7`, `s41/mp/c1`–`c7`, four new
+probes `s42_probes/n1`–`n4` (a merge under a disjunction:
+`(X ⊔ Y)(a)`, `X ⊑ ≤1 r`, `r(a,b)`, `r(a,c)`, plus existentials and
+at-most restrictions at `b`, `c`), and 700 random small inputs with
+individuals, role assertions, functional roles, at-most restrictions and
+disjunctions (`gen_m.py` seeds 1–400, `gen_m2.py` seeds 1–300, the latter
+always with a conditional merge); 632 runs produced a dump (the rest were
+declined or timed out). Findings:
+* the earlier probes have only unit clauses in the ground context; the
+  conditional merges of `n1`–`n4` and the random inputs give non-unit
+  clauses `Y(o₁) ∨ o₃ ≈ o₂` and literals joining two individuals that no
+  unit equation merges: `Y(o₁) ∨ s(o₂, f₁(o₃))`, `Y(o₁) ∨ f₁(o₃) ≈ f₁(o₂)`;
+* **Factor does produce the shape of the forty-first handover**: `n4` has
+  `E(f₁(o₃)) ∨ Q₅(f₁(o₂)) ∨ Q₄(o₃) ∨ Y(o₁) ∨ s(o₃, f₁(o₂)) ∨ f₂(o₂) ≈ f₁(o₃) ∨ f₁(o₃) ≉ f₁(o₂)`
+  (premise `… ∨ f₂(o₂) ≈ f₁(o₂) ∨ f₂(o₂) ≈ f₁(o₃)`), and the random runs
+  1713 such Factor conclusions;
+* but every one of the 4630 literals that join two individuals not merged
+  by unit equations is **justified**: its two individuals are connected by
+  equations from clauses `D ∨ a ≈ b` of the state whose side `D` is
+  individual-level and contained in the literal's own clause (`just_ind.py`;
+  in the example `D = Y(o₁)`, from `Y(o₁) ∨ o₃ ≈ o₂`). Never unjustified.
+* `n1`–`n4` on the default and `nominals` routes agree with HermiT
+  (`s42_probes/probes_n.log`); the random inputs were only dumped, not
+  compared.
+
+*Why the simpler invariant suffices.* The semantic bad-literal invariant
+failed at Factor because a model may identify Skolem terms of different
+classes. The syntactic justification does not look at models: a
+justification's side literals are individual-level, and in KM's
+term-major order (individuals below Skolem terms, `IndLow`) every
+individual-level literal lies below every other one. A rule drops only the
+maximal literal of a premise; if that literal is individual-level, the
+whole premise is, and so is the literal to be justified, which is then
+trivially local. So no rule drops a side literal of a justification, Factor
+included. No induction in the model construction is needed.
+
+*Lean.*
+* `IL y` (individual level: the canonical encoding of `y` is ranked at an
+  individual); **`lr_lt_IL`**: individual-level literals lie below all
+  others (from `EqPred.OrdOK` and `IndLow`); **`il_of_max`**,
+  **`il_of_smax`**: if the maximal literal is individual-level, so is the
+  whole clause; `locK3_of_IL`.
+* `JRel KS r a b`: a clause `d ∨ a ≈ b` of `KS`, individual-level, with `d`
+  inside `r`; `JM KS r` its equivalence closure; `rest c z` (`c` without the
+  head literal `z`); **`JInv KS`**: every head literal `z` of every clause
+  `c` is `LocK3 (JM KS (rest c z))` (a role atom between `a` and `f_k(o)`
+  has `a`, `o` joined; an equation between `f_k(o)`, `f_k'(o')` has `o`,
+  `o'` joined). `ISub`, `jm_mono`, `isub_A`, `isub_B`.
+* **`jinv_step`**, **`jinv_runK`**, **`jinv_ksat`**: every state of KM's
+  run, and its saturated ground state, meet `JInv`; hypotheses `K.WF` and
+  `EqPred.OrdOK K.tr K.lr` only (all eight rules: ABox, Eq into positive and
+  negative equations, Factor, Eq into atoms with a merge `a ≈ b` or a
+  Skolem equation, Hyper, Pred, successor cores).
+* **`jm_sound`**: a valuation that satisfies the state and makes `r` false
+  identifies `JM KS r`; **`jinv_prod`**: in such a valuation a clause whose
+  only true literal is `z` (a productive clause) has `z` local up to the
+  valuation's equality on individuals. This is the property the model with
+  merged individuals needs (every productive role atom with a Skolem end
+  joins `nf a` and `nf o`), stated for any valuation, independent of the
+  encoding. **`linv3_of_jinv`**: `JInv` gives `LocK3 (mrgK KS)` on head
+  literals.
+* Non-vacuity: **`nv_jinv_ksat`** (on `kR`, `gS3_ord`); `sN`, the shape of
+  `n1`'s state (`Y(o₀) ∨ o₂ ≈ o₁`, `Y(o₀) ∨ r(o₁, f(o₂))`):
+  **`nv_sN_jinv`**, **`nv_sN_prod`** (`jinv_prod` applies with `Y(o₀)`
+  false and gives `g o₁ = g o₂`), **`nv_sN_not_unit`** (no unit merge in
+  `sN`). Axioms `[propext, Classical.choice, Quot.sound]` (`lr_lt_IL`,
+  `locK3_of_IL`: `[propext]`).
+
+**Handover for the next session (written at the end of the forty-second):
+the model with merged individuals and the encoding.** Task 1 of the
+forty-first handover is done by `jinv_ksat` + `jinv_prod` (no model
+induction). What remains of H5 (d):
+(2) *The model with merged individuals.* `EqPred`'s valuation reads
+`out R a` and `out R b` as two symbols; after a merge they must agree.
+Suggested design (unchecked): build the model in two phases. Individuals
+lie below every Skolem term, so the stages of `EqPred.step` for the
+individuals fix `ν a := nf (.i a)` before any Skolem term is processed.
+Then rename the symbols of the encoded set by `ν` (`out R a ↦ out R (ν a)`,
+`inn R a ↦ inn R (ν a)`) and run the remaining stages on the renamed set.
+Renaming does not touch terms, so EqPred's equational inferences commute
+with it; KM's Eq into atoms with a merge (`supRK` with `s = .i a`) supplies
+the renamed premises at the normal form, which Hyper at `ν a` needs. The
+role relation of the joined model is then `R(d, e) :↔ ∃ a, ν a = d ∧
+J (out R (ν a)) e`, `y` of the successor context at `f_k(o)` denotes
+`ν o`, and `jinv_prod` (with `V := VK tr nf J`, `g := ν`) gives
+`role_gelt`: a true role atom at an irreducible `f_k(o)` has its individual
+end in `ν`'s class of `o`. Check first whether `EqPred.step` can be cut
+after the individual stages (`Inv` at `k = max tr of individuals + 1`).
+(3) *The encoding*: `GroundEqC.cnG` with the renamed symbols; `CnOK`
+depends on `ν`, carry it as an invariant of the construction.
+(4) Drop `NoIndK`/`KShape.noind` (`GroundEqKM` lines 292/471, `GroundEqC`
+603/769), then the end-to-end theorems (`km_eq_run_*` without `NoIndK`) and
+the router witnesses (`eq_route_*`, `km_composedXE_*`, which then lose
+`EqHyp.run`, and the role-assertion hypothesis of the H5 route).
+
 **Handover for the next session (written at the end of the fortieth).**
 Items (1) and (2) of the thirty-ninth handover are done (above); item (3),
 dropping `NoIndK` (merges between two individuals), is open. What breaks
@@ -5523,8 +5625,9 @@ done: router witnesses (`GroundEqRoute`, `km_composedXE_*`). (b) done:
 (`GroundEqRole`); only "no two individuals merged" (`NoIndK`) remains as a
 hypothesis on KM's final state. (d) open: merges between two individuals;
 the syntactic invariant is done (`GroundEqMerge.linv3_ksat`, forty-first
-session), the model and the encoding are open (see the forty-first-session
-handover above). Also open: the route has no
+session), and for merges in non-unit clauses the justification invariant
+(`GroundEqJust.jinv_ksat`, `jinv_prod`, forty-second session); the model
+and the encoding are open (see the forty-second-session handover above). Also open: the route has no
 RBox (H5 with transitivity or role chains is outside `GuardedE`).
 
 **The plan for the rest of H5** (each a session-sized step):
@@ -6417,6 +6520,13 @@ numbers.
    run (`GroundEqMerge.linv3_ksat`). Open: the model with merged
    individuals (the per-clause invariant of the forty-first handover), the
    encoding, dropping `NoIndK`.
+39. Forty-second session (section 4.56): merges in non-unit clauses. KM's
+   runs (632 dumps) produce literals that join two individuals merged only
+   conditionally, Factor among the rules, but each is justified by merge
+   clauses whose individual-level side literals sit in its own clause; the
+   justification invariant holds on KM's whole run (`GroundEqJust.jinv_ksat`)
+   and gives the property the merged model needs (`jinv_prod`). Open: the
+   model with merged individuals, the encoding, dropping `NoIndK`.
 
 ## 7. Building and checking
 
@@ -6560,6 +6670,8 @@ Thirty-ninth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s3
 Fortieth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s40/ax1.lean`, `ax2.lean`, `ax3.lean`, logs `ax1.log`, `ax2.log`, `ax3.log`; `lenv.sh` as before, no Lake): `sumI_modelE`: `[propext, Quot.sound]`; `entailsAE_sep`, `consistentAE_map`, `entailsE_of_fixed`, `unsatE_of_fixed`, `glrN_ord`, `gtrN_inj`, `gtrN_low`, `kmK_wf`, `kmK_consistent_iff`, `kmK_entails_iff`, `eq_route_consistent_iff`, `eq_route_entails_iff`, `km_composedXE_entails`, `km_composedXE_consistent`, `nv_routeXE`, `nv_tuneOK`, `nv_eqHyp`, `nv_consistent`, `nv_eq_run`, `nv_composedXE`, `linv2_step`, `linv2_runK`, `klocal_of_linv2`, `km_eq_run_noind_consistent_iff`, `km_eq_run_noind_entails_iff`, `skEq_runK`, `km_eq_run_skeq_consistent_iff`, `nv_noind`, `nv_km_eq_run_role`, `nv_not_conc`, and after the guard change `km_composedXN_entails`, `km_composedXN_consistent`, `km_composedXS_entails`, `km_composedXS_consistent`, `km_composedXSC_entails`, `km_composedXSC_consistent`, `nv_composedXN`, `nv_composedXS`, `nv_composedXSC`: `[propext, Classical.choice, Quot.sound]`. Modules recompiled after the guard change: `ComposedXN`, `ComposedXS`, `ComposedXSC`, `GroundEqRoute`, their NV files and `NVGroundEqRoute` (log `s40/rebuild_guard2.log`); the root file with the four new modules compiles. No engine change, so no `cargo test`.
 
 Forty-first session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s41/ax41.lean`, `ax42.lean`; `s40/lenv.sh`, no Lake): `gapRoute_iff`, `routeXD_ground_noX`, `km_composedXD_entails`, `km_composedXD_consistent`, `nv_gap`, `nv_routeXD_decline`, `nv_routeXD_ground`, `nv_composedXD`, `linv3_step`, `linv3_runK`, `linv3_ksat`, `linv2_of_linv3`, `nv_linv3_ksat`, `nv_s7_linv3`, `nv_s7_not_linv2`: `[propext, Classical.choice, Quot.sound]`; `mrgK_noind`: `[propext, Quot.sound]`. The root file with the four new modules compiles (`s41/root2.log`). No engine change, so no `cargo test`.
+
+Forty-second session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s42/lean/ax43.lean`, log `ax43.log`; `$HOME/tmp/cb-algorithm/s37/lenv.sh`, no Lake): `il_of_max`, `il_of_smax`, `jm_mono`, `jinv_step`, `jinv_runK`, `jinv_ksat`, `jm_sound`, `jinv_prod`, `linv3_of_jinv`, `nv_jinv_ksat`, `nv_sN_jinv`, `nv_sN_prod`, `nv_sN_not_unit`: `[propext, Classical.choice, Quot.sound]`; `lr_lt_IL`, `locK3_of_IL`: `[propext]`. The root file with the two new modules compiles (`s42/lean/root.log`). No engine change, so no `cargo test`.
 
 ## 8. Cover check on real runs (2026-11-28)
 
