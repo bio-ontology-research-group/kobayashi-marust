@@ -58,4 +58,23 @@ theorem nv_atlSHyp (hirr : ∀ a, ¬ ts.ordG a a)
     simp only [xs_O, xs_X, xs_Rb, xs_Ab]
   exacts [s_cov, s_neg, a_cg, a_ng, a_trAdm, a_enc, s_mirror, s_subT, s_inv, t_ab]
 
+
+open FrontRIA Front FrontQ FrontSRIQ FrontQG FrontSRIQG FrontABox AboxSep Ground GroundSRI NomNeg
+  NomSRI NomSRIDiff FrontTrans EqRust EqProc Composed ComposedI ComposedP FrontPos FrontPosS Redirect
+  EngineLoop SoundB GroundSk PredK FrontSelf FrontSelfE FrontSRIQX FrontSRIQXL ComposedX ComposedXL
+  GroundSelf ComposedXA FrontSRIQXQ ComposedXQ GroundSelfSRI ComposedXR AtLeastGround ComposedXN in
+/-- **The composed theorem applies to `xs` with only the new route's
+hypotheses** (the other routes' hypotheses are guarded by `¬ AtlSRoute`),
+for any tunes of the other routes. -/
+theorem nv_composedXS (nom : Fin 3 → N3) (ρ : Fin 3 → Fin 3) (hq : RepOK ρ xs.src)
+    (t : Tune nom sIntro sRs sEncs (renS ρ xs.src.base)) (P : PosTune N3 N3 (Fin 3))
+    (tq : TuneXQ sIntro sRs sEncs xs) (ta : TuneA sIntro sRs xs) (tr : TuneR sIntro sRs sEncs xs)
+    (tn : TuneN sIntro sRs xs)
+    (hirr : ∀ a, ¬ ts.ordG a a) (htr : ∀ a b c, ts.ordG a b → ts.ordG b c → ts.ordG a c) :
+    FConsistentX nom xs ↔ kmConsistentXS xs ρ t P tq ta tr tn ts := by
+  have hne : ∀ {p : Prop}, ¬ AtlSRoute xs → p := fun h => absurd ⟨nv_routeI, nv_atlSOK⟩ h
+  exact km_composedXS_consistent xs ρ hq t P tq ta tr tn ts
+    (by rw [nv_routeXS]; exact fun h => RouteXS.noConfusion h) hne hne hne hne hne hne hne hne hne
+    (fun _ => nv_atlSHyp ts hirr htr)
+
 end ContextCalculus.CBAlg.ComposedXS.NV

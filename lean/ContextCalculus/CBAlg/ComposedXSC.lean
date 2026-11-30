@@ -161,27 +161,31 @@ theorem routeXSC_atlSC {s : SrcX CN RN Ind} (h : AtlSCRoute s) : routeXSC s = .a
   unfold routeXSC; rw [if_pos h]
 
 /-- **All CB routes with complex class assertions, at-least restrictions, an
-RBox and individuals, subsumption.** -/
+RBox and individuals, subsumption.**
+The hypotheses of the other routes are asked for only off the new route
+(`¬ AtlSCRoute s`): unguarded, the inherited `hG` (`GroundHyp`, field
+`noX : X = []`) could not be met by the new route's sources and the
+statement would say nothing about them (fortieth session). -/
 theorem km_composedXSC_entails (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : RepOK ρ s.src)
     (t : Tune nom intro rs encs (renS ρ s.src.base)) (P : PosTune CN RN Ind) (tq : TuneXQ intro rs encs s)
     (ta : TuneA intro rs s) (tr : TuneR intro rs encs s) (tn : TuneN intro rs s)
     (ts : TuneS intro rs encs s) (tc : TuneSC intro rs encs s) {A B : CN}
     (hD : routeXSC s ≠ .xs (.xn (.xr (.xa (.x .decline)))))
-    (hS : s.selfs = [] → routeI s.src = .skip → TBoxHyp (renS ρ s.src.base) t)
-    (hT : s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) → TBoxHyp (renS ρ s.src.base) t)
-    (hG : s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
+    (hS : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeI s.src = .skip → TBoxHyp (renS ρ s.src.base) t)
+    (hT : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) → TBoxHyp (renS ρ s.src.base) t)
+    (hG : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
       GroundHyp (renS ρ s.src.base) t)
-    (hP : s.selfs = [] → routeP s.src = .pos →
+    (hP : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       PosHyp (nom := nom) (intro := intro) (rs := rs) (encs := encs) s.src P)
-    (hPQ : s.selfs = [] → routeP s.src = .pos →
+    (hPQ : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       PosQHyp (nom := nom) (intro := intro) (rs := rs) (encs := encs) s.src P A B)
-    (hX : routeX s = .self → SelfHypQ s tq)
-    (hXA : routeXA s = .selfA → SelfAHyp s ta)
-    (hXR : routeXR s = .selfR → SelfRHyp s tr)
-    (hXN : routeXN s = .atl → AtlHyp s tn)
-    (hXS : routeXS s = .atlS → AtlSHyp s ts)
+    (hX : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeX s = .self → SelfHypQ s tq)
+    (hXA : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXA s = .selfA → SelfAHyp s ta)
+    (hXR : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXR s = .selfR → SelfRHyp s tr)
+    (hXN : ¬ AtlSCRoute s → ¬ AtlSRoute s → routeXN s = .atl → AtlHyp s tn)
+    (hXS : ¬ AtlSCRoute s → routeXS s = .atlS → AtlSHyp s ts)
     (hXC : routeXSC s = .atlSC → AtlSCHyp s tc)
-    (hA : ¬ NomName nom s.src.base.S A) (hB : ¬ NomName nom s.src.base.S B) :
+    (hA : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → ¬ NomName nom s.src.base.S A) (hB : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → ¬ NomName nom s.src.base.S B) :
     FEntailsX nom s A B ↔ kmEntailsXSC s ρ t P tq ta tr tn ts tc A B := by
   unfold kmEntailsXSC
   by_cases hr : AtlSCRoute s
@@ -191,30 +195,34 @@ theorem km_composedXSC_entails (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : Rep
       H.subT H.inv H.ab H.irr H.trans A B
   · rw [routeXSC_xs hr]
     exact km_composedXS_entails s ρ hq t P tq ta tr tn ts
-      (fun h => hD (by rw [routeXSC_xs hr, h])) hS hT hG hP hPQ hX hXA hXR hXN hXS hA hB
+      (fun h => hD (by rw [routeXSC_xs hr, h])) (hS hr) (hT hr) (hG hr) (hP hr) (hPQ hr) (hX hr) (hXA hr) (hXR hr) (hXN hr) (hXS hr) (hA hr) (hB hr)
 
 /-- **All CB routes with complex class assertions, at-least restrictions, an
-RBox and individuals, consistency.** -/
+RBox and individuals, consistency.**
+The hypotheses of the other routes are asked for only off the new route
+(`¬ AtlSCRoute s`): unguarded, the inherited `hG` (`GroundHyp`, field
+`noX : X = []`) could not be met by the new route's sources and the
+statement would say nothing about them (fortieth session). -/
 theorem km_composedXSC_consistent (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : RepOK ρ s.src)
     (t : Tune nom intro rs encs (renS ρ s.src.base)) (P : PosTune CN RN Ind) (tq : TuneXQ intro rs encs s)
     (ta : TuneA intro rs s) (tr : TuneR intro rs encs s) (tn : TuneN intro rs s)
     (ts : TuneS intro rs encs s) (tc : TuneSC intro rs encs s)
     (hD : routeXSC s ≠ .xs (.xn (.xr (.xa (.x .decline)))))
-    (hT : s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) → TBoxHyp (renS ρ s.src.base) t)
-    (hG : s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
+    (hT : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) → TBoxHyp (renS ρ s.src.base) t)
+    (hG : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
       GroundHyp (renS ρ s.src.base) t)
-    (hP : s.selfs = [] → routeP s.src = .pos →
+    (hP : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       PosHyp (nom := nom) (intro := intro) (rs := rs) (encs := encs) s.src P)
-    (hPs : s.selfs = [] → routeP s.src = .pos →
+    (hPs : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       ∀ c ∈ P.SG, ValidB (frS intro s.src.base.O rs (mkS encs)) (nomS nom) ∅ c)
-    (hPc : s.selfs = [] → routeP s.src = .pos → PClause.bot ∉ P.SG →
+    (hPc : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos → PClause.bot ∉ P.SG →
       ∃ (E : Type) (R : PosRun (FQ CN RN) (MCon CN RN) (RSym RN) Ind E),
         PosRunOK (frS intro s.src.base.O rs (mkS encs)) (nomS nom) R ∧ ∃ e0 Q, R.VB e0 (.a (.l (.cx Q))))
-    (hX : routeX s = .self → SelfHypQ s tq)
-    (hXA : routeXA s = .selfA → SelfAHyp s ta)
-    (hXR : routeXR s = .selfR → SelfRHyp s tr)
-    (hXN : routeXN s = .atl → AtlHyp s tn)
-    (hXS : routeXS s = .atlS → AtlSHyp s ts)
+    (hX : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeX s = .self → SelfHypQ s tq)
+    (hXA : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXA s = .selfA → SelfAHyp s ta)
+    (hXR : ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXR s = .selfR → SelfRHyp s tr)
+    (hXN : ¬ AtlSCRoute s → ¬ AtlSRoute s → routeXN s = .atl → AtlHyp s tn)
+    (hXS : ¬ AtlSCRoute s → routeXS s = .atlS → AtlSHyp s ts)
     (hXC : routeXSC s = .atlSC → AtlSCHyp s tc) :
     FConsistentX nom s ↔ kmConsistentXSC s ρ t P tq ta tr tn ts tc := by
   unfold kmConsistentXSC
@@ -225,7 +233,7 @@ theorem km_composedXSC_consistent (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : 
       H.subT H.inv H.ab H.irr H.trans
   · rw [routeXSC_xs hr]
     exact km_composedXS_consistent s ρ hq t P tq ta tr tn ts
-      (fun h => hD (by rw [routeXSC_xs hr, h])) hT hG hP hPs hPc hX hXA hXR hXN hXS
+      (fun h => hD (by rw [routeXSC_xs hr, h])) (hT hr) (hG hr) (hP hr) (hPs hr) (hPc hr) (hX hr) (hXA hr) (hXR hr) (hXN hr) (hXS hr)
 
 end EndToEnd
 

@@ -133,7 +133,7 @@ theorem nv_composedXE (ρ : N1 → N1) (hq : RepOK ρ xe.src) {encs : List (Enc 
     (tn : TuneN xIntro xRs xe) (ts : TuneS xIntro xRs encs xe) (tc : TuneSC xIntro xRs encs xe) :
     (FConsistentX (fun _ => (0 : N3)) xe ↔ kmConsistentXE xe ρ t P tq ta tr tn ts tc tE) ∧
       kmConsistentXE xe ρ t P tq ta tr tn ts tc tE := by
-  have hne : ∀ {p : Prop}, routeXE xe ≠ .eq → p := fun h => absurd nv_routeXE h
+  have hne : ∀ {p : Prop}, ¬ EqRoute xe → p := fun h => absurd ⟨nv_routeI, nv_eqOK⟩ h
   have h := km_composedXE_consistent xe ρ hq t P tq ta tr tn ts tc tE
     (by rw [nv_routeXE]; exact fun h => RouteXE.noConfusion h) hne hne hne hne hne hne hne hne hne
     hne hne (fun _ => nv_eqHyp)

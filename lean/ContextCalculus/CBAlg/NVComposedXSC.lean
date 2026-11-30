@@ -66,4 +66,24 @@ theorem nv_atlSCHyp (hirr : ∀ a, ¬ tc.ordG a a)
     simp only [xsc_O, xsc_X, xsc_Rb, xsc_Ab]
   exacts [s_cov, s_neg, a_cg, a_ng, k_trAdm, k_enc, s_mirror, s_subT, s_inv, k_ab]
 
+
+open FrontRIA Front FrontQ FrontSRIQ FrontQG FrontSRIQG FrontABox AboxSep Ground GroundSRI NomNeg
+  NomSRI NomSRIDiff FrontTrans EqRust EqProc Composed ComposedI ComposedP FrontPos FrontPosS Redirect
+  EngineLoop SoundB GroundSk PredK FrontSelf FrontSelfE FrontSRIQX FrontSRIQXL ComposedX ComposedXL
+  GroundSelf ComposedXA FrontSRIQXQ ComposedXQ GroundSelfSRI ComposedXR AtLeastGround ComposedXN in
+/-- **The composed theorem applies to `xsc` with only the new route's
+hypotheses** (the other routes' hypotheses are guarded by `¬ AtlSCRoute`),
+for any tunes of the other routes. -/
+theorem nv_composedXSC (nom : Fin 2 → N3) (ρ : Fin 2 → Fin 2) (hq : RepOK ρ xsc.src)
+    (t : Tune nom sIntro sRs sEncs (renS ρ xsc.src.base)) (P : PosTune N3 N3 (Fin 2))
+    (tq : TuneXQ sIntro sRs sEncs xsc) (ta : TuneA sIntro sRs xsc) (tr : TuneR sIntro sRs sEncs xsc)
+    (tn : TuneN sIntro sRs xsc) (ts : TuneS sIntro sRs sEncs xsc)
+    (hirr : ∀ a, ¬ tc.ordG a a) (htr : ∀ a b c, tc.ordG a b → tc.ordG b c → tc.ordG a c) :
+    FConsistentX nom xsc ↔ kmConsistentXSC xsc ρ t P tq ta tr tn ts tc := by
+  have hne : ∀ {p : Prop}, ¬ AtlSCRoute xsc → p := fun h =>
+    absurd ⟨nv_routeI, nv_atlSCOK, nv_not_atlS⟩ h
+  exact km_composedXSC_consistent xsc ρ hq t P tq ta tr tn ts tc
+    (by rw [nv_routeXSC]; exact fun h => RouteXSC.noConfusion h) hne hne hne hne hne hne hne hne hne
+    hne (fun _ => nv_atlSCHyp tc hirr htr)
+
 end ContextCalculus.CBAlg.ComposedXSC.NV

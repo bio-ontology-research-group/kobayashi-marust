@@ -70,4 +70,27 @@ theorem nv_xn_bot (hirr : ∀ a, ¬ tn.ordG a a)
   exact nv_xn_inconsistent ((km_atl_abox_run_consistent rfl rfl nv_atlOK.2.2.1 H.cov H.neg H.cg H.ng
     H.ab H.irr H.trans).2 h)
 
+
+open FrontRIA Front FrontQ FrontSRIQ FrontQG FrontSRIQG FrontABox AboxSep Ground GroundSRI NomNeg
+  NomSRI NomSRIDiff FrontTrans EqRust EqProc Composed ComposedI ComposedP FrontPos FrontPosS Redirect
+  EngineLoop SoundB GroundSk PredK FrontSelf FrontSelfE FrontSRIQX FrontSRIQXL ComposedX ComposedXL
+  GroundSelf ComposedXA FrontSRIQXQ ComposedXQ GroundSelfSRI ComposedXR AtLeastGround ComposedXN in
+/-- **The composed theorem applies to `xs` with only the new route's
+hypotheses** (the other routes' hypotheses are guarded by `¬ AtlRoute`),
+for any tunes of the other routes; it publishes "inconsistent". -/
+theorem nv_composedXN (nom : Unit → Fin 3) (ρ : Unit → Unit) (hq : RepOK ρ xs.src)
+    {encs : List (Enc (Fin 3) Unit)} (t : Tune nom (fun _ => false) [] encs (renS ρ xs.src.base))
+    (P : PosTune (Fin 3) Unit Unit) (tq : TuneXQ (fun _ => false) [] encs xs)
+    (ta : TuneA (fun _ => false) [] xs) (tr : TuneR (fun _ => false) [] encs xs)
+    (hirr : ∀ a, ¬ tn.ordG a a) (htr : ∀ a b c, tn.ordG a b → tn.ordG b c → tn.ordG a c) :
+    (FConsistentX nom xs ↔ kmConsistentXN xs ρ t P tq ta tr tn) ∧
+      ¬ kmConsistentXN xs ρ t P tq ta tr tn := by
+  have hne : ∀ {p : Prop}, ¬ AtlRoute xs → p := fun h => absurd ⟨nv_routeI, nv_atlOK⟩ h
+  have h := km_composedXN_consistent xs ρ hq t P tq ta tr tn
+    (by rw [nv_routeXN]; exact fun h => RouteXN.noConfusion h) hne hne hne hne hne hne hne hne
+    (fun _ => nv_atlHyp tn hirr htr)
+  refine ⟨h, fun hc => nv_xn_inconsistent ?_⟩
+  obtain ⟨D, I, ind, -, hm⟩ := h.2 hc
+  exact ⟨D, I, ind, (fmodelX_atl nom nv_atlOK I ind).1 hm⟩
+
 end ContextCalculus.CBAlg.ComposedXN.NV

@@ -5286,13 +5286,17 @@ fortieth session).** Handover item (1) done.
   nominals, negative or identity assertions), `routeXE` (the new route
   `.eq` first, then `routeXSC`), **`km_composedXE_entails`**,
   **`km_composedXE_consistent`**. The other routes' hypotheses are asked for
-  only when `routeXE s ≠ .eq`. **Finding:** the composed theorems of
-  `ComposedXN`, `ComposedXS`, `ComposedXSC` ask for `hG` (`GroundHyp`, whose
-  field `noX : X = []`) whenever `routeP s.src = .ground`, also for the
-  sources their new routes take (which have `X ≠ []`), so those composed
-  statements are vacuous on their own new routes (their route-level
-  theorems `km_atl_abox_run_*` etc. are not); not changed here, the same
-  guard as in `km_composedXE_*` would fix it.
+  only off the new route (`¬ EqRoute s`). **Finding, fixed:** the composed
+  theorems of `ComposedXN`, `ComposedXS`, `ComposedXSC` asked for `hG`
+  (`GroundHyp`, whose field `noX : X = []`) whenever
+  `routeP s.src = .ground`, also for the sources their own new routes take
+  (which have `X ≠ []`), so they said nothing about those sources (the
+  route-level theorems `km_atl_abox_run_*` etc. were fine). Every inherited
+  hypothesis is now guarded by "not the layer's new route" (`¬ AtlRoute s`,
+  `¬ AtlSRoute s`, `¬ AtlSCRoute s`, `¬ EqRoute s`, nested from the top
+  layer down); new non-vacuity theorems **`nv_composedXN`** (applies to its
+  instance with only `AtlHyp` and publishes "inconsistent"),
+  **`nv_composedXS`**, **`nv_composedXSC`**, `nv_composedXE`.
 * Non-vacuity (`NVGroundEqRoute`): `xe` = `A ⊑ ∃r.B`, `A ⊑ ∃r.C`,
   `A ⊑ ≤ 1 r.⊤`, `A(a)` (KM must merge the two successors of `a`);
   **`nv_routeXE`** (sent to `.eq`), `tE`, **`nv_tuneOK`**, **`nv_eqHyp`**
@@ -5334,6 +5338,43 @@ then no hypothesis on the run at all. `GroundEqRoute`'s route now needs only
 theorem), **`nv_noind`** (the hypothesis holds on KM's saturated state, by
 `skEq_runK`), **`nv_km_eq_run_role`** (the readout applies; a one-point model
 shows the state has no empty clause).
+
+**Individual merges: probes and handover (fortieth session).** Probes
+`tools/cb_differential/s40_probes/m1`–`m7` (log
+`/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s40/probes_m.log`,
+binary `km-s36-new`, routes default and `nominals`) make two individuals
+merge: two asserted `r`-successors under `≤ 1 r.⊤` with conflicting classes
+(`m1`) or with a consequence read through the merged individual (`m2`), a
+functional role (`m3`), an inverse-functional role merging two
+predecessors (`m4`), a merge through a Skolem successor (`m5`, `≤ 1 r.B`), a
+chain of two merges (`m6`), and a consistent merge (`m7`). All agree with
+HermiT. No engine bug.
+
+**Handover for the next session (written at the end of the fortieth).**
+Items (1) and (2) of the thirty-ninth handover are done (above); item (3),
+dropping `NoIndK` (merges between two individuals), is open. What breaks
+when `nf (.i a) = .i b`:
+(i) `GroundEqC`'s encoding stores an atom over a Skolem term with its
+individual inside the predicate symbol (`out R a`, `inn R a`); Eq of `a ≈ b`
+must change the symbol, which `EqPredC.stepC` cannot (its side condition
+`NoRed` asks both the term and the canonical term to be irreducible, true
+only for individuals while none is merged). Plan: let the model
+construction rewrite the individual of a predicate symbol, either by a
+second rewritable position (binary atoms in `EqPred`: the step for term `s`
+copies every atom with `s` in either position from `nf s`) or by indexing
+predicate symbols by normal forms (`cn q v` reading `q`'s individual through
+`nf`; `CnOK` would then depend on `nf`, so `stepC` needs it as an invariant
+of the construction, not of `cn` alone).
+(ii) `KLocal` fails after a merge (Eq of `a ≈ b` into `R(a, f(a))` gives
+`R(b, f(a))`); `GroundEqModel`'s trees below `f_k(a)` then need `y` to denote
+`nf (.i a)` instead of `a` (`tden`, `gsucc_of`, `role_gelt`), and
+`GroundEqRole.LInv2` should become "every Skolem term's individual end is
+in the merge class of its owner".
+(iii) `KShape.noind` goes; `GroundEqKM`/`GroundEqC` use it in two places
+(`noind` at lines 292/471 of `GroundEqKM`, 603/769 of `GroundEqC`).
+Order: (ii) first on the unencoded side (the invariant and the model), then
+(i). The route theorems (`eq_route_*`, `km_composedXE_*`) then lose
+`EqHyp.run`.
 
 **Handover for the next session (written at the end of the thirty-ninth).**
 Order: (1) router witnesses, (2) role assertions without the two
@@ -6324,6 +6365,8 @@ Thirty-seventh session, second part (files `$HOME/tmp/cb-algorithm/s37/ax4.lean`
 Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The new modules compile; the root file with their imports compiles (logs `s38/root.log`, `s38/root2.log`, `s38/root3.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`. Second part (`s38/ax2.lean`): `start_facts`, `facts_childF`, `node_factsF`, `tree_facts`, `est_shapeF`, `nv_tree_facts`, `nv_start_iface`: `[propext, Classical.choice, Quot.sound]`. Third part (`s38/ax3.lean`): `prodK`, `isMaxKC_of`, `ground_start`, `ground_tree_facts`, `kS3_closed`, `kS3_forest`, `gS3_ord`, `nv_ground_tree`, `km_ground_eq_modelC` (after the added conclusion): `[propext, Classical.choice, Quot.sound]`. Fourth part (`s38/ax4.lean`): `local_sat`, `tree_agree`, `tree_sat`, `ind_sat`, `jI_model`, `jI_fact`, `km_eq_model`, `kS3_hyp`, `nv_km_eq_model`: `[propext, Classical.choice, Quot.sound]`.
 
 Thirty-ninth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s39/ax1.lean`, `ax2.lean`, `ax3.lean`; `lenv.sh` as before, no Lake): `nv_y_merge`, `yS_closed`, `kY_forest`, `kY_hyp`, `supPK_valid`, `supNK_valid`, `factK_valid`, `supRK_valid`, `hypResK_valid`, `predK_valid`, `km_eq_consistent_iff`, `kY_valid`, `nv_km_eq_consistent`, `ksat_fixed`, `kinv_runK`, `vinv_runK`, `linv_runK`, `km_eq_run_consistent_iff`, `km_eq_run_conc_consistent_iff`, `kE_wf`, `nv_km_eq_run`, and after the `KHypClosed` change again `nv_km_eq_model`: `[propext, Classical.choice, Quot.sound]`. Modules recompiled after the change: `GroundEqC`, `GroundEqForest`, `NVGroundEqC`, `GroundEqModel`, `NVGroundEqForest`, `NVGroundEqModel`; the root file with the five new modules compiles against the build (log `s39/root.log`). No engine change, so no `cargo test`.
+
+Fortieth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s40/ax1.lean`, `ax2.lean`, `ax3.lean`, logs `ax1.log`, `ax2.log`, `ax3.log`; `lenv.sh` as before, no Lake): `sumI_modelE`: `[propext, Quot.sound]`; `entailsAE_sep`, `consistentAE_map`, `entailsE_of_fixed`, `unsatE_of_fixed`, `glrN_ord`, `gtrN_inj`, `gtrN_low`, `kmK_wf`, `kmK_consistent_iff`, `kmK_entails_iff`, `eq_route_consistent_iff`, `eq_route_entails_iff`, `km_composedXE_entails`, `km_composedXE_consistent`, `nv_routeXE`, `nv_tuneOK`, `nv_eqHyp`, `nv_consistent`, `nv_eq_run`, `nv_composedXE`, `linv2_step`, `linv2_runK`, `klocal_of_linv2`, `km_eq_run_noind_consistent_iff`, `km_eq_run_noind_entails_iff`, `skEq_runK`, `km_eq_run_skeq_consistent_iff`, `nv_noind`, `nv_km_eq_run_role`, `nv_not_conc`, and after the guard change `km_composedXN_entails`, `km_composedXN_consistent`, `km_composedXS_entails`, `km_composedXS_consistent`, `km_composedXSC_entails`, `km_composedXSC_consistent`, `nv_composedXN`, `nv_composedXS`, `nv_composedXSC`: `[propext, Classical.choice, Quot.sound]`. Modules recompiled after the guard change: `ComposedXN`, `ComposedXS`, `ComposedXSC`, `GroundEqRoute`, their NV files and `NVGroundEqRoute` (log `s40/rebuild_guard2.log`); the root file with the four new modules compiles. No engine change, so no `cargo test`.
 
 ## 8. Cover check on real runs (2026-11-28)
 

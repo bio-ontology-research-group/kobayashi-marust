@@ -800,32 +800,33 @@ theorem routeXE_eq {s : SrcX CN RN Ind} (h : EqRoute s) : routeXE s = .eq := by
 
 /-- **All CB routes with number restrictions and individuals (H5 included),
 subsumption.**  The hypotheses of the other routes are needed only for
-sources that do not take the new route (`routeXE s ≠ .eq`), so the statement
-is not vacuous on the new route's sources (the inherited `hG` asks for
+sources that do not take the new route (`¬ EqRoute s`, and below it
+`¬ AtlSCRoute s`, `¬ AtlSRoute s`, `¬ AtlRoute s`), so the statement is not
+vacuous on the new routes' sources (the inherited `hG` asks for
 `GroundHyp`, whose `noX` fails there). -/
 theorem km_composedXE_entails (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : RepOK ρ s.src)
     (t : Tune nom intro rs encs (renS ρ s.src.base)) (P : PosTune CN RN Ind) (tq : TuneXQ intro rs encs s)
     (ta : TuneA intro rs s) (tr : TuneR intro rs encs s) (tn : TuneN intro rs s)
     (ts : TuneS intro rs encs s) (tc : TuneSC intro rs encs s) (te : TuneXE intro rs s) {A B : CN}
     (hD : routeXE s ≠ .xsc (.xs (.xn (.xr (.xa (.x .decline))))))
-    (hS : routeXE s ≠ .eq → s.selfs = [] → routeI s.src = .skip → TBoxHyp (renS ρ s.src.base) t)
-    (hT : routeXE s ≠ .eq → s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) →
+    (hS : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeI s.src = .skip → TBoxHyp (renS ρ s.src.base) t)
+    (hT : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) →
       TBoxHyp (renS ρ s.src.base) t)
-    (hG : routeXE s ≠ .eq → s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
+    (hG : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
       GroundHyp (renS ρ s.src.base) t)
-    (hP : routeXE s ≠ .eq → s.selfs = [] → routeP s.src = .pos →
+    (hP : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       PosHyp (nom := nom) (intro := intro) (rs := rs) (encs := encs) s.src P)
-    (hPQ : routeXE s ≠ .eq → s.selfs = [] → routeP s.src = .pos →
+    (hPQ : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       PosQHyp (nom := nom) (intro := intro) (rs := rs) (encs := encs) s.src P A B)
-    (hX : routeXE s ≠ .eq → routeX s = .self → SelfHypQ s tq)
-    (hXA : routeXE s ≠ .eq → routeXA s = .selfA → SelfAHyp s ta)
-    (hXR : routeXE s ≠ .eq → routeXR s = .selfR → SelfRHyp s tr)
-    (hXN : routeXE s ≠ .eq → routeXN s = .atl → AtlHyp s tn)
-    (hXS : routeXE s ≠ .eq → routeXS s = .atlS → AtlSHyp s ts)
-    (hXC : routeXE s ≠ .eq → routeXSC s = .atlSC → AtlSCHyp s tc)
+    (hX : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeX s = .self → SelfHypQ s tq)
+    (hXA : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXA s = .selfA → SelfAHyp s ta)
+    (hXR : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXR s = .selfR → SelfRHyp s tr)
+    (hXN : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → routeXN s = .atl → AtlHyp s tn)
+    (hXS : ¬ EqRoute s → ¬ AtlSCRoute s → routeXS s = .atlS → AtlSHyp s ts)
+    (hXC : ¬ EqRoute s → routeXSC s = .atlSC → AtlSCHyp s tc)
     (hXE : routeXE s = .eq → EqHyp s te)
-    (hA : routeXE s ≠ .eq → ¬ NomName nom s.src.base.S A)
-    (hB : routeXE s ≠ .eq → ¬ NomName nom s.src.base.S B) :
+    (hA : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → ¬ NomName nom s.src.base.S A)
+    (hB : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → ¬ NomName nom s.src.base.S B) :
     FEntailsX nom s A B ↔ kmEntailsXE s ρ t P tq ta tr tn ts tc te A B := by
   unfold kmEntailsXE
   by_cases hr : EqRoute s
@@ -833,37 +834,36 @@ theorem km_composedXE_entails (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : RepO
     rw [routeXE_eq hr, fentailsX_eq nom hr.2]
     convert eq_route_entails_iff H.cov H.neg H.cg H.ng H.ab H.tune ?_ A B using 4
     intro h; convert H.run h using 4
-  · have hne : routeXE s ≠ .eq := by rw [routeXE_xsc hr]; exact fun h => RouteXE.noConfusion h
-    rw [routeXE_xsc hr]
+  · rw [routeXE_xsc hr]
     exact km_composedXSC_entails s ρ hq t P tq ta tr tn ts tc
-      (fun h => hD (by rw [routeXE_xsc hr, h])) (hS hne) (hT hne) (hG hne) (hP hne) (hPQ hne)
-      (hX hne) (hXA hne) (hXR hne) (hXN hne) (hXS hne) (hXC hne) (hA hne) (hB hne)
+      (fun h => hD (by rw [routeXE_xsc hr, h])) (hS hr) (hT hr) (hG hr) (hP hr) (hPQ hr)
+      (hX hr) (hXA hr) (hXR hr) (hXN hr) (hXS hr) (hXC hr) (hA hr) (hB hr)
 
 /-- **All CB routes with number restrictions and individuals (H5 included),
-consistency.**  As for subsumption, the other routes' hypotheses only off the
-new route. -/
+consistency.**  As for subsumption, the other routes' hypotheses only off
+their new routes. -/
 theorem km_composedXE_consistent (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : RepOK ρ s.src)
     (t : Tune nom intro rs encs (renS ρ s.src.base)) (P : PosTune CN RN Ind) (tq : TuneXQ intro rs encs s)
     (ta : TuneA intro rs s) (tr : TuneR intro rs encs s) (tn : TuneN intro rs s)
     (ts : TuneS intro rs encs s) (tc : TuneSC intro rs encs s) (te : TuneXE intro rs s)
     (hD : routeXE s ≠ .xsc (.xs (.xn (.xr (.xa (.x .decline))))))
-    (hT : routeXE s ≠ .eq → s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) →
+    (hT : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeI s.src ≠ .skip → TBoxOnly (renS ρ s.src.base) →
       TBoxHyp (renS ρ s.src.base) t)
-    (hG : routeXE s ≠ .eq → s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
+    (hG : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .ground → ¬ TBoxOnly (renS ρ s.src.base) →
       GroundHyp (renS ρ s.src.base) t)
-    (hP : routeXE s ≠ .eq → s.selfs = [] → routeP s.src = .pos →
+    (hP : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       PosHyp (nom := nom) (intro := intro) (rs := rs) (encs := encs) s.src P)
-    (hPs : routeXE s ≠ .eq → s.selfs = [] → routeP s.src = .pos →
+    (hPs : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos →
       ∀ c ∈ P.SG, ValidB (frS intro s.src.base.O rs (mkS encs)) (nomS nom) ∅ c)
-    (hPc : routeXE s ≠ .eq → s.selfs = [] → routeP s.src = .pos → PClause.bot ∉ P.SG →
+    (hPc : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → s.selfs = [] → routeP s.src = .pos → PClause.bot ∉ P.SG →
       ∃ (E : Type) (R : PosRun (FQ CN RN) (MCon CN RN) (RSym RN) Ind E),
         PosRunOK (frS intro s.src.base.O rs (mkS encs)) (nomS nom) R ∧ ∃ e0 Q, R.VB e0 (.a (.l (.cx Q))))
-    (hX : routeXE s ≠ .eq → routeX s = .self → SelfHypQ s tq)
-    (hXA : routeXE s ≠ .eq → routeXA s = .selfA → SelfAHyp s ta)
-    (hXR : routeXE s ≠ .eq → routeXR s = .selfR → SelfRHyp s tr)
-    (hXN : routeXE s ≠ .eq → routeXN s = .atl → AtlHyp s tn)
-    (hXS : routeXE s ≠ .eq → routeXS s = .atlS → AtlSHyp s ts)
-    (hXC : routeXE s ≠ .eq → routeXSC s = .atlSC → AtlSCHyp s tc)
+    (hX : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeX s = .self → SelfHypQ s tq)
+    (hXA : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXA s = .selfA → SelfAHyp s ta)
+    (hXR : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → ¬ AtlRoute s → routeXR s = .selfR → SelfRHyp s tr)
+    (hXN : ¬ EqRoute s → ¬ AtlSCRoute s → ¬ AtlSRoute s → routeXN s = .atl → AtlHyp s tn)
+    (hXS : ¬ EqRoute s → ¬ AtlSCRoute s → routeXS s = .atlS → AtlSHyp s ts)
+    (hXC : ¬ EqRoute s → routeXSC s = .atlSC → AtlSCHyp s tc)
     (hXE : routeXE s = .eq → EqHyp s te) :
     FConsistentX nom s ↔ kmConsistentXE s ρ t P tq ta tr tn ts tc te := by
   unfold kmConsistentXE
@@ -872,11 +872,10 @@ theorem km_composedXE_consistent (s : SrcX CN RN Ind) (ρ : Ind → Ind) (hq : R
     rw [routeXE_eq hr, fconsistentX_eq nom hr]
     convert eq_route_consistent_iff H.cov H.neg H.cg H.ng H.ab H.tune ?_ using 4
     intro h; convert H.run h using 4
-  · have hne : routeXE s ≠ .eq := by rw [routeXE_xsc hr]; exact fun h => RouteXE.noConfusion h
-    rw [routeXE_xsc hr]
+  · rw [routeXE_xsc hr]
     exact km_composedXSC_consistent s ρ hq t P tq ta tr tn ts tc
-      (fun h => hD (by rw [routeXE_xsc hr, h])) (hT hne) (hG hne) (hP hne) (hPs hne) (hPc hne)
-      (hX hne) (hXA hne) (hXR hne) (hXN hne) (hXS hne) (hXC hne)
+      (fun h => hD (by rw [routeXE_xsc hr, h])) (hT hr) (hG hr) (hP hr) (hPs hr) (hPc hr)
+      (hX hr) (hXA hr) (hXR hr) (hXN hr) (hXS hr) (hXC hr)
 
 end EndToEnd
 
