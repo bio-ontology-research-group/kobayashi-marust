@@ -991,6 +991,22 @@ fn cbalg_log(line: &str) {
     }
 }
 
+/// Leave the accepted answer bytes for the supervisor's publication audit
+/// (`orchestrate::cbalg_audit`); a copy that cannot be written refuses.
+fn cbalg_keep_rows(bytes: &[u8]) {
+    let Some(dir) = crate::orchestrate::cbalg_audit::rows_dir() else { return };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let path = dir.join(format!("{}-{stamp}.json", std::process::id()));
+    if let Err(error) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, bytes)) {
+        eprintln!("CB CBAlg certification refused: cannot keep the checked answer: {error}");
+        cbalg_log(&format!("REFUSE cannot keep the checked answer: {error}"));
+        exit(5);
+    }
+}
+
 /// Run the checker on the snapshot and the serialised answer; refuse (exit 5,
 /// nothing published) unless it accepts.
 fn cbalg_gate_check(gate: &CbalgGate, bytes: &[u8]) {
@@ -1023,6 +1039,7 @@ fn cbalg_gate_check(gate: &CbalgGate, bytes: &[u8]) {
                 && (!front_required || line.contains("front checked true"))
             {
                 eprintln!("CB CBAlg certification: {line}");
+                cbalg_keep_rows(bytes);
                 cbalg_log(&format!("ACCEPT {line}"));
                 cleanup();
             } else {

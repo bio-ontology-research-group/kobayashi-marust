@@ -108,11 +108,87 @@ pub fn abox_as_nominals(ontology: &mut Ontology) -> bool {
     true
 }
 
+/// `r⁻` inside a class expression, as the clausifier names it: the converse
+/// proxy role `__inv__r` (exported with `InverseRoles(r, __inv__r)`, the
+/// parser's own encoding of an inverse operand of a property axiom).  The
+/// same models up to the fresh role, which is the converse of `r` in each.
+fn inverse_role(role: &Role, inverses: &mut std::collections::BTreeSet<String>) -> Role {
+    match role {
+        Role::Inverse(r) => {
+            inverses.insert(r.clone());
+            Role::Name(format!("__inv__{r}"))
+        }
+        other => other.clone(),
+    }
+}
+
+fn named_inverse_concept(c: &Concept, inverses: &mut std::collections::BTreeSet<String>) -> Concept {
+    let sub = |d: &Concept, inverses: &mut std::collections::BTreeSet<String>| {
+        Box::new(named_inverse_concept(d, inverses))
+    };
+    match c {
+        Concept::Not(d) => Concept::Not(sub(d, inverses)),
+        Concept::And(cs) => Concept::And(cs.iter().map(|d| named_inverse_concept(d, inverses)).collect()),
+        Concept::Or(cs) => Concept::Or(cs.iter().map(|d| named_inverse_concept(d, inverses)).collect()),
+        Concept::Exists(r, d) => Concept::Exists(inverse_role(r, inverses), sub(d, inverses)),
+        Concept::Forall(r, d) => Concept::Forall(inverse_role(r, inverses), sub(d, inverses)),
+        Concept::AtLeast(n, r, d) => Concept::AtLeast(*n, inverse_role(r, inverses), sub(d, inverses)),
+        Concept::AtMost(n, r, d) => Concept::AtMost(*n, inverse_role(r, inverses), sub(d, inverses)),
+        Concept::HasSelf(r) => Concept::HasSelf(inverse_role(r, inverses)),
+        other => other.clone(),
+    }
+}
+
+fn has_inverse(c: &Concept) -> bool {
+    match c {
+        Concept::Not(d) => has_inverse(d),
+        Concept::And(cs) | Concept::Or(cs) => cs.iter().any(has_inverse),
+        Concept::Exists(r, d) | Concept::Forall(r, d) | Concept::AtLeast(_, r, d)
+        | Concept::AtMost(_, r, d) => matches!(r, Role::Inverse(_)) || has_inverse(d),
+        Concept::HasSelf(r) => matches!(r, Role::Inverse(_)),
+        _ => false,
+    }
+}
+
+/// A class axiom (unless `KM_CBALG_INV_PLAIN`, a diagnostic switch) with `r⁻` is exported over
+/// `__inv__r`; `None` when the axiom has no inverse role in a class
+/// expression.
+fn named_inverses(ax: &Axiom, inverses: &mut std::collections::BTreeSet<String>) -> Option<Axiom> {
+    if std::env::var_os("KM_CBALG_INV_PLAIN").is_some() {
+        return None;
+    }
+    let f = |c: &Concept, inv: &mut std::collections::BTreeSet<String>| named_inverse_concept(c, inv);
+    match ax {
+        Axiom::SubClassOf(c, d) if has_inverse(c) || has_inverse(d) => {
+            Some(Axiom::SubClassOf(f(c, inverses), f(d, inverses)))
+        }
+        Axiom::EquivalentClasses(c, d) if has_inverse(c) || has_inverse(d) => {
+            Some(Axiom::EquivalentClasses(f(c, inverses), f(d, inverses)))
+        }
+        Axiom::DisjointClasses(c, d) if has_inverse(c) || has_inverse(d) => {
+            Some(Axiom::DisjointClasses(f(c, inverses), f(d, inverses)))
+        }
+        Axiom::ConceptAssertion(c, a) if has_inverse(c) => Some(Axiom::ConceptAssertion(f(c, inverses), a.clone())),
+        _ => None,
+    }
+}
+
 /// The ontology's axioms, the parser's dropped-axiom counts and the number of
 /// source data-property assertions (positive and negative; the checker
 /// refuses a source with any, since they may be carried outside `axioms`).
 pub fn export(ontology: &Ontology, data_assertions: u64) -> Value {
-    let axioms: Vec<Value> = ontology.axioms_iter().map(axiom).collect();
+    let mut inverses = std::collections::BTreeSet::new();
+    let mut axioms: Vec<Value> = ontology
+        .axioms_iter()
+        .map(|ax| named_inverses(ax, &mut inverses).map_or_else(|| axiom(ax), |ax| axiom(&ax)))
+        .collect();
+    for r in inverses {
+        let proxy = format!("__inv__{r}");
+        let row = json!(["inverse", r, proxy]);
+        if !axioms.contains(&row) {
+            axioms.push(row);
+        }
+    }
     json!({"axioms": axioms, "dropped": ontology.dropped_source_axioms(),
            "data_assertions": data_assertions})
 }
@@ -131,9 +207,12 @@ mod tests {
         o.add(Axiom::RoleInclusion("r".into(), "s".into()));
         let v = export(&o, 0);
         let axioms = v["axioms"].as_array().unwrap();
-        assert_eq!(axioms.len(), 2);
-        assert_eq!(axioms[0], json!(["sub", {"Name": "A"}, {"Exists": [{"Inverse": "r"}, "Top"]}]));
+        // `r⁻` in a class expression is exported as the clausifier's converse
+        // proxy `__inv__r`, with the inverse axiom that defines it
+        assert_eq!(axioms.len(), 3);
+        assert_eq!(axioms[0], json!(["sub", {"Name": "A"}, {"Exists": [{"Name": "__inv__r"}, "Top"]}]));
         assert_eq!(axioms[1], json!(["rsub", "r", "s"]));
+        assert_eq!(axioms[2], json!(["inverse", "r", "__inv__r"]));
         assert_eq!(v["data_assertions"], json!(0));
     }
 

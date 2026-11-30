@@ -9,6 +9,7 @@ import ContextCalculus.CBAlg.FrontCheckQ
 import ContextCalculus.CBAlg.FrontCheckA
 import ContextCalculus.CBAlg.FrontCheckN
 import ContextCalculus.CBAlg.FrontNom
+import ContextCalculus.CBAlg.FrontNomQ
 import ContextCalculus.CBAlg.FrontSelfN
 import ContextCalculus.CBAlg.FrontSelfNQ
 
@@ -856,6 +857,140 @@ def nomCheck (nf nc nr : Nat) (snapJ : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr
   let (s', _) ← decSnap nf nc nr snapJ (some Op)
   if !(s'.check Fin.val Fin.val ct) then throw s!"the run is not closed for the {U.size} uniformity clauses"
 
+/-- The snapshot `s` with ontology `ont` and contexts `ctxs` (lookup tables
+rebuilt as in `decSnap`; untrusted, checked by `check`). -/
+def withOnt (nf nc nr : Nat) (s : Snap (Fin nf) (Fin nc) (Fin nr))
+    (ont : List (OClause (Fin nf) (Fin nc) (Fin nr))) (ctxs : Array (CtxD (Fin nf) (Fin nc) (Fin nr))) :
+    Snap (Fin nf) (Fin nc) (Fin nr) := Id.run do
+  let oa := ont.toArray
+  let mut nthA : Array Bool := Array.replicate nc false
+  let mut tbl : Array (Array Nat) := Array.replicate (4 * (nc + nr) + 4) #[]
+  let mut pos : Array Nat := #[]
+  let mut empties : Array Nat := #[]
+  let mut k := 0
+  for oc in oa do
+    match oc.body, oc.head with
+    | [.cx b], [] => nthA := nthA.set! b.val true
+    | _, _ => pure ()
+    match oc.body with
+    | [] => empties := empties.push k; pos := pos.push 0
+    | b :: _ =>
+      let code := symCode nc nr (osym b)
+      pos := pos.push (tbl.getD code #[]).size
+      tbl := tbl.modify code (·.push k)
+    k := k + 1
+  let nthF : Fin nc → Bool := fun b => nthA.getD b.val false
+  return ⟨oa, ctxs, s.offer, nthF, fun x => tbl.getD (symCode nc nr x) #[], pos, empties.toList⟩
+
+/-- Indices of the contexts reachable from `start` along successor edges. -/
+def reachIdx {α β γ : Type} (ctxs : Array (CtxD α β γ)) (start : List Nat) : Array Nat := Id.run do
+  let mut seen : Array Bool := Array.replicate ctxs.size false
+  let mut out : Array Nat := #[]
+  let mut stack := start
+  let fuel := ctxs.foldl (fun a c => a + c.succ.length) 0 + start.length + 1
+  for _ in [0:fuel] do
+    match stack with
+    | [] => break
+    | i :: rest =>
+      stack := rest
+      match ctxs[i]? with
+      | some c =>
+        if !seen.getD i true then
+          seen := seen.set! i true
+          out := out.push i
+          stack := c.succ.map (·.2) ++ stack
+      | none => pure ()
+  return out
+
+/-- The query-relative nominal check (`FrontNomQ`), tried when the run is
+not closed for the uniformity clauses of `nomCheck`.  For every root `q`
+(other than a proxy's): the contexts `S` reachable from `q`, plus those
+reachable from the root of every proxy that no context of `S` has in its
+core; `τ n` = the units of every context of `S` (without the empty clause)
+that has the unit `n(x)`; `Op = O ++` the forcing clauses `n(x) → P(x)`
+(`P ∈ τ n`) and the uniformity clauses (`P ∉ τ n`), all merge-safe; the
+snapshot of `S` (successor edges renumbered) plus, for each proxy without
+a root in `S`, a root copy of a context of `S` with the unit `n(x)` (its y-free clauses
+and core atoms, `n(x)` added to the core), is
+closed for `Op` (`check`), and every proxy `n` has a root without the
+empty clause holding `n(x)` (a copy: in its core, by `check_unsat`; a root of the run: as a
+unit, entailed by the history, so `n` unsatisfiable in `Op` would make the
+root's core unsatisfiable, against `check_unsat`).  Then `NomOK.of_forcing` holds for `Op`, `check_entails` and
+`check_unsat` read `q`'s units (the same clauses as in the run). -/
+def nomCheckQ (nf nc nr : Nat) (names : Array String) (s : Snap (Fin nf) (Fin nc) (Fin nr))
+    (qs : List (Option Nat)) (noms : List (Fin nc)) (ct : Fin nc → Fin nc → Bool) :
+    Except String Unit := do
+  let qa := qs.toArray
+  let hasUnit (c : CtxD (Fin nf) (Fin nc) (Fin nr)) (n : Fin nc) : Bool :=
+    c.S.any (fun l => l.1.isEmpty && l.2 == [.cx n])
+  let isBot (c : CtxD (Fin nf) (Fin nc) (Fin nr)) : Bool :=
+    c.S.any (fun l => l.1.isEmpty && l.2.isEmpty)
+  let inCore (c : CtxD (Fin nf) (Fin nc) (Fin nr)) (n : Fin nc) : Bool := c.core.contains (.cx n)
+  let nomRoot (n : Fin nc) : Option Nat :=
+    (List.range s.ctxs.size).find? (fun i => match s.ctxs[i]?, qa[i]? with
+      | some c, some (some a) => c.root && a == n.val && c.core == [.cx n]
+      | _, _ => false)
+  let mut checked := 0
+  for q in [0:s.ctxs.size] do
+    let some cq := s.ctxs[q]? | continue
+    let some (some a) := qa[q]? | continue
+    if !cq.root || (names.getD a "").startsWith "__nom__" then continue
+    let mut S := reachIdx s.ctxs [q]
+    -- one `check` per root: bounded work (untrusted budget; refusing is safe)
+    if checked * s.ctxs.size > 2000000 then throw "the query-relative check is too large"
+    -- one proxy at a time: a proxy reached from an added root needs no root
+    for _ in noms do
+      let S0 := S
+      let present (n : Fin nc) : Bool := S0.any (fun i => match s.ctxs[i]? with
+        | some c => hasUnit c n && !isBot c
+        | none => false)
+      match noms.find? (fun n => !present n) with
+      | none => break
+      | some n =>
+        let some r := nomRoot n | throw s!"no root of the nominal proxy {n.val}"
+        for i in reachIdx s.ctxs [r] do
+          if !S.contains i then S := S.push i
+    -- the renumbered contexts of `S`
+    let mut posM : Std.HashMap Nat Nat := {}
+    let mut k := 0
+    for i in S do
+      posM := posM.insert i k
+      k := k + 1
+    let renum (c : CtxD (Fin nf) (Fin nc) (Fin nr)) : CtxD (Fin nf) (Fin nc) (Fin nr) :=
+      { c with succ := c.succ.filterMap (fun e => (posM.get? e.2).map (fun t => (e.1, t))) }
+    let mut ctxs : Array (CtxD (Fin nf) (Fin nc) (Fin nr)) := #[]
+    for i in S do
+      if let some c := s.ctxs[i]? then ctxs := ctxs.push (renum c)
+    let mut U : Array (OClause (Fin nf) (Fin nc) (Fin nr)) := #[]
+    for n in noms do
+      let ns := S.filterMap (fun i => match s.ctxs[i]? with
+        | some c => if hasUnit c n && !isBot c then some c else none
+        | none => none)
+      let tau : List Nat := ns.toList.flatMap (fun c => c.S.filterMap (fun l =>
+        if l.1.isEmpty then match l.2 with | [.cx b] => some b.val | _ => none else none))
+      for P in List.finRange nc do
+        U := U.push (if tau.contains P.val then FrontNom.fCl n P else FrontNom.uCl n P)
+      -- a root without the empty clause with `n(x)` in its core, or (a
+      -- root of the run, whose units the history proves) as a unit
+      let hasRoot := ctxs.any (fun c => c.root && hasUnit c n && !isBot c)
+      if !hasRoot then
+        -- a root copy of a context with the unit `n(x)`: its y-free clauses,
+        -- its y-free core atoms and `n(x)` as core, its successor edges
+        match ns[0]? with
+        | some c =>
+          let c' := renum c
+          let core := c.core.filter (fun x => !x.isY)
+          ctxs := ctxs.push ⟨c.S.filter (fun l => l.1.isEmpty && l.2.all (fun x => !x.isY)),
+            if core.contains (.cx n) then core else core ++ [.cx n], c'.succ, true⟩
+        | none => throw s!"no context of the nominal proxy {n.val} for the root of {a}"
+    let Op := s.O ++ U.toList
+    if Op.any (fun oc => !FrontNom.msB oc) then throw "a clause is not merge-safe"
+    let s' := withOnt nf nc nr s Op ctxs
+    if !(s'.check Fin.val Fin.val ct) then
+      throw s!"the run is not closed for the uniformity clauses, nor for the {U.size} query-relative clauses of the root of {names.getD a ""}"
+    checked := checked + 1
+  if checked == 0 then throw "no root"
+
 def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String × String) := do
   let nf := (← getNat snapJ "function_count") + 1
   let nc ← getNat snapJ "concept_count"
@@ -894,7 +1029,12 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String × S
   let nst := if !ok || sound.isNone then "the run is not checked with its history" else
     match nomCheck nf nc nr snapJ s qs (s.ctxs.toList.map (rootInfo nf nc nr)) noms ct with
     | .ok () => ""
-    | .error e => e
+    | .error e =>
+      if (e.splitOn "not closed").length > 1 then
+        match nomCheckQ nf nc nr names s qs noms ct with
+        | .ok () => ""
+        | .error e2 => e2
+      else e
   return (ok, msg, nst)
 
 

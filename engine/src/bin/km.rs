@@ -888,6 +888,7 @@ fn classify_cmd(rest: &[String]) {
         let _ = std::fs::remove_file(log);
         let accepted = text.lines().filter(|l| l.starts_with("ACCEPT")).count();
         let refused: Vec<&str> = text.lines().filter(|l| !l.starts_with("ACCEPT")).collect();
+        orchestrate::cbalg_audit::take_rows();
         if let Some(first) = refused.first() {
             eprintln!("certified CB classification refused: {first}");
             exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
@@ -897,6 +898,18 @@ fn classify_cmd(rest: &[String]) {
             exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
         }
         eprintln!("certified CB classification: {accepted} worker answer(s) accepted");
+    };
+    // The last step before stdout: the answer about to be published must be
+    // exactly the rows the checker accepted (`orchestrate::cbalg_audit`).
+    let cbalg_audit = |log: &Option<std::path::PathBuf>, published: orchestrate::cbalg_audit::Published| {
+        if log.is_none() {
+            return;
+        }
+        if let Err(reason) = orchestrate::cbalg_audit::audit(&published) {
+            eprintln!("certified CB classification refused: publication audit: {reason}");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        eprintln!("certified CB classification: publication audit passed");
     };
     if let Some(requested) = route {
         if let Err(error) = requested.parse::<kobayashi_marust::routing::Route>() {
@@ -958,6 +971,12 @@ fn classify_cmd(rest: &[String]) {
         }
     };
     if realize.is_some() || properties || top || data_properties || values || different {
+        // The checker reads class rows only: role hierarchies, instances
+        // and value tables would reach stdout unchecked.
+        if cbalg_log.is_some() {
+            eprintln!("--cbalg-checker certifies the class taxonomy only; it cannot be combined with --realize, --properties, --top, data properties, values or different individuals");
+            exit(2);
+        }
         if graph_edges {
             eprintln!("--realize, --properties and --top cannot be combined with --json-edges or KM_JSON_GRAPH_EDGES=1");
             exit(2);
@@ -1013,6 +1032,7 @@ fn classify_cmd(rest: &[String]) {
         match classified {
             Ok(mut res) => {
                 frontend_gate(res.frontend_check_gate(Path::new(ontology)));
+                cbalg_audit(&cbalg_log, res.cbalg_published());
                 if std::env::var_os("KM_TIMING").is_some() {
                     eprintln!("KM_TIMING mark: classify_json returned");
                 }
@@ -1056,6 +1076,7 @@ fn classify_cmd(rest: &[String]) {
     match classified {
         Ok(mut res) => {
             frontend_gate(res.frontend_check_gate(Path::new(ontology)));
+            cbalg_audit(&cbalg_log, res.cbalg_published());
             if let Some(names) = &full_iris {
                 names.classification(&mut res);
             }

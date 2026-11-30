@@ -11,6 +11,7 @@
 //! and the `cb_to_ht` conversion land in later phases.
 
 pub mod cb_to_ht;
+pub mod cbalg_audit;
 pub mod config;
 pub mod engine_run;
 pub mod explain;
@@ -463,6 +464,22 @@ pub struct Classification {
     /// which case the serialised shape is unchanged.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approximate: Option<String>,
+}
+
+impl Classification {
+    /// The answer as the certified audit compares it (`cbalg_audit`).
+    pub fn cbalg_published(&self) -> cbalg_audit::Published {
+        cbalg_audit::Published {
+            consistent: self.consistent,
+            pairs: self
+                .subsumptions
+                .iter()
+                .filter(|[a, b]| a != b)
+                .map(|[a, b]| (a.clone(), b.clone()))
+                .collect(),
+            unsatisfiable: self.unsatisfiable.iter().cloned().collect(),
+        }
+    }
 }
 
 /// Internal oracle provenance kept out of the stable classification shape.
@@ -1552,6 +1569,20 @@ pub struct JsonClassification {
 }
 
 impl JsonClassification {
+    /// The answer as the certified audit compares it (`cbalg_audit`).
+    pub fn cbalg_published(&self) -> cbalg_audit::Published {
+        let mut published = self.classification.cbalg_published();
+        if let Some(grouped) = &self.grouped_subsumptions {
+            let _ = grouped.try_for_each_pair(false, |s, o| {
+                if s != o {
+                    published.pairs.insert((s.to_string(), o.to_string()));
+                }
+                Ok::<(), std::convert::Infallible>(())
+            });
+        }
+        published
+    }
+
     /// The reason a forced route published this answer as approximate
     /// (`KM_ALLOW_APPROXIMATE=1`); `None` on every exact answer.
     pub fn approximate(&self) -> Option<&str> {
@@ -4580,6 +4611,9 @@ fn map_engine_out_to_evidence(
             )));
         }
     }
+    // Certified classification: the audit maps the checked rows with the
+    // same tables before publication (`cbalg_audit`).
+    cbalg_audit::record_names(&meta.iri_map, &meta.named);
     // These borrowed lookup tables are consumed only by public-output mapping.
     // Constructing them before classification made their bucket allocations
     // overlap the frontend and reasoner high-water marks on every route.
