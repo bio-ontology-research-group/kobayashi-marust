@@ -1097,6 +1097,106 @@ minutes by itself. Positive half: no time-out left where the negative half finis
   `initialize_plausible_*`); `tests/konclude-ht-cert/build/gen_setup.py`
   points there.
 
+### 6j. Eighth session (2026-11-30): negative-half speed, what the time-outs really are
+
+Binaries: writer `km17` (commit `190c5dcf`; certificate output unchanged by
+default), negative checker `chk21` (`190c5dcf`), positive checker `pos15`.
+Certified mode as in 6i (600 s, 3 at a time, `KM_REF_THREADS=3`):
+`results-2026-11-28/certified-40-session8.tsv`. Negative half alone on
+single ontologies: `tests/konclude-ht-cert/neg-one-s8.sh` (600 s, with a
+time stamp per progress line).
+
+**Profile first.** Stack samples (gdb) of the seventh-session checker on
+`2397`: 100 % in `optC` → `evL` (the blocking conditions at the blocker).
+After each fix the next cost showed up; in order:
+
+1. *Role-relevance filter for optimized blocking* (`Cert/NLazy.lean`,
+   `optC_skip`, `optY_optC`). At a directly blocked node `y` with blocker
+   `w`, a quantifier `Q S.d` whose role `S` is neither in `relL y` (super-roles
+   of the inverse of `y`'s incoming role, and of transitive roles below them)
+   nor in `parL w` (roles by which `w`'s parent is a neighbour of `w`) meets
+   B2–B4 without evaluation: B2 and B3 hold by their first disjunct, and for
+   B4 the neighbours of `w` other than its parent are all its `S`-neighbours,
+   so the evaluation of `Q S.d` at `w` already gives the count
+   (`oSuccs_lazy`). `lzOK` calls `optY`, which skips such quantifiers by two
+   hash lookups. Non-vacuity: `Cert/NLazyRelNV.lean`
+   (`optC_skip_nonvacuous`, `transOK_rel_nonvacuous`).
+2. *Transitive-role condition* only for quantifiers whose role is a
+   super-role of a transitive role (`transRel`, `transOK_rel`); `lzOK` takes
+   the filtered list `qt` (`11623`: 26 transitive roles).
+3. *Super-role table* checked once per role of the signature (`roleOK`, in
+   `lzGlob`, set `good`) instead of once per edge of every graph
+   (`supsOf` was recomputed per node; `11623`).
+4. *Accepted graphs re-checked once* (`checkNegC_lazy_sound`,
+   `checkNegC_nil_sound`): the driver computed `goodLazy` twice (once with
+   the written finite structures, once with all of them).
+5. Driver (untrusted): the witness index was built with `push` on a shared
+   array (quadratic; `2397` 214 s → 25 s); `repairOnce` only looks at GCIs
+   indexed by an atom of the node; the rejection reason (`why`, a full
+   closure check) is computed for the first 25 rejected graphs only;
+   repairs stop once 20 rejected graphs got none that helped.
+
+All proofs re-checked; `#print axioms` gives `propext`, `Classical.choice`,
+`Quot.sound` for `lzOK_checkG`, `optC_skip`, `checkNegC_lazy_sound`,
+`checkNegC_nil_sound`, `checkNegF_sound`, `checkNegL_sound`.
+
+**Negative half alone, after the fixes** (single runs, 600 s):
+
+| ontology | before (6i) | now |
+|---|---|---|
+| `2627` (no roles, 39 k graphs) | over 300 s | **accepted, 420 s** |
+| `2397` | over 300 s | graph part 90 s, all graphs read; 3368 of 6283 accepted, the rest rejected (below), so it falls back to the finite structures, which time out |
+| `11623` | over 300 s | **rejected in 240 s** (37 classes without a witness) |
+| `2313`, `15491` | over 300 s | still over 600 s: almost every graph rejected, each graph large (`2313`: 2000 nodes, the whole ABox) |
+| `4827`, `13887` | 3.6 s, 1.0 s | 2.1 s, 0.8 s (still accepted) |
+
+**Certified mode** (`certified-40-session8.tsv`): unchanged at **11 of 33**
+published certified (the same 11), 8 refused (the same 8, all with the
+positive half accepted except `7901`), 14 at the 600 s limit. Every
+certified answer is byte-identical to the plain bridge answer. `2627` and
+`11623`, whose negative half alone now finishes (420 s, 240 s), still do not
+finish in certified mode even alone with a 1500 s limit
+(`tests/konclude-ht-cert/certified40-one.sh` with the limit raised); the
+certified-mode stderr says nothing before the kill, so whether the
+positive half or the certified writer run is the slow part was not traced.
+
+**Why the remaining graphs are rejected (no wrong answer found).** The
+rejections are not slowness any more but three shapes of the port's graphs
+that the evaluation-based check does not accept:
+
+* *Nodes left unexpanded by the satisfiable-expansion cache* (`2397`:
+  `Artery` nodes with no successor although `Artery ⊑ ∃…`). Konclude marks
+  such a node `PRF_SATISFIABLECACHED` and never expands it; the certificate
+  graph then fails the GCI there. `KM_HT_CERT_NO_SATCACHE_BLOCKING=1` turns
+  only this cache blocking off (writer change, opt-in): `11623`'s graphs then
+  fail on the transitive-role condition instead, and `2397`'s writer run
+  goes from 26 s to more than 300 s, so it is not the default.
+* *Accidental truths.* The check evaluates every closure concept at every
+  node and requires the blocking and transitivity conditions for all of
+  them; the port only keeps them for concepts actually in its labels. In
+  `2313` a blocker evaluates `∃r.A` to false only because its own
+  neighbours lack `A`, and B2 then forbids `A` at the blocked node's parent
+  (`optimized blocking fails`); in `11623`/`15491` a `∀S.D` that holds by
+  evaluation is not propagated along a transitive sub-role (`transitive role
+  condition`). Both go away only with the port-label check (item 2 of 7l:
+  one-direction truth lemma over the port's partial labels).
+* *Lazily unfolded definitions* (7k), unchanged.
+
+### 7n. Open after the eighth session
+
+* **Port-label (Hintikka) negative check** is now the main item: it is what
+  the remaining rejections of `2313`, `11623`, `15491`, `2397` (and
+  `15672`, `9024`, `1603`) need. The port-side `C ⊓ ¬A` probe for candidates
+  refuted by model merging was not built.
+* **Role chains** (`12698`, `13035`, `15615`, and `394`, `541`, `6934`):
+  not started; the graph route still declines them.
+* **Datatypes / saturation-answered classes** (`178`, `7901`, `8006`,
+  `9557`, `10321`, `11016`): not started.
+* **Speed still missing**: the lazy evaluation is unmemoised (`evL`
+  re-evaluates nested concepts per call); a memoised evaluator proved equal
+  to `evL` would cut the per-node GCI cost on `2313`/`15491`. Decoding the
+  graph JSON is about 8 ms per graph (`2627`: 300 s for 39 k graphs).
+
 ## 7c. `--export-model` panic
 
 `model_export.rs` indexed past the element list when harvested bridge
