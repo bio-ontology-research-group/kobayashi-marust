@@ -184,6 +184,10 @@ import ContextCalculus.CBAlg.NVGroundEqNLoc
 import ContextCalculus.CBAlg.GroundEqNOwner
 import ContextCalculus.CBAlg.NVGroundEqNOwner
 import ContextCalculus.CBAlg.GroundEqNRankO
+import ContextCalculus.CBAlg.GroundEqNBody
+import ContextCalculus.CBAlg.NVGroundEqNBody
+import ContextCalculus.CBAlg.GroundEqForestN
+import ContextCalculus.CBAlg.NVGroundEqForestN
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
