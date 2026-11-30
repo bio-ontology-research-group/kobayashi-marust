@@ -2,7 +2,7 @@ import ContextCalculus.CBAlg.DataRealXA
 
 /-!
 # KM's datatype map, second form: any literals at negative polarity, the
-linear form of large vocabularies, language tags, `long`, `unsignedLong`
+linear form of large vocabularies, language tags, `positiveInteger`, `long`, `unsignedLong`
 
 `XsdMap` proved `Realize`/`DtSound` for KM's pairwise datatype clauses when
 the names at negative polarity are string literals.  KM emits the value
@@ -14,10 +14,10 @@ goes through profile helpers (`l ⊑ P`, `P ⊑ R` or `P ⊓ R ⊑ ⊥`).  The h
 (`Aux`) are implied only by literals.
 
 * `XV` adds language-tagged strings (`lstr`, in no XSD type), `XT` adds
-  `long` and `unsignedLong`.
-* `Excl DT N₁ N₂`: `N₁` and `N₂` clash in `DT` directly or through one
-  inclusion on each side (covers the pairwise clash, the profile and the
-  digit forms).
+  `positiveInteger`, `long` and `unsignedLong`.
+* `Excl DT N₁ N₂`: `N₁` and `N₂` clash in `DT` directly or through chains
+  of inclusions (`Reach`; covers the pairwise clash, the profile and the
+  digit forms, and the star of equivalent literals).
 * `AuxClosed`: every helper in a label set comes with a literal that
   implies it (`DataRealX.fmodel_auxClosed` makes every model of the sorted
   source so, `DataRealX.fentailsX_real_iffA`).
@@ -25,7 +25,7 @@ goes through profile helpers (`l ⊑ P`, `P ⊑ R` or `P ⊓ R ⊑ ⊥`).  The h
   names is `Excl`, every `DataOneOf` and `boolean` name has a cover by
   literals, the helpers are implied only by literals of their extension,
   the names of `Neg` are literals (any value space), and two names with one
-  extension are joined by one or two inclusion clauses (KM's equivalences,
+  extension are joined by a chain of inclusion clauses (KM's equivalences,
   a star through the first name of the value).
 * **`dtSound_xsd2`**: `DtSound` when every clause of `DT` is a valid clash,
   inclusion or cover.
@@ -54,8 +54,8 @@ inductive XV
 
 /-- The XSD types. -/
 inductive XT
-  | integer | int | nonNegativeInteger | long | unsignedLong | decimal | double | float | boolean
-  | string | language | anyURI | dateTime
+  | integer | int | nonNegativeInteger | positiveInteger | long | unsignedLong | decimal | double
+  | float | boolean | string | language | anyURI | dateTime
   deriving DecidableEq
 
 variable (isLang : ℕ → Prop)
@@ -64,6 +64,7 @@ def dtT : XT → XV → Prop
   | .integer, .dec q => q.den = 1
   | .int, .dec q => q.den = 1 ∧ -2147483648 ≤ q ∧ q ≤ 2147483647
   | .nonNegativeInteger, .dec q => q.den = 1 ∧ 0 ≤ q
+  | .positiveInteger, .dec q => q.den = 1 ∧ 1 ≤ q
   | .long, .dec q => q.den = 1 ∧ -9223372036854775808 ≤ q ∧ q ≤ 9223372036854775807
   | .unsignedLong, .dec q => q.den = 1 ∧ 0 ≤ q ∧ q ≤ 18446744073709551615
   | .decimal, .dec _ => True
@@ -137,7 +138,8 @@ noncomputable def good (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) (F : Fin
 
 /-- A value of each type. -/
 def rep : XT → XV
-  | .integer | .int | .nonNegativeInteger | .long | .unsignedLong | .decimal => .dec 0
+  | .integer | .int | .nonNegativeInteger | .positiveInteger | .long | .unsignedLong | .decimal =>
+      .dec 0
   | .double => .dbl 0
   | .float => .flt 0
   | .boolean => .bool true
@@ -158,6 +160,9 @@ theorem good_ok (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) (F : Finset XV)
     have : mD F + 1 ≤ 2147483647 := by unfold mD; omega
     exact_mod_cast this
   have hm0 : (0 : ℚ) ≤ ((mD F : ℕ) : ℚ) + 1 := by positivity
+  have hm1 : (1 : ℚ) ≤ ((mD F : ℕ) : ℚ) + 1 := by
+    have : (0 : ℚ) ≤ ((mD F : ℕ) : ℚ) := by positivity
+    linarith
   have hden : (((mD F : ℕ) : ℚ) + 1).den = 1 := by
     rw [show ((mD F : ℕ) : ℚ) + 1 = ((mD F + 1 : ℕ) : ℚ) by push_cast; ring]
     exact Rat.den_natCast _
@@ -210,11 +215,14 @@ theorem wit_ok (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) (F : Finset XV)
 
 variable {CN RN : Type} (φ : CN → XN)
 
-/-- `N₁` and `N₂` clash in `DT`, directly or through one inclusion on each
-side. -/
+/-- `H` is reached from `N` by inclusion clauses `M ⊑ M'` of `DT`. -/
+def Reach (DT : List (Axiom CN RN)) : CN → CN → Prop :=
+  Relation.ReflTransGen (fun a b => Axiom.sub (.atom a) (.atom b) ∈ DT)
+
+/-- `N₁` and `N₂` clash in `DT`, directly or through chains of inclusions
+(KM's profile and digit helpers, the star of equivalent literals). -/
 def Excl (DT : List (Axiom CN RN)) (N₁ N₂ : CN) : Prop :=
-  ∃ H₁ H₂, (H₁ = N₁ ∨ Axiom.sub (.atom N₁) (.atom H₁) ∈ DT) ∧
-    (H₂ = N₂ ∨ Axiom.sub (.atom N₂) (.atom H₂) ∈ DT) ∧
+  ∃ H₁ H₂, Reach DT N₁ H₁ ∧ Reach DT N₂ H₂ ∧
     (Axiom.sub (.and (.atom H₁) (.atom H₂)) .bot ∈ DT ∨ Axiom.sub (.and (.atom H₂) (.atom H₁)) .bot ∈ DT)
 
 theorem pt_incl_iff (L : CN → Prop) (M N : CN) :
@@ -225,17 +233,17 @@ theorem pt_clash_iff (L : CN → Prop) (N₁ N₂ : CN) :
     PtHolds (RN := RN) L (.sub (.and (.atom N₁) (.atom N₂)) .bot) ↔ ¬ (L N₁ ∧ L N₂) := by
   simp [PtHolds, gext]
 
+theorem reach_sound {DT : List (Axiom CN RN)} {L : CN → Prop} (hL : ∀ ax ∈ DT, PtHolds L ax)
+    {N H : CN} (h : Reach DT N H) (hN : L N) : L H := by
+  induction h with
+  | refl => exact hN
+  | tail _ hab ih => exact (pt_incl_iff L _ _).1 (hL _ hab) ih
+
 theorem excl_sound {DT : List (Axiom CN RN)} {L : CN → Prop} (hL : ∀ ax ∈ DT, PtHolds L ax)
     {N₁ N₂ : CN} (h : Excl DT N₁ N₂) (h₁ : L N₁) (h₂ : L N₂) : False := by
   obtain ⟨H₁, H₂, e₁, e₂, hc⟩ := h
-  have l₁ : L H₁ := by
-    rcases e₁ with rfl | e
-    · exact h₁
-    · exact (pt_incl_iff L N₁ H₁).1 (hL _ e) h₁
-  have l₂ : L H₂ := by
-    rcases e₂ with rfl | e
-    · exact h₂
-    · exact (pt_incl_iff L N₂ H₂).1 (hL _ e) h₂
+  have l₁ := reach_sound hL e₁ h₁
+  have l₂ := reach_sound hL e₂ h₂
   rcases hc with c | c
   · exact (pt_clash_iff L H₁ H₂).1 (hL _ c) ⟨l₁, l₂⟩
   · exact (pt_clash_iff L H₂ H₁).1 (hL _ c) ⟨l₂, l₁⟩
@@ -281,9 +289,7 @@ theorem realize_xsd2 (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) {Ns : List
     (haux : ∀ A, Aux A → ∀ N, Axiom.sub (.atom N) (.atom A) ∈ DT → ¬ Aux N →
       N ∈ Ns ∧ ∃ w, φ N = .lit w ∧ dtX isLang (φ A) w)
     (hneg : ∀ N, Neg N → N ∈ Ns ∧ ¬ Aux N ∧ ∃ w, φ N = .lit w)
-    (hinj : ∀ N₁ ∈ Ns, ∀ N₂ ∈ Ns, ¬ Aux N₁ → ¬ Aux N₂ → φ N₁ = φ N₂ →
-      N₁ = N₂ ∨ Axiom.sub (.atom N₁) (.atom N₂) ∈ DT ∨
-        ∃ H, Axiom.sub (.atom N₁) (.atom H) ∈ DT ∧ Axiom.sub (.atom H) (.atom N₂) ∈ DT)
+    (hinj : ∀ N₁ ∈ Ns, ∀ N₂ ∈ Ns, ¬ Aux N₁ → ¬ Aux N₂ → φ N₁ = φ N₂ → Reach DT N₁ N₂)
     (hcard : Ns.length < 2147483646) :
     RealizeA (fun N => N ∈ Ns) Neg Aux (fun N v => dtX isLang (φ N) v) DT := by
   classical
@@ -337,10 +343,7 @@ theorem realize_xsd2 (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) {Ns : List
       · exact atw N hN aN lN
     · intro hF
       obtain ⟨N, hN, hneg', hnL, hw⟩ := (memF w₀).1 hF
-      rcases hinj N₀ h₀ N hN a₀ (hneg N hneg').2.1 (hw₀.trans hw.symm) with he | hi | ⟨H, h1, h2⟩
-      · exact hnL (he ▸ l₀)
-      · exact hnL ((pt_incl_iff L N₀ N).1 (hLc _ hi) l₀)
-      · exact hnL ((pt_incl_iff L H N).1 (hLc _ h2) ((pt_incl_iff L N₀ H).1 (hLc _ h1) l₀))
+      exact hnL (reach_sound hLc (hinj N₀ h₀ N hN a₀ (hneg N hneg').2.1 (hw₀.trans hw.symm)) l₀)
   · push Not at hlit
     -- no labelled literal: no helper, no `DataOneOf`, no `boolean` in `L`
     have noAux : ∀ A, Aux A → ¬ L A := by
@@ -465,14 +468,14 @@ theorem nv_realize2 :
     have hb' : b.val < 4 := by simp [Aux0] at ab; omega
     rcases ov a b ha' hb' h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl | rfl⟩ | ⟨rfl | rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact ⟨0, 1, Or.inl rfl, Or.inl rfl, Or.inl (by simp [DT0])⟩
-    · exact ⟨1, 0, Or.inl rfl, Or.inl rfl, Or.inr (by simp [DT0])⟩
-    · exact ⟨1, 6, Or.inl rfl, Or.inr (by simp [DT0]), Or.inr (by simp [DT0])⟩
-    · exact ⟨1, 6, Or.inl rfl, Or.inr (by simp [DT0]), Or.inr (by simp [DT0])⟩
-    · exact ⟨6, 1, Or.inr (by simp [DT0]), Or.inl rfl, Or.inl (by simp [DT0])⟩
-    · exact ⟨6, 1, Or.inr (by simp [DT0]), Or.inl rfl, Or.inl (by simp [DT0])⟩
-    · exact ⟨4, 5, Or.inr (by simp [DT0]), Or.inr (by simp [DT0]), Or.inl (by simp [DT0])⟩
-    · exact ⟨5, 4, Or.inr (by simp [DT0]), Or.inr (by simp [DT0]), Or.inr (by simp [DT0])⟩
+    · exact ⟨0, 1, .refl, .refl, Or.inl (by simp [DT0])⟩
+    · exact ⟨1, 0, .refl, .refl, Or.inr (by simp [DT0])⟩
+    · exact ⟨1, 6, .refl, .single (by simp [DT0]), Or.inr (by simp [DT0])⟩
+    · exact ⟨1, 6, .refl, .single (by simp [DT0]), Or.inr (by simp [DT0])⟩
+    · exact ⟨6, 1, .single (by simp [DT0]), .refl, Or.inl (by simp [DT0])⟩
+    · exact ⟨6, 1, .single (by simp [DT0]), .refl, Or.inl (by simp [DT0])⟩
+    · exact ⟨4, 5, .single (by simp [DT0]), .single (by simp [DT0]), Or.inl (by simp [DT0])⟩
+    · exact ⟨5, 4, .single (by simp [DT0]), .single (by simp [DT0]), Or.inr (by simp [DT0])⟩
   · fin_cases N <;> simp_all [φ0, Aux0]
   · fin_cases N <;> simp_all [φ0, Aux0]
   · simp only [DT0, List.mem_cons, List.not_mem_nil, or_false, Axiom.sub.injEq, GConcept.atom.injEq,
@@ -486,10 +489,10 @@ theorem nv_realize2 :
   · rcases h with rfl | rfl
     · exact ⟨by simp [Ns0], by simp [Aux0], _, rfl⟩
     · exact ⟨by simp [Ns0], by simp [Aux0], _, rfl⟩
-  · left
-    have ha' : a.val < 4 := by simp [Aux0] at aa; omega
+  · have ha' : a.val < 4 := by simp [Aux0] at aa; omega
     have hb' : b.val < 4 := by simp [Aux0] at ab; omega
-    fin_cases a <;> fin_cases b <;> simp_all [φ0]
+    have : a = b := by fin_cases a <;> fin_cases b <;> simp_all [φ0]
+    subst this; exact .refl
 
 /-- **`DtSound` holds for the linear form.** -/
 theorem nv_dtSound2 : DtSound (fun N => N ∈ Ns0) (fun N v => dtX evenL (φ0 N) v) DT0 := by
