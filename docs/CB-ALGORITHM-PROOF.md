@@ -5,7 +5,7 @@ Status 2026-11-30 (forty-seventh session), branch `goal/cb-algorithm`. Lean sour
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
-## 0. What remains: coverage by input feature (2026-11-30, forty-seventh session)
+## 0. What remains: coverage by input feature (2026-11-30, forty-eighth session)
 
 **Which inputs reach a CB engine.** KM's Rust router (`engine/src/routing.rs`,
 `semantic_fragment`, `general_rules`, `select_v153`) sends every input to a
@@ -52,20 +52,35 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | Self with an ABox, no X, nominals or identity | covered (`.selfA`, `.selfR`); complex class assertions with an RBox open | 3 (all open) | 19 |
 | Self with X and individuals, or Self with nominals or identity | declined (`routeX`) , see (d) | 12 | 4 |
 | data, inert (no value forced), no individuals | covered (sections 4.60, 4.61, on the TBox routes) | 42 | 3 |
-| data, inert, with individuals | **open**: KM's sort encoding of the nominal clause set, see (g) | 73 | 0 |
-| data that forces values | **open**, see (g) | 322 | 20 |
+| data, inert, with individuals, sorted source on a covered route | covered (section 4.62, `DataSortX`, then the router on the sorted source: `.ground` 37, `.eq` 2, positive nominals 1) | 40 | 1 (`s48_probes/e1`) |
+| data, inert, with individuals, sorted source on a declined route | declined (X with nominals or identity 22, at-most with an RBox 11, Self with X 2) | 35 | 0 |
+| data that forces values, no data role counted, with individuals, sorted source on a covered route | covered given KM's datatype map meets `Realize` and `DtSound` (section 4.63, `DataRealX`; `.ground` 18, positive nominals 1, at-least 1) | 20 | 3 (`s48_probes/e2`, `e3`, `e5`) |
+| data that forces values, sorted source on a declined route | declined (the router's verdict on the sorted source: data functionality or cardinalities with an RBox and an ABox, X with nominals or identity, Self with X) | 258 | not reclassified |
+| data that forces values, other | **open**: TBox only (unsorted abstraction, 35, 5 with Self), counted data roles on `.eq` (6), Self with an ABox (1), see (g) | 42 | 20 (earlier probes, not reclassified) |
 | asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
 | DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
 
-Covered: 1,217 corpus inputs (71 %; 1,096 at the start of the forty-seventh
-session), declined 79, open 412 (data 395, rules and keys 13, Self with
-complex class assertions and an RBox 3, role constraints 1).
+Covered: 1,277 corpus inputs (75 %; 1,217 at the start of the forty-eighth
+session, 1,096 at the start of the forty-seventh; 20 of the 1,277 given the
+datatype-map conditions of section 4.63), declined 372, open 59 (data 42,
+rules and keys 13, Self with complex class assertions and an RBox 3, role
+constraints 1). The data rows are counted on KM's *sorted* source (section
+4.62): data functionality and data cardinalities are number restrictions
+and `SubDataPropertyOf` an RBox inclusion there, so most data inputs with an
+ABox fall on a route the router declines (the 293 newly declined inputs were
+"open" before only because data was outside `SrcX`). Script
+`tools/cb_differential/s48_coverage/s48cls.py`, `s48forc.py`.
 
 **Open items, in order of the inputs they affect** (each with the earlier
 name used in this document):
 
-* (g) *Inert data without individuals covered (sections 4.60, 4.61: 42
-  inputs); inert with individuals (73) open because of the sort encoding.* Data properties (437 corpus inputs; 115 of them never force a data
+* (g) *Inert data covered with and without individuals (sections
+  4.60–4.62: 82 inputs); forced data without counting, with individuals,
+  covered given `Realize`/`DtSound` (section 4.63: 20). Open: forced data in
+  TBox-only inputs (KM runs the unsorted abstraction there, where `⊤`
+  ranges over data nodes too; 35), counted data roles (data functionality
+  and cardinalities on `.eq`, value singletons; 6), `Realize` for the
+  datatype map in general (proved for the probe's integers only).* Data properties (437 corpus inputs; 115 of them never force a data
   value: no data assertion, no `DataSomeValuesFrom`, `DataHasValue` or
   positive `≥ n` at positive polarity, no `∀`/`≤ n` at negative polarity).
   The two-sorted theorems (`TwoSortedDL`, `DataValueSingletonElision`,
@@ -6573,6 +6588,150 @@ encoding exact), and the 322 inputs that force data values. Probes `d1`–`d3`
 (`s47_probes`, `d2` not inert) agree with HermiT on the default route and
 on `cb_plain1` (`s47/logs/probes_d.log`).
 
+### 4.62 Inert data with individuals: KM's sort encoding (`CBAlg/DataSortX.lean`)
+
+Forty-eighth session, item (g) of section 0, first step. **What KM does**
+(clause dump of `s48_probes/e1` with `KM_NOMINALS=1 km ofn`,
+`s48/logs/e1_clauses.txt`; `frontend/sorts.rs`): with individuals the
+nominal clause set gets the marker `D` (`__data__`): `A ∧ D → ⊥` for every
+object-sorted name and definer, `R → D` for every data range,
+`D(x) ∧ r(x,y) → ⊥` and `D(y) ∧ r(x,y) → ⊥` for an object role,
+`D(x) ∧ u(x,y) → ⊥` and `u(x,y) → D(y)` for a data role, and a fact
+`⊤ ⊑ C` (also one written through the polymorphic `⊤` definer) becomes
+`→ C(x) ∨ D(x)`. Individuals not otherwise pinned get `→ O(a)`,
+`O ∧ D → ⊥` (`__object__`). The nominal CB input then releases inert
+object sorts and eliminates universal definers
+(`orchestrate::nominal_cb_clause_input`); that step has its own Lean
+certificate (`WireNominalCBInput.check_consistent`, `check_entails`) and is
+not repeated here.
+
+**The relation.** `SortedOf Dm Om U Dn nom s s'`: every axiom of the
+unsorted abstraction `s` is in `s'` as it is or relativized
+(`relax`: `C ⊑ E ⊔ Dm`), every other axiom of `s'` is a sort axiom by
+shape (`SortAx`: head `¬Dm`; a body that is empty once `Dm`, the datatype
+names and the data roles are; or `⊤ ⊑ ∀u._` on a data role), the domain
+and range sort axioms of every object role are there, every individual is
+pinned (`Pinned`: a class assertion with a sort axiom, a role assertion, its
+nominal proxy), `s` is inert for the datatype names together with `Dm`
+(`InertOK U (DnD Dm Dn)`), and `Om` is fresh in `s`.
+
+* **`fmodelX_sorted`**: from a model of `s`, emptying the data roles, the
+  datatype names and `Dm` and filling `Om`, a model of `s'`
+  (`DataInertX.fmodelX_erase`, `fmodelX_of_erase`, and `fmodelX_set` for the
+  fresh `Om`).
+* **`fmodelX_restrict`**: the `¬Dm` elements of a model of `s'`
+  (`resI`, a subtype) form a model of `eraseS s`; object roles stay inside
+  by the domain and range sort axioms (`closed_of`), individuals by
+  `pinned_obj`; then `fmodelX_of_erase` gives a model of `s`.
+* **`fentailsX_sorted_iff`** (object class names with KM's `A ∧ D → ⊥`),
+  **`fconsistentX_sorted_iff`** (with an individual),
+  `fentailsX_sorted_erase_iff`, `fconsistentX_sorted_erase_iff` (straight to
+  the data-free source).
+* Non-vacuity `NV`: KM's sorted clause set of `e1` (data domain, range,
+  `∀u.string`, a negative `hasValue` in a union, the relativized `⊤ ⊑ E`,
+  the definers' sort clauses, `A(a)`, `r(a, b)`) is `SortedOf` its unsorted
+  abstraction (`nv_sorted`), `A ⊑ C` follows (`nv_entails`), and the sorted
+  set is consistent (`nv_consistent`).
+
+Axioms `[propext, Classical.choice, Quot.sound]` or fewer
+(`s48/ax48.lean`). **The chain** for an inert input with individuals: OWL
+answers = answers of the data-free ontology (`DataInert`, section 4.60) =
+answers of `eraseS s` = answers of `s'` (this section) = KM's published
+answers (the router on `s'`). The router sees the sorted source: data
+functionality is `Functional(u)` in `X`, `SubDataPropertyOf` an RBox
+inclusion, the pins are atomic class assertions, so the route is decided by
+the object features together with these. 40 of the 73 inert inputs with
+individuals land on a covered route (`.ground` 37, `.eq` 2, positive
+nominals 1), 35 on a declined one (table of section 0; the two inert ones
+with Self and X were counted among the forcing inputs before). Shape check
+on KM's actual clause sets (`s48_coverage/shape.py`, `s48/logs/shapes.log`):
+in all 75 sorted clause sets every clause with `D` is a sort clause, a
+`D`-relativized fact or `u(x,y) → D(y)`; no clause has `D` in its body and a
+non-empty head, and no `O(a)` pin was needed. Two declined inputs
+(ore_ont_16814, 11296) carry value singletons although inert; they are
+declined anyway. **Empirical check**: the 40 newly covered inputs, KM's
+CB-only nominal route (`--route nominals`) and the default route against
+HermiT (`s48/corpus_run.sh`, `s48/logs/corpus40.log`, 600 s limits): see
+section 9, forty-eighth session.
+
+### 4.63 Forced data without counting, against the real data domain (`CBAlg/DataRealX.lean`)
+
+Forty-eighth session, item (g), second step. **What KM does with forced
+data** (`s48_probes/e2`, `e5`, `KM_DATA_ASSERTION_AS_CLASS=1 KM_NOMINALS=1
+km ofn`, `s48/logs/e5_clauses.txt`): a data assertion `u(a, "1")` is not in
+the first frontend pass (it reports "not carried" and reruns with the
+`DataHasValue` conversion), so it reaches the engine as the class assertion
+`(∃u.{1})(a)` with a definer; a literal is the class name
+`__dt__val__"1"^^xsd:integer`; the datatype map contributes membership
+(`{1} → integer`), pairwise clashes (`{1} ∧ {2} → ⊥`, `integer ∧ string →
+⊥`, value against datatype) and, for `DataOneOf` and finite datatypes,
+covers. The sort encoding is that of section 4.62.
+
+**The real semantics** (`FModelR`, `RealI`): interpretations over
+`Obj ⊕ V` with `V` a fixed data domain and `dtI` the datatype map;
+datatype names hold exactly on the values `dtI` gives, object names only on
+objects, object roles between objects, data roles from objects to values;
+every class axiom, number restriction, assertion and nominal is read over
+objects only. This is the OWL 2 direct semantics of the abstraction source
+(its identification with the input ontology is by reading, as for every
+route).
+
+**The theorem.** `SortedOfR` (the sorted relation of section 4.62 without
+inertness: a kept axiom of `s` has a body false at every value, `ObjC`, or
+is a datatype clause of the list `DT`; sort axioms `SortAxR` by shape;
+data-role range `⊤ ⊑ ∀u.D`, datatype names `⊑ D`; `Dm` and `Om` fresh in
+`s`), `ShapeOK` (no data role counted: none in number restrictions, chains,
+role assertions or Self axioms; data role inclusions between data roles in
+one direction; under a data role only data ranges, and their datatype names
+at negative polarity in `Neg`), and two conditions on the datatype map:
+
+* **`Realize`**: every label set that satisfies the datatype clauses `DT`
+  has a value in `V` that carries all its labels and carries a name of
+  `Neg` only if it is a label;
+* **`DtSound`**: every value satisfies the datatype clauses.
+
+Then
+
+* **`fmodelX_of_real`**: a real model of `s` gives a model of `s'` (`Dm`
+  the values, `Om` the objects, `fillR`).
+* **`fmodelR_of_sorted`**: a model of `s'` gives a real model of `s`: the
+  `¬Dm` elements are the objects, every `Dm` element is replaced by a value
+  realizing its labels (`realizes_exists`, from `Realize`), and data-role
+  edges go to those values (`realR`). Data nodes with the same value are
+  merged, which is why no data role may be counted. `obj_mono`,
+  `dat_mono`: concepts at objects keep their value at positive and their
+  converse at negative polarity; datatype names at negative polarity need
+  `Neg`.
+* **`fentailsX_real_iff`**, **`fconsistentX_real_iff`**.
+* Non-vacuity `NV`: KM's sorted clause set of `e5` (domain, range, a data
+  assertion, `A ⊑ ∃u.{1}`, `∃u.integer ⊑ C`) with the datatype map
+  `integer = ℤ`, `{1}`, `{2}` on `ℤ ⊕ Unit` and `Neg = {integer}`:
+  `nv_sorted`, `nv_realize`, `nv_dtSound` (all hypotheses), `nv_entails_km`
+  (`A ⊑ C` in KM's clause set) and `nv_entails_real` (`A ⊑ C` in the real
+  semantics, read off KM's clause set).
+
+Axioms `[propext, Classical.choice, Quot.sound]` or fewer
+(`s48/ax48b.lean`). **What is not proved**: `Realize` and `DtSound` for KM's
+datatype map in general (only for the probe's integers). For the 20 corpus
+inputs counted in section 0 the datatype names are the XSD types string,
+integer, int, nonNegativeInteger, decimal, double, float, boolean,
+dateTime, anyURI, language and `DataOneOf` ranges over string literals;
+`Neg` is empty in 17 of them and consists of string literals in 3
+(ore_ont_12182, 3892, 1430: `DataHasValue` on strings in class bodies),
+where `Realize` needs a fresh string for a label set without literal,
+which exists. Their clause sets have no equality between data nodes and no
+`D` in a body with a head (`s48_coverage/dscan.py`, `s48/logs/dscan20.log`).
+Not covered: forced data in TBox-only inputs (KM runs the unsorted
+abstraction, where `⊤` axioms reach data nodes; the restriction argument
+needs `D`), counted data roles (value singletons, data functionality and
+cardinalities on `.eq`), and the sort clause of a head definer such as
+`Q_2 ⊑ ∀u.integer` with `Q_2 ∧ D → ⊥`, which has no source-level
+counterpart (it is sound because `Q_2` may be read as `∀u.integer ⊓ ¬D`
+next to the relativized `Q_1 → Q_2 ∨ D`; this is a statement about the
+definers of `Front.tr`, not proved here). Probes `e1`–`e5` agree with
+HermiT on the default and the CB-only nominal route
+(`s48/logs/probes_e.log`).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -7443,6 +7602,43 @@ numbers.
    consequences, `LoopRwEq` Succ/Pred fields, the selfq language, the
    engine follow-ups of the forty-fourth handover.
 
+42. Forty-eighth session (sections 0, 4.62, 4.63): inert data with
+   individuals through KM's sort encoding (`DataSortX`: the `¬D` part of a
+   model of the sorted source is a model of the erasure; 40 corpus inputs
+   covered, 35 on declined routes); forced data without counted data roles
+   against the real two-sorted semantics (`DataRealX`, under the
+   datatype-map conditions `Realize` and `DtSound`; 20 corpus inputs). The
+   data rows are now counted on the sorted source, which moves 293 data
+   inputs from "open" to "declined" (the router declines the sorted
+   source). Covered 1,277 of 1,708, declined 372, open 59. No engine bug:
+   probes `e1`–`e5` and the 60 newly covered corpus inputs agree with HermiT
+   wherever KM answers (one KM resource refusal, below).
+
+   **Handover for the next session (written at the end of the
+   forty-eighth), in order of the inputs affected:**
+   (1) *At-most restrictions with an RBox and an ABox* are now the largest
+   declined group: 118 corpus inputs (21 object-only, 11 inert data, 86
+   forced data; in the data ones the at-most is mostly
+   `FunctionalDataProperty` and the RBox `SubDataPropertyOf`). Next: H5
+   (`.eq`, section 4.56) with an RBox, starting with RBoxes whose only
+   inclusions are between data roles (they never meet an object at-most).
+   (2) *Number restrictions with nominals or identity* (46 object-only,
+   22 + 2 inert data, 163 forced data; breakdown of the forced ones:
+   nominals and identity 85, nominals 56, identity only 22). Task 3 of this
+   session (H5 with `DifferentIndividuals`/`SameIndividual`: the merged
+   ground model of section 4.56 with `ind a ≠ ind b` as a ground clause)
+   was not started.
+   (3) *Data still open* (42): forced data in TBox-only inputs (35; KM runs
+   the unsorted abstraction there; a theorem needs the restriction of
+   `DataRealX` without `D`, or a proof that `⊤` axioms on data nodes are
+   harmless when data roles are only forced), counted data roles on `.eq`
+   (6: value singletons with H5), Self with an ABox (1). `Realize` and
+   `DtSound` for KM's datatype map in general (XSD numeric intervals,
+   strings, finite datatypes, `DataOneOf`, facets): proved for the probe's
+   integers only; a Lean model of `datatypes.rs`'s map with a Helly lemma
+   for the numeric hierarchy would discharge them for the 20 inputs.
+   (4) Cross-cutting, unchanged from item 41 (4).
+
 ## 7. Building and checking
 
 ```bash
@@ -7597,6 +7793,8 @@ Forty-fifth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s45/
 Forty-sixth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s46/ax46.lean`, `ax46b.lean`, `ax46c.lean`, logs `s46/logs/ax46*.log`; `s46/lenv.sh`, no Lake): `tree_sat`, `ind_sat`, `role_gelt`, `skol_alive`, `jI_model`, `jI_fact`, `jI_eq`, `km_eq_modelN`, `nv_km_eq_modelN`, `gtrN_owner1`, `kS2_forest`, `km_eq_consistent_iffN`, `kshapeH_of`, `km_eq_run_consistent_iffN`, `km_eq_run_entails_iffN`, `tuneOKN_O`, `kmK_consistent_iffN`, `kmQ_consistentKN`, `eq_route_consistent_iffN`, `eq_route_entails_iffN`, `km_composedXEN_entails`, `km_composedXEN_consistent`, `nv_eqHypN`, `nv_consistent_m`, `nv_eq_run_m`, `nv_composedXEN`, `nv_km_eq_run_entailsN`, and after the offer rule the changed `kinv_step`, `kvalid_step`, `linv_step`, `kshape_of`, `km_eq_run_consistent_iff`, `km_eq_run_conc_consistent_iff`, `linv2_step`, `skEq_step`, `km_eq_run_noind_consistent_iff`, `kforest_noBody`, `km_composedXE_consistent`, `nv_composedXE` (`ax46d.lean`): `[propext, Classical.choice, Quot.sound]`. After the offer rule was added to `StepK`, the 26 modules downstream of `GroundEqRun` were recompiled in order and the root file compiles (`s46/rebuild.sh`, `s46/logs/rebuild.log`). Engine: no change. `cargo test` run once for the forty-fifth session's dump-only change (`-j 2`, logs `s46/logs/lib_test.log`, `sel_test.log`, `rerun7.log`): lib 3,278 pass, 28 fail = the 21 known checker-dependent failures and 7 `orchestrate::abox_rows`/`orchestrate::realize` tests that call the `km` binary, which did not exist yet when the lib tests ran first in a fresh target directory (they fall back to the test binary and parse its output: `Json("expected value")`); with `target/release/km` built by the integration tests all 7 pass (`rerun7.log`). The 12 integration tests of the forty-fourth session's list all pass. No behaviour change found.
 
 Forty-seventh session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s47/ax47.lean`, `ax47b.lean`, `ax47c.lean`, logs `s47/logs/ax47*.log`; `s47/lenv.sh`, no Lake): `smodelPS_of_fmodelX`, `fmodelX_of_smodelPS`, `fentailsX_posA`, `fconsistentX_posA`, `fentailsX_gc`, `fconsistentX_gc`, `nv_gc_incons`, `eval_erase_mono`, `eval_empty_erase`, `models_erase`, `models_of_erase`, `real_subsumption_iff`, `real_consistent_iff`, `clause_subsumption_iff`, `clause_consistent_iff`, `NV.nv_entails`, `nv_fentails_posA`, `nv_fconsistent_posA`: `[propext, Quot.sound]` or fewer; `routeXD_of_posA`, `km_composedXP_entails`, `km_composedXP_consistent`, `nv_old_route`, `routeXP_of_gc`, `km_composedXC_entails`, `km_composedXC_consistent`, `nv_gcRoute`, `nv_atlSCHyp0`, `nv_gc_bot`, `nv_composedXC`: `[propext, Classical.choice, Quot.sound]`. The root file with the five new modules compiles (`s47/logs/root.log`). Engine: no change.
+
+Forty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s48/ax48.lean`, `ax48b.lean`, logs `s48/logs/ax48.log`, `ax48b.log`; `s48/lenv.sh`, no Lake): `fmodelX_sorted`, `fmodelX_restrict`, `fentailsX_sorted_iff`, `fconsistentX_sorted_iff`, `fentailsX_sorted_erase_iff`, `fconsistentX_sorted_erase_iff`, `NV.nv_sorted`, `NV.nv_entails`, `NV.nv_consistent` (`DataSortX`), `fmodelX_of_real`, `fmodelR_of_sorted`, `fentailsX_real_iff`, `fconsistentX_real_iff`, `NV.nv_sorted`, `NV.nv_realize`, `NV.nv_dtSound`, `NV.nv_entails_real` (`DataRealX`): `[propext, Classical.choice, Quot.sound]`; `realizes_exists`: `[propext, Classical.choice]`; `fmodelX_set`, `NV.nv_entails_km`: `[propext]`. The root file with the two new modules compiles (`s48/logs/root.log`). Engine: no change.
 
 ## 8. Cover check on real runs (2026-11-28)
 
