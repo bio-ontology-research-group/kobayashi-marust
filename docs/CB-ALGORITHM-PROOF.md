@@ -5358,8 +5358,8 @@ route's sources for a hypothesis they cannot meet. The inherited `hS`, `hT`,
 (`.self`, `.selfA`, `.selfR`); `hX` needs `routeX s = .self`, which a
 Self source with an ABox never has (`routeX` gives `.decline` there); `hXA`
 needs `SelfARoute`, which the router checks before `SelfRRoute`; `.pos` and
-`.skip` sources never meet `hG`'s `routeP s.src = .ground`. **Related gap,
-not fixed:** sources with number restrictions that no number-restriction
+`.skip` sources never meet `hG`'s `routeP s.src = .ground`. **Related gap
+(fixed in the forty-first session, section 4.57):** sources with number restrictions that no number-restriction
 route takes (with nominals, negative role assertions,
 `DifferentIndividuals` or `SameIndividual`; or not-only-at-least
 restrictions together with an RBox) still go to `.ground`, where `hG`
@@ -5444,6 +5444,70 @@ RBox (H5 with transitivity or role chains is outside `GuardedE`).
    (`GroundEqSound`, `GroundEqRun`: `km_eq_run_conc_consistent_iff`); open:
    router witnesses, class-assertion entailment, then individual merges
    (`hind` dropped: re-encode atoms whose fixed individual is rewritten).
+
+### 4.57 The router declines number restrictions that no proved route takes (`CBAlg/ComposedXD.lean`, `NVComposedXD.lean`)
+
+Forty-first session (2026-11-30). **The gap.** `routeXE` sends a source
+with number restrictions to one of the four number-restriction routes
+(`.atl`, `.atlS`, `.atlSC`, `.eq`) only when it has no nominals, negative
+role assertions, `DifferentIndividuals` or `SameIndividual`, and, for a
+restriction other than at-least, no RBox. Every other such source that
+`ComposedI` sends to the ground run went to `.ground`, whose hypothesis
+`GroundHyp` contains `noX : X = []`, so the composed theorems were silently
+vacuous on them.
+
+**What KM's Rust router does with them.** Probes
+`tools/cb_differential/s41_probes/` (21 files; log
+`/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s41/probes_g.log`,
+harness `s41/probes.sh`, binary `km-s36-new`; each input run on the default
+route, forced `nominals` (CB only) and forced `ht_full`, with worker
+wrappers and `KM_TIMING` to see which engine answered): `n1`–`n5` nominals
+with at-most or at-least restrictions (with and without ABox), `g1`–`g3`
+negative role assertions, `d1`–`d4` `DifferentIndividuals`, `m1`–`m3`
+`SameIndividual`, `r1`–`r6` role hierarchy or transitivity with at-most
+restrictions or functionality; consistent and inconsistent ones, with
+subsumptions that need the number restriction. `km profile` selects
+`certified_nominals` for all 21: a portfolio whose fallback is the
+nominal-aware CB engine. Who answered on the default route: the hypertableau
+bridge on 19 (17 by "bridge-first accepted", `r2` and `r6` in the race
+after the CB stack had started); **the CB engine (in process, nominal mode,
+"in-process engine done (no race)") on `g1` and `r5`**, where the bridge
+declines (both declare a functional role). **All 63 answers (21 inputs ×
+default, `nominals`, `ht_full`) agree with HermiT 1.4**; the forced CB
+route answers all 21 correctly. No engine bug, so no Rust change.
+
+So the Rust router does send these inputs through the CB engine (always as
+the fallback of the portfolio, and on `g1`, `r5` as the engine that
+answers), and no Lean theorem covers that run. The Lean router therefore
+declines them openly:
+
+* `GapRoute`, **`gapRoute_iff`**: the declined sources are exactly the
+  Self-free sources that `ComposedI` sends to the ground run with `X ≠ []`
+  and nominals, negative role assertions, `DifferentIndividuals`,
+  `SameIndividual`, or a restriction other than at-least together with an
+  RBox.
+* `routeXD` (decline first, then `routeXE`), `routeXD_decline`,
+  `routeXD_xe`; **`routeXD_ground_noX`**: every source `routeXD` sends to
+  `.ground` has `X = []`, so `GroundHyp.noX` is now met wherever it is
+  asked.
+* **`km_composedXD_entails`**, **`km_composedXD_consistent`**: the composed
+  theorems for every source `routeXD` does not decline (published answer
+  `False` on a declined source); `hG` is asked for only off the declined
+  sources.
+* Non-vacuity (`NVComposedXD`): `xg` (`xe` of section 4.56 with
+  `DifferentIndividuals(a, a)`): **`nv_gap`**, **`nv_routeXD_decline`**;
+  `xg0` (an ABox with a `DifferentIndividuals` axiom, no number
+  restriction): **`nv_routeXD_ground`** (the hypothesis of
+  `routeXD_ground_noX` is met); **`nv_composedXD`** (`km_composedXD_consistent`
+  applies to `xe` with only the H5 route's hypotheses and publishes
+  "consistent").
+
+Axioms of all of these `[propext, Classical.choice, Quot.sound]`
+(`s41/ax41.lean`). The root file compiles with the two new modules
+(`s41/root.log`). Not checked: inputs with Self together with number
+restrictions (`routeX` already declines Self with individuals), and
+whether any input in the gap reaches the CB engine with a wrong answer at
+larger sizes (the probes are hand-written and small).
 
 ## 5. Where the Rust engine departs from the model
 

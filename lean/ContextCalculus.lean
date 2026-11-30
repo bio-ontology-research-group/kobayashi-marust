@@ -168,6 +168,8 @@ import ContextCalculus.CBAlg.GroundEqRole
 import ContextCalculus.CBAlg.NVGroundEqRole
 import ContextCalculus.CBAlg.GroundEqRoute
 import ContextCalculus.CBAlg.NVGroundEqRoute
+import ContextCalculus.CBAlg.ComposedXD
+import ContextCalculus.CBAlg.NVComposedXD
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
