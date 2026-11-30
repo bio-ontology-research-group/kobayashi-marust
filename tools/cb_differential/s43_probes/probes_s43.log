@@ -1,0 +1,10 @@
+== q1 hermit_consistent=True selected=certified_nominals
+q1 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.010590340 out=122;] diag[] timing[bounded
+q1 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.012888226 out=146;] diag[INEQDROP skipped
+== q2 hermit_consistent=True selected=certified_nominals
+q2 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.008473069 out=122;] diag[] timing[bounded
+q2 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.011105815 out=146;] diag[INEQDROP skipped
+== p1c hermit_consistent=True selected=production_all
+p1c default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[] diag[INEQDROP skipped NotGround;] timing[frontend done r
+p1c nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.009643506 out=106;] diag[INEQDROP skippe
+PROBES_DONE
