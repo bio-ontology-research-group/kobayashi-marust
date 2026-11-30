@@ -5398,17 +5398,14 @@ item (3). The resulting theorem would keep only `noind` as hypothesis.
 individual is rewritten (`GroundEqC.cnG` with individual normal forms) and
 drop `KShape.noind`.
 
-**What remains of H5 (handover).** (a) Router witnesses: the end-to-end
-theorems here are at the procedure level (`KSetup`); the link to KM's
-Rust run (`km_*_run_*` style with the router's fragment test and the
-encoding of an OWL input into `KSetup`, as in sections 4.21, 4.50) is not
-built. (b) done: `km_eq_run_entails_iff` above. (c) Role assertions: `km_eq_run_consistent_iff`
-already allows them but keeps `KLocal` and the no-merge condition as
-hypotheses on the saturated state; (d) merges between two individuals
-(`noind` dropped: re-encode atoms whose fixed individual is rewritten,
-`GroundEqC.cnG` with an individual normal form). The non-vacuity of the
-run uses `eO` (Con = Fin 1); a run on `yO` (the `y`-merge example) would
-need an `EqProc` setup over two concepts.
+**What remains of H5 (updated at the end of the fortieth session).** (a)
+done: router witnesses (`GroundEqRoute`, `km_composedXE_*`). (b) done:
+`km_eq_run_entails_iff`, and with role assertions
+`km_eq_run_noind_entails_iff`. (c) done: role assertions without `KLocal`
+(`GroundEqRole`); only "no two individuals merged" (`NoIndK`) remains as a
+hypothesis on KM's final state. (d) open: merges between two individuals
+(see the fortieth-session handover above). Also open: the route has no
+RBox (H5 with transitivity or role chains is outside `GuardedE`).
 
 **The plan for the rest of H5** (each a session-sized step):
 
