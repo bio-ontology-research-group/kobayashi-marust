@@ -245,13 +245,13 @@ Checker `cbalg-cert-check-30`, engine `km-front5` (= this branch).
 `tools/cb_differential/*_probes`; 10 in parallel, 16 GB virtual memory per
 process, 300 s for plain and 900 s for certified per input (driver and
 rows: `/mnt/data1/leechuck/km-work/cb-refine-s5/work/s10/`, `one.sh`,
-`results.tsv`, ranking `rank.py`; one corpus row missing, the run was still
-on `ore_ont_16519` when counted).  **No published answer differed from
-plain.**  Published (checker 29): corpus 105 of 299, probes 20 of 418;
-time-outs 33 (all corpus).  Refusal reasons, most common first (corpus /
+`results.tsv`, ranking `rank.py`).  **No published answer differed from
+plain.**  Published (checker 29): corpus 105 of 300, probes 20 of 418;
+time-outs 34 (all corpus); with checker 30 and `km-front5` (below) corpus
+113 of 300, probes 21.  Refusal reasons, most common first (corpus /
 probes): a nominal in the source (20 / 164); individuals in the clause set,
 which the CB half does not decode (5 / 99); the worker or the checker out of
-resources (time-out 33 / 0; no CB worker answered while plain did 29 / 0,
+resources (time-out 34 / 0; no CB worker answered while plain did 29 / 0,
 mostly the 16 GB limit; the checker cannot read a snapshot above 2 GB, 18 /
 0: `INTERNAL PANIC: out of memory` at 23 GB on 12651's 2.5 GB snapshot);
 clauses not justified or axioms not entailed by the frontend check (10 /
@@ -286,7 +286,8 @@ from the source record and publishes only with a consistency witness, so
 the answer is exact for the source with its ABox.  Other ABox kinds still
 count (and the checker refuses them).
 
-Results (`km-front5`, checker 30, the 26 inputs refused for an ABox over a
+The 23 with `km-front5` and checker 30 (`s9/certcmp30/log`): 22 published,
+all byte-identical, 2678 refused.  Results (`km-front5`, checker 30, the 26 inputs refused for an ABox over a
 non-positive source, `redo.tsv`): **10 now published, all byte-identical to
 plain**: 8 of the 13 corpus inputs (644, 2038, 11703, 12452, 12792, 13139,
 13503, 14863; up to 219 s) and 1 probe (`abox_probes/s5`); still refused:
