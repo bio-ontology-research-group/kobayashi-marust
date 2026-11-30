@@ -4996,6 +4996,26 @@ is one when `lr` extends that order. `GroundEq` and `GroundEqKM` (the
 two-encoding route) stay as they were; the forest steps below should build
 on `GroundEqC`.
 
+**Step 3, first part: the trees from a start node (`CBAlg/EqForest.lean`,
+`NVEqForest.lean`, thirty-eighth session).** `EqGlobal`'s node construction
+and its facts, generic in the start node: `nodeFrom s0` (`nodeOf` with `s0`
+at the empty path), `ShapeF` (`ShapeE` without a root context), `FactsF`
+(`Facts` without the root fields), **`start_facts`** (the start node
+`(v, localM v 2 J₀)` has the facts when `J₀` satisfies the interface clauses
+of `v`, `hint`, and every true interface atom is a hypothesis clause of `v`,
+`hhyp`), **`facts_childF`** (`facts_child` for `nodeFrom`, the proof
+copied), **`node_factsF`**, **`tree_facts`**. Non-vacuity on `est` of
+`NonVacuity` (`⊤ ⊑ ∃r` twice, successors equal): its context `true` started
+with `r(y, x)`, `A(y)` (`est_shapeF`, `j0_int`, `j0_hyp`,
+**`nv_tree_facts`**, **`nv_start_iface`**). What is left of step 3: `hint`
+and `hhyp` at `v = ` KM's successor of an irreducible `f_k(o)` with `J₀` read
+from `gIC` (from KM's ground Succ, offer of `B(o)`, Pred and core facts,
+stated on `KA` like `KHypClosed`), then the interpretation (normal forms of
+the ground context plus the alive paths below each such `f_k(o)`, a
+reducible `f_i(x)` below denoting its node's normal form, `y` at a first-level
+node denoting `o`) and its `ModelE` proof (`EqGlobal.modelE_sat` at tree
+nodes, `km_geq_hyper` at individuals, guardedness for mixed neighbours).
+
 **Handover for step 3 (the forest), not started.** `EqGlobal` builds the
 model of an ordinary context structure as paths from one root `q`
 (`nodeOf`: the root gets `localM q 0 (fun _ _ => False)`, a child along `f_i`
@@ -5967,7 +5987,7 @@ Thirty-seventh session (files `$HOME/tmp/cb-algorithm/s37/ax.lean`, `ax2.lean`, 
 
 Thirty-seventh session, second part (files `$HOME/tmp/cb-algorithm/s37/ax4.lean`, `ax5.lean`, `ax6.lean`): `encClosed`, `km_ground_eq_model`, `isMaxK_of`, `kS_closed`, `kS_shape`, `kS_enc`, `nv_km_merge`: `[propext, Classical.choice, Quot.sound]`; `enc_rw`, `encK_inj`: `[propext, Quot.sound]`; `geq_hyper`, `gS2_hyp`, `gS2_ord`, `nv_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `body_enc`: `[propext, Quot.sound]`; `holdsO_iff_instG`: no axioms; `EqPred.pred_model_red`, `EqPred.pred_model`, `ground_eq_model`, `gS_ord`, `gS_closed`, `nv_ground_merge`: `[propext, Classical.choice, Quot.sound]`; `holdsG_of_val`: `[propext]`; `evG_gI`, `holdsG_c_iff`, `evG_eq_iff`, `role_of_out`, `role_of_inn`: no axioms. After the change to `EqPred.lean` all 123 modules that import it were recompiled in dependency order with `lean` directly (script `$HOME/tmp/cb-algorithm/s37/rebuild.py`, log `rebuild1.log`, per-module logs `rebuild/`): no failure.
 
-Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The three new modules compile; the root file with their imports compiles (log `s38/root.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`.
+Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The three new modules compile; the root file with their imports compiles (log `s38/root.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`. Second part (`s38/ax2.lean`): `start_facts`, `facts_childF`, `node_factsF`, `tree_facts`, `est_shapeF`, `nv_tree_facts`, `nv_start_iface`: `[propext, Classical.choice, Quot.sound]`.
 
 ## 8. Cover check on real runs (2026-11-28)
 
