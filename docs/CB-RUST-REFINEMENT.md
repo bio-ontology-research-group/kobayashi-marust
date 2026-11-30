@@ -30,6 +30,12 @@ run with the one-point model of a positive source.  Number restrictions
 above one (`≤n`, `≥n`): `FrontCheckN`, synthetic probes only.  Still
 refused: 2678 (data-property assertions and KM's sort clauses).
 
+Eighth session (2026-11-30, section 5.0h): **nominals** in both halves
+(`FrontNom`): any polarity, with an ABox (kept as nominal axioms),
+transitivity and chains, equality-free runs.  On the 718-input sample
+certified `km classify` publishes 156 (corpus 114 of 300, probes 42 of 418;
+before: 113 and 21), all byte-identical to plain.
+
 Per-run checkers for both halves of a published CB classification: the
 completeness half (nothing entailed is missing; "unsatisfiable" and
 "consistent" are right) from the terminal state (`CertCheck`, `CertCheckE`),
@@ -181,6 +187,13 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   conjuncts of a right side are constraints `(G, R, C, n)` of `DModelN`;
   elsewhere they are refused.  Untrusted (checked): the `≥n` function table
   `gtab`, the groups `gw`, the at-least and at-most definer readings.
+* Eighth session, frontend decoding: `{"Nominal": o}` as the proxy name
+  `__nom__o` with the semantics `NomS` (exactly one element); a source
+  class name starting with `__nom__` is refused, and every proxy of the
+  clause signature must be a nominal of the source.  Under the certified
+  route a source with nominals has its class and role assertions rewritten
+  to `{a} ⊑ C` and `{a} ⊑ ∃r.{b}` before the record is written (trusted,
+  same models).  Untrusted (checked): the names `τ n`, the proxies' roots.
 * For the positive half of a run with equations in its contexts
   (`CertHistE`): the decoding of the history's `paramodulate` evidence
   (`left`, `right` as `s ≈ t`; the literal's kind picks Eq into a
@@ -234,6 +247,91 @@ ontologies without backward role atoms whose contexts never hold `R(x,y)`
 in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
+
+### 5.0h Eighth session (2026-11-30): nominals
+
+Checker `cbalg-cert-check-33`, engine `km-nom3` (= this branch, commit
+after `0a7f2ea2`).
+
+**Why the clause set alone is not enough.**  KM writes `{o}` as the proxy
+name `__nom__o` and saturates the clauses without the nominal axioms.  The
+clause answers are sound for the source (a source model is a clause model
+with the proxy read as `{o}`) but can miss entailments that need two
+elements of `{o}` merged: `posnom_probes/pn1` (`A ⊑ ∃r.({o} ⊓ B)`,
+`A ⊑ ∃r.({o} ⊓ C)`, `B ⊓ C ⊑ E`, `∃r.E ⊑ G`): plain publishes `A ⊑ G`, the
+CB worker's clause answer lacks it, and the frontend half refused it
+(checker 30 refused every source with a nominal).
+
+**The per-run condition (`FrontNom.lean`).**  For each proxy `n` let `τ n`
+be `n` and the units of every context whose core is `{n(x)}` or empty (the
+history proves each entailed by `n`), and let `Op` be the clause set plus
+`n(x) ∧ P(x) → ⊥` for every name `P` outside `τ n`.  If the run is closed
+for `Op` as well (the same `check`, same contexts, ontology `Op`), every
+clause of `Op` is merge-safe (`msB`: no Skolem term in a body, at most one
+body role atom, no Skolem head term in a clause with a body role atom,
+neighbour variables guarded), and the root of every proxy lacks the empty
+clause, then:
+
+* every model of `Op` is uniform on each proxy (`unif_of_model`: its
+  elements have exactly the names `τ n`);
+* disjoint unions of models of merge-safe clauses are models (`comp_model`,
+  `sum_model`), so a countermodel can be joined with a witness for every
+  proxy (`add_wit`);
+* merging the elements of a uniform proxy into one keeps every merge-safe
+  clause true (`merge_model`, `merge_step`, `merge_all`), so
+  `nom_witness`: a model of `Op` with an element `d` gives a model of `Op`
+  where every proxy has exactly one element and an element has the names
+  of `d`.
+
+Readouts (`front_entailsNom`, `front_unsatNom`, `front_consistentNom`; over
+`FrontCheckT` `front_*TNom`; over `FrontCheckR` in `FrontNomR.lean`
+`front_*RNom`): with the source semantics `NomS` (each proxy denotes
+exactly one element), whatever the clause set `O` entails the source
+entails, and whatever the source entails `Op` entails.  The checker's
+history (for `O`) and closure (for `Op`) then make the published rows
+exact: a unit is entailed by `O`, an entailment of the source is a unit or
+the empty clause of the root for `Op`.  Non-vacuity (`NVCertNom.lean`):
+`nvN` (`A ⊑ ∃r.{o}` with KM's clauses, `nv_nomOK`, `nv_front_entailsNom`,
+`nv_front_consistentNom`), and the readouts over `nvT` and `nvR` of the
+transitive and `__ria__` paths.  pn1 is refused (`the run is not closed for
+the 16 uniformity clauses`): its proxy carries `B` in one context and `C`
+in another.
+
+**Engine and orchestrator (untrusted / trusted).**  Under
+`KM_CB_CBALG_CHECKER` every proxy gets a root (`reasoner.rs`; untrusted:
+the checker reads it, its row is internal and `compare` skips it).  Under
+`KM_CBALG_FRONT` a source with a nominal and an ABox of class and role
+assertions only keeps the ABox as nominal axioms (`C(a)` as `{a} ⊑ C`,
+`r(a,b)` as `{a} ⊑ ∃r.{b}`; `cbalg_source::abox_as_nominals`, unit test
+`abox_becomes_nominal_axioms_with_nominals`), so the worker saturates the
+assertions as clauses over proxies and the frontend half proves them;
+certified classify with the front half required no longer counts nominals
+as dropped axioms (`orchestrate/mod.rs`, as for assertions in 5.0g).
+
+**Measurement** (same 300 + 418 inputs as 5.0g, certified only, plain
+outputs of `s10` reused since the changes are gated on certified mode; 10
+in parallel, 16 GB, 900 s; `/mnt/data1/leechuck/km-work/cb-refine-s5/work/s11/`,
+`one.sh`, `driver.sh`, `results.tsv`): **published 156, none different
+from plain**: corpus 114 of 300 (before 113 with checker 30; the one more,
+10742, has no nominal and was a resource refusal before), probes 42 of 418
+(before 21: 21 nominal probes, e.g. `nominal_probes/n4`, `posnom/pn4`,
+`pn8`, `readout/rb1`, `sync/sy6`); time-outs 36 (34 before; machine load).
+Nominal refusals now: a run with equality (34; functional roles or numbers
+with nominals, e.g. `nominal_probes/n3` with an inverse-functional role;
+merging is not safe there), not closed for the uniformity clauses (8;
+merging needed, e.g. pn1), other ABox kinds left as ABox (32, with
+`SameIndividual`/`DifferentIndividuals`/negative assertions), a proxy
+unsatisfiable (inconsistent sources, refused).  No corpus input with a
+nominal is published: each of the 20 has an ABox plus equality, numbers or
+other ABox kinds, or (8627) a frontend `__trans__` clause not justified.
+Axioms (`tools/cb_refine/ax8.lean`, 24 theorems): each depends on a subset
+of `[propext, Classical.choice, Quot.sound]`.  No KM bug found.
+
+**Not done.**  The refusal the previous write-up called "individuals in the
+clause set" (103 inputs) is `R(x,x)` atoms (reflexive roles, `Self`), not
+individuals; the CB half still does not decode them.  Nominals with
+equality (functional roles, `≤n`) need a merge that also merges
+successors.
 
 ### 5.0g Seventh session, second part (2026-11-30): a wider measurement; atomic ABoxes
 
@@ -1010,6 +1108,9 @@ the certified `km classify` flag and its overhead.  Open, in order of value:
 7. Classes without a root context are still outside every check.
 
 ## 7. Building and checking
+
+Eighth session: `link.sh` also links `FrontNom`; `tools/cb_refine/ax8.lean`
+prints the axioms of the nominal theorems.
 
 Seventh session: `tools/cb_refine/link.sh` also links `FrontCheckA` and
 `FrontCheckN`; `tools/cb_refine/ax7.lean` prints the axioms of the new
