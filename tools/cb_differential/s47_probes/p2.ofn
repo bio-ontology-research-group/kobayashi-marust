@@ -1,0 +1,13 @@
+Prefix(:=<urn:t#>)
+Ontology(<urn:t>
+Declaration(Class(:A))
+Declaration(Class(:C))
+Declaration(Class(:D))
+Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:o))
+SubClassOf(:A ObjectHasValue(:r :o))
+SubClassOf(ObjectSomeValuesFrom(:r :D) :C)
+ClassAssertion(:D :o)
+ClassAssertion(:A :a)
+)

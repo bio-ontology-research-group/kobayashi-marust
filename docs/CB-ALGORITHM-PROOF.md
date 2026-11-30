@@ -48,16 +48,16 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | number restrictions with nominals, identity or negative assertions | declined (`GapRoute`), see (b) | 46 | 56 |
 | nominals of negative polarity only, no X | covered (`.ground`) | 1 | 13 |
 | positive nominals, no ABox, no X | covered under run conditions (`.pos`, `PosRunOK`), see (f) | 1 | 66 |
-| positive nominals with an ABox, no X | **open** (`.ground`, `SrcNegS` fails), see (a) | 52 | 66 |
+| positive nominals with an ABox, no X | covered under run conditions (`.posA`, section 4.58; was silently open) | 52 | 66 |
 | Self with an ABox, no X, nominals or identity | covered (`.selfA`, `.selfR`); complex class assertions with an RBox open | 3 (all open) | 19 |
 | Self with X and individuals, or Self with nominals or identity | declined (`routeX`) , see (d) | 12 | 4 |
 | data properties or datatypes | **open**: not in `SrcX`, see (g) | 437 | 23 |
 | asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
 | DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
 
-Covered: 1,096 corpus inputs (64 %), declined 79, open 533 (data 437,
-positive nominals with an ABox 52, complex class assertions 30 including
-the 3 with Self, rules and keys 13, role constraints 1).
+Covered: 1,148 corpus inputs (67 %; 1,096 before section 4.58), declined
+79, open 481 (data 437, complex class assertions 30 including the 3 with
+Self, rules and keys 13, role constraints 1).
 
 **Open items, in order of the inputs they affect** (each with the earlier
 name used in this document):
@@ -69,9 +69,9 @@ name used in this document):
   `DataSingLocal`, section 4.51) are not linked to KM's clause stream and to
   `SrcX`; `t5` (a value whose only undecided relation is to the probe value)
   has no theorem.
-* (a) Positive nominals with an ABox, no number restrictions (52). The
-  router sends them to `.ground`, whose `GroundHyp.src` (`SrcNegS`) they
-  fail: silently vacuous, like the gap of section 4.57.
+* (a) *Done (section 4.58).* Positive nominals with an ABox, no number
+  restrictions (52): were sent to `.ground`, whose `GroundHyp.src`
+  (`SrcNegS`) they fail; now `.posA` (the ABox as nominal axioms).
 * (b) Number restrictions with nominals, identity or negative assertions
   (46), and at-most with an RBox and an ABox (21): H5 with TBox nominals,
   true equality literals at elements (H3), the complement definers of
@@ -6374,6 +6374,59 @@ Axioms of all of these `[propext, Classical.choice, Quot.sound]`
 restrictions (`routeX` already declines Self with individuals), and
 whether any input in the gap reaches the CB engine with a wrong answer at
 larger sizes (the probes are hand-written and small).
+
+### 4.58 Positive nominals with an ABox on the positive route (`CBAlg/ComposedXP.lean`, `NVComposedXP.lean`)
+
+Forty-seventh session (2026-11-30), item (a) of section 0. **The gap.** A
+source with a nominal of positive polarity and an ABox, without number
+restrictions, Self, identity or negative assertions, went from `routeP` to
+`.ground` (`PosRoute` asks for an empty ABox), and `GroundHyp.src`
+(`SrcNegS`, every nominal negative) fails on it: the composed theorems were
+silently vacuous there (52 of the 1,708 admitted corpus inputs; 66 probe
+files). `routeXD_of_posA` states it: every such source reaches `.ground`
+with `SrcNegS` false.
+
+**The reduction.** An assertion is a nominal axiom: `C(a)` is `{a} ⊑ C` and
+`r(a, b)` is `{a} ⊑ ∃r.{b}` (`abAx`). `toPos` writes the ABox that way and
+makes every individual a nominal (`S := univ`), which is a `PosRoute`
+source (`posRoute_toPos`). The nominal names of individuals that were not
+nominals must be fresh (`OutS`, `AxFree`, `GFree`: they occur in no axiom
+and no asserted concept; KM's `__nom__` names are), and `nom` injective.
+Then **`smodelPS_of_fmodelX`** (a model of the source, with the fresh names
+reinterpreted as singletons by `extI`, is a model of `toPos`) and
+**`fmodelX_of_smodelPS`** (the converse, with the same interpretation) give
+**`fentailsX_posA`** (`A ⊑ B` for `A`, `B` not fresh nominal names) and
+**`fconsistentX_posA`**.
+
+**The router.** `PosAOK` (the conditions above, `¬ SrcNegS` so that no
+source the ground route covers moves), `routeXP` (`.posA` first, then
+`routeXD`), `kmEntailsXP`, `kmConsistentXP` (the positive route's readout,
+as for `.pos`), **`km_composedXP_entails`**, **`km_composedXP_consistent`**:
+`km_composedXD_*` off the new route, where `hG` is now asked for only off
+`.posA`; on `.posA` the positive route's hypotheses for `toPos s`
+(`PosHyp`, `PosQHyp`, `hPAs`, `hPAc`: the run conditions `PosRunOK` and the
+readout conditions, exactly as on `.pos`). So these inputs are now covered
+under run conditions, like the other positive-nominal inputs (row (f) of
+section 0); KM's ground run puts `C(a)` into the ground context directly,
+where the nominal form derives it by one Hyper step from `→ {a}(a)`; that
+the engine's run on the source meets `PosRunOK` for `toPos` is part of the
+refinement owned by `goal/cb-refine`, as for `.pos`.
+
+Non-vacuity (`NVComposedXP`): `A ⊑ {o}`, `∃r.⊤ ⊑ C`, `B(o)`, `r(o, a)`:
+`hok` (`PosAOK`), `nv_old_route` (before: `.ground` with `SrcNegS` false),
+`nv_routeXP`, `nv_entails` (`A ⊑ B` and `A ⊑ C`, each needing an
+assertion), `nv_fentails_posA`, `nv_fconsistent_posA` (the reduction's
+hypotheses are met). The run witnesses of the positive route itself are
+those of sections 4.38–4.39 (`NVFrontPos`, `NVPosSrc`). Axioms: all
+`[propext, Classical.choice, Quot.sound]` or fewer (`cb-algorithm-scratch/
+s47/ax47.lean`, `logs/ax47.log`).
+
+Probes `tools/cb_differential/s47_probes/p1`–`p4` (a nominal on the right
+with class and role assertions, `hasValue` with an asserted filler, a
+two-element enumeration against complement assertions, an inconsistent
+`{o}` with `∀r.⊥` at `o`): default (`ht_bridge` answers) and forced
+`nominals` (the CB engine answers) agree with HermiT 1.4 on all four (log
+`s47/logs/probes_pa.log`, binary `km-s45`). No engine change.
 
 ## 5. Where the Rust engine departs from the model
 
