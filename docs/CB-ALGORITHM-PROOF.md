@@ -5142,6 +5142,14 @@ hypotheses `JOK` of the joined model hold, `jI` is a model of `yO` with
 `r(y, x)`, `B(x)` read off the ground model through `root_jint`).
 Axioms `[propext, Classical.choice, Quot.sound]`.
 
+**Probes for the `y`-merge (`tools/cb_differential/s39_probes/y1`–`y4`,
+log `probes_y.log` there, binary `km-s35-new`).** `A(o)`, `A ⊑ ∃r.B`,
+`B ⊑ ∃r⁻.C`, `A ⊓ C ⊑ ⊥`: with `InverseFunctional(r)` (`y1`) or
+`B ⊑ ≤ 1 r⁻.⊤` (`y3`) the predecessor `C` is merged into `o`, inconsistent;
+without (`y2`) consistent; `y4` (no disjointness) consistent. Default and
+`nominals` routes agree with HermiT on all four (`nominals` declines `y2`
+as unsupported, exit 3). No engine bug.
+
 **Step 5, first part: rule soundness and the readout on states
 (`CBAlg/GroundEqSound.lean`, `NVGroundEqSound.lean`, thirty-ninth
 session).** `holdsK` reads a KM atom in a model (a ground atom by
