@@ -5697,6 +5697,24 @@ merged with the one of `b`, but KM derives `K` at both `D`-successors
 for the inverse role); both agree with HermiT (9 probes, 18 runs, all
 agree).
 
+**Search for the Skolem-owner shape (forty-third session, second part;
+`tools/cb_differential/s43_probes/skolem_owner`).** The 300 inputs of
+`s42` `gen_m2.py` with the conditional merge made unconditional
+(`(X ⊔ Y)(a)` replaced by `X(a)`; `skrun2.sh`, forced `nominals` route,
+296 dumps, 3 time-outs) and the 632 `s42` dumps: with the unit equations
+only (`ufscan.py`: merge classes, KM's function-major order), **no**
+Skolem term owned by a representative has a normal form owned by another
+individual. Conditional clauses with the shape `D ∨ f_k(b) ≈ f_j(o)`
+(`o` merged into `b` by a unit, `f_j(b)` not in the class): 15 in 6 runs
+(`condscan2.py`, `condscan2.log`); 6 are discharged by a side literal that
+is a unit fact after merging (e.g. `C4(o3) ∨ f2(o2) ≈ f1(o3)` with
+`C4(o2)` a unit in `u_g168`), 9 in 4 runs (`s42/rnd` `d59`, `d142`,
+`d287`, `d310`) are undecided: whether their side literals are false needs
+the candidate model itself. These four runs agree with HermiT (`s42`
+logs). Next step for the question: compute `model_n`'s model on the dumps
+(a Python port of the construction: term-major order, KM's literal order
+for the productive clauses) and read off `nf (f_k(b))`.
+
 **Handover for the next session (written at the end of the forty-third):
 the joined model with merged individuals.** Tasks 2–4 of the
 forty-second handover: the ground part of task 2 is done
