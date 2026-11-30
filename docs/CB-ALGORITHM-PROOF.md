@@ -5350,6 +5350,23 @@ predecessors (`m4`), a merge through a Skolem successor (`m5`, `≤ 1 r.B`), a
 chain of two merges (`m6`), and a consistent merge (`m7`). All agree with
 HermiT. No engine bug.
 
+**Scan of the other router layers for the same pattern (fortieth
+session).** `Composed`, `ComposedI`, `ComposedP`, `ComposedX`, `ComposedXL`,
+`ComposedXQ`, `ComposedXA`, `ComposedXR`: no other layer asks its new
+route's sources for a hypothesis they cannot meet. The inherited `hS`, `hT`,
+`hG`, `hP`, `hPQ` carry the premise `s.selfs = []`, false on the Self routes
+(`.self`, `.selfA`, `.selfR`); `hX` needs `routeX s = .self`, which a
+Self source with an ABox never has (`routeX` gives `.decline` there); `hXA`
+needs `SelfARoute`, which the router checks before `SelfRRoute`; `.pos` and
+`.skip` sources never meet `hG`'s `routeP s.src = .ground`. **Related gap,
+not fixed:** sources with number restrictions that no number-restriction
+route takes (with nominals, negative role assertions,
+`DifferentIndividuals` or `SameIndividual`; or not-only-at-least
+restrictions together with an RBox) still go to `.ground`, where `hG`
+asks for `GroundHyp.noX : X = []`. The composed theorems say nothing about
+them; the router should send them to `.decline` so that `hD` states this
+openly.
+
 **Handover for the next session (written at the end of the fortieth).**
 Items (1) and (2) of the thirty-ninth handover are done (above); item (3),
 dropping `NoIndK` (merges between two individuals), is open. What breaks
