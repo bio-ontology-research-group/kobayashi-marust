@@ -5600,7 +5600,8 @@ the router witnesses (`eq_route_*`, `km_composedXE_*`, which then lose
 
 **The candidate model with merged individuals, built on KM's atoms
 (forty-third session; `CBAlg/GroundEqN.lean`, `GroundEqNK.lean`,
-`GroundEqNRank.lean`, `GroundEqNHyp.lean`, `NVGroundEqN.lean`).**
+`GroundEqNRank.lean`, `GroundEqNHyp.lean`, `GroundEqNLoc.lean`,
+`NVGroundEqN.lean`, `NVGroundEqNLoc.lean`).**
 
 *Design.* Instead of reading the individual inside a predicate symbol
 through `nf` (the forty-second handover), the model is built directly on
@@ -5646,6 +5647,16 @@ sum of ranks of atoms over `s`; this needs the order to be **monotone**
   under `KHypClosed`, every ontology clause with a Skolem-free body holds at
   every individual element (every individual denotes a representative,
   `gindN_rep`).
+* `GroundEqNLoc` (`jinv_prod` read in this model, replacing `KLocal`):
+  **`loc_suppN`**, **`loc_prodE`** (productive atoms and productive
+  equations are local up to `nf` on individuals), **`owner_nf`** (if
+  `nf (f_k(o)) = f_j(o')` then `nf o = nf o'`: a class of Skolem terms
+  hangs below one merged individual), **`role_rep`**, `role_rep'` (a true
+  role atom between a representative `a` and an irreducible `f_k(o)` has
+  `nf o = a`). Non-vacuity `NVGroundEqNLoc`: `kS3` (with `r(L, f(L))` and
+  its rewritten copy `r(S, f(L))`), `kS3_closed`, `kS3_jinv`,
+  **`nv_role_rep`** (`nf L = S` read off the productive clause of
+  `r(S, f(L))`).
 * Non-vacuity (`NVGroundEqN`): `kS L S` (the shape of `c7`: `r(a, L)`,
   `r(a, S)`, `C(L)`, `C(S)`, `L ≈ S`), `kS_closed`, `kS_shape`,
   **`kS_not_noind`**, **`nv_km_model_n`** (the model merges `L` into `S` and
@@ -5713,8 +5724,8 @@ irreducible `f_k(b)` with a true atom started from `gJ0` read through
 `valK` (`upE b k a` is over normal forms, so `SuppN` gives the Pred
 premises; redo `GroundEqForest.prodK`, `prod_upE`, `ground_start` with
 `valK`/`SuppN`), `y` at `f_k(b)` denoting `(b, none)`; locality from
-`jinv_prod` with `V := valK nf J`, `g a := nf (.i a)` instead of `KLocal`
-(a true normal role atom `r(a, f_k(b))` has `nf a = nf b`, so `a = b`).
+`GroundEqNLoc.role_rep` (done) instead of `KLocal`, the run's `JInv` from
+`jinv_ksat`.
 (3) Drop `NoIndK` in `km_eq_run_*` (`GroundEqRole`), `eq_route_*`,
 `km_composedXE_*` (`GroundEqRoute`): the run gives `KClosedC`
 (`kclosed_of_fixed`), `KHypClosed` (`khyp_of_fixed`), `KShapeN`
@@ -6838,7 +6849,7 @@ Forty-first session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s41
 
 Forty-second session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s42/lean/ax43.lean`, log `ax43.log`; `$HOME/tmp/cb-algorithm/s37/lenv.sh`, no Lake): `il_of_max`, `il_of_smax`, `jm_mono`, `jinv_step`, `jinv_runK`, `jinv_ksat`, `jm_sound`, `jinv_prod`, `linv3_of_jinv`, `nv_jinv_ksat`, `nv_sN_jinv`, `nv_sN_prod`, `nv_sN_not_unit`: `[propext, Classical.choice, Quot.sound]`; `lr_lt_IL`, `locK3_of_IL`: `[propext]`. The root file with the two new modules compiles (`s42/lean/root.log`). No engine change, so no `cargo test`.
 
-Forty-third session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s43/ax2.lean`, log `ax43.log`; `s40/lenv.sh`, no Lake): `stepN`, `model_n`, `ordK_lkC`, `kclosedN_of`, `km_model_n`, `glrS_ord`, `glrS_sym`, `geq_hyperN`, `km_geq_hyperN`, `nv_km_model_n`, `kS_closed`, `kS_not_noind`, `kS2_hyp`, `nv_km_geq_hyperN`: `[propext, Classical.choice, Quot.sound]`. No engine change, so no `cargo test`.
+Forty-third session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s43/ax2.lean`, log `ax43.log`; `s40/lenv.sh`, no Lake): `stepN`, `model_n`, `ordK_lkC`, `kclosedN_of`, `km_model_n`, `glrS_ord`, `glrS_sym`, `geq_hyperN`, `km_geq_hyperN`, `nv_km_model_n`, `kS_closed`, `kS_not_noind`, `kS2_hyp`, `nv_km_geq_hyperN`, `loc_suppN`, `loc_prodE`, `owner_nf`, `role_rep`, `role_rep'`, `kS3_closed`, `kS3_jinv`, `nv_role_rep` (`s43/ax3.lean`): `[propext, Classical.choice, Quot.sound]`. The root file with the seven new modules compiles. No engine change, so no `cargo test`.
 
 ## 8. Cover check on real runs (2026-11-28)
 
