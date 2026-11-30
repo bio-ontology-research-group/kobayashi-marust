@@ -174,6 +174,10 @@ import ContextCalculus.CBAlg.GroundEqMerge
 import ContextCalculus.CBAlg.NVGroundEqMerge
 import ContextCalculus.CBAlg.GroundEqJust
 import ContextCalculus.CBAlg.NVGroundEqJust
+import ContextCalculus.CBAlg.GroundEqN
+import ContextCalculus.CBAlg.GroundEqNK
+import ContextCalculus.CBAlg.GroundEqNRank
+import ContextCalculus.CBAlg.NVGroundEqN
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
