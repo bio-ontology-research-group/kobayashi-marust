@@ -714,3 +714,8 @@ import ContextCalculus.SRIQN.ProjectedDataReductionTests
 import ContextCalculus.OWL.Datatypes.FinitePatternReadingTests
 import ContextCalculus.CBAlg.GroundEqSRIC
 import ContextCalculus.CBAlg.ComposedXK
+import ContextCalculus.CBAlg.GroundEqDiffRun
+import ContextCalculus.CBAlg.GroundEqDiffK
+import ContextCalculus.CBAlg.NVGroundEqDiffK
+import ContextCalculus.CBAlg.DataRealXA
+import ContextCalculus.CBAlg.XsdMap2
