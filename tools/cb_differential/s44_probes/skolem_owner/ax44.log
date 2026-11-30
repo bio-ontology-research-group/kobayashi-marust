@@ -5,3 +5,6 @@
 'ContextCalculus.CBAlg.GroundEqNOwner.gtrO_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ContextCalculus.CBAlg.GroundEqNOwner.NV.nv_owner_rep' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ContextCalculus.CBAlg.GroundEqNOwner.NV.nv_gtrN_not_owner' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNRankO.gtrO_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNRankO.glrO_ord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNRankO.glrO_sym' depends on axioms: [propext, Classical.choice, Quot.sound]

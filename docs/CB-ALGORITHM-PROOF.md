@@ -5782,7 +5782,11 @@ individual first); **`owner_rep`**: under `JInv`, a model of `model_n`
 **`gtrO_owner`**. Non-vacuity (`NVGroundEqNOwner`): **`nv_owner_rep`**
 (the hypotheses on a state with the merge `o₁ ≈ o₀`, rank `gtrO`),
 **`nv_gtrN_not_owner`** (the route's function-major `gtrN` is not
-owner-major). Axioms `[propext, Classical.choice, Quot.sound]`
+owner-major). `GroundEqNRankO`: `glrO`, `GroundEqNRank.glrS` over `gtrO`:
+`gtrO_lt` (the bound `MN`), **`glrO_ord`** (`EqPred.OrdOK gtrO glrO`),
+**`glrO_sym`** (`SymMono`): with `gtrO_low` and `gtrO_owner`, every order
+condition of `km_model_n` and `owner_rep` holds for one order (item (1) of
+the handover below). Axioms `[propext, Classical.choice, Quot.sound]`
 (`s44/ax44.lean`, `logs/ax44.log`).
 
 *Checks.* Answers of the new engine (`km-s44`) against the
@@ -5809,7 +5813,7 @@ is open.
 the joined model with merged individuals.** Item (1) of the forty-third
 handover is done (above: the case exists, fixed by owner-major ids, and
 `owner_rep` proves the property the joined model needs). Next, in order:
-(1) *A route order that is owner-major.* `gtrO` replaces `gtrN` on the
+(1) *(done: `GroundEqNRankO`, above)* *A route order that is owner-major.* `gtrO` replaces `gtrN` on the
 ground route (the engine's ids are now owner-major, so `gtrN` no longer
 describes KM's term order): define `glrO` as `glrS` over `gtrO`
 (`GroundEqNRank`: `codeS`, `glrS_ord`, `glrS_sym` are written for `gtrN`;
@@ -6993,7 +6997,7 @@ Forty-second session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s4
 
 Forty-third session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s43/ax2.lean`, log `ax43.log`; `s40/lenv.sh`, no Lake): `stepN`, `model_n`, `ordK_lkC`, `kclosedN_of`, `km_model_n`, `glrS_ord`, `glrS_sym`, `geq_hyperN`, `km_geq_hyperN`, `nv_km_model_n`, `kS_closed`, `kS_not_noind`, `kS2_hyp`, `nv_km_geq_hyperN`, `loc_suppN`, `loc_prodE`, `owner_nf`, `role_rep`, `role_rep'`, `kS3_closed`, `kS3_jinv`, `nv_role_rep` (`s43/ax3.lean`): `[propext, Classical.choice, Quot.sound]`. The root file with the seven new modules compiles. No engine change, so no `cargo test`.
 
-Forty-fourth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/ax44.lean`, log `logs/ax44.log`, copies in `tools/cb_differential/s44_probes/skolem_owner`; `s40/lenv.sh`, no Lake): `owner_rep`, `rep_nf_cases`, `gtrO_low`, `gtrO_owner`, `gtrO_inj`, `nv_owner_rep`, `nv_gtrN_not_owner`: `[propext, Classical.choice, Quot.sound]`. `CBLiveStateWire` and `CBSourceLiveInsertionDerivation` (decoder for the owner-major packing, field `comp_fn_bits`) recompile. Engine change (owner-major `comp_term`, `eq_from_pred` at every rewrite position): `cargo test --release --no-fail-fast` result pending at the time of this commit (see the next commit).
+Forty-fourth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/ax44.lean`, log `logs/ax44.log`, copies in `tools/cb_differential/s44_probes/skolem_owner`; `s40/lenv.sh`, no Lake): `owner_rep`, `rep_nf_cases`, `gtrO_low`, `gtrO_owner`, `gtrO_inj`, `nv_owner_rep`, `nv_gtrN_not_owner`, `gtrO_lt`, `glrO_ord`, `glrO_sym`: `[propext, Classical.choice, Quot.sound]`. `CBLiveStateWire` and `CBSourceLiveInsertionDerivation` (decoder for the owner-major packing, field `comp_fn_bits`) recompile. Engine change (owner-major `comp_term`, `eq_from_pred` at every rewrite position): `cargo test --release --no-fail-fast` result pending at the time of this commit (see the next commit).
 
 ## 8. Cover check on real runs (2026-11-28)
 
