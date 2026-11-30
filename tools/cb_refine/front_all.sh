@@ -15,6 +15,6 @@ for o in $(cat $LIST); do
   [ -f $d/keep/clauses.json ] || { echo "${o%.owl} no CB worker input"; continue; }
   rm -rf $d/gate; mkdir -p $d/gate
   /usr/bin/time -f "%e %M" -o $d/gate.time env KM_CB_CBALG_CHECKER=$E KM_CB_CBALG_KEEP=1 KM_CB_CBALG_DIR=$d/gate \
-    timeout 1200 $KM engine < $d/keep/clauses.json > $d/gate.json 2> $d/gate.err
+    timeout ${GATE_TIMEOUT:-1200} $KM engine < $d/keep/clauses.json > $d/gate.json 2> $d/gate.err
   echo "${o%.owl} exit=$? t=$(cut -d' ' -f1 $d/gate.time)s $(grep -h 'CB CBAlg certification' $d/gate.err | head -1 | cut -c1-400)"
 done

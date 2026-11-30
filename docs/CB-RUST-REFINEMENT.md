@@ -196,6 +196,102 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
 
+### 5.0d Sixth session (2026-11-30): role-chain automata, at-most-one, the bottom prepass
+
+Checker `cbalg-cert-check-23` (Lean theorems below; decoder changes recorded
+in section 3), engine `km-front3` (= this branch: `km classify
+--cbalg-checker` also sets `KM_NO_BOTTOM_PREPASS`).
+
+**`__ria__` automata (3231, 4897): `FrontRIAX`, `FrontCheckR`.**  The
+closure of `FrontCheckT` makes every role of the closure set transitive,
+which breaks the move `q₃(z₀) ∧ P7(x,z₀) → q₂(x)` of KM's automaton for
+`∃P7.Place` (`P7` is not transitive, its sub-roles `P26`, `P27` are).  The
+completeness half now takes `FrontRIA.closeR` (every role becomes the union
+of the paths of its words) for the RBox read off the clauses: the told
+inclusions `S(x,z₀) → R(x,z₀)` and `T ∘ T ⊑ T` for the transitive roles.
+Every equality-free clause must be admissible (`admR`, decided per run):
+no body role outside the simple ones; a told inclusion; an inverse bridge,
+when the bridges are closed under the RBox (`mirB`, `FrontRIA.mirror`:
+sub-roles bridged into sub-roles, transitive roles into transitive roles);
+a domain or range clause of any role (`first_edge`, `last_edge`: every letter
+of every word of `R` is a told sub-role of `R`, `gen_letters`); or a move or
+consumer `S(x,z₀) ∧ ⋀C(z₀) → Q(x)` whose automaton reads every word of `S`
+from `Q` to the filler.  The automaton is the one the clause list itself
+defines (states are concept names, `none` is "`⋀C` holds": `AccC`, moves and
+ε-moves up to atom order, `accC_run`), so KM's `__trans__` encoding (a move
+into the filler) and its `__ria__` encoding (`C(x) → q₁(x)` as an ε-move into
+the filler) are the same case.  "Every word" is decided by a set of triples
+`(q, R, q')` closed under the RBox's rules (a one-letter run for `R`; the
+triple for every told sub-role; a middle state for `T ∘ T`), computed as a
+greatest fixpoint (untrusted) and checked (`goodB_sound`).  Soundness reads
+each marker as a disjunction of `∃R.G` and `G` (untrusted readings by a
+fixpoint over the marker clauses): an ε-clause is sound when every disjunct
+is covered up to a told role inclusion (`covL`), a move `S(x,z₀) ∧ A(z₀) →
+B(x)` when `∃S.d` is covered for each disjunct `d` of `A`, or `d = ∃R.g` and
+some transitive `T ⊒ S, R` has `∃T.g` covered (`moveOK_sound`).  Transitive
+roles are the declared ones and inverses of declared ones (`txB`,
+`tx_trans`).  Readouts `front_entailsR`, `front_unsatR`, `front_consistentR`
+(same statements as `FrontCheckT`); non-vacuity `NVCertR.nv_frontOKR` (the
+3231 shape: `T ⊑ S`, `Trans(T)`, the consumer `∃S.C ⊑ Q` with its automaton,
+by `decide +kernel`).  3231: front half 2.5 s (a first `goodB` that
+recomputed ε-closures took 110 s; now one table per state); 4897: 0.4 s.
+Tampering (3231): without `Trans(P26)` 11 clauses are not justified; without
+`P26 ⊑ P7` the inclusion clause is not justified.
+
+**At-most-one (7639; 1618 by `≥1`): `FrontCheckQ`.**  Every number
+restriction in the corpus has `n = 1`.  The decoder reads `≥1 R.C` (and
+`at-least` definers with `n = 1`) as `∃R.C`, and `A ⊑ ≤1 R.C` (also as a
+conjunct of a right side) as a constraint `(A, R, C)` of the source (trusted
+decoding, section 3).  KM's clauses: `A(x) → Q(x)` and the schema `Q(x) ∧
+R(x,z_i) ∧ R(x,z_j) ∧ P(z_i) ∧ P(z_j) → z_i ≈ z_j` (`qsOK`, atoms in any
+order).  Soundness: every disjunct of the reading of `Q` (untrusted: the
+disjunction of the guards of the constraints with that role) is below a
+constraint's guard and `P` below its filler (`ent`).  Completeness: each
+constraint has a schema clause with its role, outside the closure set and
+not pruned, and the clauses `A(x) → Q(x)` and `→ P(x)` (or `C(x) → P(x)`),
+so the model `FrontCheckT` builds satisfies it.  `frontOKQ` runs
+`frontOKT` on the other clauses.  Readouts `front_entailsQ` etc. against
+`DModelQ` (= `DModelT` and the constraints); non-vacuity
+`NVCertQ.nv_frontOKQ`.
+
+**Inclusions between enlarged roles (1272).**  With the diagnostic mode
+`CBALG_FRONT_ONLY=1` (prints `FRONT-ONLY`, never an acceptance, skips the CB
+half) 1272's frontend half failed in `pruOK`: the symmetric roles
+`homologous_to`, `orthologous_to`, `paralogous_to`, `similar_to` are
+enlarged by their own converse (pruned bridges), and the inclusions
+`orthologous_to ⊑ homologous_to ⊑ similar_to` read an enlarged role without
+being a bridge.  `bridgeOK` (core `FrontCheck`) now also admits an inclusion
+`a ⊑ c` between enlarged roles whose partners are included (the clause
+itself for roles enlarged by their own converse, or another clause), and
+`model_enl` covers it (`rinc_apply`).  RESULT1272
+
+**The bottom prepass.**  On the default route 1618's clauses held 19
+`A(x) → ⊥` clauses (and forced subclasses) from `frontend/bottom_prepass.rs`,
+entailed but not justifiable clause by clause.  `km classify
+--cbalg-checker` now sets `KM_NO_BOTTOM_PREPASS` (the engine derives the
+same unsatisfiable classes itself); `front_all.sh` does the same.  Published
+answers byte-identical to the plain route: 1618, 3231, 4897, 7639 (certified
+`km classify` against plain `km classify`).  REGRESSION
+
+**Decoder fixes** (all fail-closed before): the `fenced` RBox rows name
+their role by an IRI without `#` on 7639 (`…/foaf/0.1/currentProject`);
+the local name is now taken after the last `#` or `/`.  An `inverse` axiom
+with one role outside the clause signature (7639: `curates`) is skipped like
+`symmetric`/`transitive` (trusted reading: that role is the converse of its
+partner; a second partner, or the same role also skipped as symmetric,
+transitive or a chain target, is refused).  Hints: the definers table may
+list the operands of `⊓`/`⊔` in another order than the source axiom
+(1618 on `cb_plain1`: `SpatialThing ⊓ StorageLocation`); both orders are
+now indexed (untrusted).
+
+**2678** stays refused: its source has an ABox (298 rows; the certified
+route drops it, section 5.0c), and its TBox alone still fails: KM's sort
+clauses `ADDRESS(x) ∧ __data__(x) → ⊥` (object classes disjoint from data
+values) are not source axioms of the DL syntax.  Not started: the
+TBox+ABox consistency certificate (item 4 of the coordinator).
+
+**Counterexamples (answer-changing): none.  No KM bug found.**
+
 ### 5.0c Fifth session, second part (2026-11-30): handover
 
 Checker `cbalg-cert-check-19` (decoder changes only, no new theorem):

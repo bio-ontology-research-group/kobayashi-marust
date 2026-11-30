@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.NVCertR
+import ContextCalculus.CBAlg.NVCertQ
 open ContextCalculus.CBAlg
 #print axioms FrontCheck.front_entailsR
 #print axioms FrontCheck.front_unsatR
@@ -19,3 +20,14 @@ open ContextCalculus.CBAlg
 #print axioms FrontRIA.last_edge
 #print axioms FrontCheck.NVR.nv_frontOKR
 #print axioms FrontCheck.NVR.nv_front_entailsR
+#print axioms FrontCheck.front_entailsQ
+#print axioms FrontCheck.front_unsatQ
+#print axioms FrontCheck.front_consistentQ
+#print axioms FrontCheck.modelQ_of_dmodelQ
+#print axioms FrontCheck.dmodelQ_of_modelE
+#print axioms FrontCheck.model_enl
+#print axioms FrontCheck.rinc_apply
+#print axioms FrontCheck.front_entails
+#print axioms FrontCheck.front_entailsT
+#print axioms FrontCheck.NVQ.nv_frontOKQ
+#print axioms FrontCheck.NVQ.nv_front_entailsQ

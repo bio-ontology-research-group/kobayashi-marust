@@ -1127,7 +1127,14 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
   for h : i in [0:psiA.size] do
     match psiA[i] with
     | some c => if hi : i < nc then
-        if !isTr ⟨i, hi⟩ && !skip ⟨i, hi⟩ then psiIdx := psiIdx.insert c ((psiIdx.getD c #[]).push ⟨i, hi⟩)
+        if !isTr ⟨i, hi⟩ && !skip ⟨i, hi⟩ then
+          psiIdx := psiIdx.insert c ((psiIdx.getD c #[]).push ⟨i, hi⟩)
+          -- the definers table may list the operands of `⊓`/`⊔` in another order
+          let c' : FDC nc nr := match c with
+            | .and a b => .and b a
+            | .or a b => .or b a
+            | c => c
+          if c' != c then psiIdx := psiIdx.insert c' ((psiIdx.getD c' #[]).push ⟨i, hi⟩)
     | none => pure ()
   let mut bySym : Std.HashMap Nat (Array Nat) := {}
   let mut skOf : Std.HashMap (Nat × Nat) (Array Nat) := {}

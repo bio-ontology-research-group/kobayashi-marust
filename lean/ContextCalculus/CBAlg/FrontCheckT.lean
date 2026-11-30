@@ -114,15 +114,78 @@ def transB (oc : OClause F Con Rol) : Bool :=
     | _ => false
   | _ => false
 
+/-- The clause of the whole list that is not in the `frontOK` list. -/
+def otherB (oc : OClauseE F Con Rol) : Bool :=
+  if eqFreeB oc then transB x (toOC oc)
+  else match funSch oc with
+    | some R => x.Fs.contains R && !(x.Tc.contains R.sym)
+    | none => false
+
+/-- Walk the whole clause list and the `frontOK` list (a subsequence of its
+equality-free clauses) together: linear where the two `all`/`any` checks are
+quadratic (1272: 92,105 clauses). -/
+def walkB : List (OClauseE F Con Rol) → List (OClause F Con Rol) → Bool
+  | [], rest => rest.isEmpty
+  | oc :: os, [] => otherB x oc && walkB os []
+  | oc :: os, r :: rs =>
+    if eqFreeB oc && sameOC (toOC oc) r then walkB os rs else otherB x oc && walkB os (r :: rs)
+
+theorem walkB_sound : ∀ (OE : List (OClauseE F Con Rol)) (O : List (OClause F Con Rol)), walkB x OE O = true →
+    (∀ oc ∈ OE, (eqFreeB oc = true ∧ toOC oc ∈ O) ∨ otherB x oc = true) ∧
+    (∀ c ∈ O, ∃ oc ∈ OE, eqFreeB oc = true ∧ toOC oc = c) := by
+  intro OE
+  induction OE with
+  | nil =>
+    intro O h
+    simp only [walkB, List.isEmpty_iff] at h
+    subst h
+    simp
+  | cons oc os ih =>
+    intro O h
+    cases O with
+    | nil =>
+      simp only [walkB, Bool.and_eq_true] at h
+      obtain ⟨h1, -⟩ := ih [] h.2
+      refine ⟨fun o ho => ?_, by simp⟩
+      rcases List.mem_cons.1 ho with rfl | ho
+      · exact Or.inr h.1
+      · exact h1 o ho
+    | cons r rs =>
+      simp only [walkB] at h
+      split at h
+      · rename_i hc
+        simp only [Bool.and_eq_true] at hc
+        obtain ⟨h1, h2⟩ := ih rs h
+        have hr : toOC oc = r := sameOC_eq hc.2
+        refine ⟨fun o ho => ?_, fun c hc' => ?_⟩
+        · rcases List.mem_cons.1 ho with rfl | ho
+          · exact Or.inl ⟨hc.1, hr ▸ List.mem_cons_self⟩
+          · rcases h1 o ho with ⟨he, hm⟩ | hm
+            · exact Or.inl ⟨he, List.mem_cons_of_mem _ hm⟩
+            · exact Or.inr hm
+        · rcases List.mem_cons.1 hc' with rfl | hc'
+          · exact ⟨oc, List.mem_cons_self, hc.1, hr⟩
+          · obtain ⟨o, ho, he, hto⟩ := h2 c hc'
+            exact ⟨o, List.mem_cons_of_mem _ ho, he, hto⟩
+      · simp only [Bool.and_eq_true] at h
+        obtain ⟨h1, h2⟩ := ih (r :: rs) h.2
+        refine ⟨fun o ho => ?_, fun c hc' => ?_⟩
+        · rcases List.mem_cons.1 ho with rfl | ho
+          · exact Or.inr h.1
+          · exact h1 o ho
+        · obtain ⟨o, ho, he, hto⟩ := h2 c hc'
+          exact ⟨o, List.mem_cons_of_mem _ ho, he, hto⟩
+
 def frontOKT : Bool :=
   frontOK x.fi && x.Fs.all (fun R => x.fi.pru.all (fun p => p.1 != R.sym)) && x.Ts.all x.Tc.contains &&
   x.fi.pru.all (fun p => x.Tc.contains p.1 == x.Tc.contains p.2) &&
-  x.OE.all (fun oc =>
+  (walkB x x.OE x.fi.O.toList ||
+  (x.OE.all (fun oc =>
     if eqFreeB oc then x.fi.O.toList.any (sameOC (toOC oc)) || transB x (toOC oc)
     else match funSch oc with
       | some R => x.Fs.contains R && !(x.Tc.contains R.sym)
       | none => false) &&
-  x.fi.O.toList.all (fun oc => x.OE.any (fun oc' => eqFreeB oc' && sameOC (toOC oc') oc)) &&
+  x.fi.O.toList.all (fun oc => x.OE.any (fun oc' => eqFreeB oc' && sameOC (toOC oc') oc)))) &&
   x.Fs.all (fun R => x.OE.any (fun oc => funSch oc == some R)) &&
   (efree x).all (admB x.Tc (efree x))
 
@@ -142,9 +205,38 @@ theorem mem_efree {oc : OClause F Con Rol} :
   simp [efree, List.mem_map, List.mem_filter, and_assoc]
 
 theorem okT_of (h : frontOKT x = true) : OKT x := by
-  simp only [frontOKT, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
-    List.isEmpty_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨hf, hp⟩, htc⟩, hpt⟩, hc⟩, hb⟩, hs⟩, ha⟩ := h
+  simp only [frontOKT, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨hf, hp⟩, htc⟩, hpt⟩, hw⟩, hs⟩, ha⟩ := h
+  rcases Bool.or_eq_true_iff.1 hw with hw | hw
+  · obtain ⟨hw1, hw2⟩ := walkB_sound x _ _ hw
+    simp only [List.all_eq_true, List.any_eq_true] at hp htc hpt hs ha
+    refine ⟨hf, fun R hR p hp' => by simpa using hp R hR p hp', fun T hT => List.contains_iff_mem.1 (htc T hT),
+      fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, ha⟩
+    · have := hpt p hp'
+      rw [beq_iff_eq] at this
+      constructor
+      · intro h1; exact List.contains_iff_mem.1 (this ▸ List.contains_iff_mem.2 h1)
+      · intro h1; exact List.contains_iff_mem.1 (this.symm ▸ List.contains_iff_mem.2 h1)
+    · rcases hw1 oc hoc with ⟨he, hm⟩ | hm
+      · exact Or.inl ⟨he, Or.inl hm⟩
+      · unfold otherB at hm
+        by_cases he : eqFreeB oc = true
+        · rw [if_pos he] at hm
+          exact Or.inl ⟨he, Or.inr hm⟩
+        · rw [if_neg he] at hm
+          rcases hR : funSch oc with _ | R <;> rw [hR] at hm
+          · exact absurd hm (by simp)
+          · simp only [Bool.and_eq_true, List.contains_iff_mem, Bool.not_eq_true'] at hm
+            refine Or.inr ⟨R, rfl, hm.1, fun hm' => ?_⟩
+            have := hm.2
+            simp_all
+    · obtain ⟨o, ho, h1, h2⟩ := hw2 oc hoc
+      exact (mem_efree x).2 ⟨o, ho, h1, h2⟩
+    · obtain ⟨o, ho, h1⟩ := hs R hR
+      exact ⟨o, ho, by simpa using h1⟩
+  simp only [Bool.and_eq_true] at hw
+  obtain ⟨hc, hb⟩ := hw
+  simp only [List.all_eq_true, List.any_eq_true, Bool.and_eq_true] at hp htc hpt hc hb hs ha
   refine ⟨hf, fun R hR p hp' => by simpa using hp R hR p hp', fun T hT => List.contains_iff_mem.1 (htc T hT),
     fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, ha⟩
   · have := hpt p hp'
