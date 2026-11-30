@@ -268,13 +268,20 @@ def litOf : XN → Option XV
 theorem litOf_eq (a : XN) (w : XV) : litOf a = some w ↔ a = .lit w := by
   cases a <;> simp [litOf]
 
+/-- A cover clause of `N` by `Ms` (KM writes a one-name cover as an
+inclusion). -/
+def CoverIn (DT : List (Axiom CN RN)) (N : CN) (Ms : List CN) : Prop :=
+  Axiom.sub (.atom N) (orAtoms Ms) ∈ DT ∨ ∃ M, Ms = [M] ∧ Axiom.sub (.atom N) (.atom M) ∈ DT
+
 /-- A covered name: some literal of its cover is a label. -/
 theorem cover_lit {DT : List (Axiom CN RN)} {L : CN → Prop} (hL : ∀ ax ∈ DT, PtHolds L ax)
-    {N : CN} {Ms : List CN} (hax : Axiom.sub (.atom N) (orAtoms Ms) ∈ DT) (hN : L N) :
+    {N : CN} {Ms : List CN} (hax : CoverIn DT N Ms) (hN : L N) :
     ∃ M ∈ Ms, L M := by
-  have h := hL _ hax
-  simp only [PtHolds, gext] at h
-  exact (gext_orAtoms L Ms).1 (h hN)
+  rcases hax with hax | ⟨M, rfl, hax⟩
+  · have h := hL _ hax
+    simp only [PtHolds, gext] at h
+    exact (gext_orAtoms L Ms).1 (h hN)
+  · exact ⟨M, List.mem_singleton_self _, (pt_incl_iff L N M).1 (hL _ hax) hN⟩
 
 /-- **The datatype map meets `RealizeA`** for KM's pairwise and linear
 datatype clauses. -/
@@ -283,9 +290,9 @@ theorem realize_xsd2 (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) {Ns : List
     (hexcl : ∀ N₁ ∈ Ns, ∀ N₂ ∈ Ns, ¬ Aux N₁ → ¬ Aux N₂ →
       (∀ v, ¬ (dtX isLang (φ N₁) v ∧ dtX isLang (φ N₂) v)) → Excl DT N₁ N₂)
     (hcov : ∀ N ∈ Ns, ¬ Aux N → ∀ vs, φ N = .oneOf vs → ∃ Ms : List CN,
-      Axiom.sub (.atom N) (orAtoms Ms) ∈ DT ∧ ∀ M ∈ Ms, M ∈ Ns ∧ ¬ Aux M ∧ ∃ w, φ M = .lit w)
+      CoverIn DT N Ms ∧ ∀ M ∈ Ms, M ∈ Ns ∧ ¬ Aux M ∧ ∃ w, φ M = .lit w)
     (hcovB : ∀ N ∈ Ns, ¬ Aux N → φ N = .ty .boolean → ∃ Ms : List CN,
-      Axiom.sub (.atom N) (orAtoms Ms) ∈ DT ∧ ∀ M ∈ Ms, M ∈ Ns ∧ ¬ Aux M ∧ ∃ w, φ M = .lit w)
+      CoverIn DT N Ms ∧ ∀ M ∈ Ms, M ∈ Ns ∧ ¬ Aux M ∧ ∃ w, φ M = .lit w)
     (haux : ∀ A, Aux A → ∀ N, Axiom.sub (.atom N) (.atom A) ∈ DT → ¬ Aux N →
       N ∈ Ns ∧ ∃ w, φ N = .lit w ∧ dtX isLang (φ A) w)
     (hneg : ∀ N, Neg N → N ∈ Ns ∧ ¬ Aux N ∧ ∃ w, φ N = .lit w)
@@ -352,7 +359,7 @@ theorem realize_xsd2 (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) {Ns : List
       obtain ⟨hN', w, hw, -⟩ := haux A aA N' hinc a'
       exact hlit N' hN' a' l' w hw
     have coverLit : ∀ N ∈ Ns, ¬ Aux N → L N → ∀ Ms : List CN,
-        Axiom.sub (.atom N) (orAtoms Ms) ∈ DT → (∀ M ∈ Ms, M ∈ Ns ∧ ¬ Aux M ∧ ∃ w, φ M = .lit w) →
+        CoverIn DT N Ms → (∀ M ∈ Ms, M ∈ Ns ∧ ¬ Aux M ∧ ∃ w, φ M = .lit w) →
         False := by
       intro N hN aN lN Ms hax hMs
       obtain ⟨M, hM, lM⟩ := cover_lit hLc hax lN
