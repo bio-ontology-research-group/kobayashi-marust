@@ -73,4 +73,33 @@ theorem nv_front_entailsR :
     EntailsE nvR.t.OE C C ↔ DEntailsR nvR.t.fi.S.toList nvR.t.Fs nvR.t.Ts nvR.Ch C C :=
   front_entailsR nv_frontOKR (by decide) (by decide)
 
+/-- A role chain `r ∘ s ⊑ t` (roles 0, 1, 2), the consumer `∃t.C ⊑ Q`
+(`C` = 0, `Q` = 1 read as `∃t.C`) and KM's `__chain__` marker `M` = 2 read as
+`∃s.C`: `C(z₀) ∧ s(x,z₀) → M(x)`, `M(z₀) ∧ r(x,z₀) → Q(x)` (the shape of
+probe `ch1`). -/
+def nvC : FInR (Fin 1) (Fin 3) (Fin 3) where
+  t := { fi := { S := #[]
+                 O := #[⟨[.cn 0 (.z 0), .out 2 (.z 0)], [.cx 1]⟩]
+                 psi := fun c => if c = 1 then some (.ex (.nm 2) (.atom 0))
+                   else if c = 2 then some (.ex (.nm 1) (.atom 0)) else none
+                 owner := fun _ => none
+                 shint := #[[]]
+                 chint := #[]
+                 fuel := 4 }
+         OE := [⟨[.cn 0 (.z 0), .out 2 (.z 0)], [.cx 1], [], []⟩,
+           ⟨[.cn 0 (.z 0), .out 1 (.z 0)], [.cx 2], [], []⟩,
+           ⟨[.cn 2 (.z 0), .out 0 (.z 0)], [.cx 1], [], []⟩]
+         Fs := []
+         Ts := []
+         Tc := [2] }
+  Tx := []
+  Ch := [(0, 1, 2)]
+  Xc := [2]
+
+theorem nv_frontOKR_chain : frontOKR nvC = true := by decide +kernel
+
+theorem nv_front_entailsR_chain :
+    EntailsE nvC.t.OE 0 0 ↔ DEntailsR nvC.t.fi.S.toList nvC.t.Fs nvC.t.Ts nvC.Ch 0 0 :=
+  front_entailsR nv_frontOKR_chain (by decide) (by decide)
+
 end ContextCalculus.CBAlg.FrontCheck.NVR

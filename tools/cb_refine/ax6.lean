@@ -31,3 +31,8 @@ open ContextCalculus.CBAlg
 #print axioms FrontCheck.front_entailsT
 #print axioms FrontCheck.NVQ.nv_frontOKQ
 #print axioms FrontCheck.NVQ.nv_front_entailsQ
+#print axioms FrontCheck.NVR.nv_frontOKR_chain
+#print axioms FrontCheck.NVR.nv_front_entailsR_chain
+#print axioms FrontCheck.dmodelR_of_modelE
+#print axioms FrontCheck.moveOK_sound
+#print axioms FrontRIA.gen_lettersX
