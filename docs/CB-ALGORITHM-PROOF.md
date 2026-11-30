@@ -5,7 +5,36 @@ Status 2026-11-30 (forty-seventh session), branch `goal/cb-algorithm`. Lean sour
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
-## 0. What remains: coverage by input feature (2026-12-01, fifty-first session)
+## 0. What remains: coverage by input feature (2026-12-01, fifty-second session)
+
+**Fifty-second session in one paragraph** (section 4.72). Task 1, positive
+nominals with object at-most restrictions (191 declined inputs): read and
+probed, not proved. KM's CB engine runs the nominal calculus with the Nom
+rule; on eleven NN-style probes (`s52_probes/nn1`–`nn11`) both the default
+route and the CB-only route `--route nominals` agree with HermiT wherever they
+answer, but the CB-only route does not finish on `≤ 2` into a nominal with
+forced predecessors (`nn2`, and the three-axiom `min/m3`, 900 s): the Eq rule
+on disjunctions of equalities among the additional nominals and Skolem terms
+grows without reaching a fixpoint; the default route answers (hypertableau).
+No wrong answer, no engine change. A syntactic test splits the 193 declined
+inputs with positive nominals and an object at-most: 99 cannot trigger Nom
+(no at-most counts edges from anonymous elements into a nominal), 94 can;
+the 99 are the next proof target. Task 2 (secondary), forced data without
+individuals: **`DataTBoxX`** proves that KM's unsorted abstraction has the
+real answers (`fentailsX_tbox_real_iff`, `fconsistentX_tbox_real_iff`: each
+data value becomes a copy of an object, and conversely each element is split
+into an object and a data node). **Covered 1,422 → 1,448 (85 %), declined
+225, open 61 → 35**: 22 of the 31 inputs "forced data, TBox only" covered, 4
+more given the datatype-map conditions (type names at negative polarity:
+ore_ont_11357, 12824, 1707, 5604; now 8 covered inputs rest on those
+conditions), 5 still open (one with Self; four datatype maps outside
+`XsdMap2`: `owl:real`, `rdf:XMLLiteral`, facets with `NaN`). Empirical check
+of the 26 newly covered: section 4.72.
+
+The paragraph and table below are the fifty-first session's, with the row
+this session changed updated.
+
+### The fifty-first session's count
 
 **Fifty-first session in one paragraph.** Recount with one per-input
 classifier (`tools/cb_differential/s51_coverage/status.py`, `status_after.py`):
@@ -51,7 +80,7 @@ went to `ht_bridge` rather than the profiled route. The CB-only route
 | Self with individuals and X, nominals or identity | 12 | 2 | 5 | 19 | `certified_nominals` 12, `production_all` 5, `certified_card_proxy_abox` 2 |
 | `SameIndividual` with X, no nominals (**now covered**, `.eqSmC`) | 0 | 0 | 10 | 10 | `certified_nominals` 8, `production_all` 2 |
 | **open** | | | | | |
-| forced data, no individuals (KM's unsorted abstraction) | 0 | 0 | 31 | 31 | `production_all` |
+| forced data, no individuals (KM's unsorted abstraction; **26 now covered**, section 4.72) | 0 | 0 | 31 | 31 | `production_all` |
 | DL-safe rules or keys | 0 | 3 | 10 | 13 | `ht_rules` 12, `nominals` 1 |
 | asymmetric or disjoint object properties | 1 | 1 | 9 | 11 | `production_all` 7, `certified_nominals` 4 |
 | Self with an ABox and complex class assertions | 3 | 0 | 0 | 3 | `elc` |
@@ -129,7 +158,7 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | data that forces values, sorted source on a declined route | declined (X with nominals or negative assertions, Self with X); 10 with `SameIndividual` and no nominals now covered (row above) | 151 (of 161) | not reclassified |
 | data that forces values with a counted data role (functionality, at-most, at-least of at most one), sorted source on `.eqSC` or `.eq` | covered (section 4.67, `DataRealX` with counted data roles; was open): 74 with the datatype map of `XsdMap`/`XsdMap2`, 3 given the datatype-map conditions (type names at negative polarity: ore_ont_4410, 2837, 8666) | 77 | not reclassified |
 | data that forces values with an exact cardinality in an equivalence (`≥ 2 u.F` at positive polarity) | **open**: needs distinct values for distinct data nodes (ore_ont_14379 on `.eqSC`, 10109 on `.eqSC`; 10109 was declined) | 2 | 0 |
-| data that forces values, other | **open**: TBox only (unsorted abstraction, 35, 5 with Self), Self with an ABox (1), see (g) | 36 | 20 (earlier probes, not reclassified) |
+| data that forces values, other | TBox only: **covered** for 26 of 31 (`DataTBoxX`, section 4.72; 4 of them given the datatype-map conditions); **open**: TBox only with Self (1) or a datatype map outside `XsdMap2` (4), Self with an ABox (1), see (g) | 36 | 20 (earlier probes, not reclassified) |
 | asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
 | DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
 
@@ -7294,6 +7323,134 @@ its `SameIndividual` assertions removed, so the units are not the cause). Probes
 `SameIndividual` merging an at-most into a `DifferentIndividuals` pair,
 inconsistent; `SameIndividual` merging two functional-role sources): default
 and `nominals` agree with HermiT. No engine change.
+
+### 4.72 Positive nominals with at-most restrictions: what KM's CB engine does; forced data without individuals (`CBAlg/DataTBoxX.lean`)
+
+Fifty-second session. Task 1 (positive nominals with number restrictions,
+the 204 declined inputs) was examined and probed but not proved; task 2
+(forced data without individuals, 31 open inputs) is proved for 26.
+
+**What KM's CB engine does with nominals and at-most restrictions**
+(`engine.rs`, `build_hyper_resolvent`, `nom_terms`, `nom_terms_covered`;
+`docs/NOMINALS-CB.md`). The nominal route runs the calculus of Tena Cucala,
+Cuenca Grau and Horrocks (IJCAI 2018): `{o}` is the class `__nom__o` with
+`→ __nom__o(o)` and `__nom__o(x) → x ≈ o`; an at-most restriction is the
+clause `A(y₀) ∧ … ∧ r⁻(x, yᵢ) ∧ … → ⋁ yᵢ ≈ yⱼ`. When Hyper matches such a
+clause in the ground context with `x` an individual and an anonymous
+predecessor `y` (the NN case), the Nom rule replaces the equalities by
+`⋁ y ≈ o'ₖ` over fresh additional nominals. KM's deviations from the paper:
+the disjunction has `K + K''` members (the bound `nom_cover` proves), and the
+additional nominals are allocated in one block per exact firing (key: the
+ontology clause, the side clause, the selected premises and the
+substitution), shared when an earlier firing in the context covers the body
+and residual head (`NomCover`); the paper indexes them by nominal labels, so
+the same nominal and role always reuse the same ones. `KM_NOM_BUDGET`
+(default 4,096) bounds the total; a block that does not fit marks the run
+truncated and nothing is published.
+
+**Probes** (`tools/cb_differential/s52_probes/nn1`–`nn11`, `min/m1`–`m5`;
+script `s52_coverage/run.sh`; HermiT 1.4 against the default route and the
+CB-only route `--route nominals`): `nn1` (`A ⊑ ∃r.{o}`,
+`{o} ⊑ ≤ 1 r⁻.A`, `⊤ ⊑ ∃u.(A ⊓ B1)`: `A ⊑ B1`), `nn3` (three pairwise
+disjoint `A`-successors under `≤ 2`: `D` unsatisfiable), `nn4` (a functional
+inverse into `o` merges two `s`-successors: `C ⊓ D ⊑ ∃s.(B1 ⊓ B2)`), `nn5`,
+`nn6` (`hasValue` with `≤ 1 r⁻`, and `InverseFunctional(r)`, with an
+asserted witness: `A ⊑ B1`), `nn7` (an anonymous element merged into an
+asserted individual: `B ⊑ C`), `nn8` (`≤ 2` and `≥ 3` at `o`:
+inconsistent), `nn9` (three forced disjoint `A`-elements under `≤ 2`:
+inconsistent), `nn10` (three different asserted `A`-individuals under
+`≤ 2`: inconsistent), `nn11` (the unique `A`-element is asserted `B2`:
+`C` unsatisfiable): **both routes agree with HermiT on all ten**. `nn2`
+(`≤ 2` with two forced disjoint `A`-elements, consistent, `A ⊑ B1 ⊔ B2`):
+the default route agrees with HermiT (the hypertableau worker answers);
+**the CB-only route does not finish**. Reduced to three axioms
+(`min/m3`: `A ⊑ ∃r.{o}`, `{o} ⊑ ≤ 2 r⁻.A`, `⊤ ⊑ ∃u.(A ⊓ B1)`) it runs
+900 s without reaching a fixpoint (single thread; log `s52/min/m3long.err`):
+the ground context's work-off set grows steadily (31,290 clauses and 40,228
+waiting after 40,000 iterations), almost all of it the Eq rule between
+disjunctions of equalities among `x`, `o`, the two additional nominals and
+the Skolem terms `f(x)`, `f(o)`, `f(oₖ')` (`T → f₂(x) ≈ o₁' ∨ f₂(o) ≈ o₂' ∨
+u(o, o₂') ∨ …`). The clause dump at iteration 8,000 holds two additional nominals only,
+and `KM_NOM_BUDGET=4` gives no budget warning in 30 s, so this is the equality
+blow-up of the calculus on a disjunctive merge, not an unbounded supply of
+fresh nominals. With `≤ 1` (`nn1`) the CB route answers at once. **No wrong
+answer; the CB-only route does not answer `≤ n` with `n ≥ 2` into a nominal
+with forced predecessors.** No engine change (the remedy is a different
+treatment of the Nom disjunctions, not a local fix).
+
+**The corpus inputs.** Of the 193 declined inputs with positive nominals and
+an object at-most restriction (`s52_coverage/nnrisk.py`, `nnrisk193.txt`;
+syntactic, over the role hierarchy with inverses), **99 have no at-most
+restriction that can count edges from anonymous elements into a nominal**
+(no role `S` with a positive nominal filler, or with any role when a
+positive `ObjectOneOf` is not a role filler, has `S⁻` below a role with an
+at-most, functional or inverse-functional restriction), so the Nom rule never
+fires on them; 94 have that risk (90 because a positive `ObjectOneOf` occurs
+outside a role filler, which this test reads as "every role"). The 99 are
+the next target: they need the merged model of section 4.56 with
+tree elements that point into individuals (the positive route's labels,
+section 4.38), and merges of Skolem terms of tree elements into individuals,
+but not Nom. The 13 inputs with positive nominals and only at-least or data
+at-most restrictions (`sub13.py`) are among the other declined inputs. A
+CB-only run of the 43 object-only declined inputs (`kmrun.sh`, 180 s,
+`km43.log`) is reported in section 0.
+
+**Forced data without individuals** (`DataTBoxX`). On an input without
+individuals KM runs the unsorted abstraction `s` (section 4.61): `⊤` ranges
+over data nodes too. Section 4.63 related KM's *sorted* source to the real
+semantics; here `s` itself is.
+
+* `TBoxR Dm U Dn Neg DT s`: no individuals (assertions, nominals,
+  identities); `ShapeOK` of section 4.63 (counting and polarity, read with a
+  class name `Dm` that does not occur in `s`); every class axiom
+  **object-pure** (`OP`: datatype names only in the filler of a forward
+  data role) or a **datatype clause** (`DOnly`: role-free, datatype names
+  only); the datatype clauses are `DT`, each false-bodied at a point without
+  labels (`dt0`).
+* **`fmodelX_copy`**: a real model gives a model of `s` on
+  `Obj × Option V`: `(x, none)` the objects, for each value `v` a whole copy
+  `(·, some v)` of the object part, and `(e₀, some v)` the data node of `v`.
+  The data node carries the object labels of `e₀` and the datatype names of
+  `v`, and its roles are those of the copy of `e₀`, so the class axioms hold
+  there as at `e₀` (inverse roles and counting included: the copy is
+  disjoint from the original), the datatype clauses by `DtSound`, and
+  elsewhere by `dt0`. (`copy_op`, `copy_cfree`, `copy_als_ob`,
+  `copy_als_dat`, `copy_sk_ob`.)
+* **`fmodelR_split`**: a model `M` of `s` gives a real model: `splitI`
+  puts every element on the left as an object and again on the right as a
+  data node with its datatype names (`split_msorts`: the sort conditions
+  `MSorts` of section 4.63), and `realR` of section 4.63 replaces each data
+  node by a value realizing its labels (`realizes_split` from `Realize`).
+  (`split_op`, `split_cfree`, `split_als_ob`, `split_als_dat`, `split_rb`.)
+* **`fentailsX_tbox_real_iff`** (object class names) and
+  **`fconsistentX_tbox_real_iff`**: `FEntailsX nom s A B ↔ FEntailsR … s A B`
+  and the same for consistency, under `TBoxR`, `Realize` and `DtSound`. With
+  the `.tbox` route (KM's answer on `s` is `FEntailsX nom s`) this is the
+  chain for an input that forces data and has no individuals.
+* Non-vacuity `NV`: the TBox part of section 4.63's `e5` with
+  `⊤ ⊑ ∃r.⊤` (read at the data nodes), `∃r⁻.⊤ ⊑ B` and `Functional(u)`, on
+  the datatype map of `DataRealX.NV`: `nv_tboxR`, `nv_entails_km`
+  (`A ⊑ C` in the unsorted source), `nv_entails_real`,
+  `nv_consistent_real` (one object with an `r`-loop), `nv_consistent_km`.
+
+Axioms `[propext, Classical.choice, Quot.sound]` or fewer
+(`s52_coverage/ax52.lean`, `cb-algorithm-scratch/s52/ax52.log`).
+
+**Coverage.** Of the 31 open inputs "forced data, TBox only", one has Self
+(ore_ont_9240, outside `ShapeOK`; its datatype map also fails). Of the 30
+others, 26 pass the datatype-map check (`dtcheck2.py` of section 4.70; 4
+fail: `owl:real`, `rdf:XMLLiteral`, facets with `NaN` bounds:
+ore_ont_3685, 9054, 12653, 1618), the counting check (`cscan.py`, all
+"ok"), `dt0` (`dt0check.py`: every datatype clause of KM's clause list has a
+datatype name in its body), and the object-pure test (`mixcheck.py`: no
+role-free clause joins a datatype name with a named class; the mixed clauses
+are KM's definers of data ranges). In 4 of the 26 a datatype *type* name is
+at negative polarity (`negcheck.py`: ore_ont_11357, 12824, 1707, 5604), which
+`XsdMap`/`XsdMap2` do not cover (`Neg` must hold literals only; `dtcheck2.py`
+reads `Neg` off role clauses in nominal mode and misses these in KM's
+TBox clause list): they are covered **given the datatype-map conditions**,
+like ore_ont_4410, 2837, 8666. So **22 covered and 4 covered given the
+datatype-map conditions**; open 61 → 35.
 
 ## 5. Where the Rust engine departs from the model
 

@@ -1,0 +1,32 @@
+ore_ont_3794 OK names=15 aux=0 neg=0 pure=105 [] | DT0 OK dtclauses=105 nobody=0 mixed=16
+ore_ont_6111 OK names=6 aux=0 neg=0 pure=16 [] | DT0 OK dtclauses=16 nobody=0 mixed=0
+ore_ont_2950 OK names=94 aux=0 neg=0 pure=4388 [] | DT0 OK dtclauses=4388 nobody=0 mixed=29
+ore_ont_6437 OK names=78 aux=0 neg=0 pure=3020 [] | DT0 OK dtclauses=3020 nobody=0 mixed=8
+ore_ont_1707 OK names=26 aux=0 neg=0 pure=325 [] | DT0 OK dtclauses=325 nobody=0 mixed=30
+ore_ont_15273 OK names=78 aux=0 neg=0 pure=3020 [] | DT0 OK dtclauses=3020 nobody=0 mixed=8
+ore_ont_14684 OK names=4 aux=0 neg=0 pure=6 [] | DT0 OK dtclauses=6 nobody=0 mixed=0
+ore_ont_1445 OK names=4 aux=0 neg=0 pure=6 [] | DT0 OK dtclauses=6 nobody=0 mixed=0
+ore_ont_7584 OK names=4 aux=0 neg=0 pure=6 [] | DT0 OK dtclauses=6 nobody=0 mixed=0
+ore_ont_9240 FAIL ['datatype real'] | DT0 OK dtclauses=3 nobody=0 mixed=12
+ore_ont_3685 FAIL ["Invalid literal for Fraction: 'NaN'", 'datatype c__DatatypeRestriction(xsd:float xsd:max', 'datatype c__DatatypeRestriction(xsd:float xsd:min', 'datatype c__DatatypeRestriction(xsd:integer xsd:m'] | DT0 OK dtclauses=2498 nobody=0 mixed=72
+ore_ont_9054 FAIL ["Invalid literal for Fraction: 'NaN'", 'datatype c__DatatypeRestriction(xsd:float xsd:max', 'datatype c__DatatypeRestriction(xsd:float xsd:min', 'datatype c__DatatypeRestriction(xsd:integer xsd:m'] | DT0 OK dtclauses=2228 nobody=0 mixed=67
+ore_ont_11371 OK names=3 aux=0 neg=0 pure=4 [] | DT0 OK dtclauses=4 nobody=0 mixed=0
+ore_ont_5604 OK names=5 aux=0 neg=0 pure=11 [] | DT0 OK dtclauses=11 nobody=0 mixed=3
+ore_ont_7901 OK names=52 aux=0 neg=0 pure=1336 [] | DT0 OK dtclauses=1336 nobody=0 mixed=0
+ore_ont_11149 OK names=52 aux=0 neg=0 pure=1336 [] | DT0 OK dtclauses=1336 nobody=0 mixed=0
+ore_ont_9689 OK names=34 aux=0 neg=0 pure=569 [] | DT0 OK dtclauses=569 nobody=0 mixed=2
+ore_ont_12824 OK names=10 aux=0 neg=0 pure=47 [] | DT0 OK dtclauses=47 nobody=0 mixed=49
+ore_ont_8166 OK names=3 aux=0 neg=0 pure=3 [] | DT0 OK dtclauses=3 nobody=0 mixed=0
+ore_ont_11125 OK names=8 aux=0 neg=0 pure=29 [] | DT0 OK dtclauses=29 nobody=0 mixed=0
+ore_ont_12653 FAIL ['datatype c__DatatypeRestriction(xsd:integer xsd:m'] | DT0 OK dtclauses=29 nobody=0 mixed=9
+ore_ont_10407 OK names=3 aux=0 neg=0 pure=3 [] | DT0 OK dtclauses=3 nobody=0 mixed=25
+ore_ont_13064 OK names=34 aux=0 neg=0 pure=565 [] | DT0 OK dtclauses=565 nobody=0 mixed=1
+ore_ont_9941 OK names=3 aux=0 neg=0 pure=3 [] | DT0 OK dtclauses=3 nobody=0 mixed=25
+ore_ont_15229 OK names=3 aux=0 neg=0 pure=3 [] | DT0 OK dtclauses=3 nobody=0 mixed=2
+ore_ont_1618 FAIL ['datatype XMLLiteral'] | DT0 OK dtclauses=6 nobody=0 mixed=22
+ore_ont_11357 OK names=4 aux=0 neg=0 pure=6 [] | DT0 OK dtclauses=6 nobody=0 mixed=15
+ore_ont_1222 OK names=12 aux=0 neg=0 pure=69 [] | DT0 OK dtclauses=69 nobody=0 mixed=0
+ore_ont_3341 OK names=2 aux=0 neg=0 pure=1 [] | DT0 OK dtclauses=1 nobody=0 mixed=0
+ore_ont_13306 OK names=2 aux=0 neg=0 pure=1 [] | DT0 OK dtclauses=1 nobody=0 mixed=0
+ore_ont_2936 OK names=8 aux=0 neg=0 pure=28 [] | DT0 OK dtclauses=28 nobody=0 mixed=0
+DT2_DONE
