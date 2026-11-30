@@ -16,7 +16,8 @@ KM ranks at `max(a, o)`; `EqPredC.supRC` produces exactly that encoding.
   terms), `cnG_swap` (the two encodings of `R(a, o)` have one canonical
   form).
 * **`ground_eq_modelC`**: the merged model of a closed set of canonical
-  ground clauses (`EqPredC.pred_modelC`), every individual fixed.
+  ground clauses (`EqPredC.pred_modelC`), every individual fixed, a term
+  moved only if it is the larger side of a head equation.
 * `gIC`, **`holdsG_iffC`**: the interpretation on the normal forms reads
   every ground atom of the ground context exactly as the valuation does.
 * `HypClosedC`, **`geq_hyperC`**: Hyper at the individuals over the
@@ -149,7 +150,8 @@ theorem ground_eq_modelC [Fintype F] [Fintype Ind]
     ∃ (nf : GT F Ind → GT F Ind) (J : GP Con Rol Ind → GT F Ind → Prop),
       (∀ u, nf (nf u) = nf u) ∧ (∀ u, tr (nf u) ≤ tr u) ∧ (∀ o, nf (.i o) = .i o) ∧
       (∀ c ∈ S, c.sat (valC (cnG tr) nf J)) ∧
-      (∀ q u, nf u = u → J q u → SuppC (cnG tr) lr S nf J q u) := by
+      (∀ q u, nf u = u → J q u → SuppC (cnG tr) lr S nf J q u) ∧
+      (∀ u, nf u ≠ u → ∃ c ∈ S, ∃ t, MA.e u t ∈ c.pos) := by
   have hnr : ∀ (q : GP Con Rol Ind) (v : GT F Ind), cnG tr q v = (q, v) ∨
       (NoRed S v ∧ NoRed S (cnG tr q v).2) := by
     intro q v
@@ -168,7 +170,7 @@ theorem ground_eq_modelC [Fintype F] [Fintype Ind]
         absurd (hlev a (Finset.mem_union_right _ ha)) (Nat.not_lt_zero _))
       have : c = PClause.bot := by cases c; simp_all [PClause.bot]
       exact absurd (this ▸ hc) hbot)
-  refine ⟨nf, J, hid, hdec, fun o => ?_, hsat, fun q u h1 h2 => hsupp q u (Nat.zero_le _) h1 h2⟩
+  refine ⟨nf, J, hid, hdec, fun o => ?_, hsat, fun q u h1 h2 => hsupp q u (Nat.zero_le _) h1 h2, hred⟩
   by_contra h
   obtain ⟨c, hc, t, ht⟩ := hred _ h
   exact hind c hc o t ht
@@ -723,7 +725,8 @@ theorem km_ground_eq_modelC [Fintype F] [Fintype Ind] (hK : KClosedC tr lr KS) (
     ∃ (nf : GT F Ind → GT F Ind) (J : GP Con Rol Ind → GT F Ind → Prop),
       (∀ u, nf (nf u) = nf u) ∧ (∀ u, tr (nf u) ≤ tr u) ∧ (∀ o, nf (.i o) = .i o) ∧
       (∀ c ∈ KS.image (encCl tr), c.sat (valC (cnG tr) nf J)) ∧
-      (∀ q u, nf u = u → J q u → SuppC (cnG tr) lr (KS.image (encCl tr)) nf J q u) := by
+      (∀ q u, nf u = u → J q u → SuppC (cnG tr) lr (KS.image (encCl tr)) nf J q u) ∧
+      (∀ u, nf u ≠ u → ∃ c ∈ KS.image (encCl tr), ∃ t, MA.e u t ∈ c.pos) := by
   classical
   refine ground_eq_modelC hord hlow (fun c hc a b hab => ?_) (fun c hc q u hq => ?_)
     (encClosedC hlow hK hsh) (can_encCl hlow hsh) (fun hb => ?_) (fun c hc o t ht => ?_)
@@ -817,7 +820,7 @@ theorem km_geq_hyper [Fintype F] [Fintype Ind] {O : List (OClauseE F Con Rol)}
         (∃ a ∈ oc.head, holdsO (gIC tr J hid) (gind hfix o) e a) ∨
         (∃ q ∈ oc.heq, evalO (gIC tr J hid) (gind hfix o) e q.1 = evalO (gIC tr J hid) (gind hfix o) e q.2) ∨
         (∃ q ∈ oc.hne, evalO (gIC tr J hid) (gind hfix o) e q.1 ≠ evalO (gIC tr J hid) (gind hfix o) e q.2) := by
-  obtain ⟨nf, J, hid, -, hfix, hsat, hsupp⟩ := km_ground_eq_modelC hord hlow hK hsh
+  obtain ⟨nf, J, hid, -, hfix, hsat, hsupp, -⟩ := km_ground_eq_modelC hord hlow hK hsh
   have hx : ∀ x : KA F Con Rol Ind, KOK x →
       (holdsK (gIC tr J hid) (gind hfix) x ↔ valC (cnG tr) nf J (canonC tr x)) := by
     intro x hok

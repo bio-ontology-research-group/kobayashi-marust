@@ -624,8 +624,12 @@ reads atoms through a canonical encoding (`EqPredC.pred_modelC`), Eq
 re-encodes the rewritten atom at KM's level, and KM's ground state closed
 under Eq, Factor and Hyper at the individuals has the merged model with
 every ontology clause true at every individual (`km_geq_hyper`, non-vacuity
-`nv_km_geq_hyper`). The forest below unmerged Skolem terms, the `y ≈ o`
-interface, rule soundness and the run remain (steps 3–5).
+`nv_km_geq_hyper`). Step 3 in part: the trees of ordinary contexts with
+equality below every unmerged `f_k(o)`, started from KM's successor context
+with the interface read off the ground model, have the per-node facts
+(`ground_tree_facts`, non-vacuity `nv_ground_tree`). The interpretation
+gluing ground elements and trees, the `y ≈ o` interface, rule soundness and
+the run remain (rest of step 3, steps 4–5).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -5016,28 +5020,52 @@ reducible `f_i(x)` below denoting its node's normal form, `y` at a first-level
 node denoting `o`) and its `ModelE` proof (`EqGlobal.modelE_sat` at tree
 nodes, `km_geq_hyper` at individuals, guardedness for mixed neighbours).
 
-**Handover for step 3 (the forest), not started.** `EqGlobal` builds the
-model of an ordinary context structure as paths from one root `q`
-(`nodeOf`: the root gets `localM q 0 (fun _ _ => False)`, a child along `f_i`
-gets `localM v 2 (childJ i nf J)` when `f_i(x)` is irreducible and some atom
-over it is true; `Facts`, `facts_root`, `facts_child`, `node_facts` prove the
-clauses at every node; `modelE`, `DomE`, `gden` the interpretation with
-merged successors). For the ground context the roots are the irreducible
-`f_k(o)` of `ground_eq_model` with a true atom: each needs
-`localM v 2 J₀` with `v` the ground state's successor of `(o, k)` and
-`J₀` read from `gI` (`B(x) ↦ J (c B) (f_k(o))`, `B(y) ↦ J (c B) (o)`,
-`R(y, x) ↦ J (out R o) (f_k(o))`, `R(x, y) ↦ J (inn R o) (f_k(o))`). What has to
-be generalised: `nodeOf` with a list of roots and their interfaces (or a
-copy of it starting at a given `(v, J₀)`), `Facts.root` replaced by the
-interface condition at the roots, and a `facts_child` for the first step
-that uses the ground context's Succ and Pred closure (`Ground.ClosedGr`'s
-`succ`, `pred`, `coreFact`, now with equations) in place of `ClosedE` at the
-parent. The domain is then the individuals, plus the alive paths below
-each root; a reducible `f_k(o)` denotes `nf (f_k(o))` (an individual, or
-another root), as `gden` does for merged successors. Step 4 (`y ≈ o`, a
-successor context merging into its predecessor individual) is excluded by
-`EqGlobal`'s `Facts.root`-style condition `nf (f_i) ≠ y` at the roots and
-must be added as a hypothesis first.
+**Step 3, second part: the start nodes from KM's ground state
+(`CBAlg/GroundEqForest.lean`, `NVGroundEqForest.lean`, thirty-eighth
+session).** `upE o k` (Pred substitution `x ↦ f_k(o)`, `y ↦ o` on interface
+atoms), `downE` (Succ substitution), `gJ0 tr nf J o k` (the start interface
+read off the ground valuation through `canonC`), `KForestClosed` (KM's rules
+between the ground context and its successors on `KA`: Succ of a maximal
+atom over `f_k(o)` gives its hypothesis clause in `gsucc o k`, the offer of
+a maximal `B(o)` to every successor of `o`, Pred from `gsucc o k` with
+premises strictly maximal in KM's order and injective, core facts).
+**`prodK`** (a true KM atom whose canonical encoding lies over a normal form
+has a productive KM clause), **`isMaxKC_of`**, **`ground_start`** (at an
+irreducible `f_k(o)` with `gsucc o k = some v`, `gJ0` satisfies every
+interface clause of `v` and each true interface atom is a hypothesis clause
+of `v`: `start_facts`' hypotheses), **`ground_tree_facts`** (every node of
+the tree below `f_k(o)` has the facts). `ground_eq_modelC` and
+`km_ground_eq_modelC` now also export that a moved term is the larger side
+of a head equation. Non-vacuity: `eO` (`⊤ ⊑ ∃r` twice, successors equal),
+one individual with `A(o)`; KM's state `r(o, f₀(o))`, `r(o, f₁(o))`,
+`f₁(o) ≈ f₀(o)`, `A(o)` with `est`'s context `true` as successor
+(`kS3_closed`, `kS3_shape`, `kS3_forest`); **`nv_ground_tree`**: `f₁(o)`
+merged into `f₀(o)`, `f₀(o)` irreducible, its start interface has `r(y, x)`
+and `A(y)`, the facts hold at every node below it.
+
+**Handover for the rest of step 3 (the interpretation), not started.**
+Everything up to the facts at every tree node is proved; what remains is the
+model. Domain: the ground normal forms that are individuals or irreducible
+`f_k(o)` with a true atom (`gIC`'s domain `NF nf` restricted to these,
+"alive"), plus, for each such `f_k(o)` with `gsucc o k = some v`, the paths
+`i :: w` alive in `nodeFrom st fr lrC (v, localM v 2 (gJ0 … o k))` (the
+empty path is `f_k(o)` itself, already a ground element). Denotation inside
+a tree (`EqGlobal.gden`): a reducible `f_i(x)` goes to its node's normal
+form, `y` at a path `w` to the parent path, and `y` at a first-level node
+(path `[]`, the element `f_k(o)`) to the individual `o`. Roles: between
+ground elements by `gIC`, between tree nodes as `EqGlobal.roleG`, between
+`f_k(o)` and `o` either way (they agree: `FactsF.iface`/`jint` with
+`gJ0`). `ModelE` then needs: at individuals, `km_geq_hyper` with the
+neighbours outside the ground elements excluded by guardedness (a deep tree
+node is not a neighbour of an individual, as in `Forest.guardF_bound`); at
+tree nodes, `EqGlobal.modelE_sat`'s argument (`agreeG`, `alive_of_true`,
+`nok_of_true`, `nbrT_facts`, `holdsO_gpred`) copied for `nodeFrom`, with the
+first-level node's parent read from the ground model. A shape condition is
+needed that every role atom with a Skolem term `f_k(o)` has `o` as its
+individual end (true of KM's states, not yet in `KShape`). Step 4 (`y ≈ o`:
+a node's `f_i(x)` merged into its predecessor) is then the case `nf (f_i) =
+y` that `FactsF` already allows; at a first-level node it sends `f_i(f_k(o))`
+to `o`.
 
 **The plan for the rest of H5** (each a session-sized step):
 
@@ -5048,7 +5076,9 @@ must be added as a hypothesis first.
 3. The forest below the irreducible Skolem terms: the ordinary contexts
    with equality (`EqGlobal`) at `f_k(o)` with `nf (f_k(o)) = f_k(o)`; a
    reducible `f_k(o)` is redirected to its normal form (as in
-   `Redirect`, section 4.29).
+   `Redirect`, section 4.29). Trees from a start node and the start
+   conditions from KM's ground state done (`EqForest`, `GroundEqForest`);
+   the interpretation and its `ModelE` proof open (handover above).
 4. The interface: Pred atoms `y ≈ o` and the at-most restrictions of
    successor contexts that count their predecessor; `r-Pred` (section
    4.37) with equations.
@@ -5987,7 +6017,7 @@ Thirty-seventh session (files `$HOME/tmp/cb-algorithm/s37/ax.lean`, `ax2.lean`, 
 
 Thirty-seventh session, second part (files `$HOME/tmp/cb-algorithm/s37/ax4.lean`, `ax5.lean`, `ax6.lean`): `encClosed`, `km_ground_eq_model`, `isMaxK_of`, `kS_closed`, `kS_shape`, `kS_enc`, `nv_km_merge`: `[propext, Classical.choice, Quot.sound]`; `enc_rw`, `encK_inj`: `[propext, Quot.sound]`; `geq_hyper`, `gS2_hyp`, `gS2_ord`, `nv_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `body_enc`: `[propext, Quot.sound]`; `holdsO_iff_instG`: no axioms; `EqPred.pred_model_red`, `EqPred.pred_model`, `ground_eq_model`, `gS_ord`, `gS_closed`, `nv_ground_merge`: `[propext, Classical.choice, Quot.sound]`; `holdsG_of_val`: `[propext]`; `evG_gI`, `holdsG_c_iff`, `evG_eq_iff`, `role_of_out`, `role_of_inn`: no axioms. After the change to `EqPred.lean` all 123 modules that import it were recompiled in dependency order with `lean` directly (script `$HOME/tmp/cb-algorithm/s37/rebuild.py`, log `rebuild1.log`, per-module logs `rebuild/`): no failure.
 
-Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The three new modules compile; the root file with their imports compiles (log `s38/root.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`. Second part (`s38/ax2.lean`): `start_facts`, `facts_childF`, `node_factsF`, `tree_facts`, `est_shapeF`, `nv_tree_facts`, `nv_start_iface`: `[propext, Classical.choice, Quot.sound]`.
+Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The new modules compile; the root file with their imports compiles (logs `s38/root.log`, `s38/root2.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`. Second part (`s38/ax2.lean`): `start_facts`, `facts_childF`, `node_factsF`, `tree_facts`, `est_shapeF`, `nv_tree_facts`, `nv_start_iface`: `[propext, Classical.choice, Quot.sound]`. Third part (`s38/ax3.lean`): `prodK`, `isMaxKC_of`, `ground_start`, `ground_tree_facts`, `kS3_closed`, `kS3_forest`, `gS3_ord`, `nv_ground_tree`, `km_ground_eq_modelC` (after the added conclusion): `[propext, Classical.choice, Quot.sound]`.
 
 ## 8. Cover check on real runs (2026-11-28)
 

@@ -152,6 +152,8 @@ import ContextCalculus.CBAlg.GroundEqC
 import ContextCalculus.CBAlg.NVGroundEqC
 import ContextCalculus.CBAlg.EqForest
 import ContextCalculus.CBAlg.NVEqForest
+import ContextCalculus.CBAlg.GroundEqForest
+import ContextCalculus.CBAlg.NVGroundEqForest
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
