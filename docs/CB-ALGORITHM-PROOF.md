@@ -4802,7 +4802,7 @@ the hypertableau and Konclude-bridge path (`orchestrate/race.rs`,
 assertions together with the RBox, and complex assertions on the Self
 route (`GroundSelfSRI` keeps `AtomicAB`).
 
-### 4.56 H5, step 1: the ground context's candidate model with merging (`CBAlg/GroundEq.lean`, `NVGroundEq.lean`; addition to `EqPred.lean`; forty-fourth session: owner-major Skolem ids, `GroundEqNOwner.lean`)
+### 4.56 H5, step 1: the ground context's candidate model with merging (`CBAlg/GroundEq.lean`, `NVGroundEq.lean`; addition to `EqPred.lean`; forty-fourth session: owner-major Skolem ids, `GroundEqNOwner.lean`; forty-fifth session: hypothesis clauses, `GroundEqNBody.lean`, `GroundEqForestN.lean`)
 
 Added 2026-11-30 (thirty-seventh session, second part). First step of H5
 proper (number restrictions with individuals: equality in the ground
@@ -5839,6 +5839,110 @@ with HermiT on both routes with the old and the new engine; the 1,011
 inputs above agree as well. So the bug broke the proof's closure
 hypothesis (`KClosedC.supR`), not, as far as found, an answer.
 
+**Ground clauses with hypotheses from other contexts (forty-fifth session;
+`CBAlg/GroundEqNBody.lean`, `NVGroundEqNBody.lean`;
+`tools/cb_differential/s45_probes/ground_hyp`).** Item (3') of the
+forty-fourth handover, decided on the proof side. Every rule of the ground
+context (Eq into equations, inequations and atoms, Factor, Hyper, Pred)
+keeps every body atom of its premises, and a clause that subsumes a
+body-free clause is body-free. So the **body-free part** `noBody KS` of a
+closed state is closed again, and the merged model is built on it; the
+hypothesis clauses (`Y(o3) → Y(o3)`, `Y(o3) → Q_8(o3)` in `g265`) need not
+be true in it: they answer the context that offered the hypothesis, and
+the ground model satisfies every ontology clause at the individuals
+through Hyper on body-free premises alone.
+* `kclosedC_noBody`, `khyp_noBody`, `kforest_noBody` (Eq, Hyper and the
+  exchange with successor contexts pass from `KS` to `noBody KS`),
+  `jinv_noBody` (a justification inside a body-free clause uses only
+  body-free clauses), `KShapeH` (`KShapeN` without `nopred`),
+  `kshapeN_noBody`.
+* **`km_model_nH`**, **`km_geq_hyperNH`**, **`owner_repH`**: `km_model_n`,
+  `km_geq_hyperN`, `owner_rep` for a state **with** hypothesis clauses:
+  every body-free clause is true, productive clauses and equations come
+  from the body-free part. The closure hypotheses are asked of
+  `noBody KS` only (weaker than of `KS`).
+* Non-vacuity (`NVGroundEqNBody`): `kH L S` = the merge state `kS L S`
+  plus `C(a) → C(a)`; `kH_not_shapeN` (outside `KShapeN`, so `km_model_n`
+  does not apply), `noBody_kH`, `kH_shapeH`, **`nv_km_model_nH`** (the
+  model merges `L` into `S`).
+
+The run-level model (`GroundEqRun.StepK`) has no rule that offers a
+successor's `B(y)` to the ground context, so `ksat` never holds hypothesis
+clauses and the run theorems are unaffected; the engine's extra clauses
+are covered at the state level (above), which is what the dump checks test.
+
+*Start of the joined model on the merged ground model
+(`CBAlg/GroundEqForestN.lean`, `NVGroundEqForestN.lean`; first part of
+item (2)).* `gJ0N` (the start interface read off `valK nf J`),
+`nfA_upE` (at a Skolem term of a representative every substituted
+interface atom is over normal forms), `prod_upEN`, `isMaxKC_ofN`,
+**`ground_startN`**, **`ground_tree_factsN`**: `GroundEqForest.ground_start`
+and `ground_tree_facts` for the merged model, on any state with `KShapeN`
+(take `noBody KS`), at `f_k(o)` with `nf (.i o) = .i o` and
+`nf (f_k(o)) = f_k(o)`. Non-vacuity **`nv_ground_tree_n`**: the state of
+`NVGroundEqForest` plus the hypothesis clause `A(o) → A(o)`, through
+`km_model_nH`; `f₁(o)` merged into `f₀(o)`, the start interface has
+`r(y, x)` and `A(y)`, every tree node has the facts. Axioms of all new
+theorems `[propext, Classical.choice, Quot.sound]` (`s45/ax45.lean`,
+`logs/ax45.log`).
+
+*Re-check on the dumps with KM's real order (`gmodel2.py`,
+`scan_body.sh`, `scan_body.log`).* The port's order among concepts over
+one term was a guess (internal `Q_i` by their number); `g265`'s signature
+shows KM interns `Q_1` before `Q_0`, so it was not KM's order. The engine
+now prints, under `KM_DUMP_WO`, one line `== sig seq=<regime>
+concepts=[...] roles=[...]` (signature in interning order, internal
+concepts marked; `engine.rs`, diagnostic only), and `gmodel2.py` reads it:
+same-term concepts in the Sequoia regimes (`seq` 1, 3) put internal
+concepts above named ones and order them by iri (calc.rs
+`pred_lteq_base`), otherwise they are incomparable in KM (any order is a
+linear extension); role atoms over one maximal term are ordered by
+`(s, t, iri)` as in KM (the old port used the smaller argument and the
+name); individuals below Skolem terms, owner-major ids. `NOBODY=1` builds
+the model on the body-free clauses only, as `km_model_nH` does. New
+single-thread dumps of the 1,011 merge inputs with the new binary
+(`km-s45`, forced `nominals` route): 991 dumps (768 in regime 3, 223 in
+regime 4), 3 inputs found inconsistent before the engine, 17 runs without
+a ground block (time-outs, as in the forty-fourth session). In every dump
+every body-free clause is true except the empty clause of the 30
+inconsistent runs; no Skolem term of a representative has a normal form
+owned by another individual; the 65 runs with hypothesis clauses keep
+them all true as well (not needed by the proof).
+
+**Handover for the next session (written at the end of the forty-fifth):
+the joined model with merged individuals.** Item (3') of the
+forty-fourth handover is done (`GroundEqNBody`, above): from now on every
+statement about KM's ground state is made of `noBody KS` with
+`KShapeH KS`. Item (2) is started (`GroundEqForestN`: the start nodes).
+Next, in order:
+(1) *`GroundEqModelN`, tree part.* The tree section of `GroundEqModel`
+(`facts_at` to `tree_sat`, lines 186–460) uses the ground model only
+through `facts_at` (= `ground_tree_facts`), `root_jint` (= `ground_start`
+and `localM_spec`), `h.closedE`, and one step of `tree_agree` that reads
+`B(y)` at the root as `g.J (.c B) (.i o)` (with `h.fix`). Suggested
+route: generalise `GD`/`JOK` of `GroundEqModel` to a start interface
+`gJ0'` and an individual concept valuation, with hypotheses "facts at
+every node", "root agrees with `gJ0'`" and "`gJ0' o k (.c B) (some .y)` iff
+the individual valuation of `B` at `o`", so that both the old encoded
+model and the merged one instantiate it; or copy the section with
+`gJ0N` (`J (.c B (.i o))`, `o` a representative).
+(2) *`GroundEqModelN`, individual part.* Domain: representatives
+`(b, none)` with `nf (.i b) = .i b` and the trees below `f_k(b)` with
+`SkAliveN b k := nf (.i b) = .i b ∧ nf (f_k(b)) = f_k(b) ∧ ∃ x over
+f_k(b), J x`; `f_i` of `(b, none)` is the element of `nf (f_i(b))`
+(an individual or a Skolem term of `b`, `rep_nf_cases`/`owner_repH`);
+roles between representatives from `J`; between `b` and its tree root
+from the root's `y`-atoms; `ind_sat` from `km_geq_hyperNH` plus the
+role atoms to tree roots (`role_rep` for locality instead of `KLocal`).
+(3) Drop `NoIndK` (`km_eq_run_*`, `eq_route_*`, `km_composedXE_*`) with
+the route order `glrO`, as in item (3) of the forty-third handover. The
+run model never holds hypothesis clauses (`ksat` has `nopred`), so
+`noBody (ksat K).1 = (ksat K).1` there; the state-level theorems are the
+ones the dump checks test.
+(4) Engine follow-ups of the forty-fourth handover (certificate tests
+that decode packed terms run only through `cargo test`; stale
+`Nominals.lean` mirror) still open.
+
 **Handover for the next session (written at the end of the forty-fourth):
 the joined model with merged individuals.** Item (1) of the forty-third
 handover is done (above: the case exists, fixed by owner-major ids, and
@@ -5974,7 +6078,7 @@ forty-third session; the encoding is no longer needed); Skolem terms of a
 representative keep their owner in the normal form (`GroundEqNOwner.owner_rep`,
 after the engine's owner-major Skolem ids, forty-fourth session); the joined
 model (trees below Skolem terms of representatives) and dropping `NoIndK` are
-open (see the forty-fourth-session handover above). Also open: the route has no
+open (see the forty-fifth-session handover above; ground clauses with hypotheses from other contexts are covered by `GroundEqNBody`, and the start nodes of the trees by `GroundEqForestN`). Also open: the route has no
 RBox (H5 with transitivity or role chains is outside `GuardedE`).
 
 **The plan for the rest of H5** (each a session-sized step):
@@ -7033,6 +7137,8 @@ Forty-second session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s4
 Forty-third session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s43/ax2.lean`, log `ax43.log`; `s40/lenv.sh`, no Lake): `stepN`, `model_n`, `ordK_lkC`, `kclosedN_of`, `km_model_n`, `glrS_ord`, `glrS_sym`, `geq_hyperN`, `km_geq_hyperN`, `nv_km_model_n`, `kS_closed`, `kS_not_noind`, `kS2_hyp`, `nv_km_geq_hyperN`, `loc_suppN`, `loc_prodE`, `owner_nf`, `role_rep`, `role_rep'`, `kS3_closed`, `kS3_jinv`, `nv_role_rep` (`s43/ax3.lean`): `[propext, Classical.choice, Quot.sound]`. The root file with the seven new modules compiles. No engine change, so no `cargo test`.
 
 Forty-fourth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/ax44.lean`, log `logs/ax44.log`, copies in `tools/cb_differential/s44_probes/skolem_owner`; `s40/lenv.sh`, no Lake): `owner_rep`, `rep_nf_cases`, `gtrO_low`, `gtrO_owner`, `gtrO_inj`, `nv_owner_rep`, `nv_gtrN_not_owner`, `gtrO_lt`, `glrO_ord`, `glrO_sym`: `[propext, Classical.choice, Quot.sound]`. `CBLiveStateWire` and `CBSourceLiveInsertionDerivation` (decoder for the owner-major packing, field `comp_fn_bits`) recompile. Engine change (owner-major `comp_term`, `eq_from_pred` at every rewrite position): `cargo test --release --no-fail-fast --lib` and the integration tests that touch nominals, merges or the live-state wire (`abox_assertions`, `bridge_nominal_merge_reuse`, `cb_live_state`, `cb_nn1811`, `cb_nominal_merge_import`, `merge_hypotheses`, `nominal_cb_predecessor`, `nominal_ground_body`, `nominal_label_relay`, `nominal_seq_order`, `r3_disjunctive_equality`, `source_incremental_nominals`): lib 3,284 pass, 22 fail = the 21 known checker-dependent failures (the list of `s36/full_test.failed`) and `orchestrate::tests::composite_layout_uses_source_individuals_before_nominal_clause_augmentation`, whose expected widths were function-field widths after the change (fixed: 17, 19, 15, 17, 17; rerun passes, `s44/logs/t2.log`); every integration test listed passes (`s44/logs/sel_test.log`). The full integration suite (121 test binaries, one LTO link each) was not run: a first attempt ran out of memory at `-j 4`, a second at `-j 1` was stopped after an hour of linking.
+
+Forty-fifth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s45/ax45.lean`, log `logs/ax45.log`, copy in `tools/cb_differential/s45_probes/ground_hyp`; `s45/lenv.sh`, no Lake): `kclosedC_noBody`, `khyp_noBody`, `kforest_noBody`, `jinv_noBody`, `kshapeN_noBody`, `km_model_nH`, `km_geq_hyperNH`, `owner_repH`, `noBody_kH`, `kH_shapeH`, `kH_not_shapeN`, `nv_km_model_nH`, `ground_startN`, `ground_tree_factsN`, `nv_ground_tree_n`: `[propext, Classical.choice, Quot.sound]`. The root file with the four new modules compiles (`s45/logs/root.log`). Engine change: a diagnostic line under `KM_DUMP_WO` (`== sig`) and `calc::seq_order_state` made `pub(crate)`; the release build passes, `cargo test` was not run (no behaviour change outside the dump).
 
 ## 8. Cover check on real runs (2026-11-28)
 
