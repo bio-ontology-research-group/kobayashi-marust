@@ -1490,3 +1490,63 @@ two-role chains, transitivity, reflexivity, symmetry (a symmetric role must
 not reach an existential the check needs). Anything else (an ABox, ranges,
 inverses, longer chains, other constructors, dropped source axioms) is
 refused before the checker runs.
+
+**Results on the 33 corpus files of sections 12-16** (release `km` of
+5bd6810f plus the gate fix, checker of the same commit, cores 12-23, one
+plain and one certified run per file, `tools/el_front/bench_front.py`; raw:
+`/mnt/data1/leechuck/km-work/el-front/bench3.jsonl`, the earlier two-run pass
+`bench2.jsonl` gives the same verdicts; `$HOME/tmp` is on `/mnt/data2`, which
+was full during this session):
+
+| verdict | files |
+|---|---|
+| accepted, answer byte-identical (md5) to the plain route | 25: 12087, 12351, 12387, 12567, 13106, 13591, 15976, 16586, 16596, 1821, 2082, 2486, 3274, 5566, 5769, 6835, 7340, 7370, 7578, 7908, 8671, 8982, 9400, 9413, 9499 |
+| refused before the checker: the source has an ABox (class or role assertions, `SameIndividual`, `DifferentIndividuals`) | 8: 10073, 11315, 11899, 12898, 1579, 5295, 5481, 5596 |
+
+The 25 include the GO/RO files whose clauses carry KM's role-chain automata
+(`__ria__`, `__chain__`: 12351, 9400, 9499 with `regulates ∘ part_of ⊑
+regulates`; 15976, 16586, 16596, 2082, 7908, 8671 with `overlaps`; 12567)
+and every transitivity encoding (`__trans__`). Every refused run published
+nothing (exit 6, empty output); a checker that answers `REJECT` refuses the
+run (tested with a stub checker on 13591).
+
+Overhead on the 25 accepted files: 125.6 s plain, 261.9 s certified in
+total (2.09×); per file 0.91-0.98× on the small clause sets (13106, 13591,
+1821, 5769, 6835: the certified route skips the auto route's extra work),
+1.8-2.8× elsewhere, 22.7 s to 57.6 s on ore_ont_12567 (1.2 million clauses:
+checker 27 s, of which building the indices 4 s, the table 9 s, soundness
+1.2 s, the source axioms 2.3 s; the rest parsing the 119 MB dump). The dump
+and the checker account for 56.5 s of the 20 runs whose worker writes the
+timing to the supervisor's stderr; the rest is the JSON source record, the
+forced `elc` route and process start-up (not measured separately).
+
+**Counterexamples / KM bugs.** None: no accepted answer differed from the
+plain route, and no clause was found unsound against its source once the
+readings were right (every rejection on the way was a weakness of the
+checker or of the readings, fixed in the checker: role inclusions over
+several steps, chains with inclusions on each side, `⊤ ⊑ C` through the
+definer of `⊤`, disjointness through the definer of `C ⊓ D`).
+
+**Builds and tests.** `tools/el_front/build_checker.sh` (the two checker
+modules and the proofs, about 20 s on two threads once the main project is
+built); `#print axioms` of `front_exact`, `front_incons`, `front_covers`:
+`propext`, `Classical.choice`, `Quot.sound`. `cargo test --release --lib
+el_front`: 1 passed (the source record keeps the EL axioms and flags an
+ABox). The full engine suite was not rerun this session.
+
+**What remains.**
+
+* An ABox (8 of the 33): for EL without nominals the classification of a
+  consistent ontology is that of its TBox, but the theorem then needs the
+  source's consistency, which the route does not certify (a model of the
+  ABox, or the positive-ABox certificate of `positive_abox_classify`).
+* Ranges, inverse roles, chains of three or more roles, nominals: outside
+  the dump's fragment (refused).
+* The two theorems are joined by text, not by one Lean statement: the
+  checker is in the main project (4.30, where `ELKMClausify`'s `OWL`
+  semantics compiles) and `route_setup_exact` in `lean-aeneas` (4.36); the
+  join is the shared definitions plus the trusted identity of the dump's rows
+  with the rows `nf_all` reads.
+* Speed: the table is pruned by re-checking every entry each round; tracking
+  which entries a dropped one supports, and writing the source record in a
+  compact form instead of JSON, would cut most of the overhead.
