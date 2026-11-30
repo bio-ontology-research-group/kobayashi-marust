@@ -177,6 +177,9 @@ import ContextCalculus.CBAlg.NVComposedXC
 import ContextCalculus.CBAlg.DataInertX
 import ContextCalculus.CBAlg.DataSortX
 import ContextCalculus.CBAlg.DataRealX
+import ContextCalculus.CBAlg.GroundEqSRI
+import ContextCalculus.CBAlg.ComposedXH
+import ContextCalculus.CBAlg.NVComposedXH
 import ContextCalculus.CBAlg.GroundEqMerge
 import ContextCalculus.CBAlg.NVGroundEqMerge
 import ContextCalculus.CBAlg.GroundEqJust
