@@ -5236,12 +5236,23 @@ maximal atom over `f_k(o)` and the offer of a maximal `B(o)` into
 
 Axioms of all of these `[propext, Classical.choice, Quot.sound]`.
 
+**Class-assertion entailment (`CBAlg/GroundEqEntail.lean`,
+`NVGroundEqEntail.lean`, thirty-ninth session, later part).**
+**`entailsK_iff`**: `O, A ⊨ B(a)` iff `O` with `qCl B N` (`B(x) ∧ N(x) → ⊥`)
+and `A` with `N(a)` is inconsistent, for `N` fresh in `O` and `A` (`conOf`)
+and `N ≠ B` (the countermodel reinterprets `N` as `{a}`, `updC`,
+`holdsO_upd`). **`km_eq_run_entails_iff`**: for a run on the extended input
+(concept assertions only), `O, A ⊨ B(a)` iff KM's saturated ground state has
+the empty clause. Non-vacuity: `qK` (the two-successor ontology over two
+concepts, `A(o)`, query `A(o)`, `N = 1`), `qK_wf`,
+**`nv_km_eq_run_entails`** (the saturated state has the empty clause).
+Axioms `[propext, Classical.choice, Quot.sound]`.
+
 **What remains of H5 (handover).** (a) Router witnesses: the end-to-end
 theorems here are at the procedure level (`KSetup`); the link to KM's
 Rust run (`km_*_run_*` style with the router's fragment test and the
 encoding of an OWL input into `KSetup`, as in sections 4.21, 4.50) is not
-built. (b) Entailment of class assertions (`O, A ⊨ B(a)`) through the
-consistency readout. (c) Role assertions: `km_eq_run_consistent_iff`
+built. (b) done: `km_eq_run_entails_iff` above. (c) Role assertions: `km_eq_run_consistent_iff`
 already allows them but keeps `KLocal` and the no-merge condition as
 hypotheses on the saturated state; (d) merges between two individuals
 (`noind` dropped: re-encode atoms whose fixed individual is rewritten,

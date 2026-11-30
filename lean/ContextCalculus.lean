@@ -162,6 +162,8 @@ import ContextCalculus.CBAlg.GroundEqSound
 import ContextCalculus.CBAlg.NVGroundEqSound
 import ContextCalculus.CBAlg.GroundEqRun
 import ContextCalculus.CBAlg.NVGroundEqRun
+import ContextCalculus.CBAlg.GroundEqEntail
+import ContextCalculus.CBAlg.NVGroundEqEntail
 import ContextCalculus.CBAlg.NVGroundSelfSRI
 import ContextCalculus.CBAlg.Fair
 import ContextCalculus.CBAlg.NVFair
