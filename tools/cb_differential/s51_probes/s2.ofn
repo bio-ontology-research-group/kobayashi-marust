@@ -1,0 +1,12 @@
+Prefix(:=<http://x/>)
+Ontology(<http://x/o2>
+Declaration(Class(:A)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:d))
+SubClassOf(:A ObjectMaxCardinality(1 :r))
+SubObjectPropertyOf(:s :r)
+ClassAssertion(:A :d)
+ObjectPropertyAssertion(:r :a :b)
+ObjectPropertyAssertion(:s :d :c)
+SameIndividual(:a :d)
+DifferentIndividuals(:b :c)
+)
