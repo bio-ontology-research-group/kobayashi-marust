@@ -5939,6 +5939,18 @@ the route order `glrO`, as in item (3) of the forty-third handover. The
 run model never holds hypothesis clauses (`ksat` has `nopred`), so
 `noBody (ksat K).1 = (ksat K).1` there; the state-level theorems are the
 ones the dump checks test.
+(3'') **Open: the run model does not offer labels to the ground context.**
+The engine pushes a successor context's atoms about its predecessor
+individual (`B(y)`, edge `(id, o)` in the ground context's
+`predecessors`) into the ground context as hypotheses (`B(o) → B(o)`) and
+returns the consequences by r-Pred; `GroundEqRun.StepK` has no such rule,
+so `ksat` never holds hypothesis clauses and the run theorems
+(`km_eq_run_*`) describe a procedure without this exchange. The state-level
+theorems (`km_model_nH`, `km_geq_hyperNH`, `ground_startN`) already accept
+such states; extending `StepK` with the offer (and `KInv` without
+`nopred`, `kinv_run`, `kvalid_run`, `jinv_step` with the new case; the
+readout through `noBody`) is the step that would let the run theorems
+cover the 65 runs.
 (4) Engine follow-ups of the forty-fourth handover (certificate tests
 that decode packed terms run only through `cargo test`; stale
 `Nominals.lean` mirror) still open.
