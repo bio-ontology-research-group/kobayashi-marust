@@ -831,10 +831,19 @@ def fSource (m : FNames nc nr) (fj : Json) :
       let r ← fRolName m (← a[1]!.getStr?); let t ← fRolName m (← a[2]!.getStr?)
       out := (out.push (.rsub (.nm r) (.iv t))).push (.rsub (.iv t) (.nm r))
     | "symmetric" =>
-      let r ← fRolName m (← a[1]!.getStr?)
-      out := out.push (.rsub (.nm r) (.iv r))
+      -- as `transitive`: a role outside the clause signature is otherwise unused
+      let rn ← a[1]!.getStr?
+      if m.rol.contains rn then
+        let r ← fRolName m rn
+        out := out.push (.rsub (.nm r) (.iv r))
     | "functional" => fs := fs.push (.nm (← fRolName m (← a[1]!.getStr?)))
     | "inverse-functional" => fs := fs.push (.iv (← fRolName m (← a[1]!.getStr?)))
+    | "chain" =>
+      -- a chain into a role outside the clause signature: that role is otherwise
+      -- mentioned only by `symmetric`/`transitive` (anything else is refused), so
+      -- reading it as the full relation satisfies all of them
+      let sup ← a[2]!.getStr?
+      if m.rol.contains sup then throw "unsupported source axiom chain"
     | "transitive" =>
       -- a role outside the clause signature: any other mention of it is refused
       -- below (`fRolName`), so its transitivity constrains nothing
@@ -857,11 +866,40 @@ def fSource (m : FNames nc nr) (fj : Json) :
     | "transitive" =>
       let rn ← a[1]!.getStr?
       if m.rol.contains rn then ts := ts.push (← fRolName m rn)
+    | "chain" =>
+      if m.rol.contains (← a[a.size - 1]!.getStr?) then throw "unsupported RBox row chain"
     | "fenced" =>
       if (← a[1]!.getStr?) == "symmetric-role" then
-        let r ← fRolName m (← a[2]!.getStr?)
-        out := out.push (.rsub (.nm r) (.iv r))
-      else throw s!"unsupported RBox row fenced {(← a[1]!.getStr?)}"
+        let rn ← a[2]!.getStr?
+        if m.rol.contains rn then
+          let r ← fRolName m rn
+          out := out.push (.rsub (.nm r) (.iv r))
+      else
+        -- a diagnostic row: accepted only when the source axioms hold the axiom itself
+        let why ← a[1]!.getStr?
+        let txt ← a[2]!.getStr?
+        let iri := ((txt.splitOn "#").getD 1 "").splitOn ">" |>.headD ""
+        let axs ← getArr src "axioms"
+        let has (f : Array Json → Bool) : Bool := axs.any (fun x => match x.getArr? with
+          | .ok xs => f xs
+          | .error _ => false)
+        let nameIs (j : Json) : Bool := match j.getObjVal? "Name" with
+          | .ok (.str n) => n == iri
+          | _ => false
+        let ok := match why with
+          | "complex-domain" => has (fun xs => xs.size == 3 && xs[0]! == Json.str "sub" &&
+              (match xs[1]!.getObjVal? "Exists" with
+                | .ok (.arr e) => e.size == 2 && nameIs e[0]! && e[1]! == Json.str "Top"
+                | _ => false))
+          | "complex-range" => has (fun xs => xs.size == 3 && xs[0]! == Json.str "sub" &&
+              xs[1]! == Json.str "Top" && (match xs[2]!.getObjVal? "Forall" with
+                | .ok (.arr e) => e.size == 2 && nameIs e[0]!
+                | _ => false))
+          | "inverse-functional" => has (fun xs => xs.size == 2 &&
+              xs[0]! == Json.str "inverse-functional" && xs[1]! == Json.str txt)
+          | _ => false
+        if !ok || iri.isEmpty && why != "inverse-functional" then
+          throw s!"unsupported RBox row fenced {why}"
     | k => throw s!"unsupported RBox row {k}"
   return (out, fs.toList.eraseDups, ts.toList.eraseDups)
 

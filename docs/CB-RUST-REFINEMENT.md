@@ -196,6 +196,58 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
 
+### 5.0c Fifth session, second part (2026-11-30): handover
+
+Checker `cbalg-cert-check-19` (decoder changes only, no new theorem):
+
+* RBox rows `fenced complex-domain R`, `fenced complex-range R`,
+  `fenced inverse-functional R` are diagnostics of `frontend/rbox.rs` for
+  axioms that stay in the source list; the decoder now accepts such a row
+  only when the source holds `∃R.⊤ ⊑ …`, `⊤ ⊑ ∀R.…` or
+  `inverse-functional R` itself, and refuses it otherwise.
+* `symmetric`, `transitive` and a `chain … ⊑ S` for a role outside the
+  clause signature are skipped; every other mention of such a role is
+  refused, so reading it as the full relation satisfies those axioms
+  (trusted decoding, section 3).
+
+Effect: 3231 and 1272 now get past decoding but are still not exact:
+
+* **3231**: 31 clauses not justified, all `__ria__` automaton clauses for
+  `∃P7.Place`-style consumers over a non-transitive role with transitive
+  subroles (`P26 ⊑ P7`, `P27 ⊑ P7`).  KM's states: `q1 = C`, ε-clauses
+  `q1→q3→q5`, `q3→q7`, `q4→q5`, `q6→q7`, `q4→q2`, `q6→q2`, `q2→q0→Q`, edges
+  `P7·q3 → q2`, `P26·q5 → q4`, `P27·q7 → q6`; solved,
+  `q0 = ∃(P7 ∪ P26⁺ ∪ P27⁺).C`.  Next step: (a) soundness: read each state
+  as a DL concept (`q4 = ∃P26.C`, `q5 = C ⊔ ∃P26.C`, `q2 = ∃P7.C`), justify an
+  edge clause `q_b(z) ∧ T(x,z) → q_a(x)` with `q_a = ∃T.G`, `T`
+  transitive, `q_b ⊑ G ⊔ ∃T.G` (a generalised `transB`) and the ε-clause
+  `q4 → q2` by the role inclusion `P26 ⊑ P7` (needs `ent` with role
+  inclusions or a dedicated case); (b) completeness: a model construction
+  that enlarges `P7` by `P26⁺ ∪ P27⁺` instead of closing `P7`
+  (`FrontTransX.close_modelX` closes every role of `Tc`, which breaks the
+  edge clause over `P7`), with the automaton argument per run.  The same
+  `__ria__` scheme blocks **4897** (60 states, roots `_has_part`,
+  `_part_of`).
+* **1272**: no `__ria__`; the chain goes into an unused role.  `frontOK`
+  now fails with every clause justified and every axiom entailed, so the
+  failing part is `pruOK` or `lemOK` (7,755 lemmas); the frontend half takes
+  561 s there (CB half 247 s).  Not diagnosed further.
+* Number restrictions inside concepts (**1618, 2678, 7639**): not started
+  (section 6, item 1a).
+
+**Certified classify drops 2678's ABox** (item 3 of the coordinator):
+`--cbalg-checker` forces the route `cb_plain1`, which drops ABox assertions
+(157 class, 44 role on 2678; `orchestrate/mod.rs` around line 2130 fails
+closed with "the answer would be approximate").  This is correct fail-closed
+behaviour, not a bug.  To publish, the certified route must also certify
+that TBox+ABox is consistent: for an ontology without nominals a
+consistent ABox does not change named subsumptions (disjoint union of a
+model of the knowledge base and a countermodel of the TBox), so the TBox
+certificate plus a consistency certificate suffices.  KM's CB route that
+keeps the ABox uses a ground context (individuals), which the checker
+refuses; certifying it is section 6 item 3 (nominal engine-state checks).
+Not started.
+
 ### 5.0b Fifth session (2026-11-30): 2678, the frontend for equality and transitivity
 
 **2678 accepted** (both halves).  Completeness half: the run has r-Succ off
