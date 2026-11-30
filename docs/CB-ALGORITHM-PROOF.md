@@ -55,9 +55,9 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
 | DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
 
-Covered: 1,095 corpus inputs (64 %), declined 79, open 534 (data 437,
-positive nominals with an ABox 52, complex class assertions 30, rules and
-keys 13, role constraints 1, Self with complex assertions counted above).
+Covered: 1,096 corpus inputs (64 %), declined 79, open 533 (data 437,
+positive nominals with an ABox 52, complex class assertions 30 including
+the 3 with Self, rules and keys 13, role constraints 1).
 
 **Open items, in order of the inputs they affect** (each with the earlier
 name used in this document):
