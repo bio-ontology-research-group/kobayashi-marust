@@ -7282,7 +7282,14 @@ inputs, H5 with TBox nominals), negative role assertions with number
 restrictions (1 input, with nominals).
 
 **Empirical check** (`s51/corpus_run.sh`, 300 s limits, log
-`s51/corpus24.log`): EMPIRICAL_PLACEHOLDER Probes `s51_probes/s1`–`s3`
+`s51/corpus24.log`): all 24 inputs whose coverage changed (the 10
+`SameIndividual` inputs and the 14 `DifferentIndividuals` inputs that were
+conditional), not a sample. Default route: 24 agree with HermiT, none
+disagrees (ore_ont_15871 inconsistent, the rest consistent). CB-only route
+(`--route nominals`): 17 agree, none disagrees, 7 refused by KM's worker
+limits (time: 3250, 7517, 4719, 4609, 15680, 2504; memory: 1931; the same
+kind as section 4.70's refusals; ore_ont_7517, 40 KB, also times out with
+its `SameIndividual` assertions removed, so the units are not the cause). Probes `s51_probes/s1`–`s3`
 (`SameIndividual` with an at-most restriction over a sub-property;
 `SameIndividual` merging an at-most into a `DifferentIndividuals` pair,
 inconsistent; `SameIndividual` merging two functional-role sources): default
