@@ -5,7 +5,7 @@ Status 2026-11-30 (forty-seventh session), branch `goal/cb-algorithm`. Lean sour
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
-## 0. What remains: coverage by input feature (2026-11-30, forty-eighth session)
+## 0. What remains: coverage by input feature (2026-12-01, forty-ninth session)
 
 **Which inputs reach a CB engine.** KM's Rust router (`engine/src/routing.rs`,
 `semantic_fragment`, `general_rules`, `select_v153`) sends every input to a
@@ -20,7 +20,7 @@ production portfolio as fallback when the EL certificate refuses, and
 classifies the rule-free part. So the question is per input feature, not per
 Rust route: every feature combination below can reach the CB engine.
 
-**What the Lean router does with it.** The composed router (`routeXD` of
+**What the Lean router does with it.** The composed router (`routeXJ` of section 4.65 over `routeXH` (4.64), `routeXC`, `routeXP`, `routeXD` of
 section 4.57 over `routeXE`, `routeXSC`, `routeXS`, `routeXN`, `routeXR`,
 `routeXA`, `routeX`, `routeP`, `routeI`; theorems `km_composedXD_*`, the H5
 route also as `km_composedXEN_*`) either covers a source (KM's published
@@ -44,8 +44,10 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | as above with complex class assertions | covered (`.gc`, section 4.59; was silently open) | 27 | 22 |
 | ABox with at-least restrictions, no nominals or identity | covered (`.atl`, `.atlS`, `.atlSC`) | 1 | 20 |
 | ABox with at-most or functional roles, no RBox, no nominals or identity | covered (`.eq`, H5) | 0 | 43 |
-| ABox with at-most or functional roles and an RBox | declined (`GapRoute`) | 21 | 12 |
-| number restrictions with nominals, identity or negative assertions | declined (`GapRoute`), see (b) | 46 | 56 |
+| ABox with at-most or functional roles and an RBox, class assertions of class names | covered (`.eqS`, section 4.64; was declined) | 15 | 12 |
+| as above with complex class assertions | declined (`GapRoute`) | 6 | 0 |
+| number restrictions with `DifferentIndividuals`, no nominals, negative or `SameIndividual` assertions | covered under a run condition (`.eqD`, section 4.65: KM's final ground state merges no individuals; was declined) | 3 | 0 |
+| number restrictions with nominals, other identity or negative assertions | declined (`GapRoute`), see (b) | 43 | 56 |
 | nominals of negative polarity only, no X | covered (`.ground`) | 1 | 13 |
 | positive nominals, no ABox, no X | covered under run conditions (`.pos`, `PosRunOK`), see (f) | 1 | 66 |
 | positive nominals with an ABox, no X | covered under run conditions (`.posA`, section 4.58; was silently open) | 52 | 66 |
@@ -53,23 +55,27 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | Self with X and individuals, or Self with nominals or identity | declined (`routeX`) , see (d) | 12 | 4 |
 | data, inert (no value forced), no individuals | covered (sections 4.60, 4.61, on the TBox routes) | 42 | 3 |
 | data, inert, with individuals, sorted source on a covered route | covered (section 4.62, `DataSortX`, then the router on the sorted source: `.ground` 37, `.eq` 2, positive nominals 1) | 40 | 1 (`s48_probes/e1`) |
-| data, inert, with individuals, sorted source on a declined route | declined (X with nominals or identity 22, at-most with an RBox 11, Self with X 2) | 35 | 0 |
-| data that forces values, no data role counted, with individuals, sorted source on a covered route | covered given KM's datatype map meets `Realize` and `DtSound` (section 4.63, `DataRealX`; `.ground` 18, positive nominals 1, at-least 1) | 20 | 3 (`s48_probes/e2`, `e3`, `e5`) |
-| data that forces values, sorted source on a declined route | declined (the router's verdict on the sorted source: data functionality or cardinalities with an RBox and an ABox, X with nominals or identity, Self with X) | 258 | not reclassified |
+| data, inert, with individuals, sorted source on `.eqS` | covered (sections 4.62, 4.64) | 11 | 0 |
+| data, inert, with individuals, sorted source on a declined route | declined (X with nominals or identity 22, Self with X 2) | 24 | 0 |
+| data that forces values, no data role counted, with individuals, sorted source on a covered route | covered (section 4.63, `DataRealX`, with `Realize` and `DtSound` from `XsdMap`, section 4.66, on KM's checked clause list: 30 of 33); 3 still given the two conditions (ore_ont_1430: pattern datatypes, 10781: a one-literal `DataOneOf` without cover clause, 8362: language-tagged literals); routes `.ground` 18, positive nominals 1, at-least 1, `.eqS` 11, `.eqD` 2 (the latter under the run condition) | 33 | 3 (`s48_probes/e2`, `e3`, `e5`) |
+| data that forces values, sorted source on a declined route | declined (X with nominals or other identity, Self with X, complex class assertions with at-most and an RBox) | 173 | not reclassified |
+| data that forces values with a counted data role (data functionality or cardinalities), sorted source on `.eqS` | **open**: the router now takes the sorted source, `DataRealX` excludes counted data roles (was declined) | 72 | not reclassified |
 | data that forces values, other | **open**: TBox only (unsorted abstraction, 35, 5 with Self), counted data roles on `.eq` (6), Self with an ABox (1), see (g) | 42 | 20 (earlier probes, not reclassified) |
 | asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
 | DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
 
-Covered: 1,277 corpus inputs (75 %; 1,217 at the start of the forty-eighth
-session, 1,096 at the start of the forty-seventh; 20 of the 1,277 given the
-datatype-map conditions of section 4.63), declined 372, open 59 (data 42,
-rules and keys 13, Self with complex class assertions and an RBox 3, role
-constraints 1). The data rows are counted on KM's *sorted* source (section
-4.62): data functionality and data cardinalities are number restrictions
-and `SubDataPropertyOf` an RBox inclusion there, so most data inputs with an
-ABox fall on a route the router declines (the 293 newly declined inputs were
-"open" before only because data was outside `SrcX`). Script
-`tools/cb_differential/s48_coverage/s48cls.py`, `s48forc.py`.
+Covered: 1,319 corpus inputs (77 %; 1,277 at the start of the forty-ninth
+session, 1,217 at the start of the forty-eighth); 3 of them given the
+datatype-map conditions of section 4.63 (20 before), 5 under the run
+condition of `.eqD` (no two individuals merged in KM's final ground state;
+3 object-only, 2 with forced data); declined 258, open 131 (counted data
+roles in forced data 72, other data 42, rules and keys 13, Self with complex
+class assertions and an RBox 3, role constraints 1). The 72 counted-data
+inputs were declined before: the new route `.eqS` takes their sorted
+source, and the open step is `DataRealX` with counted data roles. Scripts
+`tools/cb_differential/s49_coverage/` (`g118.py`, `c118.py`, `gid.py`:
+the at-most/RBox and identity groups; `dtcheck.py`: the clause-list check
+of section 4.66).
 
 **Open items, in order of the inputs they affect** (each with the earlier
 name used in this document):
@@ -79,8 +85,11 @@ name used in this document):
   covered given `Realize`/`DtSound` (section 4.63: 20). Open: forced data in
   TBox-only inputs (KM runs the unsorted abstraction there, where `⊤`
   ranges over data nodes too; 35), counted data roles (data functionality
-  and cardinalities on `.eq`, value singletons; 6), `Realize` for the
-  datatype map in general (proved for the probe's integers only).* Data properties (437 corpus inputs; 115 of them never force a data
+  and cardinalities on `.eq`, value singletons; 6, and on `.eqS`, 72 since
+  the forty-ninth session), `Realize` and `DtSound` for the datatype map:
+  discharged by `XsdMap` (section 4.66) for 30 of the 33 covered forced
+  inputs; open for patterns, one-literal `DataOneOf` without cover,
+  language-tagged literals (3).* Data properties (437 corpus inputs; 115 of them never force a data
   value: no data assertion, no `DataSomeValuesFrom`, `DataHasValue` or
   positive `≥ n` at positive polarity, no `∀`/`≤ n` at negative polarity).
   The two-sorted theorems (`TwoSortedDL`, `DataValueSingletonElision`,
@@ -90,8 +99,14 @@ name used in this document):
 * (a) *Done (section 4.58).* Positive nominals with an ABox, no number
   restrictions (52): were sent to `.ground`, whose `GroundHyp.src`
   (`SrcNegS`) they fail; now `.posA` (the ABox as nominal axioms).
-* (b) Number restrictions with nominals, identity or negative assertions
-  (46), and at-most with an RBox and an ABox (21): H5 with TBox nominals,
+* (b) *Partly done (sections 4.64, 4.65).* At-most with an RBox and an
+  ABox: covered when class assertions are of class names (`.eqS`, 15
+  object-only); `DifferentIndividuals` without nominals: covered under the
+  run condition (`.eqD`, 3). Open: complex class assertions with at-most and
+  an RBox (6), `SameIndividual` with number restrictions (renaming as in
+  `RepOK`, not composed with `.eqS`), the run condition of `.eqD` from the
+  engine, and number restrictions with nominals or negative assertions
+  (43): H5 with TBox nominals,
   true equality literals at elements (H3), the complement definers of
   nominals (item 37 of section 6, `s35_probes/n3`, `n5`), at-least with
   negative nominals (`AtLeastNomNeg`, proved but not in the router), H5 with
@@ -6740,6 +6755,166 @@ HermiT, ore_ont_16853 is refused by KM (engine time limit), and HermiT fails
 on ore_ont_1685 and 7607 (KM answers "consistent", unchecked); on the
 default route 18 agree, the same two unchecked.
 
+### 4.64 At-most restrictions with an RBox and an ABox (`CBAlg/GroundEqSRI.lean`, `ComposedXH.lean`, `NVComposedXH.lean`)
+
+Forty-ninth session (2026-12-01), item (b) of section 0, the largest
+declined group (118 corpus inputs: 21 object-only, 11 inert data, 86 forced
+data; script `s49_coverage/g118.py`).
+
+**What KM's Rust router does with them** (`km profile`, log
+`s49/prof118.txt`): 104 go to `certified_nominals` (the hypertableau bridge
+first, the CB engine in nominal mode as fallback), 14 to `production_all`
+(two of them by the rule `abox_reduces_to_tbox`). Who answered on the
+default route for the 42 newly covered inputs run below: the hypertableau
+bridge on 38 (directly, `route=ht_bridge`, or "bridge-first accepted"), the
+CB engine in process on 4. The forced CB route (`--route nominals`) runs the
+CB engine on all of them; that is the run the theorems describe.
+
+**The proof.** `GroundEqRoute.kmK_consistent_iff`, `kmK_entails_iff` (and
+the merged-individual versions of `GroundEqRouteN`) prove KM's run with
+equality for any guarded clause list with `IneqOK` and any facts between
+individuals; `AtLeastSRI.sriqgA_consistent_iff`, `sriqgA_entails_iff`
+already relate a source with an RBox of inclusions, chains and transitivity
+(KM's marker families) and an ABox of class-name and role assertions to
+KM's clauses `kmSG` with the facts `trAS`, for number restrictions of all
+four kinds over simple roles. `GroundEqSRI` composes the two:
+
+* `kmSG_ineq` (marker and definer clauses have no inequation; the
+  cardinality clauses create both terms of each head inequation);
+* `SRIHyp` (the hypotheses of `AtLeastSRI`'s model directions, with
+  `CardSimpleG`: at-most restrictions and functionality over simple roles,
+  which OWL 2 DL asks and both KM and HermiT enforce, probe
+  `s49_probes/m4`);
+* **`km_eqS_consistent_iff`**, **`km_eqS_entails_iff`** (run hypothesis
+  `NoIndK` with role assertions) and **`km_eqS_consistent_iffN`**,
+  **`km_eqS_entails_iffN`** (tune `TuneOKN`, KM's owner-major ranks; no run
+  hypothesis): the source is consistent iff KM's saturated ground state has
+  no empty clause; `A ⊑ B` iff the ground state or the query context of `A`
+  has the empty clause, or the latter `→ B(x)`.
+
+**Router** (`ComposedXH`): `EqSOK` (no Self, nominals, negative or identity
+assertions; a number restriction other than at-least; a non-empty RBox;
+class assertions of class names), `EqSRoute`, `routeXH` (`.eqS` first, then
+`routeXC`); **`gap_of_eqS`** (these sources were declined);
+**`km_composedXH_entails`**, **`km_composedXH_consistent`**: on `.eqS` the
+readout above under `EqSHyp` (`SRIHyp`, `TuneOKN`), elsewhere the statement
+of `km_composedXC_*` (hypothesis `hC`, which that theorem discharges under
+its own hypotheses). Non-vacuity (`NVComposedXH`): the SRIQ probe of
+section 4.53 with `D ⊑ ≤ 1 s.C`: `nv_routeXH`, `nv_gap`, `nv_eqSHyp`,
+**`nv_eqS_entails`** (KM's run reports `A ⊑ D`, which needs the transitivity
+of `t`), **`nv_composedXH`** (the composed theorem applies with only the
+route's hypotheses and publishes `A ⊑ D`).
+
+**Coverage** (`s49_coverage/c118.py`): of the 118, covered 37 (15
+object-only, 11 inert data through section 4.62, 11 forced data through
+section 4.63); 9 have complex class assertions (still declined); 72 force
+data with a counted data role (data functionality, mostly with
+`SubDataPropertyOf`): the router takes their sorted source now, `DataRealX`
+excludes counted data roles, so they move from declined to open.
+
+### 4.65 `DifferentIndividuals` with number restrictions (`CBAlg/GroundEqDiff.lean`, `ComposedXJ.lean`)
+
+Forty-ninth session, item (b). Breakdown of number restrictions with
+identity or negative assertions and no nominals (`s49_coverage/gid.py`):
+object-only 3 (all `DifferentIndividuals`, two with an RBox); forced data
+21, of which 2 have no counted data role (`DifferentIndividuals`, RBox) and
+1 `SameIndividual` with an RBox; the others count a data role.
+
+**What KM does** (`km ofn`, `s49_coverage/d0.ofn`):
+`DifferentIndividuals(b, c)` becomes the ground clause `b ≈ c → ⊥`,
+`SameIndividual(a, c)` the unit `→ a ≈ c`. When the run without the
+`b ≈ c → ⊥` clauses has no positive equation with an individual on its
+larger side (`GroundEqRole.NoIndK`), such a clause never takes part in an
+inference (Eq rewrites only the larger side, a Skolem term, and nothing can
+resolve its body equation), so KM's state is that run's state plus inert
+clauses. This step is an argument about the engine, not a Lean theorem.
+
+* `km_eq_model_inj`: the joined model of `GroundEqModel.km_eq_model` names
+  the individuals injectively (`dI o = (o, none)`); `km_eq_run_inj`,
+  `kmK_inj`, `eqS_inj_model`: the same through KM's run, `kmK` and
+  interning, under `NoIndK`; `kmK_noind`, `noind_of_noRas`: without role
+  assertions `NoIndK` holds (`linv_runK`).
+* **`km_eqD_consistent_iff`**, **`km_eqD_entails_iff`**: with
+  `DifferentIndividuals` pairs of distinct names, the source (any RBox,
+  the empty one included) has the consistency and the subsumptions of the
+  `.eqS` readout, under `NoIndK` (entailment: the disjoint union of the
+  injective ABox model with a TBox countermodel keeps the naming
+  injective, `sgEntails_of_diff`).
+* Router (`ComposedXJ`): `EqDOK`, `EqDRoute`, `routeXJ` (`.eqD` first, then
+  `routeXH`), **`gap_of_eqD`**, **`km_composedXJ_entails`**,
+  **`km_composedXJ_consistent`** under `EqDHyp` (`SRIHyp`, `TuneOK`, and
+  `NoIndK` when there are role assertions). Non-vacuity (`ComposedXJ.NV`):
+  the probe of section 4.64 without role assertions and with
+  `DifferentIndividuals(a, c)`: `nv_routeXJ`, `nv_gapD`, `nv_eqDHyp` (the
+  run condition is discharged by `noind_of_noRas`), **`nv_composedXJ`**.
+
+**Coverage**: 3 object-only and 2 forced-data corpus inputs, all with role
+assertions, so covered *under the run condition* that KM's final ground
+state merges no individuals (not derived from the engine). Not done:
+`SameIndividual` with number restrictions (the renaming `RepOK` of the
+other routes is not composed with `.eqS`; 1 forced input), negative role
+assertions.
+
+### 4.66 KM's datatype map for its XSD types (`CBAlg/XsdMap.lean`)
+
+Forty-ninth session, item (g). `DataRealX` (section 4.63) takes `Realize`
+and `DtSound` of the datatype map. **What KM emits** (`km ofn` with
+`KM_DATA_ASSERTION_AS_CLASS=1 KM_NOMINALS=1` on ore_ont_11004): membership
+(`"true"^^boolean ⊑ boolean`), the clash `N₁ ⊓ N₂ ⊑ ⊥` of every disjoint
+pair of datatype names in use (types of different spaces, literals outside
+a type, distinct literals), and covers of finite ranges (`boolean ⊑ true ⊔
+false`, `DataOneOf` by its literals).
+
+* `XV` (decimals as `ℚ`, doubles and floats as separate copies of `ℚ`,
+  booleans, strings and URIs by codes in `ℕ`, date-times by `ℤ`), `XT`
+  (`integer`, `int`, `nonNegativeInteger`, `decimal`, `double`, `float`,
+  `boolean`, `string`, `language`, `anyURI`, `dateTime`), `dtT`, `XN`
+  (type, literal, `DataOneOf`), `dtX`; `language` is any infinite set of
+  string codes.
+* **`helly_x`**: names that pairwise share a value, each `DataOneOf` with
+  one of its literals among them, share a value avoiding any finite set of
+  other string literals.
+* **`realize_xsd`**: `Realize` for a source's datatype names mapped into
+  `XN` by `φ`, when `DT` has a clash clause for every disjoint pair, a cover
+  clause for every `DataOneOf`, `Neg` consists of string literals and `φ`
+  is injective on the names. **`dtSound_xsd`**: `DtSound` when every clause
+  of `DT` is a valid clash, inclusion or cover (`pt_clash`, `pt_incl`,
+  `pt_cover`).
+* Non-vacuity `XsdMap.NV`: KM's clauses for `boolean`, `int`, `string`,
+  `true`, `false`, `"a"` (16 clauses, `Neg = {"a"}`): `nv_realize_xsd`,
+  `nv_dtSound_xsd`.
+
+**On the corpus** (`s49_coverage/dtcheck.py`, a Python mirror of `dtX`, run
+on KM's clause output, log `s49/logs/dt33.log`): of the 33 covered inputs
+with forced data, 30 meet every hypothesis of `realize_xsd` and
+`dtSound_xsd` (13 have no datatype name at all, so `DT` is empty), and are
+counted as covered without the datatype-map conditions. Three fail:
+ore_ont_1430 (pattern-derived datatypes `aux__digit__…`), 10781 (one-literal
+`DataOneOf` ranges without a cover clause; `helly_x` would need the
+singleton read as its literal), 8362 (language-tagged literals, not in
+`XV`). Limits: the identification of KM's clause output with `DT`, of the
+names with `XN` and the `Neg` test (datatype names in a body with a data
+role atom, as in section 4.63) is by the script, not by a Lean theorem.
+
+**Empirical check** (`s49/corpus_run.sh` with the new `vs_hermit.py`, 300 s
+limits, logs `s49/logs/corpus24.log`, `corpus_rest.log`): EMPIRICAL_PLACEHOLDER
+Probes `s49_probes/m1`–`m5` (functional role reached through a sub-role
+with an ABox, inconsistent and consistent; `DifferentIndividuals` against
+two sub-role edges of a functional role; a qualified at-most merge through
+a sub-role with `DifferentIndividuals`; `m4` puts `≤ 1 r` on a role with a
+transitive sub-role, outside OWL 2 DL, and both KM and HermiT refuse it):
+default and `nominals` agree with HermiT on m1, m2, m3, m5 (log
+`s49/logs/probes_m.log`). No engine bug found; no engine change.
+
+**`vs_hermit.py`** no longer builds the transitive closure of both
+hierarchies (one join per round, quadratic in the closure): edges are kept
+as hashed sets and an edge of one side missing on the other is checked by
+reachability with ancestor sets memoised per strongly connected component.
+On the 116 earlier result pairs of `s48` it gives the same verdict wherever
+the old script finished; it now also finishes on ore_ont_16286 and 6682
+(default route: SAME; 231,113 and 700,684 HermiT edges), where the old one
+did not.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -7648,6 +7823,44 @@ two inputs HermiT cannot read; sections 4.62, 4.63).
    for the numeric hierarchy would discharge them for the 20 inputs.
    (4) Cross-cutting, unchanged from item 41 (4).
 
+43. Forty-ninth session (sections 0, 4.64–4.66): at-most restrictions with
+   an RBox and an ABox on KM's run with equality (`.eqS`, `GroundEqSRI`,
+   `ComposedXH`; 37 corpus inputs, were declined); `DifferentIndividuals`
+   with number restrictions (`.eqD`, `GroundEqDiff`, `ComposedXJ`; 5 inputs
+   under the run condition `NoIndK`); KM's datatype map for its XSD types
+   (`XsdMap`: `Realize` and `DtSound` from clause-list properties checked on
+   KM's output; 30 of the 33 covered forced-data inputs no longer need the
+   conditions). Covered 1,319 of 1,708, declined 258, open 131 (72 of the
+   open are counted data roles whose sorted source the router now takes).
+   `vs_hermit.py` without transitive closure. No engine bug.
+
+   **Handover for the next session (written at the end of the
+   forty-ninth), in order of the inputs affected:**
+   (1) *Counted data roles with forced data* (72 on `.eqS`, 6 on `.eq`):
+   `DataRealX` merges data nodes with equal values, which a counted data
+   role forbids. Next: read data functionality on the sorted source as a
+   number restriction over the data role and show that a model of the
+   sorted source can choose pairwise different values for the data
+   successors a `≤ n` counts (values are plentiful in every type of
+   `XsdMap` except `boolean` and `DataOneOf`), so the merge is never forced;
+   or keep distinct data nodes distinct (`realR` injective on the nodes
+   under one object).
+   (2) *Number restrictions with nominals or negative assertions* (43
+   object-only, 163 forced): unchanged from item 42 (2); `SameIndividual`
+   with number restrictions (renaming `RepOK` composed with `.eqS`).
+   (3) The run condition of `.eqD` (`NoIndK` with role assertions) from the
+   engine: KM could report whether its final ground state has an
+   equation with an individual on its larger side; or prove `.eqD` with the
+   `a ≈ b → ⊥` clauses inside the run (`TuneOKN`, merged individuals).
+   (4) Data still open (42, item 42 (3)); the 3 datatype-map failures of
+   section 4.66 (patterns, one-literal `DataOneOf`, language tags).
+   (5) Two CB-only resource refusals on small inputs (ore_ont_3250, 38 KB,
+   and 11157: "worker engine exceeded its time limit" on `--route nominals`
+   while HermiT answers in about 1 s; the default route answers correctly):
+   a performance problem of the nominal CB engine with at-most
+   restrictions, an RBox and `DifferentIndividuals`, not a wrong answer.
+   (6) Cross-cutting, unchanged from item 41 (4).
+
 ## 7. Building and checking
 
 ```bash
@@ -7804,6 +8017,8 @@ Forty-sixth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s46
 Forty-seventh session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s47/ax47.lean`, `ax47b.lean`, `ax47c.lean`, logs `s47/logs/ax47*.log`; `s47/lenv.sh`, no Lake): `smodelPS_of_fmodelX`, `fmodelX_of_smodelPS`, `fentailsX_posA`, `fconsistentX_posA`, `fentailsX_gc`, `fconsistentX_gc`, `nv_gc_incons`, `eval_erase_mono`, `eval_empty_erase`, `models_erase`, `models_of_erase`, `real_subsumption_iff`, `real_consistent_iff`, `clause_subsumption_iff`, `clause_consistent_iff`, `NV.nv_entails`, `nv_fentails_posA`, `nv_fconsistent_posA`: `[propext, Quot.sound]` or fewer; `routeXD_of_posA`, `km_composedXP_entails`, `km_composedXP_consistent`, `nv_old_route`, `routeXP_of_gc`, `km_composedXC_entails`, `km_composedXC_consistent`, `nv_gcRoute`, `nv_atlSCHyp0`, `nv_gc_bot`, `nv_composedXC`: `[propext, Classical.choice, Quot.sound]`. The root file with the five new modules compiles (`s47/logs/root.log`). Engine: no change.
 
 Forty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s48/ax48.lean`, `ax48b.lean`, logs `s48/logs/ax48.log`, `ax48b.log`; `s48/lenv.sh`, no Lake): `fmodelX_sorted`, `fmodelX_restrict`, `fentailsX_sorted_iff`, `fconsistentX_sorted_iff`, `fentailsX_sorted_erase_iff`, `fconsistentX_sorted_erase_iff`, `NV.nv_sorted`, `NV.nv_entails`, `NV.nv_consistent` (`DataSortX`), `fmodelX_of_real`, `fmodelR_of_sorted`, `fentailsX_real_iff`, `fconsistentX_real_iff`, `NV.nv_sorted`, `NV.nv_realize`, `NV.nv_dtSound`, `NV.nv_entails_real` (`DataRealX`): `[propext, Classical.choice, Quot.sound]`; `realizes_exists`: `[propext, Classical.choice]`; `fmodelX_set`, `NV.nv_entails_km`: `[propext]`. The root file with the two new modules compiles (`s48/logs/root.log`). Engine: no change.
+
+Forty-ninth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s49/ax49.lean`, `ax49b.lean`, `ax49c.lean`, logs `s49/logs/ax49*.log`; `s49/lenv.sh`, no Lake): `km_eqS_consistent_iff`, `km_eqS_entails_iff`, `km_eqS_consistent_iffN`, `km_eqS_entails_iffN`, `gap_of_eqS`, `km_composedXH_entails`, `km_composedXH_consistent`, `nv_routeXH`, `nv_gap`, `nv_eqSHyp`, `nv_eqS_entails`, `nv_composedXH`, `km_eq_model_inj`, `km_eq_run_inj`, `kmK_inj`, `kmK_noind`, `eqS_inj_model`, `noind_of_noRas`, `km_eqD_consistent_iff`, `sgEntails_of_diff`, `km_eqD_entails_iff`, `gap_of_eqD`, `km_composedXJ_entails`, `km_composedXJ_consistent`, `nv_routeXJ`, `nv_gapD`, `nv_eqDHyp`, `nv_composedXJ`, `helly_x`, `realize_xsd`, `nv_realize_xsd`, `nv_dtSound_xsd`: `[propext, Classical.choice, Quot.sound]`; `GroundEqSRI.kmSG_ineq`, `dtSound_xsd`: `[propext, Quot.sound]`. The root file `lean/ContextCalculus.lean` with the five new modules compiles (`s49/logs/root.log`).
 
 ## 8. Cover check on real runs (2026-11-28)
 
