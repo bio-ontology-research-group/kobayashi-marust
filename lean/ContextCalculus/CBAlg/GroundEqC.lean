@@ -249,7 +249,8 @@ variable (tr) (lr : Bool × MA (GT F Ind) (GP Con Rol Ind) → ℕ)
 def hypResC (o : Ind) (σ : ℕ → GT F Ind) (oc : OClauseE F Con Rol)
     (prem : OA F Con Rol → GEC F Con Rol Ind) : GEC F Con Rol Ind :=
   ⟨oc.body.toFinset.biUnion (fun a => (prem a).neg) ∪
-      (oc.hne.map (fun q => eqA tr (instTG o σ q.1) (instTG o σ q.2))).toFinset,
+      ((oc.hne.filter (fun q => instTG o σ q.1 ≠ instTG o σ q.2)).map
+        (fun q => eqA tr (instTG o σ q.1) (instTG o σ q.2))).toFinset,
     oc.body.toFinset.biUnion (fun a => (prem a).pos.erase (encC tr (instG o σ a))) ∪
       (oc.head.map (fun a => encC tr (instG o σ a))).toFinset ∪
       (oc.heq.map (fun q => eqA tr (instTG o σ q.1) (instTG o σ q.2))).toFinset⟩
@@ -259,6 +260,7 @@ canonical encoding of the body instances. -/
 def HypClosedC (O : List (OClauseE F Con Rol)) (S : Finset (GEC F Con Rol Ind)) : Prop :=
   ∀ o, ∀ oc ∈ O, ∀ (σ : ℕ → GT F Ind) (prem : OA F Con Rol → GEC F Con Rol Ind),
     (∀ a ∈ oc.body, prem a ∈ S ∧ StrictMaxR (EqPred.rk lr) (prem a) (encC tr (instG o σ a))) →
+    (∀ p ∈ oc.heq, instTG o σ p.1 ≠ instTG o σ p.2) →
     EqPred.Subsumed (hypResC tr o σ oc prem) S
 
 variable {tr lr}
@@ -352,6 +354,10 @@ theorem geq_hyperC (hlow : IndLow tr) {S : Finset (GEC F Con Rol Ind)} {O : List
   by_cases hne : ∃ q ∈ oc.hne, evalO (gIC tr J hid) (gind hfix o) e q.1 ≠ evalO (gIC tr J hid) (gind hfix o) e q.2
   · exact Or.inr (Or.inr hne)
   push Not at hne
+  by_cases htr : ∃ q ∈ oc.heq, instTG o σ q.1 = instTG o σ q.2
+  · obtain ⟨q, hq, hqe⟩ := htr
+    exact Or.inr (Or.inl ⟨q, hq, (hval q.1 q.2).2 (by rw [hqe])⟩)
+  push Not at htr
   have hpre : ∀ a ∈ oc.body, ∃ c, c ∈ S ∧
       StrictMaxR (EqPred.rk lr) c (encC tr (instG o σ a)) ∧ (∀ b ∈ c.neg, valC (cnG tr) nf J b) ∧
       ∀ b ∈ c.pos, b ≠ encC tr (instG o σ a) → ¬ valC (cnG tr) nf J b := by
@@ -363,14 +369,14 @@ theorem geq_hyperC (hlow : IndLow tr) {S : Finset (GEC F Con Rol Ind)} {O : List
     · rw [hm]; exact hp
   haveI : Nonempty (GEC F Con Rol Ind) := ⟨PClause.bot⟩
   choose! prem hpS hpM hpN hpP using hpre
-  obtain ⟨d, hd, hdn, hdp⟩ := hhyp o oc hoc σ prem (fun a ha => ⟨hpS a ha, hpM a ha⟩)
+  obtain ⟨d, hd, hdn, hdp⟩ := hhyp o oc hoc σ prem (fun a ha => ⟨hpS a ha, hpM a ha⟩) htr
   obtain ⟨x, hx, hxt⟩ := hsat d hd (by
     intro b hb
     rcases Finset.mem_union.1 (hdn hb) with h | h
     · obtain ⟨a, ha, hba⟩ := Finset.mem_biUnion.1 h
       exact hpN a (List.mem_toFinset.1 ha) b hba
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 h)
-      rw [val_eqAC]; exact (hval q.1 q.2).1 (hne q hq))
+      rw [val_eqAC]; exact (hval q.1 q.2).1 (hne q (List.mem_filter.1 hq).1))
   rcases Finset.mem_union.1 (hdp hx) with h | h
   · rcases Finset.mem_union.1 h with h | h
     · obtain ⟨a, ha, hxa⟩ := Finset.mem_biUnion.1 h
@@ -421,7 +427,8 @@ variable (tr) in
 def hypResK (o : Ind) (σ : ℕ → GT F Ind) (oc : OClauseE F Con Rol)
     (prem : OA F Con Rol → KC F Con Rol Ind) : KC F Con Rol Ind :=
   ⟨oc.body.toFinset.biUnion (fun a => (prem a).neg) ∪
-      (oc.hne.map (fun q => oriK tr (instTG o σ q.1) (instTG o σ q.2))).toFinset,
+      ((oc.hne.filter (fun q => instTG o σ q.1 ≠ instTG o σ q.2)).map
+        (fun q => oriK tr (instTG o σ q.1) (instTG o σ q.2))).toFinset,
     oc.body.toFinset.biUnion (fun a => (prem a).pos.erase (.a (instG o σ a))) ∪
       (oc.head.map (fun a => KA.a (instG o σ a))).toFinset ∪
       (oc.heq.map (fun q => oriK tr (instTG o σ q.1) (instTG o σ q.2))).toFinset⟩
@@ -434,6 +441,7 @@ def KHypClosed (O : List (OClauseE F Con Rol)) (KS : Finset (KC F Con Rol Ind)) 
   ∀ o, ∀ oc ∈ O, ∀ (σ : ℕ → GT F Ind) (prem : OA F Con Rol → KC F Con Rol Ind),
     (∀ a ∈ oc.body, prem a ∈ KS ∧
       StrictMaxR (fun y => EqPred.rk lr (canonC tr y)) (prem a) (.a (instG o σ a))) →
+    (∀ p ∈ oc.heq, instTG o σ p.1 ≠ instTG o σ p.2) →
     SubsumedK (hypResK tr o σ oc prem) KS
 
 /-! ### Injectivity of the canonical encoding -/
@@ -764,7 +772,7 @@ theorem km_ground_eq_modelC [Fintype F] [Fintype Ind] (hK : KClosedC tr lr KS) (
 theorem km_hypClosed (hsh : KShape tr KS) {O : List (OClauseE F Con Rol)} (hH : KHypClosed tr lr O KS) :
     HypClosedC tr lr O (KS.image (encCl tr)) := by
   classical
-  intro o oc hoc σ prem hpre
+  intro o oc hoc σ prem hpre htr
   have hkp : ∀ a ∈ oc.body, ∃ kp ∈ KS, encCl tr kp = prem a := fun a ha =>
     Finset.mem_image.1 (hpre a ha).1
   haveI : Nonempty (KC F Con Rol Ind) := ⟨PClause.bot⟩
@@ -786,7 +794,7 @@ theorem km_hypClosed (hsh : KShape tr KS) {O : List (OClauseE F Con Rol)} (hH : 
       rcases mem_lits.1 hy with h | h
       · exact mem_lits.2 (Or.inl (mem_encCl_neg.2 ⟨y, h, rfl⟩))
       · exact mem_lits.2 (Or.inr (mem_encCl_pos.2 ⟨y, h, rfl⟩))
-  obtain ⟨d, hd, hdn, hdp⟩ := hH o oc hoc σ kp (fun a ha => ⟨hkpS a ha, hsm a ha⟩)
+  obtain ⟨d, hd, hdn, hdp⟩ := hH o oc hoc σ kp (fun a ha => ⟨hkpS a ha, hsm a ha⟩) htr
   refine sub_encCl hsh hd hdn hdp (fun x hx _ _ => ?_) (fun x hx hxok _ => ?_)
   · rcases Finset.mem_union.1 hx with hx | hx
     · obtain ⟨a, ha, hxa⟩ := Finset.mem_biUnion.1 hx

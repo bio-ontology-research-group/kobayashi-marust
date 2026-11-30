@@ -5162,6 +5162,18 @@ consistency: `ConsistentK O A ↔ ⊥ ∉ KS`. Non-vacuity: the state of
 `hypResK_valid` at `o`), and **`nv_km_eq_consistent`** reads its
 consistency. Axioms `[propext, Classical.choice, Quot.sound]`.
 
+**Hyper closure without trivial equations (thirty-ninth session).** A run
+cannot add `hypResK` for a `σ` that makes a head equation `t ≈ t` (the
+clause would carry the unoriented `t ≈ t`, against `KShape.orient`), and a
+trivial head inequation `t ≉ t` enters the body as a true literal. KM drops
+both (engine.rs `filter_head`: a valid equation makes the clause a
+tautology, `t != t` is removed by Ineq). `hypResK` and `hypResC` now keep
+only the non-trivial head inequations, and `KHypClosed`/`HypClosedC`
+require the resolvent only when no head equation is trivial under `σ`.
+`geq_hyperC` covers the excluded `σ` directly (a trivial head equation
+holds); `km_hypClosed`, `hypResK_valid` and the non-vacuity proofs were
+adapted, and the modules from `GroundEqC` on were recompiled.
+
 **Handover for step 5 (rule soundness, run, readout), not started.**
 `km_eq_model` is the completeness half of a consistency readout. Still
 needed: (a) soundness of KM's ground rules with equality (Eq, Factor, Ineq,

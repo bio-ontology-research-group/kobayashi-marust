@@ -396,7 +396,7 @@ theorem kY_closed : KClosedC gtr3 glrY KSY := by
     simp [xsY] at hx
 
 theorem kY_hyp : KHypClosed gtr3 glrY yO KSY := by
-  intro o oc hoc σ prem hprem
+  intro o oc hoc σ prem hprem _
   have ho : o = 0 := Subsingleton.elim _ _
   subst ho
   simp only [yO, List.mem_cons, List.not_mem_nil, or_false] at hoc

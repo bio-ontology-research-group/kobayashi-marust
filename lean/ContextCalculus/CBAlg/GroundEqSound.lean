@@ -33,11 +33,6 @@ section Sem
 
 variable {D : Type} (I : Interp F Con Rol D) (ind : Ind → D)
 
-/-- Truth of a KM atom. -/
-def holdsK : KA F Con Rol Ind → Prop
-  | .a x => Ground.holdsG I ind x
-  | .e s t => evG I ind s = evG I ind t
-
 /-- A model of the ontology with equality and of the ABox. -/
 def ModelK (O : List (OClauseE F Con Rol)) (A : List (GA F Con Rol Ind)) : Prop :=
   ModelE I O ∧ ∀ a ∈ A, Ground.holdsG I ind a
@@ -219,8 +214,10 @@ theorem hypResK_valid {oc : OClauseE F Con Rol} (hoc : oc ∈ O) (o : Ind) (σ :
     rw [holdsK_oriK, ← hev, ← hev]; exact hqt
   · exfalso
     apply hqt
+    by_cases htq : instTG o σ q.1 = instTG o σ q.2
+    · rw [hev, hev, htq]
     have := hneg (oriK tr (instTG o σ q.1) (instTG o σ q.2)) (Finset.mem_union_right _
-      (List.mem_toFinset.2 (List.mem_map.2 ⟨q, hq, rfl⟩)))
+      (List.mem_toFinset.2 (List.mem_map.2 ⟨q, List.mem_filter.2 ⟨hq, by simpa using htq⟩, rfl⟩)))
     rw [holdsK_oriK, ← hev, ← hev] at this
     exact this
 

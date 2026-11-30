@@ -120,7 +120,7 @@ theorem kS_closedC : KClosedC gtr glr2 KS := by
     · simp [OnS, fo] at hon
 
 theorem kS_hyp : KHypClosed gtr glr2 O2 KS := by
-  intro o oc hoc σ prem h
+  intro o oc hoc σ prem h _
   simp only [O2, List.mem_singleton] at hoc
   subst hoc
   have hR := h (.out 0 (.z 0)) (by simp)

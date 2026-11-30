@@ -18,7 +18,7 @@ open ContextCalculus.PropRes ContextCalculus.CBAlg ContextCalculus.Exchange Grou
   GroundEq GroundEqKM GroundEqC GroundEqForest GroundEqForest.NV NonVacuity.EqGlobalNV NonVacuity
 
 theorem kS3_hyp : KHypClosed gtr3 glr3 eO KS3 := by
-  intro o oc hoc σ prem _
+  intro o oc hoc σ prem _ _
   have ho : o = 0 := Subsingleton.elim _ _
   subst ho
   simp only [eO, List.mem_cons, List.not_mem_nil, or_false] at hoc
