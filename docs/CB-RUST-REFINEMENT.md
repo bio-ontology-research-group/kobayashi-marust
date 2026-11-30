@@ -235,6 +235,65 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
 
+### 5.0g Seventh session, second part (2026-11-30): a wider measurement; atomic ABoxes
+
+Checker `cbalg-cert-check-30`, engine `km-front5` (= this branch).
+
+**Measurement.**  Certified `km classify` (front half required) and plain
+`km classify` on 718 inputs: a seeded random sample of 300 of the 1,920
+`v150-corpus` files outside the 23, and the 418 `.ofn` probes of
+`tools/cb_differential/*_probes`; 10 in parallel, 16 GB virtual memory per
+process, 300 s for plain and 900 s for certified per input (driver and
+rows: `/mnt/data1/leechuck/km-work/cb-refine-s5/work/s10/`, `one.sh`,
+`results.tsv`, ranking `rank.py`; one corpus row missing, the run was still
+on `ore_ont_16519` when counted).  **No published answer differed from
+plain.**  Published (checker 29): corpus 105 of 299, probes 20 of 418;
+time-outs 33 (all corpus).  Refusal reasons, most common first (corpus /
+probes): a nominal in the source (20 / 164); individuals in the clause set,
+which the CB half does not decode (5 / 99); the worker or the checker out of
+resources (time-out 33 / 0; no CB worker answered while plain did 29 / 0,
+mostly the 16 GB limit; the checker cannot read a snapshot above 2 GB, 18 /
+0: `INTERNAL PANIC: out of memory` at 23 GB on 12651's 2.5 GB snapshot);
+clauses not justified or axioms not entailed by the frontend check (10 /
+44); an ABox over a non-positive source (13 / 13); other ABox kinds
+(`SameIndividual`, `DifferentIndividuals`, negative assertions; 6 / 19);
+the frontend answered without a CB worker (inconsistent ABox 8 / 12, invalid
+input 27 / 7); data-property assertions (6 / 0); numbers outside
+`FrontCheckN` (7 / 23); no source record from the frontend (6 / 0).
+
+**Atomic ABoxes (`FrontCheckA.atomic_consistent`).**  The most common
+reason that a proof of a few lines removes: an ABox of class assertions over
+a source with disjointness or `⊥`.  With class assertions of names only and
+no role assertion, the knowledge base is consistent when every individual
+has a picked name that the TBox does not make unsatisfiable and that is
+below every source name asserted of it (`pick_models`: one model per
+individual, joined by disjoint unions; extra names are true everywhere).
+The checker (`atomicOK`) takes the facts from the run itself: the picked
+name is a root of the snapshot, a source name, its published row has no
+`owl:Nothing` and holds the other names; the CB half proves those rows
+exact for the clause set, and `front_entails*`/`front_unsat*` carry them to
+the source TBox.  Readouts from any witness: `front_entailsA{R,Q,T,D}'`,
+`front_unsatA*'`.  Non-vacuity `NVCertA.nv_atomic`,
+`nv_front_entailsA_atomic`.  Tampering (13503: every asserted class marked
+unsatisfiable in the answer): refused.
+
+**Orchestrator change (trusted, `orchestrate/mod.rs`).**  A forced route
+(`cb_plain1`) counted the ABox as dropped axioms and refused to publish
+("the answer would be approximate"), so the checker's acceptance was never
+used for these.  Under `--cbalg-checker` with `KM_CB_CBALG_FRONT_REQUIRED`,
+class and role assertions are no longer counted: the checker reads them
+from the source record and publishes only with a consistency witness, so
+the answer is exact for the source with its ABox.  Other ABox kinds still
+count (and the checker refuses them).
+
+Results (`km-front5`, checker 30, the 26 inputs refused for an ABox over a
+non-positive source, `redo.tsv`): **10 now published, all byte-identical to
+plain**: 8 of the 13 corpus inputs (644, 2038, 11703, 12452, 12792, 13139,
+13503, 14863; up to 219 s) and 1 probe (`abox_probes/s5`); still refused:
+the 5 corpus inputs with role assertions and disjointness (2989, 9002,
+10537, 10888, 16855) and 12 probes.  Axioms (`ax7.lean`, now 49 theorems):
+each depends on a subset of `[propext, Classical.choice, Quot.sound]`.
+
 ### 5.0f Seventh session (2026-11-30): the ABox certificate; numbers above one
 
 Checker `cbalg-cert-check-29`, engine `km-front4` (= this branch).

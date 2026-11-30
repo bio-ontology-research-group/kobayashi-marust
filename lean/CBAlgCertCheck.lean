@@ -856,13 +856,42 @@ def fABox (m : FNames nc nr) (fj : Json) : Except String (FABox nc nr) := do
     | _ => pure ()
   return ⟨cas.toList, ras.toList⟩
 
-/-- The ABox witness check (`FrontCheckA.posAB`) at an accepting frontend
-check, on the source axioms `S` of the accepted input. -/
-def aboxGate (S : Array (GAx (Fin nc) (Fin nr))) (Ab : FABox nc nr) (msg : String) : Bool × String :=
+/-- The second witness (`FrontCheckA.atomic_consistent`): no role assertion,
+class assertions of names only, and per individual a picked source name that
+is a root of the run, not published unsatisfiable and published below every
+other source name asserted of it.  The published rows of roots are exactly
+the entailed superclasses (both halves of the CB check), and the frontend
+half carries them to the source TBox (`front_entails*`, `front_unsat*`). -/
+def atomicOK (names : Array String) (roots : Std.HashSet String)
+    (pub : Std.HashMap String (Array String)) (psi : Fin nc → Bool) (Ab : FABox nc nr) : Bool := Id.run do
+  if !Ab.ras.isEmpty || Ab.cas.isEmpty then return false
+  let mut byInd : Std.HashMap String (Array (Fin nc)) := {}
+  for p in Ab.cas do
+    match p.1 with
+    | .atom (.inl a) => byInd := byInd.insert p.2 ((byInd.getD p.2 #[]).push a)
+    | .atom (.inr _) => byInd := byInd.insert p.2 (byInd.getD p.2 #[])
+    | _ => return false
+  let good := fun (n : Fin nc) => roots.contains (names.getD n.val "") && !psi n &&
+    !((pub.getD (names.getD n.val "") #[]).contains "owl:Nothing")
+  -- a satisfiable root for individuals with extra names only
+  let anyGood := (List.finRange nc).any good
+  for (_, ns) in byInd.toList do
+    if ns.isEmpty then
+      if !anyGood then return false
+    else if !(ns.any fun n => good n && ns.all fun m => m == n ||
+        (pub.getD (names.getD n.val "") #[]).contains (names.getD m.val "")) then
+      return false
+  return true
+
+/-- The ABox witness check at an accepting frontend check: `FrontCheckA.posAB`
+on the source axioms `S` of the accepted input, else the atomic witness. -/
+def aboxGate (S : Array (GAx (Fin nc) (Fin nr))) (Ab : FABox nc nr) (atomic : Bool) (msg : String) : Bool × String :=
   if Ab.cas.isEmpty && Ab.ras.isEmpty then (true, msg)
   else if FrontCheck.posAB S.toList Ab then
     (true, msg ++ s!", abox {Ab.cas.length} class and {Ab.ras.length} role assertions, consistent (one-point model)")
-  else (false, "front checked false: abox with a source that is not positive (no consistency witness)")
+  else if atomic then
+    (true, msg ++ s!", abox {Ab.cas.length} class assertions, consistent (atomic witness)")
+  else (false, "front checked false: abox without a consistency witness (source not positive, and not atomic)")
 
 /-- The source axioms (concept and role inclusions) and the functional
 roles (`.iv r` for an inverse-functional `r`). -/
@@ -1432,7 +1461,8 @@ roles `Tx` (declared and their inverses), marker readings as disjunctions of
 def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
     (Fs : List (DR (Fin nr))) (Ts : List (Fin nr)) (Ch : List (Fin nr × Fin nr × Fin nr)) (OE : List (OClauseE (Fin nf) (Fin nc) (Fin nr)))
     (O0 : Array (OClause (Fin nf) (Fin nc) (Fin nr))) (psiA0 : Array (Option (FDC nc nr)))
-    (pubDefiner : Option String) (Ab : FABox nc nr) : Except String (Bool × String) := do
+    (pubDefiner : Option String) (Ab : FABox nc nr) (roots : Std.HashSet String)
+    (pubM : Std.HashMap String (Array String)) : Except String (Bool × String) := do
   if let some n := pubDefiner then throw s!"published name {n} is a definer"
   -- transitive roles: declared ones and their inverses
   let Sl := S0.toList
@@ -1567,7 +1597,7 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
     Xc := (Xc ++ add).eraseDups
   let x : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi, OE, Fs, Ts, Tc, #[]⟩, Tx, Ch, Xc⟩
   if FrontCheck.frontOKR x then
-    return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive ({Tx.length} with inverses), {OE.length} clauses, {fi.lem.size} lemmas, ria)"
+    return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive ({Tx.length} with inverses), {OE.length} clauses, {fi.lem.size} lemmas, ria)"
   else if !(FrontCheck.frontOK fi) then
     return (false, s!"front checked false ({fi.lem.size} lemmas, ria): {frontWhy fi names rnames}")
   else
@@ -1601,6 +1631,17 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   let m : FNames nc nr := ⟨con, rol⟩
   let (S, Fs, Ts, Ln, Ch, Lg) ← fSource m fj
   let Ab ← fABox m fj
+  -- for the atomic ABox witness: the root query concepts and the published rows
+  let mut roots : Std.HashSet String := {}
+  if !Ab.cas.isEmpty then
+    for c in ← getArr snapJ "contexts" do
+      if (c.getObjVal? "root" >>= (·.getBool?)).toOption == some true then
+        match (c.getObjVal? "query_concept" >>= (·.getNat?)).toOption with
+        | some q => roots := roots.insert (names.getD q "")
+        | none => pure ()
+  let pubM : Std.HashMap String (Array String) ← match outJ with
+    | some o => if Ab.cas.isEmpty then pure {} else published o
+    | none => pure {}
   -- at most one: `FrontCheckQ`; other numbers and `≥n` (`n > 1`): `FrontCheckN`
   let nPath := Ln.any (·.2.2.2 != 1) || !Lg.isEmpty
   let Lq := (Ln.filter (·.2.2.2 == 1)).map (fun c => (c.1, c.2.1, c.2.2.1))
@@ -1683,7 +1724,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
           | some c => if (psiA0.getD c.val none).isSome && !(n.startsWith "Q_") then pubDef := some n
           | none => pure ()
     | none => pure ()
-    return ← frontRunR names rnames S Fs Ts Ch OEr O psiA0 pubDef Ab
+    return ← frontRunR names rnames S Fs Ts Ch OEr O psiA0 pubDef Ab roots pubM
   -- `__trans__` markers read as `∃T.⋀C` (untrusted; `frontOKT` checks every use)
   let mut psiA := psiA0
   for oc in O do
@@ -1847,7 +1888,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
       -- `FrontCheckQ`: at-most-one constraints
       let xq : FrontCheck.FInQ (Fin nf) (Fin nc) (Fin nr) := ⟨x, Lq⟩
       if FrontCheck.frontOKQ xq then
-        return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Lq.length} at-most, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)"
+        return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Lq.length} at-most, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)"
       else
         let xt := FrontCheck.tq xq
         let badQ := OE.find? (fun oc => FrontCheck.isQ oc && match FrontCheck.qfind oc with
@@ -1856,7 +1897,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
         let badL := Lq.find? (fun c => !FrontCheck.qcomp xq c)
         return (false, s!"front checked false (at-most): rest {FrontCheck.frontOKT xt}, frontOK {FrontCheck.frontOK fi}, schema clause refused {badQ.isSome}, constraint not enforced {badL.isSome}; {if FrontCheck.frontOK fi then "" else frontWhy fi names rnames}")
     if FrontCheck.frontOKT x then
-      return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)"
+      return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)"
     else if !(FrontCheck.frontOK fi) then
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
     else
@@ -1881,7 +1922,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
       let badA := (ef.zipIdx.find? (fun p => !(FrontTrans.admB Tc (p.1 :: FrontCheck.candA x p.2) p.1))).map (·.1)
       return (false, s!"front checked false: functional not pruned {pruF}, transitive in closure set {tsTc}, pruned pairs inside or outside {pruT}, walk {walk} (first misplaced {walkBad.map showOC}), functional schemas {fsS}, not admissible for the closure: {badA.map showOC}; pruned bridges {fi.pru.length}")
   if FrontCheck.frontOK fi then
-    return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)"
+    return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)"
   else
     return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
 

@@ -38,3 +38,15 @@ open ContextCalculus.CBAlg
 #print axioms FrontCheck.front_consistentN
 #print axioms FrontCheck.NVN.nv_frontOKN
 #print axioms FrontCheck.NVN.nv_front_entailsN
+#print axioms FrontCheck.atomic_consistent
+#print axioms FrontCheck.pick_models
+#print axioms FrontCheck.front_entailsAR'
+#print axioms FrontCheck.front_unsatAR'
+#print axioms FrontCheck.front_entailsAQ'
+#print axioms FrontCheck.front_unsatAQ'
+#print axioms FrontCheck.front_entailsAT'
+#print axioms FrontCheck.front_unsatAT'
+#print axioms FrontCheck.front_entailsAD'
+#print axioms FrontCheck.front_unsatAD'
+#print axioms FrontCheck.NVA.nv_atomic
+#print axioms FrontCheck.NVA.nv_front_entailsA_atomic

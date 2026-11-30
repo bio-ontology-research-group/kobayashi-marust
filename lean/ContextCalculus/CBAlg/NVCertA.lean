@@ -52,18 +52,39 @@ theorem bot_kentails (A B : Fin 8) : KEntails (MR nvR) abBot A B := by
   intro D I ind _ hab
   exact absurd (hab.1 (.bot, 0) (by simp [abBot])) id
 
-/-- The TBox of `nvR` does not entail `C ⊑ Q`: the one-element model with `C`
-true and every other name and role false. -/
+/-- The one-element model of the TBox of `nvR` with `C` true and every other
+name and role false. -/
+def nvI : DI (Fin 8) (Fin 2) Unit := ⟨fun a _ => a = C, fun _ _ _ => False⟩
+
+theorem nvI_model : MR nvR Unit nvI := by
+  refine ⟨⟨?_, fun R hR => by simp [nvR] at hR, fun T _ a b c hab => absurd hab id⟩,
+    fun c hc => by simp [nvR] at hc⟩
+  intro ax hax
+  simp [nvR] at hax
+  subst hax
+  exact fun _ _ h => absurd h id
+
+/-- The TBox of `nvR` does not entail `C ⊑ Q`. -/
 theorem nv_not_entails : ¬ TEntails (MR nvR) C Q := by
   intro h
-  let I : DI (Fin 8) (Fin 2) Unit := ⟨fun a _ => a = C, fun _ _ _ => False⟩
-  have hm : MR nvR Unit I := by
-    refine ⟨⟨?_, fun R hR => by simp [nvR] at hR, fun T _ a b c hab => absurd hab id⟩,
-      fun c hc => by simp [nvR] at hc⟩
-    intro ax hax
-    simp [nvR] at hax
-    subst hax
-    exact fun _ _ h => absurd h id
-  exact absurd (h Unit I hm () rfl) (by decide)
+  exact absurd (h Unit nvI nvI_model () rfl) (show ¬ (Q = C) by decide)
+
+/-- `atomic_consistent` applies: `C(a)`, `C(b)` and an extra name `E(b)`. -/
+def abAt : ABoxS (Fin 8) (Fin 2) (Fin 1) (Fin 1) (Fin 2) where
+  cas := [(.atom (.inl C), 0), (.atom (.inl C), 1), (.atom (.inr 0), 1)]
+  ras := []
+
+theorem nv_atomic : KConsistent (MR nvR) abAt :=
+  atomic_consistent (sumClosed_R _ _ _ _) rfl
+    (fun p hp => by simp [abAt] at hp; rcases hp with rfl | rfl | rfl <;> exact ⟨_, rfl⟩)
+    (by simp [abAt]) (fun _ => C)
+    (fun _ _ hU => hU Unit nvI nvI_model () rfl)
+    (fun p hp A hA => by
+      simp [abAt] at hp
+      rcases hp with rfl | rfl | rfl <;> simp at hA <;> subst hA <;> exact fun _ _ _ _ h => h)
+
+theorem nv_front_entailsA_atomic :
+    EntailsE nvR.t.OE C C ↔ KEntails (MR nvR) abAt C C :=
+  front_entailsAR' nvR abAt nv_frontOKR nv_atomic (by decide) (by decide)
 
 end ContextCalculus.CBAlg.FrontCheck.NVA

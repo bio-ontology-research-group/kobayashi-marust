@@ -2119,6 +2119,26 @@ fn classify_with_evidence_mode(
         let mut detail = DROPPED_SOURCE_DETAIL.with(|d| std::mem::take(&mut *d.borrow_mut()));
         let route_only = ROUTE_APPROXIMATIONS.with(|d| std::mem::take(&mut *d.borrow_mut()));
         let one_sorted = ONE_SORTED_DATA_SUCCESSORS.with(|u| u.replace(false));
+        // Certified CB classification with the frontend half required
+        // (`--cbalg-checker`, `KM_CB_CBALG_FRONT_REQUIRED`): the checker
+        // reads the class and role assertions from the DL source record and
+        // publishes only when it proves them consistent with the TBox
+        // (`FrontCheckA`), so the answer is exact for the source with its
+        // ABox and these assertions are not dropped axioms of the answer.
+        // Any other ABox kind makes the checker refuse.
+
+        let mut route_only = route_only;
+        let mut unrepresented = unrepresented;
+        if std::env::var_os("KM_CB_CBALG_CHECKER").is_some()
+            && std::env::var_os("KM_CB_CBALG_FRONT_REQUIRED").is_some()
+        {
+            for kind in ["ClassAssertion", "ObjectPropertyAssertion"] {
+                if let Some(n) = detail.remove(kind) {
+                    unrepresented = unrepresented.saturating_sub(n as _);
+                }
+                route_only.remove(kind);
+            }
+        }
         let route_only_count: u64 = route_only.values().sum();
         if let Ok(evidence) = &mut result {
             if evidence.classification.consistent {

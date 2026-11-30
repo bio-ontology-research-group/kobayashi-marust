@@ -377,12 +377,73 @@ theorem posAB_split {S : List (GAx Con Rol)} {Ab : ABoxS Con Rol Ec Er Ind} (h :
     S.all posAx = true ∧ Ab.cas.all (fun p => posC p.1) = true := by
   simpa [posAB] using h
 
+/-! ## A second witness: class assertions of names, no role assertions -/
+
+theorem sat_of_not_unsat {M : TSem Con Rol} {A : Con} (h : ¬ TUnsat M A) :
+    ∃ (D : Type) (I : DI Con Rol D), M D I ∧ ∃ d, I.conc A d := by
+  by_contra hn
+  exact h (fun D I hI d hA => hn ⟨D, I, hI, d, hA⟩)
+
+/-- Models of the TBox with one element per listed individual in its picked name. -/
+theorem pick_models {M : TSem Con Rol} (hM : SumClosed M) (pick : Ind → Con) :
+    ∀ L : List Ind, L ≠ [] → (∀ i ∈ L, ¬ TUnsat M (pick i)) →
+      ∃ (D : Type) (I : DI Con Rol D) (ind : Ind → D), Nonempty D ∧ M D I ∧
+        ∀ i ∈ L, I.conc (pick i) (ind i)
+  | [], h, _ => absurd rfl h
+  | i :: L, _, hs => by
+    classical
+    obtain ⟨D2, I2, h2, d2, hd2⟩ := sat_of_not_unsat (hs i List.mem_cons_self)
+    by_cases hL : L = []
+    · subst hL
+      exact ⟨D2, I2, fun _ => d2, ⟨d2⟩, h2, fun j hj => by
+        rw [List.mem_singleton] at hj; subst hj; exact hd2⟩
+    · obtain ⟨D1, I1, ind1, ⟨d1⟩, h1, hc1⟩ :=
+        pick_models hM pick L hL (fun j hj => hs j (List.mem_cons_of_mem _ hj))
+      refine ⟨D1 ⊕ D2, dsum I1 I2, fun j => if j = i then .inr d2 else .inl (ind1 j), ⟨.inl d1⟩,
+        hM D1 D2 I1 I2 h1 h2, fun j hj => ?_⟩
+      by_cases hji : j = i
+      · subst hji; simp only [if_true]; exact hd2
+      · simp only [hji, if_false]
+        exact hc1 j ((List.mem_cons.1 hj).resolve_left hji)
+
+/-- **Atomic ABoxes**: with class assertions of names only and no role
+assertion, the knowledge base is consistent when every individual has a
+picked name that the TBox does not make unsatisfiable and that is below every
+source name asserted of it (extra names are free). -/
+theorem atomic_consistent {M : TSem Con Rol} (hM : SumClosed M) {Ab : ABoxS Con Rol Ec Er Ind}
+    (hras : Ab.ras = []) (hat : ∀ p ∈ Ab.cas, ∃ a, p.1 = .atom a) (hne : Ab.cas ≠ [])
+    (pick : Ind → Con) (hsat : ∀ p ∈ Ab.cas, ¬ TUnsat M (pick p.2))
+    (hsub : ∀ p ∈ Ab.cas, ∀ A, p.1 = .atom (.inl A) → TEntails M (pick p.2) A) :
+    KConsistent M Ab := by
+  obtain ⟨D, I, ind, hD, hI, hc⟩ := pick_models hM pick (Ab.cas.map (·.2))
+    (by simpa using hne) (fun i hi => by
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hi; exact hsat p hp)
+  refine ⟨D, ⟨Sum.elim I.conc (fun _ _ => True), Sum.elim I.role (fun _ _ _ => False)⟩, ind, hD,
+    hI, fun p hp => ?_, fun p hp => by rw [hras] at hp; cases hp⟩
+  obtain ⟨a, ha⟩ := hat p hp
+  rw [ha]
+  cases a with
+  | inl A =>
+    exact hsub p hp A ha D I hI (ind p.2) (hc p.2 (List.mem_map.2 ⟨p, hp, rfl⟩))
+  | inr e => trivial
+
 /-! ## Readouts with the ABox -/
 
 variable [DecidableEq F] [DecidableEq Con] [DecidableEq Rol]
 
 section R
 variable (x : FInR F Con Rol) (Ab : ABoxS Con Rol Ec Er Ind)
+
+/-- The readouts from any consistency witness (`pos_consistent`, `atomic_consistent`). -/
+theorem front_entailsAR' (h : frontOKR x = true) (hc : KConsistent (fun _ I => DModelR I x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch) Ab)
+    {A B : Con} (hA : x.t.fi.psi A = none) (hB : x.t.fi.psi B = none) :
+    EntailsE x.t.OE A B ↔ KEntails (fun _ I => DModelR I x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch) Ab A B :=
+  (front_entailsR h hA hB).trans (lift_entails (sumClosed_R _ _ _ _) hc A B)
+
+theorem front_unsatAR' (h : frontOKR x = true) (hc : KConsistent (fun _ I => DModelR I x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch) Ab)
+    {A : Con} (hA : x.t.fi.psi A = none) :
+    UnsatE x.t.OE A ↔ KUnsat (fun _ I => DModelR I x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch) Ab A :=
+  (front_unsatR h hA).trans (lift_unsat (sumClosed_R _ _ _ _) hc A)
 
 /-- The source semantics of `FrontCheckR`. -/
 abbrev MR : TSem Con Rol := fun _ I => DModelR I x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch
@@ -412,6 +473,16 @@ end R
 section Q
 variable (x : FInQ F Con Rol) (Ab : ABoxS Con Rol Ec Er Ind)
 
+theorem front_entailsAQ' (h : frontOKQ x = true) (hc : KConsistent (fun _ I => DModelQ I x.t.fi.S.toList x.t.Fs x.t.Ts x.Lq) Ab)
+    {A B : Con} (hA : x.t.fi.psi A = none) (hB : x.t.fi.psi B = none) :
+    EntailsE x.t.OE A B ↔ KEntails (fun _ I => DModelQ I x.t.fi.S.toList x.t.Fs x.t.Ts x.Lq) Ab A B :=
+  (front_entailsQ h hA hB).trans (lift_entails (sumClosed_Q _ _ _ _) hc A B)
+
+theorem front_unsatAQ' (h : frontOKQ x = true) (hc : KConsistent (fun _ I => DModelQ I x.t.fi.S.toList x.t.Fs x.t.Ts x.Lq) Ab)
+    {A : Con} (hA : x.t.fi.psi A = none) :
+    UnsatE x.t.OE A ↔ KUnsat (fun _ I => DModelQ I x.t.fi.S.toList x.t.Fs x.t.Ts x.Lq) Ab A :=
+  (front_unsatQ h hA).trans (lift_unsat (sumClosed_Q _ _ _ _) hc A)
+
 abbrev MQ : TSem Con Rol := fun _ I => DModelQ I x.t.fi.S.toList x.t.Fs x.t.Ts x.Lq
 
 theorem consistentA_Q (hp : posAB x.t.fi.S.toList Ab = true) : KConsistent (MQ x) Ab :=
@@ -437,6 +508,16 @@ end Q
 section T
 variable (x : FInT F Con Rol) (Ab : ABoxS Con Rol Ec Er Ind)
 
+theorem front_entailsAT' (h : frontOKT x = true) (hc : KConsistent (fun _ I => DModelT I x.fi.S.toList x.Fs x.Ts) Ab)
+    {A B : Con} (hA : x.fi.psi A = none) (hB : x.fi.psi B = none) :
+    EntailsE x.OE A B ↔ KEntails (fun _ I => DModelT I x.fi.S.toList x.Fs x.Ts) Ab A B :=
+  (front_entailsT h hA hB).trans (lift_entails (sumClosed_T _ _ _) hc A B)
+
+theorem front_unsatAT' (h : frontOKT x = true) (hc : KConsistent (fun _ I => DModelT I x.fi.S.toList x.Fs x.Ts) Ab)
+    {A : Con} (hA : x.fi.psi A = none) :
+    UnsatE x.OE A ↔ KUnsat (fun _ I => DModelT I x.fi.S.toList x.Fs x.Ts) Ab A :=
+  (front_unsatT h hA).trans (lift_unsat (sumClosed_T _ _ _) hc A)
+
 abbrev MT : TSem Con Rol := fun _ I => DModelT I x.fi.S.toList x.Fs x.Ts
 
 theorem consistentA_T (hp : posAB x.fi.S.toList Ab = true) : KConsistent (MT x) Ab :=
@@ -461,6 +542,16 @@ end T
 
 section D
 variable (fi : FIn F Con Rol) (Ab : ABoxS Con Rol Ec Er Ind)
+
+theorem front_entailsAD' (h : frontOK fi = true) (hc : KConsistent (fun _ I => DModel I fi.S.toList) Ab)
+    {A B : Con} (hA : fi.psi A = none) (hB : fi.psi B = none) :
+    Entails fi.O.toList A B ↔ KEntails (fun _ I => DModel I fi.S.toList) Ab A B :=
+  (front_entails fi h hA hB).trans (lift_entails (sumClosed_D _) hc A B)
+
+theorem front_unsatAD' (h : frontOK fi = true) (hc : KConsistent (fun _ I => DModel I fi.S.toList) Ab)
+    {A : Con} (hA : fi.psi A = none) :
+    Unsat fi.O.toList A ↔ KUnsat (fun _ I => DModel I fi.S.toList) Ab A :=
+  (front_unsat fi h hA).trans (lift_unsat (sumClosed_D _) hc A)
 
 abbrev MD : TSem Con Rol := fun _ I => DModel I fi.S.toList
 
