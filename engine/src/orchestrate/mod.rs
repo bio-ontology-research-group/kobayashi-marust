@@ -6871,23 +6871,24 @@ mod tests {
     #[test]
     fn composite_layout_uses_source_individuals_before_nominal_clause_augmentation() {
         let _test_env = crate::test_env::write();
+        // Owner-major packing: the layout is the width of the function field.
         let mut profile = crate::frontend::profile::OntologyProfile::default();
         profile.clauses.individual_term_symbols = 0;
         profile.source.distinct_individuals = 18_055;
-        assert_eq!(composite_layout(&profile), Some(15));
+        assert_eq!(composite_layout(&profile), Some(17));
         // Fresh nominals of the Nom rule must fit beside a tiny source ABox.
         profile.source.distinct_individuals = 2;
-        assert_eq!(composite_layout(&profile), Some(13));
+        assert_eq!(composite_layout(&profile), Some(19));
 
         profile.source.distinct_individuals = 129_647;
-        assert_eq!(composite_layout(&profile), Some(17));
+        assert_eq!(composite_layout(&profile), Some(15));
 
         profile.clauses.function_term_symbols = 130_303;
         profile.source.distinct_individuals = 18_055;
-        assert_eq!(composite_layout(&profile), Some(15));
+        assert_eq!(composite_layout(&profile), Some(17));
         // Fresh nominals of the Nom rule must fit beside a tiny source ABox.
         profile.source.distinct_individuals = 2;
-        assert_eq!(composite_layout(&profile), Some(13));
+        assert_eq!(composite_layout(&profile), Some(17));
     }
 
     #[test]
