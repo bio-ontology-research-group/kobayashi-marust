@@ -211,6 +211,79 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
 
+### 5.0e Sixth session, second part (2026-11-30): real role chains; handover
+
+Checker `cbalg-cert-check-26`.
+
+**Role chains `r ∘ s ⊑ t` (`FrontCheckR`, `FrontRIAX`).**  The source
+chains are a trusted list `Ch` (decoded from `chain` axioms and RBox rows of
+length 2; longer chains are refused) and the source semantics is now
+`DModelR` = `DModelT` plus `ChainR` (readouts `front_entailsR` etc. are
+stated against `DEntailsR`; with no chain they are the old statements).  The
+RBox of the closure is the told inclusions, `T ∘ T ⊑ T` for `Tx` and `Ch`.
+Completeness: a domain or range clause of a role is admitted only when the
+role is outside `Xc` (untrusted, checked: the targets of chains other than
+`T ∘ T ⊑ T`, closed upwards), by `gen_lettersX`, `first_edgeX`,
+`last_edgeX`; inverse bridges with chains are closed under them (`mirB`,
+general chain case of `mirror`); KM's `__chain__` consumers are moves of the
+automaton the clause list defines (`goodB` already handles any chain; its
+untrusted role universe now includes chain operands).  Soundness:
+`moveOK` has a chain case (`∃S.∃R.g` with `S ⊑* r`, `R ⊑* s` gives `∃t.g`)
+and collapses `∃T.∃R.g` to `∃T.g` for a transitive `T ⊒ R` (`colB`).
+Synthetic probes (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s8/syn`,
+certified `km classify` against plain): `ch1` (`r ∘ s ⊑ t`, `∃t.C ⊑ B`)
+and `ch2` (the same with `Trans(t)`, `t ⊑ u`) are published and
+byte-identical; `ch3` (domain and range of a chain target) and `ch4`
+(`∀ti.B` over the inverse of a chain target: KM's `__riaf__` markers) are
+refused (fail closed).  Missing for `ch3`: the clause
+`__chain__s__(z₀) ∧ r(x,z₀) → E(x)` needs the source domain axiom
+(`∃t.⊤ ⊑ E`) in `moveOK` (today only the definer reading of the head is
+used); for `ch4`: the deterministic `__riaf__`/`__riab__` families
+(`FrontRIAAll` notes why the move condition fails for them).
+
+**Numbers above 1: not done.**  Probe `nr2.ofn` (`A ⊑ ≤2 r.C`,
+`B ⊑ ≥3 r.C`) is refused (`AtMost n > 1`).  KM's clauses: the schema
+`Q(x) ∧ ⋀_{i≤3} (r(x,z_i) ∧ C(z_i)) → ⋁ z_i ≈ z_j` and, for `≥n`, `n` Skolem
+witnesses `Q(x) → r(x,f_i)`, `Q(x) → C(f_i)` with `Q(x) → f_i ≉ f_j`.  Plan:
+(a) `≤n`: generalise `QFunc`/`qsOK` of `FrontCheckQ` to `n+1` neighbours
+(soundness: pigeonhole over `n+1` successors in a source model; completeness
+unchanged in shape); (b) `≥n`: the inequation heads are outside
+`frontOK`; soundness needs `jOf` to interpret the `n` Skolem functions of an
+owner as `n` distinct witnesses (today `skf` picks one witness per function
+by `Classical.choose`), i.e. an owner table `f ↦ (Q, R, G, k, n)` and a
+choice of an injective `Fin n → successors`.
+
+**The certified route keeps the ABox (new finding).**  Certified `km
+classify` against plain on the 22 accepted ontologies
+(`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s8/certcmp/log`): CERTCMP.
+The refusals are all `unsupported source axiom abox`: on the default route
+(`front_all.sh`) the frontend elides a separable positive ABox before
+recording the source, on `cb_plain1` it does not.  So the frontend half of
+section 5.0d for those ontologies is exact against the source **after ABox
+elision** (a trusted pre-clausal rewrite, section 3), and certified
+classify refuses them (fail closed, nothing wrong published).  This makes
+the TBox+ABox consistency certificate (item 4 of the coordinator) the next
+step for more than 2678.
+
+**Handover: the TBox+ABox consistency certificate (not started).**
+Theorem to prove (Lean, `FrontCheck` level): for a source without nominals
+(`DModelT`/`DModelQ`/`DModelR` semantics, all local), if `S ∪ ABox` has a
+model then `DEntails S A B ↔ DEntails (S ∪ ABox) A B` for names (`⇒`
+trivial; `⇐`: the disjoint union of a countermodel of `S` and a model of
+`S ∪ ABox`; every constructor of `GC`, functional/at-most constraints,
+transitivity and chains are preserved by disjoint unions).  Needs: ABox
+syntax and semantics (class and role assertions, individuals as
+constants), and a per-run consistency witness.  Witness idea: the CB run on
+the TBox already gives, for every root context, a model fragment; for an
+ABox whose individuals' types are conjunctions of names and whose role
+assertions do not interact with `∀`/at-most/functional constraints, a
+model is the disjoint union of the canonical models of the individuals'
+types plus the asserted edges, which must then be checked against the
+TBox's universal, functional and at-most clauses (all clauses with a body
+role atom).  2678 also needs KM's sort clauses (`A(x) ∧ __data__(x) → ⊥`,
+`→ Q(x) ∨ __data__(x)`): a two-sorted DL semantics, or the sort theory as
+trusted source axioms like the `__dt__` clauses.
+
 ### 5.0d Sixth session (2026-11-30): role-chain automata, at-most-one, the bottom prepass
 
 Checker `cbalg-cert-check-25` (Lean theorems below; decoder changes recorded

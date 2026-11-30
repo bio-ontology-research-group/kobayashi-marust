@@ -814,7 +814,7 @@ partial def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := do
 roles (`.iv r` for an inverse-functional `r`). -/
 def fSource (m : FNames nc nr) (fj : Json) :
     Except String (Array (GAx (Fin nc) (Fin nr)) × List (DR (Fin nr)) × List (Fin nr) ×
-      List (FGC nc nr × DR (Fin nr) × FGC nc nr)) := do
+      List (FGC nc nr × DR (Fin nr) × FGC nc nr) × List (Fin nr × Fin nr × Fin nr)) := do
   let src ← fj.getObjVal? "source"
   match src.getObjVal? "dropped" with
   | .ok d => match d.getObj? with
@@ -826,6 +826,7 @@ def fSource (m : FNames nc nr) (fj : Json) :
   let mut ts : Array (Fin nr) := #[]
   let mut lq : Array (FGC nc nr × DR (Fin nr) × FGC nc nr) := #[]
   let mut invOut : Array (String × String) := #[]
+  let mut ch : Array (Fin nr × Fin nr × Fin nr) := #[]
   for ax in ← getArr src "axioms" do
     let a ← ax.getArr?
     let kind ← (a[0]!).getStr?
@@ -884,7 +885,10 @@ def fSource (m : FNames nc nr) (fj : Json) :
       -- mentioned only by `symmetric`/`transitive` (anything else is refused), so
       -- reading it as the full relation satisfies all of them
       let sup ← a[2]!.getStr?
-      if m.rol.contains sup then throw "unsupported source axiom chain"
+      if m.rol.contains sup then
+        let ops ← a[1]!.getArr?
+        if ops.size != 2 then throw "unsupported source axiom chain of length ≠ 2"
+        ch := ch.push (← fRolName m (← ops[0]!.getStr?), ← fRolName m (← ops[1]!.getStr?), ← fRolName m sup)
     | "transitive" =>
       -- a role outside the clause signature: any other mention of it is refused
       -- below (`fRolName`), so its transitivity constrains nothing
@@ -915,7 +919,9 @@ def fSource (m : FNames nc nr) (fj : Json) :
       let rn ← a[1]!.getStr?
       if m.rol.contains rn then ts := ts.push (← fRolName m rn)
     | "chain" =>
-      if m.rol.contains (← a[a.size - 1]!.getStr?) then throw "unsupported RBox row chain"
+      if m.rol.contains (← a[a.size - 1]!.getStr?) then
+        if a.size != 4 then throw "unsupported RBox row chain of length ≠ 2"
+        ch := ch.push (← fRolName m (← a[1]!.getStr?), ← fRolName m (← a[2]!.getStr?), ← fRolName m (← a[3]!.getStr?))
     | "fenced" =>
       if (← a[1]!.getStr?) == "symmetric-role" then
         let rn ← a[2]!.getStr?
@@ -959,7 +965,7 @@ def fSource (m : FNames nc nr) (fj : Json) :
       let k ← (xs[0]!).getStr?
       if (k == "symmetric" || k == "transitive" || k == "chain") && xs.any (· == Json.str o) then
         throw s!"role {o} outside the clause signature is an inverse and {k}"
-  return (out, fs.toList.eraseDups, ts.toList.eraseDups, lq.toList)
+  return (out, fs.toList.eraseDups, ts.toList.eraseDups, lq.toList, ch.toList.eraseDups)
 
 /-- Definer concepts by unfolding the definers table (untrusted). -/
 def fPsi (m : FNames nc nr) (names : Array String) (fj : Json)
@@ -1345,7 +1351,7 @@ open ContextCalculus.CBAlg.FrontCheck ContextCalculus.CBAlg.EqGlobal in
 roles `Tx` (declared and their inverses), marker readings as disjunctions of
 `∃R.G` (untrusted, by a fixpoint over the marker clauses), the RBox closure. -/
 def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
-    (Fs : List (DR (Fin nr))) (Ts : List (Fin nr)) (OE : List (OClauseE (Fin nf) (Fin nc) (Fin nr)))
+    (Fs : List (DR (Fin nr))) (Ts : List (Fin nr)) (Ch : List (Fin nr × Fin nr × Fin nr)) (OE : List (OClauseE (Fin nf) (Fin nc) (Fin nr)))
     (O0 : Array (OClause (Fin nf) (Fin nc) (Fin nr))) (psiA0 : Array (Option (FDC nc nr)))
     (pubDefiner : Option String) : Except String (Bool × String) := do
   if let some n := pubDefiner then throw s!"published name {n} is a definer"
@@ -1359,7 +1365,8 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
   let isInv := fun (r t : Fin nr) => isInv1 r t || isInv1 t r
   let Tx := (Ts ++ (List.finRange nr).filter (fun r => !Ts.contains r && Ts.any (isInv r))).eraseDups
   let ups := fun (R : DR (Fin nr)) => FrontCheck.upsD Sl R
-  let isRia := fun (b : Fin nc) => (names.getD b.val "").startsWith "__ria__"
+  let isRia := fun (b : Fin nc) => (names.getD b.val "").startsWith "__ria__" ||
+    (names.getD b.val "").startsWith "__chain__"
   let isTrN := fun (b : Fin nc) => (names.getD b.val "").startsWith "__trans__"
   let psi0 : Fin nc → FDC nc nr := fun b => FrontCheck.psiC (fun c => psiA0.getD c.val none) b
   -- `__trans__` markers read as `∃T.⋀C` for `T ∈ Tx`
@@ -1405,9 +1412,16 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
                   Tx.contains T && (ups (.nm S)).contains (.nm T) && (ups R).contains (.nm T)
                 match cands with
                 | T :: _ => .ex (.nm T) g
-                | [] => .ex (.nm S) d
+                | [] =>
+                  match Ch.find? (fun c => (ups (.nm S)).contains (.nm c.1) && (ups R).contains (.nm c.2.1)) with
+                  | some c => match g with
+                    | .ex R2 g2 => if Tx.contains c.2.2 && (ups R2).contains (.nm c.2.2) then .ex (.nm c.2.2) g2
+                        else .ex (.nm c.2.2) g
+                    | _ => .ex (.nm c.2.2) g
+                  | none => .ex (.nm S) d
               | d => .ex (.nm S) d
             | none =>
+              if let [.out S (.z 0)] := oc.body then [.ex (.nm S) .top] else
               if oc.body.all (fun a => match a with | .cx _ => true | _ => false) then
                 match oc.body with
                 | [.cx A] => rd dis A
@@ -1433,7 +1447,7 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
   -- marker clauses justified by `riaB` leave the `frontOK` list
   let fi0 : FrontCheck.FIn (Fin nf) (Fin nc) (Fin nr) :=
     { S := S0, O := #[], psi := psiF, owner := fun _ => none, shint := #[], chint := #[], fuel := 0 }
-  let x0 : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi0, OE, Fs, Ts, [], #[]⟩, Tx⟩
+  let x0 : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi0, OE, Fs, Ts, [], #[]⟩, Tx, Ch, []⟩
   let mentionsRia := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) => (oc.body ++ oc.head).any fun a =>
     match a with
     | .cx b => isRia b
@@ -1461,12 +1475,18 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
   -- the non-simple roles: `Tx` closed upwards under the told inclusions
   let ef := FrontCheck.efree (⟨fi, OE, Fs, Ts, [], #[]⟩ : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr))
   let subs := FrontCheck.subsOf ef
-  let mut Tc := Tx
+  let mut Tc := (Tx ++ Ch.map (·.2.2)).eraseDups
   for _ in [0:nr] do
     let add := (subs.filter fun p => Tc.contains p.1 && !Tc.contains p.2).map (·.2)
     if add.isEmpty then break
     Tc := (Tc ++ add).eraseDups
-  let x : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi, OE, Fs, Ts, Tc, #[]⟩, Tx⟩
+  -- roles with words whose letters are not all told sub-roles
+  let mut Xc := ((Ch.filter fun c => !(c.1 == c.2.2 && c.2.1 == c.2.2)).map (·.2.2)).eraseDups
+  for _ in [0:nr] do
+    let add := (subs.filter fun p => Xc.contains p.1 && !Xc.contains p.2).map (·.2)
+    if add.isEmpty then break
+    Xc := (Xc ++ add).eraseDups
+  let x : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi, OE, Fs, Ts, Tc, #[]⟩, Tx, Ch, Xc⟩
   if FrontCheck.frontOKR x then
     return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive ({Tx.length} with inverses), {OE.length} clauses, {fi.lem.size} lemmas, ria)")
   else if !(FrontCheck.frontOK fi) then
@@ -1474,13 +1494,13 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
   else
     let showOC := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) =>
       s!"{(oc.body.map (fun a => repr a |>.pretty)).toString} -> {(oc.head.map (fun a => repr a |>.pretty)).toString}"
-    let badA := ef.find? (fun oc => !(FrontCheck.admR Tc Tx ef oc))
+    let badA := ef.find? (fun oc => !(FrontCheck.admR Tc Tx Ch Xc ef oc))
     let badC := OE.find? (fun oc => if FrontCheck.eqFreeB oc then
         !(fi.O.toList.any (FrontCheck.sameOC (FrontCheck.toOC oc)) || FrontCheck.riaB x (FrontCheck.toOC oc))
       else match FrontCheck.funSch oc with
         | some R => !(Fs.contains R && !(Tc.contains (FrontCheck.DR.sym R)))
         | none => true)
-    let mir := FrontCheck.mirB Tc Tx (FrontCheck.rbO ef Tx) (FrontCheck.brOf ef)
+    let mir := FrontCheck.mirB Tc Tx Ch (FrontCheck.rbO ef Tx Ch) (FrontCheck.brOf ef)
     let pruT := fi.pru.all (fun p => !Tc.contains p.1 && !Tc.contains p.2)
     return (false, s!"front checked false (ria): tx {FrontCheck.txB x}, pruned outside {pruT}, mirror {mir}, not admissible: {badA.map showOC}; clause not justified: {badC.map (fun oc => showOC (FrontCheck.toOC oc))}")
 
@@ -1500,7 +1520,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   for h : i in [0:rnames.size] do
     if hi : i < nr then rol := rol.insert rnames[i] ⟨i, hi⟩
   let m : FNames nc nr := ⟨con, rol⟩
-  let (S, Fs, Ts, Lq) ← fSource m fj
+  let (S, Fs, Ts, Lq, Ch) ← fSource m fj
   if !eqRun && !Fs.isEmpty then throw "functional roles but no clause with equality"
   -- with equality: the clause set with equations, and its equality-free part
   let OE ← if eqRun then (← getArr snapJ "source_ontology").toList.mapM (decOClauseE nf nc nr) else pure []
@@ -1516,7 +1536,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
       preAM := preAM.insert (names.getD sq.Q.val "") (FrontCheck.disj gs.eraseDups)
     | none => pure ()
   let psiA0 ← fPsi m names fj preAM
-  if names.any (·.startsWith "__ria__") then
+  if names.any (fun n => n.startsWith "__ria__" || n.startsWith "__chain__") || !Ch.isEmpty then
     if !Lq.isEmpty then throw "at-most constraints with __ria__ markers"
     let OEr := if eqRun then OE else O.toList.map FrontCheck.liftE
     -- published names must be source names, not definers
@@ -1530,7 +1550,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
           | some c => if (psiA0.getD c.val none).isSome && !(n.startsWith "Q_") then pubDef := some n
           | none => pure ()
     | none => pure ()
-    return ← frontRunR names rnames S Fs Ts OEr O psiA0 pubDef
+    return ← frontRunR names rnames S Fs Ts Ch OEr O psiA0 pubDef
   -- `__trans__` markers read as `∃T.⋀C` (untrusted; `frontOKT` checks every use)
   let mut psiA := psiA0
   for oc in O do

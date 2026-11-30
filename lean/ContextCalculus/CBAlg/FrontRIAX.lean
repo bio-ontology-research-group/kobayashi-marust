@@ -66,6 +66,31 @@ theorem simple_of_out {Rb : RBox Rol} {Tc : Rol → Prop} (hch : ∀ p ∈ Rb.ch
   | sub hp _ ih => intro hR; exact ih (fun h => hR (hup _ hp h))
   | chain hp _ _ _ _ => intro hR; exact absurd (hch _ hp) hR
 
+/-- Without `TrCh`: outside a set `X` that holds the targets of the chains
+other than `(T,T,T)` and is closed upwards, every letter of every word of `R`
+is a told sub-role of `R`. -/
+theorem gen_lettersX {Rb : RBox Rol} {X : Rol → Prop}
+    (hx : ∀ p ∈ Rb.chain, ¬ (p.1 = p.2.2 ∧ p.2.1 = p.2.2) → X p.2.2)
+    (hup : ∀ p ∈ Rb.sub, X p.1 → X p.2) {R : Rol} {w : List Rol} (h : Gen Rb R w) (hR : ¬ X R) :
+    ∀ U ∈ w, SubR Rb U R := by
+  induction h with
+  | base R =>
+    intro U hU
+    rw [List.mem_singleton] at hU
+    subst hU
+    exact Relation.ReflTransGen.refl
+  | sub hp _ ih => intro U hU; exact Relation.ReflTransGen.tail (ih (fun h => hR (hup _ hp h)) U hU) hp
+  | @chain S₁ S₂ R w₁ w₂ hp _ _ ih₁ ih₂ =>
+    intro U hU
+    by_cases hc : (S₁, S₂, R).1 = (S₁, S₂, R).2.2 ∧ (S₁, S₂, R).2.1 = (S₁, S₂, R).2.2
+    · obtain ⟨h1, h2⟩ := hc
+      simp only at h1 h2
+      subst h1; subst h2
+      rcases List.mem_append.1 hU with hU | hU
+      · exact ih₁ hR U hU
+      · exact ih₂ hR U hU
+    · exact absurd (hx _ hp hc) hR
+
 section Edges
 
 variable {D : Type} {I : Interp F Con Rol D} {Rb : RBox Rol}
@@ -87,6 +112,22 @@ theorem first_edge (hsub : SubModel I Rb) (hc : TrCh Rb) {R : Rol} {w : List Rol
   · exact absurd rfl (gen_ne_nil hw)
   · obtain ⟨m, hm, -⟩ := hp
     exact ⟨m, subR_sem hsub (gen_letters hc hw U List.mem_cons_self) hm⟩
+
+theorem first_edgeX {X : Rol → Prop} (hsub : SubModel I Rb)
+    (hx : ∀ p ∈ Rb.chain, ¬ (p.1 = p.2.2 ∧ p.2.1 = p.2.2) → X p.2.2)
+    (hup : ∀ p ∈ Rb.sub, X p.1 → X p.2) {R : Rol} (hR : ¬ X R) {w : List Rol} {d e : D}
+    (hw : Gen Rb R w) (hp : Path I w d e) : ∃ m, I.role R d m := by
+  rcases w with _ | ⟨U, w⟩
+  · exact absurd rfl (gen_ne_nil hw)
+  · obtain ⟨m, hm, -⟩ := hp
+    exact ⟨m, subR_sem hsub (gen_lettersX hx hup hw hR U List.mem_cons_self) hm⟩
+
+theorem last_edgeX {X : Rol → Prop} (hsub : SubModel I Rb)
+    (hx : ∀ p ∈ Rb.chain, ¬ (p.1 = p.2.2 ∧ p.2.1 = p.2.2) → X p.2.2)
+    (hup : ∀ p ∈ Rb.sub, X p.1 → X p.2) {R : Rol} (hR : ¬ X R) {w : List Rol} {d e : D}
+    (hw : Gen Rb R w) (hp : Path I w d e) : ∃ m, I.role R m e := by
+  obtain ⟨w', U, m, rfl, -, hU⟩ := path_lastX (gen_ne_nil hw) hp
+  exact ⟨m, subR_sem hsub (gen_lettersX hx hup hw hR U (by simp)) hU⟩
 
 theorem last_edge (hsub : SubModel I Rb) (hc : TrCh Rb) {R : Rol} {w : List Rol} {d e : D}
     (hw : Gen Rb R w) (hp : Path I w d e) : ∃ m, I.role R m e := by
@@ -424,11 +465,12 @@ def statesN (E : Edges Con Rol) : ℕ → List (Option Con) → List (Option Con
     if L'.length == L.length then L else statesN E n L'
 
 /-- Untrusted: told sub-roles of `R` (the roles the closure conditions mention). -/
-def downsN (sub : List (Rol × Rol)) : ℕ → List Rol → List Rol
+def downsN (sub : List (Rol × Rol)) (ch : List (Rol × Rol × Rol)) : ℕ → List Rol → List Rol
   | 0, L => L
   | n + 1, L =>
-    let L' := L ++ ((sub.filter fun p => L.contains p.2 && !L.contains p.1).map (·.1)).eraseDups
-    if L'.length == L.length then L else downsN sub n L'
+    let L' := L ++ (((sub.filter fun p => L.contains p.2 && !L.contains p.1).map (·.1)) ++
+      ((ch.filter fun c => L.contains c.2.2).flatMap fun c => [c.1, c.2.1]).filter (fun r => !L.contains r)).eraseDups
+    if L'.length == L.length then L else downsN sub ch n L'
 
 /-- Untrusted: the greatest closed triple set, by removing failing triples. -/
 def gfpN (Rb : RBox Rol) (st : List (Option Con)) (B0 : List (Option Con × Rol × Option Con)) :
@@ -445,7 +487,7 @@ def goodB (O : List (OClause F Con Rol)) (Cs : List Con) (Rb : RBox Rol) (E0 : E
   let E : Edges Con Rol := ⟨E0.eps.filter (fun p => st.contains (some p.1)),
     E0.mv.filter (fun p => st.contains (some p.1))⟩
   let T := st.map fun a => (a, reach E a)
-  let rs := downsN Rb.sub (Rb.sub.length + 1) [R]
+  let rs := downsN Rb.sub Rb.chain (Rb.sub.length + 2 * Rb.chain.length + 1) [R]
   let B0 := st.flatMap fun a => rs.flatMap fun r => (st.filter fun b => baseT Rb.sub E T a r b).map
     fun b => (a, r, b)
   let G := gfpN Rb st B0 (B0.length + 1) B0

@@ -70,7 +70,7 @@ def nvR : FInR (Fin 1) (Fin 8) (Fin 2) where
 theorem nv_frontOKR : frontOKR nvR = true := by decide +kernel
 
 theorem nv_front_entailsR :
-    EntailsE nvR.t.OE C C ↔ DEntailsT nvR.t.fi.S.toList nvR.t.Fs nvR.t.Ts C C :=
+    EntailsE nvR.t.OE C C ↔ DEntailsR nvR.t.fi.S.toList nvR.t.Fs nvR.t.Ts nvR.Ch C C :=
   front_entailsR nv_frontOKR (by decide) (by decide)
 
 end ContextCalculus.CBAlg.FrontCheck.NVR

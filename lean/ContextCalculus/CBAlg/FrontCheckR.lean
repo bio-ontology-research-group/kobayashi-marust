@@ -163,24 +163,58 @@ end Src
 
 variable [DecidableEq F] [DecidableEq Con] [DecidableEq Rol]
 
+/-- The chains `r ∘ s ⊑ t` hold in `I`. -/
+def ChainR {D : Type} (I : DI Con Rol D) (Ch : List (Rol × Rol × Rol)) : Prop :=
+  ∀ c ∈ Ch, ∀ a b e, I.role c.1 a b → I.role c.2.1 b e → I.role c.2.2 a e
+
+def DModelR {D : Type} (I : DI Con Rol D) (S : List (GAx Con Rol)) (Fs : List (DR Rol))
+    (Ts : List Rol) (Ch : List (Rol × Rol × Rol)) : Prop :=
+  DModelT I S Fs Ts ∧ ChainR I Ch
+
+def DEntailsR (S : List (GAx Con Rol)) (Fs : List (DR Rol)) (Ts : List Rol)
+    (Ch : List (Rol × Rol × Rol)) (A B : Con) : Prop :=
+  ∀ (D : Type) (I : DI Con Rol D), DModelR I S Fs Ts Ch → ∀ d, I.conc A d → I.conc B d
+
+def DUnsatR (S : List (GAx Con Rol)) (Fs : List (DR Rol)) (Ts : List Rol)
+    (Ch : List (Rol × Rol × Rol)) (A : Con) : Prop :=
+  ∀ (D : Type) (I : DI Con Rol D), DModelR I S Fs Ts Ch → ∀ d, ¬ I.conc A d
+
+def DConsistentR (S : List (GAx Con Rol)) (Fs : List (DR Rol)) (Ts : List Rol)
+    (Ch : List (Rol × Rol × Rol)) : Prop :=
+  ∃ (D : Type) (I : DI Con Rol D), Nonempty D ∧ DModelR I S Fs Ts Ch
+
 structure FInR (F Con Rol : Type) where
   t : FInT F Con Rol
   /-- the transitive roles: the declared ones and inverses of declared ones
   (untrusted; checked by `txB`) -/
   Tx : List Rol
+  /-- role chains `r ∘ s ⊑ t` of the source (trusted decoding) -/
+  Ch : List (Rol × Rol × Rol) := []
+  /-- the roles with a word whose letters are not all told sub-roles: the
+  targets of chains other than `T ∘ T ⊑ T`, closed upwards (untrusted) -/
+  Xc : List Rol := []
 
 variable (x : FInR F Con Rol)
 
 /-- The told super-roles in the source. -/
 def upsX (R : DR Rol) : List (DR Rol) := upsD x.t.fi.S.toList R
 
+/-- `∃T.g` is below `B`, also through `∃T.∃R.g' ⊑ ∃T.g'` for a transitive `T ⊒ R`. -/
+def colB (T : Rol) (g : DC Con Rol) (B : DC Con Rol) : Bool :=
+  covL (upsX x) (.ex (.nm T) g) B ||
+  match g with
+  | .ex R g' => x.Tx.contains T && (upsX x R).contains (.nm T) && covL (upsX x) (.ex (.nm T) g') B
+  | _ => false
+
 /-- The move `S(x,z₀) ∧ A(z₀) → B(x)` is sound for the markers' readings. -/
 def moveOK (S : Rol) (A B : Con) : Bool :=
   (disjs (psiC x.t.fi.psi A)).all fun d =>
     covL (upsX x) (.ex (.nm S) d) (psiC x.t.fi.psi B) ||
     match d with
-    | .ex R g => x.Tx.any fun T => (upsX x (.nm S)).contains (.nm T) && (upsX x R).contains (.nm T) &&
-        covL (upsX x) (.ex (.nm T) g) (psiC x.t.fi.psi B)
+    | .ex R g => (x.Tx.any fun T => (upsX x (.nm S)).contains (.nm T) && (upsX x R).contains (.nm T) &&
+        covL (upsX x) (.ex (.nm T) g) (psiC x.t.fi.psi B)) ||
+      (x.Ch.any fun c => (upsX x (.nm S)).contains (.nm c.1) && (upsX x R).contains (.nm c.2.1) &&
+        colB x c.2.2 g (psiC x.t.fi.psi B))
     | _ => false
 
 /-- A marker clause justified by the readings, role inclusions and
@@ -223,8 +257,8 @@ def brOne (oc : OClause F Con Rol) : Option (Rol × Rol) :=
 def subsOf (O : List (OClause F Con Rol)) : List (Rol × Rol) := O.filterMap inclOf
 def brOf (O : List (OClause F Con Rol)) : List (Rol × Rol) := O.filterMap brOne
 
-def rbO (O : List (OClause F Con Rol)) (Tx : List Rol) : FrontRIA.RBox Rol :=
-  ⟨subsOf O, Tx.map fun T => (T, T, T)⟩
+def rbO (O : List (OClause F Con Rol)) (Tx : List Rol) (Ch : List (Rol × Rol × Rol)) : FrontRIA.RBox Rol :=
+  ⟨subsOf O, Tx.map (fun T => (T, T, T)) ++ Ch⟩
 
 theorem inclOf_spec {oc : OClause F Con Rol} {p : Rol × Rol} (h : inclOf oc = some p) :
     oc.body = [.out p.1 (.z 0)] ∧ oc.head = [.out p.2 (.z 0)] := by
@@ -280,14 +314,17 @@ def edgesOf (O : List (OClause F Con Rol)) (Cs : List Con) : FrontRIA.Edges Con 
       | _ => [])⟩
 
 /-- The inverse bridges are closed under the RBox. -/
-def mirB (Tc Tx : List Rol) (Rb : FrontRIA.RBox Rol) (M : List (Rol × Rol)) : Bool :=
+def mirB (Tc Tx : List Rol) (Ch : List (Rol × Rol × Rol)) (Rb : FrontRIA.RBox Rol)
+    (M : List (Rol × Rol)) : Bool :=
   M.all fun p => !Tc.contains p.1 ||
     (Rb.sub.all (fun q => q.2 != p.1 || !Tc.contains q.1 ||
         M.any (fun u => u.1 == q.1 && FrontRIA.subRB Rb.sub u.2 p.2)) &&
-      (!Tx.contains p.1 || M.any (fun a => a.1 == p.1 && Tx.contains a.2 && FrontRIA.subRB Rb.sub a.2 p.2)))
+      (!Tx.contains p.1 || M.any (fun a => a.1 == p.1 && Tx.contains a.2 && FrontRIA.subRB Rb.sub a.2 p.2)) &&
+      Ch.all (fun c => c.2.2 != p.1 || M.any (fun a => a.1 == c.1 && M.any (fun b => b.1 == c.2.1 &&
+        Rb.chain.any (fun c' => c'.1 == b.2 && c'.2.1 == a.2 && FrontRIA.subRB Rb.sub c'.2.2 p.2)))))
 
 /-- Admissible for the RBox closure. -/
-def admR (Tc Tx : List Rol) (O : List (OClause F Con Rol)) (oc : OClause F Con Rol) : Bool :=
+def admR (Tc Tx : List Rol) (Ch : List (Rol × Rol × Rol)) (Xc : List Rol) (O : List (OClause F Con Rol)) (oc : OClause F Con Rol) : Bool :=
   oc.body.all (roleNotIn Tc) || (inclOf oc).isSome || (brOne oc).isSome ||
   match oc.body.findSome? (outZ0 Tc) with
   | none => false
@@ -296,14 +333,14 @@ def admR (Tc Tx : List Rol) (O : List (OClause F Con Rol)) (oc : OClause F Con R
     let Gs := rest.filterMap cxC
     let Cs := rest.filterMap cnZ0
     -- first step (domain)
-    (oc.body.isPerm (onX Gs ++ [.out R (.z 0)]) && oc.head.all isCx) ||
+    (!Xc.contains R && oc.body.isPerm (onX Gs ++ [.out R (.z 0)]) && oc.head.all isCx) ||
     -- last step (range)
-    (oc.body.isPerm (.out R (.z 0) :: onZ Cs) && oc.head.all isCnZ0) ||
+    (!Xc.contains R && oc.body.isPerm (.out R (.z 0) :: onZ Cs) && oc.head.all isCnZ0) ||
     -- a move or consumer with its automaton
     (oc.body.isPerm (.out R (.z 0) :: onZ Cs) && match oc.head with
-      | [.cx Q] => FrontRIA.goodB O Cs (rbO O Tx) (edgesOf O Cs) (some Q) R none ||
+      | [.cx Q] => FrontRIA.goodB O Cs (rbO O Tx Ch) (edgesOf O Cs) (some Q) R none ||
           (match Cs with
-            | [Q'] => FrontRIA.goodB O [] (rbO O Tx) (edgesOf O []) (some Q) R (some Q')
+            | [Q'] => FrontRIA.goodB O [] (rbO O Tx Ch) (edgesOf O []) (some Q) R (some Q')
             | _ => false)
       | _ => false)
 
@@ -317,10 +354,12 @@ def frontOKR : Bool :=
       | none => false) &&
   x.t.fi.O.toList.all (fun oc => x.t.OE.any (fun oc' => eqFreeB oc' && sameOC (toOC oc') oc)) &&
   x.t.Fs.all (fun R => x.t.OE.any (fun oc => funSch oc == some R)) &&
-  x.Tx.all x.t.Tc.contains &&
+  x.Tx.all x.t.Tc.contains && x.Ch.all (fun c => x.t.Tc.contains c.2.2) &&
+  x.Ch.all (fun c => (c.1 == c.2.2 && c.2.1 == c.2.2) || x.Xc.contains c.2.2) &&
+  (subsOf (efree x.t)).all (fun p => !x.Xc.contains p.1 || x.Xc.contains p.2) &&
   (subsOf (efree x.t)).all (fun p => !x.t.Tc.contains p.1 || x.t.Tc.contains p.2) &&
-  mirB x.t.Tc x.Tx (rbO (efree x.t) x.Tx) (brOf (efree x.t)) &&
-  (efree x.t).all (admR x.t.Tc x.Tx (efree x.t))
+  mirB x.t.Tc x.Tx x.Ch (rbO (efree x.t) x.Tx x.Ch) (brOf (efree x.t)) &&
+  (efree x.t).all (admR x.t.Tc x.Tx x.Ch x.Xc (efree x.t))
 
 structure OKR : Prop where
   front : frontOK x.t.fi = true
@@ -332,16 +371,20 @@ structure OKR : Prop where
   back : ∀ oc ∈ x.t.fi.O.toList, oc ∈ efree x.t
   fs : ∀ R ∈ x.t.Fs, ∃ oc ∈ x.t.OE, funSch oc = some R
   txc : ∀ T ∈ x.Tx, T ∈ x.t.Tc
+  chT : ∀ c ∈ x.Ch, c.2.2 ∈ x.t.Tc
+  xc : ∀ c ∈ x.Ch, ¬ (c.1 = c.2.2 ∧ c.2.1 = c.2.2) → c.2.2 ∈ x.Xc
+  xup : ∀ p ∈ subsOf (efree x.t), p.1 ∈ x.Xc → p.2 ∈ x.Xc
   up : ∀ p ∈ subsOf (efree x.t), p.1 ∈ x.t.Tc → p.2 ∈ x.t.Tc
-  mir : mirB x.t.Tc x.Tx (rbO (efree x.t) x.Tx) (brOf (efree x.t)) = true
-  adm : ∀ oc ∈ efree x.t, admR x.t.Tc x.Tx (efree x.t) oc = true
+  mir : mirB x.t.Tc x.Tx x.Ch (rbO (efree x.t) x.Tx x.Ch) (brOf (efree x.t)) = true
+  adm : ∀ oc ∈ efree x.t, admR x.t.Tc x.Tx x.Ch x.Xc (efree x.t) oc = true
 
 theorem okR_of (h : frontOKR x = true) : OKR x := by
   simp only [frontOKR, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
     Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hf, hp⟩, htx⟩, hpt⟩, hc⟩, hb⟩, hs⟩, htc⟩, hup⟩, hmir⟩, ha⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hf, hp⟩, htx⟩, hpt⟩, hc⟩, hb⟩, hs⟩, htc⟩, hcT⟩, hxc⟩, hxu⟩, hup⟩, hmir⟩, ha⟩ := h
   refine ⟨hf, fun R hR p hp' => (by simpa using hp R hR p hp'), htx, fun p hp' => ?_, fun oc hoc => ?_,
-    fun oc hoc => ?_, fun R hR => ?_, fun T hT => List.contains_iff_mem.1 (htc T hT), fun p hp' h1 => ?_,
+    fun oc hoc => ?_, fun R hR => ?_, fun T hT => List.contains_iff_mem.1 (htc T hT),
+    fun c hc' => List.contains_iff_mem.1 (hcT c hc'), fun c hc' hn => ?_, fun p hp' h1 => ?_, fun p hp' h1 => ?_,
     hmir, ha⟩
   · have := hpt p hp'
     exact ⟨fun h => (by rw [List.contains_iff_mem.2 h] at this; cases this.1),
@@ -364,6 +407,12 @@ theorem okR_of (h : frontOKR x = true) : OKR x := by
     exact (mem_efree x.t).2 ⟨o, ho, h1, sameOC_eq h2⟩
   · obtain ⟨o, ho, h1⟩ := hs R hR
     exact ⟨o, ho, by simpa using h1⟩
+  · have := hxc c hc'
+    simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at this
+    exact this.resolve_left hn
+  · rcases hxu p hp' with h2 | h2
+    · rw [List.contains_iff_mem.2 h1] at h2; cases h2
+    · exact List.contains_iff_mem.1 h2
   · have := hup p hp'
     rcases this with h2 | h2
     · simp_all
@@ -410,22 +459,40 @@ theorem upsX_sound {D : Type} {I : DI Con Rol D} (hI : DModel I x.t.fi.S.toList)
 
 /-- The move rule in a source model. -/
 theorem moveOK_sound (htx : txB x = true) {D : Type} {I : DI Con Rol D}
-    (hI : DModelT I x.t.fi.S.toList x.t.Fs x.t.Ts) {S : Rol} {A B : Con} (h : moveOK x S A B = true)
+    (hI : DModelR I x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch) {S : Rol} {A B : Con} (h : moveOK x S A B = true)
     {d e : D} (hS : I.role S d e) (hA : ext I (psiC x.t.fi.psi A) e) : ext I (psiC x.t.fi.psi B) d := by
-  have hu := upsX_sound (x := x) hI.1
+  have hu := upsX_sound (x := x) hI.1.1
   obtain ⟨dd, hdd, hde⟩ := (ext_disjs I _ e).1 hA
   have := List.all_eq_true.1 h dd hdd
   rcases Bool.or_eq_true_iff.1 this with h1 | h1
   · exact covL_sound hu h1 ⟨e, hS, hde⟩
   · split at h1
     · rename_i R g
-      obtain ⟨T, hT, hc⟩ := List.any_eq_true.1 h1
-      simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-      obtain ⟨⟨h2, h3⟩, h4⟩ := hc
       obtain ⟨w, hw, hg⟩ := hde
-      have k1 : I.role T d e := hu _ _ h2 d e hS
-      have k2 : I.role T e w := hu _ _ h3 e w hw
-      exact covL_sound hu h4 ⟨w, tx_trans htx hI hT d e w k1 k2, hg⟩
+      rcases Bool.or_eq_true_iff.1 h1 with h1 | h1
+      · obtain ⟨T, hT, hc⟩ := List.any_eq_true.1 h1
+        simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
+        obtain ⟨⟨h2, h3⟩, h4⟩ := hc
+        have k1 : I.role T d e := hu _ _ h2 d e hS
+        have k2 : I.role T e w := hu _ _ h3 e w hw
+        exact covL_sound hu h4 ⟨w, tx_trans htx hI.1 hT d e w k1 k2, hg⟩
+      · obtain ⟨c, hc, hcc⟩ := List.any_eq_true.1 h1
+        simp only [Bool.and_eq_true, List.contains_iff_mem] at hcc
+        obtain ⟨⟨h2, h3⟩, h4⟩ := hcc
+        have k1 : I.role c.1 d e := hu _ _ h2 d e hS
+        have k2 : I.role c.2.1 e w := hu _ _ h3 e w hw
+        have k3 : I.role c.2.2 d w := hI.2 c hc d e w k1 k2
+        unfold colB at h4
+        rcases Bool.or_eq_true_iff.1 h4 with h5 | h5
+        · exact covL_sound hu h5 ⟨w, k3, hg⟩
+        · split at h5
+          · rename_i R2 g2
+            simp only [Bool.and_eq_true, List.contains_iff_mem] at h5
+            obtain ⟨⟨h6, h7⟩, h8⟩ := h5
+            obtain ⟨v, hv, hg2⟩ := hg
+            have k4 : I.role c.2.2 w v := hu _ _ h7 w v hv
+            exact covL_sound hu h8 ⟨v, tx_trans htx hI.1 h6 d w v k3 k4, hg2⟩
+          · cases h5
     · cases h1
 
 theorem riaB_spec {oc : OClause F Con Rol} (h : riaB x oc = true) :
@@ -448,12 +515,12 @@ theorem riaB_spec {oc : OClause F Con Rol} (h : riaB x oc = true) :
 /-- **Soundness**: a model of the source with functional and transitive roles
 gives a model of the clause set with equality. -/
 theorem modelR_of_dmodelT (h : frontOKR x = true) {D : Type} {I : DI Con Rol D}
-    (hI : DModelT I x.t.fi.S.toList x.t.Fs x.t.Ts) : ModelE (jOf x.t.fi I) x.t.OE := by
+    (hI : DModelR I x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch) : ModelE (jOf x.t.fi I) x.t.OE := by
   have ok := okR_of x h
-  have hm := model_of_dmodel x.t.fi ok.front hI.1
+  have hm := model_of_dmodel x.t.fi ok.front hI.1.1
   have hev : ∀ R d e, evalR (dI (jOf x.t.fi I)) R d e ↔ evalR I R d e := by
     intro R d e; cases R <;> rfl
-  have hu := upsX_sound (x := x) hI.1
+  have hu := upsX_sound (x := x) hI.1.1
   intro oc hoc d e hbody
   rcases ok.cl oc hoc with ⟨-, hmem | hr⟩ | ⟨R, hR, hRF, -⟩
   · obtain ⟨a, ha, hat⟩ := hm _ hmem d e hbody
@@ -475,7 +542,7 @@ theorem modelR_of_dmodelT (h : frontOKR x = true) {D : Type} {I : DI Con Rol D}
     rw [hb] at hbody
     have h1 := (hev _ _ _).1 ((holds_role _ d e ha).1 (hbody a (by simp)))
     have h2 := (hev _ _ _).1 ((holds_role _ d e hb').1 (hbody b (by simp)))
-    have := hI.2.1 R hRF d _ _ h1 h2
+    have := hI.1.2.1 R hRF d _ _ h1 h2
     refine Or.inr (Or.inl ⟨(p, q), by rw [he]; simp, ?_⟩)
     rcases hpq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact this
@@ -486,13 +553,9 @@ theorem modelR_of_dmodelT (h : frontOKR x = true) {D : Type} {I : DI Con Rol D}
 section Clo
 
 variable {D : Type} {J : Interp F Con Rol D} {O : List (OClause F Con Rol)} {Tc Tx : List Rol}
+  {Ch : List (Rol × Rol × Rol)} {Xc : List Rol}
 
-theorem trCh_rbO : FrontRIA.TrCh (rbO O Tx) := by
-  intro p hp
-  obtain ⟨T, -, rfl⟩ := List.mem_map.1 hp
-  exact ⟨rfl, rfl⟩
-
-theorem subModel_rbO (hJ : Model J O) : FrontRIA.SubModel J (rbO O Tx) := by
+theorem subModel_rbO (hJ : Model J O) : FrontRIA.SubModel J (rbO O Tx Ch) := by
   intro p hp d e he
   obtain ⟨a, ha, hh⟩ := hJ _ (mem_subsOf hp) d (fun _ => e) (by
     simp only [FrontRIA.inclC, List.mem_singleton, forall_eq]; exact he)
@@ -500,12 +563,23 @@ theorem subModel_rbO (hJ : Model J O) : FrontRIA.SubModel J (rbO O Tx) := by
   subst ha
   exact hh
 
-theorem simple_rbO (htc : ∀ T ∈ Tx, T ∈ Tc) (hup : ∀ p ∈ subsOf O, p.1 ∈ Tc → p.2 ∈ Tc) {R : Rol}
-    (hR : R ∉ Tc) : FrontRIA.Simple (rbO O Tx) R := by
+theorem simple_rbO (htc : ∀ T ∈ Tx, T ∈ Tc) (hchT : ∀ c ∈ Ch, c.2.2 ∈ Tc)
+    (hup : ∀ p ∈ subsOf O, p.1 ∈ Tc → p.2 ∈ Tc) {R : Rol}
+    (hR : R ∉ Tc) : FrontRIA.Simple (rbO O Tx Ch) R := by
   refine FrontRIA.simple_of_out (Tc := (· ∈ Tc)) ?_ hup hR
   intro p hp
-  obtain ⟨T, hT, rfl⟩ := List.mem_map.1 hp
-  exact htc T hT
+  rcases List.mem_append.1 hp with hp | hp
+  · obtain ⟨T, hT, rfl⟩ := List.mem_map.1 hp
+    exact htc T hT
+  · exact hchT p hp
+
+theorem xc_rbO (hxc : ∀ c ∈ Ch, ¬ (c.1 = c.2.2 ∧ c.2.1 = c.2.2) → c.2.2 ∈ Xc) :
+    ∀ p ∈ (rbO O Tx Ch).chain, ¬ (p.1 = p.2.2 ∧ p.2.1 = p.2.2) → p.2.2 ∈ Xc := by
+  intro p hp hn
+  rcases List.mem_append.1 hp with hp | hp
+  · obtain ⟨T, -, rfl⟩ := List.mem_map.1 hp
+    exact absurd ⟨rfl, rfl⟩ hn
+  · exact hxc p hp hn
 
 theorem findSome_mem {α β : Type} {f : α → Option β} {l : List α} {b : β} (h : l.findSome? f = some b) :
     ∃ a ∈ l, f a = some b := by
@@ -521,13 +595,15 @@ theorem findSome_mem {α β : Type} {f : α → Option β} {l : List α} {b : β
       exact ⟨a', List.mem_cons_of_mem _ ha', hb⟩
 
 /-- **Every admissible clause survives the RBox closure.** -/
-theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
-    (hup : ∀ p ∈ subsOf O, p.1 ∈ Tc → p.2 ∈ Tc) (hmir : mirB Tc Tx (rbO O Tx) (brOf O) = true)
-    {oc : OClause F Con Rol} (hoc : oc ∈ O) (hadm : admR Tc Tx O oc = true) (d : D) (e : ℕ → D)
-    (hb : ∀ a ∈ oc.body, holdsO (FrontRIA.closeR (rbO O Tx) J) d e a) :
-    ∃ a ∈ oc.head, holdsO (FrontRIA.closeR (rbO O Tx) J) d e a := by
-  have hsub := subModel_rbO (Tx := Tx) hJ
-  have hch := trCh_rbO (O := O) (Tx := Tx)
+theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc) (hchT : ∀ c ∈ Ch, c.2.2 ∈ Tc)
+    (hxc : ∀ c ∈ Ch, ¬ (c.1 = c.2.2 ∧ c.2.1 = c.2.2) → c.2.2 ∈ Xc)
+    (hxup : ∀ p ∈ subsOf O, p.1 ∈ Xc → p.2 ∈ Xc)
+    (hup : ∀ p ∈ subsOf O, p.1 ∈ Tc → p.2 ∈ Tc) (hmir : mirB Tc Tx Ch (rbO O Tx Ch) (brOf O) = true)
+    {oc : OClause F Con Rol} (hoc : oc ∈ O) (hadm : admR Tc Tx Ch Xc O oc = true) (d : D) (e : ℕ → D)
+    (hb : ∀ a ∈ oc.body, holdsO (FrontRIA.closeR (rbO O Tx Ch) J) d e a) :
+    ∃ a ∈ oc.head, holdsO (FrontRIA.closeR (rbO O Tx Ch) J) d e a := by
+  have hsub := subModel_rbO (Tx := Tx) (Ch := Ch) hJ
+  have hx := xc_rbO (O := O) (Tx := Tx) hxc
   unfold admR at hadm
   simp only [Bool.or_eq_true] at hadm
   rcases hadm with ((hfree | hin) | hbr) | hrest
@@ -537,14 +613,14 @@ theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
       intro R hR
       have := List.all_eq_true.1 hfree a ha
       simp only [roleNotIn, hR, Bool.not_eq_true'] at this
-      exact simple_rbO htc hup (fun h => by rw [List.contains_iff_mem.2 h] at this; cases this))
+      exact simple_rbO htc hchT hup (fun h => by rw [List.contains_iff_mem.2 h] at this; cases this))
     exact ⟨a, ha, FrontRIA.holdsO_closeR_of hh⟩
   · -- a told inclusion
     obtain ⟨p, hp⟩ := Option.isSome_iff_exists.1 hin
     obtain ⟨hbd, hhd⟩ := inclOf_spec hp
-    have hpm : p ∈ (rbO O Tx).sub := List.mem_filterMap.2 ⟨oc, hoc, hp⟩
+    have hpm : p ∈ (rbO O Tx Ch).sub := List.mem_filterMap.2 ⟨oc, hoc, hp⟩
     rw [hbd] at hb
-    obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx) J).role p.1 d (e 0) := hb _ (List.mem_singleton_self _)
+    obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx Ch) J).role p.1 d (e 0) := hb _ (List.mem_singleton_self _)
     rw [hhd]
     exact ⟨_, List.mem_singleton_self _, ⟨w, FrontRIA.Gen.sub hpm hw, hpw⟩⟩
   · -- an inverse bridge
@@ -552,10 +628,10 @@ theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
     obtain ⟨hbd, hhd⟩ := brOne_spec hp
     have hpm : p ∈ brOf O := List.mem_filterMap.2 ⟨oc, hoc, hp⟩
     rw [hbd] at hb
-    obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx) J).role p.1 d (e 0) := hb _ (List.mem_singleton_self _)
+    obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx Ch) J).role p.1 d (e 0) := hb _ (List.mem_singleton_self _)
     rw [hhd]
     refine ⟨_, List.mem_singleton_self _, ?_⟩
-    show (FrontRIA.closeR (rbO O Tx) J).role p.2 (e 0) d
+    show (FrontRIA.closeR (rbO O Tx Ch) J).role p.2 (e 0) d
     have hm1 : ∀ q ∈ brOf O, ∀ d e, J.role q.1 d e → J.role q.2 e d := by
       intro q hq d e hde
       obtain ⟨a, ha, hh⟩ := hJ _ (mem_brOf hq) d (fun _ => e) (by
@@ -564,46 +640,70 @@ theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
       subst ha
       exact hh
     have hmc : ∀ q ∈ brOf O, q.1 ∈ Tc →
-        (∀ r ∈ (rbO O Tx).sub, r.2 = q.1 → r.1 ∉ Tc ∨
-          ∃ u ∈ brOf O, u.1 = r.1 ∧ FrontRIA.subRB (rbO O Tx).sub u.2 q.2 = true) ∧
-        (q.1 ∈ Tx → ∃ a ∈ brOf O, a.1 = q.1 ∧ a.2 ∈ Tx ∧ FrontRIA.subRB (rbO O Tx).sub a.2 q.2 = true) := by
+        (∀ r ∈ (rbO O Tx Ch).sub, r.2 = q.1 → r.1 ∉ Tc ∨
+          ∃ u ∈ brOf O, u.1 = r.1 ∧ FrontRIA.subRB (rbO O Tx Ch).sub u.2 q.2 = true) ∧
+        (q.1 ∈ Tx → ∃ a ∈ brOf O, a.1 = q.1 ∧ a.2 ∈ Tx ∧
+          FrontRIA.subRB (rbO O Tx Ch).sub a.2 q.2 = true) ∧
+        (∀ c ∈ Ch, c.2.2 = q.1 → ∃ a ∈ brOf O, a.1 = c.1 ∧ ∃ b ∈ brOf O, b.1 = c.2.1 ∧
+          ∃ c' ∈ (rbO O Tx Ch).chain, c'.1 = b.2 ∧ c'.2.1 = a.2 ∧
+            FrontRIA.subRB (rbO O Tx Ch).sub c'.2.2 q.2 = true) := by
       intro q hq hq1
       have := List.all_eq_true.1 hmir q hq
-      simp only [Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true] at this
-      rcases this with h0 | ⟨h1, h2⟩
+      simp only [Bool.or_eq_true, Bool.and_eq_true] at this
+      rcases this with h0 | ⟨⟨h1, h2⟩, h3⟩
       · simp only [Bool.not_eq_true'] at h0
         rw [List.contains_iff_mem.2 hq1] at h0; cases h0
-      · refine ⟨fun r hr hr2 => ?_, fun hT => ?_⟩
-        · have h3 := h1 r hr
-          simp only [bne_iff_ne, ne_eq, Bool.not_eq_true'] at h3
-          rcases h3 with (h3 | h3) | h3
-          · exact absurd hr2 h3
-          · exact Or.inl (fun h => by rw [List.contains_iff_mem.2 h] at h3; cases h3)
-          · obtain ⟨u, hu, hc⟩ := List.any_eq_true.1 h3
+      · refine ⟨fun r hr hr2 => ?_, fun hT => ?_, fun c hc hc2 => ?_⟩
+        · have h4 := List.all_eq_true.1 h1 r hr
+          simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, Bool.not_eq_true'] at h4
+          rcases h4 with (h4 | h4) | h4
+          · exact absurd hr2 h4
+          · exact Or.inl (fun h => by rw [List.contains_iff_mem.2 h] at h4; cases h4)
+          · obtain ⟨u, hu, hc⟩ := List.any_eq_true.1 h4
             simp only [Bool.and_eq_true, beq_iff_eq] at hc
             exact Or.inr ⟨u, hu, hc.1, hc.2⟩
         · simp only [Bool.not_eq_true'] at h2
-          rcases h2 with h3 | h3
-          · rw [List.contains_iff_mem.2 hT] at h3; cases h3
-          · obtain ⟨a, ha, hc⟩ := List.any_eq_true.1 h3
+          rcases h2 with h4 | h4
+          · rw [List.contains_iff_mem.2 hT] at h4; cases h4
+          · obtain ⟨a, ha, hc⟩ := List.any_eq_true.1 h4
             simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hc
             exact ⟨a, ha, hc.1.1, hc.1.2, hc.2⟩
+        · have h4 := List.all_eq_true.1 h3 c hc
+          simp only [Bool.or_eq_true, bne_iff_ne, ne_eq] at h4
+          rcases h4 with h4 | h4
+          · exact absurd hc2 h4
+          · obtain ⟨a, ha, h5⟩ := List.any_eq_true.1 h4
+            simp only [Bool.and_eq_true, beq_iff_eq] at h5
+            obtain ⟨ha1, h5⟩ := h5
+            obtain ⟨b, hb, h6⟩ := List.any_eq_true.1 h5
+            simp only [Bool.and_eq_true, beq_iff_eq] at h6
+            obtain ⟨hb1, h6⟩ := h6
+            obtain ⟨c', hc', h7⟩ := List.any_eq_true.1 h6
+            simp only [Bool.and_eq_true, beq_iff_eq] at h7
+            exact ⟨a, ha, ha1, b, hb, hb1, c', hc', h7.1.1, h7.1.2, h7.2⟩
     refine FrontRIA.mirror hsub (brOf O) hm1 ?_ ?_ hw p.2 (by simpa using hpm) d (e 0) hpw
     · intro q hq r hr hr2
       by_cases hq1 : q.1 ∈ Tc
       · rcases (hmc q hq hq1).1 r hr hr2 with h3 | ⟨u, hu, hu1, hu2⟩
-        · exact Or.inl (simple_rbO htc hup h3)
+        · exact Or.inl (simple_rbO htc hchT hup h3)
         · exact Or.inr ⟨u.2, by rw [← hu1]; exact hu, FrontRIA.subRB_sound hu2⟩
-      · refine Or.inl (simple_rbO htc hup (fun h => hq1 ?_))
+      · refine Or.inl (simple_rbO htc hchT hup (fun h => hq1 ?_))
         rw [← hr2]; exact hup r hr h
     · intro q hq c hc hc2
-      obtain ⟨T, hT, rfl⟩ := List.mem_map.1 hc
-      simp only at hc2
-      subst hc2
-      obtain ⟨a, ha, ha1, ha2, ha3⟩ := (hmc q hq (htc _ hT)).2 hT
-      refine ⟨a.2, a.2, a.2, ?_, ?_, List.mem_map.2 ⟨a.2, ha2, rfl⟩, FrontRIA.subRB_sound ha3⟩
-      · simp only; rw [← ha1]; exact ha
-      · simp only; rw [← ha1]; exact ha
+      rcases List.mem_append.1 hc with hc | hc
+      · obtain ⟨T, hT, rfl⟩ := List.mem_map.1 hc
+        simp only at hc2
+        subst hc2
+        obtain ⟨a, ha, ha1, ha2, ha3⟩ := (hmc q hq (htc _ hT)).2.1 hT
+        refine ⟨a.2, a.2, a.2, ?_, ?_, List.mem_append_left _ (List.mem_map.2 ⟨a.2, ha2, rfl⟩),
+          FrontRIA.subRB_sound ha3⟩
+        · simp only; rw [← ha1]; exact ha
+        · simp only; rw [← ha1]; exact ha
+      · have hq1 : q.1 ∈ Tc := hc2 ▸ hchT c hc
+        obtain ⟨a, ha, ha1, b, hb, hb1, c', hc', h1, h2, h3⟩ := (hmc q hq hq1).2.2 c hc hc2
+        refine ⟨a.2, b.2, c'.2.2, by rw [← ha1]; exact ha, by rw [← hb1]; exact hb, ?_,
+          FrontRIA.subRB_sound h3⟩
+        rw [← h1, ← h2]; exact hc'
   · -- first step, last step, a move or consumer
     split at hrest
     · exact absurd hrest (by simp)
@@ -611,12 +711,13 @@ theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
     generalize hGs : List.filterMap cxC (oc.body.erase (.out R (.z 0))) = Gs at hrest
     generalize hCs : List.filterMap cnZ0 (oc.body.erase (.out R (.z 0))) = Cs at hrest
     simp only [Bool.or_eq_true, Bool.and_eq_true, List.isPerm_iff, List.all_eq_true] at hrest
-    rcases hrest with (⟨hp, hh⟩ | ⟨hp, hh⟩) | ⟨hp, hmv⟩
+    rcases hrest with (⟨⟨hX, hp⟩, hh⟩ | ⟨⟨hX, hp⟩, hh⟩) | ⟨hp, hmv⟩
     · -- first step
       have hmem : ∀ a, a ∈ oc.body ↔ a ∈ onX Gs ++ [.out R (.z 0)] := fun a => hp.mem_iff
-      obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx) J).role R d (e 0) :=
+      obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx Ch) J).role R d (e 0) :=
         hb (.out R (.z 0)) ((hmem _).2 (by simp))
-      obtain ⟨m, hm⟩ := FrontRIA.first_edge hsub hch hw hpw
+      have hRX : R ∉ Xc := fun h => by rw [List.contains_iff_mem.2 h] at hX; cases hX
+      obtain ⟨m, hm⟩ := FrontRIA.first_edgeX (X := (· ∈ Xc)) hsub hx hxup hRX hw hpw
       obtain ⟨a, ha, hat⟩ := hJ oc hoc d (fun _ => m) (by
         intro a ha
         rcases List.mem_append.1 ((hmem a).1 ha) with h1 | h1
@@ -627,9 +728,10 @@ theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
       exact ⟨_, ha, hat⟩
     · -- last step
       have hmem : ∀ a, a ∈ oc.body ↔ a ∈ .out R (.z 0) :: onZ Cs := fun a => hp.mem_iff
-      obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx) J).role R d (e 0) :=
+      obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx Ch) J).role R d (e 0) :=
         hb (.out R (.z 0)) ((hmem _).2 (by simp))
-      obtain ⟨m, hm⟩ := FrontRIA.last_edge hsub hch hw hpw
+      have hRX : R ∉ Xc := fun h => by rw [List.contains_iff_mem.2 h] at hX; cases hX
+      obtain ⟨m, hm⟩ := FrontRIA.last_edgeX (X := (· ∈ Xc)) hsub hx hxup hRX hw hpw
       obtain ⟨a, ha, hat⟩ := hJ oc hoc m e (by
         intro a ha
         rcases List.mem_cons.1 ((hmem a).1 ha) with h1 | h1
@@ -640,7 +742,7 @@ theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
       exact ⟨_, ha, hat⟩
     · -- a move or consumer
       have hmem : ∀ a, a ∈ oc.body ↔ a ∈ .out R (.z 0) :: onZ Cs := fun a => hp.mem_iff
-      obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx) J).role R d (e 0) :=
+      obtain ⟨w, hw, hpw⟩ : (FrontRIA.closeR (rbO O Tx Ch) J).role R d (e 0) :=
         hb (.out R (.z 0)) ((hmem _).2 (by simp))
       have hC : ∀ C ∈ Cs, J.conc C (e 0) := fun C hC => hb (.cn C (.z 0)) ((hmem _).2 (by
         simp only [List.mem_cons, onZ, List.mem_map]; exact Or.inr ⟨C, hC, rfl⟩))
@@ -661,17 +763,18 @@ theorem admR_clause (hJ : Model J O) (htc : ∀ T ∈ Tx, T ∈ Tc)
 end Clo
 
 theorem trans_rbO {D : Type} {K : Interp F Con Rol D} {O : List (OClause F Con Rol)} {Tx : List Rol}
-    (hK : FrontRIA.RModel K (rbO O Tx)) {T : Rol} (hT : T ∈ Tx) : ∀ a b c, K.role T a b → K.role T b c →
+    {Ch : List (Rol × Rol × Rol)}
+    (hK : FrontRIA.RModel K (rbO O Tx Ch)) {T : Rol} (hT : T ∈ Tx) : ∀ a b c, K.role T a b → K.role T b c →
       K.role T a c :=
-  fun a b c hab hbc => hK.2 (T, T, T) (List.mem_map.2 ⟨T, hT, rfl⟩) a b c hab hbc
+  fun a b c hab hbc => hK.2 (T, T, T) (List.mem_append_left _ (List.mem_map.2 ⟨T, hT, rfl⟩)) a b c hab hbc
 
 /-- **Completeness**: from a model of the clause set with equality, the RBox
 closure of the model with the pruned inverse bridges restored is a model of
 the source with functional and transitive roles. -/
 theorem dmodelR_of_modelE (h : frontOKR x = true) {D : Type} {J : Interp F Con Rol D}
     (hJ : ModelE J x.t.OE) :
-    DModelT (dI (FrontRIA.closeR (rbO (efree x.t) x.Tx) (enl x.t.fi.pru J))) x.t.fi.S.toList x.t.Fs
-      x.t.Ts := by
+    DModelR (dI (FrontRIA.closeR (rbO (efree x.t) x.Tx x.Ch) (enl x.t.fi.pru J))) x.t.fi.S.toList x.t.Fs
+      x.t.Ts x.Ch := by
   have ok := okR_of x h
   have hpruOK : pruOK x.t.fi = true := by
     have := ok.front
@@ -715,12 +818,12 @@ theorem dmodelR_of_modelE (h : frontOKR x = true) {D : Type} {J : Interp F Con R
       exact ⟨a, ha, (hsame a (List.mem_append_right _ ha)).2 hat⟩
     · obtain ⟨_, _, _, _, _, _, _, _, he', _⟩ := funSch_spec hR
       rw [(eqFreeB_iff.1 he).1] at he'; simp at he'
-  let Rb := rbO (efree x.t) x.Tx
+  let Rb := rbO (efree x.t) x.Tx x.Ch
   let K := FrontRIA.closeR Rb (enl x.t.fi.pru J)
   have hKc : Model K (efree x.t) := fun oc hoc =>
-    admR_clause hE ok.txc ok.up ok.mir hoc (ok.adm oc hoc)
+    admR_clause hE ok.txc ok.chT ok.xc ok.xup ok.up ok.mir hoc (ok.adm oc hoc)
   have hKr : FrontRIA.RModel K Rb := FrontRIA.closeR_rmodel
-  have hsubE := subModel_rbO (Tx := x.Tx) hE
+  have hsubE := subModel_rbO (Tx := x.Tx) (Ch := x.Ch) hE
   have hKf : Model K x.t.fi.O.toList := fun oc hoc => hKc oc (ok.back oc hoc)
   -- enlarging the closed model again changes nothing
   have hKK : enl x.t.fi.pru K = K := by
@@ -730,7 +833,7 @@ theorem dmodelR_of_modelE (h : frontOKR x = true) {D : Type} {J : Interp F Con R
       constructor
       · rintro (h1 | ⟨r, hr, h1⟩)
         · exact h1
-        · have hrs := simple_rbO (O := efree x.t) ok.txc ok.up (ok.pruT _ hr).2
+        · have hrs := simple_rbO (O := efree x.t) ok.txc ok.chT ok.up (ok.pruT _ hr).2
           have h2 := (FrontRIA.role_closeR_simple hsubE hrs).1 h1
           rcases h2 with h3 | ⟨r', hr', h3⟩
           · exact FrontRIA.role_closeR_of (Or.inr ⟨r, hr, h3⟩)
@@ -743,7 +846,8 @@ theorem dmodelR_of_modelE (h : frontOKR x = true) {D : Type} {J : Interp F Con R
     rw [hrole]
   have hD := dmodel_of_model x.t.fi ok.front hKf
   rw [hKK] at hD
-  refine ⟨hD, fun R hR => ?_, fun T hT => ?_⟩
+  refine ⟨⟨hD, fun R hR => ?_, fun T hT => ?_⟩,
+    fun c hc a b e h1 h2 => hKr.2 c (List.mem_append_right _ hc) a b e h1 h2⟩
   swap
   · have htx := ok.tx
     simp only [txB, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at htx
@@ -763,7 +867,7 @@ theorem dmodelR_of_modelE (h : frontOKR x = true) {D : Type} {J : Interp F Con R
     · obtain ⟨_, _, _, _, _, _, _, _, he', _⟩ := funSch_spec hs
       rw [(eqFreeB_iff.1 he).1] at he'; simp at he'
     · rw [hs] at hR'; cases hR'; exact hRT
-  have hRs := simple_rbO (O := efree x.t) ok.txc ok.up hRT
+  have hRs := simple_rbO (O := efree x.t) ok.txc ok.chT ok.up hRT
   obtain ⟨a, b, i, j, p, q, hb, hh, he, hn, ha, hb', hij, hpq⟩ := funSch_spec hs
   intro d e1 e2 h1 h2
   have hev : ∀ d e, evalR (dI K) R d e ↔ evalR (dI J) R d e := by
@@ -801,7 +905,7 @@ theorem dmodelR_of_modelE (h : frontOKR x = true) {D : Type} {J : Interp F Con R
 /-- **Named subsumption agrees between the clauses and the source with
 functional and transitive roles** (with `__ria__` automata). -/
 theorem front_entailsR (h : frontOKR x = true) {A B : Con} (hA : x.t.fi.psi A = none)
-    (hB : x.t.fi.psi B = none) : EntailsE x.t.OE A B ↔ DEntailsT x.t.fi.S.toList x.t.Fs x.t.Ts A B := by
+    (hB : x.t.fi.psi B = none) : EntailsE x.t.OE A B ↔ DEntailsR x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch A B := by
   constructor
   · intro hE D I hI d hAd
     have := hE D (jOf x.t.fi I) (modelR_of_dmodelT h hI) d ((jOf_name x.t.fi I hA d).2 hAd)
@@ -810,7 +914,7 @@ theorem front_entailsR (h : frontOKR x = true) {A B : Con} (hA : x.t.fi.psi A = 
     exact hE D _ (dmodelR_of_modelE h hJ) d hAd
 
 theorem front_unsatR (h : frontOKR x = true) {A : Con} (hA : x.t.fi.psi A = none) :
-    UnsatE x.t.OE A ↔ DUnsatT x.t.fi.S.toList x.t.Fs x.t.Ts A := by
+    UnsatE x.t.OE A ↔ DUnsatR x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch A := by
   constructor
   · intro hU D I hI d hAd
     exact hU D (jOf x.t.fi I) (modelR_of_dmodelT h hI) d ((jOf_name x.t.fi I hA d).2 hAd)
@@ -818,7 +922,7 @@ theorem front_unsatR (h : frontOKR x = true) {A : Con} (hA : x.t.fi.psi A = none
     exact hU D _ (dmodelR_of_modelE h hJ) d hAd
 
 theorem front_consistentR (h : frontOKR x = true) :
-    ConsistentE x.t.OE ↔ DConsistentT x.t.fi.S.toList x.t.Fs x.t.Ts := by
+    ConsistentE x.t.OE ↔ DConsistentR x.t.fi.S.toList x.t.Fs x.t.Ts x.Ch := by
   constructor
   · rintro ⟨D, J, hJ, hne⟩
     exact ⟨D, _, hne, dmodelR_of_modelE h hJ⟩
