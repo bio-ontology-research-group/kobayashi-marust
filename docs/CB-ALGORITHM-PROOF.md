@@ -5248,6 +5248,28 @@ concepts, `A(o)`, query `A(o)`, `N = 1`), `qK_wf`,
 **`nv_km_eq_run_entails`** (the saturated state has the empty clause).
 Axioms `[propext, Classical.choice, Quot.sound]`.
 
+**Handover for the next session (written at the end of the thirty-ninth).**
+Order: (1) router witnesses, (2) role assertions without the two
+final-state hypotheses, (3) merges between two individuals.
+(1) Start from the pattern of `ComposedXSC.lean` (a route condition on the
+source `SrcX`, the route's encoding, one composed theorem for all routes)
+and from `EqRust`/`FrontQ` for how an OWL source with at-most restrictions
+is encoded into `OClauseE` and how the engine's successor run is an
+`EqProc.SetupE`; the new route needs an encoding of the ABox into
+`KSetup.A`, KM's ground order as `KSetup.lr` through `canonC` (calc.rs
+`lteq` with the term-major rule of section 4.56), and `gstrat` from the
+engine's per-`f` strategy. (2) Plan: widen `LInv` (`GroundEqRun`, section
+`Loc`) so atoms may be role atoms between two individuals and equations may
+be `f_k(o) ≈ o'` (Skolem term into an individual): guarded neighbours at `o`
+are then some `f_k(o)` or an individual, Eq into an atom over `f_k(o)` keeps
+the end `o` or produces an individual–individual atom, so `KLocal` still
+follows; `noind` fails exactly when an equation between two individuals
+appears (two individual neighbours under an at-most restriction), which is
+item (3). The resulting theorem would keep only `noind` as hypothesis.
+(3) As planned in step 5 of the H5 plan: re-encode atoms whose fixed
+individual is rewritten (`GroundEqC.cnG` with individual normal forms) and
+drop `KShape.noind`.
+
 **What remains of H5 (handover).** (a) Router witnesses: the end-to-end
 theorems here are at the procedure level (`KSetup`); the link to KM's
 Rust run (`km_*_run_*` style with the router's fragment test and the
