@@ -31,19 +31,25 @@ fn axiom(ax: &Axiom) -> Value {
         Axiom::FunctionalRole(r) => json!(["functional", r]),
         Axiom::InverseFunctionalRole(r) => json!(["inverse-functional", r]),
         Axiom::DisjointRoles(r, s) => json!(["disjoint-roles", r, s]),
-        Axiom::ConceptAssertion(..)
-        | Axiom::RoleAssertion(..)
-        | Axiom::NegativeRoleAssertion(..)
-        | Axiom::SameIndividual(..)
-        | Axiom::DifferentIndividuals(..) => json!(["abox"]),
+        // Class and role assertions are recorded with their content (the
+        // checker proves the ABox consistent with the TBox, `FrontCheckA`);
+        // the other ABox kinds only by name, which the checker refuses.
+        Axiom::ConceptAssertion(c, a) => json!(["ca", c, a]),
+        Axiom::RoleAssertion(r, a, b) => json!(["ra", r, a, b]),
+        Axiom::NegativeRoleAssertion(..) => json!(["abox", "NegativeObjectPropertyAssertion"]),
+        Axiom::SameIndividual(..) => json!(["abox", "SameIndividual"]),
+        Axiom::DifferentIndividuals(..) => json!(["abox", "DifferentIndividuals"]),
         Axiom::Rule(..) | Axiom::DataRule(..) => json!(["rule"]),
     }
 }
 
-/// The ontology's axioms and the parser's dropped-axiom counts.
-pub fn export(ontology: &Ontology) -> Value {
+/// The ontology's axioms, the parser's dropped-axiom counts and the number of
+/// source data-property assertions (positive and negative; the checker
+/// refuses a source with any, since they may be carried outside `axioms`).
+pub fn export(ontology: &Ontology, data_assertions: u64) -> Value {
     let axioms: Vec<Value> = ontology.axioms_iter().map(axiom).collect();
-    json!({"axioms": axioms, "dropped": ontology.dropped_source_axioms()})
+    json!({"axioms": axioms, "dropped": ontology.dropped_source_axioms(),
+           "data_assertions": data_assertions})
 }
 
 #[cfg(test)]
@@ -59,10 +65,25 @@ mod tests {
             Concept::Exists(Role::Inverse("r".into()), Box::new(Concept::Top)),
         ));
         o.add(Axiom::RoleInclusion("r".into(), "s".into()));
-        let v = export(&o);
+        let v = export(&o, 0);
         let axioms = v["axioms"].as_array().unwrap();
         assert_eq!(axioms.len(), 2);
         assert_eq!(axioms[0], json!(["sub", {"Name": "A"}, {"Exists": [{"Inverse": "r"}, "Top"]}]));
         assert_eq!(axioms[1], json!(["rsub", "r", "s"]));
+        assert_eq!(v["data_assertions"], json!(0));
+    }
+
+    #[test]
+    fn export_keeps_assertions() {
+        let mut o = Ontology::new();
+        o.add(Axiom::ConceptAssertion(Concept::Name("A".into()), "a".into()));
+        o.add(Axiom::RoleAssertion("r".into(), "a".into(), "b".into()));
+        o.add(Axiom::DifferentIndividuals("a".into(), "b".into()));
+        let v = export(&o, 2);
+        let axioms = v["axioms"].as_array().unwrap();
+        assert_eq!(axioms[0], json!(["ca", {"Name": "A"}, "a"]));
+        assert_eq!(axioms[1], json!(["ra", "r", "a", "b"]));
+        assert_eq!(axioms[2], json!(["abox", "DifferentIndividuals"]));
+        assert_eq!(v["data_assertions"], json!(2));
     }
 }

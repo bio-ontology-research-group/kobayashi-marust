@@ -19,6 +19,17 @@ CHECKER`** publishes only answers the Lean-proved checker accepted and exits
 6 with nothing published otherwise (with `KM_CB_CBALG_FRONT_REQUIRED` also
 the frontend half).  No answer error was found.  Section 5.0d.
 
+Seventh session (2026-11-30, section 5.0f): **certified `km classify`
+publishes on 22 of 23** (14 before), byte-identical to plain `km classify`
+on every published one.  The 8 ontologies with a positive ABox (1034, 2237,
+2333, 2557, 3640, 10951, 15098, 15791) are now published against the source
+**with its ABox**: `FrontCheckA` proves that a consistent ABox changes no
+named subsumption of a nominal-free source (disjoint union of a TBox
+countermodel and a model of the knowledge base) and checks consistency per
+run with the one-point model of a positive source.  Number restrictions
+above one (`≤n`, `≥n`): `FrontCheckN`, synthetic probes only.  Still
+refused: 2678 (data-property assertions and KM's sort clauses).
+
 Per-run checkers for both halves of a published CB classification: the
 completeness half (nothing entailed is missing; "unsatisfiable" and
 "consistent" are right) from the terminal state (`CertCheck`, `CertCheckE`),
@@ -157,6 +168,19 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   or `/`).  Untrusted (checked): the `__ria__` marker readings, the
   transitive roles `Tx` (declared or inverse of declared, `txB`), the
   non-simple roles, the at-most definer readings.
+* Seventh session, frontend decoding: the ABox of the source (exported by
+  `frontend/cbalg_source.rs` as `["ca", C, a]` and `["ra", r, a, b]`; the
+  parser has already swapped an assertion over an inverse role) as
+  `ABoxS`: a name of the clause signature is that source name, any other
+  name an extra name of the ABox (`inl`/`inr`, matched by name like the
+  TBox).  Any other ABox axiom (`SameIndividual`, `DifferentIndividuals`,
+  negative role assertions) and any source with data-property assertions
+  (count `data_assertions` from the parser's profile) is refused.  That the
+  record holds every ABox axiom of the file stays trusted (the parser, as
+  for the TBox).  `≤n R.C` (any `n ≥ 1`) and `≥n R.C` (`n ≥ 2`) as
+  conjuncts of a right side are constraints `(G, R, C, n)` of `DModelN`;
+  elsewhere they are refused.  Untrusted (checked): the `≥n` function table
+  `gtab`, the groups `gw`, the at-least and at-most definer readings.
 * For the positive half of a run with equations in its contexts
   (`CertHistE`): the decoding of the history's `paramodulate` evidence
   (`left`, `right` as `s ≈ t`; the literal's kind picks Eq into a
@@ -210,6 +234,79 @@ ontologies without backward role atoms whose contexts never hold `R(x,y)`
 in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
+
+### 5.0f Seventh session (2026-11-30): the ABox certificate; numbers above one
+
+Checker `cbalg-cert-check-28`, engine `km-front4` (= this branch).
+
+**ABox (`FrontCheckA`).**  The knowledge base is the source TBox over
+`(Con, Rol)` and an ABox `ABoxS` of class assertions (any source concept,
+over `Con ⊕ Ec`, `Rol ⊕ Er`: names outside the clause signature are extra
+names) and role assertions; `KEntails M Ab A B`, `KUnsat`, `KConsistent` for
+any TBox semantics `M` (`DModel`, `DModelT`, `DModelQ`, `DModelR`).
+Theorems: `gext_dsum` (every source concept keeps its extension in a
+disjoint union `dsum`), `sumClosed_D/T/Q/R` (concept and role inclusions,
+functional roles, at-most-one constraints, transitivity and chains survive
+disjoint unions), **`lift_entails`, `lift_unsat`** (if the knowledge base has
+a model, `A ⊑ B` and `A ⊑ ⊥` hold with the ABox iff they hold in the TBox;
+`⇐` by the disjoint union of a TBox countermodel and a model of the
+knowledge base, individuals on the right), `pos_consistent` (the witness:
+the one-point interpretation where every name and role is true is a model
+of every TBox whose right sides are positive, `posC`: names, `⊤`, `⊓`, `⊔`,
+`∃`, `∀`, and of every positive ABox), readouts `front_entailsA{R,Q,T,D}`,
+`front_unsatA*`, `front_consistentA*` (the checker's acceptance and
+`posAB` give the answer exact against TBox and ABox, and the knowledge base
+consistent).  The checker runs `posAB` on the accepted input's source
+axioms at every acceptance (`aboxGate`); a non-positive source with an ABox
+is refused.  Non-vacuity (`NVCertA`): `nvR` with a class assertion over a
+source name, one over extra names and a role assertion
+(`nv_front_entailsAR`, `nv_consistentAR`), `nvQ` with an ABox
+(`nv_front_entailsAQ`); `⊥(a)` is refused by `posAB` and makes every
+subsumption hold (`bot_kentails`) while the TBox of `nvR` does not entail
+`C ⊑ Q` (`nv_not_entails`), so the consistency hypothesis is needed.  The
+ABox drop is no longer a trusted rewrite on this route: the certified worker
+saturates the TBox clauses, and the theorem carries the answer to the
+source with its ABox.
+
+Results: certified `km classify` against plain `km classify` on all 23
+(`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s9/certcmp/log`): **22
+published, all byte-identical to plain**; 2678 refused (`data-property
+assertions`).  1034's front half: 548 source axioms, 28 role assertions,
+76 ms.
+
+**Numbers above one (`FrontCheckN`).**  Source constraints `(G, R, C, n)`:
+`AtMostN` (no `n+1` distinct `R`-successors in `C`), `AtLeastN` (`n`
+distinct ones), `DModelN`.  KM's `≤n` schema `Q(x) ∧ ⋀_{i ∈ zs} (R(x,z_i) ∧
+P(z_i)) → ⋁_{i≠j} z_i ≈ z_j` (`qnOK`: `n+1` distinct neighbours, every pair
+as an equation in either orientation) is sound by pigeonhole
+(`nodup_map_or`, `modelN_schema`); its `≥n` groups (`Q → R(x,f_k)`,
+`Q → C(f_k)`, `Q → f_i ≉ f_j`, `gOK`) are sound when the Skolem functions of
+a group read the `n` distinct witnesses of one choice per element
+(`witL`, `jOfN`, `gOK_sound`); every other clause mentions no table
+function and keeps its truth value (`modelE_congr`).  Completeness
+(`dmodelN_of_modelE`): each `≤n` constraint has a schema with its role
+(outside the closure set, not pruned), number and guards (`guardN`: the
+name itself or a clause `G → Q`); each `≥n` constraint a group of `n`
+functions with all role, filler and inequation clauses (`gcompG`); fillers
+of `≥n` are names or `⊤`.  Readouts `front_entailsN/unsatN/consistentN`,
+non-vacuity `NVCertN.nv_frontOKN` (`A ⊑ ≤2 r.C`, `B ⊑ ≥2 r.C`).  The
+at-most-one path (`FrontCheckQ`) is unchanged; `FrontCheckN` runs when some
+number is above one.  An ABox together with `≥n` is refused (the one-point
+model has one successor).
+
+Synthetic probes (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s9/syn`,
+certified against plain): `nr2` (`A ⊑ ≤2 r.C`, `B ⊑ ≥3 r.C`, `E ⊑ ≥2 r.C`,
+`D ⊑ A ⊓ B`, `D` unsatisfiable) and `nr4` (`≤2`/`≥2` with `C ⊑ E`, `∃s.D`)
+published, byte-identical; refused (fail closed): `nr3` (`≥2 r.E` as a
+conjunct under a definer: the guard is a two-clause path `D → Q₃ → Q₄`,
+and the hint search does not find the facts for `D ⊑ A ⊓ B`), `nr5` (a
+complex `≥n` filler), `nr6` (`≥n` nested in `∃`), `nr7` (an ABox with
+`≥2`).  Tampering `nr2` (front half only): an inequation clause removed,
+`≥3` raised to `≥4`, `≤2` raised to `≤3`: all refused.
+
+Axioms (`tools/cb_refine/ax7.lean`, 37 theorems): each depends on a subset
+of `[propext, Classical.choice, Quot.sound]`.  No `sorry`, no new axiom, no
+`native_decide`.  **No KM bug found** (no published answer changed).
 
 ### 5.0e Sixth session, second part (2026-11-30): real role chains; handover
 
@@ -805,18 +902,21 @@ half on the equality-free, transitivity-free fragment (12 inputs).  Done in
 the third session: 1272 (body-atom index), equality with the Sequoia order,
 the certified `km classify` flag and its overhead.  Open, in order of value:
 
-1. **Frontend half for 2678 (and 1272, see 5.0d)**: an ABox in the source
-   (the certified route drops it; publishing needs a certificate that
-   TBox+ABox is consistent, after which named subsumptions agree for an
-   ontology without nominals: disjoint union of a model of the knowledge
-   base and a countermodel of the TBox), and KM's sort clauses for data
-   values (`A(x) ∧ __data__(x) → ⊥`), which the DL syntax of `FrontCheck`
-   does not have (a two-sorted semantics, or the sort theory as trusted
-   source axioms like the `__dt__` clauses).  Number restrictions with
-   `n > 1`, `≤ n` in other positions, real role chains (`r ∘ s ⊑ t` with
-   `r ≠ s`: `FrontRIAX` takes chains `(T,T,T)` only) and the
-   `__riaf__`/`__riab__` consumer families: not in the corpus, refused.
-   The parser and the pre-clausal rewrites stay trusted (section 3).
+1. **Frontend half for 2678**: data-property assertions in the source
+   (refused; they need the datatype reading of `__dt__val__` assertions) and
+   KM's sort clauses for data values (`A(x) ∧ __data__(x) → ⊥`), which the
+   DL syntax of `FrontCheck` does not have (a two-sorted semantics, or the
+   sort theory as trusted source axioms like the `__dt__` clauses).  ABoxes
+   over non-positive sources need a better witness than the one-point
+   model (seventh session idea: canonical models of the individuals' types
+   from the root contexts plus the asserted edges, checked against every
+   clause with a body role atom); `SameIndividual`/`DifferentIndividuals`
+   and negative assertions are refused.  Numbers: `≤n`/`≥n` under a definer
+   (guard paths of several clauses, fact hints for the conjunction), complex
+   `≥n` fillers, numbers inside other constructors, and ABoxes together
+   with `≥n`.  `r ∘ s ⊑ t` consumer families `__riaf__`/`__riab__` and
+   domain clauses of chain targets (5.0e).  The parser and the pre-clausal
+   rewrites stay trusted (section 3).
 2. The six equality runs other than 2678 still use the equality-free
    history (no equation in a context); `CertHistE` would also accept them.
 3. **Nominal engine-state checks** (`PosRunOK`, `PredOrig`, the demand
@@ -844,6 +944,11 @@ the certified `km classify` flag and its overhead.  Open, in order of value:
 7. Classes without a root context are still outside every check.
 
 ## 7. Building and checking
+
+Seventh session: `tools/cb_refine/link.sh` also links `FrontCheckA` and
+`FrontCheckN`; `tools/cb_refine/ax7.lean` prints the axioms of the new
+theorems.  The comparison script is
+`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s9/certcmp/run.sh`.
 
 ```bash
 cd lean

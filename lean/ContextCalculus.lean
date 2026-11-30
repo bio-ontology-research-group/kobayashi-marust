@@ -135,6 +135,8 @@ import ContextCalculus.CBAlg.AtLeastSRI
 import ContextCalculus.CBAlg.NVAtLeastSRI
 import ContextCalculus.CBAlg.NVCertE
 import ContextCalculus.CBAlg.NVCertR
+import ContextCalculus.CBAlg.NVCertA
+import ContextCalculus.CBAlg.NVCertN
 import ContextCalculus.CBAlg.NVCertQ
 import ContextCalculus.CBAlg.ComposedXN
 import ContextCalculus.CBAlg.NVComposedXN

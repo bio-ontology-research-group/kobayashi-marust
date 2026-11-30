@@ -6,6 +6,8 @@ import ContextCalculus.CBAlg.FrontCheckE
 import ContextCalculus.CBAlg.FrontCheckT
 import ContextCalculus.CBAlg.FrontCheckR
 import ContextCalculus.CBAlg.FrontCheckQ
+import ContextCalculus.CBAlg.FrontCheckA
+import ContextCalculus.CBAlg.FrontCheckN
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -775,46 +777,99 @@ def fRole (m : FNames nc nr) (j : Json) : Except String (DR (Fin nr)) := do
     | .ok v => return .iv (← fRolName m (← v.getStr?))
     | .error _ => throw s!"unsupported role {j.compress}"
 
-partial def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := do
+/-- Source concepts over any name decoding (`fc` for concept names, `fr` for
+roles). -/
+partial def fGCg {C R : Type} (fc : String → Except String C) (fr : Json → Except String (DR R))
+    (j : Json) : Except String (GC C R) := do
   match j with
   | .str "Top" => return .top
   | .str "Bottom" => return .bot
   | _ =>
   let obj ← j.getObj?
   match obj.toArray.toList with
-  | [⟨"Name", v⟩] => return .atom (← fCon m (← v.getStr?))
-  | [⟨"Not", v⟩] => return .not (← fGC m v)
+  | [⟨"Name", v⟩] => return .atom (← fc (← v.getStr?))
+  | [⟨"Not", v⟩] => return .not (← fGCg fc fr v)
   | [⟨"And", v⟩] =>
-    let cs ← (← v.getArr?).toList.mapM (fGC m)
+    let cs ← (← v.getArr?).toList.mapM (fGCg fc fr)
     return match cs.reverse with
       | [] => .top
       | c :: rest => rest.foldl (fun acc d => .and d acc) c
   | [⟨"Or", v⟩] =>
-    let cs ← (← v.getArr?).toList.mapM (fGC m)
+    let cs ← (← v.getArr?).toList.mapM (fGCg fc fr)
     return match cs.reverse with
       | [] => .bot
       | c :: rest => rest.foldl (fun acc d => .or d acc) c
   | [⟨"Exists", v⟩] =>
     let a ← v.getArr?
-    if h : a.size = 2 then return .ex (← fRole m a[0]) (← fGC m a[1]) else throw "Exists arity"
+    if h : a.size = 2 then return .ex (← fr a[0]) (← fGCg fc fr a[1]) else throw "Exists arity"
   | [⟨"Forall", v⟩] =>
     let a ← v.getArr?
-    if h : a.size = 2 then return .all (← fRole m a[0]) (← fGC m a[1]) else throw "Forall arity"
+    if h : a.size = 2 then return .all (← fr a[0]) (← fGCg fc fr a[1]) else throw "Forall arity"
   | [⟨"AtLeast", v⟩] =>
     -- `≥1 R.C` is `∃R.C`; other numbers are refused
     let a ← v.getArr?
     if h : a.size = 3 then
-      if (← a[0].getNat?) == 1 then return .ex (← fRole m a[1]) (← fGC m a[2])
+      if (← a[0].getNat?) == 1 then return .ex (← fr a[1]) (← fGCg fc fr a[2])
       else throw "unsupported source concept AtLeast n > 1"
     else throw "AtLeast arity"
   | [⟨k, _⟩] => throw s!"unsupported source concept {k}"
   | _ => throw s!"bad source concept {j.compress}"
 
+def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := fGCg (fCon m) (fRole m) j
+
+/-- ABox names: a name of the clause signature is the source name (`inl`),
+any other name is an extra name of the ABox (`inr`, its string). -/
+def aCon (m : FNames nc nr) (a : String) : Except String (Fin nc ⊕ String) :=
+  pure (match m.con[a]? with | some c => .inl c | none => .inr a)
+
+def aRolName (m : FNames nc nr) (r : String) : Fin nr ⊕ String :=
+  match m.rol[r]? with | some c => .inl c | none => .inr r
+
+def aRole (m : FNames nc nr) (j : Json) : Except String (DR (Fin nr ⊕ String)) := do
+  match j.getObjVal? "Name" with
+  | .ok v => return .nm (aRolName m (← v.getStr?))
+  | .error _ => match j.getObjVal? "Inverse" with
+    | .ok v => return .iv (aRolName m (← v.getStr?))
+    | .error _ => throw s!"unsupported role {j.compress}"
+
+abbrev FABox (nc nr : Nat) := FrontCheck.ABoxS (Fin nc) (Fin nr) String String String
+
+/-- The ABox of the source (trusted decoding): class assertions `["ca", C, a]`
+and role assertions `["ra", r, a, b]`; any other ABox axiom is refused, and
+so is a source with data-property assertions. -/
+def fABox (m : FNames nc nr) (fj : Json) : Except String (FABox nc nr) := do
+  let src ← fj.getObjVal? "source"
+  match src.getObjVal? "data_assertions" with
+  | .ok v => if (← v.getNat?) != 0 then throw "unsupported source: data-property assertions"
+  | .error _ => pure ()
+  let mut cas : Array (GC (Fin nc ⊕ String) (Fin nr ⊕ String) × String) := #[]
+  let mut ras : Array ((Fin nr ⊕ String) × String × String) := #[]
+  for ax in ← getArr src "axioms" do
+    let a ← ax.getArr?
+    match (← (a[0]!).getStr?) with
+    | "ca" =>
+      if a.size != 3 then throw "class assertion arity"
+      cas := cas.push (← fGCg (aCon m) (aRole m) a[1]!, ← a[2]!.getStr?)
+    | "ra" =>
+      if a.size != 4 then throw "role assertion arity"
+      ras := ras.push (aRolName m (← a[1]!.getStr?), ← a[2]!.getStr?, ← a[3]!.getStr?)
+    | _ => pure ()
+  return ⟨cas.toList, ras.toList⟩
+
+/-- The ABox witness check (`FrontCheckA.posAB`) at an accepting frontend
+check, on the source axioms `S` of the accepted input. -/
+def aboxGate (S : Array (GAx (Fin nc) (Fin nr))) (Ab : FABox nc nr) (msg : String) : Bool × String :=
+  if Ab.cas.isEmpty && Ab.ras.isEmpty then (true, msg)
+  else if FrontCheck.posAB S.toList Ab then
+    (true, msg ++ s!", abox {Ab.cas.length} class and {Ab.ras.length} role assertions, consistent (one-point model)")
+  else (false, "front checked false: abox with a source that is not positive (no consistency witness)")
+
 /-- The source axioms (concept and role inclusions) and the functional
 roles (`.iv r` for an inverse-functional `r`). -/
 def fSource (m : FNames nc nr) (fj : Json) :
     Except String (Array (GAx (Fin nc) (Fin nr)) × List (DR (Fin nr)) × List (Fin nr) ×
-      List (FGC nc nr × DR (Fin nr) × FGC nc nr) × List (Fin nr × Fin nr × Fin nr)) := do
+      List (FGC nc nr × DR (Fin nr) × FGC nc nr × Nat) × List (Fin nr × Fin nr × Fin nr) ×
+      List (FGC nc nr × DR (Fin nr) × FGC nc nr × Nat)) := do
   let src ← fj.getObjVal? "source"
   match src.getObjVal? "dropped" with
   | .ok d => match d.getObj? with
@@ -824,7 +879,8 @@ def fSource (m : FNames nc nr) (fj : Json) :
   let mut out : Array (GAx (Fin nc) (Fin nr)) := #[]
   let mut fs : Array (DR (Fin nr)) := #[]
   let mut ts : Array (Fin nr) := #[]
-  let mut lq : Array (FGC nc nr × DR (Fin nr) × FGC nc nr) := #[]
+  let mut lq : Array (FGC nc nr × DR (Fin nr) × FGC nc nr × Nat) := #[]
+  let mut lg : Array (FGC nc nr × DR (Fin nr) × FGC nc nr × Nat) := #[]
   let mut invOut : Array (String × String) := #[]
   let mut ch : Array (Fin nr × Fin nr × Fin nr) := #[]
   for ax in ← getArr src "axioms" do
@@ -838,15 +894,23 @@ def fSource (m : FNames nc nr) (fj : Json) :
         | .ok (.arr xs) => xs.toList
         | _ => [rhs]
       let isAM := fun (j : Json) => (j.getObjVal? "AtMost").toOption.isSome
-      if conjs.any isAM then
+      -- `≥n R.C` with `n > 1` as a conjunct of a right side is a constraint too
+      let isAL := fun (j : Json) => match j.getObjVal? "AtLeast" with
+        | .ok (.arr v) => v.size == 3 && (match v[0]!.getNat? with | .ok n => n > 1 | .error _ => false)
+        | _ => false
+      if conjs.any isAM || conjs.any isAL then
         let lhs ← fGC m a[1]!
         let mut rest : List (FGC nc nr) := []
         for cj in conjs do
           if isAM cj then
             let v ← (← cj.getObjVal? "AtMost").getArr?
             if v.size != 3 then throw "AtMost arity"
-            if (← v[0]!.getNat?) != 1 then throw "unsupported source concept AtMost n > 1"
-            lq := lq.push (lhs, ← fRole m v[1]!, ← fGC m v[2]!)
+            let n ← v[0]!.getNat?
+            if n == 0 then throw "unsupported source concept AtMost 0"
+            lq := lq.push (lhs, ← fRole m v[1]!, ← fGC m v[2]!, n)
+          else if isAL cj then
+            let v ← (← cj.getObjVal? "AtLeast").getArr?
+            lg := lg.push (lhs, ← fRole m v[1]!, ← fGC m v[2]!, ← v[0]!.getNat?)
           else rest := rest ++ [← fGC m cj]
         match rest.reverse with
         | [] => pure ()
@@ -894,6 +958,7 @@ def fSource (m : FNames nc nr) (fj : Json) :
       -- below (`fRolName`), so its transitivity constrains nothing
       let rn ← a[1]!.getStr?
       if m.rol.contains rn then ts := ts.push (← fRolName m rn)
+    | "ca" | "ra" => pure ()  -- the ABox, decoded by `fABox`
     | k => throw s!"unsupported source axiom {k}"
   for row in ← getArr fj "rbox" do
     let a ← row.getArr?
@@ -965,7 +1030,7 @@ def fSource (m : FNames nc nr) (fj : Json) :
       let k ← (xs[0]!).getStr?
       if (k == "symmetric" || k == "transitive" || k == "chain") && xs.any (· == Json.str o) then
         throw s!"role {o} outside the clause signature is an inverse and {k}"
-  return (out, fs.toList.eraseDups, ts.toList.eraseDups, lq.toList, ch.toList.eraseDups)
+  return (out, fs.toList.eraseDups, ts.toList.eraseDups, lq.toList, ch.toList.eraseDups, lg.toList)
 
 /-- Definer concepts by unfolding the definers table (untrusted). -/
 def fPsi (m : FNames nc nr) (names : Array String) (fj : Json)
@@ -1353,7 +1418,7 @@ roles `Tx` (declared and their inverses), marker readings as disjunctions of
 def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
     (Fs : List (DR (Fin nr))) (Ts : List (Fin nr)) (Ch : List (Fin nr × Fin nr × Fin nr)) (OE : List (OClauseE (Fin nf) (Fin nc) (Fin nr)))
     (O0 : Array (OClause (Fin nf) (Fin nc) (Fin nr))) (psiA0 : Array (Option (FDC nc nr)))
-    (pubDefiner : Option String) : Except String (Bool × String) := do
+    (pubDefiner : Option String) (Ab : FABox nc nr) : Except String (Bool × String) := do
   if let some n := pubDefiner then throw s!"published name {n} is a definer"
   -- transitive roles: declared ones and their inverses
   let Sl := S0.toList
@@ -1488,7 +1553,7 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
     Xc := (Xc ++ add).eraseDups
   let x : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi, OE, Fs, Ts, Tc, #[]⟩, Tx, Ch, Xc⟩
   if FrontCheck.frontOKR x then
-    return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive ({Tx.length} with inverses), {OE.length} clauses, {fi.lem.size} lemmas, ria)")
+    return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive ({Tx.length} with inverses), {OE.length} clauses, {fi.lem.size} lemmas, ria)"
   else if !(FrontCheck.frontOK fi) then
     return (false, s!"front checked false ({fi.lem.size} lemmas, ria): {frontWhy fi names rnames}")
   else
@@ -1520,16 +1585,70 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   for h : i in [0:rnames.size] do
     if hi : i < nr then rol := rol.insert rnames[i] ⟨i, hi⟩
   let m : FNames nc nr := ⟨con, rol⟩
-  let (S, Fs, Ts, Lq, Ch) ← fSource m fj
+  let (S, Fs, Ts, Ln, Ch, Lg) ← fSource m fj
+  let Ab ← fABox m fj
+  -- at most one: `FrontCheckQ`; other numbers and `≥n` (`n > 1`): `FrontCheckN`
+  let nPath := Ln.any (·.2.2.2 != 1) || !Lg.isEmpty
+  let Lq := (Ln.filter (·.2.2.2 == 1)).map (fun c => (c.1, c.2.1, c.2.2.1))
   if !eqRun && !Fs.isEmpty then throw "functional roles but no clause with equality"
   -- with equality: the clause set with equations, and its equality-free part
   let OE ← if eqRun then (← getArr snapJ "source_ontology").toList.mapM (decOClauseE nf nc nr) else pure []
   let ontJ ← getArr snapJ "source_ontology"
   let O := if eqRun then (OE.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
     else (ontJ.toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
-  -- at-most definers (untrusted): the guards of the constraints with the schema's role
-  let mut preAM : Std.HashMap String (FDC nc nr) := {}
+  -- `≥n` groups (untrusted): the definers with inequation clauses between
+  -- Skolem terms, their role clauses' functions, and the matching constraint
+  let neQ : List (Fin nc) := OE.filterMap (fun oc => match oc.body, oc.head, oc.heq, oc.hne with
+    | [.cx Q], [], [], [(.f _, .f _)] => some Q
+    | _, _, _, _ => none) |>.eraseDups
+  let mut grp : Array (Fin nc × FrontCheck.DR (Fin nr) × Array (Fin nf)) := #[]
   for oc in OE do
+    match oc.body, oc.head, oc.heq, oc.hne with
+    | [.cx Q], [a], [], [] =>
+      if neQ.contains Q then
+        match FrontCheck.roleOf a with
+        | some (R, .f g) =>
+          match grp.findIdx? (fun p => p.1 == Q && p.2.1 == R) with
+          | some i => grp := grp.modify i (fun p => (p.1, p.2.1, if p.2.2.contains g then p.2.2 else p.2.2.push g))
+          | none => grp := grp.push (Q, R, #[g])
+        | _ => pure ()
+    | _, _, _, _ => pure ()
+  let mut gtabA : Array (Option (Nat × Nat)) := Array.replicate nf none
+  let mut gwA : Array (Option (Fin nc × List (Fin nf))) := Array.replicate Lg.length none
+  let mut preAM : Std.HashMap String (FDC nc nr) := {}
+  for (Q, R, gs) in grp do
+    let fill : Option (Fin nc) := OE.findSome? (fun oc => match oc.body, oc.head with
+      | [.cx Q'], [.cn A (.f g)] => if Q' == Q && gs.contains g then some A else none
+      | _, _ => none)
+    let fitC := fun (C : FGC nc nr) => match C, fill with
+      | .atom A, some A' => A == A'
+      | .top, none => true
+      | _, _ => false
+    match Lg.findIdx? (fun c => c.2.1 == R && c.2.2.2 == gs.size && fitC c.2.2.1) with
+    | some ci =>
+      for h : k in [0:gs.size] do
+        gtabA := gtabA.set! gs[k]!.val (some (ci, k))
+      if (gwA.getD ci none).isNone then gwA := gwA.set! ci (some (Q, gs.toList))
+      let gds := (Lg.filter (fun c => c.2.1 == R && c.2.2.2 == gs.size)).map (fun c => FrontCheck.nnf true c.1)
+      preAM := preAM.insert (names.getD Q.val "") (FrontCheck.disj gds.eraseDups)
+    | none => pure ()
+  let gtabF : Fin nf → Option (Nat × Nat) := fun g => gtabA.getD g.val none
+  let gw ← gwA.toList.mapM (fun o => match o with
+    | some p => pure p
+    | none => throw "an at-least constraint without its clauses")
+  -- the `≥n` clauses are checked by `FrontCheckN`, not by `frontOK`
+  let tfree := fun (t : OT (Fin nf)) => match t with | .f g => (gtabF g).isNone | _ => true
+  let O := O.filter (fun oc => (oc.body ++ oc.head).all (fun a => match a with
+    | .cn _ t => tfree t | .out _ t => tfree t | .inn _ t => tfree t | _ => true))
+  -- at-most definers (untrusted): the guards of the constraints with the schema's role
+  for oc in OE do
+    if nPath then
+      match FrontCheck.qfindN oc with
+      | some sq =>
+        let gs := (Ln.filter (fun c => c.2.1 == sq.R && c.2.2.2 + 1 == sq.zs.length)).map (fun c => FrontCheck.nnf true c.1)
+        preAM := preAM.insert (names.getD sq.Q.val "") (FrontCheck.disj gs.eraseDups)
+      | none => pure ()
+    else
     match FrontCheck.qfind oc with
     | some sq =>
       let gs := (Lq.filter (fun c => c.2.1 == sq.R)).map (fun c => FrontCheck.nnf true c.1)
@@ -1537,7 +1656,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
     | none => pure ()
   let psiA0 ← fPsi m names fj preAM
   if names.any (fun n => n.startsWith "__ria__" || n.startsWith "__chain__") || !Ch.isEmpty then
-    if !Lq.isEmpty then throw "at-most constraints with __ria__ markers"
+    if !Lq.isEmpty || nPath then throw "at-most constraints with __ria__ markers"
     let OEr := if eqRun then OE else O.toList.map FrontCheck.liftE
     -- published names must be source names, not definers
     let mut pubDef : Option String := none
@@ -1550,7 +1669,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
           | some c => if (psiA0.getD c.val none).isSome && !(n.startsWith "Q_") then pubDef := some n
           | none => pure ()
     | none => pure ()
-    return ← frontRunR names rnames S Fs Ts Ch OEr O psiA0 pubDef
+    return ← frontRunR names rnames S Fs Ts Ch OEr O psiA0 pubDef Ab
   -- `__trans__` markers read as `∃T.⋀C` (untrusted; `frontOKT` checks every use)
   let mut psiA := psiA0
   for oc in O do
@@ -1663,11 +1782,26 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
         ah := ah.push (c1 ++ more).eraseDups
       | _, _ => ah := ah.push []
     let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := { fi, OE, Fs, Ts, Tc, ah }
+    if nPath then
+      -- `FrontCheckN`: numbers above one
+      let xn : FrontCheck.FInN (Fin nf) (Fin nc) (Fin nr) := ⟨x, Ln, Lg, gtabF⟩
+      if FrontCheck.frontOKN xn gw then
+        if !(Ab.cas.isEmpty && Ab.ras.isEmpty) then
+          return (false, "front checked false: abox with number restrictions above one")
+        return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ln.length} at-most, {Lg.length} at-least, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas, numbers)")
+      else
+        let badQ := OE.find? (fun oc => FrontCheck.isQN oc && match FrontCheck.qfindN oc with
+          | some sq => !(FrontCheck.qnOK oc sq && FrontCheck.qnsound xn sq)
+          | none => true)
+        let badG := OE.find? (fun oc => !FrontCheck.isQN oc && !FrontCheck.freeB gtabF oc && !FrontCheck.gOK xn oc)
+        let badL := Ln.find? (fun c => !FrontCheck.qncomp xn c)
+        let badC := (Lg.zip gw).find? (fun p => !FrontCheck.gcompG xn p.1 p.2.1 p.2.2)
+        return (false, s!"front checked false (numbers): rest {FrontCheck.frontOKT (FrontCheck.tn xn)}, frontOK {FrontCheck.frontOK fi}, schema clause refused {badQ.isSome}, at-least clause refused {badG.isSome}, at-most not enforced {badL.isSome}, at-least not enforced {badC.isSome}; {if FrontCheck.frontOK fi then "" else frontWhy fi names rnames}")
     if !Lq.isEmpty || OE.any FrontCheck.isQ then
       -- `FrontCheckQ`: at-most-one constraints
       let xq : FrontCheck.FInQ (Fin nf) (Fin nc) (Fin nr) := ⟨x, Lq⟩
       if FrontCheck.frontOKQ xq then
-        return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Lq.length} at-most, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)")
+        return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Lq.length} at-most, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)"
       else
         let xt := FrontCheck.tq xq
         let badQ := OE.find? (fun oc => FrontCheck.isQ oc && match FrontCheck.qfind oc with
@@ -1676,7 +1810,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
         let badL := Lq.find? (fun c => !FrontCheck.qcomp xq c)
         return (false, s!"front checked false (at-most): rest {FrontCheck.frontOKT xt}, frontOK {FrontCheck.frontOK fi}, schema clause refused {badQ.isSome}, constraint not enforced {badL.isSome}; {if FrontCheck.frontOK fi then "" else frontWhy fi names rnames}")
     if FrontCheck.frontOKT x then
-      return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)")
+      return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)"
     else if !(FrontCheck.frontOK fi) then
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
     else
@@ -1701,7 +1835,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
       let badA := (ef.zipIdx.find? (fun p => !(FrontTrans.admB Tc (p.1 :: FrontCheck.candA x p.2) p.1))).map (·.1)
       return (false, s!"front checked false: functional not pruned {pruF}, transitive in closure set {tsTc}, pruned pairs inside or outside {pruT}, walk {walk} (first misplaced {walkBad.map showOC}), functional schemas {fsS}, not admissible for the closure: {badA.map showOC}; pruned bridges {fi.pru.length}")
   if FrontCheck.frontOK fi then
-    return (true, s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)")
+    return aboxGate fi.S Ab s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)"
   else
     return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
 

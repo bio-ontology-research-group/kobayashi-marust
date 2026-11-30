@@ -1716,7 +1716,13 @@ fn ofn_to_clauses_representation_with(
         }
     }
     t.lap("parse+axioms");
-    let cbalg_source = cbalg_source::enabled().then(|| cbalg_source::export(&ontology));
+    let cbalg_source = cbalg_source::enabled().then(|| {
+        let count = |kind: &str| profile.source.axiom_types.get(kind).copied().unwrap_or(0);
+        cbalg_source::export(
+            &ontology,
+            count("DataPropertyAssertion") + count("NegativeDataPropertyAssertion"),
+        )
+    });
     let (tbox, abox, mut hooks) = if symbolic {
         normalise::normalise_symbolic_cardinality(&ontology)
             .map_err(|error| parse::OutOfFragment(error.into()))?
