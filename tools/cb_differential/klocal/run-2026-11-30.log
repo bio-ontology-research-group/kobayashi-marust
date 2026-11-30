@@ -1,0 +1,498 @@
+tools__cb_differential__abox_probes__g10.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__g1.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__g2.ofn 
+tools__cb_differential__abox_probes__g3.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__g4.ofn checked 6 violations 0
+tools__cb_differential__abox_probes__g5.ofn checked 6 violations 0
+tools__cb_differential__abox_probes__g6.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__g7.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__g8.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__g9.ofn checked 12 violations 0
+tools__cb_differential__abox_probes__r1.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__r2.ofn 
+tools__cb_differential__abox_probes__r3.ofn checked 0 violations 0
+tools__cb_differential__abox_probes__s1.ofn checked 10 violations 0
+tools__cb_differential__abox_probes__s2.ofn 
+tools__cb_differential__abox_probes__s3.ofn checked 45 violations 15
+tools__cb_differential__abox_probes__s4.ofn 
+tools__cb_differential__abox_probes__s5.ofn checked 5 violations 0
+tools__cb_differential__abox_probes__s6.ofn 
+tools__cb_differential__abox_probes__s7.ofn checked 10 violations 0
+tools__cb_differential__abox_probes__s8.ofn checked 10 violations 0
+tools__cb_differential__chain_probes__c8.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__eqv1.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__eqv3.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__eqv4.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__inv1.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__ord1.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p1.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p2.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p3.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p4.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p5.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p6.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p7.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p8.ofn checked 0 violations 0
+tools__cb_differential__chain_probes__p9.ofn checked 0 violations 0
+tools__cb_differential__cover_probes__cv1.ofn checked 0 violations 0
+tools__cb_differential__cover_probes__cv2.ofn checked 0 violations 0
+tools__cb_differential__cover_probes__cv3.ofn checked 0 violations 0
+tools__cb_differential__cover_probes__cv4.ofn checked 0 violations 0
+tools__cb_differential__cover_probes__cv5.ofn checked 0 violations 0
+tools__cb_differential__cover_probes__cv6.ofn checked 22 violations 0
+tools__cb_differential__cover_probes__cv7.ofn checked 22 violations 0
+tools__cb_differential__cover_probes__cv8.ofn checked 22 violations 0
+tools__cb_differential__data_probes__dp1.ofn checked 0 violations 0
+tools__cb_differential__data_probes__dp2.ofn checked 0 violations 0
+tools__cb_differential__data_probes__dp3.ofn checked 0 violations 0
+tools__cb_differential__data_probes__dp4.ofn checked 30 violations 0
+tools__cb_differential__data_probes__dp5.ofn checked 0 violations 0
+tools__cb_differential__data_probes__dp6.ofn checked 0 violations 0
+tools__cb_differential__diffr_probes__dr1.ofn checked 0 violations 0
+tools__cb_differential__diffr_probes__dr2.ofn checked 0 violations 0
+tools__cb_differential__diffr_probes__dr3.ofn checked 0 violations 0
+tools__cb_differential__diffr_probes__dr4.ofn checked 6 violations 0
+tools__cb_differential__diffr_probes__pn13.ofn checked 0 violations 0
+tools__cb_differential__diffr_probes__pn14.ofn checked 0 violations 0
+tools__cb_differential__el_probes__a3.ofn checked 0 violations 0
+tools__cb_differential__el_probes__b6.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l1ctl.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l1.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l2.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l3.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l4.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l5.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l6.ofn checked 0 violations 0
+tools__cb_differential__el_probes__l7.ofn checked 0 violations 0
+tools__cb_differential__el_probes__m4.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g10.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g11.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g12.ofn checked 17 violations 0
+tools__cb_differential__ground_probes__g1.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g2.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g3.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g4.ofn checked 24 violations 0
+tools__cb_differential__ground_probes__g5.ofn checked 11 violations 0
+tools__cb_differential__ground_probes__g6.ofn checked 16 violations 0
+tools__cb_differential__ground_probes__g7.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g8.ofn checked 0 violations 0
+tools__cb_differential__ground_probes__g9.ofn checked 0 violations 0
+tools__cb_differential__loop_probes__ls1.ofn checked 8 violations 0
+tools__cb_differential__loop_probes__ls2.ofn checked 0 violations 0
+tools__cb_differential__loop_probes__ls3.ofn checked 0 violations 0
+tools__cb_differential__loop_probes__ls4.ofn checked 0 violations 0
+tools__cb_differential__nominal_probes__n1.ofn checked 0 violations 0
+tools__cb_differential__nominal_probes__n2.ofn checked 0 violations 0
+tools__cb_differential__nominal_probes__n3.ofn checked 2 violations 0
+tools__cb_differential__nominal_probes__n4.ofn checked 0 violations 0
+tools__cb_differential__nominal_probes__n5.ofn checked 0 violations 0
+tools__cb_differential__nominal_probes__n6.ofn checked 16 violations 0
+tools__cb_differential__nominal_probes__n7.ofn checked 0 violations 0
+tools__cb_differential__nominal_probes__n8.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn10.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn11.ofn checked 6 violations 0
+tools__cb_differential__nomneg_probes__nn12.ofn checked 12 violations 0
+tools__cb_differential__nomneg_probes__nn13.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn14.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn15.ofn 
+tools__cb_differential__nomneg_probes__nn16.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn17.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn18.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn19.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn1.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn20.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn21.ofn checked 2 violations 0
+tools__cb_differential__nomneg_probes__nn22.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn23.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn24.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn2.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn3.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn4.ofn 
+tools__cb_differential__nomneg_probes__nn5.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn6.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn7.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn8.ofn checked 0 violations 0
+tools__cb_differential__nomneg_probes__nn9.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn10.ofn checked 2 violations 0
+tools__cb_differential__posnom_probes__pn11.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn12.ofn checked 7 violations 0
+tools__cb_differential__posnom_probes__pn15.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn16.ofn checked 8 violations 0
+tools__cb_differential__posnom_probes__pn17.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn18.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn19.ofn checked 26 violations 0
+tools__cb_differential__posnom_probes__pn1.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn20.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn2.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn3.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn4.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn5.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn6.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn7.ofn checked 0 violations 0
+tools__cb_differential__posnom_probes__pn8.ofn checked 10 violations 0
+tools__cb_differential__posnom_probes__pn9.ofn checked 100 violations 40
+tools__cb_differential__push_probes__pp1.ofn checked 5 violations 0
+tools__cb_differential__push_probes__pp2.ofn checked 5 violations 0
+tools__cb_differential__push_probes__pp3.ofn checked 9 violations 0
+tools__cb_differential__push_probes__pp4.ofn checked 7 violations 0
+tools__cb_differential__push_probes__pp5.ofn checked 0 violations 0
+tools__cb_differential__push_probes__pp6.ofn checked 10 violations 0
+tools__cb_differential__push_probes__pp7.ofn checked 16 violations 0
+tools__cb_differential__push_probes__pp8.ofn checked 6 violations 0
+tools__cb_differential__push_probes__pp9.ofn checked 44 violations 0
+tools__cb_differential__readout_probes__rb1.ofn checked 0 violations 0
+tools__cb_differential__readout_probes__rb2.ofn checked 0 violations 0
+tools__cb_differential__readout_probes__rb3.ofn checked 0 violations 0
+tools__cb_differential__readout_probes__rb4.ofn checked 0 violations 0
+tools__cb_differential__readout_probes__rb5.ofn checked 0 violations 0
+tools__cb_differential__readout_probes__rb6.ofn checked 0 violations 0
+tools__cb_differential__readout_probes__rb7.ofn checked 0 violations 0
+tools__cb_differential__readout_probes__rb8.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd1.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd2.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd3.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd4.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd5.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd6.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd7.ofn checked 0 violations 0
+tools__cb_differential__redirect_probes__rd8.ofn checked 22 violations 0
+tools__cb_differential__root_probes__rt10.ofn checked 11 violations 0
+tools__cb_differential__root_probes__rt11.ofn checked 15 violations 0
+tools__cb_differential__root_probes__rt12.ofn checked 14 violations 0
+tools__cb_differential__root_probes__rt13.ofn checked 29 violations 0
+tools__cb_differential__root_probes__rt14.ofn checked 13 violations 0
+tools__cb_differential__root_probes__rt15.ofn checked 21 violations 0
+tools__cb_differential__root_probes__rt16.ofn checked 8 violations 0
+tools__cb_differential__root_probes__rt17.ofn checked 0 violations 0
+tools__cb_differential__root_probes__rt18.ofn checked 0 violations 0
+tools__cb_differential__root_probes__rt19.ofn checked 0 violations 0
+tools__cb_differential__root_probes__rt1.ofn checked 9 violations 0
+tools__cb_differential__root_probes__rt20.ofn checked 25 violations 0
+tools__cb_differential__root_probes__rt2.ofn checked 0 violations 0
+tools__cb_differential__root_probes__rt3.ofn checked 0 violations 0
+tools__cb_differential__root_probes__rt4.ofn checked 0 violations 0
+tools__cb_differential__root_probes__rt5.ofn checked 2 violations 0
+tools__cb_differential__root_probes__rt6.ofn checked 11 violations 0
+tools__cb_differential__root_probes__rt7.ofn checked 20 violations 0
+tools__cb_differential__root_probes__rt8.ofn checked 9 violations 0
+tools__cb_differential__root_probes__rt9.ofn checked 11 violations 0
+tools__cb_differential__s27_probes__d1.ofn checked 0 violations 0
+tools__cb_differential__s27_probes__d2.ofn checked 0 violations 0
+tools__cb_differential__s27_probes__d3.ofn checked 0 violations 0
+tools__cb_differential__s27_probes__h1.ofn checked 0 violations 0
+tools__cb_differential__s27_probes__h2.ofn checked 8 violations 2
+tools__cb_differential__s27_probes__h3.ofn checked 0 violations 0
+tools__cb_differential__s27_probes__h4.ofn checked 12 violations 0
+tools__cb_differential__s27_probes__n1.ofn checked 0 violations 0
+tools__cb_differential__s27_probes__n2.ofn checked 0 violations 0
+tools__cb_differential__s28_probes__l1.ofn checked 0 violations 0
+tools__cb_differential__s28_probes__l2.ofn checked 0 violations 0
+tools__cb_differential__s28_probes__l3.ofn checked 0 violations 0
+tools__cb_differential__s28_probes__l4.ofn checked 0 violations 0
+tools__cb_differential__s28_probes__l5.ofn checked 0 violations 0
+tools__cb_differential__s28_probes__l6.ofn checked 0 violations 0
+tools__cb_differential__s28_probes__l7.ofn checked 0 violations 0
+tools__cb_differential__s29_probes__v1.ofn checked 0 violations 0
+tools__cb_differential__s29_probes__v2.ofn checked 0 violations 0
+tools__cb_differential__s29_probes__v4.ofn checked 0 violations 0
+tools__cb_differential__s29_probes__v5.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__a1.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__a2.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__a3.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__a4.ofn checked 6 violations 0
+tools__cb_differential__s30_probes__a5.ofn checked 6 violations 0
+tools__cb_differential__s30_probes__a6.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__a7.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__a8.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__a9.ofn checked 12 violations 0
+tools__cb_differential__s30_probes__l10.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__l8.ofn checked 0 violations 0
+tools__cb_differential__s30_probes__l9.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q10.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q11.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q12.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q1.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q2.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q3.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q4.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q5.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q6.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q7.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q8.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__q9.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__r1.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__r2.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__r3.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__r4.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__r5.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__r6.ofn checked 0 violations 0
+tools__cb_differential__s31_probes__r7.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m1.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m2.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m3.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m4.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m5.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m6.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m7.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__m8.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n10.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n1.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n2.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n3.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n4.ofn 
+tools__cb_differential__s32_probes__n5.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n6.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n7.ofn checked 0 violations 0
+tools__cb_differential__s32_probes__n8.ofn checked 12 violations 0
+tools__cb_differential__s32_probes__n9.ofn checked 0 violations 0
+tools__cb_differential__s33_probes__k1.ofn checked 0 violations 0
+tools__cb_differential__s33_probes__k2.ofn checked 0 violations 0
+tools__cb_differential__s33_probes__k3.ofn checked 0 violations 0
+tools__cb_differential__s33_probes__k4.ofn checked 0 violations 0
+tools__cb_differential__s33_probes__k5.ofn checked 0 violations 0
+tools__cb_differential__s33_probes__k6.ofn checked 0 violations 0
+tools__cb_differential__s33_probes__k7.ofn checked 0 violations 0
+tools__cb_differential__s34_probes__a10.ofn checked 12 violations 0
+tools__cb_differential__s34_probes__a11.ofn checked 24 violations 0
+tools__cb_differential__s34_probes__a12.ofn checked 126 violations 0
+tools__cb_differential__s34_probes__a13.ofn checked 0 violations 0
+tools__cb_differential__s34_probes__a14.ofn checked 18 violations 0
+tools__cb_differential__s34_probes__a1.ofn checked 18 violations 0
+tools__cb_differential__s34_probes__a2.ofn checked 0 violations 0
+tools__cb_differential__s34_probes__a3.ofn checked 0 violations 0
+tools__cb_differential__s34_probes__a4.ofn checked 0 violations 0
+tools__cb_differential__s34_probes__a5.ofn checked 42 violations 0
+tools__cb_differential__s34_probes__a6.ofn checked 0 violations 0
+tools__cb_differential__s34_probes__a7.ofn checked 24 violations 0
+tools__cb_differential__s34_probes__a8.ofn checked 0 violations 0
+tools__cb_differential__s34_probes__a9.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__l1.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__l2.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__l3.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__l4.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__l5.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__l6.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__l7.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__n1.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__n2.ofn checked 12 violations 0
+tools__cb_differential__s35_probes__n3.ofn checked 10 violations 0
+tools__cb_differential__s35_probes__n4.ofn checked 0 violations 0
+tools__cb_differential__s35_probes__n5.ofn checked 162 violations 132
+tools__cb_differential__s36_probes__c1.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__c2.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__c3.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__c4.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__c5.ofn checked 30 violations 12
+tools__cb_differential__s36_probes__c6.ofn checked 84 violations 42
+tools__cb_differential__s36_probes__c7.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__c8.ofn checked 30 violations 0
+tools__cb_differential__s36_probes__h1.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__h2.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__h3.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__h4.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__h5.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__h6.ofn checked 20 violations 10
+tools__cb_differential__s36_probes__h7.ofn checked 20 violations 0
+tools__cb_differential__s36_probes__h8.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__p1.ofn checked 0 violations 0
+tools__cb_differential__s36_probes__p2.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__e1.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__e2.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__e3.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k10.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k1.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k2.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k3.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k4.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k5.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k6.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k7.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__k8.ofn checked 60 violations 10
+tools__cb_differential__s37_probes__k9.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__x1.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__x2.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__x3.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__x4.ofn checked 40 violations 0
+tools__cb_differential__s37_probes__x5.ofn checked 0 violations 0
+tools__cb_differential__s37_probes__x6.ofn checked 0 violations 0
+tools__cb_differential__samenom_probes__sn1.ofn checked 0 violations 0
+tools__cb_differential__samenom_probes__sn2.ofn checked 0 violations 0
+tools__cb_differential__samenom_probes__sn3.ofn 
+tools__cb_differential__samenom_probes__sn4.ofn checked 0 violations 0
+tools__cb_differential__samenom_probes__sn5.ofn checked 5 violations 0
+tools__cb_differential__samenom_probes__sn6.ofn 
+tools__cb_differential__samenom_probes__sn7.ofn checked 0 violations 0
+tools__cb_differential__samenom_probes__sn8.ofn checked 0 violations 0
+tools__cb_differential__same_probes__cs1.ofn 
+tools__cb_differential__same_probes__cs2.ofn checked 10 violations 0
+tools__cb_differential__same_probes__cs3.ofn 
+tools__cb_differential__same_probes__cs4.ofn 
+tools__cb_differential__same_probes__si1.ofn checked 0 violations 0
+tools__cb_differential__same_probes__si2.ofn checked 0 violations 0
+tools__cb_differential__same_probes__si3.ofn checked 0 violations 0
+tools__cb_differential__same_probes__si4.ofn 
+tools__cb_differential__same_probes__si5.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sc1.ofn 
+tools__cb_differential__self_probes__sc2.ofn 
+tools__cb_differential__self_probes__sc3.ofn 
+tools__cb_differential__self_probes__sc4.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sc5.ofn 
+tools__cb_differential__self_probes__sc6.ofn 
+tools__cb_differential__self_probes__sc7.ofn 
+tools__cb_differential__self_probes__sc8.ofn 
+tools__cb_differential__self_probes__sf10.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf11.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf12.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf13.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf14.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf1.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf2.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf3.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf4.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf5.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf6.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf7.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf8.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sf9.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sl1.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sl2.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sl3.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sl4.ofn checked 0 violations 0
+tools__cb_differential__self_probes__sl5.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk10.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk11.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk12.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk13.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk14.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk1.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk2.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk3.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk4.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk5.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk6.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk7.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk8.ofn checked 0 violations 0
+tools__cb_differential__sk_probes__sk9.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb10.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb11.ofn checked 7 violations 0
+tools__cb_differential__sound_probes__sb12.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb1.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb2.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb3.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb4.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb5.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb6.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb7.ofn checked 4 violations 0
+tools__cb_differential__sound_probes__sb8.ofn checked 0 violations 0
+tools__cb_differential__sound_probes__sb9.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__a1.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__a2.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__a3.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__n1.ofn checked 16 violations 2
+tools__cb_differential__sriq_probes__n2.ofn checked 20 violations 4
+tools__cb_differential__sriq_probes__n3.ofn checked 4 violations 0
+tools__cb_differential__sriq_probes__n4.ofn checked 24 violations 0
+tools__cb_differential__sriq_probes__nv1.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__q1.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__q2.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__q3.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__q4.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__q5.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__q6.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__q7.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__s1.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__s2.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__s3.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__s5.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__s6.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__s7.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x1.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x2.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x3.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x4.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x5.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x6.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x7.ofn checked 0 violations 0
+tools__cb_differential__sriq_probes__x8.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x1.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x2.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x3.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x4.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x5.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x6.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x7.ofn checked 0 violations 0
+tools__cb_differential__sriqx_probes__x8.ofn checked 0 violations 0
+tools__cb_differential__sync_probes__sy1.ofn checked 0 violations 0
+tools__cb_differential__sync_probes__sy2.ofn checked 14 violations 7
+tools__cb_differential__sync_probes__sy3.ofn checked 14 violations 7
+tools__cb_differential__sync_probes__sy4.ofn checked 0 violations 0
+tools__cb_differential__sync_probes__sy5.ofn checked 35 violations 14
+tools__cb_differential__sync_probes__sy6.ofn checked 18 violations 0
+tools__cb_differential__sync_probes__sy7.ofn checked 0 violations 0
+tools__cb_differential__sync_probes__sy8.ofn checked 0 violations 0
+tools__cb_differential__trans_probes__t1.ofn checked 0 violations 0
+tools__cb_differential__trans_probes__t2.ofn checked 0 violations 0
+tools__cb_differential__trans_probes__t3.ofn checked 0 violations 0
+tools__cb_differential__trans_probes__t4.ofn checked 0 violations 0
+tools__cb_differential__trans_probes__t5.ofn checked 0 violations 0
+tools__cb_differential__trans_probes__t6.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__gen2_seed12.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__gen2_seed20.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__gen2_seed6.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__u1.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__u2.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__u3.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__u4.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__u5.ofn checked 0 violations 0
+tools__cb_differential__univ_probes__u6.ofn checked 0 violations 0
+results__benchmarks__2026-08-25-nominal-tbox-projection__inconsistent-abox.ofn 
+docs__errata__1.6.5__bridge-root-substitute-chain.ofn checked 0 violations 0
+docs__errata__1.6.5__el-arm-dead-node.ofn checked 0 violations 0
+docs__errata__1.6.5__functional-merge-case3.ofn checked 0 violations 0
+docs__errata__1.6.5__ht-card-number-rule.ofn checked 0 violations 0
+docs__errata__1.6.5__nary-disjoint-repeated-operand.ofn checked 0 violations 0
+docs__errata__1.6.5__nominal-cb-individual-labels.ofn checked 0 violations 0
+docs__errata__1.6.5__nominal-domain-range-separability.ofn checked 9 violations 0
+docs__errata__1.6.5__plugin-values-through-anonymous.ofn 
+docs__errata__1.6.5__rule-worker-self-atom.ofn checked 2 violations 0
+docs__errata__1.6.5__saturation-cache-v101_13.ofn 
+docs__errata__1.6.5__saturation-cache-v404_79.ofn 
+docs__errata__1.6.5__transitive-universal.ofn checked 0 violations 0
+docs__errata__1.6.5__value-merge-singleton.ofn checked 0 violations 0
+lean__testdata__sroiq__anon.ofn 
+lean__testdata__sroiq__asymmetric.ofn 
+lean__testdata__sroiq__chain3-clash.ofn 
+lean__testdata__sroiq__chain3-free.ofn 
+lean__testdata__sroiq__chain3-nominal.ofn 
+lean__testdata__sroiq__datatype-def.ofn 
+lean__testdata__sroiq__disjoint.ofn 
+lean__testdata__sroiq__disjoint-union.ofn 
+lean__testdata__sroiq__irreflexive-clash.ofn 
+lean__testdata__sroiq__irreflexive-sat.ofn 
+lean__testdata__sroiq__irregular.ofn 
+lean__testdata__sroiq__left-right.ofn 
+lean__testdata__sroiq__reflexive-count-clash.ofn 
+lean__testdata__sroiq__reflexive-count.ofn 
+lean__testdata__sroiq__reflexive.ofn 
+lean__testdata__sroiq__reflexive-sat.ofn 
+lean__testdata__sroiq__self.ofn 
+lean__testdata__sroiq__zero.ofn 
+lean__testdata__shoiq-c2a__data-nom.ofn 
+lean__testdata__shoiq-c2a__data-nom-sat.ofn 
+lean__testdata__shoiq-c2a__kid.ofn 
+lean__testdata__shoiq-c2a__nominal-count.ofn 
+lean__testdata__shoiq-c2a__nominal-count-sat.ofn 
+lean__testdata__shoiq-c2a__nom-sat.ofn 
+lean__testdata__shoiq-c2a__not-c2a.ofn 
+lean__testdata__shoiq-c2a__oneof-clash.ofn 
+lean__testdata__shoiq-c2a__same-diff.ofn checked 0 violations 0
+lean__testdata__shoiq-c2a__transitive.ofn 
+lean__testdata__shoiq-c2a__transitive-sat.ofn 
+lean__testdata__shoiq-c2a__type.ofn 
+engine__tests__fixtures__issue_3_nominal_different.ofn 
+engine__tests__fixtures__nominal_data_rule_query.ofn checked 4 violations 0
+engine__tests__fixtures__nominal_wine_absorption.ofn checked 27 violations 0
+engine__tests__fixtures__rule_taxonomy_nominal_different.ofn checked 18 violations 3
+engine__tests__fixtures__rule_taxonomy_nominal_fr282_min.ofn checked 12 violations 2
+engine__tests__fixtures__rule_taxonomy_nominal_top_one_of.ofn checked 8 violations 0
+RUN_DONE

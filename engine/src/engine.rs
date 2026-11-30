@@ -10184,6 +10184,11 @@ impl Engine {
                     "y".to_string()
                 } else if is_neighbour(t) {
                     format!("z{}", Y - t)
+                } else if is_individual(t) {
+                    format!("o{}", ind_id(t))
+                } else if is_comp(t) {
+                    let (f, o) = comp_parts(t);
+                    format!("f{}(o{})", f - FTERM_BASE, ind_id(o))
                 } else {
                     format!("f{}(x)", t)
                 }
@@ -10254,6 +10259,11 @@ impl Engine {
                     "y".to_string()
                 } else if is_neighbour(t) {
                     format!("z{}", Y - t)
+                } else if is_individual(t) {
+                    format!("o{}", ind_id(t))
+                } else if is_comp(t) {
+                    let (f, o) = comp_parts(t);
+                    format!("f{}(o{})", f - FTERM_BASE, ind_id(o))
                 } else {
                     format!("f{}(x)", t)
                 }

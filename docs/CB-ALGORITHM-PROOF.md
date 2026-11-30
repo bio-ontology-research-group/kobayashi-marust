@@ -5084,9 +5084,28 @@ Step 3 is done.**
   atoms that already have the end `o`; guarded Hyper at `o'` adds role atoms
   only towards neighbours `o'` already has; Pred from the successor of
   `(o, k)` only brings atoms over `f_k(o)` and `o`. No TBox nominals, so
-  nothing else enters the ground context. I did not check it on engine
-  runs: `KM_DUMP_WO` prints ground terms as raw term ids, so a check needs
-  a decoder of the ground context's term table.
+  nothing else enters the ground context. **Checked on engine runs**
+  (thirty-eighth session, later part): `KM_DUMP_WO` now prints ground terms
+  decoded (`oK` for an individual, `fI(oK)` for a composite Skolem term,
+  engine.rs, debug output only); `tools/cb_differential/klocal/check.py`
+  checks every dumped role atom between a composite `fI(oK)` and an
+  individual `oM` for `M = K`. Run on the `nominals` route over all 447
+  `*_probes` files and the nominal corpus files (`results/benchmarks/
+  2026-08-25-nominal-tbox-projection`, `docs/errata/1.6.5`,
+  `lean/testdata/sroiq`, `lean/testdata/shoiq-c2a`, engine fixtures
+  `*nominal*`), log `tools/cb_differential/klocal/run-2026-11-30.log`:
+  498 inputs, 443 reached the CB engine, 1834 such atoms checked.
+  **Violations in 15 inputs, none inside the fragment of `km_eq_model`:**
+  11 have TBox nominals (`ObjectOneOf`/`ObjectHasValue`, e.g.
+  `s27_probes/h2`: `A(o3) → r(o1, f1(o3))`), 4 have transitive roles or
+  role chains (`abox_probes/s3`, `s36_probes/c5`, `c6`, `s37_probes/k8`;
+  `k8`: `t(a, b)` with transitive `t` and `t(b, f₂(b))` give the correct
+  `t(a, f₂(b))`). These atoms are correct consequences, not engine bugs;
+  they show that the joined model must allow edges from other individuals
+  to a Skolem term once role chains (or TBox nominals) are combined with
+  H5, where the clauses are not `GuardedE` anyway. 94 inputs with
+  transitivity or chains had no violation; no nominal-free, chain-free
+  input violated `KLocal`.
 * Non-vacuity: **`nv_km_eq_model`** on the state of `NVGroundEqForest` (with
   `kS3_hyp`, `kS3_local`): a model of `⊤ ⊑ ∃r` twice with the successors
   equal, in which `A(o)` holds.
@@ -5101,6 +5120,22 @@ merged atoms agree with the ground model is the `jint` part of
 `ground_start` proves every interface clause of the successor context true
 under them from KM's Pred closure. Not exercised by a non-vacuity example
 (no `y`-merge in `nv_km_eq_model`).
+
+**Handover: a non-vacuity witness with a `y`-merge (requested, not
+built).** Design: one individual `o` with `A(o)`; `A ⊑ ∃r.B` (`A(x) →
+r(x, f₀(x))`, `A(x) → B(f₀(x))`), `B ⊑ ∃r⁻.⊤` (`B(x) → r(f₁(x), x)`) and
+`Functional(r⁻)` (`r(z₁, x) ∧ r(z₂, x) → z₁ ≈ z₂`). KM's ground units
+`A(o)`, `r(o, f₀(o))`, `B(f₀(o))`; the successor context `v` of `(o, 0)` with
+the hypotheses `r(y, x) → r(y, x)`, `B(x) → B(x)`, the Hyper conclusions
+`B(x) → r(f₁(x), x)`, `B(x) ∧ r(y, x) → f₁(x) ≈ y` (oriented, `y` lowest)
+and the Eq conclusion `B(x) ∧ r(y, x) → r(y, x)` (subsumed by the
+hypothesis), `succ v 1 = v'` with nothing alive there. In the model `f₁(f₀(o))`
+denotes `o` (`tden` at `f₀(o)` with `nf (f₁) = y`). The work is the
+concrete `ClosedE` proof for `v` (Hyper over every `σ` for the functional
+clause, two neighbour variables ranging over `y`, `f₀`, `f₁`), the
+`KForestClosed` proof (Pred of the interface clauses of `v`), and an
+`OrdOK` rank for the new symbols; `NonVacuity.est_closed` is the template
+(about 60 lines for a smaller structure).
 
 **Handover for step 5 (rule soundness, run, readout), not started.**
 `km_eq_model` is the completeness half of a consistency readout. Still
