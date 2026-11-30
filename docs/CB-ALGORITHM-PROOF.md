@@ -5142,6 +5142,26 @@ hypotheses `JOK` of the joined model hold, `jI` is a model of `yO` with
 `r(y, x)`, `B(x)` read off the ground model through `root_jint`).
 Axioms `[propext, Classical.choice, Quot.sound]`.
 
+**Step 5, first part: rule soundness and the readout on states
+(`CBAlg/GroundEqSound.lean`, `NVGroundEqSound.lean`, thirty-ninth
+session).** `holdsK` reads a KM atom in a model (a ground atom by
+`Ground.holdsG`, an equation by identity), `ModelK` is a model of the
+ontology with equality and of the ABox, `ValidK O A c`: `c` holds in every
+such model. Proved sound: Eq into an equation (`supPK_valid`), into an
+inequation (`supNK_valid`), Factor (`factK_valid`), Eq into an atom
+(`supRK_valid`, via `holdsG_rwG`), Hyper with equality at an individual
+(`hypResK_valid`), Pred from a successor of `(o, k)` whose clause is valid
+for its core in `EqGlobal.ValidG`'s sense (`predK_valid`, via
+`holdsK_upE`: an interface atom at `f_k(o)` with predecessor `o` holds iff
+its `upE` substitution does), the ABox units (`aboxK_valid`), and
+subsumption (`validK_of_sub`). **`km_eq_consistent_iff`**: a sound KM
+ground state that holds the ABox (facts between individuals) as units and,
+when it has no empty clause, meets `km_eq_model`'s hypotheses decides
+consistency: `ConsistentK O A ↔ ⊥ ∉ KS`. Non-vacuity: the state of
+`NVGroundEqY` with ABox `A(o)` is sound (`kY_valid`: `aboxK_valid` and
+`hypResK_valid` at `o`), and **`nv_km_eq_consistent`** reads its
+consistency. Axioms `[propext, Classical.choice, Quot.sound]`.
+
 **Handover for step 5 (rule soundness, run, readout), not started.**
 `km_eq_model` is the completeness half of a consistency readout. Still
 needed: (a) soundness of KM's ground rules with equality (Eq, Factor, Ineq,
