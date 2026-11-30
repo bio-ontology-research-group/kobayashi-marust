@@ -5497,8 +5497,10 @@ declined or timed out). Findings:
   individual-level and contained in the literal's own clause (`just_ind.py`;
   in the example `D = Y(o₁)`, from `Y(o₁) ∨ o₃ ≈ o₂`). Never unjustified.
 * `n1`–`n4` on the default and `nominals` routes agree with HermiT
-  (`s42_probes/probes_n.log`); the random inputs were only dumped, not
-  compared.
+  (`s42_probes/probes_n.log`); all 700 random inputs were then compared
+  with HermiT (`s42_probes/hermit_random.log`): the default route agrees on
+  700 of 700; the forced `nominals` route agrees on 695 and times out
+  (60 s, no answer) on 5. No wrong answer, so no engine bug.
 
 *Why the simpler invariant suffices.* The semantic bad-literal invariant
 failed at Factor because a model may identify Skolem terms of different
