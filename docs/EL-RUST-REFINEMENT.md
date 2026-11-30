@@ -1512,7 +1512,8 @@ run (tested with a stub checker on 13591).
 
 Overhead on the 25 accepted files: 125.6 s plain, 261.9 s certified in
 total (2.09×); per file 0.91-0.98× on the small clause sets (13106, 13591,
-1821, 5769, 6835: the certified route skips the auto route's extra work),
+1821, 5769, 6835: slightly faster, presumably the forced `elc` route; not
+investigated),
 1.8-2.8× elsewhere, 22.7 s to 57.6 s on ore_ont_12567 (1.2 million clauses:
 checker 27 s, of which building the indices 4 s, the table 9 s, soundness
 1.2 s, the source axioms 2.3 s; the rest parsing the 119 MB dump). The dump
