@@ -6651,8 +6651,12 @@ non-empty head, and no `O(a)` pin was needed. Two declined inputs
 (ore_ont_16814, 11296) carry value singletons although inert; they are
 declined anyway. **Empirical check**: the 40 newly covered inputs, KM's
 CB-only nominal route (`--route nominals`) and the default route against
-HermiT (`s48/corpus_run.sh`, `s48/logs/corpus40.log`, 600 s limits): see
-section 9, forty-eighth session.
+HermiT (`s48/corpus_run.sh`, `s48/logs/corpus40.log`, 600 s limits): on
+the CB-only route 38 agree with HermiT and 2 (ore_ont_16286, 6682, 24 MB and
+60 MB) are refused by KM (the engine worker exceeds its memory limit; no
+answer is published); on the default route 38 agree and the same 2 answer
+but were not compared (the comparison script's transitive closure does not
+finish on 60,000 and 700,000 subsumptions).
 
 ### 4.63 Forced data without counting, against the real data domain (`CBAlg/DataRealX.lean`)
 
@@ -6730,7 +6734,11 @@ counterpart (it is sound because `Q_2` may be read as `∀u.integer ⊓ ¬D`
 next to the relativized `Q_1 → Q_2 ∨ D`; this is a statement about the
 definers of `Front.tr`, not proved here). Probes `e1`–`e5` agree with
 HermiT on the default and the CB-only nominal route
-(`s48/logs/probes_e.log`).
+(`s48/logs/probes_e.log`). **Empirical check** on the 20 corpus inputs
+(`s48/logs/corpus20.log`, 600 s limits): on the CB-only route 17 agree with
+HermiT, ore_ont_16853 is refused by KM (engine time limit), and HermiT fails
+on ore_ont_1685 and 7607 (KM answers "consistent", unchecked); on the
+default route 18 agree, the same two unchecked.
 
 ## 5. Where the Rust engine departs from the model
 
@@ -7612,7 +7620,8 @@ numbers.
    inputs from "open" to "declined" (the router declines the sorted
    source). Covered 1,277 of 1,708, declined 372, open 59. No engine bug:
    probes `e1`–`e5` and the 60 newly covered corpus inputs agree with HermiT
-   wherever KM answers (one KM resource refusal, below).
+   wherever both answer (three KM resource refusals on the CB-only route,
+two inputs HermiT cannot read; sections 4.62, 4.63).
 
    **Handover for the next session (written at the end of the
    forty-eighth), in order of the inputs affected:**
