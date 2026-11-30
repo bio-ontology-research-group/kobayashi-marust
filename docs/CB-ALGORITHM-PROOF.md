@@ -5248,6 +5248,70 @@ concepts, `A(o)`, query `A(o)`, `N = 1`), `qK_wf`,
 **`nv_km_eq_run_entails`** (the saturated state has the empty clause).
 Axioms `[propext, Classical.choice, Quot.sound]`.
 
+**Router witnesses (`CBAlg/GroundEqRoute.lean`, `NVGroundEqRoute.lean`,
+fortieth session).** Handover item (1) done.
+
+* Clause level: `sumI_modelE` (the disjoint union of two models of guarded
+  clauses with equality is a model), `entailsAE_sep` (with facts, `B ⊑ C`
+  iff the clauses and facts are inconsistent or the clauses alone entail
+  it), `consistentAE_map` (interning symbols of clauses with equality and of
+  facts), **`entailsE_of_fixed`**, `unsatE_of_fixed` (`kmE_entails_iff`,
+  `kmE_unsat_iff` on any fixed point of `EqProc.roundE` with sound clauses:
+  in KM's run with an ABox the successor contexts also receive hypotheses
+  from the ground context, so their saturation is such a fixed point, not
+  `saturateE`).
+* KM's ground order is realisable: `gtrN` (individuals, then the Skolem
+  terms level by level), `glrN` (term-major on the rewritable term,
+  equations below predicate atoms over the same term, positive below
+  negative), **`glrN_ord`** (`OrdOK`), `gtrN_inj`, `gtrN_low` (`IndLow`), for
+  every finite signature.
+* `kmK O A t`: KM's run on interned clauses and facts, the successor
+  contexts run by `rustSetupE` (the engine's order and central strategy),
+  the successor of `(o, k)` chosen by the same strategy (`eStrat`) from the
+  facts and triggers over `f_k(o)`; `TuneE` (term ids, iri ids, ground
+  ranks), `TuneOK`; `kmK_wf`, **`kmK_consistent_iff`**,
+  **`kmK_entails_iff`** (subsumption from the query context of `B` in the
+  same saturation as the ground context).
+* From the source: `eO`, `eA` (the clauses `trQA` and facts `trAQ` of
+  `AtLeastGround` with their symbols interned; the concept symbols include
+  every class name), `trQA_ineq`, **`eq_route_consistent_iff`**,
+  **`eq_route_entails_iff`**: an ALCHI ontology with number restrictions of
+  every kind (at-least, at-most, at-least on the left, functionality;
+  complex fillers, inverse roles) and an ABox of class and role assertions,
+  without RBox, has the consistency and every subsumption `A ⊑ B` read off
+  one saturation of KM's run (`⊥` in the ground context; or `⊥` or `→ B(x)`
+  in the query context of `A`). No hypothesis on the run without role
+  assertions; with them `KLocal` and no merge of two individuals.
+* Router: `EqOK` (number restrictions not all at-least, no RBox, no Self,
+  nominals, negative or identity assertions), `routeXE` (the new route
+  `.eq` first, then `routeXSC`), **`km_composedXE_entails`**,
+  **`km_composedXE_consistent`**. The other routes' hypotheses are asked for
+  only when `routeXE s ≠ .eq`. **Finding:** the composed theorems of
+  `ComposedXN`, `ComposedXS`, `ComposedXSC` ask for `hG` (`GroundHyp`, whose
+  field `noX : X = []`) whenever `routeP s.src = .ground`, also for the
+  sources their new routes take (which have `X ≠ []`), so those composed
+  statements are vacuous on their own new routes (their route-level
+  theorems `km_atl_abox_run_*` etc. are not); not changed here, the same
+  guard as in `km_composedXE_*` would fix it.
+* Non-vacuity (`NVGroundEqRoute`): `xe` = `A ⊑ ∃r.B`, `A ⊑ ∃r.C`,
+  `A ⊑ ≤ 1 r.⊤`, `A(a)` (KM must merge the two successors of `a`);
+  **`nv_routeXE`** (sent to `.eq`), `tE`, **`nv_tuneOK`**, **`nv_eqHyp`**
+  (every hypothesis of the route), `nv_consistent` (a two-element model),
+  **`nv_eq_run`** (KM's saturated ground state has no empty clause),
+  **`nv_composedXE`** (the composed theorem applies to `xe` with only the
+  new route's hypotheses, for any tunes of the other routes, and publishes
+  "consistent").
+* Modelling assumptions, as before: KM's ground order is a term-major rank
+  (`OrdOK`) read through `canonC`; the router is the Lean router, extended
+  by one test; the engine's ground-context run is `ksat`.
+* Probes `tools/cb_differential/s40_probes/q1`–`q5` (log
+  `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s40/probes_q.log`,
+  binary `km-s36-new`, routes default and `nominals`): `xe` itself, with
+  `B ⊓ C ⊑ ⊥` (inconsistent), with `B ⊓ C ⊑ D`, `∃r.D ⊑ D`, an existential
+  merged into an asserted successor carrying `¬C` (inconsistent), and two
+  individuals with a qualified at-most restriction. All agree with HermiT
+  (the inequation pass declines all: head equation). No engine bug.
+
 **Handover for the next session (written at the end of the thirty-ninth).**
 Order: (1) router witnesses, (2) role assertions without the two
 final-state hypotheses, (3) merges between two individuals.
