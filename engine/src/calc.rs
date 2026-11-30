@@ -804,7 +804,7 @@ pub fn set_seq_order_auto(on: bool) {
 }
 
 #[inline]
-fn seq_order_state() -> u8 {
+pub(crate) fn seq_order_state() -> u8 {
     match SEQ_ORDER.load(std::sync::atomic::Ordering::Relaxed) {
         2 => seq_order_env().unwrap_or(0),
         state => state,

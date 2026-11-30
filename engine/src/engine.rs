@@ -10226,6 +10226,22 @@ impl Engine {
                     Lit::Ineq { s, t } => format!("{}!={}", fmt_t(s), fmt_t(t)),
                 }
             };
+            // The signature in interning order (the iri is the position) and the
+            // literal-order regime, so that offline ports of the ground model
+            // (tools/cb_differential/s45_probes) can use KM's real order: internal
+            // concepts (marked `*`) are ordered by iri under the Sequoia regime.
+            eprintln!(
+                "== sig seq={} concepts=[{}] roles=[{}]",
+                crate::calc::seq_order_state(),
+                self.sig
+                    .concept_names
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| if self.sig.is_internal(i as Iri) { format!("*{n}") } else { n.clone() })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                self.sig.role_names.join(" ")
+            );
             for ctx in &self.contexts {
                 let core: Vec<String> = ctx.core.iter().map(&fmt_p).collect();
                 eprintln!(
