@@ -5563,6 +5563,14 @@ J (out R (ν a)) e`, `y` of the successor context at `f_k(o)` denotes
 `role_gelt`: a true role atom at an irreducible `f_k(o)` has its individual
 end in `ν`'s class of `o`. Check first whether `EqPred.step` can be cut
 after the individual stages (`Inv` at `k = max tr of individuals + 1`).
+Caveat found while planning: `lr` is injective in the predicate symbol
+(`OrdOK.pinj`), so renaming two symbols at the same term into one can
+change which literal of a clause is maximal, and `EqPred.Closed` (Eq into
+a maximal predicate atom) for the renamed set does not follow from KM's
+closure directly. Either choose `lr` so that `out R a` and `out R (ν a)`
+are adjacent and the renaming is monotone, or (closer to `EqPredC`) treat
+the merge as a re-canonicalisation of the symbol in the step that copies
+atoms from the normal form.
 (3) *The encoding*: `GroundEqC.cnG` with the renamed symbols; `CnOK`
 depends on `ν`, carry it as an invariant of the construction.
 (4) Drop `NoIndK`/`KShape.noind` (`GroundEqKM` lines 292/471, `GroundEqC`
