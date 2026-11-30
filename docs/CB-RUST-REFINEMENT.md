@@ -268,11 +268,16 @@ ABox drop is no longer a trusted rewrite on this route: the certified worker
 saturates the TBox clauses, and the theorem carries the answer to the
 source with its ABox.
 
-Results: certified `km classify` against plain `km classify` on all 23
-(`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s9/certcmp/log`): **22
-published, all byte-identical to plain**; 2678 refused (`data-property
-assertions`).  1034's front half: 548 source axioms, 28 role assertions,
-76 ms.
+Results (final, checker 29): certified `km classify` against plain `km
+classify` on all 23 (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s9/certcmp29/log`;
+checker 27 gave the same, `certcmp/log`): **22 published, all
+byte-identical to plain**; 2678 refused (`data-property assertions`).
+1034's front half: 548 source axioms, 28 role assertions, 76 ms.
+Regression (`front_all.sh`, outputs `/mnt/data1/leechuck/km-work/cb-refine-s13`,
+log `/mnt/data1/leechuck/km-work/cb-refine-s5/work/s9/front29.log`): CB
+half accepted on 23, frontend half on 22 (not 2678); 1272: CB half 252 s,
+front half 863 s (two runs in parallel).  Rust unit tests of the exporter
+pass (`cbalg_source`).
 
 **Numbers above one (`FrontCheckN`).**  Source constraints `(G, R, C, n)`:
 `AtMostN` (no `n+1` distinct `R`-successors in `C`), `AtLeastN` (`n`
