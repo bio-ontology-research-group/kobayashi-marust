@@ -9,11 +9,11 @@ Status (2026-11-30, sixth session, branch `goal/cb-refine`): **all 23
 CB-routed corpus ontologies have their whole published answer proved exact
 per run for the clause set the engine saturated.**  The **frontend half**
 (section 5.0a) now proves the answer exact against the DL source on
-**STATUSCOUNT of the 23** (17 after the fifth session): this session added
+**22 of the 23** (17 after the fifth session): this session added
 3231 and 4897 (`__ria__` automata over role hierarchies with transitive
 roles: `FrontRIAX`, `FrontCheckR`), 7639 (at-most-one restrictions:
 `FrontCheckQ`), 1618 (`≥1` as `∃`; the bottom prepass is off under the
-certified route) STATUS1272.  Still refused: 2678 (an ABox in the source,
+certified route), 1272 (inclusions between pruned symmetric roles, the closure set closed under pruned pairs, a linear-time check).  Still refused: 2678 (an ABox in the source,
 and KM's sort clauses for data values).  **`km classify --cbalg-checker
 CHECKER`** publishes only answers the Lean-proved checker accepted and exits
 6 with nothing published otherwise (with `KM_CB_CBALG_FRONT_REQUIRED` also
@@ -213,7 +213,7 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ### 5.0d Sixth session (2026-11-30): role-chain automata, at-most-one, the bottom prepass
 
-Checker `cbalg-cert-check-23` (Lean theorems below; decoder changes recorded
+Checker `cbalg-cert-check-25` (Lean theorems below; decoder changes recorded
 in section 3), engine `km-front3` (= this branch: `km classify
 --cbalg-checker` also sets `KM_NO_BOTTOM_PREPASS`).
 
@@ -278,7 +278,16 @@ enlarged by their own converse (pruned bridges), and the inclusions
 being a bridge.  `bridgeOK` (core `FrontCheck`) now also admits an inclusion
 `a ⊑ c` between enlarged roles whose partners are included (the clause
 itself for roles enlarged by their own converse, or another clause), and
-`model_enl` covers it (`rinc_apply`).  RESULT1272
+`model_enl` covers it (`rinc_apply`).  Two more 1272 fixes: the pruned pair `has_part`/`part_of` (`part_of`
+transitive) must lie wholly inside or outside the closure set (`pruT`), so
+the decoder now closes the set under pruned pairs; and the frontend half
+was quadratic in the clause count (92,105 clauses): `frontOKT` now walks the
+clause list against the `frontOK` list in one pass (`walkB`) and `admB`
+looks up only untrusted candidate clauses per clause (indices into the
+equality-free list, `admAll`, `admX_mono`; the decoder indexes clauses by
+body).  1272 is accepted on both halves and the frontend (CB half 253 s, frontend
+half 759 s, 5.7 GB); the old
+diagnostic path alone ran over 15 min.
 
 **The bottom prepass.**  On the default route 1618's clauses held 19
 `A(x) → ⊥` clauses (and forced subclasses) from `frontend/bottom_prepass.rs`,
@@ -286,7 +295,13 @@ entailed but not justifiable clause by clause.  `km classify
 --cbalg-checker` now sets `KM_NO_BOTTOM_PREPASS` (the engine derives the
 same unsatisfiable classes itself); `front_all.sh` does the same.  Published
 answers byte-identical to the plain route: 1618, 3231, 4897, 7639 (certified
-`km classify` against plain `km classify`).  REGRESSION
+`km classify` against plain `km classify`).  Regression (checker `cbalg-cert-check-25`, engine `km-front3`,
+`front_all.sh`, clause sets with the prepass off, outputs
+`/mnt/data1/leechuck/km-work/cb-refine-s10/`, log
+`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s8/front25.log` and
+`front25_1272.log`): CB half accepted on all 23; frontend half accepted on
+22 of 23 (all but 2678).  Plain `km classify` with and without the prepass:
+identical on all 23.
 
 **Decoder fixes** (all fail-closed before): the `fenced` RBox rows name
 their role by an IRI without `#` on 7639 (`…/foaf/0.1/currentProject`);
