@@ -7402,21 +7402,25 @@ numbers.
    ABox now on the positive route (`ComposedXP`, 52 corpus inputs, were
    silently vacuous); complex class assertions without number restrictions
    on KM's ground run (`ComposedXC`, 27 inputs, were silently vacuous);
-   inert data erased (`DataInert`, 115 inputs reduced, not yet covered).
-   Covered now 1,175 of 1,708 admitted corpus inputs, declined 79, open
-   454. No engine bug (12 probes, all agree with HermiT).
+   inert data erased (`DataInert`), and inert data in KM's unsorted
+   abstraction (`DataInertX`, 42 inputs covered). Covered now 1,217 of
+   1,708 admitted corpus inputs, declined 79, open 412. No engine bug (15
+   probes, all agree with HermiT).
 
    **Handover for the next session (written at the end of the
    forty-seventh), in order of the inputs affected:**
-   (1) *Data (437).* Translate `TwoSortedDL` into `SrcX` along KM's `__dt__`
-   abstraction (`datatypes.rs`: data roles become roles, data ranges and
-   values become class names, the datatype clauses become TBox axioms over
-   them); prove that a two-sorted clause model is a `DInterp` model of the
-   translation and back (data nodes are elements). Then the inert inputs
-   (115) are covered by `DataInert.clause_subsumption_iff` plus the router
-   theorem on the translation; the others need the readings of
-   `DataValueSingletonElision`/`DataSingLocal` composed with it, and `t5`.
-   The router then gets a data layer above `routeXC`.
+   (1) *Data (395 open).* Done in the second part of the session: inert
+   data without individuals (42, section 4.61). Next: (1a) the 73 inert
+   inputs with individuals run on the sort encoding of `sorts.rs`
+   (marker `D`, `⊤ ⊑ C` relativised to `¬D ⊑ C`, sort clauses, partly
+   released by `inert_sorts.rs`): model the pass on `SrcX` (the sorted
+   source) and prove that a model of the sorted source restricted to its
+   `¬D` elements, with the data roles emptied, is a model of the unsorted
+   one, and conversely (`D` empty); then `DataInertX` applies. (1b) The 322
+   inputs that force values: the abstraction's one-sorted models against
+   the two-sorted real models (`DataValueSingletonElision`, `DataSingLocal`
+   give the reading for decided values; undecided values and `t5` open),
+   again through the sort encoding when individuals are present.
    (2) *Number restrictions with nominals, identity or negative assertions
    (46), at-most with an RBox and an ABox (21).* Both declined openly.
    Breakdown of the 46 (polarity scan): 30 have at-most restrictions,
