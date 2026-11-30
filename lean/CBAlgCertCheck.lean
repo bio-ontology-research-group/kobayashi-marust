@@ -1323,10 +1323,24 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
       let topQ := (tops.flatMap fun t => (psiIdx.getD t #[]).toList ++ (psiIdx.getD (neg t) #[]).toList).eraseDups
       let lemTop := (topQ.flatMap fun q => lemOf.getD q.val []).map fun j =>
         (FSrc.lem j, ((lem[j]?).map (·.1)).getD .top)
+      -- one hop through clauses `a(x) → Q(x)` from the left side's names
+      let hop := (gnames c).flatMap fun a => (bySym.getD a.val #[]).toList.filterMap fun i =>
+        match O[i]? with
+        | some oc => match oc.body, oc.head with
+          | [.cx a'], [.cx b] => if a' == a then some b.val else none
+          | _, _ => none
+        | none => none
       let tiers := [(t0, 2), (t0 ++ lemTop, 3), (t0 ++ lems, 3), (t1 ++ lems, 3), (withF ++ lems, 3)]
-      let pick := tiers.find? fun (t, n) => ent n (t.map (·.2)) f
+      let pick : Option (List (FSrc × FDC nc nr) × Nat) :=
+        match tiers.find? (fun (q : List (FSrc × FDC nc nr) × Nat) => ent q.2 (q.1.map (·.2)) f) with
+        | some p => some p
+        | none =>
+          if hop.isEmpty then none else
+          let withH := factsOver (hop.foldl (fun acc b => acc.insert b) syms)
+          let wl : List (FSrc × FDC nc nr) := withH ++ lems
+          if ent 3 (wl.map (fun p => p.2)) f then some (wl, 3) else none
       let (t, n) := pick.getD (withF ++ lems, 3)
-      chint := chint.push (t.map (·.1))
+      chint := chint.push (t.map (fun p => p.1))
       cfuel := cfuel.push n
     | .rsub _ _ => chint := chint.push (rincs.toList.map .cl); cfuel := cfuel.push 1
   -- inverse bridges the frontend pruned: enlarge the role with its partner's converse
@@ -1784,7 +1798,39 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
     let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := { fi, OE, Fs, Ts, Tc, ah }
     if nPath then
       -- `FrontCheckN`: numbers above one
-      let xn : FrontCheck.FInN (Fin nf) (Fin nc) (Fin nr) := ⟨x, Ln, Lg, gtabF⟩
+      -- guard paths (untrusted): shortest chains of clauses `a(x) → b(x)` from a
+      -- constraint's guard or filler name to its definer
+      let mut succ : Std.HashMap Nat (Array (Fin nc)) := {}
+      for oc in O do
+        match oc.body, oc.head with
+        | [.cx a], [.cx b] => succ := succ.insert a.val ((succ.getD a.val #[]).push b)
+        | _, _ => pure ()
+      let path := fun (A Q : Fin nc) => Id.run do
+        -- breadth first, parents recorded
+        let mut par : Std.HashMap Nat (Fin nc) := {}
+        let mut fr : Array (Fin nc) := #[A]
+        let mut seen : Std.HashSet Nat := ({} : Std.HashSet Nat).insert A.val
+        for _ in [0:8] do
+          let mut nx : Array (Fin nc) := #[]
+          for a in fr do
+            for b in succ.getD a.val #[] do
+              if !seen.contains b.val then
+                seen := seen.insert b.val; par := par.insert b.val a; nx := nx.push b
+          fr := nx
+        if !seen.contains Q.val || A == Q then return ([] : List (Fin nc))
+        let mut out : List (Fin nc) := [Q]
+        let mut cur := Q
+        for _ in [0:9] do
+          match par[cur.val]? with
+          | some p => if p == A then return out else out := p :: out; cur := p
+          | none => return out
+        return out
+      let atomOf := fun (G : FGC nc nr) => match G with | .atom A => some A | _ => none
+      let tgts : List (Fin nc) := gw.map (·.1) ++ OE.filterMap (fun oc => (FrontCheck.qfindN oc).map (·.Q)) ++
+        OE.filterMap (fun oc => (FrontCheck.qfindN oc).map (·.P))
+      let srcs : List (Fin nc) := (Ln ++ Lg).filterMap (fun c => atomOf c.1) ++ Ln.filterMap (fun c => atomOf c.2.2.1)
+      let gpath := srcs.eraseDups.flatMap (fun A => tgts.eraseDups.map (fun Q => (A, Q, path A Q)))
+      let xn : FrontCheck.FInN (Fin nf) (Fin nc) (Fin nr) := ⟨x, Ln, Lg, gtabF, gpath⟩
       if FrontCheck.frontOKN xn gw then
         if !(Ab.cas.isEmpty && Ab.ras.isEmpty) then
           return (false, "front checked false: abox with number restrictions above one")

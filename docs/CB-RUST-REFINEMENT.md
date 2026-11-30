@@ -237,7 +237,7 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ### 5.0f Seventh session (2026-11-30): the ABox certificate; numbers above one
 
-Checker `cbalg-cert-check-28`, engine `km-front4` (= this branch).
+Checker `cbalg-cert-check-29`, engine `km-front4` (= this branch).
 
 **ABox (`FrontCheckA`).**  The knowledge base is the source TBox over
 `(Con, Rol)` and an ABox `ABoxS` of class assertions (any source concept,
@@ -285,8 +285,10 @@ a group read the `n` distinct witnesses of one choice per element
 (`witL`, `jOfN`, `gOK_sound`); every other clause mentions no table
 function and keeps its truth value (`modelE_congr`).  Completeness
 (`dmodelN_of_modelE`): each `≤n` constraint has a schema with its role
-(outside the closure set, not pruned), number and guards (`guardN`: the
-name itself or a clause `G → Q`); each `≥n` constraint a group of `n`
+(outside the closure set, not pruned), number and guards (`guardN`: a
+path of clauses `G → Q₁ → … → Q` from the name `G`, possibly empty, with
+the path an untrusted hint `gpath`, or a guard clause); each `≥n`
+constraint a group of `n`
 functions with all role, filler and inequation clauses (`gcompG`); fillers
 of `≥n` are names or `⊤`.  Readouts `front_entailsN/unsatN/consistentN`,
 non-vacuity `NVCertN.nv_frontOKN` (`A ⊑ ≤2 r.C`, `B ⊑ ≥2 r.C`).  The
@@ -296,11 +298,12 @@ model has one successor).
 
 Synthetic probes (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s9/syn`,
 certified against plain): `nr2` (`A ⊑ ≤2 r.C`, `B ⊑ ≥3 r.C`, `E ⊑ ≥2 r.C`,
-`D ⊑ A ⊓ B`, `D` unsatisfiable) and `nr4` (`≤2`/`≥2` with `C ⊑ E`, `∃s.D`)
-published, byte-identical; refused (fail closed): `nr3` (`≥2 r.E` as a
-conjunct under a definer: the guard is a two-clause path `D → Q₃ → Q₄`,
-and the hint search does not find the facts for `D ⊑ A ⊓ B`), `nr5` (a
-complex `≥n` filler), `nr6` (`≥n` nested in `∃`), `nr7` (an ABox with
+`D ⊑ A ⊓ B`, `D` unsatisfiable), `nr3` (`A ⊑ ≤3 r.⊤`, `B ⊑ ≥3 r.C`,
+`D ⊑ A ⊓ B ⊓ ≥2 r.E`, `E ⊑ ¬C`, `F ⊑ A ⊓ ≥4 r.C`: `D`, `F` unsatisfiable; the
+guard of `≥2 r.E` is the path `D → Q₃ → Q₄`, and the facts for `D ⊑ A ⊓ B`
+come from a new hint tier, one hop through clauses `D(x) → Q(x)`) and `nr4`
+(`≤2`/`≥2` with `C ⊑ E`, `∃s.D`) published, byte-identical; refused (fail
+closed): `nr5` (a complex `≥n` filler), `nr6` (`≥n` nested in `∃`), `nr7` (an ABox with
 `≥2`).  Tampering `nr2` (front half only): an inequation clause removed,
 `≥3` raised to `≥4`, `≤2` raised to `≤3`: all refused.
 
@@ -911,9 +914,7 @@ the certified `km classify` flag and its overhead.  Open, in order of value:
    model (seventh session idea: canonical models of the individuals' types
    from the root contexts plus the asserted edges, checked against every
    clause with a body role atom); `SameIndividual`/`DifferentIndividuals`
-   and negative assertions are refused.  Numbers: `≤n`/`≥n` under a definer
-   (guard paths of several clauses, fact hints for the conjunction), complex
-   `≥n` fillers, numbers inside other constructors, and ABoxes together
+   and negative assertions are refused.  Numbers: complex `≥n` fillers, numbers inside other constructors, and ABoxes together
    with `≥n`.  `r ∘ s ⊑ t` consumer families `__riaf__`/`__riab__` and
    domain clauses of chain targets (5.0e).  The parser and the pre-clausal
    rewrites stay trusted (section 3).

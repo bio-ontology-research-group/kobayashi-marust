@@ -170,6 +170,8 @@ structure FInN (F Con Rol : Type) where
   Lg : List (NCon Con Rol)
   /-- the `≥n` Skolem functions: constraint index and position (untrusted) -/
   gtab : F → Option (ℕ × ℕ)
+  /-- guard paths `A → … → Q` of clauses `a(x) → b(x)` (untrusted) -/
+  gpath : List (Con × Con × List Con) := []
 
 variable (x : FInN F Con Rol)
 
@@ -248,10 +250,19 @@ def gOK (oc : OClauseE F Con Rol) : Bool :=
 
 def hasOE (oc : OClauseE F Con Rol) : Bool := x.t.OE.any (sameE oc)
 
-/-- `G(x) → Q(x)` holds in every clause model: `G = Q`, or a guard clause. -/
+/-- A path of clauses `a(x) → b₁(x)`, `b₁(x) → b₂(x)`, …, ending in `Q`. -/
+def chainOK (Q : Con) : Con → List Con → Bool
+  | a, [] => a == Q
+  | a, b :: bs => guardB ⟨x.t, []⟩ (.atom a) b && chainOK Q b bs
+
+def pathOf (A Q : Con) : List Con :=
+  ((x.gpath.find? (fun p => p.1 == A && p.2.1 == Q)).map (·.2.2)).getD []
+
+/-- `G(x) → Q(x)` holds in every clause model: a path of clauses from the
+name `G` (possibly empty: `G = Q`), or a guard clause. -/
 def guardN (G : GC Con Rol) (Q : Con) : Bool :=
   (match G with
-    | .atom A => A == Q
+    | .atom A => chainOK x Q A (pathOf x A Q)
     | _ => false) || guardB ⟨x.t, []⟩ G Q
 
 /-- A `≥n` constraint is enforced by a group of `n` functions. -/
@@ -585,9 +596,18 @@ theorem guardN_sound {D : Type} {J : Interp F Con Rol D} (hJ : ModelE J x.t.OE) 
   rcases Bool.or_eq_true_iff.1 hg with h | h
   · split at h
     · rename_i A
-      simp only [beq_iff_eq] at h
-      subst h
-      exact hd
+      have key : ∀ (l : List Con) (a : Con), chainOK x Q a l = true → J.conc a d → J.conc Q d := by
+        intro l
+        induction l with
+        | nil =>
+          intro a ha hJa
+          simp only [chainOK, beq_iff_eq] at ha
+          subst ha; exact hJa
+        | cons b bs ih =>
+          intro a ha hJa
+          simp only [chainOK, Bool.and_eq_true] at ha
+          exact ih b ha.2 (guardB_sound hJ ha.1 d hJa)
+      exact key _ A h hd
     · cases h
   · exact guardB_sound hJ h d hd
 
