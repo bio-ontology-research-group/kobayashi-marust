@@ -409,6 +409,7 @@ import ContextCalculus.DataValueProjection
 import ContextCalculus.DataAboxOmission
 import ContextCalculus.DataValueSingletonElision
 import ContextCalculus.DataSingLocal
+import ContextCalculus.DataInert
 import ContextCalculus.DataRangeBoolean
 import ContextCalculus.DataRangeCells
 import ContextCalculus.DataRangeStrings

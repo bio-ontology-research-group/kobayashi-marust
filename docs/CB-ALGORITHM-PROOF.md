@@ -1,6 +1,6 @@
 # The CB algorithm: a Lean model and its correctness proof
 
-Status 2026-11-30, branch `goal/cb-algorithm`. Lean sources:
+Status 2026-11-30 (forty-seventh session), branch `goal/cb-algorithm`. Lean sources:
 `lean/ContextCalculus/CBAlg/` (151 files, about 46,900 lines, and `DataSingLocal.lean` beside it; no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
@@ -62,7 +62,8 @@ class assertions and an RBox 3, role constraints 1).
 **Open items, in order of the inputs they affect** (each with the earlier
 name used in this document):
 
-* (g) Data properties (437 corpus inputs; 115 of them never force a data
+* (g) *First step done (section 4.60: inert data erased, 115 inputs reduced
+  to data-free ontologies; not yet covered).* Data properties (437 corpus inputs; 115 of them never force a data
   value: no data assertion, no `DataSomeValuesFrom`, `DataHasValue` or
   positive `≥ n` at positive polarity, no `∀`/`≤ n` at negative polarity).
   The two-sorted theorems (`TwoSortedDL`, `DataValueSingletonElision`,
@@ -6463,6 +6464,52 @@ open: complex class assertions together with nominals, identity or
 negative assertions (the ground route keeps `AtomicAB`), and with Self and
 an RBox (`.selfR` keeps `AtomicAB`; 3 corpus inputs).
 
+### 4.60 Data that never forces a value (`DataInert.lean`)
+
+Forty-seventh session, first step of item (g) of section 0. Data is the
+largest open row (437 corpus inputs), and none of them is covered because
+the two-sorted data language (`TwoSortedDL`) has no translation to the
+router's source language `SrcX`. This step removes data from 115 of them.
+An ontology is *inert* (`InertAx`) when no axiom can force a data value: no
+data assertion, `∃u.R`, `hasValue` or `≥ n u.R` with `n ≥ 1` only at
+negative polarity, `∀u.R` and `≤ n u.R` only at positive polarity (data
+domains, ranges, sub-properties, functionality, disjointness and negative
+data assertions are inert). `erase` replaces each data construct by its
+value under empty data roles and `eraseO` drops the data-property axioms.
+
+* **`eval_erase_mono`**: in every interpretation an inert concept implies
+  its erasure at positive polarity and is implied by it at negative
+  polarity; **`models_erase`**: every model of `O` is a model of
+  `eraseO O`.
+* **`eval_empty_erase`**: with empty data roles (`empty`) a concept and its
+  erasure agree; **`models_of_erase`**: emptying the data roles of a model
+  of `eraseO O` gives a model of `O` (object part and data labels kept, so
+  real models stay real).
+* **`real_subsumption_iff`**, **`real_consistent_iff`** (real models, the
+  OWL semantics), **`clause_subsumption_iff`**, **`clause_consistent_iff`**
+  (all two-sorted interpretations, so KM's clause models with abstract data
+  nodes): `O` and `eraseO O` have the same class subsumptions between class
+  names and the same consistency.
+* Non-vacuity: `NV.nv_inert`, `NV.nv_entails` (`A ⊑ ∀u.R`, `∃u.⊤ ⊑ B`,
+  `(∃u.⊤) ⊔ A ⊑ C` entails `A ⊑ C` over real models, read off the erased
+  ontology), `NV.nv_not_inert` (`A ⊑ ∃u.⊤` is not inert, and its erasure
+  would be wrong).
+
+Axioms `[propext, Quot.sound]` or fewer (`s47/ax47c.lean`). The syntactic
+test of the corpus scan (`tools/cb_differential/s47_coverage/polscan.py`,
+`dforce`) is this condition. **Not done**: the inputs are not yet covered,
+because the erased ontology is a data-free `TwoSortedDL` ontology and the
+router speaks about `SrcX`; the missing piece for all 437 data inputs is a
+translation of `TwoSortedDL` (with KM's `__dt__` abstraction: data roles as
+roles, data concepts as class names, the datatype clauses of
+`datatypes.rs`) into `SrcX`, with the clause-model reading of
+`DataValueSingletonElision`/`DataSingLocal` for the 322 inputs that force
+values. For the inert inputs that translation is the data-free one, and KM
+itself does not erase: its run on the `__dt__` abstraction is covered by
+`clause_subsumption_iff` once the abstraction is an `SrcX` source (the
+abstraction's data roles are then ordinary roles that are never forced
+either).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -7286,6 +7333,44 @@ numbers.
    joined model may use (KM's function-major Skolem ids), the joined model,
    dropping `NoIndK`.
 
+41. Forty-seventh session (sections 0, 4.58–4.60): the coverage list by
+   input feature (section 0, with corpus and probe counts and the scripts
+   in `tools/cb_differential/s47_coverage`); positive nominals with an
+   ABox now on the positive route (`ComposedXP`, 52 corpus inputs, were
+   silently vacuous); complex class assertions without number restrictions
+   on KM's ground run (`ComposedXC`, 27 inputs, were silently vacuous);
+   inert data erased (`DataInert`, 115 inputs reduced, not yet covered).
+   Covered now 1,175 of 1,708 admitted corpus inputs, declined 79, open
+   454. No engine bug (12 probes, all agree with HermiT).
+
+   **Handover for the next session (written at the end of the
+   forty-seventh), in order of the inputs affected:**
+   (1) *Data (437).* Translate `TwoSortedDL` into `SrcX` along KM's `__dt__`
+   abstraction (`datatypes.rs`: data roles become roles, data ranges and
+   values become class names, the datatype clauses become TBox axioms over
+   them); prove that a two-sorted clause model is a `DInterp` model of the
+   translation and back (data nodes are elements). Then the inert inputs
+   (115) are covered by `DataInert.clause_subsumption_iff` plus the router
+   theorem on the translation; the others need the readings of
+   `DataValueSingletonElision`/`DataSingLocal` composed with it, and `t5`.
+   The router then gets a data layer above `routeXC`.
+   (2) *Number restrictions with nominals, identity or negative assertions
+   (46), at-most with an RBox and an ABox (21).* Both declined openly.
+   Cheapest first: at-least restrictions with negative nominals are proved
+   (`AtLeastNomNeg`, section 4.52) but not in the router (`GapRoute` takes
+   them): add a route like `.atl` with `SrcNegS` (count them first with the
+   polarity scan: `X` at-least only, nominals negative only). Then H5 with
+   an RBox (the ground model of section 4.56 with the marker encoding of
+   `AtLeastSRI`), then H5 with TBox nominals and H3.
+   (3) *Self with nominals or identity, or with X and individuals (12);
+   Self with complex assertions and an RBox (3).* For the 3: generalise
+   `GroundSelfSRI` from `AtomicAB` to `ABoxOK` as `AtLeastSRIC` did for
+   `AtLeastSRI`.
+   (4) Cross-cutting: run conditions of `.pos`/`.posA` (`PosRunOK`) from
+   the engine, the certificate wire with `TuneOKN`, r-Pred of hypothesis
+   consequences, `LoopRwEq` Succ/Pred fields, the selfq language, the
+   engine follow-ups of the forty-fourth handover.
+
 ## 7. Building and checking
 
 ```bash
@@ -7438,6 +7523,8 @@ Forty-fourth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44
 Forty-fifth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s45/ax45.lean`, log `logs/ax45.log`, copy in `tools/cb_differential/s45_probes/ground_hyp`; `s45/lenv.sh`, no Lake): `kclosedC_noBody`, `khyp_noBody`, `kforest_noBody`, `jinv_noBody`, `kshapeN_noBody`, `km_model_nH`, `km_geq_hyperNH`, `owner_repH`, `noBody_kH`, `kH_shapeH`, `kH_not_shapeN`, `nv_km_model_nH`, `ground_startN`, `ground_tree_factsN`, `nv_ground_tree_n`: `[propext, Classical.choice, Quot.sound]`. The root file with the four new modules compiles (`s45/logs/root.log`). Engine change: a diagnostic line under `KM_DUMP_WO` (`== sig`) and `calc::seq_order_state` made `pub(crate)`; the release build passes, `cargo test` was not run (no behaviour change outside the dump).
 
 Forty-sixth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s46/ax46.lean`, `ax46b.lean`, `ax46c.lean`, logs `s46/logs/ax46*.log`; `s46/lenv.sh`, no Lake): `tree_sat`, `ind_sat`, `role_gelt`, `skol_alive`, `jI_model`, `jI_fact`, `jI_eq`, `km_eq_modelN`, `nv_km_eq_modelN`, `gtrN_owner1`, `kS2_forest`, `km_eq_consistent_iffN`, `kshapeH_of`, `km_eq_run_consistent_iffN`, `km_eq_run_entails_iffN`, `tuneOKN_O`, `kmK_consistent_iffN`, `kmQ_consistentKN`, `eq_route_consistent_iffN`, `eq_route_entails_iffN`, `km_composedXEN_entails`, `km_composedXEN_consistent`, `nv_eqHypN`, `nv_consistent_m`, `nv_eq_run_m`, `nv_composedXEN`, `nv_km_eq_run_entailsN`, and after the offer rule the changed `kinv_step`, `kvalid_step`, `linv_step`, `kshape_of`, `km_eq_run_consistent_iff`, `km_eq_run_conc_consistent_iff`, `linv2_step`, `skEq_step`, `km_eq_run_noind_consistent_iff`, `kforest_noBody`, `km_composedXE_consistent`, `nv_composedXE` (`ax46d.lean`): `[propext, Classical.choice, Quot.sound]`. After the offer rule was added to `StepK`, the 26 modules downstream of `GroundEqRun` were recompiled in order and the root file compiles (`s46/rebuild.sh`, `s46/logs/rebuild.log`). Engine: no change. `cargo test` run once for the forty-fifth session's dump-only change (`-j 2`, logs `s46/logs/lib_test.log`, `sel_test.log`, `rerun7.log`): lib 3,278 pass, 28 fail = the 21 known checker-dependent failures and 7 `orchestrate::abox_rows`/`orchestrate::realize` tests that call the `km` binary, which did not exist yet when the lib tests ran first in a fresh target directory (they fall back to the test binary and parse its output: `Json("expected value")`); with `target/release/km` built by the integration tests all 7 pass (`rerun7.log`). The 12 integration tests of the forty-fourth session's list all pass. No behaviour change found.
+
+Forty-seventh session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s47/ax47.lean`, `ax47b.lean`, `ax47c.lean`, logs `s47/logs/ax47*.log`; `s47/lenv.sh`, no Lake): `smodelPS_of_fmodelX`, `fmodelX_of_smodelPS`, `fentailsX_posA`, `fconsistentX_posA`, `fentailsX_gc`, `fconsistentX_gc`, `nv_gc_incons`, `eval_erase_mono`, `eval_empty_erase`, `models_erase`, `models_of_erase`, `real_subsumption_iff`, `real_consistent_iff`, `clause_subsumption_iff`, `clause_consistent_iff`, `NV.nv_entails`, `nv_fentails_posA`, `nv_fconsistent_posA`: `[propext, Quot.sound]` or fewer; `routeXD_of_posA`, `km_composedXP_entails`, `km_composedXP_consistent`, `nv_old_route`, `routeXP_of_gc`, `km_composedXC_entails`, `km_composedXC_consistent`, `nv_gcRoute`, `nv_atlSCHyp0`, `nv_gc_bot`, `nv_composedXC`: `[propext, Classical.choice, Quot.sound]`. The root file with the five new modules compiles (`s47/logs/root.log`). Engine: no change.
 
 ## 8. Cover check on real runs (2026-11-28)
 
