@@ -616,6 +616,47 @@ pub fn applies(clauses: &[JClause]) -> Result<(), Skip> {
     Ok(())
 }
 
+/// Certified mode (`KM_CB_CBALG_CHECKER`, docs/CB-RUST-REFINEMENT.md 5.0i):
+/// an input with loops runs on Lean's `FrontSelf.elimS` (with an equation:
+/// `FrontSelfQ.elimQ`, as `elim_q`) with
+/// the loop symbol of `R` named `__self__<k>__<R>` (`FrontSelfN.elimN`):
+/// every instance of every clause with a set of its neighbour variables sent
+/// to `x`, no merge role and no congruence clauses.  Returns the clauses and
+/// the loop concept of every role of the input.  The checker recomputes
+/// `elimN` from the input (carried in the snapshot) and compares, so this
+/// pass is not trusted.  `None` (run on the input as it is) when the input
+/// has no loop, lies outside the language, or has a clause
+/// with more than `MAX_VARS` neighbour variables.
+pub fn certified_elim_s(clauses: &[JClause]) -> Option<(Vec<JClause>, Vec<(String, String)>)> {
+    if std::env::var_os("KM_CB_CBALG_CHECKER").is_none() || !has_loop(clauses) {
+        return None;
+    }
+    if !clauses.iter().all(in_language) {
+        return None;
+    }
+    if clauses.iter().map(|c| svars(c).len()).max().unwrap_or(0) > MAX_VARS {
+        return None;
+    }
+    let names = Names::new(clauses);
+    // with an equation: Lean's `elimQ` (merge role and congruence clauses,
+    // `FrontSelfNQ.elimNQ`); without: `elimS` (`FrontSelfN.elimN`)
+    if clauses.iter().any(|c| c.body.iter().chain(c.head.iter()).any(|a| matches!(a, JAtom::Eq { .. }))) {
+        let (out, _) = elim_q(clauses);
+        let mut map: Vec<(String, String)> =
+            names.self_names.iter().map(|(r, c)| (r.clone(), c.clone())).collect();
+        map.sort();
+        return Some((out, map));
+    }
+    let mut out = Vec::new();
+    for c in clauses {
+        out.extend(instances_of(&names, c));
+    }
+    let mut map: Vec<(String, String)> =
+        names.self_names.iter().map(|(r, c)| (r.clone(), c.clone())).collect();
+    map.sort();
+    Some((out, map))
+}
+
 /// Some clause has a loop atom `R(x,x)`.
 pub fn has_loop(clauses: &[JClause]) -> bool {
     clauses.iter().any(|c| c.body.iter().chain(c.head.iter()).any(|a| loop_role(a).is_some()))

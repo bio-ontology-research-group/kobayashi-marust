@@ -9,6 +9,8 @@ import ContextCalculus.CBAlg.FrontCheckQ
 import ContextCalculus.CBAlg.FrontCheckA
 import ContextCalculus.CBAlg.FrontCheckN
 import ContextCalculus.CBAlg.FrontNom
+import ContextCalculus.CBAlg.FrontSelfN
+import ContextCalculus.CBAlg.FrontSelfNQ
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -99,6 +101,100 @@ def decOClause (c : Json) : Except String (OClause (Fin nf) (Fin nc) (Fin nr)) :
   let b ← (← getArr c "body").toList.mapM (decOA nf nc nr)
   let h ← (← getArr c "head").toList.mapM (decOA nf nc nr)
   return ⟨b, h⟩
+
+/-- An atom of the run's loop source (`FrontSelf.SAt`): `R(x, x)` is the loop. -/
+def decSAt (p : Json) : Except String (FrontSelf.SAt (Fin nf) (Fin nc) (Fin nr)) := do
+  let kind ← (← p.getObjVal? "kind").getStr?
+  if kind == "role" then
+    let s ← getNat p "first"
+    let t ← getNat p "second"
+    if s == X ∧ t == X then return .self (← toFin nr (← getNat p "iri") "role")
+  return .o (← decOA nf nc nr p)
+
+def decSClause (c : Json) : Except String (FrontSelf.SClause (Fin nf) (Fin nc) (Fin nr)) := do
+  let b ← (← getArr c "body").toList.mapM (decSAt nf nc nr)
+  let h ← (← getArr c "head").toList.mapM (decSAt nf nc nr)
+  return ⟨b, h⟩
+
+/-! Renaming hints for `FrontSelfN.coverAll` (untrusted search). -/
+
+def eraseOA : OA (Fin nf) (Fin nc) (Fin nr) → String
+  | .cx b => s!"c{b.val}"
+  | .cn b (.z _) => s!"c{b.val}z"
+  | .cn b (.f i) => s!"c{b.val}f{i.val}"
+  | .out r (.z _) => s!"o{r.val}z"
+  | .out r (.f i) => s!"o{r.val}f{i.val}"
+  | .inn r (.z _) => s!"i{r.val}z"
+  | .inn r (.f i) => s!"i{r.val}f{i.val}"
+
+def ckey (c : OClause (Fin nf) (Fin nc) (Fin nr)) : String :=
+  let k := fun (as : List (OA (Fin nf) (Fin nc) (Fin nr))) =>
+    ",".intercalate ((as.map (eraseOA nf nc nr)).eraseDups.toArray.qsort (· < ·)).toList
+  k c.body ++ "|" ++ k c.head
+
+def zOf : OA (Fin nf) (Fin nc) (Fin nr) → Option Nat
+  | .cn _ (.z j) => some j
+  | .out _ (.z j) => some j
+  | .inn _ (.z j) => some j
+  | _ => none
+
+def renFn (π : List (Nat × Nat)) : Nat → Nat := fun j => (π.lookup j).getD j
+
+partial def findRenGo (ok : (Nat → Nat) → Bool) (c' : OClause (Fin nf) (Fin nc) (Fin nr)) :
+    List (Bool × OA (Fin nf) (Fin nc) (Fin nr)) → List (Nat × Nat) → Option (List (Nat × Nat))
+  | [], π => if ok (renFn π) then some π else none
+  | (side, a) :: rest, π =>
+    match zOf nf nc nr a with
+    | none => findRenGo ok c' rest π
+    | some j =>
+      if (π.lookup j).isSome then findRenGo ok c' rest π else
+      let tgt := if side then c'.body else c'.head
+      (tgt.filter (fun a' => eraseOA nf nc nr a' == eraseOA nf nc nr a)).findSome? (fun a' =>
+        match zOf nf nc nr a' with
+        | some k => findRenGo ok c' rest ((j, k) :: π)
+        | none => none)
+
+def coverHints (L : Array (OClause (Fin nf) (Fin nc) (Fin nr))) (E : List (OClause (Fin nf) (Fin nc) (Fin nr))) :
+    List (List (Nat × (Nat → Nat))) := Id.run do
+  let mut idx : Std.HashMap String (Array Nat) := {}
+  for h : i in [0:L.size] do
+    let k := ckey nf nc nr L[i]
+    idx := idx.insert k ((idx.getD k #[]).push i)
+  return E.map (fun c' =>
+    ((idx.getD (ckey nf nc nr c') #[]).toList.findSome? (fun i => match L[i]? with
+      | some c => (findRenGo nf nc nr (fun π => FrontSelfN.subsB π c c') c'
+          (c.body.map (true, ·) ++ c.head.map (false, ·)) []).map (fun π => (i, renFn π))
+      | none => none)).toList)
+
+def ckeyE (c : OClauseE (Fin nf) (Fin nc) (Fin nr)) : String :=
+  ckey nf nc nr ⟨c.body, c.head⟩ ++ s!"|{decide (c.heq.length > 0)}|{decide (c.hne.length > 0)}"
+
+def coverHintsE (L : Array (OClauseE (Fin nf) (Fin nc) (Fin nr))) (E : List (OClauseE (Fin nf) (Fin nc) (Fin nr))) :
+    List (List (Nat × (Nat → Nat))) := Id.run do
+  let mut idx : Std.HashMap String (Array Nat) := {}
+  for h : i in [0:L.size] do
+    let k := ckeyE nf nc nr L[i]
+    idx := idx.insert k ((idx.getD k #[]).push i)
+  return E.map (fun c' =>
+    ((idx.getD (ckeyE nf nc nr c') #[]).toList.findSome? (fun i => match L[i]? with
+      | some c => (findRenGo nf nc nr (fun π => FrontSelfNQ.subsE π c c') ⟨c'.body, c'.head⟩
+          (c.body.map (true, ·) ++ c.head.map (false, ·)) []).map (fun π => (i, renFn π))
+      | none => none)).toList)
+
+/-- A clause of the loop source with equality. -/
+def decSClauseE (c : Json) : Except String (FrontSelfE.SClauseE (Fin nf) (Fin nc) (Fin nr)) := do
+  let b ← (← getArr c "body").toList.mapM (decSAt nf nc nr)
+  let mut head := #[]
+  let mut heq := #[]
+  let mut hne := #[]
+  for p in (← getArr c "head") do
+    let kind ← (← p.getObjVal? "kind").getStr?
+    if kind == "equality" then
+      heq := heq.push ((← decOT nf (← getNat p "first")), (← decOT nf (← getNat p "second")))
+    else if kind == "inequality" then
+      hne := hne.push ((← decOT nf (← getNat p "first")), (← decOT nf (← getNat p "second")))
+    else head := head.push (← decSAt nf nc nr p)
+  return ⟨b, head.toList, heq.toList, hne.toList⟩
 
 /-- An injective code of symbols, for the ontology index. -/
 def symCode (nc nr : Nat) : Sym (Fin nc) (Fin nr) → Nat
@@ -376,6 +472,20 @@ def compare (names : Array String) (complete : List RootInfo) (sound : Option (L
         | none => pure ()
       | none => pure ()
     idx := idx + 1
+  -- every published row needs a root context (an alias row restored from an
+  -- equivalent name is not checked by anything above)
+  match pub with
+  | some m =>
+    let rootNames : Std.HashSet String := (complete.zip qs).foldl (fun acc (c, q) =>
+      match q with
+      | some a => if c.root then acc.insert (names.getD a "") else acc
+      | none => acc) {}
+    for (k, _) in m.toList do
+      let short := ((k.splitOn "#").getLast?.getD k).splitOn "/" |>.getLast?.getD k
+      let internal := short.startsWith "__" || (short.startsWith "Q_" && (short.drop 2).all Char.isDigit)
+      if !internal && k != "owl:Thing" && k != "owl:Nothing" && !rootNames.contains k then
+        missing := missing.push s!"{k}: published row without a root context"
+  | none => pure ()
   let msg := s!"accepted: {nctx} contexts, {roots} roots, ontology {nO} clauses; " ++
     s!"consistent witness {consistentWitness}; positive half checked {sound.isSome}; problems {missing.size}" ++
     (if missing.isEmpty then "" else "\n" ++ "\n".intercalate (missing.toList.take 20))
@@ -793,6 +903,9 @@ abbrev FGC := GC (Fin nc) (Fin nr)
 structure FNames where
   con : Std.HashMap String (Fin nc)
   rol : Std.HashMap String (Fin nr)
+  /-- the loop concept `σ R` of each role with loops (`FrontSelfN`; empty
+  when the run has no loop) -/
+  self : Std.HashMap Nat (Fin nc) := {}
 
 variable {nf nc nr}
 
@@ -816,7 +929,8 @@ def fRole (m : FNames nc nr) (j : Json) : Except String (DR (Fin nr)) := do
 /-- Source concepts over any name decoding (`fc` for concept names, `fr` for
 roles). -/
 partial def fGCg {C R : Type} (fc : String → Except String C) (fr : Json → Except String (DR R))
-    (j : Json) : Except String (GC C R) := do
+    (j : Json) (fs : Json → Except String C := fun _ => throw "unsupported source concept HasSelf") :
+    Except String (GC C R) := do
   match j with
   | .str "Top" => return .top
   | .str "Bottom" => return .bot
@@ -827,34 +941,46 @@ partial def fGCg {C R : Type} (fc : String → Except String C) (fr : Json → E
   -- `{o}` is the proxy name `__nom__o`, read with the nominal semantics
   -- (`FrontNom.NomS`); `frontRun` accepts it only after `nomCheck`
   | [⟨"Nominal", v⟩] => return .atom (← fc ("__nom__" ++ (← v.getStr?)))
-  | [⟨"Not", v⟩] => return .not (← fGCg fc fr v)
+  -- `∃R.Self` is the atom of the loop concept `σ R`, read with the loop
+  -- semantics (`FrontSelfN.selfDI`); only in a run with loops
+  | [⟨"HasSelf", v⟩] => return .atom (← fs v)
+  | [⟨"Not", v⟩] => return .not (← fGCg fc fr v fs)
   | [⟨"And", v⟩] =>
-    let cs ← (← v.getArr?).toList.mapM (fGCg fc fr)
+    let cs ← (← v.getArr?).toList.mapM (fun x => fGCg fc fr x fs)
     return match cs.reverse with
       | [] => .top
       | c :: rest => rest.foldl (fun acc d => .and d acc) c
   | [⟨"Or", v⟩] =>
-    let cs ← (← v.getArr?).toList.mapM (fGCg fc fr)
+    let cs ← (← v.getArr?).toList.mapM (fun x => fGCg fc fr x fs)
     return match cs.reverse with
       | [] => .bot
       | c :: rest => rest.foldl (fun acc d => .or d acc) c
   | [⟨"Exists", v⟩] =>
     let a ← v.getArr?
-    if h : a.size = 2 then return .ex (← fr a[0]) (← fGCg fc fr a[1]) else throw "Exists arity"
+    if h : a.size = 2 then return .ex (← fr a[0]) (← fGCg fc fr a[1] fs) else throw "Exists arity"
   | [⟨"Forall", v⟩] =>
     let a ← v.getArr?
-    if h : a.size = 2 then return .all (← fr a[0]) (← fGCg fc fr a[1]) else throw "Forall arity"
+    if h : a.size = 2 then return .all (← fr a[0]) (← fGCg fc fr a[1] fs) else throw "Forall arity"
   | [⟨"AtLeast", v⟩] =>
     -- `≥1 R.C` is `∃R.C`; other numbers are refused
     let a ← v.getArr?
     if h : a.size = 3 then
-      if (← a[0].getNat?) == 1 then return .ex (← fr a[1]) (← fGCg fc fr a[2])
+      if (← a[0].getNat?) == 1 then return .ex (← fr a[1]) (← fGCg fc fr a[2] fs)
       else throw "unsupported source concept AtLeast n > 1"
     else throw "AtLeast arity"
   | [⟨k, _⟩] => throw s!"unsupported source concept {k}"
   | _ => throw s!"bad source concept {j.compress}"
 
-def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := fGCg (fCon m) (fRole m) j
+/-- The loop concept of a role (`∃R⁻.Self` has the loops of `R`). -/
+def fSelf (m : FNames nc nr) (j : Json) : Except String (Fin nc) := do
+  let r := match ← fRole m j with
+    | .nm r => r
+    | .iv r => r
+  match m.self[r.val]? with
+  | some c => return c
+  | none => throw "unsupported source concept HasSelf (no loop concept)"
+
+def fGC (m : FNames nc nr) (j : Json) : Except String (FGC nc nr) := fGCg (fCon m) (fRole m) j (fSelf m)
 
 /-- ABox names: a name of the clause signature is the source name (`inl`),
 any other name is an extra name of the ABox (`inr`, its string). -/
@@ -1027,6 +1153,9 @@ def fSource (m : FNames nc nr) (fj : Json) :
       let rn ← a[1]!.getStr?
       if m.rol.contains rn then ts := ts.push (← fRolName m rn)
     | "ca" | "ra" => pure ()  -- the ABox, decoded by `fABox`
+    -- `Reflexive(R)` is `⊤ ⊑ ∃R.Self`, `Irreflexive(R)` is `∃R.Self ⊑ ⊥`
+    | "reflexive" => out := out.push (.sub .top (.atom (← fSelf m (match a[1]! with | .str n => Json.mkObj [("Name", .str n)] | j => j))))
+    | "irreflexive" => out := out.push (.sub (.atom (← fSelf m (match a[1]! with | .str n => Json.mkObj [("Name", .str n)] | j => j))) .bot)
     | k => throw s!"unsupported source axiom {k}"
   for row in ← getArr fj "rbox" do
     let a ← row.getArr?
@@ -1087,8 +1216,13 @@ def fSource (m : FNames nc nr) (fj : Json) :
                 | _ => false))
           | "inverse-functional" => has (fun xs => xs.size == 2 &&
               xs[0]! == Json.str "inverse-functional" && xs[1]! == Json.str txt)
+          -- (ir)reflexivity: the source axiom itself is decoded above
+          | "reflexivity" => has (fun xs => xs.size == 2 &&
+              xs[0]! == Json.str "reflexive" && xs[1]! == Json.str txt)
+          | "irreflexivity" => has (fun xs => xs.size == 2 &&
+              xs[0]! == Json.str "irreflexive" && xs[1]! == Json.str txt)
           | _ => false
-        if !ok || iri.isEmpty && why != "inverse-functional" then
+        if !ok || iri.isEmpty && !(why == "inverse-functional" || why == "reflexivity" || why == "irreflexivity") then
           throw s!"unsupported RBox row fenced {why}"
     | k => throw s!"unsupported RBox row {k}"
   -- a role read as the converse of its partner must not also be read as the full relation
@@ -1144,6 +1278,9 @@ def fPsi (m : FNames nc nr) (names : Array String) (fj : Json)
           let n ← (← d.getObjVal? "n").getNat?
           if n == 1 then let r ← role; pure (DC.ex r c) else throw "at-least n > 1"
         | "forall", [c] => do let r ← role; pure (DC.all r c)
+        | "self-restriction", [] => do
+          let r ← (← d.getObjVal? "role").getStr?
+          pure (DC.atom (← fSelf m (Json.mkObj [("Name", Json.str r)])))
         | k, _ => throw s!"definer kind {k}"
       return (c, memo.insert mk c)
   let mut out : Array (Option (FDC nc nr)) := Array.replicate nc none
@@ -1681,7 +1818,24 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   let mut rol : Std.HashMap String (Fin nr) := {}
   for h : i in [0:rnames.size] do
     if hi : i < nr then rol := rol.insert rnames[i] ⟨i, hi⟩
-  let m : FNames nc nr := ⟨con, rol⟩
+  -- loops (`FrontSelfN`): the engine ran on `elimN σ O`; the snapshot carries
+  -- KM's clauses with loops (`loop_source`) and the loop concepts `σ`
+  let loopJ : Option (Array Json) := match snapJ.getObjVal? "loop_source" with
+    | .ok (.arr a) => some a
+    | _ => none
+  let mut selfM : Std.HashMap Nat (Fin nc) := {}
+  if loopJ.isSome then
+    for p in ← getArr snapJ "loop_concepts" do
+      let a ← p.getArr?
+      if a.size != 2 then throw "bad loop_concepts row"
+      let r ← toFin nr (← a[0]!.getNat?) "role"
+      let c ← toFin nc (← a[1]!.getNat?) "concept"
+      if !(names.getD c.val "").startsWith "__self__" then throw "a loop concept is not internal"
+      selfM := selfM.insert r.val c
+  for nm in names do
+    if nm.startsWith "__self__" && !selfM.toList.any (fun p => names.getD p.2.val "" == nm) then
+      throw s!"{nm} is not a loop concept of the run"
+  let m : FNames nc nr := ⟨con, rol, selfM⟩
   -- nominals (`FrontNom`): only on the base path, without an ABox, with
   -- every proxy of the clause signature a nominal of the source
   let (nomInd, nomNames) := nomsIn (← fj.getObjVal? "source")
@@ -1717,6 +1871,53 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   let ontJ ← getArr snapJ "source_ontology"
   let O := if eqRun then (OE.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
     else (ontJ.toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
+  -- with loops: the run's clause set `E` must be `elimN σ O` up to variable
+  -- names (`coverAll` both ways); the frontend half then reads `O` with every
+  -- loop written as its loop concept (`deloop`), `FrontSelfN.self_entails`
+  let (OE, O, loopRs, loopC) ← match loopJ with
+    | none => pure (OE, O, ([] : List (Fin nr)), ([] : List (Fin nc)))
+    | some lj => do
+      if hasNom then throw "unsupported: loops with nominals"
+      if !Ts.isEmpty || !Ch.isEmpty then
+        throw "unsupported: loops with transitive roles or chains"
+      let c0 ← match selfM.toList.head? with
+        | some p => pure p.2
+        | none => throw "loops without loop concepts"
+      let σ : Fin nr → Fin nc := fun r => selfM.getD r.val c0
+      let Rs := (List.finRange nr).filter (fun r => selfM.contains r.val)
+      if eqRun then
+        -- with equality: `elimNQ σ ε O` (`FrontSelfNQ.selfQ_entails`)
+        let ε ← match (List.finRange nr).filter (fun r => (rnames.getD r.val "").startsWith "__merge__") with
+          | [e] => pure e
+          | _ => throw "loops with equality but no single merge role"
+        let SOE ← lj.toList.mapM (decSClauseE nf nc nr)
+        if !(SOE.all FrontSelfNQ.guardedSEB && SOE.all FrontSelfNQ.hneFB) then
+          throw "loops with equality outside the shape of elimQ (guarded, Skolem inequations)"
+        if !FrontSelfN.loopOKb σ Rs (SOE.map (fun oc => ⟨oc.body, oc.head⟩)) then
+          throw "the loop concepts are not fresh and distinct"
+        if !FrontSelfNQ.goodAll σ Rs ε (FrontSelfQ.elimQ SOE) then
+          throw "a symbol of elimQ does not read back"
+        let EL := FrontSelfNQ.elimNQ σ ε SOE
+        let H1 := coverHintsE nf nc nr EL.toArray OE
+        if !FrontSelfNQ.coverAllE EL.toArray OE H1 then
+          throw "a clause of the run is not a renamed instance of elimQ"
+        let H2 := coverHintsE nf nc nr OE.toArray EL
+        if !FrontSelfNQ.coverAllE OE.toArray EL H2 then
+          throw "a clause of elimQ is not in the run"
+        let OE' := SOE.map (FrontSelfNQ.deloopE σ)
+        let O' := (OE'.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
+        pure (OE', O', Rs, Rs.map σ)
+      else do
+        let SO ← lj.toList.mapM (decSClause nf nc nr)
+        if !FrontSelfN.loopOKb σ Rs SO then throw "the loop concepts are not fresh and distinct"
+        let EL := FrontSelfN.elimN σ SO
+        let H1 := coverHints nf nc nr EL.toArray O.toList
+        if !FrontSelfN.coverAll EL.toArray O.toList H1 then
+          throw "a clause of the run is not a renamed instance of elimN"
+        let H2 := coverHints nf nc nr O EL
+        if !FrontSelfN.coverAll O EL H2 then
+          throw "a clause of elimN is not in the run"
+        pure (OE, (SO.map (FrontSelfN.deloop σ)).toArray, Rs, Rs.map σ)
   -- `≥n` groups (untrusted): the definers with inequation clauses between
   -- Skolem terms, their role clauses' functions, and the matching constraint
   let neQ : List (Fin nc) := OE.filterMap (fun oc => match oc.body, oc.head, oc.heq, oc.hne with
@@ -1778,6 +1979,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   let psiA0 ← fPsi m names fj preAM
   if names.any (fun n => n.startsWith "__ria__" || n.startsWith "__chain__") || !Ch.isEmpty then
     if !Lq.isEmpty || nPath then throw "at-most constraints with __ria__ markers"
+    if loopJ.isSome then throw "unsupported: loops with __ria__ markers"
     let OEr := if eqRun then OE else O.toList.map FrontCheck.liftE
     -- published names must be source names, not definers
     let mut pubDef : Option String := none
@@ -1853,7 +2055,8 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
     for (k, row) in pub.toList do
       for n in k :: row.toList do
         match con[n]? with
-        | some c => if (psiA0.getD c.val none).isSome && !(n.startsWith "Q_") then
+        | some c =>
+          if (psiA0.getD c.val none).isSome && !(n.startsWith "Q_") then
             throw s!"published name {n} is a definer"
         | none => pure ()
   | none => pure ()
@@ -1903,6 +2106,13 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
         ah := ah.push (c1 ++ more).eraseDups
       | _, _ => ah := ah.push []
     let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := { fi, OE, Fs, Ts, Tc, ah }
+    -- loops with equality (`FrontSelfNQ.selfQ_entails`): functional roles only
+    -- numbers: `FrontSelfNG.front_entailsQS`, `front_entailsNS` (no ABox)
+    if !loopRs.isEmpty then
+      if (nPath || !Lq.isEmpty || OE.any FrontCheck.isQ) && !(Ab.cas.isEmpty && Ab.ras.isEmpty) then
+        return (false, "front checked false: loops with number restrictions and an ABox")
+      if !(Tc.isEmpty && fi.pru.isEmpty && loopC.all (fun c => (fi.psi c).isNone)) then
+        return (false, "front checked false: loops with closed roles, pruned bridges or a defined loop concept")
     if nPath then
       -- `FrontCheckN`: numbers above one
       -- guard paths (untrusted): shortest chains of clauses `a(x) → b(x)` from a
@@ -1963,7 +2173,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
         let badL := Lq.find? (fun c => !FrontCheck.qcomp xq c)
         return (false, s!"front checked false (at-most): rest {FrontCheck.frontOKT xt}, frontOK {FrontCheck.frontOK fi}, schema clause refused {badQ.isSome}, constraint not enforced {badL.isSome}; {if FrontCheck.frontOK fi then "" else frontWhy fi names rnames}")
     if FrontCheck.frontOKT x then
-      return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
+      return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas{if loopRs.isEmpty then "" else s!", {loopRs.length} loop roles"}{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
     else if !(FrontCheck.frontOK fi) then
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
     else
@@ -1987,8 +2197,10 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
       let fsS := Fs.all (fun R => OE.any (fun oc => FrontCheck.funSch oc == some R))
       let badA := (ef.zipIdx.find? (fun p => !(FrontTrans.admB Tc (p.1 :: FrontCheck.candA x p.2) p.1))).map (·.1)
       return (false, s!"front checked false: functional not pruned {pruF}, transitive in closure set {tsTc}, pruned pairs inside or outside {pruT}, walk {walk} (first misplaced {walkBad.map showOC}), functional schemas {fsS}, not admissible for the closure: {badA.map showOC}; pruned bridges {fi.pru.length}")
+  if !loopRs.isEmpty && !(fi.pru.isEmpty && loopC.all (fun c => (fi.psi c).isNone)) then
+    return (false, "front checked false: loops with pruned bridges or a defined loop concept")
   if FrontCheck.frontOK fi then
-    return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
+    return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas{if loopRs.isEmpty then "" else s!", {loopRs.length} loop roles"}{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
   else
     return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
 
