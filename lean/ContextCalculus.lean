@@ -164,6 +164,8 @@ import ContextCalculus.CBAlg.GroundEqRun
 import ContextCalculus.CBAlg.NVGroundEqRun
 import ContextCalculus.CBAlg.GroundEqEntail
 import ContextCalculus.CBAlg.NVGroundEqEntail
+import ContextCalculus.CBAlg.GroundEqRole
+import ContextCalculus.CBAlg.NVGroundEqRole
 import ContextCalculus.CBAlg.GroundEqRoute
 import ContextCalculus.CBAlg.NVGroundEqRoute
 import ContextCalculus.CBAlg.NVGroundSelfSRI

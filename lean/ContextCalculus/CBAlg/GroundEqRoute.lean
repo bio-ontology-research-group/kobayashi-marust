@@ -1,5 +1,5 @@
 import ContextCalculus.CBAlg.ComposedXSC
-import ContextCalculus.CBAlg.GroundEqRun
+import ContextCalculus.CBAlg.GroundEqRole
 
 /-!
 # H5 on the router: number restrictions with individuals
@@ -18,14 +18,14 @@ procedure level.  This file links it to a source ontology and to the router.
   `gtrN_low`: KM's ground order is realisable for every finite signature.
 * The source's KM setup (`kmK`): the clauses `trQA` and facts `trAQ` with
   their symbols interned, the successor contexts run by `rustSetupE`, the
-  successor of `(o, k)` chosen by the central strategy (`gstratE`).
+  successor of `(o, k)` chosen by the central strategy (`eStrat`).
   `kmK_wf`; **`eq_route_consistent_iff`**, **`eq_route_entails_iff`**: an
   ALCHI ontology with number restrictions (at-most included) and an ABox,
   without RBox, has the consistency and the subsumptions read off KM's
   saturated state (ground context for consistency; ground context or the
   query context of `A` for `A ⊑ B`).  Without role assertions there is no
-  hypothesis on the run; with role assertions the two final-state conditions
-  of `km_eq_run_consistent_iff` (`KLocal`, no merge of two individuals).
+  hypothesis on the run; with role assertions only that KM's final ground
+  state merges no two individuals (`GroundEqRole.NoIndK`).
 * The router (`routeXE`): every source of that fragment with a number
   restriction other than an at-least restriction (`EqOK`), which `ComposedI`
   sends to the ground run, goes to the new route `.eq`; every other source
@@ -534,12 +534,11 @@ theorem kmK_wf (hg : ∀ oc ∈ O, GuardedE oc) (hA : ∀ a ∈ A, IndFact a) (h
   exact (Finset.mem_filter.1 ha).1
 
 /-- **Consistency off KM's run.** Without role facts no hypothesis on the
-run; with role facts the two final-state conditions of
-`km_eq_run_consistent_iff`. -/
+run; with role facts that the final state merges no two individuals
+(`GroundEqRole.km_eq_run_noind_consistent_iff`). -/
 theorem kmK_consistent_iff (hg : ∀ oc ∈ O, GuardedE oc) (hA : ∀ a ∈ A, IndFact a)
     (ht : TuneOK t) (hineq : IneqOK O)
-    (hrun : ¬ (∀ a ∈ A, ∃ B o, a = .c B (.i o)) →
-      KLocal (ksat (kmK O A t)).1 ∧ ∀ c ∈ (ksat (kmK O A t)).1, ∀ o u, KA.e (.i o) u ∉ c.pos) :
+    (hrun : ¬ (∀ a ∈ A, ∃ B o, a = .c B (.i o)) → GroundEqRole.NoIndK (ksat (kmK O A t)).1) :
     ConsistentK O A ↔ PClause.bot ∉ (ksat (kmK O A t)).1 := by
   have hwf := kmK_wf hg hA ht
   have hc : Compat (kmK O A t).P (fun _ => rlr t.fr t.rid none) :=
@@ -547,9 +546,8 @@ theorem kmK_consistent_iff (hg : ∀ oc ∈ O, GuardedE oc) (hA : ∀ a ∈ A, I
   by_cases hc0 : ∀ a ∈ A, ∃ B o, a = .c B (.i o)
   · exact km_eq_run_conc_consistent_iff hwf hc0 ht.ord hc
       (fun _ => rlr_ordOK ht.frInj ht.ridInj none) hineq
-  · obtain ⟨h1, h2⟩ := hrun hc0
-    exact km_eq_run_consistent_iff hwf ht.ord hc (fun _ => rlr_ordOK ht.frInj ht.ridInj none)
-      hineq h1 h2
+  · exact GroundEqRole.km_eq_run_noind_consistent_iff hwf ht.ord hc
+      (fun _ => rlr_ordOK ht.frInj ht.ridInj none) hineq (hrun hc0)
 
 /-- **Subsumption between concept symbols off KM's run**: the query context
 of `B` in the same saturation (it also holds what the ground context pushed
@@ -621,8 +619,7 @@ theorem kmQ_consistentK (hcov : Covers O rs) (hneg : NegCover intro O)
     (hcg : ∀ ax ∈ X, CovG rs ax) (hng : ∀ ax ∈ X, NegG intro ax) (hab : ABoxOK rs Ab)
     {t : TuneE (QEF intro rs O X Ab) (QEC intro rs O X Ab) (QER intro rs O X Ab) Ind}
     (ht : TuneOK t)
-    (hrun : Ab.ras ≠ [] → KLocal (ksat (kmQ intro rs O X Ab t)).1 ∧
-      ∀ c ∈ (ksat (kmQ intro rs O X Ab t)).1, ∀ o u, KA.e (.i o) u ∉ c.pos) :
+    (hrun : Ab.ras ≠ [] → GroundEqRole.NoIndK (ksat (kmQ intro rs O X Ab t)).1) :
     SGConsistentA O X ⟨[], []⟩ Ab [] ↔ PClause.bot ∉ (ksat (kmQ intro rs O X Ab t)).1 := by
   rw [atl_consistent_iff hcov hneg hcg hng hab,
     ← consistent_eO_iff (extra := namesE CN RN) (trAQ_ind Ab), ← consistentK_iff_AE]
@@ -644,8 +641,7 @@ theorem eq_route_consistent_iff (hcov : Covers O rs) (hneg : NegCover intro O)
     (hcg : ∀ ax ∈ X, CovG rs ax) (hng : ∀ ax ∈ X, NegG intro ax) (hab : ABoxOK rs Ab)
     {t : TuneE (QEF intro rs O X Ab) (QEC intro rs O X Ab) (QER intro rs O X Ab) Ind}
     (ht : TuneOK t)
-    (hrun : Ab.ras ≠ [] → KLocal (ksat (kmQ intro rs O X Ab t)).1 ∧
-      ∀ c ∈ (ksat (kmQ intro rs O X Ab t)).1, ∀ o u, KA.e (.i o) u ∉ c.pos) :
+    (hrun : Ab.ras ≠ [] → GroundEqRole.NoIndK (ksat (kmQ intro rs O X Ab t)).1) :
     SGConsistentA O X ⟨[], []⟩ Ab [] ↔ PClause.bot ∉ (ksat (kmQ intro rs O X Ab t)).1 :=
   kmQ_consistentK hcov hneg hcg hng hab ht hrun
 
@@ -656,8 +652,7 @@ theorem eq_route_entails_iff (hcov : Covers O rs) (hneg : NegCover intro O)
     (hcg : ∀ ax ∈ X, CovG rs ax) (hng : ∀ ax ∈ X, NegG intro ax) (hab : ABoxOK rs Ab)
     {t : TuneE (QEF intro rs O X Ab) (QEC intro rs O X Ab) (QER intro rs O X Ab) Ind}
     (ht : TuneOK t)
-    (hrun : Ab.ras ≠ [] → KLocal (ksat (kmQ intro rs O X Ab t)).1 ∧
-      ∀ c ∈ (ksat (kmQ intro rs O X Ab t)).1, ∀ o u, KA.e (.i o) u ∉ c.pos) (A B : CN) :
+    (hrun : Ab.ras ≠ [] → GroundEqRole.NoIndK (ksat (kmQ intro rs O X Ab t)).1) (A B : CN) :
     SGEntailsA O X ⟨[], []⟩ Ab [] A B ↔
       (PClause.bot ∈ (ksat (kmQ intro rs O X Ab t)).1 ∨
         PClause.bot ∈ (ksat (kmQ intro rs O X Ab t)).2 (.inl (some (qname intro rs O X Ab A))) ∨
@@ -770,8 +765,7 @@ structure EqHyp (s : SrcX CN RN Ind) (te : TuneXE intro rs s) : Prop where
   ng : ∀ ax ∈ s.src.base.X, NegG intro ax
   ab : ABoxOK rs s.src.base.Ab
   tune : TuneOK te
-  run : s.src.base.Ab.ras ≠ [] → KLocal (runXE s te).1 ∧
-    ∀ c ∈ (runXE s te).1, ∀ o u, KA.e (.i o) u ∉ c.pos
+  run : s.src.base.Ab.ras ≠ [] → GroundEqRole.NoIndK (runXE s te).1
 
 variable {nom}
 

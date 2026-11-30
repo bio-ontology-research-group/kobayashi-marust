@@ -5312,6 +5312,29 @@ fortieth session).** Handover item (1) done.
   individuals with a qualified at-most restriction. All agree with HermiT
   (the inequation pass declines all: head equation). No engine bug.
 
+**Role assertions without `KLocal` (`CBAlg/GroundEqRole.lean`,
+`NVGroundEqRole.lean`, fortieth session).** Handover item (2) done.
+`LInv2` widens `LInv`: role atoms between two individuals are allowed, and
+every equation except one between Skolem terms of two different
+individuals. A guarded neighbour of `o` is some `f_k(o)` or an individual
+(`guard_nbr`, `Nbr`); while no positive equation has an individual as
+larger side (`NoIndK`), every Eq premise rewrites a Skolem term `f_k(o)` into
+a neighbour of `o` (`skolem_of_noind`, `locA2_rwG`). **`linv2_runK`**: every
+state of the run that merges no two individuals meets `LInv2` (runs only
+grow, so `NoIndK` of the saturated state gives it for every earlier state);
+`klocal_of_linv2`. **`km_eq_run_noind_consistent_iff`**: for any ABox of
+facts between individuals (concept and role assertions), if KM's saturated
+ground state merges no two individuals, consistency is read off it; `KLocal`
+is no longer a hypothesis. **`km_eq_run_noind_entails_iff`**: the same for
+class-assertion entailment. `HeqSk` (every head equation of the ontology
+between two Skolem terms), `skEq_runK`, **`km_eq_run_skeq_consistent_iff`**:
+then no hypothesis on the run at all. `GroundEqRoute`'s route now needs only
+`NoIndK` with role assertions (`EqHyp.run`). Non-vacuity: `kR` (`eO` with
+`A(o)`, `r(o, o)`), `kR_wf`, `nv_not_conc` (outside the concept-assertion
+theorem), **`nv_noind`** (the hypothesis holds on KM's saturated state, by
+`skEq_runK`), **`nv_km_eq_run_role`** (the readout applies; a one-point model
+shows the state has no empty clause).
+
 **Handover for the next session (written at the end of the thirty-ninth).**
 Order: (1) router witnesses, (2) role assertions without the two
 final-state hypotheses, (3) merges between two individuals.
