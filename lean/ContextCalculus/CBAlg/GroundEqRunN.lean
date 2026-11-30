@@ -82,7 +82,7 @@ theorem kshapeH_of (hX : KInv K.tr (ksat K).1) (hb : PClause.bot ∉ (ksat K).1)
     KShapeH K.tr (ksat K).1 := by
   refine ⟨fun c hc x hx => ?_, fun c hc s t hx => ?_, hb⟩
   · rcases Finset.mem_union.1 hx with h | h
-    · exact ((hX c hc).1 _ h).elim
+    · exact (hX c hc).1 _ h
     · exact (hX c hc).2 _ h
   · rcases Finset.mem_union.1 hx with h | h
     · exact (hX c hc).1 _ h

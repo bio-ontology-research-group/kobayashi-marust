@@ -310,7 +310,7 @@ theorem jinv_step (hwf : K.WF) (hord : EqPred.OrdOK K.tr K.lr) {X : XK F Con Rol
     ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
     ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
     ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
-    ⟨o, k, v, hv, a, ha, rfl⟩
+    ⟨o, k, v, hv, a, ha, rfl⟩ | ⟨oH, kH, vH, hvH, cH, hcH, BH, hBH, rfl⟩
   · -- an ABox fact
     have hz' : z = .a a := Finset.mem_singleton.1 hz
     exact absurd (hz' ▸ il_indFact (hwf.abox a ha)) hil
@@ -406,6 +406,8 @@ theorem jinv_step (hwf : K.WF) (hord : EqPred.OrdOK K.tr K.lr) {X : XK F Con Rol
     have hz' : z = upE o k a := Finset.mem_singleton.1 hz
     subst hz'
     exact locK3_of_locK hM (locK_upE o k (hwf.P.coreI v a ha))
+  · have hz' : z = .a (.c BH (.i oH)) := Finset.mem_singleton.1 hz
+    subst hz'; trivial
 
 /-- **The justification invariant holds along KM's whole run.** -/
 theorem jinv_runK (hwf : K.WF) (hord : EqPred.OrdOK K.tr K.lr) (n : ℕ) : JInv K.tr (runK K n).1 := by

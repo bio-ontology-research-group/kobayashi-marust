@@ -4802,7 +4802,7 @@ the hypertableau and Konclude-bridge path (`orchestrate/race.rs`,
 assertions together with the RBox, and complex assertions on the Self
 route (`GroundSelfSRI` keeps `AtomicAB`).
 
-### 4.56 H5, step 1: the ground context's candidate model with merging (`CBAlg/GroundEq.lean`, `NVGroundEq.lean`; addition to `EqPred.lean`; forty-fourth session: owner-major Skolem ids, `GroundEqNOwner.lean`; forty-fifth session: hypothesis clauses, `GroundEqNBody.lean`, `GroundEqForestN.lean`)
+### 4.56 H5, step 1: the ground context's candidate model with merging (`CBAlg/GroundEq.lean`, `NVGroundEq.lean`; addition to `EqPred.lean`; forty-fourth session: owner-major Skolem ids, `GroundEqNOwner.lean`; forty-fifth session: hypothesis clauses, `GroundEqNBody.lean`, `GroundEqForestN.lean`; forty-sixth session: `GroundEqModelN.lean`, `GroundEqRunN.lean`, `GroundEqRouteN.lean`, `GroundEqBody.lean`, the offer rule in `GroundEqRun.StepK`)
 
 Added 2026-11-30 (thirty-seventh session, second part). First step of H5
 proper (number restrictions with individuals: equality in the ground
@@ -5908,6 +5908,109 @@ every body-free clause is true except the empty clause of the 30
 inconsistent runs; no Skolem term of a representative has a normal form
 owned by another individual; the 65 runs with hypothesis clauses keep
 them all true as well (not needed by the proof).
+
+**The joined model with merged individuals, the run and the router without
+`NoIndK` (forty-sixth session; `CBAlg/GroundEqModelN.lean`,
+`GroundEqRunN.lean`, `GroundEqRouteN.lean`, `GroundEqBody.lean`, witnesses
+`NVGroundEqModelN.lean`, `NVGroundEqRunN.lean`, `NVGroundEqRouteN.lean`).**
+Items (1), (2), (3) and (3'') of the forty-fifth handover are done.
+
+*`GroundEqModelN` (items 1 and 2).* The tree section of `GroundEqModel`
+was copied (the route "copy with the new start interface"): data `GDN`
+(`J` on atoms, as in `model_n`), hypotheses `JOKN` on a body-free state `S`
+(`KShapeN`, `KForestClosed`, `ShapeF`, `ClosedE`, `idem`, `rep`, `sat`,
+`supp`, `JInv`, and `owner`: a Skolem term of a representative keeps its
+owner). Addresses `(b, none)` exist only for representatives
+(`nf (.i b) = .i b`); `f_k(b)` is an element (`SkAliveN`) when `b` is a
+representative, `f_k(b)` irreducible and some atom over `f_k(b)` and `b`
+true; the tree below it starts from `gJ0N` (`ground_startN`,
+`ground_tree_factsN`). `tree_sat` as before; at the root `B(y)` reads
+`J (B(b))` because `b` is a representative. Individual part: `gsucc_of`
+(a Skolem element has a successor context: `SuppN` gives a productive
+clause, `isMaxKC_ofN` makes its atom maximal, `KForestClosed.succ`),
+`conc_gelt`, **`role_gelt`** (a role atom between a representative `b` and
+an irreducible `f_k(o')`, `o'` a representative, forces `o' = b` by
+`role_rep`/`role_rep'`: this replaces `KLocal`), **`skol_alive`** (a true
+atom over `nf (f_i(b))` makes it an element; `owner` gives its owner `b`),
+**`ind_sat`** (`geq_hyperN` read through the ground elements), `jI_model`,
+`jI_fact`, `jI_eq` (merged individuals denote one element), and
+**`km_eq_modelN`**: for a KM ground state `KS` whose body-free part is
+closed under Eq, Hyper and the exchange with closed successor contexts,
+with `KShapeH` (hypothesis clauses allowed), `JInv`, an `OrdOK` order that
+is `SymMono` and `OwnerMajor`, there is a model of the ontology in which
+every fact between individuals of `KS` holds and every equation between
+individuals of `KS` identifies them. No `KLocal`, no `NoIndK`.
+Non-vacuity **`nv_km_eq_modelN`**: the merge state `kS2 L S` (`r(a, L)`,
+`r(a, S)`, `C(L)`, `C(S)`, `B(L)`, `B(S)`, `L ≈ S`) with `C(x) → B(x)`,
+no successor contexts (`Ctx = Empty`), order `glrS` over `gtrN`, which is
+owner-major for one Skolem function (`gtrN_owner1`): the model satisfies
+the clause, identifies `L` and `S`, and makes `B(L)` true.
+
+*No `NoIndK` (item 3).* `GroundEqRunN`: **`km_eq_consistent_iffN`** (the
+readout on a sound state), **`km_eq_run_consistent_iffN`**,
+**`km_eq_run_entails_iffN`** (KM's run decides consistency and
+class-assertion entailment for any ABox of facts between individuals, with
+`SymMono K.tr K.lr` and `OwnerMajor K.tr` in place of the run hypotheses;
+`JInv` from `jinv_ksat`, the shape from `kshapeH_of`). `GroundEqRouteN`:
+`TuneOKN` (`TuneOK` plus the two order conditions), `tuneO` with
+**`tuneOKN_O`** (KM's owner-major ranks `gtrO`, `glrO` meet it for every
+finite signature), **`kmK_consistent_iffN`**,
+**`eq_route_consistent_iffN`**, **`eq_route_entails_iffN`**, `EqHypN`
+(`EqHyp` without `run`), **`km_composedXEN_entails`**,
+**`km_composedXEN_consistent`** (the router `routeXE` itself is
+unchanged). Non-vacuity: `NVGroundEqRouteN`, source `xm` = the ontology of
+`xe` (`A ⊑ ∃r.B`, `A ⊑ ∃r.C`, `A ⊑ ≤ 1 r.⊤`) with `A(a)` and the role
+assertions `r(a, b)`, `r(a, c)` (a forced merge; the old `EqHyp.run` asked
+for a run without merges here): `nv_routeXE_m`, **`nv_eqHypN`** (tune
+`tuneO`), `nv_consistent_m`, **`nv_eq_run_m`** (KM's state for `xm` has no
+empty clause, through `km_eq_run_consistent_iffN`), **`nv_composedXEN`**;
+`NVGroundEqRunN.nv_km_eq_run_entailsN` (the run `qK` of
+`NVGroundEqEntail`, where both order conditions hold trivially).
+
+*The offer to the ground context in the run model (item 3'').*
+`GroundEqRun.StepK` has a ninth rule: when a successor context `v` of
+`(o, k)` holds a clause with `B(y)` in its head, the ground context gets
+the hypothesis clause `B(o) → B(o)` (the engine's offer along the edge
+`(id, o)`; the trigger is any head occurrence, a superset of the engine's,
+which is harmless because the clause is a tautology). From then on the
+run's ground state can hold clauses with body atoms. Changes:
+`GoodN (.a x) := GAOK x` (body atoms allowed in `KInv`); the new case in
+`kinv_step`, `kvalid_step` (the clause is valid in every model),
+`linv_step`, `linv2_step`, `skEq_step`, `linv3_step`, `jinv_step` (a
+concept atom is local; no positive equation); `kshape_of` now gives
+`KShape` of the body-free part `noBody (ksat K).1`, and
+`km_eq_run_consistent_iff` reads the state out through it (same statement:
+the empty clause has no body, so it is in the state iff it is in the
+body-free part; the closure lemmas `kclosedC_noBody`, `khyp_noBody`,
+`kforest_noBody` moved from `GroundEqNBody` to the new `GroundEqBody`,
+imported by `GroundEqRun`). All theorems downstream keep their statements;
+the run theorems (`km_eq_run_*`, `eq_route_*`, `km_composedXE_*` and the
+`N` versions) now describe the procedure with the exchange, so they cover
+the 65 dump runs with hypothesis clauses at the run level too. Not
+modelled: r-Pred returning the consequences `B(o) → Q(o)` to the
+successor context (the successor side's `EqProc` has no rule that reads
+ground clauses with bodies); the readout does not need them.
+
+Axioms of all new theorems `[propext, Classical.choice, Quot.sound]`
+(`cb-algorithm-scratch/s46/ax46.lean`, `ax46b.lean`, `ax46c.lean`, logs
+`s46/logs/ax46*.log`).
+
+**Handover for the next session (written at the end of the forty-sixth).**
+Items (1)–(3'') of the forty-fifth handover are done. Next:
+(1) *r-Pred of hypothesis consequences*: model the return of `B(o) → Q(o)`
+to the offering successor context in `EqProc` (soundness: the clause is
+valid in every model; the successor side's closure is not needed by the
+readout), if the run model should match the engine's exchange in both
+directions.
+(2) *The `N` route in `RustInstances`/engine certificates*: the published
+route theorems with `TuneOKN` should be the ones the engine's certificate
+wire refers to for sources with role assertions; check that the engine's
+ground order is `glrO`-shaped (owner-major ids since the forty-fourth
+session; `SymMono` orders role atoms over one term by their individual,
+as `pred_lteq_base` does).
+(3) Engine follow-ups of the forty-fourth handover (certificate tests that
+decode packed terms run only through `cargo test`; stale `Nominals.lean`
+mirror) still open.
 
 **Handover for the next session (written at the end of the forty-fifth):
 the joined model with merged individuals.** Item (3') of the
@@ -7151,6 +7254,8 @@ Forty-third session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s43
 Forty-fourth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/ax44.lean`, log `logs/ax44.log`, copies in `tools/cb_differential/s44_probes/skolem_owner`; `s40/lenv.sh`, no Lake): `owner_rep`, `rep_nf_cases`, `gtrO_low`, `gtrO_owner`, `gtrO_inj`, `nv_owner_rep`, `nv_gtrN_not_owner`, `gtrO_lt`, `glrO_ord`, `glrO_sym`: `[propext, Classical.choice, Quot.sound]`. `CBLiveStateWire` and `CBSourceLiveInsertionDerivation` (decoder for the owner-major packing, field `comp_fn_bits`) recompile. Engine change (owner-major `comp_term`, `eq_from_pred` at every rewrite position): `cargo test --release --no-fail-fast --lib` and the integration tests that touch nominals, merges or the live-state wire (`abox_assertions`, `bridge_nominal_merge_reuse`, `cb_live_state`, `cb_nn1811`, `cb_nominal_merge_import`, `merge_hypotheses`, `nominal_cb_predecessor`, `nominal_ground_body`, `nominal_label_relay`, `nominal_seq_order`, `r3_disjunctive_equality`, `source_incremental_nominals`): lib 3,284 pass, 22 fail = the 21 known checker-dependent failures (the list of `s36/full_test.failed`) and `orchestrate::tests::composite_layout_uses_source_individuals_before_nominal_clause_augmentation`, whose expected widths were function-field widths after the change (fixed: 17, 19, 15, 17, 17; rerun passes, `s44/logs/t2.log`); every integration test listed passes (`s44/logs/sel_test.log`). The full integration suite (121 test binaries, one LTO link each) was not run: a first attempt ran out of memory at `-j 4`, a second at `-j 1` was stopped after an hour of linking.
 
 Forty-fifth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s45/ax45.lean`, log `logs/ax45.log`, copy in `tools/cb_differential/s45_probes/ground_hyp`; `s45/lenv.sh`, no Lake): `kclosedC_noBody`, `khyp_noBody`, `kforest_noBody`, `jinv_noBody`, `kshapeN_noBody`, `km_model_nH`, `km_geq_hyperNH`, `owner_repH`, `noBody_kH`, `kH_shapeH`, `kH_not_shapeN`, `nv_km_model_nH`, `ground_startN`, `ground_tree_factsN`, `nv_ground_tree_n`: `[propext, Classical.choice, Quot.sound]`. The root file with the four new modules compiles (`s45/logs/root.log`). Engine change: a diagnostic line under `KM_DUMP_WO` (`== sig`) and `calc::seq_order_state` made `pub(crate)`; the release build passes, `cargo test` was not run (no behaviour change outside the dump).
+
+Forty-sixth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s46/ax46.lean`, `ax46b.lean`, `ax46c.lean`, logs `s46/logs/ax46*.log`; `s46/lenv.sh`, no Lake): `tree_sat`, `ind_sat`, `role_gelt`, `skol_alive`, `jI_model`, `jI_fact`, `jI_eq`, `km_eq_modelN`, `nv_km_eq_modelN`, `gtrN_owner1`, `kS2_forest`, `km_eq_consistent_iffN`, `kshapeH_of`, `km_eq_run_consistent_iffN`, `km_eq_run_entails_iffN`, `tuneOKN_O`, `kmK_consistent_iffN`, `kmQ_consistentKN`, `eq_route_consistent_iffN`, `eq_route_entails_iffN`, `km_composedXEN_entails`, `km_composedXEN_consistent`, `nv_eqHypN`, `nv_consistent_m`, `nv_eq_run_m`, `nv_composedXEN`, `nv_km_eq_run_entailsN`, and after the offer rule the changed `kinv_step`, `kvalid_step`, `linv_step`, `kshape_of`, `km_eq_run_consistent_iff`, `km_eq_run_conc_consistent_iff`, `linv2_step`, `skEq_step`, `km_eq_run_noind_consistent_iff`, `kforest_noBody`, `km_composedXE_consistent`, `nv_composedXE` (`ax46d.lean`): `[propext, Classical.choice, Quot.sound]`. After the offer rule was added to `StepK`, the 26 modules downstream of `GroundEqRun` were recompiled in order and the root file compiles (`s46/rebuild.sh`, `s46/logs/rebuild.log`). Engine: no change; `cargo test` run once for the forty-fifth session's dump-only change (results below in this paragraph when finished).
 
 ## 8. Cover check on real runs (2026-11-28)
 

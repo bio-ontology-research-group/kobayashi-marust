@@ -276,7 +276,7 @@ theorem linv3_step (hwf : K.WF) {M : Ind → Ind → Prop} (hM : Equivalence M)
     ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
     ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
     ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
-    ⟨o, k, v, hv, a, ha, rfl⟩
+    ⟨o, k, v, hv, a, ha, rfl⟩ | ⟨oH, kH, vH, hvH, cH, hcH, BH, hBH, rfl⟩
   · simp only [Finset.empty_union, Finset.mem_singleton] at hy
     subst hy
     have := hwf.abox a ha
@@ -365,6 +365,8 @@ theorem linv3_step (hwf : K.WF) {M : Ind → Ind → Prop} (hM : Equivalence M)
   · simp only [Finset.empty_union, Finset.mem_singleton] at hy
     subst hy
     exact locK3_of_locK hM (locK_upE o k (hwf.P.coreI v a ha))
+  · simp only [Finset.union_self, Finset.mem_singleton] at hy
+    subst hy; trivial
 
 /-- **The invariant up to merge classes holds along KM's whole run**, for
 every equivalence that contains the state's individual equations. -/

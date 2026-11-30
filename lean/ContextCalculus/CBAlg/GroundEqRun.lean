@@ -1,4 +1,5 @@
 import ContextCalculus.CBAlg.GroundEqSound
+import ContextCalculus.CBAlg.GroundEqBody
 import ContextCalculus.CBAlg.EqProc
 import ContextCalculus.CBAlg.GroundProc
 
@@ -124,7 +125,10 @@ def StepK (X : XK F Con Rol Ind Ctx) (c : KC F Con Rol Ind) : Prop :=
     ∃ prem : LAg F Con Rol → KC F Con Rol Ind,
     (∀ a ∈ c'.neg ∪ K.P.core v, prem a ∈ X.1 ∧ StrictMaxR (rkK K.tr K.lr) (prem a) (upE o k a)) ∧
     c = predK o k c' (K.P.core v) prem) ∨
-  (∃ o k v, gsuccK K X.1 o k = some v ∧ ∃ a ∈ K.P.core v, c = ⟨∅, {upE o k a}⟩)
+  (∃ o k v, gsuccK K X.1 o k = some v ∧ ∃ a ∈ K.P.core v, c = ⟨∅, {upE o k a}⟩) ∨
+  (∃ o k v, gsuccK K X.1 o k = some v ∧ ∃ c' ∈ X.2 v, ∃ B : Con,
+    (.p (.c B) (some .y) : LAg F Con Rol) ∈ c'.pos ∧
+    c = ⟨{.a (.c B (.i o))}, {.a (.c B (.i o))}⟩)
 
 /-- Hypotheses pushed from the ground context into a successor context. -/
 def StepL (X : XK F Con Rol Ind Ctx) (v : Ctx) (c : LCg F Con Rol) : Prop :=
@@ -310,7 +314,7 @@ theorem kforest_of_fixed (hfix : roundK K X = X) :
       ⟨o, k, v, hv, c, hc, hI, prem, hprem, rfl⟩))))))))
   · intro o k v hv a ha
     exact subK_self (stepK_mem hfix (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-      ⟨o, k, v, hv, a, ha, rfl⟩))))))))
+      (Or.inl ⟨o, k, v, hv, a, ha, rfl⟩)))))))))
 
 end Closure
 
@@ -320,7 +324,7 @@ section Inv
 
 /-- A body literal of KM's ground state: an oriented equation. -/
 def GoodN (tr : GT F Ind → ℕ) : KA F Con Rol Ind → Prop
-  | .a _ => False
+  | .a x => GAOK x
   | .e s t => tr t < tr s
 
 /-- A head literal: an atom with an individual end, or an oriented equation. -/
@@ -450,7 +454,7 @@ theorem kinv_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hX : KInv K.tr X.1)
     ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
     ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
     ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
-    ⟨o, k, v, hv, a, ha, rfl⟩
+    ⟨o, k, v, hv, a, ha, rfl⟩ | ⟨oH, kH, vH, hvH, cH, hcH, BH, hBH, rfl⟩
   · have hf := hwf.abox a ha
     refine ⟨fun y hy => by simp at hy, fun y hy => ?_⟩
     simp only [Finset.mem_singleton] at hy
@@ -521,6 +525,8 @@ theorem kinv_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hX : KInv K.tr X.1)
     subst hy
     obtain ⟨g, hg, hok⟩ := upE_ok o k (hwf.P.coreI v a ha)
     rw [hg]; exact hok
+  · refine ⟨fun y hy => ?_, fun y hy => ?_⟩ <;> simp only [Finset.mem_singleton] at hy <;>
+      subst hy <;> trivial
 
 theorem kinv_runK (hwf : K.WF) (n : ℕ) : KInv K.tr (runK K n).1 := by
   classical
@@ -557,7 +563,7 @@ theorem kvalid_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hS : EqProc.ShInv K
     ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
     ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
     ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
-    ⟨o, k, v, hv, a, ha, rfl⟩
+    ⟨o, k, v, hv, a, ha, rfl⟩ | ⟨oH, kH, vH, hvH, cH, hcH, BH, hBH, rfl⟩
   · exact aboxK_valid ha
   · exact supPK_valid _ (hV.1 c₀ h₀) (hV.1 c₁ h₁) (mem_pos_of_max hM₀) (mem_pos_of_max hM₁)
   · exact supNK_valid _ (hV.1 c₀ h₀) (hV.1 c₁ h₁) (mem_pos_of_max hM₀)
@@ -573,6 +579,8 @@ theorem kvalid_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hS : EqProc.ShInv K
     obtain ⟨x, hO, rfl, hunit⟩ := (Finset.mem_filter.1 this).2
     rw [upE_downE_over hO]
     exact hV.1 _ hunit
+  · intro D I ind _ hneg
+    exact ⟨_, Finset.mem_singleton_self _, hneg _ (Finset.mem_singleton_self _)⟩
 
 theorem vinv_runK (hwf : K.WF) (n : ℕ) : VInv K (runK K n) := by
   classical
@@ -617,11 +625,13 @@ theorem shapeF_of (hwf : K.WF) {S : Ctx → Finset (LCg F Con Rol)} (hS : EqProc
 
 theorem kshape_of (hX : KInv K.tr (ksat K).1)
     (hnoind : ∀ c ∈ (ksat K).1, ∀ o t, KA.e (.i o) t ∉ c.pos) (hb : PClause.bot ∉ (ksat K).1) :
-    KShape K.tr (ksat K).1 := by
-  refine ⟨fun c hc x hx => ?_, fun c hc x hx => (hX c hc).1 _ hx, fun c hc s t hx => ?_,
-    hnoind, hb⟩
+    KShape K.tr (GroundEqNBody.noBody (ksat K).1) := by
+  refine ⟨fun c hc x hx => ?_, fun c hc x hx => (GroundEqNBody.mem_noBody.1 hc).2 x hx,
+    fun c hc s t hx => ?_, fun c hc => hnoind c (GroundEqNBody.noBody_sub _ hc),
+    fun h => hb (GroundEqNBody.noBody_sub _ h)⟩
+  all_goals replace hc := GroundEqNBody.noBody_sub _ hc
   · rcases Finset.mem_union.1 hx with h | h
-    · exact ((hX c hc).1 _ h).elim
+    · exact (hX c hc).1 _ h
     · exact (hX c hc).2 _ h
   · rcases Finset.mem_union.1 hx with h | h
     · exact (hX c hc).1 _ h
@@ -647,11 +657,23 @@ theorem km_eq_run_consistent_iff (hwf : K.WF) (hord : OrdOK K.tr K.lr)
     (Ctx := Ctx))
   have hX := kinv_runK hwf (K := K) (kbound (F := F) (Con := Con) (Rol := Rol) (Ind := Ind)
     (Ctx := Ctx))
+  -- the ground state also holds the hypothesis clauses offered by successor
+  -- contexts; the model is built on its body-free part
+  have hbot : PClause.bot ∉ (ksat K).1 ↔ PClause.bot ∉ GroundEqNBody.noBody (ksat K).1 :=
+    ⟨fun h h' => h (GroundEqNBody.noBody_sub _ h'),
+      fun h h' => h (GroundEqNBody.mem_noBody.2 ⟨h', fun x hx => by simp [PClause.bot] at hx⟩)⟩
+  rw [hbot]
   exact km_eq_consistent_iff (st := EqProc.stateE K.P (ksat K).2) (fr := K.P.fr) (lrC := lrC)
-    (gsucc := gsuccK K (ksat K).1) hord hwf.low (kclosed_of_fixed hfix) (khyp_of_fixed hfix)
-    (kshape_of hX hnoind) hloc (kforest_of_fixed hfix) (shapeF_of hwf hS hordC)
-    (EqProc.closedE_of_fixed hwf.P hc (roundE_fix hfix)) hwf.P.guarded hineq hV.1
-    (fun a ha => ⟨hwf.abox a ha, subK_self (stepK_mem hfix (Or.inl ⟨a, ha, rfl⟩))⟩)
+    (gsucc := gsuccK K (ksat K).1) hord hwf.low
+    (GroundEqNBody.kclosedC_noBody (kclosed_of_fixed hfix))
+    (GroundEqNBody.khyp_noBody (khyp_of_fixed hfix))
+    (fun hb => kshape_of hX hnoind (hbot.2 hb))
+    (fun c hc => hloc c (GroundEqNBody.noBody_sub _ hc))
+    (GroundEqNBody.kforest_noBody (kforest_of_fixed hfix)) (shapeF_of hwf hS hordC)
+    (EqProc.closedE_of_fixed hwf.P hc (roundE_fix hfix)) hwf.P.guarded hineq
+    (fun c hc => hV.1 c (GroundEqNBody.noBody_sub _ hc))
+    (fun a ha => ⟨hwf.abox a ha, GroundEqNBody.subsumed_noBody
+      (subK_self (stepK_mem hfix (Or.inl ⟨a, ha, rfl⟩))) (fun x hx => by simp at hx)⟩)
 
 end Readout
 
@@ -792,7 +814,7 @@ theorem linv_step (hwf : K.WF) (hA : ∀ a ∈ K.A, ∃ B o, a = .c B (.i o))
     ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
     ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
     ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
-    ⟨o, k, v, hv, a, ha, rfl⟩
+    ⟨o, k, v, hv, a, ha, rfl⟩ | ⟨oH, kH, vH, hvH, cH, hcH, BH, hBH, rfl⟩
   · obtain ⟨B, o, rfl⟩ := hA a ha
     simp only [Finset.empty_union, Finset.mem_singleton] at hy
     subst hy; trivial
@@ -872,6 +894,8 @@ theorem linv_step (hwf : K.WF) (hA : ∀ a ∈ K.A, ∃ B o, a = .c B (.i o))
   · simp only [Finset.empty_union, Finset.mem_singleton] at hy
     subst hy
     exact locK_upE o k (hwf.P.coreI v a ha)
+  · simp only [Finset.union_self, Finset.mem_singleton] at hy
+    subst hy; trivial
 
 theorem linv_runK (hwf : K.WF) (hA : ∀ a ∈ K.A, ∃ B o, a = .c B (.i o)) (n : ℕ) :
     LInv (runK K n).1 := by

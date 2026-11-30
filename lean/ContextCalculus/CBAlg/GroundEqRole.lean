@@ -197,7 +197,7 @@ theorem linv2_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hX : LInv2 X.1) (hN 
     ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
     ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
     ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
-    ⟨o, k, v, hv, a, ha, rfl⟩
+    ⟨o, k, v, hv, a, ha, rfl⟩ | ⟨oH, kH, vH, hvH, cH, hcH, BH, hBH, rfl⟩
   · simp only [Finset.empty_union, Finset.mem_singleton] at hy
     subst hy
     have := hwf.abox a ha
@@ -286,6 +286,8 @@ theorem linv2_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hX : LInv2 X.1) (hN 
   · simp only [Finset.empty_union, Finset.mem_singleton] at hy
     subst hy
     exact locK2_of_locK (locK_upE o k (hwf.P.coreI v a ha))
+  · simp only [Finset.union_self, Finset.mem_singleton] at hy
+    subst hy; trivial
 
 /-- **The widened invariant holds along the run as long as no two
 individuals are merged.** -/
@@ -398,7 +400,7 @@ theorem skEq_step (hwf : K.WF) (hO : HeqSk K.P.O) {X : XK F Con Rol Ind Ctx} (hX
     ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
     ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
     ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
-    ⟨o, k, v, hv, a, ha, rfl⟩
+    ⟨o, k, v, hv, a, ha, rfl⟩ | ⟨oH, kH, vH, hvH, cH, hcH, BH, hBH, rfl⟩
   · simp at hy
   · rcases Finset.mem_union.1 hy with h | h
     · exact hr c₀ h₀ _ _ (Finset.mem_of_mem_erase h)
@@ -431,6 +433,7 @@ theorem skEq_step (hwf : K.WF) (hO : HeqSk K.P.O) {X : XK F Con Rol Ind Ctx} (hX
       exact absurd he (upE_ne_e (iface_of_csh (hS v c' hc') hI a (Finset.mem_union_right _ ha)) _ _)
   · simp only [Finset.mem_singleton] at hy
     exact absurd hy.symm (upE_ne_e (hwf.P.coreI v a ha) _ _)
+  · simp at hy
 
 omit [Fintype Ctx] in
 theorem skEq_runK (hwf : K.WF) (hO : HeqSk K.P.O) (n : ℕ) : SkEqK (runK K n).1 := by
