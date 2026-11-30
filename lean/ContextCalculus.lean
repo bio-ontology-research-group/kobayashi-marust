@@ -182,6 +182,7 @@ import ContextCalculus.CBAlg.ComposedXH
 import ContextCalculus.CBAlg.NVComposedXH
 import ContextCalculus.CBAlg.GroundEqDiff
 import ContextCalculus.CBAlg.ComposedXJ
+import ContextCalculus.CBAlg.XsdMap
 import ContextCalculus.CBAlg.GroundEqMerge
 import ContextCalculus.CBAlg.NVGroundEqMerge
 import ContextCalculus.CBAlg.GroundEqJust
