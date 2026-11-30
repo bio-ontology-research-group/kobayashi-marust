@@ -5118,24 +5118,29 @@ neighbour and injectivity conditions hold for it (`tree_sat`). That the
 merged atoms agree with the ground model is the `jint` part of
 `root_jint`: the start node's interface values are the ground values, and
 `ground_start` proves every interface clause of the successor context true
-under them from KM's Pred closure. Not exercised by a non-vacuity example
-(no `y`-merge in `nv_km_eq_model`).
+under them from KM's Pred closure.
 
-**Handover: a non-vacuity witness with a `y`-merge (requested, not
-built).** Design: one individual `o` with `A(o)`; `A ⊑ ∃r.B` (`A(x) →
-r(x, f₀(x))`, `A(x) → B(f₀(x))`), `B ⊑ ∃r⁻.⊤` (`B(x) → r(f₁(x), x)`) and
-`Functional(r⁻)` (`r(z₁, x) ∧ r(z₂, x) → z₁ ≈ z₂`). KM's ground units
-`A(o)`, `r(o, f₀(o))`, `B(f₀(o))`; the successor context `v` of `(o, 0)` with
-the hypotheses `r(y, x) → r(y, x)`, `B(x) → B(x)`, the Hyper conclusions
-`B(x) → r(f₁(x), x)`, `B(x) ∧ r(y, x) → f₁(x) ≈ y` (oriented, `y` lowest)
-and the Eq conclusion `B(x) ∧ r(y, x) → r(y, x)` (subsumed by the
-hypothesis), `succ v 1 = v'` with nothing alive there. In the model `f₁(f₀(o))`
-denotes `o` (`tden` at `f₀(o)` with `nf (f₁) = y`). The work is the
-concrete `ClosedE` proof for `v` (Hyper over every `σ` for the functional
-clause, two neighbour variables ranging over `y`, `f₀`, `f₁`), the
-`KForestClosed` proof (Pred of the interface clauses of `v`), and an
-`OrdOK` rank for the new symbols; `NonVacuity.est_closed` is the template
-(about 60 lines for a smaller structure).
+**Step-4 non-vacuity: a successor merged into its predecessor individual
+(`NVGroundEqY.lean`, thirty-ninth session).** The ontology `yO`:
+`A ⊑ ∃r.B` (`A(x) → r(x, f₀(x))`, `A(x) → B(f₀(x))`), `B ⊑ ∃r⁻.⊤`
+(`B(x) → r(f₁(x), x)`), `Functional(r⁻)` (`r(z₀, x) ∧ r(z₁, x) → z₀ ≈ z₁`);
+one individual `o` with `A(o)`. KM's ground units `A(o)`, `r(o, f₀(o))`,
+`B(f₀(o))` (`KSY`); the successor `v` of `(o, 0)` holds the hypotheses
+`r(y, x)`, `B(x)`, `A(y)` (offer), `B(x) → r(f₁(x), x)` and
+`r(y, x) ∧ B(x) → f₁(x) ≈ y` (Hyper with the functional clause for both
+orders of the two neighbours); Eq of that equation into `r(f₁(x), x)` gives
+`r(y, x) ∧ B(x) → r(y, x)`, subsumed by the hypothesis. The successor `v'`
+of `v` along `f₁` holds `r(x, y)`, `B(y)` and is never reached in the model.
+Proved: `yS_closed` (`ClosedE`, Hyper over every `σ` of the functional
+clause), `yS_shapeF`, `ylr_ord`, `kY_closed`, `kY_shape`, `kY_hyp`,
+`kY_local`, `kY_forest` (Succ of `r(o, f₀(o))` and `B(f₀(o))`, the offer of
+`A(o)`, Pred of the three hypotheses), `gY_ord`, and **`nv_y_merge`**: the
+hypotheses `JOK` of the joined model hold, `jI` is a model of `yO` with
+`A(o)`, `f₀(o)` is an element, and `f₁` at `f₀(o)` denotes the individual `o`
+(`(jI g).fn 1 d = o` for `d = f₀(o)`; the start node's local model sends
+`f₁` to `y`, forced by the equation clause and the interface values
+`r(y, x)`, `B(x)` read off the ground model through `root_jint`).
+Axioms `[propext, Classical.choice, Quot.sound]`.
 
 **Handover for step 5 (rule soundness, run, readout), not started.**
 `km_eq_model` is the completeness half of a consistency readout. Still
@@ -5163,8 +5168,8 @@ H5 theorem still excludes.
    `EqLocalSat`, `GroundEqModel` (`km_eq_model`).
 4. The interface: Pred atoms `y ≈ o` and the at-most restrictions of
    successor contexts that count their predecessor; `r-Pred` (section
-   4.37) with equations. Covered by the step-3 construction (see above); no
-   separate non-vacuity example.
+   4.37) with equations. Covered by the step-3 construction (see above);
+   non-vacuity `nv_y_merge`.
 5. Rule soundness (Eq, Factor, Ineq in the ground context; `hyperE_valid`
    lifted), the engine's run, and the readout; then individual merges
    (`hind` dropped: re-encode atoms whose fixed individual is rewritten).
