@@ -5598,6 +5598,122 @@ depends on `ν`, so carry it as an invariant of the construction.
 the router witnesses (`eq_route_*`, `km_composedXE_*`, which then lose
 `EqHyp.run`, and the role-assertion hypothesis of the H5 route).
 
+**The candidate model with merged individuals, built on KM's atoms
+(forty-third session; `CBAlg/GroundEqN.lean`, `GroundEqNK.lean`,
+`GroundEqNRank.lean`, `GroundEqNHyp.lean`, `NVGroundEqN.lean`).**
+
+*Design.* Instead of reading the individual inside a predicate symbol
+through `nf` (the forty-second handover), the model is built directly on
+KM's atoms `KA` (`B(t)`, `R(u, v)`, `s ≈ t`), where every argument is
+rewritable, exactly as KM's Eq rewrites a role atom at either end
+(`KClosed.supR` with `OnS`). The valuation reads an atom at the normal forms
+of its arguments (`valK nf J`, `J` on atoms over normal forms), so the
+canonical encoding (`cnG`, `EqPredC`) and its re-encoding problem (handover
+item (i) of the fortieth session) are bypassed: task 3 (the encoding) is no
+longer needed on this route. The construction goes up the term order as
+`EqPred.step`: at the term `s` the equational layer is `EqFlat.step`; the
+atoms over `s` are valued by `IcG`, a candidate model with redirection (an
+atom over `s` with a reducible argument takes the value of its normal form,
+an atom over normal forms is true iff some clause produces it). A clause
+whose maximal atom has a reducible argument `w` is true because KM's Eq of
+the productive equation of `w` (from `EqFlat.step` if `w = s`, from the
+invariant if `w` lies below) into that atom gives a clause with a smaller
+sum of ranks of atoms over `s`; this needs the order to be **monotone**
+(replacing arguments by smaller terms lowers the rank, `OrdK.mono`).
+
+*Lean.*
+* `GroundEqN`: `IcG` (`IcG_red`, `IcG_prod`, `IcG_base`), `OrdK`,
+  `KClosedN`, `SuppN`, `ProdE`, `InvN`; **`stepN`**, **`model_n`**: a set
+  of KM ground clauses closed under KM's Eq rules, with atoms of the ground
+  context, no atom in a body, oriented equations and no empty clause, has
+  `nf`, `J` with every clause true, a productive clause for every true atom
+  over normal forms, and **a productive equation for every reducible term**
+  (`ProdE`: the prerequisite of the forty-second handover). No hypothesis on
+  merges.
+* `GroundEqNK`: `lkC` (KM's rank through `canonC`), `SymMono` (at a fixed
+  term, a role symbol with a smaller individual ranks lower), `KShapeN`
+  (`KShape` without `noind`); **`ordK_lkC`** (`OrdOK` + `IndLow` +
+  `SymMono` give `OrdK`), **`kclosedN_of`**, **`km_model_n`**.
+* `GroundEqNRank`: `codeS`, `glrS` (as `GroundEqRoute.glrN`, role symbols
+  ordered by their individual): **`glrS_ord`**, **`glrS_sym`**.
+  `SymMono` is the only new condition on the order; KM's own order leaves
+  `R(a, f(o))` and `R(a', f(o))` incomparable when ground atoms are ordered
+  by their individuals (calc.rs `pred_lteq`, `ground_individuals_within`),
+  so a linear extension may order them by the individual.
+* `GroundEqNHyp`: `gIN` (concepts and roles by `J` on normal forms, an
+  individual denotes its normal form `gindN`, `f_k` at `b` denotes
+  `nf (f_k(b))`), `holdsO_iffN`; **`geq_hyperN`**, **`km_geq_hyperN`**:
+  under `KHypClosed`, every ontology clause with a Skolem-free body holds at
+  every individual element (every individual denotes a representative,
+  `gindN_rep`).
+* Non-vacuity (`NVGroundEqN`): `kS L S` (the shape of `c7`: `r(a, L)`,
+  `r(a, S)`, `C(L)`, `C(S)`, `L ≈ S`), `kS_closed`, `kS_shape`,
+  **`kS_not_noind`**, **`nv_km_model_n`** (the model merges `L` into `S` and
+  has a productive equation for `L`); `kS2` with `B(L)`, `B(S)` and
+  `O2 = [C(x) → B(x)]`, `kS2_hyp`, **`nv_km_geq_hyperN`**. Axioms
+  `[propext, Classical.choice, Quot.sound]` (`s43/ax2.lean`, `ax43.log`).
+
+*An obstacle for the joined model: Skolem terms of merged individuals.*
+Probe `s43_probes/p1c` (`r` functional, `r(a, b)`, `r(a, c)`, `C(c)`,
+`C ⊑ ∃s.D`, `B(b)`, `D ⊓ ∃s⁻.B ⊑ E`; dump `d_p1c.err`, forced `nominals`
+route, ctx 0): KM merges `c = o3` into `b = o2`, keeps `D(f1(o3))` and
+rewrites `s(o3, f1(o3))` to `s(o2, f1(o3))`; `B(o2)` holds, but
+**`E(f1(o3))` is never derived**, only `E(f1(o2))` (the successor `f1(o2)`
+of `C(o2)`). The successor context of `f1(o3)` never receives `B(y)`: KM
+offers `B(o2)` to the successors of `o2` only (`KForestClosed.offer`), and
+its Pred needs a premise with `B(o3)` maximal, which KM never derives (Eq
+rewrites `o3` to `o2`, not back). So in the merged model the element
+`f1(o3)` is an `s`-successor of `b` with `D`, `B` at `b` and no `E`: the
+tree below a Skolem term whose owner is not a representative cannot be
+started from KM's successor context (`ground_start` fails: the interface
+clause `B(y) → …` of that context is false). KM's answer is right here
+(`f1(o2)` is the witness; `p1`–`p4` make it inconsistent and KM finds it;
+`q1`, `q2` try to make the `D`-successors of `c` and `b` choose differently;
+all 7 agree with HermiT on the default and `nominals` routes,
+`probes_s43.log`). The joined model therefore has to use only Skolem terms
+whose owner is a representative: for those every interface atom
+`upE b k a` is over normal forms and has a productive clause. What is not
+known: the element of `f_k(b)` is `nf (f_k(b))`, and KM's term ids are
+**function-major** (calc.rs `comp_term` packs `(f << bits) + o`), so
+`nf (f_k(b))` can be `f_j(o3)` with `j < k` and `o3` merged into `b`
+(an at-most restriction at `b` equating `f_k(b)` with `f_j(o3)` while
+`f_j(b)` stays apart). No KM run with this shape has been found yet.
+
+**Handover for the next session (written at the end of the forty-third):
+the joined model with merged individuals.** Tasks 2–4 of the
+forty-second handover: the ground part of task 2 is done
+(`model_n`, `km_model_n`, `km_geq_hyperN`, with the productive equations);
+task 3 is not needed (the model works on KM's atoms). Next:
+(1) *The Skolem-owner question.* Look for a KM run with
+`nf (f_k(b)) = f_j(o)`, `o` merged into `b`, `j < k` (dump ctx 0 on the
+forced `nominals` route; an at-most restriction at `b` whose qualification
+holds at the successor of `o` and not at that of `b`, e.g. a disjunction
+resolved differently because only the successor of `b` sees `b`'s facts).
+If it exists, check the answer against HermiT. Fix candidates if needed:
+(a) owner-major Skolem ids (`comp_term` packing `(o << fbits) + f`, and its
+decoders in `cli.rs`, `cb_source.rs`): then the smallest term of a class
+reachable from a representative `b` is owned by `b` (the owners of a class
+are merged with `b` by `jinv_prod`, and `b` is the smallest of its merge
+class), and the Lean side needs the condition "Skolem terms ordered by
+owner first" on `tr` (realise it in a variant of `gtrN`); (b) offer an
+individual's maximal atoms to the successors of every individual merged
+into it. If no such run exists, the proof needs the case anyway (or the
+order condition (a) as a hypothesis together with the engine change).
+(2) *`GroundEqModelN`*: copy `GroundEqModel` with individuals as
+representatives (`(b, none)` for `nf (.i b) = .i b`), `roleJ` and `conc`
+from `J` on normal forms (`gIN`), the tree at a representative-owned
+irreducible `f_k(b)` with a true atom started from `gJ0` read through
+`valK` (`upE b k a` is over normal forms, so `SuppN` gives the Pred
+premises; redo `GroundEqForest.prodK`, `prod_upE`, `ground_start` with
+`valK`/`SuppN`), `y` at `f_k(b)` denoting `(b, none)`; locality from
+`jinv_prod` with `V := valK nf J`, `g a := nf (.i a)` instead of `KLocal`
+(a true normal role atom `r(a, f_k(b))` has `nf a = nf b`, so `a = b`).
+(3) Drop `NoIndK` in `km_eq_run_*` (`GroundEqRole`), `eq_route_*`,
+`km_composedXE_*` (`GroundEqRoute`): the run gives `KClosedC`
+(`kclosed_of_fixed`), `KHypClosed` (`khyp_of_fixed`), `KShapeN`
+(`kshape_of` minus `noind`), `JInv` (`jinv_ksat`); the route's order needs
+`SymMono` (use `glrS` instead of `glrN` in the route's tune).
+
 **Handover for the next session (written at the end of the fortieth).**
 Items (1) and (2) of the thirty-ninth handover are done (above); item (3),
 dropping `NoIndK` (merges between two individuals), is open. What breaks
@@ -5654,8 +5770,12 @@ done: router witnesses (`GroundEqRoute`, `km_composedXE_*`). (b) done:
 hypothesis on KM's final state. (d) open: merges between two individuals;
 the syntactic invariant is done (`GroundEqMerge.linv3_ksat`, forty-first
 session), and for merges in non-unit clauses the justification invariant
-(`GroundEqJust.jinv_ksat`, `jinv_prod`, forty-second session); the model
-and the encoding are open (see the forty-second-session handover above). Also open: the route has no
+(`GroundEqJust.jinv_ksat`, `jinv_prod`, forty-second session); the ground
+model with merged individuals and Hyper at the individuals are done
+(`GroundEqN.model_n`, `GroundEqNK.km_model_n`, `GroundEqNHyp.km_geq_hyperN`,
+forty-third session; the encoding is no longer needed); the joined model
+(trees below Skolem terms of merged individuals) and dropping `NoIndK` are
+open (see the forty-third-session handover above). Also open: the route has no
 RBox (H5 with transitivity or role chains is outside `GuardedE`).
 
 **The plan for the rest of H5** (each a session-sized step):
@@ -6555,6 +6675,16 @@ numbers.
    justification invariant holds on KM's whole run (`GroundEqJust.jinv_ksat`)
    and gives the property the merged model needs (`jinv_prod`). Open: the
    model with merged individuals, the encoding, dropping `NoIndK`.
+40. Forty-third session (section 4.56): the ground context's candidate
+   model with merged individuals, built on KM's atoms (`GroundEqN.model_n`,
+   `GroundEqNK.km_model_n`), with a productive equation for every reducible
+   term, and Hyper at the individuals (`GroundEqNHyp.km_geq_hyperN`); new
+   order condition `SymMono`, realised by `GroundEqNRank.glrS`. Found: KM
+   never gives the successor context of a Skolem term of a merged
+   individual the facts of its representative (probe `s43_probes/p1c`); no
+   wrong answer (7 probes agree with HermiT). Open: which Skolem terms the
+   joined model may use (KM's function-major Skolem ids), the joined model,
+   dropping `NoIndK`.
 
 ## 7. Building and checking
 
@@ -6700,6 +6830,8 @@ Fortieth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s40/ax
 Forty-first session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s41/ax41.lean`, `ax42.lean`; `s40/lenv.sh`, no Lake): `gapRoute_iff`, `routeXD_ground_noX`, `km_composedXD_entails`, `km_composedXD_consistent`, `nv_gap`, `nv_routeXD_decline`, `nv_routeXD_ground`, `nv_composedXD`, `linv3_step`, `linv3_runK`, `linv3_ksat`, `linv2_of_linv3`, `nv_linv3_ksat`, `nv_s7_linv3`, `nv_s7_not_linv2`: `[propext, Classical.choice, Quot.sound]`; `mrgK_noind`: `[propext, Quot.sound]`. The root file with the four new modules compiles (`s41/root2.log`). No engine change, so no `cargo test`.
 
 Forty-second session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s42/lean/ax43.lean`, log `ax43.log`; `$HOME/tmp/cb-algorithm/s37/lenv.sh`, no Lake): `il_of_max`, `il_of_smax`, `jm_mono`, `jinv_step`, `jinv_runK`, `jinv_ksat`, `jm_sound`, `jinv_prod`, `linv3_of_jinv`, `nv_jinv_ksat`, `nv_sN_jinv`, `nv_sN_prod`, `nv_sN_not_unit`: `[propext, Classical.choice, Quot.sound]`; `lr_lt_IL`, `locK3_of_IL`: `[propext]`. The root file with the two new modules compiles (`s42/lean/root.log`). No engine change, so no `cargo test`.
+
+Forty-third session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s43/ax2.lean`, log `ax43.log`; `s40/lenv.sh`, no Lake): `stepN`, `model_n`, `ordK_lkC`, `kclosedN_of`, `km_model_n`, `glrS_ord`, `glrS_sym`, `geq_hyperN`, `km_geq_hyperN`, `nv_km_model_n`, `kS_closed`, `kS_not_noind`, `kS2_hyp`, `nv_km_geq_hyperN`: `[propext, Classical.choice, Quot.sound]`. No engine change, so no `cargo test`.
 
 ## 8. Cover check on real runs (2026-11-28)
 
