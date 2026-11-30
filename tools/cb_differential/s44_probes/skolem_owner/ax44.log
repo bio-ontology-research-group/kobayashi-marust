@@ -1,0 +1,7 @@
+'ContextCalculus.CBAlg.GroundEqNOwner.owner_rep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNOwner.rep_nf_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNOwner.gtrO_low' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNOwner.gtrO_owner' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNOwner.gtrO_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNOwner.NV.nv_owner_rep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.GroundEqNOwner.NV.nv_gtrN_not_owner' depends on axioms: [propext, Classical.choice, Quot.sound]

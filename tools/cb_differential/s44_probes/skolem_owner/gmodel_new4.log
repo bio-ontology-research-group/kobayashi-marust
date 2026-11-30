@@ -1,0 +1,17 @@
+== n142/eng.BPPb.err clauses 3104 false 0 rules 6
+  merge o4 -> o1 by T -> o4=o1
+   f3(o2) -> f2(o2)  by T -> Q_6(o2) | f3(o2)=f2(o2)
+   f2(o3) -> o2   OTHER-REP by T -> Q_6(o3) | f2(o3)=o2
+   f3(o3) -> o2   OTHER-REP by T -> Q_1(o1) | f3(o3)=o2
+   f7(o3) -> o2   OTHER-REP by T -> f7(o3)=o2
+== n287/eng.T31w.err clauses 578 false 0 rules 10
+  merge o3 -> o1 by T -> o3=o1
+  merge o4 -> o2 by T -> o4=o2
+   f2(o1) -> o2   OTHER-REP by T -> Q_0(o1) | f2(o1)=o2
+   f4(o1) -> o2   OTHER-REP by T -> f4(o1)=o2
+   f1(o2) -> o1   OTHER-REP by T -> f1(o2)=o1
+   f4(o2) -> o1   OTHER-REP by T -> f4(o2)=o1
+== n310/eng.q3li.err clauses 2321 false 0 rules 3
+  merge o4 -> o3 by T -> o4=o3
+== n59/eng.utAk.err clauses 504 false 0 rules 2
+  merge o3 -> o1 by T -> o3=o1

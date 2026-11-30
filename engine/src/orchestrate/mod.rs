@@ -1876,15 +1876,15 @@ fn composite_layout(profile: &crate::frontend::profile::OntologyProfile) -> Opti
     let with_budget = source_individuals
         .saturating_add(nominal_budget)
         .saturating_add(1);
-    let individuals = if with_budget < 1u64 << crate::calc::COMP_IND_BITS {
+    let individuals = if with_budget < crate::calc::comp_individual_capacity(crate::calc::COMP_FN_BITS) {
         with_budget
     } else {
         source_individuals
     };
     if profile.clauses.function_term_symbols == 0 {
-        crate::calc::choose_comp_ind_bits_unknown_functions(individuals)
+        crate::calc::choose_comp_fn_bits_unknown_functions(individuals)
     } else {
-        crate::calc::choose_comp_ind_bits(profile.clauses.function_term_symbols, individuals)
+        crate::calc::choose_comp_fn_bits(profile.clauses.function_term_symbols, individuals)
     }
 }
 
@@ -3614,7 +3614,7 @@ fn classify_with_evidence_inner(
             std::env::set_var("KM_THREADS", "1");
         }
         if let Some(bits) = composite_layout(&meta.profile) {
-            std::env::set_var("KM_COMP_IND_BITS", bits.to_string());
+            std::env::set_var("KM_COMP_FN_BITS", bits.to_string());
         }
         // The profile-specific thread overrides above obey the same CPU cap
         // as the route bundle itself.

@@ -4802,7 +4802,7 @@ the hypertableau and Konclude-bridge path (`orchestrate/race.rs`,
 assertions together with the RBox, and complex assertions on the Self
 route (`GroundSelfSRI` keeps `AtomicAB`).
 
-### 4.56 H5, step 1: the ground context's candidate model with merging (`CBAlg/GroundEq.lean`, `NVGroundEq.lean`; addition to `EqPred.lean`)
+### 4.56 H5, step 1: the ground context's candidate model with merging (`CBAlg/GroundEq.lean`, `NVGroundEq.lean`; addition to `EqPred.lean`; forty-fourth session: owner-major Skolem ids, `GroundEqNOwner.lean`)
 
 Added 2026-11-30 (thirty-seventh session, second part). First step of H5
 proper (number restrictions with individuals: equality in the ground
@@ -5715,6 +5715,128 @@ logs). Next step for the question: compute `model_n`'s model on the dumps
 (a Python port of the construction: term-major order, KM's literal order
 for the productive clauses) and read off `nf (f_k(b))`.
 
+**The Skolem-owner question settled; owner-major Skolem ids; Eq at the
+non-maximal end of a role atom (forty-fourth session;
+`tools/cb_differential/s44_probes/skolem_owner`; `engine/src/calc.rs`,
+`engine.rs`, `cli.rs`; `CBAlg/GroundEqNOwner.lean`,
+`NVGroundEqNOwner.lean`).**
+
+*The dumps of the forty-second and forty-third sessions were interleaved.*
+`classify` runs the engine with several worker threads, and every thread's
+`KM_DUMP_WO` block went to one file: the "last ctx-0 block" that `ufscan.py`
+and `condscan2.py` read mixed clauses of different runs (d59 had three
+ctx-0 blocks, the first cut off after 295 of 598 clauses; d142's last block
+lacked Eq conclusions that the run had). New dumps with `KM_THREADS=1
+RAYON_NUM_THREADS=1`, one file per engine call (`dumpS.sh`, `wrapS.sh`)
+have one ctx-0 block each.
+
+*`gmodel.py`*: a Python port of `model_n` on the ground clauses of the
+ctx-0 block (KM's term ids, term-major literal order with equations below
+inequations below atoms at the same maximal term, any fixed order among
+atoms over one term; the Bachmair–Ganzinger construction in clause order;
+`OWNER=1` switches to owner-major ids). It checks that every clause is true
+in the result and prints the normal form of every Skolem term of a
+representative. On the clean dumps of d59, d142, d287, d310 (old engine):
+d142, d287, d310 have every clause true; **d310 has `nf (f4(o3)) =
+f2(o4)` with `o4` merged into `o3`** (productive clause `C0(o4) ∨
+Q_13(o2) ∨ Q_13(o3) ∨ Q_16(o2) ∨ f4(o3) ≈ f2(o4)`, every side literal
+false): the case of the forty-third handover exists. d59 has one false
+clause, `r(o3, f2(o3))`, with `o3 ≈ o1`: KM never derived `r(o1, f2(o3))`.
+
+*Bug 1 (engine, Eq).* `eq_from_pred` (a new maximal atom against
+worked-off equations) looked up equations only for the atom's maximal
+term, so `R(o, f(o'))` arriving after `o ≈ o''` kept its individual end;
+`eq_from_equation` (the other order) rewrites both ends. KM's closed state
+then failed `KClosedC.supR` (`OnS`, either end), a hypothesis of
+`km_model_n`. Fix: `eq_from_pred` tries every rewrite position of a role
+atom. Test `engine::tests::eq_from_pred_rewrites_the_non_maximal_end_of_a_role_atom`.
+
+*Fix for the Skolem owner: owner-major ids* (fix (a) of the forty-third
+handover; (b) would need the edge's `y` to denote the representative in
+both the offer and Pred, with re-offers when a merge appears later).
+`comp_term` packs `(o << COMP_FN_BITS) + f` (individual high, function
+low), `comp_parts` and the certificate decoders (`cli.rs` `cb_wire_term`,
+`cb_pred_backwards`; Lean `CBLiveStateWire.decodeRawTerm`) read it so; the
+layout parameter is now the function width `comp_fn_bits`
+(`KM_COMP_FN_BITS`, default 15: 32,767 functions and 130,943 individuals;
+`choose_comp_fn_bits`, `choose_comp_fn_bits_unknown_functions`,
+`comp_individual_capacity`; the wire field `comp_ind_bits` is renamed
+`comp_fn_bits` in Rust and Lean). Tests `calc::term_encoding_tests::*`
+(`composite_terms_are_owner_major`, the exact-fit and ORE-extreme cases
+recomputed). With `OWNER=1`, `gmodel.py` on the new engine's dumps:
+on d59, d142, d287, d310 every clause is true and every Skolem term of a
+representative has a normal form owned by it or an individual (d59 now
+has `r(o1, f2(o3))`; d310 orients the equation towards `f4(o3)`). Wider
+scan (`scan_all.sh`, `logs/scan_all.log`): new-engine dumps of the 400 +
+300 `s42` inputs, the 302 `s43/sk` and the 9 `s43/mp` probes (991 dumps;
+3 inputs found inconsistent before the engine): **no** Skolem term of a
+representative with a normal form owned by another individual, and no
+false clause except in `rnd2/g265` (below).
+
+*Lean (`GroundEqNOwner`).* `OwnerMajor tr` (Skolem terms ordered by their
+individual first); **`owner_rep`**: under `JInv`, a model of `model_n`
+(`hsat`, `hdec`, `hprod`), `IndLow`, an injective `tr` and `OwnerMajor`,
+`nf (f_k(b)) = f_j(o)` with `b` a representative gives `o = b`;
+**`rep_nf_cases`**: `nf (f_k(b))` is an individual or a Skolem term of
+`b`. `gtrO` (owner-major rank) with `gtrO_low`, `gtrO_inj`,
+**`gtrO_owner`**. Non-vacuity (`NVGroundEqNOwner`): **`nv_owner_rep`**
+(the hypotheses on a state with the merge `o₁ ≈ o₀`, rank `gtrO`),
+**`nv_gtrN_not_owner`** (the route's function-major `gtrN` is not
+owner-major). Axioms `[propext, Classical.choice, Quot.sound]`
+(`s44/ax44.lean`, `logs/ax44.log`).
+
+*Checks.* Answers of the new engine (`km-s44`) against the
+forty-first-session binary (`km-s41`, whose answers agreed with HermiT on
+these inputs, `s42/hcmp.log`, `s43/probes_s43.log`) on the default and
+`nominals` routes, 1,011 inputs (the 400 + 300 `s42` inputs, the 302
+`s43/sk`, the 9 `s43/mp` probes; `cmp.sh`, `logs/cmp.log`): 2,021 of
+2,022 answers identical (18 of them time-outs of both at 30 s on the
+`nominals` route, the known ones); the one difference is `s43/sk/u_g99`
+on `nominals`, a time-out before and `CONSISTENT` now (11 s), which agrees
+with HermiT. `cargo test --release --no-fail-fast` result pending at the time of this commit (see the next commit).
+
+*An observation, not followed up:* `rnd2/g265` (old and new engine) has
+ground clauses with a body atom in the ground context
+(`Y(o3) → Q_8(o3)`, `Y(o3) → Q_9(o3)`, beside `→ Y(o3) ∨ Q_6(o3)` and the
+hypothesis `Y(o3) → Y(o3)`), and no resolvent `→ Q_6(o3) ∨ Q_8(o3)`;
+`gmodel.py` (which takes only body-free clauses as productive) leaves them
+false. Such a state is outside `KShapeN` (`nopred`), so `km_model_n` does
+not apply to it; the answer agrees with HermiT. Whether KM's Hyper should
+join such a body label with a maximal head atom over the same individual
+is open.
+
+**Handover for the next session (written at the end of the forty-fourth):
+the joined model with merged individuals.** Item (1) of the forty-third
+handover is done (above: the case exists, fixed by owner-major ids, and
+`owner_rep` proves the property the joined model needs). Next, in order:
+(1) *A route order that is owner-major.* `gtrO` replaces `gtrN` on the
+ground route (the engine's ids are now owner-major, so `gtrN` no longer
+describes KM's term order): define `glrO` as `glrS` over `gtrO`
+(`GroundEqNRank`: `codeS`, `glrS_ord`, `glrS_sym` are written for `gtrN`;
+the proofs use only `IndLow`, injectivity and the bound `gtrN_lt`, so a
+copy with `gtrO` and the bound `gtrO < |Ind| · (|F| + 1)` should go
+through), with `EqPred.OrdOK`, `IndLow`, `SymMono`, `OwnerMajor`.
+(2) *`GroundEqModelN`* as planned in item (2) of the forty-third handover,
+with the domain restricted to representatives and the trees below
+irreducible Skolem terms **of representatives** (`SkAliveN b k :=
+nf (.i b) = .i b ∧ nf (f_k(b)) = f_k(b) ∧ ∃ q, J (…)`). Skolem terms of a
+merged individual (`f1(o3)` of probe `p1c`) are not elements; dropping
+them is safe because every guarded clause with a role atom in its body is
+antitone in the successors, and the witnesses Hyper creates at `b` are
+`nf (f_k(b))`, by `rep_nf_cases` an individual or a Skolem term of `b`.
+`gelt` of a role atom `R(b, f_j(o))` with `o` merged into `b` and
+`f_j(o)` irreducible then has no element: `roleJ` must be read only
+between elements (`AliveA`), as in `GroundEqModel`. Locality from
+`role_rep`; the run's `JInv` from `jinv_ksat`; `owner_rep` from
+`OwnerMajor gtrO`.
+(3) Drop `NoIndK` (`km_eq_run_*`, `eq_route_*`, `km_composedXE_*`) with
+the route's order `glrO`, as in item (3) of the forty-third handover.
+(4) Engine follow-ups not done: the certificate pipeline tests that
+decode packed terms (`cb_live_state`, CLI certificate tests) ran only
+through `cargo test`; Python tools that decode `comp_ind_bits` (none
+found in `tools/`) and the stale mirror `Nominals.lean` (`compTerm`,
+14-bit, already out of date before) were not touched.
+
 **Handover for the next session (written at the end of the forty-third):
 the joined model with merged individuals.** Tasks 2–4 of the
 forty-second handover: the ground part of task 2 is done
@@ -5809,9 +5931,11 @@ session), and for merges in non-unit clauses the justification invariant
 (`GroundEqJust.jinv_ksat`, `jinv_prod`, forty-second session); the ground
 model with merged individuals and Hyper at the individuals are done
 (`GroundEqN.model_n`, `GroundEqNK.km_model_n`, `GroundEqNHyp.km_geq_hyperN`,
-forty-third session; the encoding is no longer needed); the joined model
-(trees below Skolem terms of merged individuals) and dropping `NoIndK` are
-open (see the forty-third-session handover above). Also open: the route has no
+forty-third session; the encoding is no longer needed); Skolem terms of a
+representative keep their owner in the normal form (`GroundEqNOwner.owner_rep`,
+after the engine's owner-major Skolem ids, forty-fourth session); the joined
+model (trees below Skolem terms of representatives) and dropping `NoIndK` are
+open (see the forty-fourth-session handover above). Also open: the route has no
 RBox (H5 with transitivity or role chains is outside `GuardedE`).
 
 **The plan for the rest of H5** (each a session-sized step):
@@ -6868,6 +6992,8 @@ Forty-first session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s41
 Forty-second session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s42/lean/ax43.lean`, log `ax43.log`; `$HOME/tmp/cb-algorithm/s37/lenv.sh`, no Lake): `il_of_max`, `il_of_smax`, `jm_mono`, `jinv_step`, `jinv_runK`, `jinv_ksat`, `jm_sound`, `jinv_prod`, `linv3_of_jinv`, `nv_jinv_ksat`, `nv_sN_jinv`, `nv_sN_prod`, `nv_sN_not_unit`: `[propext, Classical.choice, Quot.sound]`; `lr_lt_IL`, `locK3_of_IL`: `[propext]`. The root file with the two new modules compiles (`s42/lean/root.log`). No engine change, so no `cargo test`.
 
 Forty-third session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s43/ax2.lean`, log `ax43.log`; `s40/lenv.sh`, no Lake): `stepN`, `model_n`, `ordK_lkC`, `kclosedN_of`, `km_model_n`, `glrS_ord`, `glrS_sym`, `geq_hyperN`, `km_geq_hyperN`, `nv_km_model_n`, `kS_closed`, `kS_not_noind`, `kS2_hyp`, `nv_km_geq_hyperN`, `loc_suppN`, `loc_prodE`, `owner_nf`, `role_rep`, `role_rep'`, `kS3_closed`, `kS3_jinv`, `nv_role_rep` (`s43/ax3.lean`): `[propext, Classical.choice, Quot.sound]`. The root file with the seven new modules compiles. No engine change, so no `cargo test`.
+
+Forty-fourth session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/ax44.lean`, log `logs/ax44.log`, copies in `tools/cb_differential/s44_probes/skolem_owner`; `s40/lenv.sh`, no Lake): `owner_rep`, `rep_nf_cases`, `gtrO_low`, `gtrO_owner`, `gtrO_inj`, `nv_owner_rep`, `nv_gtrN_not_owner`: `[propext, Classical.choice, Quot.sound]`. `CBLiveStateWire` and `CBSourceLiveInsertionDerivation` (decoder for the owner-major packing, field `comp_fn_bits`) recompile. Engine change (owner-major `comp_term`, `eq_from_pred` at every rewrite position): `cargo test --release --no-fail-fast` result pending at the time of this commit (see the next commit).
 
 ## 8. Cover check on real runs (2026-11-28)
 

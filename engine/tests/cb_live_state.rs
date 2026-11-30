@@ -67,7 +67,7 @@ fn cli_emits_one_exact_terminal_engine_for_certification() {
     assert!(snapshot["source_individual_count"].is_number());
     assert!(snapshot["runtime_individual_count"].is_number());
     assert!(snapshot["source_ontology"].is_array());
-    assert!(snapshot["comp_ind_bits"]
+    assert!(snapshot["comp_fn_bits"]
         .as_u64()
         .is_some_and(|bits| (1..32).contains(&bits)));
     assert!(snapshot["ordinary_clause_arena"].is_array());

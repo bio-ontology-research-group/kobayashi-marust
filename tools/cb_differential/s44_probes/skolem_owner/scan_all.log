@@ -1,0 +1,1163 @@
+== scan/rnd_g100/eng.WLf6.err clauses 21 false 0 rules 0
+== scan/rnd_g101/eng.ygeH.err clauses 320 false 0 rules 0
+== scan/rnd_g102/eng.563F.err clauses 33 false 0 rules 0
+== scan/rnd_g103/eng.wCYU.err clauses 2591 false 0 rules 4
+== scan/rnd_g104/eng.rQDk.err clauses 10 false 0 rules 0
+== scan/rnd_g105/eng.4opY.err clauses 131 false 0 rules 0
+== scan/rnd_g106/eng.rZfR.err clauses 12 false 0 rules 0
+== scan/rnd_g107/eng.Um9s.err clauses 17 false 0 rules 0
+== scan/rnd_g108/eng.kR8e.err clauses 105 false 0 rules 1
+== scan/rnd_g109/eng.VI2O.err clauses 21 false 0 rules 0
+== scan/rnd_g10/eng.QGNR.err clauses 61 false 0 rules 0
+== scan/rnd_g110/eng.Ctdc.err clauses 217 false 0 rules 0
+== scan/rnd_g111/eng.GBDH.err clauses 72 false 0 rules 0
+== scan/rnd_g112/eng.667H.err clauses 233 false 0 rules 1
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g114/eng.zSkF.err clauses 120 false 0 rules 0
+== scan/rnd_g115/eng.87Gj.err clauses 3 false 1 rules 2
+  FALSE T -> F
+== scan/rnd_g116/eng.IqhE.err clauses 126 false 0 rules 0
+== scan/rnd_g117/eng.4i6r.err clauses 2 false 0 rules 0
+== scan/rnd_g118/eng.kiyU.err clauses 52 false 0 rules 0
+== scan/rnd_g119/eng.u3J9.err clauses 146 false 0 rules 0
+== scan/rnd_g11/eng.lNfQ.err clauses 126 false 0 rules 0
+== scan/rnd_g120/eng.2TrB.err clauses 260 false 0 rules 0
+== scan/rnd_g121/eng.JRWN.err clauses 11 false 0 rules 0
+== scan/rnd_g122/eng.Gyj7.err clauses 122 false 0 rules 0
+== scan/rnd_g123/eng.wgM0.err clauses 18 false 0 rules 0
+== scan/rnd_g124/eng.VcaR.err clauses 56 false 0 rules 0
+== scan/rnd_g125/eng.Fyrd.err clauses 639 false 0 rules 2
+== scan/rnd_g126/eng.kJKP.err clauses 200 false 0 rules 0
+== scan/rnd_g127/eng.YP6V.err clauses 200 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g12/eng.xjxW.err clauses 4 false 0 rules 0
+== scan/rnd_g130/eng.BlD4.err clauses 275 false 0 rules 0
+== scan/rnd_g131/eng.3OKn.err clauses 107 false 0 rules 0
+== scan/rnd_g132/eng.HKRP.err clauses 36 false 0 rules 0
+== scan/rnd_g133/eng.cMWa.err clauses 380 false 0 rules 1
+== scan/rnd_g134/eng.cxz1.err clauses 148 false 0 rules 0
+== scan/rnd_g135/eng.KoRj.err clauses 56 false 0 rules 0
+== scan/rnd_g136/eng.6B02.err clauses 9 false 0 rules 0
+== scan/rnd_g137/eng.mutR.err clauses 10 false 0 rules 0
+== scan/rnd_g138/eng.rvJ4.err clauses 46 false 0 rules 1
+== scan/rnd_g139/eng.BRDx.err clauses 150 false 0 rules 1
+== scan/rnd_g13/eng.yBmY.err clauses 357 false 0 rules 0
+== scan/rnd_g140/eng.u1Tm.err clauses 45 false 0 rules 1
+== scan/rnd_g141/eng.9igt.err clauses 595 false 0 rules 1
+== scan/rnd_g142/eng.sVrh.err clauses 3104 false 0 rules 6
+== scan/rnd_g143/eng.CrqT.err clauses 182 false 0 rules 0
+== scan/rnd_g144/eng.VJzi.err clauses 65 false 0 rules 0
+== scan/rnd_g145/eng.PpG4.err clauses 89 false 0 rules 0
+== scan/rnd_g146/eng.u6Dq.err clauses 190 false 0 rules 0
+== scan/rnd_g147/eng.EJG2.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g148/eng.2cjw.err clauses 126 false 0 rules 0
+== scan/rnd_g149/eng.O8rv.err clauses 7 false 0 rules 0
+== scan/rnd_g14/eng.ARRD.err clauses 17 false 0 rules 0
+== scan/rnd_g150/eng.mAPX.err clauses 134 false 0 rules 0
+== scan/rnd_g151/eng.1aGJ.err clauses 172 false 0 rules 0
+== scan/rnd_g152/eng.DS3z.err clauses 177 false 0 rules 0
+== scan/rnd_g153/eng.8U8a.err clauses 202 false 0 rules 0
+== scan/rnd_g154/eng.oCaD.err clauses 24 false 0 rules 0
+== scan/rnd_g155/eng.puVZ.err clauses 151 false 0 rules 1
+== scan/rnd_g156/eng.HQbR.err clauses 268 false 0 rules 1
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g158/eng.VG4r.err clauses 46 false 0 rules 1
+== scan/rnd_g159/eng.Nv6D.err clauses 309 false 0 rules 5
+== scan/rnd_g15/eng.3UZ7.err clauses 20 false 0 rules 0
+== scan/rnd_g160/eng.nIz4.err clauses 27 false 0 rules 1
+== scan/rnd_g161/eng.OzZB.err clauses 247 false 0 rules 0
+== scan/rnd_g162/eng.saSc.err clauses 118 false 0 rules 0
+== scan/rnd_g163/eng.1Wgn.err clauses 102 false 0 rules 1
+== scan/rnd_g164/eng.GudF.err clauses 8 false 0 rules 1
+== scan/rnd_g165/eng.5FUk.err clauses 9 false 0 rules 0
+== scan/rnd_g166/eng.FZB5.err clauses 75 false 0 rules 0
+== scan/rnd_g167/eng.LnJk.err clauses 32 false 0 rules 0
+== scan/rnd_g168/eng.sN6k.err clauses 558 false 0 rules 4
+== scan/rnd_g169/eng.lywB.err clauses 45 false 0 rules 0
+== scan/rnd_g16/eng.JkCB.err clauses 561 false 0 rules 1
+== scan/rnd_g170/eng.210A.err clauses 102 false 0 rules 1
+== scan/rnd_g171/eng.pAww.err clauses 6 false 1 rules 4
+  FALSE T -> F
+== scan/rnd_g172/eng.XLIA.err clauses 28 false 0 rules 0
+== scan/rnd_g173/eng.OKCX.err clauses 261 false 0 rules 0
+== scan/rnd_g174/eng.UeCn.err clauses 72 false 0 rules 0
+== scan/rnd_g175/eng.PVOv.err clauses 41 false 0 rules 0
+== scan/rnd_g176/eng.kERA.err clauses 36 false 0 rules 2
+== scan/rnd_g177/eng.JRH6.err clauses 344 false 0 rules 1
+== scan/rnd_g178/eng.ZXlD.err clauses 39 false 0 rules 1
+== scan/rnd_g179/eng.EHsf.err clauses 2 false 0 rules 0
+== scan/rnd_g17/eng.hcMi.err clauses 73 false 0 rules 0
+== scan/rnd_g180/eng.yQqW.err clauses 5 false 1 rules 3
+  FALSE T -> F
+== scan/rnd_g181/eng.hFQa.err clauses 33 false 0 rules 0
+== scan/rnd_g182/eng.ioQQ.err clauses 116 false 0 rules 0
+== scan/rnd_g183/eng.n8HJ.err clauses 9 false 0 rules 0
+== scan/rnd_g184/eng.Plk0.err clauses 102 false 0 rules 0
+== scan/rnd_g185/eng.P3fd.err clauses 85 false 0 rules 0
+== scan/rnd_g186/eng.Y4ba.err clauses 121 false 0 rules 0
+== scan/rnd_g187/eng.NMYv.err clauses 215 false 0 rules 0
+== scan/rnd_g188/eng.57WJ.err clauses 11 false 0 rules 1
+== scan/rnd_g189/eng.4Fxd.err clauses 108 false 0 rules 0
+== scan/rnd_g18/eng.Y2Wo.err clauses 76 false 0 rules 0
+== scan/rnd_g190/eng.5OQY.err clauses 21 false 0 rules 0
+== scan/rnd_g191/eng.4Uwi.err clauses 8 false 0 rules 0
+== scan/rnd_g192/eng.9W5P.err clauses 219 false 0 rules 1
+== scan/rnd_g193/eng.CmWM.err clauses 452 false 0 rules 1
+== scan/rnd_g194/eng.bwLi.err clauses 307 false 0 rules 0
+== scan/rnd_g195/eng.sadL.err clauses 351 false 0 rules 0
+== scan/rnd_g196/eng.gnzH.err clauses 34 false 0 rules 0
+== scan/rnd_g197/eng.J8Ro.err clauses 5 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g198/eng.0L2p.err clauses 197 false 0 rules 0
+== scan/rnd_g199/eng.lzEj.err clauses 326 false 0 rules 1
+== scan/rnd_g19/eng.w1X2.err clauses 100 false 0 rules 1
+== scan/rnd_g1/eng.UdJN.err clauses 74 false 0 rules 0
+== scan/rnd_g200/eng.fWyV.err clauses 4 false 0 rules 0
+== scan/rnd_g201/eng.FEf5.err clauses 6 false 1 rules 4
+  FALSE T -> F
+== scan/rnd_g202/eng.L8l9.err clauses 585 false 0 rules 0
+== scan/rnd_g203/eng.hEc5.err clauses 57 false 0 rules 0
+== scan/rnd_g204/eng.lysK.err clauses 400 false 0 rules 0
+== scan/rnd_g205/eng.0J3L.err clauses 41 false 0 rules 0
+== scan/rnd_g206/eng.m5cw.err clauses 13 false 0 rules 1
+== scan/rnd_g207/eng.DHo5.err clauses 839 false 0 rules 4
+== scan/rnd_g208/eng.CjXa.err clauses 60 false 0 rules 0
+== scan/rnd_g209/eng.h5X3.err clauses 299 false 0 rules 0
+== scan/rnd_g20/eng.jB1J.err clauses 111 false 0 rules 0
+== scan/rnd_g210/eng.ZQ8z.err clauses 10 false 0 rules 0
+== scan/rnd_g211/eng.uyPt.err clauses 411 false 0 rules 1
+== scan/rnd_g212/eng.zAPL.err clauses 63 false 0 rules 0
+== scan/rnd_g213/eng.XMbK.err clauses 93 false 0 rules 0
+== scan/rnd_g214/eng.95Ub.err clauses 73 false 0 rules 0
+== scan/rnd_g215/eng.DhP4.err clauses 39 false 0 rules 0
+== scan/rnd_g216/eng.vCsH.err clauses 17 false 0 rules 0
+== scan/rnd_g217/eng.yFo4.err clauses 6 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g218/eng.10EO.err clauses 113 false 0 rules 0
+== scan/rnd_g219/eng.PBgo.err clauses 67 false 0 rules 2
+== scan/rnd_g21/eng.nnJs.err clauses 58 false 0 rules 1
+== scan/rnd_g220/eng.zyHc.err clauses 249 false 0 rules 0
+== scan/rnd_g221/eng.uSlu.err clauses 258 false 0 rules 0
+== scan/rnd_g222/eng.LGbm.err clauses 42 false 0 rules 0
+== scan/rnd_g223/eng.DbWY.err clauses 6 false 0 rules 0
+== scan/rnd_g224/eng.YpeJ.err clauses 120 false 0 rules 1
+== scan/rnd_g225/eng.8FKp.err clauses 15 false 0 rules 1
+== scan/rnd_g226/eng.8KHF.err clauses 113 false 0 rules 1
+== scan/rnd_g227/eng.5oVx.err clauses 145 false 0 rules 0
+== scan/rnd_g228/eng.GOsU.err clauses 27 false 0 rules 0
+== scan/rnd_g229/eng.1gtX.err clauses 68 false 0 rules 0
+== scan/rnd_g22/eng.h9sl.err clauses 91 false 0 rules 0
+== scan/rnd_g230/eng.Tfsj.err clauses 90 false 0 rules 0
+== scan/rnd_g231/eng.DRBp.err clauses 41 false 0 rules 0
+== scan/rnd_g232/eng.9s6M.err clauses 30 false 0 rules 0
+== scan/rnd_g233/eng.5461.err clauses 10 false 0 rules 0
+== scan/rnd_g234/eng.0Uee.err clauses 134 false 0 rules 0
+== scan/rnd_g235/eng.IRN3.err clauses 35 false 0 rules 0
+== scan/rnd_g236/eng.Co0M.err clauses 60 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g238/eng.7I7s.err clauses 55 false 0 rules 0
+== scan/rnd_g239/eng.yy8r.err clauses 79 false 0 rules 0
+== scan/rnd_g23/eng.jLof.err clauses 98 false 0 rules 0
+== scan/rnd_g240/eng.JolL.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g241/eng.n777.err clauses 133 false 0 rules 1
+== scan/rnd_g242/eng.XdqE.err clauses 550 false 0 rules 1
+== scan/rnd_g243/eng.phEB.err clauses 35 false 0 rules 0
+== scan/rnd_g244/eng.57Du.err clauses 293 false 0 rules 0
+== scan/rnd_g245/eng.yzb7.err clauses 32 false 0 rules 0
+== scan/rnd_g246/eng.gEgm.err clauses 23 false 0 rules 0
+== scan/rnd_g247/eng.sUZr.err clauses 71 false 0 rules 1
+== scan/rnd_g248/eng.HL2R.err clauses 315 false 0 rules 0
+== rnd_g249 no-dump exit=0
+== scan/rnd_g24/eng.OBsL.err clauses 1111 false 0 rules 3
+== scan/rnd_g250/eng.ayQO.err clauses 18 false 0 rules 0
+== scan/rnd_g251/eng.lhOP.err clauses 140 false 0 rules 1
+== scan/rnd_g252/eng.Rm43.err clauses 184 false 0 rules 0
+== scan/rnd_g253/eng.U6MG.err clauses 88 false 0 rules 0
+== scan/rnd_g254/eng.Lyl7.err clauses 183 false 0 rules 0
+== scan/rnd_g255/eng.Irmx.err clauses 23 false 0 rules 0
+== scan/rnd_g256/eng.dA8L.err clauses 62 false 0 rules 0
+== scan/rnd_g257/eng.8YNB.err clauses 30 false 0 rules 0
+== scan/rnd_g258/eng.xZuO.err clauses 4 false 0 rules 0
+== scan/rnd_g259/eng.iJUE.err clauses 59 false 0 rules 0
+== scan/rnd_g25/eng.UBlK.err clauses 57 false 0 rules 0
+== scan/rnd_g260/eng.GvSO.err clauses 25 false 0 rules 0
+== scan/rnd_g261/eng.6Zda.err clauses 92 false 0 rules 1
+== scan/rnd_g262/eng.ENib.err clauses 201 false 0 rules 5
+== scan/rnd_g263/eng.yDii.err clauses 32 false 0 rules 0
+== scan/rnd_g264/eng.i9jm.err clauses 29 false 0 rules 1
+== scan/rnd_g265/eng.crGA.err clauses 222 false 0 rules 0
+== scan/rnd_g266/eng.46LP.err clauses 17 false 0 rules 1
+== scan/rnd_g267/eng.OORr.err clauses 197 false 0 rules 0
+== scan/rnd_g268/eng.BYCU.err clauses 362 false 0 rules 0
+== scan/rnd_g269/eng.hqVj.err clauses 123 false 0 rules 0
+== scan/rnd_g26/eng.HJe5.err clauses 250 false 0 rules 0
+== scan/rnd_g270/eng.K5Ck.err clauses 262 false 0 rules 1
+== scan/rnd_g271/eng.Inag.err clauses 86 false 0 rules 0
+== scan/rnd_g272/eng.cH3y.err clauses 120 false 0 rules 0
+== scan/rnd_g273/eng.CENP.err clauses 135 false 0 rules 0
+== scan/rnd_g274/eng.Lt0I.err clauses 190 false 0 rules 1
+== scan/rnd_g275/eng.tlwq.err clauses 70 false 0 rules 0
+== scan/rnd_g276/eng.Mo13.err clauses 44 false 0 rules 0
+== scan/rnd_g277/eng.ytw5.err clauses 18 false 0 rules 0
+== scan/rnd_g278/eng.l2N7.err clauses 36 false 0 rules 0
+== scan/rnd_g279/eng.kw5Q.err clauses 179 false 0 rules 0
+== scan/rnd_g27/eng.Xfo0.err clauses 36 false 0 rules 0
+== scan/rnd_g280/eng.nSGh.err clauses 22 false 0 rules 0
+== scan/rnd_g281/eng.AqQ2.err clauses 130 false 0 rules 1
+== scan/rnd_g282/eng.xzbP.err clauses 72 false 0 rules 0
+== scan/rnd_g283/eng.fc17.err clauses 12 false 0 rules 0
+== scan/rnd_g284/eng.2kBi.err clauses 26 false 0 rules 0
+== scan/rnd_g285/eng.Ygm2.err clauses 228 false 0 rules 3
+== scan/rnd_g286/eng.erfh.err clauses 404 false 0 rules 0
+== scan/rnd_g287/eng.TkLN.err clauses 578 false 0 rules 10
+== scan/rnd_g288/eng.zZC1.err clauses 23 false 0 rules 0
+== scan/rnd_g289/eng.zrWR.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g28/eng.Hwcg.err clauses 110 false 0 rules 0
+== scan/rnd_g290/eng.9hZo.err clauses 422 false 0 rules 0
+== scan/rnd_g291/eng.QFxJ.err clauses 211 false 0 rules 0
+== scan/rnd_g292/eng.hbtu.err clauses 13 false 0 rules 0
+== scan/rnd_g293/eng.km8Q.err clauses 49 false 0 rules 1
+== scan/rnd_g294/eng.HDsX.err clauses 194 false 0 rules 0
+== scan/rnd_g295/eng.piwZ.err clauses 272 false 0 rules 0
+== scan/rnd_g296/eng.LEe7.err clauses 110 false 0 rules 0
+== scan/rnd_g297/eng.vXlr.err clauses 588 false 0 rules 0
+== scan/rnd_g298/eng.om4e.err clauses 164 false 0 rules 1
+== scan/rnd_g299/eng.HHJC.err clauses 227 false 0 rules 2
+== scan/rnd_g29/eng.Cv2o.err clauses 60 false 0 rules 0
+== scan/rnd_g2/eng.LDYe.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g300/eng.azUF.err clauses 29 false 0 rules 0
+== scan/rnd_g301/eng.2bx5.err clauses 175 false 0 rules 0
+== scan/rnd_g302/eng.eqOa.err clauses 372 false 0 rules 0
+== scan/rnd_g303/eng.VHAp.err clauses 15 false 0 rules 0
+== scan/rnd_g304/eng.As2G.err clauses 258 false 0 rules 0
+== scan/rnd_g305/eng.r2Hs.err clauses 63 false 0 rules 0
+== scan/rnd_g306/eng.VNn8.err clauses 240 false 0 rules 1
+== scan/rnd_g307/eng.UAMA.err clauses 129 false 0 rules 0
+== scan/rnd_g308/eng.Dkv3.err clauses 50 false 0 rules 0
+== scan/rnd_g309/eng.ZuAj.err clauses 25 false 0 rules 0
+== scan/rnd_g30/eng.kDUE.err clauses 285 false 0 rules 4
+== scan/rnd_g310/eng.yw01.err clauses 2321 false 0 rules 3
+== scan/rnd_g311/eng.xqgo.err clauses 143 false 0 rules 0
+== scan/rnd_g312/eng.w53t.err clauses 55 false 0 rules 0
+== scan/rnd_g313/eng.gU9q.err clauses 490 false 0 rules 1
+== scan/rnd_g314/eng.pKaF.err clauses 155 false 0 rules 0
+== scan/rnd_g315/eng.cmy4.err clauses 201 false 0 rules 0
+== scan/rnd_g316/eng.2dXQ.err clauses 48 false 0 rules 0
+== scan/rnd_g317/eng.TIbd.err clauses 94 false 0 rules 1
+== scan/rnd_g318/eng.V7QQ.err clauses 11 false 0 rules 0
+== scan/rnd_g319/eng.gFJ6.err clauses 30 false 0 rules 1
+== scan/rnd_g31/eng.yVmh.err clauses 27 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g321/eng.1rrE.err clauses 145 false 0 rules 0
+== scan/rnd_g322/eng.250p.err clauses 280 false 0 rules 0
+== scan/rnd_g323/eng.Puxe.err clauses 19 false 0 rules 0
+== scan/rnd_g324/eng.5xBa.err clauses 258 false 0 rules 0
+== scan/rnd_g325/eng.XxR4.err clauses 228 false 0 rules 0
+== scan/rnd_g326/eng.bC8O.err clauses 32 false 0 rules 0
+== scan/rnd_g327/eng.RWY0.err clauses 26 false 0 rules 0
+== scan/rnd_g328/eng.vTzR.err clauses 559 false 0 rules 0
+== scan/rnd_g329/eng.AnBg.err clauses 88 false 0 rules 1
+== scan/rnd_g32/eng.pSqL.err clauses 5 false 0 rules 0
+== scan/rnd_g330/eng.LFhs.err clauses 223 false 0 rules 0
+== scan/rnd_g331/eng.sZLF.err clauses 24 false 0 rules 0
+== scan/rnd_g332/eng.ueuO.err clauses 130 false 0 rules 0
+== scan/rnd_g333/eng.ETq5.err clauses 333 false 0 rules 0
+== scan/rnd_g334/eng.3F9y.err clauses 29 false 0 rules 0
+== scan/rnd_g335/eng.kcBr.err clauses 59 false 0 rules 0
+== scan/rnd_g336/eng.6clH.err clauses 65 false 0 rules 0
+== scan/rnd_g337/eng.H6IM.err clauses 79 false 0 rules 0
+== scan/rnd_g338/eng.qXfA.err clauses 36 false 0 rules 0
+== scan/rnd_g339/eng.xx3t.err clauses 27 false 0 rules 0
+== scan/rnd_g33/eng.g2eL.err clauses 5 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g340/eng.SCtV.err clauses 14 false 0 rules 0
+== scan/rnd_g341/eng.Ud5Z.err clauses 402 false 0 rules 0
+== scan/rnd_g342/eng.h2tb.err clauses 102 false 0 rules 1
+== scan/rnd_g343/eng.swqu.err clauses 55 false 0 rules 0
+== scan/rnd_g344/eng.iBRc.err clauses 344 false 0 rules 0
+== scan/rnd_g345/eng.6eeh.err clauses 20 false 0 rules 0
+== scan/rnd_g346/eng.4VmP.err clauses 869 false 0 rules 7
+== scan/rnd_g347/eng.fWYw.err clauses 327 false 0 rules 0
+== scan/rnd_g348/eng.Bdlz.err clauses 97 false 0 rules 0
+== scan/rnd_g349/eng.P5Fd.err clauses 117 false 0 rules 0
+== scan/rnd_g34/eng.FAHc.err clauses 111 false 0 rules 0
+== scan/rnd_g350/eng.638f.err clauses 94 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g352/eng.NzWq.err clauses 40 false 0 rules 0
+== scan/rnd_g353/eng.ffzs.err clauses 86 false 0 rules 0
+== scan/rnd_g354/eng.9nSC.err clauses 36 false 0 rules 0
+== scan/rnd_g355/eng.FUSv.err clauses 9 false 0 rules 0
+== scan/rnd_g356/eng.WwwM.err clauses 13 false 0 rules 0
+== scan/rnd_g357/eng.3asn.err clauses 28 false 0 rules 0
+== scan/rnd_g358/eng.SHnt.err clauses 32 false 0 rules 2
+== scan/rnd_g359/eng.9qxh.err clauses 34 false 0 rules 1
+== scan/rnd_g35/eng.QQYu.err clauses 134 false 0 rules 0
+== scan/rnd_g360/eng.5VbX.err clauses 21 false 0 rules 0
+== scan/rnd_g361/eng.87qX.err clauses 67 false 0 rules 0
+== scan/rnd_g362/eng.Zc65.err clauses 101 false 0 rules 1
+== scan/rnd_g363/eng.Vc4K.err clauses 205 false 0 rules 0
+== scan/rnd_g364/eng.iGhc.err clauses 8 false 0 rules 0
+== scan/rnd_g365/eng.o9F9.err clauses 27 false 0 rules 1
+== scan/rnd_g366/eng.tO2N.err clauses 10 false 0 rules 1
+== scan/rnd_g367/eng.PC4Y.err clauses 7 false 0 rules 0
+== scan/rnd_g368/eng.WfC4.err clauses 58 false 0 rules 0
+== scan/rnd_g369/eng.R4aw.err clauses 37 false 0 rules 1
+== scan/rnd_g36/eng.6aKA.err clauses 520 false 0 rules 2
+== scan/rnd_g370/eng.V9PJ.err clauses 6 false 0 rules 0
+== scan/rnd_g371/eng.bbOk.err clauses 6 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g372/eng.PdsO.err clauses 141 false 0 rules 1
+== scan/rnd_g373/eng.k3fJ.err clauses 6 false 0 rules 0
+== scan/rnd_g374/eng.RpNo.err clauses 524 false 0 rules 0
+== scan/rnd_g375/eng.3BaS.err clauses 60 false 0 rules 1
+== scan/rnd_g376/eng.yYOc.err clauses 302 false 0 rules 0
+== scan/rnd_g377/eng.qxSm.err clauses 37 false 0 rules 0
+== rnd_g378 no-dump exit=3
+== scan/rnd_g379/eng.synu.err clauses 36 false 0 rules 0
+== scan/rnd_g37/eng.XIpT.err clauses 226 false 0 rules 0
+== scan/rnd_g380/eng.tPRm.err clauses 80 false 0 rules 1
+== scan/rnd_g381/eng.GzgD.err clauses 160 false 0 rules 0
+== scan/rnd_g382/eng.dUmn.err clauses 125 false 0 rules 0
+== scan/rnd_g383/eng.EP3y.err clauses 107 false 0 rules 0
+== scan/rnd_g384/eng.BoYj.err clauses 91 false 0 rules 0
+== scan/rnd_g385/eng.OU9Y.err clauses 77 false 0 rules 1
+== scan/rnd_g386/eng.zk7d.err clauses 7 false 1 rules 3
+  FALSE T -> F
+== scan/rnd_g387/eng.rITo.err clauses 181 false 0 rules 0
+== scan/rnd_g388/eng.gCkk.err clauses 69 false 0 rules 0
+== scan/rnd_g389/eng.lunO.err clauses 162 false 0 rules 0
+== scan/rnd_g38/eng.UZj0.err clauses 77 false 0 rules 0
+== scan/rnd_g390/eng.2was.err clauses 291 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g392/eng.7MAF.err clauses 204 false 0 rules 2
+== scan/rnd_g393/eng.bmYr.err clauses 96 false 0 rules 2
+== scan/rnd_g394/eng.xPab.err clauses 8 false 0 rules 0
+== scan/rnd_g395/eng.B8vH.err clauses 40 false 0 rules 0
+== scan/rnd_g396/eng.pcec.err clauses 56 false 0 rules 0
+== scan/rnd_g397/eng.DRpX.err clauses 4 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g399/eng.D8bh.err clauses 67 false 0 rules 1
+== scan/rnd_g39/eng.eX4G.err clauses 245 false 0 rules 0
+== scan/rnd_g3/eng.YhvK.err clauses 19 false 0 rules 1
+== scan/rnd_g400/eng.QMPS.err clauses 44 false 0 rules 0
+== scan/rnd_g40/eng.tro2.err clauses 117 false 0 rules 0
+== scan/rnd_g41/eng.PoPq.err clauses 153 false 0 rules 0
+== scan/rnd_g42/eng.quKy.err clauses 13 false 0 rules 0
+== scan/rnd_g43/eng.Ukt2.err clauses 30 false 0 rules 0
+== scan/rnd_g44/eng.Azta.err clauses 76 false 0 rules 2
+== scan/rnd_g45/eng.RVQx.err clauses 60 false 0 rules 1
+== scan/rnd_g46/eng.J2GB.err clauses 30 false 0 rules 0
+== scan/rnd_g47/eng.NAqG.err clauses 50 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g49/eng.81nh.err clauses 62 false 0 rules 3
+== scan/rnd_g4/eng.IYOt.err clauses 3 false 0 rules 0
+== scan/rnd_g50/eng.x5s9.err clauses 253 false 0 rules 1
+== scan/rnd_g51/eng.dF0o.err clauses 162 false 0 rules 2
+== scan/rnd_g52/eng.AW5a.err clauses 8 false 0 rules 0
+== scan/rnd_g53/eng.idDS.err clauses 164 false 0 rules 0
+== scan/rnd_g54/eng.8cwx.err clauses 90 false 0 rules 1
+== scan/rnd_g55/eng.wAdy.err clauses 11 false 0 rules 0
+== scan/rnd_g56/eng.VYAe.err clauses 215 false 0 rules 1
+== scan/rnd_g57/eng.TzUn.err clauses 40 false 0 rules 0
+== scan/rnd_g58/eng.JFqz.err clauses 128 false 0 rules 0
+== scan/rnd_g59/eng.Yb9A.err clauses 504 false 0 rules 2
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g60/eng.05Sq.err clauses 130 false 0 rules 0
+== scan/rnd_g61/eng.4QGT.err clauses 71 false 0 rules 0
+== scan/rnd_g62/eng.KqXU.err clauses 189 false 0 rules 0
+== scan/rnd_g63/eng.61WC.err clauses 460 false 0 rules 0
+== scan/rnd_g64/eng.Z8pO.err clauses 56 false 0 rules 1
+== scan/rnd_g65/eng.BLsc.err clauses 30 false 0 rules 0
+== scan/rnd_g66/eng.0gCh.err clauses 29 false 0 rules 0
+== scan/rnd_g67/eng.vivV.err clauses 204 false 0 rules 0
+== scan/rnd_g68/eng.SEgc.err clauses 156 false 0 rules 0
+== scan/rnd_g69/eng.tyc0.err clauses 14 false 0 rules 0
+== scan/rnd_g6/eng.vwlI.err clauses 640 false 0 rules 0
+== scan/rnd_g70/eng.84Xz.err clauses 38 false 0 rules 0
+== scan/rnd_g71/eng.KqMi.err clauses 269 false 0 rules 0
+== scan/rnd_g72/eng.ExKo.err clauses 31 false 0 rules 0
+== scan/rnd_g73/eng.ZOQ0.err clauses 85 false 0 rules 3
+== scan/rnd_g74/eng.IE0P.err clauses 315 false 0 rules 0
+== scan/rnd_g75/eng.NCJw.err clauses 80 false 0 rules 0
+== scan/rnd_g76/eng.Spc9.err clauses 45 false 0 rules 0
+== scan/rnd_g77/eng.B2a2.err clauses 68 false 0 rules 0
+== scan/rnd_g78/eng.80eI.err clauses 37 false 0 rules 0
+== scan/rnd_g79/eng.E480.err clauses 102 false 0 rules 1
+== rnd_g7 no-dump exit=0
+== scan/rnd_g80/eng.kKCG.err clauses 1 false 1 rules 0
+  FALSE T -> F
+== scan/rnd_g81/eng.WS9R.err clauses 99 false 0 rules 0
+== scan/rnd_g82/eng.et69.err clauses 43 false 0 rules 0
+== scan/rnd_g83/eng.Msh6.err clauses 96 false 0 rules 0
+== scan/rnd_g84/eng.erJ7.err clauses 204 false 0 rules 1
+== scan/rnd_g85/eng.e9XM.err clauses 21 false 0 rules 0
+== scan/rnd_g86/eng.oSQW.err clauses 82 false 0 rules 1
+== scan/rnd_g87/eng.7PoO.err clauses 135 false 0 rules 0
+== scan/rnd_g88/eng.5GFk.err clauses 56 false 0 rules 0
+== scan/rnd_g89/eng.is4g.err clauses 26 false 0 rules 0
+== scan/rnd_g8/eng.BcIW.err clauses 200 false 0 rules 3
+== scan/rnd_g90/eng.eE5F.err clauses 189 false 0 rules 0
+== scan/rnd_g91/eng.X4IO.err clauses 16 false 0 rules 0
+== scan/rnd_g92/eng.5ki1.err clauses 159 false 0 rules 0
+== scan/rnd_g93/eng.P6Hh.err clauses 24 false 0 rules 0
+== scan/rnd_g94/eng.iPQJ.err clauses 257 false 0 rules 1
+== scan/rnd_g95/eng.oylI.err clauses 158 false 0 rules 1
+== scan/rnd_g96/eng.sFEU.err clauses 113 false 0 rules 0
+== scan/rnd_g97/eng.SGJp.err clauses 9 false 0 rules 0
+== scan/rnd_g98/eng.wIUi.err clauses 265 false 0 rules 0
+== scan/rnd_g99/eng.6XQ1.err clauses 172 false 0 rules 0
+== scan/rnd_g9/eng.sm58.err clauses 54 false 0 rules 0
+== scan/rnd2_g100/eng.zn9R.err clauses 42 false 0 rules 0
+== scan/rnd2_g101/eng.gBLj.err clauses 79 false 0 rules 0
+== scan/rnd2_g102/eng.0tIr.err clauses 83 false 0 rules 0
+== scan/rnd2_g103/eng.eMAN.err clauses 15 false 0 rules 0
+== scan/rnd2_g104/eng.ApsZ.err clauses 58 false 0 rules 0
+== scan/rnd2_g105/eng.AQCk.err clauses 16 false 0 rules 0
+== scan/rnd2_g106/eng.UG6s.err clauses 20 false 0 rules 0
+== scan/rnd2_g107/eng.Koo2.err clauses 134 false 0 rules 0
+== scan/rnd2_g108/eng.xkoB.err clauses 90 false 0 rules 0
+== scan/rnd2_g109/eng.3pgQ.err clauses 108 false 0 rules 0
+== scan/rnd2_g10/eng.TqoE.err clauses 222 false 0 rules 0
+== scan/rnd2_g110/eng.gWKE.err clauses 21 false 0 rules 0
+== scan/rnd2_g111/eng.4lbO.err clauses 28 false 0 rules 0
+== scan/rnd2_g112/eng.m9wO.err clauses 345 false 0 rules 0
+== scan/rnd2_g113/eng.dAuT.err clauses 82 false 0 rules 2
+== scan/rnd2_g114/eng.XbTy.err clauses 305 false 0 rules 0
+== scan/rnd2_g115/eng.hx06.err clauses 763 false 0 rules 2
+== scan/rnd2_g116/eng.pmJG.err clauses 25 false 0 rules 0
+== scan/rnd2_g117/eng.RLjU.err clauses 82 false 0 rules 0
+== scan/rnd2_g118/eng.bb0c.err clauses 33 false 0 rules 0
+== scan/rnd2_g119/eng.Dg6b.err clauses 121 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd2_g120/eng.OtlU.err clauses 51 false 0 rules 0
+== scan/rnd2_g121/eng.k5jR.err clauses 79 false 0 rules 0
+== scan/rnd2_g122/eng.uduw.err clauses 59 false 0 rules 0
+== scan/rnd2_g123/eng.Rh05.err clauses 19 false 0 rules 0
+== scan/rnd2_g124/eng.ubAM.err clauses 11 false 0 rules 0
+== scan/rnd2_g125/eng.1eil.err clauses 35 false 0 rules 0
+== scan/rnd2_g126/eng.Y4ap.err clauses 37 false 0 rules 0
+== scan/rnd2_g127/eng.lpAB.err clauses 37 false 0 rules 0
+== scan/rnd2_g128/eng.bkpy.err clauses 30 false 0 rules 0
+== scan/rnd2_g129/eng.YLMs.err clauses 19 false 0 rules 0
+== scan/rnd2_g12/eng.1fs9.err clauses 162 false 0 rules 0
+== scan/rnd2_g130/eng.WvPj.err clauses 284 false 0 rules 0
+== scan/rnd2_g131/eng.w2v1.err clauses 123 false 0 rules 0
+== scan/rnd2_g132/eng.Ru7p.err clauses 18 false 0 rules 0
+== scan/rnd2_g133/eng.hGJf.err clauses 1548 false 0 rules 0
+== scan/rnd2_g134/eng.O48H.err clauses 8 false 0 rules 0
+== scan/rnd2_g135/eng.HfVO.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/rnd2_g136/eng.ZuXk.err clauses 18 false 0 rules 0
+== scan/rnd2_g137/eng.1pa2.err clauses 83 false 0 rules 1
+== scan/rnd2_g138/eng.6zxi.err clauses 586 false 0 rules 2
+== scan/rnd2_g139/eng.T5NM.err clauses 1323 false 0 rules 0
+== scan/rnd2_g13/eng.1KgN.err clauses 17 false 0 rules 0
+== scan/rnd2_g140/eng.vgFK.err clauses 75 false 0 rules 0
+== scan/rnd2_g141/eng.uD2T.err clauses 31 false 0 rules 1
+== scan/rnd2_g142/eng.Bmw8.err clauses 61 false 0 rules 0
+== scan/rnd2_g143/eng.Aaov.err clauses 13 false 0 rules 1
+== scan/rnd2_g144/eng.pAxf.err clauses 14 false 0 rules 0
+== scan/rnd2_g145/eng.L9AL.err clauses 34 false 0 rules 0
+== scan/rnd2_g146/eng.f2rE.err clauses 95 false 0 rules 0
+== scan/rnd2_g147/eng.9CqA.err clauses 25 false 0 rules 0
+== scan/rnd2_g148/eng.WdAd.err clauses 56 false 0 rules 0
+== scan/rnd2_g149/eng.3E9x.err clauses 24 false 0 rules 0
+== scan/rnd2_g14/eng.g8q1.err clauses 52 false 0 rules 0
+== scan/rnd2_g150/eng.z9zR.err clauses 28 false 0 rules 1
+== scan/rnd2_g151/eng.omdM.err clauses 11 false 0 rules 0
+== scan/rnd2_g152/eng.2hf8.err clauses 56 false 0 rules 0
+== scan/rnd2_g153/eng.VaAF.err clauses 94 false 0 rules 0
+== scan/rnd2_g154/eng.jLWK.err clauses 189 false 0 rules 0
+== scan/rnd2_g155/eng.7HcU.err clauses 18 false 0 rules 0
+== scan/rnd2_g156/eng.dbze.err clauses 48 false 0 rules 0
+== scan/rnd2_g157/eng.bstt.err clauses 97 false 0 rules 1
+== scan/rnd2_g158/eng.p6iZ.err clauses 121 false 0 rules 1
+== scan/rnd2_g159/eng.Dr8m.err clauses 18 false 0 rules 0
+== scan/rnd2_g15/eng.Bhuz.err clauses 42 false 0 rules 0
+== scan/rnd2_g160/eng.P7Nv.err clauses 165 false 0 rules 2
+== scan/rnd2_g161/eng.fHK1.err clauses 39 false 0 rules 1
+== scan/rnd2_g162/eng.XEo3.err clauses 29 false 0 rules 0
+== scan/rnd2_g163/eng.fWei.err clauses 12 false 0 rules 0
+== scan/rnd2_g164/eng.xtiR.err clauses 23 false 0 rules 0
+== scan/rnd2_g165/eng.5Zro.err clauses 62 false 0 rules 0
+== scan/rnd2_g166/eng.fF7x.err clauses 25 false 0 rules 0
+== scan/rnd2_g167/eng.Uo3R.err clauses 11 false 0 rules 0
+== scan/rnd2_g168/eng.orxJ.err clauses 325 false 0 rules 1
+== scan/rnd2_g169/eng.IOfq.err clauses 14 false 0 rules 0
+== scan/rnd2_g16/eng.WMEm.err clauses 102 false 0 rules 0
+== scan/rnd2_g170/eng.O1By.err clauses 98 false 0 rules 0
+== scan/rnd2_g171/eng.TsIQ.err clauses 29 false 0 rules 0
+== scan/rnd2_g172/eng.cwnL.err clauses 54 false 0 rules 0
+== scan/rnd2_g173/eng.SrZX.err clauses 27 false 0 rules 2
+== scan/rnd2_g174/eng.5ICn.err clauses 50 false 0 rules 0
+== scan/rnd2_g175/eng.DneJ.err clauses 11 false 0 rules 0
+== scan/rnd2_g176/eng.sSUX.err clauses 97 false 0 rules 0
+== scan/rnd2_g177/eng.9KN8.err clauses 168 false 0 rules 2
+== scan/rnd2_g178/eng.LKW5.err clauses 106 false 0 rules 0
+== scan/rnd2_g179/eng.XuMe.err clauses 24 false 0 rules 0
+== scan/rnd2_g17/eng.rUqb.err clauses 29 false 0 rules 1
+== scan/rnd2_g180/eng.cUqG.err clauses 41 false 0 rules 0
+== scan/rnd2_g181/eng.dmAL.err clauses 8 false 0 rules 0
+== scan/rnd2_g182/eng.ftZJ.err clauses 90 false 0 rules 0
+== scan/rnd2_g183/eng.5apo.err clauses 5 false 0 rules 0
+== scan/rnd2_g184/eng.U3Vg.err clauses 90 false 0 rules 1
+== scan/rnd2_g185/eng.fwhH.err clauses 23 false 0 rules 0
+== scan/rnd2_g186/eng.ZZL8.err clauses 19 false 0 rules 0
+== scan/rnd2_g187/eng.xzrF.err clauses 31 false 0 rules 0
+== scan/rnd2_g188/eng.MkPC.err clauses 12 false 0 rules 0
+== scan/rnd2_g189/eng.6hbb.err clauses 33 false 0 rules 0
+== scan/rnd2_g18/eng.a0NL.err clauses 20 false 0 rules 0
+== scan/rnd2_g190/eng.0Mo9.err clauses 10 false 0 rules 0
+== scan/rnd2_g191/eng.JQSB.err clauses 79 false 0 rules 0
+== scan/rnd2_g192/eng.hzo4.err clauses 204 false 0 rules 0
+== scan/rnd2_g193/eng.v7AX.err clauses 72 false 0 rules 0
+== scan/rnd2_g194/eng.pdMJ.err clauses 20 false 0 rules 0
+== scan/rnd2_g195/eng.W1kW.err clauses 139 false 0 rules 0
+== scan/rnd2_g196/eng.csOB.err clauses 22 false 0 rules 0
+== scan/rnd2_g197/eng.Gnry.err clauses 16 false 0 rules 0
+== scan/rnd2_g198/eng.fhqi.err clauses 27 false 0 rules 0
+== scan/rnd2_g199/eng.yVVO.err clauses 558 false 0 rules 0
+== scan/rnd2_g19/eng.VwOF.err clauses 39 false 0 rules 0
+== scan/rnd2_g1/eng.oZmH.err clauses 285 false 0 rules 0
+== scan/rnd2_g200/eng.OX28.err clauses 12 false 0 rules 0
+== scan/rnd2_g201/eng.2jaL.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/rnd2_g202/eng.RcEn.err clauses 228 false 0 rules 0
+== scan/rnd2_g203/eng.YAHt.err clauses 60 false 0 rules 0
+== scan/rnd2_g204/eng.rqQF.err clauses 277 false 0 rules 0
+== scan/rnd2_g205/eng.fYBf.err clauses 335 false 0 rules 1
+== scan/rnd2_g206/eng.dkd4.err clauses 70 false 0 rules 0
+== scan/rnd2_g207/eng.qU4S.err clauses 16 false 0 rules 0
+== scan/rnd2_g208/eng.6IPT.err clauses 136 false 0 rules 0
+== scan/rnd2_g209/eng.mPQt.err clauses 25 false 0 rules 1
+== scan/rnd2_g20/eng.CV35.err clauses 118 false 0 rules 0
+== scan/rnd2_g210/eng.R73p.err clauses 21 false 0 rules 0
+== scan/rnd2_g211/eng.M3jY.err clauses 289 false 0 rules 0
+== scan/rnd2_g212/eng.FXHm.err clauses 17 false 0 rules 0
+== scan/rnd2_g213/eng.GEPx.err clauses 19 false 0 rules 0
+== scan/rnd2_g214/eng.uFqA.err clauses 32 false 0 rules 0
+== scan/rnd2_g215/eng.MnNE.err clauses 67 false 0 rules 0
+== scan/rnd2_g216/eng.VYjr.err clauses 47 false 0 rules 0
+== scan/rnd2_g217/eng.Aivs.err clauses 78 false 0 rules 0
+== scan/rnd2_g218/eng.n4Vu.err clauses 26 false 0 rules 1
+== scan/rnd2_g219/eng.njq2.err clauses 10 false 0 rules 0
+== scan/rnd2_g21/eng.CODy.err clauses 70 false 0 rules 0
+== scan/rnd2_g220/eng.pGAP.err clauses 37 false 0 rules 0
+== scan/rnd2_g221/eng.mZe7.err clauses 51 false 0 rules 0
+== scan/rnd2_g222/eng.sYMg.err clauses 352 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd2_g224/eng.AAvQ.err clauses 82 false 0 rules 0
+== scan/rnd2_g225/eng.LvKe.err clauses 20 false 0 rules 2
+== scan/rnd2_g226/eng.nho1.err clauses 45 false 0 rules 0
+== scan/rnd2_g227/eng.ndbc.err clauses 115 false 0 rules 0
+== scan/rnd2_g228/eng.NDZj.err clauses 32 false 0 rules 0
+== scan/rnd2_g229/eng.ONBM.err clauses 79 false 0 rules 0
+== scan/rnd2_g22/eng.BBcI.err clauses 321 false 0 rules 1
+== scan/rnd2_g230/eng.fyJU.err clauses 110 false 0 rules 0
+== scan/rnd2_g231/eng.lDju.err clauses 24 false 0 rules 0
+== scan/rnd2_g232/eng.aeBq.err clauses 15 false 0 rules 0
+== scan/rnd2_g233/eng.JRQb.err clauses 19 false 0 rules 0
+== scan/rnd2_g234/eng.2sRf.err clauses 122 false 0 rules 2
+== scan/rnd2_g235/eng.nV7j.err clauses 11 false 0 rules 0
+== scan/rnd2_g236/eng.Sqpw.err clauses 719 false 0 rules 0
+== scan/rnd2_g237/eng.0mux.err clauses 100 false 0 rules 0
+== scan/rnd2_g238/eng.Qi99.err clauses 138 false 0 rules 1
+== scan/rnd2_g239/eng.lanh.err clauses 12 false 0 rules 0
+== scan/rnd2_g23/eng.iQyc.err clauses 27 false 0 rules 0
+== scan/rnd2_g240/eng.Zm9A.err clauses 194 false 0 rules 0
+== scan/rnd2_g241/eng.vqe8.err clauses 7 false 0 rules 0
+== scan/rnd2_g242/eng.cKeR.err clauses 178 false 0 rules 0
+== scan/rnd2_g243/eng.CzCA.err clauses 14 false 0 rules 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd2_g245/eng.0zuP.err clauses 18 false 0 rules 0
+== scan/rnd2_g246/eng.29I0.err clauses 66 false 0 rules 2
+== scan/rnd2_g247/eng.oROi.err clauses 465 false 0 rules 1
+== scan/rnd2_g248/eng.bmU3.err clauses 73 false 0 rules 0
+== scan/rnd2_g249/eng.KEmH.err clauses 44 false 0 rules 0
+== scan/rnd2_g24/eng.u4hG.err clauses 76 false 0 rules 1
+== scan/rnd2_g250/eng.RRXq.err clauses 14 false 0 rules 0
+== scan/rnd2_g251/eng.SeyT.err clauses 67 false 0 rules 0
+== scan/rnd2_g252/eng.4gf2.err clauses 38 false 0 rules 0
+== scan/rnd2_g253/eng.Q2QO.err clauses 90 false 0 rules 0
+== scan/rnd2_g254/eng.GkEa.err clauses 27 false 0 rules 0
+== scan/rnd2_g255/eng.yhsW.err clauses 135 false 0 rules 0
+== scan/rnd2_g256/eng.zNfn.err clauses 201 false 0 rules 0
+== scan/rnd2_g257/eng.Q9gs.err clauses 45 false 0 rules 2
+== scan/rnd2_g258/eng.LX5L.err clauses 184 false 0 rules 2
+== scan/rnd2_g259/eng.MuoQ.err clauses 63 false 0 rules 0
+== scan/rnd2_g25/eng.ZhTk.err clauses 16 false 0 rules 0
+== scan/rnd2_g260/eng.gCwb.err clauses 34 false 0 rules 0
+== scan/rnd2_g261/eng.K3PG.err clauses 14 false 0 rules 1
+== scan/rnd2_g262/eng.9ceQ.err clauses 893 false 0 rules 0
+== scan/rnd2_g263/eng.Hlbf.err clauses 167 false 0 rules 0
+== scan/rnd2_g264/eng.XvCD.err clauses 101 false 0 rules 1
+== scan/rnd2_g265/eng.FVv6.err clauses 307 false 2 rules 0
+  FALSE Y(o3) -> Q_8(o3)
+  FALSE Y(o3) -> Q_9(o3)
+== scan/rnd2_g266/eng.3pfc.err clauses 25 false 0 rules 0
+== scan/rnd2_g267/eng.v9my.err clauses 28 false 0 rules 1
+== scan/rnd2_g268/eng.urEF.err clauses 32 false 0 rules 0
+== scan/rnd2_g269/eng.czTG.err clauses 11 false 0 rules 0
+== scan/rnd2_g26/eng.g01o.err clauses 52 false 0 rules 0
+== scan/rnd2_g270/eng.DCKo.err clauses 55 false 0 rules 0
+== scan/rnd2_g271/eng.Rc4G.err clauses 32 false 0 rules 1
+== scan/rnd2_g272/eng.2UsR.err clauses 12 false 0 rules 1
+== scan/rnd2_g273/eng.KtfZ.err clauses 28 false 0 rules 0
+== scan/rnd2_g274/eng.ixAH.err clauses 22 false 0 rules 0
+== scan/rnd2_g275/eng.2wHB.err clauses 43 false 0 rules 0
+== scan/rnd2_g276/eng.SlfZ.err clauses 39 false 0 rules 0
+== scan/rnd2_g277/eng.xKNq.err clauses 25 false 0 rules 0
+== scan/rnd2_g278/eng.hsy0.err clauses 116 false 0 rules 1
+== scan/rnd2_g279/eng.fnfS.err clauses 463 false 0 rules 0
+== scan/rnd2_g27/eng.fJwu.err clauses 19 false 0 rules 0
+== scan/rnd2_g280/eng.tZSS.err clauses 303 false 0 rules 0
+== scan/rnd2_g281/eng.YbEh.err clauses 64 false 0 rules 0
+== scan/rnd2_g282/eng.QSgj.err clauses 82 false 0 rules 0
+== scan/rnd2_g283/eng.GpZE.err clauses 82 false 0 rules 0
+== scan/rnd2_g284/eng.3SLO.err clauses 47 false 0 rules 2
+== scan/rnd2_g285/eng.S0OF.err clauses 12 false 0 rules 0
+== scan/rnd2_g286/eng.SLA0.err clauses 38 false 0 rules 0
+== scan/rnd2_g287/eng.YTd0.err clauses 29 false 0 rules 0
+== scan/rnd2_g288/eng.8eAq.err clauses 48 false 0 rules 0
+== scan/rnd2_g289/eng.yahC.err clauses 73 false 0 rules 0
+== scan/rnd2_g28/eng.GDBn.err clauses 17 false 0 rules 1
+== scan/rnd2_g290/eng.Pvwl.err clauses 434 false 0 rules 0
+== scan/rnd2_g291/eng.3pyx.err clauses 21 false 0 rules 0
+== scan/rnd2_g292/eng.YdEG.err clauses 100 false 0 rules 0
+== scan/rnd2_g293/eng.Hf3q.err clauses 67 false 0 rules 0
+== scan/rnd2_g294/eng.lzms.err clauses 38 false 0 rules 0
+== scan/rnd2_g295/eng.XkJl.err clauses 557 false 0 rules 0
+== scan/rnd2_g296/eng.Jo10.err clauses 44 false 0 rules 0
+== scan/rnd2_g297/eng.zlR7.err clauses 61 false 0 rules 1
+== scan/rnd2_g298/eng.PbJr.err clauses 9 false 0 rules 0
+== scan/rnd2_g299/eng.M8qB.err clauses 19 false 0 rules 0
+== scan/rnd2_g29/eng.15PQ.err clauses 44 false 0 rules 0
+== scan/rnd2_g2/eng.49pz.err clauses 139 false 0 rules 0
+== scan/rnd2_g300/eng.VWYp.err clauses 13 false 0 rules 0
+== scan/rnd2_g30/eng.SmSX.err clauses 71 false 0 rules 0
+== scan/rnd2_g31/eng.ZqE9.err clauses 102 false 0 rules 0
+== scan/rnd2_g32/eng.KMCB.err clauses 40 false 0 rules 0
+== scan/rnd2_g33/eng.bGFG.err clauses 277 false 0 rules 1
+== scan/rnd2_g34/eng.yORU.err clauses 27 false 0 rules 0
+== scan/rnd2_g35/eng.y6kB.err clauses 26 false 0 rules 0
+== scan/rnd2_g36/eng.8cuC.err clauses 32 false 0 rules 0
+== scan/rnd2_g37/eng.70kQ.err clauses 92 false 0 rules 0
+== scan/rnd2_g38/eng.GIXN.err clauses 171 false 0 rules 0
+== scan/rnd2_g39/eng.bA1o.err clauses 18 false 0 rules 2
+== scan/rnd2_g3/eng.shiO.err clauses 53 false 0 rules 1
+== scan/rnd2_g40/eng.PCfM.err clauses 6 false 0 rules 0
+== scan/rnd2_g41/eng.HknX.err clauses 66 false 0 rules 2
+== scan/rnd2_g42/eng.kbgB.err clauses 26 false 0 rules 0
+== scan/rnd2_g43/eng.IVJm.err clauses 184 false 0 rules 3
+== scan/rnd2_g44/eng.XPdJ.err clauses 60 false 0 rules 0
+== scan/rnd2_g45/eng.vl0U.err clauses 18 false 0 rules 0
+== scan/rnd2_g46/eng.1cxJ.err clauses 23 false 0 rules 2
+== scan/rnd2_g47/eng.cvzb.err clauses 22 false 0 rules 0
+== scan/rnd2_g48/eng.8SSW.err clauses 21 false 0 rules 0
+== scan/rnd2_g49/eng.t9Vx.err clauses 23 false 0 rules 0
+== scan/rnd2_g4/eng.JGQJ.err clauses 32 false 0 rules 0
+== scan/rnd2_g50/eng.Vya5.err clauses 942 false 0 rules 0
+== scan/rnd2_g51/eng.ikmn.err clauses 16 false 0 rules 0
+== scan/rnd2_g52/eng.mWOb.err clauses 15 false 0 rules 0
+== scan/rnd2_g53/eng.LHxV.err clauses 119 false 0 rules 0
+== scan/rnd2_g54/eng.qyuD.err clauses 22 false 0 rules 0
+== scan/rnd2_g55/eng.gQF6.err clauses 8 false 0 rules 0
+== scan/rnd2_g56/eng.654z.err clauses 24 false 0 rules 0
+== scan/rnd2_g57/eng.w3Zg.err clauses 56 false 0 rules 0
+== scan/rnd2_g58/eng.8bSl.err clauses 123 false 0 rules 3
+== scan/rnd2_g59/eng.XXeU.err clauses 42 false 0 rules 0
+== scan/rnd2_g5/eng.DiN4.err clauses 138 false 0 rules 0
+== scan/rnd2_g60/eng.ZyfQ.err clauses 96 false 0 rules 0
+== scan/rnd2_g61/eng.cKTy.err clauses 29 false 0 rules 0
+== scan/rnd2_g62/eng.YGvI.err clauses 24 false 0 rules 1
+== scan/rnd2_g63/eng.o617.err clauses 107 false 0 rules 0
+== scan/rnd2_g64/eng.PR8j.err clauses 75 false 0 rules 0
+== scan/rnd2_g65/eng.qzXa.err clauses 15 false 0 rules 0
+== scan/rnd2_g66/eng.JqXD.err clauses 11 false 0 rules 0
+== scan/rnd2_g67/eng.MZcB.err clauses 65 false 0 rules 0
+== scan/rnd2_g68/eng.VP1k.err clauses 18 false 0 rules 0
+== scan/rnd2_g69/eng.J2sl.err clauses 218 false 0 rules 0
+== scan/rnd2_g6/eng.iPkZ.err clauses 523 false 0 rules 0
+== scan/rnd2_g70/eng.XFw8.err clauses 103 false 0 rules 0
+== scan/rnd2_g71/eng.6O86.err clauses 44 false 0 rules 0
+== scan/rnd2_g72/eng.LXc2.err clauses 11 false 0 rules 1
+== scan/rnd2_g73/eng.3UMN.err clauses 36 false 0 rules 1
+== scan/rnd2_g74/eng.ARtI.err clauses 247 false 0 rules 0
+== scan/rnd2_g75/eng.iz00.err clauses 84 false 0 rules 0
+== scan/rnd2_g76/eng.6JT7.err clauses 26 false 0 rules 0
+== scan/rnd2_g77/eng.HMzE.err clauses 34 false 0 rules 0
+== scan/rnd2_g78/eng.5yHw.err clauses 12 false 0 rules 0
+== scan/rnd2_g79/eng.Wt8j.err clauses 48 false 0 rules 2
+== scan/rnd2_g7/eng.ZBzR.err clauses 25 false 0 rules 0
+== scan/rnd2_g80/eng.Le3I.err clauses 18 false 0 rules 0
+== scan/rnd2_g81/eng.Aqnq.err clauses 5270 false 0 rules 2
+== scan/rnd2_g82/eng.phLx.err clauses 24 false 0 rules 0
+== scan/rnd2_g83/eng.Xx1n.err clauses 40 false 0 rules 1
+== scan/rnd2_g84/eng.sxa4.err clauses 24 false 0 rules 0
+== scan/rnd2_g85/eng.0N0h.err clauses 7 false 0 rules 0
+== scan/rnd2_g86/eng.pkS7.err clauses 65 false 0 rules 0
+== scan/rnd2_g87/eng.4QYp.err clauses 21 false 0 rules 0
+== scan/rnd2_g88/eng.kSyp.err clauses 265 false 0 rules 0
+== scan/rnd2_g89/eng.KlqM.err clauses 65 false 0 rules 0
+== scan/rnd2_g8/eng.TJ91.err clauses 48 false 0 rules 0
+== scan/rnd2_g90/eng.P4WV.err clauses 102 false 0 rules 0
+== scan/rnd2_g91/eng.LQR4.err clauses 392 false 0 rules 0
+== scan/rnd2_g92/eng.m2zw.err clauses 41 false 0 rules 1
+== scan/rnd2_g93/eng.QXGZ.err clauses 30 false 0 rules 0
+== scan/rnd2_g94/eng.K3Ux.err clauses 53 false 0 rules 0
+== scan/rnd2_g95/eng.HEaR.err clauses 50 false 0 rules 5
+== scan/rnd2_g96/eng.tOm5.err clauses 107 false 0 rules 0
+== scan/rnd2_g97/eng.xebz.err clauses 102 false 0 rules 0
+== scan/rnd2_g98/eng.Yfia.err clauses 81 false 0 rules 0
+== scan/rnd2_g99/eng.9wby.err clauses 30 false 0 rules 0
+== scan/rnd2_g9/eng.aUXe.err clauses 87 false 0 rules 0
+== scan/sk_u168/eng.TdxU.err clauses 322 false 0 rules 7
+== scan/sk_u33/eng.jzyU.err clauses 261 false 0 rules 5
+== scan/sk_u_g100/eng.iTcJ.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g101/eng.9zwF.err clauses 63 false 0 rules 2
+== scan/sk_u_g102/eng.uIRd.err clauses 82 false 0 rules 3
+== scan/sk_u_g103/eng.RxjC.err clauses 13 false 0 rules 0
+== scan/sk_u_g104/eng.xMIf.err clauses 57 false 0 rules 1
+== scan/sk_u_g105/eng.gaLH.err clauses 15 false 0 rules 0
+== scan/sk_u_g106/eng.Tx4E.err clauses 26 false 0 rules 0
+== scan/sk_u_g107/eng.pZlX.err clauses 123 false 0 rules 3
+== scan/sk_u_g108/eng.OKgL.err clauses 66 false 0 rules 3
+== scan/sk_u_g109/eng.OyyU.err clauses 93 false 0 rules 0
+== scan/sk_u_g10/eng.fAxa.err clauses 185 false 0 rules 3
+== scan/sk_u_g110/eng.eHOZ.err clauses 17 false 0 rules 0
+== scan/sk_u_g111/eng.zvIe.err clauses 62 false 0 rules 2
+== scan/sk_u_g112/eng.TfGD.err clauses 277 false 0 rules 1
+== scan/sk_u_g113/eng.1cx8.err clauses 80 false 0 rules 2
+== scan/sk_u_g114/eng.dQce.err clauses 229 false 0 rules 2
+== scan/sk_u_g115/eng.cnio.err clauses 616 false 0 rules 2
+== scan/sk_u_g116/eng.62fm.err clauses 24 false 0 rules 0
+== scan/sk_u_g117/eng.nyLF.err clauses 63 false 0 rules 2
+== scan/sk_u_g118/eng.EJeq.err clauses 29 false 0 rules 2
+== scan/sk_u_g119/eng.aE7i.err clauses 102 false 0 rules 1
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/sk_u_g120/eng.4gdw.err clauses 61 false 0 rules 1
+== scan/sk_u_g121/eng.dHwG.err clauses 68 false 0 rules 2
+== scan/sk_u_g122/eng.8nrI.err clauses 160 false 0 rules 2
+== scan/sk_u_g123/eng.G11v.err clauses 34 false 0 rules 3
+== scan/sk_u_g124/eng.syKw.err clauses 12 false 0 rules 0
+== scan/sk_u_g125/eng.mxIK.err clauses 32 false 0 rules 1
+== scan/sk_u_g126/eng.7car.err clauses 31 false 0 rules 2
+== scan/sk_u_g127/eng.dr3e.err clauses 27 false 0 rules 1
+== scan/sk_u_g128/eng.8k6q.err clauses 26 false 0 rules 2
+== scan/sk_u_g129/eng.fklK.err clauses 16 false 0 rules 0
+== scan/sk_u_g12/eng.igYI.err clauses 445 false 0 rules 2
+== scan/sk_u_g130/eng.Mjlr.err clauses 235 false 0 rules 2
+== scan/sk_u_g131/eng.jo4m.err clauses 106 false 0 rules 1
+== scan/sk_u_g132/eng.vNfk.err clauses 15 false 0 rules 0
+== scan/sk_u_g133/eng.7Fsh.err clauses 1259 false 0 rules 2
+== scan/sk_u_g134/eng.EMj3.err clauses 13 false 0 rules 0
+== scan/sk_u_g135/eng.plFY.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g136/eng.Axtc.err clauses 7 false 0 rules 0
+== scan/sk_u_g137/eng.Hb5J.err clauses 51 false 0 rules 1
+== scan/sk_u_g138/eng.Iefd.err clauses 128 false 0 rules 2
+== scan/sk_u_g139/eng.v5a5.err clauses 1275 false 0 rules 5
+== scan/sk_u_g13/eng.IZPQ.err clauses 127 false 0 rules 2
+== scan/sk_u_g140/eng.0T7K.err clauses 67 false 0 rules 2
+== scan/sk_u_g141/eng.AnHI.err clauses 29 false 0 rules 3
+== scan/sk_u_g142/eng.aq4G.err clauses 65 false 0 rules 2
+== scan/sk_u_g143/eng.pALV.err clauses 12 false 0 rules 1
+== scan/sk_u_g144/eng.KOPH.err clauses 12 false 0 rules 0
+== scan/sk_u_g145/eng.u1ga.err clauses 33 false 0 rules 0
+== scan/sk_u_g146/eng.fFMy.err clauses 89 false 0 rules 2
+== scan/sk_u_g147/eng.uZYn.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g148/eng.rCuP.err clauses 55 false 0 rules 1
+== scan/sk_u_g149/eng.8IdX.err clauses 22 false 0 rules 1
+== scan/sk_u_g14/eng.N0Fc.err clauses 50 false 0 rules 1
+== scan/sk_u_g150/eng.Ukkw.err clauses 17 false 0 rules 1
+== scan/sk_u_g151/eng.WzUM.err clauses 10 false 0 rules 0
+== scan/sk_u_g152/eng.XG9f.err clauses 38 false 0 rules 0
+== scan/sk_u_g153/eng.bDQ5.err clauses 75 false 0 rules 0
+== scan/sk_u_g154/eng.bLsc.err clauses 154 false 0 rules 5
+== scan/sk_u_g155/eng.wYip.err clauses 13 false 0 rules 1
+== scan/sk_u_g156/eng.F5J1.err clauses 43 false 0 rules 1
+== scan/sk_u_g157/eng.QksK.err clauses 68 false 0 rules 1
+== scan/sk_u_g158/eng.vA04.err clauses 72 false 0 rules 1
+== scan/sk_u_g159/eng.Hzc8.err clauses 20 false 0 rules 0
+== scan/sk_u_g15/eng.uKO2.err clauses 25 false 0 rules 2
+== scan/sk_u_g160/eng.t4p6.err clauses 94 false 0 rules 2
+== scan/sk_u_g161/eng.idJE.err clauses 36 false 0 rules 1
+== scan/sk_u_g162/eng.uIbv.err clauses 48 false 0 rules 1
+== scan/sk_u_g163/eng.hZ03.err clauses 11 false 0 rules 0
+== scan/sk_u_g164/eng.btJi.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g165/eng.vxd4.err clauses 59 false 0 rules 1
+== scan/sk_u_g166/eng.G0ox.err clauses 23 false 0 rules 3
+== scan/sk_u_g167/eng.2Agk.err clauses 16 false 0 rules 1
+== scan/sk_u_g168/eng.E0Ko.err clauses 322 false 0 rules 7
+== scan/sk_u_g169/eng.1Lci.err clauses 15 false 0 rules 0
+== scan/sk_u_g16/eng.5QqP.err clauses 101 false 0 rules 1
+== scan/sk_u_g170/eng.vaHX.err clauses 51 false 0 rules 1
+== scan/sk_u_g171/eng.YhxD.err clauses 28 false 0 rules 1
+== scan/sk_u_g172/eng.kLQq.err clauses 46 false 0 rules 0
+== scan/sk_u_g173/eng.hUDx.err clauses 25 false 0 rules 2
+== scan/sk_u_g174/eng.u3f7.err clauses 66 false 0 rules 2
+== scan/sk_u_g175/eng.5anh.err clauses 8 false 0 rules 0
+== scan/sk_u_g176/eng.4HTb.err clauses 92 false 0 rules 1
+== scan/sk_u_g177/eng.0ccz.err clauses 164 false 0 rules 2
+== scan/sk_u_g178/eng.U5ck.err clauses 98 false 0 rules 2
+== scan/sk_u_g179/eng.6BeB.err clauses 15 false 0 rules 1
+== scan/sk_u_g17/eng.SWTk.err clauses 22 false 0 rules 1
+== scan/sk_u_g180/eng.07nZ.err clauses 28 false 0 rules 1
+== scan/sk_u_g181/eng.1QPT.err clauses 7 false 0 rules 1
+== scan/sk_u_g182/eng.1uT6.err clauses 60 false 0 rules 2
+== scan/sk_u_g183/eng.uS85.err clauses 14 false 0 rules 2
+== scan/sk_u_g184/eng.CJBD.err clauses 52 false 0 rules 1
+== scan/sk_u_g185/eng.G0bi.err clauses 20 false 0 rules 1
+== scan/sk_u_g186/eng.BKXT.err clauses 18 false 0 rules 1
+== scan/sk_u_g187/eng.xMyZ.err clauses 30 false 0 rules 1
+== scan/sk_u_g188/eng.OwLM.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g189/eng.FiZm.err clauses 22 false 0 rules 1
+== scan/sk_u_g18/eng.zbGi.err clauses 16 false 0 rules 2
+== scan/sk_u_g190/eng.B5MU.err clauses 9 false 0 rules 1
+== scan/sk_u_g191/eng.KUjh.err clauses 76 false 0 rules 2
+== scan/sk_u_g192/eng.xM7i.err clauses 198 false 0 rules 2
+== scan/sk_u_g193/eng.cirF.err clauses 51 false 0 rules 0
+== scan/sk_u_g194/eng.dd4O.err clauses 17 false 0 rules 1
+== scan/sk_u_g195/eng.Owgf.err clauses 91 false 0 rules 1
+== scan/sk_u_g196/eng.DpPw.err clauses 18 false 0 rules 2
+== scan/sk_u_g197/eng.QzSX.err clauses 14 false 0 rules 1
+== scan/sk_u_g198/eng.ebNs.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g199/eng.n4Ik.err clauses 557 false 0 rules 2
+== scan/sk_u_g19/eng.JlHE.err clauses 34 false 0 rules 2
+== scan/sk_u_g1/eng.8Qly.err clauses 112 false 0 rules 1
+== scan/sk_u_g200/eng.uG7j.err clauses 13 false 0 rules 1
+== scan/sk_u_g201/eng.00nC.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g202/eng.KBwX.err clauses 57 false 0 rules 1
+== scan/sk_u_g203/eng.1cgj.err clauses 59 false 0 rules 2
+== scan/sk_u_g204/eng.CiBd.err clauses 176 false 0 rules 1
+== scan/sk_u_g205/eng.lf0I.err clauses 178 false 0 rules 1
+== scan/sk_u_g206/eng.TwJS.err clauses 68 false 0 rules 2
+== scan/sk_u_g207/eng.Ygjz.err clauses 15 false 0 rules 1
+== scan/sk_u_g208/eng.BIIp.err clauses 126 false 0 rules 1
+== scan/sk_u_g209/eng.NDgp.err clauses 21 false 0 rules 1
+== scan/sk_u_g20/eng.Ivwo.err clauses 105 false 0 rules 2
+== scan/sk_u_g210/eng.WUpb.err clauses 19 false 0 rules 0
+== scan/sk_u_g211/eng.GMNW.err clauses 186 false 0 rules 1
+== scan/sk_u_g212/eng.p8CY.err clauses 15 false 0 rules 0
+== scan/sk_u_g213/eng.AbEQ.err clauses 18 false 0 rules 2
+== scan/sk_u_g214/eng.r2gO.err clauses 28 false 0 rules 1
+== scan/sk_u_g215/eng.glRB.err clauses 58 false 0 rules 2
+== scan/sk_u_g216/eng.ksAi.err clauses 44 false 0 rules 1
+== scan/sk_u_g217/eng.0FmY.err clauses 55 false 0 rules 0
+== scan/sk_u_g218/eng.FHsV.err clauses 23 false 0 rules 1
+== scan/sk_u_g219/eng.xCIO.err clauses 9 false 0 rules 0
+== scan/sk_u_g21/eng.BGNh.err clauses 64 false 0 rules 2
+== scan/sk_u_g220/eng.bC62.err clauses 34 false 0 rules 2
+== scan/sk_u_g221/eng.UuB2.err clauses 26 false 0 rules 2
+== scan/sk_u_g222/eng.RdRd.err clauses 328 false 0 rules 2
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/sk_u_g224/eng.xam4.err clauses 34 false 0 rules 2
+== scan/sk_u_g225/eng.WJA4.err clauses 17 false 0 rules 2
+== scan/sk_u_g226/eng.NJ1H.err clauses 40 false 0 rules 0
+== scan/sk_u_g227/eng.9n7t.err clauses 95 false 0 rules 1
+== scan/sk_u_g228/eng.XKIl.err clauses 19 false 0 rules 1
+== scan/sk_u_g229/eng.caSf.err clauses 77 false 0 rules 3
+== scan/sk_u_g22/eng.X4mY.err clauses 167 false 0 rules 1
+== scan/sk_u_g230/eng.oN9k.err clauses 86 false 0 rules 2
+== scan/sk_u_g231/eng.oNSm.err clauses 22 false 0 rules 1
+== scan/sk_u_g232/eng.0TPi.err clauses 14 false 0 rules 0
+== scan/sk_u_g233/eng.AHCA.err clauses 16 false 0 rules 1
+== scan/sk_u_g234/eng.5Z5J.err clauses 59 false 0 rules 2
+== scan/sk_u_g235/eng.SeAU.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g236/eng.mROC.err clauses 679 false 0 rules 3
+== scan/sk_u_g237/eng.CqPg.err clauses 77 false 0 rules 1
+== scan/sk_u_g238/eng.NRBZ.err clauses 101 false 0 rules 1
+== scan/sk_u_g239/eng.3S39.err clauses 11 false 0 rules 1
+== scan/sk_u_g23/eng.WaBL.err clauses 25 false 0 rules 0
+== scan/sk_u_g240/eng.KRR8.err clauses 161 false 0 rules 4
+== scan/sk_u_g241/eng.ymg0.err clauses 12 false 0 rules 2
+== scan/sk_u_g242/eng.si52.err clauses 174 false 0 rules 1
+== scan/sk_u_g243/eng.R6pi.err clauses 13 false 0 rules 1
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 89, in <module>
+    cls=load(fn); m,prod=build(cls)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s44/gmodel.py", line 42, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/sk_u_g245/eng.IT95.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g246/eng.7Cw8.err clauses 33 false 0 rules 2
+== scan/sk_u_g247/eng.4CMS.err clauses 163 false 0 rules 1
+== scan/sk_u_g248/eng.z7uM.err clauses 40 false 0 rules 2
+== scan/sk_u_g249/eng.gfXk.err clauses 43 false 0 rules 1
+== scan/sk_u_g24/eng.5Q4p.err clauses 75 false 0 rules 1
+== scan/sk_u_g250/eng.eZJT.err clauses 13 false 0 rules 1
+== scan/sk_u_g251/eng.cHlB.err clauses 34 false 0 rules 1
+== scan/sk_u_g252/eng.ZJSx.err clauses 35 false 0 rules 3
+== scan/sk_u_g253/eng.Hvg9.err clauses 89 false 0 rules 2
+== scan/sk_u_g254/eng.9tfL.err clauses 24 false 0 rules 1
+== scan/sk_u_g255/eng.a2vv.err clauses 117 false 0 rules 3
+== scan/sk_u_g256/eng.CqTk.err clauses 176 false 0 rules 2
+== scan/sk_u_g257/eng.K4Mn.err clauses 61 false 0 rules 2
+== scan/sk_u_g258/eng.RKM4.err clauses 177 false 0 rules 2
+== scan/sk_u_g259/eng.clHc.err clauses 51 false 0 rules 1
+== scan/sk_u_g25/eng.gtz6.err clauses 14 false 0 rules 0
+== scan/sk_u_g260/eng.aoe3.err clauses 32 false 0 rules 1
+== scan/sk_u_g261/eng.FIx5.err clauses 13 false 0 rules 1
+== scan/sk_u_g262/eng.boPx.err clauses 720 false 0 rules 2
+== scan/sk_u_g263/eng.MplH.err clauses 158 false 0 rules 1
+== scan/sk_u_g264/eng.69kF.err clauses 78 false 0 rules 1
+== scan/sk_u_g265/eng.eZLS.err clauses 248 false 0 rules 1
+== scan/sk_u_g266/eng.kA53.err clauses 24 false 0 rules 1
+== scan/sk_u_g267/eng.2Cfb.err clauses 26 false 0 rules 1
+== scan/sk_u_g268/eng.EQQV.err clauses 31 false 0 rules 0
+== scan/sk_u_g269/eng.FucU.err clauses 10 false 0 rules 1
+== scan/sk_u_g26/eng.q7Ug.err clauses 132 false 0 rules 2
+== scan/sk_u_g270/eng.SvKg.err clauses 2 false 1 rules 0
+  FALSE T -> F
+== scan/sk_u_g271/eng.BTq3.err clauses 31 false 0 rules 1
+== scan/sk_u_g272/eng.7kXy.err clauses 11 false 0 rules 1
+== scan/sk_u_g273/eng.dCZw.err clauses 61 false 0 rules 2
+== scan/sk_u_g274/eng.HC1U.err clauses 21 false 0 rules 3
+== scan/sk_u_g275/eng.fLvV.err clauses 34 false 0 rules 2
+== scan/sk_u_g276/eng.MgyH.err clauses 31 false 0 rules 0
+== scan/sk_u_g277/eng.LaK7.err clauses 39 false 0 rules 1
+== scan/sk_u_g278/eng.5iHs.err clauses 67 false 0 rules 1
+== scan/sk_u_g279/eng.axYj.err clauses 461 false 0 rules 2
+== scan/sk_u_g27/eng.zlCa.err clauses 26 false 0 rules 1
+== scan/sk_u_g280/eng.ksIu.err clauses 349 false 0 rules 1
+== scan/sk_u_g281/eng.70wP.err clauses 51 false 0 rules 2
+== scan/sk_u_g282/eng.jT2D.err clauses 40 false 0 rules 3
+== scan/sk_u_g283/eng.QKT3.err clauses 78 false 0 rules 2
+== scan/sk_u_g284/eng.VSlk.err clauses 34 false 0 rules 2
+== scan/sk_u_g285/eng.C5l0.err clauses 11 false 0 rules 1
+== scan/sk_u_g286/eng.ZCT1.err clauses 37 false 0 rules 0
+== scan/sk_u_g287/eng.amfo.err clauses 18 false 0 rules 2
+== scan/sk_u_g288/eng.oLjI.err clauses 47 false 0 rules 1
+== scan/sk_u_g289/eng.6XYy.err clauses 68 false 0 rules 1
+== scan/sk_u_g28/eng.anUR.err clauses 16 false 0 rules 1
+== scan/sk_u_g290/eng.yFr4.err clauses 272 false 0 rules 1
+== scan/sk_u_g291/eng.hYJ6.err clauses 13 false 0 rules 0
+== scan/sk_u_g292/eng.IK0z.err clauses 66 false 0 rules 2
+== scan/sk_u_g293/eng.lekr.err clauses 66 false 0 rules 2
+== scan/sk_u_g294/eng.opQr.err clauses 28 false 0 rules 1
+== scan/sk_u_g295/eng.t3tA.err clauses 408 false 0 rules 2
+== scan/sk_u_g296/eng.JyGp.err clauses 31 false 0 rules 2
+== scan/sk_u_g297/eng.tnZH.err clauses 60 false 0 rules 2
+== scan/sk_u_g298/eng.4UEI.err clauses 11 false 0 rules 1
+== scan/sk_u_g299/eng.c2uJ.err clauses 17 false 0 rules 0
+== scan/sk_u_g29/eng.CDjL.err clauses 17 false 0 rules 2
+== scan/sk_u_g2/eng.YYb6.err clauses 83 false 0 rules 1
+== scan/sk_u_g300/eng.gn1n.err clauses 12 false 0 rules 1
+== scan/sk_u_g30/eng.hOYg.err clauses 67 false 0 rules 1
+== scan/sk_u_g31/eng.A9sa.err clauses 70 false 0 rules 2
+== scan/sk_u_g32/eng.TX73.err clauses 35 false 0 rules 1
+== scan/sk_u_g33/eng.x0QL.err clauses 261 false 0 rules 5
+== scan/sk_u_g34/eng.DQe6.err clauses 26 false 0 rules 1
+== scan/sk_u_g35/eng.rjxh.err clauses 17 false 0 rules 1
+== scan/sk_u_g36/eng.HrcL.err clauses 28 false 0 rules 0
+== scan/sk_u_g37/eng.7dx3.err clauses 123 false 0 rules 1
+== scan/sk_u_g38/eng.2sAh.err clauses 134 false 0 rules 1
+== scan/sk_u_g39/eng.viSh.err clauses 17 false 0 rules 2
+== scan/sk_u_g3/eng.UQwv.err clauses 37 false 0 rules 1
+== scan/sk_u_g40/eng.6KMj.err clauses 5 false 0 rules 0
+== scan/sk_u_g41/eng.00Nd.err clauses 51 false 0 rules 2
+== scan/sk_u_g42/eng.2Or6.err clauses 13 false 0 rules 1
+== scan/sk_u_g43/eng.ucCc.err clauses 183 false 0 rules 3
+== scan/sk_u_g44/eng.wQO1.err clauses 59 false 0 rules 0
+== scan/sk_u_g45/eng.GomA.err clauses 14 false 0 rules 1
+== scan/sk_u_g46/eng.oTM6.err clauses 15 false 0 rules 2
+== scan/sk_u_g47/eng.ucxb.err clauses 20 false 0 rules 0
+== scan/sk_u_g48/eng.5NCh.err clauses 15 false 0 rules 0
+== scan/sk_u_g49/eng.l152.err clauses 19 false 0 rules 2
+== scan/sk_u_g4/eng.whpU.err clauses 25 false 0 rules 2
+== scan/sk_u_g50/eng.R4aK.err clauses 655 false 0 rules 3
+== scan/sk_u_g51/eng.JC3n.err clauses 7 false 0 rules 1
+== scan/sk_u_g52/eng.bSXZ.err clauses 13 false 0 rules 0
+== scan/sk_u_g53/eng.1Rk0.err clauses 118 false 0 rules 2
+== scan/sk_u_g54/eng.YiWG.err clauses 21 false 0 rules 2
+== scan/sk_u_g55/eng.aJ6D.err clauses 7 false 0 rules 1
+== scan/sk_u_g56/eng.xDLc.err clauses 23 false 0 rules 2
+== scan/sk_u_g57/eng.JajQ.err clauses 47 false 0 rules 4
+== scan/sk_u_g58/eng.ZFHq.err clauses 116 false 0 rules 3
+== scan/sk_u_g59/eng.9YAX.err clauses 51 false 0 rules 1
+== scan/sk_u_g5/eng.SQx2.err clauses 137 false 0 rules 2
+== scan/sk_u_g60/eng.aiEg.err clauses 60 false 0 rules 1
+== scan/sk_u_g61/eng.nO4z.err clauses 28 false 0 rules 0
+== scan/sk_u_g62/eng.fKIj.err clauses 21 false 0 rules 1
+== scan/sk_u_g63/eng.S83P.err clauses 89 false 0 rules 1
+== scan/sk_u_g64/eng.NztD.err clauses 74 false 0 rules 0
+== scan/sk_u_g65/eng.s9Hh.err clauses 13 false 0 rules 1
+== scan/sk_u_g66/eng.zhpP.err clauses 28 false 0 rules 2
+== scan/sk_u_g67/eng.Dbbi.err clauses 61 false 0 rules 1
+== scan/sk_u_g68/eng.eiGc.err clauses 16 false 0 rules 0
+== scan/sk_u_g69/eng.poK6.err clauses 169 false 0 rules 2
+== scan/sk_u_g6/eng.Odgd.err clauses 389 false 0 rules 4
+== scan/sk_u_g70/eng.61eL.err clauses 94 false 0 rules 2
+== scan/sk_u_g71/eng.I8Sm.err clauses 33 false 0 rules 1
+== scan/sk_u_g72/eng.Y1Z1.err clauses 9 false 0 rules 1
+== scan/sk_u_g73/eng.AlPV.err clauses 34 false 0 rules 1
+== scan/sk_u_g74/eng.c0Fa.err clauses 191 false 0 rules 5
+== scan/sk_u_g75/eng.N8H1.err clauses 43 false 0 rules 2
+== scan/sk_u_g76/eng.I5Jg.err clauses 51 false 0 rules 1
+== scan/sk_u_g77/eng.qpgV.err clauses 33 false 0 rules 1
+== scan/sk_u_g78/eng.j4wJ.err clauses 9 false 0 rules 1
+== scan/sk_u_g79/eng.WGA3.err clauses 44 false 0 rules 2
+== scan/sk_u_g7/eng.MJqe.err clauses 24 false 0 rules 0
+== scan/sk_u_g80/eng.m0wk.err clauses 17 false 0 rules 1
+== scan/sk_u_g81/eng.MyJZ.err clauses 2236 false 0 rules 2
+== scan/sk_u_g82/eng.0Phx.err clauses 23 false 0 rules 2
+== scan/sk_u_g83/eng.iwMM.err clauses 34 false 0 rules 1
+== scan/sk_u_g84/eng.4uGu.err clauses 22 false 0 rules 0
+== scan/sk_u_g85/eng.O1GN.err clauses 8 false 0 rules 1
+== scan/sk_u_g86/eng.Uxvd.err clauses 23 false 0 rules 2
+== scan/sk_u_g87/eng.QnGv.err clauses 19 false 0 rules 1
+== scan/sk_u_g88/eng.Fw5h.err clauses 207 false 0 rules 1
+== scan/sk_u_g89/eng.zksg.err clauses 56 false 0 rules 2
+== scan/sk_u_g8/eng.6rEz.err clauses 44 false 0 rules 2
+== scan/sk_u_g90/eng.dVga.err clauses 78 false 0 rules 1
+== scan/sk_u_g91/eng.8csg.err clauses 351 false 0 rules 2
+== scan/sk_u_g92/eng.hq2T.err clauses 36 false 0 rules 1
+== scan/sk_u_g93/eng.Jxvb.err clauses 26 false 0 rules 1
+== scan/sk_u_g94/eng.7Njw.err clauses 52 false 0 rules 2
+== scan/sk_u_g95/eng.7qCl.err clauses 42 false 0 rules 5
+== scan/sk_u_g96/eng.FfVD.err clauses 78 false 0 rules 1
+== scan/sk_u_g97/eng.gOjI.err clauses 88 false 0 rules 3
+== scan/sk_u_g98/eng.svtl.err clauses 71 false 0 rules 1
+== scan/sk_u_g99/eng.qejy.err clauses 6381 false 0 rules 5
+== scan/sk_u_g9/eng.JGaa.err clauses 64 false 0 rules 1
+== scan/mp_p1c/eng.1tN7.err clauses 19 false 0 rules 1
+== scan/mp_p1/eng.8kYN.err clauses 1 false 1 rules 0
+  FALSE T -> F
+== scan/mp_p2/eng.xty8.err clauses 1 false 1 rules 0
+  FALSE T -> F
+== scan/mp_p3/eng.odkI.err clauses 1 false 1 rules 0
+  FALSE T -> F
+== scan/mp_p4/eng.NKt0.err clauses 1 false 1 rules 0
+  FALSE T -> F
+== scan/mp_q1/eng.691o.err clauses 31 false 0 rules 1
+== scan/mp_q2/eng.iVbd.err clauses 31 false 0 rules 1
+== scan/mp_q3/eng.k3G0.err clauses 33 false 0 rules 1
+== scan/mp_q4/eng.BA6C.err clauses 33 false 0 rules 1
+SCAN_DONE
