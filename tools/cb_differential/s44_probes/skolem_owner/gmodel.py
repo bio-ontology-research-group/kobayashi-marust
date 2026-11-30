@@ -28,7 +28,9 @@ def parse_lit(s):
     return None
 def lkey(l):
     if l[0] in 'EN': return (tk(l[1]),0 if l[0]=='E' else 1,tk(l[2]),'')
-    if l[0]=='C': return (tk(l[2]),2,(0,0,0),l[1])
+    if l[0]=='C':
+        m=re.match(r'^Q_(\d+)$',l[1])   # internal definers above named concepts (KM_SEQ_ORDER)
+        return (tk(l[2]),2,(1,int(m.group(1)),0) if m else (0,0,0),l[1])
     a,b=tk(l[2]),tk(l[3]); return (max(a,b),3,min(a,b),l[1]+('>' if a>=b else '<'))
 def load(fn):
     blocks=[];cur=None

@@ -5799,15 +5799,45 @@ these inputs, `s42/hcmp.log`, `s43/probes_s43.log`) on the default and
 on `nominals`, a time-out before and `CONSISTENT` now (11 s), which agrees
 with HermiT. `cargo test --release --no-fail-fast --lib` and the integration tests that touch nominals, merges or the live-state wire (`abox_assertions`, `bridge_nominal_merge_reuse`, `cb_live_state`, `cb_nn1811`, `cb_nominal_merge_import`, `merge_hypotheses`, `nominal_cb_predecessor`, `nominal_ground_body`, `nominal_label_relay`, `nominal_seq_order`, `r3_disjunctive_equality`, `source_incremental_nominals`): lib 3,284 pass, 22 fail = the 21 known checker-dependent failures (the list of `s36/full_test.failed`) and `orchestrate::tests::composite_layout_uses_source_individuals_before_nominal_clause_augmentation`, whose expected widths were function-field widths after the change (fixed: 17, 19, 15, 17, 17; rerun passes, `s44/logs/t2.log`); every integration test listed passes (`s44/logs/sel_test.log`). The full integration suite (121 test binaries, one LTO link each) was not run: a first attempt ran out of memory at `-j 4`, a second at `-j 1` was stopped after an hour of linking.
 
-*An observation, not followed up:* `rnd2/g265` (old and new engine) has
-ground clauses with a body atom in the ground context
-(`Y(o3) → Q_8(o3)`, `Y(o3) → Q_9(o3)`, beside `→ Y(o3) ∨ Q_6(o3)` and the
-hypothesis `Y(o3) → Y(o3)`), and no resolvent `→ Q_6(o3) ∨ Q_8(o3)`;
-`gmodel.py` (which takes only body-free clauses as productive) leaves them
-false. Such a state is outside `KShapeN` (`nopred`), so `km_model_n` does
-not apply to it; the answer agrees with HermiT. Whether KM's Hyper should
-join such a body label with a maximal head atom over the same individual
-is open.
+*`rnd2/g265` and ground hypothesis clauses (second part of the session).*
+The two false clauses of `g265` (`Y(o3) → Q_8(o3)`, `Y(o3) → Q_9(o3)`
+beside `→ Y(o3) ∨ Q_6(o3)`) were an error of `gmodel.py`: it ordered
+concepts over one term by name, which is not a linear extension of KM's
+order when the Sequoia definer order is on (`KM_SEQ_ORDER`, switched on
+automatically when a disjunctive head holds an internal definer: internal
+`Q_i` above named concepts), so it made `Y(o3)` true where KM's order has
+`Q_6(o3)` maximal. With internal definers above named concepts (a linear
+extension in both modes) every clause of `g265` is true, and the rescan of
+all 991 dumps (`logs/scan_all2.log`) has no false clause outside the 30
+inconsistent runs and no Skolem term of a representative with a foreign
+owner. Probes `s44_probes/onend/y1`–`y3` (`g265` with `¬C3(b)`, `¬X(a)`,
+both) agree with HermiT on both routes. **The shape outside the proof**:
+65 of the 991 runs have ground clauses with a body atom in the ground
+context, such as `Y(o3) → Y(o3)` and its consequences `Y(o3) → Q_8(o3)`:
+the ground context is the *target* of a Succ (a label offered to it as a
+hypothesis, to be returned by Pred). `KShapeN.nopred` ("no atom in a
+body") excludes these states, so `km_model_n` does not cover these runs.
+No wrong answer is known (all clauses true in the port's model, the
+answers agree with HermiT). Suggested change on the proof side: let
+`model_n` take clauses with ground hypothesis atoms whose atoms are never
+maximal (in `g265` the bodies are named concepts, below the internal
+heads), or prove that every such clause is subsumed once the hypothesis is
+replaced by the ground context's own value of the atom; an engine change
+(not offering labels to the ground context) would change the exchange
+with nominal edges and is not suggested before the proof side is tried.
+
+*Was the one-end rewriting observable?* Argument that it is not: an
+individual `c` merged into `b` passes every head atom over `c` to `b` (Eq
+at the maximal term always fired), and the successor contexts of Skolem
+terms of `b` receive `b`'s labels, a superset of `c`'s; so every
+derivation at `c` is repeated at `b`, and the missing `R(b, t)` beside
+`R(c, t)` only lacks a duplicate of what `b` derives itself. Probes
+`s44_probes/onend/e1`–`e3` (a merge from a functional role, a role atom
+to a nominal returned by Pred from a successor of the merged individual,
+a universal restriction at the representative or at the merged one) agree
+with HermiT on both routes with the old and the new engine; the 1,011
+inputs above agree as well. So the bug broke the proof's closure
+hypothesis (`KClosedC.supR`), not, as far as found, an answer.
 
 **Handover for the next session (written at the end of the forty-fourth):
 the joined model with merged individuals.** Item (1) of the forty-third
