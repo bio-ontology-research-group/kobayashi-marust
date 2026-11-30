@@ -1277,6 +1277,18 @@ impl Reasoner {
         } else {
             prepared.named_queries()
         };
+        // Certified CBAlg mode: one root per nominal proxy `__nom__o` as well.
+        // The checker reads from it that `{o}` is satisfiable (FrontNom,
+        // docs/CB-RUST-REFINEMENT.md); the proxies' rows are internal and
+        // never published.
+        if std::env::var_os("KM_CB_CBALG_CHECKER").is_some() {
+            for (iri, name) in self.sig0.concept_names.iter().enumerate() {
+                let iri = iri as Iri;
+                if name.starts_with("__nom__") && !queries.contains(&iri) {
+                    queries.push(iri);
+                }
+            }
+        }
         // KM_QUERIES: classify only the named subjects listed (comma-
         // separated internal names) — the certified-EL hybrid's residue path:
         // elc answers every subject its certificate determined, and the

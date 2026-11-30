@@ -8,6 +8,7 @@ import ContextCalculus.CBAlg.FrontCheckR
 import ContextCalculus.CBAlg.FrontCheckQ
 import ContextCalculus.CBAlg.FrontCheckA
 import ContextCalculus.CBAlg.FrontCheckN
+import ContextCalculus.CBAlg.FrontNom
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -347,6 +348,8 @@ def compare (names : Array String) (complete : List RootInfo) (sound : Option (L
       if !c.bot then consistentWitness := true
       match q with
       | some a =>
+        -- a nominal proxy's root is read by `nomCheck` only; its row is internal
+        if (names.getD a "").startsWith "__nom__" then pure () else
         if c.core != [some a] then
           missing := missing.push s!"root {idx}: core is not the query concept"
         let aname := names[a]!
@@ -720,24 +723,57 @@ def runE (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) :=
 
 end E
 
-def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String) := do
+/-- The nominal check of `FrontNom` for an equality-free run: the names
+`τ n` (the proxy and the units of every context whose core is `{n(x)}` or
+empty; the history proves them entailed by `n`), the uniformity clauses
+`n(x) ∧ P(x) → ⊥` for every other name, every clause of `Op = O ++ U`
+merge-safe, the run closed for `Op` (`check` on the same contexts), and a
+root of each proxy without the empty clause (`check_unsat` for `Op`). -/
+def nomCheck (nf nc nr : Nat) (snapJ : Json) (s : Snap (Fin nf) (Fin nc) (Fin nr))
+    (qs : List (Option Nat)) (infos : List RootInfo) (noms : List (Fin nc))
+    (ct : Fin nc → Fin nc → Bool) : Except String Unit := do
+  let mut U : Array (OClause (Fin nf) (Fin nc) (Fin nr)) := #[]
+  for n in noms do
+    let hasRoot := (infos.zip qs).any (fun (c, q) => c.root && q == some n.val && c.core == [some n.val] && !c.bot)
+    if !hasRoot then throw s!"no root of the nominal proxy {n.val} without the empty clause"
+    let tau := infos.filter (fun c => c.core.all (· == some n.val)) |>.flatMap (·.units)
+    for P in List.finRange nc do
+      if P != n && !tau.contains P.val then U := U.push (FrontNom.uCl n P)
+  let Op := s.O ++ U.toList
+  match Op.find? (fun oc => !FrontNom.msB oc) with
+  | some _ => throw "a clause is not merge-safe"
+  | none => pure ()
+  let (s', _) ← decSnap nf nc nr snapJ (some Op)
+  if !(s'.check Fin.val Fin.val ct) then throw s!"the run is not closed for the {U.size} uniformity clauses"
+
+def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String × String) := do
   let nf := (← getNat snapJ "function_count") + 1
   let nc ← getNat snapJ "concept_count"
   let nr ← getNat snapJ "role_count"
   let names ← (← getArr snapJ "concept_names").mapM (·.getStr?)
   if (← getNat snapJ "pending_messages") != 0 then throw "pending messages"
   if (← (← snapJ.getObjVal? "message_truncated").getBool?) then throw "message cap truncated"
-  if ← hasEq snapJ then return ← runE nf nc nr snapJ outJ
+  if ← hasEq snapJ then
+    let (a, b) ← runE nf nc nr snapJ outJ
+    return (a, b, if names.any (·.startsWith "__nom__") then "a run with equality" else "")
   let (s, qs) ← decSnap nf nc nr snapJ
   let ct ← concTie nc snapJ
   let ok := s.check Fin.val Fin.val ct
-  if !ok then return (false, "closure or shape check failed")
+  if !ok then return (false, "closure or shape check failed", "")
   let sound ← match histCheck nf nc nr snapJ s with
     | .ok (some true) => pure (some (s.ctxs.toList.map (rootInfo nf nc nr)))
-    | .ok (some false) => return (false, "history check failed")
+    | .ok (some false) => return (false, "history check failed", "")
     | .ok none => pure none
-    | .error e => return (false, s!"history: {e}")
-  compare names (s.ctxs.toList.map (rootInfo nf nc nr)) sound qs outJ s.ctxs.size s.O.length
+    | .error e => return (false, s!"history: {e}", "")
+  let (ok, msg) ← compare names (s.ctxs.toList.map (rootInfo nf nc nr)) sound qs outJ s.ctxs.size s.O.length
+  -- nominal proxies (`FrontNom`): read only by the frontend half
+  let noms := (List.finRange nc).filter (fun i => (names.getD i.val "").startsWith "__nom__")
+  if noms.isEmpty then return (ok, msg, "")
+  let nst := if !ok || sound.isNone then "the run is not checked with its history" else
+    match nomCheck nf nc nr snapJ s qs (s.ctxs.toList.map (rootInfo nf nc nr)) noms ct with
+    | .ok () => ""
+    | .error e => e
+  return (ok, msg, nst)
 
 
 /-! ## The frontend half (`FrontCheck.frontOK`)
@@ -788,6 +824,9 @@ partial def fGCg {C R : Type} (fc : String → Except String C) (fr : Json → E
   let obj ← j.getObj?
   match obj.toArray.toList with
   | [⟨"Name", v⟩] => return .atom (← fc (← v.getStr?))
+  -- `{o}` is the proxy name `__nom__o`, read with the nominal semantics
+  -- (`FrontNom.NomS`); `frontRun` accepts it only after `nomCheck`
+  | [⟨"Nominal", v⟩] => return .atom (← fc ("__nom__" ++ (← v.getStr?)))
   | [⟨"Not", v⟩] => return .not (← fGCg fc fr v)
   | [⟨"And", v⟩] =>
     let cs ← (← v.getArr?).toList.mapM (fGCg fc fr)
@@ -1613,8 +1652,22 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
     let pruT := fi.pru.all (fun p => !Tc.contains p.1 && !Tc.contains p.2)
     return (false, s!"front checked false (ria): tx {FrontCheck.txB x}, pruned outside {pruT}, mirror {mir}, not admissible: {badA.map showOC}; clause not justified: {badC.map (fun oc => showOC (FrontCheck.toOC oc))}")
 
+/-- The individuals of the source's nominals and the source class names that
+look like proxies. -/
+partial def nomsIn : Json → List String × List String
+  | .obj kvs => kvs.toArray.foldl (fun (acc : List String × List String) ⟨k, v⟩ =>
+      let (a, b) := acc
+      match k, v with
+      | "Nominal", .str o => (o :: a, b)
+      | "Name", .str c => (a, if c.startsWith "__nom__" then c :: b else b)
+      | _, _ => let (a', b') := nomsIn v; (a' ++ a, b' ++ b)) ([], [])
+  | .arr vs => vs.foldl (fun (acc : List String × List String) v =>
+      let (a', b') := nomsIn v; (a' ++ acc.1, b' ++ acc.2)) ([], [])
+  | _ => ([], [])
+
 /-- The frontend half: decode, check `frontOK`, report. -/
-def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × String) := do
+def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nominal check was not run") :
+    Except String (Bool × String) := do
   let nf := (← getNat snapJ "function_count") + 1
   let nc ← getNat snapJ "concept_count"
   let nr ← getNat snapJ "role_count"
@@ -1629,8 +1682,22 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   for h : i in [0:rnames.size] do
     if hi : i < nr then rol := rol.insert rnames[i] ⟨i, hi⟩
   let m : FNames nc nr := ⟨con, rol⟩
+  -- nominals (`FrontNom`): only on the base path, without an ABox, with
+  -- every proxy of the clause signature a nominal of the source
+  let (nomInd, nomNames) := nomsIn (← fj.getObjVal? "source")
+  let hasNom := !nomInd.isEmpty
+  if !nomNames.isEmpty then throw "a source class name looks like a nominal proxy"
+  if hasNom then
+    if nomSt != "" then throw s!"unsupported source concept Nominal ({nomSt})"
+    for nm in names do
+      if nm.startsWith "__nom__" && !nomInd.any (fun o => "__nom__" ++ o == nm) then
+        throw s!"proxy {nm} is not a nominal of the source"
   let (S, Fs, Ts, Ln, Ch, Lg) ← fSource m fj
   let Ab ← fABox m fj
+  if hasNom then
+    if eqRun || !Ts.isEmpty || !Ch.isEmpty || names.any (fun n => n.startsWith "__ria__" || n.startsWith "__chain__")
+        || !Ab.cas.isEmpty || !Ab.ras.isEmpty || !Ln.isEmpty || !Lg.isEmpty || !Fs.isEmpty then
+      throw "unsupported source concept Nominal (with equality, transitivity, chains, numbers or an ABox)"
   -- for the atomic ABox witness: the root query concepts and the published rows
   let mut roots : Std.HashSet String := {}
   if !Ab.cas.isEmpty then
@@ -1922,7 +1989,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
       let badA := (ef.zipIdx.find? (fun p => !(FrontTrans.admB Tc (p.1 :: FrontCheck.candA x p.2) p.1))).map (·.1)
       return (false, s!"front checked false: functional not pruned {pruF}, transitive in closure set {tsTc}, pruned pairs inside or outside {pruT}, walk {walk} (first misplaced {walkBad.map showOC}), functional schemas {fsS}, not admissible for the closure: {badA.map showOC}; pruned bridges {fi.pru.length}")
   if FrontCheck.frontOK fi then
-    return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)"
+    return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
   else
     return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
 
@@ -1961,12 +2028,12 @@ def main (args : List String) : IO UInt32 := do
         | none => IO.eprintln "CBALG_FRONT_ONLY needs FRONT.json"; return 2
       match CBAlgCertCheck.run j outJ with
       | .error e => IO.println s!"UNSUPPORTED {e}"; return 3
-      | .ok (ok, msg) =>
+      | .ok (ok, msg, nomSt) =>
         let t1 ← IO.monoMsNow
         -- the frontend half, reported on the same first line
         let fmsg := match frontJ with
           | some fj => if ok then
-              match CBAlgCertCheck.frontRun j fj outJ with
+              match CBAlgCertCheck.frontRun j fj outJ nomSt with
               | .ok (_, m) => "; " ++ m
               | .error e => s!"; front checked false: unsupported: {e}"
             else ""
