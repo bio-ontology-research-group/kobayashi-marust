@@ -1001,11 +1001,22 @@ def axiomOK (k : ℕ) (ax : GAx Con Rol) : Bool :=
       | .lem _ => false) ||
     fi.pru.any fun p => roleMatch R T (.nm p.2) (.iv p.1)
 
-/-- A clause that reads an enlarged role is a bridge into its partner. -/
+/-- An inclusion `a ⊑ c` between two enlarged roles whose partners are
+included too (the clause itself for symmetric roles, enlarged with their own
+converse). -/
+def incPru (a c : Rol) : Bool :=
+  fi.pru.any fun p => p.1 == a && fi.pru.any fun q => q.1 == c &&
+    ((p.2 == a && q.2 == c) || fi.O.toList.any (fun o => rinc o == some (.nm p.2, .nm q.2)))
+
+/-- A clause that reads an enlarged role is a bridge into its partner, or an
+inclusion into an enlarged role whose partner includes the reader's partner. -/
 def bridgeOK (oc : OClause F Con Rol) : Bool :=
   match rinc oc with
-  | some (R, T) => fi.pru.any fun p =>
-      (R = .nm p.1 ∧ T = .iv p.2) || (R = .iv p.1 ∧ T = .nm p.2)
+  | some (R, T) => (fi.pru.any fun p =>
+      (R = .nm p.1 ∧ T = .iv p.2) || (R = .iv p.1 ∧ T = .nm p.2)) ||
+    (match R, T with
+      | .nm a, .nm c => incPru fi a c
+      | _, _ => false)
   | none => false
 
 def readsPru (oc : OClause F Con Rol) : Bool :=
@@ -1087,6 +1098,15 @@ theorem pru_unique (h : pruOK fi = true) {p q : Rol × Rol} (hp : p ∈ fi.pru) 
   have := h.1 p hp q hq
   exact ⟨fun h1 => this.1.resolve_left (not_not.2 h1), fun h1 => this.2.resolve_left (not_not.2 h1)⟩
 
+theorem rinc_apply {D : Type} {J : Interp F Con Rol D} (hJ : Model J fi.O.toList) {o : OClause F Con Rol}
+    (ho : o ∈ fi.O.toList) {R T : Rol} (h : rinc o = some (.nm R, .nm T)) {d e : D} (hR : J.role R d e) :
+    J.role T d e := by
+  obtain ⟨a, b, j, hbd, hhd, hra, hrb⟩ := rinc_spec h
+  obtain ⟨b', hb', hh'⟩ := hJ o ho d (fun _ => e) (by
+    rw [hbd, List.forall_mem_singleton, holds_role J d _ hra]; exact hR)
+  rw [hhd, List.mem_singleton] at hb'; subst hb'
+  exact (holds_role J d _ hrb).1 hh'
+
 theorem model_enl (h : pruOK fi = true) {D : Type} {J : Interp F Con Rol D}
     (hJ : Model J fi.O.toList) : Model (enl fi.pru J) fi.O.toList := by
   intro oc hoc d e hb
@@ -1100,6 +1120,37 @@ theorem model_enl (h : pruOK fi = true) {D : Type} {J : Interp F Con Rol D}
     split at hall
     · rename_i R T hri
       obtain ⟨a, b, j, hbd, hhd, hra, hrb⟩ := rinc_spec hri
+      rcases Bool.or_eq_true_iff.1 hall with hall | hinc
+      swap
+      · -- an inclusion between enlarged roles
+        split at hinc
+        · rename_i ra rc
+          simp only [incPru, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at hinc
+          obtain ⟨p, hp, rfl, q, hq, rfl, hpq⟩ := hinc
+          rw [hbd, List.forall_mem_singleton] at hb
+          rw [hhd]
+          refine ⟨b, List.mem_singleton_self _, ?_⟩
+          have hbody := (holds_role (enl fi.pru J) d e hra).1 hb
+          rw [holds_role (enl fi.pru J) d e hrb]
+          simp only [evalR, dI, enl, evalO] at hbody ⊢
+          rcases hbody with h1 | ⟨r', hr', h2⟩
+          · obtain ⟨b', hb', hh'⟩ := hcl (by rw [hbd, List.forall_mem_singleton]; exact (holds_role J d e hra).2 h1)
+            rw [hhd, List.mem_singleton] at hb'; subst hb'
+            exact Or.inl ((holds_role J d e hrb).1 hh')
+          · have := (pru_unique fi h hp hr').1 rfl
+            simp only at this; subst this
+            refine Or.inr ⟨q.2, hq, ?_⟩
+            rcases hpq with ⟨h3, h4⟩ | hO
+            · -- the clause itself, read at the other end
+              rw [h3] at h2
+              rw [h4]
+              obtain ⟨b', hb', hh'⟩ := hJ oc hoc (e j) (fun _ => d) (by
+                rw [hbd, List.forall_mem_singleton, holds_role J _ _ hra]; exact h2)
+              rw [hhd, List.mem_singleton] at hb'; subst hb'
+              exact (holds_role J _ _ hrb).1 hh'
+            · obtain ⟨o, ho, hro⟩ := hO
+              exact rinc_apply fi hJ ho hro h2
+        · cases hinc
       obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hall
       rw [hbd, List.forall_mem_singleton] at hb
       rw [hhd]
