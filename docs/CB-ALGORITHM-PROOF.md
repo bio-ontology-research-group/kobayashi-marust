@@ -627,9 +627,12 @@ every ontology clause true at every individual (`km_geq_hyper`, non-vacuity
 `nv_km_geq_hyper`). Step 3 in part: the trees of ordinary contexts with
 equality below every unmerged `f_k(o)`, started from KM's successor context
 with the interface read off the ground model, have the per-node facts
-(`ground_tree_facts`, non-vacuity `nv_ground_tree`). The interpretation
-gluing ground elements and trees, the `y ≈ o` interface, rule soundness and
-the run remain (rest of step 3, steps 4–5).
+(`ground_tree_facts`, non-vacuity `nv_ground_tree`), and the joined
+interpretation is a model of the ontology with the state's facts
+(`km_eq_model`, non-vacuity `nv_km_eq_model`; new engine-state hypothesis
+`KLocal`). Merges of a successor into its predecessor individual are covered
+by the same construction. Rule soundness, the engine's run, the readout and
+individual merges remain (step 5).
 
 ## 2. Relationship to the Lean reference procedure
 
@@ -5043,29 +5046,74 @@ one individual with `A(o)`; KM's state `r(o, f₀(o))`, `r(o, f₁(o))`,
 merged into `f₀(o)`, `f₀(o)` irreducible, its start interface has `r(y, x)`
 and `A(y)`, the facts hold at every node below it.
 
-**Handover for the rest of step 3 (the interpretation), not started.**
-Everything up to the facts at every tree node is proved; what remains is the
-model. Domain: the ground normal forms that are individuals or irreducible
-`f_k(o)` with a true atom (`gIC`'s domain `NF nf` restricted to these,
-"alive"), plus, for each such `f_k(o)` with `gsucc o k = some v`, the paths
-`i :: w` alive in `nodeFrom st fr lrC (v, localM v 2 (gJ0 … o k))` (the
-empty path is `f_k(o)` itself, already a ground element). Denotation inside
-a tree (`EqGlobal.gden`): a reducible `f_i(x)` goes to its node's normal
-form, `y` at a path `w` to the parent path, and `y` at a first-level node
-(path `[]`, the element `f_k(o)`) to the individual `o`. Roles: between
-ground elements by `gIC`, between tree nodes as `EqGlobal.roleG`, between
-`f_k(o)` and `o` either way (they agree: `FactsF.iface`/`jint` with
-`gJ0`). `ModelE` then needs: at individuals, `km_geq_hyper` with the
-neighbours outside the ground elements excluded by guardedness (a deep tree
-node is not a neighbour of an individual, as in `Forest.guardF_bound`); at
-tree nodes, `EqGlobal.modelE_sat`'s argument (`agreeG`, `alive_of_true`,
-`nok_of_true`, `nbrT_facts`, `holdsO_gpred`) copied for `nodeFrom`, with the
-first-level node's parent read from the ground model. A shape condition is
-needed that every role atom with a Skolem term `f_k(o)` has `o` as its
-individual end (true of KM's states, not yet in `KShape`). Step 4 (`y ≈ o`:
-a node's `f_i(x)` merged into its predecessor) is then the case `nf (f_i) =
-y` that `FactsF` already allows; at a first-level node it sends `f_i(f_k(o))`
-to `o`.
+**Step 3, third part: the joined model (`CBAlg/EqLocalSat.lean`,
+`CBAlg/GroundEqModel.lean`, `NVGroundEqModel.lean`, thirty-eighth session).
+Step 3 is done.**
+
+* `EqGlobal.local_sat`: `modelE_sat`'s argument for a single element of
+  *any* interpretation: given a node's facts (`sat`, `AllSupp`, normal-form
+  facts), Hyper closure of its context, a map `δ` from its local normal
+  forms to elements (`x` the element, `y` its predecessor, `f_i(x)` its
+  successors; `none` for a term without a true atom), agreement of the
+  local model with the interpretation on atoms between the element and
+  those values, aliveness of terms with a true atom, every neighbour named
+  by a normal form, and `δ` injective, every guarded ontology clause with
+  `IneqOK` holds there.
+* `GroundEqModel`: addresses `(o, none)` (individual) and `(o, some (k, w))`
+  (path `w` of the tree below `f_k(o)`, `[]` is `f_k(o)`), alive when
+  `f_k(o)` is irreducible with a true atom (`SkAlive`) and the path is a
+  node; `jI` (concepts of individuals and roles between individuals from the
+  ground valuation, everything at or below `f_k(o)` from the trees' local
+  models, `y` at `f_k(o)` denotes `o`, `f_i` of an individual its normal
+  form). **`tree_agree`**, **`tree_sat`** (every ontology clause at every
+  tree node, by `local_sat`), **`ind_sat`** (at every individual, by
+  `geq_hyperC` on the ground model read through the ground elements:
+  `conc_gelt`, `role_gelt`, `adj_ground`, `galive`, `gsucc_of`),
+  **`jI_model`** (`ModelE (jI g) O`), **`jI_fact`** (a unit fact of KM's
+  state between individuals holds), **`km_eq_model`**: a KM ground state
+  closed under Eq, Factor (`KClosedC`) and Hyper at the individuals
+  (`KHypClosed`), of shape `KShape` (no empty clause) and `KLocal`, with
+  successor contexts closed under `EqGlobal.ClosedE` and KM's rules between
+  the ground context and its successors (`KForestClosed`), of shape
+  `ShapeF`, for guarded clauses with `IneqOK`, has a model of the ontology in
+  which every fact of the state between individuals holds.
+* New hypothesis `KLocal`: every role atom of KM's ground state with a
+  Skolem term `f_k(o)` has `o` as its individual end. Argument for KM's
+  states (not machine-checked): `f_k(o)` is created by Hyper at `o` next to
+  `o`; Eq never rewrites an individual and rewrites `f_k(o)` only inside
+  atoms that already have the end `o`; guarded Hyper at `o'` adds role atoms
+  only towards neighbours `o'` already has; Pred from the successor of
+  `(o, k)` only brings atoms over `f_k(o)` and `o`. No TBox nominals, so
+  nothing else enters the ground context. I did not check it on engine
+  runs: `KM_DUMP_WO` prints ground terms as raw term ids, so a check needs
+  a decoder of the ground context's term table.
+* Non-vacuity: **`nv_km_eq_model`** on the state of `NVGroundEqForest` (with
+  `kS3_hyp`, `kS3_local`): a model of `⊤ ⊑ ∃r` twice with the successors
+  equal, in which `A(o)` holds.
+
+**Step 4 (`y ≈ o`) needs no separate construction here.** A tree node's
+`f_i(x)` merged into `y` is the case `nf (f_i) = y`, which `FactsF` allows
+at every node (`EqGlobal.Facts.root` excluded it only at the single root of
+`EqGlobal`); `tden` sends `y` at `f_k(o)` to `o`, and `local_sat`'s
+neighbour and injectivity conditions hold for it (`tree_sat`). That the
+merged atoms agree with the ground model is the `jint` part of
+`root_jint`: the start node's interface values are the ground values, and
+`ground_start` proves every interface clause of the successor context true
+under them from KM's Pred closure. Not exercised by a non-vacuity example
+(no `y`-merge in `nv_km_eq_model`).
+
+**Handover for step 5 (rule soundness, run, readout), not started.**
+`km_eq_model` is the completeness half of a consistency readout. Still
+needed: (a) soundness of KM's ground rules with equality (Eq, Factor, Ineq,
+Hyper with equality heads, Succ/offer as hypothesis clauses, Pred from a
+successor) for models of the ontology and the ABox, in the style of
+`Ground.hyperG_valid`, `predG_valid`, `EqGlobal.hyperE_valid`; then
+`KS ∋ ⊥ ↔ inconsistent` from (a) and `km_eq_model`; (b) the engine's run
+reaching a state with these closure properties (`gsaturate_fixed`-style,
+section 4.21), including the order condition that the run's literal order
+is `lr` read through `canonC`; (c) individual merges (`noind` in
+`KShape`, a head equation with an individual as larger side), which every
+H5 theorem still excludes.
 
 **The plan for the rest of H5** (each a session-sized step):
 
@@ -5076,12 +5124,12 @@ to `o`.
 3. The forest below the irreducible Skolem terms: the ordinary contexts
    with equality (`EqGlobal`) at `f_k(o)` with `nf (f_k(o)) = f_k(o)`; a
    reducible `f_k(o)` is redirected to its normal form (as in
-   `Redirect`, section 4.29). Trees from a start node and the start
-   conditions from KM's ground state done (`EqForest`, `GroundEqForest`);
-   the interpretation and its `ModelE` proof open (handover above).
+   `Redirect`, section 4.29). Done: `EqForest`, `GroundEqForest`,
+   `EqLocalSat`, `GroundEqModel` (`km_eq_model`).
 4. The interface: Pred atoms `y ≈ o` and the at-most restrictions of
    successor contexts that count their predecessor; `r-Pred` (section
-   4.37) with equations.
+   4.37) with equations. Covered by the step-3 construction (see above); no
+   separate non-vacuity example.
 5. Rule soundness (Eq, Factor, Ineq in the ground context; `hyperE_valid`
    lifted), the engine's run, and the readout; then individual merges
    (`hind` dropped: re-encode atoms whose fixed individual is rewritten).
@@ -6017,7 +6065,7 @@ Thirty-seventh session (files `$HOME/tmp/cb-algorithm/s37/ax.lean`, `ax2.lean`, 
 
 Thirty-seventh session, second part (files `$HOME/tmp/cb-algorithm/s37/ax4.lean`, `ax5.lean`, `ax6.lean`): `encClosed`, `km_ground_eq_model`, `isMaxK_of`, `kS_closed`, `kS_shape`, `kS_enc`, `nv_km_merge`: `[propext, Classical.choice, Quot.sound]`; `enc_rw`, `encK_inj`: `[propext, Quot.sound]`; `geq_hyper`, `gS2_hyp`, `gS2_ord`, `nv_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `body_enc`: `[propext, Quot.sound]`; `holdsO_iff_instG`: no axioms; `EqPred.pred_model_red`, `EqPred.pred_model`, `ground_eq_model`, `gS_ord`, `gS_closed`, `nv_ground_merge`: `[propext, Classical.choice, Quot.sound]`; `holdsG_of_val`: `[propext]`; `evG_gI`, `holdsG_c_iff`, `evG_eq_iff`, `role_of_out`, `role_of_inn`: no axioms. After the change to `EqPred.lean` all 123 modules that import it were recompiled in dependency order with `lean` directly (script `$HOME/tmp/cb-algorithm/s37/rebuild.py`, log `rebuild1.log`, per-module logs `rebuild/`): no failure.
 
-Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The new modules compile; the root file with their imports compiles (logs `s38/root.log`, `s38/root2.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`. Second part (`s38/ax2.lean`): `start_facts`, `facts_childF`, `node_factsF`, `tree_facts`, `est_shapeF`, `nv_tree_facts`, `nv_start_iface`: `[propext, Classical.choice, Quot.sound]`. Third part (`s38/ax3.lean`): `prodK`, `isMaxKC_of`, `ground_start`, `ground_tree_facts`, `kS3_closed`, `kS3_forest`, `gS3_ord`, `nv_ground_tree`, `km_ground_eq_modelC` (after the added conclusion): `[propext, Classical.choice, Quot.sound]`.
+Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The new modules compile; the root file with their imports compiles (logs `s38/root.log`, `s38/root2.log`, `s38/root3.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`. Second part (`s38/ax2.lean`): `start_facts`, `facts_childF`, `node_factsF`, `tree_facts`, `est_shapeF`, `nv_tree_facts`, `nv_start_iface`: `[propext, Classical.choice, Quot.sound]`. Third part (`s38/ax3.lean`): `prodK`, `isMaxKC_of`, `ground_start`, `ground_tree_facts`, `kS3_closed`, `kS3_forest`, `gS3_ord`, `nv_ground_tree`, `km_ground_eq_modelC` (after the added conclusion): `[propext, Classical.choice, Quot.sound]`. Fourth part (`s38/ax4.lean`): `local_sat`, `tree_agree`, `tree_sat`, `ind_sat`, `jI_model`, `jI_fact`, `km_eq_model`, `kS3_hyp`, `nv_km_eq_model`: `[propext, Classical.choice, Quot.sound]`.
 
 ## 8. Cover check on real runs (2026-11-28)
 

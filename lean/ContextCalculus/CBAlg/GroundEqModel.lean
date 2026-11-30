@@ -453,4 +453,496 @@ theorem tree_sat (hg : ∀ oc ∈ O, EqGlobal.GuardedE oc) (hineq : EqGlobal.Ine
 
 end Tree
 
+/-! ## Every ontology clause at every individual -/
+
+/-- A role atom with a Skolem term `f_k(o)` has `o` as its individual end
+(KM's ground context: Hyper at `o` creates `f_k(o)` next to `o`, Eq never
+rewrites an individual, guarded clauses add role atoms only between
+neighbours). -/
+def LocalAtom : GA F Con Rol Ind → Prop
+  | .r _ (.i o') (.f _ o) => o' = o
+  | .r _ (.f _ o) (.i o') => o' = o
+  | _ => True
+
+def KLocal (KS : Finset (KC F Con Rol Ind)) : Prop :=
+  ∀ c ∈ KS, ∀ x, KA.a x ∈ c.neg ∪ c.pos → LocalAtom x
+
+section Ind
+
+variable [Fintype F] {g : GD F Con Rol Ind Ctx} {O : List (OClauseE F Con Rol)}
+  {KS : Finset (KC F Con Rol Ind)} (h : JOK g O KS) (hloc : KLocal KS)
+
+include h in
+/-- A true valuation atom over a normal form comes from a KM atom of the
+state, maximal in a productive clause. -/
+theorem atom_of_true {q : GP Con Rol Ind} {u : GT F Ind} (hu : g.nf u = u) (hJ : g.J q u) :
+    ∃ x kc, kc ∈ KS ∧ KA.a x ∈ kc.pos ∧ GAOK x ∧ encC g.tr x = .p q u ∧
+      IsMaxKC g.tr g.lrG kc (true, .a x) := by
+  obtain ⟨c, hc, hsm, -, -⟩ := h.supp q u hu hJ
+  obtain ⟨kc, hk, rfl⟩ := Finset.mem_image.1 hc
+  obtain ⟨y, hy, hye⟩ := mem_encCl_pos.1 hsm.1
+  rcases y with x | ⟨a, b⟩
+  · have hok : GAOK x := h.shape.ok kc hk x (Finset.mem_union_right _ hy)
+    have hcan := can_encC h.low x hok
+    have hxe : encC g.tr x = .p q u := hye
+    have hnfx : ∀ q' u', encC g.tr x = .p q' u' → g.nf u' = u' := by
+      intro q' u' he; rw [hxe] at he; cases he; exact hu
+    have hv : VK g.tr g.nf g.J (.a x) := by
+      show valC (cnG g.tr) g.nf g.J (encC g.tr x)
+      rw [hxe]; rw [hxe] at hcan
+      show g.J (cnG g.tr q (g.nf u)).1 (cnG g.tr q (g.nf u)).2
+      rw [hu]; have hc' : cnG g.tr q u = (q, u) := hcan
+      rw [hc']; exact hJ
+    obtain ⟨kc', hk', hsm', -, -⟩ := prodK h.low h.shape h.supp hok hnfx hv
+    exact ⟨x, kc', hk', hsm'.1, hok, hxe, isMaxKC_of h.ord h.shape hk' hsm'⟩
+  · simp [canonC] at hye
+
+include h hloc in
+/-- **An irreducible Skolem term with a true atom has a successor context.** -/
+theorem gsucc_of {o : Ind} {k : F} (hk : SkAlive g o k) : ∃ v, g.gsucc o k = some v := by
+  obtain ⟨q, hq⟩ := hk.2
+  obtain ⟨x, kc, hk', hx, hok, hxe, hM⟩ := atom_of_true h hk.1 hq
+  have hO : OverF o k x := by
+    have hlx := hloc kc hk' x (Finset.mem_union_right _ hx)
+    rcases x with ⟨B, t⟩ | ⟨R, s, t⟩
+    · rcases t with o' | ⟨k', o'⟩
+      · simp [encC, encA, cnG_c] at hxe
+      · simp only [encC, encA, cnG_c, MA.p.injEq, GT.f.injEq] at hxe
+        exact ⟨hxe.2.1, hxe.2.2⟩
+    · rcases s with o₁ | ⟨k₁, o₁⟩ <;> rcases t with o₂ | ⟨k₂, o₂⟩
+      · obtain ⟨o'', ho''⟩ := cnG_ind (tr := g.tr) (GP.out R o₁ : GP Con Rol Ind) o₂
+        have : (cnG g.tr (GP.out R o₁ : GP Con Rol Ind) (.i o₂)).2 = .f k o := by
+          have := congrArg (fun m => match m with | MA.p _ u => u | MA.e s _ => s) hxe
+          simpa [encC, encA] using this
+        rw [ho''] at this; cases this
+      · simp only [encC, encA, cnG_skolem, MA.p.injEq, GT.f.injEq] at hxe
+        obtain ⟨-, rfl, rfl⟩ := hxe
+        exact ⟨hlx, rfl, rfl⟩
+      · simp only [encC, encA, cnG_skolem, MA.p.injEq, GT.f.injEq] at hxe
+        obtain ⟨-, rfl, rfl⟩ := hxe
+        exact ⟨rfl, rfl, hlx⟩
+      · exact hok.elim
+  obtain ⟨v, hv, -⟩ := h.forest.succ kc hk' o k x hM hO
+  exact ⟨v, hv⟩
+
+include h hloc in
+theorem alive_root {o : Ind} {k : F} (hk : SkAlive g o k) : AliveA g (o, some (k, [])) := by
+  obtain ⟨v, hv⟩ := gsucc_of h hloc hk
+  exact ⟨hk, by rw [treeNode_nil hv]; rfl⟩
+
+include h hloc in
+/-- A ground role atom `R(o, f_k(o'))` or `R(f_k(o'), o)` is true only for
+`o' = o`. -/
+theorem local_out {R : Rol} {o o' : Ind} {k : F} (hu : g.nf (.f k o') = .f k o')
+    (hJ : g.J (.out R o) (.f k o')) : o = o' := by
+  obtain ⟨x, kc, hk', hx, hok, hxe, -⟩ := atom_of_true h hu hJ
+  have hdec := dec_encC (tr := g.tr) x hok
+  rw [hxe] at hdec
+  simp only [dec, Option.some.injEq] at hdec
+  subst hdec
+  exact hloc kc hk' _ (Finset.mem_union_right _ hx)
+
+include h hloc in
+theorem local_inn {R : Rol} {o o' : Ind} {k : F} (hu : g.nf (.f k o') = .f k o')
+    (hJ : g.J (.inn R o) (.f k o')) : o = o' := by
+  obtain ⟨x, kc, hk', hx, hok, hxe, -⟩ := atom_of_true h hu hJ
+  have hdec := dec_encC (tr := g.tr) x hok
+  rw [hxe] at hdec
+  simp only [dec, Option.some.injEq] at hdec
+  subst hdec
+  exact hloc kc hk' _ (Finset.mem_union_right _ hx)
+
+/-- The individual `o` as an element. -/
+def dI (g : GD F Con Rol Ind Ctx) (o : Ind) : DJ g := ⟨(o, none), trivial⟩
+
+/-- A ground normal form as an address is alive when it is an individual or
+an irreducible Skolem term with a true atom. -/
+def GAl (g : GD F Con Rol Ind Ctx) (u : GT F Ind) : Prop := AliveA g (gelt u)
+
+include h in
+/-- **Concepts of ground elements are read from the ground valuation.** -/
+theorem conc_gelt {u : GT F Ind} (hu : g.nf u = u) (hA : GAl g u) (B : Con) :
+    (jI g).conc B ⟨gelt u, hA⟩ ↔ g.J (.c B) u := by
+  rcases u with a | ⟨k, o'⟩
+  · exact Iff.rfl
+  · show nodeJ g o' k [] (.c B) none ↔ _
+    have hk : SkAlive g o' k := hA.1
+    obtain ⟨v', nf', J', hn⟩ := treeNode_iff.1 hA.2
+    obtain ⟨v, hv, -⟩ := treeNode_some hn
+    have h2 : start g o' k v = (v', nf', J') := by
+      rw [treeNode_nil hv] at hn; exact Option.some.inj hn
+    rw [nodeJ_of hn, show J' = (start g o' k v).2.2 by rw [h2],
+      root_jint h hk hv (.c B) none (by show 1 < 2; omega)]
+    show (IfaceA _ ∧ valC (cnG g.tr) g.nf g.J (canonC g.tr (.a (.c B (.f k o'))))) ↔ _
+    simp only [canonC, encC, encA, cnG_c, valC, hu]
+    exact ⟨fun h' => h'.2, fun h' => ⟨⟨trivial, fun q t he => by
+      simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; simp [EqGlobal.SelfP]⟩, h'⟩⟩
+
+include h hloc in
+/-- **Roles between an individual and a ground element are read from the
+ground valuation.** -/
+theorem role_gelt (o : Ind) {u : GT F Ind} (hu : g.nf u = u) (hA : GAl g u) (R : Rol) :
+    ((jI g).role R (dI g o) ⟨gelt u, hA⟩ ↔
+      (gIC g.tr g.J h.idem).role R (gind h.fix o) ⟨u, hu⟩) ∧
+    ((jI g).role R ⟨gelt u, hA⟩ (dI g o) ↔
+      (gIC g.tr g.J h.idem).role R ⟨u, hu⟩ (gind h.fix o)) := by
+  rcases u with a | ⟨k, o'⟩
+  · constructor
+    · show g.J _ _ ↔ (∃ o1 : Ind, (GT.i o : GT F Ind) = .i o1 ∧ _) ∨ (∃ o2 : Ind, (GT.i a : GT F Ind) = .i o2 ∧ _)
+      constructor
+      · intro hJ; exact Or.inl ⟨o, rfl, hJ⟩
+      · rintro (⟨o1, h1, h2⟩ | ⟨o2, h1, h2⟩)
+        · cases h1; exact h2
+        · cases h1; simp only [gind] at h2; rw [cnG_swap] at h2; exact h2
+    · show g.J _ _ ↔ (∃ o1 : Ind, (GT.i a : GT F Ind) = .i o1 ∧ _) ∨ (∃ o2 : Ind, (GT.i o : GT F Ind) = .i o2 ∧ _)
+      constructor
+      · intro hJ; exact Or.inl ⟨a, rfl, hJ⟩
+      · rintro (⟨o1, h1, h2⟩ | ⟨o2, h1, h2⟩)
+        · cases h1; exact h2
+        · cases h1; simp only [gind] at h2; rw [cnG_swap] at h2; exact h2
+  · have hk : SkAlive g o' k := hA.1
+    obtain ⟨v', nf', J', hn⟩ := treeNode_iff.1 hA.2
+    obtain ⟨v, hv, -⟩ := treeNode_some hn
+    have h2 : start g o' k v = (v', nf', J') := by
+      rw [treeNode_nil hv] at hn; exact Option.some.inj hn
+    have hJ' : nodeJ g o' k [] = (start g o' k v).2.2 := by rw [nodeJ_of hn, h2]
+    have hgo : ∀ (q : EqGlobal.PS Con Rol) (x : GA F Con Rol Ind),
+        upE o' k (.p q (some .y)) = .a x → (∀ q' t, (MA.p q (some NT.y) : EqGlobal.GA F Con Rol) = .p q' t →
+          ¬ EqGlobal.SelfP q' t) →
+        (nodeJ g o' k [] q (some .y) ↔ valC (cnG g.tr) g.nf g.J (encC g.tr x)) := by
+      intro q x hx hns
+      rw [hJ', root_jint h hk hv q (some .y) (by show 0 < 2; omega)]
+      show (IfaceA _ ∧ valC (cnG g.tr) g.nf g.J (canonC g.tr (upE o' k (.p q (some .y))))) ↔ _
+      rw [hx]
+      exact ⟨fun h' => h'.2, fun h' => ⟨⟨trivial, hns⟩, h'⟩⟩
+    have hns : ∀ (q : EqGlobal.PS Con Rol) q' t, (MA.p q (some NT.y) : EqGlobal.GA F Con Rol) = .p q' t →
+        ¬ EqGlobal.SelfP q' t := by
+      intro q q' t he; simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he
+      exact EqGlobal.selfP_some _ _
+    constructor
+    · show ([] = ([] : List F) ∧ o' = o ∧ nodeJ g o k [] (.i R) (some .y)) ↔
+        (∃ o1 : Ind, (GT.i o : GT F Ind) = .i o1 ∧ _) ∨ (∃ o2 : Ind, (GT.f k o' : GT F Ind) = .i o2 ∧ _)
+      constructor
+      · rintro ⟨-, rfl, hJ⟩
+        rw [hgo (.i R) (.r R (.i o') (.f k o')) rfl (hns _)] at hJ
+        simp only [encC, encA, cnG_skolem, valC, hu] at hJ
+        exact Or.inl ⟨o', rfl, by rw [cnG_skolem]; exact hJ⟩
+      · rintro (⟨o1, h1, h2⟩ | ⟨o2, h1, -⟩)
+        · cases h1; rw [cnG_skolem] at h2
+          obtain rfl := local_out h hloc hu h2
+          refine ⟨rfl, rfl, ?_⟩
+          rw [hgo (.i R) _ rfl (hns _)]
+          simp only [encC, encA, cnG_skolem, valC, hu]; exact h2
+        · cases h1
+    · show ([] = ([] : List F) ∧ o = o' ∧ nodeJ g o' k [] (.o R) (some .y)) ↔
+        (∃ o1 : Ind, (GT.f k o' : GT F Ind) = .i o1 ∧ _) ∨ (∃ o2 : Ind, (GT.i o : GT F Ind) = .i o2 ∧ _)
+      rw [hgo (.o R) (.r R (.f k o') (.i o')) rfl (hns _)]
+      simp only [encC, encA, cnG_skolem, valC, hu]
+      constructor
+      · rintro ⟨-, rfl, hJ⟩; exact Or.inr ⟨o, rfl, hJ⟩
+      · rintro (⟨o1, h1, -⟩ | ⟨o2, h1, h2⟩)
+        · cases h1
+        · cases h1
+          have h2' : g.J (.inn R o) (.f k o') := by simpa [gind, cnG_skolem] using h2
+          obtain rfl := local_inn h hloc hu h2'
+          exact ⟨trivial, rfl, h2'⟩
+
+/-- The ground normal form of an element (tree nodes below the root go to
+their root; only used at ground elements). -/
+def ιg (g : GD F Con Rol Ind Ctx) (hfix : ∀ o, g.nf (.i o) = .i o) : DJ g → NF g.nf
+  | ⟨(o', none), _⟩ => ⟨.i o', hfix o'⟩
+  | ⟨(o', some (k, _)), hA⟩ => ⟨.f k o', hA.1.1⟩
+
+include h hloc in
+theorem galive {u : GT F Ind} (hu : g.nf u = u) (hJ : (∃ a, u = .i a) ∨ ∃ q, g.J q u) : GAl g u := by
+  rcases u with a | ⟨k, o'⟩
+  · trivial
+  · rcases hJ with ⟨a, ha⟩ | hJ
+    · cases ha
+    · exact alive_root h hloc ⟨hu, hJ⟩
+
+/-- An element next to an individual is a ground element. -/
+theorem adj_ground {o : Ind} {e' : DJ g} {R : Rol}
+    (hR : (jI g).role R (dI g o) e' ∨ (jI g).role R e' (dI g o)) (hfix : ∀ o, g.nf (.i o) = .i o) :
+    ∃ (u : GT F Ind) (hA : GAl g u), e' = ⟨gelt u, hA⟩ ∧ (ιg g hfix e').1 = u := by
+  obtain ⟨⟨o', x⟩, hA⟩ := e'
+  rcases x with _ | ⟨k, w⟩
+  · exact ⟨.i o', hA, rfl, rfl⟩
+  · have hw : w = [] := by
+      rcases hR with hR | hR
+      · exact hR.1
+      · exact hR.1
+    subst hw
+    exact ⟨.f k o', hA, rfl, rfl⟩
+
+include h hloc in
+/-- **Every ontology clause holds at every individual of the joined
+model** (`km_geq_hyper`'s ground model, read through the ground
+elements). -/
+theorem ind_sat (hH : KHypClosed g.tr g.lrG O KS) (hg : ∀ oc ∈ O, EqGlobal.GuardedE oc)
+    (hineq : EqGlobal.IneqOK O) (o : Ind) :
+    ∀ oc ∈ O, ∀ e : ℕ → DJ g, (∀ a ∈ oc.body, holdsO (jI g) (dI g o) e a) →
+      (∃ a ∈ oc.head, holdsO (jI g) (dI g o) e a) ∨
+      (∃ q ∈ oc.heq, evalO (jI g) (dI g o) e q.1 = evalO (jI g) (dI g o) e q.2) ∨
+      (∃ q ∈ oc.hne, evalO (jI g) (dI g o) e q.1 ≠ evalO (jI g) (dI g o) e q.2) := by
+  classical
+  intro oc hoc e hbody
+  obtain ⟨hnoF, hguard, hguardE⟩ := hg oc hoc
+  set gI := gIC g.tr g.J h.idem
+  set e' : ℕ → NF g.nf := fun j => ιg g h.fix (e j)
+  have hhyp := km_hypClosed h.shape hH
+  have hbf : ∀ oc ∈ O, ∀ a ∈ oc.body, a.hasF = false := fun oc hoc => (hg oc hoc).1
+  have geq := fun oc₁ (hoc₁ : oc₁ ∈ O) (hb : ∀ a ∈ oc₁.body, holdsO gI (gind h.fix o) e' a) =>
+    geq_hyperC h.idem h.fix h.low h.sat h.supp hhyp hbf o oc₁ hoc₁ e' hb
+  -- guarded neighbours are ground elements
+  have hgr : ∀ j, (∃ gd ∈ oc.body, gd.guards j) →
+      ∃ (u : GT F Ind) (hA : GAl g u), e j = ⟨gelt u, hA⟩ ∧ (e' j).1 = u := by
+    rintro j ⟨gd, hgd, hgj⟩
+    have hh := hbody gd hgd
+    have hR : ∃ R, (jI g).role R (dI g o) (e j) ∨ (jI g).role R (e j) (dI g o) := by
+      cases gd with
+      | cx _ => exact hgj.elim
+      | cn _ _ => exact hgj.elim
+      | out R t =>
+        cases t with
+        | f _ => exact hgj.elim
+        | z k => have hk : k = j := hgj; subst hk; exact ⟨R, Or.inl hh⟩
+      | inn R t =>
+        cases t with
+        | f _ => exact hgj.elim
+        | z k => have hk : k = j := hgj; subst hk; exact ⟨R, Or.inr hh⟩
+    obtain ⟨R, hR⟩ := hR
+    obtain ⟨u, hA, he, hι⟩ := adj_ground hR h.fix
+    exact ⟨u, hA, he, hι⟩
+  -- atoms whose neighbour (if any) is a ground element, and the Skolem value alive
+  have hatom : ∀ a ∈ oc.body ++ oc.head,
+      (∀ i, a.term? = some (.f i) → GAl g (g.nf (.f i o))) →
+      (holdsO (jI g) (dI g o) e a ↔ holdsO gI (gind h.fix o) e' a) := by
+    intro a ha hF
+    have hval : ∀ t : OT F, a.term? = some t →
+        ∃ (u : GT F Ind) (hu : g.nf u = u) (hA : GAl g u),
+          evalO (jI g) (dI g o) e t = ⟨gelt u, hA⟩ ∧ evalO gI (gind h.fix o) e' t = ⟨u, hu⟩ := by
+      intro t ht
+      cases t with
+      | z j =>
+        obtain ⟨u, hA, he, hu⟩ := hgr j (hguard a ha j ht)
+        refine ⟨u, by rw [← hu]; exact (e' j).2, hA, he, ?_⟩
+        apply Subtype.ext; exact hu
+      | f i =>
+        have hA := hF i ht
+        refine ⟨g.nf (.f i o), h.idem _, hA, ?_, rfl⟩
+        apply Subtype.ext
+        exact toD_val hA
+    cases a with
+    | cx B => exact Iff.rfl
+    | cn B t =>
+      obtain ⟨u, hu, hA, h1, h2⟩ := hval t rfl
+      show (jI g).conc B (evalO (jI g) (dI g o) e t) ↔ gI.conc B (evalO gI (gind h.fix o) e' t)
+      rw [h1, h2, conc_gelt h hu hA]; exact Iff.rfl
+    | out R t =>
+      obtain ⟨u, hu, hA, h1, h2⟩ := hval t rfl
+      show (jI g).role R (dI g o) (evalO (jI g) (dI g o) e t) ↔
+        gI.role R (gind h.fix o) (evalO gI (gind h.fix o) e' t)
+      rw [h1, h2]; exact (role_gelt h hloc o hu hA R).1
+    | inn R t =>
+      obtain ⟨u, hu, hA, h1, h2⟩ := hval t rfl
+      show (jI g).role R (evalO (jI g) (dI g o) e t) (dI g o) ↔
+        gI.role R (evalO gI (gind h.fix o) e' t) (gind h.fix o)
+      rw [h1, h2]; exact (role_gelt h hloc o hu hA R).2
+  have hbodyF : ∀ a ∈ oc.body, ∀ i, a.term? ≠ some (.f i) := by
+    intro a ha i hi
+    have := hnoF a ha
+    simp [OA.hasF, hi] at this
+  -- a true ground atom over a Skolem value makes it alive
+  have hskol : ∀ a ∈ oc.body ++ oc.head, ∀ i, a.term? = some (.f i) →
+      holdsO gI (gind h.fix o) e' a → GAl g (g.nf (.f i o)) := by
+    intro a ha i hi hh
+    have hu : g.nf (g.nf (.f i o)) = g.nf (.f i o) := h.idem _
+    refine galive h hloc hu ?_
+    rcases hv : g.nf (.f i o) with a' | ⟨k, o'⟩
+    · exact Or.inl ⟨a', rfl⟩
+    right
+    cases a with
+    | cx _ => cases hi
+    | cn B t =>
+      simp only [OA.term?, Option.some.injEq] at hi; subst hi
+      have : g.J (.c B) (g.nf (.f i o)) := hh
+      rw [hv] at this; exact ⟨_, this⟩
+    | out R t =>
+      simp only [OA.term?, Option.some.injEq] at hi; subst hi
+      have : gI.role R (gind h.fix o) ⟨g.nf (.f i o), hu⟩ := hh
+      rcases this with ⟨o1, -, h2⟩ | ⟨o2, h1, -⟩
+      · simp only [hv, cnG_skolem] at h2; exact ⟨_, h2⟩
+      · simp only [hv] at h1; cases h1
+    | inn R t =>
+      simp only [OA.term?, Option.some.injEq] at hi; subst hi
+      have : gI.role R ⟨g.nf (.f i o), hu⟩ (gind h.fix o) := hh
+      rcases this with ⟨o1, h1, -⟩ | ⟨o2, -, h2⟩
+      · simp only [hv] at h1; cases h1
+      · simp only [hv, cnG_skolem] at h2; exact ⟨_, h2⟩
+  have hbodyG : ∀ a ∈ oc.body, holdsO gI (gind h.fix o) e' a := fun a ha =>
+    (hatom a (List.mem_append_left _ ha) (fun i hi => absurd hi (hbodyF a ha i))).1 (hbody a ha)
+  -- values of equality terms
+  have hterm : ∀ p ∈ oc.heq ++ oc.hne, ∀ t, (t = p.1 ∨ t = p.2) →
+      (GAl g (evalO gI (gind h.fix o) e' t).1 →
+        ∃ hA, evalO (jI g) (dI g o) e t = ⟨gelt (evalO gI (gind h.fix o) e' t).1, hA⟩) ∧
+      (¬ GAl g (evalO gI (gind h.fix o) e' t).1 → evalO (jI g) (dI g o) e t = dI g o) := by
+    intro p hp t ht
+    cases t with
+    | z j =>
+      have hz : ∃ gd ∈ oc.body, gd.guards j := hguardE p hp j (ht.elim (fun h' => Or.inl h'.symm)
+        (fun h' => Or.inr h'.symm))
+      obtain ⟨u, hA, he, hu⟩ := hgr j hz
+      have hv : (evalO gI (gind h.fix o) e' (.z j)).1 = u := hu
+      refine ⟨fun _ => ⟨by rw [hv]; exact hA, ?_⟩, fun hn => absurd (hv ▸ hA) hn⟩
+      show e j = _
+      rw [he]; congr 1; exact (congrArg gelt hv).symm
+    | f i =>
+      have hv : (evalO gI (gind h.fix o) e' (.f i)).1 = g.nf (.f i o) := rfl
+      refine ⟨fun hA => ⟨hA, ?_⟩, fun hn => ?_⟩
+      · apply Subtype.ext; exact toD_val hA
+      · show toD g (gelt (g.nf (.f i o))) (dI g o) = dI g o
+        unfold toD; exact dif_neg hn
+  rcases geq oc hoc hbodyG with ⟨a, ha, hh⟩ | ⟨p, hp, hpe⟩ | ⟨p, hp, hpn⟩
+  · left
+    refine ⟨a, ha, (hatom a (List.mem_append_right _ ha) (fun i hi =>
+      hskol a (List.mem_append_right _ ha) i hi hh)).2 hh⟩
+  · right; left
+    refine ⟨p, hp, ?_⟩
+    have hp' : p ∈ oc.heq ++ oc.hne := List.mem_append_left _ hp
+    have t1 := hterm p hp' p.1 (Or.inl rfl)
+    have t2 := hterm p hp' p.2 (Or.inr rfl)
+    by_cases hA : GAl g (evalO gI (gind h.fix o) e' p.1).1
+    · obtain ⟨hA1, e1⟩ := t1.1 hA
+      obtain ⟨hA2, e2⟩ := t2.1 (by rw [← hpe]; exact hA)
+      rw [e1, e2]; congr 2; rw [hpe]
+    · rw [t1.2 hA, t2.2 (by rw [← hpe]; exact hA)]
+  · right; right
+    refine ⟨p, hp, ?_⟩
+    have hp' : p ∈ oc.heq ++ oc.hne := List.mem_append_right _ hp
+    have halive : ∀ t, (t = p.1 ∨ t = p.2) → GAl g (evalO gI (gind h.fix o) e' t).1 := by
+      intro t ht
+      have hcr : EqGlobal.Creates O oc t := by
+        rcases ht with rfl | rfl
+        · exact (hineq oc hoc p hp).1
+        · exact (hineq oc hoc p hp).2
+      cases t with
+      | z j =>
+        obtain ⟨u, hA, -, hu⟩ := hgr j (hguardE p hp' j (ht.elim (fun h' => Or.inl h'.symm)
+          (fun h' => Or.inr h'.symm)))
+        show GAl g (e' j).1
+        rw [hu]; exact hA
+      | f i =>
+        obtain ⟨oc', hoc', hsub, hheq, hhne, a', hhead, hterm'⟩ := hcr
+        rcases geq oc' hoc' (fun a ha => hbodyG a (hsub a ha)) with ⟨a, ha, hh⟩ | ⟨q, hq, -⟩ | ⟨q, hq, -⟩
+        · rw [hhead, List.mem_singleton] at ha
+          subst ha
+          -- the head atom of `oc'` over `f_i` is true in the ground model
+          have hu : g.nf (g.nf (.f i o)) = g.nf (.f i o) := h.idem _
+          show GAl g (g.nf (.f i o))
+          refine galive h hloc hu ?_
+          rcases hv : g.nf (.f i o) with a'' | ⟨k, o'⟩
+          · exact Or.inl ⟨a'', rfl⟩
+          right
+          cases a with
+          | cx _ => cases hterm'
+          | cn B t =>
+            simp only [OA.term?, Option.some.injEq] at hterm'; subst hterm'
+            have : g.J (.c B) (g.nf (.f i o)) := hh
+            rw [hv] at this; exact ⟨_, this⟩
+          | out R t =>
+            simp only [OA.term?, Option.some.injEq] at hterm'; subst hterm'
+            have : gI.role R (gind h.fix o) ⟨g.nf (.f i o), hu⟩ := hh
+            rcases this with ⟨o1, -, h2⟩ | ⟨o2, h1, -⟩
+            · simp only [hv, cnG_skolem] at h2; exact ⟨_, h2⟩
+            · simp only [hv] at h1; cases h1
+          | inn R t =>
+            simp only [OA.term?, Option.some.injEq] at hterm'; subst hterm'
+            have : gI.role R ⟨g.nf (.f i o), hu⟩ (gind h.fix o) := hh
+            rcases this with ⟨o1, h1, -⟩ | ⟨o2, -, h2⟩
+            · simp only [hv] at h1; cases h1
+            · simp only [hv, cnG_skolem] at h2; exact ⟨_, h2⟩
+        · rw [hheq] at hq; cases hq
+        · rw [hhne] at hq; cases hq
+    obtain ⟨hA1, e1⟩ := (hterm p hp' p.1 (Or.inl rfl)).1 (halive p.1 (Or.inl rfl))
+    obtain ⟨hA2, e2⟩ := (hterm p hp' p.2 (Or.inr rfl)).1 (halive p.2 (Or.inr rfl))
+    rw [e1, e2]
+    intro heq
+    have h3 := congrArg Subtype.val heq
+    simp only at h3
+    apply hpn
+    apply Subtype.ext
+    rcases hx1 : (evalO gI (gind h.fix o) e' p.1).1 with a1 | ⟨k1, o1⟩ <;>
+    rcases hx2 : (evalO gI (gind h.fix o) e' p.2).1 with a2 | ⟨k2, o2⟩ <;>
+    rw [hx1, hx2] at h3 <;> simp only [gelt, Prod.mk.injEq, Option.some.injEq, reduceCtorEq, GT.i.injEq, GT.f.injEq, and_true, true_and, and_false, false_and] at h3 ⊢ <;> tauto
+
+end Ind
+
+/-! ## The model and KM's ground state -/
+
+section Main
+
+variable [Fintype F] {g : GD F Con Rol Ind Ctx} {O : List (OClauseE F Con Rol)}
+  {KS : Finset (KC F Con Rol Ind)}
+
+/-- **The joined interpretation is a model of the ontology.** -/
+theorem jI_model (h : JOK g O KS) (hloc : KLocal KS) (hH : KHypClosed g.tr g.lrG O KS)
+    (hg : ∀ oc ∈ O, EqGlobal.GuardedE oc) (hineq : EqGlobal.IneqOK O) : ModelE (jI g) O := by
+  intro oc hoc d e hbody
+  obtain ⟨⟨o, x⟩, hd⟩ := d
+  rcases x with _ | ⟨k, w⟩
+  · exact ind_sat h hloc hH hg hineq o oc hoc e hbody
+  · exact tree_sat h hg hineq hd oc hoc e hbody
+
+/-- Facts between individuals. -/
+def IndFact : GA F Con Rol Ind → Prop
+  | .c _ (.i _) => True
+  | .r _ (.i _) (.i _) => True
+  | _ => False
+
+/-- **A fact of KM's state between individuals holds in the joined model.** -/
+theorem jI_fact (h : JOK g O KS) {x : GA F Con Rol Ind} (hx : IndFact x)
+    (hsub : SubsumedK ⟨∅, {.a x}⟩ KS) : holdsG (jI g) (dI g) x := by
+  obtain ⟨d, hd, hdn, hdp⟩ := hsub
+  obtain ⟨b, hb, hbt⟩ := satK h.sat hd (fun b hb => by have := hdn hb; simp at this)
+  have hbx : b = .a x := by simpa using hdp hb
+  subst hbx
+  rcases x with ⟨B, t⟩ | ⟨R, s, t⟩
+  · rcases t with a | ⟨k, o⟩
+    · show g.J (.c B) (.i a)
+      have : g.J (.c B) (g.nf (.i a)) := hbt
+      rwa [h.fix] at this
+    · exact hx.elim
+  · rcases s with a | ⟨k, o⟩ <;> rcases t with b | ⟨k', o'⟩
+    · show g.J (cnG g.tr (.out R a) (.i b)).1 (cnG g.tr (.out R a) (.i b)).2
+      have : valC (cnG g.tr) g.nf g.J (encC g.tr (.r R (.i a) (.i b))) := hbt
+      simp only [encC, encA, valC] at this
+      obtain ⟨o'', ho⟩ := cnG_ind (tr := g.tr) (GP.out R a : GP Con Rol Ind) b
+      rw [ho, h.fix, ← ho, (cnG_ok h.low).idem] at this
+      exact this
+    all_goals exact hx.elim
+
+/-- **H5, completeness direction on KM's ground state**: a KM ground state
+closed under Eq, Factor and Hyper at the individuals, with successor
+contexts closed under the rules of `EqGlobal` and under KM's rules between
+the ground context and its successors, of the right shape, without the empty
+clause, has a model of the ontology in which every fact between individuals
+of the state holds. -/
+theorem km_eq_model [Fintype Ind] {st : EqGlobal.CS F Con Rol Ctx} {fr : F → ℕ}
+    {lrC : Ctx → Bool × EqGlobal.GA F Con Rol → ℕ} {gsucc : Ind → F → Option Ctx}
+    {tr : GT F Ind → ℕ} {lr : Bool × MA (GT F Ind) (GP Con Rol Ind) → ℕ}
+    (hord : EqPred.OrdOK tr lr) (hlow : IndLow tr) (hK : KClosedC tr lr KS)
+    (hH : KHypClosed tr lr O KS) (hsh : KShape tr KS) (hloc : KLocal KS)
+    (hF : KForestClosed tr lr st gsucc KS) (hshF : EqGlobal.ShapeF st fr lrC)
+    (hcl : EqGlobal.ClosedE O st fr lrC) (hg : ∀ oc ∈ O, EqGlobal.GuardedE oc)
+    (hineq : EqGlobal.IneqOK O) :
+    ∃ (D : Type) (I : Interp F Con Rol D) (ind : Ind → D), ModelE I O ∧
+      ∀ x, IndFact x → SubsumedK ⟨∅, {.a x}⟩ KS → holdsG I ind x := by
+  obtain ⟨nf, J, hid, -, hfix, hsat, hsupp, -⟩ := km_ground_eq_modelC hord hlow hK hsh
+  let g : GD F Con Rol Ind Ctx := ⟨st, fr, lrC, gsucc, tr, lr, nf, J⟩
+  have h : JOK g O KS := ⟨hord, hlow, hsh, hF, hshF, hcl, hfix, hid, hsat, hsupp⟩
+  exact ⟨DJ g, jI g, dI g, jI_model h hloc hH hg hineq, fun x hx hs => jI_fact h hx hs⟩
+
+end Main
+
 end ContextCalculus.CBAlg.GroundEqModel
