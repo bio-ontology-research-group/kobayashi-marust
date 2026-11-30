@@ -25,7 +25,8 @@ goes through profile helpers (`l ⊑ P`, `P ⊑ R` or `P ⊓ R ⊑ ⊥`).  The h
   names is `Excl`, every `DataOneOf` and `boolean` name has a cover by
   literals, the helpers are implied only by literals of their extension,
   the names of `Neg` are literals (any value space), and two names with one
-  extension have an inclusion clause (KM's equivalences).
+  extension are joined by one or two inclusion clauses (KM's equivalences,
+  a star through the first name of the value).
 * **`dtSound_xsd2`**: `DtSound` when every clause of `DT` is a valid clash,
   inclusion or cover.
 * Non-vacuity `NV`: a linear-form clause list (three string literals, two
@@ -281,7 +282,8 @@ theorem realize_xsd2 (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) {Ns : List
       N ∈ Ns ∧ ∃ w, φ N = .lit w ∧ dtX isLang (φ A) w)
     (hneg : ∀ N, Neg N → N ∈ Ns ∧ ¬ Aux N ∧ ∃ w, φ N = .lit w)
     (hinj : ∀ N₁ ∈ Ns, ∀ N₂ ∈ Ns, ¬ Aux N₁ → ¬ Aux N₂ → φ N₁ = φ N₂ →
-      N₁ = N₂ ∨ Axiom.sub (.atom N₁) (.atom N₂) ∈ DT)
+      N₁ = N₂ ∨ Axiom.sub (.atom N₁) (.atom N₂) ∈ DT ∨
+        ∃ H, Axiom.sub (.atom N₁) (.atom H) ∈ DT ∧ Axiom.sub (.atom H) (.atom N₂) ∈ DT)
     (hcard : Ns.length < 2147483646) :
     RealizeA (fun N => N ∈ Ns) Neg Aux (fun N v => dtX isLang (φ N) v) DT := by
   classical
@@ -335,9 +337,10 @@ theorem realize_xsd2 (hL : ∀ F : Finset ℕ, ∃ n ∉ F, isLang n) {Ns : List
       · exact atw N hN aN lN
     · intro hF
       obtain ⟨N, hN, hneg', hnL, hw⟩ := (memF w₀).1 hF
-      rcases hinj N₀ h₀ N hN a₀ (hneg N hneg').2.1 (hw₀.trans hw.symm) with he | hi
+      rcases hinj N₀ h₀ N hN a₀ (hneg N hneg').2.1 (hw₀.trans hw.symm) with he | hi | ⟨H, h1, h2⟩
       · exact hnL (he ▸ l₀)
       · exact hnL ((pt_incl_iff L N₀ N).1 (hLc _ hi) l₀)
+      · exact hnL ((pt_incl_iff L H N).1 (hLc _ h2) ((pt_incl_iff L N₀ H).1 (hLc _ h1) l₀))
   · push Not at hlit
     -- no labelled literal: no helper, no `DataOneOf`, no `boolean` in `L`
     have noAux : ∀ A, Aux A → ¬ L A := by

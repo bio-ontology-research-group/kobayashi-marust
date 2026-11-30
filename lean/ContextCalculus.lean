@@ -719,3 +719,5 @@ import ContextCalculus.CBAlg.GroundEqDiffK
 import ContextCalculus.CBAlg.NVGroundEqDiffK
 import ContextCalculus.CBAlg.DataRealXA
 import ContextCalculus.CBAlg.XsdMap2
+import ContextCalculus.CBAlg.GroundEqDiffC
+import ContextCalculus.CBAlg.ComposedXM
