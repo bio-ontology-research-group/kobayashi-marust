@@ -34,14 +34,35 @@ set_option linter.unusedSectionVars false
 
 variable {CN RN Ind : Type} [DecidableEq CN] [DecidableEq RN] [DecidableEq Ind]
 
-inductive RouteXO | xm : RouteXM → RouteXO | eqD | eqDC
+/-- Number restrictions with `SameIndividual` (and possibly
+`DifferentIndividuals`) of distinct names, class assertions of class names,
+no Self, nominals or negative assertions. -/
+def EqSmOK (s : SrcX CN RN Ind) : Prop :=
+  s.selfs = [] ∧ s.src.base.X ≠ [] ∧ s.src.base.S = [] ∧ s.src.base.negs = [] ∧
+    s.src.sames ≠ [] ∧ (∀ p ∈ s.src.base.diffs, p.1 ≠ p.2) ∧ (∀ p ∈ s.src.sames, p.1 ≠ p.2) ∧
+    ∀ p ∈ s.src.base.Ab.cas, ∃ A, p.1 = .atom A
+
+/-- As `EqSmOK` with a complex class assertion. -/
+def EqSmCOK (s : SrcX CN RN Ind) : Prop :=
+  s.selfs = [] ∧ s.src.base.X ≠ [] ∧ s.src.base.S = [] ∧ s.src.base.negs = [] ∧
+    s.src.sames ≠ [] ∧ (∀ p ∈ s.src.base.diffs, p.1 ≠ p.2) ∧ (∀ p ∈ s.src.sames, p.1 ≠ p.2) ∧
+    ¬ ∀ p ∈ s.src.base.Ab.cas, ∃ A, p.1 = .atom A
+
+theorem not_eqD_of_sm {s : SrcX CN RN Ind} (h : s.src.sames ≠ []) : ¬ EqDRoute s :=
+  fun h' => h h'.2.2.2.2.2.2.2.1
+
+theorem not_eqDC_of_sm {s : SrcX CN RN Ind} (h : s.src.sames ≠ []) : ¬ EqDCRoute s :=
+  fun h' => h h'.2.2.2.2.2.2.2.1
+
+inductive RouteXO | xm : RouteXM → RouteXO | eqD | eqDC | eqSm | eqSmC
 
 variable (nom : Ind → CN)
 
 open Classical in
-/-- **The router**: `.eqD`, then `.eqDC`, then `routeXM`. -/
+/-- **The router**: `.eqD`, `.eqDC`, `.eqSm`, `.eqSmC`, then `routeXM`. -/
 noncomputable def routeXO [Fintype Ind] (s : SrcX CN RN Ind) : RouteXO :=
-  if EqDRoute s then .eqD else if EqDCRoute s then .eqDC else .xm (routeXM nom s)
+  if EqDRoute s then .eqD else if EqDCRoute s then .eqDC else if EqSmOK s then .eqSm
+  else if EqSmCOK s then .eqSmC else .xm (routeXM nom s)
 
 theorem routeXO_eqD [Fintype Ind] {s : SrcX CN RN Ind} (h : EqDRoute s) : routeXO nom s = .eqD := by
   unfold routeXO; rw [if_pos h]
@@ -50,9 +71,42 @@ theorem routeXO_eqDC [Fintype Ind] {s : SrcX CN RN Ind} (h : EqDCRoute s) :
     routeXO nom s = .eqDC := by
   unfold routeXO; rw [if_neg (not_eqD_of_eqDC h), if_pos h]
 
-theorem routeXO_xm [Fintype Ind] {s : SrcX CN RN Ind} (h : ¬ EqDRoute s) (h' : ¬ EqDCRoute s) :
+theorem routeXO_eqSm [Fintype Ind] {s : SrcX CN RN Ind} (h : EqSmOK s) : routeXO nom s = .eqSm := by
+  unfold routeXO; rw [if_neg (not_eqD_of_sm h.2.2.2.2.1), if_neg (not_eqDC_of_sm h.2.2.2.2.1), if_pos h]
+
+theorem routeXO_eqSmC [Fintype Ind] {s : SrcX CN RN Ind} (h : EqSmCOK s) : routeXO nom s = .eqSmC := by
+  unfold routeXO
+  rw [if_neg (not_eqD_of_sm h.2.2.2.2.1), if_neg (not_eqDC_of_sm h.2.2.2.2.1),
+    if_neg (fun h' => h.2.2.2.2.2.2.2 h'.2.2.2.2.2.2.2), if_pos h]
+
+theorem routeXO_xm [Fintype Ind] {s : SrcX CN RN Ind} (h : ¬ EqDRoute s) (h' : ¬ EqDCRoute s)
+    (h2 : ¬ EqSmOK s) (h3 : ¬ EqSmCOK s) :
     routeXO nom s = .xm (routeXM nom s) := by
-  unfold routeXO; rw [if_neg h, if_neg h']
+  unfold routeXO; rw [if_neg h, if_neg h', if_neg h2, if_neg h3]
+
+theorem fmodelX_sm {s : SrcX CN RN Ind} (hx : s.selfs = []) (hS : s.src.base.S = [])
+    (hn : s.src.base.negs = []) {D : Type} (I : DInterp CN RN D) (ind : Ind → D) :
+    FModelX nom I ind s ↔ SModelGA I ind s.src.base.O s.src.base.X s.src.base.Rb s.src.base.Ab [] ∧
+      DSP s.src.base.diffs s.src.sames D ind := by
+  constructor
+  · rintro ⟨⟨⟨hm, -, -, hd⟩, hsm⟩, -⟩
+    exact ⟨hm, hd, hsm⟩
+  · rintro ⟨hm, hd, hsm⟩
+    refine ⟨⟨⟨hm, ?_, ?_, hd⟩, hsm⟩, ?_⟩
+    · rw [NomNeg.NomOK, hS]; intro _ h; cases h
+    · rw [hn]; intro _ h; cases h
+    · rw [hx]; intro _ h; cases h
+
+theorem fconsistentX_sm {s : SrcX CN RN Ind} (hx : s.selfs = []) (hS : s.src.base.S = [])
+    (hn : s.src.base.negs = []) (hsm : s.src.sames ≠ []) :
+    FConsistentX nom s ↔ ∃ (D : Type) (I : DInterp CN RN D) (ind : Ind → D),
+      SModelGA I ind s.src.base.O s.src.base.X s.src.base.Rb s.src.base.Ab [] ∧
+        DSP s.src.base.diffs s.src.sames D ind := by
+  constructor
+  · rintro ⟨D, I, ind, -, hm⟩; exact ⟨D, I, ind, (fmodelX_sm nom hx hS hn I ind).1 hm⟩
+  · rintro ⟨D, I, ind, hm⟩
+    obtain ⟨p, -⟩ := List.exists_mem_of_ne_nil _ hsm
+    exact ⟨D, I, ind, ⟨ind p.1⟩, (fmodelX_sm nom hx hS hn I ind).2 hm⟩
 
 section EndToEnd
 
@@ -101,6 +155,27 @@ def kmEntailsXO (s : SrcX CN RN Ind) (ρ : Ind → Ind) (t : Tune nom intro rs e
         (.inl (some (snameC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab A))) ∨
       EqGlobal.unitG (.p (.c (snameC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab B)) none) ∈
         (runXM s tk).2 (.inl (some (snameC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab A)))
+  | .eqSm =>
+    PClause.bot ∈ (ksatD (kmS intro rs encs s.src.base.O s.src.base.X s.src.base.Ab th)
+        (dsC th s.src.base.diffs s.src.sames)).1 ∨
+      PClause.bot ∈ (ksatD (kmS intro rs encs s.src.base.O s.src.base.X s.src.base.Ab th)
+        (dsC th s.src.base.diffs s.src.sames)).2
+        (.inl (some (GroundEqSRI.sname intro rs encs s.src.base.O s.src.base.X s.src.base.Ab A))) ∨
+      EqGlobal.unitG (.p (.c (GroundEqSRI.sname intro rs encs s.src.base.O s.src.base.X
+          s.src.base.Ab B)) none) ∈
+        (ksatD (kmS intro rs encs s.src.base.O s.src.base.X s.src.base.Ab th)
+          (dsC th s.src.base.diffs s.src.sames)).2
+          (.inl (some (GroundEqSRI.sname intro rs encs s.src.base.O s.src.base.X s.src.base.Ab A)))
+  | .eqSmC =>
+    PClause.bot ∈ (ksatD (kmSC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab tk)
+        (dsC tk s.src.base.diffs s.src.sames)).1 ∨
+      PClause.bot ∈ (ksatD (kmSC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab tk)
+        (dsC tk s.src.base.diffs s.src.sames)).2
+        (.inl (some (snameC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab A))) ∨
+      EqGlobal.unitG (.p (.c (snameC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab B)) none) ∈
+        (ksatD (kmSC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab tk)
+          (dsC tk s.src.base.diffs s.src.sames)).2
+          (.inl (some (snameC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab A)))
   | .xm _ => kmEntailsXM s ρ t P tq ta tr tn ts tc te th tk A B
 
 /-- What is published for consistency. -/
@@ -112,6 +187,10 @@ def kmConsistentXO (s : SrcX CN RN Ind) (ρ : Ind → Ind) (t : Tune nom intro r
   match routeXO nom s with
   | .eqD => PClause.bot ∉ (runXO s th).1
   | .eqDC => PClause.bot ∉ (runXM s tk).1
+  | .eqSm => PClause.bot ∉ (ksatD (kmS intro rs encs s.src.base.O s.src.base.X s.src.base.Ab th)
+      (dsC th s.src.base.diffs s.src.sames)).1
+  | .eqSmC => PClause.bot ∉ (ksatD (kmSC intro rs encs s.src.base.O s.src.base.X s.src.base.Ab tk)
+      (dsC tk s.src.base.diffs s.src.sames)).1
   | .xm _ => kmConsistentXM s ρ t P tq ta tr tn ts tc te th tk
 
 /-- **All CB routes, `DifferentIndividuals` with merged individuals,
@@ -121,13 +200,13 @@ theorem km_composedXO_entails (s : SrcX CN RN Ind) (ρ : Ind → Ind)
     (ta : TuneA intro rs s) (tr : TuneR intro rs encs s) (tn : TuneN intro rs s)
     (ts : TuneS intro rs encs s) (tc : TuneSC intro rs encs s) (te : TuneXE intro rs s)
     (th : TuneXH intro rs encs s) (tk : TuneXK intro rs encs s) {A B : CN}
-    (hC : ¬ EqDRoute s → ¬ EqDCRoute s →
+    (hC : ¬ EqDRoute s → ¬ EqDCRoute s → ¬ EqSmOK s → ¬ EqSmCOK s →
       (FEntailsX nom s A B ↔ kmEntailsXM s ρ t P tq ta tr tn ts tc te th tk A B))
-    (hD : EqDRoute s → EqDHypN s th) (hDC : EqDCRoute s → EqDCHypN s tk) :
+    (hD : EqDRoute s ∨ EqSmOK s → EqDHypN s th) (hDC : EqDCRoute s ∨ EqSmCOK s → EqDCHypN s tk) :
     FEntailsX nom s A B ↔ kmEntailsXO s ρ t P tq ta tr tn ts tc te th tk A B := by
   unfold kmEntailsXO
   by_cases hr : EqDRoute s
-  · have H := hD hr
+  · have H := hD (Or.inl hr)
     rw [routeXO_eqD nom hr]
     have hE : FEntailsX nom s A B ↔ ∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D),
         DiffModel I ind s.src.base.O s.src.base.X s.src.base.Rb s.src.base.Ab s.src.base.diffs →
@@ -137,7 +216,7 @@ theorem km_composedXO_entails (s : SrcX CN RN Ind) (ρ : Ind → Ind)
     rw [hE]
     exact km_eqDN_entails_iff H.sri hr.2.2.2.2.2.2.1 H.tune A B
   by_cases hr' : EqDCRoute s
-  · have H := hDC hr'
+  · have H := hDC (Or.inl hr')
     rw [routeXO_eqDC nom hr']
     have hE : FEntailsX nom s A B ↔ ∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D),
         DiffModel I ind s.src.base.O s.src.base.X s.src.base.Rb s.src.base.Ab s.src.base.diffs →
@@ -146,8 +225,28 @@ theorem km_composedXO_entails (s : SrcX CN RN Ind) (ρ : Ind → Ind)
         fun hE D I ind hm => hE D I ind ((fmodelX_eqDC nom hr'.2 I ind).1 hm)⟩
     rw [hE]
     exact km_eqDCN_entails_iff H.sri hr'.2.2.2.2.2.2.1 H.tune A B
-  · rw [routeXO_xm nom hr hr']
-    exact hC hr hr'
+  by_cases h2 : EqSmOK s
+  · have H := hD (Or.inr h2)
+    rw [routeXO_eqSm nom h2]
+    have hE : FEntailsX nom s A B ↔ ∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D),
+        SModelGA I ind s.src.base.O s.src.base.X s.src.base.Rb s.src.base.Ab [] ∧
+          DSP s.src.base.diffs s.src.sames D ind → ∀ d, I.conc A d → I.conc B d :=
+      ⟨fun hE D I ind hm => hE D I ind ((fmodelX_sm nom h2.1 h2.2.2.1 h2.2.2.2.1 I ind).2 hm),
+        fun hE D I ind hm => hE D I ind ((fmodelX_sm nom h2.1 h2.2.2.1 h2.2.2.2.1 I ind).1 hm)⟩
+    rw [hE]
+    exact km_eqSmN_entails_iff H.sri h2.2.2.2.2.2.1 h2.2.2.2.2.2.2.1 H.tune A B
+  by_cases h3 : EqSmCOK s
+  · have H := hDC (Or.inr h3)
+    rw [routeXO_eqSmC nom h3]
+    have hE : FEntailsX nom s A B ↔ ∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D),
+        SModelGA I ind s.src.base.O s.src.base.X s.src.base.Rb s.src.base.Ab [] ∧
+          DSP s.src.base.diffs s.src.sames D ind → ∀ d, I.conc A d → I.conc B d :=
+      ⟨fun hE D I ind hm => hE D I ind ((fmodelX_sm nom h3.1 h3.2.2.1 h3.2.2.2.1 I ind).2 hm),
+        fun hE D I ind hm => hE D I ind ((fmodelX_sm nom h3.1 h3.2.2.1 h3.2.2.2.1 I ind).1 hm)⟩
+    rw [hE]
+    exact km_eqSmCN_entails_iff H.sri h3.2.2.2.2.2.1 h3.2.2.2.2.2.2.1 H.tune A B
+  · rw [routeXO_xm nom hr hr' h2 h3]
+    exact hC hr hr' h2 h3
 
 /-- **All CB routes, `DifferentIndividuals` with merged individuals,
 consistency.** -/
@@ -156,21 +255,29 @@ theorem km_composedXO_consistent (s : SrcX CN RN Ind) (ρ : Ind → Ind)
     (ta : TuneA intro rs s) (tr : TuneR intro rs encs s) (tn : TuneN intro rs s)
     (ts : TuneS intro rs encs s) (tc : TuneSC intro rs encs s) (te : TuneXE intro rs s)
     (th : TuneXH intro rs encs s) (tk : TuneXK intro rs encs s)
-    (hC : ¬ EqDRoute s → ¬ EqDCRoute s →
+    (hC : ¬ EqDRoute s → ¬ EqDCRoute s → ¬ EqSmOK s → ¬ EqSmCOK s →
       (FConsistentX nom s ↔ kmConsistentXM s ρ t P tq ta tr tn ts tc te th tk))
-    (hD : EqDRoute s → EqDHypN s th) (hDC : EqDCRoute s → EqDCHypN s tk) :
+    (hD : EqDRoute s ∨ EqSmOK s → EqDHypN s th) (hDC : EqDCRoute s ∨ EqSmCOK s → EqDCHypN s tk) :
     FConsistentX nom s ↔ kmConsistentXO s ρ t P tq ta tr tn ts tc te th tk := by
   unfold kmConsistentXO
   by_cases hr : EqDRoute s
-  · have H := hD hr
+  · have H := hD (Or.inl hr)
     rw [routeXO_eqD nom hr, fconsistentX_eqD nom hr]
     exact km_eqDN_consistent_iff H.sri hr.2.2.2.2.2.2.1 H.tune
   by_cases hr' : EqDCRoute s
-  · have H := hDC hr'
+  · have H := hDC (Or.inl hr')
     rw [routeXO_eqDC nom hr', fconsistentX_eqDC nom hr']
     exact km_eqDCN_consistent_iff H.sri hr'.2.2.2.2.2.2.1 H.tune
-  · rw [routeXO_xm nom hr hr']
-    exact hC hr hr'
+  by_cases h2 : EqSmOK s
+  · have H := hD (Or.inr h2)
+    rw [routeXO_eqSm nom h2, fconsistentX_sm nom h2.1 h2.2.2.1 h2.2.2.2.1 h2.2.2.2.2.1]
+    exact km_eqSmN_consistent_iff H.sri h2.2.2.2.2.2.1 h2.2.2.2.2.2.2.1 H.tune
+  by_cases h3 : EqSmCOK s
+  · have H := hDC (Or.inr h3)
+    rw [routeXO_eqSmC nom h3, fconsistentX_sm nom h3.1 h3.2.2.1 h3.2.2.2.1 h3.2.2.2.2.1]
+    exact km_eqSmCN_consistent_iff H.sri h3.2.2.2.2.2.1 h3.2.2.2.2.2.2.1 H.tune
+  · rw [routeXO_xm nom hr hr' h2 h3]
+    exact hC hr hr' h2 h3
 
 end EndToEnd
 
@@ -208,6 +315,12 @@ assertion. -/
 theorem nv_eqDHypNr : EqDHypN (intro := sIntro) (rs := sRs) (encs := sEncs) xjr tJr :=
   ⟨nv_sriHyp, tuneOKN_O⟩
 
+theorem xjr_noDC {P : Prop} : EqDCRoute xjr ∨ EqSmCOK xjr → P := fun h =>
+  h.elim (fun h => (not_eqD_of_eqDC h nv_eqDRouter).elim) (fun h => (h.2.2.2.2.1 rfl).elim)
+
+theorem xm_noD {P : Prop} : EqDRoute xm ∨ EqSmOK xm → P := fun h =>
+  h.elim (fun h => absurd h (not_eqD_of_eqDC nv_eqDCRoute)) (fun h => (h.2.2.2.2.1 rfl).elim)
+
 /-- **Every hypothesis of `.eqDC` holds for `xm`.** -/
 theorem nv_eqDCHypN : EqDCHypN (intro := sIntro) (rs := sRs) (encs := sEncs) xm tM :=
   ⟨nv_sriHypM, tuneOKN_O⟩
@@ -227,10 +340,10 @@ theorem nv_composedXOr (nom : Fin 3 → N3) (ρ : Fin 3 → Fin 3)
     (te : TuneXE sIntro sRs xjr) (tk : TuneXK sIntro sRs sEncs xjr) (A B : N3) :
     (FEntailsX nom xjr A B ↔ kmEntailsXO xjr ρ t P tq ta tr tn ts tc te tJr tk A B) ∧
       (FConsistentX nom xjr ↔ kmConsistentXO xjr ρ t P tq ta tr tn ts tc te tJr tk) :=
-  ⟨km_composedXO_entails xjr ρ t P tq ta tr tn ts tc te tJr tk (fun h => absurd nv_eqDRouter h)
-      (fun _ => nv_eqDHypNr) (fun h => (not_eqD_of_eqDC h nv_eqDRouter).elim),
-    km_composedXO_consistent xjr ρ t P tq ta tr tn ts tc te tJr tk (fun h => absurd nv_eqDRouter h)
-      (fun _ => nv_eqDHypNr) (fun h => (not_eqD_of_eqDC h nv_eqDRouter).elim)⟩
+  ⟨km_composedXO_entails xjr ρ t P tq ta tr tn ts tc te tJr tk
+      (fun h _ _ _ => absurd nv_eqDRouter h) (fun _ => nv_eqDHypNr) xjr_noDC,
+    km_composedXO_consistent xjr ρ t P tq ta tr tn ts tc te tJr tk
+      (fun h _ _ _ => absurd nv_eqDRouter h) (fun _ => nv_eqDHypNr) xjr_noDC⟩
 
 open FrontRIA Front FrontQ FrontSRIQ FrontQG FrontSRIQG FrontABox AboxSep Ground GroundSRI NomNeg
   NomSRI NomSRIDiff FrontTrans EqRust EqProc Composed ComposedI ComposedP FrontPos FrontPosS Redirect
@@ -247,11 +360,47 @@ theorem nv_composedXOm (nom : Fin 2 → N3) (ρ : Fin 2 → Fin 2)
     (FEntailsX nom xm A B ↔ kmEntailsXO xm ρ t P tq ta tr tn ts tc te th tM A B) ∧
       (FConsistentX nom xm ↔ kmConsistentXO xm ρ t P tq ta tr tn ts tc te th tM) :=
   ⟨km_composedXO_entails xm ρ t P tq ta tr tn ts tc te th tM
-      (fun _ h => absurd nv_eqDCRoute h) (fun h => absurd h (not_eqD_of_eqDC nv_eqDCRoute))
-      (fun _ => nv_eqDCHypN),
+      (fun _ h _ _ => absurd nv_eqDCRoute h) xm_noD (fun _ => nv_eqDCHypN),
     km_composedXO_consistent xm ρ t P tq ta tr tn ts tc te th tM
-      (fun _ h => absurd nv_eqDCRoute h) (fun h => absurd h (not_eqD_of_eqDC nv_eqDCRoute))
-      (fun _ => nv_eqDCHypN)⟩
+      (fun _ h _ _ => absurd nv_eqDCRoute h) xm_noD (fun _ => nv_eqDCHypN)⟩
+
+/-- The probe of section 4.64 with its role assertion and
+`SameIndividual(a, c)`: the route `.eqSm`. -/
+def xs : SrcX N3 N3 (Fin 3) := ⟨⟨⟨sO, hX, sRb, tAb, [], [], []⟩, [(0, 2)]⟩, []⟩
+
+theorem nv_eqSmOK : EqSmOK xs := by
+  refine ⟨rfl, by simp [xs, hX], rfl, rfl, by simp [xs], by simp [xs], ?_, t_ab.1⟩
+  intro p hp; simp only [xs, List.mem_singleton] at hp; subst hp; decide
+
+/-- **The router sends `xs` to `.eqSm`.** -/
+theorem nv_routeXOs (nom : Fin 3 → N3) : routeXO nom xs = .eqSm := routeXO_eqSm nom nv_eqSmOK
+
+noncomputable abbrev tS : ComposedXH.TuneXH sIntro sRs sEncs xs := tuneO
+
+theorem nv_eqSmHyp : EqDHypN (intro := sIntro) (rs := sRs) (encs := sEncs) xs tS :=
+  ⟨nv_sriHyp, tuneOKN_O⟩
+
+theorem xs_noDC {P : Prop} : EqDCRoute xs ∨ EqSmCOK xs → P := fun h =>
+  h.elim (fun h => (h.2.2.2.2.2.1 rfl).elim) (fun h => (h.2.2.2.2.2.2.2 t_ab.1).elim)
+
+open FrontRIA Front FrontQ FrontSRIQ FrontQG FrontSRIQG FrontABox AboxSep Ground GroundSRI NomNeg
+  NomSRI NomSRIDiff FrontTrans EqRust EqProc Composed ComposedI ComposedP FrontPos FrontPosS Redirect
+  EngineLoop SoundB GroundSk PredK FrontSelf FrontSelfE FrontSRIQX FrontSRIQXL ComposedX ComposedXL
+  GroundSelf ComposedXA FrontSRIQXQ ComposedXQ GroundSelfSRI ComposedXR AtLeastGround ComposedXN
+  ComposedXS AtLeastSRIC ComposedXSC ComposedXP ComposedXC in
+/-- **The composed theorem applies to `xs` (a role assertion and
+`SameIndividual`) with only the hypotheses of `.eqSm`.** -/
+theorem nv_composedXOs (nom : Fin 3 → N3) (ρ : Fin 3 → Fin 3)
+    (t : Tune nom sIntro sRs sEncs (renS ρ xs.src.base)) (P : PosTune N3 N3 (Fin 3))
+    (tq : TuneXQ sIntro sRs sEncs xs) (ta : TuneA sIntro sRs xs) (tr : TuneR sIntro sRs sEncs xs)
+    (tn : TuneN sIntro sRs xs) (ts : TuneS sIntro sRs sEncs xs) (tc : TuneSC sIntro sRs sEncs xs)
+    (te : TuneXE sIntro sRs xs) (tk : TuneXK sIntro sRs sEncs xs) (A B : N3) :
+    (FEntailsX nom xs A B ↔ kmEntailsXO xs ρ t P tq ta tr tn ts tc te tS tk A B) ∧
+      (FConsistentX nom xs ↔ kmConsistentXO xs ρ t P tq ta tr tn ts tc te tS tk) :=
+  ⟨km_composedXO_entails xs ρ t P tq ta tr tn ts tc te tS tk
+      (fun _ _ h _ => absurd nv_eqSmOK h) (fun _ => nv_eqSmHyp) xs_noDC,
+    km_composedXO_consistent xs ρ t P tq ta tr tn ts tc te tS tk
+      (fun _ _ h _ => absurd nv_eqSmOK h) (fun _ => nv_eqSmHyp) xs_noDC⟩
 
 end NV
 

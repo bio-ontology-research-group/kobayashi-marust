@@ -311,7 +311,7 @@ theorem kinv_runKD (hwf : K.WF) (hD : ∀ d ∈ Dc, ClOK K.tr d) (n : ℕ) : KIn
     · exact hD c h
 
 theorem jinv_runKD (hwf : K.WF) (hord : EqPred.OrdOK K.tr K.lr) (hDc : ∀ d ∈ Dc, ClOK K.tr d)
-    (hD : ∀ d ∈ Dc, d.pos = ∅) (n : ℕ) : JInv K.tr (runKD K Dc n).1 := by
+    (hD : ∀ d ∈ Dc, ∀ z ∈ d.pos, IL K.tr z) (n : ℕ) : JInv K.tr (runKD K Dc n).1 := by
   classical
   induction n with
   | zero => intro c hc; simp [runKD] at hc
@@ -327,7 +327,7 @@ theorem jinv_runKD (hwf : K.WF) (hord : EqPred.OrdOK K.tr K.lr) (hDc : ∀ d ∈
       · exact locK3_mono hmono (ih c h z hz)
       · exact locK3_mono hmono (jinv_step hwf hord ih (kinv_runKD hwf hDc n) (shInv_runKD hwf n)
           (Finset.mem_filter.1 h).2 z hz)
-    · rw [hD c h] at hz; exact absurd hz (Finset.notMem_empty _)
+    · exact locK3_of_IL (hD c h z hz)
 
 theorem vinv_runKD (hwf : K.WF) (n : ℕ) : VInvD K Dc (runKD K Dc n) := by
   classical
@@ -375,7 +375,7 @@ theorem km_eq_modelND {Ctx : Type} [Fintype F] [Fintype Ind] {O : List (OClauseE
     (hg : ∀ oc ∈ O, EqGlobal.GuardedE oc) (hineq : EqGlobal.IneqOK O) :
     ∃ (D : Type) (I : Interp F Con Rol D) (ind : Ind → D), ModelE I O ∧
       (∀ x, GroundEqModel.IndFact x → SubsumedK ⟨∅, {.a x}⟩ KS → holdsG I ind x) ∧
-      ∀ c ∈ KS, c.pos = ∅ → (∀ y ∈ c.neg, ∃ a b, y = KA.e (.i a) (.i b)) → SatK I ind c := by
+      ∀ c ∈ KS, (∀ y ∈ c.neg ∪ c.pos, ∃ a b, y = KA.e (.i a) (.i b)) → SatK I ind c := by
   obtain ⟨nf, J, hid, hdec, hsat, hsupp, hprod⟩ := km_model_nH hord hlow hsym hK hsh
   let g : GDN F Con Rol Ind Ctx := ⟨st, fr, lrC, gsucc, tr, lr, nf, J⟩
   have h : JOKN g O (noBody KS) :=
@@ -394,22 +394,32 @@ theorem km_eq_modelND {Ctx : Type} [Fintype F] [Fintype Ind] {O : List (OClauseE
       owner := fun b hb k j o h' => owner_repH hJ hsat hlow hinj hom hdec hprod hb h' }
   refine ⟨DJ g, jI g, indJ g h.rep h.idem, jI_model h hH hg hineq,
     fun x hx hs => jI_fact h hx (subsumed_noBody hs (fun y hy => by simp at hy)), ?_⟩
-  intro c hc hpos he hneg
-  have hnb : NoBody c := fun x hx => by
-    obtain ⟨a, b, hab⟩ := he _ hx
-    cases hab
-  obtain ⟨y, hy, -⟩ := hsat c hc hnb (fun y hy => by
-    obtain ⟨a, b, rfl⟩ := he y hy
-    have h1 : indJ g h.rep h.idem a = indJ g h.rep h.idem b := hneg _ hy
-    have h2 := congrArg (fun p : DJ g => p.1.1) h1
-    simp only [indJ] at h2
-    show nf (.i a) = nf (.i b)
+  have hv : ∀ a b : Ind, holdsK (jI g) (indJ g h.rep h.idem) (KA.e (.i a) (.i b)) ↔
+      valK nf J (KA.e (.i a) (.i b)) := by
+    intro a b
     have ea := repOf_spec h.rep a
     have eb := repOf_spec h.rep b
     simp only [g] at ea eb
-    rw [ea, eb, h2])
-  rw [hpos] at hy
-  exact absurd hy (Finset.notMem_empty _)
+    show indJ g h.rep h.idem a = indJ g h.rep h.idem b ↔ nf (.i a) = nf (.i b)
+    rw [ea, eb]
+    constructor
+    · intro h1
+      have h2 := congrArg (fun p : DJ g => p.1.1) h1
+      simp only [indJ] at h2
+      rw [h2]
+    · intro h1
+      apply Subtype.ext
+      show (repOf g h.rep a, none) = (repOf g h.rep b, none)
+      rw [GT.i.inj h1]
+  intro c hc he hneg
+  have hnb : NoBody c := fun x hx => by
+    obtain ⟨a, b, hab⟩ := he _ (Finset.mem_union_left _ hx)
+    cases hab
+  obtain ⟨y, hy, hyt⟩ := hsat c hc hnb (fun y hy => by
+    obtain ⟨a, b, rfl⟩ := he y (Finset.mem_union_left _ hy)
+    exact (hv a b).1 (hneg _ hy))
+  obtain ⟨a, b, rfl⟩ := he y (Finset.mem_union_right _ hy)
+  exact ⟨_, hy, (hv a b).2 hyt⟩
 
 end Model
 
@@ -439,8 +449,8 @@ clause.  No hypothesis on the run. -/
 theorem km_eqD_run_consistent_iffN (hwf : K.WF) (hord : OrdOK K.tr K.lr)
     (hsym : SymMono K.tr K.lr) (hom : OwnerMajor K.tr) {lrC : Ctx → Bool × EqGlobal.GA F Con Rol → ℕ}
     (hc : EqProc.Compat K.P lrC) (hordC : ∀ v, OrdOK (EqGlobal.trk K.P.fr) (lrC v))
-    (hineq : EqGlobal.IneqOK K.P.O) (hDok : ∀ d ∈ Dc, ClOK K.tr d) (hDp : ∀ d ∈ Dc, d.pos = ∅)
-    (hDe : ∀ d ∈ Dc, ∀ y ∈ d.neg, ∃ a b, y = KA.e (.i a) (.i b)) :
+    (hineq : EqGlobal.IneqOK K.P.O) (hDok : ∀ d ∈ Dc, ClOK K.tr d)
+    (hDe : ∀ d ∈ Dc, ∀ y ∈ d.neg ∪ d.pos, ∃ a b, y = KA.e (.i a) (.i b)) :
     ConsistentKD K.P.O K.A Dc ↔ PClause.bot ∉ (ksatD K Dc).1 := by
   have hfixD : roundKD K Dc (ksatD K Dc) = ksatD K Dc := ksatD_fixed
   have hfix := fixK_of_fixD hfixD
@@ -450,6 +460,9 @@ theorem km_eqD_run_consistent_iffN (hwf : K.WF) (hord : OrdOK K.tr K.lr)
     (Ind := Ind) (Ctx := Ctx))
   have hX := kinv_runKD (K := K) (Dc := Dc) hwf hDok (kbound (F := F) (Con := Con) (Rol := Rol)
     (Ind := Ind) (Ctx := Ctx))
+  have hDp : ∀ d ∈ Dc, ∀ z ∈ d.pos, IL K.tr z := fun d hd z hz => by
+    obtain ⟨a, b, rfl⟩ := hDe d hd z (Finset.mem_union_right _ hz)
+    trivial
   have hJ := jinv_runKD (K := K) (Dc := Dc) hwf hord hDok hDp (kbound (F := F) (Con := Con)
     (Rol := Rol) (Ind := Ind) (Ctx := Ctx))
   constructor
@@ -464,7 +477,7 @@ theorem km_eqD_run_consistent_iffN (hwf : K.WF) (hord : OrdOK K.tr K.lr)
       (EqProc.closedE_of_fixed hwf.P hc (roundE_fix hfix)) hwf.P.guarded hineq
     exact ⟨D, I, ind, ⟨hM, fun a ha => hfact a (hwf.abox a ha)
       (subK_self (stepK_mem hfix (Or.inl ⟨a, ha, rfl⟩)))⟩,
-      fun d hd => hpair d (dc_sub_of_fixD hfixD hd) (hDp d hd) (hDe d hd)⟩
+      fun d hd => hpair d (dc_sub_of_fixD hfixD hd) (hDe d hd)⟩
 
 end Readout
 
@@ -477,25 +490,62 @@ open EqProc EqRust GroundEqRoute AtLeastGround GroundEqDiffK EqGlobal
 variable [Fintype F] [Fintype Con] [Fintype Rol] [Fintype Ind]
   {O : List (OClauseE F Con Rol)} {A : List (GA F Con Rol Ind)} {t : TuneE F Con Rol Ind}
 
+/-- Input clauses of the ground context whose literals are all oriented
+equations between individuals. -/
+def EqShape (tr : GT F Ind → ℕ) (Dc : Finset (KC F Con Rol Ind)) : Prop :=
+  ∀ d ∈ Dc, ClOK tr d ∧ ∀ y ∈ d.neg ∪ d.pos, ∃ a b, y = KA.e (.i a) (.i b)
+
+theorem eqShape_union {tr : GT F Ind → ℕ} {D₁ D₂ : Finset (KC F Con Rol Ind)} (h₁ : EqShape tr D₁)
+    (h₂ : EqShape tr D₂) : EqShape tr (D₁ ∪ D₂) := fun d hd =>
+  (Finset.mem_union.1 hd).elim (h₁ d) (h₂ d)
+
+theorem ori_ind_lt (ht : TuneOK t) {a b : Ind} (hab : a ≠ b) (hlt : ¬ t.tr (.i b) < t.tr (.i a)) :
+    t.tr (.i a) < t.tr (.i b) := by
+  rcases lt_or_gt_of_ne (fun h => hab (GT.i.inj (ht.trInj h))) with h | h
+  · exact h
+  · exact absurd h hlt
+
 /-- KM's `DifferentIndividuals` clauses have the shape the readout asks. -/
 theorem diffC_ok (ht : TuneOK t) {ds : List (Ind × Ind)} (hd : ∀ p ∈ ds, p.1 ≠ p.2) :
-    ∀ d ∈ diffC (Con := Con) (Rol := Rol) t ds, ClOK t.tr d ∧ d.pos = ∅ ∧
-      ∀ y ∈ d.neg, ∃ a b, y = KA.e (.i a) (.i b) := by
+    EqShape t.tr (diffC (Con := Con) (Rol := Rol) t ds) := by
   intro d hd'
   simp only [diffC, List.mem_toFinset, List.mem_map] at hd'
   obtain ⟨p, hp, rfl⟩ := hd'
   unfold diffCl
   split
   · rename_i hlt
-    refine ⟨⟨fun y hy => ?_, fun y hy => by simp at hy⟩, rfl, fun y hy => ⟨_, _, Finset.mem_singleton.1 hy⟩⟩
-    rw [Finset.mem_singleton.1 hy]; exact hlt
+    refine ⟨⟨fun y hy => ?_, fun y hy => by simp at hy⟩, fun y hy => ⟨p.1, p.2, ?_⟩⟩
+    · rw [Finset.mem_singleton.1 hy]; exact hlt
+    · simpa using hy
   · rename_i hlt
-    refine ⟨⟨fun y hy => ?_, fun y hy => by simp at hy⟩, rfl, fun y hy => ⟨_, _, Finset.mem_singleton.1 hy⟩⟩
-    rw [Finset.mem_singleton.1 hy]
-    show t.tr (.i p.1) < t.tr (.i p.2)
-    rcases lt_or_gt_of_ne (fun h => hd p hp (GT.i.inj (ht.trInj h))) with h | h
-    · exact h
-    · exact absurd h hlt
+    refine ⟨⟨fun y hy => ?_, fun y hy => by simp at hy⟩, fun y hy => ⟨p.2, p.1, ?_⟩⟩
+    · rw [Finset.mem_singleton.1 hy]; exact ori_ind_lt ht (hd p hp) hlt
+    · simpa using hy
+
+/-- The ground clause of one `SameIndividual` pair: the unit `a ≈ b`,
+oriented by the term rank (KM's frontend, `s51/probes/s1.ofn`). -/
+def sameCl (tr : GT F Ind → ℕ) (p : Ind × Ind) : KC F Con Rol Ind :=
+  if tr (.i p.2) < tr (.i p.1) then ⟨∅, {KA.e (.i p.1) (.i p.2)}⟩ else ⟨∅, {KA.e (.i p.2) (.i p.1)}⟩
+
+/-- KM's ground clauses of the `SameIndividual` pairs. -/
+def sameC (t : TuneE F Con Rol Ind) (ss : List (Ind × Ind)) : Finset (KC F Con Rol Ind) :=
+  (ss.map (sameCl t.tr)).toFinset
+
+theorem sameC_ok (ht : TuneOK t) {ss : List (Ind × Ind)} (hs : ∀ p ∈ ss, p.1 ≠ p.2) :
+    EqShape t.tr (sameC (Con := Con) (Rol := Rol) t ss) := by
+  intro d hd'
+  simp only [sameC, List.mem_toFinset, List.mem_map] at hd'
+  obtain ⟨p, hp, rfl⟩ := hd'
+  unfold sameCl
+  split
+  · rename_i hlt
+    refine ⟨⟨fun y hy => by simp at hy, fun y hy => ?_⟩, fun y hy => ⟨p.1, p.2, ?_⟩⟩
+    · rw [Finset.mem_singleton.1 hy]; exact hlt
+    · simpa using hy
+  · rename_i hlt
+    refine ⟨⟨fun y hy => by simp at hy, fun y hy => ?_⟩, fun y hy => ⟨p.2, p.1, ?_⟩⟩
+    · rw [Finset.mem_singleton.1 hy]; exact ori_ind_lt ht (hs p hp) hlt
+    · simpa using hy
 
 /-- The clauses of the pairs hold iff the pairs denote different elements. -/
 theorem satK_diffC {D : Type} {I : Interp F Con Rol D} {ind : Ind → D} {ds : List (Ind × Ind)} :
@@ -524,18 +574,71 @@ theorem satK_diffC {D : Type} {I : Interp F Con Rol D} {ind : Ind → D} {ds : L
     obtain ⟨p, hp, rfl⟩ := hd
     exact (key p).2 (h p hp)
 
-/-- **Consistency with `DifferentIndividuals` off KM's run with their
-clauses**, merged individuals included, no hypothesis on the run. -/
+/-- The units of the `SameIndividual` pairs hold iff the pairs denote one
+element. -/
+theorem satK_sameC {D : Type} {I : Interp F Con Rol D} {ind : Ind → D} {ss : List (Ind × Ind)} :
+    (∀ d ∈ sameC (Con := Con) (Rol := Rol) t ss, SatK I ind d) ↔ ∀ p ∈ ss, ind p.1 = ind p.2 := by
+  have key : ∀ p : Ind × Ind, SatK I ind (sameCl (Con := Con) (Rol := Rol) t.tr p) ↔ ind p.1 = ind p.2 := by
+    intro p
+    unfold sameCl
+    split
+    · constructor
+      · intro h
+        obtain ⟨y, hy, hyt⟩ := h (fun y hy => by simp at hy)
+        rw [Finset.mem_singleton.1 hy] at hyt; exact hyt
+      · intro he _
+        exact ⟨_, Finset.mem_singleton_self _, he⟩
+    · constructor
+      · intro h
+        obtain ⟨y, hy, hyt⟩ := h (fun y hy => by simp at hy)
+        rw [Finset.mem_singleton.1 hy] at hyt; exact hyt.symm
+      · intro he _
+        exact ⟨_, Finset.mem_singleton_self _, he.symm⟩
+  constructor
+  · intro h p hp
+    exact (key p).1 (h _ (by simp only [sameC, List.mem_toFinset, List.mem_map]; exact ⟨p, hp, rfl⟩))
+  · intro h d hd
+    simp only [sameC, List.mem_toFinset, List.mem_map] at hd
+    obtain ⟨p, hp, rfl⟩ := hd
+    exact (key p).2 (h p hp)
+
+/-- KM's ground clauses of the `DifferentIndividuals` pairs `ds` and the
+`SameIndividual` pairs `ss`. -/
+def dsC (t : TuneE F Con Rol Ind) (ds ss : List (Ind × Ind)) : Finset (KC F Con Rol Ind) :=
+  diffC t ds ∪ sameC t ss
+
+theorem dsC_ok (ht : TuneOK t) {ds ss : List (Ind × Ind)} (hd : ∀ p ∈ ds, p.1 ≠ p.2)
+    (hs : ∀ p ∈ ss, p.1 ≠ p.2) : EqShape t.tr (dsC (Con := Con) (Rol := Rol) t ds ss) :=
+  eqShape_union (diffC_ok ht hd) (sameC_ok ht hs)
+
+theorem mem_dsC {ds ss : List (Ind × Ind)} {d : KC F Con Rol Ind} :
+    d ∈ dsC t ds ss ↔ d ∈ diffC t ds ∨ d ∈ sameC t ss := Finset.mem_union
+
+/-- Clauses of equations between individuals hold along an injective map of
+the naming, in any interpretation. -/
+theorem satK_map {D D' : Type} {I : Interp F Con Rol D} {I' : Interp F Con Rol D'} {ind : Ind → D}
+    {f : D → D'} (hf : Function.Injective f) {d : KC F Con Rol Ind}
+    (hd : ∀ y ∈ d.neg ∪ d.pos, ∃ a b, y = KA.e (.i a) (.i b)) (h : SatK I ind d) :
+    SatK I' (fun o => f (ind o)) d := by
+  intro hneg
+  obtain ⟨y, hy, hyt⟩ := h (fun y hy => by
+    obtain ⟨a, b, rfl⟩ := hd y (Finset.mem_union_left _ hy)
+    exact hf (hneg _ hy))
+  obtain ⟨a, b, rfl⟩ := hd y (Finset.mem_union_right _ hy)
+  exact ⟨_, hy, congrArg f hyt⟩
+
+/-- **Consistency off KM's run with input clauses of equations between
+individuals** (KM's `DifferentIndividuals` and `SameIndividual` clauses),
+merged individuals included, no hypothesis on the run. -/
 theorem kmKD_consistent_iffN (hg : ∀ oc ∈ O, GuardedE oc) (hA : ∀ a ∈ A, IndFact a)
-    (ht : TuneOKN t) (hineq : IneqOK O) {ds : List (Ind × Ind)} (hd : ∀ p ∈ ds, p.1 ≠ p.2) :
-    ConsistentKD O A (diffC t ds) ↔ PClause.bot ∉ (ksatD (kmK O A t) (diffC t ds)).1 := by
+    (ht : TuneOKN t) (hineq : IneqOK O) {Dc : Finset (KC F Con Rol Ind)} (hD : EqShape t.tr Dc) :
+    ConsistentKD O A Dc ↔ PClause.bot ∉ (ksatD (kmK O A t) Dc).1 := by
   have hwf := kmK_wf hg hA ht.toTuneOK
   have hc : Compat (kmK O A t).P (fun _ => rlr t.fr t.rid none) :=
     rlr_compat ht.frInj rustSetupE_mx rustSetupE_mxl none
-  have hok := diffC_ok (Con := Con) (Rol := Rol) ht.toTuneOK hd
   exact km_eqD_run_consistent_iffN hwf ht.ord ht.sym ht.owner hc
-    (fun _ => rlr_ordOK ht.frInj ht.ridInj none) hineq (fun d h => (hok d h).1)
-    (fun d h => (hok d h).2.1) (fun d h => (hok d h).2.2)
+    (fun _ => rlr_ordOK ht.frInj ht.ridInj none) hineq (fun d h => (hD d h).1)
+    (fun d h => (hD d h).2)
 
 /-- **Subsumption between concept symbols off KM's run with the clauses
 `Dc`**: the query context of `B` (the clauses `Dc` only enter the ground
@@ -580,7 +683,204 @@ variable {CN RN : Type} [DecidableEq CN] [DecidableEq RN] [Fintype CN]
   {O : List (Axiom CN RN)} {rs : List RN} {X : List (CAxG CN RN)} {Rb : RBox (RSym RN)}
   {Ab : ABox CN RN Ind} {encs : List (Enc CN RN)}
 
-/-! ### `.eqD`: class assertions of class names -/
+/-! ### Generic readouts -/
+
+/-- **Consistency off KM's run of `.eqS` with input clauses `Dc` of
+equations between individuals**, read through a property `P` of the naming
+that the clauses express. -/
+theorem km_eqSG_consistent_iff (h : SRIHyp intro rs encs O X Rb Ab)
+    {t : TuneE (SEF intro rs encs O X) (SEC intro rs encs O X Ab) (SER intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) {Dc : Finset (KC (SEF intro rs encs O X) (SEC intro rs encs O X Ab)
+      (SER intro rs encs O X Ab) Ind)} (hD : EqShape t.tr Dc) {P : (D : Type) → (Ind → D) → Prop}
+    (hP : ∀ (D : Type) (J : Interp (SEF intro rs encs O X) (SEC intro rs encs O X Ab)
+      (SER intro rs encs O X Ab) D) (ind : Ind → D), (∀ d ∈ Dc, SatK J ind d) ↔ P D ind) :
+    (∃ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ P D ind) ↔
+      PClause.bot ∉ (ksatD (kmS intro rs encs O X Ab t) Dc).1 := by
+  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (le_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X))
+  have h2 := eA_indFact (L := LE_ intro rs encs O X) (extra := namesEX CN RN)
+    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
+  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (GroundEqSRI.kmSG_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Mk := mkS encs))
+  rw [← kmKD_consistent_iffN h1 h2 ht h3 hD]
+  constructor
+  · rintro ⟨D, I, ind, hI, hap⟩
+    obtain ⟨J, hJ, -⟩ := kmGA_of_src intro (markSound_mkS (fun e he => (h.enc e he).1)) h.ab hI
+    obtain ⟨J', hJ'⟩ := modelAE_eO (extra := namesEX CN RN) trAS_ind hJ
+    exact ⟨D, J', ind, hJ', (hP D J' ind).2 hap⟩
+  · rintro ⟨D, J, ind, hJ, hDc⟩
+    obtain ⟨I, hI, -⟩ := src_of_kmGA intro h.cov h.neg h.cg h.ng
+      (adm_trG h.tr (fun e he => (h.enc e he).2) h.mir) (hsub_frB h.subT) h.simple h.inv h.ab (J := pushI _ _ _ J) (ind := ind) ⟨modelE_push _ _ _ hJ.1,
+        fun a ha => (holdsG_push _ _ _ J ind a).2 (hJ.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
+    exact ⟨D, I, ind, hI, (hP D J ind).1 hDc⟩
+
+/-- **Subsumption off KM's run of `.eqS` with input clauses `Dc` of
+equations between individuals.** -/
+theorem km_eqSG_entails_iff (h : SRIHyp intro rs encs O X Rb Ab)
+    {t : TuneE (SEF intro rs encs O X) (SEC intro rs encs O X Ab) (SER intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) {Dc : Finset (KC (SEF intro rs encs O X) (SEC intro rs encs O X Ab)
+      (SER intro rs encs O X Ab) Ind)} (hD : EqShape t.tr Dc) {P : (D : Type) → (Ind → D) → Prop}
+    (hP : ∀ (D : Type) (J : Interp (SEF intro rs encs O X) (SEC intro rs encs O X Ab)
+      (SER intro rs encs O X Ab) D) (ind : Ind → D), (∀ d ∈ Dc, SatK J ind d) ↔ P D ind) (A B : CN) :
+    (∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ P D ind →
+      ∀ d, I.conc A d → I.conc B d) ↔
+      (PClause.bot ∈ (ksatD (kmS intro rs encs O X Ab t) Dc).1 ∨
+        PClause.bot ∈ (ksatD (kmS intro rs encs O X Ab t) Dc).2
+          (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A))) ∨
+        unitG (.p (.c (GroundEqSRI.sname intro rs encs O X Ab B)) none) ∈
+          (ksatD (kmS intro rs encs O X Ab t) Dc).2 (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A)))) := by
+  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (le_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X))
+  have h2 := eA_indFact (L := LE_ intro rs encs O X) (extra := namesEX CN RN)
+    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
+  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (GroundEqSRI.kmSG_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Mk := mkS encs))
+  have hC := km_eqSG_consistent_iff h ht hD hP
+  have hE := kmKD_entails_iff h1 h2 ht.toTuneOK h3 Dc (GroundEqSRI.sname intro rs encs O X Ab A)
+    (GroundEqSRI.sname intro rs encs O X Ab B)
+  have hT : EntailsE (LE_ intro rs encs O X) (.inl (.inl A)) (.inl (.inl B)) ↔
+      (PClause.bot ∈ (ksatD (kmS intro rs encs O X Ab t) Dc).2
+          (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A))) ∨
+        unitG (.p (.c (GroundEqSRI.sname intro rs encs O X Ab B)) none) ∈
+          (ksatD (kmS intro rs encs O X Ab t) Dc).2 (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A)))) := by
+    rw [← hE]; unfold GroundEqSRI.sname; rw [entails_eO_iff (mem_eSCX A) (mem_eSCX B)]
+  by_cases hb : PClause.bot ∈ (ksatD (kmS intro rs encs O X Ab t) Dc).1
+  · refine ⟨fun _ => ?_, fun _ D I ind hI => ?_⟩
+    · left; exact hb
+    · exact absurd hb (hC.1 ⟨D, I, ind, hI⟩)
+  · constructor
+    · intro hEnt
+      refine Or.inr (hT.1 ?_)
+      obtain ⟨D₁, J₁, ind₁, hJ₁, hDc⟩ := (kmKD_consistent_iffN h1 h2 ht h3 hD).2 hb
+      have hJ₁' : ModelAE (pushI _ _ _ J₁) ind₁ (LE_ intro rs encs O X) (trAS Ab) :=
+        ⟨modelE_push _ _ _ hJ₁.1,
+          fun a ha => (holdsG_push _ _ _ J₁ ind₁ a).2 (hJ₁.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
+      intro D₂ I₂ hM₂ d hA
+      have hS : ModelAE (sumI (pushI _ _ _ J₁) I₂) (fun o => .inl (ind₁ o))
+          (LE_ intro rs encs O X) (trAS Ab) :=
+        ⟨sumI_modelE le_guarded hJ₁'.1 hM₂, fun a ha => (holdsG_sumI _ I₂ ind₁ a).2 (hJ₁'.2 a ha)⟩
+      obtain ⟨I, hI, hcI⟩ := src_of_kmGA intro h.cov h.neg h.cg h.ng
+        (adm_trG h.tr (fun e he => (h.enc e he).2) h.mir) (hsub_frB h.subT) h.simple h.inv h.ab hS
+      have hP' : P (D₁ ⊕ D₂) (fun o => .inl (ind₁ o)) :=
+        (hP _ ⟨fun _ _ => False, fun _ _ _ => False, fun _ x => x⟩ _).1 (fun d hd =>
+          satK_map Sum.inl_injective (hD d hd).2 (hDc d hd))
+      have := hEnt _ I _ ⟨hI, hP'⟩ (.inr d) (by rw [hcI]; exact hA)
+      rw [hcI] at this
+      exact this
+    · intro hR D I ind hI d hAd
+      rcases hR with hR | hR
+      · exact absurd hR hb
+      · exact ((h.ent_iff A B).2 ((entailsAE_sep le_guarded _ _).2 (Or.inr (hT.2 hR)))) D I ind hI.1 d hAd
+
+/-- **Consistency off KM's run of `.eqSC` with input clauses `Dc` of
+equations between individuals**, read through a property `P` of the naming
+that the clauses express. -/
+theorem km_eqSCG_consistent_iff (h : SRIHypC intro rs encs O X Rb Ab)
+    {t : TuneE (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab) (SCR intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) {Dc : Finset (KC (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab)
+      (SCR intro rs encs O X Ab) Ind)} (hD : EqShape t.tr Dc) {P : (D : Type) → (Ind → D) → Prop}
+    (hP : ∀ (D : Type) (J : Interp (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab)
+      (SCR intro rs encs O X Ab) D) (ind : Ind → D), (∀ d ∈ Dc, SatK J ind d) ↔ P D ind) :
+    (∃ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ P D ind) ↔
+      PClause.bot ∉ (ksatD (kmSC intro rs encs O X Ab t) Dc).1 := by
+  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (lc_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X) (Ab := Ab))
+  have h2 := eA_indFact (L := LC_ intro rs encs O X Ab) (extra := namesEX CN RN)
+    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
+  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (kmSGA_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Ab := Ab) (Mk := mkS encs))
+  rw [← kmKD_consistent_iffN h1 h2 ht h3 hD]
+  constructor
+  · rintro ⟨D, I, ind, hI, hap⟩
+    obtain ⟨J, hJ, -⟩ := kmGAC_of_src intro (markSound_mkS (fun e he => (h.enc e he).1)) hI
+    obtain ⟨J', hJ'⟩ := modelAE_eO (extra := namesEX CN RN) trAS_ind hJ
+    exact ⟨D, J', ind, hJ', (hP D J' ind).2 hap⟩
+  · rintro ⟨D, J, ind, hJ, hDc⟩
+    obtain ⟨I, hI, -⟩ := srcC h (J := pushI _ _ _ J) (ind := ind) ⟨modelE_push _ _ _ hJ.1,
+        fun a ha => (holdsG_push _ _ _ J ind a).2 (hJ.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
+    exact ⟨D, I, ind, hI, (hP D J ind).1 hDc⟩
+
+/-- **Subsumption off KM's run of `.eqSC` with input clauses `Dc` of
+equations between individuals.** -/
+theorem km_eqSCG_entails_iff (h : SRIHypC intro rs encs O X Rb Ab)
+    {t : TuneE (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab) (SCR intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) {Dc : Finset (KC (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab)
+      (SCR intro rs encs O X Ab) Ind)} (hD : EqShape t.tr Dc) {P : (D : Type) → (Ind → D) → Prop}
+    (hP : ∀ (D : Type) (J : Interp (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab)
+      (SCR intro rs encs O X Ab) D) (ind : Ind → D), (∀ d ∈ Dc, SatK J ind d) ↔ P D ind) (A B : CN) :
+    (∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ P D ind →
+      ∀ d, I.conc A d → I.conc B d) ↔
+      (PClause.bot ∈ (ksatD (kmSC intro rs encs O X Ab t) Dc).1 ∨
+        PClause.bot ∈ (ksatD (kmSC intro rs encs O X Ab t) Dc).2
+          (.inl (some (snameC intro rs encs O X Ab A))) ∨
+        unitG (.p (.c (snameC intro rs encs O X Ab B)) none) ∈
+          (ksatD (kmSC intro rs encs O X Ab t) Dc).2 (.inl (some (snameC intro rs encs O X Ab A)))) := by
+  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (lc_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X) (Ab := Ab))
+  have h2 := eA_indFact (L := LC_ intro rs encs O X Ab) (extra := namesEX CN RN)
+    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
+  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
+    (kmSGA_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Ab := Ab) (Mk := mkS encs))
+  have hC := km_eqSCG_consistent_iff h ht hD hP
+  have hE := kmKD_entails_iff h1 h2 ht.toTuneOK h3 Dc (snameC intro rs encs O X Ab A)
+    (snameC intro rs encs O X Ab B)
+  have hT : EntailsE (LC_ intro rs encs O X Ab) (.inl (.inl A)) (.inl (.inl B)) ↔
+      (PClause.bot ∈ (ksatD (kmSC intro rs encs O X Ab t) Dc).2
+          (.inl (some (snameC intro rs encs O X Ab A))) ∨
+        unitG (.p (.c (snameC intro rs encs O X Ab B)) none) ∈
+          (ksatD (kmSC intro rs encs O X Ab t) Dc).2 (.inl (some (snameC intro rs encs O X Ab A)))) := by
+    rw [← hE]; unfold snameC; rw [entails_eO_iff (mem_eSCC A) (mem_eSCC B)]
+  by_cases hb : PClause.bot ∈ (ksatD (kmSC intro rs encs O X Ab t) Dc).1
+  · refine ⟨fun _ => ?_, fun _ D I ind hI => ?_⟩
+    · left; exact hb
+    · exact absurd hb (hC.1 ⟨D, I, ind, hI⟩)
+  · constructor
+    · intro hEnt
+      refine Or.inr (hT.1 ?_)
+      obtain ⟨D₁, J₁, ind₁, hJ₁, hDc⟩ := (kmKD_consistent_iffN h1 h2 ht h3 hD).2 hb
+      have hJ₁' : ModelAE (pushI _ _ _ J₁) ind₁ (LC_ intro rs encs O X Ab) (trAS Ab) :=
+        ⟨modelE_push _ _ _ hJ₁.1,
+          fun a ha => (holdsG_push _ _ _ J₁ ind₁ a).2 (hJ₁.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
+      intro D₂ I₂ hM₂ d hA
+      have hS : ModelAE (sumI (pushI _ _ _ J₁) I₂) (fun o => .inl (ind₁ o))
+          (LC_ intro rs encs O X Ab) (trAS Ab) :=
+        ⟨sumI_modelE lc_guarded hJ₁'.1 hM₂, fun a ha => (holdsG_sumI _ I₂ ind₁ a).2 (hJ₁'.2 a ha)⟩
+      obtain ⟨I, hI, hcI⟩ := srcC h hS
+      have hP' : P (D₁ ⊕ D₂) (fun o => .inl (ind₁ o)) :=
+        (hP _ ⟨fun _ _ => False, fun _ _ _ => False, fun _ x => x⟩ _).1 (fun d hd =>
+          satK_map Sum.inl_injective (hD d hd).2 (hDc d hd))
+      have := hEnt _ I _ ⟨hI, hP'⟩ (.inr d) (by rw [hcI]; exact hA)
+      rw [hcI] at this
+      exact this
+    · intro hR D I ind hI d hAd
+      rcases hR with hR | hR
+      · exact absurd hR hb
+      · exact ((h.ent_iff A B).2 ((entailsAE_sep lc_guarded _ _).2 (Or.inr (hT.2 hR)))) D I ind hI.1 d hAd
+
+/-! ### The `DifferentIndividuals` and `SameIndividual` readouts -/
+
+/-- The naming property of the pairs: `ds` apart, `ss` together. -/
+def DSP (ds ss : List (Ind × Ind)) (D : Type) (ind : Ind → D) : Prop :=
+  (∀ p ∈ ds, ind p.1 ≠ ind p.2) ∧ ∀ p ∈ ss, ind p.1 = ind p.2
+
+theorem satK_dsC {F' Con' Rol' : Type} [DecidableEq F'] [DecidableEq Con'] [DecidableEq Rol']
+    [Fintype F'] [Fintype Con'] [Fintype Rol']
+    {t : TuneE F' Con' Rol' Ind} {ds ss : List (Ind × Ind)} (D : Type) (J : Interp F' Con' Rol' D)
+    (ind : Ind → D) : (∀ d ∈ dsC t ds ss, SatK J ind d) ↔ DSP ds ss D ind := by
+  constructor
+  · intro h
+    exact ⟨satK_diffC.1 (fun d hd => h d (mem_dsC.2 (Or.inl hd))),
+      satK_sameC.1 (fun d hd => h d (mem_dsC.2 (Or.inr hd)))⟩
+  · rintro ⟨h1, h2⟩ d hd
+    rcases mem_dsC.1 hd with hd | hd
+    · exact satK_diffC.2 h1 d hd
+    · exact satK_sameC.2 h2 d hd
+
+theorem satK_dC {F' Con' Rol' : Type} [DecidableEq F'] [DecidableEq Con'] [DecidableEq Rol']
+    [Fintype F'] [Fintype Con'] [Fintype Rol']
+    {t : TuneE F' Con' Rol' Ind} {ds : List (Ind × Ind)} (D : Type) (J : Interp F' Con' Rol' D)
+    (ind : Ind → D) : (∀ d ∈ diffC t ds, SatK J ind d) ↔ ∀ p ∈ ds, ind p.1 ≠ ind p.2 :=
+  satK_diffC
 
 /-- **H5 with an RBox and `DifferentIndividuals`, consistency, on KM's run
 with the `a ≈ b → ⊥` clauses, merged individuals included**: no run
@@ -590,25 +890,9 @@ theorem km_eqDN_consistent_iff (h : SRIHyp intro rs encs O X Rb Ab) {ds : List (
     {t : TuneE (SEF intro rs encs O X) (SEC intro rs encs O X Ab) (SER intro rs encs O X Ab) Ind}
     (ht : TuneOKN t) :
     (∃ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), DiffModel I ind O X Rb Ab ds) ↔
-      PClause.bot ∉ (ksatDS (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).1 := by
-  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (le_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X))
-  have h2 := eA_indFact (L := LE_ intro rs encs O X) (extra := namesEX CN RN)
-    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
-  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (GroundEqSRI.kmSG_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Mk := mkS encs))
-  rw [← kmKD_consistent_iffN h1 h2 ht h3 hd]
-  constructor
-  · rintro ⟨D, I, ind, hI, hap⟩
-    obtain ⟨J, hJ, -⟩ := kmGA_of_src intro (markSound_mkS (fun e he => (h.enc e he).1)) h.ab hI
-    obtain ⟨J', hJ'⟩ := modelAE_eO (extra := namesEX CN RN) trAS_ind hJ
-    exact ⟨D, J', ind, hJ', satK_diffC.2 hap⟩
-  · rintro ⟨D, J, ind, hJ, hDc⟩
-    obtain ⟨I, hI, -⟩ := src_of_kmGA intro h.cov h.neg h.cg h.ng
-      (adm_trG h.tr (fun e he => (h.enc e he).2) h.mir) (hsub_frB h.subT) h.simple h.inv h.ab
-      (J := pushI _ _ _ J) (ind := ind) ⟨modelE_push _ _ _ hJ.1,
-        fun a ha => (holdsG_push _ _ _ J ind a).2 (hJ.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
-    exact ⟨D, I, ind, hI, satK_diffC.1 hDc⟩
+      PClause.bot ∉ (ksatDS (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).1 :=
+  km_eqSG_consistent_iff h ht (diffC_ok ht.toTuneOK hd) (P := fun D ind => ∀ p ∈ ds, ind p.1 ≠ ind p.2)
+    satK_dC
 
 /-- **H5 with an RBox and `DifferentIndividuals`, subsumption, on KM's run
 with the `a ≈ b → ⊥` clauses, merged individuals included**: no run
@@ -624,50 +908,9 @@ theorem km_eqDN_entails_iff (h : SRIHyp intro rs encs O X Rb Ab) {ds : List (Ind
           (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A))) ∨
         unitG (.p (.c (GroundEqSRI.sname intro rs encs O X Ab B)) none) ∈
           (ksatDS (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).2
-            (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A)))) := by
-  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (le_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X))
-  have h2 := eA_indFact (L := LE_ intro rs encs O X) (extra := namesEX CN RN)
-    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
-  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (GroundEqSRI.kmSG_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Mk := mkS encs))
-  have hC := km_eqDN_consistent_iff h hd ht
-  have hE := kmKD_entails_iff h1 h2 ht.toTuneOK h3 (diffC t ds) (GroundEqSRI.sname intro rs encs O X Ab A)
-    (GroundEqSRI.sname intro rs encs O X Ab B)
-  have hT : EntailsE (LE_ intro rs encs O X) (.inl (.inl A)) (.inl (.inl B)) ↔
-      (PClause.bot ∈ (ksatDS (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).2
-          (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A))) ∨
-        unitG (.p (.c (GroundEqSRI.sname intro rs encs O X Ab B)) none) ∈
-          (ksatDS (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).2
-            (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A)))) := by
-    rw [← hE]; unfold GroundEqSRI.sname; rw [entails_eO_iff (mem_eSCX A) (mem_eSCX B)]
-  by_cases hb : PClause.bot ∈ (ksatDS (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).1
-  · refine ⟨fun _ => ?_, fun _ D I ind hI => ?_⟩
-    · left; exact hb
-    · exact absurd hb (hC.1 ⟨D, I, ind, hI⟩)
-  · constructor
-    · intro hEnt
-      refine Or.inr (hT.1 ?_)
-      obtain ⟨D₁, J₁, ind₁, hJ₁, hDc⟩ := (kmKD_consistent_iffN h1 h2 ht h3 hd).2 hb
-      have hJ₁' : ModelAE (pushI _ _ _ J₁) ind₁ (LE_ intro rs encs O X) (trAS Ab) :=
-        ⟨modelE_push _ _ _ hJ₁.1,
-          fun a ha => (holdsG_push _ _ _ J₁ ind₁ a).2 (hJ₁.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
-      intro D₂ I₂ hM₂ d hA
-      have hS : ModelAE (sumI (pushI _ _ _ J₁) I₂) (fun o => .inl (ind₁ o)) (LE_ intro rs encs O X)
-          (trAS Ab) :=
-        ⟨sumI_modelE le_guarded hJ₁'.1 hM₂, fun a ha => (holdsG_sumI _ I₂ ind₁ a).2 (hJ₁'.2 a ha)⟩
-      obtain ⟨I, hI, hcI⟩ := src_of_kmGA intro h.cov h.neg h.cg h.ng
-        (adm_trG h.tr (fun e he => (h.enc e he).2) h.mir) (hsub_frB h.subT) h.simple h.inv h.ab hS
-      have := hEnt _ I _ ⟨hI, fun p hp he => (satK_diffC.1 hDc) p hp (Sum.inl_injective he)⟩
-        (.inr d) (by rw [hcI]; exact hA)
-      rw [hcI] at this
-      exact this
-    · intro hR D I ind hI d hAd
-      rcases hR with hR | hR
-      · exact absurd hR hb
-      · exact ((h.ent_iff A B).2 ((entailsAE_sep le_guarded _ _).2 (Or.inr (hT.2 hR)))) D I ind hI.1 d hAd
-
-/-! ### `.eqDC`: complex class assertions -/
+            (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A)))) :=
+  km_eqSG_entails_iff h ht (diffC_ok ht.toTuneOK hd) (P := fun D ind => ∀ p ∈ ds, ind p.1 ≠ ind p.2)
+    satK_dC A B
 
 /-- **H5 with an RBox, complex class assertions and `DifferentIndividuals`,
 consistency, on KM's run with the `a ≈ b → ⊥` clauses, merged individuals
@@ -677,23 +920,9 @@ theorem km_eqDCN_consistent_iff (h : SRIHypC intro rs encs O X Rb Ab) {ds : List
     {t : TuneE (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab) (SCR intro rs encs O X Ab) Ind}
     (ht : TuneOKN t) :
     (∃ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), DiffModel I ind O X Rb Ab ds) ↔
-      PClause.bot ∉ (ksatDC (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).1 := by
-  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (lc_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X) (Ab := Ab))
-  have h2 := eA_indFact (L := LC_ intro rs encs O X Ab) (extra := namesEX CN RN)
-    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
-  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (kmSGA_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Ab := Ab) (Mk := mkS encs))
-  rw [← kmKD_consistent_iffN h1 h2 ht h3 hd]
-  constructor
-  · rintro ⟨D, I, ind, hI, hap⟩
-    obtain ⟨J, hJ, -⟩ := kmGAC_of_src intro (markSound_mkS (fun e he => (h.enc e he).1)) hI
-    obtain ⟨J', hJ'⟩ := modelAE_eO (extra := namesEX CN RN) trAS_ind hJ
-    exact ⟨D, J', ind, hJ', satK_diffC.2 hap⟩
-  · rintro ⟨D, J, ind, hJ, hDc⟩
-    obtain ⟨I, hI, -⟩ := srcC h (J := pushI _ _ _ J) (ind := ind) ⟨modelE_push _ _ _ hJ.1,
-        fun a ha => (holdsG_push _ _ _ J ind a).2 (hJ.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
-    exact ⟨D, I, ind, hI, satK_diffC.1 hDc⟩
+      PClause.bot ∉ (ksatDC (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).1 :=
+  km_eqSCG_consistent_iff h ht (diffC_ok ht.toTuneOK hd) (P := fun D ind => ∀ p ∈ ds, ind p.1 ≠ ind p.2)
+    satK_dC
 
 /-- **H5 with an RBox, complex class assertions and `DifferentIndividuals`,
 subsumption, on KM's run with the `a ≈ b → ⊥` clauses, merged individuals
@@ -709,47 +938,67 @@ theorem km_eqDCN_entails_iff (h : SRIHypC intro rs encs O X Rb Ab) {ds : List (I
           (.inl (some (snameC intro rs encs O X Ab A))) ∨
         unitG (.p (.c (snameC intro rs encs O X Ab B)) none) ∈
           (ksatDC (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).2
-            (.inl (some (snameC intro rs encs O X Ab A)))) := by
-  have h1 := eO_guarded (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (lc_guarded (intro := intro) (rs := rs) (encs := encs) (O := O) (X := X) (Ab := Ab))
-  have h2 := eA_indFact (L := LC_ intro rs encs O X Ab) (extra := namesEX CN RN)
-    (trAS_ind (CN := CN) (RN := RN) (MK := ℕ × ℕ) (Ab := Ab))
-  have h3 := eO_ineq (Af := trAS (MK := ℕ × ℕ) Ab) (extra := namesEX CN RN)
-    (kmSGA_ineq (intro := intro) (O := O) (rs := rs) (X := X) (Ab := Ab) (Mk := mkS encs))
-  have hC := km_eqDCN_consistent_iff h hd ht
-  have hE := kmKD_entails_iff h1 h2 ht.toTuneOK h3 (diffC t ds) (snameC intro rs encs O X Ab A)
-    (snameC intro rs encs O X Ab B)
-  have hT : EntailsE (LC_ intro rs encs O X Ab) (.inl (.inl A)) (.inl (.inl B)) ↔
-      (PClause.bot ∈ (ksatDC (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).2
+            (.inl (some (snameC intro rs encs O X Ab A)))) :=
+  km_eqSCG_entails_iff h ht (diffC_ok ht.toTuneOK hd) (P := fun D ind => ∀ p ∈ ds, ind p.1 ≠ ind p.2)
+    satK_dC A B
+
+
+/-- **H5 with an RBox, `SameIndividual` and `DifferentIndividuals`,
+consistency, on KM's run with the units `a ≈ b` and the clauses
+`a ≈ b → ⊥`**: no run condition. -/
+theorem km_eqSmN_consistent_iff (h : SRIHyp intro rs encs O X Rb Ab) {ds ss : List (Ind × Ind)}
+    (hd : ∀ p ∈ ds, p.1 ≠ p.2) (hs : ∀ p ∈ ss, p.1 ≠ p.2)
+    {t : TuneE (SEF intro rs encs O X) (SEC intro rs encs O X Ab) (SER intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) :
+    (∃ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ DSP ds ss D ind) ↔
+      PClause.bot ∉ (ksatD (kmS intro rs encs O X Ab t) (dsC t ds ss)).1 :=
+  km_eqSG_consistent_iff h ht (dsC_ok ht.toTuneOK hd hs)
+    satK_dsC
+
+/-- **H5 with an RBox, `SameIndividual` and `DifferentIndividuals`,
+subsumption**: no run condition. -/
+theorem km_eqSmN_entails_iff (h : SRIHyp intro rs encs O X Rb Ab) {ds ss : List (Ind × Ind)}
+    (hd : ∀ p ∈ ds, p.1 ≠ p.2) (hs : ∀ p ∈ ss, p.1 ≠ p.2)
+    {t : TuneE (SEF intro rs encs O X) (SEC intro rs encs O X Ab) (SER intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) (A B : CN) :
+    (∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ DSP ds ss D ind →
+      ∀ d, I.conc A d → I.conc B d) ↔
+      (PClause.bot ∈ (ksatD (kmS intro rs encs O X Ab t) (dsC t ds ss)).1 ∨
+        PClause.bot ∈ (ksatD (kmS intro rs encs O X Ab t) (dsC t ds ss)).2
+          (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A))) ∨
+        unitG (.p (.c (GroundEqSRI.sname intro rs encs O X Ab B)) none) ∈
+          (ksatD (kmS intro rs encs O X Ab t) (dsC t ds ss)).2
+            (.inl (some (GroundEqSRI.sname intro rs encs O X Ab A)))) :=
+  km_eqSG_entails_iff h ht (dsC_ok ht.toTuneOK hd hs)
+    satK_dsC A B
+
+/-- **H5 with an RBox, complex class assertions, `SameIndividual` and
+`DifferentIndividuals`, consistency**: no run condition. -/
+theorem km_eqSmCN_consistent_iff (h : SRIHypC intro rs encs O X Rb Ab) {ds ss : List (Ind × Ind)}
+    (hd : ∀ p ∈ ds, p.1 ≠ p.2) (hs : ∀ p ∈ ss, p.1 ≠ p.2)
+    {t : TuneE (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab) (SCR intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) :
+    (∃ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ DSP ds ss D ind) ↔
+      PClause.bot ∉ (ksatD (kmSC intro rs encs O X Ab t) (dsC t ds ss)).1 :=
+  km_eqSCG_consistent_iff h ht (dsC_ok ht.toTuneOK hd hs)
+    satK_dsC
+
+/-- **H5 with an RBox, complex class assertions, `SameIndividual` and
+`DifferentIndividuals`, subsumption**: no run condition. -/
+theorem km_eqSmCN_entails_iff (h : SRIHypC intro rs encs O X Rb Ab) {ds ss : List (Ind × Ind)}
+    (hd : ∀ p ∈ ds, p.1 ≠ p.2) (hs : ∀ p ∈ ss, p.1 ≠ p.2)
+    {t : TuneE (SCF intro rs encs O X Ab) (SCC intro rs encs O X Ab) (SCR intro rs encs O X Ab) Ind}
+    (ht : TuneOKN t) (A B : CN) :
+    (∀ (D : Type) (I : DInterp CN RN D) (ind : Ind → D), SModelGA I ind O X Rb Ab [] ∧ DSP ds ss D ind →
+      ∀ d, I.conc A d → I.conc B d) ↔
+      (PClause.bot ∈ (ksatD (kmSC intro rs encs O X Ab t) (dsC t ds ss)).1 ∨
+        PClause.bot ∈ (ksatD (kmSC intro rs encs O X Ab t) (dsC t ds ss)).2
           (.inl (some (snameC intro rs encs O X Ab A))) ∨
         unitG (.p (.c (snameC intro rs encs O X Ab B)) none) ∈
-          (ksatDC (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).2
-            (.inl (some (snameC intro rs encs O X Ab A)))) := by
-    rw [← hE]; unfold snameC; rw [entails_eO_iff (mem_eSCC A) (mem_eSCC B)]
-  by_cases hb : PClause.bot ∈ (ksatDC (intro := intro) (rs := rs) (encs := encs) O X Ab t ds).1
-  · refine ⟨fun _ => ?_, fun _ D I ind hI => ?_⟩
-    · left; exact hb
-    · exact absurd hb (hC.1 ⟨D, I, ind, hI⟩)
-  · constructor
-    · intro hEnt
-      refine Or.inr (hT.1 ?_)
-      obtain ⟨D₁, J₁, ind₁, hJ₁, hDc⟩ := (kmKD_consistent_iffN h1 h2 ht h3 hd).2 hb
-      have hJ₁' : ModelAE (pushI _ _ _ J₁) ind₁ (LC_ intro rs encs O X Ab) (trAS Ab) :=
-        ⟨modelE_push _ _ _ hJ₁.1,
-          fun a ha => (holdsG_push _ _ _ J₁ ind₁ a).2 (hJ₁.2 _ (List.mem_map.2 ⟨a, ha, rfl⟩))⟩
-      intro D₂ I₂ hM₂ d hA
-      have hS : ModelAE (sumI (pushI _ _ _ J₁) I₂) (fun o => .inl (ind₁ o))
-          (LC_ intro rs encs O X Ab) (trAS Ab) :=
-        ⟨sumI_modelE lc_guarded hJ₁'.1 hM₂, fun a ha => (holdsG_sumI _ I₂ ind₁ a).2 (hJ₁'.2 a ha)⟩
-      obtain ⟨I, hI, hcI⟩ := srcC h hS
-      have := hEnt _ I _ ⟨hI, fun p hp he => (satK_diffC.1 hDc) p hp (Sum.inl_injective he)⟩
-        (.inr d) (by rw [hcI]; exact hA)
-      rw [hcI] at this
-      exact this
-    · intro hR D I ind hI d hAd
-      rcases hR with hR | hR
-      · exact absurd hR hb
-      · exact ((h.ent_iff A B).2 ((entailsAE_sep lc_guarded _ _).2 (Or.inr (hT.2 hR)))) D I ind hI.1 d hAd
+          (ksatD (kmSC intro rs encs O X Ab t) (dsC t ds ss)).2
+            (.inl (some (snameC intro rs encs O X Ab A)))) :=
+  km_eqSCG_entails_iff h ht (dsC_ok ht.toTuneOK hd hs)
+    satK_dsC A B
 
 end Source
 
