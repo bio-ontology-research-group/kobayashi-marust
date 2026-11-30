@@ -4,6 +4,7 @@ import ContextCalculus.CBAlg.CertHistE
 import ContextCalculus.CBAlg.FrontCheck
 import ContextCalculus.CBAlg.FrontCheckE
 import ContextCalculus.CBAlg.FrontCheckT
+import ContextCalculus.CBAlg.FrontCheckR
 
 /-!
 # `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]`
@@ -1012,7 +1013,8 @@ def frontFuel : Nat := 4
 
 /-- Build the frontend check's input with its untrusted hints. -/
 def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fin nc) (Fin nr)))
-    (psiA : Array (Option (FDC nc nr))) (isTr : Fin nc → Bool := fun _ => false) :
+    (psiA : Array (Option (FDC nc nr))) (isTr : Fin nc → Bool := fun _ => false)
+    (skip : Fin nc → Bool := fun _ => false) :
     FIn (Fin nf) (Fin nc) (Fin nr) := Id.run do
   let psi : Fin nc → Option (FDC nc nr) := fun c => psiA.getD c.val none
   -- Skolem owners
@@ -1064,7 +1066,7 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
   for h : i in [0:psiA.size] do
     match psiA[i] with
     | some c => if hi : i < nc then
-        if !isTr ⟨i, hi⟩ then psiIdx := psiIdx.insert c ((psiIdx.getD c #[]).push ⟨i, hi⟩)
+        if !isTr ⟨i, hi⟩ && !skip ⟨i, hi⟩ then psiIdx := psiIdx.insert c ((psiIdx.getD c #[]).push ⟨i, hi⟩)
     | none => pure ()
   let mut bySym : Std.HashMap Nat (Array Nat) := {}
   let mut skOf : Std.HashMap (Nat × Nat) (Array Nat) := {}
@@ -1142,6 +1144,7 @@ def frontIn (S : Array (GAx (Fin nc) (Fin nr))) (O : Array (OClause (Fin nf) (Fi
         | none => pure ()
   for _round in [0:3] do
     for (q, c) in markers do
+      if skip q then continue
       for up in [true, false] do
         if done.contains (q.val, up) then continue
         let φ : FDC nc nr := if up then .or (.natom q) c else .or (neg c) (.atom q)
@@ -1256,6 +1259,150 @@ def frontWhy (fi : FIn (Fin nf) (Fin nc) (Fin nr)) (names : Array String) (rname
 
 end Front
 
+open ContextCalculus.CBAlg.FrontCheck ContextCalculus.CBAlg.EqGlobal in
+/-- The frontend half with `__ria__` automata (`FrontCheckR`): transitive
+roles `Tx` (declared and their inverses), marker readings as disjunctions of
+`∃R.G` (untrusted, by a fixpoint over the marker clauses), the RBox closure. -/
+def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
+    (Fs : List (DR (Fin nr))) (Ts : List (Fin nr)) (OE : List (OClauseE (Fin nf) (Fin nc) (Fin nr)))
+    (O0 : Array (OClause (Fin nf) (Fin nc) (Fin nr))) (psiA0 : Array (Option (FDC nc nr)))
+    (pubDefiner : Option String) : Except String (Bool × String) := do
+  if let some n := pubDefiner then throw s!"published name {n} is a definer"
+  -- transitive roles: declared ones and their inverses
+  let Sl := S0.toList
+  let isInv1 := fun (r t : Fin nr) => Sl.any (fun ax => match ax with
+      | .rsub (.nm a) (.iv b) => a == r && b == t
+      | _ => false) && Sl.any (fun ax => match ax with
+      | .rsub (.iv b) (.nm a) => a == r && b == t
+      | _ => false)
+  let isInv := fun (r t : Fin nr) => isInv1 r t || isInv1 t r
+  let Tx := (Ts ++ (List.finRange nr).filter (fun r => !Ts.contains r && Ts.any (isInv r))).eraseDups
+  let ups := fun (R : DR (Fin nr)) => FrontCheck.upsD Sl R
+  let isRia := fun (b : Fin nc) => (names.getD b.val "").startsWith "__ria__"
+  let isTrN := fun (b : Fin nc) => (names.getD b.val "").startsWith "__trans__"
+  let psi0 : Fin nc → FDC nc nr := fun b => FrontCheck.psiC (fun c => psiA0.getD c.val none) b
+  -- `__trans__` markers read as `∃T.⋀C` for `T ∈ Tx`
+  let mut psiA := psiA0
+  for oc in O0 do
+    match oc.head with
+    | [.cx P] =>
+      if isTrN P && (psiA.getD P.val none).isNone then
+        let ts := oc.body.filterMap (fun a => match a with
+          | .out T (.z 0) => if Tx.contains T then some T else none
+          | _ => none)
+        let cs := oc.body.filterMap (fun a => match a with
+          | .cn C (.z 0) => if C == P then none else some C
+          | _ => none)
+        match ts with
+        | [T] =>
+          if oc.body.length == cs.length + 1 then
+            let g : FDC nc nr := match cs.reverse with
+              | [] => .top
+              | c :: rest => rest.foldl (fun acc d => .and (psi0 d) acc) (psi0 c)
+            psiA := psiA.set! P.val (some (.ex (.nm T) g))
+        | _ => pure ()
+    | _ => pure ()
+  -- `__ria__` markers: disjunctions, by a fixpoint over ε-clauses and moves
+  let rd := fun (dis : Array (List (FDC nc nr))) (b : Fin nc) =>
+    if isRia b then dis.getD b.val [] else [FrontCheck.psiC (fun c => psiA.getD c.val none) b]
+  let depth : FDC nc nr → Nat := fun c => (subterms c).length
+  let mut dis : Array (List (FDC nc nr)) := Array.replicate nc []
+  for _ in [0:100] do
+    let mut changed := false
+    for oc in O0 do
+      match oc.head with
+      | [.cx B] =>
+        if isRia B then
+          let mv : Option (Fin nr × Fin nc) := match oc.body with
+            | [.out S (.z 0), .cn A (.z 0)] => some (S, A)
+            | [.cn A (.z 0), .out S (.z 0)] => some (S, A)
+            | _ => none
+          let add : List (FDC nc nr) := match mv with
+            | some (S, A) => (rd dis A).map fun d => match d with
+              | .ex R g =>
+                let cands := ([S] ++ (match R with | .nm r => [r] | .iv _ => []) ++ Tx).filter fun T =>
+                  Tx.contains T && (ups (.nm S)).contains (.nm T) && (ups R).contains (.nm T)
+                match cands with
+                | T :: _ => .ex (.nm T) g
+                | [] => .ex (.nm S) d
+              | d => .ex (.nm S) d
+            | none =>
+              if oc.body.all (fun a => match a with | .cx _ => true | _ => false) then
+                match oc.body with
+                | [.cx A] => rd dis A
+                | b => [FrontCheck.conj (b.filterMap fun a => match a with
+                    | .cx A => some (FrontCheck.psiC (fun c => psiA.getD c.val none) A)
+                    | _ => none)]
+              else []
+          let cur := dis.getD B.val []
+          let nw := (add.filter fun d => !cur.contains d && depth d ≤ 12).eraseDups
+          if !nw.isEmpty then
+            dis := dis.set! B.val (cur ++ nw)
+            changed := true
+      | _ => pure ()
+    if !changed then break
+  for h : i in [0:nc] do
+    if hi : i < nc then
+      if isRia ⟨i, hi⟩ then
+        let ds := dis.getD i []
+        psiA := psiA.set! i (some (match ds.reverse with
+          | [] => .bot
+          | c :: rest => rest.foldl (fun acc d => .or d acc) c))
+  let psiF : Fin nc → Option (FDC nc nr) := fun c => psiA.getD c.val none
+  -- marker clauses justified by `riaB` leave the `frontOK` list
+  let fi0 : FrontCheck.FIn (Fin nf) (Fin nc) (Fin nr) :=
+    { S := S0, O := #[], psi := psiF, owner := fun _ => none, shint := #[], chint := #[], fuel := 0 }
+  let x0 : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi0, OE, Fs, Ts, []⟩, Tx⟩
+  let mentionsRia := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) => (oc.body ++ oc.head).any fun a =>
+    match a with
+    | .cx b => isRia b
+    | .cn b _ => isRia b
+    | _ => false
+  let isTrProp := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) => match oc.head with
+    | [.cx P] => isTrN P && oc.body.contains (.cn P (.z 0))
+    | _ => false
+  let O := O0.filter (fun oc => !((mentionsRia oc || isTrProp oc) && FrontCheck.riaB x0 oc))
+  -- KM's datatype theory (trusted): x-only clauses over datatype names
+  let isDt := fun (b : Fin nc) => (names.getD b.val "").startsWith "__dt__"
+  let mut S := S0
+  for oc in O do
+    if (oc.body ++ oc.head).all (fun a => match a with | .cx b => isDt b | _ => false) then
+      let body : FGC nc nr := match oc.body.reverse with
+        | [] => .top
+        | a :: rest => rest.foldl (fun acc x => match x with | .cx b => .and (.atom b) acc | _ => acc)
+            (match a with | .cx b => .atom b | _ => .top)
+      let head : FGC nc nr := match oc.head.reverse with
+        | [] => .bot
+        | a :: rest => rest.foldl (fun acc x => match x with | .cx b => .or (.atom b) acc | _ => acc)
+            (match a with | .cx b => .atom b | _ => .bot)
+      S := S.push (.sub body head)
+  let fi := frontIn S O psiA (fun b => isTrN b && (psiF b).isSome) isRia
+  -- the non-simple roles: `Tx` closed upwards under the told inclusions
+  let ef := FrontCheck.efree (⟨fi, OE, Fs, Ts, []⟩ : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr))
+  let subs := FrontCheck.subsOf ef
+  let mut Tc := Tx
+  for _ in [0:nr] do
+    let add := (subs.filter fun p => Tc.contains p.1 && !Tc.contains p.2).map (·.2)
+    if add.isEmpty then break
+    Tc := (Tc ++ add).eraseDups
+  let x : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi, OE, Fs, Ts, Tc⟩, Tx⟩
+  if FrontCheck.frontOKR x then
+    return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive ({Tx.length} with inverses), {OE.length} clauses, {fi.lem.size} lemmas, ria)")
+  else if !(FrontCheck.frontOK fi) then
+    return (false, s!"front checked false ({fi.lem.size} lemmas, ria): {frontWhy fi names rnames}")
+  else
+    let showOC := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) =>
+      s!"{(oc.body.map (fun a => repr a |>.pretty)).toString} -> {(oc.head.map (fun a => repr a |>.pretty)).toString}"
+    let badA := ef.find? (fun oc => !(FrontCheck.admR Tc Tx ef oc))
+    let badC := OE.find? (fun oc => if FrontCheck.eqFreeB oc then
+        !(fi.O.toList.any (FrontCheck.sameOC (FrontCheck.toOC oc)) || FrontCheck.riaB x (FrontCheck.toOC oc))
+      else match FrontCheck.funSch oc with
+        | some R => !(Fs.contains R && !(Tc.contains (FrontCheck.DR.sym R)))
+        | none => true)
+    let mir := FrontCheck.mirB Tc Tx (FrontCheck.rbO ef Tx) (FrontCheck.brOf ef)
+    let pruT := fi.pru.all (fun p => !Tc.contains p.1 && !Tc.contains p.2)
+    return (false, s!"front checked false (ria): tx {FrontCheck.txB x}, pruned outside {pruT}, mirror {mir}, not admissible: {badA.map showOC}; clause not justified: {badC.map (fun oc => showOC (FrontCheck.toOC oc))}")
+
 /-- The frontend half: decode, check `frontOK`, report. -/
 def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × String) := do
   let nf := (← getNat snapJ "function_count") + 1
@@ -1280,6 +1427,20 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
   let O := if eqRun then (OE.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
     else (ontJ.toList.mapM (decOClause nf nc nr) |>.toOption |>.getD []).toArray
   let psiA0 ← fPsi m names fj
+  if names.any (·.startsWith "__ria__") then
+    let OEr := if eqRun then OE else O.toList.map FrontCheck.liftE
+    -- published names must be source names, not definers
+    let mut pubDef : Option String := none
+    match outJ with
+    | some o =>
+      let pub ← published o
+      for (k, row) in pub.toList do
+        for n in k :: row.toList do
+          match con[n]? with
+          | some c => if (psiA0.getD c.val none).isSome && !(n.startsWith "Q_") then pubDef := some n
+          | none => pure ()
+    | none => pure ()
+    return ← frontRunR names rnames S Fs Ts OEr O psiA0 pubDef
   -- `__trans__` markers read as `∃T.⋀C` (untrusted; `frontOKT` checks every use)
   let mut psiA := psiA0
   for oc in O do
