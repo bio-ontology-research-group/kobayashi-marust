@@ -5549,30 +5549,48 @@ forty-first handover is done by `jinv_ksat` + `jinv_prod` (no model
 induction). What remains of H5 (d):
 (2) *The model with merged individuals.* `EqPred`'s valuation reads
 `out R a` and `out R b` as two symbols; after a merge they must agree.
-Suggested design (unchecked): build the model in two phases. Individuals
-lie below every Skolem term, so the stages of `EqPred.step` for the
-individuals fix `ν a := nf (.i a)` before any Skolem term is processed.
-Then rename the symbols of the encoded set by `ν` (`out R a ↦ out R (ν a)`,
-`inn R a ↦ inn R (ν a)`) and run the remaining stages on the renamed set.
-Renaming does not touch terms, so EqPred's equational inferences commute
-with it; KM's Eq into atoms with a merge (`supRK` with `s = .i a`) supplies
-the renamed premises at the normal form, which Hyper at `ν a` needs. The
-role relation of the joined model is then `R(d, e) :↔ ∃ a, ν a = d ∧
-J (out R (ν a)) e`, `y` of the successor context at `f_k(o)` denotes
-`ν o`, and `jinv_prod` (with `V := VK tr nf J`, `g := ν`) gives
-`role_gelt`: a true role atom at an irreducible `f_k(o)` has its individual
-end in `ν`'s class of `o`. Check first whether `EqPred.step` can be cut
-after the individual stages (`Inv` at `k = max tr of individuals + 1`).
-Caveat found while planning: `lr` is injective in the predicate symbol
-(`OrdOK.pinj`), so renaming two symbols at the same term into one can
-change which literal of a clause is maximal, and `EqPred.Closed` (Eq into
-a maximal predicate atom) for the renamed set does not follow from KM's
-closure directly. Either choose `lr` so that `out R a` and `out R (ν a)`
-are adjacent and the renaming is monotone, or (closer to `EqPredC`) treat
-the merge as a re-canonicalisation of the symbol in the step that copies
-atoms from the normal form.
-(3) *The encoding*: `GroundEqC.cnG` with the renamed symbols; `CnOK`
-depends on `ν`, carry it as an invariant of the construction.
+Analysis (forty-second session, second part; no Lean yet):
+* *Renaming the clause set first does not work.* Fix `ν a := nf (.i a)`
+  after the individual stages, drop the individual-level literals (decided
+  by then), rename individuals in symbols and terms by `ν`, and run the
+  Skolem stages on the result with the individuals as interface. The
+  renamed set is not closed for any rank we can name: `lr` is injective in
+  the symbol (`OrdOK.pinj`; KM orders role atoms lexicographically on their
+  ends), so renaming can change which literal of a clause is maximal (in
+  `P(s) ∨ r(a, s)` with `r(a, s)` maximal, after `a ↦ b` the rank may put
+  `P(s)` on top, and KM never did Eq into `P(s)` there).
+* *Read symbols through `nf` instead* (the fortieth handover's item (i)):
+  `valN (p q u) := J (ν q) (nf u)` with `ν q` the symbol with its
+  individual replaced by its normal form. Canonical role atoms between
+  individuals sit at the larger individual (`cnG`), so the individual in a
+  symbol is at most the atom's term; at a term's stage the readings of the
+  atoms at or below it are already fixed, except the loop `r(a, a)` (symbol
+  individual equal to the term), which needs its own case.
+* *The per-term part is simple in the ground context*: KM's ground clauses
+  have no predicate atom in a body (`KShape.nopred`), so at a Skolem term
+  `s` the candidate model is "an atom is true iff some clause has it as its
+  maximal atom and every other literal false"; every clause is then true
+  for any rank of the merged variables. What needs proof is the **Supp
+  property with the normal-form symbol**, which Hyper at `ν a` uses: a true
+  `J (out R b) s` must have a KM clause with `r(b, s)` strictly maximal and
+  everything else false. Plan: produce only from clauses whose maximal atom
+  has a normal-form symbol; a clause `C ∨ r(a, s)` (maximal, `ν a = b ≠ a`)
+  is satisfied through KM's Eq of the productive merge `C₀ ∨ a ≈ a'` (`C₀`
+  false, `a'` one step towards `b`) into it, which gives
+  `C₀ ∨ C ∨ r(a', s)` (`KClosedC.supR` with `s = .i a`, modulo
+  subsumption); induction on the sum of the ranks of the symbol individuals
+  of the clause (Eq replaces `a` by a smaller `a'`), as `EqPred.step`
+  inducts on the number of atoms over a reducible term.
+* *Prerequisite*: a productive equation for every reducible individual
+  (`nf (.i a) ≠ .i a` gives a clause with `a ≈ t` maximal, the rest false,
+  `nf (.i a) = nf t`). `EqPred.pred_model_red` only gives some head equation
+  (`red`); `EqFlat.step` has to expose the productive one (add it to
+  `EqFlat.Inv`/`EqPred.Inv`).
+* Then the joined model: `R(d, e) :↔ ∃ a, ν a = d ∧ J (out R (ν a)) e`,
+  `y` of the successor context at `f_k(o)` denotes `ν o`, and `jinv_prod`
+  (with `V := valN`, `g := ν`) gives `role_gelt`.
+(3) *The encoding*: `GroundEqC.cnG` read through `ν`; `CnOK` then
+depends on `ν`, so carry it as an invariant of the construction.
 (4) Drop `NoIndK`/`KShape.noind` (`GroundEqKM` lines 292/471, `GroundEqC`
 603/769), then the end-to-end theorems (`km_eq_run_*` without `NoIndK`) and
 the router witnesses (`eq_route_*`, `km_composedXE_*`, which then lose
