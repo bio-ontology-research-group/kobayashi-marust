@@ -17,9 +17,10 @@ class axiom read over objects only (OWL 2 direct semantics, `FModelR`).
 The two have the same subsumptions between object class names and the same
 consistency when
 
-* no data role is counted (`ShapeOK`: no data role in number restrictions,
-  chains, role assertions or Self axioms) — so data nodes of a clause model
-  may be collapsed onto values;
+* data roles are counted only where collapsing data nodes onto values is
+  harmless (`ShapeOK`, `XR`: `Functional(u)`, `≤ n u.F`, `≥ n u.F ⊑ A`, and
+  `≥ n u.F` with `n ≤ 1`; no data role in chains, role assertions or Self
+  axioms) — so data nodes of a clause model may be collapsed onto values;
 * every datatype name at negative polarity under a data role is in `Neg`;
 * **`Realize`**: every label set that satisfies the datatype clauses `DT`
   has a real value carrying every label, and carrying a name of `Neg` only
@@ -175,12 +176,32 @@ def Shape : Bool → GConcept CN RN → Prop
   | p, .ex R C => (U (rb R) → ∀ u, R = .name u → DPol Dn Neg p C) ∧ (¬ U (rb R) → Shape p C)
   | p, .all R C => (U (rb R) → ∀ u, R = .name u → DPol Dn Neg p C) ∧ (¬ U (rb R) → Shape p C)
 
-/-- Number restrictions on object roles over data-free concepts. -/
+/-- A data range (NNF) at polarity `p`: datatype names, those at negative
+polarity in `Neg`. -/
+def DPolC : Bool → Concept CN RN → Prop
+  | _, .top => True
+  | _, .bot => True
+  | p, .atom A => Dn A ∧ (p = false → Neg A)
+  | p, .natom A => Dn A ∧ (p = true → Neg A)
+  | p, .and C E => DPolC p C ∧ DPolC p E
+  | p, .or C E => DPolC p C ∧ DPolC p E
+  | _, .ex _ _ => False
+  | _, .all _ _ => False
+
+/-- Number restrictions: on object roles over data-free concepts, or (since
+the fiftieth session) **counted data roles**: `Functional(u)`, `≤ n u.F` and
+`≥ n u.F ⊑ A` with `F` a data range at negative polarity, `≥ n u.F` with
+`n ≤ 1` (collapsing data nodes onto values never raises a count of values
+above the count of nodes, and an at-least of at most one needs no two
+distinct values). -/
 def XR : CAxG CN RN → Prop
-  | .atLeast _ A r C => ¬ U (rb r) ∧ CFree U Dn A ∧ CFree U Dn C ∧ ObjCC Dm U Dn A
-  | .atMost _ A r C => ¬ U (rb r) ∧ CFree U Dn A ∧ CFree U Dn C
-  | .atLeastRec n r C A => ¬ U (rb r) ∧ CFree U Dn A ∧ CFree U Dn C ∧ 1 ≤ n
-  | .func r => ¬ U (rb r)
+  | .atLeast n A r C => CFree U Dn A ∧ ObjCC Dm U Dn A ∧
+      ((¬ U (rb r) ∧ CFree U Dn C) ∨ (∃ u, r = .name u ∧ U u ∧ n ≤ 1 ∧ DPolC Dn Neg true C))
+  | .atMost _ A r C => CFree U Dn A ∧
+      ((¬ U (rb r) ∧ CFree U Dn C) ∨ (∃ u, r = .name u ∧ U u ∧ DPolC Dn Neg false C))
+  | .atLeastRec n r C A => CFree U Dn A ∧ 1 ≤ n ∧
+      ((¬ U (rb r) ∧ CFree U Dn C) ∨ (∃ u, r = .name u ∧ U u ∧ DPolC Dn Neg false C))
+  | .func r => ¬ U (rb r) ∨ ∃ u, r = .name u ∧ U u
 
 /-- Role inclusions between object roles, or between data roles in the same
 direction. -/
@@ -193,7 +214,7 @@ def ShapeOK (s : SrcX CN RN Ind) : Prop :=
   (∀ ax ∈ s.src.base.O, match ax with
     | .sub C E => Shape U Dn Neg false C ∧ Shape U Dn Neg true E
     | .rsub P Q => ¬ U (rb P) ∧ ¬ U (rb Q)) ∧
-  (∀ ax ∈ s.src.base.X, XR Dm U Dn ax) ∧ (∀ p ∈ s.src.base.Rb.sub, RbPair U p) ∧
+  (∀ ax ∈ s.src.base.X, XR Dm U Dn Neg ax) ∧ (∀ p ∈ s.src.base.Rb.sub, RbPair U p) ∧
   (∀ p ∈ s.src.base.Rb.chain, ¬ U (rbS p.1) ∧ ¬ U (rbS p.2.1) ∧ ¬ U (rbS p.2.2)) ∧
   (∀ p ∈ s.src.base.Ab.cas, Shape U Dn Neg true p.1) ∧ (∀ p ∈ s.src.base.Ab.ras, ¬ U (rb p.1)) ∧
   s.selfs = []
@@ -482,31 +503,43 @@ theorem fmodelX_of_real {Neg : CN → Prop} {DT : List (Axiom CN RN)} {s s' : Sr
     have hxr := h.shape.2.1 ax hax
     have dx := fXD ax hax
     have ox := fXO ax hax
+    -- no successor from a value along the role of a number restriction
+    have nsv : ∀ r : Role RN, (¬ U (rb r) ∨ ∃ u, r = .name u ∧ U u) → ∀ v e,
+        ¬ evalR (fillR Dm Om R) r (.inr v) e := by
+      rintro r (hr | ⟨u, rfl, -⟩) v e
+      · exact no_succ_val hK hr v e
+      · exact hK.2.2.1 u v e
     cases ax with
     | atLeast n A r C =>
       intro e hA
       cases e with
       | inl x => exact (aE dx.2 ox.2 _).2 (hx x ((cE A dx.1 ox.1 _).1 hA))
-      | inr v => exact (objCC_false hK A hxr.2.2.2 v hA).elim
+      | inr v => exact (objCC_false hK A hxr.2.1 v hA).elim
     | atMost n A r C =>
       intro e hA hc'
       cases e with
       | inl x => exact hx x ((cE A dx.1 ox.1 _).1 hA) ((aE dx.2 ox.2 _).1 hc')
       | inr v =>
         obtain ⟨f, -, hf⟩ := hc'
-        exact no_succ_val hK hxr.1 v _ (hf ⟨0, by omega⟩).1
+        refine nsv r ?_ v _ (hf ⟨0, by omega⟩).1
+        rcases hxr.2 with ⟨h1, -⟩ | ⟨u, hu, hU, -⟩
+        · exact Or.inl h1
+        · exact Or.inr ⟨u, hu, hU⟩
     | atLeastRec n r C A =>
       intro e hc'
       cases e with
       | inl x => exact (cE A dx.1 ox.1 _).2 (hx x ((aE dx.2 ox.2 _).1 hc'))
       | inr v =>
         obtain ⟨f, -, hf⟩ := hc'
-        exact (no_succ_val hK hxr.1 v _ (hf ⟨0, hxr.2.2.2⟩).1).elim
+        refine (nsv r ?_ v _ (hf ⟨0, hxr.2.1⟩).1).elim
+        rcases hxr.2.2 with ⟨h1, -⟩ | ⟨u, hu, hU, -⟩
+        · exact Or.inl h1
+        · exact Or.inr ⟨u, hu, hU⟩
     | func r =>
       intro e e₁ e₂ h₁ h₂
       cases e with
       | inl x => exact hx x e₁ e₂ h₁ h₂
-      | inr v => exact (no_succ_val hK hxr v _ h₁).elim
+      | inr v => exact (nsv r hxr v _ h₁).elim
   · intro p hp
     rcases h.cas2 p hp with h0 | h0
     · exact (gE p.1 (fcD p h0) (fcO p h0) _).2 (hc p h0)
@@ -759,6 +792,69 @@ theorem obj_mono (hM : MSorts Dm U Dn M) (hv : Realizes Dn Neg dtI M val) :
       · let y : ObjD Dm M := ⟨e, closed_evalR hM.cl hU he⟩
         exact (ih p hS y).2 hp (hA _ ((evalR_ob dtI (hM := hM) hU x _).2 ⟨y, rfl, he⟩))
 
+/-- `dat_mono` for data ranges in negation normal form (number-restriction
+fillers). -/
+theorem datc_mono (hv : Realizes Dn Neg dtI M val) (d : DatD Dm M) :
+    ∀ (F : Concept CN RN) (p : Bool), DPolC Dn Neg p F →
+      (p = true → ext M F d.1 → ext (realR dtI M Dm U Dn val) F (.inr (val d))) ∧
+        (p = false → ext (realR dtI M Dm U Dn val) F (.inr (val d)) → ext M F d.1) := by
+  intro F
+  induction F with
+  | top => intro p _; exact ⟨fun _ _ => trivial, fun _ _ => trivial⟩
+  | bot => intro p _; exact ⟨fun _ h => h, fun _ h => h⟩
+  | atom A =>
+    intro p h
+    exact ⟨fun _ hA => ⟨h.1, (hv d).1 A h.1 hA⟩, fun hp hA => (hv d).2 A (h.2 hp) hA.2⟩
+  | natom A =>
+    intro p h
+    exact ⟨fun hp hA hA' => hA ((hv d).2 A (h.2 hp) hA'.2),
+      fun _ hA hA' => hA ⟨h.1, (hv d).1 A h.1 hA'⟩⟩
+  | and C E ih1 ih2 =>
+    intro p h
+    have h1 := ih1 p h.1
+    have h2 := ih2 p h.2
+    exact ⟨fun hp hc => ⟨h1.1 hp hc.1, h2.1 hp hc.2⟩, fun hp hc => ⟨h1.2 hp hc.1, h2.2 hp hc.2⟩⟩
+  | or C E ih1 ih2 =>
+    intro p h
+    have h1 := ih1 p h.1
+    have h2 := ih2 p h.2
+    exact ⟨fun hp hc => hc.elim (fun a => Or.inl (h1.1 hp a)) (fun b => Or.inr (h2.1 hp b)),
+      fun hp hc => hc.elim (fun a => Or.inl (h1.2 hp a)) (fun b => Or.inr (h2.2 hp b))⟩
+  | ex R C _ => intro p h; exact h.elim
+  | all R C _ => intro p h; exact h.elim
+
+/-- **Counting values never exceeds counting data nodes**: `n` distinct
+values along a data role, each in a data range at negative polarity, come
+from `n` distinct data nodes in that range. -/
+theorem als_dat_down (hv : Realizes Dn Neg dtI M val) {u : RN} (hU : U u) {n : ℕ}
+    {F : Concept CN RN} (hF : DPolC Dn Neg false F) (x : ObjD Dm M) :
+    ALS (realR dtI M Dm U Dn val) n (.name u) F (.inl x) → ALS M n (.name u) F x.1 := by
+  rintro ⟨f, hf, h⟩
+  have : ∀ i, ∃ dd : DatD Dm M, f i = .inr (val dd) ∧ M.role u x.1 dd.1 := by
+    intro i
+    rcases rR_cases (h i).1 with ⟨-, -, -, -, hU', -⟩ | ⟨x', dd, hx, hfi, -, hr⟩
+    · exact (hU' hU).elim
+    · cases hx; exact ⟨dd, hfi, hr⟩
+  choose g hg using this
+  refine ⟨fun i => (g i).1, fun i j hij => hf ?_, fun i => ⟨(hg i).2, ?_⟩⟩
+  · rw [(hg i).1, (hg j).1, Subtype.ext hij]
+  · have hc := (h i).2
+    rw [(hg i).1] at hc
+    exact (datc_mono dtI hv (g i) F false hF).2 rfl hc
+
+/-- An at-least of at most one along a data role keeps its value. -/
+theorem als_dat_up (hM : MSorts Dm U Dn M) (hv : Realizes Dn Neg dtI M val) {u : RN} (hU : U u)
+    {n : ℕ} (hn : n ≤ 1) {F : Concept CN RN} (hF : DPolC Dn Neg true F) (x : ObjD Dm M) :
+    ALS M n (.name u) F x.1 → ALS (realR dtI M Dm U Dn val) n (.name u) F (.inl x) := by
+  rintro ⟨f, -, h⟩
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hn with rfl | rfl
+  · exact ⟨Fin.elim0, fun i => i.elim0, fun i => i.elim0⟩
+  · let dd : DatD Dm M := ⟨f 0, hM.drng u hU _ _ (h 0).1⟩
+    refine ⟨fun _ => .inr (val dd), fun i j _ => Subsingleton.elim i j, fun i => ?_⟩
+    have hi : i = 0 := Subsingleton.elim i 0
+    subst hi
+    exact ⟨⟨hU, dd, (h 0).1, rfl⟩, (datc_mono dtI hv dd F true hF).1 rfl (h 0).2⟩
+
 theorem realR_isReal (hM : MSorts Dm U Dn M) : RealI U Dn dtI (realR dtI M Dm U Dn val) := by
   refine ⟨fun A x hA h => x.2 (hM.dts A x.1 hA h), fun A v => Iff.rfl, fun r d e h => ?_⟩
   rcases rR_cases h with ⟨x, y, rfl, rfl, hU, -⟩ | ⟨x, dd, rfl, rfl, hU, -⟩
@@ -935,18 +1031,34 @@ theorem fmodelR_of_sorted {s s' : SrcX CN RN Ind} (h : SortedOfR Dm U Dn Neg Om 
     cases ax with
     | atLeast n A r C =>
       intro x hA
-      exact (als_real dtI hM hxr.1 hxr.2.2.1 x).2 (hx x.1 ((ext_real dtI hM A hxr.2.1 x).1 hA))
+      have hs := hx x.1 ((ext_real dtI hM A hxr.1 x).1 hA)
+      rcases hxr.2.2 with ⟨hr, hC⟩ | ⟨u, rfl, hU, hn, hF⟩
+      · exact (als_real dtI hM hr hC x).2 hs
+      · exact als_dat_up dtI hM hv hU hn hF x hs
     | atMost n A r C =>
       intro x hA hc'
-      exact hx x.1 ((ext_real dtI hM A hxr.2.1 x).1 hA) ((als_real dtI hM hxr.1 hxr.2.2 x).1 hc')
+      refine hx x.1 ((ext_real dtI hM A hxr.1 x).1 hA) ?_
+      rcases hxr.2 with ⟨hr, hC⟩ | ⟨u, rfl, hU, hF⟩
+      · exact (als_real dtI hM hr hC x).1 hc'
+      · exact als_dat_down dtI hv hU hF x hc'
     | atLeastRec n r C A =>
       intro x hc'
-      exact (ext_real dtI hM A hxr.2.1 x).2 (hx x.1 ((als_real dtI hM hxr.1 hxr.2.2.1 x).1 hc'))
+      refine (ext_real dtI hM A hxr.1 x).2 (hx x.1 ?_)
+      rcases hxr.2.2 with ⟨hr, hC⟩ | ⟨u, rfl, hU, hF⟩
+      · exact (als_real dtI hM hr hC x).1 hc'
+      · exact als_dat_down dtI hv hU hF x hc'
     | func r =>
       intro x e₁ e₂ h₁ h₂
-      obtain ⟨y₁, rfl, hy₁⟩ := (evalR_ob dtI (hM := hM) hxr x e₁).1 h₁
-      obtain ⟨y₂, rfl, hy₂⟩ := (evalR_ob dtI (hM := hM) hxr x e₂).1 h₂
-      exact congrArg Sum.inl (Subtype.ext (hx x.1 y₁.1 y₂.1 hy₁ hy₂))
+      rcases hxr with hr | ⟨u, rfl, hU⟩
+      · obtain ⟨y₁, rfl, hy₁⟩ := (evalR_ob dtI (hM := hM) hr x e₁).1 h₁
+        obtain ⟨y₂, rfl, hy₂⟩ := (evalR_ob dtI (hM := hM) hr x e₂).1 h₂
+        exact congrArg Sum.inl (Subtype.ext (hx x.1 y₁.1 y₂.1 hy₁ hy₂))
+      · rcases rR_cases h₁ with ⟨-, -, -, -, hU', -⟩ | ⟨x₁, d₁, hx₁, rfl, -, hr₁⟩
+        · exact (hU' hU).elim
+        rcases rR_cases h₂ with ⟨-, -, -, -, hU', -⟩ | ⟨x₂, d₂, hx₂, rfl, -, hr₂⟩
+        · exact (hU' hU).elim
+        cases hx₁; cases hx₂
+        rw [Subtype.ext (hx x.1 d₁.1 d₂.1 hr₁ hr₂)]
   · intro p hp
     exact rbPair_real dtI (hsRb p hp) (hR.1 p (by rw [h.rb]; exact hp))
   · intro p hp d m e h1 h2
@@ -1177,5 +1289,118 @@ theorem nv_entails_real : FEntailsR U Dn dtI nom s 0 2 :=
     (by decide) (by simp [s'])).1 nv_entails_km
 
 end NV
+
+/-! ## Non-vacuity with a counted data role (fiftieth session) -/
+
+namespace NVC
+
+/-- Names as in `NV` (`0 = A`, `3 = integer`, `4 = {1}`, `5 = {2}`, `6 = D`,
+`7 = O`); roles `false = r`, `true = u` (data); one individual `a`.
+`Functional(u)`, `A ⊑ ≥ 1 u.{2}`, `A ⊑ ≤ 1 u`, the datatype clauses of `NV`;
+`A(a)` and the data assertion `u(a, 1)` as `(∃u.{1})(a)`. -/
+def s : SrcX (Fin 8) Bool Unit :=
+  ⟨⟨⟨[.sub (.atom 4) (.atom 3), .sub (.atom 5) (.atom 3), .sub (.and (.atom 4) (.atom 5)) .bot],
+    [.func (.name true), .atLeast 1 (.atom 0) (.name true) (.atom 5),
+      .atMost 1 (.atom 0) (.name true) .top], ⟨[], []⟩,
+    ⟨[(.atom 0, ()), (.ex (.name true) (.atom 4), ())], []⟩, [], [], []⟩, []⟩, []⟩
+
+/-- Its sorted form: the datatype clauses, `A ⊓ D ⊑ ⊥`, `R ⊑ D` for the
+three data names, the domain and range sort clauses. -/
+def s' : SrcX (Fin 8) Bool Unit :=
+  ⟨⟨⟨[.sub (.atom 4) (.atom 3), .sub (.atom 5) (.atom 3), .sub (.and (.atom 4) (.atom 5)) .bot,
+      .sub (.and (.atom 0) (.atom 6)) .bot,
+      .sub (.atom 3) (.atom 6), .sub (.atom 4) (.atom 6), .sub (.atom 5) (.atom 6),
+      .sub (.and (.atom 6) (.ex (.name false) .top)) .bot,
+      .sub (.and (.atom 6) (.ex (.inv false) .top)) .bot,
+      .sub (.and (.atom 6) (.ex (.name true) .top)) .bot,
+      .sub .top (.all (.name true) (.atom 6))],
+    [.func (.name true), .atLeast 1 (.atom 0) (.name true) (.atom 5),
+      .atMost 1 (.atom 0) (.name true) .top], ⟨[], []⟩,
+    ⟨[(.atom 0, ()), (.ex (.name true) (.atom 4), ())], []⟩, [], [], []⟩, []⟩, []⟩
+
+abbrev nom : Unit → Fin 8 := fun _ => 0
+
+theorem nv_sorted : SortedOfR (6 : Fin 8) NV.U NV.Dn NV.Neg 7 nom NV.DT s s' := by
+  refine ⟨?_, ?_, ?_, ?_, rfl, rfl, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    by decide, fun _ h => by simp [s] at h, ?_⟩
+  · intro ax hax
+    simp only [s, List.mem_cons, List.not_mem_nil, or_false] at hax
+    rcases hax with rfl | rfl | rfl <;> simp [s']
+  · intro ax hax
+    simp only [s', List.mem_cons, List.not_mem_nil, or_false] at hax
+    rcases hax with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first
+      | (left; refine ⟨?_, Or.inr (Or.inr ?_)⟩ <;> (simp [s, NV.DT]; done))
+      | (right; right; simp [SortAxR, ObjC, DatC, NV.Dn]; done)
+  · intro ax hax
+    simp only [NV.DT, List.mem_cons, List.not_mem_nil, or_false] at hax
+    rcases hax with rfl | rfl | rfl <;> simp [s, DtAx, RoleFree]
+  · intro ax hax
+    simp only [NV.DT, List.mem_cons, List.not_mem_nil, or_false] at hax
+    rcases hax with rfl | rfl | rfl <;> simp [s']
+  · intro p hp; simpa [s, s'] using hp
+  · intro p hp; left; simpa [s, s'] using hp
+  · intro r; cases r <;> simp [s']
+  · intro r hr; cases r
+    · simp [s']
+    · exact absurd rfl hr
+  · intro r hr; cases r
+    · exact absurd hr (by decide)
+    · simp [s']
+  · intro N hN
+    obtain ⟨n, hn⟩ := N
+    simp only [NV.Dn] at hN
+    obtain ⟨h1, h2⟩ := hN
+    interval_cases n <;> simp [s']
+  · intro a
+    exact Or.inl ⟨.atom 0, by simp [s'], Or.inl (by simp [s'])⟩
+  · refine ⟨?_, ?_, ?_, fun _ h => by simp [s] at h, fun _ h => by simp [s] at h⟩
+    · intro ax hax
+      simp only [s, List.mem_cons, List.not_mem_nil, or_false] at hax
+      rcases hax with rfl | rfl | rfl <;> simp [AxNo, GNo]
+    · intro ax hax
+      simp only [s, List.mem_cons, List.not_mem_nil, or_false] at hax
+      rcases hax with rfl | rfl | rfl <;> simp [XNo, CNo]
+    · intro p hp; simp [s] at hp; rcases hp with rfl | rfl <;> simp [GNo]
+  · refine ⟨?_, ?_, ?_, fun _ h => by simp [s] at h, fun _ h => by simp [s] at h⟩
+    · intro ax hax
+      simp only [s, List.mem_cons, List.not_mem_nil, or_false] at hax
+      rcases hax with rfl | rfl | rfl <;> simp [AxNo, GNo]
+    · intro ax hax
+      simp only [s, List.mem_cons, List.not_mem_nil, or_false] at hax
+      rcases hax with rfl | rfl | rfl <;> simp [XNo, CNo]
+    · intro p hp; simp [s] at hp; rcases hp with rfl | rfl <;> simp [GNo]
+  · refine ⟨?_, ?_, fun _ h => by simp [s] at h, fun _ h => by simp [s] at h,
+      ?_, fun _ h => by simp [s] at h, rfl⟩
+    · intro ax hax
+      simp only [s, List.mem_cons, List.not_mem_nil, or_false] at hax
+      rcases hax with rfl | rfl | rfl <;> simp [Shape]
+    · intro ax hax
+      simp only [s, List.mem_cons, List.not_mem_nil, or_false] at hax
+      rcases hax with rfl | rfl | rfl <;> simp [XR, CFree, ObjCC, DPolC, rb, NV.Dn, NV.U]
+    · intro p hp; simp [s] at hp; rcases hp with rfl | rfl <;> simp [Shape, DPol, rb, NV.Dn, NV.Neg]
+
+/-- KM's sorted source is inconsistent: the data assertion's node and the
+`{2}`-node of `A ⊑ ≥ 1 u.{2}` are merged by `Functional(u)`, and
+`{1} ⊓ {2} ⊑ ⊥`. -/
+theorem nv_inconsistent_km : ¬ FConsistentX nom s' := by
+  rintro ⟨D, M, ind, -, hm⟩
+  obtain ⟨⟨⟨⟨⟨⟨hD, hX⟩, -⟩, hc, -, -⟩, -, -, -⟩, -⟩, -⟩ := hm
+  have hA : M.conc 0 (ind ()) := hc (.atom 0, ()) (by simp [s'])
+  obtain ⟨e₁, he₁, h₁⟩ : gext M (.ex (.name true) (.atom 4)) (ind ()) :=
+    hc (.ex (.name true) (.atom 4), ()) (by simp [s'])
+  obtain ⟨f, -, hf⟩ := hX (.atLeast 1 (.atom 0) (.name true) (.atom 5)) (by simp [s']) (ind ()) hA
+  have he : e₁ = f 0 := hX (.func (.name true)) (by simp [s']) (ind ()) e₁ (f 0) he₁ (hf 0).1
+  have h₂ : M.conc 5 (f 0) := (hf 0).2
+  rw [← he] at h₂
+  exact hD (.sub (.and (.atom 4) (.atom 5)) .bot) (by simp [s']) e₁ ⟨h₁, h₂⟩
+
+/-- **The source with a counted data role is inconsistent in the real
+semantics**, read off KM's sorted clause set through
+`fconsistentX_real_iff` (without `Functional(u)` it would not be). -/
+theorem nv_inconsistent_real : ¬ FConsistentR NV.U NV.Dn NV.dtI nom s := fun h =>
+  nv_inconsistent_km ((fconsistentX_real_iff NV.dtI nom nv_sorted NV.nv_realize NV.nv_dtSound).2 h)
+
+end NVC
 
 end ContextCalculus.CBAlg.DataRealX
