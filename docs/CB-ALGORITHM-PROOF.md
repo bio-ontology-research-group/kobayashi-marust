@@ -6764,10 +6764,11 @@ data; script `s49_coverage/g118.py`).
 **What KM's Rust router does with them** (`km profile`, log
 `s49/prof118.txt`): 104 go to `certified_nominals` (the hypertableau bridge
 first, the CB engine in nominal mode as fallback), 14 to `production_all`
-(two of them by the rule `abox_reduces_to_tbox`). Who answered on the
-default route for the 42 newly covered inputs run below: the hypertableau
-bridge on 38 (directly, `route=ht_bridge`, or "bridge-first accepted"), the
-CB engine in process on 4. The forced CB route (`--route nominals`) runs the
+(two of them by the rule `abox_reduces_to_tbox`). Routes picked on the
+default route for the 42 newly covered inputs run below: `ht_bridge` 14,
+`production_all` 14 (the CB portfolio on the ABox-free reduction), `manual`
+11, `certified_nominals`/`certified_card_nominals` 3; where the nominal
+portfolio ran, the bridge answered first on all but 2. The forced CB route (`--route nominals`) runs the
 CB engine on all of them; that is the run the theorems describe.
 
 **The proof.** `GroundEqRoute.kmK_consistent_iff`, `kmK_entails_iff` (and
@@ -6897,7 +6898,12 @@ names with `XN` and the `Neg` test (datatype names in a body with a data
 role atom, as in section 4.63) is by the script, not by a Lean theorem.
 
 **Empirical check** (`s49/corpus_run.sh` with the new `vs_hermit.py`, 300 s
-limits, logs `s49/logs/corpus24.log`, `corpus_rest.log`): EMPIRICAL_PLACEHOLDER
+limits, logs `s49/logs/corpus24.log`, `corpus_rest.log`): 42 newly
+covered inputs (37 of `.eqS`, 5 of `.eqD`; all 42 rather than a sample):
+on the default route all 42 agree with HermiT; on the CB-only route
+(`--route nominals`) 37 agree, none disagrees, and 5 are refused by KM's
+worker limits (time: ore_ont_3250, 11157, both small; memory: 13846, 9027,
+4412, all over 50 MB).
 Probes `s49_probes/m1`–`m5` (functional role reached through a sub-role
 with an ABox, inconsistent and consistent; `DifferentIndividuals` against
 two sub-role edges of a functional role; a qualified at-most merge through
@@ -7854,8 +7860,8 @@ two inputs HermiT cannot read; sections 4.62, 4.63).
    `a ≈ b → ⊥` clauses inside the run (`TuneOKN`, merged individuals).
    (4) Data still open (42, item 42 (3)); the 3 datatype-map failures of
    section 4.66 (patterns, one-literal `DataOneOf`, language tags).
-   (5) Two CB-only resource refusals on small inputs (ore_ont_3250, 38 KB,
-   and 11157: "worker engine exceeded its time limit" on `--route nominals`
+   (5) Five CB-only resource refusals (three memory, on inputs over
+   50 MB; two time, on small ones: ore_ont_3250, 38 KB, and 11157: "worker engine exceeded its time limit" on `--route nominals`
    while HermiT answers in about 1 s; the default route answers correctly):
    a performance problem of the nominal CB engine with at-most
    restrictions, an RBox and `DifferentIndividuals`, not a wrong answer.
