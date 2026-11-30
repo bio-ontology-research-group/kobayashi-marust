@@ -327,6 +327,20 @@ other ABox kinds, or (8627) a frontend `__trans__` clause not justified.
 Axioms (`tools/cb_refine/ax8.lean`, 24 theorems): each depends on a subset
 of `[propext, Classical.choice, Quot.sound]`.  No KM bug found.
 
+**Second part.**  `abox_as_nominals` also rewrites `SameIndividual` as
+`{a} ⊑ {b}`, `DifferentIndividuals` as `{a} ⊓ {b} ⊑ ⊥` and negative role
+assertions as `{a} ⊑ ∀r.¬{b}` (same models), and certified classify no
+longer counts those as dropped (the checker refuses them in a source
+without nominals).  Engine `km-nom4`.  Re-run on the 177 inputs of the
+sample whose refusal involved a nominal or an ABox kind (the change is gated
+on sources with nominals; `s11/t4/sub.tsv`): 2 more published
+(`nomneg_probes/nn16`, `nn17`), byte-identical; the others now refuse for a
+reason of the nominal check (not closed 104, equality 34, proxy
+unsatisfiable 13) or keep an ABox without nominals (20).  Totals on the
+718: corpus 114, probes 44.  The 23 core ontologies with `km-nom3` and
+checker 33 (`s11/core23/log`): 22 published, byte-identical, 2678 refused,
+as before.
+
 **Not done.**  The refusal the previous write-up called "individuals in the
 clause set" (103 inputs) is `R(x,x)` atoms (reflexive roles, `Self`), not
 individuals; the CB half still does not decode them.  Nominals with
@@ -1060,6 +1074,30 @@ A Python prototype of the same conditions (`tools/cb_refine/closure_proto.py`,
 untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
+
+**Handover (eighth session, 2026-11-30).**  Next steps, in order of size of
+the refused group on the 718-input sample (`s11/results.tsv`,
+`python3 ../s10/rank.py results.tsv`):
+
+* *`R(x,x)` atoms (103 refusals, `UNSUPPORTED unsupported ontology role atom
+  65535 65535`)*: reflexive roles and `Self`.  Not individuals.  The CBAlg
+  language (`OA`, `LA` in `Basic.lean`) has no `R(x,x)`; the route is item
+  4 below: run KM's Elim-Q pass (`selfq.rs`) in certified mode so that the
+  snapshot holds `elimQ O` (fresh concepts `R_self`, merge role, no
+  `R(x,x)`), check that clause set as usual, recompute `elimQ` in Lean from
+  the original clauses carried in the snapshot, and transfer with
+  `FrontSelfQ.elimQ_entailsE_iff` (`goal/cb-algorithm`); the frontend half
+  then needs `Self`/reflexivity in `GC` (`FrontSelf*.lean` have the DL side).
+* *Nominals with equality (34)*: `merge_model` needs merge-safe clauses; a
+  functional or `≤n` clause has two neighbours.  Plan: merge each proxy and
+  also the successors that the equality clauses identify (quotient by the
+  least congruence containing the proxy's elements), proved over `ModelE`
+  (`EqGlobal`), with the uniformity clauses read in `checkE` (`runE` today
+  returns `a run with equality` for any proxy).
+* *Other ABox kinds with nominals*: done (second part of 5.0h).
+* *8627*: the nominal part passes; the `__ria__` path does not justify 96
+  `__trans__` clauses (a frontend gap independent of nominals).
+
 
 Done in the fifth session: equality without r-Succ and the positive half
 with equations (2678), the frontend half with functional, inverse-functional

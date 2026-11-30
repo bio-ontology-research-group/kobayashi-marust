@@ -2135,7 +2135,11 @@ fn classify_with_evidence_mode(
         {
             // Nominals likewise: the checker reads `{o}` with the nominal
             // semantics (`FrontNom`) and refuses whatever it cannot prove.
-            for kind in ["ClassAssertion", "ObjectPropertyAssertion", "Nominal"] {
+            // The identity and negative assertions of a source with nominals
+            // become nominal axioms (`cbalg_source::abox_as_nominals`);
+            // without nominals the checker refuses them.
+            for kind in ["ClassAssertion", "ObjectPropertyAssertion", "Nominal", "SameIndividual",
+                "DifferentIndividuals", "NegativeObjectPropertyAssertion"] {
                 if let Some(n) = detail.remove(kind) {
                     unrepresented = unrepresented.saturating_sub(n as _);
                 }

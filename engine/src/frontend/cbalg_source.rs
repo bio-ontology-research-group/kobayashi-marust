@@ -54,9 +54,10 @@ fn has_nominal(c: &Concept) -> bool {
 }
 
 /// Under the certified route (`KM_CBALG_FRONT`) a source with nominals and
-/// an ABox of class and role assertions only keeps its ABox as nominal
-/// axioms: `C(a)` as `{a} ⊑ C`, `r(a,b)` as `{a} ⊑ ∃r.{b}` (the same
-/// models, each individual read as its nominal).  The CB worker then
+/// an ABox of object assertions keeps its ABox as nominal axioms: `C(a)` as
+/// `{a} ⊑ C`, `r(a,b)` as `{a} ⊑ ∃r.{b}`, `a = b` as `{a} ⊑ {b}`, `a ≠ b`
+/// as `{a} ⊓ {b} ⊑ ⊥`, `¬r(a,b)` as `{a} ⊑ ∀r.¬{b}` (the same models, each
+/// individual read as its nominal).  The CB worker then
 /// saturates the assertions as TBox clauses over the proxies `__nom__a`,
 /// and the frontend check (`FrontNom`) proves the answer exact for the
 /// source with the nominal semantics.  Returns whether it rewrote.
@@ -74,20 +75,32 @@ pub fn abox_as_nominals(ontology: &mut Ontology) -> bool {
     let mut abox = Vec::new();
     for ax in ontology.abox() {
         match ax {
-            Axiom::ConceptAssertion(..) | Axiom::RoleAssertion(..) => abox.push(ax.clone()),
+            Axiom::ConceptAssertion(..) | Axiom::RoleAssertion(..) | Axiom::SameIndividual(..)
+            | Axiom::DifferentIndividuals(..) | Axiom::NegativeRoleAssertion(..) => abox.push(ax.clone()),
             _ => return false,
         }
     }
     if !nominal || abox.is_empty() {
         return false;
     }
-    ontology.retain_axioms(|ax| !matches!(ax, Axiom::ConceptAssertion(..) | Axiom::RoleAssertion(..)));
+    ontology.retain_axioms(|ax| !ax.is_abox());
     for ax in abox {
         match ax {
             Axiom::ConceptAssertion(c, a) => ontology.add_new(Axiom::SubClassOf(Concept::Nominal(a), c)),
             Axiom::RoleAssertion(r, a, b) => ontology.add_new(Axiom::SubClassOf(
                 Concept::Nominal(a),
                 Concept::Exists(Role::Name(r), Box::new(Concept::Nominal(b))),
+            )),
+            Axiom::SameIndividual(a, b) => {
+                ontology.add_new(Axiom::SubClassOf(Concept::Nominal(a), Concept::Nominal(b)))
+            }
+            Axiom::DifferentIndividuals(a, b) => ontology.add_new(Axiom::DisjointClasses(
+                Concept::Nominal(a),
+                Concept::Nominal(b),
+            )),
+            Axiom::NegativeRoleAssertion(r, a, b) => ontology.add_new(Axiom::SubClassOf(
+                Concept::Nominal(a),
+                Concept::Forall(Role::Name(r), Box::new(Concept::Not(Box::new(Concept::Nominal(b))))),
             )),
             _ => unreachable!(),
         };
@@ -154,6 +167,12 @@ mod tests {
         let axioms = v["axioms"].as_array().unwrap();
         assert!(axioms.contains(&json!(["sub", {"Nominal": "o"}, {"Name": "B"}])));
         assert!(axioms.contains(&json!(["sub", {"Nominal": "a"}, {"Exists": [{"Name": "s"}, {"Nominal": "o"}]}])));
+        let mut q = Ontology::new();
+        q.add(Axiom::SubClassOf(Concept::Name("A".into()), Concept::Nominal("o".into())));
+        q.add(Axiom::DifferentIndividuals("a".into(), "o".into()));
+        q.add(Axiom::NegativeRoleAssertion("r".into(), "a".into(), "o".into()));
+        assert!(abox_as_nominals(&mut q));
+        assert_eq!(q.abox().count(), 0);
         // without a nominal in the source the ABox stays
         let mut p = Ontology::new();
         p.add(Axiom::ConceptAssertion(Concept::Name("B".into()), "o".into()));
