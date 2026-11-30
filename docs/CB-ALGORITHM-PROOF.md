@@ -7356,12 +7356,17 @@ numbers.
    The router then gets a data layer above `routeXC`.
    (2) *Number restrictions with nominals, identity or negative assertions
    (46), at-most with an RBox and an ABox (21).* Both declined openly.
-   Cheapest first: at-least restrictions with negative nominals are proved
-   (`AtLeastNomNeg`, section 4.52) but not in the router (`GapRoute` takes
-   them): add a route like `.atl` with `SrcNegS` (count them first with the
-   polarity scan: `X` at-least only, nominals negative only). Then H5 with
-   an RBox (the ground model of section 4.56 with the marker encoding of
-   `AtLeastSRI`), then H5 with TBox nominals and H3.
+   Breakdown of the 46 (polarity scan): 30 have at-most restrictions,
+   identity or negative assertions and nominals of both polarities (full
+   SHOIQ ABoxes), 4 at-most with positive nominals, 3 at-most with identity
+   and no nominal, 5 at-least with positive nominals (2 with identity, 3
+   without), 3 at-least with identity and mixed nominals, 1 at-most with
+   mixed nominals; **none** is at-least with negative nominals only, so
+   putting `AtLeastNomNeg` (section 4.52) into the router gains no corpus
+   input. The first step with inputs is H5 with identity assertions
+   (`DifferentIndividuals`, `SameIndividual` on the `.eq` route: the
+   merged ground model of section 4.56 with `ind a ≠ ind b` as a ground
+   clause), then H5 with an RBox (21), then H5 with TBox nominals and H3.
    (3) *Self with nominals or identity, or with X and individuals (12);
    Self with complex assertions and an RBox (3).* For the 3: generalise
    `GroundSelfSRI` from `AtomicAB` to `ABoxOK` as `AtLeastSRIC` did for
