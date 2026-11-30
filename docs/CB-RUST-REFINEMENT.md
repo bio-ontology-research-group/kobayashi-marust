@@ -351,7 +351,9 @@ inconsistent nominal sources).  Time-outs 39 (38 corpus; machine load).
 Loop refusals left: transitive roles or chains 13, inverse roles in class
 expressions about 20, non-positive sources with an ABox, at-most with an
 ABox, loops with nominals, 5 outside the language of the pass.  The 23
-core ontologies: see `core23/log`.  Axioms (`ax9.lean`, 50 theorems): each
+core ontologies with `km-self4` and checker 40 (`s12/core23/log`, every
+query with its own root): 22 published, byte-identical, 2678 refused, as
+before.  Axioms (`ax9.lean`, 50 theorems): each
 on a subset of `[propext, Classical.choice, Quot.sound]`.
 
 ### 5.0h Eighth session (2026-11-30): nominals
