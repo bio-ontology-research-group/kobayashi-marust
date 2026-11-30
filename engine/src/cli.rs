@@ -831,9 +831,19 @@ pub fn run_engine() {
     } else {
         Vec::new()
     };
-    let inconsistent = r.inconsistent();
+    let mut inconsistent = r.inconsistent();
     let dropped = r.dropped_unsupported();
     let production_subsumptions = r.take_subsumptions();
+    // Certified mode: a nominal proxy `__nom__o` that the clauses make
+    // unsatisfiable makes the source inconsistent (`{o}` has one element);
+    // the checker proves it (`FrontNomI.front_inconsistentNom`).
+    if cbalg.is_some()
+        && production_subsumptions.iter().any(|(k, v)| {
+            k.starts_with("__nom__") && v.contains("owl:Nothing")
+        })
+    {
+        inconsistent = true;
+    }
     let subsumptions = certified_subsumptions
         .unwrap_or(production_subsumptions)
         .into_iter()

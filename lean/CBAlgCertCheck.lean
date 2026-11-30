@@ -879,6 +879,18 @@ def run (snapJ : Json) (outJ : Option Json) : Except String (Bool × String × S
   -- nominal proxies (`FrontNom`): read only by the frontend half
   let noms := (List.finRange nc).filter (fun i => (names.getD i.val "").startsWith "__nom__")
   if noms.isEmpty then return (ok, msg, "")
+  -- an "inconsistent" answer: a proxy root with the empty clause
+  -- (`FrontNom.front_inconsistentNom`, with the frontend half)
+  let answerIncons : Bool := match outJ with
+    | some o => (o.getObjVal? "inconsistent" >>= (·.getBool?)).toOption == some true
+    | none => false
+  if answerIncons then
+    let infos := s.ctxs.toList.map (rootInfo nf nc nr)
+    let bad := noms.find? (fun n => (infos.zip qs).any (fun (c, q) =>
+      c.root && q == some n.val && c.core == [some n.val] && c.bot))
+    return match bad with
+      | some n => (ok, msg, if ok && sound.isSome then s!"inconsistent:{n.val}" else "the run is not checked with its history")
+      | none => (false, "an inconsistent answer without an unsatisfiable nominal proxy", "")
   let nst := if !ok || sound.isNone then "the run is not checked with its history" else
     match nomCheck nf nc nr snapJ s qs (s.ctxs.toList.map (rootInfo nf nc nr)) noms ct with
     | .ok () => ""
@@ -1856,8 +1868,10 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   let (nomInd, nomNames) := nomsIn (← fj.getObjVal? "source")
   let hasNom := !nomInd.isEmpty
   if !nomNames.isEmpty then throw "a source class name looks like a nominal proxy"
+  -- `inconsistent:<n>`: the CB half found the proxy `n` unsatisfiable
+  let inconsN : Option Nat := if nomSt.startsWith "inconsistent:" then (nomSt.drop 13).toNat? else none
   if hasNom then
-    if nomSt != "" then throw s!"unsupported source concept Nominal ({nomSt})"
+    if nomSt != "" && inconsN.isNone then throw s!"unsupported source concept Nominal ({nomSt})"
     for nm in names do
       if nm.startsWith "__nom__" && !nomInd.any (fun o => "__nom__" ++ o == nm) then
         throw s!"proxy {nm} is not a nominal of the source"
@@ -1999,6 +2013,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   if names.any (fun n => n.startsWith "__ria__" || n.startsWith "__chain__") || !Ch.isEmpty then
     if !Lq.isEmpty || nPath then throw "at-most constraints with __ria__ markers"
     if loopJ.isSome then throw "unsupported: loops with __ria__ markers"
+    if inconsN.isSome then throw "unsupported: an inconsistent answer with __ria__ markers"
     let OEr := if eqRun then OE else O.toList.map FrontCheck.liftE
     -- published names must be source names, not definers
     let mut pubDef : Option String := none
@@ -2192,6 +2207,11 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
         let badL := Lq.find? (fun c => !FrontCheck.qcomp xq c)
         return (false, s!"front checked false (at-most): rest {FrontCheck.frontOKT xt}, frontOK {FrontCheck.frontOK fi}, schema clause refused {badQ.isSome}, constraint not enforced {badL.isSome}; {if FrontCheck.frontOK fi then "" else frontWhy fi names rnames}")
     if FrontCheck.frontOKT x then
+      -- `FrontNom.front_inconsistentTNom`
+      if let some n := inconsN then
+        return if hasNom && (if h : n < nc then (x.fi.psi ⟨n, h⟩).isNone else false) then
+          (true, s!"front checked true (inconsistent: nominal proxy {names.getD n ""} unsatisfiable)")
+        else (false, "front checked false: an inconsistent answer outside the nominal check")
       return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas{if loopRs.isEmpty then "" else s!", {loopRs.length} loop roles"}{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
     else if !(FrontCheck.frontOK fi) then
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
@@ -2219,6 +2239,11 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   if !loopRs.isEmpty && !(fi.pru.isEmpty && loopC.all (fun c => (fi.psi c).isNone)) then
     return (false, "front checked false: loops with pruned bridges or a defined loop concept")
   if FrontCheck.frontOK fi then
+    -- `FrontNom.front_inconsistentNom`
+    if let some n := inconsN then
+      return if hasNom && (if h : n < nc then (fi.psi ⟨n, h⟩).isNone else false) then
+        (true, s!"front checked true (inconsistent: nominal proxy {names.getD n ""} unsatisfiable)")
+      else (false, "front checked false: an inconsistent answer outside the nominal check")
     return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas{if loopRs.isEmpty then "" else s!", {loopRs.length} loop roles"}{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
   else
     return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")

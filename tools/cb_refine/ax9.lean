@@ -3,6 +3,7 @@ import ContextCalculus.CBAlg.FrontSelfNQ
 import ContextCalculus.CBAlg.NVFrontSelfN
 import ContextCalculus.CBAlg.NVFrontSelfNQ
 import ContextCalculus.CBAlg.NVFrontSelfNG
+import ContextCalculus.CBAlg.FrontNomI
 
 open ContextCalculus.CBAlg
 
@@ -53,3 +54,6 @@ open ContextCalculus.CBAlg
 #print axioms FrontSelfNG.NV.nv_front_entailsAS
 #print axioms FrontSelfNG.NV.nv_front_entailsQS
 #print axioms FrontSelfNG.NV.nv_front_entailsNS
+#print axioms FrontNom.front_inconsistentNom
+#print axioms FrontNom.front_inconsistentTNom
+#print axioms FrontNom.NVI.nv_inconsistent

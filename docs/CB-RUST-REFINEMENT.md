@@ -194,6 +194,24 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   route a source with nominals has its class and role assertions rewritten
   to `{a} ⊑ C` and `{a} ⊑ ∃r.{b}` before the record is written (trusted,
   same models).  Untrusted (checked): the names `τ n`, the proxies' roots.
+* Ninth session, frontend decoding: `{"HasSelf": R}` (and `∃R⁻.Self`) as
+  the atom of the loop concept `σ R` of the run (`__self__<k>__<R>`), the
+  source axioms `reflexive R` as `⊤ ⊑ σ R` and `irreflexive R` as
+  `σ R ⊑ ⊥`, all read with the loop semantics `FrontSelfN.selfDI` (the atom
+  `σ R` denotes the loops of `R`); the RBox rows `fenced reflexivity R` and
+  `fenced irreflexivity R` are accepted when the source axioms hold that
+  axiom.  Every snapshot name starting with `__self__` must be a loop
+  concept of `loop_concepts`, so no source class is read as a loop.
+  That published rows never mention a loop concept rests on the
+  orchestrator dropping `__` names (trusted, as for definers and proxies).
+  An answer with `"inconsistent": true` is read as "the source has no
+  model" (published as `consistent: false`); the checker accepts it only
+  from an unsatisfiable nominal proxy (`FrontNom.front_inconsistentNom`).
+  **Not trusted**: the loop source `loop_source` of the snapshot (any clause
+  list will do: the frontend half proves it equivalent to the source and the
+  cover check proves the run's clauses equivalent to its `elimN`), the loop
+  concept table `σ` (checked injective and fresh), the merge role `ε`, the
+  renamings of the cover check and the loop proxies' readings.
 * For the positive half of a run with equations in its contexts
   (`CertHistE`): the decoding of the history's `paramodulate` evidence
   (`left`, `right` as `s ≈ t`; the literal's kind picks Eq into a
