@@ -1,4 +1,6 @@
-import ContextCalculus.CBAlg.FrontNom
+import ContextCalculus.CBAlg.FrontNomR
+import ContextCalculus.CBAlg.NVCertE
+import ContextCalculus.CBAlg.NVCertR
 
 /-!
 # Non-vacuity of `FrontNom`
@@ -10,7 +12,9 @@ adds the uniformity clauses `N ∧ A → ⊥`, `N ∧ Q → ⊥` (`τ N = {N}`);
 clause is merge-safe, `Op` has a model with `N` nonempty, so `NomOK` holds
 (`nv_nomOK`) and the readouts apply (`nv_front_entailsNom`,
 `nv_front_consistentNom`).  `Op` is consistent (`nv_consistent`), so the
-source is consistent with the nominal semantics.
+source is consistent with the nominal semantics.  The readouts over the
+transitive and the `__ria__` paths apply to the witnesses `nvT` and `nvR` of
+those paths (`nv_front_entailsTNom`, `nv_front_entailsRNom`; no proxy).
 -/
 
 namespace ContextCalculus.CBAlg.FrontNom.NV
@@ -58,8 +62,8 @@ theorem nv_ne : ∀ n ∈ [N], ¬ Unsat opN n := by
   subst hn
   exact hU Unit I0 I0_model () rfl
 
-theorem nv_nomOK : NomOK nvN opN [N] tauN := by
-  refine NomOK.of_clauses nvN opN [N] tauN (fun oc hoc => List.mem_append_left _ hoc) nv_ms
+theorem nv_nomOK : NomOK nvN.O.toList opN [N] tauN := by
+  refine NomOK.of_clauses nvN.O.toList opN [N] tauN (fun oc hoc => List.mem_append_left _ hoc) nv_ms
     ?_ ?_ nv_ne
   · intro n hn P hP
     simp only [List.mem_singleton] at hn
@@ -86,5 +90,26 @@ theorem nv_consistent : Consistent opN := ⟨Unit, I0, ⟨()⟩, I0_model⟩
 
 theorem nv_front_consistentNom : DConsistentN nvN.S.toList [N] :=
   (front_consistentNom nv_frontOK nv_nomOK).1 nv_consistent
+
+def oT : List (OClause (Fin 1) (Fin 2) (Fin 1)) :=
+  [⟨[.cn 0 (.z 0), .out 0 (.z 0)], [.cx 1]⟩, ⟨[.cn 1 (.z 0), .out 0 (.z 0)], [.cx 1]⟩]
+
+theorem nvT_nomOK : NomOK oT oT [] (fun _ _ => true) :=
+  ⟨fun _ h => h, by decide, fun _ _ _ n hn => absurd hn (List.not_mem_nil), fun n hn => absurd hn (List.not_mem_nil)⟩
+
+theorem nv_front_entailsTNom :
+    (Entails oT 0 0 → DEntailsTN CheckE.NV.nvT.fi.S.toList CheckE.NV.nvT.Fs CheckE.NV.nvT.Ts [] 0 0) ∧
+      (DEntailsTN CheckE.NV.nvT.fi.S.toList CheckE.NV.nvT.Fs CheckE.NV.nvT.Ts [] 0 0 → Entails oT 0 0) :=
+  front_entailsTNom CheckE.NV.nv_frontOKT rfl nvT_nomOK (by decide) (by decide)
+
+theorem nvR_nomOK : NomOK FrontCheck.NVR.ocs FrontCheck.NVR.ocs [] (fun _ _ => true) :=
+  ⟨fun _ h => h, by decide, fun _ _ _ n hn => absurd hn (List.not_mem_nil), fun n hn => absurd hn (List.not_mem_nil)⟩
+
+theorem nv_front_entailsRNom :
+    (Entails FrontCheck.NVR.ocs 0 0 → DEntailsRN FrontCheck.NVR.nvR.t.fi.S.toList FrontCheck.NVR.nvR.t.Fs
+        FrontCheck.NVR.nvR.t.Ts FrontCheck.NVR.nvR.Ch [] 0 0) ∧
+      (DEntailsRN FrontCheck.NVR.nvR.t.fi.S.toList FrontCheck.NVR.nvR.t.Fs FrontCheck.NVR.nvR.t.Ts
+        FrontCheck.NVR.nvR.Ch [] 0 0 → Entails FrontCheck.NVR.ocs 0 0) :=
+  front_entailsRNom FrontCheck.NVR.nv_frontOKR rfl nvR_nomOK (by decide) (by decide)
 
 end ContextCalculus.CBAlg.FrontNom.NV

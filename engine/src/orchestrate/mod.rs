@@ -2125,14 +2125,17 @@ fn classify_with_evidence_mode(
         // publishes only when it proves them consistent with the TBox
         // (`FrontCheckA`), so the answer is exact for the source with its
         // ABox and these assertions are not dropped axioms of the answer.
-        // Any other ABox kind makes the checker refuse.
+        // Any other ABox kind makes the checker refuse.  Nominals as well
+        // (`FrontNom`: exact for the source with the nominal semantics).
 
         let mut route_only = route_only;
         let mut unrepresented = unrepresented;
         if std::env::var_os("KM_CB_CBALG_CHECKER").is_some()
             && std::env::var_os("KM_CB_CBALG_FRONT_REQUIRED").is_some()
         {
-            for kind in ["ClassAssertion", "ObjectPropertyAssertion"] {
+            // Nominals likewise: the checker reads `{o}` with the nominal
+            // semantics (`FrontNom`) and refuses whatever it cannot prove.
+            for kind in ["ClassAssertion", "ObjectPropertyAssertion", "Nominal"] {
                 if let Some(n) = detail.remove(kind) {
                     unrepresented = unrepresented.saturating_sub(n as _);
                 }

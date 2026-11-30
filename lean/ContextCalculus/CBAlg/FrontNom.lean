@@ -1,4 +1,4 @@
-import ContextCalculus.CBAlg.FrontCheck
+import ContextCalculus.CBAlg.FrontCheckT
 
 /-!
 # Nominals in the frontend half
@@ -538,28 +538,28 @@ def DConsistentN (S : List (GAx Con Rol)) (noms : List Con) : Prop :=
 section Readouts
 
 variable [DecidableEq F] [DecidableEq Con] [DecidableEq Rol]
-variable (fi : FIn F Con Rol) (Op : List (OClause F Con Rol)) (noms : List Con)
-  (τ : Con → Con → Bool)
+variable (O0 Op : List (OClause F Con Rol)) (noms : List Con) (τ : Con → Con → Bool)
 
-/-- What the checker establishes for the nominals of a run. -/
+/-- What the checker establishes for the nominals of a run with clause set `O0`. -/
 structure NomOK : Prop where
-  sub : ∀ oc ∈ fi.O.toList, oc ∈ Op
+  sub : ∀ oc ∈ O0, oc ∈ Op
   ms : ∀ oc ∈ Op, msB oc = true
   unif : ∀ (D : Type) (I : Interp F Con Rol D), Model I Op → ∀ n ∈ noms, Unif I n (τ n)
   ne : ∀ n ∈ noms, ¬ Unsat Op n
 
-theorem NomOK.of_clauses (hsub : ∀ oc ∈ fi.O.toList, oc ∈ Op) (hms : ∀ oc ∈ Op, msB oc = true)
-    (hT : ∀ n ∈ noms, ∀ P, τ n P = true → Entails fi.O.toList n P)
+theorem NomOK.of_clauses (hsub : ∀ oc ∈ O0, oc ∈ Op) (hms : ∀ oc ∈ Op, msB oc = true)
+    (hT : ∀ n ∈ noms, ∀ P, τ n P = true → Entails O0 n P)
     (hU : ∀ n ∈ noms, ∀ P, τ n P = false → uCl n P ∈ Op) (hne : ∀ n ∈ noms, ¬ Unsat Op n) :
-    NomOK fi Op noms τ :=
+    NomOK O0 Op noms τ :=
   ⟨hsub, hms, fun _ I hI n hn => unif_of_model hsub (hT n hn) (hU n hn) I hI, hne⟩
 
-variable {fi Op noms τ}
+variable {fi : FIn F Con Rol}
+variable {O0 Op noms τ}
 
 /-- **Named subsumption with nominals.**  What the clauses entail, the
 source with the nominal semantics entails; what the source entails, `Op`
 entails. -/
-theorem front_entailsNom (h : frontOK fi = true) (hN : NomOK fi Op noms τ) {A B : Con}
+theorem front_entailsNom (h : frontOK fi = true) (hN : NomOK fi.O.toList Op noms τ) {A B : Con}
     (hA : fi.psi A = none) (hB : fi.psi B = none) :
     (Entails fi.O.toList A B → DEntailsN fi.S.toList noms A B) ∧
       (DEntailsN fi.S.toList noms A B → Entails Op A B) := by
@@ -575,7 +575,7 @@ theorem front_entailsNom (h : frontOK fi = true) (hN : NomOK fi Op noms τ) {A B
       ((ha A).2 hAd)))
 
 /-- **Unsatisfiable names with nominals.** -/
-theorem front_unsatNom (h : frontOK fi = true) (hN : NomOK fi Op noms τ) {A : Con}
+theorem front_unsatNom (h : frontOK fi = true) (hN : NomOK fi.O.toList Op noms τ) {A : Con}
     (hA : fi.psi A = none) :
     (Unsat fi.O.toList A → DUnsatN fi.S.toList noms A) ∧
       (DUnsatN fi.S.toList noms A → Unsat Op A) := by
@@ -588,7 +588,7 @@ theorem front_unsatNom (h : frontOK fi = true) (hN : NomOK fi Op noms τ) {A : C
     exact hU D' (dI (enl fi.pru J')) (dmodel_of_model fi h hO) hnom a ((ha A).2 hAd)
 
 /-- **Consistency with nominals.** -/
-theorem front_consistentNom (h : frontOK fi = true) (hN : NomOK fi Op noms τ) :
+theorem front_consistentNom (h : frontOK fi = true) (hN : NomOK fi.O.toList Op noms τ) :
     (Consistent Op → DConsistentN fi.S.toList noms) ∧
       (DConsistentN fi.S.toList noms → Consistent fi.O.toList) := by
   constructor
@@ -598,6 +598,61 @@ theorem front_consistentNom (h : frontOK fi = true) (hN : NomOK fi Op noms τ) :
     exact ⟨D', dI (enl fi.pru J'), ⟨a⟩, dmodel_of_model fi h hO, hnom⟩
   · rintro ⟨D, I, hne, hI, -⟩
     exact ⟨D, jOf fi I, hne, model_of_dmodel fi h hI⟩
+
+/-! ### With transitive roles (`FrontCheckT`, equality-free runs) -/
+
+def DEntailsTN (S : List (GAx Con Rol)) (Fs : List (DR Rol)) (Ts : List Rol) (noms : List Con)
+    (A B : Con) : Prop :=
+  ∀ (D : Type) (I : DI Con Rol D), DModelT I S Fs Ts → NomS I noms → ∀ d, I.conc A d → I.conc B d
+
+def DUnsatTN (S : List (GAx Con Rol)) (Fs : List (DR Rol)) (Ts : List Rol) (noms : List Con)
+    (A : Con) : Prop :=
+  ∀ (D : Type) (I : DI Con Rol D), DModelT I S Fs Ts → NomS I noms → ∀ d, ¬ I.conc A d
+
+def DConsistentTN (S : List (GAx Con Rol)) (Fs : List (DR Rol)) (Ts : List Rol)
+    (noms : List Con) : Prop :=
+  ∃ (D : Type) (I : DI Con Rol D), Nonempty D ∧ DModelT I S Fs Ts ∧ NomS I noms
+
+variable {x : FInT F Con Rol}
+
+theorem front_entailsTNom (h : frontOKT x = true) (hOE : x.OE = O0.map liftE)
+    (hN : NomOK O0 Op noms τ) {A B : Con} (hA : x.fi.psi A = none) (hB : x.fi.psi B = none) :
+    (Entails O0 A B → DEntailsTN x.fi.S.toList x.Fs x.Ts noms A B) ∧
+      (DEntailsTN x.fi.S.toList x.Fs x.Ts noms A B → Entails Op A B) := by
+  constructor
+  · intro hE D I hI _ d hAd
+    have hm : Model (jOf x.fi I) O0 := (modelE_lift_iff _ O0).1 (hOE ▸ modelT_of_dmodelT h hI)
+    exact (jOf_name x.fi I hB d).1 (hE D _ hm d ((jOf_name x.fi I hA d).2 hAd))
+  · intro hE D J hJ d hAd
+    by_contra hBd
+    obtain ⟨D', J', hJ', hnom, a, ha⟩ := nom_witness hN.ms noms τ hN.unif hN.ne J hJ d
+    have hO : ModelE J' x.OE := hOE ▸ (modelE_lift_iff J' O0).2 (fun oc hoc => hJ' oc (hN.sub oc hoc))
+    exact hBd ((ha B).1 (hE D' _ (dmodelT_of_modelE h hO) hnom a ((ha A).2 hAd)))
+
+theorem front_unsatTNom (h : frontOKT x = true) (hOE : x.OE = O0.map liftE)
+    (hN : NomOK O0 Op noms τ) {A : Con} (hA : x.fi.psi A = none) :
+    (Unsat O0 A → DUnsatTN x.fi.S.toList x.Fs x.Ts noms A) ∧
+      (DUnsatTN x.fi.S.toList x.Fs x.Ts noms A → Unsat Op A) := by
+  constructor
+  · intro hU D I hI _ d hAd
+    have hm : Model (jOf x.fi I) O0 := (modelE_lift_iff _ O0).1 (hOE ▸ modelT_of_dmodelT h hI)
+    exact hU D _ hm d ((jOf_name x.fi I hA d).2 hAd)
+  · intro hU D J hJ d hAd
+    obtain ⟨D', J', hJ', hnom, a, ha⟩ := nom_witness hN.ms noms τ hN.unif hN.ne J hJ d
+    have hO : ModelE J' x.OE := hOE ▸ (modelE_lift_iff J' O0).2 (fun oc hoc => hJ' oc (hN.sub oc hoc))
+    exact hU D' _ (dmodelT_of_modelE h hO) hnom a ((ha A).2 hAd)
+
+theorem front_consistentTNom (h : frontOKT x = true) (hOE : x.OE = O0.map liftE)
+    (hN : NomOK O0 Op noms τ) :
+    (Consistent Op → DConsistentTN x.fi.S.toList x.Fs x.Ts noms) ∧
+      (DConsistentTN x.fi.S.toList x.Fs x.Ts noms → Consistent O0) := by
+  constructor
+  · rintro ⟨D, J, ⟨d⟩, hJ⟩
+    obtain ⟨D', J', hJ', hnom, a, -⟩ := nom_witness hN.ms noms τ hN.unif hN.ne J hJ d
+    have hO : ModelE J' x.OE := hOE ▸ (modelE_lift_iff J' O0).2 (fun oc hoc => hJ' oc (hN.sub oc hoc))
+    exact ⟨D', _, ⟨a⟩, dmodelT_of_modelE h hO, hnom⟩
+  · rintro ⟨D, I, hne, hI, -⟩
+    exact ⟨D, jOf x.fi I, hne, (modelE_lift_iff _ O0).1 (hOE ▸ modelT_of_dmodelT h hI)⟩
 
 end Readouts
 

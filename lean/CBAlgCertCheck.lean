@@ -1695,9 +1695,8 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   let (S, Fs, Ts, Ln, Ch, Lg) ← fSource m fj
   let Ab ← fABox m fj
   if hasNom then
-    if eqRun || !Ts.isEmpty || !Ch.isEmpty || names.any (fun n => n.startsWith "__ria__" || n.startsWith "__chain__")
-        || !Ab.cas.isEmpty || !Ab.ras.isEmpty || !Ln.isEmpty || !Lg.isEmpty || !Fs.isEmpty then
-      throw "unsupported source concept Nominal (with equality, transitivity, chains, numbers or an ABox)"
+    if eqRun || !Ab.cas.isEmpty || !Ab.ras.isEmpty || !Ln.isEmpty || !Lg.isEmpty || !Fs.isEmpty then
+      throw "unsupported source concept Nominal (with equality, numbers or an ABox)"
   -- for the atomic ABox witness: the root query concepts and the published rows
   let mut roots : Std.HashSet String := {}
   if !Ab.cas.isEmpty then
@@ -1964,7 +1963,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
         let badL := Lq.find? (fun c => !FrontCheck.qcomp xq c)
         return (false, s!"front checked false (at-most): rest {FrontCheck.frontOKT xt}, frontOK {FrontCheck.frontOK fi}, schema clause refused {badQ.isSome}, constraint not enforced {badL.isSome}; {if FrontCheck.frontOK fi then "" else frontWhy fi names rnames}")
     if FrontCheck.frontOKT x then
-      return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas)"
+      return aboxGate fi.S Ab (atomicOK names roots pubM (fun b => (fi.psi b).isSome) Ab) s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive, {OE.length} clauses, {fi.lem.size} lemmas{if hasNom then s!", {nomInd.eraseDups.length} nominals" else ""})"
     else if !(FrontCheck.frontOK fi) then
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
     else
