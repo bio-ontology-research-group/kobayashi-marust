@@ -21,3 +21,10 @@ p3 nominals exit=0: SAME  | CONSISTENT 0 DROPPED 0  | workers[engine exit=0 t=.0
 p4 default exit=0: SAME  | CONSISTENT 0 DROPPED 0  | workers[tableau exit=0 t=.007275961 out=91;] diag[] timing[bounded 
 p4 nominals exit=0: SAME  | CONSISTENT 0 DROPPED 0  | workers[engine exit=0 t=.006523086 out=158;] diag[INEQDROP skipped
 PROBES_DONE
+== q3 hermit_consistent=True selected=certified_nominals
+q3 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.007883118 out=134;] diag[] timing[bounded
+q3 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.012443044 out=153;] diag[INEQDROP skipped
+== q4 hermit_consistent=True selected=certified_nominals
+q4 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.009276208 out=134;] diag[] timing[bounded
+q4 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.012007932 out=153;] diag[INEQDROP skipped
+PROBES_DONE

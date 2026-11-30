@@ -5669,7 +5669,7 @@ started from KM's successor context (`ground_start` fails: the interface
 clause `B(y) → …` of that context is false). KM's answer is right here
 (`f1(o2)` is the witness; `p1`–`p4` make it inconsistent and KM finds it;
 `q1`, `q2` try to make the `D`-successors of `c` and `b` choose differently;
-all 7 agree with HermiT on the default and `nominals` routes,
+all agree with HermiT on the default and `nominals` routes,
 `probes_s43.log`). The joined model therefore has to use only Skolem terms
 whose owner is a representative: for those every interface atom
 `upE b k a` is over normal forms and has a productive clause. What is not
@@ -5677,7 +5677,14 @@ known: the element of `f_k(b)` is `nf (f_k(b))`, and KM's term ids are
 **function-major** (calc.rs `comp_term` packs `(f << bits) + o`), so
 `nf (f_k(b))` can be `f_j(o3)` with `j < k` and `o3` merged into `b`
 (an at-most restriction at `b` equating `f_k(b)` with `f_j(o3)` while
-`f_j(b)` stays apart). No KM run with this shape has been found yet.
+`f_j(b)` stays apart). No KM run with this shape has been found yet:
+`q3`, `q4` (`G ⊑ ∃s.(Q ⊓ M)`, `G ⊑ ≤1 s.Q`, `D ⊑ Q ⊔ K`,
+`D ⊓ ∃s⁻.B ⊑ K`, `B(b)`, `C(c)`, `C ⊑ ∃s.D`) aim at a `Q`-successor of `c`
+merged with the one of `b`, but KM derives `K` at both `D`-successors
+(`f1(o3)` and `f1(o2)`) and no equation between `f2(o2)` and `f1(o3)`
+(its normal form of `D ⊓ ∃s⁻.B ⊑ K` introduces definers and a Skolem term
+for the inverse role); both agree with HermiT (9 probes, 18 runs, all
+agree).
 
 **Handover for the next session (written at the end of the forty-third):
 the joined model with merged individuals.** Tasks 2–4 of the
@@ -6682,7 +6689,7 @@ numbers.
    order condition `SymMono`, realised by `GroundEqNRank.glrS`. Found: KM
    never gives the successor context of a Skolem term of a merged
    individual the facts of its representative (probe `s43_probes/p1c`); no
-   wrong answer (7 probes agree with HermiT). Open: which Skolem terms the
+   wrong answer (9 probes agree with HermiT). Open: which Skolem terms the
    joined model may use (KM's function-major Skolem ids), the joined model,
    dropping `NoIndK`.
 
