@@ -5865,6 +5865,11 @@ between elements (`AliveA`), as in `GroundEqModel`. Locality from
 `OwnerMajor gtrO`.
 (3) Drop `NoIndK` (`km_eq_run_*`, `eq_route_*`, `km_composedXE_*`) with
 the route's order `glrO`, as in item (3) of the forty-third handover.
+(3') Ground hypothesis clauses (see `rnd2/g265` above): 65 of 991 merge runs
+have them, so even with (2) and (3) the route theorem must either keep a
+hypothesis "the ground context received no hypothesis" or `model_n` must
+accept such clauses; decide this before (3), since dropping `NoIndK` on
+runs that still fail `KShapeN.nopred` gains nothing for them.
 (4) Engine follow-ups not done: the certificate pipeline tests that
 decode packed terms (`cb_live_state`, CLI certificate tests) ran only
 through `cargo test`; Python tools that decode `comp_ind_bits` (none
