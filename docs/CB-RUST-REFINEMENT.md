@@ -339,7 +339,20 @@ The answer was not wrong (an unsatisfiable class is below every class), but
 published answers depended on the route.
 
 **Measurement** (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s12/`):
-MEASUREMENT_PLACEHOLDER
+the same 300 + 418 inputs as 5.0g, certified only (plain outputs of `s10`),
+10 in parallel, 16 GB, 900 s; `km-self3` with checker 39 on all 718
+(`one.sh`, `driver.sh`, `results.tsv`), then the 13 inputs refused for an
+unsatisfiable proxy re-run with `km-self4` and checker 40 (`t5/sub.tsv`;
+spliced: `results_final.tsv`).  **Published 206, none different from
+plain**: corpus 114 of 300 (as before: none of the four corpus inputs with
+loops publishes: two have transitive roles, 13762 nominals that need
+merging, 9422 an asymmetric role), probes 92 of 418 (before 44: 41 with loops, 7
+inconsistent nominal sources).  Time-outs 39 (38 corpus; machine load).
+Loop refusals left: transitive roles or chains 13, inverse roles in class
+expressions about 20, non-positive sources with an ABox, at-most with an
+ABox, loops with nominals, 5 outside the language of the pass.  The 23
+core ontologies: see `core23/log`.  Axioms (`ax9.lean`, 50 theorems): each
+on a subset of `[propext, Classical.choice, Quot.sound]`.
 
 ### 5.0h Eighth session (2026-11-30): nominals
 
