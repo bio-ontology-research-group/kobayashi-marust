@@ -266,6 +266,81 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
 
+### 5.0i Ninth session (2026-11-30/12-01): loops (Self, reflexive, irreflexive); inconsistent nominal sources
+
+Checker `cbalg-cert-check-40`, engine `km-self4` (= this branch).
+
+**Loops.**  KM writes `∃R.Self`, `Reflexive(R)`, `Irreflexive(R)` with the
+loop atom `R(x,x)`, which neither half reads.  Under `KM_CB_CBALG_CHECKER`
+the engine now runs on the loop-free clause set (`selfq::certified_elim_s`,
+untrusted): without equations Lean's `FrontSelf.elimS` (every instance of a
+clause with a set of its neighbour variables sent to `x`; the loop of `R` is
+the concept `__self__<k>__<R>`), with equations `FrontSelfQ.elimQ` (merge
+role `__merge__` and its congruence clauses, as KM's plain pass).  The
+snapshot carries the input clauses with their loops (`loop_source`) and the
+loop concepts (`loop_concepts`); a role that occurs only in loops is added to
+the role table.  The checker decodes the loop source, recomputes
+`elimN σ O` (`elimNQ σ ε O`), checks that every clause of the run is a
+variable renaming of one of them and conversely (`coverAll`, renamings found
+by a search, checked by `subsB`), and runs the frontend half on `O` with
+every loop written as its loop concept (`deloop`).  Lean:
+
+* `FrontSelfN`: `elimN_entails_iff`/`unsat`/`consistent` (no hypothesis
+  beyond `LoopOK`: `σ` injective on the roles, loop concepts fresh;
+  `loopOKb`), `cover_model`, `front_entailsS`/`unsatS`/`consistentS` (the
+  loop semantics `selfDI`), joined in `self_entails`/`unsat`/`consistent`.
+* `FrontSelfNQ`: the same with equality (`elimNQ_entailsE_iff` from
+  `FrontSelfQ.elimQ_entailsE_iff` on `goal/cb-algorithm`; guardedness and
+  Skolem inequations decided by `guardedSEB`, `hneFB`; symbols read back by
+  `goodAll`), `coverE_model` (equations in either orientation),
+  `front_entailsTS` (functional roles, no closed role, no pruned bridge),
+  `selfQ_entails`.
+* `FrontSelfNA`: the loop semantics is closed under disjoint unions and
+  holds in the one-point model, so `FrontCheckA.lift_entails` adds the
+  ABox: `front_entailsAS`, `front_entailsATS` (and primed forms for any
+  consistency witness).
+* `FrontSelfNG`: one argument for every frontend variant whose maps keep the
+  roles (`gen_entails`), instances `front_entailsQS` (at most one) and
+  `front_entailsNS` (numbers above one).
+* Non-vacuity: `NVFrontSelfN` (`A ⊑ ∃r.Self`; the run does not entail
+  `A ⊑ B`), `NVFrontSelfNQ` (with `Functional(r)`), `NVFrontSelfNG` (ABox,
+  `frontOKQ`, `frontOKN` on the same input).
+
+Still refused with loops: transitive roles and chains (the closure changes
+loops), nominals, an ABox with numbers, inverse roles in class expressions
+(KM's `__inv__r` with its bridge clauses: a frontend gap that also refuses
+loop-free inputs, e.g. `s32/m7` without its Self axioms), non-positive
+sources with a non-atomic ABox.
+
+**Inconsistent nominal sources (`FrontNomI`).**  The soundness half of the
+frontend check alone shows that a proxy `__nom__o` unsatisfiable in the
+clauses leaves the source without a model (`{o}` has one element):
+`front_inconsistentNom` (base path), `front_inconsistentTNom`, NV witness
+`{o} ⊑ ⊥`.  The certified worker answers "inconsistent" when a proxy row
+holds `owl:Nothing`; the checker accepts such an answer only from a proxy
+root with the empty clause and the frontend check.  Two of the 13 earlier
+refusals were not inconsistent: their proxy had no root because certified
+runs still merged equivalent query names (next paragraph).
+
+**Gap closed: alias rows.**  Certified runs collapsed mutually subsumed
+query names into one root (`collapse_mutual_unit_queries`) and restored the
+others' rows afterwards; those rows had no root context and the checker
+never read them, so they were published unchecked (of 40 published corpus
+inputs re-run with the new check and the old engine, `ore_ont_11274` had 6
+such rows).  Under `KM_CB_CBALG_CHECKER` the engine now keeps a root per
+query, and the checker refuses a published non-internal row without a root.
+
+**KM bug fixed.**  An unsatisfiable class was published with a row on the CB
+route when its root held a unit next to the empty clause (`s31/q9`:
+`A ⊑ C` with `A` unsatisfiable), while the automatic route lists it only as
+unsatisfiable.  The output mapping now drops the row of every unsatisfiable
+class (`orchestrate/mod.rs`, test `tests/unsat_rows_route_independent.rs`).
+The answer was not wrong (an unsatisfiable class is below every class), but
+published answers depended on the route.
+
+**Measurement** (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s12/`):
+MEASUREMENT_PLACEHOLDER
+
 ### 5.0h Eighth session (2026-11-30): nominals
 
 Checker `cbalg-cert-check-33`, engine `km-nom3` (= this branch, commit
@@ -1093,6 +1168,39 @@ untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
 
+**Handover (ninth session, 2026-12-01).**  Done: loops (5.0i), the
+inconsistency certificate for nominal sources, alias rows.  Next, by size
+on the 718 sample (`s12/results.tsv`, `python3 ../s10/rank.py`):
+
+* *Nominal elements that would need merging (104, "not closed for the
+  uniformity clauses")*: not started beyond a design.  The clause answers
+  are sound but can be incomplete (`posnom/pn1`).  A per-run merge check
+  must show that no answer is missing.  Plan: (1) per proxy `n`, collect
+  the labels `L n` of `n(x)` over *every* context whose core contains
+  `n(x)` (not only the root); (2) if every such context's labels are in
+  `τ n` the run is closed as today; otherwise (3) rerun the engine (or a
+  second saturation pass) on `O + {n(x) → P(x) | P ∈ L' n}` restricted to
+  the queries whose contexts reach a context with `n` — this is only sound
+  when `P` holds of `o` in *every* model, so the check must instead use the
+  conditional form: a root `A` whose contexts reach `n` with labels `L`
+  needs `O + {A-witness ⊑ ...}`; the clean statement is a *query-relative*
+  uniformity: for a query `A`, the models of `O ∧ ∃A` restrict `{o}` to one
+  label set.  Write the Lean side as `FrontNom.merge_model` over a model
+  where only the elements reachable from the query's witness are merged
+  (`Unif` per query, not global), with `Op_A = O + uniformity clauses for
+  τ_A n` checked per root.  That needs one closure check per root (the
+  checker's `check` on the contexts reachable from that root).
+* *Nominals with equality (34)*: as before (merge successors identified by
+  the equality clauses).
+* *Loops with transitive roles or chains (11 probes)*: the closure
+  `FrontTrans.closeI` changes loops; read the loop concept of a closed role
+  as `TransGen` loops, or keep `Tc` disjoint from the roles with loop atoms.
+* *Inverse roles in class expressions (`__inv__r` with bridge clauses,
+  about 20 probes, loops or not)*: decode `__inv__r` as `r⁻` (a fresh role
+  defined as the converse: a conservative extension; prove it like
+  `FrontCheck.enl`).
+* *8627*: as before.
+
 **Handover (eighth session, 2026-11-30).**  Next steps, in order of size of
 the refused group on the 718-input sample (`s11/results.tsv`,
 `python3 ../s10/rank.py results.tsv`):
@@ -1164,6 +1272,14 @@ the certified `km classify` flag and its overhead.  Open, in order of value:
 7. Classes without a root context are still outside every check.
 
 ## 7. Building and checking
+
+Ninth session: `link.sh` also links `FrontSelf`, `FrontSelfN`,
+`FrontRIABuild`, `FrontRIARep`, `FrontRIAAll`, `FrontSRIQ`, `FrontSelfE`,
+`FrontSelfQ`, `FrontSelfNQ`; `tools/cb_refine/ax9.lean` prints the axioms of
+the loop and inconsistency theorems (50 theorems, each on a subset of
+`[propext, Classical.choice, Quot.sound]`).  Lean under memory pressure
+(`vm.overcommit_memory = 2` near its limit while a measurement runs) fails
+with `failed to create thread`; run Lean when the measurement is idle.
 
 Eighth session: `link.sh` also links `FrontNom`; `tools/cb_refine/ax8.lean`
 prints the axioms of the nominal theorems.
