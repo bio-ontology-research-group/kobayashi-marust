@@ -51,19 +51,21 @@ functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
 | positive nominals with an ABox, no X | covered under run conditions (`.posA`, section 4.58; was silently open) | 52 | 66 |
 | Self with an ABox, no X, nominals or identity | covered (`.selfA`, `.selfR`); complex class assertions with an RBox open | 3 (all open) | 19 |
 | Self with X and individuals, or Self with nominals or identity | declined (`routeX`) , see (d) | 12 | 4 |
-| data properties or datatypes | **open**: not in `SrcX`, see (g) | 437 | 23 |
+| data, inert (no value forced), no individuals | covered (sections 4.60, 4.61, on the TBox routes) | 42 | 3 |
+| data, inert, with individuals | **open**: KM's sort encoding of the nominal clause set, see (g) | 73 | 0 |
+| data that forces values | **open**, see (g) | 322 | 20 |
 | asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
 | DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
 
-Covered: 1,175 corpus inputs (69 %; 1,096 before sections 4.58 and 4.59),
-declined 79, open 454 (data 437, rules and keys 13, Self with complex
-class assertions and an RBox 3, role constraints 1).
+Covered: 1,217 corpus inputs (71 %; 1,096 at the start of the forty-seventh
+session), declined 79, open 412 (data 395, rules and keys 13, Self with
+complex class assertions and an RBox 3, role constraints 1).
 
 **Open items, in order of the inputs they affect** (each with the earlier
 name used in this document):
 
-* (g) *First step done (section 4.60: inert data erased, 115 inputs reduced
-  to data-free ontologies; not yet covered).* Data properties (437 corpus inputs; 115 of them never force a data
+* (g) *Inert data without individuals covered (sections 4.60, 4.61: 42
+  inputs); inert with individuals (73) open because of the sort encoding.* Data properties (437 corpus inputs; 115 of them never force a data
   value: no data assertion, no `DataSomeValuesFrom`, `DataHasValue` or
   positive `≥ n` at positive polarity, no `∀`/`≤ n` at negative polarity).
   The two-sorted theorems (`TwoSortedDL`, `DataValueSingletonElision`,
@@ -6509,6 +6511,67 @@ itself does not erase: its run on the `__dt__` abstraction is covered by
 `clause_subsumption_iff` once the abstraction is an `SrcX` source (the
 abstraction's data roles are then ordinary roles that are never forced
 either).
+
+### 4.61 Inert data in KM's abstraction (`CBAlg/DataInertX.lean`)
+
+Forty-seventh session, second part (coordinator: data first). **What KM
+does with data** (read from `frontend/datatypes.rs`, `frontend/sorts.rs`,
+and the clause dump of `s47_probes/d1` with `km ofn`): it does not erase
+data. A data property becomes an ordinary role (`u(x, y)`, Skolem
+successors `f(x)` for `∃u`), a datatype or literal a class name
+(`__dt__integer`, `__dt__val__"1"^^xsd:integer`), functionality the usual
+`u(x, y₀) ∧ u(x, y₁) → y₀ ≈ y₁`, a sub-data-property a role inclusion, and
+the datatype map clauses among those names (membership `val → D`, clash
+`D ∧ E → ⊥`, finite cover `D → ⋁ vals`), each with a datatype name in its
+body. The value singleton `v(y₁) ∧ v(y₂) → y₁ ≈ y₂` appears only when values
+are forced apart (section 4.51; never for an inert input without
+`DisjointDataProperties`). **Sorts**: only the *nominal* clause set (inputs
+with individuals or nominals) gets the two-sorted encoding of `sorts.rs`
+(a marker `D` for the data domain, `⊤ ⊑ C` relativised to `¬D ⊑ C`, sort
+clauses for definers, partly released again by `orchestrate/inert_sorts.rs`);
+the TBox routes run the unsorted abstraction.
+
+**The theorem.** The unsorted abstraction is an `SrcX` source `s` with data
+roles `U` and datatype names `Dn`. `InertOK U Dn nom s`: every class axiom
+is inert (`Inert`: `∃u` only at negative, `∀u` only at positive polarity,
+datatype names only at negative polarity) or has a body whose erasure is
+empty (`Kill`: the datatype clauses); number restrictions on data roles are
+at-most, functionality or left-hand at-least with `n ≥ 1`, the others
+mention no data (`XOK`); role inclusions into a data role come from data
+roles; no data role in chains, role assertions or Self axioms; no nominal
+name is a datatype name. `eraseS` erases the concepts (`gerase`), drops the
+data-role inclusions and number restrictions.
+
+* **`gext_erase_mono`**, **`gext_empty_erase`**, `gext_kill`, `ext_empty`,
+  `gholds_empty`, `selfHolds_empty`.
+* **`fmodelX_erase`** (a model of `s` is one of `eraseS s`),
+  **`fmodelX_of_erase`** (`emptyU`: a model of `eraseS s` with the data
+  roles and datatype names emptied is one of `s`).
+* **`fentailsX_erase_iff`** (class names that are not datatype names),
+  **`fconsistentX_erase_iff`**.
+* Non-vacuity `NV`: KM's abstraction of `d1` (domain, range, functionality,
+  `∀u.string`, a clash and a membership clause, a negative `hasValue` in a
+  union) is `InertOK` and `A ⊑ C` is read off its erasure.
+
+Axioms `[propext, Classical.choice, Quot.sound]` (`s47/ax47d.lean`).
+
+**The chain for an inert input without individuals**: its OWL answers are
+those of the data-free ontology (`DataInert.real_subsumption_iff`, section
+4.60); the data-free ontology's `SrcX` model is `eraseS s`; `s` has the
+answers of `eraseS s` (this section); KM publishes the router's answer on
+`s` (the `.tbox`/`.self` routes; `s` is TBox-only, with number restrictions
+when the input has data functionality or cardinalities). The two
+identifications (KM's clause stream is `Front.tr` of `s`; `eraseS s` is the
+`SrcX` reading of the data-free ontology) are by reading the code, as for
+every other route. This covers 42 corpus inputs (20 inert, 20 inert with
+number restrictions, 2 with Self; none has `DisjointDataProperties` or
+keys). **Not covered**: the 73 inert inputs with individuals, whose clause
+set gets the sort encoding (the theorem would need the sort marker `D`,
+which occurs positively in `¬D ⊑ C`, so the erasure argument does not
+apply as is; `sorts.rs` and `docs/NOMINALS-CB.md` section 6 argue the
+encoding exact), and the 322 inputs that force data values. Probes `d1`–`d3`
+(`s47_probes`, `d2` not inert) agree with HermiT on the default route and
+on `cb_plain1` (`s47/logs/probes_d.log`).
 
 ## 5. Where the Rust engine departs from the model
 

@@ -1,0 +1,11 @@
+Prefix(:=<urn:t#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<urn:t>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(DataProperty(:u))
+DataPropertyRange(:u xsd:integer)
+SubClassOf(:A DataAllValuesFrom(:u xsd:string))
+SubClassOf(DataSomeValuesFrom(:u xsd:string) :B)
+SubClassOf(DataMaxCardinality(1 :u) :B)
+)
