@@ -255,7 +255,7 @@ choice of an injective `Fin n → successors`.
 
 **The certified route keeps the ABox (new finding).**  Certified `km
 classify` against plain on the 22 accepted ontologies
-(`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s8/certcmp/log`): CERTCMP.
+(`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s8/certcmp/log`): 14 published and byte-identical to plain `km classify` (1034's and the others' refusals below; published: 1272, 1618, 1793, 2195, 2228, 3231, 338, 3931, 4897, 5404, 6246, 7639, 13277, 13759), 8 refused with nothing published (1034, 2237, 2333, 2557, 3640, 10951, 15098, 15791).  Final regression with checker 26 (`front26.log`, outputs `cb-refine-s11`): CB half accepted on 23, frontend half on 22 (not 2678).
 The refusals are all `unsupported source axiom abox`: on the default route
 (`front_all.sh`) the frontend elides a separable positive ABox before
 recording the source, on `cb_plain1` it does not.  So the frontend half of
