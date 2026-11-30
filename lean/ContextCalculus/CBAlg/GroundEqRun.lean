@@ -74,7 +74,7 @@ structure KSetup (F Con Rol Ind Ctx : Type) where
 
 structure KSetup.WF (K : KSetup F Con Rol Ind Ctx) : Prop where
   P : K.P.WF
-  noRoot : ∀ v, ¬ K.P.isRoot v
+  gstratNotRoot : ∀ o k Kf T, ¬ K.P.isRoot (K.gstrat o k Kf T)
   trInj : Function.Injective K.tr
   low : IndLow K.tr
   abox : ∀ a ∈ K.A, IndFact a
@@ -313,5 +313,346 @@ theorem kforest_of_fixed (hfix : roundK K X = X) :
       ⟨o, k, v, hv, a, ha, rfl⟩))))))))
 
 end Closure
+
+/-! ## Invariants of the run -/
+
+section Inv
+
+/-- A body literal of KM's ground state: an oriented equation. -/
+def GoodN (tr : GT F Ind → ℕ) : KA F Con Rol Ind → Prop
+  | .a _ => False
+  | .e s t => tr t < tr s
+
+/-- A head literal: an atom with an individual end, or an oriented equation. -/
+def GoodP (tr : GT F Ind → ℕ) : KA F Con Rol Ind → Prop
+  | .a x => GAOK x
+  | .e s t => tr t < tr s
+
+def ClOK (tr : GT F Ind → ℕ) (c : KC F Con Rol Ind) : Prop :=
+  (∀ y ∈ c.neg, GoodN tr y) ∧ ∀ y ∈ c.pos, GoodP tr y
+
+/-- KM's ground clause shape (`KShape` without `noind` and `nobot`). -/
+def KInv (tr : GT F Ind → ℕ) (KS : Finset (KC F Con Rol Ind)) : Prop := ∀ c ∈ KS, ClOK tr c
+
+theorem ori_lt {tr : GT F Ind → ℕ} (hinj : Function.Injective tr) {t u : GT F Ind} (h : t ≠ u) :
+    tr (EqFlat.ori tr t u).2 < tr (EqFlat.ori tr t u).1 := by
+  unfold EqFlat.ori
+  split_ifs with h'
+  · exact h'
+  · have : tr t ≠ tr u := fun e => h (hinj e)
+    simp only; omega
+
+theorem oriK_lt {tr : GT F Ind → ℕ} (hinj : Function.Injective tr) {t u a b : GT F Ind} (h : t ≠ u)
+    (he : (oriK (Con := Con) (Rol := Rol) tr t u) = KA.e a b) : tr b < tr a := by
+  simp only [oriK, KA.e.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  exact ori_lt hinj h
+
+theorem mem_pos_of_max {tr : GT F Ind → ℕ} {lr : Bool × MA (GT F Ind) (GP Con Rol Ind) → ℕ}
+    {c : KC F Con Rol Ind} {y : KA F Con Rol Ind} (h : IsMaxKC tr lr c (true, y)) : y ∈ c.pos := by
+  have := h.1; simp [mlitsK] at this; exact this
+
+theorem overF_ok {o : Ind} {k : F} {x : GA F Con Rol Ind} (h : OverF o k x) :
+    EqGlobal.IsI (downE x) ∧ EqProc.NotSelf (downE x) := by
+  rcases x with ⟨B, u⟩ | ⟨R, u, v⟩
+  · rcases u with a | ⟨k', o'⟩
+    · exact h.elim
+    · exact ⟨trivial, fun q t he => by
+        simp only [downE, MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; simp [EqGlobal.SelfP]⟩
+  · rcases u with a | ⟨k', o'⟩ <;> rcases v with b | ⟨k'', o''⟩
+    · exact h.elim
+    · exact ⟨trivial, fun q t he => by
+        simp only [downE, MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; simp [EqGlobal.SelfP]⟩
+    · exact ⟨trivial, fun q t he => by
+        simp only [downE, MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; simp [EqGlobal.SelfP]⟩
+    · exact h.elim
+
+theorem upE_downE_over {o : Ind} {k : F} {x : GA F Con Rol Ind} (h : OverF o k x) :
+    upE o k (downE x) = .a x := by
+  rcases x with ⟨B, u⟩ | ⟨R, u, v⟩
+  · rcases u with a | ⟨k', o'⟩
+    · exact h.elim
+    · obtain ⟨rfl, rfl⟩ := h; rfl
+  · rcases u with a | ⟨k', o'⟩ <;> rcases v with b | ⟨k'', o''⟩
+    · exact h.elim
+    · obtain ⟨rfl, rfl, rfl⟩ := h; rfl
+    · obtain ⟨rfl, rfl, rfl⟩ := h; rfl
+    · exact h.elim
+
+/-- Eq into an atom keeps an individual end: the rewritten term `s` is above
+its replacement `t`, and individuals lie below Skolem terms. -/
+theorem gaok_rwG {tr : GT F Ind → ℕ} (hlow : IndLow tr) {s t : GT F Ind} (hst : tr t < tr s)
+    {x : GA F Con Rol Ind} (hx : GAOK x) : GAOK (rwG s t x) := by
+  rcases x with ⟨B, u⟩ | ⟨R, u, v⟩
+  · trivial
+  · have key : ∀ w : GT F Ind, (∃ a, w = .i a) → ∃ a, (if w = s then t else w) = .i a := by
+      rintro w ⟨a, rfl⟩
+      split_ifs with h
+      · subst h
+        rcases t with b | ⟨k, o⟩
+        · exact ⟨b, rfl⟩
+        · exact absurd hst (not_lt.2 (le_of_lt (hlow a k o)))
+      · exact ⟨a, rfl⟩
+    rcases u with a | ⟨k, o⟩ <;> rcases v with b | ⟨k', o'⟩
+    · show GAOK (.r R (if GT.i a = s then t else .i a) (if GT.i b = s then t else .i b))
+      obtain ⟨a', ha'⟩ := key (.i a) ⟨a, rfl⟩
+      rw [ha']; trivial
+    · show GAOK (.r R (if GT.i a = s then t else .i a) (if GT.f k' o' = s then t else .f k' o'))
+      obtain ⟨a', ha'⟩ := key (.i a) ⟨a, rfl⟩
+      rw [ha']; trivial
+    · show GAOK (.r R (if GT.f k o = s then t else .f k o) (if GT.i b = s then t else .i b))
+      obtain ⟨b', hb'⟩ := key (.i b) ⟨b, rfl⟩
+      rw [hb']; split_ifs
+      · rcases t with _ | _ <;> trivial
+      · trivial
+    · exact hx.elim
+
+variable [Fintype F] [Fintype Con] [Fintype Rol] [Fintype Ind] {K : KSetup F Con Rol Ind Ctx}
+
+theorem shInv_runK (hwf : K.WF) (n : ℕ) : EqProc.ShInv K.P (runK K n).2 := by
+  classical
+  induction n with
+  | zero => intro v c hc; simp [runK] at hc
+  | succ n ih =>
+    intro v c hc
+    rw [runK_succ] at hc
+    rcases Finset.mem_union.1 hc with h | h
+    · rcases Finset.mem_union.1 h with h | h
+      · exact ih v c h
+      · exact EqProc.csh_step hwf.P ih (Finset.mem_filter.1 h).2
+    · rcases (Finset.mem_filter.1 h).2 with ⟨c', -, o, k, x, -, hO, hv, rfl⟩ |
+        ⟨c', -, o, B, -, k, hv, rfl⟩
+      · rw [gsuccK_some hv]
+        exact EqProc.atOK_hyp (P := K.P) (hwf.gstratNotRoot _ _ _ _) (overF_ok hO).1 (overF_ok hO).2
+      · rw [gsuccK_some hv]
+        exact EqProc.atOK_hyp (P := K.P) (hwf.gstratNotRoot _ _ _ _) trivial (fun q t he => by
+          simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; simp [EqGlobal.SelfP])
+
+theorem iface_of_csh {v : Ctx} {c : LCg F Con Rol} (hc : EqProc.CSh K.P v c)
+    (hI : ∀ a ∈ c.neg ∪ c.pos, EqGlobal.IsI a) : ∀ a ∈ c.neg ∪ c.pos, IfaceA a := by
+  intro a ha
+  refine ⟨hI a ha, ?_⟩
+  rcases Finset.mem_union.1 ha with h | h
+  · exact (hc.1 a h).1.2.2
+  · exact (hc.2 a h).2.2
+
+theorem goodP_ori {tr : GT F Ind → ℕ} (hinj : Function.Injective tr) {t u : GT F Ind} (h : t ≠ u) :
+    GoodP (Con := Con) (Rol := Rol) tr (oriK tr t u) := ori_lt hinj h
+
+theorem goodN_ori {tr : GT F Ind → ℕ} (hinj : Function.Injective tr) {t u : GT F Ind} (h : t ≠ u) :
+    GoodN (Con := Con) (Rol := Rol) tr (oriK tr t u) := ori_lt hinj h
+
+theorem kinv_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hX : KInv K.tr X.1)
+    (hS : EqProc.ShInv K.P X.2) {c : KC F Con Rol Ind} (h : StepK K X c) : ClOK K.tr c := by
+  classical
+  have hinj := hwf.trInj
+  rcases h with ⟨a, ha, rfl⟩ | ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, hut, rfl⟩ |
+    ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
+    ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
+    ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
+    ⟨o, k, v, hv, a, ha, rfl⟩
+  · have hf := hwf.abox a ha
+    refine ⟨fun y hy => by simp at hy, fun y hy => ?_⟩
+    simp only [Finset.mem_singleton] at hy
+    subst hy
+    rcases a with ⟨B, u⟩ | ⟨R, u, w⟩
+    · trivial
+    · rcases u with _ | _ <;> rcases w with _ | _ <;> first | trivial | exact absurd hf id
+  · refine ⟨fun y hy => ?_, fun y hy => ?_⟩
+    · rcases Finset.mem_union.1 hy with h | h
+      · exact (hX c₀ h₀).1 y h
+      · exact (hX c₁ h₁).1 y h
+    · rcases Finset.mem_union.1 hy with h | h
+      · exact (hX c₀ h₀).2 y (Finset.mem_of_mem_erase h)
+      · rcases Finset.mem_insert.1 h with rfl | h
+        · exact goodP_ori hinj (Ne.symm hut)
+        · exact (hX c₁ h₁).2 y (Finset.mem_of_mem_erase h)
+  · refine ⟨fun y hy => ?_, fun y hy => ?_⟩
+    · rcases Finset.mem_union.1 hy with h | h
+      · exact (hX c₀ h₀).1 y h
+      · split_ifs at h with hut
+        · exact (hX c₁ h₁).1 y (Finset.mem_of_mem_erase h)
+        · rcases Finset.mem_insert.1 h with rfl | h
+          · exact goodN_ori hinj (Ne.symm hut)
+          · exact (hX c₁ h₁).1 y (Finset.mem_of_mem_erase h)
+    · rcases Finset.mem_union.1 hy with h | h
+      · exact (hX c₀ h₀).2 y (Finset.mem_of_mem_erase h)
+      · exact (hX c₁ h₁).2 y h
+  · refine ⟨fun y hy => ?_, fun y hy => (hX c₁ h₁).2 y (Finset.mem_of_mem_erase hy)⟩
+    rcases Finset.mem_insert.1 hy with rfl | h
+    · exact goodN_ori hinj (Ne.symm hne)
+    · exact (hX c₁ h₁).1 y h
+  · refine ⟨fun y hy => ?_, fun y hy => ?_⟩
+    · rcases Finset.mem_union.1 hy with h | h
+      · exact (hX c₀ h₀).1 y h
+      · exact (hX c₁ h₁).1 y h
+    · rcases Finset.mem_union.1 hy with h | h
+      · exact (hX c₀ h₀).2 y (Finset.mem_of_mem_erase h)
+      · rcases Finset.mem_insert.1 h with rfl | h
+        · have hst : K.tr t < K.tr s := (hX c₀ h₀).2 _ (mem_pos_of_max hM₀)
+          exact gaok_rwG hwf.low hst ((hX c₁ h₁).2 _ (mem_pos_of_max hM₁))
+        · exact (hX c₁ h₁).2 y (Finset.mem_of_mem_erase h)
+  · refine ⟨fun y hy => ?_, fun y hy => ?_⟩
+    · rcases Finset.mem_union.1 hy with h | h
+      · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 h
+        exact (hX _ (hprem a (List.mem_toFinset.1 ha)).1).1 y hya
+      · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 h)
+        exact goodN_ori hinj (by simpa using (List.mem_filter.1 hq).2)
+    · rcases Finset.mem_union.1 hy with h | h
+      · rcases Finset.mem_union.1 h with h | h
+        · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 h
+          exact (hX _ (hprem a (List.mem_toFinset.1 ha)).1).2 y (Finset.mem_of_mem_erase hya)
+        · obtain ⟨a, -, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 h)
+          exact gaok_instG o σ a
+      · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 h)
+        exact goodP_ori hinj (htr q hq)
+  · have hIf := iface_of_csh (hS v c' hc') hI
+    refine ⟨fun y hy => ?_, fun y hy => ?_⟩
+    · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 hy
+      exact (hX _ (hprem a ha).1).1 y hya
+    · rcases Finset.mem_union.1 hy with h | h
+      · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 h
+        exact (hX _ (hprem a ha).1).2 y (Finset.mem_of_mem_erase hya)
+      · obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 h
+        obtain ⟨g, hg, hok⟩ := upE_ok o k (hIf a (Finset.mem_union_right _ ha))
+        rw [hg]; exact hok
+  · refine ⟨fun y hy => by simp at hy, fun y hy => ?_⟩
+    simp only [Finset.mem_singleton] at hy
+    subst hy
+    obtain ⟨g, hg, hok⟩ := upE_ok o k (hwf.P.coreI v a ha)
+    rw [hg]; exact hok
+
+theorem kinv_runK (hwf : K.WF) (n : ℕ) : KInv K.tr (runK K n).1 := by
+  classical
+  induction n with
+  | zero => intro c hc; simp [runK] at hc
+  | succ n ih =>
+    intro c hc
+    rw [runK_succ] at hc
+    rcases Finset.mem_union.1 hc with h | h
+    · exact ih c h
+    · exact kinv_step hwf ih (shInv_runK hwf n) (Finset.mem_filter.1 h).2
+
+end Inv
+
+/-! ## Soundness of the run -/
+
+section Valid
+
+variable [Fintype F] [Fintype Con] [Fintype Rol] [Fintype Ind] {K : KSetup F Con Rol Ind Ctx}
+
+/-- The run's invariant: every ground clause is valid for the ontology and
+the ABox, every clause of a successor context is valid for its core. -/
+def VInv (K : KSetup F Con Rol Ind Ctx) (X : XK F Con Rol Ind Ctx) : Prop :=
+  (∀ c ∈ X.1, ValidK K.P.O K.A c) ∧ ∀ v, ∀ c ∈ X.2 v, EqGlobal.ValidG K.P.O (K.P.core v) c
+
+theorem mem_neg_of_max {tr : GT F Ind → ℕ} {lr : Bool × MA (GT F Ind) (GP Con Rol Ind) → ℕ}
+    {c : KC F Con Rol Ind} {y : KA F Con Rol Ind} (h : IsMaxKC tr lr c (false, y)) : y ∈ c.neg := by
+  have := h.1; simp [mlitsK] at this; exact this
+
+theorem kvalid_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hS : EqProc.ShInv K.P X.2)
+    (hV : VInv K X) {c : KC F Con Rol Ind} (h : StepK K X c) : ValidK K.P.O K.A c := by
+  classical
+  rcases h with ⟨a, ha, rfl⟩ | ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, hut, rfl⟩ |
+    ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
+    ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
+    ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
+    ⟨o, k, v, hv, a, ha, rfl⟩
+  · exact aboxK_valid ha
+  · exact supPK_valid _ (hV.1 c₀ h₀) (hV.1 c₁ h₁) (mem_pos_of_max hM₀) (mem_pos_of_max hM₁)
+  · exact supNK_valid _ (hV.1 c₀ h₀) (hV.1 c₁ h₁) (mem_pos_of_max hM₀)
+  · exact factK_valid _ (hV.1 c₁ h₁) ht' hne
+  · exact supRK_valid (hV.1 c₀ h₀) (hV.1 c₁ h₁) (mem_pos_of_max hM₁)
+  · exact hypResK_valid _ hoc o σ prem (fun a ha => hV.1 _ (hprem a ha).1)
+  · have hIf := iface_of_csh (hS v c' hc') hI
+    exact predK_valid o k prem (hV.2 v c' hc') hIf (fun a ha => hwf.P.coreI v a ha)
+      (fun a ha => hV.1 _ (hprem a ha).1)
+  · have hv' := gsuccK_some hv
+    subst hv'
+    have := hwf.gstratCore o k _ _ ha
+    obtain ⟨x, hO, rfl, hunit⟩ := (Finset.mem_filter.1 this).2
+    rw [upE_downE_over hO]
+    exact hV.1 _ hunit
+
+theorem vinv_runK (hwf : K.WF) (n : ℕ) : VInv K (runK K n) := by
+  classical
+  induction n with
+  | zero => exact ⟨fun c hc => by simp [runK] at hc, fun v c hc => by simp [runK] at hc⟩
+  | succ n ih =>
+    refine ⟨fun c hc => ?_, fun v c hc => ?_⟩
+    · rw [runK_succ] at hc
+      rcases Finset.mem_union.1 hc with h | h
+      · exact ih.1 c h
+      · exact kvalid_step hwf (shInv_runK hwf n) ih (Finset.mem_filter.1 h).2
+    · rw [runK_succ] at hc
+      rcases Finset.mem_union.1 hc with h | h
+      · rcases Finset.mem_union.1 h with h | h
+        · exact ih.2 v c h
+        · exact EqProc.valid_step hwf.P (shInv_runK hwf n) ih.2 (Finset.mem_filter.1 h).2
+      · rcases (Finset.mem_filter.1 h).2 with ⟨-, -, -, -, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, -, -, rfl⟩
+        · exact EqProc.hypC_valid _ _
+        · exact EqProc.hypC_valid _ _
+
+end Valid
+
+/-! ## The end-to-end readout -/
+
+section Readout
+
+variable [Fintype F] [Fintype Con] [Fintype Rol] [Fintype Ind] [Fintype Ctx]
+  {K : KSetup F Con Rol Ind Ctx}
+
+theorem shapeF_of (hwf : K.WF) {S : Ctx → Finset (LCg F Con Rol)} (hS : EqProc.ShInv K.P S)
+    {lrC : Ctx → Bool × EqGlobal.GA F Con Rol → ℕ} (hordC : ∀ v, OrdOK (EqGlobal.trk K.P.fr) (lrC v)) :
+    EqGlobal.ShapeF (EqProc.stateE K.P S) K.P.fr lrC := by
+  refine ⟨hwf.P.frInj, hordC, fun v c hc q' t hm => ?_, fun v a ha => hwf.P.coreI v a ha,
+    fun v c hc s t hm => ?_, fun v c hc q' t hm => ?_⟩
+  · exact (((hS v c hc).1 _ hm).2 q' t rfl).1
+  · rcases Finset.mem_union.1 hm with h | h
+    · exact ((hS v c hc).1 _ h).1.2.1 s t rfl
+    · exact ((hS v c hc).2 _ h).2.1 s t rfl
+  · rcases Finset.mem_union.1 hm with h | h
+    · exact ((hS v c hc).1 _ h).1.2.2 q' t rfl
+    · exact ((hS v c hc).2 _ h).2.2 q' t rfl
+
+theorem kshape_of (hX : KInv K.tr (ksat K).1)
+    (hnoind : ∀ c ∈ (ksat K).1, ∀ o t, KA.e (.i o) t ∉ c.pos) (hb : PClause.bot ∉ (ksat K).1) :
+    KShape K.tr (ksat K).1 := by
+  refine ⟨fun c hc x hx => ?_, fun c hc x hx => (hX c hc).1 _ hx, fun c hc s t hx => ?_,
+    hnoind, hb⟩
+  · rcases Finset.mem_union.1 hx with h | h
+    · exact ((hX c hc).1 _ h).elim
+    · exact (hX c hc).2 _ h
+  · rcases Finset.mem_union.1 hx with h | h
+    · exact (hX c hc).1 _ h
+    · exact (hX c hc).2 _ h
+
+/-- **H5 end to end: KM's run with equality decides consistency.** For a
+guarded ontology with equality meeting `IneqOK` and an ABox of facts between
+individuals, with KM's ground order an `OrdOK` rank read through the
+canonical encoding and the successor contexts' maximality compatible with
+an `OrdOK` rank: if KM's saturated ground state merges no two individuals
+(no head equation with an individual as larger side) and is local
+(`KLocal`), the ontology and the ABox are consistent iff the saturated
+ground state has no empty clause. -/
+theorem km_eq_run_consistent_iff (hwf : K.WF) (hord : OrdOK K.tr K.lr)
+    {lrC : Ctx → Bool × EqGlobal.GA F Con Rol → ℕ} (hc : EqProc.Compat K.P lrC)
+    (hordC : ∀ v, OrdOK (EqGlobal.trk K.P.fr) (lrC v)) (hineq : EqGlobal.IneqOK K.P.O)
+    (hloc : KLocal (ksat K).1) (hnoind : ∀ c ∈ (ksat K).1, ∀ o t, KA.e (.i o) t ∉ c.pos) :
+    ConsistentK K.P.O K.A ↔ PClause.bot ∉ (ksat K).1 := by
+  have hfix := ksat_fixed K
+  have hS := shInv_runK hwf (K := K) (kbound (F := F) (Con := Con) (Rol := Rol) (Ind := Ind)
+    (Ctx := Ctx))
+  have hV := vinv_runK hwf (K := K) (kbound (F := F) (Con := Con) (Rol := Rol) (Ind := Ind)
+    (Ctx := Ctx))
+  have hX := kinv_runK hwf (K := K) (kbound (F := F) (Con := Con) (Rol := Rol) (Ind := Ind)
+    (Ctx := Ctx))
+  exact km_eq_consistent_iff (st := EqProc.stateE K.P (ksat K).2) (fr := K.P.fr) (lrC := lrC)
+    (gsucc := gsuccK K (ksat K).1) hord hwf.low (kclosed_of_fixed hfix) (khyp_of_fixed hfix)
+    (kshape_of hX hnoind) hloc (kforest_of_fixed hfix) (shapeF_of hwf hS hordC)
+    (EqProc.closedE_of_fixed hwf.P hc (roundE_fix hfix)) hwf.P.guarded hineq hV.1
+    (fun a ha => ⟨hwf.abox a ha, subK_self (stepK_mem hfix (Or.inl ⟨a, ha, rfl⟩))⟩)
+
+end Readout
 
 end ContextCalculus.CBAlg.GroundEqRun
