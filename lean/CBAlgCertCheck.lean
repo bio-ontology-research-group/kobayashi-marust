@@ -1281,6 +1281,9 @@ def fPsi (m : FNames nc nr) (names : Array String) (fj : Json)
         | "self-restriction", [] => do
           let r ← (← d.getObjVal? "role").getStr?
           pure (DC.atom (← fSelf m (Json.mkObj [("Name", Json.str r)])))
+        | "not-self", [] => do
+          let r ← (← d.getObjVal? "role").getStr?
+          pure (DC.natom (← fSelf m (Json.mkObj [("Name", Json.str r)])))
         | k, _ => throw s!"definer kind {k}"
       return (c, memo.insert mk c)
   let mut out : Array (Option (FDC nc nr)) := Array.replicate nc none
@@ -1802,6 +1805,18 @@ partial def nomsIn : Json → List String × List String
       let (a', b') := nomsIn v; (a' ++ acc.1, b' ++ acc.2)) ([], [])
   | _ => ([], [])
 
+/-- Proxies of loops (untrusted hint): names `Q` with both `Q(x) → R(x,x)` and
+`R(x,x) → Q(x)` in the loop source, paired with the loop concept of `R`. -/
+def selfProxies (σ : Fin nr → Fin nc) (SO : List (FrontSelf.SClause (Fin nf) (Fin nc) (Fin nr))) :
+    List (Fin nc × Fin nc) :=
+  let fwd := SO.filterMap (fun oc => match oc.body, oc.head with
+    | [.o (.cx q)], [.self r] => some (q, r)
+    | _, _ => none)
+  let bwd := SO.filterMap (fun oc => match oc.body, oc.head with
+    | [.self r], [.o (.cx q)] => some (q, r)
+    | _, _ => none)
+  (fwd.filter (fun p => bwd.contains p)).map (fun p => (p.1, σ p.2))
+
 /-- The frontend half: decode, check `frontOK`, report. -/
 def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nominal check was not run") :
     Except String (Bool × String) := do
@@ -1874,8 +1889,8 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   -- with loops: the run's clause set `E` must be `elimN σ O` up to variable
   -- names (`coverAll` both ways); the frontend half then reads `O` with every
   -- loop written as its loop concept (`deloop`), `FrontSelfN.self_entails`
-  let (OE, O, loopRs, loopC) ← match loopJ with
-    | none => pure (OE, O, ([] : List (Fin nr)), ([] : List (Fin nc)))
+  let (OE, O, loopRs, loopC, selfDefs) ← match loopJ with
+    | none => pure (OE, O, ([] : List (Fin nr)), ([] : List (Fin nc)), ([] : List (Fin nc × Fin nc)))
     | some lj => do
       if hasNom then throw "unsupported: loops with nominals"
       if !Ts.isEmpty || !Ch.isEmpty then
@@ -1906,7 +1921,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
           throw "a clause of elimQ is not in the run"
         let OE' := SOE.map (FrontSelfNQ.deloopE σ)
         let O' := (OE'.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
-        pure (OE', O', Rs, Rs.map σ)
+        pure (OE', O', Rs, Rs.map σ, selfProxies σ (SOE.map (fun oc => ⟨oc.body, oc.head⟩)))
       else do
         let SO ← lj.toList.mapM (decSClause nf nc nr)
         if !FrontSelfN.loopOKb σ Rs SO then throw "the loop concepts are not fresh and distinct"
@@ -1917,7 +1932,7 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
         let H2 := coverHints nf nc nr O EL
         if !FrontSelfN.coverAll O EL H2 then
           throw "a clause of elimN is not in the run"
-        pure (OE, (SO.map (FrontSelfN.deloop σ)).toArray, Rs, Rs.map σ)
+        pure (OE, (SO.map (FrontSelfN.deloop σ)).toArray, Rs, Rs.map σ, selfProxies σ SO)
   -- `≥n` groups (untrusted): the definers with inequation clauses between
   -- Skolem terms, their role clauses' functions, and the matching constraint
   let neQ : List (Fin nc) := OE.filterMap (fun oc => match oc.body, oc.head, oc.heq, oc.hne with
@@ -1977,6 +1992,10 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
       preAM := preAM.insert (names.getD sq.Q.val "") (FrontCheck.disj gs.eraseDups)
     | none => pure ()
   let psiA0 ← fPsi m names fj preAM
+  -- a proxy `Q` of a loop outside the definers table (`Q(x) → R(x,x)`,
+  -- `R(x,x) → Q(x)`) is read as the loop concept (untrusted, like `psi`)
+  let psiA0 := selfDefs.foldl (fun acc (q, c) =>
+    if (acc.getD q.val none).isNone then acc.set! q.val (some (.atom c)) else acc) psiA0
   if names.any (fun n => n.startsWith "__ria__" || n.startsWith "__chain__") || !Ch.isEmpty then
     if !Lq.isEmpty || nPath then throw "at-most constraints with __ria__ markers"
     if loopJ.isSome then throw "unsupported: loops with __ria__ markers"

@@ -4643,6 +4643,7 @@ fn map_engine_out_to_evidence(
             if retain_grouped_output {
                 let iri_ids = iri_ids.as_mut().expect("JSON IRI ids are initialized");
                 let mut mapped_supers = Vec::with_capacity(super_ids.len());
+                let mut row_bottom = false;
                 for superclass in super_ids {
                     let index = *superclass as usize;
                     let mut verdict = resolved_names[index];
@@ -4658,6 +4659,7 @@ fn map_engine_out_to_evidence(
                         resolved_names[index] = verdict;
                     }
                     if verdict == NAME_BOTTOM {
+                        row_bottom = true;
                         if unsat_set.insert(mapped_iri(&meta.iri_map, a).to_string()) {
                             unsat_asserted |= asserted.contains(a.as_ref());
                         }
@@ -4665,7 +4667,9 @@ fn map_engine_out_to_evidence(
                         mapped_supers.push(verdict);
                     }
                 }
-                if !mapped_supers.is_empty() {
+                // an unsatisfiable class is listed, not its row (the
+                // publication convention of every route)
+                if !mapped_supers.is_empty() && !row_bottom {
                     grouped_json
                         .entry(iri_ids.id(a))
                         .or_default()
@@ -4674,9 +4678,11 @@ fn map_engine_out_to_evidence(
             } else {
                 let fa = mapped_iri(&meta.iri_map, a);
                 let mut mapped_supers = Vec::with_capacity(super_ids.len());
+                let mut row_bottom = false;
                 for superclass in super_ids {
                     let s = &compact.names[*superclass as usize];
                     if is_bottom(s) {
+                        row_bottom = true;
                         if unsat_set.insert(fa.to_string()) {
                             unsat_asserted |= asserted.contains(a.as_ref());
                         }
@@ -4684,7 +4690,9 @@ fn map_engine_out_to_evidence(
                         mapped_supers.push(mapped_iri(&meta.iri_map, s).to_string());
                     }
                 }
-                if !mapped_supers.is_empty() {
+                // an unsatisfiable class is listed, not its row (the
+                // publication convention of every route)
+                if !mapped_supers.is_empty() && !row_bottom {
                     grouped_subs
                         .entry(fa.to_string())
                         .or_default()
@@ -4707,10 +4715,12 @@ fn map_engine_out_to_evidence(
             if retain_grouped_output {
                 let iri_ids = iri_ids.as_mut().expect("JSON IRI ids are initialized");
                 let mut mapped_supers = Vec::with_capacity(sups.len());
+                let mut row_bottom = false;
                 for s in &sups {
                     if is_bottom(s) {
                         // Preserve the previous first-full-IRI-representative
                         // behaviour when multiple local aliases map to one class.
+                        row_bottom = true;
                         if unsat_set.insert(mapped_iri(&meta.iri_map, &a).to_string()) {
                             unsat_asserted |= asserted.contains(a.as_str());
                         }
@@ -4718,7 +4728,9 @@ fn map_engine_out_to_evidence(
                         mapped_supers.push(iri_ids.id(s));
                     }
                 }
-                if !mapped_supers.is_empty() {
+                // an unsatisfiable class is listed, not its row (the
+                // publication convention of every route)
+                if !mapped_supers.is_empty() && !row_bottom {
                     grouped_json
                         .entry(iri_ids.id(&a))
                         .or_default()
@@ -4727,10 +4739,12 @@ fn map_engine_out_to_evidence(
             } else {
                 let fa = mapped_iri(&meta.iri_map, &a);
                 let mut mapped_supers = Vec::with_capacity(sups.len());
+                let mut row_bottom = false;
                 for s in &sups {
                     if is_bottom(s) {
                         // Preserve the previous first-full-IRI-representative
                         // behaviour when multiple local aliases map to one class.
+                        row_bottom = true;
                         if unsat_set.insert(fa.to_string()) {
                             unsat_asserted |= asserted.contains(a.as_str());
                         }
@@ -4738,7 +4752,9 @@ fn map_engine_out_to_evidence(
                         mapped_supers.push(mapped_iri(&meta.iri_map, s).to_string());
                     }
                 }
-                if !mapped_supers.is_empty() {
+                // an unsatisfiable class is listed, not its row (the
+                // publication convention of every route)
+                if !mapped_supers.is_empty() && !row_bottom {
                     // Moving `fa` here avoids cloning the same subject once per
                     // superclass. Aliases that map to one full IRI merge into one row.
                     grouped_subs

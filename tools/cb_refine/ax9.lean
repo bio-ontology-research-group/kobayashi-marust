@@ -1,6 +1,8 @@
 import ContextCalculus.CBAlg.FrontSelfN
 import ContextCalculus.CBAlg.FrontSelfNQ
 import ContextCalculus.CBAlg.NVFrontSelfN
+import ContextCalculus.CBAlg.NVFrontSelfNQ
+import ContextCalculus.CBAlg.NVFrontSelfNG
 
 open ContextCalculus.CBAlg
 
@@ -32,3 +34,22 @@ open ContextCalculus.CBAlg
 #print axioms FrontSelfNQ.selfQ_entails
 #print axioms FrontSelfNQ.selfQ_unsat
 #print axioms FrontSelfNQ.selfQ_consistent
+#print axioms FrontSelfNQ.NV.nv_selfQ_entails
+#print axioms FrontSelfNQ.NV.nv_run_not_entails
+#print axioms FrontSelfNA.sumClosed_S
+#print axioms FrontSelfNA.sumClosed_TS
+#print axioms FrontSelfNA.front_entailsAS
+#print axioms FrontSelfNA.front_unsatAS
+#print axioms FrontSelfNA.front_entailsATS
+#print axioms FrontSelfNA.front_unsatATS
+#print axioms FrontSelfNG.gen_entails
+#print axioms FrontSelfNG.gen_unsat
+#print axioms FrontSelfNG.gen_consistent
+#print axioms FrontSelfNG.run_entails
+#print axioms FrontSelfNG.front_entailsQS
+#print axioms FrontSelfNG.front_unsatQS
+#print axioms FrontSelfNG.front_entailsNS
+#print axioms FrontSelfNG.front_unsatNS
+#print axioms FrontSelfNG.NV.nv_front_entailsAS
+#print axioms FrontSelfNG.NV.nv_front_entailsQS
+#print axioms FrontSelfNG.NV.nv_front_entailsNS
