@@ -5174,18 +5174,72 @@ require the resolvent only when no head equation is trivial under `σ`.
 holds); `km_hypClosed`, `hypResK_valid` and the non-vacuity proofs were
 adapted, and the modules from `GroundEqC` on were recompiled.
 
-**Handover for step 5 (rule soundness, run, readout), not started.**
-`km_eq_model` is the completeness half of a consistency readout. Still
-needed: (a) soundness of KM's ground rules with equality (Eq, Factor, Ineq,
-Hyper with equality heads, Succ/offer as hypothesis clauses, Pred from a
-successor) for models of the ontology and the ABox, in the style of
-`Ground.hyperG_valid`, `predG_valid`, `EqGlobal.hyperE_valid`; then
-`KS ∋ ⊥ ↔ inconsistent` from (a) and `km_eq_model`; (b) the engine's run
-reaching a state with these closure properties (`gsaturate_fixed`-style,
-section 4.21), including the order condition that the run's literal order
-is `lr` read through `canonC`; (c) individual merges (`noind` in
-`KShape`, a head equation with an individual as larger side), which every
-H5 theorem still excludes.
+**Step 5, second part: KM's run with equality and the end-to-end readout
+(`CBAlg/GroundEqRun.lean`, `NVGroundEqRun.lean`, thirty-ninth session).**
+`KSetup`: the successor contexts are run by an `EqProc.SetupE` (`P`), plus
+the ABox `A`, KM's ground ranks `tr`, `lr` (the order read through
+`canonC`), and `gstrat` (the successor context of `(o, k)` from the facts
+and triggers over `f_k(o)`, `gfactsK`, `gtrigK`, `gsuccK`). `KSetup.WF`:
+`P.WF`, `gstrat` contexts are not roots and their cores are among the facts,
+`tr` injective with individuals below Skolem terms, ABox facts between
+individuals. `StepK` (ground context): ABox units, Eq into equations,
+inequations and atoms and Factor with `IsMaxKC` premises, Hyper at every
+individual with strictly maximal premises and no trivial head equation,
+Pred from the successor of `(o, k)`, its core facts. `StepL`: Succ of a
+maximal atom over `f_k(o)` and the offer of a maximal `B(o)` into
+`gsuccK`'s context; the successor contexts also run `EqProc.roundE`.
+`roundK`, `runK`, `ksat`.
+
+* **`ksat_fixed`** (termination, `iterate_fixed2`: a growing pair of a set
+  and a family of sets is fixed after `card KC + card Ctx × card GC`
+  rounds); `stepK_mem`, `stepL_mem`, `roundE_fix`.
+* Closure of a fixed point: **`kclosed_of_fixed`** (`KClosedC`),
+  **`khyp_of_fixed`** (`KHypClosed`), **`kforest_of_fixed`**
+  (`KForestClosed` with `gsuccK`), and `EqProc.closedE_of_fixed` for the
+  successor contexts. The order condition is met by construction: the run's
+  side conditions are the closure's (`IsMaxKC`, `StrictMaxR` through
+  `canonC`).
+* Invariants: `shInv_runK` (`EqProc.ShInv` of the successor contexts,
+  pushed hypotheses included), **`kinv_runK`** (every ground literal is an
+  oriented equation or, in a head, an atom with an individual end; no atom
+  in a body; Eq into an atom keeps an individual end because the rewritten
+  term lies above its replacement, `gaok_rwG`), **`vinv_runK`** (every
+  ground clause valid for the ontology and the ABox, every successor clause
+  valid for its core: the rule-soundness lemmas above, `EqProc.valid_step`,
+  core facts through `gstratCore` and `upE_downE_over`), `shapeF_of`,
+  `kshape_of`.
+* **`km_eq_run_consistent_iff`**: for `K.WF`, `OrdOK` ranks (ground and
+  successor, the latter `Compat` with `P`'s maximality) and `IneqOK`: if the
+  saturated ground state is `KLocal` and has no head equation with an
+  individual as larger side, `ConsistentK O A ↔ ⊥ ∉ (ksat K).1`.
+* **`km_eq_run_conc_consistent_iff`**: the same without hypotheses on the
+  run when the ABox has only concept assertions: `linv_runK` (every ground
+  atom is a concept atom or a role atom between `o` and some `f_k(o)`, every
+  equation is between two Skolem terms of one individual: guarded neighbour
+  variables at `o` denote some `f_k(o)`, `guard_loc`), so the state is local
+  (`klocal_of_linv`) and merges no individual (`noind_of_linv`). Successor
+  terms merged into their predecessor individual (`y ≈ o`, step 4) and
+  Skolem terms merged with each other in the ground context are covered.
+* Non-vacuity (`NVGroundEqRun`): `kE` runs `eO` (`⊤ ⊑ ∃r` twice, the
+  successors equal; the ground Hyper fires `f₁(o) ≈ f₀(o)`) with ABox `A(o)`
+  through `eP`; `kE_wf`; **`nv_km_eq_run`**: the readout applies and, with
+  the model of `nv_km_eq_model`, the saturated ground state has no empty
+  clause.
+
+Axioms of all of these `[propext, Classical.choice, Quot.sound]`.
+
+**What remains of H5 (handover).** (a) Router witnesses: the end-to-end
+theorems here are at the procedure level (`KSetup`); the link to KM's
+Rust run (`km_*_run_*` style with the router's fragment test and the
+encoding of an OWL input into `KSetup`, as in sections 4.21, 4.50) is not
+built. (b) Entailment of class assertions (`O, A ⊨ B(a)`) through the
+consistency readout. (c) Role assertions: `km_eq_run_consistent_iff`
+already allows them but keeps `KLocal` and the no-merge condition as
+hypotheses on the saturated state; (d) merges between two individuals
+(`noind` dropped: re-encode atoms whose fixed individual is rewritten,
+`GroundEqC.cnG` with an individual normal form). The non-vacuity of the
+run uses `eO` (Con = Fin 1); a run on `yO` (the `y`-merge example) would
+need an `EqProc` setup over two concepts.
 
 **The plan for the rest of H5** (each a session-sized step):
 
@@ -5203,7 +5257,9 @@ H5 theorem still excludes.
    4.37) with equations. Covered by the step-3 construction (see above);
    non-vacuity `nv_y_merge`.
 5. Rule soundness (Eq, Factor, Ineq in the ground context; `hyperE_valid`
-   lifted), the engine's run, and the readout; then individual merges
+   lifted), the engine's run, and the readout. Done at the procedure level
+   (`GroundEqSound`, `GroundEqRun`: `km_eq_run_conc_consistent_iff`); open:
+   router witnesses, class-assertion entailment, then individual merges
    (`hind` dropped: re-encode atoms whose fixed individual is rewritten).
 
 ## 5. Where the Rust engine departs from the model
@@ -6138,6 +6194,8 @@ Thirty-seventh session (files `$HOME/tmp/cb-algorithm/s37/ax.lean`, `ax2.lean`, 
 Thirty-seventh session, second part (files `$HOME/tmp/cb-algorithm/s37/ax4.lean`, `ax5.lean`, `ax6.lean`): `encClosed`, `km_ground_eq_model`, `isMaxK_of`, `kS_closed`, `kS_shape`, `kS_enc`, `nv_km_merge`: `[propext, Classical.choice, Quot.sound]`; `enc_rw`, `encK_inj`: `[propext, Quot.sound]`; `geq_hyper`, `gS2_hyp`, `gS2_ord`, `nv_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `body_enc`: `[propext, Quot.sound]`; `holdsO_iff_instG`: no axioms; `EqPred.pred_model_red`, `EqPred.pred_model`, `ground_eq_model`, `gS_ord`, `gS_closed`, `nv_ground_merge`: `[propext, Classical.choice, Quot.sound]`; `holdsG_of_val`: `[propext]`; `evG_gI`, `holdsG_c_iff`, `evG_eq_iff`, `role_of_out`, `role_of_inn`: no axioms. After the change to `EqPred.lean` all 123 modules that import it were recompiled in dependency order with `lean` directly (script `$HOME/tmp/cb-algorithm/s37/rebuild.py`, log `rebuild1.log`, per-module logs `rebuild/`): no failure.
 
 Thirty-eighth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s38/ax1.lean`, script `lenv.sh` there, a copy of the s37 one; `$HOME/tmp` is on a nearly full disk): `EqPredC.stepC`, `EqPredC.pred_modelC`, `ground_eq_modelC`, `geq_hyperC`, `encClosedC`, `km_hypClosed`, `km_ground_eq_modelC`, `km_geq_hyper`, `nv_reencode`, `kS_closedC`, `kS_hyp`, `nv_km_geq_hyper`: `[propext, Classical.choice, Quot.sound]`; `cnG_ok`: `[propext, Quot.sound]`; `holdsG_iffC`: `[propext]`. The new modules compile; the root file with their imports compiles (logs `s38/root.log`, `s38/root2.log`, `s38/root3.log`). `EqPred.lean` is unchanged. No engine change, so no `cargo test`. Second part (`s38/ax2.lean`): `start_facts`, `facts_childF`, `node_factsF`, `tree_facts`, `est_shapeF`, `nv_tree_facts`, `nv_start_iface`: `[propext, Classical.choice, Quot.sound]`. Third part (`s38/ax3.lean`): `prodK`, `isMaxKC_of`, `ground_start`, `ground_tree_facts`, `kS3_closed`, `kS3_forest`, `gS3_ord`, `nv_ground_tree`, `km_ground_eq_modelC` (after the added conclusion): `[propext, Classical.choice, Quot.sound]`. Fourth part (`s38/ax4.lean`): `local_sat`, `tree_agree`, `tree_sat`, `ind_sat`, `jI_model`, `jI_fact`, `km_eq_model`, `kS3_hyp`, `nv_km_eq_model`: `[propext, Classical.choice, Quot.sound]`.
+
+Thirty-ninth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s39/ax1.lean`, `ax2.lean`, `ax3.lean`; `lenv.sh` as before, no Lake): `nv_y_merge`, `yS_closed`, `kY_forest`, `kY_hyp`, `supPK_valid`, `supNK_valid`, `factK_valid`, `supRK_valid`, `hypResK_valid`, `predK_valid`, `km_eq_consistent_iff`, `kY_valid`, `nv_km_eq_consistent`, `ksat_fixed`, `kinv_runK`, `vinv_runK`, `linv_runK`, `km_eq_run_consistent_iff`, `km_eq_run_conc_consistent_iff`, `kE_wf`, `nv_km_eq_run`, and after the `KHypClosed` change again `nv_km_eq_model`: `[propext, Classical.choice, Quot.sound]`. Modules recompiled after the change: `GroundEqC`, `GroundEqForest`, `NVGroundEqC`, `GroundEqModel`, `NVGroundEqForest`, `NVGroundEqModel`; the root file with the five new modules compiles against the build (log `s39/root.log`). No engine change, so no `cargo test`.
 
 ## 8. Cover check on real runs (2026-11-28)
 

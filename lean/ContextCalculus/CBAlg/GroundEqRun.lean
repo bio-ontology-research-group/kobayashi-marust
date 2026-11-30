@@ -457,7 +457,7 @@ theorem kinv_step (hwf : K.WF) {X : XK F Con Rol Ind Ctx} (hX : KInv K.tr X.1)
     subst hy
     rcases a with ⟨B, u⟩ | ⟨R, u, w⟩
     · trivial
-    · rcases u with _ | _ <;> rcases w with _ | _ <;> first | trivial | exact absurd hf id
+    · rcases u with _ | _ <;> rcases w with _ | _ <;> trivial
   · refine ⟨fun y hy => ?_, fun y hy => ?_⟩
     · rcases Finset.mem_union.1 hy with h | h
       · exact (hX c₀ h₀).1 y h
@@ -654,5 +654,268 @@ theorem km_eq_run_consistent_iff (hwf : K.WF) (hord : OrdOK K.tr K.lr)
     (fun a ha => ⟨hwf.abox a ha, subK_self (stepK_mem hfix (Or.inl ⟨a, ha, rfl⟩))⟩)
 
 end Readout
+
+/-! ## Locality without role assertions -/
+
+section Loc
+
+/-- A ground atom of KM's run without role assertions: a concept atom, or a
+role atom between `o` and some `f_k(o)`. -/
+def LocA : GA F Con Rol Ind → Prop
+  | .c _ _ => True
+  | .r _ (.i o) (.f _ o') => o = o'
+  | .r _ (.f _ o) (.i o') => o = o'
+  | _ => False
+
+/-- An equation between two Skolem terms of the same individual. -/
+def LocE : GT F Ind → GT F Ind → Prop
+  | .f _ o, .f _ o' => o = o'
+  | _, _ => False
+
+def LocK : KA F Con Rol Ind → Prop
+  | .a x => LocA x
+  | .e s t => LocE s t
+
+def LInv (KS : Finset (KC F Con Rol Ind)) : Prop := ∀ c ∈ KS, ∀ y ∈ c.neg ∪ c.pos, LocK y
+
+theorem locE_symm {s t : GT F Ind} (h : LocE s t) : LocE t s := by
+  rcases s with _ | ⟨_, o⟩ <;> rcases t with _ | ⟨_, o'⟩ <;> simp_all [LocE]
+
+theorem locE_trans {s t u : GT F Ind} (h₁ : LocE s t) (h₂ : LocE s u) : LocE t u := by
+  rcases s with _ | ⟨_, o⟩ <;> rcases t with _ | ⟨_, o'⟩ <;> rcases u with _ | ⟨_, o''⟩ <;>
+    simp_all [LocE]
+
+theorem locK_oriK (tr : GT F Ind → ℕ) {t u : GT F Ind} (h : LocE t u) :
+    LocK (Con := Con) (Rol := Rol) (oriK tr t u) := by
+  simp only [oriK, LocK, EqFlat.ori]
+  split_ifs
+  · exact h
+  · exact locE_symm h
+
+theorem locE_of_f {k k' : F} {o : Ind} : LocE (GT.f k o : GT F Ind) (.f k' o) := rfl
+
+theorem locA_rwG {s t : GT F Ind} (hst : LocE s t) {x : GA F Con Rol Ind} (hx : LocA x) :
+    LocA (rwG s t x) := by
+  rcases s with a | ⟨k, o⟩
+  · exact hst.elim
+  rcases t with b | ⟨k', o'⟩
+  · exact hst.elim
+  have ho : o = o' := hst
+  subst ho
+  rcases x with ⟨B, u⟩ | ⟨R, u, v⟩
+  · trivial
+  · rcases u with a | ⟨k₁, o₁⟩ <;> rcases v with b | ⟨k₂, o₂⟩
+    · exact hx.elim
+    · show LocA (.r R (if GT.i a = GT.f k o then GT.f k' o else GT.i a)
+        (if GT.f k₂ o₂ = GT.f k o then GT.f k' o else GT.f k₂ o₂))
+      have h1 : (GT.i a : GT F Ind) ≠ GT.f k o := by simp
+      rw [if_neg h1]
+      split_ifs with h2
+      · simp only [GT.f.injEq] at h2; obtain ⟨-, rfl⟩ := h2; exact hx
+      · exact hx
+    · show LocA (.r R (if GT.f k₁ o₁ = GT.f k o then GT.f k' o else GT.f k₁ o₁)
+        (if GT.i b = GT.f k o then GT.f k' o else GT.i b))
+      have h1 : (GT.i b : GT F Ind) ≠ GT.f k o := by simp
+      rw [if_neg h1]
+      split_ifs with h2
+      · simp only [GT.f.injEq] at h2; obtain ⟨-, rfl⟩ := h2; exact hx
+      · exact hx
+    · exact hx.elim
+
+theorem locK_upE (o : Ind) (k : F) {a : GroundEqForest.LA F Con Rol} (ha : IfaceA a) :
+    LocK (upE (Ind := Ind) o k a) := by
+  obtain ⟨hI, hs⟩ := ha
+  rcases a with ⟨s, t⟩ | ⟨q, t⟩
+  · exact hI.elim
+  · rcases t with _ | _ | j
+    · cases q with
+      | c B => trivial
+      | o R => exact absurd (by simp [EqGlobal.SelfP]) (hs _ _ rfl)
+      | i R => exact absurd (by simp [EqGlobal.SelfP]) (hs _ _ rfl)
+    · cases q <;> simp [upE, LocK, LocA]
+    · exact hI.elim
+
+/-- A guarded neighbour variable at `o` denotes some `f_k(o)` when the body
+atom guarding it is a local atom. -/
+theorem guard_loc {o : Ind} {σ : ℕ → GT F Ind} {g : OA F Con Rol} {j : ℕ} (hg : g.guards j)
+    (hl : LocA (instG o σ g)) : ∃ k, σ j = .f k o := by
+  rcases g with B | ⟨B, t⟩ | ⟨R, t⟩ | ⟨R, t⟩
+  · exact hg.elim
+  · exact hg.elim
+  · rcases t with j' | k
+    · have hj : j' = j := hg
+      subst hj
+      revert hl; show LocA (.r R (.i o) (σ j')) → _
+      rcases σ j' with a | ⟨k, o'⟩
+      · intro h; exact h.elim
+      · intro h; have : o = o' := h; subst this; exact ⟨k, rfl⟩
+    · exact hg.elim
+  · rcases t with j' | k
+    · have hj : j' = j := hg
+      subst hj
+      revert hl; show LocA (.r R (σ j') (.i o)) → _
+      rcases σ j' with a | ⟨k, o'⟩
+      · intro h; exact h.elim
+      · intro h; have : o' = o := h; subst this; exact ⟨k, rfl⟩
+    · exact hg.elim
+
+theorem locA_instG {o : Ind} {σ : ℕ → GT F Ind} (a : OA F Con Rol)
+    (h : ∀ j, a.term? = some (.z j) → ∃ k, σ j = .f k o) : LocA (instG o σ a) := by
+  rcases a with B | ⟨B, t⟩ | ⟨R, t⟩ | ⟨R, t⟩
+  · trivial
+  · rcases t with j | k <;> trivial
+  · rcases t with j | k
+    · obtain ⟨k, hk⟩ := h j rfl
+      show LocA (.r R (.i o) (σ j)); rw [hk]; rfl
+    · show LocA (.r R (.i o) (.f k o)); rfl
+  · rcases t with j | k
+    · obtain ⟨k, hk⟩ := h j rfl
+      show LocA (.r R (σ j) (.i o)); rw [hk]; rfl
+    · show LocA (.r R (.f k o) (.i o)); rfl
+
+theorem instTG_loc {o : Ind} {σ : ℕ → GT F Ind} (t : OT F)
+    (h : ∀ j, t = .z j → ∃ k, σ j = .f k o) : ∃ k, instTG o σ t = .f k o := by
+  rcases t with j | k
+  · exact h j rfl
+  · exact ⟨k, rfl⟩
+
+variable [Fintype F] [Fintype Con] [Fintype Rol] [Fintype Ind] {K : KSetup F Con Rol Ind Ctx}
+
+theorem linv_step (hwf : K.WF) (hA : ∀ a ∈ K.A, ∃ B o, a = .c B (.i o))
+    {X : XK F Con Rol Ind Ctx} (hX : LInv X.1) (hS : EqProc.ShInv K.P X.2)
+    {c : KC F Con Rol Ind} (h : StepK K X c) : ∀ y ∈ c.neg ∪ c.pos, LocK y := by
+  classical
+  have hl : ∀ c ∈ X.1, ∀ y ∈ c.neg, LocK y := fun c hc y hy => hX c hc y (Finset.mem_union_left _ hy)
+  have hr : ∀ c ∈ X.1, ∀ y ∈ c.pos, LocK y := fun c hc y hy => hX c hc y (Finset.mem_union_right _ hy)
+  intro y hy
+  rcases h with ⟨a, ha, rfl⟩ | ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, hut, rfl⟩ |
+    ⟨c₀, h₀, c₁, h₁, s, t, u, hM₀, hM₁, rfl⟩ | ⟨c₁, h₁, s, t, t', hM₁, ht', hne, rfl⟩ |
+    ⟨c₀, h₀, c₁, h₁, s, t, x, hM₀, hM₁, hon, rfl⟩ |
+    ⟨o, oc, hoc, σ, prem, hprem, htr, rfl⟩ | ⟨o, k, v, hv, c', hc', hI, prem, hprem, rfl⟩ |
+    ⟨o, k, v, hv, a, ha, rfl⟩
+  · obtain ⟨B, o, rfl⟩ := hA a ha
+    simp only [Finset.empty_union, Finset.mem_singleton] at hy
+    subst hy; trivial
+  · have hst : LocE s t := hr c₀ h₀ _ (mem_pos_of_max hM₀)
+    have hsu : LocE s u := hr c₁ h₁ _ (mem_pos_of_max hM₁)
+    rcases Finset.mem_union.1 hy with h | h
+    · rcases Finset.mem_union.1 h with h | h
+      · exact hl c₀ h₀ y h
+      · exact hl c₁ h₁ y h
+    · rcases Finset.mem_union.1 h with h | h
+      · exact hr c₀ h₀ y (Finset.mem_of_mem_erase h)
+      · rcases Finset.mem_insert.1 h with rfl | h
+        · exact locK_oriK _ (locE_trans hst hsu)
+        · exact hr c₁ h₁ y (Finset.mem_of_mem_erase h)
+  · have hst : LocE s t := hr c₀ h₀ _ (mem_pos_of_max hM₀)
+    have hsu : LocE s u := hl c₁ h₁ _ (mem_neg_of_max hM₁)
+    rcases Finset.mem_union.1 hy with h | h
+    · rcases Finset.mem_union.1 h with h | h
+      · exact hl c₀ h₀ y h
+      · split_ifs at h with hut
+        · exact hl c₁ h₁ y (Finset.mem_of_mem_erase h)
+        · rcases Finset.mem_insert.1 h with rfl | h
+          · exact locK_oriK _ (locE_trans hst hsu)
+          · exact hl c₁ h₁ y (Finset.mem_of_mem_erase h)
+    · rcases Finset.mem_union.1 h with h | h
+      · exact hr c₀ h₀ y (Finset.mem_of_mem_erase h)
+      · exact hr c₁ h₁ y h
+  · have hst : LocE s t := hr c₁ h₁ _ (mem_pos_of_max hM₁)
+    have hst' : LocE s t' := hr c₁ h₁ _ ht'
+    rcases Finset.mem_union.1 hy with h | h
+    · rcases Finset.mem_insert.1 h with rfl | h
+      · exact locK_oriK _ (locE_trans hst hst')
+      · exact hl c₁ h₁ y h
+    · exact hr c₁ h₁ y (Finset.mem_of_mem_erase h)
+  · have hst : LocE s t := hr c₀ h₀ _ (mem_pos_of_max hM₀)
+    rcases Finset.mem_union.1 hy with h | h
+    · rcases Finset.mem_union.1 h with h | h
+      · exact hl c₀ h₀ y h
+      · exact hl c₁ h₁ y h
+    · rcases Finset.mem_union.1 h with h | h
+      · exact hr c₀ h₀ y (Finset.mem_of_mem_erase h)
+      · rcases Finset.mem_insert.1 h with rfl | h
+        · exact locA_rwG hst (hr c₁ h₁ _ (mem_pos_of_max hM₁))
+        · exact hr c₁ h₁ y (Finset.mem_of_mem_erase h)
+  · obtain ⟨-, hgh, hgq⟩ := hwf.P.guarded oc hoc
+    have hσ : ∀ j, (∃ g ∈ oc.body, g.guards j) → ∃ k, σ j = .f k o := by
+      rintro j ⟨g, hg, hgj⟩
+      exact guard_loc hgj (hr _ (hprem g hg).1 _ (hprem g hg).2.1)
+    have hq : ∀ p ∈ oc.heq ++ oc.hne, LocE (instTG o σ p.1) (instTG o σ p.2) := by
+      intro p hp
+      obtain ⟨k₁, h₁⟩ := instTG_loc (o := o) (σ := σ) p.1 (fun j hj => hσ j (hgq p hp j (Or.inl hj)))
+      obtain ⟨k₂, h₂⟩ := instTG_loc (o := o) (σ := σ) p.2 (fun j hj => hσ j (hgq p hp j (Or.inr hj)))
+      rw [h₁, h₂]; rfl
+    rcases Finset.mem_union.1 hy with h | h
+    · rcases Finset.mem_union.1 h with h | h
+      · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 h
+        exact hl _ (hprem a (List.mem_toFinset.1 ha)).1 y hya
+      · obtain ⟨q, hq', rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 h)
+        exact locK_oriK _ (hq q (List.mem_append_right _ (List.mem_filter.1 hq').1))
+    · rcases Finset.mem_union.1 h with h | h
+      · rcases Finset.mem_union.1 h with h | h
+        · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 h
+          exact hr _ (hprem a (List.mem_toFinset.1 ha)).1 y (Finset.mem_of_mem_erase hya)
+        · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 h)
+          exact locA_instG a (fun j hj => hσ j (hgh a (List.mem_append_right _ ha) j hj))
+      · obtain ⟨q, hq', rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 h)
+        exact locK_oriK _ (hq q (List.mem_append_left _ hq'))
+  · have hIf := iface_of_csh (hS v c' hc') hI
+    rcases Finset.mem_union.1 hy with h | h
+    · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 h
+      exact hl _ (hprem a ha).1 y hya
+    · rcases Finset.mem_union.1 h with h | h
+      · obtain ⟨a, ha, hya⟩ := Finset.mem_biUnion.1 h
+        exact hr _ (hprem a ha).1 y (Finset.mem_of_mem_erase hya)
+      · obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 h
+        exact locK_upE o k (hIf a (Finset.mem_union_right _ ha))
+  · simp only [Finset.empty_union, Finset.mem_singleton] at hy
+    subst hy
+    exact locK_upE o k (hwf.P.coreI v a ha)
+
+theorem linv_runK (hwf : K.WF) (hA : ∀ a ∈ K.A, ∃ B o, a = .c B (.i o)) (n : ℕ) :
+    LInv (runK K n).1 := by
+  classical
+  induction n with
+  | zero => intro c hc; simp [runK] at hc
+  | succ n ih =>
+    intro c hc
+    rw [runK_succ] at hc
+    rcases Finset.mem_union.1 hc with h | h
+    · exact ih c h
+    · exact linv_step hwf hA ih (shInv_runK hwf n) (Finset.mem_filter.1 h).2
+
+theorem klocal_of_linv {KS : Finset (KC F Con Rol Ind)} (h : LInv KS) : KLocal KS := by
+  intro c hc x hx
+  have := h c hc _ hx
+  rcases x with ⟨B, u⟩ | ⟨R, u, v⟩
+  · trivial
+  · rcases u with a | ⟨k, o⟩ <;> rcases v with b | ⟨k', o'⟩
+    · trivial
+    · exact this
+    · exact (this : o = b).symm
+    · trivial
+
+theorem noind_of_linv {KS : Finset (KC F Con Rol Ind)} (h : LInv KS) :
+    ∀ c ∈ KS, ∀ o t, KA.e (.i o) t ∉ c.pos := fun c hc o t ht =>
+  (h c hc _ (Finset.mem_union_right _ ht) : LocE (.i o) t)
+
+variable [Fintype Ctx]
+
+/-- **H5 end to end for ABoxes of concept assertions**: for a guarded
+ontology with equality meeting `IneqOK` and an ABox of concept assertions on
+individuals, the ontology and the ABox are consistent iff KM's saturated
+ground state has no empty clause.  No hypothesis on the run: without role
+assertions KM's ground state is local and never merges two individuals
+(`linv_runK`). -/
+theorem km_eq_run_conc_consistent_iff (hwf : K.WF) (hA : ∀ a ∈ K.A, ∃ B o, a = .c B (.i o))
+    (hord : OrdOK K.tr K.lr) {lrC : Ctx → Bool × EqGlobal.GA F Con Rol → ℕ}
+    (hc : EqProc.Compat K.P lrC) (hordC : ∀ v, OrdOK (EqGlobal.trk K.P.fr) (lrC v))
+    (hineq : EqGlobal.IneqOK K.P.O) :
+    ConsistentK K.P.O K.A ↔ PClause.bot ∉ (ksat K).1 :=
+  km_eq_run_consistent_iff hwf hord hc hordC hineq (klocal_of_linv (linv_runK hwf hA _))
+    (noind_of_linv (linv_runK hwf hA _))
+
+end Loc
 
 end ContextCalculus.CBAlg.GroundEqRun
