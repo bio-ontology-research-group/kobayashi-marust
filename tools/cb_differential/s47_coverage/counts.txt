@@ -1,0 +1,30 @@
+414 ABox, no X, no nominals [atomic CA]
+27 ABox, no X, no nominals [complex CA]
+3 Self with ABox [complex CA]
+12 Self with X or nominals/identity
+13 Self, TBox
+666 TBox
+46 X with nominals/identity/negs
+1 asym/disjoint roles
+1 at-least with ABox
+21 at-most with RBox and ABox
+1 data [forcing, Self]
+4 data [forcing, X, Self]
+30 data [forcing, X]
+1 data [forcing, ind, Self]
+9 data [forcing, ind, X, Self]
+245 data [forcing, ind, X]
+28 data [forcing, ind]
+2 data [forcing]
+2 data [inert, X, Self]
+20 data [inert, X]
+2 data [inert, ind, X, Self]
+33 data [inert, ind, X]
+40 data [inert, ind]
+20 data [inert]
+42 nominals, no X [+, ABox]
+1 nominals, no X [+, no ABox]
+10 nominals, no X [+-, ABox]
+1 nominals, no X [-, ABox]
+13 rules/keys
+1708

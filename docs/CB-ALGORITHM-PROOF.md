@@ -5,6 +5,100 @@ Status 2026-11-30, branch `goal/cb-algorithm`. Lean sources:
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
+## 0. What remains: coverage by input feature (2026-11-30, forty-seventh session)
+
+**Which inputs reach a CB engine.** KM's Rust router (`engine/src/routing.rs`,
+`semantic_fragment`, `general_rules`, `select_v153`) sends every input to a
+route whose bundle runs the CB engine as the main or the fallback arm: the
+production portfolios (`production_all*`, `cb_*`) on nominal-free inputs, the
+nominal portfolios (`certified_nominals`, `certified_card_*`, `nominals`) on
+inputs with an ABox or nominals (the CB engine in nominal mode is the exact
+fallback), `nominals` also for DL-safe rules that the frontend turns into
+nominal-guarded inclusions, `elc`/`certified_el_production` with the
+production portfolio as fallback when the EL certificate refuses, and
+`ht_rules` (keys are rewritten to DL-safe rules by `has_key.rs`), whose CB run
+classifies the rule-free part. So the question is per input feature, not per
+Rust route: every feature combination below can reach the CB engine.
+
+**What the Lean router does with it.** The composed router (`routeXD` of
+section 4.57 over `routeXE`, `routeXSC`, `routeXS`, `routeXN`, `routeXR`,
+`routeXA`, `routeX`, `routeP`, `routeI`; theorems `km_composedXD_*`, the H5
+route also as `km_composedXEN_*`) either covers a source (KM's published
+answer equals the DL answer under the route's hypotheses), declines it
+openly (published answer `False`), or the source lies outside the Lean
+source language `SrcX` or reaches a route whose hypotheses it cannot meet
+("open"). Counts: the 1,708 admitted ORE inputs of `v150-corpus`
+(`docs/V1.7.0-CENSUS.md`; construct counts from its `scan.jsonl`, nominal
+polarity, complex class assertions and data forcing from a line parser,
+`tools/cb_differential/s47_coverage/`, `counts.txt`) and the 503 probe files
+`tools/cb_differential/*_probes` (`probe_counts.txt`). The test is
+syntactic (see the census limits); "X" means any number restriction or
+functional role, "identity" `SameIndividual`/`DifferentIndividuals`,
+"negative" negative role assertions.
+
+| Input features | Lean router | Corpus | Probes |
+|---|---|---|---|
+| TBox only (SRIQ, number restrictions included), no Self | covered (`.tbox`) | 666 | 55 |
+| TBox with Self, reflexive or irreflexive roles | covered (`.self`, selfq pass); residual open, see (e) | 13 | 77 |
+| ABox (identity and negative assertions included), no X, no nominals, class assertions of class names | covered (`.skip`, `.ground`) | 414 | 27 |
+| as above with complex class assertions | **open** (`.ground` asks `AtomicAB`), see (c) | 27 | 22 |
+| ABox with at-least restrictions, no nominals or identity | covered (`.atl`, `.atlS`, `.atlSC`) | 1 | 20 |
+| ABox with at-most or functional roles, no RBox, no nominals or identity | covered (`.eq`, H5) | 0 | 43 |
+| ABox with at-most or functional roles and an RBox | declined (`GapRoute`) | 21 | 12 |
+| number restrictions with nominals, identity or negative assertions | declined (`GapRoute`), see (b) | 46 | 56 |
+| nominals of negative polarity only, no X | covered (`.ground`) | 1 | 13 |
+| positive nominals, no ABox, no X | covered under run conditions (`.pos`, `PosRunOK`), see (f) | 1 | 66 |
+| positive nominals with an ABox, no X | **open** (`.ground`, `SrcNegS` fails), see (a) | 52 | 66 |
+| Self with an ABox, no X, nominals or identity | covered (`.selfA`, `.selfR`); complex class assertions with an RBox open | 3 (all open) | 19 |
+| Self with X and individuals, or Self with nominals or identity | declined (`routeX`) , see (d) | 12 | 4 |
+| data properties or datatypes | **open**: not in `SrcX`, see (g) | 437 | 23 |
+| asymmetric or disjoint object properties | open: not in `SrcX` | 1 | 0 |
+| DL-safe rules or keys | open: the rule step is outside this proof | 13 | 0 |
+
+Covered: 1,095 corpus inputs (64 %), declined 79, open 534 (data 437,
+positive nominals with an ABox 52, complex class assertions 30, rules and
+keys 13, role constraints 1, Self with complex assertions counted above).
+
+**Open items, in order of the inputs they affect** (each with the earlier
+name used in this document):
+
+* (g) Data properties (437 corpus inputs; 115 of them never force a data
+  value: no data assertion, no `DataSomeValuesFrom`, `DataHasValue` or
+  positive `≥ n` at positive polarity, no `∀`/`≤ n` at negative polarity).
+  The two-sorted theorems (`TwoSortedDL`, `DataValueSingletonElision`,
+  `DataSingLocal`, section 4.51) are not linked to KM's clause stream and to
+  `SrcX`; `t5` (a value whose only undecided relation is to the probe value)
+  has no theorem.
+* (a) Positive nominals with an ABox, no number restrictions (52). The
+  router sends them to `.ground`, whose `GroundHyp.src` (`SrcNegS`) they
+  fail: silently vacuous, like the gap of section 4.57.
+* (b) Number restrictions with nominals, identity or negative assertions
+  (46), and at-most with an RBox and an ABox (21): H5 with TBox nominals,
+  true equality literals at elements (H3), the complement definers of
+  nominals (item 37 of section 6, `s35_probes/n3`, `n5`), at-least with
+  negative nominals (`AtLeastNomNeg`, proved but not in the router), H5 with
+  an RBox.
+* (c) Complex class assertions without number restrictions (27; 3 more with
+  Self and an RBox): `.ground` asks `AtomicAB`, `.selfR` too.
+* (d) Self with nominals, identity, negative assertions, or with number
+  restrictions and individuals (12).
+* (e) Self in the TBox (13): covered when a loop-role set meets `LoopOK` or
+  the selfq pass applies; otherwise KM runs on loop atoms and only the
+  `EqPred` fields of the renamed state are proved (`LoopRwEq` Succ/Pred
+  fields of `EqGlobal` open; the selfq pass's admitted language: section
+  4.49 found 7 corpus Self files outside it, all with individuals, so in
+  the declined row today).
+* (f) Cross-cutting, every input: the run conditions the router theorems
+  take as hypotheses (`PosRunOK` and the readout conditions of `.pos`, the
+  tunes' orders) are not derived from engine.rs (owned by `goal/cb-refine`);
+  the published route theorems are not yet the ones the engine's
+  certificate wire refers to (handover (2) of section 4.56, `TuneOKN` for
+  the H5 route); r-Pred returning hypothesis consequences `B(o) → Q(o)` to
+  the offering successor context is not modelled (not needed by the
+  readout, handover (1) of section 4.56); engine follow-ups of the
+  forty-fourth handover (certificate tests that decode packed terms,
+  stale `Nominals.lean` mirror).
+
 ## 1. What is proved, in plain words
 
 For every ontology whose clauses lie in the equality-free, individual-free,
