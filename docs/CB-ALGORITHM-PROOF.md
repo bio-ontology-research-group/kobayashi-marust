@@ -7117,6 +7117,25 @@ filler puts `boolean`, `dateTime`, `integer` in `Neg`), facets
 section 4.66: the identification of KM's clause output with `DT`, of the
 names with `XN`, and the `Neg` test are by the script.
 
+**Empirical check of the fiftieth session** (`s50/corpus_run.sh`, 300 s
+limits, logs `s50/logs/corpus_[abcd].log`): all 93 newly covered corpus
+inputs (77 with counted data roles, 8 of `.eqSC` with complex class
+assertions, 8 of `.eqDC` with `DifferentIndividuals`, among them
+ore_ont_2504, 25 MB; the 9th, 7789, too), not a sample. Default route: 89
+agree with HermiT, none disagrees, 4 unchecked (HermiT times out on
+ore_ont_15074 and 1194, rejects a malformed literal in 3545 and 13082).
+CB-only route (`--route nominals`): 78 agree, none disagrees, 11 refused by
+KM's worker limits (time: 15682, 12836, 4410, 7007, 1833, 16511, 4719,
+2504; memory: 7610, 2901, 1931; 7610 and 2901 are under 0.5 MB), 4
+unchecked as above. Probes `s50_probes/c1`–`c5` (functional data role
+against a data assertion; at-most through a data sub-property; functional
+data role with an RBox reading off `∀u.{1}`; `DifferentIndividuals` with a
+data assertion, consistent, and with a merge into the pair, inconsistent):
+default and `nominals` agree with HermiT (`s50/logs/probes_c.log`). The
+datatype-map check of ore_ont_2504 (25 MB, pairwise form) did not finish in
+this session; it is counted covered under the run condition, its map
+unchecked. No engine change.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -8073,7 +8092,7 @@ two inputs HermiT cannot read; sections 4.62, 4.63).
    clauses never fire under the run condition (`GroundEqDiffRun`); KM's
    linear-form datatype clauses (`DataRealXA`, `XsdMap2`; 45 of the 50
    inputs that failed the check of section 4.66 now pass). Covered 1,413
-   of 1,708, declined 240, open 55. No engine bug (EMPIRICAL).
+   of 1,708, declined 240, open 55. No engine bug: all 93 newly covered inputs against HermiT, no disagreement (section 4.70).
 
    **Handover for the next session (written at the end of the
    fiftieth), in order of the inputs affected:**
