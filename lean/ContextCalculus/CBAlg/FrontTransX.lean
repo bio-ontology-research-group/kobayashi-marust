@@ -261,6 +261,17 @@ theorem admB_sound {Ts : List Rol} {O : List (OClause F Con Rol)} {oc : OClause 
               Or.inr (by simp [marker3])⟩)
       · exact absurd hc (by simp)
 
+/-- Admissibility over a list of candidates is admissibility over any list
+that holds them. -/
+theorem admX_mono {𝒯 : Rol → Prop} {L O : List (OClause F Con Rol)} {oc : OClause F Con Rol}
+    (hL : ∀ c ∈ L, c ∈ O) (h : AdmX 𝒯 L oc) : AdmX 𝒯 O oc := by
+  rcases h with ⟨O', oc', hO', hoc', hp, hA⟩ | h2 | h3
+  · refine Or.inl ⟨O', oc', fun c hc => ?_, hoc', hp, hA⟩
+    obtain ⟨c₀, hc₀, hpc⟩ := hO' c hc
+    exact ⟨c₀, hL c₀ hc₀, hpc⟩
+  · exact Or.inr (Or.inl h2)
+  · exact Or.inr (Or.inr h3)
+
 end Dec
 
 end ContextCalculus.CBAlg.FrontTrans

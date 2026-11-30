@@ -95,6 +95,9 @@ structure FInT (F Con Rol : Type) where
   /-- the roles replaced by their transitive closure: the transitive roles and
   the roles they are included in (untrusted; checked by `admB`) -/
   Tc : List Rol := Ts
+  /-- per equality-free clause (in `efree` order): indices of the clauses
+  `admB` may look up (untrusted; none: the whole list) -/
+  ah : Array (List ℕ) := #[]
 
 variable (x : FInT F Con Rol)
 
@@ -176,6 +179,34 @@ theorem walkB_sound : ∀ (OE : List (OClauseE F Con Rol)) (O : List (OClause F 
         · obtain ⟨o, ho, he, hto⟩ := h2 c hc'
           exact ⟨o, List.mem_cons_of_mem _ ho, he, hto⟩
 
+/-- The candidates `admB` looks up for the `i`-th equality-free clause. -/
+def candA (i : ℕ) : List (OClause F Con Rol) :=
+  match x.ah[i]? with
+  | some is => is.filterMap (fun j => (efree x)[j]?)
+  | none => efree x
+
+theorem candA_sub (i : ℕ) : ∀ c ∈ candA x i, c ∈ efree x := by
+  intro c hc
+  unfold candA at hc
+  split at hc
+  · obtain ⟨j, -, hj⟩ := List.mem_filterMap.1 hc
+    exact List.mem_of_getElem? hj
+  · exact hc
+
+/-- Every equality-free clause is admissible, looking up its candidates only. -/
+def admAll : Bool :=
+  ((efree x).zipIdx).all fun p => admB x.Tc (p.1 :: candA x p.2) p.1
+
+theorem admAll_sound (h : admAll x = true) :
+    ∀ oc ∈ efree x, ∃ L, (∀ c ∈ L, c ∈ efree x) ∧ admB x.Tc (oc :: L) oc = true := by
+  intro oc hoc
+  obtain ⟨i, hi⟩ := List.getElem_of_mem hoc
+  have hm : (oc, i) ∈ (efree x).zipIdx := by
+    rw [List.mem_iff_getElem]
+    refine ⟨i, by simpa using hi.1, ?_⟩
+    simp [hi.2]
+  exact ⟨candA x i, candA_sub x i, List.all_eq_true.1 h _ hm⟩
+
 def frontOKT : Bool :=
   frontOK x.fi && x.Fs.all (fun R => x.fi.pru.all (fun p => p.1 != R.sym)) && x.Ts.all x.Tc.contains &&
   x.fi.pru.all (fun p => x.Tc.contains p.1 == x.Tc.contains p.2) &&
@@ -187,7 +218,7 @@ def frontOKT : Bool :=
       | none => false) &&
   x.fi.O.toList.all (fun oc => x.OE.any (fun oc' => eqFreeB oc' && sameOC (toOC oc') oc)))) &&
   x.Fs.all (fun R => x.OE.any (fun oc => funSch oc == some R)) &&
-  (efree x).all (admB x.Tc (efree x))
+  admAll x
 
 structure OKT : Prop where
   front : frontOK x.fi = true
@@ -198,7 +229,7 @@ structure OKT : Prop where
     ∃ R, funSch oc = some R ∧ R ∈ x.Fs ∧ R.sym ∉ x.Tc
   back : ∀ oc ∈ x.fi.O.toList, oc ∈ efree x
   fs : ∀ R ∈ x.Fs, ∃ oc ∈ x.OE, funSch oc = some R
-  adm : ∀ oc ∈ efree x, admB x.Tc (efree x) oc = true
+  adm : ∀ oc ∈ efree x, ∃ L, (∀ c ∈ L, c ∈ efree x) ∧ admB x.Tc (oc :: L) oc = true
 
 theorem mem_efree {oc : OClause F Con Rol} :
     oc ∈ efree x ↔ ∃ o ∈ x.OE, eqFreeB o = true ∧ toOC o = oc := by
@@ -209,9 +240,9 @@ theorem okT_of (h : frontOKT x = true) : OKT x := by
   obtain ⟨⟨⟨⟨⟨⟨hf, hp⟩, htc⟩, hpt⟩, hw⟩, hs⟩, ha⟩ := h
   rcases Bool.or_eq_true_iff.1 hw with hw | hw
   · obtain ⟨hw1, hw2⟩ := walkB_sound x _ _ hw
-    simp only [List.all_eq_true, List.any_eq_true] at hp htc hpt hs ha
+    simp only [List.all_eq_true, List.any_eq_true] at hp htc hpt hs
     refine ⟨hf, fun R hR p hp' => by simpa using hp R hR p hp', fun T hT => List.contains_iff_mem.1 (htc T hT),
-      fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, ha⟩
+      fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, admAll_sound x ha⟩
     · have := hpt p hp'
       rw [beq_iff_eq] at this
       constructor
@@ -236,9 +267,9 @@ theorem okT_of (h : frontOKT x = true) : OKT x := by
       exact ⟨o, ho, by simpa using h1⟩
   simp only [Bool.and_eq_true] at hw
   obtain ⟨hc, hb⟩ := hw
-  simp only [List.all_eq_true, List.any_eq_true, Bool.and_eq_true] at hp htc hpt hc hb hs ha
+  simp only [List.all_eq_true, List.any_eq_true, Bool.and_eq_true] at hp htc hpt hc hb hs
   refine ⟨hf, fun R hR p hp' => by simpa using hp R hR p hp', fun T hT => List.contains_iff_mem.1 (htc T hT),
-    fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, ha⟩
+    fun p hp' => ?_, fun oc hoc => ?_, fun oc hoc => ?_, fun R hR => ?_, admAll_sound x ha⟩
   · have := hpt p hp'
     rw [beq_iff_eq] at this
     constructor
@@ -390,7 +421,13 @@ theorem dmodelT_of_modelE (h : frontOKT x = true) {D : Type} {J : Interp F Con R
     · obtain ⟨_, _, _, _, _, _, _, _, he', _⟩ := funSch_spec hR
       rw [(eqFreeB_iff.1 he).1] at he'; simp at he'
   obtain ⟨hKc, htr, -⟩ := close_modelX (𝒯 := (· ∈ x.Tc))
-    (fun oc hoc => admB_sound hoc (ok.adm oc hoc)) hE
+    (fun oc hoc => by
+      obtain ⟨L, hL, ha⟩ := ok.adm oc hoc
+      refine admX_mono (L := oc :: L) ?_ (admB_sound List.mem_cons_self ha)
+      intro c hc
+      rcases List.mem_cons.1 hc with rfl | hc
+      · exact hoc
+      · exact hL c hc) hE
   let K := closeI (· ∈ x.Tc) (enl x.fi.pru J)
   have hKf : Model K x.fi.O.toList := fun oc hoc => hKc oc (ok.back oc hoc)
   -- enlarging the closed model again changes nothing

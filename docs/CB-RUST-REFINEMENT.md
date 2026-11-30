@@ -5,20 +5,19 @@ Goal: tie what KM's consequence-based engine (`engine/src/engine.rs`,
 `docs/CB-ALGORITHM-PROOF.md`, so that the soundness and completeness results
 apply to the actual Rust output and not only to the Lean model of it.
 
-Status (2026-11-30, fifth session, branch `goal/cb-refine`): **all 23
+Status (2026-11-30, sixth session, branch `goal/cb-refine`): **all 23
 CB-routed corpus ontologies have their whole published answer proved exact
-per run for the clause set the engine saturated** (2678, equality with
-r-Succ off and equations in its contexts, is accepted since this session;
-section 5.0b).  The **frontend half** (section 5.0a) now proves the answer
-exact against the DL source on **17 of the 23**: the 12 of the fourth
-session and 2195, 2333, 3640, 3931, 10951 (functional and inverse-functional
-roles: `FrontCheckE`; transitive roles: `FrontTransX`, `FrontCheckT`).  The
-other 6 use `≥ n`/`≤ n` inside concepts (1618, 2678, 7639), role chains
-(1272, 4897: `__ria__` markers) or a complex-range RBox row (3231).
-**`km classify --cbalg-checker CHECKER`** publishes only answers the
-Lean-proved checker accepted and exits 6 with nothing published otherwise
-(with `KM_CB_CBALG_FRONT_REQUIRED` also the frontend half).  No answer
-error was found.
+per run for the clause set the engine saturated.**  The **frontend half**
+(section 5.0a) now proves the answer exact against the DL source on
+**STATUSCOUNT of the 23** (17 after the fifth session): this session added
+3231 and 4897 (`__ria__` automata over role hierarchies with transitive
+roles: `FrontRIAX`, `FrontCheckR`), 7639 (at-most-one restrictions:
+`FrontCheckQ`), 1618 (`≥1` as `∃`; the bottom prepass is off under the
+certified route) STATUS1272.  Still refused: 2678 (an ABox in the source,
+and KM's sort clauses for data values).  **`km classify --cbalg-checker
+CHECKER`** publishes only answers the Lean-proved checker accepted and exits
+6 with nothing published otherwise (with `KM_CB_CBALG_FRONT_REQUIRED` also
+the frontend half).  No answer error was found.  Section 5.0d.
 
 Per-run checkers for both halves of a published CB classification: the
 completeness half (nothing entailed is missing; "unsatisfiable" and
@@ -84,6 +83,11 @@ Lean files (main project, Lean 4.30.0-rc2):
 | `lean/ContextCalculus/CBAlg/FrontTransX.lean` | (fifth session) the closure construction of `FrontTrans` for KM's actual lists: `AdmX` (an `AdmC` clause up to atom order over clauses of the list up to order, or a first-step `Γ(x) ∧ T(x,z₀) → Δ(x)`, or a last-step `T(x,z₀) ∧ ⋀C(z₀) → ⋁D(z₀)` clause), **`close_modelX`**, `admB` with **`admB_sound`** |
 | `lean/ContextCalculus/CBAlg/FrontCheckT.lean` | (fifth session) frontend half with **transitive roles** (and functional ones): markers `__trans__T__C` read as `∃T.C` (untrusted `psi`), the propagation clause `T(x,z₀) ∧ P(z₀) → P(x)` justified by transitivity (`transB`); completeness through the closure (roles of `Tc` ⊇ the transitive ones, untrusted) of the model with the pruned bridges restored (`dmodelT_of_modelE`; `enl` of the closure is the closure); **`front_entailsT`**, `front_unsatT`, `front_consistentT`; `entails_liftE` etc. for equality-free runs |
 | `lean/ContextCalculus/CBAlg/NVCertE.lean` | (fifth session) non-vacuity: a snapshot accepted by `checkE` only through `noOfferB` (`nv_checkE`, `nv_rsucc_fails`, `nv_completenessE0_hyps`, `nv_consistent`); a history with Hyper (equality head) and Eq accepted (`nv_histE`, `nv_histE_entails`, `nv_histE_eq`); `frontOKE` with a functional role (`nv_frontOKE`, `nv_front_entailsE`); `frontOKT` with a transitive role in KM's atom order (`nv_frontOKT`, `nv_admX`, `nv_front_entailsT`) |
+| `lean/ContextCalculus/CBAlg/FrontRIAX.lean` | (sixth session) the RBox closure of `FrontRIA` for KM's actual clause lists, chains `(T,T,T)` only: `gen_letters`, `simple_of_out`, `first_edge`, `last_edge`, **`mirror`** (inverse bridges closed under the RBox survive the closure), runs `AccC` of the automaton the clause list defines (states are concepts, `none` is the filler), **`accC_run`**, the decision `goodB` with **`goodB_sound`** (a closed triple set: every word of `R` has a run) |
+| `lean/ContextCalculus/CBAlg/FrontCheckR.lean` | (sixth session) frontend half with `__ria__` and `__trans__` markers over role hierarchies with transitive roles: marker readings as disjunctions (`disjs`, `covL_sound`, `moveOK_sound`, told inclusions `upsD_sound`, inverses of transitive roles `tx_trans`), admissibility `admR` (**`admR_clause`**), `frontOKR`; **`modelR_of_dmodelT`**, **`dmodelR_of_modelE`**, readouts **`front_entailsR`**, `front_unsatR`, `front_consistentR` |
+| `lean/ContextCalculus/CBAlg/FrontCheckQ.lean` | (sixth session) at-most-one constraints `A ⊑ ≤1 R.C` (`QFunc`, `DModelQ`), KM's schema `Q(x) ∧ R(x,z_i) ∧ R(x,z_j) ∧ P(z_i) ∧ P(z_j) → z_i ≈ z_j` (`qsOK`), `frontOKQ` (`frontOKT` on the other clauses); **`modelQ_of_dmodelQ`**, **`dmodelQ_of_modelE`**, **`front_entailsQ`**, `front_unsatQ`, `front_consistentQ` |
+| `lean/ContextCalculus/CBAlg/NVCertR.lean`, `NVCertQ.lean` | (sixth session) non-vacuity: `nv_frontOKR` (the 3231 shape), `nv_frontOKQ` (`A ⊑ ≤1 r.⊤`), both by `decide +kernel`, and their readouts |
+| `lean/ContextCalculus/CBAlg/FrontCheck.lean`, `FrontCheckT.lean` (changed) | (sixth session) `bridgeOK` also admits an inclusion between enlarged roles whose partners are included (`incPru`, `rinc_apply`, `model_enl`); `frontOKT` walks the clause list against the `frontOK` list in one pass (`walkB`, **`walkB_sound`**) before falling back to the quadratic check |
 | `lean/CBAlgCertCheck.lean` | executable `cbalg-cert-check SNAPSHOT.json [ENGINE_OUT.json]` (lakefile entry); decodes the history when present, maps premise clause ids to events, and, where KM's recorded Pred evidence is missing or does not check, searches a Pred derivation itself (untrusted; `evOK` re-checks it) |
 
 Statement in words. If `check` accepts the decoded snapshot, then for every
@@ -142,6 +146,17 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   the readings `∃T.C` of the `__trans__` markers, the closure role set `Tc`.  The definers table (`psi`), the Skolem owners, the
   pruned-bridge pairs and the hint tables are untrusted.  Rows of definers
   (`Q_…`) are not DL names; the orchestrator drops them (trusted below).
+* Sixth session, frontend decoding: `≥1 R.C` (source concepts and
+  `at-least` definers with `n = 1`) as `∃R.C`; `A ⊑ ≤1 R.C`, also as a
+  conjunct of a right side, as the constraint `(A, R, C)` of `DModelQ`
+  (other numbers and other positions are refused); an `inverse` axiom with
+  one role outside the clause signature is skipped (that role is read as
+  the converse of its partner; a second partner, or that role also
+  symmetric, transitive or a chain target, is refused); the role of a
+  `fenced` RBox row is the local name of its first IRI (after the last `#`
+  or `/`).  Untrusted (checked): the `__ria__` marker readings, the
+  transitive roles `Tx` (declared or inverse of declared, `txB`), the
+  non-simple roles, the at-most definer readings.
 * For the positive half of a run with equations in its contexts
   (`CertHistE`): the decoding of the history's `paramodulate` evidence
   (`left`, `right` as `s ≈ t`; the literal's kind picks Eq into a
@@ -702,15 +717,18 @@ half on the equality-free, transitivity-free fragment (12 inputs).  Done in
 the third session: 1272 (body-atom index), equality with the Sequoia order,
 the certified `km classify` flag and its overhead.  Open, in order of value:
 
-1. **Frontend half for the last 6**: (a) `≥ n R.C`/`≤ n R.C` inside
-   concepts (1618, 2678, 7639): DL syntax and semantics for number
-   restrictions in `FrontCheck.DC`, KM's schema clauses (`Q(x) ∧ ⋀R(x,z_i)
-   ∧ ⋀C(z_i) → ⋁ z_i ≈ z_j`, Skolem witnesses with `f_i ≉ f_j`) and a
-   validity test that knows them; (b) role chains (`__ria__` markers; 1272,
-   4897): the automaton encoding needs its own closure construction (the
-   chain's composition instead of a transitive closure); (c) the RBox row
-   `fenced complex-range` (3231); (d) the parser and the pre-clausal
-   rewrites stay trusted (section 3).
+1. **Frontend half for 2678 (and 1272, see 5.0d)**: an ABox in the source
+   (the certified route drops it; publishing needs a certificate that
+   TBox+ABox is consistent, after which named subsumptions agree for an
+   ontology without nominals: disjoint union of a model of the knowledge
+   base and a countermodel of the TBox), and KM's sort clauses for data
+   values (`A(x) ∧ __data__(x) → ⊥`), which the DL syntax of `FrontCheck`
+   does not have (a two-sorted semantics, or the sort theory as trusted
+   source axioms like the `__dt__` clauses).  Number restrictions with
+   `n > 1`, `≤ n` in other positions, real role chains (`r ∘ s ⊑ t` with
+   `r ≠ s`: `FrontRIAX` takes chains `(T,T,T)` only) and the
+   `__riaf__`/`__riab__` consumer families: not in the corpus, refused.
+   The parser and the pre-clausal rewrites stay trusted (section 3).
 2. The six equality runs other than 2678 still use the equality-free
    history (no equation in a context); `CertHistE` would also accept them.
 3. **Nominal engine-state checks** (`PosRunOK`, `PredOrig`, the demand
@@ -803,6 +821,12 @@ mapping of the accepted worker answer to the published JSON (internal
 names, IRIs), and that on a `cb_plain*` route the published answer is that
 worker answer.
 
+Sixth session: `tools/cb_refine/link.sh` also links `FrontRIA`, `FrontRIAX`,
+`FrontCheckR`, `FrontCheckQ`; `tools/cb_refine/ax6.lean` prints the axioms
+of the new theorems; `CBALG_FRONT_ONLY=1` runs only the frontend half and
+prints `FRONT-ONLY (diagnostic) …` (exit 4, never an acceptance);
+`front_all.sh` turns the bottom prepass off and takes `GATE_TIMEOUT`.
+
 Full library build after the `ClosedE.succ` change: `lake build
 ContextCalculus`, 9183 jobs, no error (2026-11-29).
 
@@ -832,5 +856,13 @@ Classical.choice, Quot.sound]`.  Fifth session (`tools/cb_refine/ax5.lean`,
 `front_entailsE/unsatE/consistentE`, `close_modelX`, `admB_sound`,
 `front_entailsT/unsatT/consistentT`, `dmodelT_of_modelE`,
 `modelT_of_dmodelT`, `entails_liftE` and the `NVCertE` witnesses): each
-depends on a subset of `[propext, Classical.choice, Quot.sound]`.  No `sorry`, no new axiom, no
+depends on a subset of `[propext, Classical.choice, Quot.sound]`.  Sixth session
+(`tools/cb_refine/ax6.lean`, 30 theorems: `front_entailsR/unsatR/consistentR`,
+`modelR_of_dmodelT`, `dmodelR_of_modelE`, `admR_clause`, `tx_trans`,
+`moveOK_sound`, `covL_sound`, `upsD_sound`, `mirror`, `accC_run`,
+`goodB_sound`, `gen_letters`, `simple_of_out`, `first_edge`, `last_edge`,
+`front_entailsQ/unsatQ/consistentQ`, `modelQ_of_dmodelQ`,
+`dmodelQ_of_modelE`, `model_enl`, `rinc_apply`, `front_entails`,
+`front_entailsT` and the `NVCertR`/`NVCertQ` witnesses): each depends on a
+subset of `[propext, Classical.choice, Quot.sound]`.  No `sorry`, no new axiom, no
 `native_decide`.

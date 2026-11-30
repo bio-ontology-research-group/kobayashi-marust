@@ -150,7 +150,13 @@ theorem nv_frontOKT : frontOKT nvT = true := by decide +kernel
 
 open ContextCalculus.CBAlg.FrontCheck ContextCalculus.CBAlg.FrontTrans in
 theorem nv_admX : ∀ oc ∈ efree nvT, AdmX (· ∈ nvT.Ts) (efree nvT) oc :=
-  fun oc hoc => admB_sound hoc ((okT_of nvT nv_frontOKT).adm oc hoc)
+  fun oc hoc => by
+    obtain ⟨L, hL, ha⟩ := (okT_of nvT nv_frontOKT).adm oc hoc
+    refine admX_mono (L := oc :: L) ?_ (admB_sound List.mem_cons_self ha)
+    intro c hc
+    rcases List.mem_cons.1 hc with rfl | hc
+    · exact hoc
+    · exact hL c hc
 
 open ContextCalculus.CBAlg.FrontCheck in
 theorem nv_front_entailsT : EntailsE nvT.OE 0 0 ↔ DEntailsT nvT.fi.S.toList nvT.Fs nvT.Ts 0 0 :=

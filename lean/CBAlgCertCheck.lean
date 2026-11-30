@@ -1433,7 +1433,7 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
   -- marker clauses justified by `riaB` leave the `frontOK` list
   let fi0 : FrontCheck.FIn (Fin nf) (Fin nc) (Fin nr) :=
     { S := S0, O := #[], psi := psiF, owner := fun _ => none, shint := #[], chint := #[], fuel := 0 }
-  let x0 : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi0, OE, Fs, Ts, []⟩, Tx⟩
+  let x0 : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi0, OE, Fs, Ts, [], #[]⟩, Tx⟩
   let mentionsRia := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) => (oc.body ++ oc.head).any fun a =>
     match a with
     | .cx b => isRia b
@@ -1459,14 +1459,14 @@ def frontRunR (names rnames : Array String) (S0 : Array (GAx (Fin nc) (Fin nr)))
       S := S.push (.sub body head)
   let fi := frontIn S O psiA (fun b => isTrN b && (psiF b).isSome) isRia
   -- the non-simple roles: `Tx` closed upwards under the told inclusions
-  let ef := FrontCheck.efree (⟨fi, OE, Fs, Ts, []⟩ : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr))
+  let ef := FrontCheck.efree (⟨fi, OE, Fs, Ts, [], #[]⟩ : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr))
   let subs := FrontCheck.subsOf ef
   let mut Tc := Tx
   for _ in [0:nr] do
     let add := (subs.filter fun p => Tc.contains p.1 && !Tc.contains p.2).map (·.2)
     if add.isEmpty then break
     Tc := (Tc ++ add).eraseDups
-  let x : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi, OE, Fs, Ts, Tc⟩, Tx⟩
+  let x : FrontCheck.FInR (Fin nf) (Fin nc) (Fin nr) := ⟨⟨fi, OE, Fs, Ts, Tc, #[]⟩, Tx⟩
   if FrontCheck.frontOKR x then
     return (true, s!"front checked true ({S.size} source axioms, {Fs.length} functional, {Ts.length} transitive ({Tx.length} with inverses), {OE.length} clauses, {fi.lem.size} lemmas, ria)")
   else if !(FrontCheck.frontOK fi) then
@@ -1607,9 +1607,42 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
         | [.out T (.z 0)], [.out S (.z 0)] => if Tc.contains T && !Tc.contains S then some S else none
         | [.out T (.z 0)], [.inn S (.z 0)] => if Tc.contains T && !Tc.contains S then some S else none
         | _, _ => none)
-      if add.isEmpty then break
-      Tc := (Tc ++ add).eraseDups
-    let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := ⟨fi, OE, Fs, Ts, Tc⟩
+      -- a pruned bridge pair is closed together (`pruT`)
+      let addP := fi.pru.filterMap (fun p =>
+        if Tc.contains p.1 && !Tc.contains p.2 then some p.2
+        else if Tc.contains p.2 && !Tc.contains p.1 then some p.1 else none)
+      if add.isEmpty && addP.isEmpty then break
+      Tc := (Tc ++ add ++ addP).eraseDups
+    -- `admB` lookup hints (untrusted): for a consumer over a closed role, the
+    -- clauses with the bodies of its three marker clauses
+    let ef0 := FrontCheck.efree (⟨fi, OE, Fs, Ts, Tc, #[]⟩ : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr))
+    let key := fun (b : List (OA (Fin nf) (Fin nc) (Fin nr))) =>
+      "|".intercalate ((b.map (fun a => (repr a).pretty)).toArray.qsort (· < ·)).toList
+    let mut byBody : Std.HashMap String (Array Nat) := {}
+    for h : i in [0:ef0.length] do
+      if let some oc := ef0[i]? then
+        let k := key oc.body
+        byBody := byBody.insert k ((byBody.getD k #[]).push i)
+    let mut ah : Array (List Nat) := #[]
+    for oc in ef0 do
+      let tz := oc.body.findSome? (fun a => match a with
+        | .out T (.z 0) => if Tc.contains T then some T else none
+        | _ => none)
+      match tz, oc.head with
+      | some T, [.cx _] =>
+        let rest := oc.body.erase (.out T (.z 0))
+        let Gs := rest.filterMap FrontTrans.cxC
+        let Cs := rest.filterMap FrontTrans.cnZ0
+        let c1 := (byBody.getD (key (.out T (.z 0) :: FrontTrans.onZ Cs)) #[]).toList
+        let more := c1.flatMap fun j => match ef0[j]? with
+          | some c => match c.head with
+            | [.cx P] => (byBody.getD (key [.out T (.z 0), .cn P (.z 0)]) #[]).toList ++
+                (byBody.getD (key (FrontTrans.onX Gs ++ [.cx P])) #[]).toList
+            | _ => []
+          | none => []
+        ah := ah.push (c1 ++ more).eraseDups
+      | _, _ => ah := ah.push []
+    let x : FrontCheck.FInT (Fin nf) (Fin nc) (Fin nr) := { fi, OE, Fs, Ts, Tc, ah }
     if !Lq.isEmpty || OE.any FrontCheck.isQ then
       -- `FrontCheckQ`: at-most-one constraints
       let xq : FrontCheck.FInQ (Fin nf) (Fin nc) (Fin nr) := ⟨x, Lq⟩
@@ -1628,15 +1661,25 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) : Except String (Bool × Str
       return (false, s!"front checked false ({fi.lem.size} lemmas): {frontWhy fi names rnames}")
     else
       let ef := FrontCheck.efree x
-      let badA := ef.find? (fun oc => !(FrontTrans.admB Tc ef oc))
-      let badC := OE.find? (fun oc => if FrontCheck.eqFreeB oc then
-          !(fi.O.toList.any (FrontCheck.sameOC (FrontCheck.toOC oc)) || FrontCheck.transB x (FrontCheck.toOC oc))
-        else match FrontCheck.funSch oc with
-          | some R => !(Fs.contains R && !(Tc.contains (FrontCheck.DR.sym R)))
-          | none => true)
       let showOC := fun (oc : OClause (Fin nf) (Fin nc) (Fin nr)) =>
         s!"{(oc.body.map (fun a => repr a |>.pretty)).toString} -> {(oc.head.map (fun a => repr a |>.pretty)).toString}"
-      return (false, s!"front checked false: not admissible for the closure: {badA.map showOC}; clause not justified: {badC.map (fun oc => showOC (FrontCheck.toOC oc))}; pruned bridges {!fi.pru.isEmpty}")
+      let pruF := Fs.all (fun R => fi.pru.all (fun p => p.1 != FrontCheck.DR.sym R))
+      let tsTc := Ts.all Tc.contains
+      let pruT := fi.pru.all (fun p => Tc.contains p.1 == Tc.contains p.2)
+      let walk := FrontCheck.walkB x OE fi.O.toList
+      -- the first clause the walk cannot place (linear replica, diagnostic only)
+      let walkBad : Option (OClause (Fin nf) (Fin nc) (Fin nr)) := Id.run do
+        let mut rest := fi.O.toList
+        for oc in OE do
+          match rest with
+          | r :: rs =>
+            if FrontCheck.eqFreeB oc && FrontCheck.sameOC (FrontCheck.toOC oc) r then rest := rs; continue
+          | [] => pure ()
+          if !(FrontCheck.otherB x oc) then return some (FrontCheck.toOC oc)
+        return rest.head?
+      let fsS := Fs.all (fun R => OE.any (fun oc => FrontCheck.funSch oc == some R))
+      let badA := (ef.zipIdx.find? (fun p => !(FrontTrans.admB Tc (p.1 :: FrontCheck.candA x p.2) p.1))).map (·.1)
+      return (false, s!"front checked false: functional not pruned {pruF}, transitive in closure set {tsTc}, pruned pairs inside or outside {pruT}, walk {walk} (first misplaced {walkBad.map showOC}), functional schemas {fsS}, not admissible for the closure: {badA.map showOC}; pruned bridges {fi.pru.length}")
   if FrontCheck.frontOK fi then
     return (true, s!"front checked true ({S.size} source axioms, {O.size} clauses, {fi.lem.size} lemmas)")
   else
