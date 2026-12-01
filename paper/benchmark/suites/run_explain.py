@@ -46,7 +46,10 @@ if task >= len(sources) * len(CONFIGS):
 source, config = sources[task // len(CONFIGS)], CONFIGS[task % len(CONFIGS)]
 if '--source' in args:  # smoke tests: one named source, TASK selects the configuration
     source, config = args[args.index('--source') + 1], CONFIGS[task % len(CONFIGS)]
-spec = inv[config]
+# km-head-maxax: the CLI with --max-axioms 4096 (default 256 counts every source axiom, declarations
+# included, and refuses larger modules); the check budget scales with it, (4096 + 2) * 10
+EXTRA = ['--max-axioms', '4096'] if config.endswith('-maxax') else []
+spec = inv[config[:-6] if config.endswith('-maxax') else config]
 out = R / ('justifications/smoke' if '--source' in args else 'justifications/out') / source / config
 done = out / 'result.json'
 if done.exists():
@@ -87,7 +90,7 @@ for q in queries:
     row = {'query': q['query'], 'sub': q['sub_iri'], 'super': q['super_iri'], 'module_axioms': int(q['module_logical_axioms'])}
     if spec['kind'] == 'km':
         what = ['unsatisfiable', q['sub_iri']] if q['super_iri'] == NOTHING else ['subclass', q['sub_iri'], q['super_iri']]
-        rec = measure([spec['bin'], 'explain', '--max-justifications', str(LIMIT), str(module)] + what, o, 'answer.raw', spec.get('env'))
+        rec = measure([spec['bin'], 'explain', '--max-justifications', str(LIMIT)] + EXTRA + [str(module)] + what, o, 'answer.raw', spec.get('env'))
     else:
         rec = measure(common.JAVA + spec.get('jvm', []) + ['-cp', spec['cp'], 'org.kmbenchmark.ExplainAll', spec['explainer'], str(module),
                        q['sub_iri'], q['super_iri'], str(LIMIT), str(o / 'expl')], o, 'stdout', spec.get('env'))
@@ -121,7 +124,7 @@ for q in queries:
                                        q['sub_iri'], q['super_iri'], str(o / f'verify-{vname}.tsv')] + [str(p) for p in files],
                         o, f'verify-{vname}')
                 with (o / f'verify-{vname}.tsv').open() as f:
-                    vr = list(csv.DictReader(f, delimiter='\t'))
+                    vr = list(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
                 row['verification'][vname] = vr
             # canonical axiom sets for cross-tool comparison: OWL API renderings from the HermiT check
             row['sets'] = [v['axioms'] for v in row['verification']['hermit']]
@@ -130,4 +133,5 @@ for q in queries:
     result['queries'].append(row)
     (out / 'partial.json').write_text(json.dumps(result) + '\n')
 done.write_text(json.dumps(result) + '\n')
-(out / 'partial.json').unlink()
+if (out / 'partial.json').exists():
+    (out / 'partial.json').unlink()

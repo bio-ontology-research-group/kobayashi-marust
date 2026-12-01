@@ -31,6 +31,8 @@ import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 public final class VerifyJustifications {
     private VerifyJustifications() {}
     static OWLReasonerFactory factory;
+    /** source axiom by equality: renders an axiom the way the source does, whatever tool wrote the justification file */
+    static final java.util.Map<OWLAxiom, OWLAxiom> SOURCE = new java.util.HashMap<>();
     static OWLAxiom query;
     static int checks;
 
@@ -41,7 +43,10 @@ public final class VerifyJustifications {
         OWLDataFactory df = m.getOWLDataFactory();
         query = df.getOWLSubClassOfAxiom(df.getOWLClass(IRI.create(args[2])), df.getOWLClass(IRI.create(args[3])));
         Set<OWLAxiom> sourceAxioms = new HashSet<>();
-        for (OWLAxiom a : source.getLogicalAxioms()) sourceAxioms.add(a.getAxiomWithoutAnnotations());
+        for (OWLAxiom a : source.getLogicalAxioms()) {
+            sourceAxioms.add(a.getAxiomWithoutAnnotations());
+            SOURCE.put(a.getAxiomWithoutAnnotations(), a.getAxiomWithoutAnnotations());
+        }
         Path out = new File(args[4]).toPath();
         try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
             w.write("file\tsize\tin_source\tentailed\tminimal\tremovable\tchecks\terror\taxioms\n");
@@ -76,7 +81,7 @@ public final class VerifyJustifications {
     /** Sorted OWL API renderings (full IRIs, annotations dropped): the same justification found by two tools has the same string. */
     static String render(List<OWLAxiom> axioms) {
         java.util.TreeSet<String> t = new java.util.TreeSet<>();
-        for (OWLAxiom a : axioms) t.add(a.toString().replace('\t', ' ').replace('\n', ' '));
+        for (OWLAxiom a : axioms) t.add(SOURCE.getOrDefault(a, a).toString().replace('\t', ' ').replace('\n', ' '));
         return String.join(" ;; ", t);
     }
 

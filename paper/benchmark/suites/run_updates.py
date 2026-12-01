@@ -214,4 +214,5 @@ for rep in range(reps):
     publish()
 result['status'] = 'measured'
 done.write_text(json.dumps(result) + '\n')
-(out / 'partial.json').unlink()
+if (out / 'partial.json').exists():
+    (out / 'partial.json').unlink()

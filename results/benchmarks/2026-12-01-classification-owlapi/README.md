@@ -96,3 +96,5 @@ Raw records stay on Ibex in `$R/cls-root/out/km-owlapi-{head,1.7.0}/`.
 
 Not checked: Protégé's own GUI (the runner calls the same factory the GUI uses, without
 Protégé's OSGi container); plugin runs with more than one thread.
+
+Compute: about 30 core-hours on Ibex for this suite (Slurm CPU time incl. preparation and checks; all four suites together 170 core-hours, Ibex only, no Shaheen). Raw outputs stay on Ibex scratch under `/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/`.
