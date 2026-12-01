@@ -1,0 +1,41 @@
+ore_ont_10413	3	.013876756	4	.015456462	same	
+ore_ont_10321	0	.017057185	4	.102002630	diff	CERTIFIED-MODE classify=0.01s graphs=24 negative=0.08s (rejected) positive=0.07s (accepted)
+ore_ont_2228	0	.020731000	0	.482811087	same	CERTIFIED-MODE classify=0.04s graphs=164 negative=0.13s (accepted) positive=0.43s (accepted)
+ore_ont_13066	3	.027203173	4	.021765709	same	
+ore_ont_8462	3	.018279624	4	.017709298	same	
+ore_ont_394	0	.038427271	124	600.005838614	diff	
+ore_ont_9904	3	.022702453	4	.018752182	same	
+ore_ont_11889	0	.035244919	124	600.005394442	diff	
+ore_ont_2557	3	.013501303	4	.016492487	same	
+ore_ont_13887	0	.031420415	124	600.009419938	diff	
+ore_ont_178	0	.034443421	4	3.192137850	diff	CERTIFIED-MODE classify=0.03s graphs=89 negative=0.10s (rejected) positive=3.15s (accepted)
+ore_ont_9557	0	.040156318	4	47.229560547	diff	CERTIFIED-MODE classify=0.07s graphs=52 negative=47.15s (rejected) positive=29.60s (accepted)
+ore_ont_541	0	.075501403	4	1.851484538	diff	CERTIFIED-MODE classify=0.22s graphs=152 negative=1.62s (rejected) positive=0.30s (accepted)
+ore_ont_13762	0	.026782705	0	109.875884946	same	CERTIFIED-MODE classify=0.04s graphs=22 negative=109.82s (accepted) positive=28.48s (accepted)
+ore_ont_15672	0	.053955227	4	41.557173287	diff	CERTIFIED-MODE classify=0.16s graphs=273 negative=12.60s (rejected) positive=41.38s (accepted)
+ore_ont_11291	0	.023903208	0	.163110731	same	CERTIFIED-MODE classify=0.03s graphs=105 negative=0.09s (accepted) positive=0.12s (accepted)
+ore_ont_5572	0	.022700954	0	41.443814148	same	CERTIFIED-MODE classify=0.03s graphs=53 negative=0.98s (accepted) positive=41.40s (accepted)
+ore_ont_9024	0	.147355844	4	23.875526223	diff	CERTIFIED-MODE classify=0.34s graphs=611 negative=23.51s (rejected) positive=4.32s (accepted)
+ore_ont_4827	0	.094221863	0	20.342280467	same	CERTIFIED-MODE classify=0.32s graphs=2293 negative=3.52s (accepted) positive=19.97s (accepted)
+ore_ont_3770	3	.015454076	4	.019740004	same	
+ore_ont_10769	0	.019218615	0	.177028858	same	CERTIFIED-MODE classify=0.04s graphs=364 negative=0.12s (accepted) positive=0.08s (accepted)
+ore_ont_13035	0	.057102733	124	600.073545802	diff	
+ore_ont_11016	0	.760960311	124	600.009547068	diff	
+ore_ont_8369	3	.022267888	4	.023225212	same	
+ore_ont_8006	0	.119997086	124	600.006266371	diff	
+ore_ont_6934	0	1.237673902	124	600.010138573	diff	
+ore_ont_1902	0	.022489950	0	43.802510754	same	CERTIFIED-MODE classify=0.03s graphs=53 negative=0.98s (accepted) positive=43.76s (accepted)
+ore_ont_11623	0	.495720236	124	600.009743707	diff	
+ore_ont_9002	0	.345882048	0	42.526780985	same	CERTIFIED-MODE classify=0.03s graphs=53 negative=1.01s (accepted) positive=42.49s (accepted)
+ore_ont_2654	0	.169287251	0	.768027768	same	CERTIFIED-MODE classify=0.04s graphs=345 negative=0.11s (accepted) positive=0.71s (accepted)
+ore_ont_1340	0	.291271427	124	600.009243922	diff	
+ore_ont_7901	0	.075084245	4	.602697894	diff	CERTIFIED-MODE classify=0.07s graphs=198 negative=0.50s (rejected) positive=0.24s (rejected)
+ore_ont_1603	0	.366421486	4	163.239084167	diff	CERTIFIED-MODE classify=0.39s graphs=683 negative=162.82s (rejected) positive=9.96s (accepted)
+ore_ont_15615	0	.548672152	124	600.007964593	diff	
+ore_ont_10781	0	.219448724	124	600.006521856	diff	
+ore_ont_2313	0	1.011892203	124	600.011261817	diff	
+ore_ont_15491	0	1.494919302	124	600.013533775	diff	
+ore_ont_2397	0	2.016938822	124	600.017161887	diff	
+ore_ont_12698	0	2.322558955	124	600.011118208	diff	
+ore_ont_2627	0	1.879449630	124	600.010279956	diff	
+finished

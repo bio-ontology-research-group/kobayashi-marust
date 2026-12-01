@@ -114,6 +114,11 @@ cached_completion_flag!(automat_rest_link_audit_enabled, "KM_HT_AUTOMAT_REST_LIN
 cached_completion_flag!(automat_rest_link_drop_enabled, "KM_HT_AUTOMAT_REST_LINK_DROP");
 cached_completion_flag!(automat_closure_audit_enabled, "KM_HT_AUTOMAT_CLOSURE_AUDIT");
 cached_completion_flag!(graph_dump_enabled, "KM_HT_GRAPH_DUMP");
+// Diagnostic: print every blocking test (pair, labels, result).
+cached_completion_flag!(block_test_trace_enabled, "KM_HT_BLOCK_TEST_TRACE");
+// Diagnostic (docs/KONCLUDE-RUST-REFINEMENT.md, stale blocks): retest the
+// blocked status of a node at every check, as if its blocker had changed.
+cached_completion_flag!(block_retest_always_enabled, "KM_HT_BLOCK_RETEST_ALWAYS");
 cached_completion_flag!(satexp_trace_enabled, "KM_HT_SATEXP_TRACE");
 cached_completion_flag!(atmost_rearm_disabled, "KM_HT_DIAG_NO_ATMOST_REARM");
 cached_completion_flag!(automat_rest_link_audit_detail, "KM_HT_AUTOMAT_REST_LINK_AUDIT_DETAIL");

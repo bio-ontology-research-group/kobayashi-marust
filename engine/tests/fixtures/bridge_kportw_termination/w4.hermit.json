@@ -1,0 +1,9 @@
+{
+  "ontology": "w4.ofn",
+  "consistent": true,
+  "subsumptions": [
+    ["C", "F"],
+    ["C", "G"]
+  ],
+  "unsatisfiable": []
+}

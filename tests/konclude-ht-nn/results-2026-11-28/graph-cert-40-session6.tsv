@@ -1,0 +1,41 @@
+ore_ont_10413	3	.022886351	0	4	-	-		
+ore_ont_10321	0	.035930702	24	100	1	.121258207	model certificate rejected (0 of 11 structures, 16 of 13 graphs structures are models, export status none)	1 no element in satisfiable class file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7997e8b4-8776-47b8-a223-4a648f940b7a_TaskMob.owl#Output_Params|1 no element in satisfiable class file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7997e8b4-8776-47b8-a223-4a648f940b7a_TaskMob.owl#Input_Params|1 no element in satisfiable class file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7997e8b4-8776-47b8-a223-4a648f940b7a_TaskMob.owl#cost|
+ore_ont_13066	3	.023825780	0	4	-	-		
+ore_ont_8462	3	.018309304	0	4	-	-		
+ore_ont_2228	0	.036991548	164	668	0	1.235088057	model certificate accepted (164 of 82 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_9904	3	.027140959	0	4	-	-		
+ore_ont_394	0	.276161370	403	6676	1	49.505359185	model certificate rejected (181 of 192 structures, 0 of 210 graphs structures are models, export status none)	22 no element in satisfiable class |
+ore_ont_2557	3	.014169283	0	4	-	-		
+ore_ont_9557	0	.081838559	53	1528	1	47.189095773	model certificate rejected (0 of 24 structures, 0 of 28 graphs structures are models, export status none)	27 no element in satisfiable class |
+ore_ont_178	0	.043440589	89	420	1	.104078810	model certificate rejected (0 of 41 structures, 0 of 48 graphs structures are models, export status none)	39 no element in satisfiable class |
+ore_ont_11889	0	.241636796	1162	6968	0	97.676496899	model certificate accepted (1160 of 581 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_541	0	.257348686	152	3228	1	1.653576785	model certificate rejected (21 of 70 structures, 0 of 82 graphs structures are models, export status none)	32 no element in satisfiable class |
+ore_ont_11016	0	.293144684	112	11708	1	1.517550492	model certificate rejected (0 of 43 structures, 0 of 68 graphs structures are models, export status none)	39 no element in satisfiable class |
+ore_ont_13887	0	.255648772	1198	7180	0	112.271234220	model certificate accepted (1196 of 599 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_11291	0	.051184317	105	428	0	.596712541	model certificate accepted (92 of 53 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_5572	0	.039643909	54	476	0	24.477431648	model certificate accepted (44 of 31 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_13762	0	.054892430	23	928	0	110.381525624	model certificate accepted (10 of 10 structures, 0 of 12 graphs structures are models, export status none)	
+ore_ont_13035	0	1.561619924	424	64280	124	300.023894837		
+ore_ont_3770	3	.032136445	0	4	-	-		
+ore_ont_10769	0	.050005403	364	1476	0	.820438308	model certificate accepted (182 of 182 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_8006	0	2.081095287	1616	82716	1	13.316072771	model certificate rejected (0 of 790 structures, 0 of 825 graphs structures are models, export status none)	39 no element in satisfiable class |
+ore_ont_4827	0	.305959456	2293	9296	0	121.827339045	model certificate accepted (1978 of 1150 graphs (finite structures not needed: structures are models, export status none	
+ore_ont_8369	3	.030732271	0	4	-	-		
+ore_ont_6934	0	4.876734644	245	178124	1	56.579055494	model certificate rejected (0 of 98 structures, 0 of 146 graphs structures are models, export status none)	39 no element in satisfiable class |
+ore_ont_15672	0	.199505182	274	3548	124	300.025278303		
+ore_ont_1902	0	.054536013	54	476	0	24.442839039	model certificate accepted (44 of 31 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_9024	0	.331774593	611	5772	124	300.028155994		
+ore_ont_9002	0	.039261514	54	476	0	24.098410629	model certificate accepted (44 of 31 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_2654	0	.050234626	345	1400	0	1.448039758	model certificate accepted (344 of 173 graphs (finite structures not needed: structures are models, export status none)	
+ore_ont_11623	0	2.138388636	4791	35020	124	300.114489359		
+ore_ont_7901	0	.078514475	198	804	1	13.855870667	model certificate rejected (0 of 99 structures, 194 of 99 graphs structures are models, export status none)	2 no element in satisfiable class |
+ore_ont_1603	0	.749968710	683	8876	124	300.027661018		
+ore_ont_1340	0	79.619152084	7176	2873856	124	300.646352568		
+ore_ont_15615	0	107.795749717	8688	3968064	124	300.901162325		
+ore_ont_10781	0	10.773641934	366	667528	124	300.114172564		
+ore_ont_15491	0	5.870156845	8027	64216	124	300.217227180		
+ore_ont_2313	0	48.474124850	3113	1966560	124	300.248161121		
+ore_ont_2397	0	22.609632047	12491	182304	124	300.337515372		
+ore_ont_12698	0	9.221460415	30901	141684	124	300.756596190		
+ore_ont_2627	0	8.338443185	78370	317120	124	301.724882267		
+finished

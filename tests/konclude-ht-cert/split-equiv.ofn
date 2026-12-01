@@ -1,0 +1,5 @@
+Prefix(:=<http://e.org/#>)
+Ontology(<http://e.org/>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(Class(:E))
+EquivalentClasses(:A :B) SubClassOf(:B :C) SubClassOf(:C :D) SubClassOf(:E :A)
+)

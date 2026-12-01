@@ -261,6 +261,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 if super::graph_dump_enabled() {
                     self.ht_graph_dump("fixpoint", calc_alg_context);
                 }
+                if super::super::bridge::ht_cert_dir().is_some() {
+                    let replay = std::sync::Arc::clone(&self.native_nominal_backend_replay);
+                    super::super::bridge::ht_cert_write_fixpoint(calc_alg_context, &replay);
+                }
                 return true;
             }
             match calc_alg_context.pending_signal() {
@@ -1302,7 +1306,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         if into.is_none() {
             // The NN-rule's new-representative alternative
             // (docs/HYBRID-CB-HT.md section 24).
-            self.ht_nn_make_representative(parent, from, con_des, negate, add_tp, calc_alg_context);
+            self.ht_nn_make_representative(parent, from, role, &concept_linker, con_des, negate, add_tp, calc_alg_context);
         } else {
             self.merge_individual_node_into(into, from, add_tp, calc_alg_context);
             if !calc_alg_context.has_pending_signal() {

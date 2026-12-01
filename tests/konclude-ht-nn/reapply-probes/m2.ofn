@@ -1,0 +1,6 @@
+Prefix(:=<http://example.org/t#>)
+Ontology(<http://example.org/t>
+Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:B)) Declaration(Class(:D))
+Declaration(ObjectProperty(:R)) Declaration(ObjectProperty(:S))
+SubObjectPropertyOf(:R :S) SubClassOf(:A ObjectIntersectionOf(ObjectSomeValuesFrom(:S :D) ObjectSomeValuesFrom(:R :B) ObjectMaxCardinality(1 :S owl:Thing))) SubClassOf(:B ObjectAllValuesFrom(ObjectInverseOf(:S) :C))
+)

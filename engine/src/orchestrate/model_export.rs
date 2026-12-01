@@ -348,6 +348,22 @@ fn build_raw_model_from_bridge(
             }
         }
     }
+    // An edge whose end is not an element (seen when harvested components
+    // are merged; `tests/export_model_edge_bounds.rs`) would make the writer
+    // index past the element list. Such a raw model is not a structure at all:
+    // decline the export instead of panicking.
+    let n = bm.contexts.len();
+    if bm.labels.len() != n || bm.edges.iter().any(|(f, _, t)| *f >= n || *t >= n) {
+        return Err(format!(
+            "bridge export model has an edge outside its {n} elements (harvested components disagree)"
+        ));
+    }
+    let nb = bm.base_labels.len();
+    if bm.base_edges.iter().any(|(f, _, t)| *f >= nb || *t >= nb) {
+        return Err(format!(
+            "bridge export base model has an edge outside its {nb} elements"
+        ));
+    }
     let mut edge_set: HashSet<(usize, String, usize)> = bm.edges.into_iter().collect();
     crate::engine::close_edges_under_rbox_rows(rbox, bm.contexts.len(), &mut edge_set)?;
     let mut edges: Vec<(usize, String, usize)> = edge_set.into_iter().collect();
@@ -1867,6 +1883,24 @@ fn write_model<W: Write>(
     fn slice_is_empty(s: &&[String]) -> bool {
         s.is_empty()
     }
+    // Post-hooks can leave an edge whose end is not an element when harvested
+    // components disagree (`tests/export_model_edge_bounds.rs`); such a raw
+    // model is not a structure, so the export declines instead of indexing
+    // past the element list.
+    let n_elems = raw.contexts.len();
+    let n_base = raw.base_labels.len();
+    if raw.labels.len() != n_elems || raw.edges.iter().any(|(f, _, t)| *f >= n_elems || *t >= n_elems)
+        || raw.base_edges.iter().any(|(f, _, t)| *f >= n_base || *t >= n_base)
+        || raw.blocked.iter().any(|(e, b)| *e >= n_elems || *b >= n_elems)
+        || raw.witnesses.values().any(|e| *e >= n_elems)
+        || raw.extra_witnesses.iter().any(|(_, e)| *e >= n_elems)
+    {
+        return line(
+            w,
+            serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined",
+                "reason": format!("export model refers to an element outside its {n_elems} elements (harvested components disagree)")}),
+        );
+    }
 
     macro_rules! iri_ref {
         ($short:expr) => {{
@@ -1918,7 +1952,7 @@ fn write_model<W: Write>(
             is_cell_vec[*t] = true;
         }
     }
-    let is_cell = |i: usize| is_cell_vec[i];
+    let is_cell = |i: usize| is_cell_vec.get(i).copied().unwrap_or(false);
 
     let ids: Vec<String> = (0..raw.contexts.len()).map(|i| format!("e{i}")).collect();
     let mut individuals: Vec<Vec<String>> = vec![Vec::new(); raw.contexts.len()];

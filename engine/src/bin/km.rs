@@ -575,6 +575,8 @@ fn classify_help() {
     println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
     println!();
     println!("  --lines             tab-separated line output (default: JSON)");
+    println!("  --certified         publish the Konclude-port answer (JSON, full IRIs) only if the Lean-proved");
+    println!("                      checkers accept both halves (KM_CERT_NEG_CHECKER, KM_CERT_POS_CHECKER); exit 4 otherwise");
     println!("  --json-edges        JSON whose subsumptions are graph edges (take their transitive closure)");
     println!("  --realize[=all]     also report every entailed named type of each named individual");
     println!("  --realize=direct    also report only the most specific entailed named types");
@@ -633,7 +635,134 @@ fn classify_help() {
     println!("An inconsistent ontology reports CONSISTENT 0 and no TOP, TYPE, SAME or property rows.");
 }
 
+/// `km classify --certified ONTOLOGY`: fail-closed certified mode of the
+/// Konclude-port bridge (docs/KONCLUDE-RUST-REFINEMENT.md, section 6h). The
+/// answer is computed by a child `km classify --route ht_bridge --iris full`
+/// that writes its finished completion graphs (`KM_HT_CERT_GRAPH`); it is
+/// published only when both Lean-proved checkers accept it: the negative half
+/// (`KM_CERT_NEG_CHECKER`, km-ht-model-cert-check: consistency, satisfiable
+/// classes, no missing subsumption) and the positive half
+/// (`KM_CERT_POS_CHECKER`, km-ht-ref-cert-check: every published subsumption
+/// and unsatisfiable class entailed). Otherwise nothing is printed on stdout
+/// and the exit code is 4. Work files go under `KM_CERT_WORK_DIR` (default:
+/// the system temporary directory, `TMPDIR`), removed unless `KM_CERT_KEEP`.
+fn certified_classify(rest: &[String]) -> ! {
+    use std::process::Command;
+    use std::time::Instant;
+    let others: Vec<&String> = rest.iter().filter(|a| a.as_str() != "--certified").collect();
+    let ontology = match others.as_slice() {
+        [o] if !o.starts_with('-') => o.to_string(),
+        _ => {
+            eprintln!("--certified takes no other option: the certified answer is the JSON classification with full IRIs");
+            exit(2);
+        }
+    };
+    let checker = |var: &str| match std::env::var(var) {
+        Ok(path) if !path.is_empty() => path,
+        _ => {
+            eprintln!("--certified needs {var} (path of the Lean checker executable)");
+            exit(2);
+        }
+    };
+    let (neg, pos) = (checker("KM_CERT_NEG_CHECKER"), checker("KM_CERT_POS_CHECKER"));
+    let base = std::env::var_os("KM_CERT_WORK_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let dir = base.join(format!("km-cert-{}", std::process::id()));
+    let cert = dir.join("cert");
+    if let Err(e) = std::fs::create_dir_all(&cert) {
+        eprintln!("--certified: cannot create {}: {e}", cert.display());
+        exit(2);
+    }
+    let cleanup = |code: i32| -> ! {
+        if std::env::var_os("KM_CERT_KEEP").is_none() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        exit(code)
+    };
+    let exe = std::env::current_exe().unwrap_or_else(|_| "km".into());
+    let t0 = Instant::now();
+    let child = Command::new(&exe)
+        .args(["classify", "--route", "ht_bridge", "--iris", "full", &ontology])
+        .env("KM_HT_NO_SATURATION", "1")
+        .env("KM_HT_CERT_GRAPH", "1")
+        .env("KM_HT_CERT_DIR", &cert)
+        .output();
+    let t_classify = t0.elapsed().as_secs_f64();
+    let answer = match child {
+        Ok(out) if out.status.success() => out.stdout,
+        Ok(out) => {
+            eprintln!("UNCERTIFIED: the bridge gave no answer (exit {:?})", out.status.code());
+            std::io::Write::write_all(&mut std::io::stderr(), &out.stderr).ok();
+            cleanup(4)
+        }
+        Err(e) => {
+            eprintln!("UNCERTIFIED: cannot run {}: {e}", exe.display());
+            cleanup(4)
+        }
+    };
+    let cl = dir.join("classification.json");
+    let none = dir.join("none.jsonl");
+    let list = dir.join("files.txt");
+    let mut files: Vec<String> = std::fs::read_dir(&cert)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("fix-") || n.starts_with("gfix-"))
+                })
+                .map(|p| p.display().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    let written = std::fs::write(&cl, &answer).is_ok()
+        && std::fs::write(&none, "{\"kind\":\"model\",\"format\":\"km-model-v1\",\"status\":\"none\"}\n").is_ok()
+        && std::fs::write(&list, files.join("\n") + "\n").is_ok();
+    if !written {
+        eprintln!("UNCERTIFIED: cannot write the work files in {}", dir.display());
+        cleanup(4)
+    }
+    let run = |cmd: &str, args: Vec<String>| -> (bool, f64, String) {
+        let t = Instant::now();
+        match Command::new(cmd).args(&args).output() {
+            Ok(out) => {
+                let mut msg = String::from_utf8_lossy(&out.stdout).lines().next().unwrap_or("").to_string();
+                if !out.status.success() {
+                    msg = String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("").to_string();
+                }
+                (out.status.success(), t.elapsed().as_secs_f64(), msg)
+            }
+            Err(e) => (false, t.elapsed().as_secs_f64(), format!("cannot run {cmd}: {e}")),
+        }
+    };
+    let s = |p: &std::path::Path| p.display().to_string();
+    // the two checkers are independent: run them at the same time
+    let neg_args = vec![ontology.clone(), s(&none), s(&cl), format!("@{}", s(&list))];
+    let pos_args = vec![ontology.clone(), s(&cl)];
+    let ((neg_ok, t_neg, neg_msg), (pos_ok, t_pos, pos_msg)) = std::thread::scope(|sc| {
+        let hn = sc.spawn(|| run(&neg, neg_args));
+        let hp = sc.spawn(|| run(&pos, pos_args));
+        (hn.join().unwrap_or((false, 0.0, "negative checker thread failed".into())),
+         hp.join().unwrap_or((false, 0.0, "positive checker thread failed".into())))
+    });
+    eprintln!(
+        "CERTIFIED-MODE classify={t_classify:.2}s graphs={} negative={t_neg:.2}s ({}) positive={t_pos:.2}s ({})",
+        files.len(),
+        if neg_ok { "accepted" } else { "rejected" },
+        if pos_ok { "accepted" } else { "rejected" }
+    );
+    if neg_ok && pos_ok {
+        std::io::Write::write_all(&mut std::io::stdout(), &answer).ok();
+        cleanup(0)
+    }
+    eprintln!("UNCERTIFIED: negative half: {neg_msg}");
+    eprintln!("UNCERTIFIED: positive half: {pos_msg}");
+    cleanup(4)
+}
+
 fn classify_cmd(rest: &[String]) {
+    if rest.iter().any(|a| a == "--certified") {
+        certified_classify(rest);
+    }
     strip_worker_only_environment("classify");
     // Run the configuration the release benchmarks measured
     // (`routing::RELEASE_DEFAULTS`); set before any worker is spawned, so the

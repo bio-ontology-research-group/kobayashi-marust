@@ -1,0 +1,11 @@
+Prefix(:=<http://example.org/s#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://example.org/s>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:D))
+Declaration(ObjectProperty(:R))
+SubClassOf(:A ObjectSomeValuesFrom(:R :A))
+SubClassOf(:A ObjectComplementOf(ObjectHasSelf(:R)))
+SubClassOf(:B ObjectSomeValuesFrom(:R :B))
+IrreflexiveObjectProperty(:R)
+SubClassOf(:D ObjectIntersectionOf(:A ObjectAllValuesFrom(:R :A)))
+)

@@ -1,0 +1,13 @@
+Prefix(:=<http://example.org/v#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://example.org/v>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:E))
+Declaration(DataProperty(:r))
+EquivalentClasses(:B DataMaxCardinality(2 :r DatatypeRestriction(xsd:integer xsd:minInclusive "0"^^xsd:integer xsd:maxInclusive "1000000"^^xsd:integer)))
+EquivalentClasses(:E DataSomeValuesFrom(:r DatatypeRestriction(xsd:integer xsd:minInclusive "1"^^xsd:integer xsd:maxInclusive "999999"^^xsd:integer)))
+SubClassOf(:A ObjectComplementOf(:B))
+SubClassOf(:A ObjectComplementOf(:E))
+)

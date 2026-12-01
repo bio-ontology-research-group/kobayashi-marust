@@ -53,6 +53,13 @@ pub(super) fn classify_text(text: String) -> Result<ClassificationEvidence, Orch
     let source = frontend.evidence();
     let names: HashSet<String> = source.named.iter().cloned().collect();
     let iris = source.iri_map.clone();
+    // Certificate mode: name the written graphs' classes by source IRIs (this
+    // path does not pass the frontend run that sets the map otherwise).
+    if crate::konclude_ht::bridge::ht_cert_dir().is_some() {
+        crate::konclude_ht::bridge::ht_cert_set_iri_map(
+            iris.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        );
+    }
     let asserted = source.asserted_classes.clone();
     let inconsistent = source.abox_inconsistent;
     if names.iter().any(|name| !iris.contains_key(name)) {

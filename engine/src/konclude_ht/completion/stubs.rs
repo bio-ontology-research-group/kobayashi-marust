@@ -587,7 +587,7 @@ impl SatisfiableExpanderCacheHandler {
                     return None;
                 }
                 let cardinality = concept.get_parameter() - Cint64::from(negated);
-                if cardinality <= 1
+                if cardinality < satexp_min_critical_cardinality()
                     || process_context
                         .node_role_successor_count(individual_node, concept.get_role())
                         < cardinality
@@ -607,7 +607,8 @@ impl SatisfiableExpanderCacheHandler {
             .collect()
     }
 
-    /// Direct port of `isCardinalityRestrictionCriticalForSatisfiable`.
+    /// Port of `isCardinalityRestrictionCriticalForSatisfiable`, with one
+    /// deliberate deviation (see [`satexp_min_critical_cardinality`]).
     fn is_cardinality_restriction_critical_for_satisfiable(
         process_context: &ProcessContext,
         ontology: &OntologyArenas,
@@ -622,7 +623,7 @@ impl SatisfiableExpanderCacheHandler {
             && concept.get_role().is_some()
         {
             let cardinality = concept.get_parameter() - Cint64::from(negated);
-            if cardinality > 1
+            if cardinality >= satexp_min_critical_cardinality()
                 && process_context.node_role_successor_count(individual_node, concept.get_role())
                     >= cardinality
             {
@@ -17522,5 +17523,29 @@ mod tests {
             .expect("depth concept")
             .is_deterministic());
         assert!(depth_capped_model.get_pseudo_model_role_map().is_none());
+    }
+}
+
+/// Smallest at-most cardinality that makes a full at-most restriction
+/// "critical" for a satisfiable expander cache entry, so that a later hit is
+/// checked against the new ancestor (`is_satisfiable_cached_compatible`).
+///
+/// Konclude uses `cardinality > 1` (CSatisfiableExpanderCacheHandler.cpp
+/// 669-687), which treats a full `≤1 R⁻.F` as harmless. It is not: the cached
+/// node's own `R⁻`-neighbour (for example the witness of `∃R⁻.G`) is a second
+/// `F`-neighbour once the node is reused under an `F`-parent, and the merge that
+/// would make the parent a `G` never happens. Input `loop-kportw-w2`
+/// (`C ⊑ F ⊓ ∃R.C ⊓ ∃R⁻.G ⊓ ≤1 R⁻.F`, `G ⊑ F`): the `C ⊓ ¬G` probe reused the
+/// entry written in the `C` probe and published `C ⋢ G`; the C++ Konclude
+/// (v0.7.0-1138) gives the same wrong answer, HermiT has `C ⊑ G`.
+/// docs/KONCLUDE-RUST-REFINEMENT.md section 7g. The port counts every full
+/// at-most restriction (`≥ 1`); `KM_HT_DIAG_SATEXP_KONCLUDE_CARD=1` restores
+/// Konclude's bound for differential runs.
+pub(crate) fn satexp_min_critical_cardinality() -> Cint64 {
+    static KONCLUDE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *KONCLUDE.get_or_init(|| std::env::var_os("KM_HT_DIAG_SATEXP_KONCLUDE_CARD").is_some()) {
+        2
+    } else {
+        1
     }
 }

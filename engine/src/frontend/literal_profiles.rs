@@ -188,47 +188,65 @@ pub fn distinct_data_successors_forced(axioms: &[&Axiom]) -> bool {
 /// The largest number of pairwise distinct values one element can be forced
 /// to have on the data roles: the maximum over positive `≥ n` and negative
 /// `≤ n - 1` restrictions on roles that are not certainly object properties,
-/// or their sum when two such roles are disjoint (their successors must then
-/// differ across the roles too). `0` when no restriction forces two values.
+/// or, when two such roles are disjoint, the sum of those counts and of the
+/// single forced witnesses (positive `∃`/`≥1`, negative `∀`/`≤0`): the
+/// successors must then differ across the roles too, so ten disjoint roles
+/// with one forced value each need ten values (`d16`, `d17`). `0` when no
+/// restriction forces two values.
 pub fn data_count_bound(axioms: &[&Axiom]) -> u64 {
     let object = object_roles(axioms);
     let data = |role: &Role| match role {
         Role::Name(name) => !object.contains(name),
         _ => false,
     };
-    fn walk(concept: &Concept, positive: bool, data: &dyn Fn(&Role) -> bool, out: &mut Vec<u64>) {
+    // `out` gets the counts that force two or more values on one role;
+    // `wit` the single forced witnesses (positive `∃`/`≥1`, negative `∀`/`≤0`
+    // on a data role), which matter only across disjoint data roles: there
+    // each forces a value different from those of the other roles
+    // (`DTypeDisj`, counterexamples `d16`/`d17`).
+    fn walk(concept: &Concept, positive: bool, data: &dyn Fn(&Role) -> bool, out: &mut Vec<u64>, wit: &mut u64) {
         match concept {
-            Concept::Not(inner) => walk(inner, !positive, data, out),
-            Concept::And(items) | Concept::Or(items) => items.iter().for_each(|c| walk(c, positive, data, out)),
-            Concept::Exists(_, filler) | Concept::Forall(_, filler) => walk(filler, positive, data, out),
+            Concept::Not(inner) => walk(inner, !positive, data, out, wit),
+            Concept::And(items) | Concept::Or(items) => items.iter().for_each(|c| walk(c, positive, data, out, wit)),
+            Concept::Exists(role, filler) => {
+                if positive && data(role) { *wit = wit.saturating_add(1); }
+                walk(filler, positive, data, out, wit)
+            }
+            Concept::Forall(role, filler) => {
+                if !positive && data(role) { *wit = wit.saturating_add(1); }
+                walk(filler, positive, data, out, wit)
+            }
             Concept::AtLeast(n, role, filler) => {
                 if positive && *n >= 2 && data(role) { out.push(*n as u64); }
-                walk(filler, positive, data, out)
+                if positive && *n == 1 && data(role) { *wit = wit.saturating_add(1); }
+                walk(filler, positive, data, out, wit)
             }
             Concept::AtMost(n, role, filler) => {
                 if !positive && *n >= 1 && data(role) { out.push(*n as u64 + 1); }
-                walk(filler, !positive, data, out)
+                if !positive && *n == 0 && data(role) { *wit = wit.saturating_add(1); }
+                walk(filler, !positive, data, out, wit)
             }
             _ => {}
         }
     }
+    let mut wit = 0u64;
     let mut counts = Vec::new();
     let mut disjoint = false;
     for axiom in axioms {
         match axiom {
-            Axiom::SubClassOf(a, b) => { walk(a, false, &data, &mut counts); walk(b, true, &data, &mut counts); }
+            Axiom::SubClassOf(a, b) => { walk(a, false, &data, &mut counts, &mut wit); walk(b, true, &data, &mut counts, &mut wit); }
             Axiom::EquivalentClasses(a, b) => for side in [a, b] {
-                walk(side, true, &data, &mut counts);
-                walk(side, false, &data, &mut counts);
+                walk(side, true, &data, &mut counts, &mut wit);
+                walk(side, false, &data, &mut counts, &mut wit);
             },
-            Axiom::DisjointClasses(a, b) => { walk(a, false, &data, &mut counts); walk(b, false, &data, &mut counts); }
-            Axiom::ConceptAssertion(c, _) => walk(c, true, &data, &mut counts),
+            Axiom::DisjointClasses(a, b) => { walk(a, false, &data, &mut counts, &mut wit); walk(b, false, &data, &mut counts, &mut wit); }
+            Axiom::ConceptAssertion(c, _) => walk(c, true, &data, &mut counts, &mut wit),
             Axiom::DisjointRoles(a, b) if !object.contains(a) || !object.contains(b) => disjoint = true,
             _ => {}
         }
     }
     if disjoint {
-        counts.iter().fold(0u64, |sum, n| sum.saturating_add(*n))
+        counts.iter().fold(wit, |sum, n| sum.saturating_add(*n))
     } else {
         counts.into_iter().max().unwrap_or(0)
     }
@@ -328,6 +346,36 @@ mod tests {
             Axiom::DisjointRoles("u".into(), "w".into())];
         assert_eq!(data_count_bound(&disjoint.iter().collect::<Vec<_>>()), 13);
         assert_eq!(data_count_bound(&[&Axiom::FunctionalRole("u".into())]), 0);
+    }
+
+    /// `tests/konclude-ht-datatypes/d16`/`d17`: ten pairwise disjoint data
+    /// roles with one forced value each (`A ⊑ ∃pᵢ.D`, or `Bᵢ ≡ ∀pᵢ.string`
+    /// with `A ⊑ ¬Bᵢ`) need ten values. Single witnesses count only across
+    /// disjoint data roles.
+    #[test]
+    fn count_bound_counts_single_witnesses_on_disjoint_data_roles() {
+        let _test_env = crate::test_env::read();
+        let sub = |a: Concept, b: Concept| Axiom::SubClassOf(a, b);
+        let roles: Vec<String> = (0..10).map(|i| format!("p{i}")).collect();
+        let mut d16 = Vec::new();
+        let mut d17 = Vec::new();
+        for (i, p) in roles.iter().enumerate() {
+            d16.push(sub(name("A"), Concept::Exists(role(p), Box::new(name("__dt__r")))));
+            let b = format!("B{i}");
+            d17.push(Axiom::EquivalentClasses(name(&b), Concept::Forall(role(p), Box::new(name("__dt__s")))));
+            d17.push(sub(name("A"), Concept::Not(Box::new(name(&b)))));
+        }
+        for (i, p) in roles.iter().enumerate() {
+            for q in &roles[i + 1..] {
+                d16.push(Axiom::DisjointRoles(p.clone(), q.clone()));
+                d17.push(Axiom::DisjointRoles(p.clone(), q.clone()));
+            }
+        }
+        assert!(data_count_bound(&d16.iter().collect::<Vec<_>>()) >= 10);
+        assert!(data_count_bound(&d17.iter().collect::<Vec<_>>()) >= 10);
+        // Without disjointness one witness per role forces nothing.
+        let plain: Vec<_> = d16.iter().filter(|a| !matches!(a, Axiom::DisjointRoles(..))).collect();
+        assert_eq!(data_count_bound(&plain), 0);
     }
 
     #[test]

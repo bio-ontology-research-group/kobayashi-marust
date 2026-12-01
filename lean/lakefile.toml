@@ -528,3 +528,11 @@ root = "KMOWLGeneralQueryBatchPublication"
 [[lean_exe]]
 name = "cbalg-cert-check"
 root = "CBAlgCertCheck"
+
+[[lean_exe]]
+name = "km-ht-model-cert-check"
+root = "KMHTModelCertCheck"
+
+[[lean_exe]]
+name = "km-ht-ref-cert-check"
+root = "KMHTRefCertCheck"
