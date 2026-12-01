@@ -1,0 +1,11 @@
+Prefix(:=<http://x/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://x/g4>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(NamedIndividual(:o))
+SubClassOf(:A ObjectSomeValuesFrom(:s :B))
+SubObjectPropertyOf(:s :r)
+SubClassOf(owl:Thing ObjectAllValuesFrom(:r ObjectOneOf(:o)))
+InverseFunctionalObjectProperty(:s)
+SubClassOf(:C ObjectSomeValuesFrom(:t ObjectIntersectionOf(:A :D)))
+SubClassOf(:C ObjectSomeValuesFrom(:t ObjectIntersectionOf(:A ObjectComplementOf(:D))))
+)

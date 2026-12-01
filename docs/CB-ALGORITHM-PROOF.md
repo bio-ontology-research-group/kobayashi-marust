@@ -1,11 +1,27 @@
 # The CB algorithm: a Lean model and its correctness proof
 
-Status 2026-12-01 (fifty-third session), branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (232 files, about 73,000 lines, and `DataSingLocal.lean` beside it; no `sorry`,
+Status 2026-12-01 (fifty-fourth session), branch `goal/cb-algorithm`. Lean sources:
+`lean/ContextCalculus/CBAlg/` (233 files, about 73,300 lines, and `DataSingLocal.lean` beside it; no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
-## 0. What remains: coverage by input feature (2026-12-01, fifty-third session)
+## 0. What remains: coverage by input feature (2026-12-01, fifty-fourth session)
+
+**Fifty-fourth session in one paragraph** (section 4.74). Target: the
+link from KM's run to the obligations of section 4.73 for the 99 inputs.
+Not proved. Found instead: the syntactic test that selected the 99 is too
+weak, so for 42 of them KM's run does *not* meet the run invariant (an
+anonymous element points into a nominal along a counted role: a nominal
+under a universal catches successors along sub-roles, `s54_probes/g4`; a
+counted role merges a successor or the parent into the individual, `g1`,
+`g2`). KM answers all probes as HermiT does (it runs Nom): a gap in the
+test, no engine bug. `NomCount2` checks a corrected test in Lean
+(`noNN2`, `decide`; the probes pass the old test and fail the new one) and
+restates the model theorem with it (`km_noNN2_model`); 57 of the 99 pass.
+**Coverage unchanged: 1,448 covered, 225 declined, 35 open**; the 57 are
+the target for the run-level proof.
+
+The paragraph below is the fifty-third session's.
 
 **Fifty-third session in one paragraph** (section 4.73). Target: the 99
 declined inputs with positive nominals and an object at-most restriction on
@@ -7604,6 +7620,90 @@ CB-only route `--route nominals` agrees on 38 and times out on 7
 (ore_ont_13799, 1478, 11895, 6967, 7668, 6020, 3262); no disagreement. The
 other 54 (283 KB to 52 MB) were not run.
 
+### 4.74 The Nom test was too weak: roles below a filler role, merges, parents (`CBAlg/NomCount2.lean`; probes `s54_probes/g1`–`g4`)
+
+Fifty-fourth session. Target: derive `RealEOK0` and the run invariant
+`hro`/`hri` of `km_noNN_model` from KM's closure conditions for the 99
+inputs of section 4.73, then cover them. **Result: the derivation is not
+there, and for 42 of the 99 it cannot be, because KM's run does not have the
+invariant: the syntactic test of sections 4.72–4.73 lets through inputs on
+which an anonymous element does point into a nominal along a counted role.
+KM answers those right (it runs Nom); the gap was in the test, not in the
+engine. A corrected test, checked in Lean, keeps 57 of the 99. Coverage
+unchanged: 1,448 covered, 225 declined, 35 open.**
+
+**Why the old test is too weak.** `noNN` closes the filler roles of positive
+nominals *upwards* and forbids a counted role whose inverse is in that set.
+Three ways an anonymous element reaches a nominal along a role outside that
+set, each a probe (`tools/cb_differential/s54_probes`, KM default and
+`--route nominals` against HermiT 1.4, all agree):
+
+* `g4`: `A ⊑ ∃s.B`, `s ⊑ r`, `⊤ ⊑ ∀r.{o}`, `InverseFunctional(s)`,
+  `C ⊑ ∃t.(A ⊓ D) ⊓ ∃t.(A ⊓ ¬D)`. The universal sends the `s`-successor of
+  every `A` to `o`, so both `A`-elements are `s`-predecessors of `o`, and the
+  inverse functionality merges them: `C ⊑ ⊥`. The role `s` lies *below* the
+  filler role `r`. Both KM routes and HermiT: `C` unsatisfiable. Passes the
+  old test (`NV.nv_g4_old`), even the "strong" variant of section 4.73.
+* `g1`: `A ⊑ ∃t.{o}`, `A ⊑ ≤ 1 t`, `A ⊑ ∃r.B`, `r ⊑ t`,
+  `InverseFunctional(r)`, the same `C`: the at-most merges the
+  `r`-successor into `o` (counting at the tree element, along a role above a
+  filler role), and then the NN count at `o`. `C ⊑ ⊥` everywhere.
+* `g2`: `C ⊑ ∃t.A`, `A ⊑ ∃t⁻.{o}`, `A ⊑ ≤ 1 t⁻`, `D(o)`: the at-most merges
+  the *parent* into `o`, so `C ⊑ D`. Here an anonymous element itself
+  becomes the individual, which `RealE` cannot even represent
+  (`RealEOK0.nonRoot`). `C ⊑ D` everywhere.
+* `g3` (control): `g1`'s TBox with two asserted `A`s, one `D` and one `¬D`:
+  inconsistent everywhere (a merge in the ground context, not NN).
+
+Whether Nom itself fired on the probes was not measured (KM's `KM_STATS`
+block is not reached on the `classify` path; no engine change). Answers:
+`s54_probes/probes.log` (`--route nominals`).
+
+**The corrected test** (`NomCount2`). `dnS`: the filler roles closed
+*downwards* (every successor that a nominal can catch was created along one
+of them); `nr2S`: that closed upwards (the roles such a successor carries).
+**`noNN2`** (a `Bool`): every positive nominal is a role filler; no counted
+role in `nr2S` (no merge into an individual); no counted role whose inverse
+is in `nr2S` (no count at the individual); no creation role `S` (positive
+existential, negative universal, at-least) with `S⁻` in `dnS` (no parent
+sent into a nominal). **`noNN2_sound`** (the propositional reading with
+`Down`, `Reach2`), **`nn_of_noNN2`**, **`fwd_of_noNN2`** (under the
+weakened run invariant no guard of a clause with several neighbours meets an
+individual at an anonymous element, in either direction: no merge
+`f(x) ≈ o`, `y ≈ o`), **`nn_trQG2`**, **`km_noNN2_model`** (as
+`km_noNN_model`, with the run invariant along `Reach2` roles, which `Reach`
+roles satisfy: `reach_reach2`). Non-vacuity: `nv_g4_old`/`nv_g4_new`,
+`nv_g1_old`/`nv_g1_new`, `nv_g2_old`/`nv_g2_new` (each probe passes `noNN`
+and fails `noNN2`, by `decide`), `nv_pass2`, `nv_joint2`,
+**`nv_km_noNN2_model`** (every hypothesis on section 4.73's joint witness).
+Axioms (`s54_coverage/ax54.lean`, log `ax54.log`): `km_noNN2_model`,
+`nv_km_noNN2_model` `[propext, Classical.choice, Quot.sound]`; the test
+lemmas `[propext, Quot.sound]`; the `decide` witnesses none.
+
+**The corpus** (`s54_coverage/nnrisk2.py`, the same reading as the Lean
+test, results `nnrisk2_99.txt`, passing list `pass57.txt`): 57 of the 99
+pass. Of the 42 that fail, 37 have a counted role among the roles a caught
+successor carries (`merge`; 25 of them are section 4.73's forward-counting
+inputs, 12 more come from the downward closure), 3 also an NN count, 20 a
+creation role whose inverse is below a filler role (`parent`; the test is
+conservative here, the universal must actually fire at such a child). Of the
+57, 27 are among section 4.73's 45 smallest (no disagreement with HermiT
+there; three of the seven CB-only time-outs are among them: ore_ont_13799,
+6967, 6020).
+
+**What is still not proved** (unchanged in kind from section 4.73): the
+obligations `RealEOK0` and the run invariant (now along `Reach2`) from KM's
+closure conditions for contexts with equality next to individuals. The
+argument for the run invariant on `noNN2` sources, not yet in Lean: a ground
+role atom `R(x, o)` at an anonymous element comes from a role inclusion
+applied to another such atom (`R` stays in `nr2S`), or from a successor
+`f(x)` caught by a nominal; that successor was created along a role in
+`dnS` and carries only roles above it (no merge touches it: its roles are
+not counted), so `R ∈ nr2S`; the parent is never caught (no creation role
+has its inverse in `dnS`). Formalising this needs a support (rank) argument
+over KM's Hyper and Eq in a context with individual terms, i.e. handover
+item 47 (1)–(3).
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -8692,6 +8792,23 @@ two inputs HermiT cannot read; sections 4.62, 4.63).
    (4) Then a router route for `noNN` sources, read under run conditions as
    `.pos` is, and the coverage count.
    (5) As item 46 (1)–(4) otherwise.
+
+48. Fifty-fourth session (sections 0, 4.74): the run invariant of item 47
+   is false for 42 of the 99 inputs (probes `s54_probes/g1`, `g2`, `g4`: a
+   nominal under a universal catches successors along sub-roles; a counted
+   role merges a successor or the parent into the individual); KM agrees
+   with HermiT on all probes, no engine bug. Corrected test `noNN2`
+   (`NomCount2`, checked by `decide`, `km_noNN2_model`); 57 of the 99 pass
+   (`s54_coverage/pass57.txt`). Coverage
+   unchanged (1,448 / 225 / 35).
+
+   **Handover for the next session (written at the end of the
+   fifty-fourth), in order:** item 47 (1)–(4) for the 57 `noNN2` inputs,
+   with the run invariant along `Reach2` (section 4.74 sketches its
+   argument: role inclusions keep `nr2S`, a caught successor carries only
+   roles above its creation role in `dnS`, no merge touches it, no parent
+   is caught). The 42 others need the Nom rule's completeness (with the 94
+   of item 46 (1)).
 
 ## 7. Building and checking
 

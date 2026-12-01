@@ -727,4 +727,5 @@ import ContextCalculus.CBAlg.DataTBoxX
 import ContextCalculus.CBAlg.RedirectEq
 import ContextCalculus.CBAlg.NVRedirectEq
 import ContextCalculus.CBAlg.NomCount
+import ContextCalculus.CBAlg.NomCount2
 import ContextCalculus.CBAlg.RedirectEqPos

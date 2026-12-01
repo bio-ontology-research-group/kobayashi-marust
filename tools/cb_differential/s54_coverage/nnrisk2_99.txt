@@ -1,0 +1,100 @@
+ore_ont_15667 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_3504 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_11895 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_385 {'ok': False, 'why': ['merge'], 'ntgt': 3, 'old_fwd': True}
+ore_ont_178 {'ok': False, 'why': ['merge'], 'ntgt': 3, 'old_fwd': True}
+ore_ont_16197 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_1342 {'ok': False, 'why': ['merge'], 'ntgt': 3, 'old_fwd': True}
+ore_ont_3053 {'ok': False, 'why': ['merge'], 'ntgt': 3, 'old_fwd': True}
+ore_ont_13077 {'ok': True, 'why': [], 'ntgt': 0, 'old_fwd': False}
+ore_ont_9557 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_13799 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_5204 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_12253 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_13805 {'ok': False, 'why': ['merge'], 'ntgt': 6, 'old_fwd': True}
+ore_ont_3843 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_7668 {'ok': False, 'why': ['merge'], 'ntgt': 6, 'old_fwd': True}
+ore_ont_7342 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_6258 {'ok': False, 'why': ['parent'], 'ntgt': 3, 'old_fwd': False}
+ore_ont_16708 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_10320 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_6983 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_8948 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_16191 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_13383 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_5564 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_4032 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_6967 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_13898 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_6857 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_15413 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_3301 {'ok': True, 'why': [], 'ntgt': 2, 'old_fwd': False}
+ore_ont_6278 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_4354 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_15575 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_7828 {'ok': True, 'why': [], 'ntgt': 5, 'old_fwd': False}
+ore_ont_4469 {'ok': False, 'why': ['merge'], 'ntgt': 2, 'old_fwd': False}
+ore_ont_12084 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_1478 {'ok': False, 'why': ['parent'], 'ntgt': 3, 'old_fwd': False}
+ore_ont_8030 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_6020 {'ok': True, 'why': [], 'ntgt': 5, 'old_fwd': False}
+ore_ont_3262 {'ok': False, 'why': ['parent'], 'ntgt': 3, 'old_fwd': False}
+ore_ont_13404 {'ok': False, 'why': ['merge'], 'ntgt': 4, 'old_fwd': True}
+ore_ont_8050 {'ok': False, 'why': ['merge'], 'ntgt': 11, 'old_fwd': True}
+ore_ont_6951 {'ok': False, 'why': ['merge'], 'ntgt': 2, 'old_fwd': True}
+ore_ont_12925 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_8006 {'ok': True, 'why': [], 'ntgt': 2, 'old_fwd': False}
+ore_ont_8019 {'ok': True, 'why': [], 'ntgt': 2, 'old_fwd': False}
+ore_ont_7327 {'ok': True, 'why': [], 'ntgt': 2, 'old_fwd': False}
+ore_ont_9096 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_8911 {'ok': False, 'why': ['parent'], 'ntgt': 3, 'old_fwd': False}
+ore_ont_6446 {'ok': True, 'why': [], 'ntgt': 2, 'old_fwd': False}
+ore_ont_3503 {'ok': True, 'why': [], 'ntgt': 2, 'old_fwd': False}
+ore_ont_8142 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 7, 'old_fwd': False}
+ore_ont_8595 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_13153 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_15297 {'ok': True, 'why': [], 'ntgt': 7, 'old_fwd': False}
+ore_ont_5894 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_509 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_9248 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_7817 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_10952 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_6727 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_12325 {'ok': True, 'why': [], 'ntgt': 6, 'old_fwd': False}
+ore_ont_2703 {'ok': True, 'why': [], 'ntgt': 12, 'old_fwd': False}
+ore_ont_7108 {'ok': True, 'why': [], 'ntgt': 12, 'old_fwd': False}
+ore_ont_12916 {'ok': True, 'why': [], 'ntgt': 9, 'old_fwd': False}
+ore_ont_2604 {'ok': True, 'why': [], 'ntgt': 7, 'old_fwd': False}
+ore_ont_1672 {'ok': True, 'why': [], 'ntgt': 0, 'old_fwd': False}
+ore_ont_3381 {'ok': True, 'why': [], 'ntgt': 7, 'old_fwd': False}
+ore_ont_14818 {'ok': True, 'why': [], 'ntgt': 7, 'old_fwd': False}
+ore_ont_399 {'ok': True, 'why': [], 'ntgt': 7, 'old_fwd': False}
+ore_ont_2677 {'ok': True, 'why': [], 'ntgt': 7, 'old_fwd': False}
+ore_ont_8902 {'ok': True, 'why': [], 'ntgt': 7, 'old_fwd': False}
+ore_ont_2318 {'ok': True, 'why': [], 'ntgt': 8, 'old_fwd': False}
+ore_ont_4567 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 51, 'old_fwd': False}
+ore_ont_12174 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+ore_ont_16666 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 35, 'old_fwd': False}
+ore_ont_2792 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 40, 'old_fwd': False}
+ore_ont_802 {'ok': False, 'why': ['merge'], 'ntgt': 3, 'old_fwd': False}
+ore_ont_3917 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 78, 'old_fwd': False}
+ore_ont_8148 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 42, 'old_fwd': False}
+ore_ont_3077 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 90, 'old_fwd': False}
+ore_ont_699 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 91, 'old_fwd': False}
+ore_ont_11378 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 101, 'old_fwd': False}
+ore_ont_12191 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 101, 'old_fwd': False}
+ore_ont_257 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_13230 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_5548 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_12698 {'ok': False, 'why': ['parent'], 'ntgt': 1, 'old_fwd': False}
+ore_ont_9151 {'ok': False, 'why': ['merge', 'NN', 'parent'], 'ntgt': 201, 'old_fwd': True}
+ore_ont_16420 {'ok': False, 'why': ['merge', 'NN', 'parent'], 'ntgt': 206, 'old_fwd': True}
+ore_ont_9577 {'ok': False, 'why': ['merge', 'NN', 'parent'], 'ntgt': 217, 'old_fwd': True}
+ore_ont_13052 {'ok': False, 'why': ['merge', 'parent'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_4141 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_15687 {'ok': True, 'why': [], 'ntgt': 2, 'old_fwd': False}
+ore_ont_8445 {'ok': False, 'why': ['merge'], 'ntgt': 1, 'old_fwd': True}
+ore_ont_11270 {'ok': False, 'why': ['merge'], 'ntgt': 25, 'old_fwd': True}
+ore_ont_10621 {'ok': False, 'why': ['merge'], 'ntgt': 25, 'old_fwd': True}
+ore_ont_10929 {'ok': True, 'why': [], 'ntgt': 1, 'old_fwd': False}
+DONE
