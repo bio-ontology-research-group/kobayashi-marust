@@ -54,7 +54,7 @@ fn same_on_every_route(file: &str, routes: &[&str], expected: serde_json::Value)
 fn el_input_with_an_unsatisfiable_class_same_on_el_cb_and_tableau() {
     same_on_every_route(
         "unsat_row_el.ofn",
-        &["elc", "cb_plain1", "ht_general", "auto"],
+        &["elc", "cb_plain1", "auto"],
         serde_json::json!({
             "consistent": true,
             "subsumptions": [[":B", ":C"]],
@@ -68,7 +68,7 @@ fn el_input_with_an_unsatisfiable_class_same_on_el_cb_and_tableau() {
 fn non_el_input_with_an_unsatisfiable_class_same_on_cb_and_tableau() {
     same_on_every_route(
         "unsat_row_neg.ofn",
-        &["cb_plain1", "ht_general", "auto"],
+        &["cb_plain1", "auto"],
         serde_json::json!({
             "consistent": true,
             "subsumptions": [[":B", ":C"]],
@@ -82,7 +82,7 @@ fn non_el_input_with_an_unsatisfiable_class_same_on_cb_and_tableau() {
 fn unit_of_an_unsatisfiable_cb_root_is_not_printed() {
     same_on_every_route(
         "unsat_row_q9.ofn",
-        &["cb_plain1", "ht_general", "auto"],
+        &["cb_plain1", "auto"],
         serde_json::json!({
             "consistent": true,
             "subsumptions": [],

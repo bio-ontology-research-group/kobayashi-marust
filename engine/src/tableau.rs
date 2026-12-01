@@ -8633,17 +8633,24 @@ pub(crate) fn own_ht_refusal() -> Option<String> {
     Some(OWN_HT_OFF_MESSAGE.to_string())
 }
 
-/// The library's unit tests exercise the hypertableau itself in-process, so
-/// test builds keep it on unless `KM_TEST_OWN_HT_OFF` is set (the tests of
-/// the switch below). Other builds never read this variable.
-#[cfg(test)]
+/// The experimental opt-in `KM_EXPERIMENTAL_OWN_HT=1`: KM's own hypertableau
+/// answers again, with a warning on stderr. It exists for tests and
+/// diagnostics of that engine (its regression and certificate tests, the
+/// differential tools); answers given under it are not trustworthy. The
+/// library's unit tests exercise the engine in-process, so test builds keep
+/// it on unless `KM_TEST_OWN_HT_OFF` is set (the tests of the switch).
+pub const OWN_HT_EXPERIMENTAL_ENV: &str = "KM_EXPERIMENTAL_OWN_HT";
+
 pub(crate) fn own_ht_test_override() -> bool {
-    std::env::var_os("KM_TEST_OWN_HT_OFF").is_none()
+    #[cfg(test)]
+    if std::env::var_os("KM_TEST_OWN_HT_OFF").is_none() {
+        return true;
+    }
+    own_ht_experimental()
 }
 
-#[cfg(not(test))]
-pub(crate) fn own_ht_test_override() -> bool {
-    false
+pub fn own_ht_experimental() -> bool {
+    std::env::var(OWN_HT_EXPERIMENTAL_ENV).is_ok_and(|value| value == "1")
 }
 
 /// `forced_ht` is used only by the wire-contract regression tests. Production
@@ -8748,6 +8755,12 @@ fn run_tinput_inner_with_bridge(
         if let Some(reason) = own_ht_refusal() {
             return Err(reason);
         }
+    }
+    if own_ht_experimental() && !ht_lean_certification_requested() {
+        eprintln!(
+            "warning: {OWN_HT_EXPERIMENTAL_ENV}=1: KM's own hypertableau may answer; it gave wrong \
+             \"consistent\" answers (docs/OWN-HT-OFF.md)"
+        );
     }
     let native_individuals = native_abox.individuals;
     let native_different = native_abox.different;

@@ -28,7 +28,7 @@ const BOUND: Duration = Duration::from_secs(120);
 
 /// `None` is the automatic route.
 const ROUTES: [Option<&str>; 5] =
-    [None, Some("nominals"), Some("certified_nominals"), Some("ht_general"), Some("ht_bridge")];
+    [None, Some("nominals"), Some("certified_nominals"), Some("ht_bridge")];
 
 type Taxonomy = (bool, BTreeSet<String>, BTreeSet<(String, String)>);
 
@@ -264,7 +264,9 @@ fn forced_one_sorted_route_refuses_both_verdicts() {
                 command.env_remove(key);
             }
         }
-        command.env("KM_ROUTE", "ht_general");
+        // `ht_general` is switched off (docs/OWN-HT-OFF.md); the forced
+        // one-sorted refusal is pinned under the experimental opt-in.
+        command.env("KM_ROUTE", "ht_general").env("KM_EXPERIMENTAL_OWN_HT", "1");
         if allow {
             command.env("KM_ALLOW_APPROXIMATE", "1");
         }

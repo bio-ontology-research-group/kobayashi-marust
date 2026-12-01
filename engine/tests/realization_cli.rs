@@ -181,7 +181,7 @@ fn forced_routes_are_refused_without_the_diagnostic_override() {
 /// (non-zero exit or `DROPPED > 0`) or gives exactly the oracle's rows.
 #[test]
 fn nominal_routes_give_the_oracle_realization_or_decline() {
-    let routes = ["ht_bridge", "certified_nominals", "nominal_ni_abox", "nominals", "ht_full", "certified_card_nominals"];
+    let routes = ["ht_bridge", "certified_nominals", "nominal_ni_abox", "nominals", "certified_card_nominals"];
     let mut answered = 0usize;
     for case in CASES {
         let source = fixture(&format!("{case}.ofn"));

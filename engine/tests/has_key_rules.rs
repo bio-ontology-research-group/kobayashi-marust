@@ -216,7 +216,7 @@ fn no_route_publishes_a_lost_key_as_complete() {
     data.extend(data_values("\"1\"^^xsd:integer", "\"01\"^^xsd:integer"));
     data.extend(key_abox(true));
     for text in [ontology(&object), ontology(&data)] {
-        for route in ["nominals", "certified_nominals", "default", "lean", "ht_general", "ht_rules", "ht_bridge"] {
+        for route in ["nominals", "certified_nominals", "default", "lean", "ht_rules", "ht_bridge"] {
             if let Some(answer) = classify(&text, Some(route)) {
                 assert!(!answer.consistent || answer.dropped >= 1,
                     "{route}: consistent with DROPPED {}\n{text}", answer.dropped);

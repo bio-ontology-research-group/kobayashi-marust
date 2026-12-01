@@ -76,6 +76,20 @@ fn clean_ht_environment() {
         std::env::remove_var(name);
     }
     std::env::set_var("KM_THREADS", "1");
+    // KM's own hypertableau is switched off (docs/OWN-HT-OFF.md); these
+    // tests of its incremental adapter run under the experimental opt-in.
+    std::env::set_var("KM_EXPERIMENTAL_OWN_HT", "1");
+}
+
+#[test]
+fn ht_backend_is_refused_without_the_experimental_opt_in() {
+    let _env = env_lock();
+    clean_ht_environment();
+    std::env::remove_var("KM_EXPERIMENTAL_OWN_HT");
+    let error = IncrementalClassifier::new_with_backend(vec![sub("A", "B")], Some(IncrementalBackend::Ht))
+        .err()
+        .expect("the HT backend must be refused");
+    assert!(error.to_string().contains("switched off"), "{error}");
 }
 
 fn canonical_unsat(

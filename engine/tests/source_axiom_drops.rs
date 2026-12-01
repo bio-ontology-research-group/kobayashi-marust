@@ -180,7 +180,7 @@ fn abox_equality_and_negation_are_counted_on_selected_routes() {
     ];
     for text in cases {
         assert_eq!(classify(text, None), Some((false, 0)), "{text}");
-        for route in ["default", "lean", "ht_general", "cb_plain1"] {
+        for route in ["default", "lean", "cb_plain1"] {
             if let Some((consistent, dropped)) = classify(text, Some(route)) {
                 assert!(!consistent || dropped >= 1, "{route}: consistent with DROPPED {dropped}\n{text}");
             }

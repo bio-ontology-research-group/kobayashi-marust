@@ -361,8 +361,9 @@ impl Route {
             format!(
                 "route {:?} is switched off: it answers only with KM's own hypertableau, which \
                  gave wrong \"consistent\" answers (docs/OWN-HT-OFF.md); use auto, ht_bridge \
-                 (the Konclude port) or a CB route",
-                self.as_str()
+                 (the Konclude port) or a CB route ({}=1 is an experimental opt-in for tests)",
+                self.as_str(),
+                crate::tableau::OWN_HT_EXPERIMENTAL_ENV
             )
         })
     }

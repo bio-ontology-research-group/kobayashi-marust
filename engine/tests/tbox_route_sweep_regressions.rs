@@ -216,7 +216,7 @@ fn cardinality_only_filler_stays_in_the_taxonomy() {
          EquivalentClasses(:E ObjectComplementOf(:B))",
     );
     let answer = expected(&["A", "B"], &[("D", "E"), ("F", "E")]);
-    for route in [None, Some("production_all"), Some("ht_card"), Some("ht_full"), Some("cb_plain1")] {
+    for route in [None, Some("production_all"), Some("cb_plain1")] {
         assert_eq!(classify(&text, route), answer, "route {route:?}");
     }
 }
@@ -270,7 +270,7 @@ fn card_recognition_is_a_decision() {
          ObjectPropertyRange(:s0 ObjectMinCardinality(3 :s0 :A))",
     );
     let answer = expected(&[], &[]);
-    for route in [None, Some("ht_card"), Some("certified_card_proxy_abox"), Some("cb_plain1")] {
+    for route in [None, Some("certified_card_proxy_abox"), Some("cb_plain1")] {
         assert_eq!(classify(&text, route), answer, "route {route:?}");
     }
     // Only C is empty; the ontology is consistent.
@@ -281,7 +281,7 @@ fn card_recognition_is_a_decision() {
          SubClassOf(owl:Thing ObjectSomeValuesFrom(:s1 owl:Thing))",
     );
     let answer = expected(&["C"], &[]);
-    for route in [None, Some("ht_card"), Some("certified_card_proxy_abox"), Some("cb_plain1")] {
+    for route in [None, Some("certified_card_proxy_abox"), Some("cb_plain1")] {
         assert_eq!(classify(&text, route), answer, "route {route:?}");
     }
 }

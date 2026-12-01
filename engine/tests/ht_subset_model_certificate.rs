@@ -8,7 +8,9 @@
 //!
 //! The checker path comes from `KM_HT_TEST_SUBSET_MODEL_CHECKER`
 //! (`lean/run-ht-certification-gate.sh` sets it); without it the tests skip
-//! unless `KM_REQUIRE_LEAN_CHECKERS` is set.
+//! unless `KM_REQUIRE_LEAN_CHECKERS` is set. KM's own hypertableau is
+//! switched off (docs/OWN-HT-OFF.md); these engine tests run `ht_general`
+//! under the experimental opt-in `KM_EXPERIMENTAL_OWN_HT=1`.
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -58,7 +60,7 @@ fn run(axioms: &str, route: &str, checker: Option<&PathBuf>) -> (String, Termina
             command.env_remove(key);
         }
     }
-    command.env("KM_ROUTE", route).args(["classify", "--lines"]).arg(&ontology);
+    command.env("KM_EXPERIMENTAL_OWN_HT", "1").env("KM_ROUTE", route).args(["classify", "--lines"]).arg(&ontology);
     if let Some(checker) = checker {
         command
             .env("KM_HT_SUBSET_MODEL_CERT", &dir)
@@ -192,6 +194,7 @@ fn merged_victims_do_not_block_and_every_terminal_is_emitted() {
         }
     }
     command
+        .env("KM_EXPERIMENTAL_OWN_HT", "1")
         .env("KM_ROUTE", "ht_general")
         .env("KM_HT_SUBSET_MODEL_CERT", &dir)
         .env("KM_HT_INCRBLOCK2_CHECK", "1")

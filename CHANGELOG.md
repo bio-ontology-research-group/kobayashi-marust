@@ -11,7 +11,8 @@
   `ht_qo`, `ht_shoq`, `ht_card`, `ht_features`, `ht_full`, `card_fn` and
   `nominal_ni_tbox` are refused (exit 2); automatic routes answer with the
   Konclude port or the CB engine. HT Lean certification and the DL-safe
-  rules route are unaffected (`docs/OWN-HT-OFF.md`).
+  rules route are unaffected; `KM_EXPERIMENTAL_OWN_HT=1` is an off-by-default
+  opt-in for the engine's own tests (`docs/OWN-HT-OFF.md`).
 - Merged the proof branches: EL, CB and Konclude-port algorithm proofs in
   Lean, the certified classification flags `--el-front-checker` and
   `--cbalg-checker`, and the role-automaton frontend

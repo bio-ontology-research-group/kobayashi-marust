@@ -53,9 +53,13 @@ branch `goal/ht-usage-test`); the Konclude port gives the same answer there.
   `Tableau` with rule clauses. It is a separate route with its own Lean
   certificate (`rules-cert-check`, the rules gate) and is not switched off.
   No wrong answer of it is known.
-- The code itself stays, for the certified route and for the library's
-  unit tests, which run it in-process (test builds keep it on unless
-  `KM_TEST_OWN_HT_OFF` is set; other builds never read that variable).
+- The code itself stays, for the certified route and for tests of the
+  engine. `KM_EXPERIMENTAL_OWN_HT=1` is an experimental opt-in, off by
+  default, that lets it answer again (with a warning on stderr); it exists
+  for the engine's own regression and certificate tests and the differential
+  tools, and its answers are not trustworthy. The library's unit tests run
+  the engine in-process (test builds keep it on unless `KM_TEST_OWN_HT_OFF`
+  is set).
 
 ## Tests
 

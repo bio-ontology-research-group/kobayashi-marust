@@ -6,6 +6,10 @@
 //! The cases were delta-debugged from the ALCHIQ seeds 103, 507 and 639;
 //! the expected answers are HermiT 1.4.3.456's (on the seed declarations; the
 //! extra declared classes here only add subsumptions into the universal `B`).
+//! KM's own hypertableau is switched off (docs/OWN-HT-OFF.md): the routes
+//! `ht_general` and `ht_card` are refused, and run here only under the
+//! experimental opt-in `KM_EXPERIMENTAL_OWN_HT=1` to keep the engine's
+//! regressions pinned; the automatic routes must give HermiT's answers.
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::PathBuf;
@@ -43,6 +47,9 @@ fn classify(text: &str, route: &str) -> Answer {
         if key.to_string_lossy().starts_with("KM_") {
             command.env_remove(key);
         }
+    }
+    if matches!(route, "ht_general" | "ht_card") {
+        command.env("KM_EXPERIMENTAL_OWN_HT", "1");
     }
     command
         .env("KM_ROUTE", route)
@@ -96,6 +103,27 @@ fn classify(text: &str, route: &str) -> Answer {
     Answer { consistent, unsat, subs }
 }
 
+/// A switched-off route is refused before any reasoning (exit 2).
+fn refused(text: &str, route: &str) {
+    let path = std::env::temp_dir().join(format!(
+        "km-subset-blocking-{}-{}.ofn",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::write(&path, text).unwrap();
+    let fixture = Fixture(path);
+    let output = Command::new(env!("CARGO_BIN_EXE_km"))
+        .env_remove("KM_EXPERIMENTAL_OWN_HT")
+        .env("KM_ROUTE", route)
+        .args(["classify", "--lines"])
+        .arg(&fixture.0)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{route}");
+    assert!(output.stdout.is_empty(), "{route}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("switched off"), "{route}");
+}
+
 const HEADER: &str = "Prefix(:=<http://example.org/g#>)\n\
     Prefix(owl:=<http://www.w3.org/2002/07/owl#>)\n\
     Ontology(<http://example.org/g>\n\
@@ -126,6 +154,7 @@ const NO_LAST_SUCCESSOR: &str = "EquivalentClasses(:D ObjectSomeValuesFrom(:t Ob
 
 #[test]
 fn gained_recognition_literal_blocks_no_successor() {
+    refused(&ontology(NO_LAST_SUCCESSOR), "ht_general");
     for route in ["ht_general", "auto"] {
         assert_eq!(classify(&ontology(NO_LAST_SUCCESSOR), route), inconsistent(), "{route}");
     }
@@ -141,6 +170,7 @@ fn gained_literal_at_an_existential_successor() {
          EquivalentClasses(:Q3 ObjectIntersectionOf(ObjectIntersectionOf(:D :A) ObjectMaxCardinality(2 :t :C)))",
     );
     let want = answer(&["D", "Q3"], &[("A", "B"), ("C", "B"), ("E", "B"), ("Q1", "B"), ("Q2", "B")]);
+    refused(&ontology(NO_LAST_SUCCESSOR), "ht_general");
     for route in ["ht_general", "auto"] {
         assert_eq!(classify(&text, route), want, "{route}");
     }
@@ -165,6 +195,7 @@ fn gained_literal_under_an_at_least_recognition() {
             ("D", "B"), ("D", "C"), ("D", "Q3"), ("Q3", "B"),
         ],
     );
+    refused(&ontology(NO_LAST_SUCCESSOR), "ht_general");
     for route in ["ht_general", "auto"] {
         assert_eq!(classify(&text, route), want, "{route}");
     }
@@ -182,7 +213,9 @@ fn card_arm_subset_blocking_on_the_automatic_route() {
         Declaration(ObjectProperty(:p)) Declaration(ObjectProperty(:q))\n\
         SubObjectPropertyOf(ObjectPropertyChain(:p :q) :q)\n\
         ClassAssertion(:E :a) ObjectPropertyAssertion(:p :a :b) ClassAssertion(:E :b)";
+    refused(&ontology(&tbox), "ht_card");
     assert_eq!(classify(&ontology(&tbox), "ht_card"), inconsistent());
+    assert_eq!(classify(&ontology(&tbox), "auto"), inconsistent());
     let text = ontology(&format!("{tbox}\n{abox}"));
     for route in ["auto", "certified_card_proxy_abox"] {
         assert_eq!(classify(&text, route), inconsistent(), "{route}");

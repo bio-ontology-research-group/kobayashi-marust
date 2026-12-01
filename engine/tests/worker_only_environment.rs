@@ -29,6 +29,10 @@ fn classify(route: Option<&str>, extra: &[(&str, &str)]) -> (String, String) {
         }
     }
     command.env("KM_THREADS", "1");
+    if route == Some("ht_general") {
+        // Switched off (docs/OWN-HT-OFF.md); pinned under the opt-in.
+        command.env("KM_EXPERIMENTAL_OWN_HT", "1");
+    }
     for (key, value) in extra {
         command.env(key, value);
     }
