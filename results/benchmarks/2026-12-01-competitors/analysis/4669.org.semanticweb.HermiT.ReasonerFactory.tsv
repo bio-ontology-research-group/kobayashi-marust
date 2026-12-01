@@ -1,0 +1,11 @@
+M	method	owlapi-black-box
+M	prepare_ns	8899841011
+M	explain_ns	19630730679
+M	module_logical_axioms	111132
+M	module_axioms	184128
+M	entailed	true
+M	explanation_axioms	3
+A	EquivalentClasses(<http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001> ObjectComplementOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000051> <http://purl.obolibrary.org/obo/BFO_0000001>)))
+A	EquivalentClasses(<http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000002> ObjectComplementOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000051> <http://purl.obolibrary.org/obo/BFO_0000002>)))
+A	SubClassOf(<http://purl.obolibrary.org/obo/BFO_0000002> <http://purl.obolibrary.org/obo/BFO_0000001>)
+Z	complete

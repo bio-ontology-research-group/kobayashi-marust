@@ -1,0 +1,6 @@
+ore_ont_14551 km-head factpp jfact konclude rustdl
+ore_ont_3545 km-head openllet jfact oxidowl konclude factpp rustdl
+ore_ont_9429 km-head factpp jfact
+ore_ont_9540 km-head konclude oxidowl hermit
+ore_ont_3794 km-head konclude konclude-head
+ore_ont_1123 km-head openllet

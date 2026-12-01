@@ -1,0 +1,23 @@
+M	method	owlapi-black-box
+M	prepare_ns	3881316456
+M	explain_ns	17016357627
+M	module_logical_axioms	20962
+M	module_axioms	31226
+M	entailed	true
+M	explanation_axioms	15
+A	EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HollowPathologicalBodyPart> ObjectIntersectionOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyPart> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasPathologicalStatus> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#pathological>) ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasTopology> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hollowTopology>)))
+A	EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#RightHeartAtrium> ObjectIntersectionOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HeartAtrium> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasLeftRightSelector> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#rightSelection>)))
+A	EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hollowTopology> ObjectIntersectionOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#Topology> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasAbsoluteState> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hollow>)))
+A	EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#tubularTopology> ObjectIntersectionOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#Topology> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasAbsoluteState> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#tubular>)))
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DividedRightHeartAtrium> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#RightHeartAtrium>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DividedRightHeartAtrium> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasPathologicalStatus> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#pathological>))
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HeartAtrium> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HeartChamber>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HeartChamber> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDCVSBodyPart>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HeartChamber> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasTopology> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#tubularTopology>))
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDBodyPart> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyPart>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDCVSBodyPart> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDInternalBodyPart>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDInternalBodyPart> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDBodyPart>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#actuallyHollow> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#trulyHollow>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#trulyHollow> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hollow>)
+A	SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#tubular> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#actuallyHollow>)
+Z	complete

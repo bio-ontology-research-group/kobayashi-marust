@@ -1,0 +1,14 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+<groupId>org.kmbenchmark</groupId><artifactId>runner-factpp</artifactId><version>1</version>
+<!-- FaCT++ OWL API 4 wrapper sources (mavenreleaseowlapi4/src/main/java of d7f37735) + the common runner, OWL API 4.5.29 -->
+<properties><maven.compiler.release>11</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+<dependencies><dependency><groupId>net.sourceforge.owlapi</groupId><artifactId>owlapi-distribution</artifactId><version>4.5.29</version></dependency></dependencies>
+<build><sourceDirectory>../src/main/java</sourceDirectory><plugins>
+<plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration><excludes><exclude>**/protege/**</exclude></excludes></configuration></plugin>
+<plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.6.0</version>
+<executions><execution><id>add</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals>
+<configuration><sources><source>/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/src/factpp-src/mavenreleaseowlapi4/src/main/java</source></sources></configuration></execution></executions></plugin>
+<plugin><artifactId>maven-assembly-plugin</artifactId><version>3.7.1</version>
+<configuration><descriptorRefs><descriptorRef>jar-with-dependencies</descriptorRef></descriptorRefs><finalName>runner-factpp</finalName><appendAssemblyId>false</appendAssemblyId></configuration>
+<executions><execution><phase>package</phase><goals><goal>single</goal></goals></execution></executions></plugin>
+</plugins></build></project>

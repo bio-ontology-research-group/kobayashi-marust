@@ -1,0 +1,13 @@
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+C	false
+Z	complete
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+FaCT++.Kernel: Reasoner for the SROIQ(D) Description Logic, 64-bit
+Copyright (C) Dmitry Tsarkov, 2002-2015. Version 1.6.4 (23 August 2015)
+C	false
+Z	complete
+{"consistent": false, "subsumptions": [], "unsatisfiable": ["http://obi.sourceforge.net/ontology/OBI.owl#OBI_1", "http://obi.sourceforge.net/ontology/OBI.owl#OBI_10", "http://obi.sourceforge.net/ontolclassification serialise error: Broken pipe (os error 32)

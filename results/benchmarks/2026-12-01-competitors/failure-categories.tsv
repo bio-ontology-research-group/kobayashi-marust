@@ -1,0 +1,36 @@
+reasoner	task	status	category	runs	example
+factpp	cls	process_error	other: exit 139	50	ore_ont_11464
+factpp	cls	process_error	other: org.semanticweb.owlapi.reasoner.ReasonerInternalException: DLConceptTaxonomy.cpp:224: asse	1	ore_ont_10517
+factpp	cls	process_error	unsupported construct	28	ore_ont_9800
+factpp	con	process_error	other: exit 139	50	ore_ont_11464
+factpp	con	process_error	unsupported construct	28	ore_ont_9800
+hermit	cls	process_error	literal rejected as malformed	7	ore_ont_3545
+hermit	cls	process_error	other: exit 1	1	ore_ont_10949
+hermit	cls	process_error	other: java.lang.NullPointerException: operands cannot be null or empty	2	ore_ont_10407
+hermit	cls	process_error	unsupported construct	6	ore_ont_15753
+hermit	con	process_error	literal rejected as malformed	7	ore_ont_3545
+hermit	con	process_error	other: exit 1	1	ore_ont_10949
+hermit	con	process_error	other: java.lang.NullPointerException: operands cannot be null or empty	2	ore_ont_10407
+hermit	con	process_error	unsupported construct	6	ore_ont_15753
+jfact	cls	process_error	other: exit 1	33	ore_ont_11695
+jfact	cls	process_error	other: java.lang.NullPointerException	1	ore_ont_4903
+jfact	cls	process_error	other: java.util.NoSuchElementException	1	ore_ont_11647
+jfact	cls	process_error	other: uk.ac.manchester.cs.jfact.helpers.UnreachableSituationException: Unreachable situation!	1	ore_ont_12182
+jfact	con	process_error	other: exit 1	34	ore_ont_11695
+jfact	con	process_error	other: uk.ac.manchester.cs.jfact.helpers.UnreachableSituationException: Unreachable situation!	1	ore_ont_12182
+km-head	cls	answer_rejected	answer rejected: incomplete or dropped axioms	1	ore_ont_15753
+openllet	cls	process_error	other: exit 1	3	ore_ont_12451
+openllet	cls	process_error	other: java.util.ConcurrentModificationException	18	ore_ont_16089
+openllet	cls	process_error	other: openllet.core.exceptions.InternalReasonerException: Caching inconsistent results for FunAn	1	ore_ont_218
+openllet	con	process_error	other: exit 1	2	ore_ont_12451
+oxidowl	cls	answer_rejected	answer rejected: its consistency run did not finish	244	ore_ont_5002
+oxidowl	cls	process_error	other: exit 1	3	ore_ont_15635
+oxidowl	con	process_error	other: exit 1	3	ore_ont_15635
+rustdl	cls	answer_rejected	answer rejected: incomplete or dropped axioms	48	ore_ont_12369
+rustdl	cls	process_error	other: exit 1	1	ore_ont_10860
+rustdl	con	process_error	incomplete answer (declined)	68	ore_ont_12191
+rustdl	con	process_error	other: exit 1	1	ore_ont_10860
+sequoia	cls	process_error	other: scala.NotImplementedError: an implementation is missing	4	ore_ont_10460
+sequoia	cls	process_error	unsupported construct	1028	ore_ont_1743
+sequoia	con	process_error	other: scala.NotImplementedError: an implementation is missing	4	ore_ont_10460
+sequoia	con	process_error	unsupported construct	1028	ore_ont_1743

@@ -1,0 +1,4 @@
+ore_ont_15682 km-head konclude konclude-head hermit openllet jfact
+ore_ont_6333 km-head konclude konclude-head
+ore_ont_4669 km-head elk whelk
+ore_ont_1123 km-head openllet elk
