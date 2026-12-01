@@ -107,3 +107,23 @@ Details: `results/benchmarks/2026-12-01-release-merge-checks/README.md`.
   `ore_ont_15753` now reports 31 dropped rule clauses (same rows),
   `ore_ont_15803` publishes 2.4 million edges instead of 0.4 million with the
   same closure. 15 time and 14 memory flags (total time +11 %).
+
+## Follow-up (2026-12-01 evening)
+
+Details: the follow-up section of
+`results/benchmarks/2026-12-01-release-merge-checks/README.md`.
+
+- Java: the two `ReductionsTest` checks now expect the refusal (it is the
+  correct behaviour after `2703625f`); 263 tests, 0 failures, 0 errors on
+  Protégé 5 and 6.
+- 14 of the flagged inputs came from one cause: `km classify` built the
+  certified-CB publication audit (cb-refine) on every run. Now only under
+  `--cbalg-checker` (`08cbdcbe`); those inputs are back to 1.8.0.
+- Kept, because removing them would undo a correctness fix: `ore_ont_15803`
+  (C6, sparse-Horn reader declines unions with mixed definitions; 3 s ->
+  about 115 s), `ore_ont_205` and `ore_ont_7499` (own hypertableau off; about
+  13 s -> 40 s), `ore_ont_714` and `ore_ont_7203` (CB completeness fixes
+  `e28acd53`, `7fe94169`; 0.2 s -> 6.5 s, 11 s -> 17 s).
+- Pool gate rerun: 1,696 solved by both, none lost; total time +6 %
+  (was +11 %); 5 time flags and 1 memory flag (was 15 and 14).
+- Rust (CI recipe): 3,913 passed, 0 failed, 13 ignored. Rules gate 40 of 40.

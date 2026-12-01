@@ -627,6 +627,16 @@ role. Unit test `sparse_horn_nominal_with_existentials_is_not_inert`; before
 the fix the reader answered this input with no subsumption (test failed with
 `A ⊑ C missing: rows {}`).
 
+**C11. Sparse-Horn reader ignores members of a nominal class that are not
+enumerands (completeness bug, fixed on `goal/release-merge` by declining,
+1 Dec 2026).** The acceptance check above looks only at the enumerands'
+types. `D ≡ {i}`, `i : D`, `j : D`, `j : E` entail `D ⊑ E` (`j` is `i`), and
+with `DifferentIndividuals(i, j)` the source is inconsistent; the reader
+answered neither. Fix: decline when an individual asserted into a nominal
+class is not one of its enumerands. Unit test
+`sparse_horn_nominal_with_an_unlisted_member_declines`. Not modelled in Lean
+(the link from the acceptance condition to `nominal_inert` was already open).
+
 End-to-end check (release `km` rebuilt from eef27ab1, 28 Nov 2026; outputs in
 `docs/el-probes-2026-11-28.txt`): the C8 input now reports `dropped: 4`
 (default) and `--route elc` refuses (4 `RoleChainConsumer` dropped); the

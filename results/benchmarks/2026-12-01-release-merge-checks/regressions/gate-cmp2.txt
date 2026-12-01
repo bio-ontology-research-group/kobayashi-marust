@@ -1,0 +1,6 @@
+missing 0 ref solved 1696 cand solved 1696 both 1696 time ref 2510 cand 2663 peak MB 10260 10229
+lost 0 []
+gain 0 []
+hashdiff 23 ['ore_ont_11110', 'ore_ont_11315', 'ore_ont_11899', 'ore_ont_12351', 'ore_ont_12414', 'ore_ont_12567', 'ore_ont_12992', 'ore_ont_1325', 'ore_ont_13483', 'ore_ont_14861', 'ore_ont_15753', 'ore_ont_15803', 'ore_ont_16235', 'ore_ont_191', 'ore_ont_2497', 'ore_ont_3737', 'ore_ont_4074', 'ore_ont_4755', 'ore_ont_4938', 'ore_ont_6120', 'ore_ont_7203', 'ore_ont_7868', 'ore_ont_8068']
+timeflag 5 [('ore_ont_12993', 10.9, 17.22), ('ore_ont_15803', 3.39, 122.8), ('ore_ont_205', 14.72, 49.43), ('ore_ont_714', 0.21, 6.57), ('ore_ont_7499', 11.63, 42.37)]
+memflag 1 [('ore_ont_15803', 366688, 4872572)]
