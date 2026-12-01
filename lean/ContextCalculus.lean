@@ -724,3 +724,7 @@ import ContextCalculus.CBAlg.ComposedXM
 import ContextCalculus.CBAlg.GroundEqDiffN
 import ContextCalculus.CBAlg.ComposedXO
 import ContextCalculus.CBAlg.DataTBoxX
+import ContextCalculus.CBAlg.RedirectEq
+import ContextCalculus.CBAlg.NVRedirectEq
+import ContextCalculus.CBAlg.NomCount
+import ContextCalculus.CBAlg.RedirectEqPos
