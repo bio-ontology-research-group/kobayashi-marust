@@ -608,8 +608,8 @@ fn classify_help() {
     println!("  DROPPED N           clauses outside the handled fragment (N > 0: incomplete answer)");
     println!("  APPROXIMATE<TAB>R   (forced route, KM_ALLOW_APPROXIMATE=1) the answer is approximate: R");
     println!("  LENIENT<TAB>W       (--lenient) source rewrite applied before the certified pipeline: W");
-    println!("  SUB<TAB>C<TAB>D     C is subsumed by D");
-    println!("  UNSAT<TAB>C         C is unsatisfiable");
+    println!("  SUB<TAB>C<TAB>D     C is subsumed by D (C satisfiable; on every route)");
+    println!("  UNSAT<TAB>C         C is unsatisfiable (below every class; no SUB rows of its own)");
     println!("  TYPE<TAB>a<TAB>C    (--realize) O entails C(a); owl:Thing is never listed");
     println!("  SAME<TAB>a<TAB>b    (--realize) O entails a = b, once per pair with a < b");
     println!("  TOP<TAB>C           (--top) C is equivalent to owl:Thing");

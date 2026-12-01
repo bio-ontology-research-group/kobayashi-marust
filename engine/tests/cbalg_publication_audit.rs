@@ -102,6 +102,8 @@ fn every_published_row_is_a_checked_row() {
         }
     }
     assert!(answers >= 1, "the checker read no answer");
+    // an unsatisfiable class is published without its row, on every route
+    checked_pairs.retain(|(a, _)| !checked_unsat.contains(a));
     assert_eq!(pairs, checked_pairs, "published pairs differ from the checked rows");
     assert_eq!(unsat, checked_unsat, "published unsatisfiable classes differ from the checked rows");
     // the rows of both equivalent classes are published, and checked
@@ -147,25 +149,33 @@ fn certified_classify_refuses_unchecked_outputs() {
     }
 }
 
-/// Plain `classify` prints the row of an unsatisfiable class on some routes
-/// only (q9: the CB route has `A ⊑ C`, the automatic route none), so the
-/// certified route refuses such an answer instead of printing either.
+/// q9 (`A ⊑ ∃r.Self ⊓ ≥2 r.C ⊓ ≤2 r ⊓ ¬C ⊓ ∃r.D`): the CB root of the
+/// unsatisfiable `A` holds the unit `C` beside the empty clause.  Every route
+/// publishes `A` as unsatisfiable without a row, so the certified route
+/// publishes the same answer as plain `classify` (it refused this answer
+/// while plain printed the row on some routes only).
 #[test]
-fn a_row_of_an_unsatisfiable_class_is_not_published() {
+fn an_unsatisfiable_class_is_published_without_its_row() {
     let dir = scratch("cbalg_audit_unsat_row");
     let keep = dir.join("checked");
     std::fs::create_dir_all(&keep).unwrap();
     let checker = fake_checker(&dir, &keep, "");
+    let q9 = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/unsat_row_q9.ofn");
     let out = Command::new(env!("CARGO_BIN_EXE_km"))
         .arg("classify")
         .arg("--cbalg-checker")
         .arg(&checker)
-        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/unsat_row_q9.ofn"))
+        .arg(q9)
         .env("TMPDIR", &dir)
         .output()
         .expect("km runs");
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(!out.status.success(), "{stderr}");
-    assert!(stderr.contains("depends on the route"), "{stderr}");
-    assert!(out.stdout.is_empty());
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("publication audit passed"), "{stderr}");
+    let certified: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(certified["unsatisfiable"], serde_json::json!([":A"]));
+    assert_eq!(certified["subsumptions"], serde_json::json!([]));
+    let plain = Command::new(env!("CARGO_BIN_EXE_km")).arg("classify").arg(q9).env("TMPDIR", &dir).output().unwrap();
+    assert!(plain.status.success());
+    assert_eq!(out.stdout, plain.stdout, "certified and plain answers differ");
 }

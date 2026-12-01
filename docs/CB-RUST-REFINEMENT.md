@@ -301,6 +301,50 @@ in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
 
+### 5.0l Twelfth session (2026-12-01): rows of unsatisfiable classes dropped on every route
+
+Decision (A) of 5.0k, taken: plain `km classify` prints no `SUB` row whose
+subclass is unsatisfiable, on every route; the class is listed under
+`unsatisfiable` only.  One filter, `drop_unsatisfiable_rows`
+(`orchestrate/mod.rs`), runs on the outermost answer of
+`classify_with_evidence_mode` whatever route produced it (flat pairs,
+grouped JSON rows, and the reachability graph, where clearing the edges of
+an unsatisfiable subject removes exactly its pairs, since a class with a
+path to an unsatisfiable class is unsatisfiable).  The extended outputs
+already dropped these rows (docs/V1.7.0-SPEED.md 4(c3)), and so did the
+checked publication (`classification_check`).  `km --help` says so.
+
+Certified route: `cbalg_audit::expected_from_answers` drops the pairs of
+every class that some checked answer reads as unsatisfiable, so the
+publication audit expects what plain prints; the refusal "whose printing
+depends on the route" is now a mapping-error check (a published row of an
+unsatisfiable class).  No Lean change: the checker reads rows, not the
+printing convention.
+
+Tests: `tests/unsat_rows_route_independent.rs` runs three small inputs
+(`unsat_row_el.ofn` = `u1`, `unsat_row_neg.ofn` = `u3`, `unsat_row_q9.ofn`)
+through `elc` (EL input only), `cb_plain1`, `ht_general`, `auto` and the
+default route, JSON and lines, and requires byte-identical output equal to a
+fixed answer; `tests/top_cli.rs` now expects no `SUB :A :E` for `top-unsat`
+and the `--top` taxonomy equal to plain; `cbalg_publication_audit` publishes
+q9 (certified = plain, byte-identical).  Full suite (`cargo test --release
+--no-fail-fast`): 3,906 passed, 21 failed, all 21 the known library tests
+that need the Lean checker variables of `lean/checker-env.sh` (18
+`tableau::hypertableau`, 2 `tableau`, 1 `cli::cb_derivation_candidate_tests`);
+every integration test passes.
+
+**Measurement** (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s15/m/`,
+same 718 inputs, certified only, engine `km-unsatrows1`, checker 42; plain
+recomputed for the 59 inputs whose plain answer lists an unsatisfiable
+class, the others reused from `s10`): **published 260, none different from
+plain** (before 259): corpus 114 of 300 (`ore_ont_12792` published in the
+batch this time), probes 146 of 418 (new: `s31_probes/q9`).  Of the 59
+recomputed plain answers 56 are unchanged and 3 (`ore_ont_12992`, `14861`,
+`7868`) lost exactly their rows of unsatisfiable classes (55, 1,440, 1,110);
+none of the three publishes, for reasons unrelated to these rows and as
+before (12992: frontend clauses not justified; 7868: no CB worker checked;
+14861: the checker refuses with an empty reason after 207 s).
+
 ### 5.0k Eleventh session (2026-12-01): loops with transitive roles; rows of unsatisfiable classes; test environment
 
 Checker `cbalg-cert-check-42`, engine `km-audit4` (= `7bdffeaa`; this

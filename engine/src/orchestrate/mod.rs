@@ -2251,11 +2251,54 @@ fn classify_with_evidence_mode(
         } else if let Ok(evidence) = &mut result {
             unescape_classification_evidence(evidence);
         }
+        if let Ok(evidence) = &mut result {
+            drop_unsatisfiable_rows(evidence);
+        }
     }
     if let (Some(source), Ok(evidence)) = (&checked_source, &mut result) {
         source.verify(evidence)?;
     }
     result
+}
+
+/// The publication convention of every route: an unsatisfiable class is
+/// listed under `unsatisfiable` and has no `SUB` row.  Such a row is entailed
+/// (the class is below every class), but which of them a route derives
+/// depends on the route (EL lists every derived superclass, CB the units of
+/// its root context, the tableau none), so plain `classify` would differ by
+/// route; the extended outputs already drop them (docs/V1.7.0-SPEED.md
+/// 4(c3)), and so does the checked publication (`classification_check`).
+/// Applied once, to the outermost answer, whatever route produced it.
+fn drop_unsatisfiable_rows(evidence: &mut ClassificationEvidence) {
+    let c = &mut evidence.classification;
+    if !c.consistent || c.unsatisfiable.is_empty() {
+        return;
+    }
+    let unsat: std::collections::HashSet<&str> = c.unsatisfiable.iter().map(String::as_str).collect();
+    c.subsumptions.retain(|[a, _]| !unsat.contains(a.as_str()));
+    if let Some(grouped) = &mut evidence.grouped_subsumptions {
+        let dropped: std::collections::HashSet<u32> = grouped
+            .iris
+            .iter()
+            .enumerate()
+            .filter(|(_, iri)| unsat.contains(iri.as_ref()))
+            .map(|(i, _)| i as u32)
+            .collect();
+        if dropped.is_empty() {
+            return;
+        }
+        grouped.rows.retain(|subject, _| !dropped.contains(subject));
+        // A class with a path to an unsatisfiable class is unsatisfiable
+        // itself, so clearing the edges of the unsatisfiable subjects removes
+        // exactly their pairs from the closure.
+        if let Some(graph) = &mut grouped.reachability_graph {
+            for &subject in &dropped {
+                if let Some(edges) = graph.get_mut(subject as usize) {
+                    edges.clear();
+                }
+            }
+        }
+    }
 }
 
 fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {

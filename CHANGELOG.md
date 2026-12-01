@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Plain `km classify` prints no `SUB` row whose subclass is unsatisfiable,
+  on every route; the class is listed under `unsatisfiable` (`UNSAT`) only.
+  Before, EL routes printed every derived superclass of such a class, CB
+  routes some and tableau routes none, so the answer depended on the route.
+  The extended outputs (`--realize`, `--properties`, `--top`) already did
+  this. `km classify --cbalg-checker` now publishes such answers.
+
 ## [1.8.0] - 2026-11-28
 
 Lean completeness proof for SROIQ-regular ontologies. Notes:
