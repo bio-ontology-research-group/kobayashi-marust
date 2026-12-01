@@ -1,0 +1,53 @@
+import ContextCalculus.CheckerTerm
+import ContextCalculus.ELCompletion
+
+/-!
+# Copy of `ELCommonSourceRecognizer` with a small import closure
+
+This file is a copy of `ContextCalculus/ELCommonSourceRecognizer.lean` (the
+recogniser of the pure EL fragment of the common clause source), made so that
+the Rust-refinement project `lean-aeneas/` (Lean 4.36) can compile it: the
+original imports `KMCommonRoutingSource`, whose import closure (207 files)
+does not compile under 4.36 unchanged.  The recogniser itself needs only
+`CheckerTerm`, `ELCompletion` and the two source-level definitions `Entails`
+and `Unsatisfiable` of `KMCommonRoutingSource`, which are copied below into
+`Source`.
+
+Differences from the original, and nothing else (check with
+`diff` after the header; `docs/EL-RUST-REFINEMENT.md` section 12):
+* this header and the imports;
+* the namespace `ContextCalculus.ELCommonSourceRecognizerCopy` instead of
+  `ContextCalculus.ELCommonSourceRecognizer`;
+* `open ContextCalculus.ELCommonSourceRecognizerCopy.Source` instead of
+  `open ContextCalculus.KMCommonRoutingSource`;
+* proof steps that Lean 4.36 no longer accepts, if any, are marked
+  `-- 4.36:`.
+
+`ContextCalculus.ELCommonSourceRecognizerCopyLink` (main project, Lean 4.30)
+proves that `Source.Entails` and `Source.Unsatisfiable` are the originals
+(`rfl`), that the helpers over shared types are the originals, and restates
+the copy's theorems `recognizeEL_entails_iff` and `recognizeEL_unsat_iff`
+with the original semantics.  The functions over the copy's own types
+(`ParsedItem`, `RecognizedEL`) are checked to be the original text by
+`tools/check_recognizer_copy.py`.
+-/
+
+namespace ContextCalculus.ELCommonSourceRecognizerCopy.Source
+
+open ContextCalculus
+open ContextCalculus.CheckerTerm
+
+/-- Copy of `KMCommonRoutingSource.Entails`. -/
+def Entails (ontology : List FCL) (sub sup : Nat) : Prop :=
+  ∀ (Domain : Type) (model : TModel Domain),
+    (∀ clause ∈ ontology, valid model clause) →
+    ∀ value, model.conc sub value → model.conc sup value
+
+/-- Copy of `KMCommonRoutingSource.Unsatisfiable`. -/
+def Unsatisfiable (ontology : List FCL) (concept : Nat) : Prop :=
+  ∀ (Domain : Type) (model : TModel Domain),
+    (∀ clause ∈ ontology, valid model clause) →
+    ∀ value, ¬ model.conc concept value
+
+end ContextCalculus.ELCommonSourceRecognizerCopy.Source
+

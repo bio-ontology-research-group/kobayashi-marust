@@ -915,7 +915,7 @@ theorem transAxiom_le (s : St) (ax : Axiom) : Le s (transAxiom s ax) := by
   | disjointObjectProperties _ => simp only [transAxiom]; exact Le.rfl
   | functional _ => simp only [transAxiom]; exact Le.rfl
   | inverseFunctional _ => simp only [transAxiom]; exact Le.rfl
-  | reflexive _ => simp only [transAxiom]; exact Le.rfl
+  | reflexive r => simp only [transAxiom]; exact (internR_le _ s).trans (emit_le _ _)
   | irreflexive _ => simp only [transAxiom]; exact Le.rfl
   | asymmetric _ => simp only [transAxiom]; exact Le.rfl
   | subDataPropertyOf _ _ => simp only [transAxiom]; exact Le.rfl
@@ -968,7 +968,7 @@ theorem transAxiom_wf {s : St} (hs : WF s) (ax : Axiom) : WF (transAxiom s ax) :
   | disjointObjectProperties _ => simp only [transAxiom]; exact hs
   | functional _ => simp only [transAxiom]; exact hs
   | inverseFunctional _ => simp only [transAxiom]; exact hs
-  | reflexive _ => simp only [transAxiom]; exact hs
+  | reflexive r => simp only [transAxiom]; exact emit_wf (internR_wf hs)
   | irreflexive _ => simp only [transAxiom]; exact hs
   | asymmetric _ => simp only [transAxiom]; exact hs
   | subDataPropertyOf _ _ => simp only [transAxiom]; exact hs
@@ -1169,7 +1169,13 @@ theorem transAxiom_restrict (s : St) (hs : WF s) (ax : Axiom)
   | disjointObjectProperties _ => simp [Axiom.isEL] at hEL
   | functional _ => simp [Axiom.isEL] at hEL
   | inverseFunctional _ => simp [Axiom.isEL] at hEL
-  | reflexive _ => simp [Axiom.isEL] at hEL
+  | reflexive r =>
+      simp only [transAxiom] at hle
+      simp only [Axiom.isEL] at hEL
+      have hrk := ((emit_le _ _).trans hle).rmap _ _ (internR_rmap (propIRI r) s)
+      have hcl := hJ _ (hle.out _ (mem_emit _ _))
+      intro x
+      exact (restrict_prop hEL hrk x x).2 (hcl x)
   | irreflexive _ => simp [Axiom.isEL] at hEL
   | asymmetric _ => simp [Axiom.isEL] at hEL
   | subDataPropertyOf _ _ => simp [Axiom.isEL] at hEL
@@ -1379,7 +1385,14 @@ theorem transAxiom_extend (s : St) (hs : WF s) (ax : Axiom)
   | disjointObjectProperties _ => simp [Axiom.isEL] at hEL
   | functional _ => simp [Axiom.isEL] at hEL
   | inverseFunctional _ => simp [Axiom.isEL] at hEL
-  | reflexive _ => simp [Axiom.isEL] at hEL
+  | reflexive r =>
+      simp only [transAxiom] at hle ⊢
+      simp only [Axiom.isEL] at hEL
+      have hrk := extend_prop I F hT hB hEL
+        (((emit_le _ _).trans hle).rdefs _ _ (internR_rdefs (r := propIRI r) hs))
+      refine good_emit I F hT hB (good_internR I F hT hB hg) ?_
+      intro x
+      exact (hrk x x).2 (hI x)
   | irreflexive _ => simp [Axiom.isEL] at hEL
   | asymmetric _ => simp [Axiom.isEL] at hEL
   | subDataPropertyOf _ _ => simp [Axiom.isEL] at hEL
@@ -1498,7 +1511,7 @@ theorem scanAxiom_le_wf (s : St) (ax : Axiom) :
   | disjointObjectProperties _ => exact ⟨Le.rfl, id⟩
   | functional _ => exact ⟨Le.rfl, id⟩
   | inverseFunctional _ => exact ⟨Le.rfl, id⟩
-  | reflexive _ => exact ⟨Le.rfl, id⟩
+  | reflexive r => exact ⟨internR_le _ s, internR_wf⟩
   | irreflexive _ => exact ⟨Le.rfl, id⟩
   | asymmetric _ => exact ⟨Le.rfl, id⟩
   | subDataPropertyOf _ _ => exact ⟨Le.rfl, id⟩

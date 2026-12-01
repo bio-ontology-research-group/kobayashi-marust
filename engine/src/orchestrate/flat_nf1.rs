@@ -18,6 +18,12 @@ use std::io::{self, BufRead, BufReader};
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::flatcore::flat_buf_put;
+use crate::sparsecore::{
+    sh_saturate, sh_type, SparseExistential, SparseExistentialRule, SparseGraph, SparseHornRule,
+    SparseMixedRule,
+};
+
 const MIN_DIRECT_SOURCE_BYTES: u64 = 32 << 20;
 const MIN_SPARSE_HORN_SOURCE_BYTES: u64 = 32 << 20;
 const MIN_SPARSE_HORN_ABOX_SOURCE_BYTES: u64 = 24 << 20;
@@ -1034,31 +1040,6 @@ fn flat_source_screen<R: BufRead>(mut reader: R) -> io::Result<bool> {
 }
 
 #[derive(Clone)]
-struct SparseHornRule {
-    body: Vec<u32>,
-    head: Option<u32>,
-}
-
-#[derive(Clone, Copy)]
-struct SparseExistential {
-    sub: u32,
-    role: u32,
-    filler: u32,
-}
-
-#[derive(Clone, Copy)]
-struct SparseExistentialRule {
-    role: u32,
-    filler: u32,
-    head: u32,
-}
-
-struct SparseMixedRule {
-    named: Vec<u32>,
-    existential: Vec<(u32, u32)>,
-    head: u32,
-}
-
 struct SparseUnionRule {
     defined: u32,
     alternatives: Vec<u32>,
@@ -1069,6 +1050,217 @@ struct SparseRedundantNominal {
     individuals: Vec<Arc<str>>,
 }
 
+/// The sparse-Horn rounds as written before `sparsecore` (all rule kinds,
+/// including unions). Kept as the reference of the differential tests of
+/// `sparsecore::sh_saturate` and `sparse_union_rounds`. `false` on a clash.
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+fn sparse_rounds_legacy(
+    outgoing: &mut [Vec<u32>],
+    incoming: &mut [Vec<u32>],
+    n: usize,
+    horn_rules: &[SparseHornRule],
+    existentials: &[SparseExistential],
+    existential_rules: &[SparseExistentialRule],
+    mixed_rules: &[SparseMixedRule],
+    union_rules: &[SparseUnionRule],
+    transitive_roles: &HashSet<u32>,
+) -> bool {
+    loop {
+        let mut additions: Vec<(u32, u32)> = Vec::new();
+        for rule in horn_rules {
+            let mut common = reverse_reach(rule.body[0], &incoming);
+            for &operand in &rule.body[1..] {
+                let reaches = reverse_reach(operand, &incoming);
+                for (candidate, reaches_operand) in common.iter_mut().zip(reaches) {
+                    *candidate &= reaches_operand;
+                }
+            }
+            let Some(head) = rule.head else {
+                if common.into_iter().any(|candidate| candidate) {
+                    return false;
+                }
+                continue;
+            };
+            let reaches_head = reverse_reach(head, &incoming);
+            additions.extend(
+                common
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(|(sub, candidate)| {
+                        (candidate && !reaches_head[sub]).then_some((sub as u32, head))
+                    }),
+            );
+        }
+
+        for rule in existential_rules {
+            let filler_sources = reverse_reach(rule.filler, &incoming);
+            let mut has_target = vec![false; n];
+            let seeds = existentials.iter().filter_map(|edge| {
+                (edge.role == rule.role && filler_sources[edge.filler as usize]).then_some(edge.sub)
+            });
+            close_downward(&mut has_target, &incoming, seeds);
+            if transitive_roles.contains(&rule.role) {
+                loop {
+                    let seeds: Vec<u32> = existentials
+                        .iter()
+                        .filter_map(|edge| {
+                            (edge.role == rule.role
+                                && has_target[edge.filler as usize]
+                                && !has_target[edge.sub as usize])
+                                .then_some(edge.sub)
+                        })
+                        .collect();
+                    if seeds.is_empty() {
+                        break;
+                    }
+                    close_downward(&mut has_target, &incoming, seeds);
+                }
+            }
+            let reaches_head = reverse_reach(rule.head, &incoming);
+            additions.extend(
+                has_target
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(|(sub, holds)| {
+                        (holds && !reaches_head[sub]).then_some((sub as u32, rule.head))
+                    }),
+            );
+        }
+
+        for rule in mixed_rules {
+            let mut common = vec![true; n];
+            for &operand in &rule.named {
+                let reaches = reverse_reach(operand, &incoming);
+                for (candidate, reaches_operand) in common.iter_mut().zip(reaches) {
+                    *candidate &= reaches_operand;
+                }
+            }
+            for &(role, filler) in &rule.existential {
+                let filler_sources = reverse_reach(filler, &incoming);
+                let mut has_target = vec![false; n];
+                let seeds = existentials.iter().filter_map(|edge| {
+                    (edge.role == role && filler_sources[edge.filler as usize]).then_some(edge.sub)
+                });
+                close_downward(&mut has_target, &incoming, seeds);
+                if transitive_roles.contains(&role) {
+                    loop {
+                        let seeds: Vec<u32> = existentials
+                            .iter()
+                            .filter_map(|edge| {
+                                (edge.role == role
+                                    && has_target[edge.filler as usize]
+                                    && !has_target[edge.sub as usize])
+                                    .then_some(edge.sub)
+                            })
+                            .collect();
+                        if seeds.is_empty() {
+                            break;
+                        }
+                        close_downward(&mut has_target, &incoming, seeds);
+                    }
+                }
+                for (candidate, has_edge) in common.iter_mut().zip(has_target) {
+                    *candidate &= has_edge;
+                }
+            }
+            let reaches_head = reverse_reach(rule.head, &incoming);
+            additions.extend(common.into_iter().enumerate().filter_map(|(sub, holds)| {
+                (holds && !reaches_head[sub]).then_some((sub as u32, rule.head))
+            }));
+        }
+
+        for rule in union_rules {
+            let mut common = forward_reach(rule.alternatives[0], &outgoing);
+            for &alternative in &rule.alternatives[1..] {
+                let reaches = forward_reach(alternative, &outgoing);
+                for (candidate, reached) in common.iter_mut().zip(reaches) {
+                    *candidate &= reached;
+                }
+            }
+            let defined_reaches = forward_reach(rule.defined, &outgoing);
+            additions.extend(common.into_iter().enumerate().filter_map(|(sup, holds)| {
+                (holds && !defined_reaches[sup]).then_some((rule.defined, sup as u32))
+            }));
+        }
+
+        additions.sort_unstable();
+        additions.dedup();
+        if additions.is_empty() {
+            break;
+        }
+        for (sub, sup) in additions {
+            outgoing[sub as usize].push(sup);
+            incoming[sup as usize].push(sub);
+        }
+    }
+    true
+}
+
+/// The union rounds of the sparse-Horn reader through the proved
+/// `sparsecore::sh_saturate`: `D ≡ A1 ⊔ … ⊔ An` adds `D ⊑ X` for every `X`
+/// that every `Ai` reaches and `D` does not, which on the reversed graph is
+/// the conjunctive rule `A1 ⊓ … ⊓ An ⊑ D` (`X` reaches every `Ai`, not `D`).
+/// So the adjacency is passed swapped (`pred` = the forward lists) with one
+/// conjunctive rule per union and no other rule; Lean:
+/// `FlatCore.union_rows_exact`. No headless rule, so no clash. Returns the
+/// forward lists.
+fn sparse_union_rounds(
+    outgoing: Vec<Vec<u32>>,
+    incoming: Vec<Vec<u32>>,
+    union_rules: &[SparseUnionRule],
+) -> Vec<Vec<u32>> {
+    debug_assert!(union_rules.iter().all(|rule| !rule.alternatives.is_empty()));
+    let rules: Vec<SparseHornRule> = union_rules
+        .iter()
+        .map(|rule| SparseHornRule { body: rule.alternatives.clone(), head: Some(rule.defined) })
+        .collect();
+    let n = outgoing.len();
+    let mut reversed = SparseAdjacency { outgoing: incoming, incoming: outgoing };
+    let (mut common, mut tmp, mut ft) = (vec![false; n], vec![false; n], vec![false; n]);
+    let mut stack: Vec<u32> = Vec::new();
+    let answered = sh_saturate(
+        &mut reversed,
+        &[],
+        &[],
+        &rules,
+        &[],
+        &[],
+        &mut common,
+        &mut tmp,
+        &mut ft,
+        &mut stack,
+    );
+    debug_assert!(answered, "union rounds have no headless rule");
+    reversed.incoming
+}
+
+/// The class graph of the sparse-Horn reader behind `sparsecore::SparseGraph`
+/// (trusted, see docs/EL-RUST-REFINEMENT.md section 10): `incoming` is the
+/// reversal of `outgoing`, and `commit` adds every pair to both.
+struct SparseAdjacency {
+    outgoing: Vec<Vec<u32>>,
+    incoming: Vec<Vec<u32>>,
+}
+
+impl SparseGraph for SparseAdjacency {
+    #[inline]
+    fn pred(&self, v: u32) -> &[u32] {
+        &self.incoming[v as usize]
+    }
+
+    fn commit(&mut self, adds: &mut Vec<(u32, u32)>) {
+        adds.sort_unstable();
+        adds.dedup();
+        for &(sub, sup) in adds.iter() {
+            self.outgoing[sub as usize].push(sup);
+            self.incoming[sup as usize].push(sub);
+        }
+        adds.clear();
+    }
+}
+
+#[cfg(test)]
 fn reverse_reach(target: u32, incoming: &[Vec<u32>]) -> Vec<bool> {
     let mut found = vec![false; incoming.len()];
     let mut stack = vec![target];
@@ -1082,6 +1274,7 @@ fn reverse_reach(target: u32, incoming: &[Vec<u32>]) -> Vec<bool> {
     found
 }
 
+#[cfg(test)]
 fn close_downward(found: &mut [bool], incoming: &[Vec<u32>], seeds: impl IntoIterator<Item = u32>) {
     let mut stack: Vec<u32> = seeds.into_iter().collect();
     while let Some(concept) = stack.pop() {
@@ -1093,6 +1286,7 @@ fn close_downward(found: &mut [bool], incoming: &[Vec<u32>], seeds: impl IntoIte
     }
 }
 
+#[cfg(test)]
 fn forward_reach(source: u32, outgoing: &[Vec<u32>]) -> Vec<bool> {
     let mut found = vec![false; outgoing.len()];
     let mut stack = vec![source];
@@ -1515,7 +1709,32 @@ fn classify_sparse_horn_reader<R: BufRead>(
     if saw_existential_assertion && !existential_rules.is_empty() {
         return Ok(None);
     }
+    // A mixed definition with an existential operand reads roles exactly like
+    // an existential-left rule, so the same RBox restriction applies (C7:
+    // `r ⊑ s`, `X ⊑ ∃r.F`, `X ⊑ A`, `D ≡ A ⊓ ∃s.F` entail `X ⊑ D`).
+    if (saw_unimplemented_nf4_rbox || saw_existential_assertion)
+        && mixed_rules.iter().any(|rule| !rule.existential.is_empty())
+    {
+        return Ok(None);
+    }
     if saw_unimplemented_nf4_rbox && !existential_rules.is_empty() {
+        return Ok(None);
+    }
+    // A named union `D ≡ A1 ⊔ … ⊔ An` is read only through the common-super
+    // rule below (`D ⊑ X` when every `Ai ⊑ X`). Together with a conjunctive,
+    // mixed or existential-left rule the union also acts by case analysis:
+    // `D ≡ A1 ⊔ A2`, `A1 ⊓ E ⊑ Z`, `A2 ⊓ E ⊑ Z` entail `D ⊓ E ⊑ Z`, which
+    // that rule never derives (docs/EL-ALGORITHM-PROOF.md, C6). Decline.
+    if !union_rules.is_empty()
+        && (!horn_rules.is_empty() || !mixed_rules.is_empty() || !existential_rules.is_empty())
+    {
+        return Ok(None);
+    }
+    // Individuals are typed below by closing their asserted classes under the
+    // saturated graph and the conjunctive rules. A mixed rule with an
+    // existential operand would also need the individual's role successors,
+    // which this reader does not compute (C5). Decline.
+    if !assertions.is_empty() && mixed_rules.iter().any(|rule| !rule.existential.is_empty()) {
         return Ok(None);
     }
     // A finite nominal definition is taxonomy-inert in this positive Horn
@@ -1526,6 +1745,18 @@ fn classify_sparse_horn_reader<R: BufRead>(
     // types. Object/existential assertions would invalidate that argument.
     if !redundant_nominals.is_empty() {
         if saw_existential_assertion {
+            return Ok(None);
+        }
+        // The argument also needs a one-element counter-model per class,
+        // which existentials break: `D ≡ {i}`, `i : D`, `A ⊑ D`, `A ⊑ ∃r.D`,
+        // `∃r.A ⊑ C` entail `A ⊑ C` (every `A` and its `r`-successor are `i`),
+        // which the rounds below never derive (docs/EL-ALGORITHM-PROOF.md,
+        // C9). Decline nominals together with any existential.
+        if !existentials.is_empty()
+            || !existential_rules.is_empty()
+            || mixed_rules.iter().any(|rule| !rule.existential.is_empty())
+            || !transitive_roles.is_empty()
+        {
             return Ok(None);
         }
         let mut explicit: HashMap<&str, Vec<u32>> = HashMap::new();
@@ -1600,133 +1831,39 @@ fn classify_sparse_horn_reader<R: BufRead>(
         }
     }
 
-    loop {
-        let mut additions: Vec<(u32, u32)> = Vec::new();
-        for rule in &horn_rules {
-            let mut common = reverse_reach(rule.body[0], &incoming);
-            for &operand in &rule.body[1..] {
-                let reaches = reverse_reach(operand, &incoming);
-                for (candidate, reaches_operand) in common.iter_mut().zip(reaches) {
-                    *candidate &= reaches_operand;
-                }
-            }
-            let Some(head) = rule.head else {
-                if common.into_iter().any(|candidate| candidate) {
-                    return Ok(None);
-                }
-                continue;
-            };
-            let reaches_head = reverse_reach(head, &incoming);
-            additions.extend(
-                common
-                    .into_iter()
-                    .enumerate()
-                    .filter_map(|(sub, candidate)| {
-                        (candidate && !reaches_head[sub]).then_some((sub as u32, head))
-                    }),
-            );
+    if union_rules.is_empty() {
+        // The rounds of the conjunctive, existential-left and mixed rules run
+        // in `sparsecore::sh_saturate`, proved against the Lean model
+        // `ELSparseHorn` (docs/EL-RUST-REFINEMENT.md, section 10). Conjunctive
+        // bodies have at least two operands (the model's `WF`).
+        debug_assert!(horn_rules.iter().all(|rule| rule.body.len() >= 2));
+        let trans: Vec<u32> = transitive_roles.iter().copied().collect();
+        let mut graph = SparseAdjacency { outgoing, incoming };
+        let n = names.len();
+        let (mut common, mut tmp, mut ft) = (vec![false; n], vec![false; n], vec![false; n]);
+        let mut stack: Vec<u32> = Vec::new();
+        if !sh_saturate(
+            &mut graph,
+            &existentials,
+            &trans,
+            &horn_rules,
+            &existential_rules,
+            &mixed_rules,
+            &mut common,
+            &mut tmp,
+            &mut ft,
+            &mut stack,
+        ) {
+            return Ok(None);
         }
-
-        for rule in &existential_rules {
-            let filler_sources = reverse_reach(rule.filler, &incoming);
-            let mut has_target = vec![false; names.len()];
-            let seeds = existentials.iter().filter_map(|edge| {
-                (edge.role == rule.role && filler_sources[edge.filler as usize]).then_some(edge.sub)
-            });
-            close_downward(&mut has_target, &incoming, seeds);
-            if transitive_roles.contains(&rule.role) {
-                loop {
-                    let seeds: Vec<u32> = existentials
-                        .iter()
-                        .filter_map(|edge| {
-                            (edge.role == rule.role
-                                && has_target[edge.filler as usize]
-                                && !has_target[edge.sub as usize])
-                                .then_some(edge.sub)
-                        })
-                        .collect();
-                    if seeds.is_empty() {
-                        break;
-                    }
-                    close_downward(&mut has_target, &incoming, seeds);
-                }
-            }
-            let reaches_head = reverse_reach(rule.head, &incoming);
-            additions.extend(
-                has_target
-                    .into_iter()
-                    .enumerate()
-                    .filter_map(|(sub, holds)| {
-                        (holds && !reaches_head[sub]).then_some((sub as u32, rule.head))
-                    }),
-            );
-        }
-
-        for rule in &mixed_rules {
-            let mut common = vec![true; names.len()];
-            for &operand in &rule.named {
-                let reaches = reverse_reach(operand, &incoming);
-                for (candidate, reaches_operand) in common.iter_mut().zip(reaches) {
-                    *candidate &= reaches_operand;
-                }
-            }
-            for &(role, filler) in &rule.existential {
-                let filler_sources = reverse_reach(filler, &incoming);
-                let mut has_target = vec![false; names.len()];
-                let seeds = existentials.iter().filter_map(|edge| {
-                    (edge.role == role && filler_sources[edge.filler as usize]).then_some(edge.sub)
-                });
-                close_downward(&mut has_target, &incoming, seeds);
-                if transitive_roles.contains(&role) {
-                    loop {
-                        let seeds: Vec<u32> = existentials
-                            .iter()
-                            .filter_map(|edge| {
-                                (edge.role == role
-                                    && has_target[edge.filler as usize]
-                                    && !has_target[edge.sub as usize])
-                                    .then_some(edge.sub)
-                            })
-                            .collect();
-                        if seeds.is_empty() {
-                            break;
-                        }
-                        close_downward(&mut has_target, &incoming, seeds);
-                    }
-                }
-                for (candidate, has_edge) in common.iter_mut().zip(has_target) {
-                    *candidate &= has_edge;
-                }
-            }
-            let reaches_head = reverse_reach(rule.head, &incoming);
-            additions.extend(common.into_iter().enumerate().filter_map(|(sub, holds)| {
-                (holds && !reaches_head[sub]).then_some((sub as u32, rule.head))
-            }));
-        }
-
-        for rule in &union_rules {
-            let mut common = forward_reach(rule.alternatives[0], &outgoing);
-            for &alternative in &rule.alternatives[1..] {
-                let reaches = forward_reach(alternative, &outgoing);
-                for (candidate, reached) in common.iter_mut().zip(reaches) {
-                    *candidate &= reached;
-                }
-            }
-            let defined_reaches = forward_reach(rule.defined, &outgoing);
-            additions.extend(common.into_iter().enumerate().filter_map(|(sup, holds)| {
-                (holds && !defined_reaches[sup]).then_some((rule.defined, sup as u32))
-            }));
-        }
-
-        additions.sort_unstable();
-        additions.dedup();
-        if additions.is_empty() {
-            break;
-        }
-        for (sub, sup) in additions {
-            outgoing[sub as usize].push(sup);
-            incoming[sup as usize].push(sub);
-        }
+        outgoing = graph.outgoing;
+    } else {
+        // Union definitions (declined above together with any conjunctive,
+        // mixed or existential-left rule): the common-super rounds are the
+        // conjunctive rounds of the proved `sh_saturate` on the reversed
+        // graph (docs/EL-RUST-REFINEMENT.md, section 11).
+        debug_assert!(horn_rules.is_empty() && mixed_rules.is_empty() && existential_rules.is_empty());
+        outgoing = sparse_union_rounds(outgoing, incoming, &union_rules);
     }
     for supers in &mut outgoing {
         supers.sort_unstable();
@@ -1737,19 +1874,20 @@ fn classify_sparse_horn_reader<R: BufRead>(
         for (individual, class) in &assertions {
             by_individual.entry(individual.clone()).or_default().push(*class);
         }
+        let mut types = vec![false; names.len()];
+        let mut stack: Vec<u32> = Vec::new();
         for classes in by_individual.into_values() {
-            let mut types = vec![false; names.len()];
-            let mut stack = classes;
-            while let Some(class) = stack.pop() {
-                if types[class as usize] {
-                    continue;
-                }
-                types[class as usize] = true;
-                stack.extend(outgoing[class as usize].iter().copied());
+            // Close the individual's types under the graph AND the
+            // conjunctive rules: `i : A`, `i : B`, `A ⊓ B ⊑ C` makes `i : C`
+            // even though no class reaches both `A` and `B` (C5).
+            // `sparsecore::sh_type`, proved in `FlatCore.type_spec`
+            // (docs/EL-RUST-REFINEMENT.md, section 11).
+            types.fill(false);
+            let sp = classes.len();
+            for (at, &class) in classes.iter().enumerate() {
+                flat_buf_put(&mut stack, at, class);
             }
-            if horn_rules.iter().any(|rule| {
-                rule.head.is_none() && rule.body.iter().all(|operand| types[*operand as usize])
-            }) {
+            if !sh_type(&outgoing, &horn_rules, &mixed_rules, &mut types, &mut stack, sp) {
                 return Ok(None);
             }
         }
@@ -2042,27 +2180,32 @@ fn classify_reader<R: BufRead>(
             incoming[sup as usize].push(sub as u32);
         }
     }
-    let reaches = |target: u32| {
-        let mut found = vec![false; n];
-        let mut stack = vec![target];
-        while let Some(concept) = stack.pop() {
-            if found[concept as usize] {
-                continue;
+    // `flatcore::flat_common_reach` (Aeneas-translated, proved in
+    // lean-aeneas/FlatCore) on the reversed graph: some class reaches both
+    // operands exactly when it answers `true`.
+    if !disjoint.is_empty() {
+        let mut seen_left = vec![0u32; n];
+        let mut seen_right = vec![0u32; n];
+        let (mut gen_left, mut gen_right) = (0u32, 0u32);
+        let mut stack = Vec::new();
+        let mut scratch = Vec::new();
+        for &(left, right) in &disjoint {
+            let (next_left, next_right, common) = crate::flatcore::flat_common_reach(
+                &incoming,
+                left,
+                right,
+                &mut seen_left,
+                gen_left,
+                &mut seen_right,
+                gen_right,
+                &mut stack,
+                &mut scratch,
+            );
+            gen_left = next_left;
+            gen_right = next_right;
+            if common {
+                return Ok(None);
             }
-            found[concept as usize] = true;
-            stack.extend(incoming[concept as usize].iter().copied());
-        }
-        found
-    };
-    for &(left, right) in &disjoint {
-        let left_sources = reaches(left);
-        let right_sources = reaches(right);
-        if left_sources
-            .iter()
-            .zip(right_sources.iter())
-            .any(|(left, right)| *left && *right)
-        {
-            return Ok(None);
         }
     }
 
@@ -2101,24 +2244,13 @@ fn classify_reader<R: BufRead>(
     let mut seen = vec![0u32; n];
     let mut generation = 0u32;
     let mut stack = Vec::new();
+    let mut reached = Vec::new();
     for concept in 0..n {
-        generation = generation.wrapping_add(1);
-        if generation == 0 {
-            seen.fill(0);
-            generation = 1;
-        }
-        seen[concept] = generation;
-        stack.clear();
-        stack.extend(outgoing[concept].iter().copied());
-        while let Some(sup) = stack.pop() {
-            let index = sup as usize;
-            if seen[index] == generation {
-                continue;
-            }
-            seen[index] = generation;
-            closure[concept].push(sup);
-            stack.extend(outgoing[index].iter().copied());
-        }
+        let (next, count) = crate::flatcore::flat_reach_row(
+            &outgoing, concept as u32, &mut seen, generation, &mut stack, &mut reached,
+        );
+        generation = next;
+        closure[concept] = reached[..count].to_vec();
         closure[concept].sort_unstable();
     }
 
@@ -2138,6 +2270,278 @@ fn classify_reader<R: BufRead>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `sparsecore::sh_saturate` (the proved rounds) against the rounds as
+    /// written before (`sparse_rounds_legacy`) on random rule sets: same
+    /// clash verdict, same final graph.
+    #[test]
+    fn sparsecore_rounds_match_the_legacy_rounds_on_random_rule_sets() {
+        let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = |bound: u32| -> u32 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % u64::from(bound)) as u32
+        };
+        let mut answered = 0;
+        for case in 0..400 {
+            let n = 2 + next(14);
+            let roles = 1 + next(3);
+            let mut outgoing = vec![Vec::new(); n as usize];
+            for _ in 0..next(2 * n) {
+                let (a, b) = (next(n), next(n));
+                if a != b {
+                    outgoing[a as usize].push(b);
+                }
+            }
+            for supers in &mut outgoing {
+                supers.sort_unstable();
+                supers.dedup();
+            }
+            let existentials: Vec<SparseExistential> = (0..next(n + 2))
+                .map(|_| SparseExistential { sub: next(n), role: next(roles), filler: next(n) })
+                .collect();
+            let horn_rules: Vec<SparseHornRule> = (0..next(4))
+                .map(|_| SparseHornRule {
+                    body: (0..2 + next(2)).map(|_| next(n)).collect(),
+                    head: if next(6) == 0 { None } else { Some(next(n)) },
+                })
+                .collect();
+            let existential_rules: Vec<SparseExistentialRule> = (0..next(3))
+                .map(|_| SparseExistentialRule { role: next(roles), filler: next(n), head: next(n) })
+                .collect();
+            let mixed_rules: Vec<SparseMixedRule> = (0..next(3))
+                .map(|_| SparseMixedRule {
+                    named: (0..next(2)).map(|_| next(n)).collect(),
+                    existential: (0..1 + next(2)).map(|_| (next(roles), next(n))).collect(),
+                    head: next(n),
+                })
+                .collect();
+            let transitive_roles: HashSet<u32> = (0..roles).filter(|_| next(2) == 0).collect();
+            let mut incoming = vec![Vec::new(); n as usize];
+            for (sub, supers) in outgoing.iter().enumerate() {
+                for &sup in supers {
+                    incoming[sup as usize].push(sub as u32);
+                }
+            }
+            let (mut out_a, mut in_a) = (outgoing.clone(), incoming.clone());
+            let legacy = sparse_rounds_legacy(
+                &mut out_a,
+                &mut in_a,
+                n as usize,
+                &horn_rules,
+                &existentials,
+                &existential_rules,
+                &mixed_rules,
+                &[],
+                &transitive_roles,
+            );
+            let trans: Vec<u32> = transitive_roles.iter().copied().collect();
+            let mut graph = SparseAdjacency { outgoing, incoming };
+            let (mut common, mut tmp, mut ft) =
+                (vec![true; n as usize], vec![true; n as usize], vec![false; n as usize]);
+            let mut stack = vec![7; 3];
+            let proved = sh_saturate(
+                &mut graph,
+                &existentials,
+                &trans,
+                &horn_rules,
+                &existential_rules,
+                &mixed_rules,
+                &mut common,
+                &mut tmp,
+                &mut ft,
+                &mut stack,
+            );
+            assert_eq!(legacy, proved, "case {case}: clash verdict");
+            if legacy {
+                answered += 1;
+                for supers in out_a.iter_mut().chain(graph.outgoing.iter_mut()) {
+                    supers.sort_unstable();
+                    supers.dedup();
+                }
+                assert_eq!(out_a, graph.outgoing, "case {case}: final graph");
+            }
+        }
+        assert!(answered > 100, "too few answered cases: {answered}");
+    }
+
+    /// The union rounds through `sh_saturate` on the reversed graph
+    /// (`sparse_union_rounds`) against the legacy union rounds: same final
+    /// graph on random graphs with random union definitions.
+    #[test]
+    fn union_rounds_on_the_reversed_graph_match_the_legacy_union_rounds() {
+        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = |bound: u32| -> u32 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % u64::from(bound)) as u32
+        };
+        let mut grew = 0;
+        for case in 0..400 {
+            let n = 2 + next(14);
+            let mut outgoing = vec![Vec::new(); n as usize];
+            for _ in 0..next(2 * n) {
+                let (a, b) = (next(n), next(n));
+                if a != b {
+                    outgoing[a as usize].push(b);
+                }
+            }
+            let union_rules: Vec<SparseUnionRule> = (0..1 + next(4))
+                .map(|_| SparseUnionRule {
+                    defined: next(n),
+                    alternatives: (0..2 + next(2)).map(|_| next(n)).collect(),
+                })
+                .collect();
+            // The reader's start graph holds `Ai ⊑ D` for `Ai ≠ D`.
+            for rule in &union_rules {
+                for &a in &rule.alternatives {
+                    if a != rule.defined {
+                        outgoing[a as usize].push(rule.defined);
+                    }
+                }
+            }
+            for supers in &mut outgoing {
+                supers.sort_unstable();
+                supers.dedup();
+            }
+            let mut incoming = vec![Vec::new(); n as usize];
+            for (sub, supers) in outgoing.iter().enumerate() {
+                for &sup in supers {
+                    incoming[sup as usize].push(sub as u32);
+                }
+            }
+            let before: usize = outgoing.iter().map(Vec::len).sum();
+            let (mut out_a, mut in_a) = (outgoing.clone(), incoming.clone());
+            assert!(sparse_rounds_legacy(
+                &mut out_a,
+                &mut in_a,
+                n as usize,
+                &[],
+                &[],
+                &[],
+                &[],
+                &union_rules,
+                &HashSet::new(),
+            ));
+            let mut out_b = sparse_union_rounds(outgoing, incoming, &union_rules);
+            for supers in out_a.iter_mut().chain(out_b.iter_mut()) {
+                supers.sort_unstable();
+                supers.dedup();
+            }
+            assert_eq!(out_a, out_b, "case {case}: final graph");
+            if out_a.iter().map(Vec::len).sum::<usize>() > before {
+                grew += 1;
+            }
+        }
+        assert!(grew > 40, "too few cases where the union rule fired: {grew}");
+    }
+
+    /// The ABox typing loop as written before `sparsecore::sh_type`: the
+    /// closed type, or `None` when a headless rule fires.
+    fn legacy_type(
+        outgoing: &[Vec<u32>],
+        horn_rules: &[SparseHornRule],
+        mixed_rules: &[SparseMixedRule],
+        classes: Vec<u32>,
+    ) -> Option<Vec<bool>> {
+        let mut types = vec![false; outgoing.len()];
+        let mut stack = classes;
+        loop {
+            while let Some(class) = stack.pop() {
+                if types[class as usize] {
+                    continue;
+                }
+                types[class as usize] = true;
+                stack.extend(outgoing[class as usize].iter().copied());
+            }
+            for rule in horn_rules {
+                if let Some(head) = rule.head {
+                    if !types[head as usize] && rule.body.iter().all(|o| types[*o as usize]) {
+                        stack.push(head);
+                    }
+                }
+            }
+            for rule in mixed_rules {
+                if rule.existential.is_empty()
+                    && !types[rule.head as usize]
+                    && rule.named.iter().all(|o| types[*o as usize])
+                {
+                    stack.push(rule.head);
+                }
+            }
+            if stack.is_empty() {
+                break;
+            }
+        }
+        if horn_rules
+            .iter()
+            .any(|rule| rule.head.is_none() && rule.body.iter().all(|o| types[*o as usize]))
+        {
+            return None;
+        }
+        Some(types)
+    }
+
+    /// `sparsecore::sh_type` (proved) against the former typing loop on
+    /// random graphs, rules and asserted classes, with reused buffers.
+    #[test]
+    fn sh_type_matches_the_legacy_abox_typing_loop() {
+        let mut state: u64 = 0x1234_5678_9abc_def1;
+        let mut next = |bound: u32| -> u32 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % u64::from(bound)) as u32
+        };
+        let (mut clashes, mut grew) = (0, 0);
+        let mut stack: Vec<u32> = vec![3; 5];
+        for case in 0..600 {
+            let n = 2 + next(14);
+            let mut outgoing = vec![Vec::new(); n as usize];
+            for _ in 0..next(2 * n) {
+                let (a, b) = (next(n), next(n));
+                if a != b {
+                    outgoing[a as usize].push(b);
+                }
+            }
+            let horn_rules: Vec<SparseHornRule> = (0..next(5))
+                .map(|_| SparseHornRule {
+                    body: (0..2 + next(2)).map(|_| next(n)).collect(),
+                    head: if next(5) == 0 { None } else { Some(next(n)) },
+                })
+                .collect();
+            let mixed_rules: Vec<SparseMixedRule> = (0..next(3))
+                .map(|_| SparseMixedRule {
+                    named: (0..1 + next(2)).map(|_| next(n)).collect(),
+                    existential: (0..next(2)).map(|_| (0, next(n))).collect(),
+                    head: next(n),
+                })
+                .collect();
+            let classes: Vec<u32> = (0..1 + next(3)).map(|_| next(n)).collect();
+            let want = legacy_type(&outgoing, &horn_rules, &mixed_rules, classes.clone());
+            let mut types = vec![false; n as usize];
+            for (at, &class) in classes.iter().enumerate() {
+                flat_buf_put(&mut stack, at, class);
+            }
+            let ok = sh_type(&outgoing, &horn_rules, &mixed_rules, &mut types, &mut stack, classes.len());
+            match want {
+                None => {
+                    assert!(!ok, "case {case}: clash missed");
+                    clashes += 1;
+                }
+                Some(want) => {
+                    assert!(ok, "case {case}: spurious clash");
+                    assert_eq!(want, types, "case {case}: type");
+                    if want.iter().filter(|&&b| b).count() > classes.len() {
+                        grew += 1;
+                    }
+                }
+            }
+        }
+        assert!(clashes > 20 && grew > 100, "too few interesting cases: {clashes} {grew}");
+    }
 
     fn source(declarations: usize, tail: &str) -> String {
         let mut file = String::from("Ontology(<http://example.org/o>\n");
@@ -2232,11 +2636,21 @@ SubClassOf(<http://e/E> ObjectSomeValuesFrom(<http://e/r> <http://e/F>))
 EquivalentClasses(<http://e/A> ObjectIntersectionOf(<http://e/C> ObjectSomeValuesFrom(<http://e/r> <http://e/F>)))
 )
 "#;
-        let result = classify_sparse_horn_reader(std::io::Cursor::new(text), 6, true)
-            .expect("reader")
-            .expect("accepted mixed fragment");
+        // A union together with a mixed rule is declined (C6).
         assert!(
-            classify_sparse_horn_reader(std::io::Cursor::new(text), 6, false)
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 6, true)
+                .expect("reader")
+                .is_none()
+        );
+        let text = text.replace(
+            "EquivalentClasses(<http://e/A> ObjectIntersectionOf(<http://e/C> ObjectSomeValuesFrom(<http://e/r> <http://e/F>)))\n",
+            "",
+        );
+        let result = classify_sparse_horn_reader(std::io::Cursor::new(&text), 6, true)
+            .expect("reader")
+            .expect("accepted union fragment");
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(&text), 6, false)
                 .expect("reader")
                 .is_none()
         );
@@ -2250,7 +2664,84 @@ EquivalentClasses(<http://e/A> ObjectIntersectionOf(<http://e/C> ObjectSomeValue
         };
         let reaches = |sub: &str, sup: &str| forward_reach(id(sub) as u32, &graph)[id(sup)];
         assert!(reaches("http://e/D", "http://e/C"));
-        assert!(reaches("http://e/E", "http://e/A"));
+    }
+
+    #[test]
+    fn sparse_horn_declines_a_union_that_feeds_a_conjunction() {
+        let _test_env = crate::test_env::write();
+        // `Def ≡ A1 ⊔ A2`, `A1 ⊓ E ⊑ Z`, `A2 ⊓ E ⊑ Z`, `C ⊑ Def`, `C ⊑ E`
+        // entail `C ⊑ Z`, which the common-super rule misses (C6).
+        let text = r#"Ontology(
+Declaration(Class(<http://e/Def>))
+Declaration(Class(<http://e/A1>))
+Declaration(Class(<http://e/A2>))
+Declaration(Class(<http://e/E>))
+Declaration(Class(<http://e/Z>))
+Declaration(Class(<http://e/C>))
+EquivalentClasses(<http://e/Def> ObjectUnionOf(<http://e/A1> <http://e/A2>))
+SubClassOf(ObjectIntersectionOf(<http://e/A1> <http://e/E>) <http://e/Z>)
+SubClassOf(ObjectIntersectionOf(<http://e/A2> <http://e/E>) <http://e/Z>)
+SubClassOf(<http://e/C> <http://e/Def>)
+SubClassOf(<http://e/C> <http://e/E>)
+)
+"#;
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 6, true)
+                .expect("reader")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn sparse_horn_declines_a_role_inclusion_that_feeds_a_mixed_rule() {
+        let _test_env = crate::test_env::write();
+        // `r ⊑ s`, `X ⊑ ∃r.F`, `X ⊑ A`, `D ≡ A ⊓ ∃s.F` entail `X ⊑ D` (C7).
+        let text = r#"Ontology(
+Declaration(Class(<http://e/A>))
+Declaration(Class(<http://e/D>))
+Declaration(Class(<http://e/F>))
+Declaration(Class(<http://e/X>))
+Declaration(ObjectProperty(<http://e/r>))
+Declaration(ObjectProperty(<http://e/s>))
+SubObjectPropertyOf(<http://e/r> <http://e/s>)
+SubClassOf(<http://e/X> ObjectSomeValuesFrom(<http://e/r> <http://e/F>))
+SubClassOf(<http://e/X> <http://e/A>)
+EquivalentClasses(<http://e/D> ObjectIntersectionOf(<http://e/A> ObjectSomeValuesFrom(<http://e/s> <http://e/F>)))
+)
+"#;
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 4, true)
+                .expect("reader")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn sparse_horn_types_individuals_through_conjunctions() {
+        let _test_env = crate::test_env::write();
+        // `i : A`, `i : B`, `A ⊓ B ⊑ C`, `C ⊓ A ⊑ ⊥` is inconsistent, though
+        // no class reaches both `A` and `B` (C5).
+        let text = r#"Ontology(
+Declaration(Class(<http://e/A>))
+Declaration(Class(<http://e/B>))
+Declaration(Class(<http://e/C>))
+SubClassOf(ObjectIntersectionOf(<http://e/A> <http://e/B>) <http://e/C>)
+SubClassOf(ObjectIntersectionOf(<http://e/C> <http://e/A>) owl:Nothing)
+ClassAssertion(<http://e/A> <http://e/i>)
+ClassAssertion(<http://e/B> <http://e/i>)
+)
+"#;
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(text), 3, true)
+                .expect("reader")
+                .is_none()
+        );
+        let consistent = text.replace("ClassAssertion(<http://e/B> <http://e/i>)\n", "");
+        assert!(
+            classify_sparse_horn_reader(std::io::Cursor::new(consistent), 3, true)
+                .expect("reader")
+                .is_some()
+        );
     }
 
     #[test]
@@ -2279,6 +2770,38 @@ SubClassOf(<http://e/A> <http://e/B>)
                 .expect("reader")
                 .is_none()
         );
+    }
+
+    /// C9 (docs/EL-ALGORITHM-PROOF.md): a singleton nominal is not
+    /// taxonomy-inert together with existentials. `D ≡ {i}`, `i : D`,
+    /// `A ⊑ D`, `A ⊑ ∃r.D`, `∃r.A ⊑ C` entail `A ⊑ C`: every `A` is `i`, its
+    /// `r`-successor is `i` as well, so `i ∈ ∃r.A`.
+    #[test]
+    fn sparse_horn_nominal_with_existentials_is_not_inert() {
+        let _test_env = crate::test_env::write();
+        let text = r#"Ontology(
+Declaration(Class(<http://e/A>))
+Declaration(Class(<http://e/C>))
+Declaration(Class(<http://e/D>))
+Declaration(ObjectProperty(<http://e/r>))
+EquivalentClasses(<http://e/D> ObjectOneOf(<http://e/i>))
+ClassAssertion(<http://e/D> <http://e/i>)
+SubClassOf(<http://e/A> <http://e/D>)
+SubClassOf(<http://e/A> ObjectSomeValuesFrom(<http://e/r> <http://e/D>))
+SubClassOf(ObjectSomeValuesFrom(<http://e/r> <http://e/A>) <http://e/C>)
+)
+"#;
+        let out = classify_sparse_horn_reader(std::io::Cursor::new(text), 2, true).expect("reader");
+        if let Some(out) = out {
+            let a = out.iris.iter().position(|n| n.as_ref().ends_with("/A")).expect("A") as u32;
+            let c = out.iris.iter().position(|n| n.as_ref().ends_with("/C")).expect("C") as u32;
+            let row = out.rows.get(&a).cloned().unwrap_or_default();
+            let reach = out
+                .reachability_graph
+                .as_ref()
+                .is_some_and(|g| g.get(a as usize).is_some_and(|s| s.contains(&c)));
+            assert!(row.contains(&c) || reach, "A ⊑ C missing: rows {:?}", out.rows);
+        }
     }
 
     #[test]

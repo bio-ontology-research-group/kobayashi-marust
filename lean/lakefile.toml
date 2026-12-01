@@ -21,6 +21,10 @@ name = "elc-cert-check"
 root = "ELCertCheck"
 
 [[lean_exe]]
+name = "el-front-check"
+root = "ELFrontCheckMain"
+
+[[lean_exe]]
 name = "km-automatic-routing-check"
 root = "KMAutomaticRoutingCheck"
 

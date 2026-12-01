@@ -32,8 +32,8 @@ both ways for every pair of members (pairs with equal indices are skipped);
 `ObjectPropertyDomain(r C)` is `nf4 r top X_C`; a role chain of length 1 is
 `nf6`, of length 2 `nf7`, longer chains split through fresh roles; an empty
 chain (outside OWL EL) is `reflexive`; `TransitiveObjectProperty(r)` is
-`nf7 r r r`; `EquivalentObjectProperties` gives `nf6` both ways for every
-pair. Declarations produce nothing.
+`nf7 r r r`; `ReflexiveObjectProperty(r)` is `reflexive`;
+`EquivalentObjectProperties` gives `nf6` both ways for every pair. Declarations produce nothing.
 
 The state records, for every concept index, the class expression it stands
 for (`cdefs`), and for every role index the reversed chain of property IRIs
@@ -236,10 +236,13 @@ def transAxiom (s : St) : Axiom → St
   | .transitive r =>
       let a := internR (propIRI r) s
       emit (.nf7 a.1 a.1 a.1) a.2
+  | .reflexive r =>
+      let a := internR (propIRI r) s
+      emit (.reflexive a.1) a.2
   | .range _ _ | .inverseObjectProperties _ _ | .symmetric _ => s
   | .declareClass _ | .declareObjectProperty _ => s
   | .disjointUnion .. | .disjointObjectProperties _ | .functional _
-  | .inverseFunctional _ | .reflexive _ | .irreflexive _ | .asymmetric _
+  | .inverseFunctional _ | .irreflexive _ | .asymmetric _
   | .subDataPropertyOf .. | .equivalentDataProperties _ | .disjointDataProperties _
   | .dataDomain .. | .dataRange .. | .functionalData _ | .datatypeDefinition ..
   | .hasKey .. | .sameIndividual _ | .differentIndividuals _ | .classAssertion ..
@@ -284,11 +287,11 @@ def scanAxiom (s : St) : Axiom → St
   | .subObjectPropertyOf rs r => (internR (propIRI r) (scanRoles rs s)).2
   | .equivalentObjectProperties rs => scanRoles rs s
   | .inverseObjectProperties r r' => scanRoles [r, r'] s
-  | .transitive r | .symmetric r => (internR (propIRI r) s).2
+  | .transitive r | .symmetric r | .reflexive r => (internR (propIRI r) s).2
   | .declareClass a => (internC a s).2
   | .declareObjectProperty r => (internR r s).2
   | .disjointUnion .. | .disjointObjectProperties _ | .functional _
-  | .inverseFunctional _ | .reflexive _ | .irreflexive _ | .asymmetric _
+  | .inverseFunctional _ | .irreflexive _ | .asymmetric _
   | .subDataPropertyOf .. | .equivalentDataProperties _ | .disjointDataProperties _
   | .dataDomain .. | .dataRange .. | .functionalData _ | .datatypeDefinition ..
   | .hasKey .. | .sameIndividual _ | .differentIndividuals _ | .classAssertion ..

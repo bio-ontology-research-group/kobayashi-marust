@@ -1,0 +1,90 @@
+a2.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [], "dropped": 4}
+a2.ofn [--route elc] unsupported: route `elc` drops 4 RoleChainConsumer axioms; the answer would be approximate; use the automatic route (--route auto) or set KM_ALLOW_APPROXIMATE=1
+a5.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [], "dropped": 3}
+a5.ofn [--route elc] unsupported: ontology is outside the selected EL completion fragment
+a3.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 3}
+a3.ofn [--route elc] unsupported: route `elc` drops 3 RoleChainConsumer axioms; the answer would be approximate; use the automatic route (--route auto) or set KM_ALLOW_APPROXIMATE=1
+b3.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b3.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b4.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b4.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b5.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b5.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b6.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b6.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b7.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+b7.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p10.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p10.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p11.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p11.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p12.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p12.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p13.ofn [default] {"consistent": true, "subsumptions": [[":C", ":D"]], "unsatisfiable": [], "dropped": 0}
+p13.ofn [--route elc] {"consistent": true, "subsumptions": [[":C", ":D"]], "unsatisfiable": [], "dropped": 0}
+p14.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p14.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p15.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p15.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p16.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p16.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p17.ofn [default] {"consistent": true, "subsumptions": [[":A", ":B"], [":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p17.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":B"], [":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p18.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p18.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p19.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [":A"], "dropped": 0}
+p19.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [":A"], "dropped": 0}
+p1.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p1.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p2.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p2.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p5.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p5.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p6.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p6.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p7.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+p7.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q13.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+q13.ofn [--route elc] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+q14.ofn [default] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+q14.ofn [--route elc] {"consistent": true, "subsumptions": [], "unsatisfiable": [":A"], "dropped": 0}
+q15.ofn [default] {"consistent": true, "subsumptions": [[":A", ":B"]], "unsatisfiable": [":A"], "dropped": 0}
+q15.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":B"]], "unsatisfiable": [":A"], "dropped": 0}
+q16.ofn [default] {"consistent": true, "subsumptions": [[":A", ":B"]], "unsatisfiable": [":A"], "dropped": 0}
+q16.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":B"]], "unsatisfiable": [":A"], "dropped": 0}
+q17.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q17.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q18.ofn [default] {"consistent": true, "subsumptions": [[":A", ":B"]], "unsatisfiable": [":A"], "dropped": 0}
+q18.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":B"]], "unsatisfiable": [":A"], "dropped": 0}
+q19.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q19.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q1.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q1.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q20.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q20.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q21.ofn [default] {"consistent": true, "subsumptions": [[":A", ":B"], [":A", ":D"], [":B", ":D"]], "unsatisfiable": [], "dropped": 0}
+q21.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":B"], [":A", ":D"], [":B", ":D"]], "unsatisfiable": [], "dropped": 0}
+q5.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q5.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q8.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q8.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q9.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+q9.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z1.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z1.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z2.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z2.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z3.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z3.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z4.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"], [":B", ":D"]], "unsatisfiable": [], "dropped": 0}
+z4.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"], [":B", ":D"]], "unsatisfiable": [], "dropped": 0}
+z5.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z5.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z6.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z6.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z7.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z7.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z8.ofn [default] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z8.ofn [--route elc] {"consistent": true, "subsumptions": [[":A", ":D"]], "unsatisfiable": [], "dropped": 0}
+z9.ofn [default] {"consistent": true, "subsumptions": [[":C", ":D"]], "unsatisfiable": [], "dropped": 0}
+z9.ofn [--route elc] {"consistent": true, "subsumptions": [[":C", ":D"]], "unsatisfiable": [], "dropped": 0}

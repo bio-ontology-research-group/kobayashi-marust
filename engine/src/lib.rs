@@ -12,6 +12,16 @@ pub mod cb_source;
 pub mod clause;
 pub mod cli;
 pub mod elcomplete;
+pub mod elfront;
+pub mod elcore;
+pub mod flatcore;
+pub mod idxcore;
+pub mod nfcore;
+pub mod rolecore;
+pub mod setupcore;
+pub mod sparsecore;
+#[cfg(test)]
+mod flatcore_tests;
 pub mod engine;
 pub mod frontend;
 pub mod fxhash;

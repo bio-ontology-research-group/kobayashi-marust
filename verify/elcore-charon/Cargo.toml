@@ -1,0 +1,13 @@
+# Compiles engine/src/elcore.rs on its own, for Charon (`charon cargo
+# --preset=aeneas`). Not part of the engine build; see
+# docs/EL-RUST-REFINEMENT.md.
+[package]
+name = "elcore"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[workspace]

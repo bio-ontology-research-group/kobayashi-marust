@@ -656,6 +656,7 @@ fn classify_cmd(rest: &[String]) {
     let mut top = false;
     let mut export_model: Option<String> = None;
     let mut export_model_budget: Option<f64> = None;
+    let mut el_front_checker: Option<String> = None;
     let mut iris = match orchestrate::output_names::IriMode::from_env() {
         Ok(mode) => mode,
         Err(error) => {
@@ -736,6 +737,17 @@ fn classify_cmd(rest: &[String]) {
                         exit(2);
                     }
                 }
+            }
+            "--el-front-checker" => {
+                index += 1;
+                el_front_checker = rest.get(index).cloned();
+                if el_front_checker.is_none() {
+                    eprintln!("--el-front-checker requires the path of el-front-check");
+                    exit(2);
+                }
+            }
+            value if value.starts_with("--el-front-checker=") => {
+                el_front_checker = Some(value.trim_start_matches("--el-front-checker=").to_string());
             }
             "--route" => {
                 index += 1;
@@ -821,6 +833,63 @@ fn classify_cmd(rest: &[String]) {
                 }
             }
         }
+    };
+    // --el-front-checker PATH: the EL answer is published only when the
+    // per-run frontend check (docs/EL-RUST-REFINEMENT.md section 17) proved
+    // the worker clauses exact against the parsed source; the route is the
+    // EL engine alone.
+    let el_front_log = el_front_checker.as_ref().map(|checker| {
+        let checker = match std::fs::canonicalize(checker) {
+            Ok(path) => path,
+            Err(error) => {
+                eprintln!("--el-front-checker {checker}: {error}");
+                exit(2);
+            }
+        };
+        if realize.is_some() || properties || top || data_properties || values || different
+            || export_model.is_some()
+        {
+            eprintln!("--el-front-checker certifies class classification only");
+            exit(2);
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let base = std::env::temp_dir();
+        let src = base.join(format!("km-elfront-src-{}-{stamp}.json", std::process::id()));
+        let log = base.join(format!("km-elfront-log-{}-{stamp}", std::process::id()));
+        let _ = std::fs::remove_file(&log);
+        std::env::set_var(kobayashi_marust::elfront::CHECKER_ENV, &checker);
+        std::env::set_var(kobayashi_marust::elfront::LOG_ENV, &log);
+        std::env::set_var(kobayashi_marust::frontend::el_front::ENV, &src);
+        let requested = route
+            .map(str::to_string)
+            .or_else(|| std::env::var("KM_ROUTE").ok())
+            .unwrap_or_default();
+        if requested.is_empty() || requested == "auto" {
+            route = Some("elc");
+        } else if requested != "elc" {
+            eprintln!("--el-front-checker takes the route elc only, got {requested:?}");
+            exit(2);
+        }
+        (log, src)
+    });
+    let el_front_gate = |files: &Option<(std::path::PathBuf, std::path::PathBuf)>| {
+        let Some((log, src)) = files else { return };
+        let text = std::fs::read_to_string(log).unwrap_or_default();
+        let _ = std::fs::remove_file(log);
+        let _ = std::fs::remove_file(src);
+        let accepted = text.lines().filter(|l| l.starts_with("ACCEPT")).count();
+        if let Some(first) = text.lines().find(|l| !l.starts_with("ACCEPT")) {
+            eprintln!("certified EL classification refused: {first}");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        if accepted == 0 {
+            eprintln!("certified EL classification refused: no EL answer was checked");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        eprintln!("certified EL classification: {accepted} EL answer(s) accepted");
     };
     if let Some(requested) = route {
         if let Err(error) = requested.parse::<kobayashi_marust::routing::Route>() {
@@ -932,6 +1001,7 @@ fn classify_cmd(rest: &[String]) {
     if !lines {
         let classified = orchestrate::classify_json(&cfg, Path::new(ontology));
         lean_gate(lean_run);
+        el_front_gate(&el_front_log);
         match classified {
             Ok(mut res) => {
                 frontend_gate(res.frontend_check_gate(Path::new(ontology)));
@@ -974,6 +1044,7 @@ fn classify_cmd(rest: &[String]) {
     }
     let classified = orchestrate::classify(&cfg, Path::new(ontology));
     lean_gate(lean_run);
+    el_front_gate(&el_front_log);
     match classified {
         Ok(mut res) => {
             frontend_gate(res.frontend_check_gate(Path::new(ontology)));

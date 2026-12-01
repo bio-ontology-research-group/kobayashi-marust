@@ -14,6 +14,7 @@
 //! EL-membership test is `to_nf`: it fires only when *every* clause maps onto one
 //! of the EL++ normal forms NF1–NF7, exactly as the Python router does.
 
+use crate::elcore;
 use std::collections::VecDeque;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -229,6 +230,13 @@ struct Nfs {
     role_names: HashSet<u32>,
     /// Exact source-prefix identity of every generated conjunction concept.
     conjunction_origins: HashMap<u32, Vec<u32>>,
+    /// The context list of the bare EL route, from the proved
+    /// `setupcore::sc_setup` (the ids of `concept_names`, `⊤` and the NF3
+    /// fillers, each once; `Join.setup_spec`). Empty when not built by
+    /// [`to_nf`].
+    contexts: Vec<u32>,
+    /// The table width of `sc_setup` (every id of the normal forms below it).
+    ctx_width: usize,
 }
 
 /// Set view of direct normal forms. Most addition transactions extend this set
@@ -969,7 +977,247 @@ fn conjunction_aux_name(names: &[String]) -> String {
     out
 }
 
+/// The string layer of [`to_nf`]'s conjunctions: operands ordered by name,
+/// and the auxiliary concept of a prefix named by [`conjunction_aux_name`]
+/// (recorded in `conjunction_origins`).
+struct NfNames<'a> {
+    it: &'a mut Interner,
+    conjunction_origins: &'a mut HashMap<u32, Vec<u32>>,
+}
+
+impl crate::nfcore::NfAux for NfNames<'_> {
+    fn nf_sort(&mut self, ids: &mut Vec<u32>) {
+        let it = &*self.it;
+        ids.sort_by(|a, b| it.name(*a).cmp(it.name(*b)));
+    }
+
+    fn nf_aux(&mut self, prefix: &[u32]) -> u32 {
+        let names: Vec<String> = prefix
+            .iter()
+            .map(|&id| self.it.name(id).to_string())
+            .collect();
+        let aux = self.it.intern(&conjunction_aux_name(&names));
+        self.conjunction_origins.insert(aux, prefix.to_vec());
+        aux
+    }
+}
+
+/// One interned term for [`crate::nfcore`]: `[0, v, 0]` a variable (`v` its
+/// index among the clause's variables), `[1, f, v]` the function `f` on the
+/// variable `v`, `[2, 0, 0]` anything else.
+fn nf_term<'a>(t: &'a JTerm, vars: &mut Vec<&'a str>, it: &mut Interner) -> [u32; 3] {
+    fn var<'a>(name: &'a str, vars: &mut Vec<&'a str>) -> u32 {
+        match vars.iter().position(|v| *v == name) {
+            Some(i) => i as u32,
+            None => {
+                vars.push(name);
+                (vars.len() - 1) as u32
+            }
+        }
+    }
+    match t {
+        JTerm::Var { name } => [0, var(name, vars), 0],
+        JTerm::Fun { function, arg } => match arg.as_ref() {
+            JTerm::Var { name } => {
+                let f = it.intern(function);
+                [1, f, var(name, vars)]
+            }
+            _ => [2, 0, 0],
+        },
+        _ => [2, 0, 0],
+    }
+}
+
+/// The interned atoms and clause bounds of `clauses` (the input of
+/// [`crate::nfcore::nf_all`]); every concept, role and function name is
+/// interned here, in atom order.
+fn nf_atoms(clauses: &[JClause], it: &mut Interner) -> (Vec<crate::nfcore::NAtom>, Vec<[u32; 3]>) {
+    let mut atoms: Vec<crate::nfcore::NAtom> = Vec::new();
+    let mut cls: Vec<[u32; 3]> = Vec::with_capacity(clauses.len());
+    let mut vars: Vec<&str> = Vec::new();
+    for c in clauses {
+        vars.clear();
+        let b0 = atoms.len() as u32;
+        for a in c.body.iter().chain(c.head.iter()) {
+            let atom = match a {
+                JAtom::Concept { concept, term } => {
+                    let p = it.intern(concept);
+                    let t = nf_term(term, &mut vars, it);
+                    [0, p, t[0], t[1], t[2], 0, 0, 0]
+                }
+                JAtom::Role {
+                    role,
+                    source,
+                    target,
+                } => {
+                    let p = it.intern(role);
+                    let s = nf_term(source, &mut vars, it);
+                    let t = nf_term(target, &mut vars, it);
+                    [1, p, s[0], s[1], s[2], t[0], t[1], t[2]]
+                }
+                JAtom::Eq { .. } => [2, 0, 0, 0, 0, 0, 0, 0],
+            };
+            atoms.push(atom);
+        }
+        let b1 = b0 + c.body.len() as u32;
+        cls.push([b0, b1, atoms.len() as u32]);
+    }
+    (atoms, cls)
+}
+
+/// Map the clause set onto EL++ normal forms (see the note above): the names
+/// are interned by [`nf_atoms`], the shapes and normal forms come from the
+/// proved [`crate::nfcore::nf_all`] (docs/EL-RUST-REFINEMENT.md section 13),
+/// and this wrapper turns its lists into [`Nfs`]. `None` when `nf_all`
+/// declines (existential halves that are not one existential per function).
 fn to_nf(
+    clauses: &[JClause],
+    it: &mut Interner,
+) -> Option<(Nfs, Vec<JClause>, HashMap<u32, (u32, u32, u32)>)> {
+    to_nf_rows(clauses, it).map(|(nfs, _, residual, skolem_target)| (nfs, residual, skolem_target))
+}
+
+/// The vectors of [`crate::nfcore::nf_all`] that the proved index reads (the
+/// Lean `Join.rest` reads `o.nf1` … `o.refl`), kept by [`to_nf_rows`] so that
+/// the bare EL route hands them to [`build_idx_with`] as they are, instead of
+/// converting the [`Nfs`] copy back.
+struct NfRows {
+    nf1: Vec<[u32; 2]>,
+    nf2: Vec<[u32; 3]>,
+    nf3: Vec<[u32; 3]>,
+    nf4: Vec<[u32; 3]>,
+    nf5: Vec<u32>,
+    nf6: Vec<[u32; 2]>,
+    nf7: Vec<[u32; 3]>,
+    refl: Vec<u32>,
+}
+
+impl NfRows {
+    /// The rows of `nfs` (for the callers without the vectors of `nf_all`).
+    fn of(nfs: &Nfs) -> NfRows {
+        NfRows {
+            nf1: nfs.nf1.iter().map(|a| [a.sub, a.sup]).collect(),
+            nf2: nfs.nf2.iter().map(|a| [a.sub1, a.sub2, a.sup]).collect(),
+            nf3: nfs.nf3.iter().map(|a| [a.sub, a.role, a.filler]).collect(),
+            nf4: nfs.nf4.iter().map(|a| [a.role, a.filler, a.sup]).collect(),
+            nf5: nfs.nf5.clone(),
+            nf6: nfs.nf6.iter().map(|a| [a.sub, a.sup]).collect(),
+            nf7: nfs.nf7.iter().map(|a| [a.r1, a.r2, a.sup]).collect(),
+            refl: nfs.reflexive_roles.iter().copied().collect(),
+        }
+    }
+}
+
+/// [`to_nf`], also returning the vectors of `nf_all` ([`NfRows`]).
+fn to_nf_rows(
+    clauses: &[JClause],
+    it: &mut Interner,
+) -> Option<(Nfs, NfRows, Vec<JClause>, HashMap<u32, (u32, u32, u32)>)> {
+    assert!(
+        clauses.len() < u32::MAX as usize,
+        "to_nf: clause count beyond the u32 range"
+    );
+    let (atoms, cls) = nf_atoms(clauses, it);
+    // The size hypothesis of `NfCore.nf_all_exact` (no vector of the output
+    // reaches `usize::MAX`).
+    assert!(
+        cls.len()
+            .checked_mul(4 * atoms.len() + 9)
+            .is_some(),
+        "to_nf: clause set beyond the proved size bound"
+    );
+    let width = it.len();
+    let mut conjunction_origins: HashMap<u32, Vec<u32>> = HashMap::default();
+    let mut out = crate::nfcore::nf_out_new();
+    let ok = {
+        let mut names = NfNames {
+            it,
+            conjunction_origins: &mut conjunction_origins,
+        };
+        crate::nfcore::nf_all(&atoms, &cls, width, &mut out, &mut names)
+    };
+    if !ok {
+        return None;
+    }
+    // The width and the context list, by the proved `setupcore::sc_setup`
+    // (docs/EL-RUST-REFINEMENT.md section 16): `false` only beyond the size
+    // bounds of the index or at a `⊥` NF3 filler (which `nf_pair` never
+    // writes).
+    let (setup_ok, ctx_width, contexts) = crate::setupcore::sc_setup(
+        &out.nf1, &out.nf2, &out.nf3, &out.nf4, &out.nf5, &out.nf6, &out.nf7, &out.refl, &out.cn,
+        it.len(),
+    );
+    if !setup_ok {
+        return None;
+    }
+    let nfs = Nfs {
+        nf1: out.nf1.iter().map(|a| Nf1 { sub: a[0], sup: a[1] }).collect(),
+        nf2: out
+            .nf2
+            .iter()
+            .map(|a| Nf2 {
+                sub1: a[0],
+                sub2: a[1],
+                sup: a[2],
+            })
+            .collect(),
+        nf3: out
+            .nf3
+            .iter()
+            .map(|a| Nf3 {
+                sub: a[0],
+                role: a[1],
+                filler: a[2],
+            })
+            .collect(),
+        nf4: out
+            .nf4
+            .iter()
+            .map(|a| Nf4 {
+                role: a[0],
+                filler: a[1],
+                sup: a[2],
+            })
+            .collect(),
+        nf5: out.nf5.clone(),
+        nf6: out.nf6.iter().map(|a| Nf6 { sub: a[0], sup: a[1] }).collect(),
+        nf7: out
+            .nf7
+            .iter()
+            .map(|a| Nf7 {
+                r1: a[0],
+                r2: a[1],
+                sup: a[2],
+            })
+            .collect(),
+        reflexive_roles: out.refl.iter().copied().collect(),
+        concept_names: out.cn.iter().copied().collect(),
+        role_names: out.rn.iter().copied().collect(),
+        conjunction_origins,
+        contexts,
+        ctx_width,
+    };
+    let residual: Vec<JClause> = out.res.iter().map(|&i| clauses[i as usize].clone()).collect();
+    let skolem_target: HashMap<u32, (u32, u32, u32)> =
+        out.sk.iter().map(|s| (s[0], (s[1], s[2], s[3]))).collect();
+    let rows = NfRows {
+        nf1: out.nf1,
+        nf2: out.nf2,
+        nf3: out.nf3,
+        nf4: out.nf4,
+        nf5: out.nf5,
+        nf6: out.nf6,
+        nf7: out.nf7,
+        refl: out.refl,
+    };
+    Some((nfs, rows, residual, skolem_target))
+}
+
+/// The former `to_nf` (string-level shapes, one hash map of existential
+/// halves keyed by subject and function), kept as the reference of the
+/// differential test of the proved [`to_nf`].
+#[cfg(test)]
+fn to_nf_legacy(
     clauses: &[JClause],
     it: &mut Interner,
 ) -> Option<(Nfs, Vec<JClause>, HashMap<u32, (u32, u32, u32)>)> {
@@ -1391,12 +1639,20 @@ fn to_nf(
                 let f = filler.unwrap_or(TOP);
                 role_names.insert(r);
                 concept_names.insert(sub);
-                concept_names.insert(f);
-                nf3.push(Nf3 {
-                    sub,
-                    role: r,
-                    filler: f,
-                });
+                if f == BOTTOM {
+                    // `A ⊑ ∃R.⊥` is `A ⊑ ⊥`. The `⊥` context is never
+                    // seeded (no `⊥ ⊑ ⊥`), so an edge into it would never
+                    // fire the ⊥-edge rule: before this case `A` stayed
+                    // satisfiable (docs/EL-RUST-REFINEMENT.md, section 6).
+                    nf5.push(sub);
+                } else {
+                    concept_names.insert(f);
+                    nf3.push(Nf3 {
+                        sub,
+                        role: r,
+                        filler: f,
+                    });
+                }
                 let target = (sub, r, f);
                 match skolem_target.entry(fnid) {
                     std::collections::hash_map::Entry::Occupied(e) if *e.get() != target => {
@@ -1428,6 +1684,8 @@ fn to_nf(
             concept_names,
             role_names,
             conjunction_origins,
+            contexts: Vec::new(),
+            ctx_width: 0,
         },
         residual,
         skolem_target,
@@ -1794,29 +2052,41 @@ struct Idx {
     /// Symbol id -> offset of its record in `pool`, or `NO_RULES`. Dense (four
     /// bytes per interned symbol) so the per-item lookup of the Sub arm stays
     /// in cache, while records exist only for symbols that trigger a rule.
+    #[cfg(test)]
     rule_slot: Vec<u32>,
     /// Every rule record back to back, in ascending trigger order: a header of
     /// `RULE_HEADER_WORDS` words, then the trigger's NF1 conclusions, NF2
     /// candidate pairs, NF3 pairs and NF4 pairs. One allocation for the whole
     /// terminology; a typical trigger's record spans a cache line or two.
+    #[cfg(test)]
     pool: Vec<u32>,
+    /// The per-trigger NF1-NF5 lists as built by the proved counting sorts
+    /// of `idxcore` (`lean-aeneas/IdxCore/`); `rules_of` and the
+    /// `CoreRules` impl read these. (`rule_slot`/`pool`: the former
+    /// construction, kept in tests as the reference.)
+    ix: crate::idxcore::IxCore,
     /// Whether any NF4 axiom exists: the edge-side join and its frontier batch
     /// are skipped entirely otherwise.
     has_nf4: bool,
     nf7_by_pair: HashMap<(u32, u32), Vec<u32>>, // (r1,r2) -> [sup]
     role_sub: Vec<HashSet<u32>>,                // role -> {super roles} (computed once)
+    // The proved NF7 table and role closure (`idxcore::ix7_build`,
+    // `rolecore::rc_build`), read by `CoreRules` (the translated loop), and
+    // the proved list of self-edge roles (`rolecore::rc_reflexive`).
+    ix7: crate::idxcore::Ix7,
+    rc: crate::rolecore::RoleClosure,
+    refl_list: Vec<u32>,
     // Reflexive roles closed up the hierarchy: every super-role of a declared
     // reflexive role is also reflexive (R(x,x) ∧ R⊑S ⟹ S(x,x)).
     reflexive_closed: HashSet<u32>,
 }
 
 impl Idx {
-    /// Number of records in `pool` (symbols that trigger at least one rule).
+    /// Number of symbols that trigger at least one rule.
     #[cfg(test)]
     fn rule_count(&self) -> usize {
-        self.rule_slot
-            .iter()
-            .filter(|&&slot| slot != NO_RULES)
+        (0..self.ix.bottom.len() as u32)
+            .filter(|&d| self.rules_of(d).is_some())
             .count()
     }
 
@@ -1831,6 +2101,33 @@ impl Idx {
     /// nothing.
     #[inline]
     fn rules_of(&self, d: u32) -> Option<ConceptRules<'_>> {
+        use crate::idxcore as ic;
+        let ix = &self.ix;
+        if d as usize >= ix.bottom.len() {
+            return None;
+        }
+        let rules = ConceptRules {
+            nf1_sups: ic::ix_nf1_sups(ix, d),
+            nf2_cand: ic::ix_nf2_cands(ix, d),
+            nf3_edges: ic::ix_nf3_edges(ix, d),
+            nf4_axioms: ic::ix_nf4_axioms(ix, d),
+            bottom: ix.bottom[d as usize],
+        };
+        if rules.nf1_sups.is_empty()
+            && rules.nf2_cand.is_empty()
+            && rules.nf3_edges.is_empty()
+            && rules.nf4_axioms.is_empty()
+            && !rules.bottom
+        {
+            None
+        } else {
+            Some(rules)
+        }
+    }
+
+    /// The former pooled record of `d` (reference of the tests).
+    #[cfg(test)]
+    fn pooled_rules_of(&self, d: u32) -> Option<ConceptRules<'_>> {
         match self.rule_slot.get(d as usize) {
             Some(&slot) if slot != NO_RULES => Some(self.record_at(slot as usize)),
             _ => None,
@@ -1838,7 +2135,7 @@ impl Idx {
     }
 
     /// The record whose header starts at `offset` in `pool`.
-    #[inline]
+    #[cfg(test)]
     fn record_at(&self, offset: usize) -> ConceptRules<'_> {
         let pool = &self.pool;
         let head = pool[offset];
@@ -3253,7 +3550,10 @@ fn pool_push_pair(pool: &mut [u32], at: &mut u32, first: u32, second: u32) {
 }
 
 /// Build the read-only rule indexes (including the role-hierarchy closure).
-fn build_idx(nfs: &Nfs, n: usize) -> Idx {
+/// The former pooled construction of the per-trigger lists (reference of
+/// the tests): `(rule_slot, pool)`.
+#[cfg(test)]
+fn build_pool(nfs: &Nfs, n: usize) -> (Vec<u32>, Vec<u32>) {
     // ----- per-trigger rule records, back to back in one pool -----
     // Two linear passes over the normal forms: count the entries of every
     // trigger's four lists, then place each record at its offset and fill
@@ -3300,7 +3600,6 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
     for &sub in &nfs.nf5 {
         bottom[sub as usize] = true;
     }
-    let has_nf4 = !nfs.nf4.is_empty();
     // Records are laid out in ascending symbol order (a deterministic layout
     // that keeps neighbouring triggers adjacent).
     let mut rule_slot = vec![NO_RULES; width];
@@ -3381,55 +3680,247 @@ fn build_idx(nfs: &Nfs, n: usize) -> Idx {
             .0
             .sort_unstable();
     }
+    (rule_slot, pool)
+}
+
+fn build_idx(nfs: &Nfs, n: usize) -> Idx {
+    build_idx_with(nfs, n, None)
+}
+
+/// [`build_idx`] over the vectors of `nf_all` when `rows` is given (the bare
+/// EL route; `n` is then the proved width of `setupcore::sc_setup`, which
+/// covers every id), otherwise over the rows of `nfs`.
+fn build_idx_with(nfs: &Nfs, n: usize, rows: Option<&NfRows>) -> Idx {
+    let own: NfRows;
+    let (rows, given) = match rows {
+        Some(r) => (r, true),
+        None => {
+            own = NfRows::of(nfs);
+            (&own, false)
+        }
+    };
+    // ----- per-trigger rule lists: the proved counting sorts of `idxcore` -----
+    // (NF1 in axiom order, NF2 sorted by partner, NF3 in axiom order, NF4
+    // sorted by role; `lean-aeneas/IdxCore/`). The table width covers every
+    // id the lists mention, so that every key is in range.
+    let width = if given { n } else { nfs
+        .nf1
+        .iter()
+        .flat_map(|a| [a.sub, a.sup])
+        .chain(nfs.nf2.iter().flat_map(|a| [a.sub1, a.sub2, a.sup]))
+        .chain(nfs.nf3.iter().flat_map(|a| [a.sub, a.role, a.filler]))
+        .chain(nfs.nf4.iter().flat_map(|a| [a.role, a.filler, a.sup]))
+        .chain(nfs.nf5.iter().copied())
+        .chain(nfs.nf6.iter().flat_map(|a| [a.sub, a.sup]))
+        .chain(nfs.nf7.iter().flat_map(|a| [a.r1, a.r2, a.sup]))
+        .chain(nfs.reflexive_roles.iter().copied())
+        .map(|id| id as usize + 1)
+        .max()
+        .map_or(n, |last| n.max(last)) };
+    let entries = 2 * nfs.nf2.len() + nfs.nf3.len() + nfs.nf4.len();
+    assert!(
+        3 * width + 3 <= u32::MAX as usize
+            && entries <= u32::MAX as usize
+            && nfs.nf1.len() <= u32::MAX as usize,
+        "EL rule index of width {width} with {entries} entries exceeds the u32 range"
+    );
+    let ix = crate::idxcore::ix_build(&rows.nf1, &rows.nf2, &rows.nf3, &rows.nf4, &rows.nf5, width);
+    #[cfg(test)]
+    let (rule_slot, pool) = build_pool(nfs, n);
+    let has_nf4 = !nfs.nf4.is_empty();
+    // ----- NF7 table and role hierarchy: the proved `idxcore::ix7_build`
+    // and `rolecore` (lean-aeneas/IdxCore/Nf7.lean, FlatCore/Role.lean) -----
+    let refl: &[u32] = &rows.refl;
+    assert!(
+        nfs.nf7.len() <= u32::MAX as usize
+            && width <= u32::MAX as usize
+            && width.checked_mul(width).is_some_and(|w2| w2 < usize::MAX)
+            && refl.len().checked_mul(width).is_some()
+            && nfs.nf6.len().checked_add(width).is_some_and(|s| s < usize::MAX),
+        "EL role index of width {width} exceeds the u32/usize range"
+    );
+    let ix7 = crate::idxcore::ix7_build(&rows.nf7, width);
+    let g6 = crate::rolecore::rc_graph(&rows.nf6, width);
+    let mut seen = vec![0u32; width];
+    let (mut stack, mut out) = (Vec::new(), Vec::new());
+    let rc = crate::rolecore::rc_build(&g6, &mut seen, &mut stack, &mut out);
+    drop((g6, seen, stack, out));
+    let refl_list = crate::rolecore::rc_reflexive(&rc, refl);
+
+    // The hash forms read by the unproved paths (legacy loop, parallel
+    // engine, frontier batch), built from the proved tables.
     let mut nf7_by_pair: HashMap<(u32, u32), Vec<u32>> = HashMap::default();
     for a in &nfs.nf7 {
         nf7_by_pair.entry((a.r1, a.r2)).or_default().push(a.sup);
     }
-
-    // ----- role hierarchy: reflexive-transitive closure of NF6 -----
     let mut role_sub: Vec<HashSet<u32>> = vec![HashSet::default(); n];
     for &r in &nfs.role_names {
-        role_sub[r as usize].insert(r);
-    }
-    let mut nf6_by_sub: HashMap<u32, Vec<u32>> = HashMap::default();
-    for a in &nfs.nf6 {
-        nf6_by_sub.entry(a.sub).or_default().push(a.sup);
-    }
-    let roles: Vec<u32> = nfs.role_names.iter().copied().collect();
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for &r in &roles {
-            let sups: Vec<u32> = nf6_by_sub.get(&r).cloned().unwrap_or_default();
-            for sup in sups {
-                if role_sub[r as usize].insert(sup) {
-                    changed = true;
-                    let trans: Vec<u32> = role_sub[sup as usize].iter().copied().collect();
-                    for s in trans {
-                        if role_sub[r as usize].insert(s) {
-                            changed = true;
-                        }
-                    }
-                }
-            }
+        if (r as usize) < n {
+            role_sub[r as usize] = crate::rolecore::rc_supers(&rc, r).iter().copied().collect();
         }
     }
-
-    // Reflexive-role closure: a reflexive role's super-roles are reflexive too.
-    let mut reflexive_closed: HashSet<u32> = HashSet::default();
-    for &r in &nfs.reflexive_roles {
-        for &sup in &role_sub[r as usize] {
-            reflexive_closed.insert(sup);
-        }
-    }
+    let reflexive_closed: HashSet<u32> = refl_list.iter().copied().collect();
 
     Idx {
+        #[cfg(test)]
         rule_slot,
+        #[cfg(test)]
         pool,
+        ix,
         has_nf4,
         nf7_by_pair,
         role_sub,
+        ix7,
+        rc,
+        refl_list,
         reflexive_closed,
+    }
+}
+
+/// Check that `idx` meets the `elcore::CoreRules` contracts against `nfs`
+/// (the `RulesOK` structure of `lean-aeneas/ELCore/Spec.lean`), and the
+/// width and seeding hypotheses of `ELCore.core_init_exact`. The Lean proof
+/// assumes these; this is the executable form of that assumption, run in
+/// debug builds after `build_idx` and by the unit tests. `n` is the table
+/// width.
+fn check_core_contracts(nfs: &Nfs, idx: &Idx, n: usize) -> Result<(), String> {
+    use elcore::CoreRules;
+    let w = n as u32;
+    let lt = |x: u32, what: &str| -> Result<(), String> {
+        if x < w { Ok(()) } else { Err(format!("{what} id {x} not below the width {n}")) }
+    };
+    // OntLt W O, and ⊤/⊥ below the width.
+    lt(TOP, "top")?;
+    lt(BOTTOM, "bottom")?;
+    for a in &nfs.nf1 { lt(a.sub, "nf1")?; lt(a.sup, "nf1")?; }
+    for a in &nfs.nf2 { lt(a.sub1, "nf2")?; lt(a.sub2, "nf2")?; lt(a.sup, "nf2")?; }
+    for a in &nfs.nf3 { lt(a.sub, "nf3")?; lt(a.role, "nf3")?; lt(a.filler, "nf3")?; }
+    for a in &nfs.nf4 { lt(a.role, "nf4")?; lt(a.filler, "nf4")?; lt(a.sup, "nf4")?; }
+    for &a in &nfs.nf5 { lt(a, "nf5")?; }
+    for a in &nfs.nf6 { lt(a.sub, "nf6")?; lt(a.sup, "nf6")?; }
+    for a in &nfs.nf7 { lt(a.r1, "nf7")?; lt(a.r2, "nf7")?; lt(a.sup, "nf7")?; }
+    for &r in &nfs.reflexive_roles { lt(r, "reflexive")?; }
+    for &c in &nfs.concept_names { lt(c, "context")?; }
+    // Seeding: every NF3 filler is a context other than ⊥, and ⊤ is one.
+    if !nfs.concept_names.contains(&TOP) {
+        return Err("⊤ is not a seeded context".into());
+    }
+    for a in &nfs.nf3 {
+        if a.filler == BOTTOM || !nfs.concept_names.contains(&a.filler) {
+            return Err(format!("NF3 filler {} is not a seeded context", a.filler));
+        }
+    }
+    // Per-trigger lists: exactly the axioms, as sets; NF2 sorted by partner.
+    fn same<T: Ord + Clone + std::fmt::Debug>(mut a: Vec<T>, mut b: Vec<T>, what: &str, d: u32) -> Result<(), String> {
+        a.sort_unstable();
+        a.dedup();
+        b.sort_unstable();
+        b.dedup();
+        if a == b { Ok(()) } else { Err(format!("{what}({d}): index {a:?} vs axioms {b:?}")) }
+    }
+    let mut want1: HashMap<u32, Vec<u32>> = HashMap::default();
+    let mut want2: HashMap<u32, Vec<[u32; 2]>> = HashMap::default();
+    let mut want3: HashMap<u32, Vec<[u32; 2]>> = HashMap::default();
+    let mut want4: HashMap<u32, Vec<[u32; 2]>> = HashMap::default();
+    for a in &nfs.nf1 { want1.entry(a.sub).or_default().push(a.sup); }
+    for a in &nfs.nf2 {
+        want2.entry(a.sub1).or_default().push([a.sub2, a.sup]);
+        want2.entry(a.sub2).or_default().push([a.sub1, a.sup]);
+    }
+    for a in &nfs.nf3 { want3.entry(a.sub).or_default().push([a.role, a.filler]); }
+    for a in &nfs.nf4 { want4.entry(a.filler).or_default().push([a.role, a.sup]); }
+    let bottom: HashSet<u32> = nfs.nf5.iter().copied().collect();
+    for d in 0..w {
+        let get = |m: &HashMap<u32, Vec<[u32; 2]>>| m.get(&d).cloned().unwrap_or_default();
+        same(idx.nf1_sups(d).to_vec(), want1.get(&d).cloned().unwrap_or_default(), "nf1_sups", d)?;
+        let c2 = idx.nf2_cands(d);
+        if c2.windows(2).any(|p| p[0][0] > p[1][0]) {
+            return Err(format!("nf2_cands({d}) not sorted by partner"));
+        }
+        same(c2.to_vec(), get(&want2), "nf2_cands", d)?;
+        same(idx.nf3_edges(d).to_vec(), get(&want3), "nf3_edges", d)?;
+        same(idx.nf4_axioms(d).to_vec(), get(&want4), "nf4_axioms", d)?;
+        if idx.nf5(d) != bottom.contains(&d) {
+            return Err(format!("nf5({d})"));
+        }
+    }
+    if !idx.has_nf4() && !nfs.nf4.is_empty() {
+        return Err("has_nf4 false with NF4 axioms".into());
+    }
+    if !idx.has_nf7() && !nfs.nf7.is_empty() {
+        return Err("has_nf7 false with NF7 axioms".into());
+    }
+    let mut want7: HashMap<(u32, u32), Vec<u32>> = HashMap::default();
+    for a in &nfs.nf7 { want7.entry((a.r1, a.r2)).or_default().push(a.sup); }
+    for (&(r1, r2), sups) in &want7 {
+        same(idx.nf7_sups(r1, r2).to_vec(), sups.clone(), "nf7_sups", r1)?;
+    }
+    for (&(r1, r2), sups) in &idx.nf7_by_pair {
+        same(sups.clone(), want7.get(&(r1, r2)).cloned().unwrap_or_default(), "nf7_by_pair", r1)?;
+    }
+    // role_supers(r): above r (in the reflexive-transitive NF6 closure),
+    // every direct NF6 super-role, and r itself when r concludes a chain.
+    let mut nf6_by_sub: HashMap<u32, Vec<u32>> = HashMap::default();
+    for a in &nfs.nf6 { nf6_by_sub.entry(a.sub).or_default().push(a.sup); }
+    let chain_sups: HashSet<u32> = nfs.nf7.iter().map(|a| a.sup).collect();
+    for r in 0..w {
+        let sups = idx.role_supers(r);
+        let mut above: HashSet<u32> = HashSet::default();
+        let mut todo = vec![r];
+        while let Some(x) = todo.pop() {
+            if above.insert(x) {
+                todo.extend(nf6_by_sub.get(&x).into_iter().flatten().copied());
+            }
+        }
+        if let Some(&x) = sups.iter().find(|x| !above.contains(x)) {
+            return Err(format!("role_supers({r}) holds {x}, not above {r}"));
+        }
+        for &t in nf6_by_sub.get(&r).into_iter().flatten() {
+            if !sups.contains(&t) {
+                return Err(format!("role_supers({r}) misses the direct super-role {t}"));
+            }
+        }
+        if chain_sups.contains(&r) && !sups.contains(&r) {
+            return Err(format!("role_supers({r}) misses the chain conclusion {r}"));
+        }
+    }
+    // The seeded self-edge roles: every reflexive role, and only roles above one.
+    for &r in &nfs.reflexive_roles {
+        if !idx.refl_list.contains(&r) {
+            return Err(format!("reflexive role {r} not seeded"));
+        }
+    }
+    for &r in &idx.refl_list {
+        let mut found = false;
+        for &q in &nfs.reflexive_roles {
+            let mut seen: HashSet<u32> = HashSet::default();
+            let mut todo = vec![q];
+            while let Some(x) = todo.pop() {
+                if seen.insert(x) {
+                    todo.extend(nf6_by_sub.get(&x).into_iter().flatten().copied());
+                }
+            }
+            if seen.contains(&r) { found = true; break; }
+        }
+        if !found {
+            return Err(format!("seeded reflexive role {r} is above no reflexive role"));
+        }
+    }
+    Ok(())
+}
+
+/// The contexts to seed: the proved context list of `to_nf`
+/// (`setupcore::sc_setup`, docs/EL-RUST-REFINEMENT.md section 16) when it has
+/// exactly the members of `concept_names` (it is duplicate-free, so equal
+/// lengths and inclusion mean equal sets; this holds on the bare EL route
+/// once ⊤ is inserted), otherwise the set's members.
+fn seed_contexts(nfs: &Nfs) -> std::borrow::Cow<'_, [u32]> {
+    if nfs.contexts.len() == nfs.concept_names.len()
+        && nfs.contexts.iter().all(|c| nfs.concept_names.contains(c))
+    {
+        std::borrow::Cow::Borrowed(&nfs.contexts)
+    } else {
+        std::borrow::Cow::Owned(nfs.concept_names.iter().copied().collect())
     }
 }
 
@@ -3452,13 +3943,10 @@ fn init_state_with(nfs: &Nfs, n: usize, worklist: Worklist) -> State {
         sub_journal: None,
         edge_epoch: 0,
     };
-    for &c in &nfs.concept_names {
-        if c == BOTTOM {
-            continue;
-        }
-        st.add_sub(c, c);
-        st.add_sub(c, TOP);
-    }
+    // R₀ through the translated seeding (`elcore::core_seed_labels`).
+    let contexts = seed_contexts(nfs);
+    let (mut labels, _) = st.core_views();
+    elcore::core_seed_labels(&mut labels, &contexts);
     st
 }
 
@@ -3706,6 +4194,194 @@ fn release<T: Send + 'static>(value: T, background: bool) {
 /// closed under every EL rule — i.e. it stays a model of the EL clause set.
 /// The order in which items are processed is the worklist's discipline (see
 /// `Worklist`); the rule code below is the same under either.
+// ---------------------------------------------------------------------------
+// The stores behind the translated rule loop (`elcore`). These impls are the
+// trusted part of the refinement proof (docs/EL-RUST-REFINEMENT.md): each
+// method must meet the contract stated on its trait method.
+// ---------------------------------------------------------------------------
+
+impl elcore::CoreRules for Idx {
+    #[inline]
+    fn nf1_sups(&self, d: u32) -> &[u32] {
+        crate::idxcore::ix_nf1_sups(&self.ix, d)
+    }
+    #[inline]
+    fn nf2_cands(&self, d: u32) -> &[[u32; 2]] {
+        crate::idxcore::ix_nf2_cands(&self.ix, d)
+    }
+    #[inline]
+    fn nf5(&self, d: u32) -> bool {
+        crate::idxcore::ix_nf5(&self.ix, d)
+    }
+    #[inline]
+    fn nf3_edges(&self, d: u32) -> &[[u32; 2]] {
+        crate::idxcore::ix_nf3_edges(&self.ix, d)
+    }
+    #[inline]
+    fn nf4_axioms(&self, d: u32) -> &[[u32; 2]] {
+        crate::idxcore::ix_nf4_axioms(&self.ix, d)
+    }
+    #[inline]
+    fn has_nf4(&self) -> bool {
+        self.ix.has_nf4
+    }
+    #[inline]
+    fn has_nf7(&self) -> bool {
+        self.ix7.any
+    }
+    #[inline]
+    fn nf7_sups(&self, r1: u32, r2: u32) -> &[u32] {
+        crate::idxcore::ix7_sups(&self.ix7, r1, r2)
+    }
+    #[inline]
+    fn role_supers(&self, r: u32) -> &[u32] {
+        crate::rolecore::rc_supers(&self.rc, r)
+    }
+}
+
+/// `sub_super` and the worklist of a `State`, borrowed apart from its edge
+/// store.
+struct CoreLabelsView<'a> {
+    sub_super: &'a mut [HashSet<u32>],
+    worklist: &'a mut Worklist,
+    journal: &'a mut Option<Vec<(u32, u32)>>,
+    /// Items popped, for `Prof` (no rule reads them).
+    sub_items: u64,
+    edge_items: u64,
+}
+
+impl elcore::CoreLabels for CoreLabelsView<'_> {
+    #[inline]
+    fn pop(&mut self) -> Option<elcore::CoreItem> {
+        Some(match self.worklist.pop()? {
+            Item::Sub(c, d) => {
+                self.sub_items += 1;
+                elcore::CoreItem::Sub(c, d)
+            }
+            // The frontier batch, which alone creates the two marked kinds,
+            // never runs on this loop; re-firing NF4 for them would only
+            // repeat derivable conclusions.
+            Item::Edge(c, r, d) | Item::EdgeSerial(c, r, d) | Item::EdgeAfterNf4(c, r, d) => {
+                self.edge_items += 1;
+                elcore::CoreItem::Edge(c, r, d)
+            }
+        })
+    }
+    #[inline]
+    fn has_sub(&self, c: u32, d: u32) -> bool {
+        self.sub_super[c as usize].contains(&d)
+    }
+    #[inline]
+    #[track_caller]
+    fn add_sub(&mut self, c: u32, d: u32) {
+        State::add_sub_parts(self.sub_super, self.worklist, self.journal, c, d);
+    }
+    #[inline]
+    fn push_edge_item(&mut self, c: u32, r: u32, d: u32) {
+        self.worklist.push(Item::Edge(c, r, d));
+    }
+    #[inline]
+    fn label_len(&self, c: u32) -> usize {
+        self.sub_super[c as usize].len()
+    }
+    fn label(&self, c: u32) -> Vec<u32> {
+        self.sub_super[c as usize].iter().copied().collect()
+    }
+}
+
+/// The edge store of a `State`.
+struct CoreLinksView<'a> {
+    edges: &'a mut [HashSet<(u32, u32)>],
+    in_by_role: &'a mut ContextRoleMap,
+    in_roles: &'a mut [Vec<u32>],
+    prop: &'a mut ContextRoleMap,
+    edge_epoch: &'a mut u64,
+}
+
+impl elcore::CoreLinks for CoreLinksView<'_> {
+    /// `State::add_edge` without the worklist push.
+    #[inline]
+    fn insert_edge(&mut self, c: u32, r: u32, d: u32) -> bool {
+        if !self.edges[c as usize].insert((r, d)) {
+            return false;
+        }
+        *self.edge_epoch += 1;
+        let parents = self.in_by_role.entry((d, r)).or_default();
+        if parents.is_empty() {
+            self.in_roles[d as usize].push(r);
+        }
+        parents.push(c);
+        true
+    }
+    #[inline]
+    fn parents(&self, c: u32, r: u32) -> &[u32] {
+        self.in_by_role.get(&(c, r)).map_or(&[], Vec::as_slice)
+    }
+    #[inline]
+    fn in_roles(&self, c: u32) -> &[u32] {
+        &self.in_roles[c as usize]
+    }
+    fn out_edges(&self, d: u32) -> Vec<[u32; 2]> {
+        self.edges[d as usize].iter().map(|&(r, e)| [r, e]).collect()
+    }
+    fn in_roles_vec(&self, c: u32) -> Vec<u32> {
+        self.in_roles[c as usize].clone()
+    }
+    fn parents_vec(&self, c: u32, r: u32) -> Vec<u32> {
+        self.in_by_role.get(&(c, r)).cloned().unwrap_or_default()
+    }
+    #[inline]
+    fn prop(&self, d: u32, r: u32) -> &[u32] {
+        self.prop.get(&(d, r)).map_or(&[], Vec::as_slice)
+    }
+    #[inline]
+    fn push_prop(&mut self, c: u32, r: u32, e: u32) {
+        self.prop.entry((c, r)).or_default().push(e);
+    }
+}
+
+impl State {
+    /// The two disjoint trait views of the state that `elcore` works on.
+    fn core_views(&mut self) -> (CoreLabelsView<'_>, CoreLinksView<'_>) {
+        let State {
+            sub_super,
+            edges,
+            in_by_role,
+            in_roles,
+            prop,
+            worklist,
+            sub_journal,
+            edge_epoch,
+        } = self;
+        (
+            CoreLabelsView {
+                sub_super,
+                worklist,
+                journal: sub_journal,
+                sub_items: 0,
+                edge_items: 0,
+            },
+            CoreLinksView {
+                edges,
+                in_by_role,
+                in_roles,
+                prop,
+                edge_epoch,
+            },
+        )
+    }
+}
+
+/// The translated rule loop over a `State`.
+fn run_core(idx: &Idx, st: &mut State, prof: &mut Prof) {
+    let activations_before = st.worklist.activations();
+    let (mut labels, mut links) = st.core_views();
+    elcore::core_saturate(idx, &mut labels, &mut links);
+    prof.sub_items += labels.sub_items;
+    prof.edge_items += labels.edge_items;
+    prof.ctx_activations += st.worklist.activations() - activations_before;
+}
+
 fn run(idx: &Idx, st: &mut State, prof: &mut Prof) {
     run_inner(idx, st, prof, None);
 }
@@ -3720,6 +4396,28 @@ fn run_with_fresh_inverse(
 }
 
 fn run_inner(
+    idx: &Idx,
+    st: &mut State,
+    prof: &mut Prof,
+    fresh: Option<&mut FreshInverseWitnesses>,
+) {
+    // The pure route: the translated and proved rule loop (`elcore`,
+    // docs/EL-RUST-REFINEMENT.md). The fresh-witness allocator, the NF4
+    // frontier batch and the per-rule scan counters stay on the old loop.
+    if fresh.is_none()
+        && std::env::var_os("KM_ELC_PAR_NF4").is_none()
+        && std::env::var_os("KM_ELC_PROFILE").is_none()
+        && std::env::var_os("KM_ELC_LEGACY_LOOP").is_none()
+    {
+        run_core(idx, st, prof);
+    } else {
+        run_legacy(idx, st, prof, fresh);
+    }
+}
+
+/// The rule loop before `elcore`; still the loop of the certificate modes,
+/// the NF4 frontier batch and `KM_ELC_PROFILE`.
+fn run_legacy(
     idx: &Idx,
     st: &mut State,
     prof: &mut Prof,
@@ -12573,14 +13271,13 @@ fn seed_reflexive_edges(nfs: &Nfs, idx: &Idx, state: &mut State) {
     if idx.reflexive_closed.is_empty() {
         return;
     }
-    for &c in &nfs.concept_names {
-        if c == BOTTOM {
-            continue;
-        }
-        for &r in &idx.reflexive_closed {
-            state.add_edge(c, r, c);
-        }
-    }
+    // Through the translated seeding (`elcore::core_seed_reflexive`), in the
+    // same order as before.
+    // The roles: the proved list of `rolecore::rc_reflexive` (every
+    // super-role of a reflexive role, with repetitions).
+    let contexts = seed_contexts(nfs);
+    let (mut labels, mut links) = state.core_views();
+    elcore::core_seed_reflexive(&mut labels, &mut links, &contexts, &idx.refl_list);
 }
 
 fn configured_cert_mode() -> CertMode {
@@ -13324,26 +14021,27 @@ fn acyclic_nf1_taxonomy(
         return None;
     }
 
+    // Each row is the set of classes strictly reachable from the concept
+    // (`flatcore::flat_reach_row`, Aeneas-translated and proved in
+    // lean-aeneas/FlatCore), sorted: the reverse-topological union of the
+    // successors' closures computed the same set (ELAcyclicNF1.mem_closure_iff),
+    // and the search needs no acyclicity for its exactness.
     let mut closure = vec![Vec::<u32>::new(); n];
-    for &concept in order.iter().rev() {
-        let successors = &outgoing[concept as usize];
-        if successors.len() == 1 {
-            let sup = successors[0];
-            let mut reached = closure[sup as usize].clone();
-            match reached.binary_search(&sup) {
-                Ok(_) => {}
-                Err(at) => reached.insert(at, sup),
+    {
+        let mut seen = vec![0u32; n];
+        let mut generation = 0u32;
+        let mut stack = Vec::new();
+        let mut reached = Vec::new();
+        for &concept in &order {
+            let (next, count) = crate::flatcore::flat_reach_row(
+                &outgoing, concept, &mut seen, generation, &mut stack, &mut reached,
+            );
+            generation = next;
+            if count > 0 {
+                let mut row = reached[..count].to_vec();
+                row.sort_unstable();
+                closure[concept as usize] = row;
             }
-            closure[concept as usize] = reached;
-        } else if !successors.is_empty() {
-            let mut reached: HashSet<u32> = HashSet::default();
-            for &sup in successors {
-                reached.insert(sup);
-                reached.extend(closure[sup as usize].iter().copied());
-            }
-            let mut reached: Vec<u32> = reached.into_iter().collect();
-            reached.sort_unstable();
-            closure[concept as usize] = reached;
         }
     }
     drop(outgoing);
@@ -13466,6 +14164,41 @@ fn classify_inner_mode_dense(
     compact_fixpoint_output: bool,
     dense_fixpoint_min_relations: Option<usize>,
 ) -> Option<ElResult> {
+    let out = classify_inner_mode_dense_body(
+        clauses,
+        cert,
+        debug,
+        compact_nf1_output,
+        compact_fixpoint_output,
+        dense_fixpoint_min_relations,
+    );
+    // `--el-front-checker`: the acceptance is logged only with the answer of
+    // the same run, so a later decline cannot publish another engine's answer
+    // under it.
+    if let Some(line) = crate::elfront::take_pending() {
+        match &out {
+            Some(result) if result.unresolved.is_empty() => {
+                if !crate::elfront::log(&format!("ACCEPT {line}")) {
+                    eprintln!("KM_ELFRONT refused: cannot write the log");
+                    return None;
+                }
+            }
+            _ => {
+                crate::elfront::log("REFUSE the EL route did not answer after the check");
+            }
+        }
+    }
+    out
+}
+
+fn classify_inner_mode_dense_body(
+    clauses: Vec<JClause>,
+    cert: CertMode,
+    debug: bool,
+    compact_nf1_output: bool,
+    compact_fixpoint_output: bool,
+    dense_fixpoint_min_relations: Option<usize>,
+) -> Option<ElResult> {
     let elc_timing = std::env::var_os("KM_ELC_TIMING").is_some();
     let mut elc_lap = std::time::Instant::now();
     let lean_cert_path = std::env::var_os("KM_ELC_LEAN_CERT_OUT").map(std::path::PathBuf::from);
@@ -13493,7 +14226,39 @@ fn classify_inner_mode_dense(
     }
     let clauses = clauses;
     let mut it = Interner::new();
-    let (mut nfs, residual, skolem_target) = to_nf(&clauses, &mut it)?;
+    let (mut nfs, nf_rows, residual, skolem_target) = to_nf_rows(&clauses, &mut it)?;
+    // `km classify --el-front-checker`: the per-run frontend check
+    // (docs/EL-RUST-REFINEMENT.md section 17). It reads the rows `nf_all`
+    // read (re-interned on a copy of the interner: every name is already
+    // there, so the ids are the same and `it` is left unchanged).
+    let el_front = crate::elfront::requested();
+    if el_front {
+        let verdict = if !residual.is_empty() {
+            Err(format!("{} residual clause(s) outside EL", residual.len()))
+        } else {
+            let mut copy = Interner { map: it.map.clone(), names: it.names.clone() };
+            let (atoms, cls) = nf_atoms(&clauses, &mut copy);
+            if copy.len() != it.len() {
+                Err("the clause rows changed the interner".to_string())
+            } else {
+                crate::elfront::check_run(&copy.names, &atoms, &cls)
+            }
+        };
+        match verdict {
+            Ok(line) => {
+                eprintln!("KM_ELFRONT {line}");
+                crate::elfront::set_pending(line);
+            }
+            Err(reason) => {
+                eprintln!("KM_ELFRONT refused: {reason}");
+                crate::elfront::log(&format!("REFUSE {reason}"));
+                return None;
+            }
+        }
+    }
+    // The vectors of `nf_all` for the proved index; only on the pure-EL path
+    // (nothing changes `nfs` between `to_nf` and `build_idx` there).
+    let mut nf_rows = Some(nf_rows).filter(|_| residual.is_empty());
     let rooted_batch_names: Option<Vec<String>> = match std::env::var_os("KM_ELC_PRESERVE_FILE") {
         Some(path) => {
             let text = match std::fs::read_to_string(&path) {
@@ -13526,7 +14291,9 @@ fn classify_inner_mode_dense(
     // mentions it explicitly. The inconsistency readout queries TOP ⊑ BOTTOM,
     // so omitting this initialization could miss an ontology-level clash.
     nfs.concept_names.insert(TOP);
-    if let Some(result) = acyclic_nf1_taxonomy(
+    if el_front {
+        // the early answer below is not on the proved path
+    } else if let Some(result) = acyclic_nf1_taxonomy(
         &nfs,
         residual.is_empty(),
         &it,
@@ -13598,14 +14365,27 @@ fn classify_inner_mode_dense(
         );
         DEBUG_ADD_SUB_COUNT.store(0, Ordering::Relaxed);
     }
-    let n = it.len();
+    let n = it.len().max(nfs.ctx_width);
     elc_sub = std::time::Instant::now();
-    let idx = build_idx(&nfs, n);
+    let idx = build_idx_with(&nfs, n, nf_rows.as_ref());
+    drop(nf_rows.take());
+    #[cfg(debug_assertions)]
+    if let Err(e) = check_core_contracts(&nfs, &idx, n) {
+        panic!("elcore contract violated by build_idx/to_nf: {e}");
+    }
     elc_timing_lap(elc_timing, &mut elc_sub, "index+init/build_idx");
     // Context-parallel saturation when it is asked for and nothing depends on
     // the serial construction order (see `context_parallel_plan`); it seeds its
     // own shards, so the serial state is not built at all on that path.
     let parallel_workers = context_parallel_workers(cert, lean_cert_requested, n);
+    if elc_timing {
+        // Which engine saturates: the proved serial loop or the unproved
+        // context-parallel one (docs/EL-RUST-REFINEMENT.md, section 8).
+        match parallel_workers {
+            Some(workers) => eprintln!("KM_ELC_TIMING engine=context_parallel workers={workers}"),
+            None => eprintln!("KM_ELC_TIMING engine=serial"),
+        }
+    }
     let mut seeded = match parallel_workers {
         Some(_) => None,
         None => {
@@ -13870,7 +14650,10 @@ fn classify_inner_mode_dense(
     }
     // An inconsistent EL subset makes the full ontology inconsistent
     // (monotonicity), so that answer is exact without a certificate.
-    let el_inconsistent = res.sub_super[TOP as usize].contains(&BOTTOM);
+    let el_inconsistent = {
+        let top_label: Vec<u32> = res.sub_super[TOP as usize].iter().copied().collect();
+        crate::nfcore::nf_flag(&top_label)
+    };
     if !rcs.is_empty() && !el_inconsistent {
         if debug {
             eprintln!("KM_ELC_CERT checking {} residual clauses", rcs.len());
@@ -14076,11 +14859,12 @@ fn classify_inner_mode_dense(
         let mut rows = Vec::with_capacity(order.len());
         for cid in order {
             let sups = std::mem::take(&mut sub_super[cid as usize]);
-            let out: Vec<u32> = sups
-                .iter()
-                .copied()
-                .filter(|&d| d != cid && d != TOP)
-                .collect();
+            // The row is the proved `nf_row` of the label (hash-set
+            // iteration into a slice: trusted).
+            let label: Vec<u32> = sups.iter().copied().collect();
+            drop(sups);
+            let mut out: Vec<u32> = Vec::with_capacity(label.len());
+            crate::nfcore::nf_row(&label, cid, &mut out);
             // A public subject keeps its row even with no superclass, so the
             // orchestrator's coverage guard sees every declared class.
             if !out.is_empty() || !crate::calc::is_internal_concept(&names[cid as usize]) {
@@ -14131,17 +14915,22 @@ fn classify_inner_mode_dense(
         // Concept nodes always hold themselves and ⊤; role and function names
         // share the interner but have no node.
         let concept_node = !sups.is_empty();
-        let mut out = Vec::new();
-        for &d in sups.iter() {
-            if d == cid || d == TOP {
-                continue;
-            }
-            out.push(if d == BOTTOM {
-                "owl:Nothing".to_string()
-            } else {
-                it.name(d).to_string()
-            });
-        }
+        // The row's ids are the proved `nf_row` of the label (hash-set
+        // iteration into a slice and the id-to-name map: trusted).
+        let label: Vec<u32> = sups.iter().copied().collect();
+        drop(sups);
+        let mut row: Vec<u32> = Vec::with_capacity(label.len());
+        crate::nfcore::nf_row(&label, cid, &mut row);
+        let out: Vec<String> = row
+            .iter()
+            .map(|&d| {
+                if d == BOTTOM {
+                    "owl:Nothing".to_string()
+                } else {
+                    it.name(d).to_string()
+                }
+            })
+            .collect();
         // A public subject keeps its row even with no superclass, so the
         // orchestrator's coverage guard sees every declared class.
         if !out.is_empty()
@@ -14256,6 +15045,8 @@ mod tests {
             concept_names: concepts,
             role_names: roles,
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let idx = build_idx(&nfs, 7);
         let mut state = init_state(&nfs, 7);
@@ -14884,6 +15675,8 @@ mod tests {
             concept_names: concepts,
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let result = acyclic_nf1_taxonomy(&nfs, true, &interner, false, true, false)
             .expect("compact NF1 result");
@@ -16587,6 +17380,8 @@ mod tests {
             reflexive_roles: HashSet::default(),
             concept_names: HashSet::default(), role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let idx = build_idx(&nfs, 16);
         let mut st = state_of(16, &[], &[]);
@@ -16688,6 +17483,8 @@ mod tests {
             concept_names: HashSet::default(),
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let prov = HashMap::from_iter([
             ((1, source_guard), 3),
@@ -17277,6 +18074,8 @@ mod tests {
             concept_names: HashSet::default(),
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         }
     }
 
@@ -17688,6 +18487,8 @@ mod tests {
             concept_names: HashSet::default(),
             role_names: HashSet::default(),
             conjunction_origins: HashMap::default(),
+            contexts: Vec::new(),
+            ctx_width: 0,
         };
         let idx = build_idx(&nfs, 8);
         assert_eq!(idx.rule_count(), 3);
@@ -17700,7 +18501,7 @@ mod tests {
         let mut st = blank_state(8);
         st.add_sub(ROOT, A);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
 
         for sup in [A, B, D, E, F] {
             assert!(
@@ -17753,22 +18554,22 @@ mod tests {
         for (first, second) in [(A, B), (B, A)] {
             let mut st = blank_state(n);
             st.add_sub(ROOT, first);
-            run(&idx, &mut st, &mut Prof::default());
+            run_legacy(&idx, &mut st, &mut Prof::default(), None);
             assert!(!st.sub_super[ROOT as usize].contains(&E));
             st.add_sub(ROOT, second);
             let mut prof = Prof::default();
-            run(&idx, &mut st, &mut prof);
+            run_legacy(&idx, &mut st, &mut prof, None);
             assert!(st.sub_super[ROOT as usize].contains(&E));
             assert_eq!(prof.nf2_label_side, 0);
         }
         // Partner first, hub second: the hub item joins from the label.
         let mut st = blank_state(n);
         st.add_sub(ROOT, FIRST_X + 3);
-        run(&idx, &mut st, &mut Prof::default());
+        run_legacy(&idx, &mut st, &mut Prof::default(), None);
         assert!(!st.sub_super[ROOT as usize].contains(&(FIRST_E + 3)));
         st.add_sub(ROOT, H);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert!(st.sub_super[ROOT as usize].contains(&(FIRST_E + 3)));
         assert_eq!(prof.nf2_label_side, 1);
         // Exactly the one conjunction whose partner is present fired.
@@ -17777,12 +18578,12 @@ mod tests {
         let mut st = blank_state(n);
         st.add_sub(ROOT, H);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert_eq!(prof.nf2_label_side, 1);
         assert_eq!(st.sub_super[ROOT as usize].len(), 1);
         st.add_sub(ROOT, FIRST_X + 3);
         let mut prof = Prof::default();
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert!(st.sub_super[ROOT as usize].contains(&(FIRST_E + 3)));
         assert_eq!(prof.nf2_label_side, 0);
         assert_eq!(st.sub_super[ROOT as usize].len(), 3);
@@ -17834,9 +18635,12 @@ mod tests {
         }
     }
 
-    /// Every record of the pooled index equals the direct construction, entry
-    /// for entry and in the same order; records are packed back to back in
-    /// ascending trigger order and account for the whole pool.
+    /// Every record of the pooled index (the former construction) equals the
+    /// direct construction, entry for entry and in the same order; records
+    /// are packed back to back in ascending trigger order and account for the
+    /// whole pool. The proved `idxcore` lists hold the same records: NF1 and
+    /// NF3 in the same order, NF2 and NF4 the same multiset, sorted by the
+    /// first component (partner, role).
     fn assert_pool_matches_direct(nfs: &Nfs, n: usize) {
         let idx = build_idx(nfs, n);
         let width = idx.rule_slot.len();
@@ -17844,14 +18648,28 @@ mod tests {
         let mut records = 0usize;
         let mut next = 0usize;
         for d in 0..width as u32 {
-            match (direct_rules(nfs, d), idx.rules_of(d)) {
-                (None, None) => {}
-                (Some((nf1, nf2, nf3, nf4, bottom)), Some(rules)) => {
+            match (direct_rules(nfs, d), idx.pooled_rules_of(d), idx.rules_of(d)) {
+                (None, None, None) => {}
+                (Some((nf1, nf2, nf3, nf4, bottom)), Some(rules), Some(proved)) => {
                     assert_eq!(rules.nf1_sups, &nf1[..], "NF1 of {d}");
                     assert_eq!(rules.nf2_cand, &nf2[..], "NF2 of {d}");
                     assert_eq!(rules.nf3_edges, &nf3[..], "NF3 of {d}");
                     assert_eq!(rules.nf4_axioms, &nf4[..], "NF4 of {d}");
                     assert_eq!(rules.bottom, bottom, "NF5 of {d}");
+                    assert_eq!(proved.nf1_sups, &nf1[..], "idxcore NF1 of {d}");
+                    assert_eq!(proved.nf3_edges, &nf3[..], "idxcore NF3 of {d}");
+                    assert_eq!(proved.bottom, bottom, "idxcore NF5 of {d}");
+                    for (got, want, what) in
+                        [(proved.nf2_cand, &nf2, "NF2"), (proved.nf4_axioms, &nf4, "NF4")]
+                    {
+                        assert!(
+                            got.windows(2).all(|w| w[0][0] <= w[1][0]),
+                            "idxcore {what} of {d} not sorted by its first component"
+                        );
+                        let mut sorted = got.to_vec();
+                        sorted.sort_unstable();
+                        assert_eq!(&sorted, want, "idxcore {what} of {d}");
+                    }
                     let slot = idx.rule_slot[d as usize] as usize;
                     assert_eq!(slot, next, "record of {d} is not packed");
                     next = slot
@@ -17860,10 +18678,11 @@ mod tests {
                         + 2 * (nf2.len() + nf3.len() + nf4.len());
                     records += 1;
                 }
-                (direct, pooled) => panic!(
-                    "trigger {d}: direct record {} but pooled record {}",
+                (direct, pooled, proved) => panic!(
+                    "trigger {d}: direct record {} but pooled record {} and idxcore record {}",
                     direct.is_some(),
-                    pooled.is_some()
+                    pooled.is_some(),
+                    proved.is_some()
                 ),
             }
         }
@@ -18195,7 +19014,7 @@ mod tests {
             let mut st = init_state(&nfs, n);
             seed_reflexive_edges(&nfs, &idx, &mut st);
             let mut prof = Prof::default();
-            run(&idx, &mut st, &mut prof);
+            run_legacy(&idx, &mut st, &mut prof, None);
             label_side_joins += prof.nf2_label_side;
             let (want_sub, want_edge) = naive_fixpoint(&nfs, n);
             let mut got_sub: HashSet<(u32, u32)> = HashSet::default();
@@ -18379,7 +19198,7 @@ mod tests {
             .items()
             .iter()
             .all(|item| matches!(item, Item::EdgeSerial(..))));
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert!(st.sub_super[PARENT as usize].contains(&SUP));
         assert_eq!(prof.nf4_edge_scan, PAR_NF4_MIN_EDGES as u64);
         assert_eq!(prof.ctx_activations, 0);
@@ -18411,7 +19230,7 @@ mod tests {
             .items()
             .iter()
             .all(|item| matches!(item, Item::Edge(..))));
-        run(&idx, &mut st, &mut prof);
+        run_legacy(&idx, &mut st, &mut prof, None);
         assert_eq!(prof.nf4_batch_calls, 0);
         assert!(st.sub_super[PARENT as usize].contains(&SUP));
         assert_eq!(prof.nf4_edge_scan, 128 * PAR_NF4_MIN_EDGES as u64);
@@ -18485,6 +19304,453 @@ mod tests {
         let fifo = Worklist::fifo();
         assert!(matches!(fifo.new_like(), Worklist::Fifo(_)));
         assert_eq!(fifo.activations(), 0);
+    }
+
+    #[test]
+    fn core_trait_views_meet_their_contracts_on_random_operations() {
+        // The trusted wrappers `CoreLabelsView` / `CoreLinksView` against the
+        // contracts `LabelsOK W` / `LinksOK W` of lean-aeneas/ELCore/Spec.lean,
+        // checked on random operation sequences against a naive set model.
+        use elcore::{CoreItem, CoreLabels, CoreLinks};
+        let _test_env = crate::test_env::write();
+        for seed in 1..=48u64 {
+            let (nfs, n) = random_terminology(seed);
+            let mut rng = Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) | 1);
+            for fifo in [false, true] {
+                let mut st = init_state_with(&nfs, n, if fifo { Worklist::fifo() } else { Worklist::contextual(n) });
+                // drain the seeds; the model starts from the seeded labels
+                let mut sub: HashSet<(u32, u32)> = HashSet::default();
+                for (c, row) in st.sub_super.iter().enumerate() {
+                    sub.extend(row.iter().map(|&d| (c as u32, d)));
+                }
+                let mut queue: Vec<CoreItem> = Vec::new();
+                let mut edge: HashSet<(u32, u32, u32)> = HashSet::default();
+                let mut prop: HashSet<(u32, u32, u32)> = HashSet::default();
+                let (mut labels, mut links) = st.core_views();
+                while let Some(it) = labels.pop() {
+                    queue.push(it);
+                }
+                queue.clear();
+                let w = n as u32;
+                for _ in 0..400 {
+                    let (c, d, r) = (rng.below(w), rng.below(w), rng.below(w));
+                    match rng.below(4) {
+                        0 => {
+                            let new = !sub.contains(&(c, d));
+                            labels.add_sub(c, d);
+                            sub.insert((c, d));
+                            if new { queue.push(CoreItem::Sub(c, d)); }
+                        }
+                        1 => {
+                            let new = links.insert_edge(c, r, d);
+                            assert_eq!(new, edge.insert((c, r, d)), "insert_edge result");
+                            if new {
+                                labels.push_edge_item(c, r, d);
+                                queue.push(CoreItem::Edge(c, r, d));
+                            }
+                        }
+                        2 => {
+                            links.push_prop(c, r, d);
+                            prop.insert((c, r, d));
+                        }
+                        _ => {
+                            if let Some(it) = labels.pop() {
+                                let at = queue.iter().position(|&q| q == it).expect("popped a queued item");
+                                queue.swap_remove(at);
+                            } else {
+                                assert!(queue.is_empty(), "pop None with items queued");
+                            }
+                        }
+                    }
+                    // read-side contracts at random points
+                    assert_eq!(labels.has_sub(c, d), sub.contains(&(c, d)));
+                    let lab: HashSet<u32> = labels.label(c).into_iter().collect();
+                    let want: HashSet<u32> = sub.iter().filter(|p| p.0 == c).map(|p| p.1).collect();
+                    assert_eq!(lab, want, "label");
+                    assert_eq!(labels.label_len(c), want.len());
+                    let ps: HashSet<u32> = links.parents(c, r).iter().copied().collect();
+                    let want: HashSet<u32> = edge.iter().filter(|e| e.1 == r && e.2 == c).map(|e| e.0).collect();
+                    assert_eq!(ps, want, "parents");
+                    assert_eq!(links.parents_vec(c, r).into_iter().collect::<HashSet<u32>>(), want);
+                    let roles: HashSet<u32> = links.in_roles(c).iter().copied().collect();
+                    for e in edge.iter().filter(|e| e.2 == c) {
+                        assert!(roles.contains(&e.1), "in_roles");
+                    }
+                    assert_eq!(links.in_roles_vec(c).into_iter().collect::<HashSet<u32>>(), roles);
+                    let out: HashSet<(u32, u32)> = links.out_edges(d).into_iter().map(|[a, b]| (a, b)).collect();
+                    let want: HashSet<(u32, u32)> = edge.iter().filter(|e| e.0 == d).map(|e| (e.1, e.2)).collect();
+                    assert_eq!(out, want, "out_edges");
+                    let pr: HashSet<u32> = links.prop(c, r).iter().copied().collect();
+                    let want: HashSet<u32> = prop.iter().filter(|p| p.0 == c && p.1 == r).map(|p| p.2).collect();
+                    assert_eq!(pr, want, "prop");
+                }
+                // drain: exactly the queued multiset comes out
+                while let Some(it) = labels.pop() {
+                    let at = queue.iter().position(|&q| q == it).expect("popped a queued item");
+                    queue.swap_remove(at);
+                }
+                assert!(queue.is_empty(), "items left queued after pop returned None");
+            }
+        }
+    }
+
+    #[test]
+    fn build_idx_meets_the_elcore_contracts_on_random_terminologies() {
+        let _test_env = crate::test_env::write();
+        for seed in 1..=128u64 {
+            let (nfs, n) = random_terminology(seed);
+            let idx = build_idx(&nfs, n);
+            check_core_contracts(&nfs, &idx, n).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+        }
+    }
+
+    #[test]
+    fn proved_role_closure_and_nf7_table_match_naive_forms_on_random_role_graphs() {
+        // `rolecore::rc_build`/`rc_supers`/`rc_reflexive` and
+        // `idxcore::ix7_build`/`ix7_sups` (proved in lean-aeneas) against a
+        // naive closure and a hash map, on dense random role graphs with
+        // cycles, duplicate axioms, chains sharing a first role, and ids
+        // beyond the table.
+        let mut st: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut next = |m: u64| {
+            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((st >> 33) % m) as u32
+        };
+        for _round in 0..200 {
+            let w = 1 + next(24) as usize;
+            let m6 = next(40) as usize;
+            let nf6: Vec<[u32; 2]> = (0..m6).map(|_| [next(w as u64), next(w as u64)]).collect();
+            let m7 = next(30) as usize;
+            let nf7: Vec<[u32; 3]> =
+                (0..m7).map(|_| [next(w as u64), next(w as u64), next(w as u64)]).collect();
+            let refl: Vec<u32> = (0..next(4)).map(|_| next(w as u64)).collect();
+            let g = crate::rolecore::rc_graph(&nf6, w);
+            let mut seen = vec![7u32; w];
+            let (mut stack, mut out) = (vec![3u32; 5], vec![9u32; 2]);
+            let rc = crate::rolecore::rc_build(&g, &mut seen, &mut stack, &mut out);
+            let closure = |r: u32| -> HashSet<u32> {
+                let mut seen: HashSet<u32> = HashSet::default();
+                let mut todo = vec![r];
+                while let Some(x) = todo.pop() {
+                    if seen.insert(x) {
+                        todo.extend(nf6.iter().filter(|a| a[0] == x).map(|a| a[1]));
+                    }
+                }
+                seen
+            };
+            for r in 0..(w as u32 + 3) {
+                let got: HashSet<u32> = crate::rolecore::rc_supers(&rc, r).iter().copied().collect();
+                let want = if (r as usize) < w { closure(r) } else { HashSet::default() };
+                assert_eq!(got, want, "rc_supers({r}) on width {w}");
+            }
+            let got: HashSet<u32> = crate::rolecore::rc_reflexive(&rc, &refl).into_iter().collect();
+            let want: HashSet<u32> = refl.iter().flat_map(|&r| closure(r)).collect();
+            assert_eq!(got, want, "rc_reflexive on width {w}");
+            let ix7 = crate::idxcore::ix7_build(&nf7, w);
+            assert_eq!(ix7.any, !nf7.is_empty());
+            for r1 in 0..(w as u32 + 2) {
+                for r2 in 0..(w as u32 + 2) {
+                    let mut got = crate::idxcore::ix7_sups(&ix7, r1, r2).to_vec();
+                    let mut want: Vec<u32> =
+                        nf7.iter().filter(|a| a[0] == r1 && a[1] == r2).map(|a| a[2]).collect();
+                    got.sort_unstable();
+                    want.sort_unstable();
+                    assert_eq!(got, want, "ix7_sups({r1}, {r2}) on width {w}");
+                }
+            }
+        }
+    }
+
+    /// The normal forms of `to_nf`'s output by names (multisets as sorted
+    /// lists), independent of the interning order.
+    fn nf_by_names(nfs: &Nfs, it: &Interner) -> Vec<Vec<String>> {
+        let n = |id: u32| it.name(id).to_string();
+        let mut nf1: Vec<String> = nfs.nf1.iter().map(|a| format!("{} {}", n(a.sub), n(a.sup))).collect();
+        let mut nf2: Vec<String> = nfs
+            .nf2
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.sub1), n(a.sub2), n(a.sup)))
+            .collect();
+        let mut nf3: Vec<String> = nfs
+            .nf3
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.sub), n(a.role), n(a.filler)))
+            .collect();
+        let mut nf4: Vec<String> = nfs
+            .nf4
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.role), n(a.filler), n(a.sup)))
+            .collect();
+        let mut nf5: Vec<String> = nfs.nf5.iter().map(|&a| n(a)).collect();
+        let mut nf6: Vec<String> = nfs.nf6.iter().map(|a| format!("{} {}", n(a.sub), n(a.sup))).collect();
+        let mut nf7: Vec<String> = nfs
+            .nf7
+            .iter()
+            .map(|a| format!("{} {} {}", n(a.r1), n(a.r2), n(a.sup)))
+            .collect();
+        let mut refl: Vec<String> = nfs.reflexive_roles.iter().map(|&a| n(a)).collect();
+        let mut cn: Vec<String> = nfs.concept_names.iter().map(|&a| n(a)).collect();
+        let mut rn: Vec<String> = nfs.role_names.iter().map(|&a| n(a)).collect();
+        let mut origins: Vec<String> = nfs
+            .conjunction_origins
+            .iter()
+            .map(|(&k, v)| format!("{} {:?}", n(k), v.iter().map(|&x| n(x)).collect::<Vec<_>>()))
+            .collect();
+        let mut all = vec![nf1, nf2, nf3, nf4, nf5, nf6, nf7, refl, cn, rn, origins];
+        for l in all.iter_mut() {
+            l.sort();
+        }
+        all
+    }
+
+    /// A random clause set for the `to_nf` differential test: the EL shapes
+    /// of the recogniser, their near misses (wrong variables, function terms,
+    /// individuals, equality, extra atoms) and existential halves with one
+    /// function per existential (`conflicts`: also reused functions).
+    fn random_to_nf_input(seed: u64, conflicts: bool) -> Vec<JClause> {
+        let mut st = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        let mut next = |m: u64| {
+            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (st >> 33) % m
+        };
+        let cv = |c: u64, x: &str| format!(
+            "{{\"kind\":\"concept\",\"concept\":\"C{}\",\"term\":{{\"kind\":\"var\",\"name\":\"{}\"}}}}",
+            c, x
+        );
+        let rv = |r: u64, x: &str, y: &str| format!(
+            "{{\"kind\":\"role\",\"role\":\"r{}\",\"source\":{{\"kind\":\"var\",\"name\":\"{}\"}},\"target\":{{\"kind\":\"var\",\"name\":\"{}\"}}}}",
+            r, x, y
+        );
+        let fx = |f: &str, x: &str| format!(
+            "{{\"kind\":\"fun\",\"function\":\"{}\",\"arg\":{{\"kind\":\"var\",\"name\":\"{}\"}}}}",
+            f, x
+        );
+        let mut out: Vec<String> = Vec::new();
+        let vars = ["x", "y", "z"];
+        let count = 4 + next(24);
+        for k in 0..count {
+            let a = next(6);
+            let b = next(6);
+            let c = next(6);
+            let r = next(3);
+            let s = next(3);
+            let x = vars[next(3) as usize];
+            let y = vars[next(3) as usize];
+            let z = vars[next(3) as usize];
+            let shape = next(16);
+            let clause = match shape {
+                0 => cl(&[], &[cv(a, x)]),
+                1 => cl(&[], &[rv(r, x, y)]),
+                2 => cl(&[cv(a, x)], &[]),
+                3 => {
+                    let n = 2 + next(3);
+                    let body: Vec<String> = (0..n).map(|_| cv(next(6), if next(5) == 0 { y } else { x })).collect();
+                    cl(&body, &[])
+                }
+                4 => cl(&[cv(a, x)], &[cv(b, if next(4) == 0 { y } else { x })]),
+                5 => {
+                    let n = 2 + next(3);
+                    let body: Vec<String> = (0..n).map(|_| cv(next(6), if next(6) == 0 { y } else { x })).collect();
+                    cl(&body, &[cv(c, x)])
+                }
+                6 => cl(&[rv(r, x, y)], &[cv(c, if next(4) == 0 { y } else { x })]),
+                7 => {
+                    let body = if next(2) == 0 { vec![rv(r, x, y), cv(b, z)] } else { vec![cv(b, z), rv(r, x, y)] };
+                    cl(&body, &[cv(c, x)])
+                }
+                8 => cl(&[rv(r, x, y)], &[rv(s, if next(4) == 0 { y } else { x }, y)]),
+                9 => {
+                    let body = if next(2) == 0 { vec![rv(r, x, y), rv(s, y, z)] } else { vec![rv(s, y, z), rv(r, x, y)] };
+                    cl(&body, &[rv(c % 3, if next(5) == 0 { y } else { x }, z)])
+                }
+                10 | 11 => {
+                    // both halves of one existential with its own function
+                    let f = if conflicts && next(3) == 0 { format!("f{}", next(3)) } else { format!("f_{k}") };
+                    let role = format!(
+                        "{{\"kind\":\"role\",\"role\":\"r{}\",\"source\":{{\"kind\":\"var\",\"name\":\"x\"}},\"target\":{}}}",
+                        r,
+                        fx(&f, "x")
+                    );
+                    out.push(cl(&[cv(a, "x")], &[role]));
+                    let filler = format!(
+                        "{{\"kind\":\"concept\",\"concept\":\"C{}\",\"term\":{}}}",
+                        b,
+                        fx(&f, if next(8) == 0 { "y" } else { "x" })
+                    );
+                    if shape == 10 {
+                        cl(&[cv(a, "x")], &[filler])
+                    } else {
+                        cl(&[cv(c, "x")], &[cv(a, "x")])
+                    }
+                }
+                12 => cl(&[cv(a, x), cv(b, x)], &[cv(c, x), cv(a, x)]),
+                13 => {
+                    let ind = format!("{{\"kind\":\"concept\",\"concept\":\"C{}\",\"term\":{{\"kind\":\"ind\",\"name\":\"i\"}}}}", a);
+                    cl(&[cv(b, x)], &[ind])
+                }
+                14 => {
+                    let eq = "{\"kind\":\"eq\",\"left\":{\"kind\":\"var\",\"name\":\"y\"},\"right\":{\"kind\":\"var\",\"name\":\"z\"}}".to_string();
+                    cl(&[rv(r, x, y), rv(r, x, z)], &[eq])
+                }
+                _ => cl(&[cv(a, x)], &[cv(b, x)]),
+            };
+            out.push(clause);
+        }
+        clauses(&format!("[{}]", out.join(",")))
+    }
+
+    #[test]
+    fn proved_to_nf_matches_the_legacy_to_nf_on_random_clause_sets() {
+        let _test_env = crate::test_env::write();
+        // `to_nf` (the interned shapes of `nfcore`) and `to_nf_legacy` (the
+        // former string-level scan) give the same normal forms, residual
+        // clauses and signatures, by name; with reused skolem functions the
+        // new one may decline where the old one paired halves per subject.
+        let mut agreed = 0;
+        for seed in 1..=1500u64 {
+            let conflicts = seed % 3 == 0;
+            let input = random_to_nf_input(seed, conflicts);
+            let mut it_new = Interner::new();
+            let mut it_old = Interner::new();
+            let new = to_nf(&input, &mut it_new);
+            let old = to_nf_legacy(&input, &mut it_old);
+            match (new, old) {
+                (Some((n_nfs, n_res, n_sk)), Some((o_nfs, o_res, o_sk))) => {
+                    assert_eq!(nf_by_names(&n_nfs, &it_new), nf_by_names(&o_nfs, &it_old), "seed {seed}");
+                    // The proved context list (`setupcore::sc_setup`): each id
+                    // once, exactly the concept names and ⊤ (the NF3 fillers
+                    // are concept names), width the interner's length.
+                    let ctx: HashSet<u32> = n_nfs.contexts.iter().copied().collect();
+                    assert_eq!(ctx.len(), n_nfs.contexts.len(), "seed {seed}: duplicate context");
+                    let mut want = n_nfs.concept_names.clone();
+                    want.insert(TOP);
+                    assert_eq!(ctx, want, "seed {seed}: contexts");
+                    assert_eq!(n_nfs.ctx_width, it_new.len().max(2), "seed {seed}: width");
+                    // The index over the vectors of `nf_all` (the bare EL
+                    // route's `build_idx_with`) meets the contracts.
+                    let mut it_rows = Interner::new();
+                    let (mut r_nfs, rows, r_res, _) = to_nf_rows(&input, &mut it_rows).expect("to_nf_rows");
+                    if r_res.is_empty() {
+                        r_nfs.concept_names.insert(TOP);
+                        let w = it_rows.len().max(r_nfs.ctx_width);
+                        let idx = build_idx_with(&r_nfs, w, Some(&rows));
+                        check_core_contracts(&r_nfs, &idx, w).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+                        assert_eq!(&*seed_contexts(&r_nfs), &r_nfs.contexts[..], "seed {seed}: seeded contexts");
+                    }
+                    let js = |r: &Vec<JClause>| r.iter().map(|c| serde_json::to_string(c).unwrap()).collect::<Vec<_>>();
+                    assert_eq!(js(&n_res), js(&o_res), "seed {seed}");
+                    let sk = |m: &HashMap<u32, (u32, u32, u32)>, it: &Interner| {
+                        let mut v: Vec<String> = m
+                            .iter()
+                            .map(|(&f, &(a, r, b))| format!("{} {} {} {}", it.name(f), it.name(a), it.name(r), it.name(b)))
+                            .collect();
+                        v.sort();
+                        v
+                    };
+                    assert_eq!(sk(&n_sk, &it_new), sk(&o_sk, &it_old), "seed {seed}");
+                    agreed += 1;
+                }
+                (None, None) => {}
+                (None, Some(_)) => assert!(conflicts, "seed {seed}: the proved to_nf declined without a reused function"),
+                (Some(_), None) => panic!("seed {seed}: the proved to_nf accepted what the legacy one declined"),
+            }
+        }
+        assert!(agreed > 900, "only {agreed} agreeing cases");
+    }
+
+    #[test]
+    fn a_skolem_function_shared_by_two_subjects_declines() {
+        let _test_env = crate::test_env::write();
+        // `A(x) → R(x, f(x))`, `A(x) → B(f(x))`, `C(x) → S(x, f(x))`,
+        // `S(x, y) ∧ B(y) → D(x)`, `E ⊑ A`, `E ⊑ C`: for x in E the one witness
+        // f(x) is an R- and S-successor in B, so E ⊑ D. The former `to_nf`
+        // paired the halves per (subject, function) and read `C ⊑ ∃S.⊤`, so it
+        // missed E ⊑ D (docs/EL-RUST-REFINEMENT.md section 6). Now: decline.
+        let fx = r#"{"kind":"fun","function":"f","arg":{"kind":"var","name":"x"}}"#;
+        let role = |r: &str| format!(
+            "{{\"kind\":\"role\",\"role\":\"{r}\",\"source\":{{\"kind\":\"var\",\"name\":\"x\"}},\"target\":{fx}}}"
+        );
+        let filler = format!("{{\"kind\":\"concept\",\"concept\":\"B\",\"term\":{fx}}}");
+        let input = clauses(&format!(
+            "[{},{},{},{},{},{}]",
+            cl(&[c("A", "x")], &[role("R")]),
+            cl(&[c("A", "x")], &[filler.clone()]),
+            cl(&[c("C", "x")], &[role("S")]),
+            cl(&[r("S", "x", "y"), c("B", "y")], &[c("D", "x")]),
+            cl(&[c("E", "x")], &[c("A", "x")]),
+            cl(&[c("E", "x")], &[c("C", "x")]),
+        ));
+        let mut it = Interner::new();
+        let (legacy, _, _) = to_nf_legacy(&input, &mut it).expect("the legacy to_nf accepted");
+        assert!(legacy.nf3.iter().any(|a| it.name(a.sub) == "C" && a.filler == TOP));
+        assert!(classify(input.clone()).is_none(), "a shared skolem function must decline");
+        // Two role halves of one function: `A ⊑ ∃R1.B` was lost (last wins).
+        let input2 = clauses(&format!(
+            "[{},{},{},{}]",
+            cl(&[c("A", "x")], &[role("R1")]),
+            cl(&[c("A", "x")], &[role("R2")]),
+            cl(&[c("A", "x")], &[filler]),
+            cl(&[r("R1", "x", "y"), c("B", "y")], &[c("D", "x")]),
+        ));
+        let mut it2 = Interner::new();
+        let (legacy2, _, _) = to_nf_legacy(&input2, &mut it2).expect("the legacy to_nf accepted");
+        assert_eq!(legacy2.nf3.len(), 1, "the legacy to_nf kept one of the two role halves");
+        assert!(classify(input2).is_none(), "two role halves of one function must decline");
+    }
+
+    #[test]
+    fn existential_with_bottom_filler_makes_the_subject_unsatisfiable() {
+        let _test_env = crate::test_env::write();
+        // A ⊑ ∃r.⊥ (the two skolem halves, with the filler spelled `⊥`), B ⊑ A.
+        // `⊥` is never a seeded context, so the edge (A, r, ⊥) used to leave A
+        // satisfiable; to_nf now reads the clause as A ⊑ ⊥.
+        let json = r#"[
+          {"body":[{"kind":"concept","concept":"A","term":{"kind":"var","name":"x"}}],
+           "head":[{"kind":"role","role":"r","source":{"kind":"var","name":"x"},
+                    "target":{"kind":"fun","function":"f_A","arg":{"kind":"var","name":"x"}}}]},
+          {"body":[{"kind":"concept","concept":"A","term":{"kind":"var","name":"x"}}],
+           "head":[{"kind":"concept","concept":"\u22a5",
+                    "term":{"kind":"fun","function":"f_A","arg":{"kind":"var","name":"x"}}}]},
+          {"body":[{"kind":"concept","concept":"B","term":{"kind":"var","name":"x"}}],
+           "head":[{"kind":"concept","concept":"A","term":{"kind":"var","name":"x"}}]}
+        ]"#;
+        let res = classify(serde_json::from_str::<Vec<JClause>>(json).unwrap()).expect("EL");
+        assert!(res.subsumptions["A"].iter().any(|s| s == "owl:Nothing"), "{:?}", res.subsumptions);
+        assert!(res.subsumptions["B"].iter().any(|s| s == "owl:Nothing"), "{:?}", res.subsumptions);
+    }
+
+    #[test]
+    fn translated_core_loop_matches_the_legacy_loop_on_random_terminologies() {
+        let _test_env = crate::test_env::write();
+        // `run_core` (the Aeneas-translated `elcore` loop) and `run_legacy`
+        // (the loop it replaced) compute the same closure and process the
+        // same number of items, under both worklist disciplines.
+        for seed in 1..=64u64 {
+            let (nfs, n) = random_terminology(seed);
+            let idx = build_idx(&nfs, n);
+            for fifo in [false, true] {
+                let worklist = || {
+                    if fifo {
+                        Worklist::fifo()
+                    } else {
+                        Worklist::contextual(n)
+                    }
+                };
+                let mut core = init_state_with(&nfs, n, worklist());
+                let mut legacy = init_state_with(&nfs, n, worklist());
+                seed_reflexive_edges(&nfs, &idx, &mut core);
+                seed_reflexive_edges(&nfs, &idx, &mut legacy);
+                let mut core_prof = Prof::default();
+                let mut legacy_prof = Prof::default();
+                run_core(&idx, &mut core, &mut core_prof);
+                run_legacy(&idx, &mut legacy, &mut legacy_prof, None);
+                assert_eq!(core.sub_super, legacy.sub_super, "seed {seed}: labels differ");
+                assert_eq!(core.edges, legacy.edges, "seed {seed}: edges differ");
+                assert_eq!(core_prof.sub_items, legacy_prof.sub_items, "seed {seed}");
+                assert_eq!(core_prof.edge_items, legacy_prof.edge_items, "seed {seed}");
+                assert!(core.worklist.is_empty());
+            }
+        }
     }
 
     #[test]
@@ -19588,7 +20854,7 @@ mod tests {
             let mut serial = init_state(&nfs, n);
             seed_reflexive_edges(&nfs, &idx, &mut serial);
             let mut serial_prof = Prof::default();
-            run(&idx, &mut serial, &mut serial_prof);
+            run_legacy(&idx, &mut serial, &mut serial_prof, None);
             let (want_sub, want_edge) = naive_fixpoint(&nfs, n);
             let (serial_subs, serial_edges) = state_facts(&serial);
             let (serial_links, serial_props) = link_facts(&serial);
@@ -19683,7 +20949,7 @@ mod tests {
             let mut serial = init_state(&nfs, n);
             seed_reflexive_edges(&nfs, &idx, &mut serial);
             let mut serial_prof = Prof::default();
-            run(&idx, &mut serial, &mut serial_prof);
+            run_legacy(&idx, &mut serial, &mut serial_prof, None);
             let want = state_facts(&serial);
             let want_links = link_facts(&serial);
             // A closure worth racing over: tens of thousands of facts spread
@@ -19732,10 +20998,14 @@ mod tests {
             ));
         }
         for i in 0..12u32 {
-            axioms.push(cl(&[c(&format!("D{}", i % 7), "x")], &[rf("R", "x", "f")]));
+            // One Skolem function per existential: a function shared by
+            // several existentials is not one existential, and `to_nf`
+            // declines it (docs/EL-RUST-REFINEMENT.md section 6).
+            let f = format!("f{i}");
+            axioms.push(cl(&[c(&format!("D{}", i % 7), "x")], &[rf("R", "x", &f)]));
             axioms.push(cl(
                 &[c(&format!("D{}", i % 7), "x")],
-                &[cf(&format!("E{i}"), "f", "x")],
+                &[cf(&format!("E{i}"), &f, "x")],
             ));
             axioms.push(cl(
                 &[r("R", "x", "y"), c(&format!("E{i}"), "y")],

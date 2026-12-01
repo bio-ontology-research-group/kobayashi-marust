@@ -12,8 +12,8 @@ that a v1.6.0 reference procedure decides exactly:
   restriction over a named object property; axioms SubClassOf,
   EquivalentClasses, DisjointClasses, ObjectPropertyDomain over a named
   property, SubObjectPropertyOf with a chain of named properties,
-  EquivalentObjectProperties and TransitiveObjectProperty over named
-  properties, and declarations.
+  EquivalentObjectProperties, TransitiveObjectProperty and
+  ReflexiveObjectProperty over named properties, and declarations.
 - **ALC** (`Ctx`, finite type elimination): every class constructor of
   `F` over named object properties; axioms SubClassOf, EquivalentClasses,
   DisjointClasses, ObjectPropertyDomain and ObjectPropertyRange over named
@@ -69,13 +69,13 @@ def Axiom.isEL : Axiom → Bool
   | .range _ _ => false
   | .subObjectPropertyOf rs r => !rs.isEmpty && rs.all ObjProp.isNamed && r.isNamed
   | .equivalentObjectProperties rs => rs.all ObjProp.isNamed
-  | .transitive r => r.isNamed
+  | .transitive r | .reflexive r => r.isNamed
   | .inverseObjectProperties _ _ | .symmetric _ => false
   | .declareClass _ | .declareObjectProperty _ => true
   | .declareDataProperty _ | .declareNamedIndividual _ | .declareDatatype _
   | .declareAnnotationProperty _ => true
   | .disjointUnion .. | .disjointObjectProperties _ | .functional _
-  | .inverseFunctional _ | .reflexive _ | .irreflexive _ | .asymmetric _
+  | .inverseFunctional _ | .irreflexive _ | .asymmetric _
   | .subDataPropertyOf .. | .equivalentDataProperties _ | .disjointDataProperties _
   | .dataDomain .. | .dataRange .. | .functionalData _ | .datatypeDefinition ..
   | .hasKey .. | .sameIndividual _ | .differentIndividuals _ | .classAssertion ..
