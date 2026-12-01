@@ -178,6 +178,9 @@ fn negative_control_without_the_entailed_functionality_misses_both() {
         // The satisfiable-cache absorption gates (bridge_satcache) also
         // recover these fixtures, so the control switches them off as well.
         ("KM_HT_SATEXP_ABSORB_LEGACY", "1"),
+        // So do full `≤1` at-most restrictions as critical concepts of the
+        // satisfiable expander cache (e5c41ad0); restore the former test.
+        ("KM_HT_DIAG_SATEXP_KONCLUDE_CARD", "1"),
     ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));

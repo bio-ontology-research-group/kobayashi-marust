@@ -277,13 +277,13 @@ fn literal_existential_with_universal_complement_of_literal_is_unsatisfiable() {
 /// `owl:bottomDataProperty`: the default policy and one route of each calculus
 /// family that accepts all of these inputs. (Routes outside their fragment
 /// decline with "unsupported"; `ht_bridge` and `certified_card_nominals`
-/// decline the `DataPropertyRange`/`DataHasValue` cases.)
+/// decline the `DataPropertyRange`/`DataHasValue` cases. `ht_general` is
+/// switched off, docs/OWN-HT-OFF.md; `tests/own_ht_off.rs` pins its refusal.)
 const ROUTES: &[Option<&str>] = &[
     None,
     Some("cb_plain1"),
     Some("cb_absorb8"),
     Some("certified_el_production"),
-    Some("ht_general"),
     Some("lean"),
     Some("nominals"),
 ];

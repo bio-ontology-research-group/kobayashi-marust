@@ -171,6 +171,10 @@ fn negative_control_with_the_former_absorption_misses_each() {
         // is tested first and hide the misses; the control restores the
         // former candidate order.
         ("KM_HT_NO_CORE_BLOCKING_MARK", "1"),
+        // Full `≤1` at-most restrictions as critical concepts of the
+        // satisfiable expander cache (e5c41ad0) also recover these
+        // fixtures; the control restores Konclude's former test.
+        ("KM_HT_DIAG_SATEXP_KONCLUDE_CARD", "1"),
     ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));
@@ -234,6 +238,8 @@ fn self_gate_negative_control_misses_merge1708() {
         // blocker candidate order.
         env.push(("KM_BRIDGE_FUNCTIONAL_ON_TOP", "1"));
         env.push(("KM_HT_NO_CORE_BLOCKING_MARK", "1"));
+        // The full-`≤1` cache criticality of e5c41ad0 also recovers it.
+        env.push(("KM_HT_DIAG_SATEXP_KONCLUDE_CARD", "1"));
         assert_ne!(
             normalise(&classify(&path, &env)),
             want,

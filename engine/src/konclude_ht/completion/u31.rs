@@ -129,7 +129,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 self.conf_sat_exp_cache_retrieval = true;
                 self.conf_sat_exp_cache_concept_expansion = true;
                 self.conf_sat_exp_cache_satisfiable_blocking =
-                    std::env::var_os("KM_HT_CERT_NO_SATCACHE_BLOCKING").is_none();
+                    !super::cert_no_satcache_blocking();
                 self.conf_sat_exp_cache_writing = true;
                 self.conf_signature_saving = false;
                 self.conf_signature_mirroring_blocking = false;
