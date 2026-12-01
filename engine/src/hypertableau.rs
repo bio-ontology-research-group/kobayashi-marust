@@ -26555,9 +26555,7 @@ mod tests {
         // C, which clash ⇒ {A} unsat. Verifies the Eq-head node-merge primitive
         // (copies the victim's label onto the survivor, with the merge dep).
         const C2: C = 2; // C, disjoint from B
-                         // Harmless to leave set for the test binary: only Eq-head clauses consult
-                         // `number`, and no other test uses Eq heads.
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         let cls = vec![
             Clause::new(vec![con(false, A, X)], vec![exists(R0, false, B, X)]),
             Clause::new(vec![con(false, A, X)], vec![exists(R0, false, C2, X)]),
@@ -26578,7 +26576,7 @@ mod tests {
         // which fires ∃ over the inverse role s=r⁻, and the bridging clauses
         // re-materialise edges. Exercises merge × inverse × ∃-over-inverse
         // together — must terminate (the back-edge to the root satisfies ∃s.A).
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const S: R = 1; // r⁻
         const C2: C = 2;
         let cls = vec![
@@ -26603,7 +26601,7 @@ mod tests {
         // Same functional r, but the two successors carry B and D which are NOT
         // disjoint, so the merge yields a consistent survivor ⇒ {A} sat. Guards
         // against a spurious merge clash.
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         let cls = vec![
             Clause::new(vec![con(false, A, X)], vec![exists(R0, false, B, X)]),
             Clause::new(vec![con(false, A, X)], vec![exists(R0, false, D, X)]),
@@ -26622,7 +26620,7 @@ mod tests {
         // P⊓Q⊑⊥, so only merging the two P-successors avoids a clash — the search
         // must branch past the two clashing pairs ⇒ {A} SAT. Exercises the merge
         // branch + backtrack over a clashing choice (the n≥2 case at apply_head).
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const F: C = 10;
         const P: C = 11;
         const Q: C = 12;
@@ -26667,7 +26665,7 @@ mod tests {
         // KM_HT_QMERGE: ≤2 r.F with three PAIRWISE-disjoint F-successors. Every
         // identification clashes, so the AtMost cannot be satisfied ⇒ {A} unsat.
         // Exercises the all-choices-fail conflict path of the merge branch.
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const F: C = 10;
         const P: C = 11;
         const Q: C = 12;
@@ -26719,7 +26717,7 @@ mod tests {
         // (P ⊓ ¬P) ⇒ {A} unsat (A ⊑ Q is forced). Exercises the mixed concept+Eq
         // head that previously bailed `unsupported`, via the dead-concept +
         // unit-merge path.
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const F: C = 10;
         const P: C = 11;
         const Q: C = 12;
@@ -26757,7 +26755,7 @@ mod tests {
         // can only be unsat if the recognition actually ASSERTS Q in its branch
         // (else the Q option is a spurious model). Exercises branch_merge over a
         // mixed concept+merge option set.
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const F: C = 10;
         const P: C = 11;
         const Q: C = 12;
@@ -26794,7 +26792,7 @@ mod tests {
         // Same shape, but the recognized Q is consistent (no ¬Z), so asserting Q
         // in the recognition branch yields a model ⇒ {A} sat. Guards against a
         // spurious recognition clash (the Q branch must be explored and succeed).
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const F: C = 10;
         const P: C = 11;
         const Q: C = 12;
@@ -28182,7 +28180,7 @@ mod tests {
         // must fold the cycle (a later {B,D}-node has the same full bidirectional
         // signature as the first) so consistent terminates instead of expanding
         // forever. Exercises merge-rewritten labels feeding the double-block key.
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const R1: R = 1;
         let y: Var = 1;
         let cls = vec![
@@ -28211,7 +28209,7 @@ mod tests {
         // UNSAT. The clash is forced by the merge before any blocking can fold the
         // cycle, so mode-4 must still report UNSAT (guards against the double-block
         // key masking a merge-induced clash). Confident deterministic outcome.
-        std::env::set_var("KM_HT_NUMBER", "1");
+        let _number = crate::test_env::EnvVar::set("KM_HT_NUMBER", "1");
         const R1: R = 1;
         let y: Var = 1;
         let cls = vec![

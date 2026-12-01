@@ -6984,6 +6984,7 @@ mod finite_cover_gate_tests {
 
     #[test]
     fn finite_cover_declines_when_certificates_or_a_model_are_consumed() {
+        let _test_env = crate::test_env::read();
         assert!(!mode(&[]));
         assert!(mode(&[("KM_LEAN_CHECKERS", "/some/dir")]));
         assert!(mode(&[("KM_REQUIRE_LEAN_CHECKERS", "1")]));

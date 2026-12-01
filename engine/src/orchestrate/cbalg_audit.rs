@@ -231,6 +231,7 @@ mod tests {
 
     #[test]
     fn mapping_drops_internal_names_and_reads_bottom_rows() {
+        let _test_env = crate::test_env::read();
         let map: BTreeMap<String, String> =
             [("A", ":A"), ("B", ":B"), ("C", ":C")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
         let answers = vec![(rows(&[("A", &["B", "Q_0", "A"]), ("C", &["owl:Nothing", "A"]), ("Q_1", &["A"])]), false)];
@@ -245,6 +246,7 @@ mod tests {
 
     #[test]
     fn an_unchecked_row_is_refused() {
+        let _test_env = crate::test_env::read();
         let map = BTreeMap::new();
         let answers = vec![(rows(&[("A", &["B"]), ("B", &[])]), false)];
         let expected = expected_from_answers(&answers, &map, &HashSet::new());

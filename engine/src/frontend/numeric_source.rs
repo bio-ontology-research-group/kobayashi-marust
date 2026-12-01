@@ -146,11 +146,13 @@ pub fn normalize(text:&str,limit:usize)->Result<Option<String>,String> {
     use super::*;
     fn source(extra:&str)->String {format!("Prefix(:=<urn:test:>) Ontology(FunctionalDataProperty(:p) SubClassOf(:A DataSomeValuesFrom(:p DatatypeRestriction(xsd:integer xsd:minExclusive \"3\"^^xsd:integer))) {extra})")}
     #[test] fn finite_cover_includes_outside_and_preserves_negative_constants() {
+        let _test_env = crate::test_env::read();
         let result=normalize(&source("NegativeDataPropertyAssertion(:p :a \"4\"^^xsd:integer) SubClassOf(:Out DataSomeValuesFrom(:p DataComplementOf(xsd:integer)))"),32).unwrap().unwrap();
         assert!(result.contains("#string>"));assert!(result.contains("NegativeDataPropertyAssertion(<urn:test:p> <urn:test:a> \"4\" ^^<http://www.w3.org/2001/XMLSchema#integer>)"));
         assert!(!result.contains("DatatypeRestriction"));assert!(result.contains("DataPropertyRange(<urn:test:p> DataOneOf("));
     }
     #[test] fn declared_ranges_are_intersected_and_empty_intersections_forbid_edges() {
+        let _test_env = crate::test_env::read();
         let result=normalize(&source("DataPropertyRange(:p xsd:integer) DataPropertyRange(:p DatatypeRestriction(xsd:integer xsd:maxInclusive \"3\"^^xsd:integer))"),32).unwrap().unwrap();
         assert!(result.contains("SubClassOf(<urn:test:A> <http://www.w3.org/2002/07/owl#Nothing>)"));
         assert!(!result.contains("#string>"));assert!(!result.contains("DataOneOf()"));
@@ -159,6 +161,7 @@ pub fn normalize(text:&str,limit:usize)->Result<Option<String>,String> {
         assert!(!result.contains("DataOneOf()"));
     }
     #[test] fn decline_coupling_unknown_positions_and_rebound_datatypes() {
+        let _test_env = crate::test_env::read();
         for extra in ["SubDataPropertyOf(:p :q)","SubDataPropertyOf(:q :p)","DisjointDataProperties(:p :q)","HasKey(:A () (:p))","DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head())","Import(<urn:missing>)"] {
             assert!(normalize(&source(extra),32).is_err(),"{extra}");
         }
@@ -168,6 +171,7 @@ pub fn normalize(text:&str,limit:usize)->Result<Option<String>,String> {
         assert!(normalize(&format!("Prefix(xsd:=<urn:fake:>) {}",source("")),32).is_err());
     }
     #[test] fn empty_ranges_and_unqualified_cardinality_remain_well_formed() {
+        let _test_env = crate::test_env::read();
         let s=source("SubClassOf(:B DataAllValuesFrom(:p DataIntersectionOf(xsd:integer DataComplementOf(xsd:integer)))) SubClassOf(:C DataMaxCardinality(1 :p))");
         let result=normalize(&s,32).unwrap().unwrap();assert!(result.contains("DataMaxCardinality(0 <urn:test:p>)"));assert!(!result.contains("DataOneOf()"));assert!(result.contains("DataMaxCardinality(1 <urn:test:p>)"));
     }

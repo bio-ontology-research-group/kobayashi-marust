@@ -12575,15 +12575,17 @@ mod tests {
         let _environment = lock_environment();
         let mut t = Tableau::new(irrelevant_choice_clauses(8));
         t.set_number(true); // the careful path
-        std::env::remove_var("KM_TAB_CAREFUL_NOBJ");
+        let careful = crate::test_env::EnvVar::remove("KM_TAB_CAREFUL_NOBJ");
         let before = expands();
         assert!(!t.consistent(&[CLit::pos(A)]));
         let backjumping = expands() - before;
-        std::env::set_var("KM_TAB_CAREFUL_NOBJ", "1");
-        let before = expands();
-        assert!(!t.consistent(&[CLit::pos(A)]));
-        let chronological = expands() - before;
-        std::env::remove_var("KM_TAB_CAREFUL_NOBJ");
+        let chronological = {
+            let _nobj = crate::test_env::EnvVar::set("KM_TAB_CAREFUL_NOBJ", "1");
+            let before = expands();
+            assert!(!t.consistent(&[CLit::pos(A)]));
+            expands() - before
+        };
+        drop(careful);
         // 2^8 leaves of irrelevant choices without backjumping; one path with.
         assert!(backjumping < 40, "backjumping expands={backjumping}");
         assert!(chronological > 256, "chronological expands={chronological}");
@@ -12599,7 +12601,7 @@ mod tests {
     fn backjumped_refutation_resolves_to_a_checkable_proof() {
         let _test_env = crate::test_env::write();
         let _environment = lock_environment();
-        std::env::remove_var("KM_TAB_CAREFUL_NOBJ");
+        let _careful = crate::test_env::EnvVar::remove("KM_TAB_CAREFUL_NOBJ");
         let mut t = Tableau::new(irrelevant_choice_clauses(4));
         t.enable_certificates().unwrap();
         assert!(t.cert_test(rules_cert::Claim::Unsat(A), Some(A)).is_none());

@@ -7546,6 +7546,7 @@ mod empty_grounding_model_tests {
 
     #[test]
     fn entailed_functional_clauses_closes_role_domain_and_range_through_horn_watchlist() {
+        let _test_env = crate::test_env::read();
         // r(x, y) -> A(x), A(x) -> B(x), and B(x) & r(x, y) & r(x, z) -> y = z
         // entails unconditional functionality of r: r(x, y) & r(x, z) -> y = z.
         let mut ht = vec![

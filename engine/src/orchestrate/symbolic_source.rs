@@ -182,7 +182,7 @@ mod facts_tests {
                 }
             }
         }
-        std::env::set_var("KM_CACHE_CONFORMANCE", "1");
+        let _cache = crate::test_env::EnvVar::set("KM_CACHE_CONFORMANCE", "1");
         let mut compared = 0;
         for text in docs {
             if crate::frontend::conformance::check_user_source(&text).is_err() { continue; }

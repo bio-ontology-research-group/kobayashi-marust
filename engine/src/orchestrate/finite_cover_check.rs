@@ -87,6 +87,7 @@ mod tests {
 
     #[test]
     fn acceptance_requires_exact_schema_and_true_result() {
+        let _test_env = crate::test_env::read();
         assert!(accepted_output(br#"{"format":"owl-finite-cover-publication-v1","accepted":true}"#));
         for bad in [
             br#"{"format":"owl-finite-cover-publication-v1","accepted":false}"#.as_slice(),

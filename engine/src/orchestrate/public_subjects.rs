@@ -51,6 +51,7 @@ pub(crate) fn resolve(concepts:&[String],queries:&[usize],eligible:&[String])->O
 #[cfg(test)] mod tests {
     use super::*;
     #[test] fn exact_iris_preserve_colliding_public_names() {
+        let _test_env = crate::test_env::read();
         let named=vec!["private".into(),"public".into(),"__ground_like_user_class".into()];
         let map=BTreeMap::from([("private".into(),"<urn:generated#same>".into()),
             ("public".into(),"urn:user#same".into())]);
@@ -59,12 +60,14 @@ pub(crate) fn resolve(concepts:&[String],queries:&[usize],eligible:&[String])->O
         assert!(select(&named,&map,&BTreeSet::from(["urn:missing".into()])).is_err());
     }
     #[test] fn iri_selection_ignores_absent_subjects() {
+        let _test_env = crate::test_env::read();
         let named=vec!["a".into(),"b".into(),"c".into()];
         let map=BTreeMap::from([("a".into(),"<urn:x#A>".into()),("b".into(),"urn:x#B".into())]);
         let wanted=BTreeSet::from(["urn:x#A".into(),"<urn:x#B>".into(),"urn:x#Missing".into()]);
         assert_eq!(select_iris(&named,&map,&wanted),vec!["a","b"]);
     }
     #[test] fn retained_request_composes_with_empty_and_nonempty_private_classes() {
+        let _test_env = crate::test_env::read();
         // These sets are the decoded empty/nonempty private-class files and
         // requested full-IRI file used by the ground-source wrapper.
         let named=vec![":A".into(),"raw_b".into(),"private".into(),"other".into()];
@@ -84,6 +87,7 @@ pub(crate) fn resolve(concepts:&[String],queries:&[usize],eligible:&[String])->O
         assert_eq!(select_restricted(&named,&map,&private,None).unwrap(),vec![":A","other","raw_b"]);
     }
     #[test] fn retained_request_preserves_missing_private_rejection() {
+        let _test_env = crate::test_env::read();
         let named=vec!["A".into()];
         let map=BTreeMap::from([("A".into(),"urn:public#A".into())]);
         let private=BTreeSet::from(["urn:missing".into()]);
@@ -91,6 +95,7 @@ pub(crate) fn resolve(concepts:&[String],queries:&[usize],eligible:&[String])->O
         assert!(select_restricted(&named,&map,&private,Some(&BTreeSet::new())).is_err());
     }
     #[test] fn query_selection_is_exact_and_keeps_input_unchanged() {
+        let _test_env = crate::test_env::read();
         let concepts=vec!["A".into(),"helper".into(),"B".into()];let queries=vec![0,1,2];
         assert_eq!(resolve(&concepts,&queries,&["B".into(),"A".into(),"B".into()]),Some(vec![0,2]));
         assert_eq!(resolve(&concepts,&queries,&[]),Some(vec![]));

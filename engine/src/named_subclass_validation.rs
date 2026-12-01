@@ -167,6 +167,7 @@ impl NamedSubclassCertificate {
 #[cfg(test)] mod count_tests {
     use super::*;
     #[test] fn duplicate_count_overflow_declines() {
+        let _test_env = crate::test_env::read();
         let mut count=usize::MAX;assert!(increment_count(&mut count).is_none());
         assert_eq!(count,usize::MAX);
     }

@@ -416,6 +416,7 @@ DataPropertyAssertion(<urn:d> <urn:i> "escaped \"o:Nothing\"")
 
     #[test]
     fn finite_model_names_expand_without_reinterpreting_full_iris_or_literals() {
+        let _test_env = crate::test_env::read();
         let source = "Prefix(:=<urn:test#>) Ontology(SubClassOf(:A <:A>) ClassAssertion(:A :a) AnnotationAssertion(:p :a \":A\"))";
         let out = canonicalize_full(source).unwrap();
         assert!(out.contains("SubClassOf(<urn:test#A> <:A>)"), "{out}");

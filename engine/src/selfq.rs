@@ -728,12 +728,14 @@ mod tests {
 
     #[test]
     fn sublists_follow_lean_order() {
+        let _test_env = crate::test_env::read();
         assert_eq!(sublists(&["a", "b"]), vec![vec![], vec!["a"], vec!["b"], vec!["a", "b"]]);
         assert_eq!(sublists(&["a", "b", "c"]).len(), 8);
     }
 
     #[test]
     fn l8_triggers_and_matches_elim_q() {
+        let _test_env = crate::test_env::read();
         let o = l8();
         assert!(!loop_ok_exists(&o));
         assert!(o.iter().all(in_language));
@@ -778,6 +780,7 @@ mod tests {
 
     #[test]
     fn loop_ok_inputs_are_left_alone() {
+        let _test_env = crate::test_env::read();
         // `Functional(s)`, a loop on an unrelated role `r` read by `∃r.B ⊑ C`
         // (the witness of `NVLoopRun`): `Lr = {r}` meets `LoopOK`.
         let o = vec![
@@ -799,6 +802,7 @@ mod tests {
 
     #[test]
     fn outside_the_language_is_left_alone() {
+        let _test_env = crate::test_env::read();
         let o = vec![
             cl(vec![concept("A", x())], vec![role("r", x(), x())]),
             cl(vec![concept("A", x())], vec![JAtom::Eq { left: x(), right: JTerm::Ind { name: "o".into() } }]),
@@ -813,6 +817,7 @@ mod tests {
 
     #[test]
     fn fresh_names_avoid_clashes() {
+        let _test_env = crate::test_env::read();
         let o = vec![
             cl(vec![concept("__self__0__r", x())], vec![role("r", x(), x())]),
             cl(vec![role("__merge__", x(), var("y"))], vec![concept("B", var("y"))]),
@@ -830,6 +835,7 @@ mod tests {
     #[test]
     #[ignore]
     fn export_lean_differential() {
+        let _test_env = crate::test_env::read();
         let Ok(list) = std::env::var("KM_SELFQ_LEAN_IN") else { return };
         let out = std::env::var("KM_SELFQ_LEAN_OUT").expect("KM_SELFQ_LEAN_OUT");
         let mut text = String::new();

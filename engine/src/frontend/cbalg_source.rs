@@ -199,6 +199,7 @@ mod tests {
 
     #[test]
     fn export_keeps_concepts_and_role_axioms() {
+        let _test_env = crate::test_env::read();
         let mut o = Ontology::new();
         o.add(Axiom::SubClassOf(
             Concept::Name("A".into()),
@@ -218,6 +219,7 @@ mod tests {
 
     #[test]
     fn export_keeps_assertions() {
+        let _test_env = crate::test_env::read();
         let mut o = Ontology::new();
         o.add(Axiom::ConceptAssertion(Concept::Name("A".into()), "a".into()));
         o.add(Axiom::RoleAssertion("r".into(), "a".into(), "b".into()));
@@ -232,7 +234,10 @@ mod tests {
 
     #[test]
     fn abox_becomes_nominal_axioms_with_nominals() {
-        std::env::set_var("KM_CBALG_FRONT", "1");
+        // the switch is process-wide: hold the environment lock and restore
+        // the variable on drop (also when an assertion fails)
+        let _env = crate::test_env::write();
+        let _front = crate::test_env::EnvVar::set("KM_CBALG_FRONT", "1");
         let mut o = Ontology::new();
         o.add(Axiom::SubClassOf(
             Concept::Name("A".into()),
@@ -257,7 +262,5 @@ mod tests {
         p.add(Axiom::ConceptAssertion(Concept::Name("B".into()), "o".into()));
         assert!(!abox_as_nominals(&mut p));
         assert_eq!(p.abox().count(), 1);
-        // the switch is process-wide: other tests of this binary must not see it
-        std::env::remove_var("KM_CBALG_FRONT");
     }
 }

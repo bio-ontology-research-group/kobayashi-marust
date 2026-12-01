@@ -110,6 +110,7 @@ mod tests {
         global_named_classes(&text, &scan)
     }
     #[test] fn reflexive_hierarchy_named_domain_and_range_follow_actual_new() {
+        let _test_env = crate::test_env::read();
         let source="ReflexiveObjectProperty(:r) SubObjectPropertyOf(:r :s) SubObjectPropertyOf(:s :t) ObjectPropertyRange(:r :A) ObjectPropertyDomain(:s :B) ObjectPropertyRange(:t :C)";
         assert_eq!(globals(source).unwrap(), vec!["urn:global#A", "urn:global#B", "urn:global#C"]);
         assert!(globals(&source.replace("ReflexiveObjectProperty(:r)", "")).unwrap().is_empty());
@@ -117,10 +118,12 @@ mod tests {
         assert_eq!(globals(&source.replace("ObjectPropertyRange(:t :C)", "")).unwrap(), vec!["urn:global#A", "urn:global#B"]);
     }
     #[test] fn aliases_and_cycles_resolve_without_spelling_identity_assumptions() {
+        let _test_env = crate::test_env::read();
         assert_eq!(globals("ReflexiveObjectProperty(:r) SubObjectPropertyOf(<urn:global#r> :s) SubObjectPropertyOf(:s :r) ObjectPropertyDomain(<urn:global#s> :A)").unwrap(),vec!["urn:global#A"]);
         assert!(globals("ReflexiveObjectProperty(:r) ObjectPropertyRange(:other :A)").unwrap().is_empty());
     }
     #[test] fn assertions_una_unions_inverses_and_data_do_not_supply_global_seeds() {
+        let _test_env = crate::test_env::read();
         for body in [
             "ObjectPropertyAssertion(:r :a :b) ObjectPropertyRange(:r :A)",
             "DifferentIndividuals(:a :b) ObjectPropertyDomain(:r :A)",
@@ -132,6 +135,7 @@ mod tests {
         ] { assert!(globals(body).unwrap().is_empty(),"{body}"); }
     }
     #[test] fn source_collision_prefix_ambiguity_and_parser_bounds_decline() {
+        let _test_env = crate::test_env::read();
         let text="Prefix(:=<urn:global#>) Ontology(ReflexiveObjectProperty(:r) ObjectPropertyRange(:r :A))";
         let mut scan=crate::source_locality::scan(text).unwrap();
         scan.statements[0].hash=scan.statements[1].hash;
@@ -147,6 +151,7 @@ mod tests {
         assert!(globals(&many).is_none());
     }
     #[test] fn aggregate_source_cap_declines_before_optional_preparation() {
+        let _test_env = crate::test_env::read();
         let text = format!("Ontology({})", " ".repeat(MAX_SOURCE_BYTES));
         let scan = crate::source_locality::scan(&text).unwrap();
         assert!(global_named_classes(&text, &scan).is_none());

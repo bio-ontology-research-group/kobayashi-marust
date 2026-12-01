@@ -1465,6 +1465,7 @@ mod tests {
 
     #[test]
     fn partitions_are_bell_numbers() {
+        let _test_env = crate::test_env::read();
         assert_eq!(partitions(1).len(), 1);
         assert_eq!(partitions(2).len(), 2);
         assert_eq!(partitions(3).len(), 5);
@@ -1477,6 +1478,7 @@ mod tests {
 
     #[test]
     fn singleton_cover_makes_inverse_minimum_unsatisfiable() {
+        let _test_env = crate::test_env::read();
         let text = "Ontology(\
             SubClassOf(owl:Thing ObjectOneOf(<http://e/a0>))\
             SubClassOf(<http://e/A> ObjectMinCardinality(2 ObjectInverseOf(<http://e/s1>)))\
@@ -1491,6 +1493,7 @@ mod tests {
 
     #[test]
     fn two_element_cover_keeps_open_merges_open() {
+        let _test_env = crate::test_env::read();
         // c1(a0, a0); a1 and a2 may be equal or not; nothing beyond the
         // assertion is entailed for the other individuals.
         let text = "Ontology(\
@@ -1513,6 +1516,7 @@ mod tests {
 
     #[test]
     fn functional_role_and_cover_force_an_inconsistency() {
+        let _test_env = crate::test_env::read();
         let text = "Ontology(\
             SubClassOf(owl:Thing ObjectOneOf(<http://e/a> <http://e/b>))\
             DifferentIndividuals(<http://e/a> <http://e/b>)\
@@ -1524,6 +1528,7 @@ mod tests {
 
     #[test]
     fn declines_data_properties_and_large_covers() {
+        let _test_env = crate::test_env::read();
         let data = "Ontology(SubClassOf(owl:Thing ObjectOneOf(<http://e/a>))\
             DataPropertyAssertion(<http://e/d> <http://e/a> \"1\"))";
         assert!(classify_cover(data).is_err());
@@ -1535,6 +1540,7 @@ mod tests {
 
     #[test]
     fn chains_and_transitivity_over_the_cover() {
+        let _test_env = crate::test_env::read();
         let text = "Ontology(\
             SubClassOf(owl:Thing ObjectOneOf(<http://e/a> <http://e/b> <http://e/c>))\
             DifferentIndividuals(<http://e/a> <http://e/b>) DifferentIndividuals(<http://e/b> <http://e/c>) DifferentIndividuals(<http://e/a> <http://e/c>)\
@@ -1612,6 +1618,7 @@ mod tests {
     /// (docs/V1.7.0-NOMINAL-COVER.md, table in section 3.4).
     #[test]
     fn every_accepted_constructor_entailed_and_not() {
+        let _test_env = crate::test_env::read();
         let cases: Vec<(&str, String, Q, bool)> = vec![
             // class axioms
             ("SubClassOf+", format!("{C2}SubClassOf(:A :B) SubClassOf(:B :C)"), Q::Sub("A", "C"), true),
@@ -1715,6 +1722,7 @@ mod tests {
 
     #[test]
     fn declines_every_construct_outside_the_grounding() {
+        let _test_env = crate::test_env::read();
         for axioms in [
             "SubClassOf(owl:Thing ObjectOneOf(:o1)) HasKey(:A (:r) ())",
             "SubClassOf(owl:Thing ObjectOneOf(:o1)) SubObjectPropertyOf(:r owl:topObjectProperty)",
@@ -1731,6 +1739,7 @@ mod tests {
 
     #[test]
     fn domain_and_range_in_every_spelling() {
+        let _test_env = crate::test_env::read();
         let cases: Vec<(String, Q, bool)> = vec![
             (format!("{C2}ObjectPropertyDomain(ObjectInverseOf(:r) :A) ObjectPropertyAssertion(:r :a :b)"), Q::Sub("Pb", "A"), true),
             (format!("{C2}ObjectPropertyRange(ObjectInverseOf(:r) :A) ObjectPropertyAssertion(:r :a :b)"), Q::Sub("Pa", "A"), true),

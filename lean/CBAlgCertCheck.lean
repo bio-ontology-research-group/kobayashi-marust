@@ -1785,6 +1785,19 @@ def frontWhy (fi : FIn (Fin nf) (Fin nc) (Fin nr)) (names : Array String) (rname
 
 end Front
 
+/-- The role of a loop atom. -/
+def selfRole : FrontSelf.SAt (Fin nf) (Fin nc) (Fin nr) → Option (Fin nr)
+  | .self R => some R
+  | .o _ => none
+
+/-- The concept names of a source concept. -/
+def gcAtoms : FrontCheck.GC (Fin nc) (Fin nr) → List (Fin nc)
+  | .top | .bot => []
+  | .atom A => [A]
+  | .not C => gcAtoms C
+  | .and C D | .or C D => gcAtoms C ++ gcAtoms D
+  | .ex _ C | .all _ C => gcAtoms C
+
 open ContextCalculus.CBAlg.FrontCheck ContextCalculus.CBAlg.EqGlobal in
 /-- The frontend half with `__ria__` automata (`FrontCheckR`): transitive
 roles `Tx` (declared and their inverses), marker readings as disjunctions of
@@ -2043,12 +2056,14 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
   -- with loops: the run's clause set `E` must be `elimN σ O` up to variable
   -- names (`coverAll` both ways); the frontend half then reads `O` with every
   -- loop written as its loop concept (`deloop`), `FrontSelfN.self_entails`
-  let (OE, O, loopRs, loopC, selfDefs) ← match loopJ with
-    | none => pure (OE, O, ([] : List (Fin nr)), ([] : List (Fin nc)), ([] : List (Fin nc × Fin nc)))
+  -- `loopU`: the roles with a loop atom in KM's clauses (`FrontSelfNT`: with
+  -- transitive roles none of them may be closed)
+  let (OE, O, loopRs, loopC, selfDefs, loopU) ← match loopJ with
+    | none => pure (OE, O, ([] : List (Fin nr)), ([] : List (Fin nc)), ([] : List (Fin nc × Fin nc)), ([] : List (Fin nr)))
     | some lj => do
       if hasNom then throw "unsupported: loops with nominals"
-      if !Ts.isEmpty || !Ch.isEmpty then
-        throw "unsupported: loops with transitive roles or chains"
+      if !Ch.isEmpty then
+        throw "unsupported: loops with chains"
       let c0 ← match selfM.toList.head? with
         | some p => pure p.2
         | none => throw "loops without loop concepts"
@@ -2075,7 +2090,8 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
           throw "a clause of elimQ is not in the run"
         let OE' := SOE.map (FrontSelfNQ.deloopE σ)
         let O' := (OE'.filter (fun oc => oc.heq.isEmpty && oc.hne.isEmpty)).map FrontCheck.toOC |>.toArray
-        pure (OE', O', Rs, Rs.map σ, selfProxies σ (SOE.map (fun oc => ⟨oc.body, oc.head⟩)))
+        let U := (SOE.flatMap (fun oc => (oc.body ++ oc.head).filterMap selfRole)).eraseDups
+        pure (OE', O', Rs, Rs.map σ, selfProxies σ (SOE.map (fun oc => ⟨oc.body, oc.head⟩)), U)
       else do
         let SO ← lj.toList.mapM (decSClause nf nc nr)
         if !FrontSelfN.loopOKb σ Rs SO then throw "the loop concepts are not fresh and distinct"
@@ -2086,7 +2102,8 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
         let H2 := coverHints nf nc nr O EL
         if !FrontSelfN.coverAll O EL H2 then
           throw "a clause of elimN is not in the run"
-        pure (OE, (SO.map (FrontSelfN.deloop σ)).toArray, Rs, Rs.map σ, selfProxies σ SO)
+        let U := (SO.flatMap (fun oc => (oc.body ++ oc.head).filterMap selfRole)).eraseDups
+        pure (OE, (SO.map (FrontSelfN.deloop σ)).toArray, Rs, Rs.map σ, selfProxies σ SO, U)
   -- `≥n` groups (untrusted): the definers with inequation clauses between
   -- Skolem terms, their role clauses' functions, and the matching constraint
   let neQ : List (Fin nc) := OE.filterMap (fun oc => match oc.body, oc.head, oc.heq, oc.hne with
@@ -2285,8 +2302,23 @@ def frontRun (snapJ fj : Json) (outJ : Option Json) (nomSt : String := "the nomi
     if !loopRs.isEmpty then
       if (nPath || !Lq.isEmpty || OE.any FrontCheck.isQ) && !(Ab.cas.isEmpty && Ab.ras.isEmpty) then
         return (false, "front checked false: loops with number restrictions and an ABox")
-      if !(Tc.isEmpty && fi.pru.isEmpty && loopC.all (fun c => (fi.psi c).isNone)) then
-        return (false, "front checked false: loops with closed roles, pruned bridges or a defined loop concept")
+      if !(fi.pru.isEmpty && loopC.all (fun c => (fi.psi c).isNone)) then
+        return (false, "front checked false: loops with pruned bridges or a defined loop concept")
+      if !Tc.isEmpty then
+        -- `FrontSelfNT.selfT_entails`/`selfTN_entails`: no loop role closed, the
+        -- loop concepts of the other roles not in the source, no number
+        if nPath || !Lq.isEmpty || OE.any FrontCheck.isQ then
+          return (false, "front checked false: loops with closed roles and number restrictions")
+        -- an ABox: `FrontSelfNT.front_entailsATN`/`ATQ` (positive source and ABox)
+        if !(Ab.cas.isEmpty && Ab.ras.isEmpty) && !FrontCheck.posAB fi.S.toList Ab then
+          return (false, "front checked false: loops with closed roles and an ABox that is not positive")
+        if loopU.any Tc.contains then
+          return (false, "front checked false: a role with loops is closed (transitive or below a transitive role)")
+        let other : List (Fin nc) := (loopRs.filter (fun R => !loopU.contains R)).filterMap (fun R => selfM[R.val]?)
+        if S.any (fun ax => match ax with
+            | .sub a b => (gcAtoms a ++ gcAtoms b).any (fun c => other.contains c)
+            | .rsub _ _ => false) then
+          return (false, "front checked false: a loop concept without a loop atom in the source")
     if nPath then
       -- `FrontCheckN`: numbers above one
       -- guard paths (untrusted): shortest chains of clauses `a(x) → b(x)` from a

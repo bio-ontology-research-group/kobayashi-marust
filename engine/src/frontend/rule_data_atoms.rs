@@ -249,6 +249,7 @@ mod tests {
 
     #[test]
     fn lone_data_variables_become_data_restrictions() {
+        let _test_env = crate::test_env::read();
         let out = rewritten("DLSafeRule(Body(DataPropertyAtom(:p Variable(<urn:x>) Variable(<urn:v>)) \
             DataRangeAtom(xsd:integer Variable(<urn:v>))) Head(ClassAtom(:C Variable(<urn:x>))))");
         assert!(out.contains("Declaration(Class(<urn:km:internal:rule-data#c0>)) \
@@ -262,6 +263,7 @@ mod tests {
 
     #[test]
     fn joins_heads_and_builtins_are_left_alone() {
+        let _test_env = crate::test_env::read();
         for body in [
             "DLSafeRule(Body(DataPropertyAtom(:p Variable(<urn:x>) Variable(<urn:v>)) DataPropertyAtom(:p Variable(<urn:y>) Variable(<urn:v>))) Head(SameIndividualAtom(Variable(<urn:x>) Variable(<urn:y>))))",
             "DLSafeRule(Body(DataPropertyAtom(:p Variable(<urn:x>) Variable(<urn:v>))) Head(DataPropertyAtom(:q Variable(<urn:x>) Variable(<urn:v>))))",

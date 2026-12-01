@@ -202,6 +202,7 @@ mod tests {
 
     #[test]
     fn drops_only_skolem_inequations() {
+        let _test_env = crate::test_env::read();
         let succ = JClause {
             body: vec![q()],
             head: vec![JAtom::Role { role: "r".into(), source: x(), target: f("f0") }],

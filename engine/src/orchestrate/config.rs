@@ -305,6 +305,7 @@ mod strict_worker_tests {
 
     #[test]
     fn unsupervised_configuration_keeps_worker_refusal() {
+        let _test_env = crate::test_env::read();
         let cfg = Config::from_env();
         assert!(!cfg.checked_source_parent);
         let mut command = Command::new("unused");
@@ -317,6 +318,7 @@ mod strict_worker_tests {
 
     #[test]
     fn checked_parent_context_survives_route_refresh_and_thread_clone() {
+        let _test_env = crate::test_env::read();
         let mut cfg = Config::from_env();
         cfg.checked_source_parent = true;
         let cfg = cfg.refresh_from_env();

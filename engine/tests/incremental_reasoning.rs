@@ -1,8 +1,34 @@
 use std::io::Cursor;
+use std::sync::RwLock;
 
 use kobayashi_marust::elcomplete::{self, ElResult};
 use kobayashi_marust::incremental::{run_jsonl_session, IncrementalElClassifier, IncrementalError};
 use kobayashi_marust::json_io::JClause;
+
+/// The tests of this binary run on parallel threads of one process; two of
+/// them set `KM_THREADS`. Those take the lock exclusively and restore the
+/// variable, every other test takes it shared, so no test reads the
+/// environment while another changes it.
+static ENV_LOCK: RwLock<()> = RwLock::new(());
+
+struct Threads(Option<std::ffi::OsString>);
+
+impl Threads {
+    fn one() -> Self {
+        let previous = std::env::var_os("KM_THREADS");
+        std::env::set_var("KM_THREADS", "1");
+        Threads(previous)
+    }
+}
+
+impl Drop for Threads {
+    fn drop(&mut self) {
+        match self.0.take() {
+            Some(value) => std::env::set_var("KM_THREADS", value),
+            None => std::env::remove_var("KM_THREADS"),
+        }
+    }
+}
 
 fn clauses(json: &str) -> Vec<JClause> {
     serde_json::from_str(json).expect("test clause JSON")
@@ -59,6 +85,7 @@ fn normalise(mut result: ElResult) -> ElResult {
 
 #[test]
 fn addition_reuses_fixpoint_and_matches_fresh_completion() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let initial = clauses(&format!(
         "[{}]",
         clause(&[concept("A", "x")], &[concept("B", "x")])
@@ -86,6 +113,7 @@ fn addition_reuses_fixpoint_and_matches_fresh_completion() {
 
 #[test]
 fn removal_rebuilds_only_the_affected_el_component() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let a_to_b = clauses(&format!(
         "[{}]",
         clause(&[concept("A", "x")], &[concept("B", "x")])
@@ -120,6 +148,7 @@ fn removal_rebuilds_only_the_affected_el_component() {
 
 #[test]
 fn removal_preserves_global_consequences_in_disconnected_rows() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     for body in [vec![concept("\u{22a4}", "x")], vec![]] {
         let global = clauses(&format!("[{}]", clause(&body, &[concept("G", "x")]))).remove(0);
         let removed = clauses(&format!(
@@ -140,6 +169,7 @@ fn removal_preserves_global_consequences_in_disconnected_rows() {
 
 #[test]
 fn role_hierarchy_addition_replays_existing_edges() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     // Initial: A ⊑ ∃R.B and ∃S.B ⊑ D. Adding R ⊑ S must lift the
     // already-materialised R edge and fire the existing NF4 rule.
     let initial = clauses(&format!(
@@ -165,6 +195,7 @@ fn role_hierarchy_addition_replays_existing_edges() {
 
 #[test]
 fn chain_conjunction_and_bottom_additions_close_from_old_facts() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let initial = clauses(&format!(
         "[{},{},{},{},{}]",
         clause(&[concept("A", "x")], &[role_fun("R", "x", "f")]),
@@ -207,6 +238,7 @@ fn chain_conjunction_and_bottom_additions_close_from_old_facts() {
 
 #[test]
 fn reflexive_role_addition_seeds_existing_concept_nodes() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let initial = clauses(&format!(
         "[{},{}]",
         clause(&[concept("A", "x")], &[concept("B", "x")]),
@@ -226,6 +258,7 @@ fn reflexive_role_addition_seeds_existing_concept_nodes() {
 
 #[test]
 fn query_observes_explosion_for_an_inconsistent_snapshot() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let snapshot = clauses(&format!(
         "[{},{},{}]",
         clause(&[], &[concept("A", "x")]),
@@ -242,6 +275,7 @@ fn query_observes_explosion_for_an_inconsistent_snapshot() {
 
 #[test]
 fn rejected_non_el_addition_is_atomic() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let initial = clauses(&format!(
         "[{}]",
         clause(&[concept("A", "x")], &[concept("B", "x")])
@@ -266,6 +300,7 @@ fn rejected_non_el_addition_is_atomic() {
 
 #[test]
 fn late_existential_filler_uses_safe_fresh_completion() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     // A role half alone is interpreted by the batch EL route as A ⊑ ∃R.⊤.
     // Adding its B(f(x)) half changes that compact NF3 to A ⊑ ∃R.B, so the
     // session must not retain the old canonical TOP edge.
@@ -293,6 +328,7 @@ fn late_existential_filler_uses_safe_fresh_completion() {
 
 #[test]
 fn jsonl_protocol_keeps_session_after_rejected_transaction() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let initial = clauses(&format!(
         "[{}]",
         clause(&[concept("A", "x")], &[concept("B", "x")])
@@ -329,7 +365,8 @@ fn jsonl_protocol_keeps_session_after_rejected_transaction() {
 
 #[test]
 fn jsonl_protocol_transitions_to_cb_and_removes_by_stable_id() {
-    std::env::set_var("KM_THREADS", "1");
+    let _env = ENV_LOCK.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _threads = Threads::one();
     let initial = clauses(&format!(
         "[{}]",
         clause(&[concept("A", "x")], &[concept("B", "x")])
@@ -397,7 +434,8 @@ fn jsonl_protocol_transitions_to_cb_and_removes_by_stable_id() {
 
 #[test]
 fn jsonl_protocol_reports_retained_cb_delta() {
-    std::env::set_var("KM_THREADS", "1");
+    let _env = ENV_LOCK.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _threads = Threads::one();
     let initial = clauses(&format!(
         "[{disjunction},{trigger}]",
         disjunction = clause(
@@ -432,6 +470,7 @@ fn jsonl_protocol_reports_retained_cb_delta() {
 
 #[test]
 fn jsonl_protocol_rejects_unconsumed_side_channels() {
+    let _env = ENV_LOCK.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     let commands = [
         r#"{"op":"init","clauses":[],"rbox":[]}"#,
         r#"{"op":"stats"}"#,

@@ -101,6 +101,7 @@ mod tests {
 
     #[test]
     fn attempt_within_its_budget_is_untouched() {
+        let _test_env = crate::test_env::read();
         let (value, expired) = run(Duration::from_secs(30), || 7);
         assert!(!expired);
         assert_eq!(value, 7);
