@@ -1,0 +1,26 @@
+ore_ont_11110 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 24 of_which_unsat_subject 24 sub_cand_only 0 otherkeys {}
+ore_ont_11315 consistent True True unsat 38 38 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 802 of_which_unsat_subject 802 sub_cand_only 0 otherkeys {}
+ore_ont_11899 consistent True True unsat 40 40 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 827 of_which_unsat_subject 827 sub_cand_only 0 otherkeys {}
+ore_ont_12351 consistent True True unsat 6 6 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 220 of_which_unsat_subject 220 sub_cand_only 0 otherkeys {}
+ore_ont_12414 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 24 of_which_unsat_subject 24 sub_cand_only 0 otherkeys {}
+ore_ont_12567 consistent True True unsat 4202 4202 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 23529 of_which_unsat_subject 23529 sub_cand_only 0 otherkeys {}
+ore_ont_12992 consistent True True unsat 2 2 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 55 of_which_unsat_subject 55 sub_cand_only 0 otherkeys {}
+ore_ont_1325 consistent True True unsat 13 13 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 24 of_which_unsat_subject 24 sub_cand_only 0 otherkeys {}
+ore_ont_13483 consistent True True unsat 6 6 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 6 of_which_unsat_subject 6 sub_cand_only 0 otherkeys {}
+ore_ont_14861 consistent True True unsat 46 46 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 1440 of_which_unsat_subject 1440 sub_cand_only 0 otherkeys {}
+ore_ont_15753 consistent True True unsat 0 0 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 0 of_which_unsat_subject 0 sub_cand_only 0 otherkeys {'dropped': (0, 31)}
+ore_ont_15803 consistent True True unsat 0 0 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 0 of_which_unsat_subject 0 sub_cand_only 2031536 otherkeys {}
+   CAND-ONLY http://purl.obolibrary.org/obo/CHEBI_10023 http://purl.obolibrary.org/obo/CHEBI_23367
+   CAND-ONLY http://purl.obolibrary.org/obo/CHEBI_10023 http://purl.obolibrary.org/obo/CHEBI_24062
+   CAND-ONLY http://purl.obolibrary.org/obo/CHEBI_10023 http://purl.obolibrary.org/obo/CHEBI_24431
+ore_ont_16235 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 24 of_which_unsat_subject 24 sub_cand_only 0 otherkeys {}
+ore_ont_191 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 25 of_which_unsat_subject 25 sub_cand_only 0 otherkeys {}
+ore_ont_2497 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 17 of_which_unsat_subject 17 sub_cand_only 0 otherkeys {}
+ore_ont_3737 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 25 of_which_unsat_subject 25 sub_cand_only 0 otherkeys {}
+ore_ont_4074 consistent True True unsat 15 15 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 97 of_which_unsat_subject 97 sub_cand_only 0 otherkeys {}
+ore_ont_4755 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 24 of_which_unsat_subject 24 sub_cand_only 0 otherkeys {}
+ore_ont_4938 consistent True True unsat 2 2 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 55 of_which_unsat_subject 55 sub_cand_only 0 otherkeys {}
+ore_ont_6120 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 25 of_which_unsat_subject 25 sub_cand_only 0 otherkeys {}
+ore_ont_7203 consistent True True unsat 12 12 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 0 of_which_unsat_subject 0 sub_cand_only 0 otherkeys {}
+ore_ont_7868 consistent True True unsat 18 18 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 1110 of_which_unsat_subject 1110 sub_cand_only 0 otherkeys {}
+ore_ont_8068 consistent True True unsat 1 1 unsat_ref_only 0 unsat_cand_only 0 sub_ref_only 24 of_which_unsat_subject 24 sub_cand_only 0 otherkeys {}

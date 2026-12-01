@@ -1,0 +1,46 @@
+
+
+Ontology(<http://example.org/red-goal5>
+
+Declaration(Class(<http://example.org/red#Employee>))
+Declaration(Class(<http://example.org/red#Parent>))
+Declaration(Class(<http://example.org/red#Person>))
+Declaration(ObjectProperty(<http://example.org/red#hasChild>))
+Declaration(ObjectProperty(<http://example.org/red#hasParent>))
+Declaration(ObjectProperty(<http://example.org/red#hasSSN>))
+Declaration(DataProperty(<http://example.org/red#empId>))
+Declaration(Datatype(<http://example.org/red#ShortCode>))
+
+
+############################
+#   Datatypes
+############################
+
+# Datatype: <http://example.org/red#ShortCode> (<http://example.org/red#ShortCode>)
+
+DatatypeDefinition(<http://example.org/red#ShortCode> <http://www.w3.org/2001/XMLSchema#integer>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://example.org/red#Employee> (<http://example.org/red#Employee>)
+
+SubClassOf(<http://example.org/red#Employee> <http://example.org/red#Person>)
+
+
+HasKey(<http://example.org/red#Person> (<http://example.org/red#hasSSN>) ())
+DLSafeRule(Body(ObjectPropertyAtom(<http://example.org/red#hasParent> Variable(<http://example.org/red#x>) Variable(<http://example.org/red#y>)))Head(ClassAtom(<http://example.org/red#Parent> Variable(<http://example.org/red#y>))))
+
+Declaration(NamedIndividual(<urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x6>))
+Declaration(NamedIndividual(<urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x7>))
+Declaration(Class(<http://example.org/red#Employee>))
+Declaration(DataProperty(<http://example.org/red#empId>))
+Declaration(Datatype(<urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:keydt8>))
+ClassAssertion(<http://example.org/red#Employee> <urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x6>)
+ClassAssertion(<http://example.org/red#Employee> <urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x7>)
+DifferentIndividuals(<urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x6> <urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x7>)
+DataPropertyAssertion(<http://example.org/red#empId> <urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x6> "v"^^<urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:keydt8>)
+DataPropertyAssertion(<http://example.org/red#empId> <urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:x7> "v"^^<urn:kobayashi-marust:fresh:1aadf393-cb43-4254-ba70-effecf27f170:keydt8>)
+)

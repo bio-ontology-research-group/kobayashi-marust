@@ -1,0 +1,44 @@
+
+
+Ontology(
+Declaration(Class(<http://example.org/red#Adult>))
+Declaration(Class(<http://example.org/red#Named>))
+Declaration(Class(<http://example.org/red#Person>))
+Declaration(DataProperty(<http://example.org/red#age>))
+Declaration(DataProperty(<http://example.org/red#label>))
+Declaration(DataProperty(<http://example.org/red#name>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://example.org/red#age> (<http://example.org/red#age>)
+
+FunctionalDataProperty(<http://example.org/red#age>)
+DataPropertyDomain(<http://example.org/red#age> <http://example.org/red#Person>)
+DataPropertyRange(<http://example.org/red#age> <http://www.w3.org/2001/XMLSchema#integer>)
+
+# Data Property: <http://example.org/red#name> (<http://example.org/red#name>)
+
+SubDataPropertyOf(<http://example.org/red#name> <http://example.org/red#label>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://example.org/red#Adult> (<http://example.org/red#Adult>)
+
+SubClassOf(<http://example.org/red#Adult> DataHasValue(<http://example.org/red#age> "30"^^<http://www.w3.org/2001/XMLSchema#integer>))
+
+# Class: <http://example.org/red#Named> (<http://example.org/red#Named>)
+
+EquivalentClasses(<http://example.org/red#Named> DataSomeValuesFrom(<http://example.org/red#name> <http://www.w3.org/2001/XMLSchema#string>))
+
+
+
+Declaration(DataProperty(<http://example.org/red#age>))
+Declaration(Datatype(<http://example.org/red#Custom>))
+Declaration(Class(<urn:kobayashi-marust:fresh:bfba40c6-5507-4d73-9634-242f4e756bd1:Q0>))
+EquivalentClasses(<urn:kobayashi-marust:fresh:bfba40c6-5507-4d73-9634-242f4e756bd1:Q0> DataSomeValuesFrom(<http://example.org/red#age> <http://example.org/red#Custom>))
+)

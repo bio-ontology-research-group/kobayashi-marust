@@ -1,0 +1,30 @@
+
+7203 ref 1 a6b394e768b4e1c7 True 0
+7203 cand 1 2cb5af387ada2c35 True 0
+7203 ref 2 a6b394e768b4e1c7 True 0
+7203 cand 2 2cb5af387ada2c35 True 0
+7203 ref 3 a6b394e768b4e1c7 True 0
+7203 cand 3 2cb5af387ada2c35 True 0
+trace ore_ont_15753 ref rc 2
+trace ore_ont_15753 cand rc 2
+trace ore_ont_15803 ref rc 2
+trace ore_ont_15803 cand rc 2
+trace ore_ont_7203 ref rc 2
+trace ore_ont_7203 cand rc 2
+7203 variants 2 [['diag2/7203.cand.1.json', 'diag2/7203.cand.2.json', 'diag2/7203.cand.3.json'], ['diag2/7203.ref.1.json', 'diag2/7203.ref.2.json', 'diag2/7203.ref.3.json']]
+ graph edges  onlyA 0 onlyB 12 unsatA 12 unsatB 12
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000522', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000596', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000597', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000599', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000605', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000606', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000607', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000608', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000615', 'http://purl.org/obo/owl/CL#CL_0000520')
+  onlyB ('http://purl.org/obo/owl/CL#CL_0000616', 'http://purl.org/obo/owl/CL#CL_0000520')
+ unsat diff set()
+15803 ref edges 400658 cand edges 2432194
+15803 cand edges not entailed by ref closure (0, [])
+15803 ref edges not entailed by cand closure (0, [])
+DIAG2-DONE

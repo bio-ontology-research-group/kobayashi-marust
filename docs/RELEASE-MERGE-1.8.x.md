@@ -90,3 +90,20 @@ KM's own hypertableau is switched off (`OWN-HT-OFF.md`), and
   switched-off build (its 1.8.0 answer came from the own-HT card arm); with
   the Konclude port on `certified_card_proxy_abox` it gives the 1.8.0 answer
   byte for byte in 29 s.
+
+## Java suite and Ibex pool gate (on `9aba0eb5`, 2026-12-01)
+
+Details: `results/benchmarks/2026-12-01-release-merge-checks/README.md`.
+
+- Java (`mvn verify`, Protégé 5 and 6 profiles): 263 tests, 35 skipped,
+  **2 errors** in `ReductionsTest` on both profiles; 1.8.0's binary passes all
+  263 on the same tests. Both are refusals: under `--unknown-datatypes=free`
+  km now reports one dropped clause (the guard rule of `2703625f`), so the
+  plugin declines; the rows are the same as 1.8.0's. Not fixed here: either
+  the tests accept the refusal or the CB route learns to keep that clause.
+- Paired pool gate on Ibex, 1.8.0 against this branch (1,708 inputs, 240 s,
+  one core): 1,696 solved by both, none lost or gained. 23 answers differ,
+  none wrong: 21 only drop `SUB` rows of unsatisfiable subjects,
+  `ore_ont_15753` now reports 31 dropped rule clauses (same rows),
+  `ore_ont_15803` publishes 2.4 million edges instead of 0.4 million with the
+  same closure. 15 time and 14 memory flags (total time +11 %).
