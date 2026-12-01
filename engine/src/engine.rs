@@ -2608,6 +2608,11 @@ struct Context {
     /// pushed each conditional trigger: triggers with equal conditions form a
     /// condition class (see `redundant_class_hypotheses`).
     cond_trigger_condition: HashMap<Pred, (Vec<Pred>, Vec<Lit>)>,
+    /// Conditional triggers pushed (with the trigger maximal) by a clause whose
+    /// condition differs from the recorded one. Class-hypothesis dropping never
+    /// drops them: the kept partner covers a dropped trigger only for clauses
+    /// of the recorded condition (`covers_partner`, lean/ContextCalculus/CBAlg/Basic.lean).
+    cond_mixed: HashSet<Pred>,
     /// predecessor edges: (predecessor ctx id, function term) -> pushed predicates
     predecessors: HashMap<(usize, Term), HashSet<Pred>>,
     pushed_succ: HashSet<Pred>,
@@ -2737,6 +2742,7 @@ impl Context {
             fact_trigger_sets: HashMap::default(),
             cond_trigger_sets: HashMap::default(),
             cond_trigger_condition: HashMap::default(),
+            cond_mixed: HashSet::default(),
             predecessors: HashMap::default(),
             pushed_succ: HashSet::default(),
             pushed_pred: HashMap::default(),
@@ -7876,6 +7882,9 @@ impl Engine {
             .collect();
         let mut out: Vec<Pred> = Vec::new();
         for (i, (p, cp)) in members.iter().enumerate() {
+            if ctx.cond_mixed.contains(&p.apply(&|v| backwards(f, v))) {
+                continue;
+            }
             let dropped = members.iter().enumerate().any(|(j, (q, cq))| {
                 j != i && cq == cp && !out.contains(q)
                     && self.ont.single_premise_entails(q, p)
@@ -8131,6 +8140,9 @@ impl Engine {
         // `pushed_succ` still dedups within and across scans).
         let mut new_succ: Vec<(Pred, bool, bool)> = Vec::new();
         let mut cond_conditions: Vec<(Pred, (Vec<Pred>, Vec<Lit>))> = Vec::new();
+        // Every (maximal succ trigger, clause) pair of this scan: a conditional
+        // trigger pushed again under another condition becomes `cond_mixed`.
+        let mut cond_seen: Vec<(Pred, u32)> = Vec::new();
         // r-Succ (nominal calculus): ground max-head atoms about an
         // individual push their y-form to the ground context, edge labelled
         // by the individual.
@@ -8172,6 +8184,9 @@ impl Engine {
                     }
                 }
                 for (p, _) in c.max_head_predicates() {
+                    if is_function(p.max_term()) && p.is_succ_trigger(&self.sig) {
+                        cond_seen.push((p, ci));
+                    }
                     if is_function(p.max_term())
                         && p.is_succ_trigger(&self.sig)
                         && !ctx.pushed_succ.contains(&p)
@@ -8307,6 +8322,44 @@ impl Engine {
                     new_by_f.entry(f).or_default().push(p);
                     if !grew.contains(&f) {
                         grew.push(f);
+                    }
+                }
+            }
+            // A trigger is dropped only while every clause that pushed it (with
+            // it maximal) shares its recorded condition. One that turns mixed is
+            // sent to the current successor at once, since it may have been
+            // withheld there.
+            if !cond_seen.is_empty() {
+                let mut newly: Vec<Pred> = Vec::new();
+                {
+                    let ctx = &self.contexts[id];
+                    let arena = &self.cc_arena[ctx.root as usize];
+                    for &(p, ci) in &cond_seen {
+                        if ctx.cond_mixed.contains(&p) || newly.contains(&p) {
+                            continue;
+                        }
+                        if let Some((b, r)) = ctx.cond_trigger_condition.get(&p) {
+                            let c = &arena[ci as usize];
+                            let same = c.body.as_slice() == b.as_slice()
+                                && c.head.len() == r.len() + 1
+                                && c.head.iter().filter(|l| **l != Lit::P(p)).eq(r.iter());
+                            if !same {
+                                newly.push(p);
+                            }
+                        }
+                    }
+                }
+                for p in newly {
+                    self.contexts[id].cond_mixed.insert(p);
+                    let f = p.max_term();
+                    if let Some(&target) = self.contexts[id].successors.get(&f) {
+                        let q = p.apply(&|v| forwards(f, v));
+                        self.msgs.push_back(Msg::Succ {
+                            from: pack_msg_context(id),
+                            f,
+                            p: q,
+                            target: pack_msg_context(target),
+                        });
                     }
                 }
             }
@@ -10482,11 +10535,172 @@ impl Engine {
         }
     }
 
+    /// KM_CHECK_SUCC_COVER: check, on the final state, the generalised Succ
+    /// condition of the Lean model (`SuccCov`/`Covers` in
+    /// lean/ContextCalculus/CBAlg/Basic.lean).  For every clause `c` of a
+    /// context `u` and every maximal head atom `a` over a Skolem term `f(x)`
+    /// (a concept on `f(x)` or a role between `x` and `f(x)`), the current
+    /// successor `v` of `u` for `f` must hold a clause `d` that covers `(c, a)`:
+    /// `d` is function-free; every body atom `b` of `d` has a clause `e` of
+    /// `u` with `up(b)` maximal, `e.body ⊆ c.body` and
+    /// `e.head \ {up(b)} ⊆ c.head \ {a}`; every head atom `b ≠ down(a)` of `d`
+    /// has `up(b) ∈ c.head \ {a}`; and `down(a)`, if in `d`'s head, is maximal
+    /// there.  The hypothesis `down(a) → down(a)` is the standard cover; units
+    /// `→ down(a)` (trigger skip), partner hypotheses (class-hypothesis
+    /// dropping) and function-free clauses of the successor (unpushed
+    /// reachability concepts) are the others.  Returns (obligations, met by
+    /// the hypothesis itself, failures).  Clauses with equality literals are
+    /// out of the model's scope and skipped.
+    fn check_succ_cover(&self) -> (u64, u64, Vec<String>) {
+        fn fmt_term(t: Term) -> String {
+            if t == X {
+                "x".to_string()
+            } else if t == Y {
+                "y".to_string()
+            } else {
+                format!("f{t}(x)")
+            }
+        }
+        let mut n = 0u64;
+        let mut nhyp = 0u64;
+        let mut fails = Vec::new();
+        let pfree = |p: &Pred| match *p {
+            Pred::Concept { t, .. } => t == X || t == Y,
+            Pred::Role { s, t, .. } => (s == X || s == Y) && (t == X || t == Y),
+        };
+        for u in 0..self.contexts.len() {
+            if Some(u) == self.ground_ctx {
+                continue;
+            }
+            let cu = &self.contexts[u];
+            let au = &self.cc_arena[cu.root as usize];
+            let wu: Vec<u32> = cu.worked_off().iter().collect();
+            let mut by_max: HashMap<Pred, Vec<u32>> = HashMap::default();
+            for &ei in &wu {
+                let e = &au[ei as usize];
+                for (p, _) in e.max_head_predicates() {
+                    by_max.entry(p).or_default().push(ei);
+                }
+            }
+            for &ci in &wu {
+                let c = &au[ci as usize];
+                if c.head.iter().any(|l| !matches!(l, Lit::P(_))) {
+                    continue;
+                }
+                for (a, _) in c.max_head_predicates() {
+                    let f = a.max_term();
+                    if !is_function(f) || is_comp(f) {
+                        continue;
+                    }
+                    let shaped = match a {
+                        Pred::Concept { t, .. } => t == f,
+                        Pred::Role { s, t, .. } => (s == X && t == f) || (s == f && t == X),
+                    };
+                    if !shaped {
+                        continue;
+                    }
+                    n += 1;
+                    let Some(&v) = cu.successors.get(&f) else {
+                        fails.push(format!("ctx {u} clause {c:?} atom {a:?}: no successor"));
+                        continue;
+                    };
+                    let cv = &self.contexts[v];
+                    let av = &self.cc_arena[cv.root as usize];
+                    let da = a.apply(&|t| forwards(f, t));
+                    let up = |b: &Pred| b.apply(&|t| backwards(f, t));
+                    let in_rest = |l: &Lit| *l != Lit::P(a) && c.head.contains(l);
+                    let mut hyp_found = false;
+                    let covered = cv.worked_off().iter().any(|di| {
+                        let d = &av[di as usize];
+                        if d.body.len() == 1
+                            && d.body[0] == da
+                            && d.head.len() == 1
+                            && d.head[0] == Lit::P(da)
+                        {
+                            hyp_found = true;
+                        }
+                        let head_ok = d.head.iter().all(|l| match l {
+                            Lit::P(b) => pfree(b) && (*b == da || in_rest(&Lit::P(up(b)))),
+                            _ => false,
+                        });
+                        if !head_ok {
+                            return false;
+                        }
+                        if d.head.contains(&Lit::P(da))
+                            && !d.max_head_predicates().any(|(p, _)| p == da)
+                        {
+                            return false;
+                        }
+                        d.body.iter().all(|b| {
+                            if !pfree(b) {
+                                return false;
+                            }
+                            let ub = up(b);
+                            by_max.get(&ub).is_some_and(|es| {
+                                es.iter().any(|&ei| {
+                                    let e = &au[ei as usize];
+                                    e.body.iter().all(|x| c.body.contains(x))
+                                        && e.head.iter().all(|l| *l == Lit::P(ub) || in_rest(l))
+                                })
+                            })
+                        })
+                    });
+                    if hyp_found {
+                        nhyp += 1;
+                    }
+                    if !covered {
+                        let fp = |p: &Pred| match *p {
+                            Pred::Concept { iri, t } => {
+                                format!("{}({})", self.sig.concept_names[iri as usize], fmt_term(t))
+                            }
+                            Pred::Role { iri, s, t } => format!(
+                                "{}({},{})",
+                                self.sig.role_names[iri as usize],
+                                fmt_term(s),
+                                fmt_term(t)
+                            ),
+                        };
+                        let body: Vec<String> = c.body.iter().map(fp).collect();
+                        let head: Vec<String> = c
+                            .head
+                            .iter()
+                            .map(|l| match l {
+                                Lit::P(p) => fp(p),
+                                _ => "eq".to_string(),
+                            })
+                            .collect();
+                        fails.push(format!(
+                            "ctx {u} -> {v}: {} -> {} : atom {}",
+                            body.join(" & "),
+                            head.join(" | "),
+                            fp(&a)
+                        ));
+                    }
+                }
+            }
+        }
+        (n, nhyp, fails)
+    }
+
     // ------------------------------ output ---------------------------------
 
     /// For each root context (core = {A(x)}), the entailed atomic subsumptions
     /// `A ⊑ B`: clauses `-> B(x)` (empty body, single head concept on x).
     pub fn subsumptions(&self) -> Vec<(String, Vec<String>)> {
+        // An inconsistent ontology stops the run early (the ⊤ context holds
+        // the empty clause), so its final state need not be closed.
+        if std::env::var_os("KM_CHECK_SUCC_COVER").is_some() && self.inconsistent() {
+            eprintln!("SUCC_COVER skipped: inconsistent");
+        } else if std::env::var_os("KM_CHECK_SUCC_COVER").is_some() {
+            let (n, nhyp, fails) = self.check_succ_cover();
+            eprintln!(
+                "SUCC_COVER obligations={n} by_hypothesis={nhyp} failures={}",
+                fails.len()
+            );
+            for f in fails.iter().take(20) {
+                eprintln!("SUCC_COVER_FAIL {f}");
+            }
+        }
         let mut out = Vec::new();
         for ctx in &self.contexts {
             if !ctx.root {
@@ -10784,7 +10998,7 @@ impl Engine {
 
         let mut pred_trigger_literals = Vec::new();
         let mut see_predicate = |predicate: Pred| {
-            if predicate.is_pred_trigger(&self.sig) {
+            if crate::calc::is_pred_bottom(&predicate, &self.sig) {
                 pred_trigger_literals.push(Lit::P(predicate));
             }
         };
@@ -14175,6 +14389,41 @@ mod tests {
         // `r` and `rinv` derive each other: one of them is withheld on the
         // single edge, the filler `C` is kept.
         assert_eq!(engine.class_dropped_hypotheses.get(), 1);
+    }
+
+    /// Class-hypothesis dropping keeps a trigger that a clause of another
+    /// condition pushes: `rinv(f,x)` is pushed under residue `E(x)` (where
+    /// `r(x,f)` is its partner) and again under residue `G(x)` (where it has
+    /// none), so it is not dropped and every maximal successor atom has a
+    /// covering clause at the end (`check_succ_cover`).
+    #[test]
+    fn class_trigger_subsumption_keeps_triggers_of_mixed_condition() {
+        let _test_env = crate::test_env::read();
+        let mut sig = Sig::default();
+        let a = sig.concept("A");
+        let c = sig.concept("C");
+        let e = sig.concept("E");
+        let g = sig.concept("G");
+        let r = sig.role("r");
+        let rinv = sig.role("rinv");
+        let (f1, z) = (fterm(1), zvar(1));
+        let cl = |b: Vec<Pred>, h: Vec<Lit>| OntologyClause::new(b, h);
+        let clauses = vec![
+            cl(vec![cx(a, X)], vec![Lit::P(cx(e, X)), Lit::P(rl(r, X, f1))]),
+            cl(vec![cx(a, X)], vec![Lit::P(cx(e, X)), Lit::P(cx(c, f1))]),
+            cl(vec![cx(a, X)], vec![Lit::P(cx(e, X)), Lit::P(rl(rinv, f1, X))]),
+            cl(vec![cx(a, X)], vec![Lit::P(cx(g, X)), Lit::P(rl(rinv, f1, X))]),
+            cl(vec![rl(r, X, z)], vec![Lit::P(rl(rinv, z, X))]),
+            cl(vec![rl(rinv, X, z)], vec![Lit::P(rl(r, z, X))]),
+            cl(vec![cx(c, X), rl(rinv, X, z)], vec![]),
+        ];
+        let prepared = Engine::prepare(sig, clauses, 0);
+        let mut engine = Engine::from_prepared(&prepared);
+        engine.run_for(&[a]);
+        assert!(supers_of(&engine, "A").contains(&"E".to_string()));
+        let (n, _, fails) = engine.check_succ_cover();
+        assert!(n > 0);
+        assert!(fails.is_empty(), "uncovered successor atoms: {fails:?}");
     }
 
     /// r-Pred with no A_i for merge-tied contexts (fuzz s1737): `{c} ⊑ A5`,
