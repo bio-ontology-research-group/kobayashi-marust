@@ -65,7 +65,8 @@ branch `goal/ht-usage-test`); the Konclude port gives the same answer there.
   for the engine's own regression and certificate tests and the differential
   tools, and its answers are not trustworthy. The library's unit tests run
   the engine in-process (test builds keep it on unless `KM_TEST_OWN_HT_OFF`
-  is set).
+  is set). The differential scripts under `tools/cb_differential/` that
+  compare against `ht_full` need `KM_EXPERIMENTAL_OWN_HT=1`.
 
 ## Tests
 
