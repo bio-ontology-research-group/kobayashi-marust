@@ -74,7 +74,13 @@ KM's own hypertableau is switched off (`OWN-HT-OFF.md`), and
   skipped tests run inside the Lean gates below.
 - Lean gates (`lean/run-*-certification-gate.sh`, set up as for 1.8.0):
   rules 40 of 40 (same tests and outcomes as the 1.8.0 rules gate on
-  `18051ae1`), ht 254 of 254, cb 44 of 44, elc 9 of 9, as in 1.8.0.
+  `18051ae1`), ht 254 of 254, cb 44 of 44, elc 9 of 9, as in 1.8.0. The
+  routing gate first failed on three checks that ran the switched-off
+  `ht_general`/raw tableau worker; they now use the Konclude port
+  (`strict_worker_boundary.py`, `general-publication/rendering.py`). On
+  `656c94fa` the rules gate passes again (40 of 40) and the routing gate
+  passes with 357 Rust tests (1.8.0: 356) and 669 script checks (1.8.0: 669).
+  Later commits change only tests and documents.
 - Answers on the 592-ontology ORE corpus, `km classify --lines`, 1.8.0
   (`18051ae1`) against this branch (120 s, 9 GB, 4 CPUs each): 584 the same
   (including 35 inputs rejected as invalid, 3-4 time-outs and 2 memory-cap
