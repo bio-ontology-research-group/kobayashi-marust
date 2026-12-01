@@ -1,11 +1,33 @@
 # The CB algorithm: a Lean model and its correctness proof
 
-Status 2026-12-01 (fifty-fourth session), branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (233 files, about 73,300 lines, and `DataSingLocal.lean` beside it; no `sorry`,
+Status 2026-12-01 (fifty-fifth session), branch `goal/cb-algorithm`. Lean sources:
+`lean/ContextCalculus/CBAlg/` (234 files, about 74,100 lines, and `DataSingLocal.lean` beside it; no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
-## 0. What remains: coverage by input feature (2026-12-01, fifty-fourth session)
+## 0. What remains: coverage by input feature (2026-12-01, fifty-fifth session)
+
+**Fifty-fifth session in one paragraph** (section 4.75). Target: the link
+from KM's run to the obligations of `km_noNN2_model` for the 57 `noNN2`
+inputs, then route and cover them. **Not reached; coverage unchanged:
+1,448 covered, 225 declined, 35 open.** Proved: the local step (handover
+item 47 (1)): `EqLocalInd.loc_of_local` derives `RealEOK0.loc` at one element
+from the closure of its context over the terms `x`, `y`, `f_j(x)` and the
+individuals (Hyper with ground body atoms kept, Eq and Factor through
+`EqPred.pred_model_red`), with non-vacuity witnesses on a context holding a
+merge `f₁ ≈ f₀`, a successor caught by a nominal and a ground role atom. Still
+open, and why the 57 stay declined: the tree of such contexts below the
+ground context (`rep`, `parOK`, `yOK`, `ifc`, the supports of interface atoms,
+distinct targets of head inequations), ground agreement (`gnd`), the
+r-Succ/r-Pred obligation `inv`, and the run invariant along `Reach2`; this is
+a proof gap, not a wrong answer. Checks: the corrected test rejects all four
+probes of session 54 (Python and Lean agree) and accepts four new probes
+`s55_probes/q1`–`q4` whose answers need both a merge and a nominal (KM's two
+routes agree with HermiT); the 57 as a set: default route 56 agree with
+HermiT, HermiT out of memory on 1; CB-only route 52 agree, 4 engine time-outs,
+1 crash on a 64 GB allocation (ore_ont_15687); no wrong answer.
+
+The paragraph below is the fifty-fourth session's.
 
 **Fifty-fourth session in one paragraph** (section 4.74). Target: the
 link from KM's run to the obligations of section 4.73 for the 99 inputs.
@@ -7704,6 +7726,114 @@ has its inverse in `dnS`). Formalising this needs a support (rank) argument
 over KM's Hyper and Eq in a context with individual terms, i.e. handover
 item 47 (1)–(3).
 
+### 4.75 The local step with individuals (`CBAlg/EqLocalInd.lean`); the 57 against HermiT
+
+Fifty-fifth session. Target: derive the obligations `RealEOK0` and the run
+invariant (`hro`/`hri` along `Reach2`) of `NomCount2.km_noNN2_model` from KM's
+closure conditions for the 57 inputs that pass `noNN2`, add a router route
+for them read under run conditions as `.pos` is, and move them to covered.
+**Result: one of the five steps of handover item 47 is proved (the local
+step); the 57 stay declined; coverage unchanged (1,448 / 225 / 35).**
+
+**The local step** (`EqLocalInd`, handover item 47 (1)). A context of KM's
+nominal calculus is written over the terms `x`, `y`, `f_j(x)` and the
+individuals `o` (`IT`), with predicate atoms over one rewritable term (so
+`B(o)`, `R(x, o)`, `R(o, x)` are predicate atoms over `o`) and equations
+(`EqPred.MA` over `IT` and `EqGlobal.PS`); `encX` reads the realisation's
+atoms in it.
+
+* `HyperClI`: closure under Hyper with the ontology clauses for every
+  neighbour map into `y`, the successors and the individuals; a body atom
+  over an individual is not resolved but kept in the conclusion's body (as
+  the positive route's `HyperCl IsGB` does: KM resolves it later by Join, or
+  answers it through r-Succ and r-Pred); head equations and nontrivial head
+  inequations as in `EqGlobal.hyperG`.
+* **`hyper_localI`**: `EqGlobal.hyper_local` over these terms.
+* **`loc_of_local`**: if `e`'s valuation and the normal forms `nx e i` are
+  read from one candidate model `(nf, J)` of the context (`hV`, `hnx`), that
+  model satisfies the context's clauses, the context meets `HyperClI`, the
+  true atoms over `x`, `y` and representative successors have productive
+  clauses, `nf` fixes `x`, `y` and the individuals, and distinct targets of a
+  head inequation denote distinct elements (`hdne`), then `RealEOK0.loc`
+  holds at `e`, for clauses of shape `EShape`. Skolem terms are read through
+  their normal forms (`val_inst`); a head equation true in the context means
+  equal normal forms, so equal denotations.
+* **`local_model`**: `EqPred.pred_model_red` on such a context, with the
+  individuals (and below a child's root, `x` and `y`) in the interface fixed
+  by `J₀` (the ground model and the parent's view); **`loc_of_closed`**
+  composes it with `loc_of_local`.
+
+Non-vacuity (`EqLocalInd.NV`): **`nv_loc_ind`**, every hypothesis of
+`loc_of_local` on the context of an `A`-element with `Functional(r)`, two
+`r`-successors merged (`f₁ ≈ f₀`), a successor caught by a nominal
+(`f₂ ≈ o`, so `s(x, o)`) and `∃s.B ⊑ D` read at the individual with `B(o)`
+from the ground model (Hyper keeps `s(x, o) ∧ B(o)` in the body): `loc` at
+the individual gives `D(x)`; `hcl5` checks `HyperClI` for every neighbour
+map. **`nv_local_model`**: `local_model` on `→ f₀ ≈ o`, `→ B(f₀)`, `→ B(o)`
+(closed, `S6_closed`; a literal order `ord6`): the model sends `f₀` to `o`.
+**`nv_loc_closed`**: `loc_of_closed` on the first context. Axioms of all new
+theorems `[propext, Classical.choice, Quot.sound]`
+(`tools/cb_differential/s55_coverage/ax55.lean`, log `ax55.log`); the module
+and the root file compile against the existing build (`s55/lenv.sh`, no Lake).
+
+**What is still missing for the 57** (each a proof gap; no probe shows a
+wrong answer):
+
+1. *The tree* (item 47 (2)): the realisation built from such local models
+   below the ground context, giving `rep` and `yOK` (idempotence of `nf`,
+   `y` as a normal form only below a child's root), `parOK`, `ifc` (the
+   interface of a child read off its parent, `EqGlobal.facts_child` with
+   individual terms), the supports of interface atoms that `loc_of_local`
+   takes (KM's Succ and r-Succ hypothesis clauses), and `hdne`. On KM's
+   clauses (`trQG`) head inequations are only between Skolem terms
+   `f_i ≉ f_j` of one at-least restriction; `hdne` needs that two distinct
+   normal forms among `f_a`, `y`, `o` never denote one element, which fails
+   when the parent is the individual `o` (the `y` against `o` problem of
+   item 47 (2)) unless `noNN2` keeps such pairs apart (both successors are
+   created along the same role; if that role is below a filler role it is
+   not counted, so neither is merged into `y`).
+2. *Ground agreement* (`gnd`, `rootC`, `rootRo`, `rootRi`, `nomExact`):
+   every tree context's ground atoms equal the ground context's merged model
+   (`km_eq_modelN`), now with ground atoms arriving by r-Succ from tree
+   contexts; on the positive route this is `ground_forestK`, for
+   `ItrueOver` valuations, not for `EqPred`'s.
+3. *`inv`* (r-Succ and r-Pred for one-neighbour clauses read at the
+   neighbour), as `inv_of_rulesB_fullK` on the positive route, now with
+   equality in the sending context.
+4. *The run invariant* (item 47 (3)): a ground role atom `R(x, o)` at an
+   anonymous element only along `Reach2` roles. The argument of section 4.74
+   is a support (rank) induction over KM's Hyper and Eq in a context with
+   individual terms; it needs the derivations, not only the closed state.
+5. *The route*: with 1–4, `km_noNN2_model` gives a model, and a route `.nn2`
+   read under run conditions as `.pos` is (`PosRunOK` plus the equality
+   fields) would cover the 57.
+
+**The test, checked again.** `s54_coverage/nnrisk2.py` rejects all four
+probes of section 4.74 (`g1`: merge and NN; `g2`: merge and parent; `g3`:
+merge and NN; `g4`: NN), as `noNN2` does in Lean (`nv_g1_new`, `nv_g2_new`,
+`nv_g4_new`). It is not vacuous: four new probes
+(`tools/cb_differential/s55_probes/q1`–`q4`, log `probes.log`) pass it and need
+both a merge and a nominal for their answer: `A ⊑ ∃r.{o}`, `{o} ⊑ ∀r⁻.E`,
+`A ⊑ ∃t.B ⊓ ∃t.C ⊓ ≤ 1 t`, `E ⊑ ∀t.D`, `B ⊓ C ⊓ D ⊑ F` gives `A ⊑ ∃t.F`
+(`q1`), inconsistency with `A(a)` and `F ⊑ ⊥` (`q3`), and `Q ⊑ ∃t.A` with
+`B ⊓ C ⊓ D ⊑ ⊥` gives `Q`, `A` unsatisfiable (`q4`); without the at-most or
+without the universal at `o` none of these answers holds. `q2` (`t ⊑ r`)
+fails the test (merge). KM's default and CB-only routes agree with HermiT on
+all four. Looked at and not a gap: role chains (a chain caught at its last
+letter is in `dnS`; a parent caught through a chain needs a creation role
+whose inverse is in `dnS`), ranges with nominals (a filler of the range's
+role), nominals under complements and unions (polarity carried), exact
+cardinalities with a nominal filler (counted, so rejected).
+
+**The 57 against HermiT as a set** (`tools/cb_differential/s55_coverage/`,
+`corpus_run_par.sh`, list `l57.txt`, log `corpus57.log`; 300 s limits,
+five in parallel, HermiT 1.4 with 8 GB): default route 56 agree, and HermiT
+runs out of memory on ore_ont_15687 (22 MB; KM: consistent, unchecked);
+CB-only route `--route nominals` 52 agree, 4 stop at the engine's time
+limit (ore_ont_13799, 6967, 6020, 10929; the first three also in session
+53), and on ore_ont_15687 the CB-only worker aborts on a 64 GB allocation
+(no answer). No wrong answer; no engine change.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -8810,6 +8940,23 @@ two inputs HermiT cannot read; sections 4.62, 4.63).
    is caught). The 42 others need the Nom rule's completeness (with the 94
    of item 46 (1)).
 
+49. Fifty-fifth session (sections 0, 4.75): the local step of item 47 (1)
+   is proved (`EqLocalInd.loc_of_local`, `local_model`, `loc_of_closed`,
+   witnesses `nv_loc_ind`, `nv_local_model`, `nv_loc_closed`). The 57
+   `noNN2` inputs stay declined; coverage unchanged (1,448 / 225 / 35).
+   The test rejects the probes of session 54 and admits four new
+   merge-and-nominal probes (`s55_probes/q1`–`q4`, KM agrees with HermiT).
+   The 57 as a set: default 56 agree (HermiT out of memory on 1), CB-only 52
+   agree (4 time-outs, 1 abort on a 64 GB allocation, ore_ont_15687).
+
+   **Handover for the next session (written at the end of the
+   fifty-fifth), in order:** section 4.75's list 1–5: the tree with
+   individual terms (`EqGlobal.nodeOf`/`facts_child` over `IT`, giving
+   `rep`, `parOK`, `yOK`, `ifc`, interface supports, `hdne`), ground
+   agreement with r-Succ atoms, `inv` with equality, the run invariant as a
+   derivation invariant, then the route. Engine follow-up (not a wrong
+   answer): the CB-only worker's 64 GB allocation on ore_ont_15687.
+
 ## 7. Building and checking
 
 ```bash
@@ -8972,6 +9119,8 @@ Forty-ninth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s49
 Fiftieth session (files `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s50/ax50.lean`, `ax50b.lean`, `ax50c.lean`, `ax50d.lean`, `ax50e.lean`; `s50/lenv.sh`, no Lake): `fmodelX_of_real`, `fmodelR_of_sorted`, `fentailsX_real_iff`, `fconsistentX_real_iff`, `NVC.nv_inconsistent_real`, `NV.nv_entails_real` (`DataRealX` with counted data roles), `km_eqSC_consistent_iffN`, `km_eqSC_entails_iffN`, `gap_of_eqSC`, `km_composedXK_entails`, `km_composedXK_consistent`, `nv_routeXK`, `nv_gapK`, `nv_eqSCHyp`, `nv_composedXK`, `nv_eqSC_bot`, `stepK_D`, `runKD_eq`, `ksatD_eq`, `ksatD_bot_iff`, `ksatD_ctx`, `diffC_shape`, `km_eqDK_consistent_iff`, `km_eqDK_entails_iff`, `nv_eqDK_consistent`, `nv_eqDK_entails`, `km_eqDC_consistent_iff`, `km_eqDC_entails_iff`, `noind_of_noRasC`, `gap_of_eqDC`, `km_composedXM_entails`, `km_composedXM_consistent`, `nv_routeXM`, `nv_gapM`, `nv_eqDCHyp`, `nv_composedXM`, `fentailsX_real_iffA`, `fconsistentX_real_iffA`, `NV.nv_entails_realA`, `realize_xsd2`, `nv_realize2`: `[propext, Classical.choice, Quot.sound]`; `als_dat_up`, `NVC.nv_sorted`, `GroundEqSRIC.kmSGA_ineq`, `dtSound_xsd2`, `nv_dtSound2`: `[propext, Quot.sound]`; `NVC.nv_inconsistent_km`, `fmodel_norm`: `[propext]`; `als_dat_down`: `[Classical.choice]`; `datc_mono`: none. The root file `lean/ContextCalculus.lean` with the nine new modules compiles (`s50/logs/root.log`).
 
 Fifty-first session (file `/mnt/data1/leechuck/km-work/cb-algorithm-scratch/s51/ax51.lean`; `s51/lenv.sh`, no Lake): `km_eqD_run_consistent_iffN`, `kmKD_consistent_iffN`, `kmKD_entails_iff`, `km_eqDN_consistent_iff`, `km_eqDN_entails_iff`, `km_eqDCN_consistent_iff`, `km_eqDCN_entails_iff`, `km_eq_modelND`, `km_eqSmN_entails_iff`, `km_eqSmCN_consistent_iff`, `km_composedXO_entails`, `km_composedXO_consistent`, `NV.nv_composedXOr`, `NV.nv_composedXOm`, `NV.nv_composedXOs`, `NV.nv_routeXOr`: `[propext, Classical.choice, Quot.sound]`. The root file `lean/ContextCalculus.lean` with the two new modules compiles (`s51/logs/root.log`).
+
+Fifty-fifth session (file `tools/cb_differential/s55_coverage/ax55.lean`, log `ax55.log`; `cb-algorithm-scratch/s55/lenv.sh`, no Lake): `hyper_localI`, `loc_of_local`, `local_model`, `loc_of_closed`, `NV.hcl5`, `NV.nv_loc_ind`, `NV.nv_local_model`, `NV.nv_loc_closed`, `NV.ord6`: `[propext, Classical.choice, Quot.sound]`. The root file compiles with the new import.
 
 ## 8. Cover check on real runs (2026-11-28)
 

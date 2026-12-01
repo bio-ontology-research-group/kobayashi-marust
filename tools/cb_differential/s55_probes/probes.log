@@ -1,0 +1,28 @@
+== q1
+hermit exit 0
+km default exit 0: CONSISTENT 1 SUB	:A	:E SUB	:A	:Q 
+SAME
+km nominals exit 0: CONSISTENT 1 SUB	:A	:E SUB	:A	:Q 
+SAME
+== q2
+hermit exit 0
+km default exit 0: CONSISTENT 1 SUB	:A	:E SUB	:A	:Q 
+SAME
+km nominals exit 0: CONSISTENT 1 SUB	:A	:E SUB	:A	:Q 
+SAME
+== q3
+hermit exit 0
+km default exit 0: CONSISTENT 0 UNSAT	:A UNSAT	:B UNSAT	:C UNSAT	:D UNSAT	:E UNSAT	:F UNSAT	:Q 
+SAME
+km nominals exit 0: CONSISTENT 0 UNSAT	:A UNSAT	:B UNSAT	:C UNSAT	:D UNSAT	:E UNSAT	:F UNSAT	:Q 
+SAME
+== q4
+hermit exit 0
+km default exit 0: CONSISTENT 1 UNSAT	:A UNSAT	:Q 
+SAME
+km nominals exit 0: CONSISTENT 1 UNSAT	:A UNSAT	:Q 
+SAME
+q1 without at-most: SUB	:A	:E 
+q1 without the universal at o: 
+q4 without at-most: SUB	:A	:E 
+q4 without the universal at o: 

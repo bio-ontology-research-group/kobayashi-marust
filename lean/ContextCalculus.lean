@@ -729,3 +729,4 @@ import ContextCalculus.CBAlg.NVRedirectEq
 import ContextCalculus.CBAlg.NomCount
 import ContextCalculus.CBAlg.NomCount2
 import ContextCalculus.CBAlg.RedirectEqPos
+import ContextCalculus.CBAlg.EqLocalInd
