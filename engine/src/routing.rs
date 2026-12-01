@@ -3082,15 +3082,18 @@ const CERTIFIED_CARD_NOMINALS: &[(&str, &str)] = &[
 /// card answer. `KM_NOMINALS=1` keeps the concurrent CB fallback exact, so the
 /// route is complete-answer-or-defer plus a complete nominal fallback.
 ///
-/// `KM_HT_ONLY=card` admits exactly the cardinality arm — no measurement HT
-/// racer can substitute for it — and the CB engine still races in `KM_HT_MODE=
-/// race`, so an ontology CB decides first keeps CB's answer. This is the
-/// environment of the historically validated `card_race` identity that
-/// classified ore_ont_7499 gold-exact.
+/// Until 1.8.0 `KM_HT_ONLY=card` admitted exactly the cardinality arm of KM's
+/// own hypertableau. That engine is switched off (docs/OWN-HT-OFF.md), so the
+/// arm is `KM_HT_ONLY=certified`: the Konclude port answers the same proxy
+/// input first (with triggered absorption, as `certified_card_nominals`), the
+/// card arm behind it declines, and the CB engine still races in `KM_HT_MODE=
+/// race`. On ore_ont_7499 the port gives the 1.8.0 card answer byte for byte
+/// (29 s on 8 CPUs); without the port the CB fallback declines after 11 min.
 const CERTIFIED_CARD_PROXY_ABOX: &[(&str, &str)] = &[
     ("KM_MECHANISM", "portfolio"),
     ("KM_HT_MODE", "race"),
-    ("KM_HT_ONLY", "card"),
+    ("KM_HT_ONLY", "certified"),
+    ("KM_TRIGGER_ABSORB", "1"),
     ("KM_HT_CARD", "1"),
     ("KM_HT_CARD_PROXY_ABOX", "1"),
     ("KM_NO_ELC_PORTFOLIO", "1"),
@@ -4868,13 +4871,14 @@ mod tests {
             .settings()
             .iter()
             .any(|(key, _)| *key == "KM_NO_HT_CARD"));
-        // The proxy-ABox cardinality race reproduces the validated `card_race`
-        // identity: only the cardinality arm may answer, CB races it, and the
-        // uncertified native ABox is kept out of the card input.
+        // The proxy-ABox race: the Konclude port answers the proxy input
+        // (the own-HT card arm behind it is switched off), CB races it, and
+        // the uncertified native ABox is kept out of the worker input.
         for required in [
             ("KM_MECHANISM", "portfolio"),
             ("KM_HT_MODE", "race"),
-            ("KM_HT_ONLY", "card"),
+            ("KM_HT_ONLY", "certified"),
+            ("KM_TRIGGER_ABSORB", "1"),
             ("KM_HT_CARD", "1"),
             ("KM_HT_CARD_PROXY_ABOX", "1"),
             ("KM_ABSORB", "0"),

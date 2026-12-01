@@ -142,7 +142,7 @@ routes` marks them ([`OWN-HT-OFF.md`](OWN-HT-OFF.md)).
 | `card_fn` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: Functional properties as first-class `≤1` restrictions; measurement-only because forcing it regresses other inputs |
 | `nominals` | Exact CB nominal/ABox calculus; the required route for every ABox outside the source-certified positive separation fragment |
 | `nominal_ni_abox` | Post-normalization typed-ABox SHOIQ specialist: a complete data-assertion omission certificate gates a no-blocking complete-answer-or-defer worker, with exact nominal CB retained as fallback |
-| `certified_card_proxy_abox` | First-class cardinality arm with a normalized positive-role ABox consistency/taxonomy certificate; a failed certificate defers to the exact nominal CB fallback |
+| `certified_card_proxy_abox` | Since the own hypertableau was switched off (`OWN-HT-OFF.md`): the Konclude port on the proxy input (`KM_HT_ONLY=certified`, triggered absorption) racing exact nominal CB. Before: first-class cardinality arm with a normalized positive-role ABox consistency/taxonomy certificate; a failed certificate defers to the exact nominal CB fallback |
 | `seq_on`, `seq_off` | Force the Sequoia definer ordering on or off instead of using its internal structural gate |
 | `elk`, `hermit`, `konclude_w1`, `konclude_w16` | External baselines, with official Konclude measured at one and 16 workers |
 

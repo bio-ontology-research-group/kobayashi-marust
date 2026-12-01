@@ -36,6 +36,12 @@ branch `goal/ht-usage-test`); the Konclude port gives the same answer there.
   `certified_card_proxy_abox`, `certified_card_nominals`, `nominal_ni_abox`)
   publish the CB or Konclude answer, and an atomic specialist that declines
   goes to its exact fallback (`routing::automatic_atomic_fallback`).
+- `certified_card_proxy_abox`, the one automatic route where the engine
+  published a corpus answer, now runs the Konclude port in place of its
+  cardinality arm (`KM_HT_ONLY=certified` with triggered absorption). On
+  `ore_ont_7499` it gives the 1.8.0 answer byte for byte in 29 s on 8 CPUs;
+  without the port the CB fallback declines after 11 minutes ("did not reach
+  its complete fixpoint").
 - `km classify` refuses, with exit code 2 and a message, an explicit route
   that only that engine could answer (`--route` or `KM_ROUTE`): `ht_general`,
   `ht_qo`, `ht_shoq`, `ht_card`, `ht_features`, `ht_full`, `card_fn`,

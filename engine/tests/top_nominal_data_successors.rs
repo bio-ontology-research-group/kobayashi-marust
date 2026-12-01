@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 const BOUND: Duration = Duration::from_secs(120);
 
 /// `None` is the automatic route.
-const ROUTES: [Option<&str>; 5] =
+const ROUTES: [Option<&str>; 4] =
     [None, Some("nominals"), Some("certified_nominals"), Some("ht_bridge")];
 
 type Taxonomy = (bool, BTreeSet<String>, BTreeSet<(String, String)>);
