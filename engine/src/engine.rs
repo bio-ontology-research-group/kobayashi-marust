@@ -1125,6 +1125,20 @@ fn diag_cut() -> bool {
     *FLAG.get_or_init(|| std::env::var_os("KM_DIAG_CUT").is_some())
 }
 
+/// `KM_DIAG_LOOP` (off by default): at the end of `run_for`, report how often
+/// the exchange cut skipped an r-Succ push, how many of the covering ground
+/// clauses were deleted later (the replaced-cover path of
+/// docs/CB-ALGORITHM-PROOF.md section 4.34), and how many r-Succ hypotheses
+/// `h -> h` are no longer in the ground context (the deleted-hypothesis path).
+fn diag_loop() -> bool {
+    static FLAG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FLAG.get_or_init(|| std::env::var_os("KM_DIAG_LOOP").is_some())
+}
+
+thread_local! {
+    static DIAG_CUT_COVERS: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn exchange_cut_on() -> bool {
     static FLAG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FLAG.get_or_init(|| std::env::var_os("KM_NO_EXCHANGE_CUT").is_none())
@@ -1710,7 +1724,7 @@ struct Ontology {
     /// head), in first occurrence order. Grounded Hyper (σ(x) ∈ Σo) with an
     /// EMPTY body instantiates each x-form fact at every one of them in the
     /// ground context; empty without nominal mode. Additional nominals of the
-    /// Nom rule are not included: the composite layout (`KM_COMP_IND_BITS`)
+    /// Nom rule are not included: the composite layout (`KM_COMP_FN_BITS`)
     /// is sized for input individuals, so `f(o')` is not representable.
     individuals: Vec<Term>,
     individual_set: HashSet<Term>,
@@ -4578,7 +4592,7 @@ pub struct CbLiveContextSnapshot {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CbLiveTerminalSnapshot {
     pub version: u32,
-    pub comp_ind_bits: u32,
+    pub comp_fn_bits: u32,
     pub concept_count: usize,
     /// Exact name interner consumed by the production taxonomy readout.
     pub concept_names: Vec<String>,
@@ -6810,7 +6824,8 @@ impl Engine {
         // must fit the active composite individual field as well as the
         // individual id range; otherwise the run is marked truncated instead
         // of overflowing the packing.
-        let composite_limit = 1i64 << crate::calc::active_comp_ind_bits();
+        let composite_limit =
+            crate::calc::comp_individual_capacity(crate::calc::active_comp_fn_bits()) as i64;
         let range_ok = width_i32
             .and_then(|count| next.checked_add(count))
             .is_some_and(|end| end <= (FTERM_BASE - X) as i32 && i64::from(end) <= composite_limit);
@@ -7677,17 +7692,29 @@ impl Engine {
         let mut out = Vec::new();
         let ctx = &self.contexts[id];
         let arena = &self.cc_arena[root as usize];
-        let mterm = max.max_term();
-        let candidates = ctx.max_head_term(mterm);
-        for ci in candidates.iter() {
-            let c = &arena[ci as usize];
-            for l in c.max_head() {
-                if let Lit::Eq { s, t } = l {
-                    if s == mterm && max.contains_at_rewrite_position(s) {
-                        if let Some(res) =
-                            self.build_eq(side_clause_id, side, max, ci, c, s, t, l, root)
-                        {
-                            out.push(res);
+        // Every rewrite position of `max`, not only its maximal term: a ground
+        // role atom `R(o, f(o'))` is rewritten at `o` by a maximal `o ≈ o''`
+        // (Lean `GroundEqKM.KClosed.supR`: `OnS` at either end).
+        // `eq_from_equation` already rewrites both ends when the equation
+        // arrives second; an atom arriving after the equation kept its
+        // non-maximal end (s42 dump d59: `r(o3,f2(o3))` and `o3 ≈ o1` never
+        // gave `r(o1,f2(o3))`).
+        let positions: SmallVec<[Term; 2]> = match max {
+            Lit::P(Pred::Role { s, t, .. }) if s != t => SmallVec::from_slice(&[s.max(t), s.min(t)]),
+            _ => SmallVec::from_slice(&[max.max_term()]),
+        };
+        for mterm in positions {
+            let candidates = ctx.max_head_term(mterm);
+            for ci in candidates.iter() {
+                let c = &arena[ci as usize];
+                for l in c.max_head() {
+                    if let Lit::Eq { s, t } = l {
+                        if s == mterm && max.contains_at_rewrite_position(s) {
+                            if let Some(res) =
+                                self.build_eq(side_clause_id, side, max, ci, c, s, t, l, root)
+                            {
+                                out.push(res);
+                            }
                         }
                     }
                 }
@@ -8878,6 +8905,53 @@ impl Engine {
     /// `KM_NO_EXCHANGE_CUT` disables it (diagnostic); the cut is off under
     /// the experimental root-dependent orders (`KM_ROOT_ORDERED`,
     /// `KM_ROOT_ONLY_INCOMP`), where the two contexts' orders differ.
+    /// The `KM_DIAG_LOOP` report (see `diag_loop`).
+    fn report_loop_diag(&self) {
+        if !diag_loop() {
+            return;
+        }
+        let covers = DIAG_CUT_COVERS.with(|v| std::mem::take(&mut *v.borrow_mut()));
+        let Some(g) = self.ground_ctx else {
+            eprintln!("KM_DIAG_LOOP ground=none cut_hits={}", covers.len());
+            return;
+        };
+        let gctx = &self.contexts[g];
+        let garena = &self.cc_arena[gctx.root as usize];
+        let mut uniq = covers.clone();
+        uniq.sort_unstable();
+        uniq.dedup();
+        let covers_deleted = uniq.iter().filter(|&&ei| !gctx.has_clause(ei)).count();
+        let mut seen: HashSet<Pred> = HashSet::default();
+        let (mut hyps, mut hyps_deleted) = (0usize, 0usize);
+        for set in gctx.predecessors.values() {
+            for h in set {
+                if !seen.insert(*h) {
+                    continue;
+                }
+                hyps += 1;
+                let present = gctx.worked_off().iter().any(|ci| {
+                    let c = &garena[ci as usize];
+                    gctx.has_clause(ci as u32)
+                        && c.body.len() == 1
+                        && c.body[0] == *h
+                        && c.head.len() == 1
+                        && c.head[0] == Lit::P(*h)
+                });
+                if !present {
+                    hyps_deleted += 1;
+                }
+            }
+        }
+        eprintln!(
+            "KM_DIAG_LOOP cut_hits={} covers={} covers_deleted={} hypotheses={} hypotheses_deleted={}",
+            covers.len(),
+            uniq.len(),
+            covers_deleted,
+            hyps,
+            hyps_deleted
+        );
+    }
+
     fn rsucc_covered(&self, id: usize, c: &ContextClause, a: &Pred) -> bool {
         if !exchange_cut_on() || !a.is_ground() {
             return false;
@@ -8938,6 +9012,9 @@ impl Engine {
                     continue;
                 }
                 if e.body.iter().all(&body_ok) {
+                    if diag_loop() {
+                        DIAG_CUT_COVERS.with(|v| v.borrow_mut().push(ei));
+                    }
                     return true;
                 }
             }
@@ -10120,6 +10197,11 @@ impl Engine {
                     "y".to_string()
                 } else if is_neighbour(t) {
                     format!("z{}", Y - t)
+                } else if is_individual(t) {
+                    format!("o{}", ind_id(t))
+                } else if is_comp(t) {
+                    let (f, o) = comp_parts(t);
+                    format!("f{}(o{})", f - FTERM_BASE, ind_id(o))
                 } else {
                     format!("f{}(x)", t)
                 }
@@ -10144,6 +10226,22 @@ impl Engine {
                     Lit::Ineq { s, t } => format!("{}!={}", fmt_t(s), fmt_t(t)),
                 }
             };
+            // The signature in interning order (the iri is the position) and the
+            // literal-order regime, so that offline ports of the ground model
+            // (tools/cb_differential/s45_probes) can use KM's real order: internal
+            // concepts (marked `*`) are ordered by iri under the Sequoia regime.
+            eprintln!(
+                "== sig seq={} concepts=[{}] roles=[{}]",
+                crate::calc::seq_order_state(),
+                self.sig
+                    .concept_names
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| if self.sig.is_internal(i as Iri) { format!("*{n}") } else { n.clone() })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                self.sig.role_names.join(" ")
+            );
             for ctx in &self.contexts {
                 let core: Vec<String> = ctx.core.iter().map(&fmt_p).collect();
                 eprintln!(
@@ -10176,6 +10274,7 @@ impl Engine {
                 }
             }
         }
+        self.report_loop_diag();
         if let Ok(pat) = std::env::var("KM_TRACE_C") {
             // Substring-filtered context dump: only contexts whose core or
             // worked-off set mentions a concept/role name containing any of the
@@ -10189,6 +10288,11 @@ impl Engine {
                     "y".to_string()
                 } else if is_neighbour(t) {
                     format!("z{}", Y - t)
+                } else if is_individual(t) {
+                    format!("o{}", ind_id(t))
+                } else if is_comp(t) {
+                    let (f, o) = comp_parts(t);
+                    format!("f{}(o{})", f - FTERM_BASE, ind_id(o))
                 } else {
                     format!("f{}(x)", t)
                 }
@@ -11025,7 +11129,7 @@ impl Engine {
 
         CbLiveTerminalSnapshot {
             version: 6,
-            comp_ind_bits: active_comp_ind_bits(),
+            comp_fn_bits: active_comp_fn_bits(),
             concept_count: self.sig.concept_names.len(),
             concept_names: self.sig.concept_names.clone(),
             concept_internal: self.sig.concept_internal.clone(),
@@ -15454,6 +15558,36 @@ mod tests {
         let payload = e.pred_payload(0, edge, 0);
         assert_eq!(payload.body, vec![cx(a, edge)]);
         assert_eq!(payload.head, vec![Lit::P(cx(b, o))]);
+    }
+
+    /// Eq into a role atom at its non-maximal end when the atom arrives after
+    /// the equation (s42 dump d59; Lean `GroundEqKM.KClosed.supR`, `OnS`):
+    /// worked-off `→ o3 ≈ o1` and a new `→ r(o3, f(o3))` give
+    /// `→ r(o1, f(o3))`.
+    #[test]
+    fn eq_from_pred_rewrites_the_non_maximal_end_of_a_role_atom() {
+        let _test_env = crate::test_env::read();
+        let mut sig = Sig::default();
+        let r = sig.role("r");
+        let o1 = ind_term(1);
+        let o3 = ind_term(3);
+        let edge = comp_term(fterm(2), o3);
+        let mut e = Engine::new(sig, vec![], 0);
+        e.contexts.push(Context::new(0, vec![], false, None));
+        e.cc_arena[0].push(ContextClause::new(vec![], vec![Lit::eq(o3, o1)], false, &e.sig));
+        e.contexts[0].delta.worked_off.push(0);
+        e.contexts[0].delta.index_clause(&e.cc_arena[0], 0);
+        let atom = Lit::P(rl(r, o3, edge));
+        let side = ContextClause::new(vec![], vec![atom], false, &e.sig);
+        let out = e.eq_from_pred(0, 1, &side, atom, false);
+        assert!(
+            out.iter().any(|(c, _)| c.body.is_empty() && c.head == vec![Lit::P(rl(r, o1, edge))]),
+            "missing r(o1, f(o3))"
+        );
+        // A concept atom over the Skolem term is not rewritten by `o3 ≈ o1`.
+        let concept = Lit::P(Pred::Concept { iri: 0, t: edge });
+        let side2 = ContextClause::new(vec![], vec![concept], false, &e.sig);
+        assert!(e.eq_from_pred(0, 2, &side2, concept, false).is_empty());
     }
 
     /// docs/PER-CONTEXT-ORDERING.md section 15.2: on a composite edge `f(o)`

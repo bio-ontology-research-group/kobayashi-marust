@@ -597,6 +597,7 @@ fn sequential_elc_then_residue(
                         partial.subsumptions.insert(subject, supers);
                     }
                     partial.inconsistent = partial.inconsistent || exact.inconsistent;
+                    partial.dropped = partial.dropped.max(exact.dropped);
                     partial.worker_model_path = None;
                     partial.worker_model_payload = Some(Arc::new(
                         super::model_export::WorkerModelPayload::Declined(
@@ -732,6 +733,10 @@ pub fn race_adaptive_vs_elc(
                                 p.subsumptions.insert(k, v); // dict.update: eng overwrites
                             }
                             p.inconsistent = p.inconsistent || eng.inconsistent;
+                            // The residue engine read the whole clause set; a
+                            // clause it dropped is dropped from the merged
+                            // answer too (s29_probes/v4 published DROPPED 0).
+                            p.dropped = p.dropped.max(eng.dropped);
                             p.worker_model_path = None;
                             p.worker_model_payload = Some(Arc::new(
                                 super::model_export::WorkerModelPayload::Declined(

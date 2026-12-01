@@ -232,7 +232,7 @@ def sourceInsertionCovers
 structure WireSourceLiveInsertionDerivationDocument where
   version : Nat
   production : WireProductionRun
-  comp_ind_bits : Nat
+  comp_fn_bits : Nat
   ordinary_clause_arena : List WireLiveClause
   root_clause_arena : List WireLiveClause
   insertion_history : List WireLiveInsertionEvent
@@ -245,7 +245,7 @@ deriving FromJson, ToJson
 
 structure DecodedSourceLiveInsertionDerivationDocument where
   production : DecodedProductionRun
-  compIndBits : Nat
+  compFnBits : Nat
   ordinaryArena : List FCL
   rootArena : List FCL
   insertionHistory : List
@@ -273,15 +273,15 @@ def WireSourceLiveInsertionDerivationDocument.decode
     throw s!"unsupported source-bound CB live-derivation version {wire.version}"
   let production ← wire.production.decode
   let ordinary ← wire.ordinary_clause_arena.mapM
-    (WireLiveClause.decode production.bounds wire.comp_ind_bits)
+    (WireLiveClause.decode production.bounds wire.comp_fn_bits)
   let root ← wire.root_clause_arena.mapM
-    (WireLiveClause.decode production.bounds wire.comp_ind_bits)
+    (WireLiveClause.decode production.bounds wire.comp_fn_bits)
   let insertionHistory ← wire.insertion_history.mapM
-    (WireLiveInsertionEvent.decode production wire.comp_ind_bits ordinary root)
+    (WireLiveInsertionEvent.decode production wire.comp_fn_bits ordinary root)
   if hsequence : insertionHistory.map (·.sequence) =
       List.range insertionHistory.length then
     let contexts ← wire.contexts.mapM
-      (decodeSourceLiveContext production wire.comp_ind_bits ordinary root)
+      (decodeSourceLiveContext production wire.comp_fn_bits ordinary root)
     if hcontexts : contexts.map (fun context => context.contextIndex.val) =
         List.range production.contexts.length then
       if hcoverage : sourceInsertionCovers insertionHistory contexts = true then
@@ -292,7 +292,7 @@ def WireSourceLiveInsertionDerivationDocument.decode
             if hnominal : wire.nominal_truncated = false then
               return {
                 production
-                compIndBits := wire.comp_ind_bits
+                compFnBits := wire.comp_fn_bits
                 ordinaryArena := ordinary
                 rootArena := root
                 insertionHistory

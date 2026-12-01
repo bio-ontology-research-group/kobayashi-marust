@@ -1,0 +1,10 @@
+Prefix(:=<http://x#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://x>
+Declaration(Class(:A)) Declaration(DataProperty(:u)) Declaration(DataProperty(:v)) Declaration(NamedIndividual(:a))
+SubDataPropertyOf(:v :u)
+SubClassOf(:A DataMaxCardinality(1 :u))
+SubClassOf(:A DataSomeValuesFrom(:u xsd:integer))
+DataPropertyAssertion(:v :a "x"^^xsd:string)
+ClassAssertion(:A :a)
+)

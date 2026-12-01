@@ -37,6 +37,8 @@ pub mod konclude_ht;
 pub mod mem;
 pub mod orchestrate;
 pub mod reasoner;
+pub mod selfq;
+pub mod ineqdrop;
 pub mod role_automaton;
 pub mod routing;
 #[cfg(feature = "sample-profiler")]

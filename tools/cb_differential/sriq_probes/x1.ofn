@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<http://ex.org/x1>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(Class(:D))
+Declaration(ObjectProperty(:r))
+Declaration(ObjectProperty(:s))
+Declaration(DataProperty(:d))
+ReflexiveObjectProperty(:r)
+SubClassOf(:A ObjectAllValuesFrom(:r :B))
+)

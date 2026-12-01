@@ -1,0 +1,6 @@
+Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/rt19>
+Declaration(Class(:Q)) Declaration(Class(:Y)) Declaration(Class(:B)) Declaration(Class(:G1)) Declaration(Class(:Z)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:u)) Declaration(ObjectProperty(:k)) Declaration(NamedIndividual(:o1)) Declaration(NamedIndividual(:o2))
+SubClassOf(:Q ObjectSomeValuesFrom(:u ObjectIntersectionOf(ObjectOneOf(:o2) ObjectComplementOf(:B)))) SubClassOf(:Q ObjectSomeValuesFrom(:k :Y)) SubClassOf(:Y ObjectSomeValuesFrom(:t ObjectOneOf(:o2))) SubClassOf(ObjectSomeValuesFrom(:k :G1) :Z) SubClassOf(:Y ObjectUnionOf(ObjectSomeValuesFrom(ObjectInverseOf(:r) ObjectOneOf(:o1)) ObjectAllValuesFrom(:t :B))) SubClassOf(ObjectSomeValuesFrom(ObjectInverseOf(:r) ObjectOneOf(:o1)) :G1)
+)

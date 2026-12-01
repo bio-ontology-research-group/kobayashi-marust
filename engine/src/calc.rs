@@ -41,76 +41,79 @@ const IND_BASE: Term = X;
 pub const FTERM_BASE: Term = 1 << 20;
 /// `f(x)` Skolem terms occupy `FTERM_BASE .. COMP_BASE`.
 pub const COMP_BASE: Term = 1 << 22;
-/// Composite `f(o)` terms occupy `COMP_BASE ..`: `(f - FTERM_BASE)` in the
-/// bits above `COMP_IND_BITS`, the raw individual id in the low bits. The
-/// The default 17/15 split covers 131,071 named individuals and 32,735 Skolem
-/// functions simultaneously, including ORE 15846 (129,647 / 20,932). A worker
-/// may select another split through `KM_COMP_IND_BITS` before saturation. The
-/// orchestrator derives that value from exact normalized-clause symbol counts;
-/// for example, 15/17 covers ORE 1194 (18,055 individuals / 130,303 normalized
-/// Skolem functions).
-pub const COMP_IND_BITS: u32 = 17;
-static ACTIVE_COMP_IND_BITS: OnceLock<u32> = OnceLock::new();
+/// Composite `f(o)` terms occupy `COMP_BASE ..`, **owner-major**: the raw
+/// individual id in the bits above `COMP_FN_BITS`, `(f - FTERM_BASE)` in the
+/// low bits. The numeric order of term ids is KM's term order, so Skolem
+/// terms are ordered by their individual first and by their function second:
+/// `f(o) < g(o')` whenever `o < o'`. The completeness proof with merged
+/// individuals needs this (docs/CB-ALGORITHM-PROOF.md section 4.56): the
+/// normal form of a Skolem term of a representative `b` is then a term of `b`
+/// (or an individual), never a Skolem term of an individual merged into `b`
+/// (s42 run d310: function-major ids made `f2(o4)` the normal form of
+/// `f4(o3)` after `o4 ≈ o3`). The default 15-bit function field covers 32,767
+/// Skolem functions and 130,943 individuals simultaneously, including ORE
+/// 15846 (129,647 individuals / 20,932 functions). A worker may select another
+/// split through `KM_COMP_FN_BITS` before saturation. The orchestrator derives
+/// that value from exact normalized-clause symbol counts; for example, a
+/// 17-bit function field covers ORE 1194 (18,055 individuals / 130,303
+/// normalized Skolem functions).
+pub const COMP_FN_BITS: u32 = 15;
+static ACTIVE_COMP_FN_BITS: OnceLock<u32> = OnceLock::new();
 
 #[inline]
-fn comp_ind_bits() -> u32 {
-    *ACTIVE_COMP_IND_BITS.get_or_init(|| {
-        let bits = std::env::var("KM_COMP_IND_BITS")
+fn comp_fn_bits() -> u32 {
+    *ACTIVE_COMP_FN_BITS.get_or_init(|| {
+        let bits = std::env::var("KM_COMP_FN_BITS")
             .ok()
             .and_then(|value| value.parse::<u32>().ok())
-            .unwrap_or(COMP_IND_BITS);
-        assert!((1..32).contains(&bits), "KM_COMP_IND_BITS must be in 1..32");
+            .unwrap_or(COMP_FN_BITS);
+        assert!((1..32).contains(&bits), "KM_COMP_FN_BITS must be in 1..32");
         bits
     })
 }
 
-/// Active low-bit width used by the packed `f(o)` representation.  Certificate
-/// evidence records this value so its consumer can decode the exact terms that
-/// participated in saturation instead of assuming the default layout.
+/// Active low-bit (function) width used by the packed `f(o)` representation.
+/// Certificate evidence records this value so its consumer can decode the
+/// exact terms that participated in saturation instead of assuming the
+/// default layout.
 #[inline]
-pub(crate) fn active_comp_ind_bits() -> u32 {
-    comp_ind_bits()
+pub(crate) fn active_comp_fn_bits() -> u32 {
+    comp_fn_bits()
+}
+
+/// The number of individual ids (counting from 0) that fit above a function
+/// field of `bits` bits.
+#[inline]
+pub fn comp_individual_capacity(bits: u32) -> u64 {
+    ((Term::MAX - COMP_BASE) as u64 + 1) >> bits
 }
 
 /// Pick a positional split that represents every dense function and
-/// individual id. Prefer the established 17-bit individual layout whenever it
-/// fits, preserving byte-for-byte term ordering for the normal case.
-pub fn choose_comp_ind_bits(functions: u64, individuals: u64) -> Option<u32> {
-    let fits = |bits: u32| {
-        let individual_limit = 1u64 << bits;
-        individuals < individual_limit
-            && functions
-                .checked_shl(bits)
-                .and_then(|base| base.checked_add(individuals))
-                .is_some_and(|packed| packed <= (Term::MAX - COMP_BASE) as u64)
-    };
-    if fits(COMP_IND_BITS) {
-        return Some(COMP_IND_BITS);
+/// individual id. Prefer the default 15-bit function field whenever it fits.
+pub fn choose_comp_fn_bits(functions: u64, individuals: u64) -> Option<u32> {
+    let fits = |bits: u32| functions < (1u64 << bits) && individuals < comp_individual_capacity(bits);
+    if fits(COMP_FN_BITS) {
+        return Some(COMP_FN_BITS);
     }
-    let minimum = if individuals == 0 {
+    let minimum = if functions == 0 {
         1
     } else {
-        (u64::BITS - individuals.leading_zeros()).max(1)
+        (u64::BITS - functions.leading_zeros()).max(1)
     };
     (minimum..32).find(|&bits| fits(bits))
 }
 
-/// Pick the smallest individual field that can represent a dense individual
+/// Pick the widest function field that still represents a dense individual
 /// domain when the frontend did not retain an exact normalized-function count.
 ///
 /// Ordinary classification intentionally omits the expensive clause-profile
-/// scan. Using the minimum lossless individual width leaves the largest
-/// possible remainder of the `u32` space for functions. It cannot make a
-/// representable `(function, individual)` pair unrepresentable: every wider
-/// split has no more function capacity. The encoded order remains function
-/// first and individual second.
-pub fn choose_comp_ind_bits_unknown_functions(individuals: u64) -> Option<u32> {
-    let minimum = if individuals == 0 {
-        1
-    } else {
-        (u64::BITS - individuals.leading_zeros()).max(1)
-    };
-    (minimum < 32).then_some(minimum)
+/// scan. The widest function field that keeps every individual id leaves the
+/// largest possible room for functions. It cannot make a representable
+/// `(function, individual)` pair unrepresentable: every narrower split has no
+/// more function capacity. The encoded order remains individual first and
+/// function second.
+pub fn choose_comp_fn_bits_unknown_functions(individuals: u64) -> Option<u32> {
+    (1..32).rev().find(|&bits| individuals < comp_individual_capacity(bits))
 }
 
 #[inline]
@@ -177,10 +180,10 @@ pub fn comp_term(f: Term, o: Term) -> Term {
     debug_assert!(is_function(f) && f < COMP_BASE && is_individual(o));
     let fi = f - FTERM_BASE;
     let oi = o - IND_BASE;
-    let bits = comp_ind_bits();
-    let packed = ((fi as u64) << bits) + oi as u64;
+    let bits = comp_fn_bits();
+    let packed = ((oi as u64) << bits) + fi as u64;
     assert!(
-        (oi as u64) < (1u64 << bits) && packed <= (Term::MAX - COMP_BASE) as u64,
+        (fi as u64) < (1u64 << bits) && packed <= (Term::MAX - COMP_BASE) as u64,
         "nominal mode: f(o) term space exhausted (f id {fi}, individual {})",
         ind_id(o)
     );
@@ -196,8 +199,8 @@ pub fn is_comp(t: Term) -> bool {
 pub fn comp_parts(t: Term) -> (Term, Term) {
     debug_assert!(is_comp(t));
     let v = t - COMP_BASE;
-    let bits = comp_ind_bits();
-    (FTERM_BASE + (v >> bits), IND_BASE + (v & ((1 << bits) - 1)))
+    let bits = comp_fn_bits();
+    (FTERM_BASE + (v & ((1 << bits) - 1)), IND_BASE + (v >> bits))
 }
 #[inline]
 pub fn term_max(a: Term, b: Term) -> Term {
@@ -801,7 +804,7 @@ pub fn set_seq_order_auto(on: bool) {
 }
 
 #[inline]
-fn seq_order_state() -> u8 {
+pub(crate) fn seq_order_state() -> u8 {
     match SEQ_ORDER.load(std::sync::atomic::Ordering::Relaxed) {
         2 => seq_order_env().unwrap_or(0),
         state => state,
@@ -1296,18 +1299,32 @@ mod term_encoding_tests {
         assert_eq!(ind_id(o), 129_647);
         assert_eq!(comp_parts(fo), (f, o));
 
-        // The documented 17/15 composite split uses the final u32 value
-        // exactly; arithmetic must neither wrap nor leave an accidental gap.
-        assert_eq!(comp_term(fterm(32_735), ind_term(131_071)), Term::MAX);
+        // The default owner-major split (15-bit function field) uses the
+        // final u32 value exactly; arithmetic must neither wrap nor leave an
+        // accidental gap.
+        assert_eq!(comp_term(fterm(32_767), ind_term(130_943)), Term::MAX);
+        assert_eq!(comp_individual_capacity(COMP_FN_BITS), 130_944);
+    }
+
+    /// Skolem terms are ordered by their individual first (s42 run d310:
+    /// with `o4` merged into `o3`, `f4(o3)` must lie below `f2(o4)`).
+    #[test]
+    fn composite_terms_are_owner_major() {
+        let _test_env = crate::test_env::read();
+        let f4o3 = comp_term(fterm(4), ind_term(3));
+        let f2o4 = comp_term(fterm(2), ind_term(4));
+        let f2o3 = comp_term(fterm(2), ind_term(3));
+        assert!(f2o3 < f4o3 && f4o3 < f2o4);
+        assert_eq!(comp_parts(f2o4), (fterm(2), ind_term(4)));
     }
 
     #[test]
     fn adaptive_composite_layout_covers_both_ore_extremes() {
         let _test_env = crate::test_env::read();
-        assert_eq!(choose_comp_ind_bits(20_932, 129_647), Some(17));
-        assert_eq!(choose_comp_ind_bits(130_303, 18_055), Some(15));
-        assert_eq!(choose_comp_ind_bits(1 << 20, 1 << 20), None);
-        assert_eq!(choose_comp_ind_bits_unknown_functions(129_647), Some(17));
-        assert_eq!(choose_comp_ind_bits_unknown_functions(18_055), Some(15));
+        assert_eq!(choose_comp_fn_bits(20_932, 129_647), Some(15));
+        assert_eq!(choose_comp_fn_bits(130_303, 18_055), Some(17));
+        assert_eq!(choose_comp_fn_bits(1 << 20, 1 << 20), None);
+        assert_eq!(choose_comp_fn_bits_unknown_functions(129_647), Some(15));
+        assert_eq!(choose_comp_fn_bits_unknown_functions(18_055), Some(17));
     }
 }

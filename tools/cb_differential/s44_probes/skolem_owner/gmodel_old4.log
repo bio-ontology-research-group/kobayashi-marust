@@ -1,0 +1,19 @@
+== r142/eng.p79M.err clauses 2877 false 0 rules 6
+  merge o4 -> o1 by T -> o4=o1
+   f2(o3) -> o2   OTHER-REP by T -> Q_6(o3) | f2(o3)=o2
+   f3(o2) -> f2(o2)  by T -> Q_6(o2) | f3(o2)=f2(o2)
+   f3(o3) -> o2   OTHER-REP by T -> Q_1(o1) | f3(o3)=o2
+   f7(o3) -> o2   OTHER-REP by T -> f7(o3)=o2
+== r287/eng.qKgy.err clauses 796 false 0 rules 10
+  merge o3 -> o1 by T -> o3=o1
+  merge o4 -> o2 by T -> Q_6(o3) | o4=o2
+   f1(o2) -> o1   OTHER-REP by T -> Q_0(o1) | f1(o2)=o1
+   f2(o1) -> o2   OTHER-REP by T -> Q_0(o1) | f2(o1)=o2
+   f4(o1) -> o2   OTHER-REP by T -> f4(o1)=o2
+   f4(o2) -> o1   OTHER-REP by T -> Q_0(o1) | f4(o2)=o1
+== r310/eng.IC7y.err clauses 1055 false 0 rules 3
+  merge o4 -> o3 by T -> o4=o3
+   f4(o3) -> f2(o4)   NONREP-OWNER by T -> C0(o4) | Q_13(o2) | Q_13(o3) | Q_16(o2) | f4(o3)=f2(o4)
+== r59/eng.bqy6.err clauses 502 false 1 rules 1
+  FALSE T -> r(o3,f2(o3))
+  merge o3 -> o1 by T -> o3=o1

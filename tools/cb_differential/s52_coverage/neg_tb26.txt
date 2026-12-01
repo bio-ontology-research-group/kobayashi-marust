@@ -1,0 +1,26 @@
+ore_ont_10407 NEGTYPE none
+ore_ont_11125 NEGTYPE none
+ore_ont_11149 NEGTYPE none
+ore_ont_11357 NEGTYPE ['__dt__dateTime', '__dt__int', '__dt__string']
+ore_ont_11371 NEGTYPE none
+ore_ont_1222 NEGTYPE none
+ore_ont_12824 NEGTYPE ['__dt__boolean', '__dt__c__DataOneOf("Core"^^xsd:string "Core-Unexpr', '__dt__int', '__dt__string']
+ore_ont_13064 NEGTYPE none
+ore_ont_13306 NEGTYPE none
+ore_ont_1445 NEGTYPE none
+ore_ont_14684 NEGTYPE none
+ore_ont_15229 NEGTYPE none
+ore_ont_15273 NEGTYPE none
+ore_ont_1707 NEGTYPE ['__dt__double']
+ore_ont_2936 NEGTYPE none
+ore_ont_2950 NEGTYPE none
+ore_ont_3341 NEGTYPE none
+ore_ont_3794 NEGTYPE none
+ore_ont_5604 NEGTYPE ['__dt__boolean', '__dt__float', '__dt__int']
+ore_ont_6111 NEGTYPE none
+ore_ont_6437 NEGTYPE none
+ore_ont_7584 NEGTYPE none
+ore_ont_7901 NEGTYPE none
+ore_ont_8166 NEGTYPE none
+ore_ont_9689 NEGTYPE none
+ore_ont_9941 NEGTYPE none

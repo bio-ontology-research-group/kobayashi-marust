@@ -1,0 +1,10 @@
+candidates 15 not discharged by a unit fact 9
+../s42/rnd/d142.err T -> Q_3(o1) | Q_6(o4) | f3(o1)=f2(o4)
+../s42/rnd/d142.err T -> Q_2(o1) | Q_6(o4) | f3(o1)=f2(o4)
+../s42/rnd/d287.err T -> Q_6(o3) | f4(o1)=f2(o3)
+../s42/rnd/d310.err T -> Q_6(o3) | C0(o4) | Q_13(o2) | Q_13(o3) | f4(o3)=f2(o4)
+../s42/rnd/d310.err T -> C0(o3) | C0(o4) | Q_13(o2) | Q_13(o3) | f4(o3)=f2(o4)
+../s42/rnd/d310.err T -> C0(o4) | Q_13(o2) | Q_13(o3) | Q_16(o2) | f4(o3)=f2(o4)
+../s42/rnd/d59.err T -> C2(f7(o3)) | C2(f9(o1)) | Q_7(o1) | Q_10(o1) | Q_10(o3) | f9(o1)=f7(o3)
+../s42/rnd/d59.err T -> C2(f8(o3)) | C2(f9(o1)) | Q_7(o1) | Q_10(o1) | Q_10(o3) | f9(o1)=f8(o3)
+../s42/rnd/d59.err T -> C2(f7(o3)) | C2(f8(o1)) | Q_7(o1) | Q_10(o1) | Q_10(o3) | f8(o1)=f7(o3)

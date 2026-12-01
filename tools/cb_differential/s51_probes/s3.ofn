@@ -1,0 +1,13 @@
+Prefix(:=<http://x/>)
+Ontology(<http://x/o3>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c))
+FunctionalObjectProperty(:r)
+ObjectPropertyAssertion(:r :a :b)
+ObjectPropertyAssertion(:r :c :b)
+SameIndividual(:a :c)
+ClassAssertion(:B :b)
+SubClassOf(:A ObjectAllValuesFrom(:r ObjectComplementOf(:B)))
+ClassAssertion(ObjectUnionOf(:A :C) :a)
+SubClassOf(:C :B)
+)

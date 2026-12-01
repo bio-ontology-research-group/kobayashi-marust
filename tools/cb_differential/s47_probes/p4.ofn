@@ -1,0 +1,11 @@
+Prefix(:=<urn:t#>)
+Ontology(<urn:t>
+Declaration(Class(:A))
+Declaration(Class(:Nothing))
+Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:a))
+Declaration(NamedIndividual(:o))
+EquivalentClasses(:A ObjectOneOf(:o))
+ClassAssertion(ObjectAllValuesFrom(:r owl:Nothing) :o)
+ObjectPropertyAssertion(:r :o :a)
+)

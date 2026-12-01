@@ -1,0 +1,12 @@
+Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/cv4>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D1)) Declaration(Class(:D2)) Declaration(Class(:D3)) Declaration(Class(:D4)) Declaration(Class(:E)) Declaration(Class(:F)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(NamedIndividual(:o))
+SubClassOf(ObjectOneOf(:o) ObjectUnionOf(:B :C))
+SubClassOf(ObjectIntersectionOf(ObjectOneOf(:o) :C) :B)
+SubClassOf(:A ObjectUnionOf(ObjectSomeValuesFrom(:s ObjectIntersectionOf(ObjectOneOf(:o) :B)) ObjectSomeValuesFrom(:s ObjectIntersectionOf(ObjectOneOf(:o) :C))))
+SubClassOf(:A ObjectSomeValuesFrom(:r :D1))
+SubClassOf(:D1 ObjectSomeValuesFrom(:r :D2))
+SubClassOf(:D2 ObjectSomeValuesFrom(:r :D3))
+SubClassOf(:D3 ObjectSomeValuesFrom(:s ObjectOneOf(:o)))
+)

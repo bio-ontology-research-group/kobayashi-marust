@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/y3>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:o))
+ClassAssertion(:A :o)
+SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+SubClassOf(:B ObjectSomeValuesFrom(ObjectInverseOf(:r) :C))
+SubClassOf(:B ObjectMaxCardinality(1 ObjectInverseOf(:r) owl:Thing))
+DisjointClasses(:A :C)
+)

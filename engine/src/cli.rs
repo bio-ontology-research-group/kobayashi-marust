@@ -895,8 +895,8 @@ fn cb_wire_term(term: crate::calc::Term, bits: u32) -> serde_json::Value {
     }
     let packed = term - COMP_BASE;
     serde_json::json!({"app": {
-        "function": packed >> bits,
-        "argument": {"constant": {"individual": packed & ((1u32 << bits) - 1)}}
+        "function": packed & ((1u32 << bits) - 1),
+        "argument": {"constant": {"individual": packed >> bits}}
     }})
 }
 
@@ -1018,12 +1018,12 @@ fn cb_hyper_event_evidence(
         .map(|entry| {
             serde_json::json!({
             "variableId": i64::from(entry.variable_id) - i64::from(crate::calc::X),
-            "term": cb_wire_term(entry.value, live.comp_ind_bits),
+            "term": cb_wire_term(entry.value, live.comp_fn_bits),
             })
         })
         .collect::<Vec<_>>();
     trace.push(serde_json::json!({
-        "clause": cb_wire_clause(instantiated_source, live.comp_ind_bits),
+        "clause": cb_wire_clause(instantiated_source, live.comp_fn_bits),
         "justification": {"premise": {
             "index": ontology_index,
             "substitution": wire_substitution,
@@ -1035,11 +1035,11 @@ fn cb_hyper_event_evidence(
         let literal = cb_live_pred_literal(matched);
         current = cb_resolve_live(provider, &current, &literal)?;
         trace.push(serde_json::json!({
-            "clause": cb_wire_clause(&current, live.comp_ind_bits),
+            "clause": cb_wire_clause(&current, live.comp_fn_bits),
             "justification": {"resolve": {
                 "positive": index,
                 "negative": premise_count + index,
-                "literal": cb_wire_literal(&literal, live.comp_ind_bits),
+                "literal": cb_wire_literal(&literal, live.comp_fn_bits),
             }}
         }));
     }
@@ -1079,7 +1079,7 @@ fn cb_tautology_event_evidence(
         "kind": "local",
         "prior_events": [],
         "trace": [{
-            "clause": cb_wire_clause(clause, live.comp_ind_bits),
+            "clause": cb_wire_clause(clause, live.comp_fn_bits),
             "justification": "tautology",
         }],
         "discarded": [],
@@ -1135,12 +1135,12 @@ fn cb_factor_event_evidence(
         "kind": "local",
         "prior_events": [{"event_index": source_event}],
         "trace": [{
-            "clause": cb_wire_clause(result, live.comp_ind_bits),
+            "clause": cb_wire_clause(result, live.comp_fn_bits),
             "justification": {"factor": {
                 "source": 0,
-                "common": cb_wire_term(*common, live.comp_ind_bits),
-                "first": cb_wire_term(*first, live.comp_ind_bits),
-                "second": cb_wire_term(*second, live.comp_ind_bits),
+                "common": cb_wire_term(*common, live.comp_fn_bits),
+                "first": cb_wire_term(*first, live.comp_fn_bits),
+                "second": cb_wire_term(*second, live.comp_fn_bits),
             }}
         }],
         "discarded": [],
@@ -1219,17 +1219,17 @@ fn cb_paramodulate_event_evidence(
     }
     let result = arena.get(event.clause_id as usize)?;
     let mut trace = vec![serde_json::json!({
-        "clause": cb_wire_clause(&expected, live.comp_ind_bits),
+        "clause": cb_wire_clause(&expected, live.comp_fn_bits),
         "justification": {"paramodulate": {
             "equality": 0,
             "other": 1,
-            "left": cb_wire_term(*left, live.comp_ind_bits),
-            "right": cb_wire_term(*right, live.comp_ind_bits),
-            "literal": cb_wire_literal(literal, live.comp_ind_bits),
+            "left": cb_wire_term(*left, live.comp_fn_bits),
+            "right": cb_wire_term(*right, live.comp_fn_bits),
+            "literal": cb_wire_literal(literal, live.comp_fn_bits),
         }}
     })];
     if cb_clause_set_eq(&expected, result) {
-        trace[0]["clause"] = cb_wire_clause(result, live.comp_ind_bits);
+        trace[0]["clause"] = cb_wire_clause(result, live.comp_fn_bits);
     } else {
         if rewritten.kind != "inequality"
             || rewritten.first != *right
@@ -1243,10 +1243,10 @@ fn cb_paramodulate_event_evidence(
             return None;
         }
         trace.push(serde_json::json!({
-            "clause": cb_wire_clause(result, live.comp_ind_bits),
+            "clause": cb_wire_clause(result, live.comp_fn_bits),
             "justification": {"deleteReflexiveInequality": {
                 "source": 2,
-                "term": cb_wire_term(*right, live.comp_ind_bits),
+                "term": cb_wire_term(*right, live.comp_fn_bits),
             }}
         }));
     }
@@ -1298,11 +1298,11 @@ fn cb_join_event_evidence(
                     {"event_index": consumer_event},
                 ],
                 "trace": [{
-                    "clause": cb_wire_clause(result, live.comp_ind_bits),
+                    "clause": cb_wire_clause(result, live.comp_fn_bits),
                     "justification": {"resolve": {
                         "positive": 0,
                         "negative": 1,
-                        "literal": cb_wire_literal(&live_literal, live.comp_ind_bits),
+                        "literal": cb_wire_literal(&live_literal, live.comp_fn_bits),
                     }}
                 }],
                 "discarded": [],
@@ -1384,14 +1384,14 @@ fn cb_join_event_evidence(
                 "kind": "local",
                 "prior_events": references,
                 "trace": [{
-                    "clause": cb_wire_clause(result, live.comp_ind_bits),
+                    "clause": cb_wire_clause(result, live.comp_fn_bits),
                     "justification": {"join3": {
                         "consumer": 0,
                         "provider": 1,
                         "bridge": 2,
-                        "ground": cb_wire_literal(&ground_literal, live.comp_ind_bits),
-                        "general": cb_wire_literal(&general_literal, live.comp_ind_bits),
-                        "term": cb_wire_term(*term, live.comp_ind_bits),
+                        "ground": cb_wire_literal(&ground_literal, live.comp_fn_bits),
+                        "general": cb_wire_literal(&general_literal, live.comp_fn_bits),
+                        "term": cb_wire_term(*term, live.comp_fn_bits),
                     }}
                 }],
                 "discarded": [],
@@ -1408,7 +1408,7 @@ fn cb_pred_backwards(
 ) -> crate::calc::Term {
     use crate::calc::{COMP_BASE, X, Y};
     if edge >= COMP_BASE {
-        let individual = X + ((edge - COMP_BASE) & ((1u32 << bits) - 1));
+        let individual = X + ((edge - COMP_BASE) >> bits);
         return if term == Y {
             individual
         } else if term == X {
@@ -1466,7 +1466,7 @@ fn cb_pred_event_evidence(
         &live.ordinary_clause_arena
     };
     let sender_clause = sender_arena.get(*sender_clause_id as usize)?;
-    let map = |term| cb_pred_backwards(term, *edge_label, live.comp_ind_bits);
+    let map = |term| cb_pred_backwards(term, *edge_label, live.comp_fn_bits);
     let mut expected_payload = crate::engine::CbLiveClause {
         body: sender_clause
             .body
@@ -1516,12 +1516,12 @@ fn cb_pred_event_evidence(
         "discarded": [],
         "sender_event": {"event_index": sender_event},
         "provider_events": provider_events,
-        "edge_label": cb_wire_term(*edge_label, live.comp_ind_bits),
-        "payload": cb_wire_clause(payload, live.comp_ind_bits),
+        "edge_label": cb_wire_term(*edge_label, live.comp_fn_bits),
+        "payload": cb_wire_clause(payload, live.comp_fn_bits),
         "matched_predicates": matched_predicates
             .iter()
             .map(|predicate| cb_wire_literal(
-                &cb_live_pred_literal(predicate), live.comp_ind_bits)["predicate"]
+                &cb_live_pred_literal(predicate), live.comp_fn_bits)["predicate"]
                 ["predicate"]
                 .clone())
             .collect::<Vec<_>>(),
@@ -1542,7 +1542,7 @@ fn cb_filtered_seed_trace(
     let target = arena.get(event.clause_id as usize)?;
     let mut current = initial;
     let mut trace = vec![serde_json::json!({
-        "clause": cb_wire_clause(&current, live.comp_ind_bits),
+        "clause": cb_wire_clause(&current, live.comp_fn_bits),
         "justification": initial_justification,
     })];
 
@@ -1562,7 +1562,7 @@ fn cb_filtered_seed_trace(
         let positive = trace.len() - 1;
         let negative = trace.len();
         trace.push(serde_json::json!({
-            "clause": cb_wire_clause(&bottom_clause, live.comp_ind_bits),
+            "clause": cb_wire_clause(&bottom_clause, live.comp_fn_bits),
             "justification": {"premise": {
                 "index": ontology_index,
                 "substitution": [],
@@ -1570,11 +1570,11 @@ fn cb_filtered_seed_trace(
         }));
         current = cb_resolve_live(&current, &bottom_clause, &literal)?;
         trace.push(serde_json::json!({
-            "clause": cb_wire_clause(&current, live.comp_ind_bits),
+            "clause": cb_wire_clause(&current, live.comp_fn_bits),
             "justification": {"resolve": {
                 "positive": positive,
                 "negative": negative,
-                "literal": cb_wire_literal(&literal, live.comp_ind_bits),
+                "literal": cb_wire_literal(&literal, live.comp_fn_bits),
             }},
         }));
     }
@@ -1588,10 +1588,10 @@ fn cb_filtered_seed_trace(
         let source = trace.len() - 1;
         current.head.retain(|candidate| candidate != &literal);
         trace.push(serde_json::json!({
-            "clause": cb_wire_clause(&current, live.comp_ind_bits),
+            "clause": cb_wire_clause(&current, live.comp_fn_bits),
             "justification": {"deleteReflexiveInequality": {
                 "source": source,
-                "term": cb_wire_term(literal.first, live.comp_ind_bits),
+                "term": cb_wire_term(literal.first, live.comp_fn_bits),
             }},
         }));
     }
@@ -2705,12 +2705,12 @@ fn cb_finite_countermodel(
         .and_then(serde_json::Value::as_array)
         .ok_or_else(|| "CB live state has no source_ontology array".to_string())?;
     let bits = live_state
-        .get("comp_ind_bits")
+        .get("comp_fn_bits")
         .and_then(serde_json::Value::as_u64)
         .and_then(|value| u32::try_from(value).ok())
-        .unwrap_or(crate::calc::COMP_IND_BITS);
+        .unwrap_or(crate::calc::COMP_FN_BITS);
     if !(1..32).contains(&bits) {
-        return Err("CB live packed-individual width is outside 1..31".to_string());
+        return Err("CB live packed-function width is outside 1..31".to_string());
     }
 
     let decode_term = |raw: u32| -> Result<(Option<usize>, Option<usize>), String> {
@@ -2729,7 +2729,7 @@ fn cb_finite_countermodel(
             usize::try_from(raw - crate::calc::FTERM_BASE)
                 .map_err(|_| "CB function id exceeds usize".to_string())?
         } else {
-            usize::try_from((raw - crate::calc::COMP_BASE) >> bits)
+            usize::try_from((raw - crate::calc::COMP_BASE) & ((1u32 << bits) - 1))
                 .map_err(|_| "CB composite function id exceeds usize".to_string())?
         };
         if function >= function_count {
@@ -2771,7 +2771,7 @@ fn cb_finite_countermodel(
                 }
                 if raw >= crate::calc::COMP_BASE {
                     let radix = 1u32 << bits;
-                    let individual = usize::try_from((raw - crate::calc::COMP_BASE) % radix)
+                    let individual = usize::try_from((raw - crate::calc::COMP_BASE) / radix)
                         .map_err(|_| "CB composite individual id exceeds usize".to_string())?;
                     if individual >= individual_count {
                         return Err("CB live composite individual exceeds its bound".to_string());
@@ -2833,8 +2833,8 @@ fn cb_finite_countermodel(
             }
             let packed = raw - crate::calc::COMP_BASE;
             let radix = 1u32 << bits;
-            let function = (packed / radix) as usize;
-            let individual = (packed % radix) as usize;
+            let function = (packed % radix) as usize;
+            let individual = (packed / radix) as usize;
             Ok(functions[function][constants[individual]])
         };
 
@@ -3939,12 +3939,12 @@ fn cb_standalone_production_trace(
                 .cloned()
                 .ok_or_else(|| "CB seed event references a missing arena clause".to_string())?;
             let raw_clause = cb_decode_live_clause_json(&raw_clause)?;
-            let comp_ind_bits = live_state
-                .get("comp_ind_bits")
+            let comp_fn_bits = live_state
+                .get("comp_fn_bits")
                 .and_then(serde_json::Value::as_u64)
                 .and_then(|value| u32::try_from(value).ok())
                 .ok_or_else(|| "CB live state has no packed-term width".to_string())?;
-            let clause = cb_wire_clause(&raw_clause, comp_ind_bits);
+            let clause = cb_wire_clause(&raw_clause, comp_fn_bits);
             let origin = event
                 .get("origin_hint")
                 .and_then(serde_json::Value::as_str)
@@ -4161,7 +4161,7 @@ fn cb_standalone_context_proof_document(
         .and_then(serde_json::Value::as_array)
         .ok_or_else(|| "live CB state has no contexts".to_string())?;
     let bits = live
-        .get("comp_ind_bits")
+        .get("comp_fn_bits")
         .and_then(serde_json::Value::as_u64)
         .and_then(|value| u32::try_from(value).ok())
         .ok_or_else(|| "live CB state has no packed-term width".to_string())?;
@@ -5172,7 +5172,7 @@ fn cb_source_live_derivation_candidate(
             .map(|clause_id| {
                 arena
                     .get(*clause_id as usize)
-                    .map(|clause| cb_wire_clause(clause, live.comp_ind_bits))
+                    .map(|clause| cb_wire_clause(clause, live.comp_fn_bits))
                     .ok_or_else(|| {
                         format!(
                             "CB context {} retains missing clause {clause_id}",
@@ -5184,7 +5184,7 @@ fn cb_source_live_derivation_candidate(
         let core = context
             .core
             .iter()
-            .map(|predicate| cb_wire_predicate(predicate, live.comp_ind_bits))
+            .map(|predicate| cb_wire_predicate(predicate, live.comp_fn_bits))
             .collect::<Vec<_>>();
         let trace = retained
             .iter()
@@ -5219,7 +5219,7 @@ fn cb_source_live_derivation_candidate(
     Ok(serde_json::json!({
         "version": 1,
         "production": production,
-        "comp_ind_bits": live.comp_ind_bits,
+        "comp_fn_bits": live.comp_fn_bits,
         "ordinary_clause_arena": live_json.get("ordinary_clause_arena")
             .cloned().ok_or_else(|| "live CB snapshot omits ordinary arena".to_string())?,
         "root_clause_arena": live_json.get("root_clause_arena")
@@ -5256,7 +5256,7 @@ fn cb_source_finite_order_candidate(
             if let Some(second) = literal.second {
                 note_term(second);
             }
-            let wire = cb_wire_literal(literal, live.comp_ind_bits);
+            let wire = cb_wire_literal(literal, live.comp_fn_bits);
             if wire.is_null() {
                 return Err("live CB ordering contains an unsupported literal".to_string());
             }
@@ -5285,35 +5285,35 @@ fn cb_source_finite_order_candidate(
         .iter()
         .copied()
         .filter(|term| *term <= X)
-        .map(|term| cb_wire_term(term, live.comp_ind_bits))
+        .map(|term| cb_wire_term(term, live.comp_fn_bits))
         .collect::<Vec<_>>();
     ordered_terms.extend(
         raw_terms
             .iter()
             .copied()
             .filter(|term| (*term > X) && (*term < FTERM_BASE))
-            .map(|term| cb_wire_term(term, live.comp_ind_bits)),
+            .map(|term| cb_wire_term(term, live.comp_fn_bits)),
     );
     ordered_terms.extend(
         raw_terms
             .iter()
             .copied()
             .filter(|term| (FTERM_BASE..COMP_BASE).contains(term))
-            .map(|term| cb_wire_term(term, live.comp_ind_bits)),
+            .map(|term| cb_wire_term(term, live.comp_fn_bits)),
     );
     ordered_terms.extend(
         raw_terms
             .iter()
             .copied()
             .filter(|term| *term >= COMP_BASE)
-            .map(|term| cb_wire_term(term, live.comp_ind_bits)),
+            .map(|term| cb_wire_term(term, live.comp_fn_bits)),
     );
     ordered_terms.dedup();
 
     let pred_triggers = live
         .pred_trigger_literals
         .iter()
-        .map(|literal| cb_wire_literal(literal, live.comp_ind_bits))
+        .map(|literal| cb_wire_literal(literal, live.comp_fn_bits))
         .collect::<Vec<_>>();
     if pred_triggers.iter().any(serde_json::Value::is_null) {
         return Err("live CB predecessor trigger is unsupported".to_string());
@@ -5453,7 +5453,7 @@ fn cb_pred_send_coverage_candidate(
                     sender.context_index
                 )
             })?;
-            let map = |term| cb_pred_backwards(term, edge.label, live.comp_ind_bits);
+            let map = |term| cb_pred_backwards(term, edge.label, live.comp_fn_bits);
             let mut payload = crate::engine::CbLiveClause {
                 body: clause
                     .body
@@ -5482,9 +5482,9 @@ fn cb_pred_send_coverage_candidate(
                 "retained_clause_index": retained_index,
                 "substitution": [
                     {"variableId": -1, "term": {"var": {"index": 0}}},
-                    {"variableId": 0, "term": cb_wire_term(edge.label, live.comp_ind_bits)},
+                    {"variableId": 0, "term": cb_wire_term(edge.label, live.comp_fn_bits)},
                 ],
-                "payload": cb_wire_clause(&payload, live.comp_ind_bits),
+                "payload": cb_wire_clause(&payload, live.comp_fn_bits),
             }));
         }
         let wire_edges = edges
@@ -5493,9 +5493,9 @@ fn cb_pred_send_coverage_candidate(
                 serde_json::json!({
                     "receiver_context_index": receiver.context_index,
                     "receiver_context_id": receiver.context_id,
-                    "label": cb_wire_term(edge.label, live.comp_ind_bits),
+                    "label": cb_wire_term(edge.label, live.comp_fn_bits),
                     "pushed": edge.pushed.iter().map(|predicate|
-                        cb_wire_predicate(predicate, live.comp_ind_bits)).collect::<Vec<_>>(),
+                        cb_wire_predicate(predicate, live.comp_fn_bits)).collect::<Vec<_>>(),
                 })
             })
             .collect::<Vec<_>>();
@@ -5615,7 +5615,7 @@ mod cb_derivation_candidate_tests {
     fn live_snapshot() -> crate::engine::CbLiveTerminalSnapshot {
         crate::engine::CbLiveTerminalSnapshot {
             version: 6,
-            comp_ind_bits: 17,
+            comp_fn_bits: 17,
             concept_count: 1,
             concept_names: vec!["A".to_string()],
             concept_internal: vec![false],
@@ -5903,7 +5903,7 @@ mod cb_derivation_candidate_tests {
         context.predecessor_edge_seen = vec![1];
         let live = crate::engine::CbLiveTerminalSnapshot {
             version: 6,
-            comp_ind_bits: 17,
+            comp_fn_bits: 17,
             concept_count: 2,
             concept_names: vec!["A".into(), "B".into()],
             concept_internal: vec![false, false],
@@ -5993,7 +5993,7 @@ mod cb_derivation_candidate_tests {
         context.predecessor_edge_seen = vec![1];
         let mut live = crate::engine::CbLiveTerminalSnapshot {
             version: 6,
-            comp_ind_bits: 17,
+            comp_fn_bits: 17,
             concept_count: 2,
             concept_names: vec!["A".into(), "B".into()],
             concept_internal: vec![false, false],
@@ -6050,8 +6050,8 @@ mod cb_derivation_candidate_tests {
             },
         ];
         let mut production = accepted_pred_production();
-        let wire_source_clause = cb_wire_clause(&live.source_ontology[0], live.comp_ind_bits);
-        let wire_ground_clause = cb_wire_clause(&live.root_clause_arena[1], live.comp_ind_bits);
+        let wire_source_clause = cb_wire_clause(&live.source_ontology[0], live.comp_fn_bits);
+        let wire_ground_clause = cb_wire_clause(&live.root_clause_arena[1], live.comp_fn_bits);
         production["source"] = serde_json::json!({
             "version": 1,
             "concept_count": 2,
@@ -6433,7 +6433,7 @@ mod cb_derivation_candidate_tests {
             "ontology": [gci]
         });
         let live_state = serde_json::json!({
-            "comp_ind_bits": 17,
+            "comp_fn_bits": 17,
             "concept_count": 2,
             "role_count": 0,
             "function_count": 0,
@@ -7521,7 +7521,7 @@ mod cb_derivation_candidate_tests {
             "source_clauses": [{"gci": {"body": [], "head": [0]}}],
             "role_chains": [],
             "role_axioms": [],
-            "ontology": [cb_wire_clause(&unit, live.comp_ind_bits)],
+            "ontology": [cb_wire_clause(&unit, live.comp_fn_bits)],
         });
         let evidence = vec![
             serde_json::json!({
@@ -7774,8 +7774,8 @@ mod cb_derivation_candidate_tests {
         let pred_evidence = cb_pred_event_evidence(&live, &live.insertion_history[2], &prior)
             .expect("exact Pred evidence");
         let wire_ontology = vec![
-            cb_wire_clause(&payload, live.comp_ind_bits),
-            cb_wire_clause(&provider, live.comp_ind_bits),
+            cb_wire_clause(&payload, live.comp_fn_bits),
+            cb_wire_clause(&provider, live.comp_fn_bits),
         ];
         let source = serde_json::json!({
             "version": 1,

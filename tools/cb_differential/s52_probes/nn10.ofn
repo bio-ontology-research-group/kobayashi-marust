@@ -1,0 +1,9 @@
+Prefix(:=<http://x/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://x/nn10>
+Declaration(Class(:A)) Declaration(ObjectProperty(:r)) Declaration(NamedIndividual(:o)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c))
+SubClassOf(:A ObjectHasValue(:r :o))
+SubClassOf(ObjectOneOf(:o) ObjectMaxCardinality(2 ObjectInverseOf(:r) :A))
+ClassAssertion(:A :a) ClassAssertion(:A :b) ClassAssertion(:A :c)
+DifferentIndividuals(:a :b :c)
+)

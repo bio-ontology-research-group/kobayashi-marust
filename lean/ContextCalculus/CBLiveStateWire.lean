@@ -137,7 +137,7 @@ deriving FromJson, ToJson
 
 structure WireLiveStateDocument where
   version : Nat
-  comp_ind_bits : Nat
+  comp_fn_bits : Nat
   concept_count : Nat
   role_count : Nat
   function_count : Nat
@@ -157,7 +157,7 @@ deriving FromJson, ToJson
 
 def decodeRawTerm (bounds : Bounds) (bits raw : Nat) : Except String FTerm := do
   if bits = 0 ∨ 32 ≤ bits then
-    throw "CB live packed-individual width is outside 1..31"
+    throw "CB live packed-function width is outside 1..31"
   if raw = xRaw then return .var 0
   if raw ≤ yRaw then return .var (Int.ofNat raw - Int.ofNat xRaw)
   if raw < functionBase then
@@ -167,8 +167,9 @@ def decodeRawTerm (bounds : Bounds) (bits raw : Nat) : Except String FTerm := do
       (raw - functionBase)) (.var 0)
   let packed := raw - compositeBase
   let radix := 2 ^ bits
-  let functionId := packed / radix
-  let individualId := packed % radix
+  -- owner-major packing (`calc.rs` `comp_term`): individual high, function low
+  let functionId := packed % radix
+  let individualId := packed / radix
   return .app (← checkId "CB live composite function" bounds.functions functionId)
     (.const (← checkId "CB live composite individual"
       bounds.individuals individualId))
@@ -1160,7 +1161,7 @@ def WireLiveContext.decode (production : DecodedProductionRun)
 
 structure DecodedLiveStateDocument where
   global : DecodedCBGlobalModelDocument
-  compIndBits : Nat
+  compFnBits : Nat
   ordinaryArena : List FCL
   rootArena : List FCL
   insertionHistory : List (DecodedLiveInsertionEvent
@@ -1201,7 +1202,7 @@ def WireProductionBoundGlobalModelDocument.decode
   if wire.live_state.runtime_individual_count = production.bounds.individuals then pure ()
     else throw "CB live runtime-individual bound differs from the certified production run"
   let sourceOntology ← wire.live_state.source_ontology.mapM
-    (WireLiveClause.decode production.source.bounds wire.live_state.comp_ind_bits)
+    (WireLiveClause.decode production.source.bounds wire.live_state.comp_fn_bits)
   if sourceOntology = production.source.ontology then pure ()
     else throw "CB live normalized ontology differs from the certified source ontology"
   if wire.live_state.rsucc_enabled = true then pure ()
@@ -1214,22 +1215,22 @@ def WireProductionBoundGlobalModelDocument.decode
     else throw "CB live message-truncation flag differs from terminal evidence"
   if _hnom : wire.live_state.nominal_truncated = terminal.nominalTruncated then
     let ordinary ← wire.live_state.ordinary_clause_arena.mapM
-      (WireLiveClause.decode production.bounds wire.live_state.comp_ind_bits)
+      (WireLiveClause.decode production.bounds wire.live_state.comp_fn_bits)
     let root ← wire.live_state.root_clause_arena.mapM
-      (WireLiveClause.decode production.bounds wire.live_state.comp_ind_bits)
+      (WireLiveClause.decode production.bounds wire.live_state.comp_fn_bits)
     let insertionHistory ← wire.live_state.insertion_history.mapM
-      (WireLiveInsertionEvent.decode production wire.live_state.comp_ind_bits ordinary root)
+      (WireLiveInsertionEvent.decode production wire.live_state.comp_fn_bits ordinary root)
     if hinsertionSequence : insertionHistory.map (·.sequence) =
         List.range insertionHistory.length then
     let contexts ← wire.live_state.contexts.mapM
-      (WireLiveContext.decode production terminal wire.live_state.comp_ind_bits ordinary root)
+      (WireLiveContext.decode production terminal wire.live_state.comp_fn_bits ordinary root)
     let actual := contexts.map fun context => context.contextIndex.val
     let expected := List.range production.contexts.length
     if hcontexts : actual = expected then
     if hretainedInsertions : insertionCovers insertionHistory contexts = true then
       return {
         global := global
-        compIndBits := wire.live_state.comp_ind_bits
+        compFnBits := wire.live_state.comp_fn_bits
         ordinaryArena := ordinary
         rootArena := root
         insertionHistory := insertionHistory

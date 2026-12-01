@@ -1,0 +1,27 @@
+'ContextCalculus.CBAlg.RedirectEq.redirectE_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.RedirectEq.nn_of_roles' depends on axioms: [propext]
+'ContextCalculus.CBAlg.RedirectEq.cover_out' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.RedirectEq.cover_in' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.noNN_sound' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.nn_of_noNN' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.NV.nv_pass' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_fail' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_fail_sub' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_reach' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NVRedirectEq.hok' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NVRedirectEq.hshape' depends on axioms: [propext]
+'ContextCalculus.CBAlg.NVRedirectEq.nv_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.NVRedirectEq.nv_anon_edge' depends on axioms: [propext]
+'ContextCalculus.CBAlg.RedirectEq.realEOK_of_realOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.RedirectEq.redirectE_of_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.RedirectEqPos.realOK_of_posRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.RedirectEqPos.realEOK_of_posRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.RedirectEqPos.modelE_of_posRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.RedirectEqPos.NV.nv_realEOK_posSrc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.hcnt_trQG' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.nn_trQG' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.eshape_trQG' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.km_noNN_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.NV.nv_joint' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.h0J' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.NV.nv_km_noNN_model' depends on axioms: [propext, Classical.choice, Quot.sound]

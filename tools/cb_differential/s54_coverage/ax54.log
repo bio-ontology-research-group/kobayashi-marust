@@ -1,0 +1,15 @@
+'ContextCalculus.CBAlg.NomCount.noNN2_sound' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.nn_of_noNN2' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.fwd_of_noNN2' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.nn_trQG2' depends on axioms: [propext, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.km_noNN2_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ContextCalculus.CBAlg.NomCount.reach_reach2' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_g4_old' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_g4_new' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_g1_old' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_g1_new' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_g2_old' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_g2_new' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_pass2' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_joint2' does not depend on any axioms
+'ContextCalculus.CBAlg.NomCount.NV.nv_km_noNN2_model' depends on axioms: [propext, Classical.choice, Quot.sound]

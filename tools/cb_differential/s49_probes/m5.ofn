@@ -1,0 +1,7 @@
+Prefix(:=<http://x#>)
+Ontology(<http://x>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:NB)) Declaration(Class(:C)) Declaration(Class(:D))
+Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:t)) Declaration(ObjectProperty(:s))
+Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c))
+SubClassOf(:A ObjectMaxCardinality(1 :r :B)) SubObjectPropertyOf(:t :r) SubClassOf(:A ObjectSomeValuesFrom(:t :B)) SubClassOf(:A ObjectSomeValuesFrom(:t ObjectIntersectionOf(:B :C))) SubClassOf(ObjectSomeValuesFrom(:r ObjectIntersectionOf(:B :C)) :D) ClassAssertion(:A :a) DifferentIndividuals(:a :c) ObjectPropertyAssertion(:t :a :b) ClassAssertion(:B :b)
+)

@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/sf4>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(Class(:D))
+Declaration(ObjectProperty(:r))
+Declaration(ObjectProperty(:s))
+Declaration(NamedIndividual(:o))
+SubClassOf(:A ObjectHasSelf(:r))
+SubObjectPropertyOf(:r :s)
+SubClassOf(ObjectHasSelf(:s) :B)
+)

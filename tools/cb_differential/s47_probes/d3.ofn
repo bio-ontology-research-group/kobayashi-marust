@@ -1,0 +1,13 @@
+Prefix(:=<urn:t#>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Ontology(<urn:t>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(DataProperty(:u))
+Declaration(ObjectProperty(:r))
+FunctionalDataProperty(:u)
+SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+SubClassOf(ObjectSomeValuesFrom(:r DataSomeValuesFrom(:u xsd:integer)) :C)
+SubClassOf(:B ObjectComplementOf(:B))
+)

@@ -1,0 +1,13 @@
+Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/y1>
+Declaration(Class(:A))
+Declaration(Class(:B))
+Declaration(Class(:C))
+Declaration(ObjectProperty(:r))
+Declaration(NamedIndividual(:o))
+ClassAssertion(:A :o)
+SubClassOf(:A ObjectSomeValuesFrom(:r :B))
+SubClassOf(:B ObjectSomeValuesFrom(ObjectInverseOf(:r) :C))
+InverseFunctionalObjectProperty(:r)
+DisjointClasses(:A :C)
+)

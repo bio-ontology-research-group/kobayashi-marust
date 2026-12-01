@@ -1868,15 +1868,15 @@ fn composite_layout(profile: &crate::frontend::profile::OntologyProfile) -> Opti
     let with_budget = source_individuals
         .saturating_add(nominal_budget)
         .saturating_add(1);
-    let individuals = if with_budget < 1u64 << crate::calc::COMP_IND_BITS {
+    let individuals = if with_budget < crate::calc::comp_individual_capacity(crate::calc::COMP_FN_BITS) {
         with_budget
     } else {
         source_individuals
     };
     if profile.clauses.function_term_symbols == 0 {
-        crate::calc::choose_comp_ind_bits_unknown_functions(individuals)
+        crate::calc::choose_comp_fn_bits_unknown_functions(individuals)
     } else {
-        crate::calc::choose_comp_ind_bits(profile.clauses.function_term_symbols, individuals)
+        crate::calc::choose_comp_fn_bits(profile.clauses.function_term_symbols, individuals)
     }
 }
 
@@ -3607,7 +3607,7 @@ fn classify_with_evidence_inner(
             std::env::set_var("KM_THREADS", "1");
         }
         if let Some(bits) = composite_layout(&meta.profile) {
-            std::env::set_var("KM_COMP_IND_BITS", bits.to_string());
+            std::env::set_var("KM_COMP_FN_BITS", bits.to_string());
         }
         // The profile-specific thread overrides above obey the same CPU cap
         // as the route bundle itself.
@@ -6883,23 +6883,24 @@ mod tests {
     #[test]
     fn composite_layout_uses_source_individuals_before_nominal_clause_augmentation() {
         let _test_env = crate::test_env::write();
+        // Owner-major packing: the layout is the width of the function field.
         let mut profile = crate::frontend::profile::OntologyProfile::default();
         profile.clauses.individual_term_symbols = 0;
         profile.source.distinct_individuals = 18_055;
-        assert_eq!(composite_layout(&profile), Some(15));
+        assert_eq!(composite_layout(&profile), Some(17));
         // Fresh nominals of the Nom rule must fit beside a tiny source ABox.
         profile.source.distinct_individuals = 2;
-        assert_eq!(composite_layout(&profile), Some(13));
+        assert_eq!(composite_layout(&profile), Some(19));
 
         profile.source.distinct_individuals = 129_647;
-        assert_eq!(composite_layout(&profile), Some(17));
+        assert_eq!(composite_layout(&profile), Some(15));
 
         profile.clauses.function_term_symbols = 130_303;
         profile.source.distinct_individuals = 18_055;
-        assert_eq!(composite_layout(&profile), Some(15));
+        assert_eq!(composite_layout(&profile), Some(17));
         // Fresh nominals of the Nom rule must fit beside a tiny source ABox.
         profile.source.distinct_individuals = 2;
-        assert_eq!(composite_layout(&profile), Some(13));
+        assert_eq!(composite_layout(&profile), Some(17));
     }
 
     #[test]

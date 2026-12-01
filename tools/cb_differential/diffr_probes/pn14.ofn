@@ -1,0 +1,11 @@
+Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/pn14>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D)) Declaration(Class(:E)) Declaration(Class(:G)) Declaration(ObjectProperty(:r)) Declaration(ObjectProperty(:s)) Declaration(ObjectProperty(:t)) Declaration(NamedIndividual(:a)) Declaration(NamedIndividual(:b)) Declaration(NamedIndividual(:c)) Declaration(NamedIndividual(:o))
+SubClassOf(:A ObjectOneOf(:o))
+SubClassOf(:B ObjectOneOf(:o))
+SubClassOf(:A :C)
+SubClassOf(ObjectIntersectionOf(:B :C) :E)
+ClassAssertion(:A :a)
+ClassAssertion(:B :b)
+)

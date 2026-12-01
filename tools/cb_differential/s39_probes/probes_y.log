@@ -1,0 +1,9 @@
+s39_probes/y1.ofn default exit=0 hermit=0: SAME  [selfq INEQDROP skipped NotGround;] | CONSISTENT 0 DROPPED 0 
+s39_probes/y1.ofn nominals exit=0 hermit=0: SAME  [selfq INEQDROP skipped HeadEquation;] | CONSISTENT 0 DROPPED 0 
+s39_probes/y2.ofn default exit=0 hermit=0: SAME  [selfq INEQDROP skipped NotGround;] | CONSISTENT 1 DROPPED 0 
+s39_probes/y2.ofn nominals exit=3 hermit=0: SAME  [selfq ] | 
+s39_probes/y3.ofn default exit=0 hermit=0: SAME  [selfq INEQDROP skipped NotGround;] | CONSISTENT 0 DROPPED 0 
+s39_probes/y3.ofn nominals exit=0 hermit=0: SAME  [selfq INEQDROP skipped HeadEquation;] | CONSISTENT 0 DROPPED 0 
+s39_probes/y4.ofn default exit=0 hermit=0: SAME  [selfq INEQDROP skipped NotGround;] | CONSISTENT 1 DROPPED 0 
+s39_probes/y4.ofn nominals exit=0 hermit=0: SAME  [selfq INEQDROP skipped HeadEquation;] | CONSISTENT 1 DROPPED 0 
+PROBES_DONE

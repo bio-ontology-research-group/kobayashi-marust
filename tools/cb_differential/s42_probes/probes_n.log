@@ -1,0 +1,13 @@
+== n1 hermit_consistent=True selected=certified_nominals
+n1 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.007796220 out=129;] diag[] timing[bounded bridge-first accepted;frontend done route=ht_bridge;]
+n1 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.007566115 out=147;] diag[INEQDROP skipped HeadEquation;] timing[frontend done route=nominals;nominal CB input: released 0 inert object sort(s
+== n2 hermit_consistent=True selected=certified_nominals
+n2 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.008143292 out=143;] diag[] timing[bounded bridge-first accepted;frontend done route=ht_bridge;]
+n2 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.011169635 out=164;] diag[INEQDROP skipped HeadEquation;] timing[frontend done route=nominals;nominal CB input: released 0 inert object sort(s
+== n3 hermit_consistent=True selected=certified_nominals
+n3 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.008634734 out=136;] diag[] timing[bounded bridge-first accepted;frontend done route=ht_bridge;]
+n3 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=.008809180 out=159;] diag[INEQDROP skipped HeadEquation;] timing[frontend done route=nominals;nominal CB input: released 0 inert object sort(s
+== n4 hermit_consistent=True selected=certified_nominals
+n4 default exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[tableau exit=0 t=.007374694 out=181;] diag[] timing[bounded bridge-first accepted;frontend done route=ht_bridge;]
+n4 nominals exit=0: SAME  | CONSISTENT 1 DROPPED 0  | workers[engine exit=0 t=1.764649527 out=237;] diag[INEQDROP skipped HeadEquation;] timing[frontend done route=nominals;]
+PROBES_DONE

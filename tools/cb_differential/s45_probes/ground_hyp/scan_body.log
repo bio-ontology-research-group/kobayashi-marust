@@ -1,0 +1,1359 @@
+== scan/rnd_g100/eng.WSoO.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g101/eng.tWKX.err clauses 320 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g102/eng.UO31.err clauses 33 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g103/eng.KnsT.err clauses 2591 false 0 rules 4 seq 3 hyp 580 hypfalse 0
+   f6(o2) -> o1   OTHER-REP by T -> Q_12(o2) | f6(o2)=o1
+   f6(o3) -> o1   OTHER-REP by T -> Q_12(o3) | f6(o3)=o1
+   f6(o4) -> o1   OTHER-REP by T -> Q_12(o4) | f6(o4)=o1
+== scan/rnd_g104/eng.AFlK.err clauses 10 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g105/eng.yb5Q.err clauses 131 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g106/eng.viVR.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g107/eng.pBdf.err clauses 17 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g108/eng.qGFo.err clauses 105 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o3) -> o2   OTHER-REP by T -> C0(o2) | f4(o3)=o2
+== scan/rnd_g109/eng.BBXS.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g10/eng.86Ki.err clauses 61 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g110/eng.pn3s.err clauses 217 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g111/eng.LLSi.err clauses 72 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g112/eng.nzS4.err clauses 233 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g114/eng.Okab.err clauses 120 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g115/eng.sVNo.err clauses 3 false 1 rules 2 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g116/eng.gzlq.err clauses 126 false 0 rules 0 seq 3 hyp 10 hypfalse 0
+== scan/rnd_g117/eng.hz5R.err clauses 2 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g118/eng.7Vp9.err clauses 52 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g119/eng.nidg.err clauses 146 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g11/eng.K9nd.err clauses 126 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g120/eng.ggOY.err clauses 260 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g121/eng.FRCi.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g122/eng.gJes.err clauses 122 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g123/eng.2WGi.err clauses 18 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g124/eng.rGGR.err clauses 56 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g125/eng.GBHk.err clauses 639 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o3) -> o1   OTHER-REP by T -> C4(o3) | C2(o3) | C0(o1) | C0(o3) | f1(o3)=o1
+   f1(o4) -> o3   OTHER-REP by T -> Q_1(o4) | f1(o4)=o3
+== scan/rnd_g126/eng.YpjX.err clauses 200 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g127/eng.8cI6.err clauses 200 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g12/eng.pfSH.err clauses 4 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g130/eng.SZka.err clauses 275 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g131/eng.VpX8.err clauses 107 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g132/eng.uvj7.err clauses 36 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g133/eng.g3lx.err clauses 380 false 0 rules 1 seq 3 hyp 2 hypfalse 0
+   f1(o2) -> o4   OTHER-REP by T -> Q_0(o2) | f1(o2)=o4
+== scan/rnd_g134/eng.yNee.err clauses 148 false 0 rules 0 seq 3 hyp 9 hypfalse 0
+== scan/rnd_g135/eng.HfOC.err clauses 56 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g136/eng.pVE8.err clauses 9 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g137/eng.GXf3.err clauses 10 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g138/eng.1vBr.err clauses 46 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o3   OTHER-REP by T -> C1(o2) | f1(o2)=o3
+== scan/rnd_g139/eng.MjW0.err clauses 150 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o4) -> o3   OTHER-REP by T -> Q_4(o4) | f4(o4)=o3
+== scan/rnd_g13/eng.Z6Ic.err clauses 357 false 0 rules 0 seq 3 hyp 9 hypfalse 0
+== scan/rnd_g140/eng.rdZe.err clauses 45 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o4) -> o1   OTHER-REP by T -> f2(o4)=o1
+== scan/rnd_g141/eng.H8QP.err clauses 595 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g142/eng.TSog.err clauses 3104 false 0 rules 6 seq 3 hyp 0 hypfalse 0
+   f2(o3) -> o2   OTHER-REP by T -> Q_6(o3) | f2(o3)=o2
+   f3(o3) -> o2   OTHER-REP by T -> Q_1(o1) | f3(o3)=o2
+   f7(o3) -> o2   OTHER-REP by T -> f7(o3)=o2
+== scan/rnd_g143/eng.foYv.err clauses 182 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g144/eng.xO8c.err clauses 65 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g145/eng.g8eg.err clauses 89 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g146/eng.saMX.err clauses 190 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g147/eng.vPBo.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g148/eng.uTgt.err clauses 126 false 0 rules 0 seq 3 hyp 6 hypfalse 0
+== scan/rnd_g149/eng.2Zql.err clauses 7 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g14/eng.ilrp.err clauses 17 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g150/eng.B0Wv.err clauses 134 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g151/eng.naju.err clauses 172 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g152/eng.YmQO.err clauses 177 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g153/eng.LKlS.err clauses 202 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g154/eng.eOYf.err clauses 24 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g155/eng.E2D9.err clauses 151 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o4   OTHER-REP by T -> Q_11(o1) | f3(o1)=o4
+== scan/rnd_g156/eng.9lad.err clauses 268 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g158/eng.uDzT.err clauses 46 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o4   OTHER-REP by T -> f3(o1)=o4
+== scan/rnd_g159/eng.lqHe.err clauses 309 false 0 rules 5 seq 3 hyp 1 hypfalse 0
+   f1(o2) -> o1   OTHER-REP by T -> f1(o2)=o1
+   f7(o2) -> o1   OTHER-REP by T -> f7(o2)=o1
+== scan/rnd_g15/eng.BOFI.err clauses 20 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g160/eng.5HDv.err clauses 27 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o3) -> o4   OTHER-REP by T -> Q_0(o3) | f1(o3)=o4
+== scan/rnd_g161/eng.Hk3r.err clauses 247 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g162/eng.jO9M.err clauses 118 false 0 rules 0 seq 3 hyp 2 hypfalse 0
+== scan/rnd_g163/eng.zRsC.err clauses 102 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g164/eng.zFW0.err clauses 8 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g165/eng.I0Nf.err clauses 9 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g166/eng.mPke.err clauses 75 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g167/eng.EUzH.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g168/eng.fe32.err clauses 558 false 0 rules 4 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o1   OTHER-REP by T -> Q_0(o2) | f1(o2)=o1
+   f1(o3) -> o1   OTHER-REP by T -> Q_0(o3) | f1(o3)=o1
+== scan/rnd_g169/eng.fJjx.err clauses 45 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g16/eng.DB3P.err clauses 561 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g170/eng.kqxu.err clauses 102 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f6(o1) -> o2   OTHER-REP by T -> f6(o1)=o2
+== scan/rnd_g171/eng.AMUZ.err clauses 6 false 1 rules 4 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g172/eng.YzQT.err clauses 28 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g173/eng.sELn.err clauses 261 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g174/eng.JhOc.err clauses 72 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g175/eng.XrKs.err clauses 41 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g176/eng.aSWb.err clauses 36 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g177/eng.29UP.err clauses 344 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o3) -> o2   OTHER-REP by T -> C2(o2) | f4(o3)=o2
+== scan/rnd_g178/eng.viAp.err clauses 39 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o4) -> o3   OTHER-REP by T -> f4(o4)=o3
+== scan/rnd_g179/eng.0u3Y.err clauses 2 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g17/eng.ht2B.err clauses 73 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g180/eng.wZzd.err clauses 5 false 1 rules 3 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g181/eng.PAsI.err clauses 33 false 0 rules 0 seq 3 hyp 4 hypfalse 0
+== scan/rnd_g182/eng.sEte.err clauses 116 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g183/eng.atVH.err clauses 9 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g184/eng.rIya.err clauses 102 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g185/eng.sbOR.err clauses 85 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g186/eng.q1e2.err clauses 121 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g187/eng.fmU4.err clauses 215 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g188/eng.LuYD.err clauses 11 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f1(o3) -> o1   OTHER-REP by T -> f1(o3)=o1
+== scan/rnd_g189/eng.bxE1.err clauses 108 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g18/eng.fjKt.err clauses 76 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g190/eng.LIHc.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g191/eng.zDQi.err clauses 8 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g192/eng.RyhK.err clauses 219 false 0 rules 1 seq 3 hyp 3 hypfalse 0
+== scan/rnd_g193/eng.xBdK.err clauses 452 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o3) -> o4   OTHER-REP by T -> C1(o3) | f1(o3)=o4
+== scan/rnd_g194/eng.bjLN.err clauses 307 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g195/eng.Aecc.err clauses 351 false 0 rules 0 seq 3 hyp 16 hypfalse 0
+== scan/rnd_g196/eng.yqIm.err clauses 34 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g197/eng.fR4G.err clauses 5 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g198/eng.FXDK.err clauses 197 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g199/eng.teE4.err clauses 326 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o4) -> o2   OTHER-REP by T -> C1(o2) | f1(o4)=o2
+== scan/rnd_g19/eng.MiQj.err clauses 100 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o1) -> o4   OTHER-REP by T -> Q_4(o1) | f4(o1)=o4
+== scan/rnd_g1/eng.PlB4.err clauses 74 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g200/eng.U5DY.err clauses 4 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g201/eng.jlTq.err clauses 6 false 1 rules 4 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g202/eng.olwm.err clauses 585 false 0 rules 0 seq 3 hyp 21 hypfalse 0
+== scan/rnd_g203/eng.MMzu.err clauses 57 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g204/eng.oMy9.err clauses 400 false 0 rules 0 seq 3 hyp 6 hypfalse 0
+== scan/rnd_g205/eng.3cJF.err clauses 41 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g206/eng.DMMM.err clauses 13 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g207/eng.jGjC.err clauses 839 false 0 rules 4 seq 3 hyp 38 hypfalse 0
+== scan/rnd_g208/eng.Zv5k.err clauses 60 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g209/eng.aFQu.err clauses 299 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g20/eng.n45L.err clauses 111 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g210/eng.4iFC.err clauses 10 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g211/eng.Px2l.err clauses 411 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g212/eng.s2I4.err clauses 63 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g213/eng.0pJd.err clauses 93 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g214/eng.ATcP.err clauses 73 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g215/eng.bHTm.err clauses 39 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g216/eng.8QF3.err clauses 17 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g217/eng.S7s7.err clauses 6 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g218/eng.xKA8.err clauses 113 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g219/eng.aCiI.err clauses 67 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> Q_0(o1) | f1(o1)=o2
+   f1(o3) -> o4   OTHER-REP by T -> Q_0(o3) | f1(o3)=o4
+== scan/rnd_g21/eng.Wz37.err clauses 58 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> Q_0(o1) | f1(o1)=o2
+== scan/rnd_g220/eng.GlZm.err clauses 249 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g221/eng.dndw.err clauses 258 false 0 rules 0 seq 3 hyp 20 hypfalse 0
+== scan/rnd_g222/eng.kb4k.err clauses 42 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g223/eng.T0aa.err clauses 6 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g224/eng.cLef.err clauses 120 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f9(o1) -> o2   OTHER-REP by T -> f9(o1)=o2
+== scan/rnd_g225/eng.EoLr.err clauses 15 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f1(o3) -> o1   OTHER-REP by T -> f1(o3)=o1
+== scan/rnd_g226/eng.Wqog.err clauses 113 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o3) -> o4   OTHER-REP by T -> Q_7(o3) | f4(o3)=o4
+== scan/rnd_g227/eng.Q3Yt.err clauses 145 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g228/eng.pVOt.err clauses 27 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g229/eng.k8qv.err clauses 68 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g22/eng.Ih5v.err clauses 91 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g230/eng.o9LS.err clauses 90 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g231/eng.plWi.err clauses 41 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g232/eng.IIx3.err clauses 30 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g233/eng.5Nbr.err clauses 10 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g234/eng.pj71.err clauses 134 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g235/eng.pMGw.err clauses 35 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g236/eng.dSkY.err clauses 60 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g238/eng.xzOf.err clauses 55 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g239/eng.fAno.err clauses 79 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g23/eng.woZ6.err clauses 98 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g240/eng.Zeep.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g241/eng.8V6e.err clauses 133 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o1   OTHER-REP by T -> Q_0(o2) | f1(o2)=o1
+== scan/rnd_g242/eng.vgS6.err clauses 550 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o4) -> o1   OTHER-REP by T -> f4(o4)=o1
+== scan/rnd_g243/eng.s0Oq.err clauses 35 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g244/eng.zKdW.err clauses 293 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g245/eng.yJ46.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g246/eng.SVke.err clauses 23 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g247/eng.qqYi.err clauses 71 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o1) -> o2   OTHER-REP by T -> Q_7(o1) | f4(o1)=o2
+== scan/rnd_g248/eng.Xk2p.err clauses 315 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== rnd_g249 no-dump exit=0
+== scan/rnd_g24/eng.aKcD.err clauses 1111 false 0 rules 3 seq 3 hyp 8 hypfalse 0
+   f5(o1) -> o3   OTHER-REP by T -> C0(o1) | C2(o1) | f5(o1)=o3
+== scan/rnd_g250/eng.VlEA.err clauses 18 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g251/eng.Net4.err clauses 140 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> C3(o1) | Q_1(o1) | f3(o1)=o2
+== scan/rnd_g252/eng.X07K.err clauses 184 false 0 rules 0 seq 3 hyp 44 hypfalse 0
+== scan/rnd_g253/eng.34xC.err clauses 88 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g254/eng.Wt7N.err clauses 183 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g255/eng.munJ.err clauses 23 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g256/eng.sOmI.err clauses 62 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g257/eng.KMtP.err clauses 30 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g258/eng.8vVd.err clauses 4 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g259/eng.kKLL.err clauses 59 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g25/eng.O3e9.err clauses 57 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g260/eng.xBeS.err clauses 25 false 0 rules 0 seq 3 hyp 2 hypfalse 0
+== scan/rnd_g261/eng.Yiiy.err clauses 92 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o3   OTHER-REP by T -> f1(o2)=o3
+== scan/rnd_g262/eng.EkPD.err clauses 201 false 0 rules 5 seq 3 hyp 2 hypfalse 0
+== scan/rnd_g263/eng.Ixtx.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g264/eng.lSZ1.err clauses 29 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/rnd_g265/eng.8p6B.err clauses 222 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g266/eng.xt0F.err clauses 17 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f2(o2) -> o1   OTHER-REP by T -> f2(o2)=o1
+== scan/rnd_g267/eng.vVYW.err clauses 197 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g268/eng.l7ES.err clauses 362 false 0 rules 0 seq 3 hyp 2 hypfalse 0
+== scan/rnd_g269/eng.FOYi.err clauses 123 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g26/eng.FCLs.err clauses 250 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g270/eng.NzbU.err clauses 262 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o2) -> o3   OTHER-REP by T -> Q_2(o2) | f2(o2)=o3
+== scan/rnd_g271/eng.QkkX.err clauses 86 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g272/eng.qSyZ.err clauses 120 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g273/eng.p4xV.err clauses 135 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g274/eng.AbML.err clauses 190 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> C0(o1) | Q_6(o1) | f3(o1)=o2
+== scan/rnd_g275/eng.AIFo.err clauses 70 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g276/eng.nDWT.err clauses 44 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g277/eng.xmWm.err clauses 18 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g278/eng.MmPV.err clauses 36 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g279/eng.W1TW.err clauses 179 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g27/eng.Lg0U.err clauses 36 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g280/eng.RIFe.err clauses 22 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g281/eng.3Wnz.err clauses 130 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g282/eng.pyPK.err clauses 72 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g283/eng.BVUj.err clauses 12 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g284/eng.CnRj.err clauses 26 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g285/eng.jJ9X.err clauses 228 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f2(o3) -> o1   OTHER-REP by T -> f2(o3)=o1
+   f3(o3) -> o1   OTHER-REP by T -> f3(o3)=o1
+   f5(o3) -> o1   OTHER-REP by T -> C4(o1) | f5(o3)=o1
+== scan/rnd_g286/eng.0Wre.err clauses 404 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g287/eng.A6AA.err clauses 578 false 0 rules 10 seq 3 hyp 2 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> Q_0(o1) | f2(o1)=o2
+   f4(o1) -> o2   OTHER-REP by T -> f4(o1)=o2
+   f1(o2) -> o1   OTHER-REP by T -> f1(o2)=o1
+   f4(o2) -> o1   OTHER-REP by T -> f4(o2)=o1
+== scan/rnd_g288/eng.6sE2.err clauses 23 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g289/eng.Aphp.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g28/eng.D0O6.err clauses 110 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g290/eng.UZMl.err clauses 422 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g291/eng.50og.err clauses 211 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g292/eng.bFeK.err clauses 13 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g293/eng.YFfu.err clauses 49 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/rnd_g294/eng.4F20.err clauses 194 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g295/eng.XlpW.err clauses 272 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g296/eng.7Jnp.err clauses 110 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g297/eng.sOry.err clauses 588 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g298/eng.jISH.err clauses 164 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o4) -> o1   OTHER-REP by T -> f3(o4)=o1
+== scan/rnd_g299/eng.3pI1.err clauses 227 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f5(o1) -> o4   OTHER-REP by T -> f5(o1)=o4
+   f5(o2) -> o4   OTHER-REP by T -> f5(o2)=o4
+== scan/rnd_g29/eng.VOll.err clauses 60 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g2/eng.0PWR.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g300/eng.QnGi.err clauses 29 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g301/eng.NVaO.err clauses 175 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g302/eng.Jlxu.err clauses 372 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g303/eng.Irbe.err clauses 15 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g304/eng.UwOM.err clauses 258 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g305/eng.jxRc.err clauses 63 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g306/eng.uVIR.err clauses 240 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o3) -> o2   OTHER-REP by T -> C4(o2) | f3(o3)=o2
+== scan/rnd_g307/eng.aioN.err clauses 129 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g308/eng.pekr.err clauses 50 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g309/eng.u15W.err clauses 25 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g30/eng.lDYq.err clauses 285 false 0 rules 4 seq 3 hyp 0 hypfalse 0
+   f7(o1) -> o3   OTHER-REP by T -> f7(o1)=o3
+   f7(o2) -> o1   OTHER-REP by T -> f7(o2)=o1
+   f7(o3) -> o2   OTHER-REP by T -> f7(o3)=o2
+== scan/rnd_g310/eng.sIcf.err clauses 2321 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g311/eng.DTtE.err clauses 143 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g312/eng.dhD8.err clauses 55 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g313/eng.FoaJ.err clauses 490 false 0 rules 1 seq 3 hyp 4 hypfalse 0
+   f2(o3) -> o2   OTHER-REP by T -> f2(o3)=o2
+== scan/rnd_g314/eng.xxMF.err clauses 155 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g315/eng.aelW.err clauses 201 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g316/eng.6knj.err clauses 48 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g317/eng.fqqb.err clauses 94 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g318/eng.VTdg.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g319/eng.MXFn.err clauses 30 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f1(o4) -> o2   OTHER-REP by T -> f1(o4)=o2
+== scan/rnd_g31/eng.2WZc.err clauses 27 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g321/eng.aU0X.err clauses 145 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g322/eng.QyrS.err clauses 280 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g323/eng.TZkD.err clauses 19 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g324/eng.tOY3.err clauses 258 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g325/eng.g3VO.err clauses 228 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g326/eng.ejAz.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g327/eng.Tvon.err clauses 26 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g328/eng.i1NM.err clauses 559 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g329/eng.iUm7.err clauses 88 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o4   OTHER-REP by T -> Q_0(o1) | f1(o1)=o4
+== scan/rnd_g32/eng.rT1c.err clauses 5 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g330/eng.gExR.err clauses 223 false 0 rules 0 seq 3 hyp 38 hypfalse 0
+== scan/rnd_g331/eng.6kg9.err clauses 24 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g332/eng.kDOj.err clauses 130 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g333/eng.pZmb.err clauses 333 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g334/eng.msFb.err clauses 29 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g335/eng.v4cy.err clauses 59 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g336/eng.KCLd.err clauses 65 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g337/eng.lMF0.err clauses 79 false 0 rules 0 seq 3 hyp 1 hypfalse 0
+== scan/rnd_g338/eng.jf0R.err clauses 36 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g339/eng.UeZX.err clauses 27 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g33/eng.xXXK.err clauses 5 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g340/eng.1MxD.err clauses 14 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g341/eng.jq3p.err clauses 402 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g342/eng.rF3K.err clauses 102 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g343/eng.Oi8w.err clauses 55 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g344/eng.jls7.err clauses 344 false 0 rules 0 seq 3 hyp 2 hypfalse 0
+== scan/rnd_g345/eng.1koE.err clauses 20 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g346/eng.5E8z.err clauses 869 false 0 rules 7 seq 3 hyp 1 hypfalse 0
+   f2(o2) -> o3   OTHER-REP by T -> f2(o2)=o3
+   f7(o2) -> o3   OTHER-REP by T -> f7(o2)=o3
+   f2(o3) -> o2   OTHER-REP by T -> f2(o3)=o2
+   f6(o3) -> o2   OTHER-REP by T -> f6(o3)=o2
+== scan/rnd_g347/eng.916B.err clauses 327 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g348/eng.u2Qp.err clauses 97 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g349/eng.UbhG.err clauses 117 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g34/eng.nJaV.err clauses 111 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g350/eng.7td5.err clauses 94 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g352/eng.Xg1F.err clauses 40 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g353/eng.oGb4.err clauses 86 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g354/eng.J3Ot.err clauses 36 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g355/eng.2fE5.err clauses 9 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g356/eng.Hh0u.err clauses 13 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g357/eng.PFoy.err clauses 28 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g358/eng.uKWt.err clauses 32 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> f3(o1)=o2
+   f3(o3) -> o2   OTHER-REP by T -> f3(o3)=o2
+== scan/rnd_g359/eng.2p2Z.err clauses 34 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o3   OTHER-REP by T -> Q_0(o2) | f1(o2)=o3
+== scan/rnd_g35/eng.ev1Z.err clauses 134 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g360/eng.G4cB.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g361/eng.Aqmr.err clauses 67 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g362/eng.qDNK.err clauses 101 false 0 rules 1 seq 3 hyp 1 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> Q_10(o1) | f3(o1)=o2
+== scan/rnd_g363/eng.ZCzB.err clauses 205 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g364/eng.y1qs.err clauses 8 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g365/eng.CzWX.err clauses 27 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o4) -> o1   OTHER-REP by T -> f1(o4)=o1
+== scan/rnd_g366/eng.vVxS.err clauses 10 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g367/eng.prYp.err clauses 7 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g368/eng.I28N.err clauses 58 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g369/eng.1oo5.err clauses 37 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o1   OTHER-REP by T -> f1(o2)=o1
+== scan/rnd_g36/eng.JnCW.err clauses 520 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g370/eng.6yok.err clauses 6 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g371/eng.gJDr.err clauses 6 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g372/eng.RHyl.err clauses 141 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f5(o4) -> o2   OTHER-REP by T -> C3(o2) | f5(o4)=o2
+== scan/rnd_g373/eng.B6q0.err clauses 6 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g374/eng.cM9I.err clauses 524 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g375/eng.q2Rx.err clauses 60 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o4) -> o3   OTHER-REP by T -> Q_6(o4) | f3(o4)=o3
+== scan/rnd_g376/eng.dPa4.err clauses 302 false 0 rules 0 seq 3 hyp 6 hypfalse 0
+== scan/rnd_g377/eng.gud7.err clauses 37 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== rnd_g378 no-dump exit=3
+== scan/rnd_g379/eng.OrRn.err clauses 36 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g37/eng.qrXS.err clauses 226 false 0 rules 0 seq 3 hyp 23 hypfalse 0
+== scan/rnd_g380/eng.GlrP.err clauses 80 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f4(o1) -> o2   OTHER-REP by T -> Q_2(o1) | f4(o1)=o2
+== scan/rnd_g381/eng.yQHC.err clauses 160 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g382/eng.JImn.err clauses 125 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g383/eng.U7ni.err clauses 107 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g384/eng.5R7Z.err clauses 91 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g385/eng.3DKU.err clauses 77 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> Q_0(o1) | f1(o1)=o2
+== scan/rnd_g386/eng.pQeS.err clauses 7 false 1 rules 3 seq 3 hyp 3 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g387/eng.jIgj.err clauses 181 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g388/eng.URm5.err clauses 69 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g389/eng.NS7Q.err clauses 162 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g38/eng.H1pr.err clauses 77 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g390/eng.5rYJ.err clauses 291 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g392/eng.rlXe.err clauses 204 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f5(o3) -> o4   OTHER-REP by T -> f5(o3)=o4
+   f5(o4) -> o1   OTHER-REP by T -> f5(o4)=o1
+== scan/rnd_g393/eng.agZJ.err clauses 96 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g394/eng.G48m.err clauses 8 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g395/eng.cuwf.err clauses 40 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g396/eng.2a5N.err clauses 56 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g397/eng.7cza.err clauses 4 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g399/eng.uj5Z.err clauses 67 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o2) -> o1   OTHER-REP by T -> f3(o2)=o1
+== scan/rnd_g39/eng.z2MN.err clauses 245 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g3/eng.OcTR.err clauses 19 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f2(o2) -> o1   OTHER-REP by T -> f2(o2)=o1
+== scan/rnd_g400/eng.sM7z.err clauses 44 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g40/eng.rBJs.err clauses 117 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g41/eng.uAJN.err clauses 153 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g42/eng.87i0.err clauses 13 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g43/eng.Bu0c.err clauses 30 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g44/eng.jfFR.err clauses 76 false 0 rules 2 seq 3 hyp 5 hypfalse 0
+== scan/rnd_g45/eng.WR6o.err clauses 60 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o3) -> o1   OTHER-REP by T -> f1(o3)=o1
+== scan/rnd_g46/eng.OE4p.err clauses 30 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g47/eng.ZHQW.err clauses 50 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g49/eng.hMTx.err clauses 62 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> f1(o1)=o3
+   f1(o2) -> o3   OTHER-REP by T -> f1(o2)=o3
+   f1(o4) -> o2   OTHER-REP by T -> f1(o4)=o2
+== scan/rnd_g4/eng.iGTi.err clauses 3 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g50/eng.GrSC.err clauses 253 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o1   OTHER-REP by T -> Q_0(o2) | f1(o2)=o1
+== scan/rnd_g51/eng.MiNG.err clauses 162 false 0 rules 2 seq 3 hyp 3 hypfalse 0
+   f4(o1) -> o2   OTHER-REP by T -> f4(o1)=o2
+   f4(o3) -> o2   OTHER-REP by T -> f4(o3)=o2
+== scan/rnd_g52/eng.YHLJ.err clauses 8 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd_g53/eng.DiyR.err clauses 164 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g54/eng.Absx.err clauses 90 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g55/eng.K0Oj.err clauses 11 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g56/eng.oZgk.err clauses 215 false 0 rules 1 seq 3 hyp 2 hypfalse 0
+   f8(o3) -> o4   OTHER-REP by T -> f8(o3)=o4
+== scan/rnd_g57/eng.iyGg.err clauses 40 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g58/eng.PWFS.err clauses 128 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g59/eng.I0RJ.err clauses 504 false 0 rules 2 seq 3 hyp 4 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd_g60/eng.XGfI.err clauses 130 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g61/eng.4Bqi.err clauses 71 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g62/eng.UJsC.err clauses 189 false 0 rules 0 seq 3 hyp 2 hypfalse 0
+== scan/rnd_g63/eng.OpZp.err clauses 460 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g64/eng.GShM.err clauses 56 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o3) -> o4   OTHER-REP by T -> C0(o1) | f1(o3)=o4
+== scan/rnd_g65/eng.hCUu.err clauses 30 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g66/eng.WZvS.err clauses 29 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g67/eng.1hl5.err clauses 204 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g68/eng.m32K.err clauses 156 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g69/eng.e4LY.err clauses 14 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g6/eng.HJfx.err clauses 640 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g70/eng.OYHm.err clauses 38 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g71/eng.GSur.err clauses 269 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g72/eng.b2Dr.err clauses 31 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g73/eng.EPCd.err clauses 85 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o2) -> o1   OTHER-REP by T -> C2(o1) | f1(o2)=o1
+   f1(o3) -> o2   OTHER-REP by T -> C2(o2) | f1(o3)=o2
+   f2(o3) -> o2   OTHER-REP by T -> C2(o1) | f2(o3)=o2
+== scan/rnd_g74/eng.9aX6.err clauses 315 false 0 rules 0 seq 3 hyp 3 hypfalse 0
+== scan/rnd_g75/eng.f5xI.err clauses 80 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g76/eng.vl1l.err clauses 45 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g77/eng.8bs4.err clauses 68 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g78/eng.xF1e.err clauses 37 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g79/eng.kfq8.err clauses 102 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== rnd_g7 no-dump exit=0
+== scan/rnd_g80/eng.DsgQ.err clauses 1 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd_g81/eng.nxJO.err clauses 99 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g82/eng.1ynX.err clauses 43 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g83/eng.jlBj.err clauses 96 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g84/eng.Yc6r.err clauses 204 false 0 rules 1 seq 3 hyp 2 hypfalse 0
+   f9(o2) -> o1   OTHER-REP by T -> f9(o2)=o1
+== scan/rnd_g85/eng.t8gO.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g86/eng.5x46.err clauses 82 false 0 rules 1 seq 3 hyp 6 hypfalse 0
+== scan/rnd_g87/eng.Xzgq.err clauses 135 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g88/eng.QnGD.err clauses 56 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g89/eng.O9xB.err clauses 26 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g8/eng.PcKT.err clauses 200 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o4   OTHER-REP by T -> Q_0(o1) | f1(o1)=o4
+   f1(o2) -> o3   OTHER-REP by T -> Q_0(o2) | f1(o2)=o3
+   f1(o4) -> o1   OTHER-REP by T -> Q_0(o4) | f1(o4)=o1
+== scan/rnd_g90/eng.JCGH.err clauses 189 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g91/eng.luRy.err clauses 16 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g92/eng.95ut.err clauses 159 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g93/eng.ZCIA.err clauses 24 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g94/eng.BsP6.err clauses 257 false 0 rules 1 seq 3 hyp 2 hypfalse 0
+   f5(o1) -> o2   OTHER-REP by T -> Q_13(o1) | f5(o1)=o2
+== scan/rnd_g95/eng.0q7Y.err clauses 158 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g96/eng.sF5l.err clauses 113 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g97/eng.vOHt.err clauses 9 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g98/eng.5dEN.err clauses 265 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g99/eng.mJGR.err clauses 172 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd_g9/eng.9wfM.err clauses 54 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g100/eng.WgY8.err clauses 42 false 0 rules 0 seq 4 hyp 10 hypfalse 0
+== scan/rnd2_g101/eng.9FVx.err clauses 79 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g102/eng.bltK.err clauses 83 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g103/eng.VfYN.err clauses 15 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g104/eng.4Egy.err clauses 58 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g105/eng.Djaq.err clauses 16 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g106/eng.erod.err clauses 20 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g107/eng.YkT8.err clauses 134 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g108/eng.wkGZ.err clauses 90 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g109/eng.3RqE.err clauses 108 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g10/eng.H9lj.err clauses 222 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g110/eng.wuIC.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g111/eng.DsmL.err clauses 28 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g112/eng.8OAu.err clauses 345 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g113/eng.DF0Z.err clauses 82 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g114/eng.vuCj.err clauses 305 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g115/eng.F0EA.err clauses 763 false 0 rules 2 seq 3 hyp 2 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C2(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+   f2(o1) -> o3   OTHER-REP by T -> C1(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/rnd2_g116/eng.2INY.err clauses 25 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g117/eng.Sy5R.err clauses 82 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g118/eng.PpzH.err clauses 33 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g119/eng.NigB.err clauses 121 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd2_g120/eng.N1uU.err clauses 51 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g121/eng.XZhV.err clauses 79 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g122/eng.qDMj.err clauses 59 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g123/eng.GgLv.err clauses 19 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g124/eng.Ds1U.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g125/eng.aGBP.err clauses 35 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g126/eng.XuQq.err clauses 37 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g127/eng.L9fX.err clauses 37 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g128/eng.mtPo.err clauses 30 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g129/eng.uLOe.err clauses 19 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g12/eng.VAcM.err clauses 162 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g130/eng.lP5i.err clauses 284 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g131/eng.OZPM.err clauses 123 false 0 rules 0 seq 3 hyp 5 hypfalse 0
+== scan/rnd2_g132/eng.Ltcn.err clauses 18 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g133/eng.4PON.err clauses 1548 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g134/eng.CvAV.err clauses 8 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g135/eng.VwEk.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd2_g136/eng.sffj.err clauses 18 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g137/eng.loAG.err clauses 83 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g138/eng.ynLH.err clauses 586 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g139/eng.PrGi.err clauses 1323 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g13/eng.Dtxk.err clauses 17 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g140/eng.IUdT.err clauses 75 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g141/eng.WgsP.err clauses 31 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g142/eng.PIgW.err clauses 61 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g143/eng.ehkB.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g144/eng.6wYM.err clauses 14 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g145/eng.lrxL.err clauses 34 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g146/eng.JjPH.err clauses 95 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g147/eng.5TU7.err clauses 25 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g148/eng.fGHQ.err clauses 56 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g149/eng.JSFw.err clauses 24 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g14/eng.mjb5.err clauses 52 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g150/eng.G5zz.err clauses 28 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g151/eng.wnyo.err clauses 11 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g152/eng.t9pK.err clauses 56 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g153/eng.v6RX.err clauses 94 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g154/eng.k36J.err clauses 189 false 0 rules 0 seq 3 hyp 2 hypfalse 0
+== scan/rnd2_g155/eng.rKNF.err clauses 18 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g156/eng.Ckhf.err clauses 48 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g157/eng.vUrY.err clauses 97 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C4(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/rnd2_g158/eng.SZOO.err clauses 121 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g159/eng.oQFL.err clauses 18 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g15/eng.FgPD.err clauses 42 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g160/eng.pb4z.err clauses 165 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g161/eng.1K9S.err clauses 39 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g162/eng.GRrf.err clauses 29 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g163/eng.drLB.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g164/eng.D2vL.err clauses 23 false 0 rules 0 seq 4 hyp 2 hypfalse 0
+== scan/rnd2_g165/eng.mva7.err clauses 62 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g166/eng.JIda.err clauses 25 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g167/eng.oAxj.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g168/eng.3NU3.err clauses 325 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g169/eng.THKD.err clauses 14 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g16/eng.b8YU.err clauses 102 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g170/eng.amZC.err clauses 98 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g171/eng.CC3i.err clauses 29 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g172/eng.DCee.err clauses 54 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g173/eng.eT82.err clauses 27 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/rnd2_g174/eng.0ajj.err clauses 50 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g175/eng.ZyIw.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g176/eng.ZIOa.err clauses 97 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g177/eng.QbEC.err clauses 168 false 0 rules 2 seq 3 hyp 3 hypfalse 0
+== scan/rnd2_g178/eng.n6cx.err clauses 106 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g179/eng.lULR.err clauses 24 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g17/eng.2qD5.err clauses 29 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g180/eng.TFkZ.err clauses 41 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g181/eng.aOF6.err clauses 8 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g182/eng.h4A4.err clauses 90 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g183/eng.qiDm.err clauses 5 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g184/eng.NVT4.err clauses 90 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/rnd2_g185/eng.iYqt.err clauses 23 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g186/eng.bMND.err clauses 19 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g187/eng.ZZLM.err clauses 31 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g188/eng.PeS8.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g189/eng.1Tlz.err clauses 33 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g18/eng.sAmu.err clauses 20 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g190/eng.2nVi.err clauses 10 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g191/eng.1edC.err clauses 79 false 0 rules 2 seq 3 hyp 2 hypfalse 0
+== scan/rnd2_g192/eng.f6V9.err clauses 204 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g193/eng.W6KV.err clauses 72 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g194/eng.mFzM.err clauses 20 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g195/eng.Ax3I.err clauses 139 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g196/eng.gEg4.err clauses 22 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g197/eng.cknP.err clauses 16 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g198/eng.swDP.err clauses 27 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g199/eng.h8CS.err clauses 558 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g19/eng.q9zG.err clauses 39 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g1/eng.LbKj.err clauses 285 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> X(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/rnd2_g200/eng.nufQ.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g201/eng.9Ncd.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/rnd2_g202/eng.Nwv7.err clauses 228 false 0 rules 0 seq 3 hyp 151 hypfalse 0
+== scan/rnd2_g203/eng.jpgG.err clauses 60 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g204/eng.TL1z.err clauses 277 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g205/eng.1xnq.err clauses 335 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g206/eng.780U.err clauses 70 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g207/eng.swDy.err clauses 16 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g208/eng.imlZ.err clauses 136 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g209/eng.OLNb.err clauses 25 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g20/eng.HZ8E.err clauses 118 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g210/eng.g65M.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g211/eng.QbYL.err clauses 289 false 0 rules 0 seq 3 hyp 2 hypfalse 0
+== scan/rnd2_g212/eng.nfe4.err clauses 17 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g213/eng.wK6L.err clauses 19 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g214/eng.GySG.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g215/eng.i3K2.err clauses 67 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g216/eng.x2Wz.err clauses 47 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g217/eng.3r4U.err clauses 78 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g218/eng.toe9.err clauses 26 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/rnd2_g219/eng.0QK0.err clauses 10 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g21/eng.tzX5.err clauses 70 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g220/eng.1Kys.err clauses 37 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g221/eng.2zPz.err clauses 51 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g222/eng.fAmK.err clauses 352 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd2_g224/eng.458x.err clauses 82 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g225/eng.3rUb.err clauses 20 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/rnd2_g226/eng.CBna.err clauses 45 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g227/eng.gJT2.err clauses 115 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g228/eng.c2Df.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g229/eng.HHaR.err clauses 79 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g22/eng.xgYw.err clauses 321 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g230/eng.tmTb.err clauses 110 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g231/eng.ebh7.err clauses 24 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g232/eng.XY1m.err clauses 15 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g233/eng.jffB.err clauses 19 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g234/eng.GcIM.err clauses 122 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g235/eng.z0EH.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g236/eng.D8FW.err clauses 719 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g237/eng.MKyN.err clauses 100 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g238/eng.Tq9p.err clauses 138 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C0(o3) | o3=o2 | f1(o1)=o2
+== scan/rnd2_g239/eng.3whs.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g23/eng.GrIJ.err clauses 27 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g240/eng.Lgiz.err clauses 194 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g241/eng.OGoJ.err clauses 7 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g242/eng.6hVP.err clauses 178 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g243/eng.3e56.err clauses 14 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/rnd2_g245/eng.mbLK.err clauses 18 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g246/eng.03dr.err clauses 66 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g247/eng.Uq9n.err clauses 465 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g248/eng.k5CM.err clauses 73 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g249/eng.0UL7.err clauses 44 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g24/eng.ukv8.err clauses 76 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> C2(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/rnd2_g250/eng.8y61.err clauses 14 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g251/eng.c344.err clauses 67 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g252/eng.eji6.err clauses 38 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g253/eng.mMLQ.err clauses 90 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g254/eng.Nosi.err clauses 27 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g255/eng.IcIp.err clauses 135 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g256/eng.As1H.err clauses 201 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g257/eng.3qNO.err clauses 45 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g258/eng.GogH.err clauses 184 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/rnd2_g259/eng.4pFi.err clauses 63 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g25/eng.Rauy.err clauses 16 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g260/eng.VwIu.err clauses 34 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g261/eng.q5fG.err clauses 14 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/rnd2_g262/eng.IZmK.err clauses 893 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g263/eng.138k.err clauses 167 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g264/eng.xwMp.err clauses 101 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> Q_3(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/rnd2_g265/eng.aCCD.err clauses 307 false 0 rules 0 seq 3 hyp 3 hypfalse 0
+== scan/rnd2_g266/eng.fW6U.err clauses 25 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g267/eng.sexR.err clauses 28 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g268/eng.S78j.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g269/eng.qhLQ.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g26/eng.ACl1.err clauses 52 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g270/eng.Qi7H.err clauses 55 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g271/eng.VXq3.err clauses 32 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g272/eng.FREH.err clauses 12 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g273/eng.MRwC.err clauses 28 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g274/eng.xk0Z.err clauses 22 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g275/eng.VmbF.err clauses 43 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g276/eng.z5Tl.err clauses 39 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g277/eng.sxOC.err clauses 25 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g278/eng.7TOC.err clauses 116 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g279/eng.JjUG.err clauses 463 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g27/eng.emys.err clauses 19 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g280/eng.jwg4.err clauses 303 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g281/eng.DcZp.err clauses 64 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g282/eng.V5O8.err clauses 82 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g283/eng.Ejyg.err clauses 82 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g284/eng.981E.err clauses 47 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g285/eng.T5mW.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g286/eng.MwGV.err clauses 38 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g287/eng.jaZi.err clauses 29 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g288/eng.GN1K.err clauses 48 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g289/eng.nGnD.err clauses 73 false 0 rules 0 seq 3 hyp 1 hypfalse 0
+== scan/rnd2_g28/eng.6wWz.err clauses 17 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g290/eng.RJW9.err clauses 434 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g291/eng.hCyR.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g292/eng.c4R7.err clauses 100 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g293/eng.Zn7b.err clauses 67 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g294/eng.JcN1.err clauses 38 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g295/eng.6Kn9.err clauses 557 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g296/eng.h7xK.err clauses 44 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g297/eng.CNk8.err clauses 61 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g298/eng.Iu2T.err clauses 9 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g299/eng.9NUn.err clauses 19 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g29/eng.BTlB.err clauses 44 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g2/eng.XCr3.err clauses 139 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g300/eng.SUbl.err clauses 13 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g30/eng.eyHG.err clauses 71 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g31/eng.Cpnf.err clauses 102 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g32/eng.iSLp.err clauses 40 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g33/eng.18mV.err clauses 277 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g34/eng.w8aj.err clauses 27 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g35/eng.iGn6.err clauses 26 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g36/eng.bWBJ.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g37/eng.S2EX.err clauses 92 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g38/eng.FYC0.err clauses 171 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g39/eng.wBxp.err clauses 18 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g3/eng.3qIU.err clauses 53 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g40/eng.ioMP.err clauses 6 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g41/eng.RWtD.err clauses 66 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g42/eng.0RBP.err clauses 26 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g43/eng.DJGU.err clauses 184 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C0(o1) | f1(o1)=o2
+== scan/rnd2_g44/eng.cxkT.err clauses 60 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g45/eng.VBN8.err clauses 18 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g46/eng.baRd.err clauses 23 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g47/eng.ig0B.err clauses 22 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g48/eng.yOlF.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g49/eng.M7z6.err clauses 23 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g4/eng.2jOd.err clauses 32 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g50/eng.RMEn.err clauses 942 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g51/eng.UKKB.err clauses 16 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g52/eng.YzYu.err clauses 15 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g53/eng.Hq1L.err clauses 119 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g54/eng.LTNP.err clauses 22 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g55/eng.RTWd.err clauses 8 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g56/eng.FkdD.err clauses 24 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g57/eng.7uRn.err clauses 56 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g58/eng.SmlJ.err clauses 123 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> C2(o1) | f3(o1)=o2
+== scan/rnd2_g59/eng.8jBQ.err clauses 42 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g5/eng.honF.err clauses 138 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g60/eng.hkn7.err clauses 96 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g61/eng.3uzb.err clauses 29 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g62/eng.7c2B.err clauses 24 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g63/eng.WR7t.err clauses 107 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g64/eng.aU9y.err clauses 75 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g65/eng.jqgz.err clauses 15 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g66/eng.rt4r.err clauses 11 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g67/eng.8rWp.err clauses 65 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g68/eng.DjoP.err clauses 18 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g69/eng.4jAQ.err clauses 218 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g6/eng.RtMv.err clauses 523 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g70/eng.2cav.err clauses 103 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g71/eng.20KG.err clauses 44 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g72/eng.4Xjb.err clauses 11 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g73/eng.Mcjx.err clauses 36 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C0(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/rnd2_g74/eng.7Xkb.err clauses 247 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g75/eng.dP2N.err clauses 84 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g76/eng.NArK.err clauses 26 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g77/eng.Qg38.err clauses 34 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g78/eng.bkaD.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g79/eng.o5fh.err clauses 48 false 0 rules 2 seq 3 hyp 3 hypfalse 0
+== scan/rnd2_g7/eng.ldv8.err clauses 25 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g80/eng.YlYI.err clauses 18 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g81/eng.VA9b.err clauses 5270 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g82/eng.G7gn.err clauses 24 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g83/eng.bXEy.err clauses 40 false 0 rules 1 seq 3 hyp 2 hypfalse 0
+== scan/rnd2_g84/eng.sF33.err clauses 24 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g85/eng.spWW.err clauses 7 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g86/eng.sDQw.err clauses 65 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g87/eng.34W5.err clauses 21 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g88/eng.m4mT.err clauses 265 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g89/eng.Ozkk.err clauses 65 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g8/eng.XPH1.err clauses 48 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g90/eng.bUeL.err clauses 102 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g91/eng.InGe.err clauses 392 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g92/eng.RFmg.err clauses 41 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/rnd2_g93/eng.zmcd.err clauses 30 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g94/eng.9E5l.err clauses 53 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g95/eng.INME.err clauses 50 false 0 rules 5 seq 4 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/rnd2_g96/eng.yI8t.err clauses 107 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g97/eng.Aqp6.err clauses 102 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g98/eng.DsaQ.err clauses 81 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g99/eng.VD4U.err clauses 30 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/rnd2_g9/eng.WTu4.err clauses 87 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u168/eng.7IRe.err clauses 322 false 0 rules 7 seq 3 hyp 0 hypfalse 0
+== scan/sk_u33/eng.sSVT.err clauses 261 false 0 rules 5 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g100/eng.MUIW.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g101/eng.cFv4.err clauses 63 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g102/eng.SVIz.err clauses 82 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C4(o1) | f1(o1)=o2
+== scan/sk_u_g103/eng.AVNi.err clauses 13 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g104/eng.0Doq.err clauses 57 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g105/eng.IW9A.err clauses 15 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g106/eng.CHxi.err clauses 26 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g107/eng.0FQm.err clauses 123 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> C2(o1) | f2(o1)=o2
+== scan/sk_u_g108/eng.T3BC.err clauses 66 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/sk_u_g109/eng.jQtr.err clauses 93 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g10/eng.8g4m.err clauses 185 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> f3(o1)=o2
+== scan/sk_u_g110/eng.WMfk.err clauses 17 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g111/eng.uf43.err clauses 62 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g112/eng.GU9T.err clauses 277 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g113/eng.AzBi.err clauses 80 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g114/eng.CNvX.err clauses 229 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g115/eng.pchJ.err clauses 616 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C2(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+   f2(o1) -> o3   OTHER-REP by T -> C1(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g116/eng.bkIz.err clauses 24 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g117/eng.WPeH.err clauses 63 false 0 rules 2 seq 3 hyp 2 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g118/eng.JraZ.err clauses 29 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g119/eng.VFIc.err clauses 102 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/sk_u_g120/eng.4r8V.err clauses 61 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g121/eng.EJ0z.err clauses 68 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g122/eng.xhcL.err clauses 160 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g123/eng.qAHB.err clauses 34 false 0 rules 3 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g124/eng.gKgm.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g125/eng.B1oz.err clauses 32 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g126/eng.rvde.err clauses 31 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g127/eng.RrcG.err clauses 27 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g128/eng.nvy2.err clauses 26 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g129/eng.cfgy.err clauses 16 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g12/eng.NWCh.err clauses 445 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> Y(o1) | C3(o1) | f1(o1)=o2
+== scan/sk_u_g130/eng.qAkG.err clauses 235 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g131/eng.vLSM.err clauses 106 false 0 rules 1 seq 3 hyp 4 hypfalse 0
+== scan/sk_u_g132/eng.Cw2i.err clauses 15 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g133/eng.GJ65.err clauses 1259 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g134/eng.kgT0.err clauses 13 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g135/eng.UhQv.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g136/eng.DMie.err clauses 7 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g137/eng.lcrA.err clauses 51 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g138/eng.wE2m.err clauses 128 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g139/eng.ajb0.err clauses 1275 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g13/eng.ND4A.err clauses 127 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g140/eng.rkwy.err clauses 67 false 0 rules 2 seq 3 hyp 2 hypfalse 0
+== scan/sk_u_g141/eng.jJ1p.err clauses 29 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g142/eng.GTAv.err clauses 65 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> f3(o1)=o2
+== scan/sk_u_g143/eng.yoNJ.err clauses 12 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g144/eng.Yq3b.err clauses 12 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g145/eng.ssWU.err clauses 33 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g146/eng.kD63.err clauses 89 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f4(o1) -> o2   OTHER-REP by T -> f4(o1)=o2
+== scan/sk_u_g147/eng.6v8P.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g148/eng.wQ2n.err clauses 55 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/sk_u_g149/eng.NHry.err clauses 22 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g14/eng.keVn.err clauses 50 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g150/eng.EOir.err clauses 17 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g151/eng.DszV.err clauses 10 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g152/eng.KiJ8.err clauses 38 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g153/eng.JizI.err clauses 75 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g154/eng.2mO3.err clauses 154 false 0 rules 5 seq 3 hyp 2 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C1(o1) | f1(o1)=o2
+== scan/sk_u_g155/eng.1YGf.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g156/eng.FquB.err clauses 43 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g157/eng.b9sN.err clauses 68 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g158/eng.1xzK.err clauses 72 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g159/eng.nUGx.err clauses 20 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g15/eng.KzmU.err clauses 25 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g160/eng.3xuY.err clauses 94 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g161/eng.bqw1.err clauses 36 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g162/eng.CpIR.err clauses 48 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g163/eng.0rRQ.err clauses 11 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g164/eng.4rbZ.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g165/eng.IRp7.err clauses 59 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g166/eng.1wIj.err clauses 23 false 0 rules 3 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g167/eng.wjZg.err clauses 16 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g168/eng.0o6K.err clauses 322 false 0 rules 7 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g169/eng.pcH4.err clauses 15 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g16/eng.7TKm.err clauses 101 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g170/eng.Kz10.err clauses 51 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g171/eng.olbc.err clauses 28 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g172/eng.eUhV.err clauses 46 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g173/eng.1TKp.err clauses 25 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g174/eng.G4gQ.err clauses 66 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g175/eng.XFWC.err clauses 8 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g176/eng.YYCE.err clauses 92 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g177/eng.Dqri.err clauses 164 false 0 rules 2 seq 3 hyp 3 hypfalse 0
+== scan/sk_u_g178/eng.llt9.err clauses 98 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g179/eng.qz1u.err clauses 15 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g17/eng.cdZz.err clauses 22 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g180/eng.6get.err clauses 28 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g181/eng.Tz9q.err clauses 7 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g182/eng.0sI8.err clauses 60 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g183/eng.prvj.err clauses 14 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/sk_u_g184/eng.9BNp.err clauses 52 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g185/eng.N4zd.err clauses 20 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g186/eng.OZvr.err clauses 18 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g187/eng.qCWS.err clauses 30 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g188/eng.8RrE.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g189/eng.QygY.err clauses 22 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g18/eng.DMC3.err clauses 16 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g190/eng.Q2il.err clauses 9 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g191/eng.n3Xr.err clauses 76 false 0 rules 2 seq 3 hyp 3 hypfalse 0
+== scan/sk_u_g192/eng.6OE5.err clauses 198 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g193/eng.7DI2.err clauses 51 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g194/eng.wDgr.err clauses 17 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g195/eng.rbRO.err clauses 91 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C4(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g196/eng.mhMl.err clauses 18 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g197/eng.or7F.err clauses 14 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g198/eng.LL0d.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g199/eng.PrNN.err clauses 557 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g19/eng.3Hwz.err clauses 34 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g1/eng.BUg6.err clauses 112 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g200/eng.YtJx.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g201/eng.DGnY.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g202/eng.uO0o.err clauses 57 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g203/eng.0nJ4.err clauses 59 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/sk_u_g204/eng.DeyF.err clauses 176 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C1(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g205/eng.J6OL.err clauses 178 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g206/eng.nra6.err clauses 68 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> C0(o1) | f2(o1)=o2
+== scan/sk_u_g207/eng.vmFq.err clauses 15 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g208/eng.719Z.err clauses 126 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> C1(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g209/eng.ekYQ.err clauses 21 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g20/eng.D3tj.err clauses 105 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g210/eng.ihoh.err clauses 19 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g211/eng.o1Og.err clauses 186 false 0 rules 1 seq 3 hyp 2 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g212/eng.9FjA.err clauses 15 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g213/eng.qmt6.err clauses 18 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g214/eng.whgO.err clauses 28 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g215/eng.SDJK.err clauses 58 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g216/eng.TV4H.err clauses 44 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g217/eng.Slug.err clauses 55 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g218/eng.aVr4.err clauses 23 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/sk_u_g219/eng.bCgW.err clauses 9 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g21/eng.Bynm.err clauses 64 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g220/eng.JXeg.err clauses 34 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g221/eng.yN1w.err clauses 26 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g222/eng.GYFU.err clauses 328 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/sk_u_g224/eng.U4cK.err clauses 34 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/sk_u_g225/eng.UmpW.err clauses 17 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/sk_u_g226/eng.g6Nr.err clauses 40 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g227/eng.wLBB.err clauses 95 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g228/eng.zwJV.err clauses 19 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g229/eng.ov2S.err clauses 77 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C0(o1) | f1(o1)=o2
+   f2(o1) -> o2   OTHER-REP by T -> C0(o1) | f2(o1)=o2
+== scan/sk_u_g22/eng.RmQQ.err clauses 167 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g230/eng.WwN6.err clauses 86 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g231/eng.L4MP.err clauses 22 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g232/eng.kKaU.err clauses 14 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g233/eng.4u3c.err clauses 16 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g234/eng.ScdW.err clauses 59 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g235/eng.27u5.err clauses 2 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g236/eng.wRyZ.err clauses 679 false 0 rules 3 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/sk_u_g237/eng.oxvh.err clauses 77 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g238/eng.ftIh.err clauses 101 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C0(o3) | o3=o2 | f1(o1)=o2
+== scan/sk_u_g239/eng.LnqI.err clauses 11 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g23/eng.7Wuq.err clauses 25 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g240/eng.lht1.err clauses 161 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g241/eng.KAA6.err clauses 12 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g242/eng.ix72.err clauses 174 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/sk_u_g243/eng.3rre.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+Traceback (most recent call last):
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 113, in <module>
+    cls=load(fn)
+        ^^^^^^^^
+  File "/mnt/data1/leechuck/km-work/wt/cb-algorithm/tools/cb_differential/s45_probes/ground_hyp/gmodel2.py", line 66, in load
+    for l in blocks[-1]:
+             ~~~~~~^^^^
+IndexError: list index out of range
+== scan/sk_u_g245/eng.glqc.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g246/eng.9vTw.err clauses 33 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g247/eng.otkc.err clauses 163 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g248/eng.KJd7.err clauses 40 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g249/eng.M0S3.err clauses 43 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g24/eng.0W4F.err clauses 75 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> C2(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g250/eng.2qKX.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g251/eng.nlRp.err clauses 34 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g252/eng.K6A5.err clauses 35 false 0 rules 3 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g253/eng.J8RS.err clauses 89 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g254/eng.WeBG.err clauses 24 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g255/eng.K140.err clauses 117 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> f3(o1)=o2
+== scan/sk_u_g256/eng.X5QD.err clauses 176 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g257/eng.eRvW.err clauses 61 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g258/eng.ebCH.err clauses 177 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g259/eng.VerI.err clauses 51 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g25/eng.0Br1.err clauses 14 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g260/eng.BGqb.err clauses 32 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g261/eng.LMac.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/sk_u_g262/eng.sXEa.err clauses 720 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C2(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g263/eng.YU1V.err clauses 158 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g264/eng.nSGn.err clauses 78 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> Q_3(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g265/eng.icXv.err clauses 248 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g266/eng.jPWi.err clauses 24 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g267/eng.X3BM.err clauses 26 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g268/eng.Cdgt.err clauses 31 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g269/eng.SS1h.err clauses 10 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g26/eng.stJa.err clauses 132 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g270/eng.WLuN.err clauses 2 false 1 rules 0 seq 3 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/sk_u_g271/eng.eOv6.err clauses 31 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g272/eng.LEHM.err clauses 11 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g273/eng.QZnZ.err clauses 61 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C0(o1) | f1(o1)=o2
+== scan/sk_u_g274/eng.xNUt.err clauses 21 false 0 rules 3 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> f1(o1)=o2
+== scan/sk_u_g275/eng.jCS8.err clauses 34 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g276/eng.Of95.err clauses 31 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g277/eng.tD42.err clauses 39 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g278/eng.lKnG.err clauses 67 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g279/eng.9aum.err clauses 461 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C3(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g27/eng.OgbG.err clauses 26 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g280/eng.qMWc.err clauses 349 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g281/eng.Sylv.err clauses 51 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g282/eng.gOoW.err clauses 40 false 0 rules 3 seq 4 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> f3(o1)=o2
+== scan/sk_u_g283/eng.XMLB.err clauses 78 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g284/eng.5f1a.err clauses 34 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g285/eng.0q7Z.err clauses 11 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g286/eng.ybTe.err clauses 37 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g287/eng.wEOC.err clauses 18 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g288/eng.6LbF.err clauses 47 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g289/eng.3h63.err clauses 68 false 0 rules 1 seq 3 hyp 1 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g28/eng.Qr6O.err clauses 16 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g290/eng.eytO.err clauses 272 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g291/eng.CxoA.err clauses 13 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g292/eng.XdyN.err clauses 66 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g293/eng.YgvW.err clauses 66 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g294/eng.LiKp.err clauses 28 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g295/eng.kaMq.err clauses 408 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> Y(o3) | o3=o2 | f2(o1)=o2
+== scan/sk_u_g296/eng.6niy.err clauses 31 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g297/eng.e5Kc.err clauses 60 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g298/eng.8iaj.err clauses 11 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g299/eng.MTng.err clauses 17 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g29/eng.RIW3.err clauses 17 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g2/eng.l5HT.err clauses 83 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g300/eng.a8IO.err clauses 12 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g30/eng.pZCn.err clauses 67 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> C4(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g31/eng.b3Ea.err clauses 70 false 0 rules 2 seq 3 hyp 3 hypfalse 0
+== scan/sk_u_g32/eng.9qDd.err clauses 35 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g33/eng.XF8h.err clauses 261 false 0 rules 5 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g34/eng.7RZj.err clauses 26 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g35/eng.kOM9.err clauses 17 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g36/eng.r9jd.err clauses 28 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g37/eng.wmBQ.err clauses 123 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g38/eng.ZD7k.err clauses 134 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g39/eng.7J1o.err clauses 17 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g3/eng.blCf.err clauses 37 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g40/eng.jtg3.err clauses 5 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g41/eng.zOn1.err clauses 51 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g42/eng.sZKa.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g43/eng.NIUE.err clauses 183 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C0(o1) | f1(o1)=o2
+== scan/sk_u_g44/eng.mRYR.err clauses 59 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g45/eng.gmxy.err clauses 14 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g46/eng.kM6j.err clauses 15 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g47/eng.IaXp.err clauses 20 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g48/eng.GjI9.err clauses 15 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g49/eng.Mski.err clauses 19 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g4/eng.tFqI.err clauses 25 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g50/eng.mvJM.err clauses 655 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f4(o1) -> o3   OTHER-REP by T -> o3=o2 | f4(o1)=o2 | f4(o1)=o3
+== scan/sk_u_g51/eng.0auV.err clauses 7 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g52/eng.pqxu.err clauses 13 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g53/eng.rS7z.err clauses 118 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g54/eng.hKLr.err clauses 21 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g55/eng.iYcq.err clauses 7 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g56/eng.A3He.err clauses 23 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g57/eng.6piK.err clauses 47 false 0 rules 4 seq 4 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+   f3(o1) -> o2   OTHER-REP by T -> f3(o1)=o2
+== scan/sk_u_g58/eng.fcMk.err clauses 116 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> C2(o1) | f3(o1)=o2
+== scan/sk_u_g59/eng.rFOR.err clauses 51 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g5/eng.YZ9E.err clauses 137 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> C0(o1) | Q_5(o3) | o3=o2 | f1(o1)=o2
+== scan/sk_u_g60/eng.77xw.err clauses 60 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g61/eng.zq7D.err clauses 28 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g62/eng.0K2u.err clauses 21 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g63/eng.tuMZ.err clauses 89 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g64/eng.UqIf.err clauses 74 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g65/eng.gQlt.err clauses 13 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g66/eng.dobw.err clauses 28 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g67/eng.l3MA.err clauses 61 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g68/eng.YEcG.err clauses 16 false 0 rules 0 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g69/eng.TPtG.err clauses 169 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g6/eng.PLn4.err clauses 389 false 0 rules 4 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g70/eng.bHJA.err clauses 94 false 0 rules 2 seq 3 hyp 2 hypfalse 0
+== scan/sk_u_g71/eng.vIjM.err clauses 33 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g72/eng.BkTs.err clauses 9 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g73/eng.lJvI.err clauses 34 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> C0(o1) | o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g74/eng.3KlF.err clauses 191 false 0 rules 5 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> C1(o1) | f3(o1)=o2
+== scan/sk_u_g75/eng.LZGz.err clauses 43 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g76/eng.pSrA.err clauses 51 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g77/eng.rorO.err clauses 33 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g78/eng.gdEd.err clauses 9 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g79/eng.196i.err clauses 44 false 0 rules 2 seq 3 hyp 3 hypfalse 0
+== scan/sk_u_g7/eng.Nzue.err clauses 24 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g80/eng.oVvz.err clauses 17 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g81/eng.oGQk.err clauses 2236 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+== scan/sk_u_g82/eng.4zhx.err clauses 23 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g83/eng.JqWI.err clauses 34 false 0 rules 1 seq 3 hyp 2 hypfalse 0
+== scan/sk_u_g84/eng.G8vf.err clauses 22 false 0 rules 0 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g85/eng.t6iE.err clauses 8 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g86/eng.PN8Z.err clauses 23 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g87/eng.7xgH.err clauses 19 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g88/eng.zrCD.err clauses 207 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o3   OTHER-REP by T -> C1(o1) | o3=o2 | f2(o1)=o2 | f2(o1)=o3
+== scan/sk_u_g89/eng.qUWy.err clauses 56 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g8/eng.DwIQ.err clauses 44 false 0 rules 2 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g90/eng.xNTa.err clauses 78 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g91/eng.2LgF.err clauses 351 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f3(o1) -> o2   OTHER-REP by T -> f3(o1)=o2
+== scan/sk_u_g92/eng.lQnR.err clauses 36 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/sk_u_g93/eng.8GhQ.err clauses 26 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g94/eng.P6yB.err clauses 52 false 0 rules 2 seq 3 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> C3(o1) | f2(o1)=o2
+== scan/sk_u_g95/eng.B6C4.err clauses 42 false 0 rules 5 seq 4 hyp 0 hypfalse 0
+   f2(o1) -> o2   OTHER-REP by T -> f2(o1)=o2
+== scan/sk_u_g96/eng.D00I.err clauses 78 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/sk_u_g97/eng.6J6O.err clauses 88 false 0 rules 3 seq 3 hyp 0 hypfalse 0
+   f4(o1) -> o2   OTHER-REP by T -> f4(o1)=o2
+== scan/sk_u_g98/eng.53JH.err clauses 71 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+   f1(o1) -> o2   OTHER-REP by T -> Y(o3) | o3=o2 | f1(o1)=o2
+== scan/sk_u_g99/eng.nlIC.err clauses 6381 false 0 rules 5 seq 3 hyp 1546 hypfalse 0
+   f1(o1) -> o3   OTHER-REP by T -> o3=o2 | f1(o1)=o2 | f1(o1)=o3
+   f3(o1) -> o3   OTHER-REP by T -> o3=o2 | f3(o1)=o2 | f3(o1)=o3
+== scan/sk_u_g9/eng.boo6.err clauses 64 false 0 rules 1 seq 3 hyp 0 hypfalse 0
+== scan/mp_p1c/eng.VuHB.err clauses 19 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/mp_p1/eng.37Ub.err clauses 1 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/mp_p2/eng.wQyh.err clauses 1 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/mp_p3/eng.gkss.err clauses 1 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/mp_p4/eng.nh6a.err clauses 1 false 1 rules 0 seq 4 hyp 0 hypfalse 0
+  FALSE T -> F
+== scan/mp_q1/eng.4jAm.err clauses 31 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/mp_q2/eng.JP6v.err clauses 31 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/mp_q3/eng.OYSY.err clauses 33 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+== scan/mp_q4/eng.c7tX.err clauses 33 false 0 rules 1 seq 4 hyp 0 hypfalse 0
+SCAN_DONE

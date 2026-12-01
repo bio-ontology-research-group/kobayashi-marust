@@ -2864,7 +2864,7 @@ pub(crate) fn ground_rule_zero_rules_mode() -> bool {
 impl EnvironmentGuard {
     pub(crate) fn capture() -> Self {
         let values = std::iter::once("KM_ROUTE")
-            .chain(std::iter::once("KM_COMP_IND_BITS"))
+            .chain(std::iter::once("KM_COMP_FN_BITS"))
             .chain(std::iter::once("KM_TRANSITIVE_RULE_REDUCE"))
             .chain(std::iter::once("KM_RULE_JOIN_ORDER"))
             .chain(std::iter::once("KM_GROUND_RULE_SOURCE"))

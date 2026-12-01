@@ -371,6 +371,19 @@ impl Builder {
             let l = self.atom_lit(a, &mut varmap)?;
             head.push(l);
         }
+        // Guard requirement: every neighbour variable of the clause occurs in
+        // a body role atom with the central variable. Hyper instantiates a
+        // neighbour variable only with a term of the context, so an
+        // unguarded one (the value singleton `v(y₀) ∧ v(y₁) → y₀ ≈ y₁`,
+        // which the frontend keeps for a value it cannot elide) would be
+        // matched within one context only, while it speaks about all
+        // elements of the model: the probe s29_probes/v2 lost
+        // `A ⊑ ⊥` that way. The completeness theorems assume this guard
+        // (`GuardedE`, docs/CB-ALGORITHM-PROOF.md section 4.43), so such a
+        // clause is dropped and counted, and the route declines.
+        if !guarded_neighbours(&body, &head) {
+            return None;
+        }
         Some(OntologyClause::new(body, head))
     }
 
@@ -383,7 +396,11 @@ impl Builder {
         // superclass even when `⊤` has one. `C(x) → C(x)` adds no constraint.
         // See results/agents/2026-11-03/cb-s974 (forced `ht_rules` route).
         let mut orphans: Vec<String> = Vec::new();
+        let localized = localized_value_singletons(input);
         for clause in input {
+            if !localized.is_empty() && value_singleton_of(clause).is_some_and(|v| localized.contains(v)) {
+                continue;
+            }
             match self.clause(clause) {
                 Some(clause) => clauses.push(clause),
                 None => {
@@ -411,6 +428,76 @@ impl Builder {
         }
         clauses
     }
+}
+
+/// The value `v` of a value singleton clause `v(y₀) ∧ v(y₁) → y₀ ≈ y₁`
+/// (`datatypes::singleton_clause`).
+fn value_singleton_of(c: &JClause) -> Option<&str> {
+    let ([JAtom::Concept { concept: a, term: s }, JAtom::Concept { concept: b, term: t }], [JAtom::Eq { left, right }]) =
+        (c.body.as_slice(), c.head.as_slice())
+    else {
+        return None;
+    };
+    let var = |t: &JTerm| matches!(t, JTerm::Var { name } if name != "x");
+    (a == b && a.starts_with("__dt__val__") && var(s) && var(t) && s != t
+        && ((left == s && right == t) || (left == t && right == s)))
+        .then_some(a.as_str())
+}
+
+/// The values whose guarded local singletons
+/// `p(x,y₀) ∧ q(x,y₁) ∧ v(y₀) ∧ v(y₁) → y₀ ≈ y₁` the frontend wrote
+/// (`datatypes::SingletonMode::Local`: a fully decided value, no key, no
+/// rule). For them the local singletons give the answers of the unguarded
+/// singleton clause (`lean/ContextCalculus/DataSingLocal.lean`), so the
+/// reader leaves the singleton clause out without counting it; every other
+/// singleton clause is dropped and counted (`guarded_neighbours`).
+fn localized_value_singletons(input: &[JClause]) -> BTreeSet<&str> {
+    let mut out = BTreeSet::new();
+    for c in input {
+        let ([JAtom::Eq { left, right }], 4) = (c.head.as_slice(), c.body.len()) else { continue };
+        let var = |t: &JTerm, x: bool| matches!(t, JTerm::Var { name } if (name == "x") == x);
+        if left == right || !var(left, false) || !var(right, false) {
+            continue;
+        }
+        // Each of `y₀`, `y₁` has one role atom from `x` and one value atom.
+        let mut value: Option<&str> = None;
+        let ok = [left, right].iter().all(|y| {
+            let roles = c.body.iter().filter(|a| matches!(a,
+                JAtom::Role { source, target, .. } if var(source, true) && target == *y)).count();
+            let values: Vec<&str> = c.body.iter().filter_map(|a| match a {
+                JAtom::Concept { concept, term } if term == *y && concept.starts_with("__dt__val__") =>
+                    Some(concept.as_str()),
+                _ => None,
+            }).collect();
+            roles == 1 && values.len() == 1 && *value.get_or_insert(values[0]) == values[0]
+        });
+        if ok {
+            if let Some(v) = value {
+                out.insert(v);
+            }
+        }
+    }
+    out
+}
+
+/// Every neighbour variable of the clause `body → head` occurs in a body role
+/// atom together with the central variable (the guard of `GuardedE` in
+/// `lean/ContextCalculus/CBAlg/EqGlobal.lean`; `DataSingRoute.nbrGuardB`).
+fn guarded_neighbours(body: &[Pred], head: &[Lit]) -> bool {
+    let guarded = |v: Term| {
+        body.iter().any(|p| match p {
+            Pred::Role { s, t, .. } => (*s == v && is_central(*t)) || (*t == v && is_central(*s)),
+            Pred::Concept { .. } => false,
+        })
+    };
+    let ok = |t: Term| !is_neighbour(t) || guarded(t);
+    body.iter().all(|p| match p {
+        Pred::Concept { t, .. } => ok(*t),
+        Pred::Role { s, t, .. } => ok(*s) && ok(*t),
+    }) && head.iter().all(|l| match l {
+        Lit::P(Pred::Concept { t, .. }) => ok(*t),
+        Lit::P(Pred::Role { s, t, .. }) | Lit::Eq { s, t } | Lit::Ineq { s, t } => ok(*s) && ok(*t),
+    })
 }
 
 /// Shape of a clause's ground (individual-bearing) body atoms, for the
@@ -593,6 +680,13 @@ pub(crate) struct RetainedCbReasoner {
     /// `has_ground_interface` of the retained clause set: R2 of the context
     /// regime is fixed per engine, because clause maxima are cached.
     ground_interface: bool,
+    /// The engine runs on the merge-role form of the input (`selfq`).
+    selfq: bool,
+    /// The input has a loop atom `R(x,x)`.
+    base_loop: bool,
+    /// The engine runs on the input without its Skolem inequation clauses
+    /// (`ineqdrop`).
+    ineqdrop: bool,
 }
 
 impl RetainedCbReasoner {
@@ -603,6 +697,14 @@ impl RetainedCbReasoner {
     }
 
     pub(crate) fn new(input: &[JClause]) -> RetainedCbReasoner {
+        let merged = crate::selfq::prepare(input);
+        let selfq = merged.is_some();
+        let base_loop = crate::selfq::has_loop(input);
+        let input = merged.as_deref().unwrap_or(input);
+        // Skolem inequations on the ground route: `dropNe` (`ineqdrop`).
+        let dropped = if selfq { None } else { crate::ineqdrop::prepare(input) };
+        let ineqdrop = dropped.is_some();
+        let input = dropped.as_deref().unwrap_or(input);
         let mut builder = Builder::new();
         let clauses = builder.clauses(input);
         let internal_definer_disjunction = has_internal_definer_disjunction(&builder.sig, &clauses);
@@ -617,6 +719,9 @@ impl RetainedCbReasoner {
             engine,
             internal_definer_disjunction,
             ground_interface,
+            selfq,
+            base_loop,
+            ineqdrop,
         }
     }
 
@@ -640,6 +745,17 @@ impl RetainedCbReasoner {
         &mut self,
         additions: &[JClause],
     ) -> Result<RetainedInsertStats, RetainedCbBoundary> {
+        // The merge-role form is built for the whole clause set; an addition
+        // that could change whether it applies goes to a fresh engine.
+        if self.selfq || self.base_loop || crate::selfq::has_loop(additions) {
+            return Err(RetainedCbBoundary::OrderingRouterChanged);
+        }
+        // Likewise for the inequation pass on the ground route.
+        if self.ineqdrop
+            || (std::env::var_os("KM_NOMINALS").is_some() && crate::ineqdrop::has_equation(additions))
+        {
+            return Err(RetainedCbBoundary::OrderingRouterChanged);
+        }
         let mut builder = self.builder.clone();
         let dropped_before = builder.dropped;
         let clauses = builder.clauses(additions);
@@ -686,6 +802,15 @@ impl RetainedCbReasoner {
 
 impl Reasoner {
     pub fn new(input: &[JClause]) -> Reasoner {
+        // Counted roles with loops: run on the merge-role form `elimQ`
+        // (`selfq`, lean/ContextCalculus/CBAlg/FrontSelfQ.lean); every other
+        // input is used as it is.
+        let merged = crate::selfq::prepare(input);
+        let input = merged.as_deref().unwrap_or(input);
+        // On the ground route, Skolem inequations without head equations are
+        // left out (`ineqdrop`, lean/ContextCalculus/CBAlg/AtLeastGround.lean).
+        let dropped = if merged.is_some() { None } else { crate::ineqdrop::prepare(input) };
+        let input = dropped.as_deref().unwrap_or(input);
         let mut b = Builder::new();
         let clauses = b.clauses(input);
         Reasoner {
@@ -1681,6 +1806,37 @@ mod tests {
 
     fn ind(n: &str) -> JTerm {
         JTerm::Ind { name: n.into() }
+    }
+
+    #[test]
+    fn unguarded_value_singleton_is_dropped_and_counted() {
+        let _test_env = crate::test_env::read();
+        let eq = |a: JTerm, b: JTerm| JAtom::Eq { left: a, right: b };
+        // The kept value singleton `v(y0) ∧ v(y1) → y0 ≈ y1` (probe
+        // s29_probes/v2): no body role joins `y0`, `y1` to `x`.
+        let singleton = cl(vec![c("__dt__val__v", vn("y0")), c("__dt__val__v", vn("y1"))],
+            vec![eq(vn("y0"), vn("y1"))]);
+        // Guarded shapes stay: `≤ 1 R` and `∀R.C` over neighbour variables.
+        let at_most = cl(vec![c("A", vx()), r("R", vx(), vn("y0")), r("R", vx(), vn("y1"))],
+            vec![eq(vn("y0"), vn("y1"))]);
+        let forall = cl(vec![c("A", vx()), r("R", vn("y"), vx())], vec![c("C", vn("y"))]);
+        // An unguarded variable only in the head is dropped too.
+        let head_only = cl(vec![c("A", vx())], vec![c("C", vn("z"))]);
+        let rr = Reasoner::new(&[singleton.clone(), at_most.clone(), forall.clone(), head_only]);
+        assert_eq!(rr.dropped_unsupported(), 2);
+        let rr = Reasoner::new(&[at_most, forall]);
+        assert_eq!(rr.dropped_unsupported(), 0);
+        // With a local singleton of the value (`datatypes::SingletonMode::Local`)
+        // the singleton clause is left out without being counted.
+        let local = cl(vec![r("p", vx(), vn("y0")), r("q", vx(), vn("y1")),
+            c("__dt__val__v", vn("y0")), c("__dt__val__v", vn("y1"))], vec![eq(vn("y0"), vn("y1"))]);
+        let rr = Reasoner::new(&[singleton.clone(), local.clone()]);
+        assert_eq!(rr.dropped_unsupported(), 0);
+        // A local singleton of another value does not cover it.
+        let other = cl(vec![r("p", vx(), vn("y0")), r("q", vx(), vn("y1")),
+            c("__dt__val__w", vn("y0")), c("__dt__val__w", vn("y1"))], vec![eq(vn("y0"), vn("y1"))]);
+        let rr = Reasoner::new(&[singleton, other]);
+        assert_eq!(rr.dropped_unsupported(), 1);
     }
 
     #[test]
