@@ -1,9 +1,12 @@
-//! An unsatisfiable class is published as unsatisfiable only, never with a
-//! row (docs/CB-RUST-REFINEMENT.md, 5.0i).  Probe `s31_probes/q9`
-//! (`A ⊑ ∃r.Self ⊓ ≥2 r.C ⊓ ≤2 r ⊓ ¬C ⊓ ∃r.D`): `A` is unsatisfiable.  The CB
-//! route's root for `A` holds the unit `C` next to the empty clause, and the
-//! output mapping used to publish `A ⊑ C` as well, while the automatic route
-//! publishes no row for `A`.  Both routes must print the same answer.
+//! Rows of an unsatisfiable class in plain `classify`: the class is listed
+//! as unsatisfiable and keeps the row its route derived (docs/V1.7.0-SPEED.md
+//! 4(c3): only the extended outputs drop such rows; `tests/top_cli.rs`).
+//! Probe `s31_probes/q9` (`A ⊑ ∃r.Self ⊓ ≥2 r.C ⊓ ≤2 r ⊓ ¬C ⊓ ∃r.D`): `A` is
+//! unsatisfiable; the CB route's root for `A` holds the unit `C` next to the
+//! empty clause and publishes `A ⊑ C` (entailed: `A` is below every class).
+//! The ninth session dropped that row on the CB route, which also removed
+//! the documented row of `top-unsat` from plain `classify`; reverted in the
+//! tenth session.
 use std::process::Command;
 
 fn classify(route: Option<&str>) -> serde_json::Value {
@@ -19,11 +22,10 @@ fn classify(route: Option<&str>) -> serde_json::Value {
 }
 
 #[test]
-fn unsatisfiable_class_has_no_row_on_every_route() {
-    let auto = classify(None);
+fn unsatisfiable_class_keeps_its_row_on_the_cb_route() {
     let cb = classify(Some("cb_plain1"));
-    assert_eq!(auto["unsatisfiable"], serde_json::json!([":A"]));
     assert_eq!(cb["unsatisfiable"], serde_json::json!([":A"]));
-    assert_eq!(cb["subsumptions"], serde_json::json!([]));
-    assert_eq!(auto, cb);
+    assert_eq!(cb["subsumptions"], serde_json::json!([[":A", ":C"]]));
+    let auto = classify(None);
+    assert_eq!(auto["unsatisfiable"], serde_json::json!([":A"]));
 }

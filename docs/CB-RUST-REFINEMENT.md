@@ -30,6 +30,13 @@ run with the one-point model of a positive source.  Number restrictions
 above one (`≤n`, `≥n`): `FrontCheckN`, synthetic probes only.  Still
 refused: 2678 (data-property assertions and KM's sort clauses).
 
+Tenth session (2026-12-01, section 5.0j): a **publication audit** (the
+printed answer must equal the rows the checker read; unchecked
+`--realize`/`--properties`/`--top` outputs refused), a query-relative
+nominal check (`FrontNomQ`) and inverse roles in class expressions.  On
+the 718-input sample: 256 published (corpus 114, probes 142; before 206),
+all byte-identical to plain.
+
 Eighth session (2026-11-30, section 5.0h): **nominals** in both halves
 (`FrontNom`): any polarity, with an ABox (kept as nominal axioms),
 transitivity and chains, equality-free runs.  On the 718-input sample
@@ -231,9 +238,25 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   (proved), and the readout lemma then applies to whichever was used.
 * Untrusted lookup data that the checker verifies before use: the ontology
   index (`idxOK`), the `nothing` concept table (`nthOKB`).
-* The comparison of units with the published rows (string match on names);
-  the orchestrator's later mapping of the worker's rows to `km classify`
-  output (filtering internal names, IRIs).
+* The comparison of units with the published rows (string match on names).
+  Tenth session: the orchestrator's mapping of the worker's rows to the
+  `km classify` output is no longer trusted as a whole: the publication
+  audit (`orchestrate/cbalg_audit.rs`) maps the exact answer bytes each
+  accepted worker gave the checker and refuses unless the answer about to
+  be printed is that set (pairs, unsatisfiable classes, consistency).
+  Trusted there: the audit's own mapping (the name tables `iri_map` and
+  `named` the orchestrator recorded, the internal-name filter: `Q_`, `__`,
+  `aux_`, `def_`, prefixed names, self pairs dropped, a row with
+  `owl:Nothing` read as an unsatisfiable class whose other pairs stay), and for an inconsistent
+  answer that every class is unsatisfiable.  The later `--iris full`
+  renaming and the JSON/lines serialisation stay trusted.
+* Tenth session, frontend decoding: `r⁻` inside a class expression is
+  exported in the DL source record as the role `__inv__r` together with
+  `inverse(r, __inv__r)` (`cbalg_source::export`; the parser's own encoding
+  of an inverse operand of a property axiom, and the clausifier's name for
+  the converse).  The same models up to the fresh role, which is the
+  converse of `r` in each; `__inv__r` cannot be a source role (the parser's
+  registry keeps it fresh).
 * **Not trusted**: engine.rs, calc.rs, clause.rs, the snapshot writer, the
   order the engine used, its scheduling, deletion and optimisations. The
   snapshot is a witness; the order is recomputed by the checker.
@@ -265,6 +288,107 @@ ontologies without backward role atoms whose contexts never hold `R(x,y)`
 in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
+
+### 5.0j Tenth session (2026-12-01): publication audit; query-relative nominal check; inverse roles
+
+Checker `cbalg-cert-check-41`, engine `km-audit2` (= this branch).
+
+**Audit of the certified publish path.**  Traced from the gated worker
+(`cli.rs`) through the orchestrator (`classify_with_evidence_mode`, the
+source rewrites that recurse into it, `map_engine_out_to_evidence`, the
+inconsistent-answer path) to `km classify`'s printing (`bin/km.rs`).
+Findings: (1) `--realize`, `--properties`, `--top`, data properties,
+values and different individuals were accepted with `--cbalg-checker` and
+printed role hierarchies, instances and value tables the checker never
+reads; they are now refused (exit 2).  (2) The gate counted `ACCEPT` lines
+only, so any row added after the worker (as the alias rows were, 5.0i) or
+by a path that runs no gated worker beside one that does would have been
+printed.  Now each gated worker leaves the exact bytes the checker read
+(`$KM_CB_CBALG_LOG.rows/`), `km classify` reads them at the gate, and before
+anything reaches stdout `orchestrate::cbalg_audit` maps them with the name
+tables the orchestrator used and refuses unless the answer to be printed
+is exactly that set (every pair, every unsatisfiable class, consistency),
+both directions.  (3) Not stdout but noted: `--export-model` writes a model
+file that is not checked; `KM_ALLOW_APPROXIMATE=1` can still mark a forced
+route's answer approximate (the answer says so); without
+`KM_CB_CBALG_FRONT_REQUIRED` the clausification is trusted (as before).
+Tests: `tests/cbalg_publication_audit.rs` (a stand-in checker keeps what it
+read; the test maps those rows itself and compares them with the printed
+answer, including the rows of two equivalent classes and an unsatisfiable
+class; a stand-in that leaves an extra checked row makes `km` refuse with
+nothing on stdout; the extended flags are refused), unit tests in
+`cbalg_audit.rs`.
+
+**Query-relative nominal check (`FrontNomQ`).**  `NomOK` needs only that
+every model of `Op` is uniform on each proxy.  With *forcing* clauses
+`n(x) → P(x)` for `P ∈ τ n` and uniformity clauses for the other names,
+that holds for any `τ` (`unif_of_forcing`, `NomOK.of_forcing`), without
+`τ` being entailed.  The checker (`nomCheckQ`, tried when the run is not
+closed for `nomCheck`'s uniformity clauses) checks each root `q` on its
+own: the contexts reachable from `q`, plus those reachable from the root of
+each proxy no reached context holds; `τ n` = the units of the reached
+contexts that hold `n(x)`; `Op` = clauses + forcing + uniformity
+clauses, all merge-safe; that sub-snapshot (edges renumbered) plus, for
+each proxy without a root holding it, a root copy of a reached context
+with `n(x)` (its y-free clauses and core atoms, `n(x)` added to the core)
+must be closed for `Op` (`check`).  Then `check_entails`/`check_unsat` on
+that snapshot read `q`'s units (the same clauses as in the run), and the
+`FrontNom` readouts apply with this `Op`.  Work is bounded (refuses above
+2·10⁶ context checks).  Non-vacuity: `NVFrontNomQ` (`τ N` = all names,
+`Op` with three forcing clauses, `nvQ_nomOK`, `nvQ_forced`: `Op ⊨ N ⊑ A`
+which `O` does not entail, readouts).
+
+Of the 106 inputs refused "not closed for the uniformity clauses", the
+clause answer of 47 probes (and the 3 that plain finds inconsistent) is
+*missing* entailments that plain publishes (e.g. `pn1`: merging needed);
+no check can publish those without an engine that merges.  Of the
+others, checker 41 publishes 9 (`g6`, `g12`, `pn6`, `pn7`, `rt1`, `sn4`,
+`sn8`, `sy7`, `sy8`); 4 more pass it and then stopped at inverse roles
+(next paragraph).  The rest fail because a proxy's contexts carry an
+undecided disjunction (`rt11`: `q ⊑ C ⊔ D` holds at every context of `q`
+reached from the root of `C`; no choice of `τ q` is closed without
+re-saturating).  None of the 47 incomplete runs passes.
+
+**KM regression fixed (from the ninth session).**  The ninth session made
+the CB route drop the row of an unsatisfiable class (`373704fc`, test
+`unsat_rows_route_independent`).  That also changed plain `classify`:
+`tests/top_cli.rs::top_output_prints_no_sub_row_of_an_unsatisfiable_class`
+failed (`top-unsat`: plain `classify --lines` must print `SUB :A :E` next
+to `UNSAT :A`; docs/V1.7.0-SPEED.md 4(c3): only the extended outputs drop
+such rows, and the route dependence of these rows is a known, documented
+difference).  The orchestrator change is reverted; the q9 test now states
+the documented convention (CB route: `:A` unsatisfiable with its row
+`:A ⊑ :C`).  Since plain prints such a row on some routes only (q9: the
+automatic route has none, `top-unsat`: it has one) and the certified route
+cannot know which, the publication audit refuses an answer in which an
+unsatisfiable class has a row (`q9` is no longer published; re-run of the
+38 published inputs with an unsatisfiable class: the other 37 unchanged,
+`s13/m2/`).  Test `a_row_of_an_unsatisfiable_class_is_not_published`.
+
+**Inverse roles in class expressions.**  KM clausifies `∀r⁻.D` over its
+converse proxy `__inv__r` with bridge clauses; the source record kept
+`r⁻`, so the frontend half could not justify the bridge clauses.  The
+record now writes `r⁻` in class expressions as `__inv__r` with
+`inverse(r, __inv__r)` (section 3).  No Lean change: the existing inverse
+decoding justifies the bridge clauses (`pp1`, `ls1`: front checked true).
+
+**Measurement** (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s13/m1/`,
+`one.sh`, `driver.sh`, `results.tsv`; the same 300 + 418 inputs, certified
+only, plain outputs of `s10`, 10 in parallel, 16 GB, 900 s; `km-audit2`,
+checker 41): **published 257, none different from plain, no publication
+audit refusal** (256 after the unsatisfiable-row refusal below, which
+drops `s31_probes/q9`): corpus 114 of 300 (as before; `ore_ont_13124` refused once
+in the run with an empty checker line, a crash under load, and was
+published when re-run alone, `redo13124.tsv`), probes 143 of 418 (before
+92): 38 more from the inverse-role decoding, 13 from the query-relative
+nominal check (9 alone, 4 together with the inverse decoding).  Largest
+refusals now: nominals not closed even per query (87), frontend clauses not
+justified (47), time-outs (41), no CB worker ran (35 + 32 + 19), nominals
+with equality (35), non-positive ABox without witness (31), checker out of
+memory (20), loops with transitive roles or chains (13).  Axioms
+(`tools/cb_refine/ax10.lean`, 10 theorems): each on a subset of
+`[propext, Classical.choice, Quot.sound]`.  No KM bug found beyond the
+unchecked-output paths above.
 
 ### 5.0i Ninth session (2026-11-30/12-01): loops (Self, reflexive, irreflexive); inconsistent nominal sources
 
@@ -330,7 +454,8 @@ inputs re-run with the new check and the old engine, `ore_ont_11274` had 6
 such rows).  Under `KM_CB_CBALG_CHECKER` the engine now keeps a root per
 query, and the checker refuses a published non-internal row without a root.
 
-**KM bug fixed.**  An unsatisfiable class was published with a row on the CB
+**KM bug fixed (reverted in the tenth session, 5.0j: it changed plain
+`classify` against its documented convention).**  An unsatisfiable class was published with a row on the CB
 route when its root held a unit next to the empty clause (`s31/q9`:
 `A ⊑ C` with `A` unsatisfiable), while the automatic route lists it only as
 unsatisfiable.  The output mapping now drops the row of every unsatisfiable
@@ -1183,6 +1308,29 @@ untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
 
+**Handover (tenth session, 2026-12-01).**  Done: the publication audit
+(every printed row is a checked row), the query-relative nominal check
+(`FrontNomQ`, checker 41), inverse roles in class expressions (source
+record).  Next:
+
+* *Nominals that need merging*: 47 probes of the 106 have clause answers
+  that miss entailments (section 5.0j); publishing them needs the engine
+  to merge (a second saturation with the forcing clauses of a chosen `τ`,
+  then `nomCheckQ` on that run).  The others fail on a disjunction at a
+  proxy (`rt11`); the same second pass would decide it.
+* *Loops with transitive roles (13)*: plan worked out, not started.
+  `closeI 𝒯` changes only the roles of `Tc`, so when no loop role is in
+  `Tc` the loop semantics survive the closure.  Generalise
+  `FrontSelfNG.gen_from`/`gen_entails` from `hfrom : ModelE J OE → MX (dI J)`
+  to a map `k` with `(k J).conc = J.conc` and `(k J).role R = J.role R` for
+  `R ∈ Rs` (lemma: `selfDI σ Rs (dI (k (setL σ Rs I))) = dI (k (setL σ Rs I))`),
+  instance `k J = closeI (· ∈ x.Tc) J` with `front_entailsT`'s maps
+  (`modelT_of_dmodelT`, `dmodelT_of_modelE`, `pru = []`); for the
+  equality-free run lift `elimN` through `liftE` as `front_entailsTNom`
+  does; in the checker replace the throw at "loops with transitive roles"
+  by `Tc ∩ Rs = ∅` and the T path.
+* *Nominals with equality (35)*: as in the ninth-session handover.
+
 **Handover (ninth session, 2026-12-01).**  Done: loops (5.0i), the
 inconsistency certificate for nominal sources, alias rows.  Next, by size
 on the 718 sample (`s12/results.tsv`, `python3 ../s10/rank.py`):
@@ -1287,6 +1435,11 @@ the certified `km classify` flag and its overhead.  Open, in order of value:
 7. Classes without a root context are still outside every check.
 
 ## 7. Building and checking
+
+Tenth session: `link.sh` also links `FrontNomQ`; `tools/cb_refine/ax10.lean`
+prints the axioms of `FrontNomQ` and `NVFrontNomQ`.  Checker 41 is
+`/mnt/data1/leechuck/km-work/cb-refine-bin/cbalg-cert-check-41`, engine
+`km-audit2` in the same directory.
 
 Ninth session: `link.sh` also links `FrontSelf`, `FrontSelfN`,
 `FrontRIABuild`, `FrontRIARep`, `FrontRIAAll`, `FrontSRIQ`, `FrontSelfE`,

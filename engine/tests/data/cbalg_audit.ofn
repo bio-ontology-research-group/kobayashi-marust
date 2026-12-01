@@ -1,4 +1,5 @@
 Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
 Ontology(<http://ex.org/cbalg_audit>
 Declaration(Class(:A))
 Declaration(Class(:B))
@@ -11,5 +12,5 @@ EquivalentClasses(:A :B)
 SubClassOf(:B :C)
 SubClassOf(:C ObjectSomeValuesFrom(:r :D))
 SubClassOf(ObjectSomeValuesFrom(:r :D) :E)
-SubClassOf(:U ObjectIntersectionOf(:D ObjectComplementOf(:D)))
+SubClassOf(:U owl:Nothing)
 )

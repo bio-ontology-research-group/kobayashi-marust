@@ -257,5 +257,7 @@ mod tests {
         p.add(Axiom::ConceptAssertion(Concept::Name("B".into()), "o".into()));
         assert!(!abox_as_nominals(&mut p));
         assert_eq!(p.abox().count(), 1);
+        // the switch is process-wide: other tests of this binary must not see it
+        std::env::remove_var("KM_CBALG_FRONT");
     }
 }

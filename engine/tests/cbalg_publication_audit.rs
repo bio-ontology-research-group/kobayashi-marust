@@ -93,10 +93,9 @@ fn every_published_row_is_a_checked_row() {
             let sups: Vec<&str> = sups.as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
             if sups.contains(&"owl:Nothing") {
                 checked_unsat.insert(format!(":{a}"));
-                continue;
             }
             for s in sups {
-                if !internal(s) && s != a {
+                if s != "owl:Nothing" && !internal(s) && s != a {
                     checked_pairs.insert((format!(":{a}"), format!(":{s}")));
                 }
             }
@@ -146,4 +145,27 @@ fn certified_classify_refuses_unchecked_outputs() {
         assert!(!out.status.success(), "{flag} published under --cbalg-checker");
         assert!(out.stdout.is_empty());
     }
+}
+
+/// Plain `classify` prints the row of an unsatisfiable class on some routes
+/// only (q9: the CB route has `A ⊑ C`, the automatic route none), so the
+/// certified route refuses such an answer instead of printing either.
+#[test]
+fn a_row_of_an_unsatisfiable_class_is_not_published() {
+    let dir = scratch("cbalg_audit_unsat_row");
+    let keep = dir.join("checked");
+    std::fs::create_dir_all(&keep).unwrap();
+    let checker = fake_checker(&dir, &keep, "");
+    let out = Command::new(env!("CARGO_BIN_EXE_km"))
+        .arg("classify")
+        .arg("--cbalg-checker")
+        .arg(&checker)
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/unsat_row_q9.ofn"))
+        .env("TMPDIR", &dir)
+        .output()
+        .expect("km runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{stderr}");
+    assert!(stderr.contains("depends on the route"), "{stderr}");
+    assert!(out.stdout.is_empty());
 }

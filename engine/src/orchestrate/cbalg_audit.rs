@@ -7,7 +7,7 @@
 //! (`record_names`).  Before anything reaches stdout, [`audit`] maps every
 //! checked row with those tables, exactly as the output mapping does
 //! (internal names and self pairs dropped, a row holding `owl:Nothing` read
-//! as an unsatisfiable class), and requires the published answer to be that
+//! as an unsatisfiable class, its other pairs kept), and requires the published answer to be that
 //! set: no published pair, unsatisfiable class or consistency verdict that
 //! no checked row supports, and none missing.  Any difference refuses the
 //! answer, so an output the checker never read (an alias row, a row added
@@ -110,12 +110,13 @@ pub fn expected_from_answers(
                 continue;
             }
             let fa = map(a);
+            // plain classify lists an unsatisfiable class and keeps its row
+            // (docs/V1.7.0-SPEED.md 4(c3)); the row's pairs are entailed
             if sups.iter().any(|s| is_bottom(s)) {
-                out.unsatisfiable.insert(fa);
-                continue;
+                out.unsatisfiable.insert(fa.clone());
             }
             for s in sups {
-                if is_internal(s) || s == a {
+                if is_bottom(s) || is_internal(s) || s == a {
                     continue;
                 }
                 let fs = map(s);
@@ -195,6 +196,14 @@ pub fn compare(published: &Published, expected: &Published) -> Result<(), String
         }
         return Ok(());
     }
+    // Plain `classify` prints the row of an unsatisfiable class on some
+    // routes and not on others (docs/V1.7.0-SPEED.md 4(c3)); the certified
+    // route cannot know which one plain takes, so it does not publish one.
+    if let Some((a, b)) = published.pairs.iter().find(|(a, _)| published.unsatisfiable.contains(a)) {
+        return Err(format!(
+            "the unsatisfiable class {a} has a row ({a} ⊑ {b}), whose printing depends on the route"
+        ));
+    }
     if let Some((a, b)) = published.pairs.difference(&expected.pairs).next() {
         return Err(format!("published pair {a} ⊑ {b} is not a checked row"));
     }
@@ -227,7 +236,10 @@ mod tests {
         let answers = vec![(rows(&[("A", &["B", "Q_0", "A"]), ("C", &["owl:Nothing", "A"]), ("Q_1", &["A"])]), false)];
         let e = expected_from_answers(&answers, &map, &HashSet::new());
         assert!(e.consistent);
-        assert_eq!(e.pairs, [(":A".to_string(), ":B".to_string())].into_iter().collect());
+        assert_eq!(
+            e.pairs,
+            [(":A".to_string(), ":B".to_string()), (":C".to_string(), ":A".to_string())].into_iter().collect()
+        );
         assert_eq!(e.unsatisfiable, [":C".to_string()].into_iter().collect());
     }
 
@@ -246,6 +258,15 @@ mod tests {
         published.unsatisfiable.insert("D".into());
         assert!(compare(&published, &expected).is_err());
         published.unsatisfiable.clear();
+        // a row of an unsatisfiable class is refused even when checked
+        let answers2 = vec![(rows(&[("A", &["B", "owl:Nothing"]), ("B", &[])]), false)];
+        let expected2 = expected_from_answers(&answers2, &map, &HashSet::new());
+        let published2 = Published {
+            consistent: true,
+            pairs: [("A".to_string(), "B".to_string())].into_iter().collect(),
+            unsatisfiable: ["A".to_string()].into_iter().collect(),
+        };
+        assert!(compare(&published2, &expected2).is_err());
         published.consistent = false;
         assert!(compare(&published, &expected).is_err());
     }
