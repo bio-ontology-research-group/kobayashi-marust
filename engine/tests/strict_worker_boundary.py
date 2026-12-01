@@ -64,7 +64,10 @@ def main():
                           'KM_CLASSIFICATION_CHECKER':str(work/'missing')}
                 run(f'{sub}-{form}-{flag}-strict-refusal', cmd, payload, strict, expected_code=3)
                 run(f'{sub}-{form}-{flag}-refusal-before-parse', cmd, 'not-json', strict, expected_code=3)
-            run(f'{sub}-{form}-mode-off', cmd, payload, {'KM_CLASSIFICATION_CHECK':'0','KM_TAB_STACK_MB':'32'})
+            # A raw tableau worker answers through the Konclude port
+            # (KM_HT_BRIDGE); KM's own hypertableau declines (docs/OWN-HT-OFF.md).
+            bridge = {'KM_HT_BRIDGE':'1'} if sub == 'tableau' else {}
+            run(f'{sub}-{form}-mode-off', cmd, payload, {'KM_CLASSIFICATION_CHECK':'0','KM_TAB_STACK_MB':'32', **bridge})
 
     for flag in ['KM_CLASSIFICATION_CHECK', 'KM_FINITE_COVER_CHECK']:
         strict = {'KM_CLASSIFICATION_CHECK':'0', 'KM_FINITE_COVER_CHECK':'0', flag:'1'}
