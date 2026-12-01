@@ -118,6 +118,10 @@ The typed route catalog in `engine/src/routing.rs` is the executable definition
 of each procedure. The matrix measures 24 isolated KM mechanisms and additive
 HT combinations, plus four external baselines:
 
+Routes marked **switched off** answered only with KM's own hypertableau,
+which gave wrong "consistent" answers; `km classify` refuses them and `km
+routes` marks them ([`OWN-HT-OFF.md`](OWN-HT-OFF.md)).
+
 | Route | Procedure |
 |---|---|
 | `cb_plain16`, `cb_plain8`, `cb_plain1` | Pure CB with EL, HT, and absorption portfolio disabled |
@@ -126,16 +130,16 @@ HT combinations, plus four external baselines:
 | `elc` | Strict normalized EL completion mechanism |
 | `elc_cert` | Forced certified EL completion mechanism |
 | `lean` | Single-threaded per-function CB without the central strategy |
-| `ht_general` | Unrestricted HT measurement arm; never eligible for automatic routing (also not via the nominal general-HT probe, which is opt-in `KM_NOMINAL_GENERAL_HT_PROBE_UNCERTIFIED`); forced runs are wrong on 11647, 12566, 16372 |
-| `ht_qo` | Structurally fenced QO measurement route; excluded from automatic policy because its certificate has incomplete corpus counterexamples |
-| `ht_shoq` | Structurally fenced SHOQ measurement route; excluded because 10702 is incomplete; never selected automatically |
-| `nominal_ni_tbox` | Wine-layout SHOIN specialist; measurement-only: its runtime checks accept 16372 and publish `consistent` for an inconsistent ontology, so it is never selected automatically |
-| `ht_card` | Structurally fenced first-class cardinality measurement route; excluded because 10702 is incomplete |
+| `ht_general` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: Unrestricted HT measurement arm; never eligible for automatic routing (also not via the nominal general-HT probe, which is opt-in `KM_NOMINAL_GENERAL_HT_PROBE_UNCERTIFIED`); forced runs are wrong on 11647, 12566, 16372 |
+| `ht_qo` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: Structurally fenced QO measurement route; excluded from automatic policy because its certificate has incomplete corpus counterexamples |
+| `ht_shoq` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: Structurally fenced SHOQ measurement route; excluded because 10702 is incomplete; never selected automatically |
+| `nominal_ni_tbox` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: Wine-layout SHOIN specialist; measurement-only: its runtime checks accept 16372 and publish `consistent` for an inconsistent ontology, so it is never selected automatically |
+| `ht_card` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: Structurally fenced first-class cardinality measurement route; excluded because 10702 is incomplete |
 | `ht_bridge` | Triggered absorption plus the ported Konclude completion/classification bridge |
-| `ht_features` | One HT worker with the compatible completion feature modules combined |
-| `ht_full` | The HT feature pack plus the Konclude bridge, sequentially inside one worker |
+| `ht_features` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: One HT worker with the compatible completion feature modules combined |
+| `ht_full` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: The HT feature pack plus the Konclude bridge, sequentially inside one worker |
 | `ht_rules` | DL-safe-rule consistency procedure with CB classification |
-| `card_fn` | Functional properties as first-class `≤1` restrictions; measurement-only because forcing it regresses other inputs |
+| `card_fn` | **Switched off** (KM's own hypertableau, `OWN-HT-OFF.md`): `km classify` refuses it. Before: Functional properties as first-class `≤1` restrictions; measurement-only because forcing it regresses other inputs |
 | `nominals` | Exact CB nominal/ABox calculus; the required route for every ABox outside the source-certified positive separation fragment |
 | `nominal_ni_abox` | Post-normalization typed-ABox SHOIQ specialist: a complete data-assertion omission certificate gates a no-blocking complete-answer-or-defer worker, with exact nominal CB retained as fallback |
 | `certified_card_proxy_abox` | First-class cardinality arm with a normalized positive-role ABox consistency/taxonomy certificate; a failed certificate defers to the exact nominal CB fallback |

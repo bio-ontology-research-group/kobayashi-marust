@@ -87,6 +87,14 @@ struct CompiledHt {
 
 impl CompiledHt {
     fn instantiate(&self) -> Result<Ht, IncrementalReasoningError> {
+        // KM's own hypertableau is switched off (`tableau::own_ht_refusal`);
+        // the incremental adapter has no Lean-checked mode. Its callers fall
+        // back to the bridge or CB sessions.
+        if !crate::tableau::own_ht_test_override() {
+            return Err(IncrementalReasoningError::HtDeferred {
+                detail: crate::tableau::OWN_HT_OFF_MESSAGE.to_string(),
+            });
+        }
         let mut clauses = Vec::with_capacity(self.clauses.len());
         for clause in &self.clauses {
             clauses.push(Clause::new(

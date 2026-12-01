@@ -8609,6 +8609,43 @@ pub(crate) fn ht_lean_certification_requested() -> bool {
         .any(|name| std::env::var_os(name).is_some())
 }
 
+/// Why KM's own hypertableau may not publish an answer.
+///
+/// KM's own hypertableau (`hypertableau::Ht`, its quasi-order, cardinality
+/// and nominal arms, and the older `Tableau` behind it) is switched off as a
+/// classification producer: it answered "consistent" on inconsistent inputs
+/// (negative role assertions or `SameIndividual` with role chains or
+/// transitivity, `Trans(t)` with a universal; `docs/OWN-HT-OFF.md`). It
+/// publishes only under HT Lean certification, where `Ht::new_certified`
+/// runs under the Lean checkers and never falls back to an unchecked answer.
+/// Every other input is declined here; the automatic routes then answer with
+/// the Konclude port or the CB engine, and `km classify` refuses an explicit
+/// HT route. The DL-safe rules worker (`KM_RULES_CONSISTENCY`, a separate
+/// route with its own Lean certificate) is not affected.
+pub const OWN_HT_OFF_MESSAGE: &str =
+    "KM's own hypertableau is switched off (it gave wrong \"consistent\" answers, \
+     docs/OWN-HT-OFF.md); this worker declines the input";
+
+pub(crate) fn own_ht_refusal() -> Option<String> {
+    if ht_lean_certification_requested() || own_ht_test_override() {
+        return None;
+    }
+    Some(OWN_HT_OFF_MESSAGE.to_string())
+}
+
+/// The library's unit tests exercise the hypertableau itself in-process, so
+/// test builds keep it on unless `KM_TEST_OWN_HT_OFF` is set (the tests of
+/// the switch below). Other builds never read this variable.
+#[cfg(test)]
+pub(crate) fn own_ht_test_override() -> bool {
+    std::env::var_os("KM_TEST_OWN_HT_OFF").is_none()
+}
+
+#[cfg(not(test))]
+pub(crate) fn own_ht_test_override() -> bool {
+    false
+}
+
 /// `forced_ht` is used only by the wire-contract regression tests. Production
 /// always passes `None` and reads the selected mechanism from the environment.
 fn run_json_inner(input: &str, forced_ht: Option<bool>) -> Result<String, String> {
@@ -8703,6 +8740,13 @@ fn run_tinput_inner_with_bridge(
         }
         if bridge_only {
             return Err(bridge_defer_message(defer_reason));
+        }
+    }
+    // The Konclude port above answered or deferred. Nothing below may
+    // publish an unchecked answer of KM's own hypertableau.
+    if std::env::var_os("KM_RULES_CONSISTENCY").is_none() {
+        if let Some(reason) = own_ht_refusal() {
+            return Err(reason);
         }
     }
     let native_individuals = native_abox.individuals;
@@ -9685,6 +9729,46 @@ pub(crate) fn run_json_for_native_ht_test(input: &str) -> Result<String, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `A ⊑ B` in the worker's wire form, an input the hypertableau route
+    /// accepts.
+    fn own_ht_wire() -> String {
+        use crate::orchestrate::cb_to_ht::{HAtom, HtClause};
+        let input = crate::orchestrate::cb_to_ht::TInput {
+            concepts: vec!["A".into(), "B".into()],
+            clauses: vec![HtClause {
+                body: vec![HAtom::Concept { neg: false, c: 0, t: 0 }],
+                head: vec![HAtom::Concept { neg: false, c: 1, t: 0 }],
+            }],
+            queries: vec![0, 1],
+            ..Default::default()
+        };
+        serde_json::to_string(&input).unwrap()
+    }
+
+    #[test]
+    fn own_hypertableau_declines_without_lean_certification() {
+        let _env = crate::test_env::write();
+        let _off = crate::test_env::EnvVar::set("KM_TEST_OWN_HT_OFF", "1");
+        let _ht = crate::test_env::EnvVar::set("KM_HT", "1");
+        assert_eq!(own_ht_refusal().as_deref(), Some(OWN_HT_OFF_MESSAGE));
+        for forced in [None, Some(true), Some(false)] {
+            let error = run_json_inner(&own_ht_wire(), forced).unwrap_err();
+            assert!(error.contains("switched off"), "{error}");
+        }
+        let _on = crate::test_env::EnvVar::remove("KM_TEST_OWN_HT_OFF");
+        assert!(run_json_inner(&own_ht_wire(), None).is_ok());
+    }
+
+    #[test]
+    fn own_hypertableau_runs_in_unit_tests_and_under_lean_certification() {
+        let _env = crate::test_env::write();
+        let _off = crate::test_env::EnvVar::remove("KM_TEST_OWN_HT_OFF");
+        assert!(own_ht_refusal().is_none());
+        let _off = crate::test_env::EnvVar::set("KM_TEST_OWN_HT_OFF", "1");
+        let _cert = crate::test_env::EnvVar::set(HT_LEAN_CERTIFICATION_ENV[0], "1");
+        assert!(own_ht_refusal().is_none());
+    }
 
     #[test]
     fn selective_join_matches_complete_substitution_sets_and_seeds() {

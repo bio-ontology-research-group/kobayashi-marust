@@ -325,6 +325,47 @@ impl Route {
     pub fn is_explanation_safe(self) -> bool {
         self == Route::Auto
     }
+
+    /// Routes whose only answer producer is KM's own hypertableau
+    /// (`hypertableau::Ht` and the `Tableau` behind it). That engine is
+    /// switched off (`tableau::own_ht_refusal`, docs/OWN-HT-OFF.md), so these
+    /// routes cannot answer. The automatic supervisor still falls back from
+    /// them (`automatic_atomic_fallback`); an explicit request is refused.
+    /// Portfolios that race a hypertableau arm against CB, or put the
+    /// Konclude port first (`production_all*`, `certified_card_*`,
+    /// `nominal_ni_abox`, `certified_nominals`, `ht_bridge`), keep working
+    /// without that arm.
+    pub fn own_hypertableau_only(self) -> bool {
+        matches!(
+            self,
+            Route::HtGeneral
+                | Route::HtQo
+                | Route::HtShoq
+                | Route::HtCard
+                | Route::HtFeatures
+                | Route::HtFull
+                | Route::CardFn
+                | Route::NominalNiTbox
+        )
+    }
+
+    /// The message `km classify` prints when the user requests a route that
+    /// only KM's own hypertableau can answer; `None` when the route may run
+    /// (any other route, or HT Lean certification, where every answer is
+    /// checked by the Lean checkers).
+    pub fn own_hypertableau_refusal(self) -> Option<String> {
+        if !self.own_hypertableau_only() {
+            return None;
+        }
+        crate::tableau::own_ht_refusal().map(|_| {
+            format!(
+                "route {:?} is switched off: it answers only with KM's own hypertableau, which \
+                 gave wrong \"consistent\" answers (docs/OWN-HT-OFF.md); use auto, ht_bridge \
+                 (the Konclude port) or a CB route",
+                self.as_str()
+            )
+        })
+    }
 }
 
 impl std::fmt::Display for Route {

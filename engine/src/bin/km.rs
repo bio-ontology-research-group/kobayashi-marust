@@ -326,6 +326,9 @@ fn routes_help() {
     println!();
     println!("Prints one route per line: `auto`, `manual`, then every named procedure.");
     println!("`km classify --route ROUTE` (or KM_ROUTE=ROUTE) forces one.");
+    println!("A route marked `switched off` answered only with KM's own hypertableau,");
+    println!("which gave wrong \"consistent\" answers; km classify refuses it (exit 2,");
+    println!("docs/OWN-HT-OFF.md).");
     println!();
     println!("auto applies the source gate that selects, for each input, a mechanism");
     println!("that represents it; where none represents part of it, auto reports the");
@@ -358,7 +361,11 @@ fn routes_cmd(rest: &[String]) {
     println!("auto\tgeneral source-profile policy: fragment gate, certificate and construct rules, portfolio default (classify default)");
     println!("manual\tpreserve individually supplied KM_* options (forced: fails closed on input it does not represent)");
     for route in kobayashi_marust::routing::Route::NAMED {
-        println!("{}", route.as_str());
+        if route.own_hypertableau_only() {
+            println!("{}\tswitched off: KM's own hypertableau only (docs/OWN-HT-OFF.md)", route.as_str());
+        } else {
+            println!("{}", route.as_str());
+        }
     }
 }
 
@@ -593,6 +600,9 @@ fn classify_help() {
     println!("  --route ROUTE       force a reasoning route (see `km routes --help`); a forced");
     println!("                      route that cannot represent the input exits 3 unless");
     println!("                      KM_ALLOW_APPROXIMATE=1, which publishes an APPROXIMATE answer");
+    println!("                      routes that only KM's own hypertableau answers (ht_general, ht_qo,");
+    println!("                      ht_shoq, ht_card, ht_features, ht_full, card_fn, nominal_ni_tbox)");
+    println!("                      are switched off and exit 2 (docs/OWN-HT-OFF.md)");
     println!("  --format FORMAT     auto, functional, owlxml, rdfxml or turtle");
     println!("  --iris source|full  entity names in every output: source (default) as the input spells them");
     println!("                      (ex:A stays ex:A); full: every name as its full IRI, expanded with the");
@@ -1113,10 +1123,21 @@ fn classify_cmd(rest: &[String]) {
         }
         eprintln!("certified CB classification: publication audit passed");
     };
-    if let Some(requested) = route {
-        if let Err(error) = requested.parse::<kobayashi_marust::routing::Route>() {
-            eprintln!("{error}");
+    // An explicit route that only KM's own hypertableau can answer is
+    // refused (docs/OWN-HT-OFF.md).
+    let refuse_own_ht = |route: kobayashi_marust::routing::Route| {
+        if let Some(message) = route.own_hypertableau_refusal() {
+            eprintln!("{message}");
             exit(2);
+        }
+    };
+    if let Some(requested) = route {
+        match requested.parse::<kobayashi_marust::routing::Route>() {
+            Ok(parsed) => refuse_own_ht(parsed),
+            Err(error) => {
+                eprintln!("{error}");
+                exit(2);
+            }
         }
         std::env::set_var("KM_ROUTE", requested);
     } else if std::env::var_os("KM_ROUTE").is_none() {
@@ -1124,12 +1145,17 @@ fn classify_cmd(rest: &[String]) {
         // manual unless explicitly asked, preserving its existing JSON option
         // contract and the absorption portfolio's second frontend pass.
         std::env::set_var("KM_ROUTE", "auto");
-    } else if let Err(error) = std::env::var("KM_ROUTE")
-        .unwrap_or_default()
-        .parse::<kobayashi_marust::routing::Route>()
-    {
-        eprintln!("{error}");
-        exit(2);
+    } else {
+        match std::env::var("KM_ROUTE")
+            .unwrap_or_default()
+            .parse::<kobayashi_marust::routing::Route>()
+        {
+            Ok(parsed) => refuse_own_ht(parsed),
+            Err(error) => {
+                eprintln!("{error}");
+                exit(2);
+            }
+        }
     }
     // KM_LEAN_CHECKERS=<dir>: certificates are checked by the Lean checkers
     // in <dir>; a rejection publishes nothing (see `lean_checkers`).

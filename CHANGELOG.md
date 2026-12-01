@@ -4,6 +4,30 @@
 
 ### Changed
 
+- KM's own hypertableau (`hypertableau::Ht` and the older `Tableau`) no
+  longer publishes answers: it answered "consistent" on twelve known
+  inconsistent inputs (negative role assertions or `SameIndividual` with
+  chains or transitivity, `Trans(t)` with `∀t.C`). The routes `ht_general`,
+  `ht_qo`, `ht_shoq`, `ht_card`, `ht_features`, `ht_full`, `card_fn` and
+  `nominal_ni_tbox` are refused (exit 2); automatic routes answer with the
+  Konclude port or the CB engine. HT Lean certification and the DL-safe
+  rules route are unaffected (`docs/OWN-HT-OFF.md`).
+- Merged the proof branches: EL, CB and Konclude-port algorithm proofs in
+  Lean, the certified classification flags `--el-front-checker` and
+  `--cbalg-checker`, and the role-automaton frontend
+  (`docs/RELEASE-MERGE-1.8.x.md`).
+
+### Fixed
+
+- Wrong answers found by the proof work: EL `⊤`/`⊥` IRI collision and
+  sparse-Horn reader cases, role automata on every route, CB with equivalent
+  transitive roles and chains (missed subsumption), CB class dropping, and
+  the Konclude port's probe-root NN rule (two wrong answers). Details in
+  `docs/EL-RUST-REFINEMENT.md`, `docs/CB-ALGORITHM-PROOF.md`,
+  `docs/FRONTEND-AUTOMATA.md` and `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`.
+
+### Changed
+
 - Plain `km classify` prints no `SUB` row whose subclass is unsatisfiable,
   on every route; the class is listed under `unsatisfiable` (`UNSAT`) only.
   Before, EL routes printed every derived superclass of such a class, CB
