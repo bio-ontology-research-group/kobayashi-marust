@@ -77,6 +77,16 @@ public class ReductionsTest {
             + "DataPropertyAssertion(:age :cid \"7\"^^xsd:integer) DataPropertyAssertion(:label :cid \"C\")\n"
             + ")\n";
 
+    /** The plugin declines rather than answer when km reports dropped clauses. */
+    static void assertDeclined(Runnable query) {
+        try {
+            query.run();
+            fail("km reports a dropped clause, so the plugin declines");
+        } catch (RuntimeException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("clause(s) were dropped"));
+        }
+    }
+
     @BeforeClass
     public static void locateKm() {
         HermitDifferentialTest.locateKm();
@@ -370,8 +380,12 @@ public class ReductionsTest {
         assertTrue(k.isEntailed(entailedKey));
         assertEquals(h.isEntailed(nonEntailedKey), k.isEntailed(nonEntailedKey));
         assertFalse(k.isEntailed(nonEntailedKey));
-        assertEquals(h.isEntailed(nonEntailedDataKey), k.isEntailed(nonEntailedDataKey));
-        assertFalse(k.isEntailed(nonEntailedDataKey));
+        // Since the CB clause-reader soundness fix 2703625f (probe s29_probes/v2),
+        // km drops one unguarded clause of the data-key check under
+        // unknown_datatypes=free and reports DROPPED 1, so the plugin declines
+        // instead of answering; HermiT does not entail the key.
+        assertFalse(h.isEntailed(nonEntailedDataKey));
+        assertDeclined(() -> k.isEntailed(nonEntailedDataKey));
 
         OWLDatatype shortCode = f.getOWLDatatype(IRI.create(NS + "ShortCode"));
         OWLAxiom entailedDt = f.getOWLDatatypeDefinitionAxiom(shortCode, f.getIntegerOWLDatatype());
@@ -501,7 +515,10 @@ public class ReductionsTest {
         KMReasoner k = km(o);
         OWLClassExpression freeCustom = df().getOWLDataSomeValuesFrom(
                 d("age"), df().getOWLDatatype(IRI.create(NS + "Custom")));
-        assertNotNull(k.getSuperClasses(freeCustom, false));
+        // Since the CB clause-reader soundness fix 2703625f (probe s29_probes/v2),
+        // km drops one unguarded clause for the free custom datatype too and
+        // reports DROPPED 1, so the plugin declines this query as well.
+        assertDeclined(() -> k.getSuperClasses(freeCustom, false));
         OWLClassExpression ce = df().getOWLDataSomeValuesFrom(
                 d("age"),
                 df().getOWLDatatypeRestriction(
