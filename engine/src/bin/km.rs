@@ -1113,11 +1113,14 @@ fn classify_cmd(rest: &[String]) {
     };
     // The last step before stdout: the answer about to be published must be
     // exactly the rows the checker accepted (`orchestrate::cbalg_audit`).
-    let cbalg_audit = |log: &Option<std::path::PathBuf>, published: orchestrate::cbalg_audit::Published| {
+    // `published` is only built under `--cbalg-checker`: it copies every
+    // published pair into a string set, which plain runs must not pay for.
+    let cbalg_audit = |log: &Option<std::path::PathBuf>,
+                       published: &dyn Fn() -> orchestrate::cbalg_audit::Published| {
         if log.is_none() {
             return;
         }
-        if let Err(reason) = orchestrate::cbalg_audit::audit(&published) {
+        if let Err(reason) = orchestrate::cbalg_audit::audit(&published()) {
             eprintln!("certified CB classification refused: publication audit: {reason}");
             exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
         }
@@ -1261,7 +1264,7 @@ fn classify_cmd(rest: &[String]) {
         match classified {
             Ok(mut res) => {
                 frontend_gate(res.frontend_check_gate(Path::new(ontology)));
-                cbalg_audit(&cbalg_log, res.cbalg_published());
+                cbalg_audit(&cbalg_log, &|| res.cbalg_published());
                 if std::env::var_os("KM_TIMING").is_some() {
                     eprintln!("KM_TIMING mark: classify_json returned");
                 }
@@ -1306,7 +1309,7 @@ fn classify_cmd(rest: &[String]) {
     match classified {
         Ok(mut res) => {
             frontend_gate(res.frontend_check_gate(Path::new(ontology)));
-            cbalg_audit(&cbalg_log, res.cbalg_published());
+            cbalg_audit(&cbalg_log, &|| res.cbalg_published());
             if let Some(names) = &full_iris {
                 names.classification(&mut res);
             }

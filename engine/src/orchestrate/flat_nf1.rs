@@ -1766,6 +1766,25 @@ fn classify_sparse_horn_reader<R: BufRead>(
                 .or_default()
                 .push(*class);
         }
+        // Every individual asserted into a nominal class is one of its
+        // enumerands: `D ≡ {i}`, `i : D`, `j : D`, `j : E` entail `D ⊑ E`
+        // (`j` is `i`), which the rounds never derive.
+        let enumerated: HashSet<(u32, &str)> = redundant_nominals
+            .iter()
+            .flat_map(|nominal| {
+                nominal
+                    .individuals
+                    .iter()
+                    .map(move |individual| (nominal.defined, individual.as_ref()))
+            })
+            .collect();
+        let nominal_classes: HashSet<u32> =
+            redundant_nominals.iter().map(|nominal| nominal.defined).collect();
+        if assertions.iter().any(|(individual, class)| {
+            nominal_classes.contains(class) && !enumerated.contains(&(*class, individual.as_ref()))
+        }) {
+            return Ok(None);
+        }
         for nominal in &redundant_nominals {
             for individual in &nominal.individuals {
                 let Some(types) = explicit.get(individual.as_ref()) else {
@@ -2801,6 +2820,33 @@ SubClassOf(ObjectSomeValuesFrom(<http://e/r> <http://e/A>) <http://e/C>)
                 .as_ref()
                 .is_some_and(|g| g.get(a as usize).is_some_and(|s| s.contains(&c)));
             assert!(row.contains(&c) || reach, "A ⊑ C missing: rows {:?}", out.rows);
+        }
+    }
+
+    /// An individual asserted into a nominal class is one of its enumerands:
+    /// `D ≡ {i}`, `i : D`, `j : D`, `j : E` entail `D ⊑ E`.
+    #[test]
+    fn sparse_horn_nominal_with_an_unlisted_member_declines() {
+        let _test_env = crate::test_env::write();
+        let text = r#"Ontology(
+Declaration(Class(<http://e/D>))
+Declaration(Class(<http://e/E>))
+EquivalentClasses(<http://e/D> ObjectOneOf(<http://e/i>))
+ClassAssertion(<http://e/D> <http://e/i>)
+ClassAssertion(<http://e/D> <http://e/j>)
+ClassAssertion(<http://e/E> <http://e/j>)
+)
+"#;
+        let out = classify_sparse_horn_reader(std::io::Cursor::new(text), 2, true).expect("reader");
+        if let Some(out) = out {
+            let d = out.iris.iter().position(|n| n.as_ref().ends_with("/D")).expect("D") as u32;
+            let e = out.iris.iter().position(|n| n.as_ref().ends_with("/E")).expect("E") as u32;
+            let row = out.rows.get(&d).cloned().unwrap_or_default();
+            let reach = out
+                .reachability_graph
+                .as_ref()
+                .is_some_and(|g| g.get(d as usize).is_some_and(|s| s.contains(&e)));
+            assert!(row.contains(&e) || reach, "D ⊑ E missing: rows {:?}", out.rows);
         }
     }
 
