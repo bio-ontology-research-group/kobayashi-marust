@@ -257,6 +257,18 @@ theorem facts_childF (hcl : ClosedE O st fr lr) (hsh : ShapeF st fr lr) {i : F} 
   dsimp only at hspec
   obtain ⟨hidem, hdec, hlow, hjint, hsat, hsupp, hside⟩ := hspec
   have hnfx : nf none = none := hlow none (by show 1 < 2; omega)
+  have htr : ∀ b : GA F Con Rol, IsI b → (val nf J b ↔ Vp (upA i b)) := by
+    intro b hb
+    rcases b with ⟨s, t⟩ | ⟨q'', t⟩
+    · exact hb.elim
+    · have ht2 : trk fr t < 2 := by
+        rcases t with _ | _ | j
+        · show 1 < 2; omega
+        · show 0 < 2; omega
+        · exact hb.elim
+      show J q'' (nf t) ↔ _
+      rw [hlow t ht2]
+      exact hjint q'' t ht2
   have hnfF : ∀ j, nf (some (.f j)) ≠ none := by
     intro j h'
     rcases hside (some (.f j)) with h'' | ⟨c, hc, a, ha⟩
@@ -276,27 +288,33 @@ theorem facts_childF (hcl : ClosedE O st fr lr) (hsh : ShapeF st fr lr) {i : F} 
     have hVt : val nf J (.p q' t) := by show J q' (nf t); rw [ht]; exact hJ
     rcases t with _ | _ | j
     · rcases q' with B | R | R
-      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.c B) none) trivial
+      · obtain ⟨cp, hcp, hpm, hcb, hco⟩ := hupS (.p (.c B) none) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.c B) hpm
         rw [hs] at hv'; cases hv'
-        exact supp_of_hyp hsat hVt hsub
+        rcases hsub with hsub | ⟨d, hd, hcov⟩
+        · exact supp_of_hyp hsat hVt hsub
+        · exact supp_of_cover hfp.sat hcb hco htr hVt hd hcov
       · exact absurd trivial hns
       · exact absurd trivial hns
     · rcases q' with B | R | R
       · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.c B) (some .y)) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         exact supp_of_hyp hsat hVt (hcl.rsucc u cp hcp B hpm i v hs)
-      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.o R) (some .y)) trivial
+      · obtain ⟨cp, hcp, hpm, hcb, hco⟩ := hupS (.p (.o R) (some .y)) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.i R) hpm
         rw [hs] at hv'; cases hv'
-        exact supp_of_hyp hsat hVt hsub
-      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.i R) (some .y)) trivial
+        rcases hsub with hsub | ⟨d, hd, hcov⟩
+        · exact supp_of_hyp hsat hVt hsub
+        · exact supp_of_cover hfp.sat hcb hco htr hVt hd hcov
+      · obtain ⟨cp, hcp, hpm, hcb, hco⟩ := hupS (.p (.i R) (some .y)) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.o R) hpm
         rw [hs] at hv'; cases hv'
-        exact supp_of_hyp hsat hVt hsub
+        rcases hsub with hsub | ⟨d, hd, hcov⟩
+        · exact supp_of_hyp hsat hVt hsub
+        · exact supp_of_cover hfp.sat hcb hco htr hVt hd hcov
     · simp [trk] at hlt
   · exact supp_to_suppP (hsh.ord v) (hsupp q' t (by omega) ht hJ)
 

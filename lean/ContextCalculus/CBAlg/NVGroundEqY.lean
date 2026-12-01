@@ -241,8 +241,8 @@ theorem yS_closed : EqGlobal.ClosedE yO stY efr (fun _ => ylr) := by
     rcases yS_pos hc hpm.1 with ⟨-, -, h'⟩ | ⟨-, -, h'⟩ | ⟨-, -, h'⟩ | ⟨rfl, rfl, h'⟩ |
       ⟨-, -, h'⟩ | ⟨-, -, h'⟩ | ⟨-, -, h'⟩ <;> simp [rY, bX, aY, rF1, eqF1, rXY, bY] at h'
     obtain ⟨rfl, rfl⟩ := h'
-    exact ⟨true, by simp [stY, ysucc], EqGlobal.hypC rXY, by simp [stY, yS],
-      by simp [EqGlobal.hypC, EqGlobal.downA, rXY], by simp [EqGlobal.hypC, EqGlobal.downA, rXY]⟩
+    exact ⟨true, by simp [stY, ysucc], Or.inl ⟨EqGlobal.hypC rXY, by simp [stY, yS],
+      by simp [EqGlobal.hypC, EqGlobal.downA, rXY], by simp [EqGlobal.hypC, EqGlobal.downA, rXY]⟩⟩
   · intro u c hc B hpm i v hs
     rcases yS_pos hc hpm.1 with ⟨-, -, h'⟩ | ⟨rfl, rfl, h'⟩ | ⟨-, -, h'⟩ | ⟨-, -, h'⟩ |
       ⟨-, -, h'⟩ | ⟨-, -, h'⟩ | ⟨-, -, h'⟩ <;> simp [rY, bX, aY, rF1, eqF1, rXY, bY] at h'
