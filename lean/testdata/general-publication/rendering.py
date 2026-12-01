@@ -42,7 +42,8 @@ def main():
     rows=[]
     def save():
         (work/'results.json').write_text(json.dumps(dict(binary_sha256=hashes,tests=rows),indent=2)+'\n')
-    for route in ['auto','elc','cb','ht']:
+    # 'ht' (ht_general) is switched off (docs/OWN-HT-OFF.md); ht_bridge is the Konclude port.
+    for route in ['auto','elc','cb','ht_bridge']:
         for style in ['json','lines','graph']:
             for name, body, wanted in fixtures + [('failed-check', fixtures[0][1], None)]:
                 source=work/(name+'.ofn')
