@@ -1,11 +1,33 @@
 # The CB algorithm: a Lean model and its correctness proof
 
-Status 2026-11-30 (forty-seventh session), branch `goal/cb-algorithm`. Lean sources:
-`lean/ContextCalculus/CBAlg/` (151 files, about 46,900 lines, and `DataSingLocal.lean` beside it; no `sorry`,
+Status 2026-12-01 (fifty-third session), branch `goal/cb-algorithm`. Lean sources:
+`lean/ContextCalculus/CBAlg/` (232 files, about 73,000 lines, and `DataSingLocal.lean` beside it; no `sorry`,
 no new axioms; every main theorem depends only on `propext`,
 `Classical.choice`, `Quot.sound`).
 
-## 0. What remains: coverage by input feature (2026-12-01, fifty-second session)
+## 0. What remains: coverage by input feature (2026-12-01, fifty-third session)
+
+**Fifty-third session in one paragraph** (section 4.73). Target: the 99
+declined inputs with positive nominals and an object at-most restriction on
+which KM's Nom rule cannot fire. Proved: the model half. `RedirectEq`
+extends the positive route's redirected model to clauses with equality and
+merges inside contexts (`redirectE_model`): a realisation meeting local
+obligations is a model with the exact nominal semantics, and the one case
+that would need Nom (an at-most clause at an individual counting an
+anonymous element that points into it) is excluded by an obligation `nn`.
+`NomCount` makes the syntactic test a checked predicate (`noNN`, a `Bool`,
+`decide` on concrete sources) and proves that on KM's clausification it
+gives `nn` from a run invariant (`km_noNN_model`); `RedirectEqPos` shows
+that the positive route's closure conditions (`PosRunOK`) already give the
+new obligations where there are no number restrictions. Not proved: the
+obligations from KM's closure conditions for contexts with equality next to
+individuals, so **the 99 stay declined; coverage unchanged: 1,448 covered,
+225 declined, 35 open**. The Lean test (role chains included) selects the
+same 99 as session 52's script. Empirical check of the 45 smallest: default
+route agrees with HermiT on 44 (HermiT times out on one), CB-only route on
+38 (7 time-outs); no wrong answer.
+
+The paragraph below is the fifty-second session's.
 
 **Fifty-second session in one paragraph** (section 4.72). Task 1, positive
 nominals with object at-most restrictions (191 declined inputs): read and
@@ -7463,6 +7485,125 @@ on 5 (ore_ont_15273, 1707, 2950, 6111, 6437; the default route answers them
 and agrees), and HermiT times out on ore_ont_3794 (KM answers on both
 routes, consistent).
 
+### 4.73 Number restrictions next to nominals when Nom cannot fire: the model with merges (`CBAlg/RedirectEq.lean`, `RedirectEqPos.lean`, `NomCount.lean`, `NVRedirectEq.lean`)
+
+Fifty-third session. Target: the 99 declined inputs of section 4.72 with
+positive nominals and an object at-most restriction where no at-most
+restriction can count edges from anonymous elements into a nominal, so that
+KM's Nom rule never fires. **Result: the model-construction half is proved
+and the syntactic test is a checked Lean predicate; the link from KM's
+closure conditions to the new obligations is proved for the part the
+positive route already had, not for the equality part. The 99 stay
+declined; coverage unchanged (1,448).**
+
+**The model with merges** (`RedirectEq`). `Redirect.redirect_model` (the
+positive route's model, section 4.38) handles clauses with one neighbour
+variable. `RealE` adds merges inside a context: the normal form
+`nx e i` of `f_i(x)` in the context of `e` is a representative successor
+`f_j(x)`, the predecessor `y`, or an individual `o`, and `f_i(e)` denotes
+it (`den`). `RealEOK` lists the obligations: the ground agreement and
+interface fields of `RealOK`, the merge fields (`rep`, `parOK`, `yOK`),
+`loc` (every clause instance with neighbours among `e`'s admissible targets
+holds in `e`'s valuation, head equations and inequations read as identity
+of the denoted elements), `inv` (one-neighbour clauses read at the
+neighbour: r-Succ and r-Pred) and **`nn`**: no guard of a clause with
+several neighbours is matched by the ground role atom of an anonymous
+element pointing into an individual (the NN case).
+
+* **`cover_out`**, **`cover_in`**: every role neighbour of an element is
+  the denotation of an admissible target whose local role atom is true,
+  except an anonymous element pointing into an individual.
+* **`redirectE_model`**: under `RealEOK`, for clauses of shape `EShape`
+  (Skolem-free bodies, every neighbour variable guarded by exactly one body
+  role atom), the interpretation is a model of the clauses with equality
+  (`ModelE`), `{o}^I = {ind o}` exactly (merged individuals allowed), and
+  the ground model holds at the individuals. Proof: an instance whose
+  guarded neighbours are all covered is read at the centre (`loc`); an
+  uncovered neighbour is the NN case, which `nn` excludes for clauses with
+  several neighbours, so the clause has one neighbour and is read at it
+  (`inv`).
+* `nn_of_roles`: `nn` from role sets (anonymous elements' ground role atoms
+  only along roles `NRo`/`NRi`, no multi-neighbour guard in them).
+
+**The positive route is an instance** (`RedirectEq.realEOK_of_realOK`,
+`RedirectEqPos`). Every realisation meeting `RealOK` for `RShape` clauses,
+with a parent map, meets `RealEOK` for the clauses read with equality
+(`embE`, `toE`); `redirectE_of_real` recovers `redirect_model`'s statement.
+**`realOK_of_posRun`** exports the middle step of
+`PredK.posnom_model_fullK` (KM's closure conditions `PosRunOK` give
+`RealOK`), and **`realEOK_of_posRun`**, **`modelE_of_posRun`** compose:
+on nominal sources without number restrictions the new obligations follow
+from KM's closure conditions. Non-vacuity `NV.nv_realEOK_posSrc`: the run
+state of `NVPosSrc` (section 4.39).
+
+**The test as a checked predicate** (`NomCount`). On the Lean source
+(`Src`, `SrcX` through `noNNX`): `occS` (positive occurrences of nominal
+names: under which role, or outside a role filler), `cntS` (counted roles:
+at-most, `≥ n R.C ⊑ A`, functionality), `edgeS` (role inclusions with their
+inverse mirrors, the last letter of a role chain), `nrS` (the closure,
+iterated), **`noNN`** (a `Bool`): every positive nominal is a role filler,
+`nrS` is closed under `edgeS`, and no counted role is the inverse of a
+role in `nrS`. **`noNN_sound`**: then no counted role `T` has `T⁻`
+reachable from a filler role (`Reach`). On KM's clausification `trQG`
+(section 4.19's general number restrictions): **`hcnt_trQG`** (every clause
+that does not have one neighbour comes from an at-most, `≥ n R.C ⊑ A` or
+functionality axiom, or is an at-least clause without neighbours, and its
+body role atoms are `R(x, zᵢ)` with `R` counted), **`eshape_trQG`** (every
+clause has `EShape`), **`nn_trQG`** (`nn` from `noNN` and the run invariant
+that anonymous elements carry ground role atoms only along reachable roles),
+and **`km_noNN_model`**: for a source with `noNN`, a realisation of KM's
+clauses meeting `RealEOK0` (all obligations but `nn`) and that run
+invariant gives a model with the exact nominal semantics, without Nom.
+
+Non-vacuity: `NomCount.NV.nv_pass` (a source shaped like ore_ont_16708: a
+`hasValue` filler, an exact cardinality on another role, an ABox; `decide`),
+`nv_fail` (the probe `nn2`/`min/m3`: `A ⊑ ∃r.{o}`, `{o} ⊑ ≤ 2 r⁻.A`),
+`nv_fail_sub` (the filler role lifted by a role inclusion into the inverse
+of a functional role), `nv_reach`; **`nv_km_noNN_model`**: every
+hypothesis of `km_noNN_model` on one source (`(∃manuf.{sigma})(l1)`,
+`Functional(hasEV)`) with an anonymous element carrying `manuf(x, sigma)`.
+`NVRedirectEq.nv_model`: `redirectE_model` on the clauses of
+`C ⊑ ∃ev.B1 ⊓ ∃ev.B2 ⊓ ≤ 1 ev ⊓ ∃man.{s}` with a realisation in which
+`f₂ ↦ f₁` (the at-most clause fires: `f₁(c)`, `f₂(c)` are one element with
+`B1` and `B2`) and `f_m ↦ s` (`c`'s `man`-successor is the individual);
+`nv_anon_edge`. Axioms of all new theorems `[propext, Classical.choice,
+Quot.sound]` or fewer (`tools/cb_differential/s53_coverage/ax53.lean`,
+log `ax53.log`).
+
+**What is not proved** (why the 99 stay declined). `km_noNN_model` takes
+`RealEOK0` and the anonymous-atom invariant as hypotheses about a
+realisation of KM's run; on the positive route these come from KM's closure
+conditions (`realEOK_of_posRun`), but for clauses with equality next to
+nominals the derivation is open: the local model of a context with equality
+over terms `x, y, f_i(x)` *and individuals* (`EqPred`'s candidate model over
+that term type, `EqGlobal.hyper_local` with individual targets), the tree of
+such contexts below the ground context (`EqGlobal`/`GroundEqForestN` with
+ground atoms in tree contexts: the positive route's labels), the predecessor
+term `y` against an individual `o` when the parent is `o` (a context that
+holds both `R(y, x)` and `R(o, x)` must keep them in step for `loc` at
+`o`'s child), and the ground context's merged model (`km_eq_modelN`) with
+ground atoms pushed from tree contexts. Until then these inputs are not
+"covered under run conditions" in the sense of `.pos` (whose run condition
+`PosRunOK` is at the level of closure conditions, not of a realisation).
+
+**The corpus.** Section 4.72's script with the chain edges of `edgeS`
+added (`nnriskL.py`: a chain `S₁ ∘ S₂ ⊑ R` adds `S₂ → R` and `S₁⁻ → R⁻`, as
+the Lean test does) gives the same 99 of the 193 inputs as `nnrisk.py`. Of the
+99, 74 also have no counted role above a filler role in the forward
+direction (`strong.py`: no merge `f(x) ≈ o` of a tree element's successor
+into an individual is possible either), 25 have forward counting. A reduction
+that drops the nominal edges (`C ⊑ ∃S.{o}` to `C ⊑ ∃S.⊤`, sound when nothing
+reads `S`-edges into `o`) applies to only 4 of the 99 (`inert2.py`; ranges
+and `∀` over the filler roles read them in most), and would need KM to run
+on the reduced source; not pursued.
+
+**Empirical check** (`s53_coverage/corpus_run.sh`, the 45 smallest of the 99,
+180 s limits, HermiT 1.4, log `corpus45.log`): the default route agrees with
+HermiT on 44, and on ore_ont_3262 HermiT times out (KM: consistent); the
+CB-only route `--route nominals` agrees on 38 and times out on 7
+(ore_ont_13799, 1478, 11895, 6967, 7668, 6020, 3262); no disagreement. The
+other 54 (283 KB to 52 MB) were not run.
+
 ## 5. Where the Rust engine departs from the model
 
 None of these is known to lose an answer; each needs its own argument before
@@ -8516,6 +8657,41 @@ two inputs HermiT cannot read; sections 4.62, 4.63).
    forced data with Self (2: with an ABox, and ore_ont_9240 without), the
    four datatype maps outside `XsdMap2` (ore_ont_3685, 9054, 12653, 1618).
    (4) Cross-cutting, unchanged.
+
+47. Fifty-third session (sections 0, 4.73): the 99 inputs where Nom cannot
+   fire. Proved: the model with merges and nominals (`redirectE_model`),
+   the checked test (`noNN`, `noNN_sound`), its use on KM's clauses
+   (`hcnt_trQG`, `eshape_trQG`, `nn_trQG`, `km_noNN_model`), and the
+   positive route as an instance (`realEOK_of_posRun`), each with a
+   non-vacuity witness. Not proved: the obligations `RealEOK0` and the
+   anonymous-atom invariant from KM's closure conditions for contexts with
+   equality next to individuals. Coverage unchanged (1,448 / 225 / 35).
+   Empirical: 45 smallest of the 99, no wrong answer (CB-only: 38 agree,
+   7 time-outs; default: 44 agree, HermiT times out on one).
+
+   **Handover for the next session (written at the end of the
+   fifty-third), in order:**
+   (1) *The local step with individuals.* Instantiate `EqPred` (or
+   `EqPredC`, canonical encodings as in the ground context) over the terms
+   `x`, `y`, `f_i(x)` and the individuals, with the predicate symbols of
+   `EqGlobal.PS` (ground atoms `B(o)`, `R(x, o)`, `R(o, x)` are predicate
+   atoms over the term `o`); generalise `EqGlobal.hyper_local` to neighbour
+   targets among these terms; read off `RealE.nx` from the normal form and
+   `RealE.V` from the candidate valuation; derive `RealEOK0.loc`.
+   (2) *The tree.* `EqGlobal.nodeFrom`/`GroundEqForestN` with such nodes
+   below the ground context, giving `rep`, `parOK`, `yOK`, `ifc`, `gnd`;
+   the predecessor `y` of a child of an individual `o` against the term `o`
+   (keep `R(y, x)` and `R(o, x)` in step, or rewrite `y` to `o` in such
+   contexts).
+   (3) *The run invariant* `hro`/`hri` of `km_noNN_model`: ground role atoms
+   in tree contexts arise only from Eq on `f_i(x) ≈ o` with `{o}(f_i(x))`
+   (a nominal filler) and from role inclusions; on the 74 inputs without
+   forward counting of filler roles (`strong.py`) no other merge into an
+   individual happens, so they are the first target; the 25 others also
+   merge tree successors into individuals by counting at the tree element.
+   (4) Then a router route for `noNN` sources, read under run conditions as
+   `.pos` is, and the coverage count.
+   (5) As item 46 (1)–(4) otherwise.
 
 ## 7. Building and checking
 
