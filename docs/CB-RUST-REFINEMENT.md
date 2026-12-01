@@ -37,6 +37,13 @@ nominal check (`FrontNomQ`) and inverse roles in class expressions.  On
 the 718-input sample: 256 published (corpus 114, probes 142; before 206),
 all byte-identical to plain.
 
+Eleventh session (2026-12-01, section 5.0k): loops with transitive roles
+(`FrontSelfNT`, checker 42), the routes that print rows of unsatisfiable
+classes (a decision for the user, not changed), test environment leaks.
+Core set: 22 of 23 published, byte-identical.  On the 718-input sample:
+259 published (corpus 114, probes 145; before 256), all byte-identical to
+plain.
+
 Eighth session (2026-11-30, section 5.0h): **nominals** in both halves
 (`FrontNom`): any polarity, with an ABox (kept as nominal axioms),
 transitivity and chains, equality-free runs.  On the 718-input sample
@@ -219,6 +226,11 @@ No `sorry`, no new axiom, no `native_decide`. `#print axioms`: section 7.
   cover check proves the run's clauses equivalent to its `elimN`), the loop
   concept table `σ` (checked injective and fresh), the merge role `ε`, the
   renamings of the cover check and the loop proxies' readings.
+  Eleventh session: with transitive (closed) roles the loop semantics is
+  read for the roles `Ru` that have a loop atom in the loop source
+  (`FrontSelfNT`, `selfDI σ Ru`); the checker refuses a source that
+  mentions the loop concept of any other role and a run in which a role of
+  `Ru` is closed.
 * For the positive half of a run with equations in its contexts
   (`CertHistE`): the decoding of the history's `paramodulate` evidence
   (`left`, `right` as `s ≈ t`; the literal's kind picks Eq into a
@@ -288,6 +300,128 @@ ontologies without backward role atoms whose contexts never hold `R(x,y)`
 in a head, nothing (`EqNoOffer.completenessE0`, fifth session; 2678).
 
 ## 5. Results on corpus ontologies
+
+### 5.0k Eleventh session (2026-12-01): loops with transitive roles; rows of unsatisfiable classes; test environment
+
+Checker `cbalg-cert-check-42`, engine `km-audit4` (= `7bdffeaa`; this
+session changed no engine code, only tests).
+
+**Core set.**  The 23 CB-routed corpus ontologies with `km-audit4` and
+checker 41 (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s14/core23/log`,
+plain outputs recomputed with the same binary and equal to the `s12` ones):
+22 published, each byte-identical to plain; 2678 refused (frontend half:
+data-property assertions), as before.  Every published one passed the
+publication audit.  Re-run with checker 42 (`log42`): the same 22
+published, byte-identical, 2678 refused.
+
+**Loops with transitive roles (`FrontSelfNT`).**  `FrontSelfNG.gen_entails`
+needs the frontend check's completeness map to be the identity; with
+transitive roles it is `closeI Tc` (every role of the closure set replaced by
+its transitive closure), which changes the loops of a closed role.
+`genK_entails` (`unsat`, `consistent`) takes any completeness map `k` that
+keeps the concepts and the roles that have loop atoms (`selfDI_k`), so the
+loop semantics survives the closure when no role with a loop atom is closed.
+The roles of `elimN` (every role: an instance of a clause can send a
+neighbour to `x`, which makes a loop of any role) and the roles with loop
+atoms `Ru` are now separate: the loop semantics is read for `Ru`
+(`selfDI σ Ru`), the hypotheses about loop atoms only for `Ru`
+(`holds_deA'`).  Instances: `front_entailsTT` (`frontOKT`, no pruned
+bridge, `Ru ∩ Tc = ∅`), end to end `selfT_entails` (runs with equality,
+through `elimNQ`) and `selfTN_entails` (equality-free runs, through `elimN`;
+`liftSE`, `deloopE_liftSE`), and with a positive ABox `front_entailsATN`,
+`front_entailsATQ` (`sumClosed_TT`, `full_TT`: the one-point model is
+transitive).  Non-vacuity: `NVFrontSelfNT` (`T` transitive and closed, `r`
+with a loop, `C(z₀) ∧ T(x,z₀) → P(x)`, the marker propagation
+`P(z₀) ∧ T(x,z₀) → P(x)`, `A(x) → r(x,x)`; `frontOKT`, the cover both ways and
+every other hypothesis decided; the source does not entail `A ⊑ C`, so
+neither does the run).  Axioms (`tools/cb_refine/ax11.lean`, 22 theorems):
+each on a subset of `[propext, Classical.choice, Quot.sound]`.  Checker 42:
+the throw "loops with transitive roles or chains" now covers chains only;
+with loops and a non-empty closure set it refuses numbers, a non-positive
+ABox, a closed role with a loop atom and a source that mentions the loop
+concept of a role without loop atoms.  Of the 13 inputs refused for this
+reason, 3 publish (`sriqx/x1`, `x4`, `x5`, byte-identical); the others
+stop at chains (5), a closed loop role (`ore_ont_8298`: a role that is
+transitive and has loops; the loops of the closure would have to be read as
+`TransGen` loops), pruned bridges (`ore_ont_1475`), a non-positive ABox (2)
+and clauses the frontend does not justify (`sriqx/x3`).
+
+**Nominals with equality: not done.**  The 35 refusals (10 corpus, 25
+probes) are runs with functional, inverse-functional or at-most clauses and
+nominals (e.g. `nominal_probes/n3`: `A ⊑ ∃r.{a}`, `B ⊑ ∃r.{a}`,
+`Functional(r⁻)`).  `FrontNom.merge_model` merges the elements of a proxy
+into one; with a functional role that merge breaks functionality unless the
+successors of the merged elements are merged too, and with an
+inverse-functional role their predecessors.  The merge must therefore be
+the least congruence that contains the proxy's elements and is closed under
+the equality clauses, and every class of that congruence must carry one
+label set, which `τ` does not give: the check would have to decide, per
+run, that the identified successors have the same types (a model
+construction, not a closure check).  Plan in section 6.
+
+**Rows of unsatisfiable classes: which routes print them.**  Plain
+`km classify` prints `SUB C D` rows for an unsatisfiable class `C` on some
+routes and not on others.  Five inputs
+(`s14/unsatrows/`: `u1` `A ⊑ B ⊑ C`, `A ⊑ ⊥`; `u2` the same with
+`A ⊑ ∃r.D`, `D ⊑ ⊥`; `u3` `A ⊑ B ⊑ C`, `A ⊑ ¬C`; `q9`; `top-unsat`) on every
+route of `km routes` (`table.tsv`, rows printed for unsatisfiable classes /
+rows entailed):
+
+| route family | u1 | u2 | u3 | q9 | top-unsat |
+|---|---|---|---|---|---|
+| EL (`elc`, `elc_cert`, `certified_el_production`) and the portfolio routes when an EL arm answers (`auto`, `default*`, `production_all*`, `manual`, `cb_portfolio16`, `certified_card_proxy_abox`) | all 2 | all 2 | all 2 (`elc` refuses: not EL) | `auto`, `production_all*`, `certified_el_production`: none; the others: 1 (`elc`, `elc_cert` refuse) | 1 |
+| CB (`cb_plain*`, `cb_absorb*`, `cb_trigger*`, `cb_absorb_portfolio16`, `lean`, `seq_on/off`, `nominals`, `nominal_ni_abox`, `ht_rules`) | none | none | 1 of 2 | 1 | none |
+| HT and tableau (`ht_general`, `ht_full`, `ht_features`, `ht_bridge`, `ht_card`, `card_fn`, `certified_nominals`, `certified_card_nominals`) | none | none | none | none | none |
+
+So EL routes list every derived superclass of an unsatisfiable class, CB
+routes list the units its root context derived before the empty clause (a
+subset that depends on the order of saturation), HT routes none; `auto`
+answers through whichever arm wins.  Every printed row is entailed (an
+unsatisfiable class is below every class); none of the three is the
+complete set (every class).  The documented format says only "SUB C D: C is
+subsumed by D"; docs/V1.6.0-STATUS.md (2026-11-10) calls these rows "no
+information once UNSAT is printed" and has the P3 stage drop them,
+docs/V1.7.0-SPEED.md 4(c3) drops them from every extended output
+(`--realize`, `--values`, `--properties`) but keeps them in plain
+`classify`, and `tests/top_cli.rs` asserts the `top-unsat` row.  In the
+718-input sample 59 consistent plain answers have an unsatisfiable class;
+3 of them (all corpus: `ore_ont_12992` 55 rows, `14861` 1,440, `7868`
+1,110) print such rows.  Decision for the user (not changed here):
+(A) plain `classify` drops every `SUB` row whose subclass is unsatisfiable,
+as the extended outputs do (route-independent; changes those 3 answers and
+the `top-unsat` test; the certified route then publishes `q9`); (B) keep the
+documented route dependence (the certified route keeps refusing such
+answers); (C) print every class as a superclass of an unsatisfiable class
+(complete, large).  Recommended: (A).
+
+**Test environment.**  Library tests share one process environment;
+`test_env` gives every test a read or write lock.  Fixed: tests that set a
+variable without restoring it (`KM_HT_NUMBER` in ten hypertableau tests,
+`KM_CACHE_CONFORMANCE` in two source-statistics tests, `KM_TAB_CAREFUL_NOBJ`
+in two tableau tests, `KM_CBALG_FRONT` in `cbalg_source`, which set it
+without any lock): each now holds the write lock and a scoped `EnvVar`; 61
+library tests that took no lock at all now take the read lock (found by a
+scan of every `#[test]` body).  Integration tests: `incremental_reasoning`
+(two tests set `KM_THREADS` while the others ran; now a read/write lock and
+a restoring guard) and `mirror_route` (a test spawned `km` while another
+test had its worker variables set, so the child inherited them; now it
+takes the file's lock).   Library tests (`cargo test --release --lib`, three runs): 3288 passed,
+21 failed, the same 21 as before the change and in each run (they need the
+Lean checker variables of `lean/checker-env.sh`, which these runs did not
+set); `incremental_reasoning`, `mirror_route`, `cbalg_publication_audit`,
+`unsat_rows_route_independent` pass.
+
+**Measurement** (`/mnt/data1/leechuck/km-work/cb-refine-s5/work/s14/m1/`,
+`one.sh`, `driver.sh`, `results.tsv`; the same 300 + 418 inputs, certified
+only, plain outputs of `s10`, 10 in parallel, 16 GB, 900 s; `km-audit4`,
+checker 42): **published 259, none different from plain** (before 256):
+corpus 114 of 300 (as before; `ore_ont_12792` refused once in the batch
+with an empty checker line, a crash under load, and was published when re-run
+alone, `redo12792.tsv`), probes 145 of 418 (before 142: `sriqx/x1`, `x4`,
+`x5`).  Largest refusals (`python3 ../../s10/rank.py results.tsv`): nominals
+not closed even per query (87), no CB worker ran (49 + 35), frontend clauses
+not justified (48), time-outs (43), nominals with equality (35), ABox without
+consistency witness (31), checker out of memory (20).
 
 ### 5.0j Tenth session (2026-12-01): publication audit; query-relative nominal check; inverse roles
 
@@ -1308,6 +1442,32 @@ untrusted) agrees with the Lean checker on all inputs both finished.
 
 ## 6. What remains
 
+**Handover (eleventh session, 2026-12-01).**  Done: loops with transitive
+roles when no role with a loop atom is closed (`FrontSelfNT`, 3 probes),
+the route table of rows of unsatisfiable classes (5.0k; open decision:
+recommended (A), drop those rows from plain `classify`), test environment
+leaks.  Next:
+
+* *Decision on rows of unsatisfiable classes* (5.0k): with (A) the
+  orchestrator drops the rows in plain `classify` (as `split_with_options`
+  does for the extended outputs), `tests/top_cli.rs` and
+  `tests/unsat_rows_route_independent.rs` change, and the audit's refusal
+  of such rows becomes dead code (keep it as a guard).
+* *Nominals with equality (35)*: needs a merged model that is a congruence
+  for the equality clauses.  Plan: per proxy `n`, the closure `≡` of
+  `{elements with n}` under "same functional predecessor/successor"; Lean:
+  `merge_modelE` over `ModelE` with the quotient by `≡`, valid when every
+  class of `≡` is uniform for a label assignment `τ'` that the checker reads
+  from the run (the contexts reached from the proxy's root along functional
+  roles), and the forcing clauses of `FrontNomQ` extended to those
+  successors; check per query as `nomCheckQ` does.  Start with
+  `nominal_probes/n3` and `s32/n1`.
+* *A closed role with loops* (`ore_ont_8298`): read the loop concept of a
+  closed role as `TransGen` loops (`selfDI` with `closeI` applied first) and
+  show that the frontend's completeness map turns a model of `elimN` into
+  one; or refuse as now.
+* *Loops with chains (4)*, *pruned bridges with loops* (`ore_ont_1475`).
+
 **Handover (tenth session, 2026-12-01).**  Done: the publication audit
 (every printed row is a checked row), the query-relative nominal check
 (`FrontNomQ`, checker 41), inverse roles in class expressions (source
@@ -1435,6 +1595,12 @@ the certified `km classify` flag and its overhead.  Open, in order of value:
 7. Classes without a root context are still outside every check.
 
 ## 7. Building and checking
+
+Eleventh session: `FrontSelfNT` and `NVFrontSelfNT` are proof-only (the
+checker does not import them; `link.sh OUT CBAlgCertCheck` relinks it);
+`tools/cb_refine/ax11.lean` prints the axioms of 22 theorems.  Checker 42 is
+`/mnt/data1/leechuck/km-work/cb-refine-bin/cbalg-cert-check-42`, engine
+`km-audit4`.
 
 Tenth session: `link.sh` also links `FrontNomQ`; `tools/cb_refine/ax10.lean`
 prints the axioms of `FrontNomQ` and `NVFrontNomQ`.  Checker 41 is
