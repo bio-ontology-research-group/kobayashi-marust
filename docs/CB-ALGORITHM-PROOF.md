@@ -7392,8 +7392,12 @@ tree elements that point into individuals (the positive route's labels,
 section 4.38), and merges of Skolem terms of tree elements into individuals,
 but not Nom. The 13 inputs with positive nominals and only at-least or data
 at-most restrictions (`sub13.py`) are among the other declined inputs. A
-CB-only run of the 43 object-only declined inputs (`kmrun.sh`, 180 s,
-`km43.log`) is reported in section 0.
+CB-only run (`kmrun.sh`, 180 s, 12 GB, `km43.log`) of the 43 object-only
+declined inputs with positive nominals and number restrictions, first 24
+done when this was written: 8 answered (all consistent), 11 time-outs, 5
+refused by the engine's own limit (exit 4, "did not reach its complete
+fixpoint"); HermiT 1.4 itself needs more than 180 s on most of them, and on
+the one compared (ore_ont_11005) the answers agree.
 
 **Forced data without individuals** (`DataTBoxX`). On an input without
 individuals KM runs the unsorted abstraction `s` (section 4.61): `⊤` ranges
@@ -7451,6 +7455,13 @@ reads `Neg` off role clauses in nominal mode and misses these in KM's
 TBox clause list): they are covered **given the datatype-map conditions**,
 like ore_ont_4410, 2837, 8666. So **22 covered and 4 covered given the
 datatype-map conditions**; open 61 → 35.
+
+**Empirical check** (`s52_coverage/tbrun.sh`, 300 s limits, `tb26.log`): all
+26 inputs, default route and the CB-only TBox route `cb_plain1`, against
+HermiT 1.4. No disagreement: 45 of the 52 runs agree; `cb_plain1` times out
+on 5 (ore_ont_15273, 1707, 2950, 6111, 6437; the default route answers them
+and agrees), and HermiT times out on ore_ont_3794 (KM answers on both
+routes, consistent).
 
 ## 5. Where the Rust engine departs from the model
 
@@ -8475,6 +8486,36 @@ two inputs HermiT cannot read; sections 4.62, 4.63).
    nodes under one object), forced data with Self and an ABox (1).
    (4) Cross-cutting, unchanged from item 41 (4); the published route
    theorems are not yet the ones the certificate wire refers to.
+
+46. Fifty-second session (sections 0, 4.72): positive nominals with object
+   at-most restrictions read and probed (Nom rule; eleven NN probes agree
+   with HermiT where KM answers; the CB-only route does not finish on
+   `≤ 2` into a nominal with forced predecessors, `s52_probes/min/m3`, an
+   equality blow-up, no wrong answer, no engine change); a syntactic split
+   of the 193 declined inputs (99 cannot trigger Nom, 94 can); forced data
+   without individuals proved (`DataTBoxX`: the unsorted abstraction has the
+   real answers). Covered 1,422 → 1,448, declined 225, open 61 → 35.
+
+   **Handover for the next session (written at the end of the
+   fifty-second), in order of the inputs affected:**
+   (1) *Positive nominals with number restrictions* (204 declined). Start
+   with the 99 inputs of `nnrisk193.txt` with `risk: False`: no at-most
+   counts edges from anonymous elements into a nominal, so KM's run never
+   fires Nom; what is needed is H5's merged model (`km_eq_modelN`) with
+   tree elements that carry role atoms into individuals (the positive
+   route's labels, section 4.38) and merges `f(x) ≈ o` of a tree element's
+   Skolem successor into an individual (functional roles at tree elements
+   pointing to a nominal). The 94 with risk need the Nom rule's completeness
+   (the paper's labels; KM's per-firing blocks would have to be related to
+   them) and, in practice, a CB engine that terminates on `min/m3`.
+   (2) The CB-only route on the 43 object-only declined inputs: `km43.log`
+   has 24 of 43; the rest of the run was still going.
+   (3) As item 45 (3): Self with individuals and X (19), DL-safe rules and
+   keys (13), asymmetric or disjoint roles (11), Self with complex class
+   assertions and an RBox (3), exact data cardinalities in equivalences (2),
+   forced data with Self (2: with an ABox, and ore_ont_9240 without), the
+   four datatype maps outside `XsdMap2` (ore_ont_3685, 9054, 12653, 1618).
+   (4) Cross-cutting, unchanged.
 
 ## 7. Building and checking
 
