@@ -103,7 +103,9 @@ def main():
         return path, log
 
     for sub, route, variable in [('engine','cb_plain1','KM_ENGINE'), ('elc','elc','KM_ELC_BIN'),
-                                 ('tableau','ht_general','KM_TAB_BIN')]:
+                                 # ht_general is switched off (docs/OWN-HT-OFF.md);
+                                 # ht_bridge runs the Konclude port in the same km tableau worker.
+                                 ('tableau','ht_bridge','KM_TAB_BIN')]:
         path, log = wrapper(sub, 'supervised-'+sub)
         overrides = {variable:str(path), 'KM_NO_INPROC_ELC':'1', 'KM_NO_INPROC_HT':'1', 'KM_TAB_STACK_MB':'32'}
         def checked_worker(p):

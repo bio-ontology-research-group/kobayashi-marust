@@ -44,6 +44,43 @@ it merged without a conflict.
 - `goal/lean-completeness` and `goal/finite-enumeration` are already
   contained in `development/v1.8.0` (0 commits ahead).
 
+## Semantic conflicts found after the merge
+
+- Lean: `goal/cb-refine` (`c112baeb`) let `ClosedE.succ` be met by a
+  covering clause (`CoversE`). `goal/cb-algorithm`'s `EqForest.facts_childF`
+  (a copy of `facts_child`) and `NVGroundEqY` used the old field; both now
+  take both cases, as `facts_child` does (`e2e03c8f`).
+- Rust: `goal/konclude-refine` read `KM_HT_CERT_NO_SATCACHE_BLOCKING` inline
+  in the completion hot path (`completion_hot_path_env` failed); it is now a
+  cached completion flag. Its `e5c41ad0` (full `≤1` restrictions critical for
+  the satisfiable expander cache) also recovers the fixtures of the negative
+  controls in `bridge_satcache` and `cb_nn1811`; the controls now switch it
+  off too (`KM_HT_DIAG_SATEXP_KONCLUDE_CARD=1`).
+
 ## After the merge
 
-KM's own hypertableau is switched off (`OWN-HT-OFF.md`).
+KM's own hypertableau is switched off (`OWN-HT-OFF.md`), and
+`certified_card_proxy_abox` runs the Konclude port in place of its card arm.
+
+## Checks (on `dab62ace`, 2026-12-01, lc office workstation)
+
+- Lean: `lake build` of the default targets passes. One traversal over all
+  104,008 constants of the 1,127 project modules (`ContextCalculus`,
+  `Validation`) reaches only the axioms `propext`, `Classical.choice`,
+  `Quot.sound` (no `sorryAx`).
+- Rust, CI recipe (`--lib` without the 22 checker-bound tests, then every
+  integration target but `cb_live_state`, `elc_certificate`,
+  `ht_taxonomy_certificate`): 3,912 passed, 0 failed, 13 ignored. The
+  skipped tests run inside the Lean gates below.
+- Lean gates (`lean/run-*-certification-gate.sh`, set up as for 1.8.0):
+  rules 40 of 40 (same tests and outcomes as the 1.8.0 rules gate on
+  `18051ae1`), ht 254 of 254, cb 44 of 44, elc 9 of 9, as in 1.8.0.
+- Answers on the 592-ontology ORE corpus, `km classify --lines`, 1.8.0
+  (`18051ae1`) against this branch (120 s, 9 GB, 4 CPUs each): 584 the same
+  (including 35 inputs rejected as invalid, 3-4 time-outs and 2 memory-cap
+  kills on both). Seven differ only by dropped `SUB` rows whose subject is
+  an unsatisfiable class (11315, 12414, 1325, 2497, 4755, 7868, 8068; the
+  `UNSAT` rows are unchanged). `ore_ont_7499` timed out with the first
+  switched-off build (its 1.8.0 answer came from the own-HT card arm); with
+  the Konclude port on `certified_card_proxy_abox` it gives the 1.8.0 answer
+  byte for byte in 29 s.
