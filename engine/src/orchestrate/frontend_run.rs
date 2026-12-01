@@ -310,6 +310,7 @@ fn run_ofn_in_process(
         nominal_abox: result.nominal_abox,
         rules: result.rules,
         data_roles: result.data_roles,
+        cbalg_source: result.cbalg_source,
     };
     if abort_on_uncarried
         && (meta.uncarried_data_assertions > 0

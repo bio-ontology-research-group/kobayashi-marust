@@ -262,6 +262,7 @@ mod tests {
     }
     const BODY: &str = "ClassAssertion(:Seed :a) SubClassOf(:Seed :Left) SubClassOf(:Seed ObjectHasValue(:p :b)) ObjectPropertyDomain(:p :Base) EquivalentClasses(:Joined ObjectIntersectionOf(:Base ObjectHasValue(:p :b))) EquivalentClasses(:Target ObjectIntersectionOf(:Left :Joined)) SubClassOf(:Target :Bad) SubClassOf(:Bad :Edible) SubClassOf(:Base :Liquid) DisjointClasses(:Edible :Liquid)";
     #[test] fn conjunctive_has_value_domain_support_and_repairs() {
+        let _test_env = crate::test_env::read();
         let support=candidate(BODY).unwrap(); assert_eq!(support.len(),10);
         for axiom in &support { assert!(BODY.contains(axiom)); }
         assert!(candidate(&BODY.replace("SubClassOf(:Target :Bad)", "")).is_none());
@@ -270,17 +271,20 @@ mod tests {
         assert!(candidate(&BODY.replace("ObjectHasValue(:p :b)))", "ObjectHasValue(:p :c)))")).is_none());
     }
     #[test] fn aliases_and_asserted_role_domain_are_original_supports() {
+        let _test_env = crate::test_env::read();
         let body="ObjectPropertyAssertion(:p :a :b) ObjectPropertyDomain(:p :A) ClassAssertion(<urn:object#B> :a) DisjointClasses(:A :B)";
         assert_eq!(candidate(body).unwrap().len(),4);
         assert!(candidate(&body.replace("<urn:object#B> :a", "<urn:object#B> :c")).is_none());
     }
     #[test] fn unsupported_annotated_anonymous_and_distinct_individuals_do_not_certify() {
+        let _test_env = crate::test_env::read();
         assert!(candidate("ClassAssertion(:A :a) ClassAssertion(:B :b) DisjointClasses(:A :B)").is_none());
         assert!(candidate("ClassAssertion(:A :a) SubClassOf(:A ObjectUnionOf(:B :C)) DisjointClasses(:A :B)").is_none());
         assert!(candidate("ClassAssertion(Annotation(:note \"x\") :A :a) ClassAssertion(:B :a) DisjointClasses(:A :B)").is_none());
         assert!(candidate("ClassAssertion(:A _:a) ClassAssertion(:B _:a) DisjointClasses(:A :B)").is_none());
     }
     #[test] fn functional_values_require_explicit_inequality_and_exact_supports() {
+        let _test_env = crate::test_env::read();
         let body="ClassAssertion(:Seed :a) SubClassOf(:Seed :Red) EquivalentClasses(:Red ObjectIntersectionOf(:Wine ObjectHasValue(:p :r))) SubClassOf(:Red :White) SubClassOf(:White ObjectHasValue(:p :w)) FunctionalObjectProperty(:p) DifferentIndividuals(:r :w)";
         let support=candidate(body).unwrap(); assert_eq!(support.len(),7);
         for axiom in &support { assert!(body.contains(axiom)); }
@@ -291,18 +295,21 @@ mod tests {
         assert!(candidate(&body.replace("FunctionalObjectProperty(:p)", "FunctionalObjectProperty(:q)")).is_none());
     }
     #[test] fn asserted_inequality_resolves_aliases_without_unique_names() {
+        let _test_env = crate::test_env::read();
         let body="ObjectPropertyAssertion(:p :a :r) ObjectPropertyAssertion(:p :a :w) FunctionalObjectProperty(:p) DifferentIndividuals(<urn:object#r> :w)";
         assert_eq!(candidate(body).unwrap().len(),4);
         assert!(candidate(&body.replace("DifferentIndividuals(<urn:object#r> :w)", "")).is_none());
         assert!(candidate(&body.replace("DifferentIndividuals(<urn:object#r> :w)", "SameIndividual(:r :w)")).is_none());
     }
     #[test] fn duplicate_source_and_collision_control() {
+        let _test_env = crate::test_env::read();
         let text=format!("Prefix(:=<urn:object#>) Ontology({BODY} ClassAssertion(:Seed :a))");
         let mut scan=crate::source_locality::scan(&text).unwrap();
         let ids=propose(&text,&scan).unwrap();assert_eq!(ids.iter().copied().collect::<BTreeSet<_>>().len(),ids.len());
         scan.statements[0].hash=scan.statements[1].hash;assert!(propose(&text,&scan).is_none());
     }
     #[test] fn bounded_unsupported_nodes_decline_without_legacy_parser() {
+        let _test_env = crate::test_env::read();
         assert!(candidate("ClassAssertion(:\u{120} :a) ClassAssertion(:B :a) DisjointClasses(:A :B)").is_none());
         let deep=format!("SubClassOf(:A {}:B{})", "ObjectIntersectionOf(:A ".repeat(300), ")".repeat(300));
         assert!(candidate(&deep).is_none());

@@ -68,7 +68,7 @@ fn main() {
         // Phase-2 byte-identity gate vs engine/py/cb_to_ht.py)
         Some("cb_to_ht") => cb_to_ht_cmd(),
         _ => {
-            eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] <ontology>");
+            eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> subclass <SUB> <SUPER>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> unsatisfiable <CLASS>");
             eprintln!("       km explain [OPTIONS] <ontology.ofn> inconsistent");
@@ -572,7 +572,7 @@ fn cb_to_ht_cmd() {
 }
 
 fn classify_help() {
-    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] <ontology>");
+    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
     println!();
     println!("  --lines             tab-separated line output (default: JSON)");
     println!("  --json-edges        JSON whose subsumptions are graph edges (take their transitive closure)");
@@ -608,8 +608,8 @@ fn classify_help() {
     println!("  DROPPED N           clauses outside the handled fragment (N > 0: incomplete answer)");
     println!("  APPROXIMATE<TAB>R   (forced route, KM_ALLOW_APPROXIMATE=1) the answer is approximate: R");
     println!("  LENIENT<TAB>W       (--lenient) source rewrite applied before the certified pipeline: W");
-    println!("  SUB<TAB>C<TAB>D     C is subsumed by D");
-    println!("  UNSAT<TAB>C         C is unsatisfiable");
+    println!("  SUB<TAB>C<TAB>D     C is subsumed by D (C satisfiable; on every route)");
+    println!("  UNSAT<TAB>C         C is unsatisfiable (below every class; no SUB rows of its own)");
     println!("  TYPE<TAB>a<TAB>C    (--realize) O entails C(a); owl:Thing is never listed");
     println!("  SAME<TAB>a<TAB>b    (--realize) O entails a = b, once per pair with a < b");
     println!("  TOP<TAB>C           (--top) C is equivalent to owl:Thing");
@@ -657,6 +657,7 @@ fn classify_cmd(rest: &[String]) {
     let mut export_model: Option<String> = None;
     let mut export_model_budget: Option<f64> = None;
     let mut el_front_checker: Option<String> = None;
+    let mut cbalg_checker: Option<String> = None;
     let mut iris = match orchestrate::output_names::IriMode::from_env() {
         Ok(mode) => mode,
         Err(error) => {
@@ -691,6 +692,19 @@ fn classify_cmd(rest: &[String]) {
                 exit(2);
             }
             "--lines" => lines = true,
+            "--cbalg-checker" => {
+                index += 1;
+                match rest.get(index) {
+                    Some(path) => cbalg_checker = Some(path.clone()),
+                    None => {
+                        eprintln!("--cbalg-checker requires the path of cbalg-cert-check");
+                        exit(2);
+                    }
+                }
+            }
+            value if value.starts_with("--cbalg-checker=") => {
+                cbalg_checker = Some(value.trim_start_matches("--cbalg-checker=").to_string());
+            }
             "--realize" | "--realize=all" => realize = Some(orchestrate::realize::TypeMode::All),
             "--realize=direct" => realize = Some(orchestrate::realize::TypeMode::Direct),
             value if value.starts_with("--realize=") => {
@@ -802,7 +816,7 @@ fn classify_cmd(rest: &[String]) {
         exit(2);
     }
     let Some(ontology) = ontology else {
-        eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] <ontology>");
+        eprintln!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
         exit(2);
     };
     let strict_classification = std::env::var("KM_FINITE_COVER_CHECK").as_deref() == Ok("1")
@@ -834,6 +848,10 @@ fn classify_cmd(rest: &[String]) {
             }
         }
     };
+    if el_front_checker.is_some() && cbalg_checker.is_some() {
+        eprintln!("--el-front-checker and --cbalg-checker select different routes; give one of them");
+        exit(2);
+    }
     // --el-front-checker PATH: the EL answer is published only when the
     // per-run frontend check (docs/EL-RUST-REFINEMENT.md section 17) proved
     // the worker clauses exact against the parsed source; the route is the
@@ -890,6 +908,81 @@ fn classify_cmd(rest: &[String]) {
             exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
         }
         eprintln!("certified EL classification: {accepted} EL answer(s) accepted");
+    };
+    // --cbalg-checker PATH: certified CB classification
+    // (docs/CB-RUST-REFINEMENT.md). Every CB worker runs under the
+    // fail-closed gate (`KM_CB_CBALG_CHECKER`); the route defaults to the
+    // CB engine alone (`cb_plain1`); the answer is published only when at
+    // least one worker answer was accepted and none was refused.
+    let cbalg_log = cbalg_checker.as_ref().map(|checker| {
+        let checker = match std::fs::canonicalize(checker) {
+            Ok(path) => path,
+            Err(error) => {
+                eprintln!("--cbalg-checker {checker}: {error}");
+                exit(2);
+            }
+        };
+        std::env::set_var("KM_CB_CBALG_CHECKER", &checker);
+        // The frontend records its DL source for the checker's frontend half.
+        std::env::set_var("KM_CBALG_FRONT", "1");
+        // The bottom prepass adds entailed clauses (`A ⊑ ⊥`, forced
+        // subclasses, incompatible pairs) that the frontend half cannot
+        // justify one by one; the CB engine derives them itself, and the
+        // published answer is the same (1618: byte-identical).
+        std::env::set_var("KM_NO_BOTTOM_PREPASS", "1");
+        // The worker's wall cap (235 s on the no-retry CB routes) also bounds
+        // the checker it runs; a certified run gets an hour unless set.
+        if std::env::var_os("KM_CENTRAL_TIME_CAP").is_none() {
+            std::env::set_var("KM_CENTRAL_TIME_CAP", "3600");
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let log = std::env::temp_dir().join(format!("km-cbalg-log-{}-{stamp}", std::process::id()));
+        let _ = std::fs::remove_file(&log);
+        std::env::set_var("KM_CB_CBALG_LOG", &log);
+        // Only the plain CB routes: no EL, HT or tableau arm can answer.
+        let requested = route
+            .map(str::to_string)
+            .or_else(|| std::env::var("KM_ROUTE").ok())
+            .unwrap_or_default();
+        if requested.is_empty() {
+            route = Some("cb_plain1");
+        } else if !requested.starts_with("cb_plain") {
+            eprintln!("--cbalg-checker takes the routes cb_plain1, cb_plain8, cb_plain16 only, got {requested:?}");
+            exit(2);
+        }
+        log
+    });
+    let cbalg_gate = |log: &Option<std::path::PathBuf>| {
+        let Some(log) = log else { return };
+        let text = std::fs::read_to_string(log).unwrap_or_default();
+        let _ = std::fs::remove_file(log);
+        let accepted = text.lines().filter(|l| l.starts_with("ACCEPT")).count();
+        let refused: Vec<&str> = text.lines().filter(|l| !l.starts_with("ACCEPT")).collect();
+        orchestrate::cbalg_audit::take_rows();
+        if let Some(first) = refused.first() {
+            eprintln!("certified CB classification refused: {first}");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        if accepted == 0 {
+            eprintln!("certified CB classification refused: no CB worker answer was checked");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        eprintln!("certified CB classification: {accepted} worker answer(s) accepted");
+    };
+    // The last step before stdout: the answer about to be published must be
+    // exactly the rows the checker accepted (`orchestrate::cbalg_audit`).
+    let cbalg_audit = |log: &Option<std::path::PathBuf>, published: orchestrate::cbalg_audit::Published| {
+        if log.is_none() {
+            return;
+        }
+        if let Err(reason) = orchestrate::cbalg_audit::audit(&published) {
+            eprintln!("certified CB classification refused: publication audit: {reason}");
+            exit(kobayashi_marust::lean_checkers::REJECTED_EXIT);
+        }
+        eprintln!("certified CB classification: publication audit passed");
     };
     if let Some(requested) = route {
         if let Err(error) = requested.parse::<kobayashi_marust::routing::Route>() {
@@ -951,6 +1044,12 @@ fn classify_cmd(rest: &[String]) {
         }
     };
     if realize.is_some() || properties || top || data_properties || values || different {
+        // The checker reads class rows only: role hierarchies, instances
+        // and value tables would reach stdout unchecked.
+        if cbalg_log.is_some() {
+            eprintln!("--cbalg-checker certifies the class taxonomy only; it cannot be combined with --realize, --properties, --top, data properties, values or different individuals");
+            exit(2);
+        }
         if graph_edges {
             eprintln!("--realize, --properties and --top cannot be combined with --json-edges or KM_JSON_GRAPH_EDGES=1");
             exit(2);
@@ -966,6 +1065,7 @@ fn classify_cmd(rest: &[String]) {
             different,
         );
         lean_gate(lean_run);
+        cbalg_gate(&cbalg_log);
         match realized {
             Ok(mut res) => {
                 if let Some(names) = &full_iris {
@@ -1002,9 +1102,11 @@ fn classify_cmd(rest: &[String]) {
         let classified = orchestrate::classify_json(&cfg, Path::new(ontology));
         lean_gate(lean_run);
         el_front_gate(&el_front_log);
+        cbalg_gate(&cbalg_log);
         match classified {
             Ok(mut res) => {
                 frontend_gate(res.frontend_check_gate(Path::new(ontology)));
+                cbalg_audit(&cbalg_log, res.cbalg_published());
                 if std::env::var_os("KM_TIMING").is_some() {
                     eprintln!("KM_TIMING mark: classify_json returned");
                 }
@@ -1045,9 +1147,11 @@ fn classify_cmd(rest: &[String]) {
     let classified = orchestrate::classify(&cfg, Path::new(ontology));
     lean_gate(lean_run);
     el_front_gate(&el_front_log);
+    cbalg_gate(&cbalg_log);
     match classified {
         Ok(mut res) => {
             frontend_gate(res.frontend_check_gate(Path::new(ontology)));
+            cbalg_audit(&cbalg_log, res.cbalg_published());
             if let Some(names) = &full_iris {
                 names.classification(&mut res);
             }

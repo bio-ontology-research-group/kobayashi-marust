@@ -285,6 +285,9 @@ fn an_explicit_atomic_route_is_not_intercepted() {
 
 #[test]
 fn the_automatic_route_emits_its_production_trace() {
+    // The child inherits this process's environment: wait until no other test
+    // has its worker variables (`KM_ENGINE`, `KM_NO_ABSORB_PORTFOLIO`, ...) set.
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let _watchdog = watchdog("production-trace");
     let path = std::env::temp_dir().join(format!(
         "km-mirror-production-trace-{}.ofn",

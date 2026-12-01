@@ -285,6 +285,11 @@ pub struct JInput {
     /// nominals (`FrontendResult::data_roles`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub data_roles: Vec<String>,
+    /// `KM_CBALG_FRONT`: the DL source as the clausifier received it
+    /// (`frontend::cbalg_source`), checked against the saturated clause set
+    /// by the certified CB worker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cbalg_source: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -632,6 +637,8 @@ struct JInputRest<'a> {
     rules: &'a Vec<JRule>,
     #[serde(skip_serializing_if = "ref_vec_is_empty")]
     data_roles: &'a Vec<String>,
+    #[serde(skip_serializing_if = "ref_option_is_none")]
+    cbalg_source: &'a Option<serde_json::Value>,
 }
 
 /// Byte-identical to `serde_json::to_writer(writer, input)`.
@@ -645,6 +652,7 @@ pub fn write_jinput_json<W: Write>(writer: &mut W, input: &JInput) -> io::Result
         nominal_abox: &input.nominal_abox,
         rules: &input.rules,
         data_roles: &input.data_roles,
+        cbalg_source: &input.cbalg_source,
     };
     write_clause_led_json(writer, &input.clauses, &rest)
 }
@@ -1027,7 +1035,8 @@ mod fast_clause_json_tests {
                 cb_typed_source: &input.cb_typed_source, rbox: &input.rbox,
                 cardinalities: &input.cardinalities, definers: &input.definers,
                 source_axioms: &input.source_axioms, nominal_abox: &input.nominal_abox,
-                rules: &input.rules, data_roles: &input.data_roles }).unwrap();
+                rules: &input.rules, data_roles: &input.data_roles,
+                cbalg_source: &input.cbalg_source }).unwrap();
             let tail_s = started.elapsed().as_secs_f64();
             eprintln!("bytes={} tail_bytes={} serde={serde_s:.3}s fast={fast_s:.3}s (of which tail {tail_s:.3}s) identical={}",
                 expected.len(), tail.len(), actual == expected);
@@ -1047,6 +1056,7 @@ mod fast_clause_json_tests {
             nominal_abox: NominalAboxMeta::default(),
             rules: vec![],
             data_roles: vec![],
+            cbalg_source: None,
         };
         for round in 0..3 {
             let expected = serde_json::to_vec(&input).unwrap();

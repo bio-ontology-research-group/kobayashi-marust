@@ -616,6 +616,47 @@ pub fn applies(clauses: &[JClause]) -> Result<(), Skip> {
     Ok(())
 }
 
+/// Certified mode (`KM_CB_CBALG_CHECKER`, docs/CB-RUST-REFINEMENT.md 5.0i):
+/// an input with loops runs on Lean's `FrontSelf.elimS` (with an equation:
+/// `FrontSelfQ.elimQ`, as `elim_q`) with
+/// the loop symbol of `R` named `__self__<k>__<R>` (`FrontSelfN.elimN`):
+/// every instance of every clause with a set of its neighbour variables sent
+/// to `x`, no merge role and no congruence clauses.  Returns the clauses and
+/// the loop concept of every role of the input.  The checker recomputes
+/// `elimN` from the input (carried in the snapshot) and compares, so this
+/// pass is not trusted.  `None` (run on the input as it is) when the input
+/// has no loop, lies outside the language, or has a clause
+/// with more than `MAX_VARS` neighbour variables.
+pub fn certified_elim_s(clauses: &[JClause]) -> Option<(Vec<JClause>, Vec<(String, String)>)> {
+    if std::env::var_os("KM_CB_CBALG_CHECKER").is_none() || !has_loop(clauses) {
+        return None;
+    }
+    if !clauses.iter().all(in_language) {
+        return None;
+    }
+    if clauses.iter().map(|c| svars(c).len()).max().unwrap_or(0) > MAX_VARS {
+        return None;
+    }
+    let names = Names::new(clauses);
+    // with an equation: Lean's `elimQ` (merge role and congruence clauses,
+    // `FrontSelfNQ.elimNQ`); without: `elimS` (`FrontSelfN.elimN`)
+    if clauses.iter().any(|c| c.body.iter().chain(c.head.iter()).any(|a| matches!(a, JAtom::Eq { .. }))) {
+        let (out, _) = elim_q(clauses);
+        let mut map: Vec<(String, String)> =
+            names.self_names.iter().map(|(r, c)| (r.clone(), c.clone())).collect();
+        map.sort();
+        return Some((out, map));
+    }
+    let mut out = Vec::new();
+    for c in clauses {
+        out.extend(instances_of(&names, c));
+    }
+    let mut map: Vec<(String, String)> =
+        names.self_names.iter().map(|(r, c)| (r.clone(), c.clone())).collect();
+    map.sort();
+    Some((out, map))
+}
+
 /// Some clause has a loop atom `R(x,x)`.
 pub fn has_loop(clauses: &[JClause]) -> bool {
     clauses.iter().any(|c| c.body.iter().chain(c.head.iter()).any(|a| loop_role(a).is_some()))
@@ -687,12 +728,14 @@ mod tests {
 
     #[test]
     fn sublists_follow_lean_order() {
+        let _test_env = crate::test_env::read();
         assert_eq!(sublists(&["a", "b"]), vec![vec![], vec!["a"], vec!["b"], vec!["a", "b"]]);
         assert_eq!(sublists(&["a", "b", "c"]).len(), 8);
     }
 
     #[test]
     fn l8_triggers_and_matches_elim_q() {
+        let _test_env = crate::test_env::read();
         let o = l8();
         assert!(!loop_ok_exists(&o));
         assert!(o.iter().all(in_language));
@@ -737,6 +780,7 @@ mod tests {
 
     #[test]
     fn loop_ok_inputs_are_left_alone() {
+        let _test_env = crate::test_env::read();
         // `Functional(s)`, a loop on an unrelated role `r` read by `∃r.B ⊑ C`
         // (the witness of `NVLoopRun`): `Lr = {r}` meets `LoopOK`.
         let o = vec![
@@ -758,6 +802,7 @@ mod tests {
 
     #[test]
     fn outside_the_language_is_left_alone() {
+        let _test_env = crate::test_env::read();
         let o = vec![
             cl(vec![concept("A", x())], vec![role("r", x(), x())]),
             cl(vec![concept("A", x())], vec![JAtom::Eq { left: x(), right: JTerm::Ind { name: "o".into() } }]),
@@ -772,6 +817,7 @@ mod tests {
 
     #[test]
     fn fresh_names_avoid_clashes() {
+        let _test_env = crate::test_env::read();
         let o = vec![
             cl(vec![concept("__self__0__r", x())], vec![role("r", x(), x())]),
             cl(vec![role("__merge__", x(), var("y"))], vec![concept("B", var("y"))]),
@@ -789,6 +835,7 @@ mod tests {
     #[test]
     #[ignore]
     fn export_lean_differential() {
+        let _test_env = crate::test_env::read();
         let Ok(list) = std::env::var("KM_SELFQ_LEAN_IN") else { return };
         let out = std::env::var("KM_SELFQ_LEAN_OUT").expect("KM_SELFQ_LEAN_OUT");
         let mut text = String::new();

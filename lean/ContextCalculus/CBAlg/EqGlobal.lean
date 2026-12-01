@@ -148,6 +148,20 @@ def predG (i : F) (c : GC F Con Rol) (K : Finset (GA F Con Rol))
   ⟨(c.neg ∪ K).biUnion (fun a => (prem a).neg),
     (c.neg ∪ K).biUnion (fun a => (prem a).pos.erase (upA i a)) ∪ c.pos.image (upA i)⟩
 
+/-- A clause `d` of the successor along `f_i` that covers the Succ obligation
+for the maximal head atom `a` of the parent clause `c` in place of the
+hypothesis `down a → down a` (the engine keeps clauses derived from the
+hypothesis, not always the hypothesis itself): `down a` is in its head; each
+body atom is an interface atom whose parent view follows from the body of
+`c` and the other head atoms of `c` (a parent clause `e`); each other head
+atom is an interface atom ranked below `down a` whose parent view is another
+head atom of `c`. -/
+def CoversE (Su : Finset (GC F Con Rol)) (lrv : Bool × GA F Con Rol → ℕ) (i : F)
+    (c : GC F Con Rol) (a : GA F Con Rol) (d : GC F Con Rol) : Prop :=
+  downA a ∈ d.pos ∧
+  (∀ b ∈ d.neg, IsI b ∧ ∃ e ∈ Su, e.neg ⊆ c.neg ∧ e.pos.erase (upA i b) ⊆ c.pos.erase a) ∧
+  ∀ b ∈ d.pos, b ≠ downA a → IsI b ∧ upA i b ∈ c.pos.erase a ∧ rk lrv b < rk lrv (downA a)
+
 /-- Closure of a context structure with equality, modulo subsumption. -/
 structure ClosedE (O : List (OClauseE F Con Rol)) (st : CS F Con Rol Ctx) (fr : F → ℕ)
     (lr : Ctx → Bool × GA F Con Rol → ℕ) : Prop where
@@ -158,7 +172,8 @@ structure ClosedE (O : List (OClauseE F Con Rol)) (st : CS F Con Rol Ctx) (fr : 
     EqPred.Subsumed (hyperG fr σ oc prem) (st.S v)
   eq : ∀ v, EqPred.Closed (trk fr) (lr v) (st.S v)
   succ : ∀ u, ∀ c ∈ st.S u, ∀ i q, PMax (lr u) c (.p q (some (.f i))) →
-    ∃ v, st.succ u i = some v ∧ EqPred.Subsumed (hypC (downA (.p q (some (.f i))))) (st.S v)
+    ∃ v, st.succ u i = some v ∧ (EqPred.Subsumed (hypC (downA (.p q (some (.f i))))) (st.S v) ∨
+      ∃ d ∈ st.S v, CoversE (st.S u) (lr v) i c (.p q (some (.f i))) d)
   rsucc : ∀ u, ∀ c ∈ st.S u, ∀ B, PMax (lr u) c (.p (.c B) none) → ∀ i v, st.succ u i = some v →
     EqPred.Subsumed (hypC (.p (.c B) (some .y))) (st.S v)
   pred : ∀ u i v, st.succ u i = some v → ∀ c ∈ st.S v, (∀ a ∈ c.neg ∪ c.pos, IsI a) →
@@ -366,6 +381,28 @@ theorem supp_of_hyp {lr : Bool × GA F Con Rol → ℕ} {S : Finset (GC F Con Ro
     fun b hb => by rw [hdn' b hb]; exact hV, fun b hb hne => absurd (hdp' b hb) hne⟩
   exact absurd (hdn' _ h) (by simp)
 
+/-- A covering clause gives a support in the child. -/
+theorem supp_of_cover {lr : Bool × GA F Con Rol → ℕ} {S Su : Finset (GC F Con Rol)}
+    {V Vp : GA F Con Rol → Prop} (hsatU : ∀ e ∈ Su, e.sat Vp) {c : GC F Con Rol} {a : GA F Con Rol}
+    (hneg : ∀ b ∈ c.neg, Vp b) (hpos : ∀ b ∈ c.pos, b ≠ a → ¬ Vp b) {i : F}
+    (htr : ∀ b, IsI b → (V b ↔ Vp (upA i b))) (hV : V (downA a)) {d : GC F Con Rol} (hd : d ∈ S)
+    (hcov : CoversE Su lr i c a d) : SuppP lr S V (downA a) := by
+  obtain ⟨hda, hdn, hdp⟩ := hcov
+  refine ⟨d, hd, ⟨hda, fun b hb hne => (hdp b hb hne).2.2, fun s t hst => ?_⟩, fun b hb => ?_,
+    fun b hb hne => ?_⟩
+  · exact absurd (hdn _ hst).1 (by simp [IsI])
+  · obtain ⟨hI, e, he, hen, hep⟩ := hdn b hb
+    rw [htr b hI]
+    obtain ⟨x, hx, hVx⟩ := hsatU e he (fun z hz => hneg z (hen hz))
+    by_contra hno
+    have hxb : x ≠ upA i b := fun h => hno (h ▸ hVx)
+    obtain ⟨hxa, hxc⟩ := Finset.mem_erase.1 (hep (Finset.mem_erase.2 ⟨hxb, hx⟩))
+    exact hpos x hxc hxa hVx
+  · obtain ⟨hI, hup, -⟩ := hdp b hb hne
+    rw [htr b hI]
+    obtain ⟨h1, h2⟩ := Finset.mem_erase.1 hup
+    exact hpos _ h2 h1
+
 theorem nfy_of {fr : F → ℕ} {nf : LT F → LT F} (hdec : ∀ u, trk fr (nf u) ≤ trk fr u) :
     nf (some .y) = some .y := by
   have := hdec (some .y)
@@ -559,6 +596,18 @@ theorem facts_child (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {i : F}
   dsimp only at hspec
   obtain ⟨hidem, hdec, hlow, hjint, hsat, hsupp, hside⟩ := hspec
   have hnfx : nf none = none := hlow none (by show 1 < 2; omega)
+  have htr : ∀ b : GA F Con Rol, IsI b → (val nf J b ↔ Vp (upA i b)) := by
+    intro b hb
+    rcases b with ⟨s, t⟩ | ⟨q'', t⟩
+    · exact hb.elim
+    · have ht2 : trk fr t < 2 := by
+        rcases t with _ | _ | j
+        · show 1 < 2; omega
+        · show 0 < 2; omega
+        · exact hb.elim
+      show J q'' (nf t) ↔ _
+      rw [hlow t ht2]
+      exact hjint q'' t ht2
   have hnfF : ∀ j, nf (some (.f j)) ≠ none := by
     intro j h'
     rcases hside (some (.f j)) with h'' | ⟨c, hc, a, ha⟩
@@ -579,27 +628,33 @@ theorem facts_child (hcl : ClosedE O st fr lr) (hsh : ShapeE st fr lr q) {i : F}
     have hVt : val nf J (.p q' t) := by show J q' (nf t); rw [ht]; exact hJ
     rcases t with _ | _ | j
     · rcases q' with B | R | R
-      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.c B) none) trivial
+      · obtain ⟨cp, hcp, hpm, hcb, hco⟩ := hupS (.p (.c B) none) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.c B) hpm
         rw [hs] at hv'; cases hv'
-        exact supp_of_hyp hsat hVt hsub
+        rcases hsub with hsub | ⟨d, hd, hcov⟩
+        · exact supp_of_hyp hsat hVt hsub
+        · exact supp_of_cover hfp.sat hcb hco htr hVt hd hcov
       · exact absurd trivial hns
       · exact absurd trivial hns
     · rcases q' with B | R | R
       · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.c B) (some .y)) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         exact supp_of_hyp hsat hVt (hcl.rsucc u cp hcp B hpm i v hs)
-      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.o R) (some .y)) trivial
+      · obtain ⟨cp, hcp, hpm, hcb, hco⟩ := hupS (.p (.o R) (some .y)) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.i R) hpm
         rw [hs] at hv'; cases hv'
-        exact supp_of_hyp hsat hVt hsub
-      · obtain ⟨cp, hcp, hpm, -, -⟩ := hupS (.p (.i R) (some .y)) trivial
+        rcases hsub with hsub | ⟨d, hd, hcov⟩
+        · exact supp_of_hyp hsat hVt hsub
+        · exact supp_of_cover hfp.sat hcb hco htr hVt hd hcov
+      · obtain ⟨cp, hcp, hpm, hcb, hco⟩ := hupS (.p (.i R) (some .y)) trivial
           (fun q'' t' he => by simp only [MA.p.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact hns) hJ0
         obtain ⟨v', hv', hsub⟩ := hcl.succ u cp hcp i (.o R) hpm
         rw [hs] at hv'; cases hv'
-        exact supp_of_hyp hsat hVt hsub
+        rcases hsub with hsub | ⟨d, hd, hcov⟩
+        · exact supp_of_hyp hsat hVt hsub
+        · exact supp_of_cover hfp.sat hcb hco htr hVt hd hcov
     · simp [trk] at hlt
   · exact supp_to_suppP (hsh.ord v) (hsupp q' t (by omega) ht hJ)
 

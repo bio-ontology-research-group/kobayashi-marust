@@ -50,6 +50,12 @@ pub struct Reasoner {
     /// extracted directly from the answering run's saturated `Engine` workers.
     export_shards: Vec<Result<crate::engine::CbExportShard, String>>,
     export_mutual_unit_groups: Vec<(String, Vec<String>)>,
+    /// Certified mode with loops (`selfq::certified_elim_s`): the input
+    /// clauses with their loop atoms, interned with the run's symbols, and the
+    /// loop concept of each role (role id, concept id).  Written into the
+    /// snapshot (`loop_source`, `loop_concepts`) for the checker.
+    loop_source: Vec<OntologyClause>,
+    loop_concepts: Vec<(Iri, Iri)>,
 }
 
 #[derive(Clone)]
@@ -811,9 +817,41 @@ impl Reasoner {
         // left out (`ineqdrop`, lean/ContextCalculus/CBAlg/AtLeastGround.lean).
         let dropped = if merged.is_some() { None } else { crate::ineqdrop::prepare(input) };
         let input = dropped.as_deref().unwrap_or(input);
+        // Certified mode: loops without equality run on `elimN` (`selfq`).
+        let original = input;
+        let looped = if merged.is_some() || dropped.is_some() {
+            None
+        } else {
+            crate::selfq::certified_elim_s(input)
+        };
+        let input = looped.as_ref().map(|(e, _)| e.as_slice()).unwrap_or(input);
         let mut b = Builder::new();
         let clauses = b.clauses(input);
+        let mut loop_source = Vec::new();
+        let mut loop_concepts = Vec::new();
+        if let Some((_, map)) = &looped {
+            // the input interned with the run's symbols; a role that only
+            // occurs in loops is added to the role table (no clause uses it)
+            let mut b2 = b.clone();
+            let src = b2.clauses(original);
+            if b2.sig.concept_names == b.sig.concept_names
+                && b2.dropped == b.dropped
+                && b2.fn_id.len() == b.fn_id.len()
+            {
+                for r in b2.sig.role_names[b.sig.role_names.len()..].iter() {
+                    b.sig.role(r);
+                }
+                for (r, c) in map {
+                    if let (Some(&ri), Some(&ci)) = (b.sig.role_id.get(r), b.sig.concept_id.get(c)) {
+                        loop_concepts.push((ri, ci));
+                    }
+                }
+                loop_source = src;
+            }
+        }
         Reasoner {
+            loop_source,
+            loop_concepts,
             sig0: b.sig,
             clauses0: clauses,
             dropped: b.dropped,
@@ -1277,6 +1315,18 @@ impl Reasoner {
         } else {
             prepared.named_queries()
         };
+        // Certified CBAlg mode: one root per nominal proxy `__nom__o` as well.
+        // The checker reads from it that `{o}` is satisfiable (FrontNom,
+        // docs/CB-RUST-REFINEMENT.md); the proxies' rows are internal and
+        // never published.
+        if std::env::var_os("KM_CB_CBALG_CHECKER").is_some() {
+            for (iri, name) in self.sig0.concept_names.iter().enumerate() {
+                let iri = iri as Iri;
+                if name.starts_with("__nom__") && !queries.contains(&iri) {
+                    queries.push(iri);
+                }
+            }
+        }
         // KM_QUERIES: classify only the named subjects listed (comma-
         // separated internal names) — the certified-EL hybrid's residue path:
         // elc answers every subject its certificate determined, and the
@@ -1340,7 +1390,12 @@ impl Reasoner {
         // argument is represented in Lean.
         // Every requested query, kept for `complete_inconsistent_rows`.
         let requested_queries = queries.clone();
-        let (queries, mutual_unit_groups) = if certified {
+        // The CBAlg checker (`KM_CB_CBALG_CHECKER`) reads only rows that have
+        // a root context: an alias row restored from its representative would
+        // be published unchecked, and a nominal proxy merged into an
+        // equivalent name would have no root for `FrontNom`'s check.
+        let cbalg = std::env::var_os("KM_CB_CBALG_CHECKER").is_some();
+        let (queries, mutual_unit_groups) = if certified || cbalg {
             (queries, Vec::new())
         } else {
             self.collapse_mutual_unit_queries(&queries)
@@ -1723,6 +1778,26 @@ impl Reasoner {
         path: impl AsRef<std::path::Path>,
     ) -> Result<(), String> {
         let snapshot = self.live_terminal_snapshot()?;
+        if !self.loop_source.is_empty() {
+            // the run on `elimN` (`selfq::certified_elim_s`): append the input
+            // with its loops and the loop concepts to the snapshot object
+            let mut bytes = serde_json::to_vec(&snapshot)
+                .map_err(|error| format!("cannot serialize CB live-state snapshot: {error}"))?;
+            if bytes.last() != Some(&b'}') {
+                return Err("CB live-state snapshot is not a JSON object".to_string());
+            }
+            bytes.pop();
+            let src: Vec<crate::engine::CbLiveClause> = self.loop_source.iter().map(Into::into).collect();
+            let extra = serde_json::json!({ "loop_source": src, "loop_concepts": self.loop_concepts });
+            let extra = serde_json::to_vec(&extra)
+                .map_err(|error| format!("cannot serialize the loop source: {error}"))?;
+            bytes.push(b',');
+            bytes.extend_from_slice(&extra[1..]);
+            bytes.push(b'\n');
+            return std::fs::write(path.as_ref(), bytes).map_err(|error| {
+                format!("cannot write CB live-state snapshot {}: {error}", path.as_ref().display())
+            });
+        }
         let file = std::fs::File::create(path.as_ref()).map_err(|error| {
             format!(
                 "cannot create CB live-state snapshot {}: {error}",

@@ -101,6 +101,7 @@ mod tests {
 
     #[test]
     fn acceptance_binds_source_query_and_both_boolean_values() {
+        let _test_env = crate::test_env::read();
         for answer in [false, true] {
             let value = serde_json::json!({"format":FORMAT,"accepted":true,
                 "source":"source\n", "query":"query\n", "answer":answer});
@@ -114,6 +115,7 @@ mod tests {
 
     #[test]
     fn acceptance_rejects_extra_duplicate_missing_and_malformed_fields() {
+        let _test_env = crate::test_env::read();
         let base = serde_json::json!({"format":FORMAT,"accepted":true,
             "source":"s", "query":"q", "answer":false});
         let mut extra = base.clone(); extra["extra"] = true.into();
@@ -126,6 +128,7 @@ mod tests {
     }
     #[test]
     fn decision_accepts_both_actual_booleans_with_exact_bindings() {
+        let _test_env = crate::test_env::read();
         for answer in [false, true] {
             let bytes = serde_json::to_vec(&serde_json::json!({"format":FORMAT,
                 "accepted":true,"source":"s\n","query":"q\n","answer":answer})).unwrap();
@@ -138,6 +141,7 @@ mod tests {
 
     #[test]
     fn decision_rejects_invalid_acceptance_objects() {
+        let _test_env = crate::test_env::read();
         let good = serde_json::json!({"format":FORMAT,"accepted":true,
             "source":"s","query":"q","answer":false});
         for field in ["format","accepted","source","query","answer"] {

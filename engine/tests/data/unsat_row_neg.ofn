@@ -1,0 +1,6 @@
+Prefix(:=<http://ex.org/>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Ontology(<http://ex.org/u3>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D))
+SubClassOf(:A :B) SubClassOf(:B :C) SubClassOf(:A ObjectUnionOf(:D ObjectComplementOf(:D))) SubClassOf(:A ObjectComplementOf(:C))
+)

@@ -207,6 +207,7 @@ mod tests {
 
     #[test]
     fn names_expand_with_declared_and_standard_prefixes_only() {
+        let _test_env = crate::test_env::read();
         let iris = FullIris::with(&[("ex", "http://example.org/"), ("", "urn:t#")]);
         assert_eq!(iris.name("ex:A"), "http://example.org/A");
         assert_eq!(iris.name(":A"), "urn:t#A");
@@ -220,6 +221,7 @@ mod tests {
 
     #[test]
     fn unordered_pairs_are_reordered_after_expansion() {
+        let _test_env = crate::test_env::read();
         let iris = FullIris::with(&[("z", "http://a.org/"), ("a", "http://z.org/")]);
         let mut same = vec![["a:x".to_string(), "z:y".to_string()]];
         iris.pairs(&mut same, true);

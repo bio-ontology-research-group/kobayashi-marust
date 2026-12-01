@@ -8,6 +8,7 @@
 
 pub mod abox_consistency;
 pub mod bottom_prepass;
+pub mod cbalg_source;
 pub(crate) mod builtin_aliases;
 pub mod clauses;
 pub mod el_front;
@@ -137,6 +138,9 @@ pub struct FrontendResult {
     pub definers: Vec<crate::json_io::DefinerMeta>,
     /// Normalized source TBox used by pre-clausal triggered absorption.
     pub source_axioms: Vec<crate::json_io::SourceAxiomMeta>,
+    /// `KM_CBALG_FRONT`: the ontology as `normalise` receives it
+    /// (`cbalg_source::export`), for the per-run frontend check.
+    pub cbalg_source: Option<serde_json::Value>,
     /// KM_HT_RULES: parsed SWRL DL-safe rules, carried to `cb_to_ht`. Empty unless
     /// the frontend `KM_HT_RULES` flag is set (so the default output is unchanged).
     pub rules: Vec<crate::json_io::JRule>,
@@ -1678,6 +1682,7 @@ fn ofn_to_clauses_representation_with(
                 cardinalities: Vec::new(),
                 definers: Vec::new(),
                 source_axioms: Vec::new(),
+                cbalg_source: None,
                 rules: Vec::new(),
                 profile,
                 route: route.as_str().to_string(),
@@ -1712,6 +1717,14 @@ fn ofn_to_clauses_representation_with(
         }
     }
     t.lap("parse+axioms");
+    cbalg_source::abox_as_nominals(&mut ontology);
+    let cbalg_source = cbalg_source::enabled().then(|| {
+        let count = |kind: &str| profile.source.axiom_types.get(kind).copied().unwrap_or(0);
+        cbalg_source::export(
+            &ontology,
+            count("DataPropertyAssertion") + count("NegativeDataPropertyAssertion"),
+        )
+    });
     let (tbox, abox, mut hooks) = if symbolic {
         normalise::normalise_symbolic_cardinality(&ontology)
             .map_err(|error| parse::OutOfFragment(error.into()))?
@@ -2606,6 +2619,7 @@ fn ofn_to_clauses_representation_with(
         cardinalities,
         definers,
         source_axioms,
+        cbalg_source,
         rules,
         profile,
         route: route.as_str().to_string(),

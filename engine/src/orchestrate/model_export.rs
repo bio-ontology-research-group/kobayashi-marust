@@ -1579,6 +1579,7 @@ fn parse_for_export(
         nominal_abox: result.nominal_abox,
         rules: result.rules,
         data_roles: result.data_roles,
+        cbalg_source: result.cbalg_source,
     };
     Ok((meta, input))
 }

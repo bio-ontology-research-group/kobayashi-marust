@@ -475,6 +475,7 @@ mod tests {
 
     #[test]
     fn unescape_iri_roundtrips_non_ascii_and_brackets() {
+        let _test_env = crate::test_env::read();
         for raw in [
             "<http://puls.cs.helsinki.fi/med/expression1#en-Baden-W\u{FFFD}rttemberg-N>",
             "<http://www.ontologydesignpatterns.org/cp/owl/situation.owl#[event:Event,]>",

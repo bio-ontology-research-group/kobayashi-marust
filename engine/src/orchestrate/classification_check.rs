@@ -143,6 +143,7 @@ mod tests {
     use super::*;
     #[test]
     fn signature_keeps_literal_builtin_looking_iris_and_declarations() {
+        let _test_env = crate::test_env::read();
         let text = "Prefix(:=<urn:checked:>) Ontology(Declaration(Class(:A)) Declaration(Class(<owl:Nothing>)) SubClassOf(owl:Thing :B))";
         let canonical = crate::frontend::builtin_aliases::canonicalize_full(text).unwrap();
         assert_eq!(source_names(&canonical).unwrap(), BTreeSet::from([
@@ -150,6 +151,7 @@ mod tests {
     }
     #[test]
     fn rows_include_absent_edges_and_reject_foreign_names() {
+        let _test_env = crate::test_env::read();
         let names = BTreeSet::from(["A".into(),"B".into(),"U".into()]);
         let mut c = super::super::Classification { consistent:true, subsumptions:vec![["A".into(),"B".into()]],
             unsatisfiable:vec!["U".into()], dropped:0, approximate:None };
@@ -162,6 +164,7 @@ mod tests {
     }
     #[test]
     fn acceptance_is_bound_to_general_checker_protocol() {
+        let _test_env = crate::test_env::read();
         assert!(POLICY.accepted_output(br#"{"format":"owl-general-publication-v1","accepted":true}"#));
         for bad in [br#"{"format":"owl-finite-cover-publication-v1","accepted":true}"#.as_slice(),
             br#"{"format":"owl-general-publication-v1","accepted":false}"#,

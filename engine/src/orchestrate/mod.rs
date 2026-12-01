@@ -11,6 +11,7 @@
 //! and the `cb_to_ht` conversion land in later phases.
 
 pub mod cb_to_ht;
+pub mod cbalg_audit;
 pub mod config;
 pub mod engine_run;
 pub mod explain;
@@ -452,6 +453,22 @@ pub struct Classification {
     /// which case the serialised shape is unchanged.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approximate: Option<String>,
+}
+
+impl Classification {
+    /// The answer as the certified audit compares it (`cbalg_audit`).
+    pub fn cbalg_published(&self) -> cbalg_audit::Published {
+        cbalg_audit::Published {
+            consistent: self.consistent,
+            pairs: self
+                .subsumptions
+                .iter()
+                .filter(|[a, b]| a != b)
+                .map(|[a, b]| (a.clone(), b.clone()))
+                .collect(),
+            unsatisfiable: self.unsatisfiable.iter().cloned().collect(),
+        }
+    }
 }
 
 /// Internal oracle provenance kept out of the stable classification shape.
@@ -1552,6 +1569,20 @@ pub struct JsonClassification {
 }
 
 impl JsonClassification {
+    /// The answer as the certified audit compares it (`cbalg_audit`).
+    pub fn cbalg_published(&self) -> cbalg_audit::Published {
+        let mut published = self.classification.cbalg_published();
+        if let Some(grouped) = &self.grouped_subsumptions {
+            let _ = grouped.try_for_each_pair(false, |s, o| {
+                if s != o {
+                    published.pairs.insert((s.to_string(), o.to_string()));
+                }
+                Ok::<(), std::convert::Infallible>(())
+            });
+        }
+        published
+    }
+
     /// The reason a forced route published this answer as approximate
     /// (`KM_ALLOW_APPROXIMATE=1`); `None` on every exact answer.
     pub fn approximate(&self) -> Option<&str> {
@@ -2111,6 +2142,33 @@ fn classify_with_evidence_mode(
         let mut detail = DROPPED_SOURCE_DETAIL.with(|d| std::mem::take(&mut *d.borrow_mut()));
         let route_only = ROUTE_APPROXIMATIONS.with(|d| std::mem::take(&mut *d.borrow_mut()));
         let one_sorted = ONE_SORTED_DATA_SUCCESSORS.with(|u| u.replace(false));
+        // Certified CB classification with the frontend half required
+        // (`--cbalg-checker`, `KM_CB_CBALG_FRONT_REQUIRED`): the checker
+        // reads the class and role assertions from the DL source record and
+        // publishes only when it proves them consistent with the TBox
+        // (`FrontCheckA`), so the answer is exact for the source with its
+        // ABox and these assertions are not dropped axioms of the answer.
+        // Any other ABox kind makes the checker refuse.  Nominals as well
+        // (`FrontNom`: exact for the source with the nominal semantics).
+
+        let mut route_only = route_only;
+        let mut unrepresented = unrepresented;
+        if std::env::var_os("KM_CB_CBALG_CHECKER").is_some()
+            && std::env::var_os("KM_CB_CBALG_FRONT_REQUIRED").is_some()
+        {
+            // Nominals likewise: the checker reads `{o}` with the nominal
+            // semantics (`FrontNom`) and refuses whatever it cannot prove.
+            // The identity and negative assertions of a source with nominals
+            // become nominal axioms (`cbalg_source::abox_as_nominals`);
+            // without nominals the checker refuses them.
+            for kind in ["ClassAssertion", "ObjectPropertyAssertion", "Nominal", "SameIndividual",
+                "DifferentIndividuals", "NegativeObjectPropertyAssertion"] {
+                if let Some(n) = detail.remove(kind) {
+                    unrepresented = unrepresented.saturating_sub(n as _);
+                }
+                route_only.remove(kind);
+            }
+        }
         let route_only_count: u64 = route_only.values().sum();
         if let Ok(evidence) = &mut result {
             if evidence.classification.consistent {
@@ -2185,11 +2243,54 @@ fn classify_with_evidence_mode(
         } else if let Ok(evidence) = &mut result {
             unescape_classification_evidence(evidence);
         }
+        if let Ok(evidence) = &mut result {
+            drop_unsatisfiable_rows(evidence);
+        }
     }
     if let (Some(source), Ok(evidence)) = (&checked_source, &mut result) {
         source.verify(evidence)?;
     }
     result
+}
+
+/// The publication convention of every route: an unsatisfiable class is
+/// listed under `unsatisfiable` and has no `SUB` row.  Such a row is entailed
+/// (the class is below every class), but which of them a route derives
+/// depends on the route (EL lists every derived superclass, CB the units of
+/// its root context, the tableau none), so plain `classify` would differ by
+/// route; the extended outputs already drop them (docs/V1.7.0-SPEED.md
+/// 4(c3)), and so does the checked publication (`classification_check`).
+/// Applied once, to the outermost answer, whatever route produced it.
+fn drop_unsatisfiable_rows(evidence: &mut ClassificationEvidence) {
+    let c = &mut evidence.classification;
+    if !c.consistent || c.unsatisfiable.is_empty() {
+        return;
+    }
+    let unsat: std::collections::HashSet<&str> = c.unsatisfiable.iter().map(String::as_str).collect();
+    c.subsumptions.retain(|[a, _]| !unsat.contains(a.as_str()));
+    if let Some(grouped) = &mut evidence.grouped_subsumptions {
+        let dropped: std::collections::HashSet<u32> = grouped
+            .iris
+            .iter()
+            .enumerate()
+            .filter(|(_, iri)| unsat.contains(iri.as_ref()))
+            .map(|(i, _)| i as u32)
+            .collect();
+        if dropped.is_empty() {
+            return;
+        }
+        grouped.rows.retain(|subject, _| !dropped.contains(subject));
+        // A class with a path to an unsatisfiable class is unsatisfiable
+        // itself, so clearing the edges of the unsatisfiable subjects removes
+        // exactly their pairs from the closure.
+        if let Some(graph) = &mut grouped.reachability_graph {
+            for &subject in &dropped {
+                if let Some(edges) = graph.get_mut(subject as usize) {
+                    edges.clear();
+                }
+            }
+        }
+    }
 }
 
 fn unescape_classification_evidence(evidence: &mut ClassificationEvidence) {
@@ -4407,6 +4508,7 @@ fn finite_cover_certificate_mode(env: impl Fn(&str) -> Option<std::ffi::OsString
         || set("KM_REQUIRE_LEAN_CHECKERS")
         || set("KM_CB_LEAN_REQUIRED")
         || set("KM_CB_CERT_BUNDLE")
+        || set("KM_CB_CBALG_CHECKER")
         || (set("KM_EXPORT_MODEL_ACTIVE") && !set("KM_EXPORT_ABOX_ONLY"))
 }
 
@@ -4545,6 +4647,9 @@ fn map_engine_out_to_evidence(
             )));
         }
     }
+    // Certified classification: the audit maps the checked rows with the
+    // same tables before publication (`cbalg_audit`).
+    cbalg_audit::record_names(&meta.iri_map, &meta.named);
     // These borrowed lookup tables are consumed only by public-output mapping.
     // Constructing them before classification made their bucket allocations
     // overlap the frontend and reasoner high-water marks on every route.
@@ -6935,6 +7040,7 @@ mod finite_cover_gate_tests {
 
     #[test]
     fn finite_cover_declines_when_certificates_or_a_model_are_consumed() {
+        let _test_env = crate::test_env::read();
         assert!(!mode(&[]));
         assert!(mode(&[("KM_LEAN_CHECKERS", "/some/dir")]));
         assert!(mode(&[("KM_REQUIRE_LEAN_CHECKERS", "1")]));

@@ -1,0 +1,60 @@
+import ContextCalculus.CBAlg.CertHist
+import ContextCalculus.CBAlg.CertCheckE
+import ContextCalculus.CBAlg.FrontCheck
+open ContextCalculus.CBAlg
+#print axioms Cert.cert_model
+#print axioms Cert.cert_not_entails
+#print axioms Check.Snap.check_sound
+#print axioms Check.Snap.check_entails
+#print axioms Check.Snap.check_unsat
+#print axioms Check.Snap.check_consistent
+#print axioms Check.hyperOK_sound
+#print axioms Check.predOK_sound
+#print axioms Check.Snap.hist_valid
+#print axioms Check.Snap.state_valid
+#print axioms Check.Snap.hist_entails
+#print axioms Check.Snap.hist_unsat
+#print axioms Check.Snap.hist_inconsistent
+#print axioms Check.valid_weakN
+#print axioms Check.Snap.hyperAll_sound
+#print axioms Check.Snap.coverLB_sound
+#print axioms Check.dfsOK_sound
+#print axioms Check.subH_sound
+#print axioms Check.mkSubH_in
+#print axioms Check.Snap.mem_dedupS
+#print axioms Check.mem_mkTabH
+#print axioms Check.nthOKB_sound
+#print axioms Cert.seqB_trans
+#print axioms Cert.kmOrdT_min
+#print axioms CheckE.SnapE.closedE_of
+#print axioms CheckE.SnapE.shapeE_of
+#print axioms CheckE.SnapE.checkE_entails
+#print axioms CheckE.SnapE.checkE_unsat
+#print axioms CheckE.SnapE.checkE_consistent
+#print axioms CheckE.entailsE_of_eqFree
+#print axioms CheckE.unsatE_of_eqFree
+#print axioms CheckE.not_consistentE_of_eqFree
+#print axioms EqGlobal.completenessE
+#print axioms EqGlobal.supp_of_cover
+#print axioms EqRust.kmE_entails_iff_eng
+#print axioms Check.predCl_sound
+#print axioms Check.predOKI_sound
+#print axioms Check.mem_mkPIdx
+#print axioms Check.pback_up
+#print axioms Check.mem_dedupH
+#print axioms Check.Snap.pix_get
+#print axioms EqRustT.rlrT_ext
+#print axioms EqRustT.rlrT_ordOK
+#print axioms EqRustT.rlrT_least
+#print axioms EqRustT.engLtT_false
+#print axioms EqRustT.crk_mono
+-- frontend half (fourth session)
+#print axioms FrontCheck.front_entails
+#print axioms FrontCheck.front_unsat
+#print axioms FrontCheck.front_consistent
+#print axioms FrontCheck.ent_sound
+#print axioms FrontCheck.shape_iff
+#print axioms FrontCheck.model_of_dmodel
+#print axioms FrontCheck.dmodel_of_model
+#print axioms FrontCheck.model_enl
+#print axioms FrontCheck.lem_valid
