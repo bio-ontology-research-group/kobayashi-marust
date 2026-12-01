@@ -1,0 +1,78 @@
+org.kmbenchmark:runner-openllet:jar:1
++- net.sourceforge.owlapi:owlapi-distribution:jar:5.5.1:compile
+|  +- net.sourceforge.owlapi:owlapi-compatibility:jar:5.5.1:compile
+|  |  \- net.sourceforge.owlapi:owlapi-apibinding:jar:5.5.1:compile
+|  |     +- net.sourceforge.owlapi:owlapi-api:jar:5.5.1:compile
+|  |     |  \- javax.inject:javax.inject:jar:1:compile
+|  |     +- net.sourceforge.owlapi:owlapi-impl:jar:5.5.1:compile
+|  |     +- net.sourceforge.owlapi:owlapi-parsers:jar:5.5.1:compile
+|  |     +- net.sourceforge.owlapi:owlapi-oboformat:jar:5.5.1:compile
+|  |     +- net.sourceforge.owlapi:owlapi-tools:jar:5.5.1:compile
+|  |     \- net.sourceforge.owlapi:owlapi-rio:jar:5.5.1:compile
+|  +- com.fasterxml.jackson.core:jackson-core:jar:2.16.1:compile
+|  +- com.fasterxml.jackson.core:jackson-databind:jar:2.16.1:compile
+|  +- com.fasterxml.jackson.core:jackson-annotations:jar:2.16.1:compile
+|  +- org.apache.commons:commons-rdf-api:jar:0.5.0:compile
+|  +- org.tukaani:xz:jar:1.9:compile
+|  +- org.slf4j:jcl-over-slf4j:jar:2.0.11:compile
+|  +- org.eclipse.rdf4j:rdf4j-model:jar:5.0.2:compile
+|  |  +- org.eclipse.rdf4j:rdf4j-common-exception:jar:5.0.2:compile
+|  |  +- org.eclipse.rdf4j:rdf4j-common-text:jar:5.0.2:compile
+|  |  +- org.eclipse.rdf4j:rdf4j-common-io:jar:5.0.2:compile
+|  |  \- org.eclipse.rdf4j:rdf4j-common-iterator:jar:5.0.2:compile
+|  |     \- org.eclipse.rdf4j:rdf4j-common-order:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-model-api:jar:5.0.2:compile
+|  |  \- org.eclipse.rdf4j:rdf4j-common-annotation:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-model-vocabulary:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-api:jar:5.0.2:compile
+|  |  +- org.eclipse.rdf4j:rdf4j-common-xml:jar:5.0.2:compile
+|  |  +- commons-codec:commons-codec:jar:1.15:compile
+|  |  \- no.hasmac:hasmac-json-ld:jar:0.9.0:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-languages:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-datatypes:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-binary:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-n3:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-nquads:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-ntriples:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-rdfjson:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-jsonld:jar:5.0.2:compile
+|  |  +- jakarta.json:jakarta.json-api:jar:2.0.1:compile
+|  |  +- org.glassfish:jakarta.json:jar:2.0.1:compile
+|  |  +- org.apache.httpcomponents:httpclient:jar:4.5.14:compile
+|  |  |  \- org.apache.httpcomponents:httpcore:jar:4.4.16:compile
+|  |  \- org.apache.httpcomponents:httpclient-cache:jar:4.5.14:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-rdfxml:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-trix:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-turtle:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-trig:jar:5.0.2:compile
+|  +- org.eclipse.rdf4j:rdf4j-rio-hdt:jar:5.0.2:compile
+|  +- com.github.jsonld-java:jsonld-java:jar:0.13.6:compile
+|  |  +- org.apache.httpcomponents:httpclient-osgi:jar:4.5.13:compile
+|  |  |  +- org.apache.httpcomponents:httpmime:jar:4.5.13:compile
+|  |  |  \- org.apache.httpcomponents:fluent-hc:jar:4.5.13:compile
+|  |  +- org.apache.httpcomponents:httpcore-osgi:jar:4.4.14:compile
+|  |  |  \- org.apache.httpcomponents:httpcore-nio:jar:4.4.14:compile
+|  |  \- org.slf4j:slf4j-api:jar:1.7.32:compile
+|  +- com.github.vsonnier:hppcrt:jar:0.7.5:compile
+|  +- com.github.ben-manes.caffeine:caffeine:jar:3.1.8:compile
+|  |  +- org.checkerframework:checker-qual:jar:3.37.0:compile
+|  |  \- com.google.errorprone:error_prone_annotations:jar:2.21.1:compile
+|  +- com.google.guava:guava:jar:33.0.0-jre:compile
+|  |  +- com.google.guava:failureaccess:jar:1.0.2:compile
+|  |  +- com.google.guava:listenablefuture:jar:9999.0-empty-to-avoid-conflict-with-guava:compile
+|  |  \- com.google.j2objc:j2objc-annotations:jar:2.8:compile
+|  +- com.google.code.findbugs:jsr305:jar:3.0.2:compile
+|  \- commons-io:commons-io:jar:2.15.1:compile
+\- com.github.galigator.openllet:openllet-owlapi:jar:2.6.5:compile
+   +- com.github.galigator.openllet:openllet-core:jar:2.6.5:compile
+   |  +- com.github.galigator.openllet:openllet-functions:jar:2.6.5:compile (version selected from constraint [2.6.5,2.6.5])
+   |  \- org.jgrapht:jgrapht-ext:jar:1.1.0:compile
+   |     +- org.jgrapht:jgrapht-core:jar:1.1.0:compile
+   |     +- org.jgrapht:jgrapht-io:jar:1.1.0:compile
+   |     |  +- org.antlr:antlr4-runtime:jar:4.6:compile
+   |     |  \- org.apache.commons:commons-lang3:jar:3.5:compile
+   |     +- org.tinyjee.jgraphx:jgraphx:jar:2.0.0.1:compile
+   |     \- jgraph:jgraph:jar:5.13.0.0:compile
+   +- com.github.galigator.openllet:openllet-query:jar:2.6.5:compile
+   |  \- org.antlr:antlr-runtime:jar:3.5.3:compile (version selected from constraint [3.5.2,3.5.99])
+   \- javax.xml.bind:jaxb-api:jar:2.3.0:compile

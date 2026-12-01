@@ -1,0 +1,57 @@
+org.kmbenchmark:runner-factpp:jar:1
+\- net.sourceforge.owlapi:owlapi-distribution:jar:4.5.29:compile
+   +- net.sourceforge.owlapi:owlapi-compatibility:jar:4.5.29:compile
+   |  \- net.sourceforge.owlapi:owlapi-apibinding:jar:4.5.29:compile
+   |     +- net.sourceforge.owlapi:owlapi-api:jar:4.5.29:compile
+   |     |  +- com.github.ben-manes.caffeine:caffeine:jar:2.9.3:compile
+   |     |  \- javax.inject:javax.inject:jar:1:compile
+   |     +- net.sourceforge.owlapi:owlapi-impl:jar:4.5.29:compile
+   |     +- net.sourceforge.owlapi:owlapi-parsers:jar:4.5.29:compile
+   |     +- net.sourceforge.owlapi:owlapi-oboformat:jar:4.5.29:compile
+   |     +- net.sourceforge.owlapi:owlapi-tools:jar:4.5.29:compile
+   |     +- net.sourceforge.owlapi:owlapi-fixers:jar:4.5.29:compile
+   |     \- net.sourceforge.owlapi:owlapi-rio:jar:4.5.29:compile
+   +- com.fasterxml.jackson.core:jackson-core:jar:2.16.1:compile
+   +- com.fasterxml.jackson.core:jackson-databind:jar:2.16.1:compile
+   +- com.fasterxml.jackson.core:jackson-annotations:jar:2.16.1:compile
+   +- org.tukaani:xz:jar:1.9:compile
+   +- org.slf4j:slf4j-api:jar:2.0.11:compile
+   +- org.slf4j:jcl-over-slf4j:jar:2.0.11:compile
+   +- org.eclipse.rdf4j:rdf4j-model:jar:3.7.7:compile
+   |  +- org.eclipse.rdf4j:rdf4j-model-api:jar:3.7.7:compile
+   |  \- org.eclipse.rdf4j:rdf4j-model-vocabulary:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-api:jar:3.7.7:compile
+   |  \- javax.xml.bind:jaxb-api:jar:2.3.1:compile
+   |     \- javax.activation:javax.activation-api:jar:1.2.0:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-languages:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-datatypes:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-binary:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-n3:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-nquads:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-ntriples:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-rdfjson:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-jsonld:jar:3.7.7:compile
+   |  +- org.apache.httpcomponents:httpclient:jar:4.5.13:compile
+   |  |  \- org.apache.httpcomponents:httpcore:jar:4.4.13:compile
+   |  \- org.apache.httpcomponents:httpclient-cache:jar:4.5.13:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-rdfxml:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-trix:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-turtle:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-rio-trig:jar:3.7.7:compile
+   +- org.eclipse.rdf4j:rdf4j-util:jar:3.7.7:compile
+   +- com.github.jsonld-java:jsonld-java:jar:0.13.6:compile
+   |  +- org.apache.httpcomponents:httpclient-osgi:jar:4.5.13:compile
+   |  |  +- commons-codec:commons-codec:jar:1.11:compile
+   |  |  +- org.apache.httpcomponents:httpmime:jar:4.5.13:compile
+   |  |  \- org.apache.httpcomponents:fluent-hc:jar:4.5.13:compile
+   |  \- org.apache.httpcomponents:httpcore-osgi:jar:4.4.14:compile
+   |     \- org.apache.httpcomponents:httpcore-nio:jar:4.4.14:compile
+   +- com.github.vsonnier:hppcrt:jar:0.7.5:compile
+   +- com.google.guava:guava:jar:33.0.0-jre:compile
+   |  +- com.google.guava:failureaccess:jar:1.0.2:compile
+   |  +- com.google.guava:listenablefuture:jar:9999.0-empty-to-avoid-conflict-with-guava:compile
+   |  +- org.checkerframework:checker-qual:jar:3.41.0:compile
+   |  +- com.google.errorprone:error_prone_annotations:jar:2.23.0:compile
+   |  \- com.google.j2objc:j2objc-annotations:jar:2.8:compile
+   +- com.google.code.findbugs:jsr305:jar:3.0.2:compile
+   \- commons-io:commons-io:jar:2.15.1:compile

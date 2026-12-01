@@ -1,0 +1,94 @@
+== ore_ont_15682: km-head vs konclude
+  unsat only km-head: 0
+  unsat only konclude: 0
+  subsumptions only km-head: 12
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumUWSWine
+  subsumptions only konclude: 0
+== ore_ont_15682: km-head vs konclude-head
+  unsat only km-head: 0
+  unsat only konclude-head: 0
+  subsumptions only km-head: 12
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowUWSWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumUWSWine
+  subsumptions only konclude-head: 0
+== ore_ont_15682: km-head vs hermit
+  unsat only km-head: 0
+  unsat only hermit: 0
+  subsumptions only km-head: 0
+  subsumptions only hermit: 0
+== ore_ont_15682: km-head vs openllet
+  unsat only km-head: 0
+  unsat only openllet: 0
+  subsumptions only km-head: 0
+  subsumptions only openllet: 0
+== ore_ont_15682: km-head vs jfact
+  unsat only km-head: 0
+  unsat only jfact: 0
+  subsumptions only km-head: 0
+  subsumptions only jfact: 535
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumPriceWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MediumUWSWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SparklingWine
+     http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Anjou  <=  http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine
+== ore_ont_6333: km-head vs konclude
+  unsat only km-head: 0
+  unsat only konclude: 0
+  subsumptions only km-head: 1
+     http://ontology.dumontierlab.com/Ketone  <=  http://ontology.dumontierlab.com/AcylCompound
+  subsumptions only konclude: 0
+== ore_ont_6333: km-head vs konclude-head
+  unsat only km-head: 0
+  unsat only konclude-head: 0
+  subsumptions only km-head: 0
+  subsumptions only konclude-head: 0
+== ore_ont_4669: km-head vs elk
+  unsat only km-head: 0
+  unsat only elk: 0
+  subsumptions only km-head: 443530
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000002
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000003
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000004
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000007
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000040
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/CARO_0000003
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/CARO_0000006
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/CARO_0000014
+  subsumptions only elk: 0
+== ore_ont_4669: km-head vs whelk
+  unsat only km-head: 0
+  unsat only whelk: 0
+  subsumptions only km-head: 443530
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000002
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000003
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000004
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000007
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000040
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/CARO_0000003
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/CARO_0000006
+     http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/BFO_0000001  <=  http://phenoscape.org/not_has_part/http://purl.obolibrary.org/obo/CARO_0000014
+  subsumptions only whelk: 0
+== ore_ont_1123: km-head vs openllet
+  unsat only km-head: 0
+  unsat only openllet: 0
+  subsumptions only km-head: 0
+  subsumptions only openllet: 0
+== ore_ont_1123: km-head vs elk
+  consistency differs: km-head=False elk=True
+DIFFS-DONE

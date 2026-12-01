@@ -1,0 +1,10 @@
+M	method	owlapi-black-box
+M	prepare_ns	1100244800
+M	explain_ns	283131887
+M	module_logical_axioms	518
+M	module_axioms	702
+M	entailed	true
+M	explanation_axioms	2
+A	SubClassOf(<http://purl.obolibrary.org/obo/IAO_0000100> <http://purl.obolibrary.org/obo/IAO_0000027>)
+A	SubClassOf(<http://purl.obolibrary.org/obo/OBI_0000023> <http://purl.obolibrary.org/obo/IAO_0000100>)
+Z	complete

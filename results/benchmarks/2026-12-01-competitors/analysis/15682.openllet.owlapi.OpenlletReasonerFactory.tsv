@@ -1,0 +1,13 @@
+M	method	owlapi-black-box
+M	prepare_ns	556814971
+M	explain_ns	334525243
+M	module_logical_axioms	619
+M	module_axioms	825
+M	entailed	true
+M	explanation_axioms	5
+A	EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine>))
+A	FunctionalDataProperty(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice>)
+A	SubClassOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine>)
+A	SubClassOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine>)
+A	SubClassOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> xsd:double))
+Z	complete

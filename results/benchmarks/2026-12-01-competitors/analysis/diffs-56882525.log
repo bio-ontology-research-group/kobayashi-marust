@@ -1,0 +1,122 @@
+== ore_ont_14551: km-head vs factpp
+  unsat only km-head: 0
+  unsat only factpp: 0
+  subsumptions only km-head: 61
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000100
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#DependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#GenericallyDependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000100
+  subsumptions only factpp: 0
+== ore_ont_14551: km-head vs jfact
+  unsat only km-head: 0
+  unsat only jfact: 0
+  subsumptions only km-head: 61
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000100
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#DependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#GenericallyDependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000100
+  subsumptions only jfact: 0
+== ore_ont_14551: km-head vs konclude
+  unsat only km-head: 0
+  unsat only konclude: 0
+  subsumptions only km-head: 0
+  subsumptions only konclude: 0
+== ore_ont_14551: km-head vs rustdl
+  unsat only km-head: 0
+  unsat only rustdl: 0
+  subsumptions only km-head: 0
+  subsumptions only rustdl: 0
+== ore_ont_3545: km-head vs openllet
+  consistency differs: km-head=True openllet=False
+== ore_ont_3545: km-head vs jfact
+  consistency differs: km-head=True jfact=False
+== ore_ont_3545: km-head vs oxidowl
+  consistency differs: km-head=True oxidowl=False
+== ore_ont_3545: km-head vs konclude
+  unsat only km-head: 0
+  unsat only konclude: 0
+  subsumptions only km-head: 0
+  subsumptions only konclude: 0
+== ore_ont_3545: km-head vs factpp
+  unsat only km-head: 0
+  unsat only factpp: 0
+  subsumptions only km-head: 0
+  subsumptions only factpp: 0
+== ore_ont_3545: km-head vs rustdl
+  unsat only km-head: 0
+  unsat only rustdl: 0
+  subsumptions only km-head: 0
+  subsumptions only rustdl: 0
+== ore_ont_9429: km-head vs factpp
+  unsat only km-head: 0
+  unsat only factpp: 0
+  subsumptions only km-head: 61
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000100
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#DependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#GenericallyDependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000100
+  subsumptions only factpp: 0
+== ore_ont_9429: km-head vs jfact
+  unsat only km-head: 0
+  unsat only jfact: 0
+  subsumptions only km-head: 61
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://purl.obolibrary.org/obo/IAO_0000100
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#DependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000023  <=  http://www.ifomis.org/bfo/1.1/snap#GenericallyDependentContinuant
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000027
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000030
+     http://purl.obolibrary.org/obo/OBI_0000451  <=  http://purl.obolibrary.org/obo/IAO_0000100
+  subsumptions only jfact: 0
+== ore_ont_9540: km-head vs konclude
+  unsat only km-head: 0
+  unsat only konclude: 0
+  subsumptions only km-head: 5
+     http://krono.act.uji.es/people/Ernesto/qimage-ontology/OntologyQimage.owl#Image_type  <=  http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_office_door
+     http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_fire_extinguisher  <=  http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_fireext_and_door
+     http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_fire_extinguisher  <=  http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_office_door
+     http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_fireext_notdoor  <=  http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_fireext_and_door
+     http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_fireext_notdoor  <=  http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_office_door
+  subsumptions only konclude: 0
+== ore_ont_9540: km-head vs oxidowl
+  consistency differs: km-head=True oxidowl=False
+== ore_ont_9540: km-head vs hermit
+  unsat only km-head: 0
+  unsat only hermit: 0
+  subsumptions only km-head: 0
+  subsumptions only hermit: 0
+== ore_ont_3794: km-head vs konclude
+  unsat only km-head: 0
+  unsat only konclude: 0
+  subsumptions only km-head: 6
+     file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DividedRightHeartAtrium  <=  file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HollowPathologicalBodyPart
+     file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HoodedPrepuce  <=  file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HollowPathologicalBodyPart
+     file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#IncompetentAnalSphincter  <=  file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HollowPathologicalBodyPart
+     file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#IneffectiveConceptionSymptom  <=  file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#PathologicalBodyProcessSymptom
+     file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#IneffectiveConceptionSymptom  <=  file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#PathologicalBodyProcesswhichplaysConsultationRoleSymptomRole
+     file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#UniventricularHeart  <=  file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HollowPathologicalBodyPart
+  subsumptions only konclude: 0
+== ore_ont_3794: km-head vs konclude-head
+  unsat only km-head: 0
+  unsat only konclude-head: 0
+  subsumptions only km-head: 0
+  subsumptions only konclude-head: 0
+== ore_ont_1123: km-head vs openllet
+  unsat only km-head: 0
+  unsat only openllet: 0
+  subsumptions only km-head: 0
+  subsumptions only openllet: 0
+DIFFS-DONE

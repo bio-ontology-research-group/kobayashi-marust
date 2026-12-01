@@ -1,0 +1,510 @@
+{
+ "reasoners": {
+  "hermit": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/harness/java/hermit/target/runner-hermit.jar",
+   "version": "HermiT 1.4.5.519 (Maven net.sourceforge.owlapi:org.semanticweb.hermit), OWL API 5.5.1",
+   "family": "owlapi",
+   "factory": "org.semanticweb.HermiT.ReasonerFactory",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlapi-tsv",
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.FullIriClassifier",
+      "org.semanticweb.HermiT.ReasonerFactory",
+      "{in}",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "owlapi",
+     "stdout": true,
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.ConsistencyCheck",
+      "org.semanticweb.HermiT.ReasonerFactory",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "eb39931f0ce21bcd88ae97cfe0b4fee30e7c8f317de90e575d1766dc30f429ca"
+  },
+  "jfact": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/harness/java/jfact/target/runner-jfact.jar",
+   "version": "JFact 5.0.3 (Maven net.sourceforge.owlapi:jfact), OWL API 5.5.1",
+   "family": "owlapi",
+   "factory": "uk.ac.manchester.cs.jfact.JFactFactory",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlapi-tsv",
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.FullIriClassifier",
+      "uk.ac.manchester.cs.jfact.JFactFactory",
+      "{in}",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "owlapi",
+     "stdout": true,
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.ConsistencyCheck",
+      "uk.ac.manchester.cs.jfact.JFactFactory",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "87a4d558956eadf4b88917a1b76f9958db23f9bd7a663bbb12d780e0895dfa56"
+  },
+  "openllet": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/harness/java/openllet/target/runner-openllet.jar",
+   "version": "Openllet 2.6.5 (Maven com.github.galigator.openllet:openllet-owlapi), OWL API 5.5.1",
+   "family": "owlapi",
+   "factory": "openllet.owlapi.OpenlletReasonerFactory",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlapi-tsv",
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.FullIriClassifier",
+      "openllet.owlapi.OpenlletReasonerFactory",
+      "{in}",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "owlapi",
+     "stdout": true,
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.ConsistencyCheck",
+      "openllet.owlapi.OpenlletReasonerFactory",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "b7d0f930f270cd136aa03d3347571bba3785d6d460923ded494c4fdca2df245b"
+  },
+  "elk": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/harness/java/elk/target/runner-elk.jar",
+   "version": "ELK 0.6.0 (Maven io.github.liveontologies:elk-owlapi), OWL API 5.5.1",
+   "family": "owlapi",
+   "factory": "org.semanticweb.elk.owlapi.ElkReasonerFactory",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlapi-tsv",
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.FullIriClassifier",
+      "org.semanticweb.elk.owlapi.ElkReasonerFactory",
+      "{in}",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "owlapi",
+     "stdout": true,
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.ConsistencyCheck",
+      "org.semanticweb.elk.owlapi.ElkReasonerFactory",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "9e5cd8c2722c0b7dbb85ab68ee1c107fc607907aee6ad07e47ea7da39fdf8c91"
+  },
+  "whelk": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/harness/java/whelk/target/runner-whelk.jar",
+   "version": "Whelk 2.0.0 (Maven org.geneontology:whelk-owlapi_2.13), OWL API 5.5.1",
+   "family": "owlapi",
+   "factory": "org.geneontology.whelk.owlapi.WhelkOWLReasonerFactory",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlapi-tsv",
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.FullIriClassifier",
+      "org.geneontology.whelk.owlapi.WhelkOWLReasonerFactory",
+      "{in}",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "owlapi",
+     "stdout": true,
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.ConsistencyCheck",
+      "org.geneontology.whelk.owlapi.WhelkOWLReasonerFactory",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "58688601a7ed106bd4e148affe9ec08ff7433035a211d313e4b94a9073e1d97f"
+  },
+  "konclude": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/konclude-1138/Konclude",
+   "version": "Konclude v0.7.0-1138 (latest release tag, commit 0002e806), built on Ibex, KoncludeWithoutRedland.pro, Qt 5.15.5",
+   "family": "konclude",
+   "env": {
+    "LD_LIBRARY_PATH": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/konclude-1138/runtime-lib"
+   },
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlxml",
+     "command": [
+      "{bin}",
+      "classification",
+      "-w",
+      "1",
+      "-v",
+      "-i",
+      "{owlxml}",
+      "-o",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "konclude",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "consistency",
+      "-w",
+      "1",
+      "-i",
+      "{owlxml}"
+     ]
+    }
+   },
+   "sha256": "834f26380c92a50064f6602a5444fb691e845ae9a885c7d95645bac2592838ad"
+  },
+  "konclude-head": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/konclude-head/Konclude",
+   "version": "Konclude master 681d2ca1 (2026-11-29, unreleased), built on Ibex as the release",
+   "family": "konclude",
+   "env": {
+    "LD_LIBRARY_PATH": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/konclude-head/runtime-lib"
+   },
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlxml",
+     "command": [
+      "{bin}",
+      "classification",
+      "-w",
+      "1",
+      "-v",
+      "-i",
+      "{owlxml}",
+      "-o",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "konclude",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "consistency",
+      "-w",
+      "1",
+      "-i",
+      "{owlxml}"
+     ]
+    }
+   },
+   "sha256": "5938c60429edc0761dab1bdc572a44a81f61430a5df3bca365b1255e7c9d697d"
+  },
+  "oxidowl": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/oxidowl/oxidowl",
+   "version": "OxidOWL v2.1.2 (commit 0a63bf3e), built on Ibex, rustc 1.95.0",
+   "family": "oxidowl",
+   "modes": {
+    "con": {
+     "task": "consistency",
+     "parse": "oxidowl",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "--max-memory-mb",
+      "{mem}",
+      "-k",
+      "{in}"
+     ]
+    },
+    "cls": {
+     "task": "classification",
+     "compose": "oxidowl",
+     "command": [
+      "{bin}",
+      "--max-memory-mb",
+      "{mem}",
+      "classification",
+      "-i",
+      "{in}",
+      "-o",
+      "{out}"
+     ]
+    }
+   },
+   "sha256": "1ed9ab4d7a54c1aa5ac922a18112ed82c69787a45a3267d03b3382c7912b8ed5"
+  },
+  "rustdl": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/src/rustdl/rustdl-x86_64-unknown-linux-musl",
+   "version": "RustDL v0.4.44 (release binary x86_64-unknown-linux-musl, SHA256SUMS checked)",
+   "family": "rustdl",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "rustdl-json",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "classify",
+      "--json",
+      "--pair-timeout-ms",
+      "0",
+      "{in}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "rustdl",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "consistent",
+      "--json",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "c032d5f23ecf2e122f69883a643135d45d849db50f6f9f8eac30ddedba0cef45"
+  },
+  "sequoia": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/sequoia/bin/sequoia",
+   "version": "Sequoia 0.6.1-alpha (GitHub andrewdbate/Sequoia c5248ec7, newest commit; no tagged release), built on Ibex with sbt, OWL API 4.5.0",
+   "family": "sequoia",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "functional",
+     "inconsistent_marker": "Ontology is inconsistent",
+     "command": [
+      "{bin}",
+      "-no-version-check",
+      "-main",
+      "com.sequoiareasoner.cli.Sequoia",
+      "classify",
+      "--output",
+      "{out}",
+      "{in}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "sequoia",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "-no-version-check",
+      "-main",
+      "com.sequoiareasoner.cli.Sequoia",
+      "consistency",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "a84dfc7b30cb46dfd9333ef89ac6c2b1cd3bb27025777cc02f8c84b6df7a7649"
+  },
+  "factpp": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/harness/java/factpp/target/runner-factpp.jar",
+   "version": "FaCT++ 1.6.5 (newest source, tweag mirror of bitbucket dtsarkov/factplusplus d7f37735), JNI built on Ibex, OWL API 4.5.29",
+   "family": "owlapi",
+   "factory": "uk.ac.manchester.cs.factplusplus.owlapiv3.FaCTPlusPlusReasonerFactory",
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "owlapi-tsv",
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-Djava.library.path=/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/factpp/lib",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.FullIriClassifier",
+      "uk.ac.manchester.cs.factplusplus.owlapiv3.FaCTPlusPlusReasonerFactory",
+      "{in}",
+      "{out}"
+     ]
+    },
+    "con": {
+     "task": "consistency",
+     "parse": "owlapi",
+     "stdout": true,
+     "command": [
+      "/usr/bin/java",
+      "-Xms256m",
+      "-Xmx16g",
+      "-XX:ActiveProcessorCount=1",
+      "-Djava.library.path=/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/factpp/lib",
+      "-cp",
+      "{bin}",
+      "org.kmbenchmark.ConsistencyCheck",
+      "uk.ac.manchester.cs.factplusplus.owlapiv3.FaCTPlusPlusReasonerFactory",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "592bd3124ed9cbc1c2ab0143baaf6bb09c70c240350d675ff489f204d5823001"
+  },
+  "km-head": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/km-head/km",
+   "version": "KM goal/release-merge head ccb8e659, release build on Ibex (cargo build --release --features mimalloc, rustc 1.95.0), not PGO",
+   "family": "km",
+   "env": {
+    "KM_HT_DDB": "1",
+    "KM_HT_NATIVE_FULL": "1",
+    "KM_CACHE_CONFORMANCE": "1",
+    "KM_BRIDGE_SUBJECT_WORKERS_OVERRIDE": "1",
+    "KM_FAST_IRI_GRAMMAR": "1",
+    "KM_JSON_GRAPH_EDGES": "1"
+   },
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "km-json",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "classify",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "08327f7c8c978a09effd28cb5198ba364ed35d2ba3732a7d752a134d8c0e7d58"
+  },
+  "km-1.8.0": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/km-1.8.0/km",
+   "version": "KM 1.8.0 (development/v1.8.0 18051ae1), release build on Ibex by the 2026-12-01 pool gate (cargo build --release --features mimalloc, rustc 1.95.0), not PGO",
+   "family": "km",
+   "env": {
+    "KM_HT_DDB": "1",
+    "KM_HT_NATIVE_FULL": "1",
+    "KM_CACHE_CONFORMANCE": "1",
+    "KM_BRIDGE_SUBJECT_WORKERS_OVERRIDE": "1",
+    "KM_FAST_IRI_GRAMMAR": "1",
+    "KM_JSON_GRAPH_EDGES": "1"
+   },
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "km-json",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "classify",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "ec9e4b0e1b1b9eeaebeb02a7b283ce29e5d9a4e356ef041d39e13fd01899d1ee"
+  },
+  "km-1.7.0": {
+   "path": "/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/bin/km-1.7.0/km",
+   "version": "KM 1.7.0 (tag v1.7.0, b576a3a8), release build on Ibex (cargo build --release --features mimalloc, rustc 1.95.0), not PGO",
+   "family": "km",
+   "env": {
+    "KM_HT_DDB": "1",
+    "KM_HT_NATIVE_FULL": "1",
+    "KM_CACHE_CONFORMANCE": "1",
+    "KM_BRIDGE_SUBJECT_WORKERS_OVERRIDE": "1",
+    "KM_FAST_IRI_GRAMMAR": "1",
+    "KM_JSON_GRAPH_EDGES": "1"
+   },
+   "modes": {
+    "cls": {
+     "task": "classification",
+     "format": "km-json",
+     "stdout": true,
+     "command": [
+      "{bin}",
+      "classify",
+      "{in}"
+     ]
+    }
+   },
+   "sha256": "0aef10666a93aef0857e05fa8664b285b1e6e61fb835982388eb14436fff94db"
+  }
+ }
+}

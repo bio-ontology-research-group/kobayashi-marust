@@ -1,0 +1,10 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+<groupId>org.kmbenchmark</groupId><artifactId>runner-whelk</artifactId><version>1</version>
+<properties><maven.compiler.release>11</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+<dependencies><dependency><groupId>net.sourceforge.owlapi</groupId><artifactId>owlapi-distribution</artifactId><version>5.5.1</version></dependency><dependency><groupId>org.geneontology</groupId><artifactId>whelk-owlapi_2.13</artifactId><version>2.0.0</version><exclusions><exclusion><groupId>net.sourceforge.owlapi</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency></dependencies>
+<build><sourceDirectory>../src/main/java</sourceDirectory><plugins>
+<plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
+<plugin><artifactId>maven-assembly-plugin</artifactId><version>3.7.1</version>
+<configuration><descriptorRefs><descriptorRef>jar-with-dependencies</descriptorRef></descriptorRefs><finalName>runner-whelk</finalName><appendAssemblyId>false</appendAssemblyId></configuration>
+<executions><execution><phase>package</phase><goals><goal>single</goal></goals></execution></executions></plugin>
+</plugins></build></project>
