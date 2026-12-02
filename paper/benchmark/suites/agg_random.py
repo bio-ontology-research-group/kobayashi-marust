@@ -27,14 +27,14 @@ from pathlib import Path
 
 REC, MAN, PROF, OUT = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
 OUT.mkdir(parents=True, exist_ok=True)
-ORDER = ['km-1.9.0-fix', 'km-owlapi-1.9.0-fix', 'km-1.9.0', 'km-owlapi-1.9.0', 'km-head', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'km-1.8.0', 'konclude', 'konclude-head', 'hermit', 'openllet', 'jfact', 'factpp', 'sequoia',
+ORDER = ['km-plugin-speed2', 'km-owlapi-plugin-speed2', 'km-plugin-speed', 'km-owlapi-plugin-speed', 'km-1.9.0-fix', 'km-owlapi-1.9.0-fix', 'km-1.9.0', 'km-owlapi-1.9.0', 'km-head', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'km-1.8.0', 'konclude', 'konclude-head', 'hermit', 'openllet', 'jfact', 'factpp', 'sequoia',
          'oxidowl', 'rustdl', 'elk', 'whelk']
-NAMES = {'km-1.9.0-fix': 'KM 1.9.0 with the nominal fix (CLI)', 'km-owlapi-1.9.0-fix': 'KM 1.9.0 with the nominal fix (Protégé plugin, OWL API)', 'km-1.9.0': 'KM 1.9.0 (CLI)', 'km-owlapi-1.9.0': 'KM 1.9.0 (Protégé plugin, OWL API)', 'km-head': 'KM head (CLI)', 'km-1.7.0': 'KM 1.7.0 (CLI)', 'km-owlapi-head': 'KM head (Protégé plugin, OWL API)',
+NAMES = {'km-plugin-speed2': 'KM plugin-speed branch, final (CLI)', 'km-owlapi-plugin-speed2': 'KM plugin-speed branch, final (Protégé plugin, OWL API)', 'km-plugin-speed': 'KM plugin-speed branch (CLI)', 'km-owlapi-plugin-speed': 'KM plugin-speed branch (Protégé plugin, OWL API)', 'km-1.9.0-fix': 'KM 1.9.0 with the nominal fix (CLI)', 'km-owlapi-1.9.0-fix': 'KM 1.9.0 with the nominal fix (Protégé plugin, OWL API)', 'km-1.9.0': 'KM 1.9.0 (CLI)', 'km-owlapi-1.9.0': 'KM 1.9.0 (Protégé plugin, OWL API)', 'km-head': 'KM head (CLI)', 'km-1.7.0': 'KM 1.7.0 (CLI)', 'km-owlapi-head': 'KM head (Protégé plugin, OWL API)',
          'km-owlapi-1.7.0': 'KM 1.7.0 (Protégé plugin, OWL API)', 'km-1.8.0': 'KM 1.8.0', 'konclude': 'Konclude 0.7.0-1138',
          'konclude-head': 'Konclude master (unreleased)', 'hermit': 'HermiT 1.4.5.519', 'openllet': 'Openllet 2.6.5',
          'jfact': 'JFact 5.0.3', 'factpp': 'FaCT++ 1.6.5', 'sequoia': 'Sequoia 0.6.1-alpha', 'oxidowl': 'OxidOWL 2.1.2',
          'rustdl': 'RustDL 0.4.44', 'elk': 'ELK 0.6.0', 'whelk': 'Whelk 2.0.0'}
-NONVOTING = {'km-1.9.0-fix', 'km-owlapi-1.9.0-fix', 'km-1.9.0', 'km-owlapi-1.9.0', 'km-head', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'km-1.8.0', 'elk', 'whelk', 'konclude-head'}
+NONVOTING = {'km-plugin-speed2', 'km-owlapi-plugin-speed2', 'km-plugin-speed', 'km-owlapi-plugin-speed', 'km-1.9.0-fix', 'km-owlapi-1.9.0-fix', 'km-1.9.0', 'km-owlapi-1.9.0', 'km-head', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'km-1.8.0', 'elk', 'whelk', 'konclude-head'}
 inputs = [l.split('\t')[0] for l in MAN.read_text().splitlines()[1:] if l.strip()]
 profile = {}
 if PROF != '-' and Path(PROF).is_file():
@@ -163,7 +163,7 @@ md = ['# Results', '', f'{len(inputs)} inputs. Times are wall-clock seconds of t
       'memory of the process tree. Medians and totals are over the inputs the reasoner solved.', '']
 md += table(cls, 'Classification') + ['']
 md += table(con, 'Consistency') + ['']
-for ref in ('km-1.9.0-fix', 'km-owlapi-1.9.0-fix', 'km-1.9.0', 'km-owlapi-1.9.0', 'km-head', 'km-owlapi-head'):
+for ref in ('km-owlapi-plugin-speed2', 'km-owlapi-plugin-speed', 'km-1.9.0-fix', 'km-owlapi-1.9.0-fix', 'km-1.9.0', 'km-owlapi-1.9.0', 'km-head', 'km-owlapi-head'):
     if ref in data:
         md += pairwise(cls, ref, f'Classification, {NAMES[ref]} against each reasoner') + ['']
 a1, rows1 = agreement(cls, 'Classification answers', 'disagreements-classification.tsv')

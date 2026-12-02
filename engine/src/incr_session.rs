@@ -169,6 +169,20 @@ struct InconsistencyPreparation {
 /// Verify an empty-signature core, then try a small source-supported clash
 /// proposal before the established bounded minimization fallback. Proposals
 /// never authorize reuse without an independent inconsistent classification.
+/// `KM_INCR_WITNESS=off` (set by the Protégé plugin): never search a small
+/// inconsistency witness after a full classification. The search prepares
+/// later edits of an inconsistent revision (an edit that keeps the witness is
+/// answered without classifying), but it runs before the answer is published
+/// and may take `WITNESS_BUDGET_FACTOR` times the classification plus 15 s,
+/// while it runs only where one classification takes under
+/// `WITNESS_MAX_SECONDS`. An interactive client waits for the first answer, so
+/// it is better served by classifying such an edit again (under 3 s). The
+/// answers are the same either way.
+fn witness_search_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var("KM_INCR_WITNESS").map_or(true, |v| v != "off"))
+}
+
 fn inconsistency_witness(text: &str, scanned: &Scan, budget_seconds: f64,
     work: &mut PreparationWork) -> InconsistencyPreparation
 {
@@ -460,6 +474,9 @@ impl Taxonomy {
     }
 
     fn write_json<W: Write>(&self, w: &mut W) -> std::io::Result<()> {
+        if indexed_results() {
+            return self.write_indexed_json(w);
+        }
         let escaped = &self.escaped;
         let cache_chunks = self.pair_count() <= CHUNK_CACHE_PAIRS;
         w.write_all(b"{\"consistent\":")?;
@@ -517,6 +534,58 @@ impl Taxonomy {
                 w.write_all(b",")?;
             }
             w.write_all(escaped[*u as usize].as_bytes())?;
+        }
+        write!(w, "],\"dropped\":{}", self.dropped)?;
+        if !self.lenient.is_empty() {
+            w.write_all(b",\"lenient\":")?;
+            serde_json::to_writer(&mut *w, &*self.lenient).map_err(std::io::Error::other)?;
+        }
+        w.write_all(b"}")
+    }
+}
+
+/// `KM_SESSION_RESULT=indexed` (set by the Protégé plugin when it starts the
+/// session): complete answers list every IRI once and give the rows as
+/// numbers into that list. A session started without it publishes the pair
+/// list below, so older clients are unaffected; a client that sets it reads
+/// both forms (an older `km` ignores the variable).
+fn indexed_results() -> bool {
+    static INDEXED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *INDEXED.get_or_init(|| std::env::var("KM_SESSION_RESULT").is_ok_and(|v| v == "indexed"))
+}
+
+impl Taxonomy {
+    /// The complete answer in indexed form: `iris` (each IRI once, in id
+    /// order) and then `supers`, one array per subject with a non-empty row,
+    /// `[subject, superclass, ...]` as positions in `iris`. The relation and
+    /// the other fields are those of [`Taxonomy::write_json`]; on an answer
+    /// with millions of pairs this is tens of times smaller than the pair
+    /// list, which repeats both full IRIs in every pair.
+    fn write_indexed_json<W: Write>(&self, w: &mut W) -> std::io::Result<()> {
+        w.write_all(b"{\"consistent\":")?;
+        w.write_all(if self.consistent { b"true" } else { b"false" })?;
+        w.write_all(b",\"iris\":[")?;
+        for (k, iri) in self.escaped.iter().enumerate() {
+            if k > 0 { w.write_all(b",")?; }
+            w.write_all(iri.as_bytes())?;
+        }
+        w.write_all(b"],\"supers\":[")?;
+        let mut first = true;
+        for (s, row) in self.rows.iter().enumerate() {
+            let Some(row) = row else { continue };
+            if row.is_empty() { continue; }
+            if !first { w.write_all(b",")?; }
+            first = false;
+            write!(w, "[{s}")?;
+            for &o in row.iter() {
+                write!(w, ",{o}")?;
+            }
+            w.write_all(b"]")?;
+        }
+        w.write_all(b"],\"unsatisfiable\":[")?;
+        for (k, u) in self.unsat.iter().enumerate() {
+            if k > 0 { w.write_all(b",")?; }
+            w.write_all(self.escaped[*u as usize].as_bytes())?;
         }
         write!(w, "],\"dropped\":{}", self.dropped)?;
         if !self.lenient.is_empty() {
@@ -1588,7 +1657,7 @@ impl Session {
         // Small clash proposals avoid repeated minimization when available;
         // eager base preparation shares the index instead of rebuilding it.
         let InconsistencyPreparation { witness, index: witness_index } =
-            (!tax.consistent && full_seconds < WITNESS_MAX_SECONDS)
+            (!tax.consistent && full_seconds < WITNESS_MAX_SECONDS && witness_search_enabled())
                 .then(|| inconsistency_witness(&text, &scanned,
                     WITNESS_BUDGET_FACTOR * full_seconds + 15.0, &mut preparation))
                 .unwrap_or_default();

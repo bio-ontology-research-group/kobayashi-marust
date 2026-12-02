@@ -1,7 +1,6 @@
 package org.bioontology.kobayashimarust.protege;
 
 import com.google.gson.Gson;
-import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -15,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -199,6 +199,13 @@ public final class Classifier {
                     ? new ProcessBuilder(kmBin, "incremental-source", "--lenient=false", "--unknown-datatypes=strict")
                     : new ProcessBuilder(kmBin, "incremental-source", "--lenient", "--unknown-datatypes=free");
             if (strict) strictEnvironment(builder);
+            // Complete answers as an IRI list and numeric rows (an older km
+            // ignores this and sends pairs, which the reader also takes).
+            builder.environment().put("KM_SESSION_RESULT", "indexed");
+            // No inconsistency-witness search before the first answer: on an
+            // inconsistent ontology it can take 10x the classification plus
+            // 15 s, to save at most one quick reclassification on a later edit.
+            builder.environment().put("KM_INCR_WITNESS", "off");
             builder.redirectError(log.toFile());
             this.process = NativeProcessTree.start(builder);
             this.input = new BufferedWriter(new OutputStreamWriter(
@@ -369,17 +376,23 @@ public final class Classifier {
             if (closed || !process.isAlive()) {
                 throw failure("KM incremental process is not running");
             }
-            JsonObject command = new JsonObject();
-            command.addProperty("op", op);
-            if (source != null) command.addProperty("functional_syntax", source);
-            if (baseRevision != null) command.addProperty("base_revision", baseRevision);
-            if ("init".equals(op) || "replace".equals(op)) {
-                command.addProperty("lenient", !strict);
-                command.addProperty("unknown_datatypes", strict ? "strict" : "free");
+            // The request object, written by hand: gson escapes every '<', '>'
+            // and '=' of the source as a six-byte escape sequence (HTML-safe
+            // output), which makes the request larger than the source (7 % on
+            // ore_ont_1886) and is slow to write on a cold JVM. KM decodes the same
+            // string from this plain escaping.
+            input.write("{\"op\":");
+            writeJsonString(input, op);
+            if (source != null) {
+                input.write(",\"functional_syntax\":");
+                writeJsonString(input, source);
             }
-            // Stream the request: same bytes as toJson(command), without a second
-            // copy of the whole source as an intermediate String.
-            gson.toJson(command, input);
+            if (baseRevision != null) input.write(",\"base_revision\":" + baseRevision);
+            if ("init".equals(op) || "replace".equals(op)) {
+                input.write(",\"lenient\":" + !strict + ",\"unknown_datatypes\":");
+                writeJsonString(input, strict ? "strict" : "free");
+            }
+            input.write('}');
             input.newLine();
             input.flush();
 
@@ -417,6 +430,29 @@ public final class Classifier {
                         + (wire.error != null ? wire.error : wire.snippet));
             }
             return wire;
+        }
+
+        /** A JSON string literal: quote, backslash and control characters escaped, the rest as is. */
+        static void writeJsonString(java.io.Writer out, String value) throws java.io.IOException {
+            out.write('"');
+            int n = value.length();
+            int run = 0;
+            for (int i = 0; i < n; i++) {
+                char c = value.charAt(i);
+                if (c >= 0x20 && c != '"' && c != '\\') continue;
+                out.write(value, run, i - run);
+                switch (c) {
+                    case '"': out.write("\\\""); break;
+                    case '\\': out.write("\\\\"); break;
+                    case '\n': out.write("\\n"); break;
+                    case '\r': out.write("\\r"); break;
+                    case '\t': out.write("\\t"); break;
+                    default: out.write(String.format("\\u%04x", (int) c)); break;
+                }
+                run = i + 1;
+            }
+            out.write(value, run, n - run);
+            out.write('"');
         }
 
         private WireResponse parseWireResponse(String line) throws Exception {
@@ -505,6 +541,46 @@ public final class Classifier {
                         }
                         reader.endArray();
                         r.rows = rowsList;
+                        break;
+                    }
+                    case "iris": {
+                        // Indexed answer (KM_SESSION_RESULT=indexed): every IRI once,
+                        // then "supers" as positions into this list.
+                        Map<String, String> localPool = new HashMap<>();
+                        List<String> list = new ArrayList<>();
+                        reader.beginArray();
+                        while (reader.hasNext()) {
+                            String iri = reader.nextString();
+                            String known = localPool.putIfAbsent(iri, iri);
+                            list.add(known == null ? iri : known);
+                        }
+                        reader.endArray();
+                        r.iris = list.toArray(new String[0]);
+                        r.builtPool = localPool;
+                        break;
+                    }
+                    case "supers": {
+                        if (r.iris == null) throw new IllegalStateException("supers before iris");
+                        String[] iris = r.iris;
+                        Map<String, String[]> builtRows = new HashMap<>();
+                        int[] buf = new int[16];
+                        reader.beginArray();
+                        while (reader.hasNext()) {
+                            reader.beginArray();
+                            String sub = iris[reader.nextInt()];
+                            int count = 0;
+                            while (reader.hasNext()) {
+                                if (count == buf.length) buf = Arrays.copyOf(buf, 2 * count);
+                                buf[count++] = reader.nextInt();
+                            }
+                            reader.endArray();
+                            String[] sups = new String[count];
+                            for (int i = 0; i < count; i++) sups[i] = iris[buf[i]];
+                            if (builtRows.put(sub, sups) != null)
+                                throw new IllegalStateException("subject listed twice: " + sub);
+                        }
+                        reader.endArray();
+                        r.builtRows = builtRows;
                         break;
                     }
                     case "subsumptions": {
@@ -643,6 +719,8 @@ public final class Classifier {
         List<String[]> subsumptions;
         Map<String, String[]> builtRows;
         Map<String, String> builtPool;
+        /** IRIs of an indexed answer, by position. */
+        String[] iris;
         List<String> unsatisfiable;
         List<String> lenient;
         // Row-delta answers: only subjects whose superclass set changed.
