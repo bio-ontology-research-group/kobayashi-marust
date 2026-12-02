@@ -1,0 +1,8 @@
+{"blocked":0,"checked":true,"closure":"none: the edges of each role are its extension","edges":4,"elements":2,"format":"km-model-v1","kind":"model","replaces":"ht-bridge export failed the model check: axiom SubClassOf(Name(\"A\"), AtLeast(2, Name(\"r\"), Name(\"A\"))) fails at e1","route":"finite-search","status":"ok","witness_exact":true}
+{"classes":["http://ex.org/A"],"context":"__search_0","id":"e0","individuals":["urn:km:witness#x"],"kind":"element"}
+{"classes":["http://ex.org/A"],"context":"__search_1","id":"e1","kind":"element"}
+{"from":"e0","kind":"edge","role":"http://ex.org/r","to":"e0"}
+{"from":"e0","kind":"edge","role":"http://ex.org/r","to":"e1"}
+{"from":"e1","kind":"edge","role":"http://ex.org/r","to":"e0"}
+{"from":"e1","kind":"edge","role":"http://ex.org/r","to":"e1"}
+{"class":"http://ex.org/A","element":"e0","exact":true,"kind":"witness"}

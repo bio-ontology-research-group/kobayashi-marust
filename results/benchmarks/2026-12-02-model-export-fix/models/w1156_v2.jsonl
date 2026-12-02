@@ -1,0 +1,16 @@
+{"blocked":0,"checked":true,"closure":"none: the edges of each role are its extension","edges":9,"elements":3,"format":"km-model-v1","kind":"model","replaces":"ht-bridge export failed the model check: axiom SubClassOf(Name(\"C1367\"), AtLeast(2, Name(\"r46\"), Exists(Name(\"r18\"), Name(\"C565\")))) fails at e4","route":"finite-search","status":"ok","witness_exact":true}
+{"classes":["http://km.bench/random/C565"],"context":"__search_0","id":"e0","kind":"element"}
+{"classes":["http://km.bench/random/C1367","http://km.bench/random/C1684"],"context":"__search_1","id":"e1","individuals":["http://km.bench/random/i167"],"kind":"element"}
+{"classes":["http://km.bench/random/C1367"],"context":"__search_2","id":"e2","kind":"element"}
+{"from":"e0","kind":"edge","role":"http://km.bench/random/r18","to":"e0"}
+{"from":"e0","kind":"edge","role":"http://km.bench/random/r46","to":"e0"}
+{"from":"e0","kind":"edge","role":"http://km.bench/random/r46","to":"e1"}
+{"from":"e1","kind":"edge","role":"http://km.bench/random/r18","to":"e0"}
+{"from":"e1","kind":"edge","role":"http://km.bench/random/r46","to":"e0"}
+{"from":"e1","kind":"edge","role":"http://km.bench/random/r46","to":"e1"}
+{"from":"e2","kind":"edge","role":"http://km.bench/random/r18","to":"e0"}
+{"from":"e2","kind":"edge","role":"http://km.bench/random/r46","to":"e0"}
+{"from":"e2","kind":"edge","role":"http://km.bench/random/r46","to":"e1"}
+{"class":"http://km.bench/random/C1367","element":"e2","exact":true,"kind":"witness"}
+{"class":"http://km.bench/random/C1684","element":"e1","exact":true,"kind":"witness"}
+{"class":"http://km.bench/random/C565","element":"e0","exact":true,"kind":"witness"}

@@ -1164,6 +1164,7 @@ fn apply_post_hooks(
             ctx_idx.entry(c.clone()).or_insert(i);
         }
         let mut touched_elems: Vec<usize> = Vec::new();
+        let mut new_individual_elems = false;
         for entry in &meta.nominal_abox.individuals {
             if entry.assertion_markers.len() <= 1
                 && meta.nominal_abox.role_assertions.is_empty()
@@ -1188,7 +1189,10 @@ fn apply_post_hooks(
                 touched_elems.push(elem);
             } else {
                 let mut lbl: Vec<String> = vec![format!("{NOMINAL_PREFIX}{}", entry.individual)];
-                let mut extra_out: Vec<(String, usize)> = Vec::new();
+                // `None`: a self-loop of the witness, which the individual's
+                // element repeats on itself (an `r(w, w)` edge comes from
+                // `HasSelf` or a reflexive role; `r(x, w)` satisfies neither).
+                let mut extra_out: Vec<(String, Option<usize>)> = Vec::new();
                 for c in &entry.assertion_markers {
                     lbl.push(c.clone());
                     if let Some(w_elem) = raw
@@ -1204,7 +1208,7 @@ fn apply_post_hooks(
                         }
                         for (u, r, v) in &raw.edges {
                             if *u == w_elem {
-                                extra_out.push((r.clone(), *v));
+                                extra_out.push((r.clone(), (*v != w_elem).then_some(*v)));
                             }
                         }
                     }
@@ -1216,9 +1220,18 @@ fn apply_post_hooks(
                     .push(format!("{NOMINAL_PREFIX}{}", entry.individual));
                 raw.labels.push(lbl);
                 for (r, v) in extra_out {
-                    raw.edges.push((u_new, r, v));
+                    raw.edges.push((u_new, r, v.unwrap_or(u_new)));
                 }
+                new_individual_elems = true;
             }
+        }
+        if new_individual_elems {
+            // The new elements need the RBox closure every other element has
+            // (reflexive roles, inverses, chains).
+            let mut edge_set: HashSet<(usize, String, usize)> = raw.edges.drain(..).collect();
+            crate::engine::close_edges_under_rbox_rows(&meta.rbox, raw.contexts.len(), &mut edge_set)?;
+            raw.edges = edge_set.into_iter().collect();
+            raw.edges.sort();
         }
         touched_elems.sort_unstable();
         touched_elems.dedup();
@@ -1514,47 +1527,381 @@ pub(crate) fn resolve_session_model(
 /// route recorded its state.
 pub fn finish_and_write(
     _cfg: &Config,
-    _ont: &Path,
+    ont: &Path,
     out: &Path,
 ) -> Result<String, OrchestrateError> {
     refuse_unchecked_model_publication()?;
+    let search_budget = export_search_budget();
     let resolved = resolve_session_model(true);
-    let file = std::fs::File::create(out)?;
-    let mut w = std::io::BufWriter::with_capacity(1 << 20, file);
-
-    let status = match resolved {
+    let (bytes, status) = match resolved {
         Ok(Some((raw, meta))) => {
             let data_roles = meta.data_roles.clone();
-            write_model(&mut w, &raw, &meta, &data_roles)?;
-            format!(
+            let mut buf = Vec::new();
+            write_model(&mut buf, &raw, &meta, &data_roles)?;
+            let summary = format!(
                 "model export: route {}{}, {} elements, {} edges",
                 raw.route,
-                if raw.partial_reason.is_some() {
-                    " (partial)"
-                } else {
-                    ""
-                },
+                if raw.partial_reason.is_some() { " (partial)" } else { "" },
                 raw.contexts.len(),
                 raw.edges.len()
-            )
+            );
+            publish_checked(ont, buf, raw.route, summary, search_budget)
         }
         Ok(None) => {
+            let mut buf = Vec::new();
             line(
-                &mut w,
+                &mut buf,
                 serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "inconsistent"}),
             )?;
-            "model export: the ontology is inconsistent, no model".to_string()
+            (buf, Ok("model export: the ontology is inconsistent, no model".to_string()))
         }
         Err(reason) => {
+            let mut buf = Vec::new();
             line(
-                &mut w,
+                &mut buf,
                 serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined", "reason": reason}),
             )?;
-            format!("model export declined: {reason}")
+            (buf, Ok(format!("model export declined: {reason}")))
         }
     };
+    let mut w = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(out)?);
+    w.write_all(&bytes)?;
     w.flush()?;
-    Ok(status)
+    status.map_err(OrchestrateError::OutOfFragment)
+}
+
+/// Whether the model check proves that `raw` (rendered as the export would
+/// be) is not a model of the functional-syntax `source`. `false` when it is a
+/// model or the check cannot decide.
+pub(crate) fn raw_is_proved_non_model(raw: &RawModel, meta: &frontend_run::Meta, source: &str) -> bool {
+    let mut buf = Vec::new();
+    if write_model(&mut buf, raw, meta, &meta.data_roles).is_err() {
+        return false;
+    }
+    let verdict = super::model_check::check_export(source, &String::from_utf8_lossy(&buf));
+    if let super::model_check::Verdict::NotModel(why) = &verdict {
+        if std::env::var_os("KM_TIMING").is_some() {
+            eprintln!("KM_TIMING realize: exported structure is not a model ({why}); exact probes");
+        }
+    }
+    matches!(verdict, super::model_check::Verdict::NotModel(_))
+}
+
+/// Seconds the finite model search may take when an export fails its check
+/// (`--export-model-budget`, else 5 s). Read before the session clears it.
+fn export_search_budget() -> f64 {
+    std::env::var("KM_EXPORT_MODEL_BUDGET_S")
+        .ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .unwrap_or(5.0)
+        .min(60.0)
+}
+
+/// The functional-syntax text of the input (converted when it is OWL/XML,
+/// RDF/XML or Turtle), which the model check reads.
+fn source_text(ont: &Path) -> Result<String, String> {
+    let prepared = super::input::prepare(ont).map_err(|e| e.to_string())?;
+    std::fs::read_to_string(prepared.path()).map_err(|e| e.to_string())
+}
+
+/// Add fields to the header (first line) of a rendered export.
+fn amend_header(bytes: &[u8], fields: &[(&str, serde_json::Value)]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(bytes);
+    let (head, rest) = text.split_once('\n').unwrap_or((&text, ""));
+    let Ok(serde_json::Value::Object(mut obj)) = serde_json::from_str::<serde_json::Value>(head) else {
+        return bytes.to_vec();
+    };
+    for (k, v) in fields {
+        obj.insert((*k).to_string(), v.clone());
+    }
+    let mut out = serde_json::to_vec(&serde_json::Value::Object(obj)).unwrap_or_default();
+    out.push(b'\n');
+    out.extend_from_slice(rest.as_bytes());
+    out
+}
+
+/// A refusal: a `declined` header and the message for a nonzero exit.
+fn refusal(message: String) -> (Vec<u8>, Result<String, String>) {
+    let mut buf = Vec::new();
+    let _ = line(
+        &mut buf,
+        serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined", "reason": message}),
+    );
+    (buf, Err(format!("model export refused: {message}")))
+}
+
+/// Check a rendered export against the source before it is published
+/// (`model_check`). A model is published with `"checked": true`; an export
+/// the check cannot decide (data values, rules, blocked nodes) is published
+/// with `"checked": false` and the reason. An export that is not a model is
+/// replaced by a finite model found by search (`finite_cover::search_model`)
+/// with the same class separations, itself checked; when there is none, the
+/// export is refused: the file holds a `declined` header and the caller exits
+/// nonzero. A non-model is never published.
+fn publish_checked(
+    ont: &Path,
+    rendered: Vec<u8>,
+    route: &str,
+    summary: String,
+    search_budget: f64,
+) -> (Vec<u8>, Result<String, String>) {
+    let started = std::time::Instant::now();
+    let text = match source_text(ont) {
+        Ok(t) => t,
+        Err(e) => {
+            let reason = format!("source not readable for the model check: {e}");
+            let out = amend_header(&rendered, &[("checked", false.into()), ("check_note", reason.clone().into())]);
+            return (out, Ok(format!("{summary}; not checked ({reason})")));
+        }
+    };
+    let export = String::from_utf8_lossy(&rendered).into_owned();
+    let verdict = super::model_check::check_export(&text, &export);
+    let ms = started.elapsed().as_secs_f64() * 1e3;
+    let why = match verdict {
+        super::model_check::Verdict::Model => {
+            let out = amend_header(&rendered, &[("checked", true.into())]);
+            return (out, Ok(format!("{summary}; checked against the source in {ms:.1} ms")));
+        }
+        super::model_check::Verdict::Unchecked(reason) => {
+            let out = amend_header(&rendered, &[("checked", false.into()), ("check_note", reason.clone().into())]);
+            return (out, Ok(format!("{summary}; not checked ({reason})")));
+        }
+        super::model_check::Verdict::NotModel(why) => why,
+    };
+    eprintln!("model export: the {route} structure is not a model ({why}); searching a finite model");
+    let separations = match export_separations(&text, &export) {
+        Ok(s) => s,
+        Err(e) => {
+            return refusal(format!(
+                "the {route} export is not a model of the ontology ({why}); no finite model searched ({e})"
+            ))
+        }
+    };
+    // First a model with every separation the export claimed; when there is
+    // none within the bounds (some ontologies separate two classes only in
+    // infinite models), a model with an instance of every witnessed class,
+    // whose missing separations the header lists.
+    let begin = std::time::Instant::now();
+    let full_deadline = begin + std::time::Duration::from_secs_f64(search_budget * 2.0 / 3.0);
+    let found = match super::finite_cover::search_model(&text, &separations, 32, full_deadline, false) {
+        Ok(None) => {
+            let deadline = begin + std::time::Duration::from_secs_f64(search_budget);
+            let size = (2 * separations.len()).clamp(4, 16);
+            super::finite_cover::search_model(&text, &separations, size, deadline, true)
+        }
+        other => other,
+    };
+    let searched = match found {
+        Ok(Some(m)) => m,
+        Ok(None) => {
+            return refusal(format!(
+                "the {route} export is not a model of the ontology ({why}), and no finite model of at most 32 elements with an instance of every witnessed class was found within {search_budget:.0} s"
+            ))
+        }
+        Err(d) => {
+            return refusal(format!(
+                "the {route} export is not a model of the ontology ({why}); the finite model search declines ({})",
+                d.0
+            ))
+        }
+    };
+    let status = export_status(&export);
+    let replaced = format!("{route} export failed the model check: {why}");
+    let out = match render_searched(&searched, &separations, &status, &replaced) {
+        Ok(out) => out,
+        Err(e) => return refusal(format!("the {route} export is not a model of the ontology ({why}); {e}")),
+    };
+    let check_text = String::from_utf8_lossy(&out).into_owned();
+    match super::model_check::check_export(&text, &check_text) {
+        super::model_check::Verdict::Model => {
+            let ms = started.elapsed().as_secs_f64() * 1e3;
+            (
+                out,
+                Ok(format!(
+                    "model export: route finite-search (the {route} structure was not a model), {} elements; checked against the source in {ms:.1} ms",
+                    searched.n
+                )),
+            )
+        }
+        other => refusal(format!(
+            "the {route} export is not a model of the ontology ({why}), and the searched model does not pass the check either ({other:?})"
+        )),
+    }
+}
+
+/// The header status (`ok` or `partial`) of a rendered export.
+fn export_status(export: &str) -> String {
+    export
+        .lines()
+        .next()
+        .and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .and_then(|v| v.get("status").and_then(|s| s.as_str()).map(str::to_string))
+        .unwrap_or_else(|| "ok".to_string())
+}
+
+/// The class separations an export claims: for each witnessed class `C`, the
+/// classes outside the intersection of the classes of its witness elements
+/// (`docs/MODEL-EXPORT.md`, item 7), over the classes of the export and of
+/// the source.
+fn export_separations(source: &str, export: &str) -> Result<Vec<(String, Vec<String>)>, String> {
+    let mut elem_classes: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut witness: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut universe: BTreeSet<String> = BTreeSet::new();
+    for l in export.lines() {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(l) else { continue };
+        match v.get("kind").and_then(|k| k.as_str()) {
+            Some("element") => {
+                let cs: BTreeSet<String> = v
+                    .get("classes")
+                    .and_then(|c| c.as_array())
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
+                universe.extend(cs.iter().cloned());
+                if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
+                    elem_classes.insert(id.to_string(), cs);
+                }
+            }
+            Some("witness") => {
+                if let (Some(c), Some(e)) = (
+                    v.get("class").and_then(|x| x.as_str()),
+                    v.get("element").and_then(|x| x.as_str()),
+                ) {
+                    witness.entry(c.to_string()).or_default().push(e.to_string());
+                    universe.insert(c.to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    let parsed = super::model_check::parse_source(source)?;
+    universe.extend(super::model_check::source_classes(&parsed));
+    if witness.len() > 300 || universe.len() > 2_000 {
+        return Err(format!(
+            "{} witnessed classes over {} classes is beyond the search bounds",
+            witness.len(),
+            universe.len()
+        ));
+    }
+    let mut out = Vec::new();
+    for (c, elems) in witness {
+        let mut supers: Option<BTreeSet<String>> = None;
+        for e in elems {
+            let cs = elem_classes.get(&e).cloned().unwrap_or_default();
+            supers = Some(match supers {
+                None => cs,
+                Some(s) => s.intersection(&cs).cloned().collect(),
+            });
+        }
+        let supers = supers.unwrap_or_default();
+        let ds: Vec<String> = universe.iter().filter(|d| !supers.contains(*d) && **d != c).cloned().collect();
+        out.push((c, ds));
+    }
+    Ok(out)
+}
+
+/// Render a searched model as `km-model-v1`, with witnesses that separate each
+/// class as `separations` asks.
+fn render_searched(
+    m: &super::finite_cover::SearchedModel,
+    separations: &[(String, Vec<String>)],
+    status: &str,
+    replaced: &str,
+) -> Result<Vec<u8>, String> {
+    let mut by_elem_inds: Vec<Vec<String>> = vec![Vec::new(); m.n];
+    for (i, e) in &m.individuals {
+        by_elem_inds[*e].push(i.clone());
+    }
+    let classes: Vec<BTreeSet<&str>> =
+        m.labels.iter().map(|l| l.iter().map(String::as_str).collect()).collect();
+    // witnesses: per class, elements in it chosen greedily until every
+    // separated class is avoided by one of them
+    let mut witness_lines: Vec<(String, usize, bool)> = Vec::new();
+    let mut unseparated: Vec<[String; 2]> = Vec::new();
+    for (c, ds) in separations {
+        let members: Vec<usize> = (0..m.n).filter(|&d| classes[d].contains(c.as_str())).collect();
+        let Some(&first) = members.iter().min_by_key(|&&d| (classes[d].len(), d)) else {
+            return Err(format!("the searched model has no instance of {c}"));
+        };
+        let mut chosen = vec![first];
+        let mut open: Vec<&String> = ds.iter().filter(|d| classes[first].contains(d.as_str())).collect();
+        while !open.is_empty() {
+            let best = members
+                .iter()
+                .copied()
+                .filter(|d| !chosen.contains(d))
+                .max_by_key(|&d| (open.iter().filter(|x| !classes[d].contains(x.as_str())).count(), std::cmp::Reverse(d)));
+            match best {
+                Some(d) if open.iter().any(|x| !classes[d].contains(x.as_str())) => {
+                    open.retain(|x| classes[d].contains(x.as_str()));
+                    chosen.push(d);
+                }
+                _ => {
+                    unseparated.extend(open.iter().map(|d| [c.clone(), (*d).clone()]));
+                    break;
+                }
+            }
+        }
+        let exact = chosen.len() == 1 && classes[chosen[0]].iter().all(|x| *x == c.as_str() || !ds.iter().any(|d| d == x));
+        for d in chosen {
+            witness_lines.push((c.clone(), d, exact));
+        }
+    }
+    let exact_all = witness_lines.iter().all(|w| w.2);
+    let status = if unseparated.is_empty() { status } else { "partial" };
+    let mut buf = Vec::new();
+    let mut header = serde_json::json!({
+        "kind": "model",
+        "format": "km-model-v1",
+        "status": status,
+        "route": "finite-search",
+        "elements": m.n,
+        "edges": m.edges.len(),
+        "closure": "none: the edges of each role are its extension",
+        "witness_exact": exact_all,
+        "blocked": 0,
+        "checked": true,
+        "replaces": replaced,
+    });
+    if !unseparated.is_empty() {
+        header["reason"] = format!(
+            "no finite model of at most 32 elements found that separates every witnessed class from the classes the classification does not put above it; {} pair(s) unseparated",
+            unseparated.len()
+        )
+        .into();
+        header["unseparated_rows"] = serde_json::json!(unseparated);
+    } else if status == "partial" {
+        header["reason"] = "the replaced export was partial; the same classes are witnessed".into();
+    }
+    let io = |e: std::io::Error| e.to_string();
+    line(&mut buf, header).map_err(io)?;
+    for d in 0..m.n {
+        let mut v = serde_json::json!({
+            "kind": "element",
+            "id": format!("e{d}"),
+            "context": format!("__search_{d}"),
+            "classes": m.labels[d],
+        });
+        if !by_elem_inds[d].is_empty() {
+            v["individuals"] = serde_json::json!(by_elem_inds[d]);
+        }
+        line(&mut buf, v).map_err(io)?;
+    }
+    for (f, r, t) in &m.edges {
+        line(&mut buf, serde_json::json!({"kind": "edge", "role": r, "from": format!("e{f}"), "to": format!("e{t}")}))
+            .map_err(io)?;
+    }
+    for (d, inds) in by_elem_inds.iter().enumerate() {
+        if inds.len() > 1 {
+            line(&mut buf, serde_json::json!({"kind": "same", "individuals": inds, "element": format!("e{d}")}))
+                .map_err(io)?;
+        }
+    }
+    for (c, d, exact) in witness_lines {
+        line(&mut buf, serde_json::json!({"kind": "witness", "class": c, "element": format!("e{d}"), "exact": exact}))
+            .map_err(io)?;
+    }
+    Ok(buf)
 }
 
 fn parse_for_export(
@@ -1628,37 +1975,38 @@ pub fn export(cfg: &Config, ont: &Path, out: &Path) -> Result<String, Orchestrat
     std::env::set_var("KM_DATA_ASSERTION_AS_CLASS", "1");
     std::env::set_var("KM_KEEP_BLANK_NAMES", "1");
 
-    let file = std::fs::File::create(out)?;
-    let mut w = std::io::BufWriter::new(file);
+    let search_budget = export_search_budget();
     let text = std::fs::read_to_string(ont)?;
     let (meta, input) = parse_for_export(&text)?;
-    let status = match raw_model(cfg, &text, &meta, &input) {
+    let mut w = Vec::new();
+    let (bytes, status) = match raw_model(cfg, &text, &meta, &input) {
         Ok(Some(raw)) => {
             write_model(&mut w, &raw, &meta, &input.data_roles)?;
-            format!(
+            let summary = format!(
                 "model export: route {}, {} elements, {} edges",
                 raw.route,
                 raw.contexts.len(),
                 raw.edges.len()
-            )
+            );
+            publish_checked(ont, w, raw.route, summary, search_budget)
         }
         Ok(None) => {
             line(
                 &mut w,
                 serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "inconsistent"}),
             )?;
-            "model export: the ontology is inconsistent, no model".to_string()
+            (w, Ok("model export: the ontology is inconsistent, no model".to_string()))
         }
         Err(reason) => {
             line(
                 &mut w,
                 serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined", "reason": reason}),
             )?;
-            format!("model export declined: {reason}")
+            (w, Ok(format!("model export declined: {reason}")))
         }
     };
-    w.flush()?;
-    Ok(status)
+    std::fs::write(out, &bytes)?;
+    status.map_err(OrchestrateError::OutOfFragment)
 }
 
 fn try_el_raw_model(

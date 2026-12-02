@@ -1,0 +1,23 @@
+{"blocked":0,"checked":true,"closure":"none: the edges of each role are its extension","edges":9,"elements":4,"format":"km-model-v1","kind":"model","replaces":"ht-bridge export failed the model check: axiom EquivalentClasses(Name(\"D\"), And({Name(\"V\"), Exists(Name(\"dev\"), Exists(Name(\"src\"), And({Name(\"F\"), Exists(Inverse(\"tgt\"), Name(\"P\"))})))})) fails at e5","route":"finite-search","status":"ok","witness_exact":false}
+{"classes":["http://example.org/F","http://example.org/Virtual"],"context":"__search_0","id":"e0","kind":"element"}
+{"classes":["http://example.org/P","http://example.org/V","http://example.org/Virtual"],"context":"__search_1","id":"e1","kind":"element"}
+{"classes":["http://example.org/F","http://example.org/P"],"context":"__search_2","id":"e2","kind":"element"}
+{"classes":["http://example.org/D","http://example.org/V"],"context":"__search_3","id":"e3","individuals":["http://example.org/x"],"kind":"element"}
+{"from":"e0","kind":"edge","role":"http://example.org/dev","to":"e0"}
+{"from":"e0","kind":"edge","role":"http://example.org/src","to":"e2"}
+{"from":"e1","kind":"edge","role":"http://example.org/src","to":"e2"}
+{"from":"e1","kind":"edge","role":"http://example.org/tgt","to":"e1"}
+{"from":"e1","kind":"edge","role":"http://example.org/tgt","to":"e2"}
+{"from":"e1","kind":"edge","role":"http://example.org/tgt","to":"e3"}
+{"from":"e2","kind":"edge","role":"http://example.org/dev","to":"e0"}
+{"from":"e3","kind":"edge","role":"http://example.org/dev","to":"e0"}
+{"from":"e3","kind":"edge","role":"http://example.org/src","to":"e2"}
+{"class":"http://example.org/D","element":"e3","exact":true,"kind":"witness"}
+{"class":"http://example.org/F","element":"e0","exact":false,"kind":"witness"}
+{"class":"http://example.org/F","element":"e2","exact":false,"kind":"witness"}
+{"class":"http://example.org/P","element":"e2","exact":false,"kind":"witness"}
+{"class":"http://example.org/P","element":"e1","exact":false,"kind":"witness"}
+{"class":"http://example.org/V","element":"e3","exact":false,"kind":"witness"}
+{"class":"http://example.org/V","element":"e1","exact":false,"kind":"witness"}
+{"class":"http://example.org/Virtual","element":"e0","exact":false,"kind":"witness"}
+{"class":"http://example.org/Virtual","element":"e1","exact":false,"kind":"witness"}
