@@ -378,8 +378,8 @@ public final class Classifier {
             }
             // The request object, written by hand: gson escapes every '<', '>'
             // and '=' of the source as a six-byte escape sequence (HTML-safe
-            // output), which makes the request about a third larger than the
-            // source and is slow to write and to read. KM decodes the same
+            // output), which makes the request larger than the source (7 % on
+            // ore_ont_1886) and is slow to write on a cold JVM. KM decodes the same
             // string from this plain escaping.
             input.write("{\"op\":");
             writeJsonString(input, op);
