@@ -44,19 +44,37 @@ run (the KM release protocol), 2026-12-01. "KM head" is the release merge
 
 ### Competitors on the 1,708 ORE pool inputs (`2026-12-01-competitors/`)
 
-Classification, inputs solved and total time on the inputs solved:
+Classification, inputs **correctly** solved. An answer counts only if it
+equals the reference answer of its input: the majority answer of eight
+independent DL reasoners (Konclude 0.7.0, HermiT, Openllet, JFact, FaCT++,
+Sequoia, OxidOWL, RustDL), or, where they have no majority, the answer a hand
+check with an OWL API justification showed right. 1,655 of the 1,708 inputs
+have such a reference. "Unconfirmed" answers are on inputs without one (mostly
+inputs only Konclude solved among the voters); they are not counted as
+correct. Times are over the correctly solved inputs
+(`correct-solved.md`, `scripts/correct_solved.py`):
 
-| reasoner | solved | median (s) | total (s) |
-|---|---:|---:|---:|
-| KM head, command line | 1,695 | 0.13 | 2,640 |
-| KM head, Protégé plugin | 1,684 | 4.44 | 19,799 (common inputs) |
-| Konclude 0.7.0 | 1,697 | 0.18 | 4,360 |
-| ELK 0.6.0 (EL only) | 1,705 | 3.65 | 15,303 |
-| HermiT 1.4.5 | 1,557 | 4.15 | 21,917 |
-| RustDL 0.4.44 | 1,537 | 0.24 | 7,253 |
-| Openllet 2.6.5 | 1,430 | 3.81 | 18,703 |
+| reasoner | correctly solved | wrong | unconfirmed | total time (s) |
+|---|---:|---:|---:|---:|
+| KM 1.9.0, command line | 1,653 | 0 | 42 | 1,598 |
+| Konclude 0.7.0 | 1,650 | 4 | 43 | 3,166 |
+| KM 1.9.0, Protégé plugin | 1,643 | 0 | 41 | 17,353 |
+| HermiT 1.4.5 | 1,557 | 0 | 0 | 21,917 |
+| RustDL 0.4.44 | 1,535 | 1 | 1 | 7,167 |
+| Openllet 2.6.5 | 1,420 | 10 | 0 | 18,602 |
+| ELK 0.6.0 | 1,392 | 261 | 52 | 12,213 |
+| Whelk 2.0.0 | 1,370 | 250 | 46 | 17,278 |
+| FaCT++ | 1,354 | 22 | 0 | 14,420 |
+| JFact 5.0.3 | 1,121 | 135 | 0 | 16,083 |
+| Sequoia 0.6.1-alpha | 631 | 1 | 0 | 8,756 |
+| OxidOWL 2.1.2 | 590 | 349 | 0 | 3,353 |
 
-On the 1,693 inputs both solve, KM needs 2,611 s against Konclude's 4,278 s.
+On the 1,648 inputs both KM and Konclude 0.7.0 solve correctly, KM needs
+1,574 s against Konclude's 3,161 s; against HermiT (1,556 inputs) 978 s
+against 21,859 s; against RustDL (1,534) 1,161 s against 7,167 s. The KM rows
+were measured with the release-merge build `ccb8e659`; the 1.9.0 fixes change
+no answer on these inputs (rerun below). ELK and Whelk are OWL 2 EL
+reasoners: their wrong answers are on inputs outside EL.
 No KM answer was shown wrong by another reasoner; every disputed KM answer
 checked by hand is right. Through the OWL API, the plugin solves more inputs
 than any other OWL API reasoner and gives the same answers as the command
@@ -65,10 +83,14 @@ line on all 1,684 inputs both solve (`2026-12-01-classification-owlapi/`).
 ### Random ontologies of growing size and expressivity (`2026-12-01-random/`)
 
 480 generated ontologies (EL up to SROIQ, 25 to 25,000 classes, and the 1.7.0
-fuzz cases). KM's command line solved 479 (Konclude 472, HermiT 471) with a
-median of 0.07 s; the plugin solved 478 (median 2.58 s). One wrong KM answer
-(2 missed subsumptions on `scaled-alchi-250-1`), the bug fixed in this
-release; every other KM answer agrees with the majority. Konclude is 1.5-3x
+fuzz cases); 473 have a majority reference answer, and only answers equal
+to it count as correctly solved (`correct-solved.md`). KM 1.9.0 correctly
+solves 472 on its command line (median 0.07 s) and 472 through the plugin
+(median 2.73 s), with no wrong answer; HermiT 469 (0 wrong), Konclude 0.7.0
+454 (11 wrong), FaCT++ 459 (2 wrong), RustDL 428 (32 wrong). The release
+merge before the fixes had one wrong answer (2 missed subsumptions on
+`scaled-alchi-250-1`), the bug fixed in this release. Answers on the 7
+inputs without a majority are not counted. Konclude is 1.5-3x
 faster on the largest Horn, ALCHI and SHIQ inputs; KM is faster on EL and
 SROIQ.
 

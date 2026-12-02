@@ -21,19 +21,23 @@ KM is one program, `km`, and a plugin for
 - **All of OWL 2 DL.** Nominals, number restrictions, inverse and chained
   properties, datatypes and DL-safe rules. KM reads functional syntax,
   OWL/XML, RDF/XML and Turtle, and refuses input that is outside OWL 2 DL.
-- **Fast.** On the 1,708 valid ORE 2015 ontologies (one core, 240 s and
-  20 GiB per run), KM solves 1,695 with a median of 0.13 s. On the 1,693
-  that both solve, KM needs 2,611 s in total and Konclude 0.7.0 4,278 s.
-  HermiT solves 1,557 and RustDL 0.4.44 1,537.
-- **Correct where it was checked.** In the 1.9.0 benchmarks against ten
-  other reasoners, no KM answer on the ORE pool was shown wrong; every
-  disputed KM answer checked by hand was right. The benchmarks found two
-  missed subsumptions on small generated ontologies, both fixed in 1.9.0.
+- **Fast and correct.** On the 1,708 valid ORE 2015 ontologies (one core,
+  240 s and 20 GiB per run), KM correctly solves 1,653 with no wrong answer.
+  An answer counts only if it equals the reference answer that the majority
+  of eight independent reasoners, or a hand check, gives. Konclude 0.7.0
+  correctly solves 1,650 (4 wrong), HermiT 1,557 and RustDL 0.4.44 1,535. On
+  the 1,648 that KM and Konclude both solve correctly, KM needs 1,574 s in
+  total and Konclude 3,161 s.
+- **Correct where it was checked.** No KM answer on the ORE pool was shown
+  wrong; every disputed KM answer checked by hand was right. The benchmarks
+  found two missed subsumptions on small generated ontologies, both fixed in
+  1.9.0.
 - **Proofs and checked answers.** Lean 4 proofs cover each of KM's
   reasoning methods, and KM can hand answers to proof-checked programs that
   confirm them. See [what "certified" means](#what-certified-means).
-- **Works in Protégé.** The [plugin](#protégé-plugin) gives the same
-  answers as the command line on all 1,684 ORE ontologies both solve.
+- **Works in Protégé.** The [plugin](#protégé-plugin) correctly solves
+  1,643 of the ORE ontologies, with no wrong answer, and gives the same
+  answers as the command line wherever both answer.
 - **More than a class hierarchy.** Types and equalities of individuals,
   property values, property hierarchies, explanations (justifications) and
   incremental re-classification after an edit (0.05-0.10 s per edit, median).

@@ -82,6 +82,16 @@ reasonable (OWL 2 RL rule engines, not DL or EL classifiers), Snorocket and jcel
 
 Machine: Ibex `cpu_intel_gold_6248` nodes for every number below.
 
+### Correctly solved (the headline numbers)
+
+Only correct answers count as solved in the release's headline numbers: an
+answer counts if it equals the input's reference answer (voter majority, or a
+hand check below). See [`correct-solved.md`](correct-solved.md), produced by
+`scripts/correct_solved.py`. KM 1.9.0: 1,653 correctly solved, 0 wrong, 42
+unconfirmed (inputs without a reference); Konclude 0.7.0: 1,650, 4 wrong;
+HermiT 1,557, 0 wrong; RustDL 1,535, 1 wrong. The tables below count every
+complete answer produced, right or wrong.
+
 ### Classification, all 1,708 inputs
 
 Times and memory are over the inputs the reasoner solved. "error / rejected" includes

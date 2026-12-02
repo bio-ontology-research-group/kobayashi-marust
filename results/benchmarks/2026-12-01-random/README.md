@@ -17,7 +17,8 @@ generated ontologies: classification and consistency, time, memory and agreement
   the larger side: on 4 large inputs only Konclude also solved and agrees with KM, on 2 SROIQ
   inputs KM sides with HermiT, Openllet, RustDL and Konclude master against Konclude 0.7.0,
   JFact and FaCT++. Consistency: no KM answer differs.
-- **Coverage and speed** (classification, 480 inputs, solved / median time):
+- **Correctly solved** (answers equal to the majority reference only, with the final 1.9.0 build): [`correct-solved.md`](correct-solved.md), from `correct_solved.py`.
+- **Coverage and speed** (classification, 480 inputs, every complete answer, right or wrong):
 
 | reasoner | solved | median (s) | total (s) | wrong (differs from majority) |
 |---|---:|---:|---:|---:|
