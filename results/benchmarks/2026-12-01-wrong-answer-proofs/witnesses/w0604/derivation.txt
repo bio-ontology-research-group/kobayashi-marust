@@ -1,4 +1,5 @@
 Justification J in DL notation:
-  (1) DataPropertyAssertion(...)  [not used by the rules below]
+  (1) DataPropertyRange(...)  [not used by the rules below]
+  (2) DataPropertyAssertion(...)  [not used by the rules below]
 
 No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

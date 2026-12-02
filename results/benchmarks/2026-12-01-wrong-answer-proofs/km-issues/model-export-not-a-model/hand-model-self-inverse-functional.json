@@ -1,0 +1,4 @@
+{"format": "km-finite-model-v1", "domain_size": 2,
+ "classes": [{"iri": "http://ex.org/A", "elements": [0]}, {"iri": "http://ex.org/B", "elements": [0]}, {"iri": "http://ex.org/C", "elements": [1]}],
+ "roles": [{"iri": "http://ex.org/r", "edges": [[0, 0], [0, 1]]}, {"iri": "http://ex.org/s", "edges": [[0, 0], [0, 1]]}],
+ "individuals": [{"iri": "urn:km:witness#x", "element": 0}]}

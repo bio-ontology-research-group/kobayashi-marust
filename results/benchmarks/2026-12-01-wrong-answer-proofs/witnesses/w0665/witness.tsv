@@ -6,3 +6,4 @@ query	sub
 A	http://www.co-ode.org/ontologies/galen#Anonymous-361
 B	http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity
 serves	elk/cla,whelk/cla
+round2_oracle	km

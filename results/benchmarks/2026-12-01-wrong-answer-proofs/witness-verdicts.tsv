@@ -375,7 +375,7 @@ w0373	ore	ore_ont_3708	sub	AbstractMemberClass ⊑ InnerClass	elk/cla,whelk/cla	
 w0374	ore	ore_ont_3771	sub	AAM ⊑ AirAttackMissile	oxidowl/cla	verified	1	hermit,openllet,konclude		agrees	entailment accepted; minimality 1/1 finite models accepted	
 w0375	ore	ore_ont_3784	sub	GO_0000023 ⊑ GO_0006810	oxidowl/cla	verified	1	hermit,openllet,konclude		agrees	entailment accepted; minimality 1/1 finite models accepted	
 w0376	ore	ore_ont_3794	sub	AbdominalAorta ⊑ ArteryOfDigestivelViscera	elk/cla,whelk/cla	no justification (HermiT: timeout; Openllet: error:java.lang.RuntimeException: java.lang.StackOverflowError; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)						
-w0377	ore	ore_ont_3794	sub	DividedRightHeartAtrium ⊑ HollowPathologicalBodyPart	konclude/cla	no justification (HermiT: timeout; Openllet: timeout; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)						
+w0377	ore	ore_ont_3794	sub	DividedRightHeartAtrium ⊑ HollowPathologicalBodyPart	konclude/cla	verified	15	hermit,openllet,konclude-head,jfact		agrees	entailment accepted; minimality 15/15 finite models accepted	
 w0378	ore	ore_ont_3806	consistent	O consistent	oxidowl/cla,oxidowl/con	verified	2	hermit,openllet,konclude		agrees	reduce-oxidowl/ext.ofn: accepted; ext.ofn: cannot_check	
 w0379	ore	ore_ont_3806	sub	OMRSE_00000030 ⊑ OMRSE_00000031	elk/cla,whelk/cla	verified	2	hermit,openllet,konclude		agrees	entailment accepted; minimality 2/2 finite models accepted	
 w0380	ore	ore_ont_3806	sub	OMRSE_00000031 ⊑ OMRSE_00000030	jfact/cla	verified	2	hermit,openllet,konclude		agrees	entailment accepted; minimality 2/2 finite models accepted	
@@ -602,7 +602,7 @@ w0600	ore	ore_ont_8362	inconsistent	O inconsistent	elk/cla,elk/con,factpp/cla,fa
 w0601	ore	ore_ont_8388	sub	PR_000025960 ⊑ PR_000029067	elk/cla	verified	11	hermit,openllet,konclude		agrees	entailment accepted; minimality 11/11 finite models accepted	
 w0602	ore	ore_ont_8396	sub	GO_0000001 ⊑ GO_0048308	oxidowl/cla	verified	1	hermit,openllet,konclude		agrees	entailment accepted; minimality 1/1 finite models accepted	
 w0603	ore	ore_ont_8429	sub	CausalAdverb ⊑ LinguisticAnnotation	oxidowl/cla	verified	3	hermit,openllet,konclude		agrees	entailment accepted; minimality 3/3 finite models accepted	
-w0604	ore	ore_ont_8445	inconsistent	O inconsistent	elk/cla,elk/con,factpp/cla,factpp/con,whelk/cla,whelk/con	DISPUTED	1	openllet	konclude	DISAGREES	entailment KM-DOES-NOT-DERIVE; minimality 0/1 finite models accepted	KM SAYS J+Q CONSISTENT: KM WRONG?
+w0604	ore	ore_ont_8445	inconsistent	O inconsistent	elk/cla,elk/con,factpp/cla,factpp/con,whelk/cla,whelk/con	verified	2	hermit,openllet,konclude,konclude-head,jfact		agrees	entailment cannot_check; minimality 0/2 finite models accepted	
 w0605	ore	ore_ont_8460	sub	argumentation-session ⊑ epistemic-influence-situation	elk/cla,oxidowl/cla,whelk/cla	verified	6	hermit,openllet,konclude		agrees	entailment cannot_check; minimality 6/6 finite models accepted	
 w0606	ore	ore_ont_850	consistent	O consistent	oxidowl/cla,oxidowl/con,whelk/cla,whelk/con	verified	3	hermit,openllet,konclude		agrees	reduce-oxidowl/ext.ofn: accepted; reduce-whelk/ext.ofn: accepted; ext.ofn: cannot_check	
 w0607	ore	ore_ont_850	sub	BlandFishCourse ⊑ ConsumableThing	elk/cla	verified	2	hermit,openllet,konclude		agrees	entailment accepted; minimality 2/2 finite models accepted	
@@ -663,7 +663,7 @@ w0661	ore	ore_ont_9786	sub	SIO_000019 ⊑ SIO_000003	elk/cla,whelk/cla	verified	
 w0662	ore	ore_ont_9800	consistent	O consistent	jfact/cla,jfact/con,oxidowl/cla,oxidowl/con	verified	3	hermit,openllet,konclude		agrees	reduce-jfact/ext.ofn: cannot_check; ext.ofn: cannot_check	
 w0663	ore	ore_ont_9805	sub	RELAPPROXC60 ⊑ RELAPPROXC59	oxidowl/cla,whelk/cla	verified	1	hermit,openllet,konclude		agrees	entailment accepted; minimality 1/1 finite models accepted	
 w0664	ore	ore_ont_9854	sub	Aborrecido ⊑ Emoção	oxidowl/cla	verified	2	hermit,openllet,konclude		agrees	entailment accepted; minimality 2/2 finite models accepted	
-w0665	ore	ore_ont_9855	sub	Anonymous-361 ⊑ AnatomyInBodyCavity	elk/cla,whelk/cla	no justification (HermiT: timeout; Openllet: timeout; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)						
+w0665	ore	ore_ont_9855	sub	Anonymous-361 ⊑ AnatomyInBodyCavity	elk/cla,whelk/cla	verified	15	hermit,openllet,konclude-head,jfact	konclude	agrees	entailment cannot_check; minimality 15/15 finite models accepted	
 w0666	ore	ore_ont_9857	sub	GO_0060980 ⊑ GO_0035441	jfact/cla,oxidowl/cla	verified	3	hermit,openllet,konclude		agrees	entailment accepted; minimality 3/3 finite models accepted	
 w0667	ore	ore_ont_9864	sub	BaseForm ⊑ MorphosyntacticCategory	oxidowl/cla	verified	2	hermit,openllet,konclude		agrees	entailment accepted; minimality 2/2 finite models accepted	
 w0668	ore	ore_ont_9864	sub	Particle ⊑ LinguisticConcept	elk/cla	verified	5	hermit,openllet,konclude		agrees	entailment accepted; minimality 5/5 finite models accepted	

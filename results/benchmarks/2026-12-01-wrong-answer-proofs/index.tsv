@@ -708,7 +708,7 @@ ore	ore_ont_3708	whelk	classification	missing-sub	w0373	AbstractMemberClass ⊑ 
 ore	ore_ont_3708	oxidowl	consistency	inconsistent-wrong	w0372	O consistent	1		verified	hermit,openllet,konclude	agrees	ext.ofn: cannot_check
 ore	ore_ont_3771	oxidowl	classification	missing-sub	w0374	AAM ⊑ AirAttackMissile	17231	1	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 1/1 finite models accepted
 ore	ore_ont_3784	oxidowl	classification	missing-sub	w0375	GO_0000023 ⊑ GO_0006810	3248	1	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 1/1 finite models accepted
-ore	ore_ont_3794	konclude	classification	missing-sub	w0377	DividedRightHeartAtrium ⊑ HollowPathologicalBodyPart	6		no justification (HermiT: timeout; Openllet: timeout; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)			
+ore	ore_ont_3794	konclude	classification	missing-sub	w0377	DividedRightHeartAtrium ⊑ HollowPathologicalBodyPart	6	15	verified	hermit,openllet,konclude-head,jfact	agrees	entailment accepted; minimality 15/15 finite models accepted
 ore	ore_ont_3794	elk	classification	missing-sub	w0376	AbdominalAorta ⊑ ArteryOfDigestivelViscera	39124		no justification (HermiT: timeout; Openllet: error:java.lang.RuntimeException: java.lang.StackOverflowError; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)			
 ore	ore_ont_3794	whelk	classification	missing-sub	w0376	AbdominalAorta ⊑ ArteryOfDigestivelViscera	39124		no justification (HermiT: timeout; Openllet: error:java.lang.RuntimeException: java.lang.StackOverflowError; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)			
 ore	ore_ont_3806	jfact	classification	missing-sub	w0380	OMRSE_00000031 ⊑ OMRSE_00000030	1	2	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 2/2 finite models accepted
@@ -1105,12 +1105,12 @@ ore	ore_ont_8362	whelk	consistency	consistent-wrong	w0600	O inconsistent	1	2	ver
 ore	ore_ont_8388	elk	classification	missing-sub	w0601	PR_000025960 ⊑ PR_000029067	10	11	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 11/11 finite models accepted
 ore	ore_ont_8396	oxidowl	classification	missing-sub	w0602	GO_0000001 ⊑ GO_0048308	720	1	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 1/1 finite models accepted
 ore	ore_ont_8429	oxidowl	classification	missing-sub	w0603	CausalAdverb ⊑ LinguisticAnnotation	61	3	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 3/3 finite models accepted
-ore	ore_ont_8445	factpp	classification	consistent-wrong	w0604	O inconsistent	1	1	DISPUTED	openllet	DISAGREES	entailment KM-DOES-NOT-DERIVE; minimality 0/1 finite models accepted
-ore	ore_ont_8445	elk	classification	consistent-wrong	w0604	O inconsistent	1	1	DISPUTED	openllet	DISAGREES	entailment KM-DOES-NOT-DERIVE; minimality 0/1 finite models accepted
-ore	ore_ont_8445	whelk	classification	consistent-wrong	w0604	O inconsistent	1	1	DISPUTED	openllet	DISAGREES	entailment KM-DOES-NOT-DERIVE; minimality 0/1 finite models accepted
-ore	ore_ont_8445	factpp	consistency	consistent-wrong	w0604	O inconsistent	1	1	DISPUTED	openllet	DISAGREES	entailment KM-DOES-NOT-DERIVE; minimality 0/1 finite models accepted
-ore	ore_ont_8445	elk	consistency	consistent-wrong	w0604	O inconsistent	1	1	DISPUTED	openllet	DISAGREES	entailment KM-DOES-NOT-DERIVE; minimality 0/1 finite models accepted
-ore	ore_ont_8445	whelk	consistency	consistent-wrong	w0604	O inconsistent	1	1	DISPUTED	openllet	DISAGREES	entailment KM-DOES-NOT-DERIVE; minimality 0/1 finite models accepted
+ore	ore_ont_8445	factpp	classification	consistent-wrong	w0604	O inconsistent	1	2	verified	hermit,openllet,konclude,konclude-head,jfact	agrees	entailment cannot_check; minimality 0/2 finite models accepted
+ore	ore_ont_8445	elk	classification	consistent-wrong	w0604	O inconsistent	1	2	verified	hermit,openllet,konclude,konclude-head,jfact	agrees	entailment cannot_check; minimality 0/2 finite models accepted
+ore	ore_ont_8445	whelk	classification	consistent-wrong	w0604	O inconsistent	1	2	verified	hermit,openllet,konclude,konclude-head,jfact	agrees	entailment cannot_check; minimality 0/2 finite models accepted
+ore	ore_ont_8445	factpp	consistency	consistent-wrong	w0604	O inconsistent	1	2	verified	hermit,openllet,konclude,konclude-head,jfact	agrees	entailment cannot_check; minimality 0/2 finite models accepted
+ore	ore_ont_8445	elk	consistency	consistent-wrong	w0604	O inconsistent	1	2	verified	hermit,openllet,konclude,konclude-head,jfact	agrees	entailment cannot_check; minimality 0/2 finite models accepted
+ore	ore_ont_8445	whelk	consistency	consistent-wrong	w0604	O inconsistent	1	2	verified	hermit,openllet,konclude,konclude-head,jfact	agrees	entailment cannot_check; minimality 0/2 finite models accepted
 ore	ore_ont_8460	oxidowl	classification	missing-sub	w0605	argumentation-session ⊑ epistemic-influence-situation	1	6	verified	hermit,openllet,konclude	agrees	entailment cannot_check; minimality 6/6 finite models accepted
 ore	ore_ont_8460	elk	classification	missing-sub	w0605	argumentation-session ⊑ epistemic-influence-situation	1	6	verified	hermit,openllet,konclude	agrees	entailment cannot_check; minimality 6/6 finite models accepted
 ore	ore_ont_8460	whelk	classification	missing-sub	w0605	argumentation-session ⊑ epistemic-influence-situation	1	6	verified	hermit,openllet,konclude	agrees	entailment cannot_check; minimality 6/6 finite models accepted
@@ -1235,8 +1235,8 @@ ore	ore_ont_9800	oxidowl	consistency	inconsistent-wrong	w0662	O consistent	1	3	v
 ore	ore_ont_9805	oxidowl	classification	missing-sub	w0663	RELAPPROXC60 ⊑ RELAPPROXC59	50	1	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 1/1 finite models accepted
 ore	ore_ont_9805	whelk	classification	missing-sub	w0663	RELAPPROXC60 ⊑ RELAPPROXC59	25	1	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 1/1 finite models accepted
 ore	ore_ont_9854	oxidowl	classification	missing-sub	w0664	Aborrecido ⊑ Emoção	95	2	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 2/2 finite models accepted
-ore	ore_ont_9855	elk	classification	missing-sub	w0665	Anonymous-361 ⊑ AnatomyInBodyCavity	613		no justification (HermiT: timeout; Openllet: timeout; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)			
-ore	ore_ont_9855	whelk	classification	missing-sub	w0665	Anonymous-361 ⊑ AnatomyInBodyCavity	613		no justification (HermiT: timeout; Openllet: timeout; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)			
+ore	ore_ont_9855	elk	classification	missing-sub	w0665	Anonymous-361 ⊑ AnatomyInBodyCavity	613	15	verified	hermit,openllet,konclude-head,jfact	agrees	entailment cannot_check; minimality 15/15 finite models accepted
+ore	ore_ont_9855	whelk	classification	missing-sub	w0665	Anonymous-361 ⊑ AnatomyInBodyCavity	613	15	verified	hermit,openllet,konclude-head,jfact	agrees	entailment cannot_check; minimality 15/15 finite models accepted
 ore	ore_ont_9857	jfact	classification	missing-sub	w0666	GO_0060980 ⊑ GO_0035441	1	3	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 3/3 finite models accepted
 ore	ore_ont_9857	oxidowl	classification	missing-sub	w0666	GO_0060980 ⊑ GO_0035441	790	3	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 3/3 finite models accepted
 ore	ore_ont_9864	oxidowl	classification	missing-sub	w0667	BaseForm ⊑ MorphosyntacticCategory	63	2	verified	hermit,openllet,konclude	agrees	entailment accepted; minimality 2/2 finite models accepted

@@ -1,0 +1,2 @@
+hermit	error:java.lang.RuntimeException: org.semanticweb.HermiT.datatypes.MalformedLiteralException: Literal "Rickettsia prowazekii"^^<http://www.w3.org/2001/XMLSchema#anyURI> is malformed	0
+openllet	ok	1

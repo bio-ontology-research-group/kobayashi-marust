@@ -15,10 +15,11 @@ claims `"status":"ok","witness_exact":true`.
 - `export-self-inverse-functional.ofn` (inverse-functional `r`, `A ⊑ ∃r.Self`,
   `C ⊑ ∃r⁻.A ⊓ ∃r⁻.B`): the `C` elements of the export have no `r`-predecessor.
   Here the part connected to `x` is rejected too. A model exists (domain {a, c}:
-  a ∈ A ⊓ B, c ∈ C, r = {(a,a), (a,c)}, s = {(a,a), (a,c)}).
+  a ∈ A ⊓ B, c ∈ C, r = {(a,a), (a,c)}, s = {(a,a), (a,c)}; `hand-model-self-inverse-functional.json`,
+  accepted by the Lean checker).
 
 Run `bash check.sh KM LEAN_BIN_DIR` (exit 1 while the bug is present). In the
-proofs, 52 of 4,742 minimality checks hit this (the variant is still shown
+proofs, 53 of 4,635 minimality checks hit this (the variant is still shown
 consistent by the reasoners; only the Lean model check is missing there).
 
 Side note: the export writes prefixed names (`:D`) when the input uses a

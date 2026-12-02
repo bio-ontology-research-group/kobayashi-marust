@@ -1,4 +1,4 @@
-Prefix(:=<urn:km:witness-J#>)
+Prefix(:=<urn:km:witness-S#>)
 Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
 Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
 Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
@@ -6,9 +6,96 @@ Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
 Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
 
 
-Ontology(<urn:km:witness-J>
+Ontology(<urn:km:witness-S>
 
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#AbstractCavity>))
 Declaration(Class(<http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity>))
 Declaration(Class(<http://www.co-ode.org/ontologies/galen#Anonymous-361>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#BodyCavity>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#BodyPart>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#BodyStructure>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Lung>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#LungParenchyma>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#NAMEDBodyPart>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#NAMEDSurfaceBodyPart>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#NAMEDTrunkBodyPart>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Parenchyma>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#ThoracicCavity>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Thorax>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Topology>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#surfaceHollow>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#InverseContainmentAttribute>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#hasAbsoluteState>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#hasTopology>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isNonPartitivelyContainedIn>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isSpaceDefinedBy>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isSpecificallyMadeOf>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#specificallyMakesUp>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.co-ode.org/ontologies/galen#isNonPartitivelyContainedIn> (<http://www.co-ode.org/ontologies/galen#isNonPartitivelyContainedIn>)
+
+SubObjectPropertyOf(<http://www.co-ode.org/ontologies/galen#isNonPartitivelyContainedIn> <http://www.co-ode.org/ontologies/galen#InverseContainmentAttribute>)
+
+# Object Property: <http://www.co-ode.org/ontologies/galen#isSpecificallyMadeOf> (<http://www.co-ode.org/ontologies/galen#isSpecificallyMadeOf>)
+
+InverseObjectProperties(<http://www.co-ode.org/ontologies/galen#specificallyMakesUp> <http://www.co-ode.org/ontologies/galen#isSpecificallyMadeOf>)
+
+# Object Property: <http://www.co-ode.org/ontologies/galen#specificallyMakesUp> (<http://www.co-ode.org/ontologies/galen#specificallyMakesUp>)
+
+FunctionalObjectProperty(<http://www.co-ode.org/ontologies/galen#specificallyMakesUp>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.co-ode.org/ontologies/galen#AbstractCavity> (<http://www.co-ode.org/ontologies/galen#AbstractCavity>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#AbstractCavity> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyCavity> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSpaceDefinedBy> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyStructure> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasTopology> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#Topology> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasAbsoluteState> <http://www.co-ode.org/ontologies/galen#surfaceHollow>)))))))
+
+# Class: <http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity> (<http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyStructure> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#InverseContainmentAttribute> <http://www.co-ode.org/ontologies/galen#AbstractCavity>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#Anonymous-361> (<http://www.co-ode.org/ontologies/galen#Anonymous-361>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#Anonymous-361> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyStructure> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSpecificallyMadeOf> <http://www.co-ode.org/ontologies/galen#LungParenchyma>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#BodyPart> (<http://www.co-ode.org/ontologies/galen#BodyPart>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#BodyPart> <http://www.co-ode.org/ontologies/galen#BodyStructure>)
+
+# Class: <http://www.co-ode.org/ontologies/galen#Lung> (<http://www.co-ode.org/ontologies/galen#Lung>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#Lung> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isNonPartitivelyContainedIn> <http://www.co-ode.org/ontologies/galen#ThoracicCavity>))
+
+# Class: <http://www.co-ode.org/ontologies/galen#LungParenchyma> (<http://www.co-ode.org/ontologies/galen#LungParenchyma>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#LungParenchyma> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#Parenchyma> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#specificallyMakesUp> <http://www.co-ode.org/ontologies/galen#Lung>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#NAMEDBodyPart> (<http://www.co-ode.org/ontologies/galen#NAMEDBodyPart>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#NAMEDBodyPart> <http://www.co-ode.org/ontologies/galen#BodyPart>)
+
+# Class: <http://www.co-ode.org/ontologies/galen#NAMEDSurfaceBodyPart> (<http://www.co-ode.org/ontologies/galen#NAMEDSurfaceBodyPart>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#NAMEDSurfaceBodyPart> <http://www.co-ode.org/ontologies/galen#NAMEDBodyPart>)
+
+# Class: <http://www.co-ode.org/ontologies/galen#NAMEDTrunkBodyPart> (<http://www.co-ode.org/ontologies/galen#NAMEDTrunkBodyPart>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#NAMEDTrunkBodyPart> <http://www.co-ode.org/ontologies/galen#NAMEDSurfaceBodyPart>)
+
+# Class: <http://www.co-ode.org/ontologies/galen#ThoracicCavity> (<http://www.co-ode.org/ontologies/galen#ThoracicCavity>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#ThoracicCavity> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyCavity> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSpaceDefinedBy> <http://www.co-ode.org/ontologies/galen#Thorax>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#Thorax> (<http://www.co-ode.org/ontologies/galen#Thorax>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#Thorax> <http://www.co-ode.org/ontologies/galen#NAMEDTrunkBodyPart>)
+SubClassOf(<http://www.co-ode.org/ontologies/galen#Thorax> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasTopology> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#Topology> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasAbsoluteState> <http://www.co-ode.org/ontologies/galen#surfaceHollow>))))
+
 
 )

@@ -1,22 +1,22 @@
 | suite | task | reasoner | wrong answers | verified proof | not verified | disputed |
 |---|---|---|---:|---:|---:|---:|
-| ore | classification | ELK | 261 | 258 | 2 | 1 |
-| ore | classification | FaCT++ | 22 | 21 | 0 | 1 |
+| ore | classification | ELK | 261 | 260 | 1 | 0 |
+| ore | classification | FaCT++ | 22 | 22 | 0 | 0 |
 | ore | classification | JFact | 135 | 135 | 0 | 0 |
-| ore | classification | Konclude 0.7.0 | 4 | 3 | 1 | 0 |
+| ore | classification | Konclude 0.7.0 | 4 | 4 | 0 | 0 |
 | ore | classification | Konclude master | 1 | 1 | 0 | 0 |
 | ore | classification | Openllet | 10 | 10 | 0 | 0 |
 | ore | classification | OxidOWL | 349 | 349 | 0 | 0 |
 | ore | classification | RustDL | 1 | 1 | 0 | 0 |
 | ore | classification | Sequoia | 1 | 1 | 0 | 0 |
-| ore | classification | Whelk | 250 | 247 | 2 | 1 |
-| ore | consistency | ELK | 33 | 32 | 0 | 1 |
-| ore | consistency | FaCT++ | 16 | 15 | 0 | 1 |
+| ore | classification | Whelk | 250 | 249 | 1 | 0 |
+| ore | consistency | ELK | 33 | 33 | 0 | 0 |
+| ore | consistency | FaCT++ | 16 | 16 | 0 | 0 |
 | ore | consistency | JFact | 35 | 35 | 0 | 0 |
 | ore | consistency | Konclude 0.7.0 | 1 | 1 | 0 | 0 |
 | ore | consistency | Openllet | 1 | 1 | 0 | 0 |
 | ore | consistency | OxidOWL | 92 | 92 | 0 | 0 |
-| ore | consistency | Whelk | 40 | 39 | 0 | 1 |
+| ore | consistency | Whelk | 40 | 40 | 0 | 0 |
 | random | classification | ELK | 409 | 409 | 0 | 0 |
 | random | classification | FaCT++ | 2 | 2 | 0 | 0 |
 | random | classification | JFact | 44 | 44 | 0 | 0 |

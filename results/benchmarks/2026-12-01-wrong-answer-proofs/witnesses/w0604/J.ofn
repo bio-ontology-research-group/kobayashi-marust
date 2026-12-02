@@ -1,4 +1,4 @@
-Prefix(:=<urn:km:witness-J#>)
+Prefix(:=<urn:km:witness-S#>)
 Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
 Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
 Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
@@ -6,19 +6,27 @@ Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
 Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
 
 
-Ontology(<urn:km:witness-J>
+Ontology(<urn:km:witness-S>
 
-Declaration(DataProperty(<http://biocaster.nii.ac.jp/biocaster#identifier>))
-Declaration(NamedIndividual(<http://biocaster.nii.ac.jp/biocaster#LOINC_923>))
+Declaration(DataProperty(<http://biocaster.nii.ac.jp/biocaster#preferredSymbol>))
+Declaration(NamedIndividual(<http://biocaster.nii.ac.jp/biocaster#VIRUS_1>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://biocaster.nii.ac.jp/biocaster#preferredSymbol> (<http://biocaster.nii.ac.jp/biocaster#preferredSymbol>)
+
+DataPropertyRange(<http://biocaster.nii.ac.jp/biocaster#preferredSymbol> xsd:anyURI)
+
 
 
 ############################
 #   Named Individuals
 ############################
 
-# Individual: <http://biocaster.nii.ac.jp/biocaster#LOINC_923> (<http://biocaster.nii.ac.jp/biocaster#LOINC_923>)
+# Individual: <http://biocaster.nii.ac.jp/biocaster#VIRUS_1> (<http://biocaster.nii.ac.jp/biocaster#VIRUS_1>)
 
-DataPropertyAssertion(<http://biocaster.nii.ac.jp/biocaster#identifier> <http://biocaster.nii.ac.jp/biocaster#LOINC_923> "Orientia tsutsugamushi"^^xsd:anyURI)
+DataPropertyAssertion(<http://biocaster.nii.ac.jp/biocaster#preferredSymbol> <http://biocaster.nii.ac.jp/biocaster#VIRUS_1> "http://upload.wikimedia.org/wikipedia/commons/0/0d/Colorized_transmission_electron_micrograph_of_Avian_influenza_A_H5N1_viruses.jpg")
 
 
 )

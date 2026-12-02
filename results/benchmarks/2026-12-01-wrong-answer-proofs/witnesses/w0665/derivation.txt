@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) isNonPartitivelyContainedIn ⊑ InverseContainmentAttribute
+  (2) specificallyMakesUp ≡ isSpecificallyMadeOf⁻
+  (3) FunctionalObjectProperty(...)  [not used by the rules below]
+  (4) AbstractCavity ≡ BodyCavity ⊓ ∃isSpaceDefinedBy.(BodyStructure ⊓ ∃hasTopology.(Topology ⊓ ∃hasAbsoluteState.surfaceHollow))
+  (5) AnatomyInBodyCavity ≡ BodyStructure ⊓ ∃InverseContainmentAttribute.AbstractCavity
+  (6) Anonymous-361 ≡ BodyStructure ⊓ ∃isSpecificallyMadeOf.LungParenchyma
+  (7) BodyPart ⊑ BodyStructure
+  (8) Lung ⊑ ∃isNonPartitivelyContainedIn.ThoracicCavity
+  (9) LungParenchyma ≡ Parenchyma ⊓ ∃specificallyMakesUp.Lung
+  (10) NAMEDBodyPart ⊑ BodyPart
+  (11) NAMEDSurfaceBodyPart ⊑ NAMEDBodyPart
+  (12) NAMEDTrunkBodyPart ⊑ NAMEDSurfaceBodyPart
+  (13) ThoracicCavity ≡ BodyCavity ⊓ ∃isSpaceDefinedBy.Thorax
+  (14) Thorax ⊑ NAMEDTrunkBodyPart
+  (15) Thorax ⊑ ∃hasTopology.(Topology ⊓ ∃hasAbsoluteState.surfaceHollow)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

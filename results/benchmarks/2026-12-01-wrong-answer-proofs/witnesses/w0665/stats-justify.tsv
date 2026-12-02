@@ -1,9 +1,9 @@
-status	error:java.lang.RuntimeException: java.lang.StackOverflowError
-factory	uk.ac.manchester.cs.jfact.JFactFactory
-oracle	consistency-of-J+Q
+status	ok
+factory	cli
+oracle	classification-claim
 ontology_logical_axioms	14732
 module_logical_axioms	14597
-result_axioms	0
-checks	1
-module_s	2.664060026
-search_s	1.052548581
+result_axioms	15
+checks	230
+module_s	3.248172663
+search_s	2955.946365333

@@ -8,23 +8,20 @@ module on which the reasoner still errs) for a claim that is false.
 
 ## Result
 
-- **2,726 of the 2,737 wrong answers (99.6 %) have a verified proof**: all 2,314 counted
-  wrong classification answers except 8, and all 423 wrong consistency-task answers except 3.
-  They rest on 1,153 verified witnesses out of 1,157. No witness shows KM wrong: on every
-  verified witness KM's own checks agree with the proof (on 3 KM declines a variant: unknown
-  datatype once a `DatatypeDefinition` is dropped, and rules with dropped clauses).
-- Not settled yet (11 wrong answers, 4 witnesses): three subsumptions in the GALEN-like inputs
-  `ore_ont_3794` (2) and `ore_ont_9855`, where every check with HermiT on the 15,000–21,000-axiom
-  module took over 10 minutes and Openllet and JFact crashed (a second search with KM as oracle
-  was still running at the time of writing), and `ore_ont_8445` (FaCT++, ELK, Whelk say
-  "consistent"), whose first justification was Openllet's spurious one-literal set and whose
-  second search was still running. These inputs are not doubtful: the majority of the voters
-  and KM agree on them; only the small proof is missing.
-- Per reasoner (wrong answers / with verified proof): OxidOWL 830 / 830, ELK 792 / 788,
-  Whelk 741 / 737, JFact 215 / 215, Sequoia 48 / 48, FaCT++ 41 / 39, RustDL 34 / 34,
-  Konclude 0.7.0 16 / 15, Openllet 14 / 14, Konclude master 6 / 6 (classification and
-  consistency task, both suites; `counts.md` splits them).
-- Justifications: 1,033, median 4 axioms, largest 97; 975 have at most 10 axioms, 177 a single
+- **2,735 of the 2,737 wrong answers (99.9 %) have a verified proof**: all 2,314 counted wrong
+  classification answers except 2, and all 423 wrong consistency-task answers. They rest on
+  1,156 verified witnesses out of 1,157. No witness shows KM wrong: KM's own checks agree with
+  every verified witness (on 3 KM declines some variants: an unknown datatype once its
+  `DatatypeDefinition` is dropped, and DL-safe rules with dropped clauses).
+- Not settled (2 wrong answers, 1 witness `w0376`): ELK and Whelk miss
+  `AbdominalAorta ⊑ ArteryOfDigestivelViscera` in the GALEN input `ore_ont_3794`. HermiT needs more
+  than 10 minutes per check on the 21,000-axiom module, Openllet and JFact crash, and the search
+  with KM as oracle (Ibex job 56932986) had not finished when this was written. The answer itself is
+  not in doubt (the voter majority and KM agree); only the small proof is missing.
+- Per reasoner (wrong answers / with verified proof, both suites and tasks): OxidOWL 830 / 830,
+  ELK 792 / 791, Whelk 741 / 740, JFact 215 / 215, Sequoia 48 / 48, FaCT++ 41 / 41, RustDL 34 / 34,
+  Konclude 0.7.0 16 / 16, Openllet 14 / 14, Konclude master 6 / 6 (`counts.md` splits them).
+- Justifications: 1,035, median 4 axioms, largest 97; 975 have at most 10 axioms, 176 a single
   axiom. 472 of the small ones come with a generated step-by-step derivation, 6 with a hand proof.
 - Unsound claims (121 witnesses: 9 subsumptions, 3 unsatisfiable classes, 109 wrong
   "inconsistent"): O+Q is consistent for at least two trusted reasoners and KM in every case;
@@ -82,7 +79,7 @@ trusted reasoners confirm than contradict. Trusted: HermiT, Openllet, Konclude 0
 master and JFact, each left out on an input where it gave a wrong answer itself (for J with
 DL-safe rules only HermiT and Openllet, which evaluate rules). A trusted reasoner that
 contradicts a verified witness is named in its README: on these small files it is that
-reasoner's own error (Konclude 0.7.0 on 163 witnesses, almost all from the fuzz-blocking inputs
+reasoner's own error (Konclude 0.7.0 on 165 witnesses, almost all from the fuzz-blocking inputs
 with functional, inverse, symmetric roles and Self; Openllet on 11; Konclude master on 2).
 The 6 hand-proved witnesses count as verified with one trusted reasoner plus KM.
 
@@ -100,11 +97,11 @@ v1.9.0 Lean sources):
   to the named individuals is tried (a generated substructure). The checker is object-only
   (no datatypes, no rules) and limited to 64 elements.
 
-Coverage: KM's Lean-checked certificate confirms the entailment for 473 of the 1,033
+Coverage: KM's Lean-checked certificate confirms the entailment for 474 of the 1,035
 justifications (ELC or CB route; the others go through routes without a publication checker:
-HT, nominals, data, rules). Of the 4,604 minimality checks (one per axiom of J), 3,506 are
-proved by a Lean-accepted finite model; 721 justifications have every axiom's removal proved
-this way. 1,045 checks could not be done (data or rules, more than 64 elements, partial or
+HT, nominals, data, rules). Of the 4,635 minimality checks (one per axiom of J), 3,536 are
+proved by a Lean-accepted finite model; 723 justifications have every axiom's removal proved
+this way. 1,046 checks could not be done (data or rules, more than 64 elements, partial or
 declined export) and on 53 the Lean checker rejected KM's export (see Findings). 71 of the 121
 countermodel witnesses have a Lean-accepted finite model of S+Q or O+Q (`model.json`).
 
@@ -149,10 +146,10 @@ Then, locally: `lean_checks.py`, `derive.py`, `assemble.py`, `collect.py`.
 
 ## Findings on the way
 
-- **KM's model export is sometimes not a model** (not an answer error): on 52 of the minimality
+- **KM's model export is sometimes not a model** (not an answer error): on 53 of the minimality
   checks the Lean finite-model checker rejects KM's `--export-model` output, also on 2-axiom
   inputs; minimal tests and `check.sh` in `km-issues/model-export-not-a-model/`.
-- **Konclude 0.7.0** says 163 small justifications do not entail their witness that HermiT,
+- **Konclude 0.7.0** says 165 small justifications do not entail their witness that HermiT,
   KM and (where not erring) Openllet, JFact and Konclude master say they entail; most come from
   the fuzz-blocking inputs (e.g. `w0676`: functional symmetric `r`, `s ⊑ r`, `D ⊑ ∃s.E`,
   `E ⊑ ∃s.E` entail `D ⊑ E`). Konclude master agrees on all but 2.
@@ -165,8 +162,7 @@ Then, locally: `lean_checks.py`, `derive.py`, `assemble.py`, `collect.py`.
   evaluate the rules; see `../2026-08-01-10860-rule-sandwich/`); the witness kept (`w0029`) is
   the HermiT justification without built-ins (15 axioms; the rule fires on asserted individuals
   and exceeds an exact cardinality). The Konclude subset is not used.
-- **ELK and Whelk**: every ELK and Whelk error has a verified proof except those on the 3
-  unsettled inputs above (4 each). Of their 1,533 wrong answers, 1,238 have a justification with
+- **ELK and Whelk**: every ELK and Whelk error has a verified proof except `w0376` above. Of their 1,533 wrong answers, 1,238 have a justification with
   an axiom outside OWL 2 EL (listed in the witness README; incompleteness by design) and 202 one
   inside the OWL 2 EL profile that uses datatypes (some with ABox assertions), which ELK and Whelk
   do not implement. Real Whelk errors inside EL: 61 answers whose justification is
@@ -176,7 +172,7 @@ Then, locally: `lean_checks.py`, `derive.py`, `assemble.py`, `collect.py`.
 
 ## Not checked
 
-- The 4 witnesses above (11 wrong answers).
+- `w0376` (2 wrong answers), above.
 - Minimality is subset-minimality of the found justification (one-axiom removal), not minimum size;
   other justifications may exist.
 - The countermodel side checks consistency of O+Q with reasoners and KM; a Lean-checked finite

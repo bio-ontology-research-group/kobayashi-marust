@@ -1,0 +1,8 @@
+witness	w0377
+suite	ore
+ontology	ore_ont_3794
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3794.owl
+query	sub
+A	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DividedRightHeartAtrium
+B	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HollowPathologicalBodyPart
+serves	konclude/cla

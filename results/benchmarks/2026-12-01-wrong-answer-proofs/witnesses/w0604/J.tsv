@@ -1,1 +1,2 @@
-DataPropertyAssertion(<http://biocaster.nii.ac.jp/biocaster#identifier> <http://biocaster.nii.ac.jp/biocaster#LOINC_923> "Orientia tsutsugamushi"^^xsd:anyURI)
+DataPropertyAssertion(<http://biocaster.nii.ac.jp/biocaster#preferredSymbol> <http://biocaster.nii.ac.jp/biocaster#VIRUS_1> "http://upload.wikimedia.org/wikipedia/commons/0/0d/Colorized_transmission_electron_micrograph_of_Avian_influenza_A_H5N1_viruses.jpg"^^xsd:string)
+DataPropertyRange(<http://biocaster.nii.ac.jp/biocaster#preferredSymbol> xsd:anyURI)
