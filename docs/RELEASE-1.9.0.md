@@ -109,7 +109,28 @@ justification strictly contains another or carries a declaration. The 3
 remaining non-minimal sets are all on one query and come from a different,
 older bug (next section).
 
-RERUN-TIMING-PLACEHOLDER
+The rerun rows ran at other times and on other nodes than the earlier rows. To
+separate the builds from the nodes, job 56903851 ran the release merge and 1.9.0
+alternately on one node, twice, on the inputs whose times moved most (one core,
+300 s limit). Wall seconds, repetition 1 / repetition 2:
+
+| input | how | release merge | 1.9.0 |
+|---|---|---|---|
+| scaled-shiq-25000-4 | command line | 88 / 108 | 104 / 83 |
+| scaled-alchi-25000-3, -4, scaled-horn-25000-4, ore_ont_9027, ore_ont_12451 | command line | equal within 1 % | |
+| ore_ont_1886 | plugin | 34.9 / 34.2 | 26.3 / 24.8 |
+| ore_ont_1123 | plugin | timeout (300 s) / timeout | 62 / 62 |
+| ore_ont_8480, 11085, 13229 | plugin | equal within 4 % | |
+| ore_ont_8486 | plugin | 172 / 167 | 171 / 164 |
+| ore_ont_12898 | plugin | 229 / 227 | 235 / 234 |
+
+So the slower totals of the rerun arrays are node and run variation, not the
+build: only scaled-shiq-25000-4 varies by 20 % between runs of the same build
+(its answer comes from the Konclude port's probes after saturation; 658 more
+of its 28,688 saturation seeds are copied instead of shared since fix 1). The
+plugin's two new timeouts are inputs that need 164-235 s with either build
+(ore_ont_12898 is about 3 % slower with 1.9.0).
+The plugin gains on large-ABox inputs (ore_ont_1886 −27 %, ore_ont_1123 solved).
 
 ## Known wrong answer, not fixed in 1.9.0
 
