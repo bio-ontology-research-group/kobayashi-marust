@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-02
+
+Benchmark release: four new benchmark suites (competitors on the ORE pool,
+random ontologies, incremental updates, justifications), each with KM's
+command line and its Protégé plugin, and the three fixes they led to. Notes:
+`docs/RELEASE-1.9.0.md`. Also contains the release merge of the proof
+branches made after 1.8.0 (entries below).
+
+### Fixed
+
+- Missed subsumptions on the Konclude-port route: the saturation pre-pass
+  shared a class's node with its told superclass although the class
+  triggers an implication (`C ⊓ X → E`), so `E` was lost when `X` arrived
+  later, e.g. through a transitive role. Konclude keeps such classes on their
+  own node (`triggerImpHash`); the port now does too. Found by the
+  random-ontology suite (`scaled-alchi-250-1`); KM 1.7.0 and 1.8.0 have the
+  bug (`docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, section 7).
+- `km explain` (and the Protégé plugin's explanations) could return a
+  justification that strictly contains another one. Declarations and
+  annotation axioms are no longer deletion candidates: they stay in every
+  candidate subset and are not part of any justification. A returned set
+  that strictly contains another is withheld. Found by the justification
+  suite (3 of 406 queries).
+- The Protégé plugin was much slower than `km classify` on large ABoxes:
+  the OWL API writer puts `#` banner comments into the functional syntax it
+  hands to `km`, and KM's ABox quotient reader rejected comments, so these
+  inputs lost the quotient (ore_ont_1886: 18 s instead of 2 s). The reader
+  now skips comments like the main parser. `KM_PLUGIN_TIMING=1` prints the
+  plugin's phase times on stderr.
+- Wrong answers found by the proof work: EL `⊤`/`⊥` IRI collision and
+  sparse-Horn reader cases, role automata on every route, CB with equivalent
+  transitive roles and chains (missed subsumption), CB class dropping, and
+  the Konclude port's probe-root NN rule (two wrong answers). Details in
+  `docs/EL-RUST-REFINEMENT.md`, `docs/CB-ALGORITHM-PROOF.md`,
+  `docs/FRONTEND-AUTOMATA.md` and `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`.
+
 ### Changed
 
 - KM's own hypertableau (`hypertableau::Ht` and the older `Tableau`) no
@@ -17,18 +53,6 @@
   Lean, the certified classification flags `--el-front-checker` and
   `--cbalg-checker`, and the role-automaton frontend
   (`docs/RELEASE-MERGE-1.8.x.md`).
-
-### Fixed
-
-- Wrong answers found by the proof work: EL `⊤`/`⊥` IRI collision and
-  sparse-Horn reader cases, role automata on every route, CB with equivalent
-  transitive roles and chains (missed subsumption), CB class dropping, and
-  the Konclude port's probe-root NN rule (two wrong answers). Details in
-  `docs/EL-RUST-REFINEMENT.md`, `docs/CB-ALGORITHM-PROOF.md`,
-  `docs/FRONTEND-AUTOMATA.md` and `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`.
-
-### Changed
-
 - Plain `km classify` prints no `SUB` row whose subclass is unsatisfiable,
   on every route; the class is listed under `unsatisfiable` (`UNSAT`) only.
   Before, EL routes printed every derived superclass of such a class, CB
