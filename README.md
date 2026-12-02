@@ -21,25 +21,27 @@ KM is one program, `km`, and a plugin for
 - **All of OWL 2 DL.** Nominals, number restrictions, inverse and chained
   properties, datatypes and DL-safe rules. KM reads functional syntax,
   OWL/XML, RDF/XML and Turtle, and refuses input that is outside OWL 2 DL.
-- **Fast and small.** On 585 held-out ORE 2015 ontologies (one core, 240 s
-  limit), KM 1.7.0 solves 579, takes 1.70 s on average (median 0.14 s) and
-  uses 31 MiB of memory at the median. Konclude 0.7.0 in the same run solves
-  578, takes 2.06 s (median 0.17 s) and uses 49 MiB.
-- **Checked answers.** With the checkers switched on, 1,618 of the 1,696
-  ORE pool ontologies that KM solves come with an accepted certificate. No
-  certificate was rejected. See
-  [what "certified" means](#what-certified-means).
-- **Works in Protégé.** The [plugin](#protégé-plugin) answers the reasoner
-  queries that HermiT answers. In a comparison on 349 ontologies, KM and
-  HermiT agreed on 554,406 calls, and HermiT was right in none of the calls
-  where they differed.
+- **Fast.** On the 1,708 valid ORE 2015 ontologies (one core, 240 s and
+  20 GiB per run), KM solves 1,695 with a median of 0.13 s. On the 1,693
+  that both solve, KM needs 2,611 s in total and Konclude 0.7.0 4,278 s.
+  HermiT solves 1,557 and RustDL 0.4.44 1,537.
+- **Correct where it was checked.** In the 1.9.0 benchmarks against ten
+  other reasoners, no KM answer on the ORE pool was shown wrong; every
+  disputed KM answer checked by hand was right. The benchmarks found two
+  missed subsumptions on small generated ontologies, both fixed in 1.9.0.
+- **Proofs and checked answers.** Lean 4 proofs cover each of KM's
+  reasoning methods, and KM can hand answers to proof-checked programs that
+  confirm them. See [what "certified" means](#what-certified-means).
+- **Works in Protégé.** The [plugin](#protégé-plugin) gives the same
+  answers as the command line on all 1,684 ORE ontologies both solve.
 - **More than a class hierarchy.** Types and equalities of individuals,
   property values, property hierarchies, explanations (justifications) and
-  incremental re-classification after an edit.
+  incremental re-classification after an edit (0.05-0.10 s per edit, median).
 
-Releases up to 1.6.5 gave wrong answers on some inputs. 1.7.0 fixes them;
-the list is in [`docs/ERRATA-1.6.5.md`](docs/ERRATA-1.6.5.md). Everything new
-in 1.7.0 is in the [release notes](docs/RELEASE-1.7.0.md).
+Benchmarks against Konclude, HermiT, ELK, Whelk, Openllet, FaCT++, JFact,
+RustDL, OxidOWL and Sequoia, on real, generated, incremental and explanation
+workloads, are in the [1.9.0 release notes](docs/RELEASE-1.9.0.md), with the
+data and one command per suite under [`results/benchmarks/`](results/benchmarks/).
 
 ## Install
 
@@ -111,21 +113,30 @@ queries and troubleshooting are in [`protege/README.md`](protege/README.md).
 
 ## What "certified" means
 
-- **Proofs about the method.** The Lean 4 development in [`lean/`](lean/)
-  proves that the reasoning rules only derive true consequences, and that
-  they find all consequences for the EL, ALC and SHI fragments of OWL. The
-  proofs contain no `sorry` and use only Lean's three standard axioms.
-- **Checks of each answer.** For other inputs, KM can write a certificate,
-  and a checker built from the Lean code confirms it: a model for a
-  consistent ontology, a refutation for an inconsistent one. The
-  `KM_LEAN_CHECKERS` setting switches this on; see
-  [`docs/CHECKERS-ON.md`](docs/CHECKERS-ON.md).
-- **What is not proved.** The Rust code itself, the OWL parser, the choice
-  of reasoning method and the engine translated from Konclude are outside
-  the proofs. For those, KM relies on the per-answer checks and on large
-  comparison runs against HermiT and Konclude. About 5% of the ORE pool
-  answers have no certificate yet, because a checker ran out of time or
-  memory or declined the input.
+- **Proofs about the methods.** The Lean 4 development in [`lean/`](lean/)
+  proves, for each of KM's three reasoning methods, that it gives only true
+  answers and finds all of them on the language it handles: the EL
+  completion procedure, the consequence-based engine, and the hypertableau
+  engine translated from Konclude. A separate reference procedure is proved
+  to terminate and decide consistency on every ontology whose property
+  hierarchy is regular in the sense of SROIQ. The proofs contain no `sorry`
+  and use only Lean's three standard axioms. The scope and the open cases
+  of each proof are in [`EL-ALGORITHM-PROOF.md`](docs/EL-ALGORITHM-PROOF.md),
+  [`CB-ALGORITHM-PROOF.md`](docs/CB-ALGORITHM-PROOF.md) and
+  [`KONCLUDE-HT-ALGORITHM-PROOF.md`](docs/KONCLUDE-HT-ALGORITHM-PROOF.md).
+- **Checks of each answer.** KM can write a certificate for an answer, and
+  a checker built from the Lean code confirms it before the answer is
+  printed; an answer the checker does not accept is refused, never printed.
+  See [`docs/CHECKERS-ON.md`](docs/CHECKERS-ON.md),
+  [`EL-RUST-REFINEMENT.md`](docs/EL-RUST-REFINEMENT.md),
+  [`CB-RUST-REFINEMENT.md`](docs/CB-RUST-REFINEMENT.md) and
+  [`KONCLUDE-RUST-REFINEMENT.md`](docs/KONCLUDE-RUST-REFINEMENT.md).
+- **What is not proved.** The Rust code itself is outside the proofs,
+  except the core loops of the EL engine. So are the OWL parsers and the
+  choice of method. The two wrong answers fixed in 1.9.0 came from
+  shortcuts in the Rust code that the proofs do not model. For these parts
+  KM relies on the per-answer checks and on large comparison runs against
+  other reasoners.
 
 Every release must pass all Lean gates on the exact tagged source. To run
 them yourself:
@@ -139,9 +150,6 @@ cd lean && lake exe cache get && cd ..
 ./lean/run-rules-certification-gate.sh
 ```
 
-The exact scope is in the [release notes](docs/RELEASE-1.7.0.md) and in
-[`docs/CERTIFICATION-ROADMAP.md`](docs/CERTIFICATION-ROADMAP.md).
-
 ## How it works
 
 `km classify` reads the ontology, looks at which OWL features it uses, and
@@ -151,17 +159,24 @@ picks a reasoning method:
 - a consequence-based engine for most other ontologies;
 - a hypertableau engine, translated from Konclude, for the rest.
 
+KM's older hypertableau engine of its own no longer answers; it gave wrong
+answers on some inputs ([`docs/OWN-HT-OFF.md`](docs/OWN-HT-OFF.md)). It still
+backs the DL-safe rules route, which has its own Lean checker.
+
 See [`docs/ROUTING.md`](docs/ROUTING.md).
 
 ## Known limits
 
-- Some inputs with many nominals (classes defined by listing individuals)
-  are slow, and a few synthetic ones time out.
-- 12 of the 1,708 valid ORE pool ontologies are not solved within 240 s.
+- Konclude is faster than KM on many ontologies with datatypes, nominals
+  (classes defined by listing individuals) or number restrictions.
+- 13 of the 1,708 valid ORE pool ontologies are not solved within 240 s.
+- The Protégé plugin is about 35 times slower than `km classify` at the
+  median, mostly in Java loading and writing the ontology.
+- `km explain` refuses modules over 256 axioms by default
+  (`--max-axioms` raises the limit).
 - Manchester syntax is not accepted.
 
-The full list is under "Known limits" in the
-[release notes](docs/RELEASE-1.7.0.md).
+The full list is in the [release notes](docs/RELEASE-1.9.0.md).
 
 ## Repository layout
 
