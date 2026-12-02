@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:swrl="http://www.w3.org/2003/11/swrl#">
+    <owl:Ontology rdf:about="http://example.org/rules"/>
+    <owl:Class rdf:about="http://example.org/A">
+        <subClassOf xmlns="http://www.w3.org/2000/01/rdf-schema#" rdf:resource="http://example.org/B"/>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/B"/>
+    <owl:Class rdf:about="http://example.org/C"/>
+    <owl:Class rdf:about="http://example.org/D">
+        <subClassOf xmlns="http://www.w3.org/2000/01/rdf-schema#" rdf:resource="http://example.org/E"/>
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:oneOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://example.org/a"/>
+                    <rdf:Description rdf:about="http://example.org/c"/>
+                </owl:oneOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/E"/>
+    <owl:ObjectProperty rdf:about="http://example.org/p"/>
+    <owl:DatatypeProperty rdf:about="http://example.org/age">
+        <domain xmlns="http://www.w3.org/2000/01/rdf-schema#" rdf:resource="http://example.org/E"/>
+        <range xmlns="http://www.w3.org/2000/01/rdf-schema#" rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+    </owl:DatatypeProperty>
+    <owl:NamedIndividual rdf:about="http://example.org/a">
+        <rdf:type rdf:resource="http://example.org/A"/>
+        <p xmlns="http://example.org/" rdf:resource="http://example.org/b"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/b"/>
+    <owl:NamedIndividual rdf:about="http://example.org/c">
+        <age xmlns="http://example.org/" rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">7</age>
+    </owl:NamedIndividual>
+    <swrl:Variable rdf:about="urn:swrl:var#x">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </swrl:Variable>
+    <swrl:Variable rdf:about="urn:swrl:var#y">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </swrl:Variable>
+    <swrl:Imp>
+        <swrl:body>
+            <swrl:AtomList>
+                <rdf:first>
+                    <swrl:ClassAtom>
+                        <swrl:classPredicate rdf:resource="http://example.org/A"/>
+                        <swrl:argument1 rdf:resource="urn:swrl:var#x"/>
+                    </swrl:ClassAtom>
+                </rdf:first>
+                <rdf:rest>
+                    <rdf:Description>
+                        <rdf:first>
+                            <swrl:IndividualPropertyAtom>
+                                <swrl:propertyPredicate rdf:resource="http://example.org/p"/>
+                                <swrl:argument1 rdf:resource="urn:swrl:var#x"/>
+                                <swrl:argument2 rdf:resource="urn:swrl:var#y"/>
+                            </swrl:IndividualPropertyAtom>
+                        </rdf:first>
+                        <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                    </rdf:Description>
+                </rdf:rest>
+            </swrl:AtomList>
+        </swrl:body>
+        <swrl:head>
+            <swrl:AtomList>
+                <rdf:first>
+                    <swrl:ClassAtom>
+                        <swrl:classPredicate rdf:resource="http://example.org/C"/>
+                        <swrl:argument1 rdf:resource="urn:swrl:var#y"/>
+                    </swrl:ClassAtom>
+                </rdf:first>
+                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+            </swrl:AtomList>
+        </swrl:head>
+    </swrl:Imp>
+</rdf:RDF>

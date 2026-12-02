@@ -1,0 +1,57 @@
+@prefix : <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix swrl: <http://www.w3.org/2003/11/swrl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+:D a owl:Class ;
+    rdfs:subClassOf :E ;
+    owl:equivalentClass [ a owl:Class ;
+            owl:oneOf ( :a :c ) ] .
+
+:age a owl:DatatypeProperty ;
+    rdfs:domain :E ;
+    rdfs:range xsd:integer .
+
+:rules a owl:Ontology .
+
+:B a owl:Class .
+
+:C a owl:Class .
+
+:a a :A,
+        owl:NamedIndividual ;
+    :p :b .
+
+:b a owl:NamedIndividual .
+
+:c a owl:NamedIndividual ;
+    :age 7 .
+
+:p a owl:ObjectProperty .
+
+:A a owl:Class ;
+    rdfs:subClassOf :B .
+
+:E a owl:Class .
+
+<urn:swrl:var#x> a swrl:Variable .
+
+<urn:swrl:var#y> a swrl:Variable .
+
+[] a swrl:Imp ;
+    swrl:body [ a swrl:AtomList ;
+            rdf:first [ a swrl:ClassAtom ;
+                    swrl:argument1 <urn:swrl:var#x> ;
+                    swrl:classPredicate :A ] ;
+            rdf:rest ( [ a swrl:IndividualPropertyAtom ;
+                        swrl:argument1 <urn:swrl:var#x> ;
+                        swrl:argument2 <urn:swrl:var#y> ;
+                        swrl:propertyPredicate :p ] ) ] ;
+    swrl:head [ a swrl:AtomList ;
+            rdf:first [ a swrl:ClassAtom ;
+                    swrl:argument1 <urn:swrl:var#y> ;
+                    swrl:classPredicate :C ] ;
+            rdf:rest () ] .
+

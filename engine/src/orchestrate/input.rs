@@ -45,6 +45,11 @@ pub struct PreparedInput<'a> {
 }
 
 impl PreparedInput<'_> {
+    /// The functional-syntax copy, when the input was in another syntax.
+    pub fn converted_path(&self) -> Option<&Path> {
+        self.converted.as_ref().map(TempPath::path)
+    }
+
     pub fn path(&self) -> &Path {
         self.converted
             .as_ref()
