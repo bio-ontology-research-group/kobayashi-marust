@@ -1285,7 +1285,11 @@ Refinement obligations (not proved; each is a precise statement):
    seed); the port's sufficiency test on a node implies `SuffRegion` on the
    region of nodes it reads; the unsat cache and caching/blocking from
    saturation must correspond to a `Closes` derivation resp. to a complete
-   clash-free graph with `FoldSpec`.
+   clash-free graph with `FoldSpec`. This includes the port's node
+   *reference modes*: a concept whose node is SUBSTITUTED by another
+   concept's node is not a `SatGraph` node seeded with that concept, so
+   `sufficient_row` does not cover its row (see section 7, "Substituted
+   trigger concept", 2026-12-02).
 6. *Absorption*: the port's terminology is `Faithful` to the source TBox.
 7. *KP-set*: every published subsumer is a known subsumer or a candidate
    whose `A ⊓ ¬B` test closed; every non-published candidate was absent from a
@@ -1804,6 +1808,41 @@ Refinement obligations (not proved; each is a precise statement):
   not re-proved here.
 
 ## 7. Counterexamples
+
+**Substituted trigger concept (2026-12-02, KM 1.9.0; found by the
+2026-12-01 random-ontology suite, `scaled-alchi-250-1`).**  Input
+`engine/tests/fixtures/el_transitive_range_miss.ofn` (13 axioms, EL plus a
+transitive super-role): `C20 ⊑ C1 ⊑ ∃r3.C153`, `C153 ⊑ … ⊑ C137`,
+`C137 ≡ C20 ⊓ ∃r8.C245`, `r3 ⊑ r7 ⊑ r8`, `r8` transitive, so
+`C20 ⊑ C137`. KM 1.7.0, 1.8.0 and the release merge missed `C20 ⊑ C137` and
+`C133 ⊑ C137` on every run of this file (the full 250-class ontology with
+its axioms in another order: 1 of 40 runs). The unrelated `ObjectPropertyRange(r0 C8)` only moves the
+input from the EL worker to the bridge (trigger-absorption source mode).
+Cause: the saturation seed construction (`build_saturation_seeds_with_deadline`,
+`bridge.rs`) put C20 in SUBSTITUTE mode, so C20 shared C1's saturation node.
+Absorption gives `CCIMPL[C137, ¬X, ¬C20]` with `X` arriving by backward
+propagation of `∀r8⁻` (transitive) from the C245 successor. `X` reaches the
+shared C1 node, where C20 is absent, so the implication never fires; the
+pre-pass then reported C20 sufficient with a row lacking C137 and the
+KP-set took it without a probe. Konclude keeps every trigger operand of an
+implication in COPY mode (`triggerImpHash`, `CTotallyPrecomputationThread.cpp`
+2198-2219, filled by `addImplicationTrigger` in both triggered absorbers);
+the port tested only whether the concept's own operands contained a
+`CCIMPLTRIG`, a different set. Fixed by porting the set
+(`implication_triggers`); test `saturation_trigger_operand_is_copied_not_substituted`
+and `engine/tests/benchmark_suite_regressions.rs`.
+
+*Did the proof's model miss it?* No theorem is wrong. `Saturation.lean`
+gives each node its own seed and label and reads a subject's row only from a
+node seeded with exactly that subject (`sufficient_row`, `hseed`); the
+`SuffRegion.rule` condition would have required C137 in a node seeded with
+C20. Node sharing between different seeds (SUBSTITUTE mode) is not part of
+the model at all, so this optimisation sat entirely inside refinement
+obligation 5 of section 5, which is stated and not proved. The gap is that
+obligation, not an assumption of the Lean model. A Rust-side check of
+obligation 5 for substituted nodes (the substituted subject's row must be
+closed under the implications whose triggers it contains) would have caught
+it; it is not implemented.
 
 **Finite cells below the bound (2026-11-28, eleventh pass,
 `tests/konclude-ht-datatypes/probes-e/e1.ofn`–`e16.ofn`, generator

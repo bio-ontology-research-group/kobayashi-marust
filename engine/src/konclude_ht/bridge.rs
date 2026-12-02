@@ -14329,6 +14329,40 @@ fn build_saturation_seeds_with_deadline(
 
     // Reference mode, C++ 2190-2205. Trigger-host concepts conservatively use
     // COPY, matching the triggerImpHash guard in Konclude.
+    //
+    // Konclude's `triggerImpHash` holds every concept that is a TRIGGER
+    // operand of an implication (`addImplicationTrigger` in both triggered
+    // absorbers): `CCIMPL[ head, ¬T1, …, ¬Tn ]` puts each Ti in the hash. A
+    // substituted node shares its referenced node's label, so a trigger
+    // concept that is missing there never fires its implication: with
+    // `C ⊑ D`, `C ⊓ X → E` and X arriving by backward propagation at the
+    // shared D node, C's subsumer E is lost (2026-12-01 random suite,
+    // `scaled-alchi-250-1`, regression test
+    // `saturation_trigger_operand_is_copied_not_substituted`).
+    //
+    // Konclude's implications are the absorbers' and are reached by lazy
+    // unfolding from another concept. The bridge's legacy clause encoding
+    // also keeps one global `CCIMPL` per clause (`Bridged::tbox`); a global
+    // one-trigger clause `A → B` is told information, not a Konclude trigger,
+    // so it does not force COPY. A global clause with two or more triggers is
+    // counted (conservative: COPY is always sound).
+    let concept_count = ctx.ontology_arenas().concept_count();
+    let mut unfolded = crate::fxhash::FxHashSet::default();
+    for index in 0..concept_count {
+        let concept = ctx.ontology_arenas().concept(ConceptId::new(index));
+        unfolded.extend(concept.get_operand_list().iter().map(|operand| operand.target));
+    }
+    let mut implication_triggers = crate::fxhash::FxHashSet::default();
+    for index in 0..concept_count {
+        let id = ConceptId::new(index);
+        let concept = ctx.ontology_arenas().concept(id);
+        if concept.get_operator_code() == super::model::op::CCIMPL {
+            let triggers = concept.get_operand_list().iter().skip(1);
+            if unfolded.contains(&id) || triggers.clone().count() >= 2 {
+                implication_triggers.extend(triggers.map(|operand| operand.target));
+            }
+        }
+    }
     for item in 0..seeds.len() {
         if item & 0x3ff == 0
             && deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
@@ -14348,7 +14382,8 @@ fn build_saturation_seeds_with_deadline(
                     .concept(operand.target)
                     .get_operator_code()
                     == CCIMPLTRIG
-            });
+            })
+            || implication_triggers.contains(&seeds[item].concept);
         let mode = if !seeds[item].potentially_exist
             && !multiple_predecessors[item]
             && !contains_trigger
@@ -31695,6 +31730,54 @@ mod tests {
         );
         let (_, ctx, bridged) = fresh_bridge_env(&env.tin);
         assert!(ctx.ontology_arenas().role(bridged.roles[0]).is_functional());
+    }
+
+    /// Konclude's `triggerImpHash` guard: a concept that triggers an
+    /// implication keeps its own saturation node (COPY), so a trigger that
+    /// meets the other conjunct there still fires. 2026-12-01 random suite,
+    /// `scaled-alchi-250-1`: C20 was substituted by C1's node and the
+    /// saturation pre-pass certified C20's row without `C20 ⊑ C137`.
+    #[test]
+    fn saturation_trigger_operand_is_copied_not_substituted() {
+        let _test_env = crate::test_env::read();
+        use super::super::model::concept_process::SATURATION_COPY_MODE;
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/el_transitive_range_miss.ofn"
+        ))
+        .unwrap();
+        let env = bridge_ofn(&text);
+        let (_algo, mut ctx, bridged) = fresh_bridge_env_with_trigger_absorption(&env.tin, true);
+        build_saturation_seeds(&mut ctx, &bridged);
+        let c20 = bridged.named[env.con_id["C20"]];
+        let process_data = super::super::model::concept_process::ConceptProcessDataId::new(
+            ctx.ontology_arenas().concept(c20).get_concept_data(),
+        );
+        let reference_data = ctx
+            .ontology_arenas()
+            .concept_process_data(process_data)
+            .get_concept_reference_linking();
+        let item = ctx
+            .ontology_arenas()
+            .concept_saturation_reference_linking_data(reference_data)
+            .get_concept_saturation_reference_linking_data(false);
+        assert_eq!(
+            ctx.ontology_arenas()
+                .saturation_concept_reference_linking(item)
+                .get_special_reference_mode(),
+            SATURATION_COPY_MODE
+        );
+
+        let answer = bridged_classify_opts_with_trigger_absorption(&env.tin, true, true, true)
+            .expect("the bridge answers this EL input");
+        for sub in ["C20", "C133"] {
+            assert!(
+                answer
+                    .subsumptions
+                    .contains(&(env.con_id[sub], env.con_id["C137"])),
+                "{sub} ⊑ C137 missing"
+            );
+        }
     }
 
     #[test]
