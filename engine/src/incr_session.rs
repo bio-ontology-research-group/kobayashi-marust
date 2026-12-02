@@ -169,6 +169,20 @@ struct InconsistencyPreparation {
 /// Verify an empty-signature core, then try a small source-supported clash
 /// proposal before the established bounded minimization fallback. Proposals
 /// never authorize reuse without an independent inconsistent classification.
+/// `KM_INCR_WITNESS=off` (set by the Protégé plugin): never search a small
+/// inconsistency witness after a full classification. The search prepares
+/// later edits of an inconsistent revision (an edit that keeps the witness is
+/// answered without classifying), but it runs before the answer is published
+/// and may take `WITNESS_BUDGET_FACTOR` times the classification plus 15 s,
+/// while it runs only where one classification takes under
+/// `WITNESS_MAX_SECONDS`. An interactive client waits for the first answer, so
+/// it is better served by classifying such an edit again (under 3 s). The
+/// answers are the same either way.
+fn witness_search_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var("KM_INCR_WITNESS").map_or(true, |v| v != "off"))
+}
+
 fn inconsistency_witness(text: &str, scanned: &Scan, budget_seconds: f64,
     work: &mut PreparationWork) -> InconsistencyPreparation
 {
@@ -1643,7 +1657,7 @@ impl Session {
         // Small clash proposals avoid repeated minimization when available;
         // eager base preparation shares the index instead of rebuilding it.
         let InconsistencyPreparation { witness, index: witness_index } =
-            (!tax.consistent && full_seconds < WITNESS_MAX_SECONDS)
+            (!tax.consistent && full_seconds < WITNESS_MAX_SECONDS && witness_search_enabled())
                 .then(|| inconsistency_witness(&text, &scanned,
                     WITNESS_BUDGET_FACTOR * full_seconds + 15.0, &mut preparation))
                 .unwrap_or_default();

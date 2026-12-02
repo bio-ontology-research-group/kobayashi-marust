@@ -202,6 +202,10 @@ public final class Classifier {
             // Complete answers as an IRI list and numeric rows (an older km
             // ignores this and sends pairs, which the reader also takes).
             builder.environment().put("KM_SESSION_RESULT", "indexed");
+            // No inconsistency-witness search before the first answer: on an
+            // inconsistent ontology it can take 10x the classification plus
+            // 15 s, to save at most one quick reclassification on a later edit.
+            builder.environment().put("KM_INCR_WITNESS", "off");
             builder.redirectError(log.toFile());
             this.process = NativeProcessTree.start(builder);
             this.input = new BufferedWriter(new OutputStreamWriter(
