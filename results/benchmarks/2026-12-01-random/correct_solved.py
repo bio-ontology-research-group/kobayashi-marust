@@ -3,7 +3,8 @@
 Reference = majority of the independent voters (>= 2 votes, more than any
 other answer). Inputs without a majority have no reference; answers there are
 'unconfirmed', never counted as correct. Adds the final KM 1.9.0 rows from
-../2026-12-02-v1.9.0-fix-rerun/random/per-input.tsv."""
+../2026-12-02-v1.9.0-fix-rerun/random/per-input.tsv and the KM 1.9.1 rows from
+../2026-12-02-v1.9.1-rerun/random/per-input.tsv."""
 import csv, collections, statistics
 from pathlib import Path
 here = Path(__file__).resolve().parent
@@ -13,9 +14,10 @@ for r in csv.DictReader(open(here / "per-input.csv")):
     onts.add(r["ontology"])
     if r["cls_status"] == "solved":
         ans[r["ontology"]][r["reasoner"]] = (r["cls_answer"], float(r["cls_wall_s"]))
-fix = here.parent / "2026-12-02-v1.9.0-fix-rerun" / "random" / "per-input.tsv"
-for r in csv.DictReader(open(fix), delimiter="\t"):
-    if r["cls_status"] == "solved":
+for fix, keep in ((here.parent / "2026-12-02-v1.9.0-fix-rerun" / "random" / "per-input.tsv", None),
+                  (here.parent / "2026-12-02-v1.9.1-rerun" / "random" / "per-input.tsv", ("km-1.9.1", "km-owlapi-1.9.1"))):
+  for r in csv.DictReader(open(fix), delimiter="\t"):
+    if r["cls_status"] == "solved" and (keep is None or r["reasoner"] in keep):
         ans[r["ontology"]][r["reasoner"]] = (r["cls_answer"], float(r["cls_wall_s"]))
 ref = {}
 for o in onts:

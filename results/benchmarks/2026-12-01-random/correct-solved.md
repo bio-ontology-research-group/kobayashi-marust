@@ -2,7 +2,9 @@
 
 | reasoner | correctly solved | wrong | unconfirmed | median time (s) | total time (s) |
 |---|---:|---:|---:|---:|---:|
+| km-owlapi-1.9.1 | 472 | 0 | 7 | 2.46 | 1,723 |
 | km-owlapi-1.9.0-fix | 472 | 0 | 7 | 2.73 | 2,050 |
+| km-1.9.1 | 472 | 0 | 7 | 0.06 | 286 |
 | km-1.9.0-fix | 472 | 0 | 7 | 0.07 | 303 |
 | km-1.9.0 | 472 | 0 | 7 | 0.10 | 337 |
 | km-owlapi-1.9.0 | 471 | 0 | 7 | 2.56 | 1,829 |

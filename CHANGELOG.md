@@ -1,6 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [1.9.1] - 2026-12-03
+
+A faster Protégé plugin, two fixes, updated benchmarks that count only
+correctly solved inputs, and a checked proof for every wrong answer of
+another reasoner in those benchmarks. Release notes with all numbers:
+[docs/RELEASE-1.9.1.md](docs/RELEASE-1.9.1.md).
 
 ### Fixed
 
@@ -51,8 +56,34 @@
   the check proves is not a model for the negative bound; those rows go to the
   exact probes.
 
+### Changed
+
+- Protégé plugin faster (docs/PLUGIN-SPEED.md): the plugin writes the
+  ontology for km in one pass without the OWL API renderer's grouping and
+  comments, writes its request JSON without HTML escaping, asks km for answers
+  as an IRI list with numeric rows (`KM_SESSION_RESULT=indexed`) and skips the
+  inconsistency-witness search before the first answer (`KM_INCR_WITNESS=off`);
+  km keeps its conformance caches in lenient mode and memoises the lenient
+  rewrite. Answers are unchanged. In Protégé (warm JVM, one core):
+  ore_ont_1886 13.2 to 6.9 s, ore_ont_8486 76 to 30 s, ore_ont_8792 2.1 to
+  1.0 s. ORE pool on Ibex: 1,644 correctly solved against 1,642, none wrong;
+  15,230 s against 18,250 s on the 1,642 both solve correctly
+  (`results/benchmarks/2026-12-02-plugin-speed/`).
+
 ### Added
 
+- Proofs for the other reasoners' wrong answers
+  (`results/benchmarks/2026-12-01-wrong-answer-proofs/`): each of the 2,737
+  answers of other reasoners that the 1.9.0 benchmarks count as wrong
+  (2,314 classification, 423 consistency) is shown wrong by one of 1,157
+  small witnesses (a justification, median 4 axioms, or a model). A witness
+  counts when at least two of HermiT, Openllet, Konclude 0.7.0, Konclude
+  master and JFact confirm every check and more confirm than contradict (6
+  are proved by hand). None shows a KM answer wrong.
+  `recheck.sh` reruns the checks.
+- Benchmarks rerun with 1.9.1 (`results/benchmarks/2026-12-02-v1.9.1-rerun/`);
+  `correct_solved.py` of the competitor and random suites takes the 1.9.1
+  rows.
 - `km check-model ONTOLOGY EXPORT.jsonl`: check a model export against the
   ontology (exit 0 a model, 1 not a model, 3 cannot check).
 

@@ -26,25 +26,28 @@ KM is one program, `km`, and a plugin for
   An answer counts only if it equals the reference answer that the majority
   of eight independent reasoners, or a hand check, gives. Konclude 0.7.0
   correctly solves 1,650 (4 wrong), HermiT 1,557 and RustDL 0.4.44 1,535. On
-  the 1,648 that KM and Konclude both solve correctly, KM needs 1,574 s in
+  the 1,648 that KM and Konclude both solve correctly, KM needs 1,776 s in
   total and Konclude 3,161 s.
 - **Correct where it was checked.** No KM answer on the ORE pool was shown
-  wrong; every disputed KM answer checked by hand was right. The benchmarks
-  found two missed subsumptions on small generated ontologies, both fixed in
-  1.9.0.
+  wrong; every disputed KM answer checked by hand was right. For each of the
+  2,737 answers of other reasoners that the benchmarks count as wrong there is
+  a small proof (usually 4 axioms) that the other reasoner is wrong, checked
+  by independent reasoners
+  ([`results/benchmarks/2026-12-01-wrong-answer-proofs/`](results/benchmarks/2026-12-01-wrong-answer-proofs/)).
 - **Proofs and checked answers.** Lean 4 proofs cover each of KM's
   reasoning methods, and KM can hand answers to proof-checked programs that
   confirm them. See [what "certified" means](#what-certified-means).
 - **Works in Protégé.** The [plugin](#protégé-plugin) correctly solves
-  1,643 of the ORE ontologies, with no wrong answer, and gives the same
-  answers as the command line wherever both answer.
+  1,644 of the ORE ontologies, with no wrong answer, and gives the same
+  answers as the command line wherever both answer. In 1.9.1 it is about
+  twice as fast on large ontologies (ore_ont_8486: 76 s to 30 s).
 - **More than a class hierarchy.** Types and equalities of individuals,
   property values, property hierarchies, explanations (justifications) and
   incremental re-classification after an edit (0.05-0.10 s per edit, median).
 
 Benchmarks against Konclude, HermiT, ELK, Whelk, Openllet, FaCT++, JFact,
 RustDL, OxidOWL and Sequoia, on real, generated, incremental and explanation
-workloads, are in the [1.9.0 release notes](docs/RELEASE-1.9.0.md), with the
+workloads, are in the [1.9.1 release notes](docs/RELEASE-1.9.1.md), with the
 data and one command per suite under [`results/benchmarks/`](results/benchmarks/).
 
 ## Install
@@ -138,7 +141,9 @@ queries and troubleshooting are in [`protege/README.md`](protege/README.md).
 - **What is not proved.** The Rust code itself is outside the proofs,
   except the core loops of the EL engine. So are the OWL parsers and the
   choice of method. The two wrong answers fixed in 1.9.0 came from
-  shortcuts in the Rust code that the proofs do not model. For these parts
+  shortcuts in the Rust code that the proofs do not model. Model exports
+  (`--export-model`) are checked against the ontology before they are
+  written. For these parts
   KM relies on the per-answer checks and on large comparison runs against
   other reasoners.
 
@@ -174,13 +179,15 @@ See [`docs/ROUTING.md`](docs/ROUTING.md).
 - Konclude is faster than KM on many ontologies with datatypes, nominals
   (classes defined by listing individuals) or number restrictions.
 - 13 of the 1,708 valid ORE pool ontologies are not solved within 240 s.
-- The Protégé plugin is about 35 times slower than `km classify` at the
-  median, mostly in Java loading and writing the ontology.
+- Through the OWL API the plugin takes about 35 times as long as
+  `km classify` at the ORE median (4.3 s against 0.12 s), mostly Java and
+  the OWL API loading the file, which Protégé has done before the reasoner
+  starts.
 - `km explain` refuses modules over 256 axioms by default
   (`--max-axioms` raises the limit).
 - Manchester syntax is not accepted.
 
-The full list is in the [release notes](docs/RELEASE-1.9.0.md).
+The full list is in the [release notes](docs/RELEASE-1.9.1.md).
 
 ## Repository layout
 
