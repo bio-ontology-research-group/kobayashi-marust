@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC4217>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC4218>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC4260>))
+Declaration(ObjectProperty(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasChemical>))
+Declaration(ObjectProperty(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasSubstance>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://sweet.jpl.nasa.gov/2.2/matr.owl#hasSubstance> (<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasSubstance>)
+
+SubObjectPropertyOf(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasSubstance> <http://sweet.jpl.nasa.gov/2.2/matr.owl#hasChemical>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.absoluteiri.edu/RELAPPROXC4260> (<http://www.absoluteiri.edu/RELAPPROXC4260>)
+
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC4260> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasSubstance> <http://www.absoluteiri.edu/RELAPPROXC4218>))
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasChemical> <http://www.absoluteiri.edu/RELAPPROXC4218>) <http://www.absoluteiri.edu/RELAPPROXC4217>)
+)

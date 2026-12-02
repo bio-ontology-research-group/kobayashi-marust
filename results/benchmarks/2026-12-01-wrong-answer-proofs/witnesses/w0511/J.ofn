@@ -1,0 +1,63 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractLocalClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnnotationType>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnonymousClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#ClassType>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#EnumType>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#FinalLocalClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InterfaceType>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#LocalClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#NonStaticMemberClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberAnnotation>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberClass>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberEnum>))
+Declaration(Class(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberInterface>))
+Declaration(ObjectProperty(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#isMemberOf>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#isMemberOf> (<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#isMemberOf>)
+
+ObjectPropertyDomain(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#isMemberOf> ObjectUnionOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#NonStaticMemberClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberAnnotation> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberEnum> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberInterface>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractClass> (<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractClass>)
+
+SubClassOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#ClassType>)
+
+# Class: <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass> (<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass>)
+
+SubClassOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractClass>)
+SubClassOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass> ObjectIntersectionOf(ObjectComplementOf(ObjectUnionOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractLocalClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnonymousClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#FinalLocalClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#LocalClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberEnum> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberInterface>)) ObjectSomeValuesFrom(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#isMemberOf> ObjectUnionOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnnotationType> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#ClassType> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#EnumType> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InterfaceType>))))
+
+# Class: <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnnotationType> (<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnnotationType>)
+
+DisjointClasses(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnnotationType> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#ClassType>)
+
+# Class: <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#NonStaticMemberClass> (<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#NonStaticMemberClass>)
+
+EquivalentClasses(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#NonStaticMemberClass> ObjectIntersectionOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass> ObjectComplementOf(ObjectUnionOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractLocalClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnonymousClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#FinalLocalClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#LocalClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberClass> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberEnum> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberInterface>)) ObjectSomeValuesFrom(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#isMemberOf> ObjectUnionOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnnotationType> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#ClassType> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#EnumType> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InterfaceType>))))
+
+# Class: <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberAnnotation> (<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberAnnotation>)
+
+SubClassOf(<http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#StaticMemberAnnotation> <http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AnnotationType>)
+
+
+)

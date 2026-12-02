@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	ObjectPropertyDomain(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#EzGNplyLBiS> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsopq>)
+v2	drop	SubClassOf(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dcsqdcsqd> ObjectExactCardinality(1 <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqnbyz> owl:Thing))
+v3	drop	SubObjectPropertyOf(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqnbyz> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#EzGNplyLBiS>)

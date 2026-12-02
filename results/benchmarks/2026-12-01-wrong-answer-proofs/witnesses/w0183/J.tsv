@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://dataportal.ucar.edu/schemas/vsto.owl#reference> <http://dataportal.ucar.edu/schemas/cedar.owl#cedar_instrument_180> "http://cedarweb.hao.ucar.edu:8081/instruments/eqb.html"@en)
+DataPropertyRange(<http://dataportal.ucar.edu/schemas/vsto.owl#reference> xsd:string)

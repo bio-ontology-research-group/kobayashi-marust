@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://km.bench/random/C167>))
+Declaration(Class(<http://km.bench/random/C244>))
+Declaration(ObjectProperty(<http://km.bench/random/r3>))
+Declaration(ObjectProperty(<http://km.bench/random/r4>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://km.bench/random/r3> (<http://km.bench/random/r3>)
+
+SubObjectPropertyOf(<http://km.bench/random/r3> <http://km.bench/random/r4>)
+
+# Object Property: <http://km.bench/random/r4> (<http://km.bench/random/r4>)
+
+FunctionalObjectProperty(<http://km.bench/random/r4>)
+
+
+
+SubClassOf(ObjectMinCardinality(2 <http://km.bench/random/r3> <http://km.bench/random/C244>) <http://km.bench/random/C167>)
+)

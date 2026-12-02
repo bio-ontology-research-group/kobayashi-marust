@@ -1,0 +1,42 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation>))
+Declaration(Class(<http://purl.org/olia/olia.owl#ParentheticalPunctuation>))
+Declaration(Class(<http://purl.org/olia/olia.owl#RightParentheticalPunctuation>))
+Declaration(Class(<http://purl.org/olia/olia.owl#SecondaryPunctuation>))
+Declaration(Class(<http://purl.org/olia/olia.owl#SentenceMedialPunctuation>))
+Declaration(Class(<http://purl.org/olia/stts.owl#SentenceInternalPunctuation>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/olia/olia.owl#LeftParentheticalPunctuation> (<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation> <http://purl.org/olia/olia.owl#ParentheticalPunctuation>)
+
+# Class: <http://purl.org/olia/olia.owl#ParentheticalPunctuation> (<http://purl.org/olia/olia.owl#ParentheticalPunctuation>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#ParentheticalPunctuation> <http://purl.org/olia/olia.owl#SecondaryPunctuation>)
+
+# Class: <http://purl.org/olia/olia.owl#RightParentheticalPunctuation> (<http://purl.org/olia/olia.owl#RightParentheticalPunctuation>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#RightParentheticalPunctuation> <http://purl.org/olia/olia.owl#ParentheticalPunctuation>)
+
+# Class: <http://purl.org/olia/olia.owl#SentenceMedialPunctuation> (<http://purl.org/olia/olia.owl#SentenceMedialPunctuation>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#SentenceMedialPunctuation> <http://purl.org/olia/olia.owl#SecondaryPunctuation>)
+
+# Class: <http://purl.org/olia/stts.owl#SentenceInternalPunctuation> (<http://purl.org/olia/stts.owl#SentenceInternalPunctuation>)
+
+SubClassOf(<http://purl.org/olia/stts.owl#SentenceInternalPunctuation> ObjectUnionOf(<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation> <http://purl.org/olia/olia.owl#RightParentheticalPunctuation> <http://purl.org/olia/olia.owl#SentenceMedialPunctuation>))
+
+
+)

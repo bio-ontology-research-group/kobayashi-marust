@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/DUL.owl#Entity> ObjectUnionOf(<http://www.loa-cnr.it/ontologies/DUL.owl#Abstract> <http://www.loa-cnr.it/ontologies/DUL.owl#Event> <http://www.loa-cnr.it/ontologies/DUL.owl#Object> <http://www.loa-cnr.it/ontologies/DUL.owl#Quality> <http://www.loa-cnr.it/ontologies/DUL.owl#Region>))	UseOfIllegalClassExpression
+InverseObjectProperties(<http://www.loa-cnr.it/ontologies/DUL.owl#isParticipantIn> <http://www.loa-cnr.it/ontologies/DUL.owl#hasParticipant>)	UseOfIllegalAxiom

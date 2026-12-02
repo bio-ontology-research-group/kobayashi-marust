@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://unigrids.org/2006/05/ontology/grid-ontology/Resource> ObjectSomeValuesFrom(<http://unigrids.org/2006/05/ontology/grid-ontology/isMemberOfAdministrativeDomain> <http://unigrids.org/2006/05/ontology/grid-ontology/Administrative_Domain>))
+v2	drop	SubClassOf(<http://unigrids.org/2006/05/ontology/grid-ontology/Incarnation_Point> ObjectSomeValuesFrom(<http://unigrids.org/2006/05/ontology/grid-ontology/isMemberOfAdministrativeDomain> <http://unigrids.org/2006/05/ontology/grid-ontology/Administrative_Domain>))

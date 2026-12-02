@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space> ObjectIntersectionOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#region> ObjectAllValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#overlaps> ObjectComplementOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space>))))
+v2	drop	SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#region> <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#abstract>)

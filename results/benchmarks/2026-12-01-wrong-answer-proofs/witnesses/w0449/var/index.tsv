@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/biotop/biotoplite.owl#Condition> ObjectUnionOf(<http://purl.org/biotop/biotoplite.owl#Disposition> <http://purl.org/biotop/biotoplite.owl#Function> <http://purl.org/biotop/biotoplite.owl#MaterialObject> <http://purl.org/biotop/biotoplite.owl#Process>))
+v2	drop	EquivalentClasses(<http://purl.org/biotop/biotoplite.owl#InstantaneousProcess> ObjectIntersectionOf(<http://purl.org/biotop/biotoplite.owl#Process> ObjectAllValuesFrom(<http://purl.org/biotop/biotoplite.owl#projectsOnto> <http://purl.org/biotop/biotoplite.owl#PointInTime>)))

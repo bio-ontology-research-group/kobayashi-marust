@@ -1,0 +1,4 @@
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/F> ObjectHasSelf(<http://ex.org/r>))
+SubClassOf(<http://ex.org/F> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/D>)))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

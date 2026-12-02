@@ -1,0 +1,1 @@
+SubClassOf(<http://laits.gmu.edu/~pzhao//GGWS/ontology/fgdc/instrument#Distortion_Type_Affine> DataExactCardinality(2 <http://laits.gmu.edu/~pzhao//GGWS/ontology/fgdc/instrument#affc2> rdfs:Literal))	UseOfIllegalClassExpression

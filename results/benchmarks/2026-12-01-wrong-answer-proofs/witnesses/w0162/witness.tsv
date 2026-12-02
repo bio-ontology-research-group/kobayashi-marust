@@ -1,0 +1,8 @@
+witness	w0162
+suite	ore
+ontology	ore_ont_14280
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_14280.owl
+query	sub
+A	http://purl.obolibrary.org/obo/FBbt_00000157
+B	http://purl.obolibrary.org/obo/FBbt_00000006
+serves	jfact/cla

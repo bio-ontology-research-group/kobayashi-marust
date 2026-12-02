@@ -1,0 +1,8 @@
+witness	w0568
+suite	ore
+ontology	ore_ont_778
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_778.owl
+query	sub
+A	http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AfricanElephant
+B	http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#OmnivoreAnimal
+serves	elk/cla,oxidowl/cla,whelk/cla

@@ -1,0 +1,38 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine>))
+Declaration(ObjectProperty(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#locatedIn>))
+Declaration(DataProperty(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice>))
+Declaration(Datatype(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine>))
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine> ObjectIntersectionOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine> ObjectSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#locatedIn> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion>)))
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine>))
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine>)
+
+SubClassOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> xsd:double))
+
+
+)

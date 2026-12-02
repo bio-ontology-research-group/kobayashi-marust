@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	EquivalentObjectProperties(<http://ex.org/q> <http://ex.org/r>)
+v2	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v3	drop	SubClassOf(<http://ex.org/A> ObjectHasSelf(<http://ex.org/r>))
+v4	drop	SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>)))
+v5	drop	SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/q>)

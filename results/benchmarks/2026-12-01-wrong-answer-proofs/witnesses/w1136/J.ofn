@@ -1,0 +1,53 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://km.bench/random/C1025>))
+Declaration(Class(<http://km.bench/random/C130>))
+Declaration(Class(<http://km.bench/random/C161>))
+Declaration(Class(<http://km.bench/random/C162>))
+Declaration(Class(<http://km.bench/random/C351>))
+Declaration(Class(<http://km.bench/random/C478>))
+Declaration(ObjectProperty(<http://km.bench/random/r1>))
+Declaration(ObjectProperty(<http://km.bench/random/r7>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://km.bench/random/r1> (<http://km.bench/random/r1>)
+
+FunctionalObjectProperty(<http://km.bench/random/r1>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://km.bench/random/C1025> (<http://km.bench/random/C1025>)
+
+SubClassOf(<http://km.bench/random/C1025> <http://km.bench/random/C478>)
+
+# Class: <http://km.bench/random/C130> (<http://km.bench/random/C130>)
+
+SubClassOf(<http://km.bench/random/C130> ObjectSomeValuesFrom(<http://km.bench/random/r7> ObjectMinCardinality(3 <http://km.bench/random/r1> <http://km.bench/random/C351>)))
+
+# Class: <http://km.bench/random/C161> (<http://km.bench/random/C161>)
+
+SubClassOf(<http://km.bench/random/C161> <http://km.bench/random/C130>)
+
+# Class: <http://km.bench/random/C162> (<http://km.bench/random/C162>)
+
+SubClassOf(<http://km.bench/random/C162> <http://km.bench/random/C161>)
+
+# Class: <http://km.bench/random/C478> (<http://km.bench/random/C478>)
+
+SubClassOf(<http://km.bench/random/C478> <http://km.bench/random/C162>)
+
+
+)

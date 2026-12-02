@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) GO_0009553 ≡ GO_0032502 ⊓ ∃OBO_REL_results_in_complete_development_of.PO_0020092
+
+Derivation:
+  [1] x ∈ GO_0009553    by x is an instance of GO_0009553 (assumption)
+  [2] x ∈ GO_0032502 ⊓ ∃OBO_REL_results_in_complete_development_of.PO_0020092    by (1) from [1]
+  [3] x ∈ GO_0032502    by conjunction from [2]
+  Hence GO_0009553 ⊑ GO_0032502.

@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#Border>))
+Declaration(Class(<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#CountryPercent>))
+Declaration(ObjectProperty(<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#country>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#country> (<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#country>)
+
+ObjectPropertyDomain(<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#country> <http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#Border>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#CountryPercent> (<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#CountryPercent>)
+
+SubClassOf(<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#CountryPercent> ObjectExactCardinality(1 <http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#country>))
+
+
+)

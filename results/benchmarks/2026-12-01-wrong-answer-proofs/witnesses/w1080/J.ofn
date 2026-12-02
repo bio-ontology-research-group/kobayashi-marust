@@ -1,0 +1,33 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://ex.org/d0>))
+Declaration(NamedIndividual(<http://ex.org/a0>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://ex.org/d0> (<http://ex.org/d0>)
+
+FunctionalDataProperty(<http://ex.org/d0>)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://ex.org/a0> (<http://ex.org/a0>)
+
+ClassAssertion(DataHasValue(<http://ex.org/d0> "2"^^xsd:integer) <http://ex.org/a0>)
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a0> "1"^^xsd:integer)
+
+
+)

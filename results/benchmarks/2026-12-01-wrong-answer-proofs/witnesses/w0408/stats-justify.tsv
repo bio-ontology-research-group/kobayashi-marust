@@ -1,0 +1,9 @@
+status	ok
+factory	org.semanticweb.HermiT.ReasonerFactory
+oracle	consistency-of-J+Q
+ontology_logical_axioms	7618
+module_logical_axioms	1336
+result_axioms	3
+checks	31
+module_s	1.842705652
+search_s	0.87917911

@@ -1,0 +1,23 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.semanticarts.com/ontologies/newGist#Actor>))
+Declaration(Class(<http://www.semanticarts.com/ontologies/newGist#ComputerProgram>))
+Declaration(Class(<http://www.semanticarts.com/ontologies/newGist#LegalEntity>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.semanticarts.com/ontologies/newGist#Actor> (<http://www.semanticarts.com/ontologies/newGist#Actor>)
+
+EquivalentClasses(<http://www.semanticarts.com/ontologies/newGist#Actor> ObjectUnionOf(<http://www.semanticarts.com/ontologies/newGist#ComputerProgram> <http://www.semanticarts.com/ontologies/newGist#LegalEntity>))
+
+
+)

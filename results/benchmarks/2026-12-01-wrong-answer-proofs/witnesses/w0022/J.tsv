@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.org/obo/owl/BSPO#BSPO_0000026> ObjectIntersectionOf(<http://purl.org/obo/owl/BSPO#BSPO_0000070> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#overlaps> <http://purl.org/obo/owl/BSPO#BSPO_0000055>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#overlaps> <http://purl.org/obo/owl/BSPO#BSPO_0000063>)))
+EquivalentClasses(<http://purl.org/obo/owl/BSPO#BSPO_0000071> ObjectIntersectionOf(<http://purl.org/obo/owl/BSPO#BSPO_0000070> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#overlaps> <http://purl.org/obo/owl/BSPO#BSPO_0000055>)))

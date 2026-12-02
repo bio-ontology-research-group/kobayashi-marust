@@ -1,0 +1,21 @@
+var/v0.ofn	hermit	inconsistent
+var/v1.ofn	hermit	consistent
+var/v2.ofn	hermit	consistent
+var/v0.ofn	openllet	inconsistent
+var/v1.ofn	openllet	consistent
+var/v2.ofn	openllet	consistent
+var/v0.ofn	jfact	inconsistent
+var/v1.ofn	jfact	consistent
+var/v2.ofn	jfact	consistent
+var/v0.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v1.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v2.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v0.ofn	konclude	inconsistent
+var/v0.ofn	konclude-head	inconsistent
+var/v0.ofn	km	inconsistent 
+var/v1.ofn	konclude	consistent
+var/v1.ofn	konclude-head	consistent
+var/v1.ofn	km	consistent 
+var/v2.ofn	konclude	consistent
+var/v2.ofn	konclude-head	consistent
+var/v2.ofn	km	consistent 

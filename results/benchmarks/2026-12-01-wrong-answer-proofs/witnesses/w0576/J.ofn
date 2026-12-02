@@ -1,0 +1,76 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Anonymous-649>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Anonymous-669>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Back>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#BodyRegion>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#BodyStructure>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#CervicalRegionOfBack>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#InternalRegion>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#PartOfBack>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#SkinCovering>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#SurfaceRegion>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#atLeastPaired>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#surfaceVisible>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#hasSurfaceVisibility>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isPairedOrUnpaired>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isSolidDivisionOf>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isSurfaceDivisionOf>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf> (<http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf>)
+
+SubObjectPropertyOf(<http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf> <http://www.co-ode.org/ontologies/galen#isSurfaceDivisionOf>)
+FunctionalObjectProperty(<http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.co-ode.org/ontologies/galen#Anonymous-649> (<http://www.co-ode.org/ontologies/galen#Anonymous-649>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#Anonymous-649> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyStructure> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasSurfaceVisibility> <http://www.co-ode.org/ontologies/galen#surfaceVisible>) ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSurfaceDivisionOf> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyStructure> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasSurfaceVisibility> <http://www.co-ode.org/ontologies/galen#surfaceVisible>) ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isPairedOrUnpaired> <http://www.co-ode.org/ontologies/galen#atLeastPaired>)))))
+
+# Class: <http://www.co-ode.org/ontologies/galen#Anonymous-669> (<http://www.co-ode.org/ontologies/galen#Anonymous-669>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#Anonymous-669> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#SkinCovering> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf> <http://www.co-ode.org/ontologies/galen#CervicalRegionOfBack>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#BodyRegion> (<http://www.co-ode.org/ontologies/galen#BodyRegion>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#BodyRegion> <http://www.co-ode.org/ontologies/galen#BodyStructure>)
+SubClassOf(<http://www.co-ode.org/ontologies/galen#BodyRegion> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isPairedOrUnpaired> <http://www.co-ode.org/ontologies/galen#atLeastPaired>))
+
+# Class: <http://www.co-ode.org/ontologies/galen#CervicalRegionOfBack> (<http://www.co-ode.org/ontologies/galen#CervicalRegionOfBack>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#CervicalRegionOfBack> <http://www.co-ode.org/ontologies/galen#PartOfBack>)
+
+# Class: <http://www.co-ode.org/ontologies/galen#InternalRegion> (<http://www.co-ode.org/ontologies/galen#InternalRegion>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#InternalRegion> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyRegion> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSolidDivisionOf> <http://www.co-ode.org/ontologies/galen#BodyStructure>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#PartOfBack> (<http://www.co-ode.org/ontologies/galen#PartOfBack>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#PartOfBack> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#InternalRegion> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf> <http://www.co-ode.org/ontologies/galen#Back>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#SkinCovering> (<http://www.co-ode.org/ontologies/galen#SkinCovering>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#SkinCovering> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#SurfaceRegion> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasSurfaceVisibility> <http://www.co-ode.org/ontologies/galen#surfaceVisible>) ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSpecificSurfaceDivisionOf> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyStructure> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasSurfaceVisibility> <http://www.co-ode.org/ontologies/galen#surfaceVisible>)))))
+
+# Class: <http://www.co-ode.org/ontologies/galen#SurfaceRegion> (<http://www.co-ode.org/ontologies/galen#SurfaceRegion>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#SurfaceRegion> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyRegion> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSurfaceDivisionOf> <http://www.co-ode.org/ontologies/galen#BodyStructure>)))
+
+
+)

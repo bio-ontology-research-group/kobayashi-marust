@@ -1,0 +1,2 @@
+InverseObjectProperties(<http://www.obofoundry.org/ro/ro.owl#proper_part_of> <http://www.obofoundry.org/ro/ro.owl#has_proper_part>)	UseOfIllegalAxiom
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_proper_part> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700>))	UseOfIllegalClassExpression

@@ -1,0 +1,16 @@
+Justification J in DL notation:
+  (1) SO_0000034 ≡ SO_0001247 ⊓ ∃has_quality.SO_0001183
+  (2) SO_0000695 ⊑ SO_0001409
+  (3) SO_0000696 ⊑ SO_0000695
+  (4) SO_0001247 ⊑ SO_0000696
+  (5) SO_0001409 ⊑ SO_0000001
+
+Derivation:
+  [1] x ∈ SO_0000034    by x is an instance of SO_0000034 (assumption)
+  [2] x ∈ SO_0001247 ⊓ ∃has_quality.SO_0001183    by (1) from [1]
+  [3] x ∈ SO_0001247    by conjunction from [2]
+  [4] x ∈ SO_0000696    by (4) from [3]
+  [5] x ∈ SO_0000695    by (3) from [4]
+  [6] x ∈ SO_0001409    by (2) from [5]
+  [7] x ∈ SO_0000001    by (5) from [6]
+  Hence SO_0000034 ⊑ SO_0000001.

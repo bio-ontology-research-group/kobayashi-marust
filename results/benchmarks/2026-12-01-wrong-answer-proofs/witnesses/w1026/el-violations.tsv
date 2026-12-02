@@ -1,0 +1,2 @@
+FunctionalObjectProperty(<http://ex.org/r>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/C> ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/A>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/C>)))	UseOfObjectPropertyInverse

@@ -1,0 +1,7 @@
+ext.ofn	hermit	error:java.lang.RuntimeException: org.semanticweb.HermiT.datatypes.MalformedLiteralException: Literal "IMG/corps_genouillé.jpg"^^<http://www.w3.org/2001/XMLSchema#anyURI> is malformed
+ext.ofn	openllet	inconsistent
+ext.ofn	jfact	inconsistent
+ext.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+ext.ofn	konclude	consistent
+ext.ofn	konclude-head	consistent
+ext.ofn	km	consistent 

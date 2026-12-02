@@ -1,0 +1,8 @@
+witness	w0566
+suite	ore
+ontology	ore_ont_7775
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7775.owl
+query	sub
+A	http://purl.org/ycmi/senselab/neuron_ontology.owl#Canonical_Neuron_1
+B	http://purl.org/ycmi/senselab/neuron_ontology.owl#Neuron
+serves	oxidowl/cla

@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) domain(hasQuality) = IndependentContinuant  i.e. ∃hasQuality.⊤ ⊑ IndependentContinuant
+  (2) hasWineBody ⊑ hasWineDescriptor
+  (3) hasWineDescriptor ⊑ hasQuality
+  (4) AlsatianWine ≡ Wine ⊓ ∃locatedIn.{AlsaceRegion}
+  (5) Wine ⊑ =1 hasWineBody
+
+Derivation:
+  [1] x ∈ ∃hasQuality.⊤    by existential (a hasWineBody-successor is in ⊤)
+  [2] x ∈ IndependentContinuant    by (1) from [1]
+  Hence AlsatianWine ⊑ IndependentContinuant.

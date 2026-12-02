@@ -1,0 +1,1 @@
+SubClassOf(<http://ex.org/F> ObjectMinCardinality(2 <http://ex.org/r> <http://ex.org/C>))	UseOfIllegalClassExpression

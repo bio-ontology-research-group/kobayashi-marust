@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) RM_Apply_Model ≡ =1 operatorName.DataOneOf("apply_model") ⊓ RM_Operator
+
+Derivation:
+  [1] x ∈ RM_Apply_Model    by x is an instance of RM_Apply_Model (assumption)
+  [2] x ∈ =1 operatorName.DataOneOf("apply_model") ⊓ RM_Operator    by (1) from [1]
+  [3] x ∈ RM_Operator    by conjunction from [2]
+  Hence RM_Apply_Model ⊑ RM_Operator.

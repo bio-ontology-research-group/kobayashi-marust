@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/DOID#DOID_11426>))
+Declaration(Class(<http://purl.org/obo/owl/DOID#DOID_11432>))
+Declaration(Class(<http://purl.org/obo/owl/DOID#DOID_289>))
+Declaration(Class(<http://purl.org/obo/owl/FMA#FMA_7209>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/DOID#DOID_11426> (<http://purl.org/obo/owl/DOID#DOID_11426>)
+
+EquivalentClasses(<http://purl.org/obo/owl/DOID#DOID_11426> ObjectIntersectionOf(<http://purl.org/obo/owl/DOID#DOID_289> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/FMA#FMA_7209>)))
+
+# Class: <http://purl.org/obo/owl/DOID#DOID_11432> (<http://purl.org/obo/owl/DOID#DOID_11432>)
+
+EquivalentClasses(<http://purl.org/obo/owl/DOID#DOID_11432> ObjectIntersectionOf(<http://purl.org/obo/owl/DOID#DOID_289> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/FMA#FMA_7209>)))
+
+
+)

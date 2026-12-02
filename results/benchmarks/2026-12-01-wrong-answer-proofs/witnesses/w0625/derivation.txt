@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Class_1 ⊑ owlATOL_0000911
+
+Derivation:
+  [1] x ∈ Class_1    by x is an instance of Class_1 (assumption)
+  [2] x ∈ owlATOL_0000911    by (1) from [1]
+  Hence Class_1 ⊑ owlATOL_0000911.

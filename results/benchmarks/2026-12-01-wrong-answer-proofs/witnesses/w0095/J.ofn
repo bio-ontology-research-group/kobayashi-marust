@@ -1,0 +1,52 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_24432>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_27027>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_27363>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_37577>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo#has_role>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#bearer_of>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.obolibrary.org/obo#has_role> (<http://purl.obolibrary.org/obo#has_role>)
+
+SubObjectPropertyOf(<http://purl.obolibrary.org/obo#has_role> <http://purl.org/obo/owl/OBO_REL#bearer_of>)
+
+# Object Property: <http://purl.org/obo/owl/OBO_REL#bearer_of> (<http://purl.org/obo/owl/OBO_REL#bearer_of>)
+
+InverseObjectProperties(<http://purl.org/obo/owl/OBO_REL#bearer_of> <http://purl.org/obo/owl/OBO_REL#inheres_in>)
+
+# Object Property: <http://purl.org/obo/owl/OBO_REL#inheres_in> (<http://purl.org/obo/owl/OBO_REL#inheres_in>)
+
+FunctionalObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/CHEBI_24432> (<http://purl.obolibrary.org/obo/CHEBI_24432>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_24432> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.obolibrary.org/obo/CHEBI_37577>))
+
+# Class: <http://purl.obolibrary.org/obo/CHEBI_27027> (<http://purl.obolibrary.org/obo/CHEBI_27027>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_27027> <http://purl.obolibrary.org/obo/CHEBI_24432>)
+
+# Class: <http://purl.obolibrary.org/obo/CHEBI_27363> (<http://purl.obolibrary.org/obo/CHEBI_27363>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_27363> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo#has_role> <http://purl.obolibrary.org/obo/CHEBI_27027>))
+
+
+)

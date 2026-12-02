@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) quale ≡ region ⊓ ∀proper-part.¬region
+  (2) region ⊑ abstract
+
+Derivation:
+  [1] x ∈ quale    by x is an instance of quale (assumption)
+  [2] x ∈ region ⊓ ∀proper-part.¬region    by (1) from [1]
+  [3] x ∈ region    by conjunction from [2]
+  [4] x ∈ abstract    by (2) from [3]
+  Hence quale ⊑ abstract.

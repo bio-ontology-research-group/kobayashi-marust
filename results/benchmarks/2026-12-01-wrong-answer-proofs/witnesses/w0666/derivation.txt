@@ -1,0 +1,17 @@
+Justification J in DL notation:
+  (1) GO_0035441 ≡ GO_0016477 ⊓ ∃part_of.GO_0001570
+  (2) GO_0060979 ≡ GO_0001570 ⊓ ∃part_of.GO_0060977
+  (3) GO_0060980 ≡ GO_0016477 ⊓ ∃part_of.GO_0060979
+
+Derivation:
+  [1] x ∈ GO_0060980    by x is an instance of GO_0060980 (assumption)
+  [2] x ∈ GO_0016477 ⊓ ∃part_of.GO_0060979    by (3) from [1]
+  [3] x ∈ ∃part_of.GO_0060979    by conjunction from [2]
+  [4] y1 ∈ GO_0060979    by a part_of-successor required by ∃part_of.GO_0060979 from [3]
+  [5] y1 ∈ GO_0001570 ⊓ ∃part_of.GO_0060977    by (2) from [4]
+  [6] y1 ∈ GO_0001570    by conjunction from [5]
+  [7] x ∈ ∃part_of.GO_0001570    by existential (a part_of-successor is in GO_0001570) from [6], [4]
+  [8] x ∈ GO_0016477    by conjunction from [2]
+  [9] x ∈ GO_0016477 ⊓ ∃part_of.GO_0001570    by conjunction from [7], [8]
+  [10] x ∈ GO_0035441    by (1) from [9]
+  Hence GO_0060980 ⊑ GO_0035441.

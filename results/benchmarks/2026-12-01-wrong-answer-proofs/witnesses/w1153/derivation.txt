@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) C101 ⊑ C62
+  (2) C12 ⊑ C249 ⊓ ≤1 r1⁻.C35
+  (3) C14 ⊑ C12
+  (4) C62 ⊑ C14
+
+Derivation:
+  [1] x ∈ C101    by x is an instance of C101 (assumption)
+  [2] x ∈ C62    by (1) from [1]
+  [3] x ∈ C14    by (4) from [2]
+  [4] x ∈ C12    by (3) from [3]
+  [5] x ∈ C249 ⊓ ≤1 r1⁻.C35    by (2) from [4]
+  [6] x ∈ C249    by conjunction from [5]
+  Hence C101 ⊑ C249.

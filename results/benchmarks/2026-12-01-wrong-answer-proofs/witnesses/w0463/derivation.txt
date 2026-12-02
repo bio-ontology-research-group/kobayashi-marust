@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) is-a-well-formed-formula-of ≡ formally-orders⁻
+  (2) range(formally-orders) = formal-expression  i.e. ⊤ ⊑ ∀formally-orders.formal-expression
+  (3) axiom ⊑ logical-expression
+  (4) logical-expression ⊑ ∃is-a-well-formed-formula-of.logical-language
+
+Derivation:
+  [1] y1 ∈ ∀formally-orders.formal-expression    by (2)
+  [2] x ∈ axiom    by x is an instance of axiom (assumption)
+  [3] x ∈ logical-expression    by (3) from [2]
+  [4] x ∈ ∃is-a-well-formed-formula-of.logical-language    by (4) from [3]
+  [5] y1 ∈ logical-language    by a is-a-well-formed-formula-of-successor required by ∃is-a-well-formed-formula-of.logical-language from [4]
+  [6] x ∈ formal-expression    by ∀ propagation via is-a-well-formed-formula-of⁻ ⊑ formally-orders from [1], [5]
+  Hence axiom ⊑ formal-expression.

@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation> ObjectSomeValuesFrom(<http://scai.fraunhofer.de/biomarkerO_CV#Is_a> <http://scai.fraunhofer.de/biomarkerO_CV#Biomarker_of_Alzheimer's_disease>))
+v2	drop	EquivalentClasses(<http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation> ObjectSomeValuesFrom(<http://scai.fraunhofer.de/biomarkerO_CV#Is_a> <http://scai.fraunhofer.de/biomarkerO_CV#Biomarker_of_Alzheimer's_disease>))

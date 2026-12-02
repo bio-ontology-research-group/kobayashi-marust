@@ -1,0 +1,8 @@
+witness	w0463
+suite	ore
+ontology	ore_ont_5707
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5707.owl
+query	sub
+A	http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#axiom
+B	http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#formal-expression
+serves	elk/cla,whelk/cla

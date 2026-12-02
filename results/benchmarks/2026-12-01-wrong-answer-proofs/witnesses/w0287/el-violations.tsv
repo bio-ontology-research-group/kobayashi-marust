@@ -1,0 +1,1 @@
+SubClassOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Academic> DataExactCardinality(1 <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title> rdfs:Literal))	UseOfIllegalClassExpression

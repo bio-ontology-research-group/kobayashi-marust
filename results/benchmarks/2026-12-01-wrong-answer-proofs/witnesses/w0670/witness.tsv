@@ -1,0 +1,8 @@
+witness	w0670
+suite	ore
+ontology	ore_ont_9890
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9890.owl
+query	sub
+A	http://www.ifomis.org/bfo/1.1#AlsatianWine
+B	http://www.ifomis.org/bfo/1.1#IndependentContinuant
+serves	elk/cla,whelk/cla

@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) HabitatConversion ⊑ ∃hasImpactOn.Habitat
+  (2) Impact ⊑ OrdinalProperty
+  (3) ∃hasImpactOn.⊤ ⊑ Impact
+
+Derivation:
+  [1] x ∈ HabitatConversion    by x is an instance of HabitatConversion (assumption)
+  [2] x ∈ ∃hasImpactOn.Habitat    by (1) from [1]
+  [3] y1 ∈ Habitat    by a hasImpactOn-successor required by ∃hasImpactOn.Habitat from [2]
+  [4] x ∈ ∃hasImpactOn.⊤    by existential (a hasImpactOn-successor is in ⊤) from [3]
+  [5] x ∈ Impact    by (3) from [4]
+  [6] x ∈ OrdinalProperty    by (2) from [5]
+  Hence HabitatConversion ⊑ OrdinalProperty.

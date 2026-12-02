@@ -1,0 +1,8 @@
+witness	w0292
+suite	ore
+ontology	ore_ont_1965
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1965.owl
+query	sub
+A	http://www.absoluteiri.edu/RELAPPROXC4273
+B	http://www.absoluteiri.edu/RELAPPROXC4230
+serves	jfact/cla

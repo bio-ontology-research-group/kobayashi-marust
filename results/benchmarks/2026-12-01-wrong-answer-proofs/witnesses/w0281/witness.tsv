@@ -1,0 +1,8 @@
+witness	w0281
+suite	ore
+ontology	ore_ont_1833
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1833.owl
+query	sub
+A	http://www.csml.org/cso/version3/cso30.owl#LogValue
+B	http://www.csml.org/cso/version3/cso30.owl#RefLogElement
+serves	elk/cla

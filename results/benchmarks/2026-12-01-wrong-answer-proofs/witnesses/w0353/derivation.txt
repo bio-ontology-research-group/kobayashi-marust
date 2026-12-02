@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) APOE_mutation ≡ ∃Is_a.Biomarker_of_Alzheimer's_disease
+  (2) Beta_APP_gene_mutation ≡ ∃Is_a.Biomarker_of_Alzheimer's_disease
+
+Derivation:
+  [1] x ∈ APOE_mutation    by x is an instance of APOE_mutation (assumption)
+  [2] x ∈ ∃Is_a.Biomarker_of_Alzheimer's_disease    by (1) from [1]
+  [3] x ∈ Beta_APP_gene_mutation    by (2) from [2]
+  Hence APOE_mutation ⊑ Beta_APP_gene_mutation.

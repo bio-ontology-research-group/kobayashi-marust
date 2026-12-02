@@ -1,0 +1,8 @@
+witness	w0324
+suite	ore
+ontology	ore_ont_2697
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2697.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/8a0c3f0a-41c0-434e-9119-d0cc03f387d9__v5.0.2__.rdfs#E10_
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/8a0c3f0a-41c0-434e-9119-d0cc03f387d9__v5.0.2__.rdfs#E1_
+serves	oxidowl/cla

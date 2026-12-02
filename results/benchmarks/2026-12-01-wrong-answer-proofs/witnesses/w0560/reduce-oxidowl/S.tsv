@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://biocaster.nii.ac.jp/biocaster#identifier> <http://biocaster.nii.ac.jp/biocaster#ICD10Code_291> " http://www.who.int/classifications/apps/icd/icd10online/?gb00.htm+b01 "^^xsd:anyURI)
+DataPropertyRange(<http://biocaster.nii.ac.jp/biocaster#identifier> xsd:anyURI)

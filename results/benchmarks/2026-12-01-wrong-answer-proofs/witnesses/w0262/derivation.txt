@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) co-participation-situation ≡ situation ⊓ ∃setting-for.action ⊓ ∃setting-for.time-interval ⊓ ∃setting-for.≥1 co-participates-with
+
+Derivation:
+  [1] x ∈ co-participation-situation    by x is an instance of co-participation-situation (assumption)
+  [2] x ∈ situation ⊓ ∃setting-for.action ⊓ ∃setting-for.time-interval ⊓ ∃setting-for.≥1 co-participates-with    by (1) from [1]
+  [3] x ∈ situation    by conjunction from [2]
+  Hence co-participation-situation ⊑ situation.

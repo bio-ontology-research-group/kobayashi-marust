@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) BlandFish ⊑ Fish
+  (2) EdibleThing ⊑ ConsumableThing
+  (3) Fish ⊑ Seafood
+  (4) Seafood ⊑ EdibleThing
+
+Derivation:
+  [1] x ∈ BlandFish    by x is an instance of BlandFish (assumption)
+  [2] x ∈ Fish    by (1) from [1]
+  [3] x ∈ Seafood    by (3) from [2]
+  [4] x ∈ EdibleThing    by (4) from [3]
+  [5] x ∈ ConsumableThing    by (2) from [4]
+  Hence BlandFish ⊑ ConsumableThing.

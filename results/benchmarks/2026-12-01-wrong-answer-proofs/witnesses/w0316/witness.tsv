@@ -1,0 +1,8 @@
+witness	w0316
+suite	ore
+ontology	ore_ont_2548
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2548.owl
+query	sub
+A	http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231_A_
+B	http://www.w3.org/2001/sw/hcls/ns/transmed/TMO_0215
+serves	elk/cla,whelk/cla

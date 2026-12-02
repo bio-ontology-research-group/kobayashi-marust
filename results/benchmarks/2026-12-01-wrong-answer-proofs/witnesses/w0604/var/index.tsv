@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://biocaster.nii.ac.jp/biocaster#identifier> <http://biocaster.nii.ac.jp/biocaster#LOINC_923> "Orientia tsutsugamushi"^^xsd:anyURI)

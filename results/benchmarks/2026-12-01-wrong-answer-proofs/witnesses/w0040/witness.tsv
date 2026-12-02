@@ -1,0 +1,8 @@
+witness	w0040
+suite	ore
+ontology	ore_ont_11157
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11157.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/0f977442-008d-4c1b-a0fc-bcb4e8e360f2_sadi.owl#Service
+B	http://www.mygrid.org.uk/mygrid-moby-service#serviceDescription
+serves	oxidowl/cla

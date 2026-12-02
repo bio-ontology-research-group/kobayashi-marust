@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) AcquiredAbnormality ⊑ AnatomicalAbnormality
+
+Derivation:
+  [1] x ∈ AcquiredAbnormality    by x is an instance of AcquiredAbnormality (assumption)
+  [2] x ∈ AnatomicalAbnormality    by (1) from [1]
+  Hence AcquiredAbnormality ⊑ AnatomicalAbnormality.

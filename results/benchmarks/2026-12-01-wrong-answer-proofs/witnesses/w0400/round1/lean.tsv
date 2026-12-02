@@ -1,0 +1,3 @@
+object	check	result	detail
+J	entailment-certificate	KM-DOES-NOT-DERIVE	exit=0 holds=False accepted=elc-cert-check
+v1	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)

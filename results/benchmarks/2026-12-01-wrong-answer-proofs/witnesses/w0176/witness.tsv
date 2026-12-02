@@ -1,0 +1,8 @@
+witness	w0176
+suite	ore
+ontology	ore_ont_1461
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1461.owl
+query	sub
+A	http://loki.cae.drexel.edu/~wbs/ontology/2004/09/ogc-gml#CurveInterpolation
+B	http://loki.cae.drexel.edu/~ontology/2004/09/ogc-gml#CurveInterpolation
+serves	elk/cla,oxidowl/cla

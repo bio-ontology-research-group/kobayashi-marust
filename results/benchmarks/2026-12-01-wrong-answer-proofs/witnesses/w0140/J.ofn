@@ -1,0 +1,40 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://172.16.83.69/univ-bench-dl.owl#BaseballFan>))
+Declaration(Class(<http://172.16.83.69/univ-bench-dl.owl#PeopleWithHobby>))
+Declaration(Class(<http://172.16.83.69/univ-bench-dl.owl#Person>))
+Declaration(ObjectProperty(<http://172.16.83.69/univ-bench-dl.owl#isCrazyAbout>))
+Declaration(ObjectProperty(<http://172.16.83.69/univ-bench-dl.owl#like>))
+Declaration(NamedIndividual(<http://172.16.83.69/univ-bench-dl.owl#Baseball>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://172.16.83.69/univ-bench-dl.owl#isCrazyAbout> (<http://172.16.83.69/univ-bench-dl.owl#isCrazyAbout>)
+
+SubObjectPropertyOf(<http://172.16.83.69/univ-bench-dl.owl#isCrazyAbout> <http://172.16.83.69/univ-bench-dl.owl#like>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://172.16.83.69/univ-bench-dl.owl#BaseballFan> (<http://172.16.83.69/univ-bench-dl.owl#BaseballFan>)
+
+EquivalentClasses(<http://172.16.83.69/univ-bench-dl.owl#BaseballFan> ObjectIntersectionOf(<http://172.16.83.69/univ-bench-dl.owl#Person> ObjectHasValue(<http://172.16.83.69/univ-bench-dl.owl#isCrazyAbout> <http://172.16.83.69/univ-bench-dl.owl#Baseball>)))
+
+# Class: <http://172.16.83.69/univ-bench-dl.owl#PeopleWithHobby> (<http://172.16.83.69/univ-bench-dl.owl#PeopleWithHobby>)
+
+EquivalentClasses(<http://172.16.83.69/univ-bench-dl.owl#PeopleWithHobby> ObjectIntersectionOf(<http://172.16.83.69/univ-bench-dl.owl#Person> ObjectMinCardinality(1 <http://172.16.83.69/univ-bench-dl.owl#like>)))
+
+
+
+)

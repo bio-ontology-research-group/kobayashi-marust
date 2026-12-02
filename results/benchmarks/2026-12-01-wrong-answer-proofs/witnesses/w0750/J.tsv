@@ -1,0 +1,5 @@
+DisjointClasses(<http://ex.org/B> <http://ex.org/D>)
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/D> ObjectHasSelf(<http://ex.org/r>))
+SubClassOf(<http://ex.org/D> ObjectMinCardinality(1 <http://ex.org/s> <http://ex.org/B>))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

@@ -1,0 +1,8 @@
+witness	w0361
+suite	ore
+ontology	ore_ont_3503
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3503.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas
+B	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid
+serves	oxidowl/cla

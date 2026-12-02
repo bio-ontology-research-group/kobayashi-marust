@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://km.bench/random/C190>))
+Declaration(Class(<http://km.bench/random/C191>))
+Declaration(Class(<http://km.bench/random/C212>))
+Declaration(Class(<http://km.bench/random/C85>))
+Declaration(ObjectProperty(<http://km.bench/random/r1>))
+Declaration(ObjectProperty(<http://km.bench/random/r2>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://km.bench/random/r1> (<http://km.bench/random/r1>)
+
+ObjectPropertyDomain(<http://km.bench/random/r1> <http://km.bench/random/C212>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://km.bench/random/C191> (<http://km.bench/random/C191>)
+
+SubClassOf(<http://km.bench/random/C191> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://km.bench/random/r1> <http://km.bench/random/C85>) ObjectAllValuesFrom(ObjectInverseOf(<http://km.bench/random/r2>) <http://km.bench/random/C190>)))
+
+
+)

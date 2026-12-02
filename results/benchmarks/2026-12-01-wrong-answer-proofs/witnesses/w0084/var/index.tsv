@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	ObjectPropertyDomain(<http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#institution> <http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#Raport>)
+v2	drop	SubClassOf(<http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#Mémoire> ObjectExactCardinality(1 <http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#institution> owl:Thing))

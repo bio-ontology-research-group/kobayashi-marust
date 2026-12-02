@@ -1,0 +1,21 @@
+Justification J in DL notation:
+  (1) OBI_0000047 ≡ BFO_0000040 ⊓ ∃OBI_0000312.OBI_0000094
+  (2) OBI_0100051 ≡ BFO_0000040 ⊓ ∃BFO_0000087.OBI_0000112
+  (3) OBI_0100067 ⊑ OBI_0100051
+  (4) OBI_0100067 ⊑ ∃OBI_0000312.OBI_0600044
+  (5) OBI_0600014 ⊑ OBI_0000094
+  (6) OBI_0600044 ⊑ OBI_0600014
+
+Derivation:
+  [1] x ∈ OBI_0100067    by x is an instance of OBI_0100067 (assumption)
+  [2] x ∈ OBI_0100051    by (3) from [1]
+  [3] x ∈ BFO_0000040 ⊓ ∃BFO_0000087.OBI_0000112    by (2) from [2]
+  [4] x ∈ BFO_0000040    by conjunction from [3]
+  [5] x ∈ ∃OBI_0000312.OBI_0600044    by (4) from [1]
+  [6] y1 ∈ OBI_0600044    by a OBI_0000312-successor required by ∃OBI_0000312.OBI_0600044 from [5]
+  [7] y1 ∈ OBI_0600014    by (6) from [6]
+  [8] y1 ∈ OBI_0000094    by (5) from [7]
+  [9] x ∈ ∃OBI_0000312.OBI_0000094    by existential (a OBI_0000312-successor is in OBI_0000094) from [8], [6]
+  [10] x ∈ BFO_0000040 ⊓ ∃OBI_0000312.OBI_0000094    by conjunction from [4], [9]
+  [11] x ∈ OBI_0000047    by (1) from [10]
+  Hence OBI_0100067 ⊑ OBI_0000047.

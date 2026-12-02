@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc> <http://www.fao.org/aims/aos/agrovoc#i_ar_1011> "1011"^^xsd:string)
+DataPropertyRange(<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc> xsd:int)

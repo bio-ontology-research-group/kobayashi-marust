@@ -1,0 +1,8 @@
+witness	w0480
+suite	ore
+ontology	ore_ont_5940
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5940.owl
+query	sub
+A	http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000394__http://www.ebi.ac.uk/efo/swo/SWO_0000023
+B	http://purl.obolibrary.org/obo/IAO_0000010
+serves	oxidowl/cla

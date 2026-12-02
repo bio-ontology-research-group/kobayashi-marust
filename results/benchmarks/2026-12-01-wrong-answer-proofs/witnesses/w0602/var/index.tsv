@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.obolibrary.org/obo/GO_0000001> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/GO_0048308> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL#_results_in_distribution_of> <http://purl.obolibrary.org/obo/GO_0005739>)))

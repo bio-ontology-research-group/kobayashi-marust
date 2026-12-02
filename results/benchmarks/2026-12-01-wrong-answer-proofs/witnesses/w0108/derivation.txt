@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) Chilene ⊑ Lateinamerikaner
+  (2) Lateinamerikaner ⊔ Osteuropaeer ⊑ Auslaender
+
+Derivation:
+  [1] x ∈ Chilene    by x is an instance of Chilene (assumption)
+  [2] x ∈ Lateinamerikaner    by (1) from [1]
+  [3] x ∈ Lateinamerikaner ⊔ Osteuropaeer    by union from [2]
+  [4] x ∈ Auslaender    by (2) from [3]
+  Hence Chilene ⊑ Auslaender.

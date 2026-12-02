@@ -1,0 +1,8 @@
+witness	w0598
+suite	ore
+ontology	ore_ont_8273
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8273.owl
+query	sub
+A	http://www.loa-cnr.it/ontologies/DUL.owl#Action
+B	http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#Context
+serves	jfact/cla

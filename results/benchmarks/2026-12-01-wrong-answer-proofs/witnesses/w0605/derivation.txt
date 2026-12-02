@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) satisfies ≡ satisfied-by⁻
+  (2) argumentation-session ⊑ ∃satisfies.argumentation-session-schema
+  (3) argumentation-session-schema ⊑ e-collaboration
+  (4) e-collaboration ⊑ epistemic-workflow
+  (5) epistemic-influence ⊑ ∀satisfied-by.epistemic-influence-situation
+  (6) epistemic-workflow ⊑ epistemic-influence
+
+Derivation:
+  [1] x ∈ argumentation-session    by x is an instance of argumentation-session (assumption)
+  [2] x ∈ ∃satisfies.argumentation-session-schema    by (2) from [1]
+  [3] y1 ∈ argumentation-session-schema    by a satisfies-successor required by ∃satisfies.argumentation-session-schema from [2]
+  [4] y1 ∈ e-collaboration    by (3) from [3]
+  [5] y1 ∈ epistemic-workflow    by (4) from [4]
+  [6] y1 ∈ epistemic-influence    by (6) from [5]
+  [7] y1 ∈ ∀satisfied-by.epistemic-influence-situation    by (5) from [6]
+  [8] x ∈ epistemic-influence-situation    by ∀ propagation via satisfies⁻ ⊑ satisfied-by from [7], [3]
+  Hence argumentation-session ⊑ epistemic-influence-situation.

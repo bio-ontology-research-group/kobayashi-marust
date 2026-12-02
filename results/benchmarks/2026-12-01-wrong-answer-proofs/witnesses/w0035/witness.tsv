@@ -1,0 +1,8 @@
+witness	w0035
+suite	ore
+ontology	ore_ont_11064
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11064.owl
+query	sub
+A	http://www.biomodels.net/kisao/KISAO#KISAO_0000417
+B	http://www.biomodels.net/kisao/KISAO#KISAO_0000352
+serves	oxidowl/cla

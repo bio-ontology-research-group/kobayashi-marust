@@ -1,0 +1,11 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://km.bench/random/C105> ObjectIntersectionOf(<http://km.bench/random/C112> ObjectSomeValuesFrom(<http://km.bench/random/r2> <http://km.bench/random/C111>)))
+v2	drop	SubClassOf(<http://km.bench/random/C111> <http://km.bench/random/C147>)
+v3	drop	SubClassOf(<http://km.bench/random/C132> <http://km.bench/random/C38>)
+v4	drop	SubClassOf(<http://km.bench/random/C147> <http://km.bench/random/C132>)
+v5	drop	SubClassOf(<http://km.bench/random/C1> <http://km.bench/random/C0>)
+v6	drop	SubClassOf(<http://km.bench/random/C28> <http://km.bench/random/C3>)
+v7	drop	SubClassOf(<http://km.bench/random/C38> <http://km.bench/random/C28>)
+v8	drop	SubClassOf(<http://km.bench/random/C3> <http://km.bench/random/C1>)
+v9	drop	SubClassOf(ObjectSomeValuesFrom(<http://km.bench/random/r9> <http://km.bench/random/C0>) <http://km.bench/random/C109>)
+v10	drop	SubObjectPropertyOf(<http://km.bench/random/r2> <http://km.bench/random/r9>)

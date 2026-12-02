@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#NumericalEntity> <http://sweet.jpl.nasa.gov/2.1/repr.owl#Representation>)
+v2	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC4258> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasSecondOperand> <http://www.absoluteiri.edu/RELAPPROXC4259>))
+v3	drop	SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasOperand> owl:Thing) <http://sweet.jpl.nasa.gov/2.1/reprMath.owl#NumericalEntity>)
+v4	drop	SubObjectPropertyOf(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasSecondOperand> <http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasOperand>)

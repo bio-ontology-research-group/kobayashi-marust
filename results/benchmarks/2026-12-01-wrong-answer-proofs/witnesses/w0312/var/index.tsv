@@ -1,0 +1,12 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0048610> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0009987> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0000003>)))
+v2	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0051327> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0000279> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0051321>)))
+v3	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0070192> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0051276> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0007126>)))
+v4	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0007126> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0051327>))
+v5	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0007129> <http://purl.org/obo/owl/GO#GO_0070192>)
+v6	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0022402> <http://purl.org/obo/owl/GO#GO_0009987>)
+v7	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0048610> <http://purl.org/obo/owl/GO#GO_0022414>)
+v8	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0051026> <http://purl.org/obo/owl/GO#GO_0022402>)
+v9	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0051026> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0007129>))
+v10	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0051321> <http://purl.org/obo/owl/GO#GO_0048610>)
+v11	drop	TransitiveObjectProperty(<http://purl.org/obo/owl/OBO_REL#part_of>)

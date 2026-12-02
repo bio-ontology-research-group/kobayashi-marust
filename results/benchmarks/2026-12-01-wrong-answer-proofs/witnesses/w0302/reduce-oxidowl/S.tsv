@@ -1,0 +1,3 @@
+DifferentIndividuals(<http://swat.cse.lehigh.edu/onto/wine.owl#Dry> <http://swat.cse.lehigh.edu/onto/wine.owl#OffDry> <http://swat.cse.lehigh.edu/onto/wine.owl#Sweet>)
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#DryRiesling> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Riesling> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasSugar> <http://swat.cse.lehigh.edu/onto/wine.owl#Dry>)))
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#WhiteNonSweetWine> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#WhiteWine> ObjectAllValuesFrom(<http://swat.cse.lehigh.edu/onto/wine.owl#hasSugar> ObjectOneOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Dry> <http://swat.cse.lehigh.edu/onto/wine.owl#OffDry>))))

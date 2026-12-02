@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/olia/morphisto.owl#AttributiveAdjective> ObjectIntersectionOf(<http://purl.org/olia/morphisto.owl#SyntacticAdjective> ObjectComplementOf(<http://purl.org/olia/morphisto.owl#AdjectiveInAdverbialFunction>) ObjectComplementOf(<http://purl.org/olia/morphisto.owl#PredicativeAdjective>)))

@@ -1,0 +1,9 @@
+FunctionalObjectProperty(<http://km.bench/random/r36>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r128> <http://km.bench/random/r417>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r128> <http://km.bench/random/r429>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r133> <http://km.bench/random/r36>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r133> <http://km.bench/random/r429>)	UseOfIllegalAxiom
+SubClassOf(<http://km.bench/random/C1030> ObjectMinCardinality(1 <http://km.bench/random/r123> ObjectIntersectionOf(<http://km.bench/random/C12509> <http://km.bench/random/C15185>)))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C1450> ObjectIntersectionOf(ObjectMinCardinality(2 <http://km.bench/random/r170> <http://km.bench/random/C21416>) ObjectMaxCardinality(2 <http://km.bench/random/r82> <http://km.bench/random/C1533>)))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C288> ObjectMinCardinality(3 <http://km.bench/random/r119> ObjectIntersectionOf(<http://km.bench/random/C19487> ObjectComplementOf(<http://km.bench/random/C13859>))))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C67> ObjectSomeValuesFrom(<http://km.bench/random/r275> ObjectMinCardinality(2 <http://km.bench/random/r417> <http://km.bench/random/C6354>)))	UseOfIllegalClassExpression

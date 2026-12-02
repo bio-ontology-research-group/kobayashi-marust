@@ -1,0 +1,8 @@
+witness	w0573
+suite	ore
+ontology	ore_ont_7828
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7828.owl
+query	sub
+A	http://purl.org/olia/brown.owl#AdverbialNoun
+B	http://purl.org/olia/olia.owl#CommonNoun
+serves	oxidowl/cla

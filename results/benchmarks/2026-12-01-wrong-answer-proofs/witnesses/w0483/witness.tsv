@@ -1,0 +1,8 @@
+witness	w0483
+suite	ore
+ontology	ore_ont_5966
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5966.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#BlandFish
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#ConsumableThing
+serves	oxidowl/cla

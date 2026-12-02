@@ -1,0 +1,8 @@
+witness	w0130
+suite	ore
+ontology	ore_ont_13483
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13483.owl
+query	unsat
+A	http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV
+B	
+serves	oxidowl/cla

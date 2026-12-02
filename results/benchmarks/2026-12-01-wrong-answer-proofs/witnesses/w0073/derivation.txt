@@ -1,0 +1,19 @@
+Justification J in DL notation:
+  (1) hasAgent ⊑ hasParticipant
+  (2) Action ≡ ProcessualEntity ⊓ ∃hasAgent.⊤
+  (3) Affecting ⊑ Action
+  (4) BiologicalAction ≡ ∃hasAgent.(StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity)
+  (5) Interacting ≡ GroupInteraction ⊔ OrganismInteraction ⊔ SubstanceInteraction
+  (6) Interacting ⊑ Affecting
+  (7) Organism ⊑ StructuredBiologicalEntity
+  (8) OrganismInteraction ⊑ ∀hasParticipant.Organism
+
+Derivation:
+  [1] x ∈ OrganismInteraction    by x is an instance of OrganismInteraction (assumption)
+  [2] x ∈ ∀hasParticipant.Organism    by (8) from [1]
+  [3] y1 ∈ Organism    by ∀ propagation via hasAgent ⊑ hasParticipant from [2]
+  [4] y1 ∈ StructuredBiologicalEntity    by (7) from [3]
+  [5] y1 ∈ StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity    by union from [4]
+  [6] x ∈ ∃hasAgent.(StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity)    by existential (a hasAgent-successor is in StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity) from [5]
+  [7] x ∈ BiologicalAction    by (4) from [6]
+  Hence OrganismInteraction ⊑ BiologicalAction.

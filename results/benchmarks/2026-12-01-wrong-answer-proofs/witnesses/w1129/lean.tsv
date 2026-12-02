@@ -1,0 +1,3 @@
+object	check	result	detail
+reduce-oxidowl/ext.ofn	finite-model	accepted	2 elements
+ext.ofn	finite-model	cannot_check	convert: 320 elements > 64 (checker limit); connected part: convert: prune: no named individual

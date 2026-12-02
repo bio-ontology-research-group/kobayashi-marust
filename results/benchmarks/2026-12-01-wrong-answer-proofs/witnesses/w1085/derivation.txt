@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) r1 ≡ r0⁻
+  (2) range(r0) = C20  i.e. ⊤ ⊑ ∀r0.C20
+  (3) C9 ⊑ ∃r1.∃r2.C3
+
+Derivation:
+  [1] y1 ∈ ∀r0.C20    by (2)
+  [2] x ∈ C9    by x is an instance of C9 (assumption)
+  [3] x ∈ ∃r1.∃r2.C3    by (3) from [2]
+  [4] y1 ∈ ∃r2.C3    by a r1-successor required by ∃r1.∃r2.C3 from [3]
+  [5] x ∈ C20    by ∀ propagation via r1⁻ ⊑ r0 from [1], [4]
+  Hence C9 ⊑ C20.

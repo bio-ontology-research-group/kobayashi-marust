@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.ifomis.org/bfo/1.1#AlsatianWine> ObjectIntersectionOf(<http://www.ifomis.org/bfo/1.1#Wine> ObjectHasValue(<http://www.ifomis.org/bfo/1.1#locatedIn> <http://www.ifomis.org/bfo/1.1#AlsaceRegion>)))
+v2	drop	ObjectPropertyDomain(<http://www.ifomis.org/bfo/1.1#hasQuality> <http://www.ifomis.org/bfo/1.1#IndependentContinuant>)
+v3	drop	SubClassOf(<http://www.ifomis.org/bfo/1.1#Wine> ObjectExactCardinality(1 <http://www.ifomis.org/bfo/1.1#hasWineBody> owl:Thing))
+v4	drop	SubObjectPropertyOf(<http://www.ifomis.org/bfo/1.1#hasWineBody> <http://www.ifomis.org/bfo/1.1#hasWineDescriptor>)
+v5	drop	SubObjectPropertyOf(<http://www.ifomis.org/bfo/1.1#hasWineDescriptor> <http://www.ifomis.org/bfo/1.1#hasQuality>)

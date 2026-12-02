@@ -1,0 +1,8 @@
+witness	w0374
+suite	ore
+ontology	ore_ont_3771
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3771.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/e08840ce-9b69-4ab8-83df-d775c985701c_SUMO.owl#AAM
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/e08840ce-9b69-4ab8-83df-d775c985701c_SUMO.owl#AirAttackMissile
+serves	oxidowl/cla

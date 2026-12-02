@@ -1,0 +1,8 @@
+witness	w0368
+suite	ore
+ontology	ore_ont_3566
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3566.owl
+query	sub
+A	http://sadi-ontology.semanticscience.org/pharmacogenomics-primitive-sadi.owl#NDRI
+B	http://sadi-ontology.semanticscience.org/pharmacogenomics-primitive-sadi.owl#DRI
+serves	oxidowl/cla

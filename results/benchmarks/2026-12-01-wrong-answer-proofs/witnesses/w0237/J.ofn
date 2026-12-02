@@ -1,0 +1,39 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#AB_Ability_to_Perform>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Common_Feature>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Generic_Goal>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Generic_Practice>))
+Declaration(ObjectProperty(<http://www.owl-ontologies.com/unnamed.owl#achievedBy>))
+Declaration(ObjectProperty(<http://www.owl-ontologies.com/unnamed.owl#organizedBy>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.owl-ontologies.com/unnamed.owl#organizedBy> (<http://www.owl-ontologies.com/unnamed.owl#organizedBy>)
+
+ObjectPropertyDomain(<http://www.owl-ontologies.com/unnamed.owl#organizedBy> <http://www.owl-ontologies.com/unnamed.owl#Generic_Practice>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#Generic_Goal> (<http://www.owl-ontologies.com/unnamed.owl#Generic_Goal>)
+
+EquivalentClasses(<http://www.owl-ontologies.com/unnamed.owl#Generic_Goal> ObjectAllValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#Generic_Practice>))
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#Generic_Practice> (<http://www.owl-ontologies.com/unnamed.owl#Generic_Practice>)
+
+EquivalentClasses(<http://www.owl-ontologies.com/unnamed.owl#Generic_Practice> ObjectAllValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#organizedBy> <http://www.owl-ontologies.com/unnamed.owl#Common_Feature>))
+
+
+)

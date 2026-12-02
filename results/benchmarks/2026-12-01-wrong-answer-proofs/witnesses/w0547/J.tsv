@@ -1,0 +1,3 @@
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC1023> ObjectSomeValuesFrom(<http://aims.fao.org/aos/geopolitical.owl#nameListFR> <http://www.absoluteiri.edu/RELAPPROXC410RELAPPROXQ2>))
+SubClassOf(ObjectSomeValuesFrom(<http://aims.fao.org/aos/geopolitical.owl#hasListName> owl:Thing) <http://aims.fao.org/aos/geopolitical.owl#area>)
+SubObjectPropertyOf(<http://aims.fao.org/aos/geopolitical.owl#nameListFR> <http://aims.fao.org/aos/geopolitical.owl#hasListName>)

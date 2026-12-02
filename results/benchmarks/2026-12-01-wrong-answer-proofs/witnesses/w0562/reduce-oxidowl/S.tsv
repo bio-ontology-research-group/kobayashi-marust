@@ -1,0 +1,4 @@
+DifferentIndividuals(<http://swat.cse.lehigh.edu/onto/wine.owl#Red> <http://swat.cse.lehigh.edu/onto/wine.owl#Rose> <http://swat.cse.lehigh.edu/onto/wine.owl#White>)
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#IceWine> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#DessertWine> <http://swat.cse.lehigh.edu/onto/wine.owl#LateHarvest> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#White>)))
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#RedTableWine> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#TableWine> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#Red>)))
+FunctionalObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>)

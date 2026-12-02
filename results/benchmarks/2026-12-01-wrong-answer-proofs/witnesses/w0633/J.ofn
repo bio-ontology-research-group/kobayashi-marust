@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#Carpel>))
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#EpigynousFlower>))
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#Flower>))
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#Gynoecium>))
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#InferiorOvaryPosition>))
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#Ovary>))
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#PerigynousFlower>))
+Declaration(Class(<http://www.co-ode.org/roberts/flower.owl#Pistil>))
+Declaration(ObjectProperty(<http://www.co-ode.org/roberts/flower.owl#hasOvaryPosition>))
+Declaration(ObjectProperty(<http://www.co-ode.org/roberts/flower.owl#hasPart>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.co-ode.org/roberts/flower.owl#EpigynousFlower> (<http://www.co-ode.org/roberts/flower.owl#EpigynousFlower>)
+
+EquivalentClasses(<http://www.co-ode.org/roberts/flower.owl#EpigynousFlower> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Flower> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Gynoecium> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Pistil> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Carpel> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Ovary> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasOvaryPosition> <http://www.co-ode.org/roberts/flower.owl#InferiorOvaryPosition>)))))))))))
+
+# Class: <http://www.co-ode.org/roberts/flower.owl#PerigynousFlower> (<http://www.co-ode.org/roberts/flower.owl#PerigynousFlower>)
+
+EquivalentClasses(<http://www.co-ode.org/roberts/flower.owl#PerigynousFlower> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Flower> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Gynoecium> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Pistil> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Carpel> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasPart> ObjectIntersectionOf(<http://www.co-ode.org/roberts/flower.owl#Ovary> ObjectSomeValuesFrom(<http://www.co-ode.org/roberts/flower.owl#hasOvaryPosition> <http://www.co-ode.org/roberts/flower.owl#InferiorOvaryPosition>)))))))))))
+
+
+)

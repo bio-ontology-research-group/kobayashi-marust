@@ -1,0 +1,3 @@
+SubClassOf(<http://sweet.jpl.nasa.gov/2.1/phenEnvirImpact.owl#HabitatConversion> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/stateRoleImpact.owl#hasImpactOn> <http://sweet.jpl.nasa.gov/2.1/stateRoleBiological.owl#Habitat>))
+SubClassOf(<http://sweet.jpl.nasa.gov/2.1/stateRoleImpact.owl#Impact> <http://sweet.jpl.nasa.gov/2.1/stateCategorical.owl#OrdinalProperty>)
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/stateRoleImpact.owl#hasImpactOn> owl:Thing) <http://sweet.jpl.nasa.gov/2.1/stateRoleImpact.owl#Impact>)

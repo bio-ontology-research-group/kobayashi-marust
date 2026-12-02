@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.biopax.org/release/biopax-level2.owl#SEQUENCE-POSITION> <http://www.biopax.org/release/biopax-level2.owl#sequenceSite679> "1394"^^xsd:string)
+v2	drop	DataPropertyRange(<http://www.biopax.org/release/biopax-level2.owl#SEQUENCE-POSITION> xsd:unsignedLong)

@@ -1,0 +1,79 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/olia/emille.owl#Aspect>))
+Declaration(Class(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Adjective>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Article>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Determiner>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Noun>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Numeral>))
+Declaration(Class(<http://purl.org/olia/olia.owl#PronounOrDeterminer>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Quantifier>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Residual>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Verb>))
+Declaration(ObjectProperty(<http://purl.org/olia/emille.owl#hasGender>))
+Declaration(ObjectProperty(<http://purl.org/olia/olia.owl#hasGender>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/olia/emille.owl#hasGender> (<http://purl.org/olia/emille.owl#hasGender>)
+
+SubObjectPropertyOf(<http://purl.org/olia/emille.owl#hasGender> <http://purl.org/olia/olia.owl#hasGender>)
+ReflexiveObjectProperty(<http://purl.org/olia/emille.owl#hasGender>)
+
+# Object Property: <http://purl.org/olia/olia.owl#hasGender> (<http://purl.org/olia/olia.owl#hasGender>)
+
+ObjectPropertyDomain(<http://purl.org/olia/olia.owl#hasGender> ObjectUnionOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia.owl#Article> <http://purl.org/olia/olia.owl#Noun> <http://purl.org/olia/olia.owl#Numeral> <http://purl.org/olia/olia.owl#PronounOrDeterminer> <http://purl.org/olia/olia.owl#Residual> <http://purl.org/olia/olia.owl#Verb>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/olia/olia.owl#Adjective> (<http://purl.org/olia/olia.owl#Adjective>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+# Class: <http://purl.org/olia/olia.owl#Article> (<http://purl.org/olia/olia.owl#Article>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Article> <http://purl.org/olia/olia.owl#Determiner>)
+
+# Class: <http://purl.org/olia/olia.owl#Determiner> (<http://purl.org/olia/olia.owl#Determiner>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#PronounOrDeterminer>)
+
+# Class: <http://purl.org/olia/olia.owl#Noun> (<http://purl.org/olia/olia.owl#Noun>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Noun> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+# Class: <http://purl.org/olia/olia.owl#Numeral> (<http://purl.org/olia/olia.owl#Numeral>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Numeral> <http://purl.org/olia/olia.owl#Quantifier>)
+
+# Class: <http://purl.org/olia/olia.owl#PronounOrDeterminer> (<http://purl.org/olia/olia.owl#PronounOrDeterminer>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#PronounOrDeterminer> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+# Class: <http://purl.org/olia/olia.owl#Quantifier> (<http://purl.org/olia/olia.owl#Quantifier>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Quantifier> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+# Class: <http://purl.org/olia/olia.owl#Residual> (<http://purl.org/olia/olia.owl#Residual>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Residual> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+# Class: <http://purl.org/olia/olia.owl#Verb> (<http://purl.org/olia/olia.owl#Verb>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Verb> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+
+)

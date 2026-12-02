@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) BetaParticle ≡ Electron ⊔ Positron
+
+Derivation:
+  [1] x ∈ Electron    by x is an instance of Electron (assumption)
+  [2] x ∈ Electron ⊔ Positron    by union from [1]
+  [3] x ∈ BetaParticle    by (1) from [2]
+  Hence Electron ⊑ BetaParticle.

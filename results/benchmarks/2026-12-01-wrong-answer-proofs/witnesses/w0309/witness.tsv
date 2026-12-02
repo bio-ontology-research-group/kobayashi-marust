@@ -1,0 +1,8 @@
+witness	w0309
+suite	ore
+ontology	ore_ont_2338
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2338.owl
+query	sub
+A	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao317384566
+B	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao-250931889
+serves	oxidowl/cla

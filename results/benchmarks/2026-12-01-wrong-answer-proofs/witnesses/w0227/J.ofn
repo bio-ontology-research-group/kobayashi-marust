@@ -1,0 +1,43 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine>))
+Declaration(DataProperty(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice>))
+Declaration(Datatype(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine>))
+Declaration(Datatype(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceForWine>))
+
+############################
+#   Datatypes
+############################
+
+# Datatype: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine>)
+
+DatatypeDefinition(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine> DataIntersectionOf(DatatypeRestriction(xsd:double xsd:minInclusive "0.0"^^xsd:double) DatatypeRestriction(xsd:double xsd:maxInclusive "10000.0"^^xsd:double)))
+
+# Datatype: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceForWine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceForWine>)
+
+DatatypeDefinition(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceForWine> DataIntersectionOf(DatatypeRestriction(xsd:double xsd:minInclusive "0.0"^^xsd:double) DatatypeRestriction(xsd:double xsd:maxInclusive "10000.0"^^xsd:double)))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine>))
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceForWine>))
+
+
+)

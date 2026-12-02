@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) WBPhenotype_0000407 ≡ PATO_0001557 ⊓ ∃towards.WBbt_0006941
+  (2) WBPhenotype_0001509 ≡ PATO_0001557 ⊓ ∃towards.WBbt_0006941
+
+Derivation:
+  [1] x ∈ WBPhenotype_0000407    by x is an instance of WBPhenotype_0000407 (assumption)
+  [2] x ∈ PATO_0001557 ⊓ ∃towards.WBbt_0006941    by (1) from [1]
+  [3] x ∈ WBPhenotype_0001509    by (2) from [2]
+  Hence WBPhenotype_0000407 ⊑ WBPhenotype_0001509.

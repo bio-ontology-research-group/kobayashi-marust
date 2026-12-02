@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.owl-ontologies.com/Ontology1181030216.owl#description> <http://www.owl-ontologies.com/Ontology1181030216.owl#PA10> "PAC4: Algoriythms: to do the specification and algorythm of an easy exercise."@ca)
+v2	drop	DataPropertyRange(<http://www.owl-ontologies.com/Ontology1181030216.owl#description> xsd:string)

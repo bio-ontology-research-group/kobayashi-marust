@@ -1,0 +1,3 @@
+DisjointClasses(<http://ex.org/C> <http://ex.org/E>)
+SubClassOf(<http://ex.org/E> ObjectAllValuesFrom(ObjectInverseOf(<http://ex.org/s>) <http://ex.org/C>))
+SubClassOf(<http://ex.org/E> ObjectHasSelf(<http://ex.org/s>))

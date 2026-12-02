@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Array ⊑ MatlabDataType
+
+Derivation:
+  [1] x ∈ Array    by x is an instance of Array (assumption)
+  [2] x ∈ MatlabDataType    by (1) from [1]
+  Hence Array ⊑ MatlabDataType.

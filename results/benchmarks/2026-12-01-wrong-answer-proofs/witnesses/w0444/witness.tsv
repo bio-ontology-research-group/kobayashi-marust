@@ -1,0 +1,8 @@
+witness	w0444
+suite	ore
+ontology	ore_ont_5303
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5303.owl
+query	sub
+A	http://purl.org/chemtop/dev#AminoAcidSequence
+B	http://purl.org/chemtop/dev#EntireOligopeptideMolecule
+serves	elk/cla,jfact/cla

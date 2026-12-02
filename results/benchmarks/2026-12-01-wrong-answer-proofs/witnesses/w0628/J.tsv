@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://server.wilhelm-design.de/Uni/annotations/annotations.owl#hasTopic> <http://server.wilhelm-design.de/Uni/annotations/annotations.owl#sz_2007-03-29_bahn_praesentiert_bestes_ergebnis_ihrer_geschichte> "Managergehälter"@de)
+DataPropertyRange(<http://server.wilhelm-design.de/Uni/annotations/annotations.owl#hasTopic> xsd:string)

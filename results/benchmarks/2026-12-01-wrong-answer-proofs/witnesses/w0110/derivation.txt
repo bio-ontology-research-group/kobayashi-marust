@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) CL_0000576 ⊑ CL_0000766
+  (2) CL_0000766 ⊑ CL_0000763
+  (3) CL_0001019 ≡ CL_0001022 ⊔ CL_0001029
+  (4) CL_0001022 ⊑ CL_0000576
+  (5) CL_0001029 ⊑ CL_0000763
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

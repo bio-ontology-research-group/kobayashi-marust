@@ -1,0 +1,27 @@
+Justification J in DL notation:
+  (1) r2 ⊑ r9
+  (2) C1 ⊑ C0
+  (3) C105 ⊑ C112 ⊓ ∃r2.C111
+  (4) C111 ⊑ C147
+  (5) C132 ⊑ C38
+  (6) C147 ⊑ C132
+  (7) C28 ⊑ C3
+  (8) C3 ⊑ C1
+  (9) C38 ⊑ C28
+  (10) ∃r9.C0 ⊑ C109
+
+Derivation:
+  [1] x ∈ C105    by x is an instance of C105 (assumption)
+  [2] x ∈ C112 ⊓ ∃r2.C111    by (3) from [1]
+  [3] x ∈ ∃r2.C111    by conjunction from [2]
+  [4] y1 ∈ C111    by a r2-successor required by ∃r2.C111 from [3]
+  [5] y1 ∈ C147    by (4) from [4]
+  [6] y1 ∈ C132    by (6) from [5]
+  [7] y1 ∈ C38    by (5) from [6]
+  [8] y1 ∈ C28    by (9) from [7]
+  [9] y1 ∈ C3    by (7) from [8]
+  [10] y1 ∈ C1    by (8) from [9]
+  [11] y1 ∈ C0    by (2) from [10]
+  [12] x ∈ ∃r9.C0    by existential (a r2-successor is in C0) from [11], [4]
+  [13] x ∈ C109    by (10) from [12]
+  Hence C105 ⊑ C109.

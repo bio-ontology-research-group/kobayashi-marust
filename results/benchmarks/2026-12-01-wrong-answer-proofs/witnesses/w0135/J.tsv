@@ -1,0 +1,4 @@
+DataPropertyDomain(<http://grapson.com/meta#expressionDataProperty> <http://grapson.com/expression#Expression>)
+EquivalentClasses(<http://grapson.com/expression#English> DataHasValue(<http://grapson.com/expression#langCode> "en"^^xsd:string))
+SubClassOf(<http://grapson.com/expression#American_English> <http://grapson.com/expression#English>)
+SubDataPropertyOf(<http://grapson.com/expression#langCode> <http://grapson.com/meta#expressionDataProperty>)

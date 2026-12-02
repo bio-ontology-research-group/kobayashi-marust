@@ -1,0 +1,8 @@
+witness	w0191
+suite	ore
+ontology	ore_ont_15013
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15013.owl
+query	sub
+A	http://human.owl#NCI_C12220
+B	http://human.owl#NCI_C12219
+serves	oxidowl/cla

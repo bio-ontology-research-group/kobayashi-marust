@@ -1,0 +1,4 @@
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC3455> ObjectSomeValuesFrom(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#hasInequalityTarget> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#PointBelongingToDerivative>))
+SubClassOf(ObjectIntersectionOf(<http://www.absoluteiri.edu/RELAPPROXC3453> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Inequality>) <http://www.absoluteiri.edu/RELAPPROXC3452>)
+SubClassOf(ObjectSomeValuesFrom(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#hasInequalityTarget> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#PointBelongingToDerivative>) <http://www.absoluteiri.edu/RELAPPROXC3453>)
+SubClassOf(ObjectSomeValuesFrom(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#hasInequalityTarget> owl:Thing) <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Inequality>)

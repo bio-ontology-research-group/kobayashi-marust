@@ -1,0 +1,58 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#BadAbility>))
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodAbility>))
+Declaration(ObjectProperty(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasQuality>))
+Declaration(NamedIndividual(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#bad>))
+Declaration(NamedIndividual(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#good>))
+Declaration(NamedIndividual(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#medium>))
+Declaration(NamedIndividual(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#very_good>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasQuality> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasQuality>)
+
+FunctionalObjectProperty(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasQuality>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#BadAbility> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#BadAbility>)
+
+EquivalentClasses(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#BadAbility> ObjectHasValue(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasQuality> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#bad>))
+
+# Class: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodAbility> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodAbility>)
+
+EquivalentClasses(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodAbility> ObjectHasValue(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasQuality> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#good>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#bad> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#bad>)
+
+
+# Individual: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#good> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#good>)
+
+
+# Individual: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#medium> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#medium>)
+
+
+# Individual: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#very_good> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#very_good>)
+
+
+
+DifferentIndividuals(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#bad> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#good> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#medium> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#very_good>)
+)

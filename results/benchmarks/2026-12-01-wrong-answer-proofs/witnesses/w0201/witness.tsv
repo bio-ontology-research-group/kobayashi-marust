@@ -1,0 +1,8 @@
+witness	w0201
+suite	ore
+ontology	ore_ont_15167
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15167.owl
+query	sub
+A	f://m#AdministrativeArea
+B	f://m#EncompassedArea
+serves	elk/cla,oxidowl/cla,whelk/cla

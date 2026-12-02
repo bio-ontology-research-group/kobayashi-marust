@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais>))
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#Gamay>))
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#Wine>))
+Declaration(ObjectProperty(<http://www.mindswap.org/~aditkal/wine.owl#locatedIn>))
+Declaration(ObjectProperty(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#BeaujolaisRegion>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#GamayGrape>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> (<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais>)
+
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Wine> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#locatedIn> <http://www.mindswap.org/~aditkal/wine.owl#BeaujolaisRegion>)))
+SubClassOf(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> <http://www.mindswap.org/~aditkal/wine.owl#GamayGrape>))
+SubClassOf(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> ObjectMaxCardinality(1 <http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape>))
+
+# Class: <http://www.mindswap.org/~aditkal/wine.owl#Gamay> (<http://www.mindswap.org/~aditkal/wine.owl#Gamay>)
+
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#Gamay> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Wine> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> <http://www.mindswap.org/~aditkal/wine.owl#GamayGrape>) ObjectMaxCardinality(1 <http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape>)))
+
+
+
+)

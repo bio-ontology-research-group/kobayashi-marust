@@ -1,0 +1,2 @@
+ObjectPropertyDomain(<http://km.bench/random/r4> <http://km.bench/random/C148>)
+SubClassOf(<http://km.bench/random/C168> ObjectSomeValuesFrom(<http://km.bench/random/r4> ObjectMaxCardinality(2 <http://km.bench/random/r3> <http://km.bench/random/C90>)))

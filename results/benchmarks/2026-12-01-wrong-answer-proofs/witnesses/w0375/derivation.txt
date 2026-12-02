@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) GO_0000023 ≡ GO_0006810 ⊓ GO_0008152 ⊓ ∃_has_participant.CHEBI_17306 ⊓ ∃_results_in_transport_of.CHEBI_16027
+
+Derivation:
+  [1] x ∈ GO_0000023    by x is an instance of GO_0000023 (assumption)
+  [2] x ∈ GO_0006810 ⊓ GO_0008152 ⊓ ∃_has_participant.CHEBI_17306 ⊓ ∃_results_in_transport_of.CHEBI_16027    by (1) from [1]
+  [3] x ∈ GO_0006810    by conjunction from [2]
+  Hence GO_0000023 ⊑ GO_0006810.

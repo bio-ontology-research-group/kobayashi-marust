@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyDomain(<http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#hasCharge> <http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical>)
+v2	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral> DataHasValue(<http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#hasCharge> "0"^^xsd:integer))

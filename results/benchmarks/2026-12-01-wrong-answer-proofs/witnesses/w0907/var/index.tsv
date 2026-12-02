@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a1> "1"^^xsd:integer)
+v2	drop	DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a1> "2"^^xsd:integer)
+v3	drop	FunctionalDataProperty(<http://ex.org/d0>)

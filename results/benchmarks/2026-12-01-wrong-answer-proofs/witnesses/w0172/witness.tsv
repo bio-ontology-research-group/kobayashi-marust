@@ -1,0 +1,8 @@
+witness	w0172
+suite	ore
+ontology	ore_ont_14450
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_14450.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/2.1/phenEnvirImpact.owl#HabitatConversion
+B	http://sweet.jpl.nasa.gov/2.1/stateCategorical.owl#OrdinalProperty
+serves	openllet/cla

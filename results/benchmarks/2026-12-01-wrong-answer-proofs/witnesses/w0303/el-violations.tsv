@@ -1,0 +1,2 @@
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#Gamay> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#GamayGrape>) ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> owl:Thing)))	UseOfIllegalClassExpression
+SubClassOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais> ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> owl:Thing))	UseOfIllegalClassExpression

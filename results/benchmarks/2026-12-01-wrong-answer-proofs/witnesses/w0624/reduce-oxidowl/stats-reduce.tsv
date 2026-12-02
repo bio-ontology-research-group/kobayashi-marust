@@ -1,0 +1,9 @@
+status	timeout
+factory	cli
+oracle	classification-claim
+ontology_logical_axioms	1683
+module_logical_axioms	1683
+result_axioms	0
+checks	2
+module_s	0.690356006
+search_s	317.082549173

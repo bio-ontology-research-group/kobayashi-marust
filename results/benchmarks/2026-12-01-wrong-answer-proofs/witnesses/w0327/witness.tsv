@@ -1,0 +1,8 @@
+witness	w0327
+suite	ore
+ontology	ore_ont_2744
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2744.owl
+query	sub
+A	http://dataportal.ucar.edu/schemas/vsto.owl#AltitudeDependentParameter
+B	http://dataportal.ucar.edu/schemas/vsto.owl#Parameter
+serves	oxidowl/cla

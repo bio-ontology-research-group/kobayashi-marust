@@ -1,0 +1,2 @@
+SubClassOf(<http://km.bench/random/C36> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r862>) <http://km.bench/random/C14161>))	UseOfObjectPropertyInverse
+SubClassOf(<http://km.bench/random/C4993> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r563>) ObjectSomeValuesFrom(<http://km.bench/random/r312> <http://km.bench/random/C14350>)))	UseOfObjectPropertyInverse

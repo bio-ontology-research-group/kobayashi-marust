@@ -1,0 +1,1 @@
+EquivalentClasses(<http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#CommunicationEvent> ObjectIntersectionOf(<http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#Event> ObjectSomeValuesFrom(<http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#hasDocument> <http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#Document>)))

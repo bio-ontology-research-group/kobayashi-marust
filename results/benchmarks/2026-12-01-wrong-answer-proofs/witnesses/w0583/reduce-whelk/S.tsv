@@ -1,0 +1,7 @@
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#bioSource> <http://www.biopax.org/examples/proteomics-interaction#bioSource1>)
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#confidence> <http://www.biopax.org/examples/proteomics-interaction#confidence1>)
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#dataSource> <http://www.biopax.org/examples/proteomics-interaction#dataSource1>)
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#protein> <http://www.biopax.org/examples/proteomics-interaction#protein1>)
+DisjointClasses(<http://www.biopax.org/release/biopax-level2.owl#bioSource> <http://www.biopax.org/release/biopax-level2.owl#dataSource>)
+ObjectPropertyAssertion(<http://www.biopax.org/release/biopax-level2.owl#ORGANISM> <http://www.biopax.org/examples/proteomics-interaction#protein1> <http://www.biopax.org/examples/proteomics-interaction#bioSource1>)
+SubClassOf(<http://www.biopax.org/release/biopax-level2.owl#protein> ObjectMaxCardinality(1 <http://www.biopax.org/release/biopax-level2.owl#ORGANISM> owl:Thing))

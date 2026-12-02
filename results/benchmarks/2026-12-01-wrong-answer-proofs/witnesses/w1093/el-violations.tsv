@@ -1,0 +1,1 @@
+SubClassOf(<http://km.bench/random/C899> ObjectIntersectionOf(<http://km.bench/random/C959> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r27>) <http://km.bench/random/C1893>)))	UseOfObjectPropertyInverse

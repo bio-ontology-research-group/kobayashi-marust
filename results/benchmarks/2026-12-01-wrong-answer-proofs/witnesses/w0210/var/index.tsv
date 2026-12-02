@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.org/obo/owl/FBbi#FBbi_00000398> ObjectSomeValuesFrom(<http://purl.org/obo/owl/FBbi#FBbi_00000346> <http://purl.org/obo/owl/FBbi#FBbi_00000419>))
+v2	drop	SubClassOf(ObjectSomeValuesFrom(<http://purl.org/obo/owl/FBbi#FBbi_00000346> owl:Thing) <http://purl.org/obo/owl/FBbi#FBbi_00000222>)

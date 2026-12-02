@@ -1,0 +1,3 @@
+ClassAssertion(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#Value> <http://www-is.informatik.uni-oldenburg.de/eustel/bscinformatik-l.owl#v_1.7>)
+DataPropertyAssertion(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#value> <http://www-is.informatik.uni-oldenburg.de/eustel/bscinformatik-l.owl#v_1.7> "1.7"^^xsd:double)
+SubClassOf(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#Value> DataMaxCardinality(1 <http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#value> rdfs:Literal))

@@ -1,0 +1,8 @@
+witness	w1102
+suite	random
+ontology	scaled-el-250-2
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-el-250-2.ofn
+query	sub
+A	http://km.bench/random/C106
+B	http://km.bench/random/C34
+serves	oxidowl/cla

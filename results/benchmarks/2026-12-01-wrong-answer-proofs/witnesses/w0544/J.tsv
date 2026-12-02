@@ -1,0 +1,4 @@
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001015> ObjectUnionOf(<http://www.kupkb.org/data/kupo/KUPO_0001091> <http://www.kupkb.org/data/kupo/KUPO_0001093>))
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001091> <http://www.kupkb.org/data/kupo/KUPO_0001013>)
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001092> <http://www.kupkb.org/data/kupo/KUPO_0001013>)
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001093> <http://www.kupkb.org/data/kupo/KUPO_0001092>)

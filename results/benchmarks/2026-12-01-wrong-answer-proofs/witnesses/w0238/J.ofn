@@ -1,0 +1,40 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GG2_Institutionalize_a_Managed_Process>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GG3_Institutionalize_a_Defined_Process>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.10_Review_Status_with_Higher_Level_Management>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.1_Establish_an_Organizational_Policy>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.2_Plan_the_Process>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.3_Provide_Resources>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.4_Assign_Responsibility>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.5_Train_People>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.6_Manage_Configurations>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.7_Identify_and_Involve_Relevant_Stakeholders>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.8_Monitor_and_Control_the_Process>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP2.9_Objectively_Evaluate_Adherence>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP3.1_Establish_a_Defined_Process>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#GP3.2_Collect_Improvement_Information>))
+Declaration(ObjectProperty(<http://www.owl-ontologies.com/unnamed.owl#achievedBy>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#GG2_Institutionalize_a_Managed_Process> (<http://www.owl-ontologies.com/unnamed.owl#GG2_Institutionalize_a_Managed_Process>)
+
+EquivalentClasses(<http://www.owl-ontologies.com/unnamed.owl#GG2_Institutionalize_a_Managed_Process> ObjectIntersectionOf(ObjectIntersectionOf(ObjectIntersectionOf(ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.4_Assign_Responsibility>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.5_Train_People>)) ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.6_Manage_Configurations>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.7_Identify_and_Involve_Relevant_Stakeholders>))) ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.8_Monitor_and_Control_the_Process>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.9_Objectively_Evaluate_Adherence>))) ObjectIntersectionOf(ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.10_Review_Status_with_Higher_Level_Management>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.1_Establish_an_Organizational_Policy>)) ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.2_Plan_the_Process>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.3_Provide_Resources>)))))
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#GG3_Institutionalize_a_Defined_Process> (<http://www.owl-ontologies.com/unnamed.owl#GG3_Institutionalize_a_Defined_Process>)
+
+EquivalentClasses(<http://www.owl-ontologies.com/unnamed.owl#GG3_Institutionalize_a_Defined_Process> ObjectIntersectionOf(ObjectIntersectionOf(ObjectIntersectionOf(ObjectIntersectionOf(ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.4_Assign_Responsibility>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.5_Train_People>)) ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.6_Manage_Configurations>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.7_Identify_and_Involve_Relevant_Stakeholders>))) ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.8_Monitor_and_Control_the_Process>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.9_Objectively_Evaluate_Adherence>))) ObjectIntersectionOf(ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.10_Review_Status_with_Higher_Level_Management>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.1_Establish_an_Organizational_Policy>)) ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.2_Plan_the_Process>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP2.3_Provide_Resources>)))) ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP3.1_Establish_a_Defined_Process>) ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#GP3.2_Collect_Improvement_Information>))))
+
+
+)

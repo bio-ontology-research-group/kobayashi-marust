@@ -1,0 +1,8 @@
+witness	w0525
+suite	ore
+ontology	ore_ont_6923
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6923.owl
+query	sub
+A	http://purl.org/olia/olia.owl#CausalAdverb
+B	http://purl.org/olia/system.owl#LinguisticAnnotation
+serves	oxidowl/cla

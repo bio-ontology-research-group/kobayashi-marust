@@ -1,0 +1,8 @@
+EquivalentClasses(<http://km.bench/random/C16> ObjectIntersectionOf(<http://km.bench/random/C10> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r1>) <http://km.bench/random/C14>)))
+InverseObjectProperties(<http://km.bench/random/r1> <http://km.bench/random/r0>)
+ObjectPropertyRange(<http://km.bench/random/r1> <http://km.bench/random/C15>)
+SubClassOf(<http://km.bench/random/C10> <http://km.bench/random/C0>)
+SubClassOf(<http://km.bench/random/C15> <http://km.bench/random/C2>)
+SubClassOf(<http://km.bench/random/C2> ObjectAllValuesFrom(ObjectInverseOf(<http://km.bench/random/r0>) ObjectIntersectionOf(<http://km.bench/random/C21> ObjectComplementOf(<http://km.bench/random/C8>))))
+SubClassOf(ObjectSomeValuesFrom(<http://km.bench/random/r1> <http://km.bench/random/C0>) <http://km.bench/random/C8>)
+SubObjectPropertyOf(<http://km.bench/random/r0> <http://km.bench/random/r1>)

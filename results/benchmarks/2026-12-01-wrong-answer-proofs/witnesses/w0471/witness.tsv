@@ -1,0 +1,8 @@
+witness	w0471
+suite	ore
+ontology	ore_ont_5774
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5774.owl
+query	sub
+A	file:/D:/3party-APIs/colin/EDSOFunctionOntology.daml#Array
+B	file:/D:/3party-APIs/colin/EDSOFunctionOntology.daml#MatlabDataType
+serves	oxidowl/cla

@@ -1,0 +1,38 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://sweet.jpl.nasa.gov/ontology/substance.owl#C2>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/ontology/substance.owl#ChemicalElement>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/ontology/substance.owl#Element>))
+Declaration(DataProperty(<http://sweet.jpl.nasa.gov/ontology/substance.owl#hasAtoms>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://sweet.jpl.nasa.gov/ontology/substance.owl#hasAtoms> (<http://sweet.jpl.nasa.gov/ontology/substance.owl#hasAtoms>)
+
+DataPropertyDomain(<http://sweet.jpl.nasa.gov/ontology/substance.owl#hasAtoms> <http://sweet.jpl.nasa.gov/ontology/substance.owl#Element>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://sweet.jpl.nasa.gov/ontology/substance.owl#C2> (<http://sweet.jpl.nasa.gov/ontology/substance.owl#C2>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/ontology/substance.owl#C2> DataHasValue(<http://sweet.jpl.nasa.gov/ontology/substance.owl#hasAtoms> "2"^^xsd:integer))
+
+# Class: <http://sweet.jpl.nasa.gov/ontology/substance.owl#ChemicalElement> (<http://sweet.jpl.nasa.gov/ontology/substance.owl#ChemicalElement>)
+
+EquivalentClasses(<http://sweet.jpl.nasa.gov/ontology/substance.owl#ChemicalElement> <http://sweet.jpl.nasa.gov/ontology/substance.owl#Element>)
+
+
+)

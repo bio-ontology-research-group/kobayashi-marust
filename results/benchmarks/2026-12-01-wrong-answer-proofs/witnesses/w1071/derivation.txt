@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) FunctionalObjectProperty(...)  [not used by the rules below]
+  (2) F ⊑ DataMaxCardinality(1 d1)
+  (3) F(a1)
+  (4) DataPropertyAssertion(...)  [not used by the rules below]
+  (5) DataPropertyAssertion(...)  [not used by the rules below]
+  (6) r(a4, a1)
+  (7) r(a4, a2)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

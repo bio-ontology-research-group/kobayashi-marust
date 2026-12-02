@@ -1,0 +1,8 @@
+witness	w0091
+suite	ore
+ontology	ore_ont_12536
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_12536.owl
+query	sub
+A	http://purl.org/stemnet/MHC#HLA_DP_Molecule
+B	http://purl.org/stemnet/MHC#MHC_Class_II_Protein
+serves	elk/cla,whelk/cla

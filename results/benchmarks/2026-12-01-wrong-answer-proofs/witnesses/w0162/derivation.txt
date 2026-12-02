@@ -1,0 +1,16 @@
+Justification J in DL notation:
+  (1) FBbt_00000006 ≡ FBbt_00000003 ⊓ ∃_part_of.FBbt_00000004
+  (2) FBbt_00000155 ⊑ FBbt_00000004
+  (3) FBbt_00000157 ≡ FBbt_00000003 ⊓ ∃_part_of.FBbt_00000155
+
+Derivation:
+  [1] x ∈ FBbt_00000157    by x is an instance of FBbt_00000157 (assumption)
+  [2] x ∈ FBbt_00000003 ⊓ ∃_part_of.FBbt_00000155    by (3) from [1]
+  [3] x ∈ FBbt_00000003    by conjunction from [2]
+  [4] x ∈ ∃_part_of.FBbt_00000155    by conjunction from [2]
+  [5] y1 ∈ FBbt_00000155    by a _part_of-successor required by ∃_part_of.FBbt_00000155 from [4]
+  [6] y1 ∈ FBbt_00000004    by (2) from [5]
+  [7] x ∈ ∃_part_of.FBbt_00000004    by existential (a _part_of-successor is in FBbt_00000004) from [6], [5]
+  [8] x ∈ FBbt_00000003 ⊓ ∃_part_of.FBbt_00000004    by conjunction from [3], [7]
+  [9] x ∈ FBbt_00000006    by (1) from [8]
+  Hence FBbt_00000157 ⊑ FBbt_00000006.

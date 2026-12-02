@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	ClassAssertion(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/A>) <http://ex.org/a4>)
+v2	drop	ClassAssertion(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/G>) <http://ex.org/a0>)
+v3	drop	DisjointClasses(<http://ex.org/A> <http://ex.org/G>)
+v4	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v5	drop	SameIndividual(<http://ex.org/a0> <http://ex.org/a4>)

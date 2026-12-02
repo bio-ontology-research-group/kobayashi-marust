@@ -1,0 +1,8 @@
+witness	w0536
+suite	ore
+ontology	ore_ont_6999
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6999.owl
+query	unsat
+A	http://laits.gmu.edu/~pzhao//GGWS/ontology/fgdc/instrument#Distortion_Type_Affine
+B	
+serves	elk/cla,oxidowl/cla,whelk/cla

@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#name> <http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#AliceBlue> "Alice Blue"@en)
+v2	drop	DataPropertyRange(<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#name> xsd:string)

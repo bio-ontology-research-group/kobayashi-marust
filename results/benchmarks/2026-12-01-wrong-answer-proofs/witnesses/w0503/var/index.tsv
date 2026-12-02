@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.3/reprSpaceGeometry.owl#Cluster> <http://sweet.jpl.nasa.gov/2.3/reprMath.owl#Collection>)
+v2	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC4976> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.3/relaSpace.owl#clusterOf> <http://www.absoluteiri.edu/RELAPPROXC4977>))
+v3	drop	SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.3/relaSpace.owl#clusterOf> owl:Thing) <http://sweet.jpl.nasa.gov/2.3/reprSpaceGeometry.owl#Cluster>)

@@ -1,0 +1,3 @@
+EquivalentClasses(<http://172.16.83.69/univ-bench-dl.owl#BaseballFan> ObjectIntersectionOf(<http://172.16.83.69/univ-bench-dl.owl#Person> ObjectHasValue(<http://172.16.83.69/univ-bench-dl.owl#isCrazyAbout> <http://172.16.83.69/univ-bench-dl.owl#Baseball>)))
+EquivalentClasses(<http://172.16.83.69/univ-bench-dl.owl#PeopleWithHobby> ObjectIntersectionOf(<http://172.16.83.69/univ-bench-dl.owl#Person> ObjectMinCardinality(1 <http://172.16.83.69/univ-bench-dl.owl#like> owl:Thing)))
+SubObjectPropertyOf(<http://172.16.83.69/univ-bench-dl.owl#isCrazyAbout> <http://172.16.83.69/univ-bench-dl.owl#like>)

@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Canonical_Neuron_1 ≡ (∃has_part.Ded ⊓ ∃has_part.Dem ⊓ ∃has_part.Dep ⊓ ∃has_part.Soma) ⊓ Neuron
+
+Derivation:
+  [1] x ∈ Canonical_Neuron_1    by x is an instance of Canonical_Neuron_1 (assumption)
+  [2] x ∈ (∃has_part.Ded ⊓ ∃has_part.Dem ⊓ ∃has_part.Dep ⊓ ∃has_part.Soma) ⊓ Neuron    by (1) from [1]
+  [3] x ∈ Neuron    by conjunction from [2]
+  Hence Canonical_Neuron_1 ⊑ Neuron.

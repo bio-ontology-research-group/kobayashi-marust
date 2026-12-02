@@ -1,0 +1,50 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/math.owl#NumericalEntity>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC1115>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC1458>))
+Declaration(ObjectProperty(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#greaterThan>))
+Declaration(ObjectProperty(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#inequality>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#greaterThan> (<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#greaterThan>)
+
+SubObjectPropertyOf(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#greaterThan> <http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#inequality>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/math.owl#NumericalEntity> (<http://sweet.jpl.nasa.gov/2.0/math.owl#NumericalEntity>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/math.owl#NumericalEntity> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement> (<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research> (<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research> <http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity>)
+
+# Class: <http://www.absoluteiri.edu/RELAPPROXC1458> (<http://www.absoluteiri.edu/RELAPPROXC1458>)
+
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC1458> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#greaterThan> <http://www.absoluteiri.edu/RELAPPROXC1115>))
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#inequality> owl:Thing) <http://sweet.jpl.nasa.gov/2.0/math.owl#NumericalEntity>)
+)

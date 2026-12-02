@@ -1,0 +1,10 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://km.bench/random/C510> ObjectIntersectionOf(<http://km.bench/random/C874> ObjectSomeValuesFrom(<http://km.bench/random/r31> <http://km.bench/random/C1279>)))
+v2	drop	FunctionalObjectProperty(<http://km.bench/random/r32>)
+v3	drop	SubClassOf(<http://km.bench/random/C1045> <http://km.bench/random/C510>)
+v4	drop	SubClassOf(<http://km.bench/random/C1279> <http://km.bench/random/C545>)
+v5	drop	SubClassOf(<http://km.bench/random/C2001> <http://km.bench/random/C819>)
+v6	drop	SubClassOf(<http://km.bench/random/C2141> <http://km.bench/random/C2001>)
+v7	drop	SubClassOf(<http://km.bench/random/C230> ObjectSomeValuesFrom(<http://km.bench/random/r50> <http://km.bench/random/C2141>))
+v8	drop	SubClassOf(<http://km.bench/random/C545> <http://km.bench/random/C230>)
+v9	drop	SubClassOf(<http://km.bench/random/C819> ObjectIntersectionOf(<http://km.bench/random/C923> ObjectMinCardinality(2 <http://km.bench/random/r32> <http://km.bench/random/C1029>)))

@@ -1,0 +1,7 @@
+DataPropertyAssertion(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#dznbaln> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#a71568377> "Database integration: the key to data interoperability"^^xsd:string)
+DataPropertyDomain(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#dznbaln> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sqdsq>)
+ObjectPropertyAssertion(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#dzajj> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#a71568377> _:genid2147483666)
+ObjectPropertyAssertion(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#zand> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#a71568377> _:genid2147483667)
+SubClassOf(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sqdsq> ObjectMaxCardinality(1 <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sbqgzga> owl:Thing))
+SubObjectPropertyOf(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#dzajj> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sbqgzga>)
+SubObjectPropertyOf(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#zand> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sbqgzga>)

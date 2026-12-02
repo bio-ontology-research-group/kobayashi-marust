@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) D1N0-11 ⊑ D2N1-10
+
+Derivation:
+  [1] x ∈ D1N0-11    by x is an instance of D1N0-11 (assumption)
+  [2] x ∈ D2N1-10    by (1) from [1]
+  Hence D1N0-11 ⊑ D2N1-10.

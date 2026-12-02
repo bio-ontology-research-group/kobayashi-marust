@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#abstract>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#region>))
+Declaration(ObjectProperty(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#overlaps>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space> (<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space>)
+
+EquivalentClasses(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space> ObjectIntersectionOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#region> ObjectAllValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#overlaps> ObjectComplementOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space>))))
+
+# Class: <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#region> (<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#region>)
+
+SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#region> <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#abstract>)
+
+
+)

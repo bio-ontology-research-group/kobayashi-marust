@@ -1,0 +1,1 @@
+EquivalentClasses(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale> ObjectIntersectionOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region> ObjectAllValuesFrom(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#proper-part> ObjectComplementOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region>))))	UseOfIllegalClassExpression

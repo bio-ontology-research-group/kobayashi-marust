@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://e-tourism.deri.at/ont/e-tourism.owl#hasArea>))
+Declaration(NamedIndividual(<http://e-tourism.deri.at/ont/e-tourism.owl#CityhotelGuestroom1>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://e-tourism.deri.at/ont/e-tourism.owl#hasArea> (<http://e-tourism.deri.at/ont/e-tourism.owl#hasArea>)
+
+DataPropertyRange(<http://e-tourism.deri.at/ont/e-tourism.owl#hasArea> xsd:decimal)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://e-tourism.deri.at/ont/e-tourism.owl#CityhotelGuestroom1> (<http://e-tourism.deri.at/ont/e-tourism.owl#CityhotelGuestroom1>)
+
+DataPropertyAssertion(<http://e-tourism.deri.at/ont/e-tourism.owl#hasArea> <http://e-tourism.deri.at/ont/e-tourism.owl#CityhotelGuestroom1> "25.0"^^xsd:float)
+
+
+)

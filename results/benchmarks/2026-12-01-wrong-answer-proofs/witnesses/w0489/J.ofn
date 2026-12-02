@@ -1,0 +1,43 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#Class_4>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1677>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#has_proper_part>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#proper_part_of>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.obofoundry.org/ro/ro.owl#has_proper_part> (<http://www.obofoundry.org/ro/ro.owl#has_proper_part>)
+
+InverseObjectProperties(<http://www.obofoundry.org/ro/ro.owl#proper_part_of> <http://www.obofoundry.org/ro/ro.owl#has_proper_part>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#Class_4> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#Class_4>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#Class_4> ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#proper_part_of> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115>))
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_proper_part> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700>))
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1677>)
+
+
+)

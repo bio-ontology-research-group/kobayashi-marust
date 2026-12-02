@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.mathweb.org/owl/status.owl#description> <http://www.mathweb.org/owl/status.owl#Satisfiable> "Satisfiable"^^xsd:string)
+v2	drop	DataPropertyAssertion(<http://www.mathweb.org/owl/status.owl#description> <http://www.mathweb.org/owl/status.owl#Satisfiable> "The problem is satisfiable modula its theory."^^xsd:string)
+v3	drop	FunctionalDataProperty(<http://www.mathweb.org/owl/status.owl#description>)

@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Colonic_gland ≡ Colonic_crypt_of_LieberkÃ¼hn
+
+Derivation:
+  [1] x ∈ Colonic_gland    by x is an instance of Colonic_gland (assumption)
+  [2] x ∈ Colonic_crypt_of_LieberkÃ¼hn    by (1) from [1]
+  Hence Colonic_gland ⊑ Colonic_crypt_of_LieberkÃ¼hn.

@@ -1,0 +1,8 @@
+witness	w0123
+suite	ore
+ontology	ore_ont_13336
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13336.owl
+query	sub
+A	http://www.absoluteiri.edu/RELAPPROXC4258
+B	http://sweet.jpl.nasa.gov/2.1/repr.owl#Representation
+serves	openllet/cla

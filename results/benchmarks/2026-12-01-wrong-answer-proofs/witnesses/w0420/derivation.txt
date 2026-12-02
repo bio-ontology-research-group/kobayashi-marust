@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) nlx_cell_10061313 ≡ sao1417703748 ⊓ ∃has_proper_part.(sao401910342 ⊓ ∃proper_part_of.(birnlex_1114 ⊔ birnlex_1568))
+
+Derivation:
+  [1] x ∈ nlx_cell_10061313    by x is an instance of nlx_cell_10061313 (assumption)
+  [2] x ∈ sao1417703748 ⊓ ∃has_proper_part.(sao401910342 ⊓ ∃proper_part_of.(birnlex_1114 ⊔ birnlex_1568))    by (1) from [1]
+  [3] x ∈ sao1417703748    by conjunction from [2]
+  Hence nlx_cell_10061313 ⊑ sao1417703748.

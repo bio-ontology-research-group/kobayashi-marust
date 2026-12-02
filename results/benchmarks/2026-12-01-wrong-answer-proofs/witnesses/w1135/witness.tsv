@@ -1,0 +1,8 @@
+witness	w1135
+suite	random
+ontology	scaled-shiq-2500-1
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-shiq-2500-1.ofn
+query	sub
+A	http://km.bench/random/C2327
+B	http://km.bench/random/C111
+serves	jfact/cla

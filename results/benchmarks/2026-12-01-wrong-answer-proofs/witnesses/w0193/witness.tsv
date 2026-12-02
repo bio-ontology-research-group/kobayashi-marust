@@ -1,0 +1,8 @@
+witness	w0193
+suite	ore
+ontology	ore_ont_15063
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15063.owl
+query	nonsub
+A	http://whistl.uwaterloo.ca/heio.owl#HighIntegrationEntities
+B	http://whistl.uwaterloo.ca/heio.owl#LowIntegrationEntities
+serves	jfact/cla

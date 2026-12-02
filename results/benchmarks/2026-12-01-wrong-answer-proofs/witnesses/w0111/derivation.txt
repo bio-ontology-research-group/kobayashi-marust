@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) ⊤ ⊑ RELAPPROXC63920
+
+Derivation:
+  [1] x ∈ RELAPPROXC63920    by (1)
+  Hence RELAPPROXC63921 ⊑ RELAPPROXC63920.

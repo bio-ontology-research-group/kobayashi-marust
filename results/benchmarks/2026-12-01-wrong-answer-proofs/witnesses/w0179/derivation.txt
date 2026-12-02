@@ -1,0 +1,21 @@
+Justification J in DL notation:
+  (1) domain(expresses) = information-object  i.e. ∃expresses.⊤ ⊑ information-object
+  (2) domain(realized-by) = non-physical-object  i.e. ∃realized-by.⊤ ⊑ non-physical-object
+  (3) non-physical-endurant ⊑ endurant
+  (4) non-physical-object ⊑ non-physical-endurant
+  (5) information-object ⊑ ∃realized-by.physical-realization
+  (6) morpheme ≡ linguistic-object ⊓ ∃part-of.word ⊓ ≥1 expresses
+
+Derivation:
+  [1] x ∈ morpheme    by x is an instance of morpheme (assumption)
+  [2] x ∈ linguistic-object ⊓ ∃part-of.word ⊓ ≥1 expresses    by (6) from [1]
+  [3] x ∈ ≥1 expresses    by conjunction from [2]
+  [4] x ∈ ∃expresses.⊤    by at least one successor from [3]
+  [5] x ∈ information-object    by (1) from [4]
+  [6] x ∈ ∃realized-by.physical-realization    by (5) from [5]
+  [7] y1 ∈ physical-realization    by a realized-by-successor required by ∃realized-by.physical-realization from [6]
+  [8] x ∈ ∃realized-by.⊤    by existential (a realized-by-successor is in ⊤) from [7]
+  [9] x ∈ non-physical-object    by (2) from [8]
+  [10] x ∈ non-physical-endurant    by (4) from [9]
+  [11] x ∈ endurant    by (3) from [10]
+  Hence morpheme ⊑ endurant.

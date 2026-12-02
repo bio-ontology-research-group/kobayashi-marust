@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://km.bench/random/C14634> <http://km.bench/random/i2240>)
+v2	drop	FunctionalObjectProperty(<http://km.bench/random/r251>)
+v3	drop	SubClassOf(<http://km.bench/random/C14634> ObjectIntersectionOf(<http://km.bench/random/C23638> ObjectMinCardinality(3 <http://km.bench/random/r251> <http://km.bench/random/C1998>)))

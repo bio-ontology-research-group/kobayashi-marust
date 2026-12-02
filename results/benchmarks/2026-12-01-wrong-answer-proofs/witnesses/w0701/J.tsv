@@ -1,0 +1,4 @@
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/A>))
+SubClassOf(<http://ex.org/C> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/A>))
+SymmetricObjectProperty(<http://ex.org/r>)

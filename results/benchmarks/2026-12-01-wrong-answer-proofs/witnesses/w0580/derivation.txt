@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) Kettendoerfer ≡ ∀hasBuilding.Building ⊓ ∀hasContinuity.ContinuousContinuity ⊓ ∀hasLocation.UrbanLocation ⊓ ∀hasPlacement.AlongRoadPlacement ⊓ ∀hasSettlementType.VillageSettlementType ⊓ ∀hasSource.RealraumanalyseSource ⊓ ∀hasSurface.ArtificialSurface ⊓ ∃hasBuilding.Building ⊓ ∃hasContinuity.ContinuousContinuity ⊓ ∃hasLocation.UrbanLocation ⊓ ∃hasPlacement.AlongRoadPlacement ⊓ ∃hasSettlementType.VillageSettlementType ⊓ ∃hasSource.RealraumanalyseSource ⊓ ∃hasSurface.ArtificialSurface
+  (2) LaendlicheSammelsiedlungStrassendorf ≡ ∀hasBuilding.Building ⊓ ∀hasContinuity.ContinuousContinuity ⊓ ∀hasLocation.UrbanLocation ⊓ ∀hasPlacement.AlongRoadPlacement ⊓ ∀hasSettlementType.VillageSettlementType ⊓ ∀hasSource.RealraumanalyseSource ⊓ ∀hasSurface.ArtificialSurface ⊓ ∃hasBuilding.Building ⊓ ∃hasContinuity.ContinuousContinuity ⊓ ∃hasLocation.UrbanLocation ⊓ ∃hasPlacement.AlongRoadPlacement ⊓ ∃hasSettlementType.VillageSettlementType ⊓ ∃hasSource.RealraumanalyseSource ⊓ ∃hasSurface.ArtificialSurface
+
+Derivation:
+  [1] x ∈ Kettendoerfer    by x is an instance of Kettendoerfer (assumption)
+  [2] x ∈ ∀hasBuilding.Building ⊓ ∀hasContinuity.ContinuousContinuity ⊓ ∀hasLocation.UrbanLocation ⊓ ∀hasPlacement.AlongRoadPlacement ⊓ ∀hasSettlementType.VillageSettlementType ⊓ ∀hasSource.RealraumanalyseSource ⊓ ∀hasSurface.ArtificialSurface ⊓ ∃hasBuilding.Building ⊓ ∃hasContinuity.ContinuousContinuity ⊓ ∃hasLocation.UrbanLocation ⊓ ∃hasPlacement.AlongRoadPlacement ⊓ ∃hasSettlementType.VillageSettlementType ⊓ ∃hasSource.RealraumanalyseSource ⊓ ∃hasSurface.ArtificialSurface    by (1) from [1]
+  [3] x ∈ LaendlicheSammelsiedlungStrassendorf    by (2) from [2]
+  Hence Kettendoerfer ⊑ LaendlicheSammelsiedlungStrassendorf.

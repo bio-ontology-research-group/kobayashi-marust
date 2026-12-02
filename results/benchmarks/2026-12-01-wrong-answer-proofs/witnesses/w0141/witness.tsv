@@ -1,0 +1,8 @@
+witness	w0141
+suite	ore
+ontology	ore_ont_13799
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13799.owl
+query	sub
+A	http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#CrewRover
+B	http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#Rover
+serves	oxidowl/cla

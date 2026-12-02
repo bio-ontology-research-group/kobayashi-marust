@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) Owner ≡ Owner⁻
+  (2) domain(Owner) = FlickrPhoto  i.e. ∃Owner.⊤ ⊑ FlickrPhoto
+  (3) domain(exif_aperture) = DigitalPhoto
+  (4) DigitalPhoto ⊑ =1 exif_aperture
+  (5) FlickrPhoto ⊑ =1 Owner
+  (6) Owner(113889668, FlickrUserbt2000@gmail.com)
+  (7) DataPropertyAssertion(...)  [not used by the rules below]
+  (8) Owner(168544656, FlickrUserbt2000@gmail.com)
+  (9) DataPropertyAssertion(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

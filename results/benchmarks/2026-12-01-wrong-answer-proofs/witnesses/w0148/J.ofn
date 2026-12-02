@@ -1,0 +1,66 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#DigitalPhoto>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#FlickrPhoto>))
+Declaration(ObjectProperty(<http://www.owl-ontologies.com/unnamed.owl#Owner>))
+Declaration(DataProperty(<http://www.owl-ontologies.com/unnamed.owl#exif_aperture>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#113889668>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#168544656>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#FlickrUserbt2000@gmail.com>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.owl-ontologies.com/unnamed.owl#Owner> (<http://www.owl-ontologies.com/unnamed.owl#Owner>)
+
+InverseObjectProperties(<http://www.owl-ontologies.com/unnamed.owl#Owner> <http://www.owl-ontologies.com/unnamed.owl#Owner>)
+ObjectPropertyDomain(<http://www.owl-ontologies.com/unnamed.owl#Owner> <http://www.owl-ontologies.com/unnamed.owl#FlickrPhoto>)
+
+
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.owl-ontologies.com/unnamed.owl#exif_aperture> (<http://www.owl-ontologies.com/unnamed.owl#exif_aperture>)
+
+DataPropertyDomain(<http://www.owl-ontologies.com/unnamed.owl#exif_aperture> <http://www.owl-ontologies.com/unnamed.owl#DigitalPhoto>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#DigitalPhoto> (<http://www.owl-ontologies.com/unnamed.owl#DigitalPhoto>)
+
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#DigitalPhoto> DataExactCardinality(1 <http://www.owl-ontologies.com/unnamed.owl#exif_aperture>))
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#FlickrPhoto> (<http://www.owl-ontologies.com/unnamed.owl#FlickrPhoto>)
+
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#FlickrPhoto> ObjectExactCardinality(1 <http://www.owl-ontologies.com/unnamed.owl#Owner>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.owl-ontologies.com/unnamed.owl#113889668> (<http://www.owl-ontologies.com/unnamed.owl#113889668>)
+
+ObjectPropertyAssertion(<http://www.owl-ontologies.com/unnamed.owl#Owner> <http://www.owl-ontologies.com/unnamed.owl#113889668> <http://www.owl-ontologies.com/unnamed.owl#FlickrUserbt2000@gmail.com>)
+DataPropertyAssertion(<http://www.owl-ontologies.com/unnamed.owl#exif_aperture> <http://www.owl-ontologies.com/unnamed.owl#113889668> "450/100")
+
+# Individual: <http://www.owl-ontologies.com/unnamed.owl#168544656> (<http://www.owl-ontologies.com/unnamed.owl#168544656>)
+
+ObjectPropertyAssertion(<http://www.owl-ontologies.com/unnamed.owl#Owner> <http://www.owl-ontologies.com/unnamed.owl#168544656> <http://www.owl-ontologies.com/unnamed.owl#FlickrUserbt2000@gmail.com>)
+DataPropertyAssertion(<http://www.owl-ontologies.com/unnamed.owl#exif_aperture> <http://www.owl-ontologies.com/unnamed.owl#168544656> "34/10")
+
+
+)

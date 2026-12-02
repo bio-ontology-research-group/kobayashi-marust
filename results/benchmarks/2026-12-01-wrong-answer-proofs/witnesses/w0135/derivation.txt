@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) langCode ⊑ expressionDataProperty
+  (2) domain(expressionDataProperty) = Expression
+  (3) American_English ⊑ English
+  (4) English ≡ ∃langCode.{"en"}
+
+Derivation:
+  [1] x ∈ American_English    by x is an instance of American_English (assumption)
+  [2] x ∈ English    by (3) from [1]
+  [3] x ∈ ∃langCode.{"en"}    by (4) from [2]
+  [4] x ∈ ∃langCode.⊤ᴰ    by has a data value from [3]
+  [5] x ∈ ∃expressionDataProperty.⊤ᴰ    by (1) from [4]
+  [6] x ∈ Expression    by (2) from [5]
+  Hence American_English ⊑ Expression.

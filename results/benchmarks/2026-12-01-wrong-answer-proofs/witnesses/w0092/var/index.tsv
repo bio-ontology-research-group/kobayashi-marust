@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.aktors.org/ontology/support#Tangible-Thing> ObjectComplementOf(<http://www.aktors.org/ontology/support#Intangible-Thing>))
+v2	drop	SubClassOf(<http://www.aktors.org/ontology/support#Intangible-Thing> <http://www.aktors.org/ontology/support#Thing>)
+v3	drop	SubClassOf(<http://www.aktors.org/ontology/support#Tangible-Thing> <http://www.aktors.org/ontology/support#Temporal-Thing>)
+v4	drop	SubClassOf(<http://www.aktors.org/ontology/support#Temporal-Thing> <http://www.aktors.org/ontology/support#Thing>)

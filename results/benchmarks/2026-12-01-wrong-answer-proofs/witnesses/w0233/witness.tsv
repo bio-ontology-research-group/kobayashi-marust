@@ -1,0 +1,8 @@
+witness	w0233
+suite	ore
+ontology	ore_ont_15993
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15993.owl
+query	sub
+A	http://purl.org/co/List
+B	http://purl.org/co/Bag
+serves	elk/cla

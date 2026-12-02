@@ -1,0 +1,4 @@
+EquivalentClasses(<http://www.aktors.org/ontology/support#Tangible-Thing> ObjectComplementOf(<http://www.aktors.org/ontology/support#Intangible-Thing>))
+SubClassOf(<http://www.aktors.org/ontology/support#Intangible-Thing> <http://www.aktors.org/ontology/support#Thing>)
+SubClassOf(<http://www.aktors.org/ontology/support#Tangible-Thing> <http://www.aktors.org/ontology/support#Temporal-Thing>)
+SubClassOf(<http://www.aktors.org/ontology/support#Temporal-Thing> <http://www.aktors.org/ontology/support#Thing>)

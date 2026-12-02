@@ -1,0 +1,2 @@
+EquivalentClasses(<http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation> ObjectSomeValuesFrom(<http://scai.fraunhofer.de/biomarkerO_CV#Is_a> <http://scai.fraunhofer.de/biomarkerO_CV#Biomarker_of_Alzheimer's_disease>))
+EquivalentClasses(<http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation> ObjectSomeValuesFrom(<http://scai.fraunhofer.de/biomarkerO_CV#Is_a> <http://scai.fraunhofer.de/biomarkerO_CV#Biomarker_of_Alzheimer's_disease>))

@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.loa-cnr.it/ontologies/InformationObjects.owl#morpheme> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/InformationObjects.owl#linguistic-object> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#part-of> <http://www.loa-cnr.it/ontologies/InformationObjects.owl#word>) ObjectMinCardinality(1 <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses> owl:Thing)))
+v2	drop	ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object>)
+v3	drop	ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#realized-by> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object>)
+v4	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#endurant>)
+v5	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant>)
+v6	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#realized-by> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#physical-realization>))

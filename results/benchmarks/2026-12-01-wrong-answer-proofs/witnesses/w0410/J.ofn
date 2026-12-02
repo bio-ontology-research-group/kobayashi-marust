@@ -1,0 +1,37 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/FBbi_00000246>))
+Declaration(Class(<http://purl.obolibrary.org/obo/FBbi_00000251>))
+Declaration(Class(<http://purl.obolibrary.org/obo/FBbi_00000316>))
+Declaration(Class(<http://purl.obolibrary.org/obo/FBbi_00000341>))
+Declaration(Class(<http://purl.obolibrary.org/obo/FBbi_00000345>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC1039>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC1040>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/FBbi_00000346>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/FBbi_00000251> (<http://purl.obolibrary.org/obo/FBbi_00000251>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000251> <http://purl.obolibrary.org/obo/FBbi_00000345>)
+SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000251> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000316>))
+
+# Class: <http://purl.obolibrary.org/obo/FBbi_00000345> (<http://purl.obolibrary.org/obo/FBbi_00000345>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000345> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000341>))
+
+
+SubClassOf(ObjectIntersectionOf(<http://purl.obolibrary.org/obo/FBbi_00000345> <http://www.absoluteiri.edu/RELAPPROXC1039> <http://www.absoluteiri.edu/RELAPPROXC1040>) <http://purl.obolibrary.org/obo/FBbi_00000246>)
+SubClassOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000316>) <http://www.absoluteiri.edu/RELAPPROXC1040>)
+SubClassOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000341>) <http://www.absoluteiri.edu/RELAPPROXC1039>)
+)

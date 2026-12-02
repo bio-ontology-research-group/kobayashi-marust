@@ -1,0 +1,8 @@
+witness	w0509
+suite	ore
+ontology	ore_ont_6495
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6495.owl
+query	sub
+A	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#quality-space
+B	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#abstract
+serves	elk/cla,oxidowl/cla

@@ -1,0 +1,4 @@
+FunctionalObjectProperty(<http://km.bench/random/r3>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r3> <http://km.bench/random/r4>)	UseOfIllegalAxiom
+SubClassOf(<http://km.bench/random/C99> ObjectMinCardinality(2 ObjectInverseOf(<http://km.bench/random/r4>) <http://km.bench/random/C182>))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C99> ObjectMinCardinality(2 ObjectInverseOf(<http://km.bench/random/r4>) <http://km.bench/random/C182>))	UseOfObjectPropertyInverse

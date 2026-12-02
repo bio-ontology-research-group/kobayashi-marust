@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://www.susirichter.de/BSOnt/bso.owl#hat_Zusatztitel>))
+Declaration(NamedIndividual(<http://www.susirichter.de/BSOnt/bso.owl#IGA_2006_Finalist>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.susirichter.de/BSOnt/bso.owl#hat_Zusatztitel> (<http://www.susirichter.de/BSOnt/bso.owl#hat_Zusatztitel>)
+
+DataPropertyRange(<http://www.susirichter.de/BSOnt/bso.owl#hat_Zusatztitel> xsd:string)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.susirichter.de/BSOnt/bso.owl#IGA_2006_Finalist> (<http://www.susirichter.de/BSOnt/bso.owl#IGA_2006_Finalist>)
+
+DataPropertyAssertion(<http://www.susirichter.de/BSOnt/bso.owl#hat_Zusatztitel> <http://www.susirichter.de/BSOnt/bso.owl#IGA_2006_Finalist> "Finalist General Strategy, multi-Player category"@de)
+
+
+)

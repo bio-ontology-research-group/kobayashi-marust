@@ -1,0 +1,8 @@
+witness	w0238
+suite	ore
+ontology	ore_ont_16056
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16056.owl
+query	sub
+A	http://www.owl-ontologies.com/unnamed.owl#GG3_Institutionalize_a_Defined_Process
+B	http://www.owl-ontologies.com/unnamed.owl#GG2_Institutionalize_a_Managed_Process
+serves	jfact/cla

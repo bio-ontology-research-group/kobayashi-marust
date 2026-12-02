@@ -1,0 +1,6 @@
+FunctionalDataProperty(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType>)
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet> DataExactCardinality(1 <http://www.ontologydesignpatterns.org/ont/framenet/tbox/annotationSet_ID> xsd:int))
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet> ObjectSomeValuesFrom(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/annotationSetFrame> <http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame>))
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame> ObjectSomeValuesFrom(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/hasFrameElement> <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement>))
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement> DataExactCardinality(1 <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType> DataOneOf("Core"^^xsd:string "Core-Unexpressed"^^xsd:string "Extra-Thematic"^^xsd:string "Peripheral"^^xsd:string)))
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement> DataExactCardinality(1 <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType> xsd:string))

@@ -1,0 +1,8 @@
+witness	w0260
+suite	ore
+ontology	ore_ont_16481
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16481.owl
+query	sub
+A	http://www.mindswap.org/~aditkal/wine.owl#Beaujolais
+B	http://www.mindswap.org/~aditkal/wine.owl#Gamay
+serves	elk/cla

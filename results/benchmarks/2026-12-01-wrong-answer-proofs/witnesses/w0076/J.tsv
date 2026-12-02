@@ -1,0 +1,6 @@
+ClassAssertion(<http://data.nasa.gov/qudt/owl/qudt#Dimension> <http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L>)
+DataPropertyAssertion(<http://data.nasa.gov/qudt/owl/qudt#literal> <http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L> "L"^^xsd:string)
+DataPropertyAssertion(<http://data.nasa.gov/qudt/owl/qudt#symbol> <http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L> "L "^^xsd:string)
+SubClassOf(<http://data.nasa.gov/qudt/owl/qudt#Dimension> <http://data.nasa.gov/qudt/owl/qudt#EnumerationElement>)
+SubClassOf(<http://data.nasa.gov/qudt/owl/qudt#EnumerationElement> DataExactCardinality(1 <http://data.nasa.gov/qudt/owl/qudt#literal> rdfs:Literal))
+SubDataPropertyOf(<http://data.nasa.gov/qudt/owl/qudt#symbol> <http://data.nasa.gov/qudt/owl/qudt#literal>)

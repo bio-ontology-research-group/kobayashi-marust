@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(title) = Reference
+  (2) Academic ⊑ =1 title
+
+Derivation:
+  [1] x ∈ Academic    by x is an instance of Academic (assumption)
+  [2] x ∈ =1 title    by (2) from [1]
+  [3] x ∈ ∃title.⊤ᴰ    by has a data value from [2]
+  [4] x ∈ Reference    by (1) from [3]
+  Hence Academic ⊑ Reference.

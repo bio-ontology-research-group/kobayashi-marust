@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0008585>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0032502>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0061039>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000992>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#results_in_complete_development_of>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/GO#GO_0008585> (<http://purl.org/obo/owl/GO#GO_0008585>)
+
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0008585> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0032502> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#results_in_complete_development_of> <http://purl.org/obo/owl/UBERON#UBERON_0000992>)))
+
+# Class: <http://purl.org/obo/owl/GO#GO_0061039> (<http://purl.org/obo/owl/GO#GO_0061039>)
+
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0061039> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0032502> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#results_in_complete_development_of> <http://purl.org/obo/owl/UBERON#UBERON_0000992>)))
+
+
+)

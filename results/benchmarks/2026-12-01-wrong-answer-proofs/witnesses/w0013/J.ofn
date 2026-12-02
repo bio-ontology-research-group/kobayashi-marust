@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0009790>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000911>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000042>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000674>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#inheres_in>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000042> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000042>)
+
+EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000042> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000911> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#inheres_in> <http://purl.org/obo/owl/GO#GO_0009790>)))
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000674> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000674>)
+
+EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000674> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000911> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#inheres_in> <http://purl.org/obo/owl/GO#GO_0009790>)))
+
+
+)

@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) ENVO_01000034 ≡ CHEBI_17347 ⊓ ⊤
+
+Derivation:
+  [1] x ∈ CHEBI_17347    by x is an instance of CHEBI_17347 (assumption)
+  [2] x ∈ CHEBI_17347 ⊓ ⊤    by conjunction from [1]
+  [3] x ∈ ENVO_01000034    by (1) from [2]
+  Hence CHEBI_17347 ⊑ ENVO_01000034.

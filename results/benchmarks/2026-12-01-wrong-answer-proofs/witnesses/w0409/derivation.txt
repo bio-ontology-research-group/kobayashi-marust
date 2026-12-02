@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) HP_0000315 ≡ PATO_0000001 ⊓ ∃inheres_in_part_of.FMA_54448 ⊓ ∃qualifier.PATO_0000460
+  (2) HP_0000478 ≡ PATO_0000001 ⊓ ∃inheres_in_part_of.FMA_54448 ⊓ ∃qualifier.PATO_0000460
+
+Derivation:
+  [1] x ∈ HP_0000315    by x is an instance of HP_0000315 (assumption)
+  [2] x ∈ PATO_0000001 ⊓ ∃inheres_in_part_of.FMA_54448 ⊓ ∃qualifier.PATO_0000460    by (1) from [1]
+  [3] x ∈ HP_0000478    by (2) from [2]
+  Hence HP_0000315 ⊑ HP_0000478.

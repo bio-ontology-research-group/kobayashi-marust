@@ -1,0 +1,8 @@
+witness	w0357
+suite	ore
+ontology	ore_ont_338
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_338.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/F10_Person
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/E21_Person
+serves	oxidowl/cla

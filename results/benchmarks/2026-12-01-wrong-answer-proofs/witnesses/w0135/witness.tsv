@@ -1,0 +1,8 @@
+witness	w0135
+suite	ore
+ontology	ore_ont_13584
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13584.owl
+query	sub
+A	http://grapson.com/expression#American_English
+B	http://grapson.com/expression#Expression
+serves	elk/cla,oxidowl/cla,whelk/cla

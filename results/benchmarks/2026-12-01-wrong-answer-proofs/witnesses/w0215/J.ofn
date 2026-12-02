@@ -1,0 +1,50 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC233>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC420>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC47>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing>))
+Declaration(ObjectProperty(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#has-affiliation>))
+Declaration(ObjectProperty(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at> (<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at>)
+
+SubObjectPropertyOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#has-affiliation>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.absoluteiri.edu/RELAPPROXC420> (<http://www.absoluteiri.edu/RELAPPROXC420>)
+
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC420> ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at> <http://www.absoluteiri.edu/RELAPPROXC47>))
+
+# Class: <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person> (<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person>)
+
+SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person>)
+
+# Class: <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person> (<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person>)
+
+SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing>)
+
+# Class: <http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing> (<http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing>)
+
+SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing> <http://www.absoluteiri.edu/RELAPPROXC233>)
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#has-affiliation> owl:Thing) <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person>)
+)

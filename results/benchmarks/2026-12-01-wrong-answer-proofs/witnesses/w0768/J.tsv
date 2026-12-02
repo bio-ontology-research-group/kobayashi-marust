@@ -1,0 +1,3 @@
+DisjointClasses(<http://ex.org/A> <http://ex.org/F>)
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/F>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))
+SubClassOf(<http://ex.org/B> ObjectAllValuesFrom(<http://ex.org/ri> <http://ex.org/F>))

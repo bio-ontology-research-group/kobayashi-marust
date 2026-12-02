@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) BibliographicReference ⊑ Expression
+  (2) Endeavour ≡ Expression ⊔ Item ⊔ Manifestation ⊔ Work
+
+Derivation:
+  [1] x ∈ BibliographicReference    by x is an instance of BibliographicReference (assumption)
+  [2] x ∈ Expression    by (1) from [1]
+  [3] x ∈ Expression ⊔ Item ⊔ Manifestation ⊔ Work    by union from [2]
+  [4] x ∈ Endeavour    by (2) from [3]
+  Hence BibliographicReference ⊑ Endeavour.

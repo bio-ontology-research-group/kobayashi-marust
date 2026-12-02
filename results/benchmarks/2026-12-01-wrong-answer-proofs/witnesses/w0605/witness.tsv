@@ -1,0 +1,8 @@
+witness	w0605
+suite	ore
+ontology	ore_ont_8460
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8460.owl
+query	sub
+A	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session
+B	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence-situation
+serves	elk/cla,oxidowl/cla,whelk/cla

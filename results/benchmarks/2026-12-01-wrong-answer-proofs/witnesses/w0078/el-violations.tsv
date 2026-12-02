@@ -1,0 +1,1 @@
+ObjectPropertyDomain(<http://micra.com/COSMO/COSMO.owl#hasQualitativeAttribute> ObjectUnionOf(<http://micra.com/COSMO/COSMO.owl#Event> <http://micra.com/COSMO/COSMO.owl#Object> <http://micra.com/COSMO/COSMO.owl#ObjectType> <http://micra.com/COSMO/COSMO.owl#PhysicalSubstance> <http://micra.com/COSMO/COSMO.owl#SubstanceType>))	UseOfIllegalClassExpression

@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC1023> ObjectSomeValuesFrom(<http://aims.fao.org/aos/geopolitical.owl#nameListFR> <http://www.absoluteiri.edu/RELAPPROXC410RELAPPROXQ2>))
+v2	drop	SubClassOf(ObjectSomeValuesFrom(<http://aims.fao.org/aos/geopolitical.owl#hasListName> owl:Thing) <http://aims.fao.org/aos/geopolitical.owl#area>)
+v3	drop	SubObjectPropertyOf(<http://aims.fao.org/aos/geopolitical.owl#nameListFR> <http://aims.fao.org/aos/geopolitical.owl#hasListName>)

@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/FMA#FMA_54448>))
+Declaration(Class(<http://purl.org/obo/owl/HP#HP_0000315>))
+Declaration(Class(<http://purl.org/obo/owl/HP#HP_0000478>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000001>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000460>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in_part_of>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#qualifier>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/HP#HP_0000315> (<http://purl.org/obo/owl/HP#HP_0000315>)
+
+EquivalentClasses(<http://purl.org/obo/owl/HP#HP_0000315> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in_part_of> <http://purl.org/obo/owl/FMA#FMA_54448>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+
+# Class: <http://purl.org/obo/owl/HP#HP_0000478> (<http://purl.org/obo/owl/HP#HP_0000478>)
+
+EquivalentClasses(<http://purl.org/obo/owl/HP#HP_0000478> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in_part_of> <http://purl.org/obo/owl/FMA#FMA_54448>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+
+
+)

@@ -1,0 +1,8 @@
+witness	w0595
+suite	ore
+ontology	ore_ont_8166
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8166.owl
+query	sub
+A	http://www.ontologydesignpatterns.org/ont/cnr/retescientifica.owl#Dipartimento
+B	http://www.ontologydesignpatterns.org/ont/cnr/strutturacnr.owl#CentroDiSpesa
+serves	elk/cla,oxidowl/cla,whelk/cla

@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/CHEBI#CHEBI_15377>))
+Declaration(Class(<http://purl.org/obo/owl/CHEBI#CHEBI_16027>))
+Declaration(Class(<http://purl.org/obo/owl/CHEBI#CHEBI_16134>))
+Declaration(Class(<http://purl.org/obo/owl/CHEBI#CHEBI_17202>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0003824>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0003876>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0047623>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#has_input>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#has_output>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/GO#GO_0003876> (<http://purl.org/obo/owl/GO#GO_0003876>)
+
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0003876> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0003824> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_input> <http://purl.org/obo/owl/CHEBI#CHEBI_15377>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_input> <http://purl.org/obo/owl/CHEBI#CHEBI_16027>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_output> <http://purl.org/obo/owl/CHEBI#CHEBI_16134>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_output> <http://purl.org/obo/owl/CHEBI#CHEBI_17202>)))
+
+# Class: <http://purl.org/obo/owl/GO#GO_0047623> (<http://purl.org/obo/owl/GO#GO_0047623>)
+
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0047623> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0003824> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_input> <http://purl.org/obo/owl/CHEBI#CHEBI_15377>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_input> <http://purl.org/obo/owl/CHEBI#CHEBI_16027>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_output> <http://purl.org/obo/owl/CHEBI#CHEBI_16134>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_output> <http://purl.org/obo/owl/CHEBI#CHEBI_17202>)))
+
+
+)

@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Observations>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/time.owl#ObservationEvent>))
+Declaration(Class(<http://www.csiro.au/EventOntology#Alert>))
+Declaration(Class(<http://www.csiro.au/EventOntology#Event>))
+Declaration(ObjectProperty(<http://www.csiro.au/EventOntology#consistOf>))
+Declaration(ObjectProperty(<http://www.csiro.au/EventOntology#doRelease>))
+Declaration(DataProperty(<http://www.csiro.au/EventOntology#usingStrictOrder>))
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/time.owl#ObservationEvent> (<http://sweet.jpl.nasa.gov/2.0/time.owl#ObservationEvent>)
+
+EquivalentClasses(<http://sweet.jpl.nasa.gov/2.0/time.owl#ObservationEvent> ObjectIntersectionOf(<http://www.csiro.au/EventOntology#Event> ObjectExactCardinality(1 <http://www.csiro.au/EventOntology#consistOf> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Observations>) ObjectExactCardinality(1 <http://www.csiro.au/EventOntology#doRelease> <http://www.csiro.au/EventOntology#Alert>) DataAllValuesFrom(<http://www.csiro.au/EventOntology#usingStrictOrder> xsd:boolean)))
+
+
+)

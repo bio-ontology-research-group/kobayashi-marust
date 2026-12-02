@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://lod.taxonconcept.org/ontology/txn.owl#Occurrence> <http://rdf.geospecies.org/ont/geospecies#Observation>)
+v2	drop	SubClassOf(<http://rdf.geospecies.org/ont/geospecies#Observation> <http://purl.org/NET/c4dm/event.owl#Event>)

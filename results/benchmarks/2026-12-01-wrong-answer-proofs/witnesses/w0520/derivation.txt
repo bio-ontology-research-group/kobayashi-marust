@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) LanguageLevel ⊑ OrderingClassification
+
+Derivation:
+  [1] x ∈ LanguageLevel    by x is an instance of LanguageLevel (assumption)
+  [2] x ∈ OrderingClassification    by (1) from [1]
+  Hence LanguageLevel ⊑ OrderingClassification.

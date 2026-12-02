@@ -1,0 +1,7 @@
+DataPropertyAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377> "Database integration: the key to data interoperability"^^xsd:string)
+DataPropertyDomain(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference>)
+ObjectPropertyAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#author> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377> _:genid2147483666)
+ObjectPropertyAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#editor> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377> _:genid2147483667)
+SubClassOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference> ObjectMaxCardinality(1 <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#humanCreator> owl:Thing))
+SubObjectPropertyOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#author> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#humanCreator>)
+SubObjectPropertyOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#editor> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#humanCreator>)

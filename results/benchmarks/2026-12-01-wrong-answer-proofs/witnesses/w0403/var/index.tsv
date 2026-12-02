@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#nlx_neuron_nt_090802> ObjectIntersectionOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#sao1417703748> ObjectSomeValuesFrom(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#has_neurotransmitter> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#sao185580330>)))
+v2	drop	SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#nifext_103> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#nlx_neuron_nt_090802>)

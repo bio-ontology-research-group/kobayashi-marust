@@ -1,0 +1,37 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/GO_0014827>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MA_0000339>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0000742>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0004005>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PATO_0002018>))
+Declaration(Class(<http://purl.obolibrary.org/obo/__ileal_smooth_muscle_contractility>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/OBO_REL_inheres_in>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/occurs_in>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/MP_0000742> (<http://purl.obolibrary.org/obo/MP_0000742>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/MP_0000742> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PATO_0002018> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_inheres_in> <http://purl.obolibrary.org/obo/__ileal_smooth_muscle_contractility>)))
+
+# Class: <http://purl.obolibrary.org/obo/MP_0004005> (<http://purl.obolibrary.org/obo/MP_0004005>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/MP_0004005> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PATO_0002018> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_inheres_in> <http://purl.obolibrary.org/obo/GO_0014827>)))
+
+# Class: <http://purl.obolibrary.org/obo/__ileal_smooth_muscle_contractility> (<http://purl.obolibrary.org/obo/__ileal_smooth_muscle_contractility>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/__ileal_smooth_muscle_contractility> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/GO_0014827> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/occurs_in> <http://purl.obolibrary.org/obo/MA_0000339>)))
+
+
+)

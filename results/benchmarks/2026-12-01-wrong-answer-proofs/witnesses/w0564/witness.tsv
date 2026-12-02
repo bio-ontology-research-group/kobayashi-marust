@@ -1,0 +1,8 @@
+witness	w0564
+suite	ore
+ontology	ore_ont_7712
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7712.owl
+query	sub
+A	http://purl.obolibrary.org/obo/CL_0001019
+B	http://purl.obolibrary.org/obo/CL_0000763
+serves	elk/cla

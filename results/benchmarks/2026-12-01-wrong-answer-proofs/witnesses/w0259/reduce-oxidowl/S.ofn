@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#DryRiesling>))
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#Riesling>))
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#WhiteNonSweetWine>))
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#WhiteWine>))
+Declaration(ObjectProperty(<http://www.mindswap.org/~aditkal/wine.owl#hasSugar>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Dry>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#OffDry>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Sweet>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.mindswap.org/~aditkal/wine.owl#DryRiesling> (<http://www.mindswap.org/~aditkal/wine.owl#DryRiesling>)
+
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#DryRiesling> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Riesling> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#hasSugar> <http://www.mindswap.org/~aditkal/wine.owl#Dry>)))
+
+# Class: <http://www.mindswap.org/~aditkal/wine.owl#WhiteNonSweetWine> (<http://www.mindswap.org/~aditkal/wine.owl#WhiteNonSweetWine>)
+
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#WhiteNonSweetWine> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#WhiteWine> ObjectAllValuesFrom(<http://www.mindswap.org/~aditkal/wine.owl#hasSugar> ObjectOneOf(<http://www.mindswap.org/~aditkal/wine.owl#Dry> <http://www.mindswap.org/~aditkal/wine.owl#OffDry>))))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Dry> (<http://www.mindswap.org/~aditkal/wine.owl#Dry>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#OffDry> (<http://www.mindswap.org/~aditkal/wine.owl#OffDry>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Sweet> (<http://www.mindswap.org/~aditkal/wine.owl#Sweet>)
+
+
+
+DifferentIndividuals(<http://www.mindswap.org/~aditkal/wine.owl#Dry> <http://www.mindswap.org/~aditkal/wine.owl#OffDry> <http://www.mindswap.org/~aditkal/wine.owl#Sweet>)
+)

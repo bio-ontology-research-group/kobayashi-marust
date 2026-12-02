@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais>))
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Gamay>))
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Wine>))
+Declaration(ObjectProperty(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#locatedIn>))
+Declaration(ObjectProperty(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#BeaujolaisRegion>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#GamayGrape>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais>)
+
+EquivalentClasses(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais> ObjectIntersectionOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Wine> ObjectHasValue(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#locatedIn> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#BeaujolaisRegion>)))
+SubClassOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais> ObjectHasValue(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#GamayGrape>))
+SubClassOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais> ObjectMaxCardinality(1 <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape>))
+
+# Class: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Gamay> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Gamay>)
+
+EquivalentClasses(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Gamay> ObjectIntersectionOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Wine> ObjectHasValue(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#GamayGrape>) ObjectMaxCardinality(1 <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape>)))
+
+
+
+)

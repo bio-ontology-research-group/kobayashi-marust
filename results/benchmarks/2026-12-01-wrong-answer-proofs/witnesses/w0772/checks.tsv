@@ -1,0 +1,24 @@
+var/v0.ofn	hermit	inconsistent
+var/v1.ofn	hermit	consistent
+var/v2.ofn	hermit	consistent
+var/v3.ofn	hermit	consistent
+var/v4.ofn	hermit	consistent
+var/v5.ofn	hermit	consistent
+var/v0.ofn	openllet	error:java.lang.RuntimeException: openllet.core.exceptions.InternalReasonerException: Adding type to a pruned node anon(1) FunMin(http://ex.org/r,1,http://ex.org/C)
+var/v1.ofn	openllet	error:java.lang.RuntimeException: openllet.core.exceptions.InternalReasonerException: Adding type to a pruned node anon(1) FunMin(http://ex.org/r,1,http://ex.org/C)
+var/v2.ofn	openllet	consistent
+var/v3.ofn	openllet	consistent
+var/v4.ofn	openllet	consistent
+var/v5.ofn	openllet	consistent
+var/v0.ofn	konclude	inconsistent
+var/v0.ofn	km	inconsistent 
+var/v1.ofn	konclude	consistent
+var/v1.ofn	km	consistent 
+var/v2.ofn	konclude	consistent
+var/v2.ofn	km	consistent 
+var/v3.ofn	konclude	consistent
+var/v3.ofn	km	consistent 
+var/v4.ofn	konclude	consistent
+var/v4.ofn	km	consistent 
+var/v5.ofn	konclude	consistent
+var/v5.ofn	km	consistent 

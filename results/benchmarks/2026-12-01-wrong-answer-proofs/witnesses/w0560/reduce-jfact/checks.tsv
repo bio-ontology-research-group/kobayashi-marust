@@ -1,0 +1,4 @@
+reduce-jfact/ext.ofn	hermit	error:java.lang.RuntimeException: org.semanticweb.HermiT.datatypes.MalformedLiteralException: Literal " http://www.who.int/classifications/apps/icd/icd10online/?gb00.htm+b01 "^^<http://www.w3.org/2001/XMLSchema#anyURI> is malformed
+reduce-jfact/ext.ofn	openllet	consistent
+reduce-jfact/ext.ofn	konclude	consistent
+reduce-jfact/ext.ofn	km	consistent 

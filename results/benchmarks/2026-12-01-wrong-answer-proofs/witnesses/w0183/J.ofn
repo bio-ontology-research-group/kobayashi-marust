@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://dataportal.ucar.edu/schemas/vsto.owl#reference>))
+Declaration(NamedIndividual(<http://dataportal.ucar.edu/schemas/cedar.owl#cedar_instrument_180>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://dataportal.ucar.edu/schemas/vsto.owl#reference> (<http://dataportal.ucar.edu/schemas/vsto.owl#reference>)
+
+DataPropertyRange(<http://dataportal.ucar.edu/schemas/vsto.owl#reference> xsd:string)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://dataportal.ucar.edu/schemas/cedar.owl#cedar_instrument_180> (<http://dataportal.ucar.edu/schemas/cedar.owl#cedar_instrument_180>)
+
+DataPropertyAssertion(<http://dataportal.ucar.edu/schemas/vsto.owl#reference> <http://dataportal.ucar.edu/schemas/cedar.owl#cedar_instrument_180> "http://cedarweb.hao.ucar.edu:8081/instruments/eqb.html"@en)
+
+
+)

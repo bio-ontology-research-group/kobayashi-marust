@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation>))
+Declaration(Class(<http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation>))
+Declaration(Class(<http://scai.fraunhofer.de/biomarkerO_CV#Biomarker_of_Alzheimer's_disease>))
+Declaration(ObjectProperty(<http://scai.fraunhofer.de/biomarkerO_CV#Is_a>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation> (<http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation>)
+
+EquivalentClasses(<http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation> ObjectSomeValuesFrom(<http://scai.fraunhofer.de/biomarkerO_CV#Is_a> <http://scai.fraunhofer.de/biomarkerO_CV#Biomarker_of_Alzheimer's_disease>))
+
+# Class: <http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation> (<http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation>)
+
+EquivalentClasses(<http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation> ObjectSomeValuesFrom(<http://scai.fraunhofer.de/biomarkerO_CV#Is_a> <http://scai.fraunhofer.de/biomarkerO_CV#Biomarker_of_Alzheimer's_disease>))
+
+
+)

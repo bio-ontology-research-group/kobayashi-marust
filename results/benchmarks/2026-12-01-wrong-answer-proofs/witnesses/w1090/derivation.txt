@@ -1,0 +1,22 @@
+Justification J in DL notation:
+  (1) r3 ≡ r4⁻
+  (2) range(r4) = C184  i.e. ⊤ ⊑ ∀r4.C184
+  (3) C106 ⊑ C78
+  (4) C184 ⊑ C128
+  (5) C20 ⊑ C5
+  (6) C31 ⊑ C20
+  (7) C5 ⊑ ∃r3.(C141 ⊓ C19)
+  (8) C78 ⊑ C31
+
+Derivation:
+  [1] y1 ∈ ∀r4.C184    by (2)
+  [2] x ∈ C106    by x is an instance of C106 (assumption)
+  [3] x ∈ C78    by (3) from [2]
+  [4] x ∈ C31    by (8) from [3]
+  [5] x ∈ C20    by (6) from [4]
+  [6] x ∈ C5    by (5) from [5]
+  [7] x ∈ ∃r3.(C141 ⊓ C19)    by (7) from [6]
+  [8] y1 ∈ C141 ⊓ C19    by a r3-successor required by ∃r3.(C141 ⊓ C19) from [7]
+  [9] x ∈ C184    by ∀ propagation via r3⁻ ⊑ r4 from [1], [8]
+  [10] x ∈ C128    by (4) from [9]
+  Hence C106 ⊑ C128.

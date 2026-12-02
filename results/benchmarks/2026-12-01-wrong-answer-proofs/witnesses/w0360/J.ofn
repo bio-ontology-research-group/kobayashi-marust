@@ -1,0 +1,37 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#ChemicalState>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter>))
+############################
+#   Classes
+############################
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid> (<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid>)
+
+EquivalentClasses(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid> ObjectUnionOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid>))
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas> (<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid> (<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter> (<http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#ChemicalState>)
+
+
+)

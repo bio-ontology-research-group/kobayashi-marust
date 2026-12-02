@@ -1,0 +1,3 @@
+hermit	timeout	0
+openllet	error:java.lang.RuntimeException: java.lang.StackOverflowError	0
+jfact	error:java.lang.RuntimeException: java.lang.StackOverflowError	0

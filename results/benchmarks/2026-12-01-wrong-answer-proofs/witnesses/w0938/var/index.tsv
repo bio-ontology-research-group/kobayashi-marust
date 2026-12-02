@@ -1,0 +1,12 @@
+v0	J+Q
+v1	drop	ClassAssertion(DataHasValue(<http://ex.org/d0> "1"^^xsd:integer) <http://ex.org/a1>)
+v2	drop	DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a5> "2"^^xsd:integer)
+v3	drop	FunctionalDataProperty(<http://ex.org/d0>)
+v4	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v5	drop	InverseFunctionalObjectProperty(<http://ex.org/r>)
+v6	drop	ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a0> <http://ex.org/a3>)
+v7	drop	ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a2> <http://ex.org/a0>)
+v8	drop	ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a2> <http://ex.org/a3>)
+v9	drop	ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a2> <http://ex.org/a4>)
+v10	drop	ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a5> <http://ex.org/a2>)
+v11	drop	SameIndividual(<http://ex.org/a1> <http://ex.org/a4>)

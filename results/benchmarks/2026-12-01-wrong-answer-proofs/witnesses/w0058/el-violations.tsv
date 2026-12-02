@@ -1,0 +1,1 @@
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#quality-space> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#region> ObjectAllValuesFrom(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#overlaps> ObjectComplementOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#quality-space>))))	UseOfIllegalClassExpression

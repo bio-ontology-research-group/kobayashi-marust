@@ -1,0 +1,5 @@
+EquivalentObjectProperties(<http://ex.org/q> <http://ex.org/r>)
+InverseFunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/B> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/F>)))
+SubClassOf(<http://ex.org/C> ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/A>)))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/q>)

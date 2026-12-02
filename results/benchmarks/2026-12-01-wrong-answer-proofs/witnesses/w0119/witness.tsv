@@ -1,0 +1,8 @@
+witness	w0119
+suite	ore
+ontology	ore_ont_1325
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1325.owl
+query	unsat
+A	http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Autre_type
+B	
+serves	oxidowl/cla

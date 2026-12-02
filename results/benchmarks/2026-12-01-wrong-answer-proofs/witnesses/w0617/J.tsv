@@ -1,0 +1,3 @@
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC2268> ObjectSomeValuesFrom(<http://www.biopax.org/release/biopax-level2.owl#ID> <http://www.absoluteiri.edu/RELAPPROXC2265RELAPPROXQ2>))
+SubClassOf(<http://www.biopax.org/release/biopax-level2.owl#xref> <http://www.absoluteiri.edu/RELAPPROXC11>)
+SubClassOf(ObjectSomeValuesFrom(<http://www.biopax.org/release/biopax-level2.owl#ID> owl:Thing) <http://www.biopax.org/release/biopax-level2.owl#xref>)

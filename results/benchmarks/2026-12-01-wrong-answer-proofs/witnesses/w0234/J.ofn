@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/spar/biro/BibliographicReference>))
+Declaration(Class(<http://purl.org/vocab/frbr/core#Endeavour>))
+Declaration(Class(<http://purl.org/vocab/frbr/core#Expression>))
+Declaration(Class(<http://purl.org/vocab/frbr/core#Item>))
+Declaration(Class(<http://purl.org/vocab/frbr/core#Manifestation>))
+Declaration(Class(<http://purl.org/vocab/frbr/core#Work>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/spar/biro/BibliographicReference> (<http://purl.org/spar/biro/BibliographicReference>)
+
+SubClassOf(<http://purl.org/spar/biro/BibliographicReference> <http://purl.org/vocab/frbr/core#Expression>)
+
+# Class: <http://purl.org/vocab/frbr/core#Endeavour> (<http://purl.org/vocab/frbr/core#Endeavour>)
+
+EquivalentClasses(<http://purl.org/vocab/frbr/core#Endeavour> ObjectUnionOf(<http://purl.org/vocab/frbr/core#Expression> <http://purl.org/vocab/frbr/core#Item> <http://purl.org/vocab/frbr/core#Manifestation> <http://purl.org/vocab/frbr/core#Work>))
+
+
+)

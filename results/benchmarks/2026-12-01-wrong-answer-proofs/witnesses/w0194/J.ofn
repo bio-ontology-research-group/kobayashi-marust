@@ -1,0 +1,56 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/CL_0000624>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CL_0000625>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0000217>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0000717>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0006387>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0008073>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0008077>))
+Declaration(Class(<http://purl.obolibrary.org/obo/MP_0008081>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PATO_0000460>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PATO_0001555>))
+Declaration(Class(<http://purl.obolibrary.org/obo/_#_single_positive_T_cell>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/BFO_0000070>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/RO_0002180>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/MP_0000717> (<http://purl.obolibrary.org/obo/MP_0000717>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/MP_0000717> <http://purl.obolibrary.org/obo/MP_0000217>)
+
+# Class: <http://purl.obolibrary.org/obo/MP_0006387> (<http://purl.obolibrary.org/obo/MP_0006387>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/MP_0006387> <http://purl.obolibrary.org/obo/MP_0000717>)
+
+# Class: <http://purl.obolibrary.org/obo/MP_0008073> (<http://purl.obolibrary.org/obo/MP_0008073>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/MP_0008073> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PATO_0001555> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000070> <http://purl.obolibrary.org/obo/CL_0000624>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/RO_0002180> <http://purl.obolibrary.org/obo/PATO_0000460>)))
+SubClassOf(<http://purl.obolibrary.org/obo/MP_0008073> <http://purl.obolibrary.org/obo/MP_0006387>)
+
+# Class: <http://purl.obolibrary.org/obo/MP_0008077> (<http://purl.obolibrary.org/obo/MP_0008077>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/MP_0008077> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PATO_0001555> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000070> <http://purl.obolibrary.org/obo/CL_0000625>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/RO_0002180> <http://purl.obolibrary.org/obo/PATO_0000460>)))
+SubClassOf(<http://purl.obolibrary.org/obo/MP_0008077> <http://purl.obolibrary.org/obo/MP_0006387>)
+
+# Class: <http://purl.obolibrary.org/obo/MP_0008081> (<http://purl.obolibrary.org/obo/MP_0008081>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/MP_0008081> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PATO_0001555> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000070> <http://purl.obolibrary.org/obo/_#_single_positive_T_cell>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/RO_0002180> <http://purl.obolibrary.org/obo/PATO_0000460>)))
+
+# Class: <http://purl.obolibrary.org/obo/_#_single_positive_T_cell> (<http://purl.obolibrary.org/obo/_#_single_positive_T_cell>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/_#_single_positive_T_cell> ObjectUnionOf(<http://purl.obolibrary.org/obo/CL_0000624> <http://purl.obolibrary.org/obo/CL_0000625>))
+
+
+)

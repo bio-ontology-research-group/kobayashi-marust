@@ -1,0 +1,8 @@
+witness	w0065
+suite	ore
+ontology	ore_ont_11685
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11685.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#AacType
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#PropertyGroup
+serves	oxidowl/cla

@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v2	drop	SubClassOf(<http://ex.org/B> ObjectHasSelf(<http://ex.org/r>))
+v3	drop	SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/A>))

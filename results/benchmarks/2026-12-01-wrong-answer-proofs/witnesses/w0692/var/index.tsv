@@ -1,0 +1,10 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://ex.org/B> <http://ex.org/D>)
+v2	drop	EquivalentObjectProperties(<http://ex.org/q> <http://ex.org/r>)
+v3	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v4	drop	InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+v5	drop	SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/F>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))
+v6	drop	SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/ri> <http://ex.org/B>))
+v7	drop	SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/G>))
+v8	drop	SubClassOf(<http://ex.org/G> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/D>))
+v9	drop	SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/q>)

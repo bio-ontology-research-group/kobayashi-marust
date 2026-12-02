@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) A ⊑ ∀r.F
+  (2) B ⊑ ∃r.D
+  (3) D , F are disjoint
+  (4) A(a3)
+  (5) B(a3)
+
+Derivation:
+  [1] a3 ∈ B    by (5)
+  [2] a3 ∈ ∃r.D    by (2) from [1]
+  [3] y1 ∈ D    by a r-successor required by ∃r.D from [2]
+  [4] a3 ∈ A    by (4)
+  [5] a3 ∈ ∀r.F    by (1) from [4]
+  [6] y1 ∈ F    by ∀ propagation from [5], [3]
+  [7] y1 ∈ D ⊓ F    by conjunction from [3], [6]
+  [8] y1 ∈ ⊥    by (3) from [7]
+  [9] a3 ∈ ⊥    by a related element is impossible from [8], [3]
+  Hence the ontology is inconsistent.

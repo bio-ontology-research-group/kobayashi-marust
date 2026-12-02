@@ -1,0 +1,4 @@
+EquivalentClasses(<http://km.bench/random/C16> ObjectIntersectionOf(<http://km.bench/random/C10> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r1>) <http://km.bench/random/C14>)))	UseOfObjectPropertyInverse
+InverseObjectProperties(<http://km.bench/random/r1> <http://km.bench/random/r0>)	UseOfIllegalAxiom
+SubClassOf(<http://km.bench/random/C2> ObjectAllValuesFrom(ObjectInverseOf(<http://km.bench/random/r0>) ObjectIntersectionOf(<http://km.bench/random/C21> ObjectComplementOf(<http://km.bench/random/C8>))))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C2> ObjectAllValuesFrom(ObjectInverseOf(<http://km.bench/random/r0>) ObjectIntersectionOf(<http://km.bench/random/C21> ObjectComplementOf(<http://km.bench/random/C8>))))	UseOfObjectPropertyInverse

@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) Biomolecules ⊑ Biological_Entity
+  (2) LC_Dicarboxylic_acids ≡ =2 hasPart.Carboxylic_Acid_Group ⊓ LC_Fatty_Acids_and_Conjugates ⊓ ∀hasPart.Carboxylic_Acid_Group
+  (3) LC_Fatty_Acids_and_Conjugates ⊑ LC_Fatty_Acyls
+  (4) LC_Fatty_Acyls ⊑ Lipid
+  (5) Lipid ⊑ Small_Molecules
+  (6) Small_Molecules ⊑ Biomolecules
+
+Derivation:
+  [1] x ∈ LC_Dicarboxylic_acids    by x is an instance of LC_Dicarboxylic_acids (assumption)
+  [2] x ∈ =2 hasPart.Carboxylic_Acid_Group ⊓ LC_Fatty_Acids_and_Conjugates ⊓ ∀hasPart.Carboxylic_Acid_Group    by (2) from [1]
+  [3] x ∈ LC_Fatty_Acids_and_Conjugates    by conjunction from [2]
+  [4] x ∈ LC_Fatty_Acyls    by (3) from [3]
+  [5] x ∈ Lipid    by (4) from [4]
+  [6] x ∈ Small_Molecules    by (5) from [5]
+  [7] x ∈ Biomolecules    by (6) from [6]
+  [8] x ∈ Biological_Entity    by (1) from [7]
+  Hence LC_Dicarboxylic_acids ⊑ Biological_Entity.

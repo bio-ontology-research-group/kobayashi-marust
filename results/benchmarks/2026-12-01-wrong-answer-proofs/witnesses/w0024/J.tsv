@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse> ObjectIntersectionOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#MealCourse> ObjectAllValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#hasFood> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFish>)))
+SubClassOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#MealCourse> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing>)

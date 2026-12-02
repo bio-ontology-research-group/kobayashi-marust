@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) domain(organizedBy) = Generic_Practice  i.e. ∃organizedBy.⊤ ⊑ Generic_Practice
+  (2) Generic_Goal ≡ ∀achievedBy.Generic_Practice
+  (3) Generic_Practice ≡ ∀organizedBy.Common_Feature
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

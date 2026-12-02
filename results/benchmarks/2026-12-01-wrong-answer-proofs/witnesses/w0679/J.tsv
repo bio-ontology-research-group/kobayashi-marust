@@ -1,0 +1,8 @@
+DisjointClasses(<http://ex.org/F> <http://ex.org/G>)
+EquivalentObjectProperties(<http://ex.org/q> <http://ex.org/r>)
+FunctionalObjectProperty(<http://ex.org/r>)
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/D>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))
+SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/ri> <http://ex.org/G>))
+SubClassOf(<http://ex.org/D> ObjectMinCardinality(1 <http://ex.org/q> <http://ex.org/F>))
+SubClassOf(<http://ex.org/G> ObjectHasSelf(<http://ex.org/q>))

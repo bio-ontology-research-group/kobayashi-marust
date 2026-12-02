@@ -1,0 +1,36 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#AstronomicalTwilight>))
+Declaration(Class(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#SunBelowHorizon>))
+Declaration(Class(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#WeatherPhenomenon>))
+Declaration(ObjectProperty(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#hasSunDirection>))
+Declaration(ObjectProperty(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#hasSunElevationAngle>))
+Declaration(ObjectProperty(<http://purl.oclc.org/NET/muo/muo#measuredIn>))
+Declaration(DataProperty(<http://purl.oclc.org/NET/muo/muo#numericalValue>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree>))
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://paul.staroch.name/thesis/SmartHomeWeather.owl#AstronomicalTwilight> (<http://paul.staroch.name/thesis/SmartHomeWeather.owl#AstronomicalTwilight>)
+
+EquivalentClasses(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#AstronomicalTwilight> ObjectIntersectionOf(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#WeatherPhenomenon> ObjectSomeValuesFrom(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#hasSunDirection> ObjectIntersectionOf(ObjectHasValue(<http://purl.oclc.org/NET/muo/muo#measuredIn> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree>) DataSomeValuesFrom(<http://purl.oclc.org/NET/muo/muo#numericalValue> DatatypeRestriction(xsd:nonNegativeInteger xsd:maxExclusive "360"^^xsd:integer)))) ObjectSomeValuesFrom(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#hasSunElevationAngle> ObjectIntersectionOf(ObjectHasValue(<http://purl.oclc.org/NET/muo/muo#measuredIn> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree>) DataSomeValuesFrom(<http://purl.oclc.org/NET/muo/muo#numericalValue> DatatypeRestriction(xsd:float xsd:minInclusive "-18.0"^^xsd:float)) DataSomeValuesFrom(<http://purl.oclc.org/NET/muo/muo#numericalValue> DatatypeRestriction(xsd:float xsd:maxExclusive "-12.0"^^xsd:float))))))
+
+# Class: <http://paul.staroch.name/thesis/SmartHomeWeather.owl#SunBelowHorizon> (<http://paul.staroch.name/thesis/SmartHomeWeather.owl#SunBelowHorizon>)
+
+EquivalentClasses(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#SunBelowHorizon> ObjectIntersectionOf(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#WeatherPhenomenon> ObjectSomeValuesFrom(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#hasSunDirection> ObjectIntersectionOf(ObjectHasValue(<http://purl.oclc.org/NET/muo/muo#measuredIn> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree>) DataSomeValuesFrom(<http://purl.oclc.org/NET/muo/muo#numericalValue> DatatypeRestriction(xsd:nonNegativeInteger xsd:maxExclusive "360"^^xsd:integer)))) ObjectSomeValuesFrom(<http://paul.staroch.name/thesis/SmartHomeWeather.owl#hasSunElevationAngle> ObjectIntersectionOf(ObjectHasValue(<http://purl.oclc.org/NET/muo/muo#measuredIn> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree>) DataSomeValuesFrom(<http://purl.oclc.org/NET/muo/muo#numericalValue> DatatypeRestriction(xsd:float xsd:maxExclusive "0.0"^^xsd:float))))))
+
+
+
+)

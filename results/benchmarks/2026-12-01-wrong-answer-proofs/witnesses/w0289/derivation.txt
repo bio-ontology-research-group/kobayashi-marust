@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) GO0000001 ⊑ GO0007005
+  (2) GO0007005 ⊑ GO0006996
+
+Derivation:
+  [1] x ∈ GO0000001    by x is an instance of GO0000001 (assumption)
+  [2] x ∈ GO0007005    by (1) from [1]
+  [3] x ∈ GO0006996    by (2) from [2]
+  Hence GO0000001 ⊑ GO0006996.

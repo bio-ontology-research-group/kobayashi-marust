@@ -1,0 +1,8 @@
+witness	w0312
+suite	ore
+ontology	ore_ont_2415
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2415.owl
+query	sub
+A	http://purl.org/obo/owl/GO#GO_0051026
+B	http://purl.org/obo/owl/GO#GO_0022414
+serves	openllet/cla

@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) B ⊑ F
+
+Derivation:
+  [1] x ∈ B    by x is an instance of B (assumption)
+  [2] x ∈ F    by (1) from [1]
+  Hence B ⊑ F.

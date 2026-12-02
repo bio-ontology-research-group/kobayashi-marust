@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.polizei.hessen.de/CRIME/DomusAG#Chilene> <http://www.polizei.hessen.de/CRIME/DomusAG#Lateinamerikaner>)
+v2	drop	SubClassOf(ObjectUnionOf(<http://www.polizei.hessen.de/CRIME/DomusAG#Lateinamerikaner> <http://www.polizei.hessen.de/CRIME/DomusAG#Osteuropaeer>) <http://www.polizei.hessen.de/CRIME/DomusAG#Auslaender>)

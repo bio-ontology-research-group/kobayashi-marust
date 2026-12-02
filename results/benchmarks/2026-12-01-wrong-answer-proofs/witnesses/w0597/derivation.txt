@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) classifies ⊑ isInterpretationOf
+  (2) isClassifiedBy ≡ classifies⁻
+  (3) executesTask ⊑ isClassifiedBy
+  (4) hasInterpretation ≡ isInterpretationOf⁻
+  (5) Action ⊑ ≥1 executesTask
+  (6) Reference ≡ ≥1 hasInterpretation ⊔ ≥1 isDenotedBy
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

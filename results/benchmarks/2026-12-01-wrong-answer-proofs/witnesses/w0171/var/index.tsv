@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://grapson.com/sign#Sign> <http://grapson.com/meta#Object>)
+v2	drop	SubClassOf(owl:Thing <http://grapson.com/sign#Sign>)

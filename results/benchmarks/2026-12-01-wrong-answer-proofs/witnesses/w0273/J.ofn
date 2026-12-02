@@ -1,0 +1,39 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/ear_skin_pigmentation>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0043473>))
+Declaration(Class(<http://purl.org/obo/owl/MA#MA_0001233>))
+Declaration(Class(<http://purl.org/obo/owl/MP#MP_0000015>))
+Declaration(Class(<http://purl.org/obo/owl/MP#MP_0001186>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000001>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000460>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#has_central_participant>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#inheres_in>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#qualifier>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/ear_skin_pigmentation> (<http://purl.org/obo/owl/ear_skin_pigmentation>)
+
+EquivalentClasses(<http://purl.org/obo/owl/ear_skin_pigmentation> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0043473> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_central_participant> <http://purl.org/obo/owl/MA#MA_0001233>)))
+
+# Class: <http://purl.org/obo/owl/MP#MP_0000015> (<http://purl.org/obo/owl/MP#MP_0000015>)
+
+EquivalentClasses(<http://purl.org/obo/owl/MP#MP_0000015> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#inheres_in> <http://purl.org/obo/owl/ear_skin_pigmentation>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+
+# Class: <http://purl.org/obo/owl/MP#MP_0001186> (<http://purl.org/obo/owl/MP#MP_0001186>)
+
+EquivalentClasses(<http://purl.org/obo/owl/MP#MP_0001186> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#inheres_in> <http://purl.org/obo/owl/GO#GO_0043473>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+
+
+)

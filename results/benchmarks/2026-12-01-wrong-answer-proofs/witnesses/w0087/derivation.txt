@@ -1,0 +1,26 @@
+Justification J in DL notation:
+  (1) hasAgent ⊑ hasParticipant
+  (2) Action ≡ ProcessualEntity ⊓ ∃hasAgent.Entity
+  (3) Affecting ⊑ Action
+  (4) BiologicalAction ≡ ∃hasAgent.(StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity)
+  (5) Interacting ≡ GroupInteraction ⊔ OrganismInteraction ⊔ SubstanceInteraction
+  (6) Interacting ⊑ Affecting
+  (7) Organism ⊑ StructuredBiologicalEntity
+  (8) OrganismInteraction ⊑ ∀hasParticipant.Organism
+
+Derivation:
+  [1] x ∈ OrganismInteraction    by x is an instance of OrganismInteraction (assumption)
+  [2] x ∈ ∀hasParticipant.Organism    by (8) from [1]
+  [3] x ∈ GroupInteraction ⊔ OrganismInteraction ⊔ SubstanceInteraction    by union from [1]
+  [4] x ∈ Interacting    by (5) from [3]
+  [5] x ∈ Affecting    by (6) from [4]
+  [6] x ∈ Action    by (3) from [5]
+  [7] x ∈ ProcessualEntity ⊓ ∃hasAgent.Entity    by (2) from [6]
+  [8] x ∈ ∃hasAgent.Entity    by conjunction from [7]
+  [9] y1 ∈ Entity    by a hasAgent-successor required by ∃hasAgent.Entity from [8]
+  [10] y1 ∈ Organism    by ∀ propagation via hasAgent ⊑ hasParticipant from [2], [9]
+  [11] y1 ∈ StructuredBiologicalEntity    by (7) from [10]
+  [12] y1 ∈ StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity    by union from [11]
+  [13] x ∈ ∃hasAgent.(StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity)    by existential (a hasAgent-successor is in StructuredBiologicalEntity ⊔ ∃hasGranularPart.StructuredBiologicalEntity) from [12], [9]
+  [14] x ∈ BiologicalAction    by (4) from [13]
+  Hence OrganismInteraction ⊑ BiologicalAction.

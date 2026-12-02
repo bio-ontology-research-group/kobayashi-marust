@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) sao1145756102 ⊑ sao-250931889
+  (2) sao1799103720 ⊑ sao1145756102
+  (3) sao317384566 ≡ sao1799103720 ⊓ ∃sao5320776245.sao1786354232
+
+Derivation:
+  [1] x ∈ sao317384566    by x is an instance of sao317384566 (assumption)
+  [2] x ∈ sao1799103720 ⊓ ∃sao5320776245.sao1786354232    by (3) from [1]
+  [3] x ∈ sao1799103720    by conjunction from [2]
+  [4] x ∈ sao1145756102    by (2) from [3]
+  [5] x ∈ sao-250931889    by (1) from [4]
+  Hence sao317384566 ⊑ sao-250931889.

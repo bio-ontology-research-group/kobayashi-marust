@@ -1,0 +1,4 @@
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/G>))
+SubClassOf(<http://ex.org/G> ObjectMinCardinality(2 <http://ex.org/s> <http://ex.org/A>))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

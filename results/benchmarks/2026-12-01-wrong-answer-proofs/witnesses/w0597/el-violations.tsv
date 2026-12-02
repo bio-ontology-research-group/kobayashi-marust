@@ -1,0 +1,4 @@
+EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#Reference> ObjectUnionOf(ObjectMinCardinality(1 <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#hasInterpretation> owl:Thing) ObjectMinCardinality(1 <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isDenotedBy> owl:Thing)))	UseOfIllegalClassExpression
+InverseObjectProperties(<http://www.loa-cnr.it/ontologies/DUL.owl#isClassifiedBy> <http://www.loa-cnr.it/ontologies/DUL.owl#classifies>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#hasInterpretation> <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isInterpretationOf>)	UseOfIllegalAxiom
+SubClassOf(<http://www.loa-cnr.it/ontologies/DUL.owl#Action> ObjectMinCardinality(1 <http://www.loa-cnr.it/ontologies/DUL.owl#executesTask> owl:Thing))	UseOfIllegalClassExpression

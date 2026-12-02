@@ -1,0 +1,9 @@
+status	ok
+factory	openllet.owlapi.OpenlletReasonerFactory
+oracle	consistency-of-J+Q
+ontology_logical_axioms	32967
+module_logical_axioms	5392
+result_axioms	1
+checks	18
+module_s	3.892653859
+search_s	1.258461169

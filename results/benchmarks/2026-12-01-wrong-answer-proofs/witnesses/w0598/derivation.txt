@@ -1,0 +1,19 @@
+Justification J in DL notation:
+  (1) hasParticipant ⊑ isContextOf
+  (2) isParticipantIn ≡ hasParticipant⁻
+  (3) domain(isParticipantIn) = Object  i.e. ∃isParticipantIn.⊤ ⊑ Object
+  (4) Action ⊑ ∃hasParticipant.Agent
+  (5) Entity ≡ Abstract ⊔ Event ⊔ Object ⊔ Quality ⊔ Region
+  (6) Context ≡ ∃isContextOf.Entity
+
+Derivation:
+  [1] x ∈ Action    by x is an instance of Action (assumption)
+  [2] x ∈ ∃hasParticipant.Agent    by (4) from [1]
+  [3] y1 ∈ Agent    by a hasParticipant-successor required by ∃hasParticipant.Agent from [2]
+  [4] y1 ∈ ∃isParticipantIn.⊤    by existential (a hasParticipant⁻-successor is in ⊤) from [3]
+  [5] y1 ∈ Object    by (3) from [4]
+  [6] y1 ∈ Abstract ⊔ Event ⊔ Object ⊔ Quality ⊔ Region    by union from [5]
+  [7] y1 ∈ Entity    by (5) from [6]
+  [8] x ∈ ∃isContextOf.Entity    by existential (a hasParticipant-successor is in Entity) from [7], [3]
+  [9] x ∈ Context    by (6) from [8]
+  Hence Action ⊑ Context.

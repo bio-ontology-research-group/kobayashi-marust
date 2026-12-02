@@ -1,0 +1,8 @@
+witness	w0267
+suite	ore
+ontology	ore_ont_16669
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16669.owl
+query	sub
+A	http://galen.org/galen.owl#Anonymous-241
+B	http://galen.org/galen.owl#Anonymous-324
+serves	elk/cla,oxidowl/cla,whelk/cla

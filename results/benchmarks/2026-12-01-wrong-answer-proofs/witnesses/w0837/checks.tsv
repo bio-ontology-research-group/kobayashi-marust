@@ -1,0 +1,49 @@
+var/v0.ofn	hermit	inconsistent
+var/v1.ofn	hermit	consistent
+var/v2.ofn	hermit	consistent
+var/v3.ofn	hermit	consistent
+var/v4.ofn	hermit	consistent
+var/v5.ofn	hermit	consistent
+var/v6.ofn	hermit	consistent
+var/v0.ofn	openllet	error:java.lang.RuntimeException: openllet.core.exceptions.InternalReasonerException: Adding type to a pruned node anon(3) FunAnd([FunNot(FunAll(http://ex.org/s,FunNot(http://ex.org/C))),FunNot(FunAll(http://ex.org/s,FunNot(http://ex.org/B)))])
+var/v1.ofn	openllet	error:java.lang.RuntimeException: openllet.core.exceptions.InternalReasonerException: Adding type to a pruned node anon(3) FunAnd([FunNot(FunAll(http://ex.org/s,FunNot(http://ex.org/C))),FunNot(FunAll(http://ex.org/s,FunNot(http://ex.org/B)))])
+var/v2.ofn	openllet	consistent
+var/v3.ofn	openllet	error:java.lang.RuntimeException: openllet.core.exceptions.InternalReasonerException: Adding type to a pruned node anon(3) FunAnd([FunNot(FunAll(http://ex.org/s,FunNot(http://ex.org/C))),FunNot(FunAll(http://ex.org/s,FunNot(http://ex.org/B)))])
+var/v4.ofn	openllet	consistent
+var/v5.ofn	openllet	consistent
+var/v6.ofn	openllet	consistent
+var/v0.ofn	jfact	inconsistent
+var/v1.ofn	jfact	consistent
+var/v2.ofn	jfact	consistent
+var/v3.ofn	jfact	consistent
+var/v4.ofn	jfact	consistent
+var/v5.ofn	jfact	consistent
+var/v6.ofn	jfact	consistent
+var/v0.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v1.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v2.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v3.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v4.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v5.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v6.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v0.ofn	konclude	consistent
+var/v0.ofn	konclude-head	inconsistent
+var/v0.ofn	km	inconsistent 
+var/v1.ofn	konclude	consistent
+var/v1.ofn	konclude-head	consistent
+var/v1.ofn	km	consistent 
+var/v2.ofn	konclude	consistent
+var/v2.ofn	konclude-head	consistent
+var/v2.ofn	km	consistent 
+var/v3.ofn	konclude	consistent
+var/v3.ofn	konclude-head	consistent
+var/v3.ofn	km	consistent 
+var/v4.ofn	konclude	consistent
+var/v4.ofn	konclude-head	consistent
+var/v4.ofn	km	consistent 
+var/v5.ofn	konclude	consistent
+var/v5.ofn	konclude-head	consistent
+var/v5.ofn	km	consistent 
+var/v6.ofn	konclude	consistent
+var/v6.ofn	konclude-head	consistent
+var/v6.ofn	km	consistent 

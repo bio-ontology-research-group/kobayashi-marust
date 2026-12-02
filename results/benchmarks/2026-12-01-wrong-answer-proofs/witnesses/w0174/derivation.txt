@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) IAO_0000100 ⊑ IAO_0000027
+  (2) OBI_0000023 ⊑ IAO_0000100
+
+Derivation:
+  [1] x ∈ OBI_0000023    by x is an instance of OBI_0000023 (assumption)
+  [2] x ∈ IAO_0000100    by (2) from [1]
+  [3] x ∈ IAO_0000027    by (1) from [2]
+  Hence OBI_0000023 ⊑ IAO_0000027.

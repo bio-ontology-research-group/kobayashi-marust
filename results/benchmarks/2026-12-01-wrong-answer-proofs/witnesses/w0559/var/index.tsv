@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	InverseObjectProperties(<http://semanticscience.org/resource/SIO_000096> <http://semanticscience.org/resource/SIO_000054>)
+v2	drop	SubClassOf(<http://semanticscience.org/resource/SIO_000004> ObjectAllValuesFrom(<http://semanticscience.org/resource/SIO_000053> <http://semanticscience.org/resource/SIO_000004>))
+v3	drop	SubClassOf(<http://semanticscience.org/resource/SIO_000022> ObjectSomeValuesFrom(<http://semanticscience.org/resource/SIO_000096> <http://semanticscience.org/resource/SIO_000004>))
+v4	drop	SubObjectPropertyOf(<http://semanticscience.org/resource/SIO_000054> <http://semanticscience.org/resource/SIO_000053>)

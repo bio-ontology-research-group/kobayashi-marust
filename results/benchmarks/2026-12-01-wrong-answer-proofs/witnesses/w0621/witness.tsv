@@ -1,0 +1,8 @@
+witness	w0621
+suite	ore
+ontology	ore_ont_8864
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8864.owl
+query	sub
+A	http://purl.obolibrary.org/obo/MP_0000742
+B	http://purl.obolibrary.org/obo/MP_0004005
+serves	jfact/cla,oxidowl/cla

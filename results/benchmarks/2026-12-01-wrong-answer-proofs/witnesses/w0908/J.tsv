@@ -1,0 +1,6 @@
+ClassAssertion(<http://ex.org/A> <http://ex.org/a0>)
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/C>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))
+SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/ri> <http://ex.org/F>))
+SubClassOf(<http://ex.org/F> ObjectMinCardinality(2 <http://ex.org/s> <http://ex.org/B>))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) DumpSites ≡ ∀hasBuilding.DumpSiteBuilding ⊓ ∀hasPrimaryUse.IndustrialUse ⊓ ∀hasSource.CorineSource ⊓ ∀hasSurface.ArtificialSurface ⊓ ∃hasBuilding.DumpSiteBuilding ⊓ ∃hasPrimaryUse.IndustrialUse ⊓ ∃hasSource.CorineSource ⊓ ∃hasSurface.ArtificialSurface
+  (2) IndustrialOrCommercialUnits ≡ ∀hasBuilding.(CommercialBuilding ⊔ IndustrialBuilding) ⊓ ∀hasPrimaryUse.(CommercialUse ⊔ IndustrialUse) ⊓ ∀hasSource.CorineSource ⊓ ∀hasSurface.ArtificialSurface ⊓ ∃hasBuilding.(CommercialBuilding ⊔ IndustrialBuilding) ⊓ ∃hasPrimaryUse.(CommercialUse ⊔ IndustrialUse) ⊓ ∃hasSource.CorineSource ⊓ ∃hasSurface.ArtificialSurface
+  (3) IndustrialBuilding ≡ AgroIndustrialBuilding ⊔ DumpSiteBuilding ⊔ InfrastructureBuilding ⊔ MiningBuilding ⊔ SalineBuilding
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

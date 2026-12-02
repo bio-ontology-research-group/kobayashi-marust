@@ -1,0 +1,2 @@
+SubClassOf(<http://km.bench/random/C155> ObjectSomeValuesFrom(<http://km.bench/random/r0> ObjectComplementOf(<http://km.bench/random/C2>)))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C90> ObjectIntersectionOf(ObjectIntersectionOf(<http://km.bench/random/C134> <http://km.bench/random/C215>) ObjectUnionOf(<http://km.bench/random/C147> <http://km.bench/random/C216>)))	UseOfIllegalClassExpression

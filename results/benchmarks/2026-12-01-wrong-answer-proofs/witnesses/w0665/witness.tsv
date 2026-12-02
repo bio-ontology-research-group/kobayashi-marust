@@ -1,0 +1,8 @@
+witness	w0665
+suite	ore
+ontology	ore_ont_9855
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9855.owl
+query	sub
+A	http://www.co-ode.org/ontologies/galen#Anonymous-361
+B	http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity
+serves	elk/cla,whelk/cla

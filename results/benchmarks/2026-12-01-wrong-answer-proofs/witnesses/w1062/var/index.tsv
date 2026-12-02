@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://ex.org/A> <http://ex.org/a3>)
+v2	drop	ClassAssertion(<http://ex.org/B> <http://ex.org/a3>)
+v3	drop	DisjointClasses(<http://ex.org/D> <http://ex.org/F>)
+v4	drop	SubClassOf(<http://ex.org/A> ObjectAllValuesFrom(<http://ex.org/r> <http://ex.org/F>))
+v5	drop	SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/D>))

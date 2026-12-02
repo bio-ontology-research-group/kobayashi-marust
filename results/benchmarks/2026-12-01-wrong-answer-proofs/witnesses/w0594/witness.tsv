@@ -1,0 +1,8 @@
+witness	w0594
+suite	ore
+ontology	ore_ont_8148
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8148.owl
+query	sub
+A	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AbilityToDance
+B	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#InheritableType
+serves	elk/cla,whelk/cla

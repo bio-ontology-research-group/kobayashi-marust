@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) AfricanElephant ≡ ∃derivesFrom.(Elephant ⊓ ∃participatesIn.(Living ⊓ ∃hasLocus.{Africa})) ⊓ ∃hasProperPart.MammaryGlandTemplate ⊓ ∃hasProperPart.Trunk
+  (2) AnimalByAnatomyPartition ≡ AnimalByNutritionPartition
+  (3) AnimalByNutritionPartition ≡ (CarnivoreAnimal ⊔ HerbivoreAnimal) ⊓ Animal
+  (4) CarnivoreAnimal ≡ AnimalByNutritionPartition ⊓ ∃bearerOf.(Disposition ⊓ ∀hasRealization.((∀hasPatient.Animal ⊓ ∃hasPatient.Animal) ⊓ Eating))
+  (5) Elephant ≡ ∃hasProperPart.MammaryGlandTemplate ⊓ ∃hasProperPart.Trunk
+  (6) Elephant ⊑ Mammal
+  (7) HerbivoreAnimal ≡ AnimalByNutritionPartition ⊓ ∃bearerOf.(Disposition ⊓ ∀hasRealization.((∀hasPatient.Plant ⊓ ∃hasPatient.Plant) ⊓ Eating))
+  (8) Mammal ≡ Vertebrate ⊓ ∃hasProperPart.MammaryGlandTemplate
+  (9) OmnivoreAnimal ≡ AnimalByNutritionPartition ⊓ ∃bearerOf.(Disposition ⊓ ∀hasRealization.((∃hasPatient.Animal ⊔ ∃hasPatient.Plant) ⊓ Eating))
+  (10) Vertebrate ≡ AnimalByAnatomyPartition ⊓ ∃hasProperPart.VertebralColumn
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

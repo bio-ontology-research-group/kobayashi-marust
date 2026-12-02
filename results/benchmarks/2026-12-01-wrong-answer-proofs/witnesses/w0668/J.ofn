@@ -1,0 +1,42 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/olia/genia.owl#Particle>))
+Declaration(Class(<http://purl.org/olia/olia-top.owl#LinguisticConcept>))
+Declaration(Class(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Adposition>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Preposition>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Unique>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/olia/genia.owl#Particle> (<http://purl.org/olia/genia.owl#Particle>)
+
+SubClassOf(<http://purl.org/olia/genia.owl#Particle> ObjectUnionOf(<http://purl.org/olia/olia.owl#Preposition> <http://purl.org/olia/olia.owl#Unique>))
+
+# Class: <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory> (<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+SubClassOf(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory> <http://purl.org/olia/olia-top.owl#LinguisticConcept>)
+
+# Class: <http://purl.org/olia/olia.owl#Adposition> (<http://purl.org/olia/olia.owl#Adposition>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Adposition> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+# Class: <http://purl.org/olia/olia.owl#Preposition> (<http://purl.org/olia/olia.owl#Preposition>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Preposition> <http://purl.org/olia/olia.owl#Adposition>)
+
+# Class: <http://purl.org/olia/olia.owl#Unique> (<http://purl.org/olia/olia.owl#Unique>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Unique> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+
+)

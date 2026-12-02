@@ -1,0 +1,8 @@
+witness	w0397
+suite	ore
+ontology	ore_ont_4074
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4074.owl
+query	unsat
+A	http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao109906988
+B	
+serves	oxidowl/cla

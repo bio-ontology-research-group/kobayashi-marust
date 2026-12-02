@@ -1,0 +1,9 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://ex.org/A> <http://ex.org/a2>)
+v2	drop	ClassAssertion(ObjectHasValue(<http://ex.org/s> <http://ex.org/a0>) <http://ex.org/a2>)
+v3	drop	DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a0> "2"^^xsd:integer)
+v4	drop	DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a4> "1"^^xsd:integer)
+v5	drop	FunctionalDataProperty(<http://ex.org/d0>)
+v6	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v7	drop	SubClassOf(<http://ex.org/A> ObjectHasValue(<http://ex.org/r> <http://ex.org/a4>))
+v8	drop	SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

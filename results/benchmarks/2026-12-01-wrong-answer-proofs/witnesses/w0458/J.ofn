@@ -1,0 +1,44 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000000>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000001>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000017>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000087>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000094>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000123>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/IAO_0000136>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://semanticscience.org/resource/CHEMINF_000001> (<http://semanticscience.org/resource/CHEMINF_000001>)
+
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000001> <http://semanticscience.org/resource/CHEMINF_000094>)
+
+# Class: <http://semanticscience.org/resource/CHEMINF_000017> (<http://semanticscience.org/resource/CHEMINF_000017>)
+
+EquivalentClasses(<http://semanticscience.org/resource/CHEMINF_000017> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> <http://semanticscience.org/resource/CHEMINF_000000>))
+
+# Class: <http://semanticscience.org/resource/CHEMINF_000087> (<http://semanticscience.org/resource/CHEMINF_000087>)
+
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000087> <http://semanticscience.org/resource/CHEMINF_000123>)
+
+# Class: <http://semanticscience.org/resource/CHEMINF_000094> (<http://semanticscience.org/resource/CHEMINF_000094>)
+
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000094> <http://semanticscience.org/resource/CHEMINF_000087>)
+
+# Class: <http://semanticscience.org/resource/CHEMINF_000123> (<http://semanticscience.org/resource/CHEMINF_000123>)
+
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000123> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> <http://semanticscience.org/resource/CHEMINF_000000>))
+
+
+)

@@ -1,0 +1,1 @@
+SubClassOf(<http://ex.org/B> ObjectExactCardinality(1 <http://ex.org/q> <http://ex.org/A>))	UseOfIllegalClassExpression

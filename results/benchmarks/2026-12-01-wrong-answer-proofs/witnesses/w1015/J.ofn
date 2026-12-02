@@ -1,0 +1,57 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ex.org/A>))
+Declaration(Class(<http://ex.org/B>))
+Declaration(Class(<http://ex.org/C>))
+Declaration(Class(<http://ex.org/G>))
+Declaration(ObjectProperty(<http://ex.org/r>))
+Declaration(ObjectProperty(<http://ex.org/s>))
+Declaration(NamedIndividual(<http://ex.org/a5>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://ex.org/r> (<http://ex.org/r>)
+
+FunctionalObjectProperty(<http://ex.org/r>)
+
+# Object Property: <http://ex.org/s> (<http://ex.org/s>)
+
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://ex.org/A> (<http://ex.org/A>)
+
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>)))
+
+# Class: <http://ex.org/B> (<http://ex.org/B>)
+
+DisjointClasses(<http://ex.org/B> <http://ex.org/C>)
+
+# Class: <http://ex.org/G> (<http://ex.org/G>)
+
+SubClassOf(<http://ex.org/G> ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/A>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://ex.org/a5> (<http://ex.org/a5>)
+
+ClassAssertion(<http://ex.org/G> <http://ex.org/a5>)
+
+
+)

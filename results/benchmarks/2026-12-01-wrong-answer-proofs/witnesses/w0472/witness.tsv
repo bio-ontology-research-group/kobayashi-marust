@@ -1,0 +1,8 @@
+witness	w0472
+suite	ore
+ontology	ore_ont_580
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_580.owl
+query	unsat
+A	http://www.daml.org/2001/03/daml+oil#Nothing
+B	
+serves	oxidowl/cla

@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) AbnormalAnatomicalStructure ⊑ AnatomicalStructure
+
+Derivation:
+  [1] x ∈ AbnormalAnatomicalStructure    by x is an instance of AbnormalAnatomicalStructure (assumption)
+  [2] x ∈ AnatomicalStructure    by (1) from [1]
+  Hence AbnormalAnatomicalStructure ⊑ AnatomicalStructure.

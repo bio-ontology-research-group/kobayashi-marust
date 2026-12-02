@@ -1,0 +1,6 @@
+EquivalentClasses(<http://km.bench/random/C1816> ObjectIntersectionOf(<http://km.bench/random/C119> ObjectSomeValuesFrom(<http://km.bench/random/r90> <http://km.bench/random/C1076>)))
+SubClassOf(<http://km.bench/random/C1076> <http://km.bench/random/C204>)
+SubClassOf(<http://km.bench/random/C204> <http://km.bench/random/C2076>)
+SubClassOf(<http://km.bench/random/C2054> <http://km.bench/random/C1630>)
+SubClassOf(ObjectSomeValuesFrom(<http://km.bench/random/r98> <http://km.bench/random/C2076>) ObjectIntersectionOf(<http://km.bench/random/C2005> <http://km.bench/random/C2054>))
+SubObjectPropertyOf(<http://km.bench/random/r90> <http://km.bench/random/r98>)

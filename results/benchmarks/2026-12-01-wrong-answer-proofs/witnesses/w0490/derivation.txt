@@ -1,0 +1,20 @@
+Justification J in DL notation:
+  (1) SO_0000167 ⊑ SO_0001055
+  (2) SO_0000170 ⊑ SO_0001203
+  (3) SO_0000170 ⊑ ∃has_part.SO_0000174
+  (4) SO_0000174 ⊑ SO_0000235
+  (5) SO_0000727 ≡ SO_0001055 ⊓ ∃has_part.SO_0000235
+  (6) SO_0001203 ⊑ SO_0000167
+
+Derivation:
+  [1] x ∈ SO_0000170    by x is an instance of SO_0000170 (assumption)
+  [2] x ∈ SO_0001203    by (2) from [1]
+  [3] x ∈ SO_0000167    by (6) from [2]
+  [4] x ∈ SO_0001055    by (1) from [3]
+  [5] x ∈ ∃has_part.SO_0000174    by (3) from [1]
+  [6] y1 ∈ SO_0000174    by a has_part-successor required by ∃has_part.SO_0000174 from [5]
+  [7] y1 ∈ SO_0000235    by (4) from [6]
+  [8] x ∈ ∃has_part.SO_0000235    by existential (a has_part-successor is in SO_0000235) from [7], [6]
+  [9] x ∈ SO_0001055 ⊓ ∃has_part.SO_0000235    by conjunction from [4], [8]
+  [10] x ∈ SO_0000727    by (5) from [9]
+  Hence SO_0000170 ⊑ SO_0000727.

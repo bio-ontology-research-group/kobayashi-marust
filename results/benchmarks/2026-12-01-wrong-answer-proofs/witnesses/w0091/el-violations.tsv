@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.org/stemnet/MHC#MHC_Protein> ObjectUnionOf(ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#encoded_in> <http://purl.org/stemnet/MHC#MHC_Allele>) ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#MHC_Chain>)))	UseOfIllegalClassExpression
+EquivalentClasses(<http://purl.org/stemnet/MHC#Multi_Chain_Protein> ObjectMinCardinality(2 <http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#Chain>))	UseOfIllegalClassExpression

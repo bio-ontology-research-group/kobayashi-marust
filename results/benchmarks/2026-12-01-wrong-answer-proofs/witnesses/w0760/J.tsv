@@ -1,0 +1,5 @@
+FunctionalObjectProperty(<http://ex.org/r>)
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/ri> <http://ex.org/D>))
+SubClassOf(<http://ex.org/D> ObjectHasSelf(<http://ex.org/r>))
+SubClassOf(<http://ex.org/E> ObjectMinCardinality(2 <http://ex.org/ri> <http://ex.org/B>))

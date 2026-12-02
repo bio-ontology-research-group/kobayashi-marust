@@ -1,0 +1,2 @@
+object	check	result	detail
+ext.ofn	finite-model	cannot_check	convert: 939 elements > 64 (checker limit); connected part: convert: prune: no named individual

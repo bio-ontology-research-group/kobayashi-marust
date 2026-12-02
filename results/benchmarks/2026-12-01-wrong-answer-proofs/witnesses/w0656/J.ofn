@@ -1,0 +1,43 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.w3.org/2006/10/rifraf#FiniteRuleSetModel>))
+Declaration(Class(<http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure>))
+Declaration(Class(<http://www.w3.org/2006/10/rifraf#FiniteUniverseOfDiscourse>))
+Declaration(Class(<http://www.w3.org/2006/10/rifraf#RuleSetModel>))
+Declaration(Class(<http://www.w3.org/2006/10/rifraf#SemanticStructure>))
+Declaration(ObjectProperty(<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> (<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse>)
+
+ObjectPropertyDomain(<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> <http://www.w3.org/2006/10/rifraf#RuleSetModel>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/2006/10/rifraf#FiniteRuleSetModel> (<http://www.w3.org/2006/10/rifraf#FiniteRuleSetModel>)
+
+EquivalentClasses(<http://www.w3.org/2006/10/rifraf#FiniteRuleSetModel> ObjectIntersectionOf(<http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure> <http://www.w3.org/2006/10/rifraf#RuleSetModel> ObjectAllValuesFrom(<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> <http://www.w3.org/2006/10/rifraf#FiniteUniverseOfDiscourse>) ObjectExactCardinality(1 <http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse>)))
+
+# Class: <http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure> (<http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure>)
+
+EquivalentClasses(<http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure> ObjectIntersectionOf(<http://www.w3.org/2006/10/rifraf#SemanticStructure> ObjectAllValuesFrom(<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> <http://www.w3.org/2006/10/rifraf#FiniteUniverseOfDiscourse>)))
+
+# Class: <http://www.w3.org/2006/10/rifraf#SemanticStructure> (<http://www.w3.org/2006/10/rifraf#SemanticStructure>)
+
+SubClassOf(<http://www.w3.org/2006/10/rifraf#SemanticStructure> ObjectExactCardinality(1 <http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse>))
+
+
+)

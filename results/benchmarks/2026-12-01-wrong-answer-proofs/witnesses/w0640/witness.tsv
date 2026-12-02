@@ -1,0 +1,8 @@
+witness	w0640
+suite	ore
+ontology	ore_ont_9096
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9096.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas
+B	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid
+serves	oxidowl/cla

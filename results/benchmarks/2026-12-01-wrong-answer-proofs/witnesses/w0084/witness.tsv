@@ -1,0 +1,8 @@
+witness	w0084
+suite	ore
+ontology	ore_ont_12369
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_12369.owl
+query	sub
+A	http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#Mémoire
+B	http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#Raport
+serves	elk/cla,oxidowl/cla,whelk/cla

@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Request.owl#Request_Profile> ObjectSomeValuesFrom(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Profile.owl#profile_cap> <http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/ZefiroRequest.owl#ExampleCapability>))
+v2	drop	SubClassOf(ObjectSomeValuesFrom(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Profile.owl#profile_cap> <http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/ZefiroRequest.owl#ExampleCapability>) <http://www.absoluteiri.edu/RELAPPROXC142>)

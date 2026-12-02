@@ -1,0 +1,25 @@
+Justification J in DL notation:
+  (1) r0 ≡ r1⁻
+  (2) r1 ⊑ r2
+  (3) range(r2) = C8  i.e. ⊤ ⊑ ∀r2.C8
+  (4) C11 ⊑ C3
+  (5) C17 ≡ C17 ⊓ ∃r0.C3
+  (6) C18 ⊑ C11
+  (7) C3 ⊑ C1
+  (8) C8 ⊑ C7
+  (9) C7 ⊓ C8 ⊑ C18
+
+Derivation:
+  [1] y1 ∈ ∀r2.C8    by (3)
+  [2] x ∈ C17    by x is an instance of C17 (assumption)
+  [3] x ∈ C17 ⊓ ∃r0.C3    by (5) from [2]
+  [4] x ∈ ∃r0.C3    by conjunction from [3]
+  [5] y1 ∈ C3    by a r0-successor required by ∃r0.C3 from [4]
+  [6] x ∈ C8    by ∀ propagation via r0⁻ ⊑ r2 from [1], [5]
+  [7] x ∈ C7    by (8) from [6]
+  [8] x ∈ C7 ⊓ C8    by conjunction from [7], [6]
+  [9] x ∈ C18    by (9) from [8]
+  [10] x ∈ C11    by (6) from [9]
+  [11] x ∈ C3    by (4) from [10]
+  [12] x ∈ C1    by (7) from [11]
+  Hence C17 ⊑ C1.

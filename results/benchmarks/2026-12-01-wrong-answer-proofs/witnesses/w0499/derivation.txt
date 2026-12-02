@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) AcylCompound ≡ OrganicCompound ⊓ ∃hasPart.AcylGroup
+  (2) AcylGroup ≡ OrganicGroup ⊓ ∃hasSingleBondWith.(CarbonAtom ⊓ ∃hasDoubleBondWith.OxygenAtom ⊓ ∃hasSingleBondWith.OrganicGroup ⊓ ≥2 hasSingleBondWith)
+  (3) CarbonGroup ≡ Alkyl ⊔ Aryl
+  (4) Ketone ≡ OrganicCompound ⊓ ∃hasPart.KetoneGroup
+  (5) KetoneGroup ≡ CarbonGroup ⊓ ∃hasSingleBondWith.(=2 hasSingleBondWith.CarbonAtom ⊓ CarbonAtom ⊓ ∃hasDoubleBondWith.OxygenAtom ⊓ ∃hasSingleBondWith.CarbonGroup)
+  (6) OrganicGroup ≡ Alkyl ⊔ Aryl ⊔ HydrogenAtom
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

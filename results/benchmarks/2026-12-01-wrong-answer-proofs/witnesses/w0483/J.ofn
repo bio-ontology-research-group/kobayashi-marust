@@ -1,0 +1,37 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#BlandFish>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#ConsumableThing>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#EdibleThing>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Fish>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Seafood>))
+############################
+#   Classes
+############################
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#BlandFish> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#BlandFish>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#BlandFish> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Fish>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#EdibleThing> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#EdibleThing>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#EdibleThing> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#ConsumableThing>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Fish> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Fish>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Fish> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Seafood>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Seafood> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Seafood>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#Seafood> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#EdibleThing>)
+
+
+)

@@ -1,0 +1,23 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.dumontierlab.com/subatomic-particle-primitive#BetaParticle>))
+Declaration(Class(<http://ontology.dumontierlab.com/subatomic-particle-primitive#Electron>))
+Declaration(Class(<http://ontology.dumontierlab.com/subatomic-particle-primitive#Positron>))
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.dumontierlab.com/subatomic-particle-primitive#BetaParticle> (<http://ontology.dumontierlab.com/subatomic-particle-primitive#BetaParticle>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/subatomic-particle-primitive#BetaParticle> ObjectUnionOf(<http://ontology.dumontierlab.com/subatomic-particle-primitive#Electron> <http://ontology.dumontierlab.com/subatomic-particle-primitive#Positron>))
+
+
+)

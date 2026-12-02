@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Fluid ≡ Gas ⊔ Liquid
+  (2) Gas ⊑ StateOfMatter
+  (3) Liquid ⊑ StateOfMatter
+  (4) StateOfMatter ⊑ ChemicalState
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

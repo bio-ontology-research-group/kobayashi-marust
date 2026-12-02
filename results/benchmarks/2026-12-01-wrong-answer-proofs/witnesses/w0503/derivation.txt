@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) Cluster ⊑ Collection
+  (2) RELAPPROXC4976 ⊑ ∃clusterOf.RELAPPROXC4977
+  (3) ∃clusterOf.⊤ ⊑ Cluster
+
+Derivation:
+  [1] x ∈ RELAPPROXC4976    by x is an instance of RELAPPROXC4976 (assumption)
+  [2] x ∈ ∃clusterOf.RELAPPROXC4977    by (2) from [1]
+  [3] y1 ∈ RELAPPROXC4977    by a clusterOf-successor required by ∃clusterOf.RELAPPROXC4977 from [2]
+  [4] x ∈ ∃clusterOf.⊤    by existential (a clusterOf-successor is in ⊤) from [3]
+  [5] x ∈ Cluster    by (3) from [4]
+  [6] x ∈ Collection    by (1) from [5]
+  Hence RELAPPROXC4976 ⊑ Collection.

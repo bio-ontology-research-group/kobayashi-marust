@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://ex.org/G> <http://ex.org/a5>)
+v2	drop	ClassAssertion(DataHasValue(<http://ex.org/d0> "1"^^xsd:integer) <http://ex.org/a5>)
+v3	drop	FunctionalDataProperty(<http://ex.org/d0>)
+v4	drop	SubClassOf(<http://ex.org/G> DataHasValue(<http://ex.org/d0> "2"^^xsd:integer))

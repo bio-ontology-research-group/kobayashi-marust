@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Wine> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#locatedIn> <http://www.mindswap.org/~aditkal/wine.owl#BeaujolaisRegion>)))
+v2	drop	EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#Gamay> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Wine> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> <http://www.mindswap.org/~aditkal/wine.owl#GamayGrape>) ObjectMaxCardinality(1 <http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> owl:Thing)))
+v3	drop	SubClassOf(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> <http://www.mindswap.org/~aditkal/wine.owl#GamayGrape>))
+v4	drop	SubClassOf(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> ObjectMaxCardinality(1 <http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> owl:Thing))

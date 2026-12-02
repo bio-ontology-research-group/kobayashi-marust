@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+v2	drop	SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>)))
+v3	drop	SubClassOf(<http://ex.org/C> ObjectAllValuesFrom(<http://ex.org/ri> <http://ex.org/D>))
+v4	drop	SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

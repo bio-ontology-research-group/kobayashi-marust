@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://www.inter2geo.eu/2008/ontology/GeoSkills#commonName>))
+Declaration(NamedIndividual(<http://www.inter2geo.eu/2008/ontology/GeoSkills#Absolute_frequency_r>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.inter2geo.eu/2008/ontology/GeoSkills#commonName> (<http://www.inter2geo.eu/2008/ontology/GeoSkills#commonName>)
+
+DataPropertyRange(<http://www.inter2geo.eu/2008/ontology/GeoSkills#commonName> xsd:string)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.inter2geo.eu/2008/ontology/GeoSkills#Absolute_frequency_r> (<http://www.inter2geo.eu/2008/ontology/GeoSkills#Absolute_frequency_r>)
+
+DataPropertyAssertion(<http://www.inter2geo.eu/2008/ontology/GeoSkills#commonName> <http://www.inter2geo.eu/2008/ontology/GeoSkills#Absolute_frequency_r> "Absolute frequentie"@nl)
+
+
+)

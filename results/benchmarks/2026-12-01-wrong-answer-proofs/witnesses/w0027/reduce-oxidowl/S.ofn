@@ -1,0 +1,59 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QuantityAssumption>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Constant>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousDecrease>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousIncrease>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousNone>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousRandom>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSinusoidal>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSteady>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#GenerateAllValues>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QuantityAssumption> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QuantityAssumption>)
+
+EquivalentClasses(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QuantityAssumption> ObjectOneOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Constant> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousDecrease> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousIncrease> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousNone> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousRandom> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSinusoidal> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSteady> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#GenerateAllValues>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Constant> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Constant>)
+
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousDecrease> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousDecrease>)
+
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousIncrease> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousIncrease>)
+
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousNone> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousNone>)
+
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousRandom> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousRandom>)
+
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSinusoidal> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSinusoidal>)
+
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSteady> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSteady>)
+
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#GenerateAllValues> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#GenerateAllValues>)
+
+
+
+DifferentIndividuals(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Constant> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousDecrease> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousIncrease> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousNone> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousRandom> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSinusoidal> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#ExogenousSteady> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#GenerateAllValues>)
+)

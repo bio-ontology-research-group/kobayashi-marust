@@ -1,0 +1,50 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.ifomis.org/bfo/1.1#AlsatianWine>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1#IndependentContinuant>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1#Wine>))
+Declaration(ObjectProperty(<http://www.ifomis.org/bfo/1.1#hasQuality>))
+Declaration(ObjectProperty(<http://www.ifomis.org/bfo/1.1#hasWineBody>))
+Declaration(ObjectProperty(<http://www.ifomis.org/bfo/1.1#hasWineDescriptor>))
+Declaration(ObjectProperty(<http://www.ifomis.org/bfo/1.1#locatedIn>))
+Declaration(NamedIndividual(<http://www.ifomis.org/bfo/1.1#AlsaceRegion>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.ifomis.org/bfo/1.1#hasQuality> (<http://www.ifomis.org/bfo/1.1#hasQuality>)
+
+ObjectPropertyDomain(<http://www.ifomis.org/bfo/1.1#hasQuality> <http://www.ifomis.org/bfo/1.1#IndependentContinuant>)
+
+# Object Property: <http://www.ifomis.org/bfo/1.1#hasWineBody> (<http://www.ifomis.org/bfo/1.1#hasWineBody>)
+
+SubObjectPropertyOf(<http://www.ifomis.org/bfo/1.1#hasWineBody> <http://www.ifomis.org/bfo/1.1#hasWineDescriptor>)
+
+# Object Property: <http://www.ifomis.org/bfo/1.1#hasWineDescriptor> (<http://www.ifomis.org/bfo/1.1#hasWineDescriptor>)
+
+SubObjectPropertyOf(<http://www.ifomis.org/bfo/1.1#hasWineDescriptor> <http://www.ifomis.org/bfo/1.1#hasQuality>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.ifomis.org/bfo/1.1#AlsatianWine> (<http://www.ifomis.org/bfo/1.1#AlsatianWine>)
+
+EquivalentClasses(<http://www.ifomis.org/bfo/1.1#AlsatianWine> ObjectIntersectionOf(<http://www.ifomis.org/bfo/1.1#Wine> ObjectHasValue(<http://www.ifomis.org/bfo/1.1#locatedIn> <http://www.ifomis.org/bfo/1.1#AlsaceRegion>)))
+
+# Class: <http://www.ifomis.org/bfo/1.1#Wine> (<http://www.ifomis.org/bfo/1.1#Wine>)
+
+SubClassOf(<http://www.ifomis.org/bfo/1.1#Wine> ObjectExactCardinality(1 <http://www.ifomis.org/bfo/1.1#hasWineBody>))
+
+
+
+)

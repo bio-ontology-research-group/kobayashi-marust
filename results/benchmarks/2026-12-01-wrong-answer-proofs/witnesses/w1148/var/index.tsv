@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	AsymmetricObjectProperty(<http://km.bench/random/r0>)
+v2	drop	ClassAssertion(<http://km.bench/random/C13> <http://km.bench/random/i2>)
+v3	drop	SubClassOf(<http://km.bench/random/C13> ObjectSomeValuesFrom(<http://km.bench/random/r2> ObjectHasSelf(<http://km.bench/random/r0>)))

@@ -1,0 +1,9 @@
+witness	w0029
+suite	ore
+ontology	ore_ont_10860
+source	/ibex/scratch/projects/c2014/hohndor/km/wrong-answer-proofs-20261202/src/ore_ont_10860-nobuiltins.owl
+query	inconsistent
+A	
+B	
+serves	elk/cla,elk/con,whelk/cla,whelk/con
+round2_oracle	hermit

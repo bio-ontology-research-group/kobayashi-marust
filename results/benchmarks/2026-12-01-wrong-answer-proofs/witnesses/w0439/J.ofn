@@ -1,0 +1,147 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://a.com/ontology#Anytime>))
+Declaration(Class(<http://a.com/ontology#Hours>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_01>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_02>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_03>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_04>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_05>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_06>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_07>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_08>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_09>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_10>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_11>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_12>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_13>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_14>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_15>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_16>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_17>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_18>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_19>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_20>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_21>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_22>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_23>))
+Declaration(NamedIndividual(<http://a.com/ontology#h_24>))
+############################
+#   Classes
+############################
+
+# Class: <http://a.com/ontology#Anytime> (<http://a.com/ontology#Anytime>)
+
+EquivalentClasses(<http://a.com/ontology#Anytime> ObjectOneOf(<http://a.com/ontology#h_01> <http://a.com/ontology#h_02> <http://a.com/ontology#h_03> <http://a.com/ontology#h_04> <http://a.com/ontology#h_05> <http://a.com/ontology#h_06> <http://a.com/ontology#h_07> <http://a.com/ontology#h_08> <http://a.com/ontology#h_09> <http://a.com/ontology#h_10> <http://a.com/ontology#h_11> <http://a.com/ontology#h_12> <http://a.com/ontology#h_13> <http://a.com/ontology#h_14> <http://a.com/ontology#h_15> <http://a.com/ontology#h_16> <http://a.com/ontology#h_17> <http://a.com/ontology#h_18> <http://a.com/ontology#h_19> <http://a.com/ontology#h_20> <http://a.com/ontology#h_21> <http://a.com/ontology#h_22> <http://a.com/ontology#h_23> <http://a.com/ontology#h_24>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://a.com/ontology#h_01> (<http://a.com/ontology#h_01>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_01>)
+
+# Individual: <http://a.com/ontology#h_02> (<http://a.com/ontology#h_02>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_02>)
+
+# Individual: <http://a.com/ontology#h_03> (<http://a.com/ontology#h_03>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_03>)
+
+# Individual: <http://a.com/ontology#h_04> (<http://a.com/ontology#h_04>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_04>)
+
+# Individual: <http://a.com/ontology#h_05> (<http://a.com/ontology#h_05>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_05>)
+
+# Individual: <http://a.com/ontology#h_06> (<http://a.com/ontology#h_06>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_06>)
+
+# Individual: <http://a.com/ontology#h_07> (<http://a.com/ontology#h_07>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_07>)
+
+# Individual: <http://a.com/ontology#h_08> (<http://a.com/ontology#h_08>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_08>)
+
+# Individual: <http://a.com/ontology#h_09> (<http://a.com/ontology#h_09>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_09>)
+
+# Individual: <http://a.com/ontology#h_10> (<http://a.com/ontology#h_10>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_10>)
+
+# Individual: <http://a.com/ontology#h_11> (<http://a.com/ontology#h_11>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_11>)
+
+# Individual: <http://a.com/ontology#h_12> (<http://a.com/ontology#h_12>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_12>)
+
+# Individual: <http://a.com/ontology#h_13> (<http://a.com/ontology#h_13>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_13>)
+
+# Individual: <http://a.com/ontology#h_14> (<http://a.com/ontology#h_14>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_14>)
+
+# Individual: <http://a.com/ontology#h_15> (<http://a.com/ontology#h_15>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_15>)
+
+# Individual: <http://a.com/ontology#h_16> (<http://a.com/ontology#h_16>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_16>)
+
+# Individual: <http://a.com/ontology#h_17> (<http://a.com/ontology#h_17>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_17>)
+
+# Individual: <http://a.com/ontology#h_18> (<http://a.com/ontology#h_18>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_18>)
+
+# Individual: <http://a.com/ontology#h_19> (<http://a.com/ontology#h_19>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_19>)
+
+# Individual: <http://a.com/ontology#h_20> (<http://a.com/ontology#h_20>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_20>)
+
+# Individual: <http://a.com/ontology#h_21> (<http://a.com/ontology#h_21>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_21>)
+
+# Individual: <http://a.com/ontology#h_22> (<http://a.com/ontology#h_22>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_22>)
+
+# Individual: <http://a.com/ontology#h_23> (<http://a.com/ontology#h_23>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_23>)
+
+# Individual: <http://a.com/ontology#h_24> (<http://a.com/ontology#h_24>)
+
+ClassAssertion(<http://a.com/ontology#Hours> <http://a.com/ontology#h_24>)
+
+
+)

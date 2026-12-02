@@ -1,0 +1,8 @@
+witness	w0294
+suite	ore
+ontology	ore_ont_1997
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1997.owl
+query	sub
+A	http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure
+B	http://purl.org/biotop/core/dev#Hydrocarbon
+serves	whelk/cla

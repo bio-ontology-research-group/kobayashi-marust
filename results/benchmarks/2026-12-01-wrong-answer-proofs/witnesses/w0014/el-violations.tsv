@@ -1,0 +1,1 @@
+EquivalentClasses(<http://www.semanticarts.com/ontologies/newGist#Actor> ObjectUnionOf(<http://www.semanticarts.com/ontologies/newGist#ComputerProgram> <http://www.semanticarts.com/ontologies/newGist#LegalEntity>))	UseOfIllegalClassExpression

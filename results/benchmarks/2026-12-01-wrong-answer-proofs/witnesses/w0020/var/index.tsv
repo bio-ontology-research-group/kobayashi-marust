@@ -1,0 +1,13 @@
+v0	J+Q
+v1	drop	ObjectPropertyDomain(<http://purl.org/olia/olia.owl#hasGender> ObjectUnionOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia.owl#Article> <http://purl.org/olia/olia.owl#Noun> <http://purl.org/olia/olia.owl#Numeral> <http://purl.org/olia/olia.owl#PronounOrDeterminer> <http://purl.org/olia/olia.owl#Residual> <http://purl.org/olia/olia.owl#Verb>))
+v2	drop	ReflexiveObjectProperty(<http://purl.org/olia/emille.owl#hasGender>)
+v3	drop	SubClassOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v4	drop	SubClassOf(<http://purl.org/olia/olia.owl#Article> <http://purl.org/olia/olia.owl#Determiner>)
+v5	drop	SubClassOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#PronounOrDeterminer>)
+v6	drop	SubClassOf(<http://purl.org/olia/olia.owl#Noun> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v7	drop	SubClassOf(<http://purl.org/olia/olia.owl#Numeral> <http://purl.org/olia/olia.owl#Quantifier>)
+v8	drop	SubClassOf(<http://purl.org/olia/olia.owl#PronounOrDeterminer> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v9	drop	SubClassOf(<http://purl.org/olia/olia.owl#Quantifier> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v10	drop	SubClassOf(<http://purl.org/olia/olia.owl#Residual> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v11	drop	SubClassOf(<http://purl.org/olia/olia.owl#Verb> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v12	drop	SubObjectPropertyOf(<http://purl.org/olia/emille.owl#hasGender> <http://purl.org/olia/olia.owl#hasGender>)

@@ -1,0 +1,8 @@
+witness	w0439
+suite	ore
+ontology	ore_ont_5107
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5107.owl
+query	sub
+A	http://a.com/ontology#Anytime
+B	http://a.com/ontology#Hours
+serves	elk/cla

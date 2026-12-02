@@ -1,0 +1,8 @@
+witness	w0514
+suite	ore
+ontology	ore_ont_6712
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6712.owl
+query	sub
+A	http://ncicb.nci.nih.gov/xml/owl/EVS/Thesaurus.owl#AIDS-Related_Plasmablastic_Lymphoma_of_the_Oral_Cavity
+B	http://ncicb.nci.nih.gov/xml/owl/EVS/Thesaurus.owl#AIDS-Related_Plasmablastic_Lymphoma_of_Mucosa_Site
+serves	elk/cla

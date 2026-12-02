@@ -1,0 +1,8 @@
+witness	w0350
+suite	ore
+ontology	ore_ont_3258
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3258.owl
+query	sub
+A	http://neomark.owl#anterolateral_tigh_flap
+B	http://neomark.owl#post_treatment
+serves	elk/cla,oxidowl/cla,whelk/cla

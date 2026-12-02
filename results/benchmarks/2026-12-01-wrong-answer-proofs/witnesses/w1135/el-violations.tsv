@@ -1,0 +1,2 @@
+EquivalentClasses(<http://km.bench/random/C2327> ObjectIntersectionOf(<http://km.bench/random/C1827> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r47>) <http://km.bench/random/C1625>)))	UseOfObjectPropertyInverse
+InverseObjectProperties(<http://km.bench/random/r47> <http://km.bench/random/r18>)	UseOfIllegalAxiom

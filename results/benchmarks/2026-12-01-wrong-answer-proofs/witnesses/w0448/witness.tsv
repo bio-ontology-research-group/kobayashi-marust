@@ -1,0 +1,8 @@
+witness	w0448
+suite	ore
+ontology	ore_ont_5404
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5404.owl
+query	unsat
+A	http://www.absoluteiri.edu/RELAPPROXC138
+B	
+serves	oxidowl/cla

@@ -1,0 +1,4 @@
+InverseObjectProperties(<http://www.obofoundry.org/ro/ro.owl#proper_part_of> <http://www.obofoundry.org/ro/ro.owl#has_proper_part>)
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#Class_4> ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#proper_part_of> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115>))
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1115> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_proper_part> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700>))
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1700> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1677>)

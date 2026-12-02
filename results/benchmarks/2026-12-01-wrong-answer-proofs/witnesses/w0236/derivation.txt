@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) ECO_0000030 ≡ ECO_0000206 ⊓ ∃used_in.ECO_0000218
+  (2) ECO_0000206 ⊑ ECO_0000200
+  (3) ECO_0000247 ≡ ECO_0000200 ⊓ ∃used_in.ECO_0000218
+
+Derivation:
+  [1] x ∈ ECO_0000030    by x is an instance of ECO_0000030 (assumption)
+  [2] x ∈ ECO_0000206 ⊓ ∃used_in.ECO_0000218    by (1) from [1]
+  [3] x ∈ ECO_0000206    by conjunction from [2]
+  [4] x ∈ ECO_0000200    by (2) from [3]
+  [5] x ∈ ∃used_in.ECO_0000218    by conjunction from [2]
+  [6] x ∈ ECO_0000200 ⊓ ∃used_in.ECO_0000218    by conjunction from [4], [5]
+  [7] x ∈ ECO_0000247    by (3) from [6]
+  Hence ECO_0000030 ⊑ ECO_0000247.

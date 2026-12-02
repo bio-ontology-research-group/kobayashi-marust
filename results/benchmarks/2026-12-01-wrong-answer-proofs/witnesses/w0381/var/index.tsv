@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc> <http://www.fao.org/aims/aos/agrovoc#i_ar_10328> "10328"^^xsd:string)
+v2	drop	DataPropertyRange(<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc> xsd:int)

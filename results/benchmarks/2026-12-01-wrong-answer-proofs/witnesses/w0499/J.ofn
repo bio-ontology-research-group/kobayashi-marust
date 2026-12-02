@@ -1,0 +1,56 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.dumontierlab.com/AcylCompound>))
+Declaration(Class(<http://ontology.dumontierlab.com/AcylGroup>))
+Declaration(Class(<http://ontology.dumontierlab.com/Alkyl>))
+Declaration(Class(<http://ontology.dumontierlab.com/Aryl>))
+Declaration(Class(<http://ontology.dumontierlab.com/CarbonAtom>))
+Declaration(Class(<http://ontology.dumontierlab.com/CarbonGroup>))
+Declaration(Class(<http://ontology.dumontierlab.com/HydrogenAtom>))
+Declaration(Class(<http://ontology.dumontierlab.com/Ketone>))
+Declaration(Class(<http://ontology.dumontierlab.com/KetoneGroup>))
+Declaration(Class(<http://ontology.dumontierlab.com/OrganicCompound>))
+Declaration(Class(<http://ontology.dumontierlab.com/OrganicGroup>))
+Declaration(Class(<http://ontology.dumontierlab.com/OxygenAtom>))
+Declaration(ObjectProperty(<http://ontology.dumontierlab.com/hasDoubleBondWith>))
+Declaration(ObjectProperty(<http://ontology.dumontierlab.com/hasPart>))
+Declaration(ObjectProperty(<http://ontology.dumontierlab.com/hasSingleBondWith>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.dumontierlab.com/AcylCompound> (<http://ontology.dumontierlab.com/AcylCompound>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/AcylCompound> ObjectIntersectionOf(<http://ontology.dumontierlab.com/OrganicCompound> ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasPart> <http://ontology.dumontierlab.com/AcylGroup>)))
+
+# Class: <http://ontology.dumontierlab.com/AcylGroup> (<http://ontology.dumontierlab.com/AcylGroup>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/AcylGroup> ObjectIntersectionOf(<http://ontology.dumontierlab.com/OrganicGroup> ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasSingleBondWith> ObjectIntersectionOf(<http://ontology.dumontierlab.com/CarbonAtom> ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasDoubleBondWith> <http://ontology.dumontierlab.com/OxygenAtom>) ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasSingleBondWith> <http://ontology.dumontierlab.com/OrganicGroup>) ObjectMinCardinality(2 <http://ontology.dumontierlab.com/hasSingleBondWith>)))))
+
+# Class: <http://ontology.dumontierlab.com/CarbonGroup> (<http://ontology.dumontierlab.com/CarbonGroup>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/CarbonGroup> ObjectUnionOf(<http://ontology.dumontierlab.com/Alkyl> <http://ontology.dumontierlab.com/Aryl>))
+
+# Class: <http://ontology.dumontierlab.com/Ketone> (<http://ontology.dumontierlab.com/Ketone>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/Ketone> ObjectIntersectionOf(<http://ontology.dumontierlab.com/OrganicCompound> ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasPart> <http://ontology.dumontierlab.com/KetoneGroup>)))
+
+# Class: <http://ontology.dumontierlab.com/KetoneGroup> (<http://ontology.dumontierlab.com/KetoneGroup>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/KetoneGroup> ObjectIntersectionOf(<http://ontology.dumontierlab.com/CarbonGroup> ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasSingleBondWith> ObjectIntersectionOf(<http://ontology.dumontierlab.com/CarbonAtom> ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasDoubleBondWith> <http://ontology.dumontierlab.com/OxygenAtom>) ObjectSomeValuesFrom(<http://ontology.dumontierlab.com/hasSingleBondWith> <http://ontology.dumontierlab.com/CarbonGroup>) ObjectExactCardinality(2 <http://ontology.dumontierlab.com/hasSingleBondWith> <http://ontology.dumontierlab.com/CarbonAtom>)))))
+
+# Class: <http://ontology.dumontierlab.com/OrganicGroup> (<http://ontology.dumontierlab.com/OrganicGroup>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/OrganicGroup> ObjectUnionOf(<http://ontology.dumontierlab.com/Alkyl> <http://ontology.dumontierlab.com/Aryl> <http://ontology.dumontierlab.com/HydrogenAtom>))
+
+
+)

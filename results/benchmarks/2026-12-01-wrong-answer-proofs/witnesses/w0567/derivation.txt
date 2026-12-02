@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) amylin ≡ ∃has_peptide_sequence_described_by.{P30988}
+  (2) calcitonin ≡ ∃has_peptide_sequence_described_by.{P30988}
+
+Derivation:
+  [1] x ∈ calcitonin    by x is an instance of calcitonin (assumption)
+  [2] x ∈ ∃has_peptide_sequence_described_by.{P30988}    by (2) from [1]
+  [3] x ∈ amylin    by (1) from [2]
+  Hence calcitonin ⊑ amylin.

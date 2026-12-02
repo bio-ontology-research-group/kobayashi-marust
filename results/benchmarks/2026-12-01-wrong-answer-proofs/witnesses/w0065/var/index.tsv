@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#AacType> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#codeOprPG>)
+v2	drop	SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#codeOprPG> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#PropertyGroup>)

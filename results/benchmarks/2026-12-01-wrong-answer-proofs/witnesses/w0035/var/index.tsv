@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.biomodels.net/kisao/KISAO#KISAO_0000352> ObjectIntersectionOf(<http://www.biomodels.net/kisao/KISAO#KISAO_0000000> ObjectSomeValuesFrom(<http://www.biomodels.net/kisao/KISAO#KISAO_0000245> <http://www.biomodels.net/kisao/KISAO#KISAO_0000322>)))
+v2	drop	ObjectPropertyDomain(<http://www.biomodels.net/kisao/KISAO#KISAO_0000245> <http://www.biomodels.net/kisao/KISAO#KISAO_0000000>)
+v3	drop	SubClassOf(<http://www.biomodels.net/kisao/KISAO#KISAO_0000417> ObjectSomeValuesFrom(<http://www.biomodels.net/kisao/KISAO#KISAO_0000245> <http://www.biomodels.net/kisao/KISAO#KISAO_0000322>))

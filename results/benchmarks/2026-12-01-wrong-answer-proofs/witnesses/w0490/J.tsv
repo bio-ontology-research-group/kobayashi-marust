@@ -1,0 +1,6 @@
+EquivalentClasses(<http://purl.org/obo/owl/SO#SO_0000727> ObjectIntersectionOf(<http://purl.org/obo/owl/SO#SO_0001055> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_part> <http://purl.org/obo/owl/SO#SO_0000235>)))
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000167> <http://purl.org/obo/owl/SO#SO_0001055>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000170> <http://purl.org/obo/owl/SO#SO_0001203>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000170> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_part> <http://purl.org/obo/owl/SO#SO_0000174>))
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000174> <http://purl.org/obo/owl/SO#SO_0000235>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0001203> <http://purl.org/obo/owl/SO#SO_0000167>)

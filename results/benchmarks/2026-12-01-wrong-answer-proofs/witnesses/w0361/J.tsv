@@ -1,0 +1,1 @@
+EquivalentClasses(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid> ObjectUnionOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid>))

@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://www.biopax.org/release/biopax-level2.owl#STOICHIOMETRIC-COEFFICIENT> <http://www.biopax.org/examples/biopax-example-reactome-CHK2-ATM.owl#physicalEntityParticipant1> "1.0"^^xsd:float)	UseOfIllegalDataRange
+DataPropertyRange(<http://www.biopax.org/release/biopax-level2.owl#STOICHIOMETRIC-COEFFICIENT> xsd:double)	UseOfIllegalDataRange

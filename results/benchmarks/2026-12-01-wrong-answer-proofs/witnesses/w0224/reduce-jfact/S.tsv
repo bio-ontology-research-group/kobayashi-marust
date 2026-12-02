@@ -1,0 +1,3 @@
+DisjointClasses(<http://who.int/icf#Q_Anatomical_Localization> <http://who.int/icf#Q_Barrier_or_Facilitator>)
+ObjectPropertyAssertion(<http://who.int/icd#definition> <http://who.int/icf#Q_Anatomical_Localization> <http://who.int/icf#DefinitionTerm_5>)
+ObjectPropertyDomain(<http://who.int/icd#definition> <http://who.int/icd#DefinitionSection>)

@@ -1,0 +1,3 @@
+AsymmetricObjectProperty(<http://km.bench/random/r1>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r0> <http://km.bench/random/r1>)	UseOfIllegalAxiom
+SymmetricObjectProperty(<http://km.bench/random/r0>)	UseOfIllegalAxiom

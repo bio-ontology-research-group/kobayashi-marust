@@ -1,0 +1,8 @@
+witness	w0530
+suite	ore
+ontology	ore_ont_6967
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6967.owl
+query	sub
+A	http://www.photographyontology.org.uk/ontologies/photography/nikon.owl#Nikkor16-85VR
+B	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#NormalLens
+serves	elk/cla,oxidowl/cla,whelk/cla

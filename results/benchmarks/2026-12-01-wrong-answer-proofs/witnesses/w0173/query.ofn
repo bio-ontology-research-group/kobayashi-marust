@@ -1,0 +1,22 @@
+Prefix(:=<urn:km:witness-query#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-query>
+
+Declaration(Class(<http://bioontology.org/projects/ontologies/fma/fmaOwlDlComponent_2_0#Colonic_gland>))
+Declaration(Class(<http://www.ihtsdo.org/snomedct.owl#Colonic_crypt_of_LieberkÃ¼hn>))
+############################
+#   Classes
+############################
+
+# Class: <http://bioontology.org/projects/ontologies/fma/fmaOwlDlComponent_2_0#Colonic_gland> (<http://bioontology.org/projects/ontologies/fma/fmaOwlDlComponent_2_0#Colonic_gland>)
+
+SubClassOf(<http://bioontology.org/projects/ontologies/fma/fmaOwlDlComponent_2_0#Colonic_gland> <http://www.ihtsdo.org/snomedct.owl#Colonic_crypt_of_LieberkÃ¼hn>)
+
+
+)

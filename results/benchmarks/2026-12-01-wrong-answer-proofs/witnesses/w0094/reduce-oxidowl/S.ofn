@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathElement>))
+Declaration(Class(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength2>))
+Declaration(Class(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength3>))
+Declaration(ObjectProperty(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#hasPathElement>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength2> (<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength2>)
+
+EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength2> ObjectExactCardinality(2 <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#hasPathElement> <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathElement>))
+
+# Class: <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength3> (<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength3>)
+
+EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength3> ObjectExactCardinality(3 <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#hasPathElement> <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathElement>))
+
+
+)

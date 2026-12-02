@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) DomainWithRemoteDisk ≡ VirtualDomain ⊓ ∃hasVirtualDevice.(VirtualDisk ⊓ ∃hasSource.(FilePath ⊓ ∃hasTarget⁻.VirtualPool))
+  (2) VirtualDomain ⊑ Virtual
+
+Derivation:
+  [1] x ∈ DomainWithRemoteDisk    by x is an instance of DomainWithRemoteDisk (assumption)
+  [2] x ∈ VirtualDomain ⊓ ∃hasVirtualDevice.(VirtualDisk ⊓ ∃hasSource.(FilePath ⊓ ∃hasTarget⁻.VirtualPool))    by (1) from [1]
+  [3] x ∈ VirtualDomain    by conjunction from [2]
+  [4] x ∈ Virtual    by (2) from [3]
+  Hence DomainWithRemoteDisk ⊑ Virtual.

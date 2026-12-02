@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Variable_biomédicale> owl:Thing)
+v2	drop	SubClassOf(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Autre_type> <http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Type_de_variable>)
+v3	drop	SubClassOf(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Type_de_variable> <http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Variable_biomédicale>)

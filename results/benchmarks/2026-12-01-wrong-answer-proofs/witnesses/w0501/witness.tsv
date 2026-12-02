@@ -1,0 +1,8 @@
+witness	w0501
+suite	ore
+ontology	ore_ont_6423
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6423.owl
+query	sub
+A	http://purl.obolibrary.org/obo/OBI_0100067
+B	http://purl.obolibrary.org/obo/OBI_0000047
+serves	jfact/cla,oxidowl/cla

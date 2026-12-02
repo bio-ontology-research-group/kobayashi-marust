@@ -1,0 +1,9 @@
+status	ok
+factory	org.geneontology.whelk.owlapi.WhelkOWLReasonerFactory
+oracle	classification-claim
+ontology_logical_axioms	708
+module_logical_axioms	708
+result_axioms	7
+checks	74
+module_s	0.992836592
+search_s	1297.136667083

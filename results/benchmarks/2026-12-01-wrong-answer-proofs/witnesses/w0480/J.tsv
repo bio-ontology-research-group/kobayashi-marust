@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.ebi.ac.uk/efo/swo/SWO_0000026> ObjectUnionOf(<http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000394__http://www.ebi.ac.uk/efo/swo/SWO_0000023> <http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000395__http://www.ebi.ac.uk/efo/swo/SWO_0000023>))
+SubClassOf(<http://www.ebi.ac.uk/efo/swo/SWO_0000026> <http://purl.obolibrary.org/obo/IAO_0000010>)

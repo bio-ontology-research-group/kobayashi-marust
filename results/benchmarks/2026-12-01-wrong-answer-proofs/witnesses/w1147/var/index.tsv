@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	ReflexiveObjectProperty(<http://km.bench/random/r2>)
+v2	drop	SubClassOf(ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r2>) <http://km.bench/random/C13>) <http://km.bench/random/C17>)

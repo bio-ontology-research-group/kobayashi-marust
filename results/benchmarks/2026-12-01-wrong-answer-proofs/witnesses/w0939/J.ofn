@@ -1,0 +1,44 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ex.org/D>))
+Declaration(Class(<http://ex.org/E>))
+Declaration(ObjectProperty(<http://ex.org/t>))
+Declaration(NamedIndividual(<http://ex.org/a1>))
+Declaration(NamedIndividual(<http://ex.org/a4>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://ex.org/t> (<http://ex.org/t>)
+
+InverseFunctionalObjectProperty(<http://ex.org/t>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://ex.org/E> (<http://ex.org/E>)
+
+SubClassOf(<http://ex.org/E> ObjectHasValue(<http://ex.org/t> <http://ex.org/a4>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://ex.org/a1> (<http://ex.org/a1>)
+
+ClassAssertion(<http://ex.org/D> <http://ex.org/a1>)
+ObjectPropertyAssertion(<http://ex.org/t> <http://ex.org/a1> <http://ex.org/a4>)
+
+
+)

@@ -1,0 +1,2 @@
+SubClassOf(<http://grapson.com/sign#Sign> <http://grapson.com/meta#Object>)
+SubClassOf(owl:Thing <http://grapson.com/sign#Sign>)

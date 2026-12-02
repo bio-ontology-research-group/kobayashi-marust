@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Dicarboxylic_acids> ObjectIntersectionOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acids_and_Conjugates> ObjectAllValuesFrom(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#hasPart> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Carboxylic_Acid_Group>) ObjectExactCardinality(2 <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#hasPart> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Carboxylic_Acid_Group>)))
+v2	drop	SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biomolecules> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biological_Entity>)
+v3	drop	SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acids_and_Conjugates> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acyls>)
+v4	drop	SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acyls> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Lipid>)
+v5	drop	SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Lipid> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Small_Molecules>)
+v6	drop	SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Small_Molecules> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biomolecules>)

@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.org/olia/genia.owl#BaseForm> ObjectIntersectionOf(<http://purl.org/olia/olia.owl#Verb> ObjectUnionOf(<http://purl.org/olia/olia.owl#ImperativeVerb> <http://purl.org/olia/olia.owl#IndicativeVerb> <http://purl.org/olia/olia.owl#Infinitive> <http://purl.org/olia/olia.owl#SubjunctiveVerb>)))
+v2	drop	SubClassOf(<http://purl.org/olia/olia.owl#Verb> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)

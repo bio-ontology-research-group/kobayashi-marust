@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>)
+v2	drop	InverseObjectProperties(<http://purl.org/obo/owl/OBO_REL#bearer_of> <http://purl.org/obo/owl/OBO_REL#inheres_in>)
+v3	drop	SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_24432> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.obolibrary.org/obo/CHEBI_37577>))
+v4	drop	SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_27027> <http://purl.obolibrary.org/obo/CHEBI_24432>)
+v5	drop	SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_27363> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo#has_role> <http://purl.obolibrary.org/obo/CHEBI_27027>))
+v6	drop	SubObjectPropertyOf(<http://purl.obolibrary.org/obo#has_role> <http://purl.org/obo/owl/OBO_REL#bearer_of>)

@@ -1,0 +1,8 @@
+witness	w0310
+suite	ore
+ontology	ore_ont_2377
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2377.owl
+query	sub
+A	http://purl.obolibrary.org/obo/FYPO_0000004
+B	http://purl.obolibrary.org/obo/PATO_0000169
+serves	oxidowl/cla

@@ -1,0 +1,52 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://km.bench/random/C1076>))
+Declaration(Class(<http://km.bench/random/C119>))
+Declaration(Class(<http://km.bench/random/C1630>))
+Declaration(Class(<http://km.bench/random/C1816>))
+Declaration(Class(<http://km.bench/random/C2005>))
+Declaration(Class(<http://km.bench/random/C204>))
+Declaration(Class(<http://km.bench/random/C2054>))
+Declaration(Class(<http://km.bench/random/C2076>))
+Declaration(ObjectProperty(<http://km.bench/random/r90>))
+Declaration(ObjectProperty(<http://km.bench/random/r98>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://km.bench/random/r90> (<http://km.bench/random/r90>)
+
+SubObjectPropertyOf(<http://km.bench/random/r90> <http://km.bench/random/r98>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://km.bench/random/C1076> (<http://km.bench/random/C1076>)
+
+SubClassOf(<http://km.bench/random/C1076> <http://km.bench/random/C204>)
+
+# Class: <http://km.bench/random/C1816> (<http://km.bench/random/C1816>)
+
+EquivalentClasses(<http://km.bench/random/C1816> ObjectIntersectionOf(<http://km.bench/random/C119> ObjectSomeValuesFrom(<http://km.bench/random/r90> <http://km.bench/random/C1076>)))
+
+# Class: <http://km.bench/random/C204> (<http://km.bench/random/C204>)
+
+SubClassOf(<http://km.bench/random/C204> <http://km.bench/random/C2076>)
+
+# Class: <http://km.bench/random/C2054> (<http://km.bench/random/C2054>)
+
+SubClassOf(<http://km.bench/random/C2054> <http://km.bench/random/C1630>)
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://km.bench/random/r98> <http://km.bench/random/C2076>) ObjectIntersectionOf(<http://km.bench/random/C2005> <http://km.bench/random/C2054>))
+)

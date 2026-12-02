@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) FunctionalDataProperty(...)  [not used by the rules below]
+  (2) A ⊑ ∃d0.{"2"^^xsd:integer}
+  (3) A(a1)
+  (4) DataPropertyAssertion(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

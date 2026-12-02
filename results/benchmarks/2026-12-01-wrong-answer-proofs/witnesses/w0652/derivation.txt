@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) hasBeginningTime ≡ beginningTimeFor⁻
+  (2) domain(hasBeginningTime) = Viewing  i.e. ∃hasBeginningTime.⊤ ⊑ Viewing
+  (3) BeginningTime ⊑ ≥1 beginningTimeFor
+  (4) Viewing ⊑ ∀hasBeginningTime.BeginninggTime
+
+Derivation:
+  [1] y1 ∈ ∃hasBeginningTime.⊤    by existential (a beginningTimeFor⁻-successor is in ⊤)
+  [2] y1 ∈ Viewing    by (2) from [1]
+  [3] y1 ∈ ∀hasBeginningTime.BeginninggTime    by (4) from [2]
+  [4] x ∈ BeginninggTime    by ∀ propagation via beginningTimeFor⁻ ⊑ hasBeginningTime from [3]
+  Hence BeginningTime ⊑ BeginninggTime.

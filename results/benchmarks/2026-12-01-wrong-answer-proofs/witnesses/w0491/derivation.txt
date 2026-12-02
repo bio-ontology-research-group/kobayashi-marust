@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) OBA_0000002 ≡ OBA_0000001 ⊓ ∃affects_quality.PATO_0001463 ⊓ ∃attribute_of.CL_1000410
+
+Derivation:
+  [1] x ∈ OBA_0000002    by x is an instance of OBA_0000002 (assumption)
+  [2] x ∈ OBA_0000001 ⊓ ∃affects_quality.PATO_0001463 ⊓ ∃attribute_of.CL_1000410    by (1) from [1]
+  [3] x ∈ OBA_0000001    by conjunction from [2]
+  Hence OBA_0000002 ⊑ OBA_0000001.

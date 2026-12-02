@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://security.polito.it/ontology/virtual.owl#DomainWithRemoteDisk>))
+Declaration(Class(<http://security.polito.it/ontology/virtual.owl#FilePath>))
+Declaration(Class(<http://security.polito.it/ontology/virtual.owl#Virtual>))
+Declaration(Class(<http://security.polito.it/ontology/virtual.owl#VirtualDisk>))
+Declaration(Class(<http://security.polito.it/ontology/virtual.owl#VirtualDomain>))
+Declaration(Class(<http://security.polito.it/ontology/virtual.owl#VirtualPool>))
+Declaration(ObjectProperty(<http://security.polito.it/ontology/virtual.owl#hasSource>))
+Declaration(ObjectProperty(<http://security.polito.it/ontology/virtual.owl#hasTarget>))
+Declaration(ObjectProperty(<http://security.polito.it/ontology/virtual.owl#hasVirtualDevice>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://security.polito.it/ontology/virtual.owl#DomainWithRemoteDisk> (<http://security.polito.it/ontology/virtual.owl#DomainWithRemoteDisk>)
+
+EquivalentClasses(<http://security.polito.it/ontology/virtual.owl#DomainWithRemoteDisk> ObjectIntersectionOf(<http://security.polito.it/ontology/virtual.owl#VirtualDomain> ObjectSomeValuesFrom(<http://security.polito.it/ontology/virtual.owl#hasVirtualDevice> ObjectIntersectionOf(<http://security.polito.it/ontology/virtual.owl#VirtualDisk> ObjectSomeValuesFrom(<http://security.polito.it/ontology/virtual.owl#hasSource> ObjectIntersectionOf(<http://security.polito.it/ontology/virtual.owl#FilePath> ObjectSomeValuesFrom(ObjectInverseOf(<http://security.polito.it/ontology/virtual.owl#hasTarget>) <http://security.polito.it/ontology/virtual.owl#VirtualPool>)))))))
+
+# Class: <http://security.polito.it/ontology/virtual.owl#VirtualDomain> (<http://security.polito.it/ontology/virtual.owl#VirtualDomain>)
+
+SubClassOf(<http://security.polito.it/ontology/virtual.owl#VirtualDomain> <http://security.polito.it/ontology/virtual.owl#Virtual>)
+
+
+)

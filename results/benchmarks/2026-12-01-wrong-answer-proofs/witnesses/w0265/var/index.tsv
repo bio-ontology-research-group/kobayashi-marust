@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://aims.fao.org/aos/geopolitical.owl#codeFAOSTAT> <http://aims.fao.org/aos/geopolitical.owl#NFIDC> "401"^^xsd:integer)
+v2	drop	DataPropertyRange(<http://aims.fao.org/aos/geopolitical.owl#hasCode> xsd:string)
+v3	drop	SubDataPropertyOf(<http://aims.fao.org/aos/geopolitical.owl#codeFAOSTAT> <http://aims.fao.org/aos/geopolitical.owl#hasCode>)

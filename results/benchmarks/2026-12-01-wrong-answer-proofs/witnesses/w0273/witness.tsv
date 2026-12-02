@@ -1,0 +1,8 @@
+witness	w0273
+suite	ore
+ontology	ore_ont_16800
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16800.owl
+query	sub
+A	http://purl.org/obo/owl/MP#MP_0000015
+B	http://purl.org/obo/owl/MP#MP_0001186
+serves	jfact/cla

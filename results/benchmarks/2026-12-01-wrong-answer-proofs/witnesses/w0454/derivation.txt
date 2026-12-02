@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) SO_0000180 ⊑ SO_0000101
+  (2) SO_0000186 ⊑ SO_0000180
+  (3) SO_0000286 ⊑ ∃part_of.SO_0000186
+  (4) SO_0000422 ⊑ SO_0000848
+  (5) SO_0000848 ⊑ ∃part_of.SO_0000286
+  (6) ∃part_of.SO_0000101 ⊑ RELAPPROXC2354
+  (7) SubObjectPropertyOf(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

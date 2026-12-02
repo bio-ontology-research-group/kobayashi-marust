@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://archive.astro.umd.edu/ont/astronomy.owl#surfaceOfCelestialBody>))
+Declaration(Class(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#CrewRover>))
+Declaration(Class(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#MoonRover>))
+Declaration(Class(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#Rover>))
+Declaration(ObjectProperty(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#canMoveAutonomouslyOn>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#CrewRover> (<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#CrewRover>)
+
+SubClassOf(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#CrewRover> <http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#MoonRover>)
+
+# Class: <http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#MoonRover> (<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#MoonRover>)
+
+SubClassOf(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#MoonRover> ObjectSomeValuesFrom(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#canMoveAutonomouslyOn> <http://archive.astro.umd.edu/ont/astronomy.owl#surfaceOfCelestialBody>))
+
+# Class: <http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#Rover> (<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#Rover>)
+
+EquivalentClasses(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#Rover> ObjectSomeValuesFrom(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#canMoveAutonomouslyOn> <http://archive.astro.umd.edu/ont/astronomy.owl#surfaceOfCelestialBody>))
+
+
+)

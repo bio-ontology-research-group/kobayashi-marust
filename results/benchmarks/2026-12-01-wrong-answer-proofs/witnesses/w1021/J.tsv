@@ -1,0 +1,5 @@
+ClassAssertion(<http://ex.org/A> <http://ex.org/a2>)
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/A> ObjectMinCardinality(1 <http://ex.org/s> <http://ex.org/D>))
+SubClassOf(<http://ex.org/D> ObjectMinCardinality(2 <http://ex.org/s> <http://ex.org/E>))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

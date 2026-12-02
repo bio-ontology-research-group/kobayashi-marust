@@ -1,0 +1,42 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://km.bench/random/C262>))
+Declaration(Class(<http://km.bench/random/C924>))
+Declaration(ObjectProperty(<http://km.bench/random/r14>))
+Declaration(NamedIndividual(<http://km.bench/random/i123>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://km.bench/random/r14> (<http://km.bench/random/r14>)
+
+FunctionalObjectProperty(<http://km.bench/random/r14>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://km.bench/random/C262> (<http://km.bench/random/C262>)
+
+SubClassOf(<http://km.bench/random/C262> ObjectMinCardinality(2 <http://km.bench/random/r14> <http://km.bench/random/C924>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://km.bench/random/i123> (<http://km.bench/random/i123>)
+
+ClassAssertion(<http://km.bench/random/C262> <http://km.bench/random/i123>)
+
+
+)

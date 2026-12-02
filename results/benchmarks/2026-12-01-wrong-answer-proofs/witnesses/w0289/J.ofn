@@ -1,0 +1,27 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0000001>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0006996>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0007005>))
+############################
+#   Classes
+############################
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0000001> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0000001>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0000001> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0007005>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0007005> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0007005>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0007005> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0006996>)
+
+
+)

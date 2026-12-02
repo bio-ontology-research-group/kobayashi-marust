@@ -1,0 +1,8 @@
+witness	w0244
+suite	ore
+ontology	ore_ont_16274
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16274.owl
+query	sub
+A	http://purl.org/olia/parole_es_cat.owl#Abreviatura
+B	http://purl.org/olia/parole_es_cat.owl#Categoría
+serves	oxidowl/cla

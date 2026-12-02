@@ -1,0 +1,13 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://purl.org/obo/owl/GO#GO_0032501> <http://purl.org/obo/owl/GO#GO_0051704>)
+v2	drop	EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000647> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/GO#GO_0007620>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+v3	drop	EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000460> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/GO#GO_0060179>)))
+v4	drop	FunctionalObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>)
+v5	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0007618> <http://purl.org/obo/owl/GO#GO_0051704>)
+v6	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0007620> <http://purl.org/obo/owl/GO#GO_0007618>)
+v7	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0033057> <http://purl.org/obo/owl/GO#GO_0048609>)
+v8	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0048609> <http://purl.org/obo/owl/GO#GO_0032501>)
+v9	drop	SubClassOf(<http://purl.org/obo/owl/GO#GO_0060179> <http://purl.org/obo/owl/GO#GO_0033057>)
+v10	drop	SubClassOf(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000227> <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0004006>)
+v11	drop	SubClassOf(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648> <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000647>)
+v12	drop	SubClassOf(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0004006> <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648>)

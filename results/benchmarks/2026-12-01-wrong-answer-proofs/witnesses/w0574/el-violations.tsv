@@ -1,0 +1,1 @@
+SubClassOf(<http://purl.org/olia/brown.owl#Determiner> ObjectUnionOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#Quantifier>))	UseOfIllegalClassExpression

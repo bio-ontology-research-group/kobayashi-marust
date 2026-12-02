@@ -1,0 +1,9 @@
+status	not-claimed-on-module
+factory	cli
+oracle	classification-claim
+ontology_logical_axioms	1945
+module_logical_axioms	1945
+result_axioms	0
+checks	1
+module_s	0.94855102
+search_s	6.426781152

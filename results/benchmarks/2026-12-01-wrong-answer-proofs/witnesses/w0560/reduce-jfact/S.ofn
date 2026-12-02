@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(DataProperty(<http://biocaster.nii.ac.jp/biocaster#identifier>))
+Declaration(NamedIndividual(<http://biocaster.nii.ac.jp/biocaster#ICD10Code_291>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://biocaster.nii.ac.jp/biocaster#identifier> (<http://biocaster.nii.ac.jp/biocaster#identifier>)
+
+DataPropertyRange(<http://biocaster.nii.ac.jp/biocaster#identifier> xsd:anyURI)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://biocaster.nii.ac.jp/biocaster#ICD10Code_291> (<http://biocaster.nii.ac.jp/biocaster#ICD10Code_291>)
+
+DataPropertyAssertion(<http://biocaster.nii.ac.jp/biocaster#identifier> <http://biocaster.nii.ac.jp/biocaster#ICD10Code_291> "
+http://www.who.int/classifications/apps/icd/icd10online/?gb00.htm+b01
+"^^xsd:anyURI)
+
+
+)

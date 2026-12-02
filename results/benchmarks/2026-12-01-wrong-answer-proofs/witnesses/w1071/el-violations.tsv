@@ -1,0 +1,2 @@
+FunctionalObjectProperty(<http://ex.org/r>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/F> DataMaxCardinality(1 <http://ex.org/d1> rdfs:Literal))	UseOfIllegalClassExpression

@@ -1,0 +1,38 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://iridl.ldeo.columbia.edu/ontologies/StructureMap.owl#Crosswalk>))
+Declaration(Class(<http://www.w3.org/2001/02pd/gv#Graphic>))
+Declaration(Class(<http://www.w3.org/2001/02pd/gv#Node>))
+Declaration(DataProperty(<http://www.w3.org/2001/02pd/gv#shape>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.w3.org/2001/02pd/gv#shape> (<http://www.w3.org/2001/02pd/gv#shape>)
+
+DataPropertyDomain(<http://www.w3.org/2001/02pd/gv#shape> <http://www.w3.org/2001/02pd/gv#Node>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://iridl.ldeo.columbia.edu/ontologies/StructureMap.owl#Crosswalk> (<http://iridl.ldeo.columbia.edu/ontologies/StructureMap.owl#Crosswalk>)
+
+SubClassOf(<http://iridl.ldeo.columbia.edu/ontologies/StructureMap.owl#Crosswalk> DataHasValue(<http://www.w3.org/2001/02pd/gv#shape> "ellipse"))
+
+# Class: <http://www.w3.org/2001/02pd/gv#Node> (<http://www.w3.org/2001/02pd/gv#Node>)
+
+SubClassOf(<http://www.w3.org/2001/02pd/gv#Node> <http://www.w3.org/2001/02pd/gv#Graphic>)
+
+
+)

@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) sao924725934 ≡ sao1490541696⁻
+  (2) domain(sao1490541696) = sao1417703748  i.e. ∃sao1490541696.⊤ ⊑ sao1417703748
+  (3) InverseFunctionalObjectProperty(...)  [not used by the rules below]
+  (4) sao1103104164 ⊑ sao226523927
+  (5) sao1233810115 ⊑ ∃sao1490541696.sao1744435799
+  (6) sao226523927 ⊑ sao1233810115
+  (7) sao4891459441 ≡ sao1417703748 ⊓ ∀sao1490541696.sao1744435799 ⊓ ∃sao1490541696.sao1744435799
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

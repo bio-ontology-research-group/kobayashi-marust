@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.org/obo/owl/FBbi#FBbi_00000373> ObjectIntersectionOf(<http://purl.org/obo/owl/FBbi#FBbi_00000256> owl:Thing))
+SubClassOf(<http://purl.org/obo/owl/FBbi#FBbi_00000373> <http://purl.org/obo/owl/FBbi#FBbi_00000257>)

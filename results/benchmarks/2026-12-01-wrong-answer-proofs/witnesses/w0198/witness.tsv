@@ -1,0 +1,8 @@
+witness	w0198
+suite	ore
+ontology	ore_ont_15103
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15103.owl
+query	sub
+A	http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dcsqdcsqd
+B	http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsopq
+serves	elk/cla,whelk/cla

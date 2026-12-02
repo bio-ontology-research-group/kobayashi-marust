@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) BlandFishCourse ≡ MealCourse ⊓ ∀hasFood.BlandFish
+  (2) MealCourse ⊑ ConsumableThing
+
+Derivation:
+  [1] x ∈ BlandFishCourse    by x is an instance of BlandFishCourse (assumption)
+  [2] x ∈ MealCourse ⊓ ∀hasFood.BlandFish    by (1) from [1]
+  [3] x ∈ MealCourse    by conjunction from [2]
+  [4] x ∈ ConsumableThing    by (2) from [3]
+  Hence BlandFishCourse ⊑ ConsumableThing.

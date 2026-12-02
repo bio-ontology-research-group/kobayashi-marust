@@ -1,0 +1,8 @@
+witness	w0500
+suite	ore
+ontology	ore_ont_6354
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6354.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution
+B	http://sweet.jpl.nasa.gov/2.2/quan.owl#Property
+serves	openllet/cla

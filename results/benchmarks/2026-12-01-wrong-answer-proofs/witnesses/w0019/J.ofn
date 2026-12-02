@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://www.owl-ontologies.com/Ontology1181030216.owl#description>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/Ontology1181030216.owl#PA10>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.owl-ontologies.com/Ontology1181030216.owl#description> (<http://www.owl-ontologies.com/Ontology1181030216.owl#description>)
+
+DataPropertyRange(<http://www.owl-ontologies.com/Ontology1181030216.owl#description> xsd:string)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.owl-ontologies.com/Ontology1181030216.owl#PA10> (<http://www.owl-ontologies.com/Ontology1181030216.owl#PA10>)
+
+DataPropertyAssertion(<http://www.owl-ontologies.com/Ontology1181030216.owl#description> <http://www.owl-ontologies.com/Ontology1181030216.owl#PA10> "PAC4: Algoriythms: to do the specification and algorythm of an easy exercise."@ca)
+
+
+)

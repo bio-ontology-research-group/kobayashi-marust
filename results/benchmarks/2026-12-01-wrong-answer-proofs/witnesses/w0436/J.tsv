@@ -1,0 +1,3 @@
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC101> ObjectSomeValuesFrom(<http://www.sensocomune.org/ontologies/SensoComune.owl#location> <http://www.sensocomune.org/ontologies/SensoComune.owl#TemporalRegionRELAPPROXQ2>))
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#ConcreteEntity> <http://www.absoluteiri.edu/RELAPPROXC21>)
+SubClassOf(ObjectSomeValuesFrom(<http://www.sensocomune.org/ontologies/SensoComune.owl#location> owl:Thing) <http://www.sensocomune.org/ontologies/SensoComune.owl#ConcreteEntity>)

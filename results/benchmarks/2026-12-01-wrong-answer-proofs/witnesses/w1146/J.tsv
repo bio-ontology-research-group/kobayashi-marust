@@ -1,0 +1,6 @@
+AsymmetricObjectProperty(<http://km.bench/random/r1>)
+ClassAssertion(<http://km.bench/random/C10> <http://km.bench/random/i2>)
+EquivalentClasses(<http://km.bench/random/C8> ObjectIntersectionOf(<http://km.bench/random/C15> ObjectSomeValuesFrom(<http://km.bench/random/r1> <http://km.bench/random/C14>)))
+InverseObjectProperties(<http://km.bench/random/r0> <http://km.bench/random/r1>)
+SubClassOf(<http://km.bench/random/C10> <http://km.bench/random/C8>)
+SymmetricObjectProperty(<http://km.bench/random/r0>)

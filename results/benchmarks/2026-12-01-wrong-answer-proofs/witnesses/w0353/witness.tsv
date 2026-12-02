@@ -1,0 +1,8 @@
+witness	w0353
+suite	ore
+ontology	ore_ont_3263
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3263.owl
+query	sub
+A	http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation
+B	http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation
+serves	jfact/cla,oxidowl/cla

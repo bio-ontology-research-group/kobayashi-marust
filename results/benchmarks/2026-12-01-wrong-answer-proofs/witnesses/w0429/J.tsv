@@ -1,0 +1,6 @@
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/math.owl#NumericalEntity> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>)
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>)
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research> <http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity>)
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC822> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#greaterThan> <http://www.absoluteiri.edu/RELAPPROXC53>))
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#inequality> owl:Thing) <http://sweet.jpl.nasa.gov/2.0/math.owl#NumericalEntity>)
+SubObjectPropertyOf(<http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#greaterThan> <http://sweet.jpl.nasa.gov/2.0/mathRelation.owl#inequality>)

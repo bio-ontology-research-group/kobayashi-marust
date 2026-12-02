@@ -1,0 +1,2 @@
+InverseObjectProperties(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#isClassifiedBy> <http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies>)	UseOfIllegalAxiom
+SubClassOf(<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType> ObjectAllValuesFrom(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies> <http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource>))	UseOfIllegalClassExpression

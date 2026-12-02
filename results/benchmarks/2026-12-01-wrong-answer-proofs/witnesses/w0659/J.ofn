@@ -1,0 +1,27 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://lod.taxonconcept.org/ontology/txn.owl#Occurrence>))
+Declaration(Class(<http://purl.org/NET/c4dm/event.owl#Event>))
+Declaration(Class(<http://rdf.geospecies.org/ont/geospecies#Observation>))
+############################
+#   Classes
+############################
+
+# Class: <http://lod.taxonconcept.org/ontology/txn.owl#Occurrence> (<http://lod.taxonconcept.org/ontology/txn.owl#Occurrence>)
+
+EquivalentClasses(<http://lod.taxonconcept.org/ontology/txn.owl#Occurrence> <http://rdf.geospecies.org/ont/geospecies#Observation>)
+
+# Class: <http://rdf.geospecies.org/ont/geospecies#Observation> (<http://rdf.geospecies.org/ont/geospecies#Observation>)
+
+SubClassOf(<http://rdf.geospecies.org/ont/geospecies#Observation> <http://purl.org/NET/c4dm/event.owl#Event>)
+
+
+)

@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://protegeuserexample#Budipine>))
+Declaration(Class(<http://protegeuserexample#Memantine>))
+Declaration(Class(<http://protegeuserexample#NMDA_antagonist>))
+Declaration(ObjectProperty(<http://www.semanticweb.org/ontologies/2011/1/Ontology1296772722296.owl#is_a>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://protegeuserexample#Budipine> (<http://protegeuserexample#Budipine>)
+
+EquivalentClasses(<http://protegeuserexample#Budipine> ObjectSomeValuesFrom(<http://www.semanticweb.org/ontologies/2011/1/Ontology1296772722296.owl#is_a> <http://protegeuserexample#NMDA_antagonist>))
+
+# Class: <http://protegeuserexample#Memantine> (<http://protegeuserexample#Memantine>)
+
+EquivalentClasses(<http://protegeuserexample#Memantine> ObjectSomeValuesFrom(<http://www.semanticweb.org/ontologies/2011/1/Ontology1296772722296.owl#is_a> <http://protegeuserexample#NMDA_antagonist>))
+
+
+)

@@ -1,0 +1,16 @@
+Justification J in DL notation:
+  (1) sao-420949334 , sao-867568886 are disjoint
+  (2) sao109906988 ⊑ sao1586851177
+  (3) sao1586851177 ⊑ sao280355188
+  (4) sao280355188 ⊑ sao-420949334
+  (5) sao280355188 ⊑ sao-867568886
+
+Derivation:
+  [1] x ∈ sao109906988    by x is an instance of sao109906988 (assumption)
+  [2] x ∈ sao1586851177    by (2) from [1]
+  [3] x ∈ sao280355188    by (3) from [2]
+  [4] x ∈ sao-420949334    by (4) from [3]
+  [5] x ∈ sao-867568886    by (5) from [3]
+  [6] x ∈ sao-420949334 ⊓ sao-867568886    by conjunction from [4], [5]
+  [7] x ∈ ⊥    by (1) from [6]
+  Hence sao109906988 is unsatisfiable.

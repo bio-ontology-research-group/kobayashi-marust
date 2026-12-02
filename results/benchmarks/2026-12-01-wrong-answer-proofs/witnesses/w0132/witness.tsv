@@ -1,0 +1,8 @@
+witness	w0132
+suite	ore
+ontology	ore_ont_13526
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13526.owl
+query	sub
+A	http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#EuropeanCountry
+B	http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#Country
+serves	oxidowl/cla

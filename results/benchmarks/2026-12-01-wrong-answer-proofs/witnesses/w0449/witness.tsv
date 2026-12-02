@@ -1,0 +1,8 @@
+witness	w0449
+suite	ore
+ontology	ore_ont_541
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_541.owl
+query	sub
+A	http://purl.org/biotop/biotoplite.owl#InstantaneousProcess
+B	http://purl.org/biotop/biotoplite.owl#Condition
+serves	elk/cla,oxidowl/cla

@@ -1,0 +1,12 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://purl.org/stemnet/MHC#MHC_ClassII_Alpha> <http://purl.org/stemnet/MHC#MHC_ClassII_Beta>)
+v2	drop	EquivalentClasses(<http://purl.org/stemnet/MHC#HLA_DP_Molecule> ObjectIntersectionOf(<http://purl.org/stemnet/MHC#HLA_Molecule> ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#Alpha_Subunit_of_HLA_DP_Molecule>) ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#Beta_Subunit_of_HLA_DP_Molecule>)))
+v3	drop	EquivalentClasses(<http://purl.org/stemnet/MHC#MHC_Class_II_Protein> ObjectIntersectionOf(<http://purl.org/stemnet/MHC#MHC_Multi_Chain_Protein> ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#MHC_ClassII_Alpha>) ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#MHC_ClassII_Beta>)))
+v4	drop	EquivalentClasses(<http://purl.org/stemnet/MHC#MHC_Multi_Chain_Protein> ObjectIntersectionOf(<http://purl.org/stemnet/MHC#MHC_Protein> <http://purl.org/stemnet/MHC#Multi_Chain_Protein>))
+v5	drop	EquivalentClasses(<http://purl.org/stemnet/MHC#MHC_Protein> ObjectUnionOf(ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#encoded_in> <http://purl.org/stemnet/MHC#MHC_Allele>) ObjectSomeValuesFrom(<http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#MHC_Chain>)))
+v6	drop	EquivalentClasses(<http://purl.org/stemnet/MHC#Multi_Chain_Protein> ObjectMinCardinality(2 <http://purl.org/stemnet/MHC#has_part> <http://purl.org/stemnet/MHC#Chain>))
+v7	drop	SubClassOf(<http://purl.org/stemnet/MHC#Alpha_Subunit_of_HLA_DP_Molecule> <http://purl.org/stemnet/MHC#MHC_ClassII_Alpha>)
+v8	drop	SubClassOf(<http://purl.org/stemnet/MHC#Beta_Subunit_of_HLA_DP_Molecule> <http://purl.org/stemnet/MHC#MHC_ClassII_Beta>)
+v9	drop	SubClassOf(<http://purl.org/stemnet/MHC#MHC_Chain> <http://purl.org/stemnet/MHC#Chain>)
+v10	drop	SubClassOf(<http://purl.org/stemnet/MHC#MHC_ClassII_Alpha> <http://purl.org/stemnet/MHC#MHC_Chain>)
+v11	drop	SubClassOf(<http://purl.org/stemnet/MHC#MHC_ClassII_Beta> <http://purl.org/stemnet/MHC#MHC_Chain>)

@@ -1,0 +1,3 @@
+FunctionalObjectProperty(<http://km.bench/random/r4>)
+SubClassOf(ObjectMinCardinality(2 <http://km.bench/random/r3> <http://km.bench/random/C244>) <http://km.bench/random/C167>)
+SubObjectPropertyOf(<http://km.bench/random/r3> <http://km.bench/random/r4>)

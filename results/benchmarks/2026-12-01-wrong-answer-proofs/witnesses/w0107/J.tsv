@@ -1,0 +1,3 @@
+DataPropertyAssertion(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num> <http://lsdis.cs.uga.edy/EnzyO.owl#R00086> "3.6.1.15"^^xsd:string)
+DataPropertyAssertion(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num> <http://lsdis.cs.uga.edy/EnzyO.owl#R00086> "3.6.1.3"^^xsd:string)
+FunctionalDataProperty(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num>)

@@ -1,0 +1,25 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Apply_Model>))
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator>))
+Declaration(DataProperty(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#operatorName>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Apply_Model> (<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Apply_Model>)
+
+EquivalentClasses(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Apply_Model> ObjectIntersectionOf(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator> DataExactCardinality(1 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#operatorName> DataOneOf("apply_model"))))
+
+
+)

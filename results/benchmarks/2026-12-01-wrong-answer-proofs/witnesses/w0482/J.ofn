@@ -1,0 +1,38 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/IAO_0000064>))
+Declaration(Class(<http://semanticscience.org/ontology/cheminf.owl/CHEMINF_000500>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000341>))
+Declaration(ObjectProperty(<http://semanticscience.org/resource/CHEMINF_000331>))
+Declaration(ObjectProperty(<http://semanticscience.org/resource/CHEMINF_000606>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://semanticscience.org/resource/CHEMINF_000331> (<http://semanticscience.org/resource/CHEMINF_000331>)
+
+InverseObjectProperties(<http://semanticscience.org/resource/CHEMINF_000331> <http://semanticscience.org/resource/CHEMINF_000606>)
+
+# Object Property: <http://semanticscience.org/resource/CHEMINF_000606> (<http://semanticscience.org/resource/CHEMINF_000606>)
+
+ObjectPropertyRange(<http://semanticscience.org/resource/CHEMINF_000606> <http://purl.obolibrary.org/obo/IAO_0000064>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://semanticscience.org/resource/CHEMINF_000341> (<http://semanticscience.org/resource/CHEMINF_000341>)
+
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000341> ObjectSomeValuesFrom(<http://semanticscience.org/resource/CHEMINF_000331> <http://semanticscience.org/ontology/cheminf.owl/CHEMINF_000500>))
+
+
+)

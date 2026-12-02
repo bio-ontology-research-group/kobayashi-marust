@@ -1,0 +1,24 @@
+Justification J in DL notation:
+  (1) AcylBromide ≡ AcylHalide ⊓ ∃hasPart.AcylBromideGroup
+  (2) AcylBromideGroup ≡ =1 hasDoubleBondWith.OxygenAtom ⊓ =1 hasSingleBondWith.BromineAtom ⊓ =1 hasSingleBondWith.OrganicGroup ⊓ CarbonAtom
+  (3) AcylHalide ≡ OrganicCompound ⊓ ∃hasPart.AcylHalideGroup
+  (4) CarbonylCompound ≡ OrganicCompound ⊓ ∃hasPart.CarbonylGroup
+  (5) CarbonylGroup ≡ =1 hasDoubleBondWith.OxygenAtom ⊓ CarbonAtom
+
+Derivation:
+  [1] x ∈ AcylBromide    by x is an instance of AcylBromide (assumption)
+  [2] x ∈ AcylHalide ⊓ ∃hasPart.AcylBromideGroup    by (1) from [1]
+  [3] x ∈ AcylHalide    by conjunction from [2]
+  [4] x ∈ OrganicCompound ⊓ ∃hasPart.AcylHalideGroup    by (3) from [3]
+  [5] x ∈ OrganicCompound    by conjunction from [4]
+  [6] x ∈ ∃hasPart.AcylBromideGroup    by conjunction from [2]
+  [7] y1 ∈ AcylBromideGroup    by a hasPart-successor required by ∃hasPart.AcylBromideGroup from [6]
+  [8] y1 ∈ =1 hasDoubleBondWith.OxygenAtom ⊓ =1 hasSingleBondWith.BromineAtom ⊓ =1 hasSingleBondWith.OrganicGroup ⊓ CarbonAtom    by (2) from [7]
+  [9] y1 ∈ =1 hasDoubleBondWith.OxygenAtom    by conjunction from [8]
+  [10] y1 ∈ CarbonAtom    by conjunction from [8]
+  [11] y1 ∈ =1 hasDoubleBondWith.OxygenAtom ⊓ CarbonAtom    by conjunction from [9], [10]
+  [12] y1 ∈ CarbonylGroup    by (5) from [11]
+  [13] x ∈ ∃hasPart.CarbonylGroup    by existential (a hasPart-successor is in CarbonylGroup) from [12], [7]
+  [14] x ∈ OrganicCompound ⊓ ∃hasPart.CarbonylGroup    by conjunction from [5], [13]
+  [15] x ∈ CarbonylCompound    by (4) from [14]
+  Hence AcylBromide ⊑ CarbonylCompound.

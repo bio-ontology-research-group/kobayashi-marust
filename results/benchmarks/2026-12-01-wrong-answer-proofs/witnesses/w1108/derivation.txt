@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) r1 ≡ r0⁻
+  (2) range(r1) = C20  i.e. ⊤ ⊑ ∀r1.C20
+  (3) C7 ≡ C15 ⊓ ∃r0.C16
+
+Derivation:
+  [1] y1 ∈ ∀r1.C20    by (2)
+  [2] x ∈ C7    by x is an instance of C7 (assumption)
+  [3] x ∈ C15 ⊓ ∃r0.C16    by (3) from [2]
+  [4] x ∈ ∃r0.C16    by conjunction from [3]
+  [5] y1 ∈ C16    by a r0-successor required by ∃r0.C16 from [4]
+  [6] x ∈ C20    by ∀ propagation via r0⁻ ⊑ r1 from [1], [5]
+  Hence C7 ⊑ C20.

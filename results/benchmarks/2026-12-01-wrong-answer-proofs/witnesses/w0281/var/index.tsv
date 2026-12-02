@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyDomain(<http://www.csml.org/cso/version3/cso30.owl#LOGID> <http://www.csml.org/cso/version3/cso30.owl#RefLogElement>)
+v2	drop	SubClassOf(<http://www.csml.org/cso/version3/cso30.owl#LogValue> DataExactCardinality(1 <http://www.csml.org/cso/version3/cso30.owl#LOGID> rdfs:Literal))

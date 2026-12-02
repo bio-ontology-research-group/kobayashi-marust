@@ -1,0 +1,5 @@
+DisjointClasses(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-420949334> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-867568886>)
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao109906988> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao1586851177>)
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao1586851177> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188>)
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-420949334>)
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-867568886>)

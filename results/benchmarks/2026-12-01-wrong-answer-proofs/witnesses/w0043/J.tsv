@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#AgentFragment> ObjectIntersectionOf(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#ModelFragment> ObjectSomeValuesFrom(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#hasCondition> <http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#Agent>)))
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#ModelFragment> <http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#Aggregate>)

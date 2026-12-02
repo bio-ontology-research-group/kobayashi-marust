@@ -1,0 +1,64 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Action>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Affecting>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#BiologicalAction>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Entity>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#GroupInteraction>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Interacting>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Organism>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#OrganismInteraction>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#ProcessualEntity>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#StructuredBiologicalEntity>))
+Declaration(Class(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#SubstanceInteraction>))
+Declaration(ObjectProperty(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasAgent>))
+Declaration(ObjectProperty(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasGranularPart>))
+Declaration(ObjectProperty(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasParticipant>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasAgent> (<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasAgent>)
+
+SubObjectPropertyOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasAgent> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasParticipant>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Action> (<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Action>)
+
+EquivalentClasses(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Action> ObjectIntersectionOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#ProcessualEntity> ObjectSomeValuesFrom(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasAgent> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Entity>)))
+
+# Class: <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Affecting> (<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Affecting>)
+
+SubClassOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Affecting> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Action>)
+
+# Class: <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#BiologicalAction> (<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#BiologicalAction>)
+
+EquivalentClasses(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#BiologicalAction> ObjectSomeValuesFrom(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasAgent> ObjectUnionOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#StructuredBiologicalEntity> ObjectSomeValuesFrom(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasGranularPart> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#StructuredBiologicalEntity>))))
+
+# Class: <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Interacting> (<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Interacting>)
+
+EquivalentClasses(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Interacting> ObjectUnionOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#GroupInteraction> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#OrganismInteraction> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#SubstanceInteraction>))
+SubClassOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Interacting> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Affecting>)
+
+# Class: <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Organism> (<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Organism>)
+
+SubClassOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Organism> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#StructuredBiologicalEntity>)
+
+# Class: <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#OrganismInteraction> (<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#OrganismInteraction>)
+
+SubClassOf(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#OrganismInteraction> ObjectAllValuesFrom(<http://localhost/umls-biotop/includes/local/local-biotop-core.owl#hasParticipant> <http://localhost/umls-biotop/includes/local/local-biotop-core.owl#Organism>))
+
+
+)

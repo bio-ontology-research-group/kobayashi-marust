@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) A , ⊤ are disjoint
+
+Derivation:
+  [1] x ∈ A    by x is an instance of A (assumption)
+  [2] x ∈ A ⊓ ⊤    by conjunction from [1]
+  [3] x ∈ ⊥    by (1) from [2]
+  Hence A is unsatisfiable.

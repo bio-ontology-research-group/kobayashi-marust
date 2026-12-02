@@ -1,0 +1,15 @@
+Justification J in DL notation:
+  (1) r ≡ ri⁻
+  (2) B , G are disjoint
+  (3) C ⊑ ∀r.B
+  (4) G ⊑ ∃ri.C
+
+Derivation:
+  [1] x ∈ G    by x is an instance of G (assumption)
+  [2] x ∈ ∃ri.C    by (4) from [1]
+  [3] y1 ∈ C    by a ri-successor required by ∃ri.C from [2]
+  [4] y1 ∈ ∀r.B    by (3) from [3]
+  [5] x ∈ B    by ∀ propagation via ri⁻ ⊑ r from [4], [3]
+  [6] x ∈ B ⊓ G    by conjunction from [5], [1]
+  [7] x ∈ ⊥    by (2) from [6]
+  Hence G is unsatisfiable.

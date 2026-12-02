@@ -1,0 +1,4 @@
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>)))
+SubClassOf(<http://ex.org/C> ObjectAllValuesFrom(<http://ex.org/ri> <http://ex.org/D>))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

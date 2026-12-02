@@ -1,0 +1,20 @@
+Justification J in DL notation:
+  (1) expresses ≡ expressed-by⁻
+  (2) domain(expressed-by) = description  i.e. ∃expressed-by.⊤ ⊑ description
+  (3) OntologyTask ⊑ task
+  (4) description , task are disjoint
+  (5) CompetencyQuestion ⊑ UseCasePattern
+  (6) UseCasePattern ⊑ ∃expresses.OntologyTask
+
+Derivation:
+  [1] x ∈ CompetencyQuestion    by x is an instance of CompetencyQuestion (assumption)
+  [2] x ∈ UseCasePattern    by (5) from [1]
+  [3] x ∈ ∃expresses.OntologyTask    by (6) from [2]
+  [4] y1 ∈ OntologyTask    by a expresses-successor required by ∃expresses.OntologyTask from [3]
+  [5] y1 ∈ ∃expressed-by.⊤    by existential (a expresses⁻-successor is in ⊤) from [4]
+  [6] y1 ∈ description    by (2) from [5]
+  [7] y1 ∈ task    by (3) from [4]
+  [8] y1 ∈ description ⊓ task    by conjunction from [6], [7]
+  [9] y1 ∈ ⊥    by (4) from [8]
+  [10] x ∈ ⊥    by a related element is impossible from [9], [4]
+  Hence CompetencyQuestion is unsatisfiable.

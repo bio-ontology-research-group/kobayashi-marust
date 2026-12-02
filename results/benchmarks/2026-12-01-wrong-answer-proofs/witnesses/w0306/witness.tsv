@@ -1,0 +1,8 @@
+witness	w0306
+suite	ore
+ontology	ore_ont_2313
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2313.owl
+query	sub
+A	http://purl.obolibrary.org/obo/TO_0000144
+B	http://purl.oclc.org/PPIO#PPIO_0000026
+serves	elk/cla,whelk/cla

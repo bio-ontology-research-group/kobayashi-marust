@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC4213> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasChemical> <http://www.absoluteiri.edu/RELAPPROXC4214>))
+v2	drop	SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasSubstance> <http://www.absoluteiri.edu/RELAPPROXC4214>) <http://www.absoluteiri.edu/RELAPPROXC4257>)
+v3	drop	SubObjectPropertyOf(<http://sweet.jpl.nasa.gov/2.2/matr.owl#hasChemical> <http://sweet.jpl.nasa.gov/2.2/matr.owl#hasSubstance>)

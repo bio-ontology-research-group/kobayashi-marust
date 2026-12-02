@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) quality-space ≡ region ⊓ ∀overlaps.¬quality-space
+  (2) region ⊑ abstract
+
+Derivation:
+  [1] x ∈ quality-space    by x is an instance of quality-space (assumption)
+  [2] x ∈ region ⊓ ∀overlaps.¬quality-space    by (1) from [1]
+  [3] x ∈ region    by conjunction from [2]
+  [4] x ∈ abstract    by (2) from [3]
+  Hence quality-space ⊑ abstract.

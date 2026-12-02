@@ -1,0 +1,4 @@
+ClassAssertion(<http://ex.org/G> <http://ex.org/a5>)
+ClassAssertion(DataHasValue(<http://ex.org/d0> "1"^^xsd:integer) <http://ex.org/a5>)
+FunctionalDataProperty(<http://ex.org/d0>)
+SubClassOf(<http://ex.org/G> DataHasValue(<http://ex.org/d0> "2"^^xsd:integer))

@@ -1,0 +1,8 @@
+witness	w0136
+suite	ore
+ontology	ore_ont_13584
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13584.owl
+query	consistent
+A	
+B	
+serves	jfact/cla,jfact/con

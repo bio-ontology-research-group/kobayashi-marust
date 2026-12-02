@@ -1,0 +1,15 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=3 holds=None accepted=elc-cert-check cannot_check=ht: compact bridge output cannot bypass HT certification
+v1	finite-model	accepted	20 elements
+v2	finite-model	accepted	19 elements
+v3	finite-model	accepted	19 elements
+v4	finite-model	accepted	19 elements
+v5	finite-model	accepted	19 elements
+v6	finite-model	accepted	20 elements
+v7	finite-model	accepted	19 elements
+v8	finite-model	accepted	19 elements
+v9	finite-model	accepted	20 elements
+v10	finite-model	accepted	19 elements
+v11	finite-model	accepted	20 elements
+v12	finite-model	accepted	19 elements
+v13	finite-model	accepted	19 elements

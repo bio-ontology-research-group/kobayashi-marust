@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) Affymetrix_probe_set_id ⊑ nucleotide_sequence_id
+  (2) nucleotide_sequence_id ⊑ biological_sequence_id
+
+Derivation:
+  [1] x ∈ Affymetrix_probe_set_id    by x is an instance of Affymetrix_probe_set_id (assumption)
+  [2] x ∈ nucleotide_sequence_id    by (1) from [1]
+  [3] x ∈ biological_sequence_id    by (2) from [2]
+  Hence Affymetrix_probe_set_id ⊑ biological_sequence_id.

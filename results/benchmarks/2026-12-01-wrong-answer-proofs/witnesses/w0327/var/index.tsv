@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://dataportal.ucar.edu/schemas/vsto.owl#AltitudeDependentParameter> ObjectIntersectionOf(<http://dataportal.ucar.edu/schemas/vsto.owl#Parameter> ObjectSomeValuesFrom(<http://dataportal.ucar.edu/schemas/vsto.owl#hasCoordinate> <http://dataportal.ucar.edu/schemas/vsto.owl#Altitude>)))

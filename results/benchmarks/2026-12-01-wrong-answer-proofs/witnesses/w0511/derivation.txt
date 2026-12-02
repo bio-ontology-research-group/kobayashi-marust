@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(isMemberOf) = NonStaticMemberClass ⊔ StaticMemberAnnotation ⊔ StaticMemberClass ⊔ StaticMemberEnum ⊔ StaticMemberInterface  i.e. ∃isMemberOf.⊤ ⊑ NonStaticMemberClass ⊔ StaticMemberAnnotation ⊔ StaticMemberClass ⊔ StaticMemberEnum ⊔ StaticMemberInterface
+  (2) AbstractClass ⊑ ClassType
+  (3) AbstractMemberClass ⊑ AbstractClass
+  (4) AbstractMemberClass ⊑ ¬(AbstractLocalClass ⊔ AnonymousClass ⊔ FinalLocalClass ⊔ LocalClass ⊔ StaticMemberClass ⊔ StaticMemberEnum ⊔ StaticMemberInterface) ⊓ ∃isMemberOf.(AnnotationType ⊔ ClassType ⊔ EnumType ⊔ InterfaceType)
+  (5) AnnotationType , ClassType are disjoint
+  (6) NonStaticMemberClass ≡ InnerClass ⊓ ¬(AbstractLocalClass ⊔ AnonymousClass ⊔ FinalLocalClass ⊔ LocalClass ⊔ StaticMemberClass ⊔ StaticMemberEnum ⊔ StaticMemberInterface) ⊓ ∃isMemberOf.(AnnotationType ⊔ ClassType ⊔ EnumType ⊔ InterfaceType)
+  (7) StaticMemberAnnotation ⊑ AnnotationType
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

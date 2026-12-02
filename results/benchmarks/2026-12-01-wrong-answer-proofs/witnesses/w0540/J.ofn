@@ -1,0 +1,53 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0000470>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0000482>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0000488>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0000489>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0000524>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0000751>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0000796>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0001004>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0001009>))
+Declaration(Class(<http://purl.org/obo/owl/CMO#CMO_0001048>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/_global/has_part>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/CMO#CMO_0000482> (<http://purl.org/obo/owl/CMO#CMO_0000482>)
+
+SubClassOf(<http://purl.org/obo/owl/CMO#CMO_0000482> <http://purl.org/obo/owl/CMO#CMO_0000470>)
+
+# Class: <http://purl.org/obo/owl/CMO#CMO_0000488> (<http://purl.org/obo/owl/CMO#CMO_0000488>)
+
+SubClassOf(<http://purl.org/obo/owl/CMO#CMO_0000488> <http://purl.org/obo/owl/CMO#CMO_0000482>)
+
+# Class: <http://purl.org/obo/owl/CMO#CMO_0000489> (<http://purl.org/obo/owl/CMO#CMO_0000489>)
+
+EquivalentClasses(<http://purl.org/obo/owl/CMO#CMO_0000489> ObjectIntersectionOf(<http://purl.org/obo/owl/CMO#CMO_0001048> ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0000488>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0001009>)))
+
+# Class: <http://purl.org/obo/owl/CMO#CMO_0000524> (<http://purl.org/obo/owl/CMO#CMO_0000524>)
+
+EquivalentClasses(<http://purl.org/obo/owl/CMO#CMO_0000524> ObjectIntersectionOf(<http://purl.org/obo/owl/CMO#CMO_0001048> ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0000470>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0001004>)))
+
+# Class: <http://purl.org/obo/owl/CMO#CMO_0000751> (<http://purl.org/obo/owl/CMO#CMO_0000751>)
+
+EquivalentClasses(<http://purl.org/obo/owl/CMO#CMO_0000751> ObjectIntersectionOf(<http://purl.org/obo/owl/CMO#CMO_0001048> ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0000482>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0001004>)))
+
+# Class: <http://purl.org/obo/owl/CMO#CMO_0000796> (<http://purl.org/obo/owl/CMO#CMO_0000796>)
+
+EquivalentClasses(<http://purl.org/obo/owl/CMO#CMO_0000796> ObjectIntersectionOf(<http://purl.org/obo/owl/CMO#CMO_0001048> ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0000470>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/_global/has_part> <http://purl.org/obo/owl/CMO#CMO_0001009>)))
+SubClassOf(<http://purl.org/obo/owl/CMO#CMO_0000796> <http://purl.org/obo/owl/CMO#CMO_0000524>)
+
+
+)

@@ -1,0 +1,3 @@
+ClassAssertion(<http://km.bench/random/C981> <http://km.bench/random/i63>)
+FunctionalObjectProperty(<http://km.bench/random/r3>)
+SubClassOf(<http://km.bench/random/C981> ObjectSomeValuesFrom(<http://km.bench/random/r10> ObjectMinCardinality(2 <http://km.bench/random/r3> <http://km.bench/random/C2212>)))

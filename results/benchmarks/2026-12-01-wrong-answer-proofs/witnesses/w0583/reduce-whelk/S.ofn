@@ -1,0 +1,56 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.biopax.org/release/biopax-level2.owl#bioSource>))
+Declaration(Class(<http://www.biopax.org/release/biopax-level2.owl#confidence>))
+Declaration(Class(<http://www.biopax.org/release/biopax-level2.owl#dataSource>))
+Declaration(Class(<http://www.biopax.org/release/biopax-level2.owl#protein>))
+Declaration(ObjectProperty(<http://www.biopax.org/release/biopax-level2.owl#ORGANISM>))
+Declaration(NamedIndividual(<http://www.biopax.org/examples/proteomics-interaction#bioSource1>))
+Declaration(NamedIndividual(<http://www.biopax.org/examples/proteomics-interaction#confidence1>))
+Declaration(NamedIndividual(<http://www.biopax.org/examples/proteomics-interaction#dataSource1>))
+Declaration(NamedIndividual(<http://www.biopax.org/examples/proteomics-interaction#protein1>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.biopax.org/release/biopax-level2.owl#bioSource> (<http://www.biopax.org/release/biopax-level2.owl#bioSource>)
+
+DisjointClasses(<http://www.biopax.org/release/biopax-level2.owl#bioSource> <http://www.biopax.org/release/biopax-level2.owl#dataSource>)
+
+# Class: <http://www.biopax.org/release/biopax-level2.owl#protein> (<http://www.biopax.org/release/biopax-level2.owl#protein>)
+
+SubClassOf(<http://www.biopax.org/release/biopax-level2.owl#protein> ObjectMaxCardinality(1 <http://www.biopax.org/release/biopax-level2.owl#ORGANISM>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.biopax.org/examples/proteomics-interaction#bioSource1> (<http://www.biopax.org/examples/proteomics-interaction#bioSource1>)
+
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#bioSource> <http://www.biopax.org/examples/proteomics-interaction#bioSource1>)
+
+# Individual: <http://www.biopax.org/examples/proteomics-interaction#confidence1> (<http://www.biopax.org/examples/proteomics-interaction#confidence1>)
+
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#confidence> <http://www.biopax.org/examples/proteomics-interaction#confidence1>)
+
+# Individual: <http://www.biopax.org/examples/proteomics-interaction#dataSource1> (<http://www.biopax.org/examples/proteomics-interaction#dataSource1>)
+
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#dataSource> <http://www.biopax.org/examples/proteomics-interaction#dataSource1>)
+
+# Individual: <http://www.biopax.org/examples/proteomics-interaction#protein1> (<http://www.biopax.org/examples/proteomics-interaction#protein1>)
+
+ClassAssertion(<http://www.biopax.org/release/biopax-level2.owl#protein> <http://www.biopax.org/examples/proteomics-interaction#protein1>)
+ObjectPropertyAssertion(<http://www.biopax.org/release/biopax-level2.owl#ORGANISM> <http://www.biopax.org/examples/proteomics-interaction#protein1> <http://www.biopax.org/examples/proteomics-interaction#bioSource1>)
+
+
+)

@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) hasSecondOperand ⊑ hasOperand
+  (2) NumericalEntity ⊑ Representation
+  (3) RELAPPROXC4258 ⊑ ∃hasSecondOperand.RELAPPROXC4259
+  (4) ∃hasOperand.⊤ ⊑ NumericalEntity
+
+Derivation:
+  [1] x ∈ RELAPPROXC4258    by x is an instance of RELAPPROXC4258 (assumption)
+  [2] x ∈ ∃hasSecondOperand.RELAPPROXC4259    by (3) from [1]
+  [3] y1 ∈ RELAPPROXC4259    by a hasSecondOperand-successor required by ∃hasSecondOperand.RELAPPROXC4259 from [2]
+  [4] x ∈ ∃hasOperand.⊤    by existential (a hasSecondOperand-successor is in ⊤) from [3]
+  [5] x ∈ NumericalEntity    by (4) from [4]
+  [6] x ∈ Representation    by (2) from [5]
+  Hence RELAPPROXC4258 ⊑ Representation.

@@ -1,0 +1,40 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.1/repr.owl#Representation>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#NumericalEntity>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC4159>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC4160>))
+Declaration(ObjectProperty(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasOperand>))
+Declaration(ObjectProperty(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasSecondOperand>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasSecondOperand> (<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasSecondOperand>)
+
+SubObjectPropertyOf(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasSecondOperand> <http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasOperand>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://sweet.jpl.nasa.gov/2.1/reprMath.owl#NumericalEntity> (<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#NumericalEntity>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#NumericalEntity> <http://sweet.jpl.nasa.gov/2.1/repr.owl#Representation>)
+
+# Class: <http://www.absoluteiri.edu/RELAPPROXC4159> (<http://www.absoluteiri.edu/RELAPPROXC4159>)
+
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC4159> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasSecondOperand> <http://www.absoluteiri.edu/RELAPPROXC4160>))
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/reprMath.owl#hasOperand> owl:Thing) <http://sweet.jpl.nasa.gov/2.1/reprMath.owl#NumericalEntity>)
+)

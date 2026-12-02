@@ -1,0 +1,4 @@
+DisjointClasses(<http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV> <http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#UUV>)
+SameIndividual(<http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV> <http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#Autosub>)
+SubClassOf(<http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV> <http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#UUV>)
+SubClassOf(<http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#Autosub> <http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV>)

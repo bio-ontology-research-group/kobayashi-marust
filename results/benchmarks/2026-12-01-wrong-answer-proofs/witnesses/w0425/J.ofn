@@ -1,0 +1,42 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/olia/olia-top.owl#DegreeFeature>))
+Declaration(Class(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Adjective>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Adverb>))
+Declaration(ObjectProperty(<http://purl.org/olia/olia.owl#hasDegree>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/olia/olia.owl#hasDegree> (<http://purl.org/olia/olia.owl#hasDegree>)
+
+ObjectPropertyDomain(<http://purl.org/olia/olia.owl#hasDegree> ObjectUnionOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia.owl#Adverb>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/olia/olia-top.owl#DegreeFeature> (<http://purl.org/olia/olia-top.owl#DegreeFeature>)
+
+SubClassOf(<http://purl.org/olia/olia-top.owl#DegreeFeature> ObjectHasSelf(<http://purl.org/olia/olia.owl#hasDegree>))
+
+# Class: <http://purl.org/olia/olia.owl#Adjective> (<http://purl.org/olia/olia.owl#Adjective>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+# Class: <http://purl.org/olia/olia.owl#Adverb> (<http://purl.org/olia/olia.owl#Adverb>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Adverb> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+
+)

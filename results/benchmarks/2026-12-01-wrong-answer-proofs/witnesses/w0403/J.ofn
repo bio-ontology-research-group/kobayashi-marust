@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#nifext_103>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#sao1417703748>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#sao185580330>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#nlx_neuron_nt_090802>))
+Declaration(ObjectProperty(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#has_neurotransmitter>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#nifext_103> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#nifext_103>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#nifext_103> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#nlx_neuron_nt_090802>)
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#nlx_neuron_nt_090802> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#nlx_neuron_nt_090802>)
+
+EquivalentClasses(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#nlx_neuron_nt_090802> ObjectIntersectionOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#sao1417703748> ObjectSomeValuesFrom(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-NT-Bridge.owl#has_neurotransmitter> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#sao185580330>)))
+
+
+)

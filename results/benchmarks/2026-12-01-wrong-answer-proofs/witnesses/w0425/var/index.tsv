@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	ObjectPropertyDomain(<http://purl.org/olia/olia.owl#hasDegree> ObjectUnionOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia.owl#Adverb>))
+v2	drop	SubClassOf(<http://purl.org/olia/olia-top.owl#DegreeFeature> ObjectHasSelf(<http://purl.org/olia/olia.owl#hasDegree>))
+v3	drop	SubClassOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v4	drop	SubClassOf(<http://purl.org/olia/olia.owl#Adverb> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)

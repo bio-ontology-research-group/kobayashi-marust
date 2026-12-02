@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) Article_in_Book ≡ Book_Chapter
+  (2) Publication ≡ Publication
+  (3) Book_Chapter ⊑ Publication
+
+Derivation:
+  [1] x ∈ Article_in_Book    by x is an instance of Article_in_Book (assumption)
+  [2] x ∈ Book_Chapter    by (1) from [1]
+  [3] x ∈ Publication    by (3) from [2]
+  [4] x ∈ Publication    by (2) from [3]
+  Hence Article_in_Book ⊑ Publication.

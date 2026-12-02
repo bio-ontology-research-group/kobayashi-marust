@@ -1,0 +1,36 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.2/quan.owl#Property>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.2/realm.owl#Atmosphere>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.2/state.owl#OrdinalProperty>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#Impact>))
+Declaration(ObjectProperty(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#hasImpactOn>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution> (<http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#hasImpactOn> <http://sweet.jpl.nasa.gov/2.2/realm.owl#Atmosphere>))
+
+# Class: <http://sweet.jpl.nasa.gov/2.2/state.owl#OrdinalProperty> (<http://sweet.jpl.nasa.gov/2.2/state.owl#OrdinalProperty>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.2/state.owl#OrdinalProperty> <http://sweet.jpl.nasa.gov/2.2/quan.owl#Property>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#Impact> (<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#Impact>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#Impact> <http://sweet.jpl.nasa.gov/2.2/state.owl#OrdinalProperty>)
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#hasImpactOn> owl:Thing) <http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#Impact>)
+)

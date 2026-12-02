@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) MP_0000717 ⊑ MP_0000217
+  (2) MP_0006387 ⊑ MP_0000717
+  (3) MP_0008073 ≡ PATO_0001555 ⊓ ∃BFO_0000070.CL_0000624 ⊓ ∃RO_0002180.PATO_0000460
+  (4) MP_0008073 ⊑ MP_0006387
+  (5) MP_0008077 ≡ PATO_0001555 ⊓ ∃BFO_0000070.CL_0000625 ⊓ ∃RO_0002180.PATO_0000460
+  (6) MP_0008077 ⊑ MP_0006387
+  (7) MP_0008081 ≡ PATO_0001555 ⊓ ∃BFO_0000070._single_positive_T_cell ⊓ ∃RO_0002180.PATO_0000460
+  (8) _single_positive_T_cell ≡ CL_0000624 ⊔ CL_0000625
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

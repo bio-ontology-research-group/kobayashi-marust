@@ -1,0 +1,22 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AAM>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AirAttackMissile>))
+############################
+#   Classes
+############################
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AAM> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AAM>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AAM> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AirAttackMissile>)
+
+
+)

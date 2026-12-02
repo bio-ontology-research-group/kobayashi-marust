@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) HP_0005182 ≡ HP_0003013 ⊓ ⊤
+
+Derivation:
+  [1] x ∈ HP_0003013    by x is an instance of HP_0003013 (assumption)
+  [2] x ∈ HP_0003013 ⊓ ⊤    by conjunction from [1]
+  [3] x ∈ HP_0005182    by (1) from [2]
+  Hence HP_0003013 ⊑ HP_0005182.

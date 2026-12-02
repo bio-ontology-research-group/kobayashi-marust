@@ -1,0 +1,8 @@
+witness	w0122
+suite	ore
+ontology	ore_ont_13306
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13306.owl
+query	sub
+A	http://www.w3.org/2007/05/powder#DR
+B	http://www.w3.org/2007/05/powder#Package
+serves	elk/cla,oxidowl/cla,whelk/cla

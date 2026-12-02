@@ -1,0 +1,8 @@
+witness	w0638
+suite	ore
+ontology	ore_ont_9054
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9054.owl
+query	nonsub
+A	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm
+B	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#LargeFormatFilm
+serves	jfact/cla

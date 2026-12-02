@@ -1,0 +1,2 @@
+InverseObjectProperties(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfies> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfied-by>)	UseOfIllegalAxiom
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence> ObjectAllValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfied-by> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence-situation>))	UseOfIllegalClassExpression

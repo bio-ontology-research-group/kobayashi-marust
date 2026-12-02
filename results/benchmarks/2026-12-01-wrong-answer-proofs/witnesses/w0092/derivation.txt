@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Intangible-Thing ⊑ Thing
+  (2) Tangible-Thing ≡ ¬Intangible-Thing
+  (3) Tangible-Thing ⊑ Temporal-Thing
+  (4) Temporal-Thing ⊑ Thing
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

@@ -1,0 +1,8 @@
+witness	w0403
+suite	ore
+ontology	ore_ont_4223
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4223.owl
+query	sub
+A	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#nifext_103
+B	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#sao1417703748
+serves	oxidowl/cla

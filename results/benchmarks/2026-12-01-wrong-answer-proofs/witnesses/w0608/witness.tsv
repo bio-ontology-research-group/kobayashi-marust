@@ -1,0 +1,8 @@
+witness	w0608
+suite	ore
+ontology	ore_ont_8509
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8509.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/ontology/substance.owl#C2
+B	http://sweet.jpl.nasa.gov/ontology/substance.owl#ChemicalElement
+serves	elk/cla,oxidowl/cla,whelk/cla

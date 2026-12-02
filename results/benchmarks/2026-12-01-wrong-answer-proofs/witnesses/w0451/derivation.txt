@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) DOID_11426 ≡ DOID_289 ⊓ ∃inheres_in.FMA_7209
+  (2) DOID_11432 ≡ DOID_289 ⊓ ∃inheres_in.FMA_7209
+
+Derivation:
+  [1] x ∈ DOID_11432    by x is an instance of DOID_11432 (assumption)
+  [2] x ∈ DOID_289 ⊓ ∃inheres_in.FMA_7209    by (2) from [1]
+  [3] x ∈ DOID_11426    by (1) from [2]
+  Hence DOID_11432 ⊑ DOID_11426.

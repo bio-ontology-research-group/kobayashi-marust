@@ -1,0 +1,8 @@
+witness	w0661
+suite	ore
+ontology	ore_ont_9786
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9786.owl
+query	sub
+A	http://semanticscience.org/resource/SIO_000019
+B	http://semanticscience.org/resource/SIO_000003
+serves	elk/cla,whelk/cla

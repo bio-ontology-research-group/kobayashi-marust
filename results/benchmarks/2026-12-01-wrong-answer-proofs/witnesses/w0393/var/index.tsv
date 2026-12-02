@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0000306> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0005575> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#extrinsic_to> <http://purl.org/obo/owl/GO#GO_0005774>)))
+v2	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0005774> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0016020> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#surrounds> <http://purl.org/obo/owl/GO#GO_0005773>)))
+v3	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0019898> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0005575> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#extrinsic_to> <http://purl.org/obo/owl/GO#GO_0016020>)))

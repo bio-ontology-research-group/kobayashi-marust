@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://ex.org/A> <http://ex.org/a0>)
+v2	drop	ClassAssertion(<http://ex.org/C> <http://ex.org/a1>)
+v3	drop	DisjointClasses(<http://ex.org/B> <http://ex.org/C>)
+v4	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v5	drop	ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a0> <http://ex.org/a1>)
+v6	drop	SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/B>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))

@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://km.bench/random/r0>)
+v2	drop	InverseObjectProperties(<http://km.bench/random/r0> <http://km.bench/random/r1>)
+v3	drop	SubClassOf(<http://km.bench/random/C10> <http://km.bench/random/C2>)
+v4	drop	SubClassOf(<http://km.bench/random/C17> <http://km.bench/random/C16>)
+v5	drop	SubClassOf(<http://km.bench/random/C2> ObjectSomeValuesFrom(<http://km.bench/random/r0> ObjectSomeValuesFrom(<http://km.bench/random/r1> <http://km.bench/random/C17>)))
+v6	drop	SubObjectPropertyOf(<http://km.bench/random/r0> <http://km.bench/random/r1>)

@@ -1,0 +1,8 @@
+witness	w0254
+suite	ore
+ontology	ore_ont_16420
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16420.owl
+query	sub
+A	http://micra.com/COSMO/COSMO.owl#ApplyingPaint
+B	http://micra.com/COSMO/COSMO.owl#InheritableType
+serves	elk/cla,whelk/cla

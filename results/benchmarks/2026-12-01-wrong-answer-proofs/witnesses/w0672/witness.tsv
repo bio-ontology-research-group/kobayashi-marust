@@ -1,0 +1,8 @@
+witness	w0672
+suite	ore
+ontology	ore_ont_9941
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9941.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#AgreementMethodType
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#EncryptionPropertyType
+serves	elk/cla,oxidowl/cla,whelk/cla

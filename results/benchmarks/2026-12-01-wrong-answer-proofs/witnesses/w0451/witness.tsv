@@ -1,0 +1,8 @@
+witness	w0451
+suite	ore
+ontology	ore_ont_544
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_544.owl
+query	sub
+A	http://purl.org/obo/owl/DOID#DOID_11432
+B	http://purl.org/obo/owl/DOID#DOID_11426
+serves	jfact/cla,oxidowl/cla

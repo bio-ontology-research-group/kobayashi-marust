@@ -1,0 +1,8 @@
+witness	w0424
+suite	ore
+ontology	ore_ont_4796
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4796.owl
+query	unsat
+A	http://www.loa-cnr.it/ontologies/Collections#physical-plurality
+B	
+serves	elk/cla,whelk/cla

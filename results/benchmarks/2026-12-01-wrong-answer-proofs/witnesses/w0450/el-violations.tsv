@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.obolibrary.org/obo/UBERON_0008927> ObjectUnionOf(<http://purl.obolibrary.org/obo/UBERON_0008922> <http://purl.obolibrary.org/obo/UBERON_0008923>))	UseOfIllegalClassExpression
+EquivalentClasses(<http://purl.obolibrary.org/obo/UBERON_0009732> ObjectUnionOf(<http://purl.obolibrary.org/obo/UBERON_0008922> <http://purl.obolibrary.org/obo/UBERON_0008923> <http://purl.obolibrary.org/obo/UBERON_0008926>))	UseOfIllegalClassExpression

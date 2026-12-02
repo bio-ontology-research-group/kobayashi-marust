@@ -1,0 +1,5 @@
+SubClassOf(<http://purl.org/olia/genia.owl#Particle> ObjectUnionOf(<http://purl.org/olia/olia.owl#Preposition> <http://purl.org/olia/olia.owl#Unique>))
+SubClassOf(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory> <http://purl.org/olia/olia-top.owl#LinguisticConcept>)
+SubClassOf(<http://purl.org/olia/olia.owl#Adposition> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+SubClassOf(<http://purl.org/olia/olia.owl#Preposition> <http://purl.org/olia/olia.owl#Adposition>)
+SubClassOf(<http://purl.org/olia/olia.owl#Unique> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)

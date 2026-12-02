@@ -1,0 +1,3 @@
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/ri> <http://ex.org/F>))
+SubClassOf(<http://ex.org/F> ObjectAllValuesFrom(<http://ex.org/r> <http://ex.org/A>))

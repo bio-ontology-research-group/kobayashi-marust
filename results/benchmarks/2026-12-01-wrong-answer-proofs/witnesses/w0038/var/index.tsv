@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease> <http://www.biopax.org/release/biopax-level3.owl#PhysicalEntity>)
+v2	drop	SubClassOf(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_participant> <http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease>))
+v3	drop	SubClassOf(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_participant> <http://www.biopax.org/release/biopax-level3.owl#SmallMolecule>))
+v4	drop	SubClassOf(<http://www.biopax.org/release/biopax-level3.owl#SmallMolecule> <http://www.biopax.org/release/biopax-level3.owl#PhysicalEntity>)

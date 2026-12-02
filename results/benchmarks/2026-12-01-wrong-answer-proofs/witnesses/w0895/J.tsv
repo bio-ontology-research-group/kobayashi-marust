@@ -1,0 +1,5 @@
+DisjointClasses(<http://ex.org/A> <http://ex.org/C>)
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/C>))
+SubClassOf(<http://ex.org/C> ObjectHasSelf(<http://ex.org/r>))
+SubClassOf(<http://ex.org/C> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/A>))

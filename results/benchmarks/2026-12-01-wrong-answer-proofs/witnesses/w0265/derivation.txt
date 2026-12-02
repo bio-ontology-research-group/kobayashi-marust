@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) codeFAOSTAT ⊑ hasCode
+  (2) DataPropertyRange(...)  [not used by the rules below]
+  (3) DataPropertyAssertion(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

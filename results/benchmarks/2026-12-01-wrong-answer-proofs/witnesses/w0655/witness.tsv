@@ -1,0 +1,8 @@
+witness	w0655
+suite	ore
+ontology	ore_ont_9635
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9635.owl
+query	unsat
+A	http://www.w3.org/2006/10/rifraf#InvalidParameter_should_be_disjointwithOWLThing
+B	
+serves	elk/cla,oxidowl/cla,whelk/cla

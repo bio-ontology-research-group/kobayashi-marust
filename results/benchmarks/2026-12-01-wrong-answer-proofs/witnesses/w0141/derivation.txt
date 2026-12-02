@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) CrewRover ⊑ MoonRover
+  (2) MoonRover ⊑ ∃canMoveAutonomouslyOn.surfaceOfCelestialBody
+  (3) Rover ≡ ∃canMoveAutonomouslyOn.surfaceOfCelestialBody
+
+Derivation:
+  [1] x ∈ CrewRover    by x is an instance of CrewRover (assumption)
+  [2] x ∈ MoonRover    by (1) from [1]
+  [3] x ∈ ∃canMoveAutonomouslyOn.surfaceOfCelestialBody    by (2) from [2]
+  [4] x ∈ Rover    by (3) from [3]
+  Hence CrewRover ⊑ Rover.

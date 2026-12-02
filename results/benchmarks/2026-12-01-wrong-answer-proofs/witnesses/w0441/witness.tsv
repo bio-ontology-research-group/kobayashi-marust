@@ -1,0 +1,8 @@
+witness	w0441
+suite	ore
+ontology	ore_ont_5204
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5204.owl
+query	sub
+A	http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodPlaymaker
+B	http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#Player
+serves	elk/cla

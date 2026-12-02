@@ -1,0 +1,8 @@
+witness	w0086
+suite	ore
+ontology	ore_ont_12432
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_12432.owl
+query	sub
+A	http://www.co-ode.org/ontologies/galen#CardiacInsufficiencyDueToProsthesis
+B	http://www.co-ode.org/ontologies/galen#IntrinsicallyPathologicalBodyProcess
+serves	elk/cla,whelk/cla

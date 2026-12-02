@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) nifext_2508 ≡ nifext_2500 ⊔ nifext_2502
+  (2) nifext_2508 ⊑ _birnlex_retired_class
+
+Derivation:
+  [1] x ∈ nifext_2500    by x is an instance of nifext_2500 (assumption)
+  [2] x ∈ nifext_2500 ⊔ nifext_2502    by union from [1]
+  [3] x ∈ nifext_2508    by (1) from [2]
+  [4] x ∈ _birnlex_retired_class    by (2) from [3]
+  Hence nifext_2500 ⊑ _birnlex_retired_class.

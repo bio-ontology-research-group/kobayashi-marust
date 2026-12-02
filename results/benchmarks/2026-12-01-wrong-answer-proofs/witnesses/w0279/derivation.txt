@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Data-colorSpace ≡ Data-unknown ⊔ ObjectOneOf(sRGB uncalibrated)
+
+Derivation:
+  [1] x ∈ Data-unknown    by x is an instance of Data-unknown (assumption)
+  [2] x ∈ Data-unknown ⊔ ObjectOneOf(sRGB uncalibrated)    by union from [1]
+  [3] x ∈ Data-colorSpace    by (1) from [2]
+  Hence Data-unknown ⊑ Data-colorSpace.

@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) SWO_0000026 ≡ SWO_0000023 ⊔ SWO_0000023
+  (2) SWO_0000026 ⊑ IAO_0000010
+
+Derivation:
+  [1] x ∈ SWO_0000023    by x is an instance of SWO_0000023 (assumption)
+  [2] x ∈ SWO_0000023 ⊔ SWO_0000023    by union from [1]
+  [3] x ∈ SWO_0000026    by (1) from [2]
+  [4] x ∈ IAO_0000010    by (2) from [3]
+  Hence SWO_0000023 ⊑ IAO_0000010.

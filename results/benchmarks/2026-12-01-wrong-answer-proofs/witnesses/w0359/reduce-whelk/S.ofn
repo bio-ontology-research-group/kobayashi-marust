@@ -1,0 +1,53 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Angel>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Card>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Cost>))
+Declaration(ObjectProperty(<http://www.owl-ontologies.com/unnamed.owl#cardHasCost>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#Agrus_Kos-_Wojek_Veteran>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#Boros_Guildmage>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#Cost_1BG>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#Cost_3RW>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/unnamed.owl#Legendary_Creature-Angel>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#Card> (<http://www.owl-ontologies.com/unnamed.owl#Card>)
+
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Card> ObjectMaxCardinality(1 <http://www.owl-ontologies.com/unnamed.owl#cardHasCost>))
+DisjointClasses(<http://www.owl-ontologies.com/unnamed.owl#Card> <http://www.owl-ontologies.com/unnamed.owl#Cost>)
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.owl-ontologies.com/unnamed.owl#Agrus_Kos-_Wojek_Veteran> (<http://www.owl-ontologies.com/unnamed.owl#Agrus_Kos-_Wojek_Veteran>)
+
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Card> <http://www.owl-ontologies.com/unnamed.owl#Agrus_Kos-_Wojek_Veteran>)
+ObjectPropertyAssertion(<http://www.owl-ontologies.com/unnamed.owl#cardHasCost> <http://www.owl-ontologies.com/unnamed.owl#Agrus_Kos-_Wojek_Veteran> <http://www.owl-ontologies.com/unnamed.owl#Cost_3RW>)
+
+# Individual: <http://www.owl-ontologies.com/unnamed.owl#Boros_Guildmage> (<http://www.owl-ontologies.com/unnamed.owl#Boros_Guildmage>)
+
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Card> <http://www.owl-ontologies.com/unnamed.owl#Boros_Guildmage>)
+
+# Individual: <http://www.owl-ontologies.com/unnamed.owl#Cost_1BG> (<http://www.owl-ontologies.com/unnamed.owl#Cost_1BG>)
+
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Cost> <http://www.owl-ontologies.com/unnamed.owl#Cost_1BG>)
+
+# Individual: <http://www.owl-ontologies.com/unnamed.owl#Legendary_Creature-Angel> (<http://www.owl-ontologies.com/unnamed.owl#Legendary_Creature-Angel>)
+
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Angel> <http://www.owl-ontologies.com/unnamed.owl#Legendary_Creature-Angel>)
+
+
+)

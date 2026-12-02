@@ -1,0 +1,5 @@
+EquivalentClasses(<http://semanticscience.org/resource/SIO_000437> ObjectIntersectionOf(<http://semanticscience.org/resource/SIO_000507> ObjectAllValuesFrom(<http://semanticscience.org/resource/SIO_000369> ObjectUnionOf(<http://semanticscience.org/resource/SIO_000400> <http://semanticscience.org/resource/SIO_000401>)) ObjectExactCardinality(1 <http://semanticscience.org/resource/SIO_000369> <http://semanticscience.org/resource/SIO_000400>) ObjectExactCardinality(1 <http://semanticscience.org/resource/SIO_000369> <http://semanticscience.org/resource/SIO_000401>)))
+SubClassOf(<http://semanticscience.org/resource/SIO_000015> <http://semanticscience.org/resource/SIO_000776>)
+SubClassOf(<http://semanticscience.org/resource/SIO_000506> <http://semanticscience.org/resource/SIO_000015>)
+SubClassOf(<http://semanticscience.org/resource/SIO_000507> <http://semanticscience.org/resource/SIO_000506>)
+SubClassOf(<http://semanticscience.org/resource/SIO_000776> <http://semanticscience.org/resource/SIO_000000>)

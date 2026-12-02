@@ -1,0 +1,70 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/biotop/biotop.owl#AminoAcidSequence>))
+Declaration(Class(<http://purl.org/biotop/biotop.owl#PeptideStructure>))
+Declaration(Class(<http://purl.org/biotop/chemtop.owl#CarbonAtom>))
+Declaration(Class(<http://purl.org/biotop/chemtop.owl#CarbonHydrogenSubstructure>))
+Declaration(Class(<http://purl.org/biotop/chemtop.owl#OrganicMolecule>))
+Declaration(Class(<http://purl.org/biotop/chemtop.owl#Peptide>))
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC1289>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotop.owl#hasComponentPart>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>))
+Declaration(ObjectProperty(<http://purl.org/biotop/chemtop.owl#hasComponentPart>))
+Declaration(ObjectProperty(<http://purl.org/biotop/chemtop.owl#hasProperPart>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/biotop/biotop.owl#hasComponentPart> (<http://purl.org/biotop/biotop.owl#hasComponentPart>)
+
+SubObjectPropertyOf(<http://purl.org/biotop/biotop.owl#hasComponentPart> <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>)
+
+# Object Property: <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart> (<http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>)
+
+SubObjectPropertyOf(<http://purl.org/biotop/biotop.owl#hasProperPhysicalPart> <http://purl.org/biotop/chemtop.owl#hasProperPart>)
+
+# Object Property: <http://purl.org/biotop/chemtop.owl#hasComponentPart> (<http://purl.org/biotop/chemtop.owl#hasComponentPart>)
+
+SubObjectPropertyOf(<http://purl.org/biotop/chemtop.owl#hasComponentPart> <http://purl.org/biotop/biotop.owl#hasComponentPart>)
+
+# Object Property: <http://purl.org/biotop/chemtop.owl#hasProperPart> (<http://purl.org/biotop/chemtop.owl#hasProperPart>)
+
+SubObjectPropertyOf(<http://purl.org/biotop/chemtop.owl#hasProperPart> <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/biotop/biotop.owl#AminoAcidSequence> (<http://purl.org/biotop/biotop.owl#AminoAcidSequence>)
+
+SubClassOf(<http://purl.org/biotop/biotop.owl#AminoAcidSequence> <http://purl.org/biotop/biotop.owl#PeptideStructure>)
+
+# Class: <http://purl.org/biotop/biotop.owl#PeptideStructure> (<http://purl.org/biotop/biotop.owl#PeptideStructure>)
+
+SubClassOf(<http://purl.org/biotop/biotop.owl#PeptideStructure> <http://purl.org/biotop/chemtop.owl#Peptide>)
+
+# Class: <http://purl.org/biotop/chemtop.owl#CarbonHydrogenSubstructure> (<http://purl.org/biotop/chemtop.owl#CarbonHydrogenSubstructure>)
+
+SubClassOf(<http://purl.org/biotop/chemtop.owl#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/biotop/chemtop.owl#hasComponentPart> <http://purl.org/biotop/chemtop.owl#CarbonAtom>))
+
+# Class: <http://purl.org/biotop/chemtop.owl#OrganicMolecule> (<http://purl.org/biotop/chemtop.owl#OrganicMolecule>)
+
+SubClassOf(<http://purl.org/biotop/chemtop.owl#OrganicMolecule> ObjectSomeValuesFrom(<http://purl.org/biotop/chemtop.owl#hasProperPart> <http://purl.org/biotop/chemtop.owl#CarbonHydrogenSubstructure>))
+
+# Class: <http://purl.org/biotop/chemtop.owl#Peptide> (<http://purl.org/biotop/chemtop.owl#Peptide>)
+
+SubClassOf(<http://purl.org/biotop/chemtop.owl#Peptide> <http://purl.org/biotop/chemtop.owl#OrganicMolecule>)
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://purl.org/biotop/chemtop.owl#hasProperPart> <http://purl.org/biotop/chemtop.owl#CarbonAtom>) <http://www.absoluteiri.edu/RELAPPROXC1289>)
+SubObjectPropertyOf(ObjectPropertyChain(<http://purl.org/biotop/biotop.owl#hasProperPhysicalPart> <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>) <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>)
+)

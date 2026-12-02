@@ -1,0 +1,8 @@
+var/v0.ofn	hermit	inconsistent
+var/v1.ofn	hermit	consistent
+var/v0.ofn	openllet	inconsistent
+var/v1.ofn	openllet	consistent
+var/v0.ofn	konclude	inconsistent
+var/v0.ofn	km	inconsistent 
+var/v1.ofn	konclude	consistent
+var/v1.ofn	km	consistent 

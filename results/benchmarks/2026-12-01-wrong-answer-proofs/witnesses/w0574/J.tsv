@@ -1,0 +1,5 @@
+SubClassOf(<http://purl.org/olia/brown.owl#Determiner> ObjectUnionOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#Quantifier>))
+SubClassOf(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory> <http://purl.org/olia/olia-top.owl#LinguisticConcept>)
+SubClassOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#PronounOrDeterminer>)
+SubClassOf(<http://purl.org/olia/olia.owl#PronounOrDeterminer> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+SubClassOf(<http://purl.org/olia/olia.owl#Quantifier> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)

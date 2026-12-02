@@ -1,0 +1,8 @@
+witness	w0203
+suite	ore
+ontology	ore_ont_15229
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15229.owl
+query	sub
+A	http://www.co-ode.org/roberts/pto.owl#AtomicVolume
+B	http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#Quantity
+serves	oxidowl/cla

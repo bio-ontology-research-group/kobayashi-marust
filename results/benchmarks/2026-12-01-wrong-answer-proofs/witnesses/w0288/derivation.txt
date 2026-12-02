@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) Axiom_1 ≡ Navegador ⊔ Smartphone
+  (2) Smartphone_inovador ≡ (∀tem_tela.Tela_touch_screen ⊔ ≥2 tem_tela) ⊓ Smartphone
+
+Derivation:
+  [1] x ∈ Smartphone_inovador    by x is an instance of Smartphone_inovador (assumption)
+  [2] x ∈ (∀tem_tela.Tela_touch_screen ⊔ ≥2 tem_tela) ⊓ Smartphone    by (2) from [1]
+  [3] x ∈ Smartphone    by conjunction from [2]
+  [4] x ∈ Navegador ⊔ Smartphone    by union from [3]
+  [5] x ∈ Axiom_1    by (1) from [4]
+  Hence Smartphone_inovador ⊑ Axiom_1.

@@ -1,0 +1,2 @@
+InverseObjectProperties(<http://www.obofoundry.org/ro/ro.owl#preceded_by> <http://www.obofoundry.org/ro/ro.owl#precedes>)	UseOfIllegalAxiom
+SubClassOf(<http://purl.obolibrary.org/obo/OGMS_0000090> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#precedes> <http://neomark.owl#post_treatment>))	UseOfIllegalClassExpression

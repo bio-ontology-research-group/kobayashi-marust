@@ -1,0 +1,8 @@
+EquivalentClasses(<http://purl.org/biotop/dev#Action> ObjectIntersectionOf(<http://purl.org/biotop/dev#ProcessualEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> owl:Thing)))
+EquivalentClasses(<http://purl.org/biotop/dev#BiologicalAction> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> ObjectUnionOf(<http://purl.org/biotop/dev#StructuredBiologicalEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasGranularPart> <http://purl.org/biotop/dev#StructuredBiologicalEntity>))))
+EquivalentClasses(<http://purl.org/biotop/dev#Interacting> ObjectUnionOf(<http://purl.org/biotop/dev#GroupInteraction> <http://purl.org/biotop/dev#OrganismInteraction> <http://purl.org/biotop/dev#SubstanceInteraction>))
+SubClassOf(<http://purl.org/biotop/dev#Affecting> <http://purl.org/biotop/dev#Action>)
+SubClassOf(<http://purl.org/biotop/dev#Interacting> <http://purl.org/biotop/dev#Affecting>)
+SubClassOf(<http://purl.org/biotop/dev#Organism> <http://purl.org/biotop/dev#StructuredBiologicalEntity>)
+SubClassOf(<http://purl.org/biotop/dev#OrganismInteraction> ObjectAllValuesFrom(<http://purl.org/biotop/dev#hasParticipant> <http://purl.org/biotop/dev#Organism>))
+SubObjectPropertyOf(<http://purl.org/biotop/dev#hasAgent> <http://purl.org/biotop/dev#hasParticipant>)

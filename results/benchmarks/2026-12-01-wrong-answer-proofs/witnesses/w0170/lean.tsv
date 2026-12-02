@@ -1,0 +1,3 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: compact bridge output cannot bypass HT certification; elc: residual clauses do not hold in the EL canonical model; no ELC certificate appli; cb: live CB publication has no blocked saturation
+v1	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)

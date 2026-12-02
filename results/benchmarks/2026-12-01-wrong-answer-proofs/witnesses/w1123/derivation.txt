@@ -1,0 +1,28 @@
+Justification J in DL notation:
+  (1) r0 ⊑ r1
+  (2) r1 ≡ r0⁻
+  (3) range(r1) = C15  i.e. ⊤ ⊑ ∀r1.C15
+  (4) C10 ⊑ C0
+  (5) C15 ⊑ C2
+  (6) C16 ≡ C10 ⊓ ∃r1⁻.C14
+  (7) C2 ⊑ ∀r0⁻.(C21 ⊓ ¬C8)
+  (8) ∃r1.C0 ⊑ C8
+
+Derivation:
+  [1] y1 ∈ ∀r1.C15    by (3)
+  [2] x ∈ C16    by x is an instance of C16 (assumption)
+  [3] x ∈ C10 ⊓ ∃r1⁻.C14    by (6) from [2]
+  [4] x ∈ ∃r1⁻.C14    by conjunction from [3]
+  [5] y1 ∈ C14    by a r1⁻-successor required by ∃r1⁻.C14 from [4]
+  [6] x ∈ C15    by ∀ propagation from [1], [5]
+  [7] x ∈ C2    by (5) from [6]
+  [8] x ∈ ∀r0⁻.(C21 ⊓ ¬C8)    by (7) from [7]
+  [9] y1 ∈ C21 ⊓ ¬C8    by ∀ propagation via r1⁻ ⊑ r0⁻ from [8], [5]
+  [10] y1 ∈ ¬C8    by conjunction from [9]
+  [11] x ∈ C10    by conjunction from [3]
+  [12] x ∈ C0    by (4) from [11]
+  [13] y1 ∈ ∃r1.C0    by existential (a r1-successor is in C0) from [12], [5]
+  [14] y1 ∈ C8    by (8) from [13]
+  [15] y1 ∈ ⊥    by clash with complement from [10], [14]
+  [16] x ∈ ⊥    by a related element is impossible from [15], [5]
+  Hence C16 is unsatisfiable.

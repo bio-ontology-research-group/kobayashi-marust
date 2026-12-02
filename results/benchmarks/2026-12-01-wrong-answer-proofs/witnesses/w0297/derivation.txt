@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) VO_0000005 ⊑ VO_0000738
+  (2) VO_0000738 ≡ VO_0000641 ⊓ ∃VO_0003355.(NCBITaxon_1513 ⊔ NCBITaxon_1717 ⊔ NCBITaxon_520)
+  (3) VO_0000742 ≡ VO_0000641 ⊓ ∃VO_0003355.(NCBITaxon_1513 ⊔ NCBITaxon_1717 ⊔ NCBITaxon_520 ⊔ NCBITaxon_560210)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

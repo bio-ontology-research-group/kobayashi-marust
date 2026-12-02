@@ -1,0 +1,57 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#DessertWine>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#IceWine>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#LateHarvest>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#RedTableWine>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#TableWine>))
+Declaration(ObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Red>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Rose>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#White>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> (<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>)
+
+FunctionalObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#IceWine> (<http://swat.cse.lehigh.edu/onto/wine.owl#IceWine>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#IceWine> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#DessertWine> <http://swat.cse.lehigh.edu/onto/wine.owl#LateHarvest> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#White>)))
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#RedTableWine> (<http://swat.cse.lehigh.edu/onto/wine.owl#RedTableWine>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#RedTableWine> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#TableWine> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#Red>)))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Red> (<http://swat.cse.lehigh.edu/onto/wine.owl#Red>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Rose> (<http://swat.cse.lehigh.edu/onto/wine.owl#Rose>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#White> (<http://swat.cse.lehigh.edu/onto/wine.owl#White>)
+
+
+
+DifferentIndividuals(<http://swat.cse.lehigh.edu/onto/wine.owl#Red> <http://swat.cse.lehigh.edu/onto/wine.owl#Rose> <http://swat.cse.lehigh.edu/onto/wine.owl#White>)
+)

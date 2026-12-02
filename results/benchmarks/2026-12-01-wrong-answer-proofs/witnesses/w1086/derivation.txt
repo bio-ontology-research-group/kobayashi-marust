@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) r0 ⊑ r2
+  (2) r0 ≡ r1⁻
+  (3) range(r2) = C11  i.e. ⊤ ⊑ ∀r2.C11
+  (4) C0 ≡ C23 ⊓ ∃r1.C5
+
+Derivation:
+  [1] y1 ∈ ∀r2.C11    by (3)
+  [2] x ∈ C0    by x is an instance of C0 (assumption)
+  [3] x ∈ C23 ⊓ ∃r1.C5    by (4) from [2]
+  [4] x ∈ ∃r1.C5    by conjunction from [3]
+  [5] y1 ∈ C5    by a r1-successor required by ∃r1.C5 from [4]
+  [6] x ∈ C11    by ∀ propagation via r1⁻ ⊑ r2 from [1], [5]
+  Hence C0 ⊑ C11.

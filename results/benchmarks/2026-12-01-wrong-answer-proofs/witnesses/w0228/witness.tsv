@@ -1,0 +1,8 @@
+witness	w0228
+suite	ore
+ontology	ore_ont_15682
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15682.owl
+query	nonsub
+A	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine
+B	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine
+serves	jfact/cla

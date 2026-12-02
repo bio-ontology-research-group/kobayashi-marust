@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/olia/olia.owl#CausalAdverb> ObjectIntersectionOf(<http://purl.org/olia/olia.owl#Adverb> ObjectSomeValuesFrom(<http://purl.org/olia/olia.owl#hasSemanticRole> <http://purl.org/olia/olia.owl#CauseRole>)))
+v2	drop	ObjectPropertyDomain(<http://purl.org/olia/system.owl#hasFeature> <http://purl.org/olia/system.owl#LinguisticAnnotation>)
+v3	drop	SubObjectPropertyOf(<http://purl.org/olia/olia.owl#hasSemanticRole> <http://purl.org/olia/system.owl#hasFeature>)

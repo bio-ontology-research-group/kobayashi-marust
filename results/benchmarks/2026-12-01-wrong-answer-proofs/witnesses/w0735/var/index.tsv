@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v2	drop	InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+v3	drop	SubClassOf(<http://ex.org/A> ObjectHasSelf(<http://ex.org/s>))
+v4	drop	SubClassOf(<http://ex.org/F> ObjectMinCardinality(2 <http://ex.org/ri> <http://ex.org/A>))
+v5	drop	SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

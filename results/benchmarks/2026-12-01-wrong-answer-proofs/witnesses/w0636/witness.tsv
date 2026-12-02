@@ -1,0 +1,8 @@
+witness	w0636
+suite	ore
+ontology	ore_ont_904
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_904.owl
+query	sub
+A	http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Dicarboxylic_acids
+B	http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biological_Entity
+serves	elk/cla,whelk/cla

@@ -1,0 +1,8 @@
+witness	w0258
+suite	ore
+ontology	ore_ont_16461
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16461.owl
+query	sub
+A	http://krono.act.uji.es/ontology/owl/Patient1
+B	http://krono.act.uji.es/ontology/owl/Systemic_JIA_Patient
+serves	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla

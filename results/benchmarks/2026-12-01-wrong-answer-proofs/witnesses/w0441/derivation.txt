@@ -1,0 +1,5 @@
+Justification J in DL notation:
+  (1) domain(hasOrganizationSkills) = Player  i.e. ∃hasOrganizationSkills.⊤ ⊑ Player
+  (2) GoodPlaymaker ≡ (∃hasOrganizationSkills.GoodAbility ⊔ ∃hasOrganizationSkills.VeryGoodAbility) ⊓ (∃playsInPosition.AttackingMiddlefielder ⊔ ∃playsInPosition.CentralMiddlefielder)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

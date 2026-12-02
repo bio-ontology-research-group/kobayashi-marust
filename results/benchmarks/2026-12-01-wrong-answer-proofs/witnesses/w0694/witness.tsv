@@ -1,0 +1,8 @@
+witness	w0694
+suite	random
+ontology	fuzz-blocking-fzb0-b56_45
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/fuzz-blocking-fzb0-b56_45.ofn
+query	unsat
+A	http://ex.org/E
+B	
+serves	elk/cla,konclude-head/cla,konclude/cla,oxidowl/cla,sequoia/cla,whelk/cla

@@ -1,0 +1,68 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ex.org/A>))
+Declaration(ObjectProperty(<http://ex.org/r>))
+Declaration(ObjectProperty(<http://ex.org/s>))
+Declaration(DataProperty(<http://ex.org/d0>))
+Declaration(NamedIndividual(<http://ex.org/a0>))
+Declaration(NamedIndividual(<http://ex.org/a2>))
+Declaration(NamedIndividual(<http://ex.org/a4>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://ex.org/r> (<http://ex.org/r>)
+
+FunctionalObjectProperty(<http://ex.org/r>)
+
+# Object Property: <http://ex.org/s> (<http://ex.org/s>)
+
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)
+
+
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://ex.org/d0> (<http://ex.org/d0>)
+
+FunctionalDataProperty(<http://ex.org/d0>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://ex.org/A> (<http://ex.org/A>)
+
+SubClassOf(<http://ex.org/A> ObjectHasValue(<http://ex.org/r> <http://ex.org/a4>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://ex.org/a0> (<http://ex.org/a0>)
+
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a0> "2"^^xsd:integer)
+
+# Individual: <http://ex.org/a2> (<http://ex.org/a2>)
+
+ClassAssertion(<http://ex.org/A> <http://ex.org/a2>)
+ClassAssertion(ObjectHasValue(<http://ex.org/s> <http://ex.org/a0>) <http://ex.org/a2>)
+
+# Individual: <http://ex.org/a4> (<http://ex.org/a4>)
+
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a4> "1"^^xsd:integer)
+
+
+)

@@ -1,0 +1,9 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension> ObjectUnionOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension>))
+v2	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>)
+v3	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research> <http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity>)
+v4	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit>)
+v5	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#DerivedUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit>)
+v6	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#SimpleUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#DerivedUnit>)
+v7	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>)
+v8	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#SimpleUnit>)

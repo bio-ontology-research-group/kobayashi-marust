@@ -1,0 +1,36 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<gramma:Preposition>))
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Agent>))
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Complement>))
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalComplement>))
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalSyntagm>))
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Syntagm>))
+Declaration(ObjectProperty(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#head>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Agent> (<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Agent>)
+
+SubClassOf(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Agent> <http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalComplement>)
+
+# Class: <http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalComplement> (<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalComplement>)
+
+EquivalentClasses(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalComplement> ObjectIntersectionOf(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Complement> <http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalSyntagm>))
+
+# Class: <http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalSyntagm> (<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalSyntagm>)
+
+EquivalentClasses(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#PrepositionalSyntagm> ObjectIntersectionOf(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Syntagm> ObjectSomeValuesFrom(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#head> <gramma:Preposition>) ObjectAllValuesFrom(<http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#head> <gramma:Preposition>)))
+
+
+)

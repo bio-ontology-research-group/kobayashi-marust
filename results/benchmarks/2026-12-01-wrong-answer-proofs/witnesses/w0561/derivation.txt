@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) domain(has_factor) = Biotic_Disorder ⊔ Mineral_Malnutrition  i.e. ∃has_factor.⊤ ⊑ Biotic_Disorder ⊔ Mineral_Malnutrition
+  (2) Abiotic_Disorder , Biotic_Disorder are disjoint
+  (3) Climatic_Stress ⊑ Environmental_Stress
+  (4) Environmental_Stress ⊑ Abiotic_Disorder
+  (5) Environmental_Stress , Mineral_Malnutrition are disjoint
+  (6) Insect_Damage ≡ Pest_Damage ⊓ ∀has_factor.Pest_Insect
+  (7) Insect_Damage , Nematode_Damage are disjoint
+  (8) Nematode_Damage ≡ ∀has_factor.Pest_Nematode
+  (9) Nematode_Damage ⊑ Pest_Damage
+  (10) Climatic_Stress(Climatic_Stress_27)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

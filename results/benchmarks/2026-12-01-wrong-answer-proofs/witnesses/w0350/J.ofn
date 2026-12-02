@@ -1,0 +1,58 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://neomark.owl#anterolateral_tigh_flap>))
+Declaration(Class(<http://neomark.owl#free_flap>))
+Declaration(Class(<http://neomark.owl#post_treatment>))
+Declaration(Class(<http://neomark.owl#surgical_procedure>))
+Declaration(Class(<http://neomark.owl#surgical_reconstruction>))
+Declaration(Class(<http://neomark.owl#surgical_treatment>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OGMS_0000090>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#preceded_by>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#precedes>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.obofoundry.org/ro/ro.owl#preceded_by> (<http://www.obofoundry.org/ro/ro.owl#preceded_by>)
+
+InverseObjectProperties(<http://www.obofoundry.org/ro/ro.owl#preceded_by> <http://www.obofoundry.org/ro/ro.owl#precedes>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://neomark.owl#anterolateral_tigh_flap> (<http://neomark.owl#anterolateral_tigh_flap>)
+
+SubClassOf(<http://neomark.owl#anterolateral_tigh_flap> <http://neomark.owl#free_flap>)
+
+# Class: <http://neomark.owl#free_flap> (<http://neomark.owl#free_flap>)
+
+SubClassOf(<http://neomark.owl#free_flap> <http://neomark.owl#surgical_reconstruction>)
+
+# Class: <http://neomark.owl#surgical_procedure> (<http://neomark.owl#surgical_procedure>)
+
+SubClassOf(<http://neomark.owl#surgical_procedure> <http://neomark.owl#surgical_treatment>)
+
+# Class: <http://neomark.owl#surgical_reconstruction> (<http://neomark.owl#surgical_reconstruction>)
+
+SubClassOf(<http://neomark.owl#surgical_reconstruction> ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#preceded_by> <http://neomark.owl#surgical_procedure>))
+
+# Class: <http://neomark.owl#surgical_treatment> (<http://neomark.owl#surgical_treatment>)
+
+SubClassOf(<http://neomark.owl#surgical_treatment> <http://purl.obolibrary.org/obo/OGMS_0000090>)
+
+# Class: <http://purl.obolibrary.org/obo/OGMS_0000090> (<http://purl.obolibrary.org/obo/OGMS_0000090>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/OGMS_0000090> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#precedes> <http://neomark.owl#post_treatment>))
+
+
+)

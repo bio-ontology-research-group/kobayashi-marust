@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(country) = Border  i.e. ∃country.⊤ ⊑ Border
+  (2) CountryPercent ⊑ =1 country
+
+Derivation:
+  [1] x ∈ CountryPercent    by x is an instance of CountryPercent (assumption)
+  [2] x ∈ =1 country    by (2) from [1]
+  [3] x ∈ ∃country.⊤    by at least one successor from [2]
+  [4] x ∈ Border    by (1) from [3]
+  Hence CountryPercent ⊑ Border.

@@ -1,0 +1,1 @@
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Feature> ObjectIntersectionOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Quale> ObjectAllValuesFrom(<http://www.sensocomune.org/ontologies/SensoComune.owl#inherentIn> <http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant>)))	UseOfIllegalClassExpression

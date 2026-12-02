@@ -1,0 +1,6 @@
+InverseObjectProperties(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfies> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfied-by>)
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session-schema> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#e-collaboration>)
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfies> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session-schema>))
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#e-collaboration> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-workflow>)
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence> ObjectAllValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfied-by> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence-situation>))
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-workflow> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence>)

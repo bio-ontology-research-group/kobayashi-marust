@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Aggregate>))
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock>))
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BuildingBlock>))
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Derivative>))
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QualitativeModelIngredient>))
+Declaration(DataProperty(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#has_xposition_on_screen>))
+Declaration(NamedIndividual(<http://www.science.uva.nl/~jliem/ontologies/model.owl#Derivative1>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock>)
+
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BuildingBlock>)
+
+# Class: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Derivative> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Derivative>)
+
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Derivative> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock>)
+
+# Class: <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QualitativeModelIngredient> (<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QualitativeModelIngredient>)
+
+EquivalentClasses(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QualitativeModelIngredient> ObjectUnionOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Aggregate> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BuildingBlock>))
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QualitativeModelIngredient> DataMaxCardinality(1 <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#has_xposition_on_screen>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.science.uva.nl/~jliem/ontologies/model.owl#Derivative1> (<http://www.science.uva.nl/~jliem/ontologies/model.owl#Derivative1>)
+
+ClassAssertion(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Derivative> <http://www.science.uva.nl/~jliem/ontologies/model.owl#Derivative1>)
+DataPropertyAssertion(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#has_xposition_on_screen> <http://www.science.uva.nl/~jliem/ontologies/model.owl#Derivative1> "271")
+
+
+)

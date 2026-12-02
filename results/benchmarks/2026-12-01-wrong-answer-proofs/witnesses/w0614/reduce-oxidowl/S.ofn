@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http:/cui.unige.chch/isi/onto/inspire-TN#X_EmptyList>))
+Declaration(Class(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List>))
+Declaration(Class(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List_Min1>))
+Declaration(ObjectProperty(<http:/cui.unige.chch/isi/onto/inspire-TN#x_hasContents>))
+Declaration(ObjectProperty(<http:/cui.unige.chch/isi/onto/inspire-TN#x_hasNext>))
+
+############################
+#   Classes
+############################
+
+# Class: <http:/cui.unige.chch/isi/onto/inspire-TN#X_EmptyList> (<http:/cui.unige.chch/isi/onto/inspire-TN#X_EmptyList>)
+
+EquivalentClasses(<http:/cui.unige.chch/isi/onto/inspire-TN#X_EmptyList> ObjectIntersectionOf(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List> ObjectMaxCardinality(0 <http:/cui.unige.chch/isi/onto/inspire-TN#x_hasContents>) ObjectMaxCardinality(0 <http:/cui.unige.chch/isi/onto/inspire-TN#x_hasNext>)))
+
+# Class: <http:/cui.unige.chch/isi/onto/inspire-TN#X_List_Min1> (<http:/cui.unige.chch/isi/onto/inspire-TN#X_List_Min1>)
+
+EquivalentClasses(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List_Min1> ObjectIntersectionOf(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List> ObjectSomeValuesFrom(<http:/cui.unige.chch/isi/onto/inspire-TN#x_hasContents> owl:Thing)))
+
+
+)

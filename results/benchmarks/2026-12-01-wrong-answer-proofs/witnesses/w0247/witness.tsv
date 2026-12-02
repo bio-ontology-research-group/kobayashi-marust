@@ -1,0 +1,8 @@
+witness	w0247
+suite	ore
+ontology	ore_ont_1634
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1634.owl
+query	sub
+A	http://purl.org/obo/owl/UBERON#UBERON_0005087
+B	http://purl.org/obo/owl/UBERON#UBERON_0000078
+serves	elk/cla,whelk/cla

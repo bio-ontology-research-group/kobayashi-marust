@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFishCourse> ObjectIntersectionOf(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#MealCourse> ObjectAllValuesFrom(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#hasFood> <http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFish>)))
+v2	drop	SubClassOf(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#MealCourse> <http://www.w3.org/2001/sw/WebOnt/guide-src/food#ConsumableThing>)

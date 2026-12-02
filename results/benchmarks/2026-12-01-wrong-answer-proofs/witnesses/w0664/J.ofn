@@ -1,0 +1,27 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Aborrecido>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Ansiedade-Confidente>))
+Declaration(Class(<http://www.owl-ontologies.com/unnamed.owl#Emoção>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#Aborrecido> (<http://www.owl-ontologies.com/unnamed.owl#Aborrecido>)
+
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Aborrecido> <http://www.owl-ontologies.com/unnamed.owl#Ansiedade-Confidente>)
+
+# Class: <http://www.owl-ontologies.com/unnamed.owl#Ansiedade-Confidente> (<http://www.owl-ontologies.com/unnamed.owl#Ansiedade-Confidente>)
+
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Ansiedade-Confidente> <http://www.owl-ontologies.com/unnamed.owl#Emoção>)
+
+
+)

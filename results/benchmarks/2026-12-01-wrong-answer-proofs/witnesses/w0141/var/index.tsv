@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#Rover> ObjectSomeValuesFrom(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#canMoveAutonomouslyOn> <http://archive.astro.umd.edu/ont/astronomy.owl#surfaceOfCelestialBody>))
+v2	drop	SubClassOf(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#CrewRover> <http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#MoonRover>)
+v3	drop	SubClassOf(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#MoonRover> ObjectSomeValuesFrom(<http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#canMoveAutonomouslyOn> <http://archive.astro.umd.edu/ont/astronomy.owl#surfaceOfCelestialBody>))

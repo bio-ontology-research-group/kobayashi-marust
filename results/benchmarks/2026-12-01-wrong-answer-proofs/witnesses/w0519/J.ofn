@@ -1,0 +1,100 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#Education>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#EducationOrdering>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eElementary>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eHigher>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eSecondary>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehAssociate>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehBachelor>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehMaster>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehPhD>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esGeneral>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esTechnical>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esVocational>))
+Declaration(ObjectProperty(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_eeGeneral>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehAssociate>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehBachelor>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehMaster>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehPhD>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esGeneral>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esTechnical>))
+Declaration(NamedIndividual(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esVocational>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#Education> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#Education>)
+
+EquivalentClasses(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#Education> ObjectIntersectionOf(ObjectUnionOf(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eElementary> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eHigher> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eSecondary>) ObjectMinCardinality(1 <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain>)))
+
+# Class: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#EducationOrdering> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#EducationOrdering>)
+
+EquivalentClasses(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#EducationOrdering> ObjectOneOf(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_eeGeneral> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehAssociate> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehBachelor> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehMaster> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehPhD> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esGeneral> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esTechnical> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esVocational>))
+
+# Class: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eHigher> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eHigher>)
+
+EquivalentClasses(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eHigher> ObjectUnionOf(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehAssociate> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehBachelor> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehMaster> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehPhD>))
+
+# Class: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eSecondary> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eSecondary>)
+
+EquivalentClasses(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eSecondary> ObjectUnionOf(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esGeneral> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esTechnical> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esVocational>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_eeGeneral> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_eeGeneral>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#eElementary> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_eeGeneral>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_eeGeneral> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehAssociate> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehAssociate>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehAssociate> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehAssociate>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehAssociate> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehBachelor> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehBachelor>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehBachelor> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehBachelor>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehBachelor> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehMaster> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehMaster>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehMaster> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehMaster>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehMaster> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehPhD> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehPhD>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#ehPhD> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehPhD>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_ehPhD> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esGeneral> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esGeneral>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esGeneral> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esGeneral>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esGeneral> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esTechnical> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esTechnical>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esTechnical> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esTechnical>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esTechnical> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+# Individual: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esVocational> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esVocational>)
+
+ClassAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#esVocational> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esVocational>)
+ObjectPropertyAssertion(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#inDomain> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_esVocational> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#_DomainClassification>)
+
+
+)

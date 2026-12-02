@@ -1,0 +1,6 @@
+FunctionalObjectProperty(<http://km.bench/random/r13>)	UseOfIllegalAxiom
+FunctionalObjectProperty(<http://km.bench/random/r23>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r11> <http://km.bench/random/r13>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r3> <http://km.bench/random/r23>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r3> <http://km.bench/random/r34>)	UseOfIllegalAxiom
+SubClassOf(<http://km.bench/random/C1023> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r2>) <http://km.bench/random/C2382>))	UseOfObjectPropertyInverse

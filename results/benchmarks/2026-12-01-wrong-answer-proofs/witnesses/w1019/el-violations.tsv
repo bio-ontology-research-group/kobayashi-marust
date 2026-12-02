@@ -1,0 +1,1 @@
+SubClassOf(<http://ex.org/A> DataMaxCardinality(1 <http://ex.org/d1> rdfs:Literal))	UseOfIllegalClassExpression

@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(hasCharge) = Chemical
+  (2) Neutral ⊑ ∃hasCharge.{"0"^^xsd:integer}
+
+Derivation:
+  [1] x ∈ Neutral    by x is an instance of Neutral (assumption)
+  [2] x ∈ ∃hasCharge.{"0"^^xsd:integer}    by (2) from [1]
+  [3] x ∈ ∃hasCharge.⊤ᴰ    by has a data value from [2]
+  [4] x ∈ Chemical    by (1) from [3]
+  Hence Neutral ⊑ Chemical.

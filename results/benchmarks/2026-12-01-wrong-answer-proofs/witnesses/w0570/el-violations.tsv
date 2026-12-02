@@ -1,0 +1,2 @@
+EquivalentClasses(<http://sweet.jpl.nasa.gov/ontology/units.owl#BaseUnitOrUnitDerivedtWithoutChangingOfDimension> ObjectUnionOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#BaseUnit> <http://sweet.jpl.nasa.gov/ontology/units.owl#UnitDerivedWithoutChangingOfDimension>))	UseOfIllegalClassExpression
+EquivalentClasses(<http://sweet.jpl.nasa.gov/ontology/units.owl#PrefixOrUnit> ObjectUnionOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#Prefix> <http://sweet.jpl.nasa.gov/ontology/units.owl#Unit>))	UseOfIllegalClassExpression

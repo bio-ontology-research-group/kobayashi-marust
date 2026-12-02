@@ -1,0 +1,25 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.co-ode.org/roberts/pto.owl#AtomicVolume>))
+Declaration(Class(<http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#CubicCentimetrePerMole>))
+Declaration(Class(<http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#Quantity>))
+Declaration(ObjectProperty(<http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#hasUnit>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.co-ode.org/roberts/pto.owl#AtomicVolume> (<http://www.co-ode.org/roberts/pto.owl#AtomicVolume>)
+
+SubClassOf(<http://www.co-ode.org/roberts/pto.owl#AtomicVolume> ObjectIntersectionOf(<http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#Quantity> ObjectSomeValuesFrom(<http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#hasUnit> <http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#CubicCentimetrePerMole>)))
+
+
+)

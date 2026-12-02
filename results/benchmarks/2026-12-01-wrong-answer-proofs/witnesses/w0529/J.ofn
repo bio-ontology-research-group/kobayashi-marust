@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#MeterToCentimeter>))
+Declaration(DataProperty(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#conversionFactor>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#conversionFactor> (<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#conversionFactor>)
+
+DataPropertyRange(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#conversionFactor> xsd:float)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#MeterToCentimeter> (<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#MeterToCentimeter>)
+
+SubClassOf(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#MeterToCentimeter> DataHasValue(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#conversionFactor> "100"^^xsd:int))
+
+
+)

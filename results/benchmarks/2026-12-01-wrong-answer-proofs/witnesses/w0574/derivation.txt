@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Determiner ⊑ Determiner ⊔ Quantifier
+  (2) MorphosyntacticCategory ⊑ LinguisticConcept
+  (3) Determiner ⊑ PronounOrDeterminer
+  (4) PronounOrDeterminer ⊑ MorphosyntacticCategory
+  (5) Quantifier ⊑ MorphosyntacticCategory
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType> <http://www.ontologydesignpatterns.org/cpont/codo/coddata.owl#LinguisticKType>)
+v2	drop	InverseObjectProperties(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#isClassifiedBy> <http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies>)
+v3	drop	SubClassOf(<http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject> ObjectHasValue(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#isClassifiedBy> <http://www.ontologydesignpatterns.org/cpont/codo/coddata.owl#LinguisticKType>))
+v4	drop	SubClassOf(<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType> ObjectAllValuesFrom(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies> <http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource>))

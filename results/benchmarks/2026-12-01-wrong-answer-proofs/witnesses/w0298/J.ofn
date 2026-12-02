@@ -1,0 +1,81 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0007618>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0007620>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0032501>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0033057>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0048609>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0051704>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0060179>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000001>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000460>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000227>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000647>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0004006>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#has_qualifier>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/obo/owl/OBO_REL#inheres_in> (<http://purl.org/obo/owl/OBO_REL#inheres_in>)
+
+FunctionalObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/GO#GO_0007618> (<http://purl.org/obo/owl/GO#GO_0007618>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0007618> <http://purl.org/obo/owl/GO#GO_0051704>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0007620> (<http://purl.org/obo/owl/GO#GO_0007620>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0007620> <http://purl.org/obo/owl/GO#GO_0007618>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0032501> (<http://purl.org/obo/owl/GO#GO_0032501>)
+
+DisjointClasses(<http://purl.org/obo/owl/GO#GO_0032501> <http://purl.org/obo/owl/GO#GO_0051704>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0033057> (<http://purl.org/obo/owl/GO#GO_0033057>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0033057> <http://purl.org/obo/owl/GO#GO_0048609>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0048609> (<http://purl.org/obo/owl/GO#GO_0048609>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0048609> <http://purl.org/obo/owl/GO#GO_0032501>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0060179> (<http://purl.org/obo/owl/GO#GO_0060179>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0060179> <http://purl.org/obo/owl/GO#GO_0033057>)
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000227> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000227>)
+
+SubClassOf(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000227> <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0004006>)
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000647> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000647>)
+
+EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000647> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/GO#GO_0007620>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648>)
+
+EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000460> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/GO#GO_0060179>)))
+SubClassOf(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648> <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000647>)
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0004006> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0004006>)
+
+SubClassOf(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0004006> <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000648>)
+
+
+)

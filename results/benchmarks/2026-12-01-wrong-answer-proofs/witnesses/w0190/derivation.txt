@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) DC_CL_0000039 ≡ CL_0000738 ⊓ ∃has_plasma_membrane_part.PRO_000001003 ⊓ ∃lacks_plasma_membrane_part.PRO_000001002 ⊓ ∃lacks_plasma_membrane_part.PRO_000001004 ⊓ ∃lacks_plasma_membrane_part.PRO_000001015 ⊓ ∃lacks_plasma_membrane_part.PRO_000001027 ⊓ ∃lacks_plasma_membrane_part.PRO_000001836
+  (2) DC_CL_0000042 ≡ CL_0000738 ⊓ ∃has_plasma_membrane_part.PRO_000001003 ⊓ ∃has_plasma_membrane_part.PRO_000001015 ⊓ ∃has_plasma_membrane_part.PRO_000001865 ⊓ ∃lacks_plasma_membrane_part.PRO_000001027
+  (3) DC_CL_1110000 ≡ DC_CL_0000039 ⊔ DC_CL_0000042
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

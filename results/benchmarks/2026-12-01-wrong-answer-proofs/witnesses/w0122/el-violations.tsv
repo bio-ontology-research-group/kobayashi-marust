@@ -1,0 +1,1 @@
+SubClassOf(<http://www.w3.org/2007/05/powder#DR> ObjectExactCardinality(1 <http://www.w3.org/2007/05/powder#hasScope> owl:Thing))	UseOfIllegalClassExpression

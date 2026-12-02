@@ -1,0 +1,8 @@
+witness	w0405
+suite	ore
+ontology	ore_ont_4313
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4313.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/dec31969-74ab-4636-b9e3-2f673cc7b83a_sumonew.owl#AbnormalAnatomicalStructure
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/dec31969-74ab-4636-b9e3-2f673cc7b83a_sumonew.owl#AnatomicalStructure
+serves	oxidowl/cla

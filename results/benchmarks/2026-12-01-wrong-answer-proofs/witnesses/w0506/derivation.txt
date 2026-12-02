@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) Operation ⊑ MathematicalProcess
+  (2) RELAPPROXC4957 ⊑ ∃hasOutput.RELAPPROXC4958
+  (3) ∃hasOutput.⊤ ⊑ Operation
+
+Derivation:
+  [1] x ∈ RELAPPROXC4957    by x is an instance of RELAPPROXC4957 (assumption)
+  [2] x ∈ ∃hasOutput.RELAPPROXC4958    by (2) from [1]
+  [3] y1 ∈ RELAPPROXC4958    by a hasOutput-successor required by ∃hasOutput.RELAPPROXC4958 from [2]
+  [4] x ∈ ∃hasOutput.⊤    by existential (a hasOutput-successor is in ⊤) from [3]
+  [5] x ∈ Operation    by (3) from [4]
+  [6] x ∈ MathematicalProcess    by (1) from [5]
+  Hence RELAPPROXC4957 ⊑ MathematicalProcess.

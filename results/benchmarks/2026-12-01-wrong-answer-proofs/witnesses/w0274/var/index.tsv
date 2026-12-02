@@ -1,0 +1,9 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/biotop/dev#Action> ObjectIntersectionOf(<http://purl.org/biotop/dev#ProcessualEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> owl:Thing)))
+v2	drop	EquivalentClasses(<http://purl.org/biotop/dev#BiologicalAction> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> ObjectUnionOf(<http://purl.org/biotop/dev#StructuredBiologicalEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasGranularPart> <http://purl.org/biotop/dev#StructuredBiologicalEntity>))))
+v3	drop	EquivalentClasses(<http://purl.org/biotop/dev#Interacting> ObjectUnionOf(<http://purl.org/biotop/dev#GroupInteraction> <http://purl.org/biotop/dev#OrganismInteraction> <http://purl.org/biotop/dev#SubstanceInteraction>))
+v4	drop	SubClassOf(<http://purl.org/biotop/dev#Affecting> <http://purl.org/biotop/dev#Action>)
+v5	drop	SubClassOf(<http://purl.org/biotop/dev#Interacting> <http://purl.org/biotop/dev#Affecting>)
+v6	drop	SubClassOf(<http://purl.org/biotop/dev#Organism> <http://purl.org/biotop/dev#StructuredBiologicalEntity>)
+v7	drop	SubClassOf(<http://purl.org/biotop/dev#OrganismInteraction> ObjectAllValuesFrom(<http://purl.org/biotop/dev#hasParticipant> <http://purl.org/biotop/dev#Organism>))
+v8	drop	SubObjectPropertyOf(<http://purl.org/biotop/dev#hasAgent> <http://purl.org/biotop/dev#hasParticipant>)

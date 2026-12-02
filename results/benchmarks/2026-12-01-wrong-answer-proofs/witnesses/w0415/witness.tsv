@@ -1,0 +1,8 @@
+witness	w0415
+suite	ore
+ontology	ore_ont_4567
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4567.owl
+query	nonsub
+A	http://micra.com/COSMO/COSMO.owl#Abandoned
+B	http://micra.com/COSMO/COSMO.owl#AttributeValueType
+serves	jfact/cla

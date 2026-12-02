@@ -1,0 +1,2 @@
+InverseObjectProperties(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/obo#develops_into>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://purl.org/obo/owl/obo#has_part> <http://purl.org/obo/owl/OBO_REL#part_of>)	UseOfIllegalAxiom

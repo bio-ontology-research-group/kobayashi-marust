@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) FBbi_00000373 ≡ FBbi_00000256 ⊓ ⊤
+  (2) FBbi_00000373 ⊑ FBbi_00000257
+
+Derivation:
+  [1] x ∈ FBbi_00000256    by x is an instance of FBbi_00000256 (assumption)
+  [2] x ∈ FBbi_00000256 ⊓ ⊤    by conjunction from [1]
+  [3] x ∈ FBbi_00000373    by (1) from [2]
+  [4] x ∈ FBbi_00000257    by (2) from [3]
+  Hence FBbi_00000256 ⊑ FBbi_00000257.

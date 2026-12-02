@@ -1,0 +1,8 @@
+witness	w0098
+suite	ore
+ontology	ore_ont_12824
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_12824.owl
+query	nonsub
+A	http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet
+B	http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame
+serves	oxidowl/cla

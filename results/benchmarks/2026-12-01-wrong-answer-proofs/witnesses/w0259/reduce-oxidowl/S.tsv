@@ -1,0 +1,3 @@
+DifferentIndividuals(<http://www.mindswap.org/~aditkal/wine.owl#Dry> <http://www.mindswap.org/~aditkal/wine.owl#OffDry> <http://www.mindswap.org/~aditkal/wine.owl#Sweet>)
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#DryRiesling> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Riesling> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#hasSugar> <http://www.mindswap.org/~aditkal/wine.owl#Dry>)))
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#WhiteNonSweetWine> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#WhiteWine> ObjectAllValuesFrom(<http://www.mindswap.org/~aditkal/wine.owl#hasSugar> ObjectOneOf(<http://www.mindswap.org/~aditkal/wine.owl#Dry> <http://www.mindswap.org/~aditkal/wine.owl#OffDry>))))

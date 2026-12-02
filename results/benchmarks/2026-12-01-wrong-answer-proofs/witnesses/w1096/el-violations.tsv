@@ -1,0 +1,2 @@
+EquivalentClasses(<http://km.bench/random/C1308> ObjectIntersectionOf(<http://km.bench/random/C1862> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r70>) <http://km.bench/random/C2041>)))	UseOfObjectPropertyInverse
+SubClassOf(<http://km.bench/random/C355> ObjectComplementOf(<http://km.bench/random/C39>))	UseOfIllegalClassExpression

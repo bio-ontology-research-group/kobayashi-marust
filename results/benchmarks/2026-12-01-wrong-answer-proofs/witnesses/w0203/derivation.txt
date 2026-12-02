@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) AtomicVolume ⊑ Quantity ⊓ ∃hasUnit.CubicCentimetrePerMole
+
+Derivation:
+  [1] x ∈ AtomicVolume    by x is an instance of AtomicVolume (assumption)
+  [2] x ∈ Quantity ⊓ ∃hasUnit.CubicCentimetrePerMole    by (1) from [1]
+  [3] x ∈ Quantity    by conjunction from [2]
+  Hence AtomicVolume ⊑ Quantity.

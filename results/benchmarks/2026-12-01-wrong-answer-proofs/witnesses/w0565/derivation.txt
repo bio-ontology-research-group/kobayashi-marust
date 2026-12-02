@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) isClassifiedBy ≡ classifies⁻
+  (2) LinguisticObject ⊑ ∃isClassifiedBy.{LinguisticKType}
+  (3) KnowledgeType ⊑ ∀classifies.KnowledgeResource
+  (4) KnowledgeType(LinguisticKType)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

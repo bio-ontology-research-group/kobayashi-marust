@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) FunctionalObjectProperty(...)  [not used by the rules below]
+  (2) InverseFunctionalObjectProperty(...)  [not used by the rules below]
+  (3) A ⊑ ∃r.B
+  (4) A ⊑ ∃r.{a2}
+  (5) SameIndividual(...)  [not used by the rules below]
+  (6) r(a1, a0)
+  (7) r(a2, a0)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

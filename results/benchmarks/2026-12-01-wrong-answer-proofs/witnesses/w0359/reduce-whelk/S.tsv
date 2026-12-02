@@ -1,0 +1,7 @@
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Angel> <http://www.owl-ontologies.com/unnamed.owl#Legendary_Creature-Angel>)
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Card> <http://www.owl-ontologies.com/unnamed.owl#Agrus_Kos-_Wojek_Veteran>)
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Card> <http://www.owl-ontologies.com/unnamed.owl#Boros_Guildmage>)
+ClassAssertion(<http://www.owl-ontologies.com/unnamed.owl#Cost> <http://www.owl-ontologies.com/unnamed.owl#Cost_1BG>)
+DisjointClasses(<http://www.owl-ontologies.com/unnamed.owl#Card> <http://www.owl-ontologies.com/unnamed.owl#Cost>)
+ObjectPropertyAssertion(<http://www.owl-ontologies.com/unnamed.owl#cardHasCost> <http://www.owl-ontologies.com/unnamed.owl#Agrus_Kos-_Wojek_Veteran> <http://www.owl-ontologies.com/unnamed.owl#Cost_3RW>)
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Card> ObjectMaxCardinality(1 <http://www.owl-ontologies.com/unnamed.owl#cardHasCost> owl:Thing))

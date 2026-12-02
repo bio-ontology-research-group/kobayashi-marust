@@ -1,0 +1,190 @@
+# Proofs that the other reasoners' wrong answers are wrong (2026-12-02)
+
+For every answer of another reasoner that the 2026-12-01 benchmarks count as wrong
+(ORE pool, 1,708 inputs, and the 480 generated inputs), this directory holds a small,
+independently checked proof that KM 1.9.0's answer is the right one: a minimal
+justification for an entailment the other reasoner missed, or a model (and a smallest
+module on which the reasoner still errs) for a claim that is false.
+
+## Result
+
+- **2,726 of the 2,737 wrong answers (99.6 %) have a verified proof**: all 2,314 counted
+  wrong classification answers except 8, and all 423 wrong consistency-task answers except 3.
+  They rest on 1,153 verified witnesses out of 1,157. No witness shows KM wrong: on every
+  verified witness KM's own checks agree with the proof (on 3 KM declines a variant: unknown
+  datatype once a `DatatypeDefinition` is dropped, and rules with dropped clauses).
+- Not settled yet (11 wrong answers, 4 witnesses): three subsumptions in the GALEN-like inputs
+  `ore_ont_3794` (2) and `ore_ont_9855`, where every check with HermiT on the 15,000–21,000-axiom
+  module took over 10 minutes and Openllet and JFact crashed (a second search with KM as oracle
+  was still running at the time of writing), and `ore_ont_8445` (FaCT++, ELK, Whelk say
+  "consistent"), whose first justification was Openllet's spurious one-literal set and whose
+  second search was still running. These inputs are not doubtful: the majority of the voters
+  and KM agree on them; only the small proof is missing.
+- Per reasoner (wrong answers / with verified proof): OxidOWL 830 / 830, ELK 792 / 788,
+  Whelk 741 / 737, JFact 215 / 215, Sequoia 48 / 48, FaCT++ 41 / 39, RustDL 34 / 34,
+  Konclude 0.7.0 16 / 15, Openllet 14 / 14, Konclude master 6 / 6 (classification and
+  consistency task, both suites; `counts.md` splits them).
+- Justifications: 1,033, median 4 axioms, largest 97; 975 have at most 10 axioms, 177 a single
+  axiom. 472 of the small ones come with a generated step-by-step derivation, 6 with a hand proof.
+- Unsound claims (121 witnesses: 9 subsumptions, 3 unsatisfiable classes, 109 wrong
+  "inconsistent"): O+Q is consistent for at least two trusted reasoners and KM in every case;
+  the erring reasoner was reduced to a smallest failing module in 120 runs (15 hit the 4-hour
+  limit, 5 did not reproduce the error on the module through the reasoner's other interface).
+
+## What was proved
+
+**Wrong answers.** Exactly the answers `correct_solved.py` of the two benchmarks counts as
+wrong (classification answer different from the reference answer of the input), plus every
+answer of the consistency task that differs from the consistency majority
+(`disagreements-consistency.tsv`): `wrong-answers.tsv`, one row per input, reasoner and task.
+The reference is KM 1.9.0's answer (equal to the voter majority on every one of these inputs);
+on the 2 inputs KM did not solve (`ore_ont_6712`, `scaled-shiq-25000-3`) it is Konclude's answer,
+which is the majority there.
+
+**Differences.** For each wrong answer, `scripts/diff_witness.py` compares the reasoner's
+stored answer (strict-adapter output on Ibex) with the reference, as the fingerprint does
+(transitive closure, every class below `owl:Thing`, unsatisfiable classes apart): wrong
+consistency verdict, unsatisfiable classes only one side has, and subsumptions between
+satisfiable classes only one side has. The number of differing entailments is the
+`differing` column (2,146,791 in total, most of them OxidOWL's and the EL reasoners').
+
+**One witness per wrong answer.** Priority: a wrong consistency verdict; an unsound
+unsatisfiable class or subsumption; a missed unsatisfiable class; a missed subsumption
+(among those, edges of the reference's own hierarchy first, as they tend to have short
+proofs). Within an input the witness shared by most wrong answers is taken first, so one
+proof serves several reasoners where they miss the same entailment: 1,157 witnesses for the
+2,737 wrong answers (`witnesses.tsv`; 672 witnesses serve more than one wrong answer).
+
+**Proof by kind** (every check is a consistency check of a small file, `Q` being the
+witness assertions for a fresh individual `x`: `A(x), ¬B(x)` for A ⊑ B, `A(x)` for an
+unsatisfiable A, nothing for inconsistency):
+
+- *missed entailment* (subsumption, unsatisfiable class, inconsistency): justification `J.ofn`
+  found by QuickXplain over the locality (STAR) module of the witness (whole input for
+  inconsistency) with HermiT as oracle (Openllet or JFact when HermiT failed; second round:
+  Konclude or KM as oracle, then a final one-by-one deletion pass). Checked: J+Q inconsistent and,
+  for every axiom a of J, (J − a)+Q consistent, by HermiT, Openllet, Konclude 0.7.0 and KM
+  (second round adds Konclude master and JFact). Axioms of J outside OWL 2 EL listed
+  (`el-violations.tsv`). For J of at most 10 axioms a short derivation (`derivation.txt`) is
+  generated by a small rule set (subclass chains, conjunction, existential successors with
+  universal, range, inverse and transitive propagation, role hierarchy, domain, disjointness,
+  ABox), where those rules reach the witness; for 6 small cases that need functionality or
+  Self, a hand proof (`handproof.txt`).
+- *unsound subsumption or unsatisfiable class, wrong "inconsistent"*: O+Q checked consistent
+  by the same reasoners, KM's model of it exported, and per erring reasoner the smallest subset
+  S of O on which that reasoner still makes the wrong claim (QuickXplain with the erring reasoner
+  as oracle: its classification for OWL API reasoners and OxidOWL, its consistency check for the
+  other command-line reasoners). S+Q is then checked consistent the same way (`reduce-<reasoner>/`).
+- *wrong "consistent"*: a minimal inconsistent subset J, checked as a missed entailment.
+
+**Verified** means: at least two trusted reasoners confirm every check of the witness and more
+trusted reasoners confirm than contradict. Trusted: HermiT, Openllet, Konclude 0.7.0, Konclude
+master and JFact, each left out on an input where it gave a wrong answer itself (for J with
+DL-safe rules only HermiT and Openllet, which evaluate rules). A trusted reasoner that
+contradicts a verified witness is named in its README: on these small files it is that
+reasoner's own error (Konclude 0.7.0 on 163 witnesses, almost all from the fuzz-blocking inputs
+with functional, inverse, symmetric roles and Self; Openllet on 11; Konclude master on 2).
+The 6 hand-proved witnesses count as verified with one trusted reasoner plus KM.
+
+**KM's Lean checkers** (`lean.tsv`, `scripts/lean_checks.py`, checkers built from the
+v1.9.0 Lean sources):
+
+- entailment: `KM_LEAN_CHECKERS=<lean bin> KM_LEAN_CHECKERS_HT=1 km classify J.ofn`;
+  `accepted` when a publication checker (ELC or CB source taxonomy) accepted KM's
+  certificate for J and the published answer contains the witness;
+- non-entailment (minimality of J, the models of the countermodel witnesses): KM's
+  `--export-model` of the file, converted to the Lean finite-model format
+  (`scripts/km_model_to_finite.py`) and checked by `km-owl-finite-model-check` against
+  the file; acceptance proves the file consistent. Accepted models of countermodel
+  witnesses are kept as `model.json`. When KM's full export is rejected, the part connected
+  to the named individuals is tried (a generated substructure). The checker is object-only
+  (no datatypes, no rules) and limited to 64 elements.
+
+Coverage: KM's Lean-checked certificate confirms the entailment for 473 of the 1,033
+justifications (ELC or CB route; the others go through routes without a publication checker:
+HT, nominals, data, rules). Of the 4,604 minimality checks (one per axiom of J), 3,506 are
+proved by a Lean-accepted finite model; 721 justifications have every axiom's removal proved
+this way. 1,045 checks could not be done (data or rules, more than 64 elements, partial or
+declined export) and on 53 the Lean checker rejected KM's export (see Findings). 71 of the 121
+countermodel witnesses have a Lean-accepted finite model of S+Q or O+Q (`model.json`).
+
+## Files
+
+| file | content |
+|---|---|
+| `wrong-answers.tsv` | every wrong answer: input, reasoner, task, error kind, number of differing entailments by kind, witness |
+| `witnesses.tsv` | every witness: input, query, A, B, the wrong answers it serves |
+| `index.md`, `index.tsv` | one row per wrong answer: witness entailment, \|J\| (or \|S\|), status, checks |
+| `witness-verdicts.tsv`, `counts.md` | verdict per witness; counts per suite, task and reasoner |
+| `witnesses/wNNNN/` | per witness: `README.md`, `witness.tsv` (input path and SHA-256 in `source.sha256`), `J.ofn` / `J.tsv`, `query.ofn`, `checks.tsv`, `lean.tsv`, `el-violations.tsv`, `derivation.txt`, `handproof.txt`, `var/index.tsv` (which axiom each variant drops), `reduce-<reasoner>/` (`S.ofn`, its checks, `model.json`), `ext-model-header.json` (header of KM's model export of O+Q), `round1/` (first-round files a second round replaced) |
+| `recheck.sh` | rechecks every proof (below) |
+| `scripts/` | everything that produced these files (below) |
+| `km-issues/model-export-not-a-model/` | KM finding (below) |
+
+## Recheck all proofs (one command)
+
+```sh
+TOOLS_JAR=…/tools.jar KM=…/km KONCLUDE=…/Konclude LEAN=…/lean/.lake/build/bin bash recheck.sh
+```
+
+`TOOLS_JAR` is the jar of `../2026-12-01-competitors/scripts/java/tools/pom.xml` (OWL API 5.5.1,
+HermiT 1.4.5, Openllet 2.6.5, JFact 5.0.3; on Ibex
+`/ibex/scratch/projects/c2014/hohndor/km/competitors-20261201/harness/java/tools/target/tools.jar`).
+It regenerates every J+Q and (J − a)+Q and every S+Q, checks them with HermiT, Openllet, and
+(if given) Konclude, KM and the Lean checkers, and reports every verdict that differs from the
+stored one. `CORPUS=` / `RANDOM_FILES=` add the O+Q checks of the countermodel witnesses (the
+inputs are on Ibex, see `witness.tsv`). Run it under Slurm for all 1,157 witnesses; a single
+witness: `bash recheck.sh w0060`.
+
+## How it was run
+
+On Ibex (`/ibex/scratch/projects/c2014/hohndor/km/wrong-answer-proofs-20261202`):
+`scripts/wrong_pairs.py` (locally) → `diff.sbatch` (`diff_witness.py`, job 56921280) →
+`prove.sbatch` / `prove-packed.sbatch` (`prove_one.sh`, jobs 56921575, 56923521–26, 56923529,
+56925298) → `round2.sbatch` (`prove_round2.sh`, jobs 56925299, 56927494, 56929567, 56930650,
+56930886, 56931127, 56931702, 56932986). KM on Ibex: the v1.9.0 build
+(`bench-suites-20261201/bin/km-1.9.0-fix`, same engine sources as `bd2798a2`); KM and the Lean
+checkers locally (ws): release build and `lean/.lake/build/bin` of the v1.9.0 sources.
+Then, locally: `lean_checks.py`, `derive.py`, `assemble.py`, `collect.py`.
+
+## Findings on the way
+
+- **KM's model export is sometimes not a model** (not an answer error): on 52 of the minimality
+  checks the Lean finite-model checker rejects KM's `--export-model` output, also on 2-axiom
+  inputs; minimal tests and `check.sh` in `km-issues/model-export-not-a-model/`.
+- **Konclude 0.7.0** says 163 small justifications do not entail their witness that HermiT,
+  KM and (where not erring) Openllet, JFact and Konclude master say they entail; most come from
+  the fuzz-blocking inputs (e.g. `w0676`: functional symmetric `r`, `s ⊑ r`, `D ⊑ ∃s.E`,
+  `E ⊑ ∃s.E` entail `D ⊑ E`). Konclude master agrees on all but 2.
+- **Openllet** misses role-chain entailments on UBERON justifications (`w0113`, `w0154`) and
+  calls `xsd:anyURI` literals with spaces malformed (its J for `ore_ont_4141` and `8445` was
+  1 such literal; a second round with Konclude as oracle found the real reasons:
+  `xsd:string` values in `xsd:anyURI` ranges).
+- **`ore_ont_10860`** (DL-safe rules): Konclude's own minimal inconsistent subset used two rules
+  with SWRL built-ins but no data values, which DL-safe semantics cannot fire (Konclude does not
+  evaluate the rules; see `../2026-08-01-10860-rule-sandwich/`); the witness kept (`w0029`) is
+  the HermiT justification without built-ins (15 axioms; the rule fires on asserted individuals
+  and exceeds an exact cardinality). The Konclude subset is not used.
+- **ELK and Whelk**: every ELK and Whelk error has a verified proof except those on the 3
+  unsettled inputs above (4 each). Of their 1,533 wrong answers, 1,238 have a justification with
+  an axiom outside OWL 2 EL (listed in the witness README; incompleteness by design) and 202 one
+  inside the OWL 2 EL profile that uses datatypes (some with ABox assertions), which ELK and Whelk
+  do not implement. Real Whelk errors inside EL: 61 answers whose justification is
+  `owl:Thing ⊑ C` (with at most one more subclass axiom), whose consequences `X ⊑ C` Whelk drops
+  (e.g. `w0047`; OxidOWL lists `owl:Thing ⊑ C` itself but drops the same `X ⊑ C`), one with a
+  role chain, and 27 wrong "inconsistent" answers on 14 inputs (countermodel witnesses).
+
+## Not checked
+
+- The 4 witnesses above (11 wrong answers).
+- Minimality is subset-minimality of the found justification (one-axiom removal), not minimum size;
+  other justifications may exist.
+- The countermodel side checks consistency of O+Q with reasoners and KM; a Lean-checked finite
+  model exists only where KM's export was small, object-only and correct.
+- FaCT++ was meant as a further checker in the second round but its OWL API 4 wrapper cannot load
+  the tool (NoSuchMethodError); its column in `checks.tsv` of the second-round witnesses is empty
+  or an error.
+- The derivations come from a small rule set written for this report, not from a verified
+  calculus; they are explanations, the proof is the reasoner and Lean checks.
+- Reductions of unsound claims are minimal with respect to the erring reasoner as an oracle; JFact
+  is not deterministic (1 reduction did not reproduce on its result).

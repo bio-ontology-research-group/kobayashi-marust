@@ -1,0 +1,8 @@
+witness	w0264
+suite	ore
+ontology	ore_ont_16630
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16630.owl
+query	sub
+A	http://iridl.ldeo.columbia.edu/ontologies/StructureMap.owl#Crosswalk
+B	http://www.w3.org/2001/02pd/gv#Graphic
+serves	elk/cla,oxidowl/cla,whelk/cla

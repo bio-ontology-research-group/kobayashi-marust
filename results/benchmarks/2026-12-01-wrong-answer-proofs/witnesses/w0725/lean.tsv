@@ -1,0 +1,6 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: compact bridge output cannot bypass HT certification; elc: residual clauses do not hold in the EL canonical model; no ELC certificate appli; cb: typed source declined: normalized clause 18 has no certified typed-source constr
+v1	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v2	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v3	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v4	finite-model	cannot_check	convert: export status declined: cb-horn unit-fact structure does not satisfy non-Horn clause

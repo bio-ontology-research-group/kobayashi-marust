@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) AgentFragment ≡ ModelFragment ⊓ ∃hasCondition.Agent
+  (2) ModelFragment ⊑ Aggregate
+
+Derivation:
+  [1] x ∈ AgentFragment    by x is an instance of AgentFragment (assumption)
+  [2] x ∈ ModelFragment ⊓ ∃hasCondition.Agent    by (1) from [1]
+  [3] x ∈ ModelFragment    by conjunction from [2]
+  [4] x ∈ Aggregate    by (2) from [3]
+  Hence AgentFragment ⊑ Aggregate.

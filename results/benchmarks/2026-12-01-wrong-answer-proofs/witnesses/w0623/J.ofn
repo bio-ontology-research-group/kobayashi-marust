@@ -1,0 +1,94 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#particular>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-endurant>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agent>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-figure>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-physical-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#constitutive-description>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#figure>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-figure>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-social-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#plan>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-physical-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#role>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#social-object>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#acted-by>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#adopts>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#defined-by>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#personifies>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#plays>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#acted-by> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#acted-by>)
+
+ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#acted-by> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#figure>)
+
+# Object Property: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#adopts> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#adopts>)
+
+ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#adopts> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant> (<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant>)
+
+DisjointClasses(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-endurant>)
+
+# Class: <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object> (<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object>)
+
+SubClassOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant>)
+
+# Class: <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-object> (<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-object>)
+
+SubClassOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-object> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-endurant>)
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-physical-object> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-physical-object>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-physical-object> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#physical-object> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agent>))
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agent> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#social-object>))
+SubClassOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#adopts> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#plan>))
+DisjointClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-social-object>)
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#figure> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#figure>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#figure> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#social-object> ObjectUnionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-figure> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-figure>)))
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-figure> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-figure>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-figure> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#figure> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#non-agentive-social-object> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#defined-by> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#constitutive-description>) ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#personifies> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#particular>) ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#plays> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#role>)))
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agent> ObjectUnionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-physical-object> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#acted-by> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-physical-object>)))))
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-physical-object> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-physical-object>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-physical-object> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-physical-object> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent>))
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#social-object> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#social-object>)
+
+SubClassOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#social-object> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object>)
+
+
+)

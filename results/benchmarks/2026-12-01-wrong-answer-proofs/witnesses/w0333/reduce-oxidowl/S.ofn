@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/PORO_0000017>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PORO_0000045>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PORO_0000449>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PORO_0000587>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/RO_0002180>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/PORO_0000449> (<http://purl.obolibrary.org/obo/PORO_0000449>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/PORO_0000449> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PORO_0000017> ObjectExactCardinality(5 <http://purl.obolibrary.org/obo/RO_0002180> <http://purl.obolibrary.org/obo/PORO_0000045>)))
+
+# Class: <http://purl.obolibrary.org/obo/PORO_0000587> (<http://purl.obolibrary.org/obo/PORO_0000587>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/PORO_0000587> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PORO_0000017> ObjectExactCardinality(4 <http://purl.obolibrary.org/obo/RO_0002180> <http://purl.obolibrary.org/obo/PORO_0000045>)))
+
+
+)

@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	DataPropertyDomain(<http://www.w3.org/2001/02pd/gv#shape> <http://www.w3.org/2001/02pd/gv#Node>)
+v2	drop	SubClassOf(<http://iridl.ldeo.columbia.edu/ontologies/StructureMap.owl#Crosswalk> DataHasValue(<http://www.w3.org/2001/02pd/gv#shape> "ellipse"^^xsd:string))
+v3	drop	SubClassOf(<http://www.w3.org/2001/02pd/gv#Node> <http://www.w3.org/2001/02pd/gv#Graphic>)

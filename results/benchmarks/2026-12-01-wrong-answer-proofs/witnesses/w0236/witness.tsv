@@ -1,0 +1,8 @@
+witness	w0236
+suite	ore
+ontology	ore_ont_16054
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16054.owl
+query	sub
+A	http://purl.org/obo/owl/ECO#ECO_0000030
+B	http://purl.org/obo/owl/ECO#ECO_0000247
+serves	oxidowl/cla

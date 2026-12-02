@@ -1,0 +1,8 @@
+witness	w0529
+suite	ore
+ontology	ore_ont_6951
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6951.owl
+query	unsat
+A	http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#MeterToCentimeter
+B	
+serves	elk/cla,whelk/cla

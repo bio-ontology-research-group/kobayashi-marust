@@ -1,0 +1,8 @@
+witness	w0578
+suite	ore
+ontology	ore_ont_7877
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7877.owl
+query	sub
+A	http://harmonisa.uni-klu.ac.at/ontology/corine-si.owl#DumpSites
+B	http://harmonisa.uni-klu.ac.at/ontology/corine-si.owl#IndustrialOrCommercialUnits
+serves	elk/cla,oxidowl/cla,whelk/cla

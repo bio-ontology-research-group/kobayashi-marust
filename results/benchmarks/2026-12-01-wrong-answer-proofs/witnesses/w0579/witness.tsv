@@ -1,0 +1,8 @@
+witness	w0579
+suite	ore
+ontology	ore_ont_7893
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7893.owl
+query	sub
+A	http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#AbbauUndDeponieflaeche
+B	http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#BetriebsgebietImAllgemeinen
+serves	elk/cla,oxidowl/cla,whelk/cla

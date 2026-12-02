@@ -1,0 +1,200 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#CabernetFranc>))
+Declaration(Class(<http://www.mindswap.org/~aditkal/wine.owl#Wine>))
+Declaration(ObjectProperty(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Bancroft>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#CabernetFrancGrape>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ChateauChevalBlanc>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ChateauDYchem>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ChateauDeMeursault>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ChateauLafiteRothschild>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ChateauMargauxWinery>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ChateauMorgon>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ClosDeLaPoussie>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#ClosDeVougeot>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#CongressSprings>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Corbans>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#CortonMontrachet>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Cotturi>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#DAnjou>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Elyse>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Forman>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Foxen>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#GaryFarrell>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#KalinCellars>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#KathrynKennedy>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#LaneTanner>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Longridge>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Marietta>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#McGuinnesso>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#MountEdenVineyard>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Mountadam>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#PageMillWinery>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#PeterMccoy>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#PulignyMontrachet>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#SantaCruzMountainVineyard>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#SaucelitoCanyon>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#SchlossRothermel>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#SchlossVolrad>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#SeanThackrey>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Selaks>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#SevreEtMaine>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#StGenevieve>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Stonleigh>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Taylor>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#Ventana>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#WhitehallLane>))
+Declaration(NamedIndividual(<http://www.mindswap.org/~aditkal/wine.owl#WhitehallLaneCabernetFranc>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.mindswap.org/~aditkal/wine.owl#CabernetFranc> (<http://www.mindswap.org/~aditkal/wine.owl#CabernetFranc>)
+
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#CabernetFranc> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Wine> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> <http://www.mindswap.org/~aditkal/wine.owl#CabernetFrancGrape>) ObjectMaxCardinality(1 <http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape>)))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Bancroft> (<http://www.mindswap.org/~aditkal/wine.owl#Bancroft>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ChateauChevalBlanc> (<http://www.mindswap.org/~aditkal/wine.owl#ChateauChevalBlanc>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ChateauDYchem> (<http://www.mindswap.org/~aditkal/wine.owl#ChateauDYchem>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ChateauDeMeursault> (<http://www.mindswap.org/~aditkal/wine.owl#ChateauDeMeursault>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ChateauLafiteRothschild> (<http://www.mindswap.org/~aditkal/wine.owl#ChateauLafiteRothschild>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ChateauMargauxWinery> (<http://www.mindswap.org/~aditkal/wine.owl#ChateauMargauxWinery>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ChateauMorgon> (<http://www.mindswap.org/~aditkal/wine.owl#ChateauMorgon>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ClosDeLaPoussie> (<http://www.mindswap.org/~aditkal/wine.owl#ClosDeLaPoussie>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#ClosDeVougeot> (<http://www.mindswap.org/~aditkal/wine.owl#ClosDeVougeot>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#CongressSprings> (<http://www.mindswap.org/~aditkal/wine.owl#CongressSprings>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Corbans> (<http://www.mindswap.org/~aditkal/wine.owl#Corbans>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#CortonMontrachet> (<http://www.mindswap.org/~aditkal/wine.owl#CortonMontrachet>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Cotturi> (<http://www.mindswap.org/~aditkal/wine.owl#Cotturi>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#DAnjou> (<http://www.mindswap.org/~aditkal/wine.owl#DAnjou>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Elyse> (<http://www.mindswap.org/~aditkal/wine.owl#Elyse>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Forman> (<http://www.mindswap.org/~aditkal/wine.owl#Forman>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Foxen> (<http://www.mindswap.org/~aditkal/wine.owl#Foxen>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#GaryFarrell> (<http://www.mindswap.org/~aditkal/wine.owl#GaryFarrell>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#KalinCellars> (<http://www.mindswap.org/~aditkal/wine.owl#KalinCellars>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#KathrynKennedy> (<http://www.mindswap.org/~aditkal/wine.owl#KathrynKennedy>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#LaneTanner> (<http://www.mindswap.org/~aditkal/wine.owl#LaneTanner>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Longridge> (<http://www.mindswap.org/~aditkal/wine.owl#Longridge>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Marietta> (<http://www.mindswap.org/~aditkal/wine.owl#Marietta>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#McGuinnesso> (<http://www.mindswap.org/~aditkal/wine.owl#McGuinnesso>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#MountEdenVineyard> (<http://www.mindswap.org/~aditkal/wine.owl#MountEdenVineyard>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Mountadam> (<http://www.mindswap.org/~aditkal/wine.owl#Mountadam>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#PageMillWinery> (<http://www.mindswap.org/~aditkal/wine.owl#PageMillWinery>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#PeterMccoy> (<http://www.mindswap.org/~aditkal/wine.owl#PeterMccoy>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#PulignyMontrachet> (<http://www.mindswap.org/~aditkal/wine.owl#PulignyMontrachet>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#SantaCruzMountainVineyard> (<http://www.mindswap.org/~aditkal/wine.owl#SantaCruzMountainVineyard>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#SaucelitoCanyon> (<http://www.mindswap.org/~aditkal/wine.owl#SaucelitoCanyon>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#SchlossRothermel> (<http://www.mindswap.org/~aditkal/wine.owl#SchlossRothermel>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#SchlossVolrad> (<http://www.mindswap.org/~aditkal/wine.owl#SchlossVolrad>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#SeanThackrey> (<http://www.mindswap.org/~aditkal/wine.owl#SeanThackrey>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Selaks> (<http://www.mindswap.org/~aditkal/wine.owl#Selaks>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#SevreEtMaine> (<http://www.mindswap.org/~aditkal/wine.owl#SevreEtMaine>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#StGenevieve> (<http://www.mindswap.org/~aditkal/wine.owl#StGenevieve>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Stonleigh> (<http://www.mindswap.org/~aditkal/wine.owl#Stonleigh>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Taylor> (<http://www.mindswap.org/~aditkal/wine.owl#Taylor>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#Ventana> (<http://www.mindswap.org/~aditkal/wine.owl#Ventana>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#WhitehallLane> (<http://www.mindswap.org/~aditkal/wine.owl#WhitehallLane>)
+
+
+# Individual: <http://www.mindswap.org/~aditkal/wine.owl#WhitehallLaneCabernetFranc> (<http://www.mindswap.org/~aditkal/wine.owl#WhitehallLaneCabernetFranc>)
+
+ClassAssertion(<http://www.mindswap.org/~aditkal/wine.owl#CabernetFranc> <http://www.mindswap.org/~aditkal/wine.owl#WhitehallLaneCabernetFranc>)
+
+
+DifferentIndividuals(<http://www.mindswap.org/~aditkal/wine.owl#Bancroft> <http://www.mindswap.org/~aditkal/wine.owl#ChateauChevalBlanc> <http://www.mindswap.org/~aditkal/wine.owl#ChateauDYchem> <http://www.mindswap.org/~aditkal/wine.owl#ChateauDeMeursault> <http://www.mindswap.org/~aditkal/wine.owl#ChateauLafiteRothschild> <http://www.mindswap.org/~aditkal/wine.owl#ChateauMargauxWinery> <http://www.mindswap.org/~aditkal/wine.owl#ChateauMorgon> <http://www.mindswap.org/~aditkal/wine.owl#ClosDeLaPoussie> <http://www.mindswap.org/~aditkal/wine.owl#ClosDeVougeot> <http://www.mindswap.org/~aditkal/wine.owl#CongressSprings> <http://www.mindswap.org/~aditkal/wine.owl#Corbans> <http://www.mindswap.org/~aditkal/wine.owl#CortonMontrachet> <http://www.mindswap.org/~aditkal/wine.owl#Cotturi> <http://www.mindswap.org/~aditkal/wine.owl#DAnjou> <http://www.mindswap.org/~aditkal/wine.owl#Elyse> <http://www.mindswap.org/~aditkal/wine.owl#Forman> <http://www.mindswap.org/~aditkal/wine.owl#Foxen> <http://www.mindswap.org/~aditkal/wine.owl#GaryFarrell> <http://www.mindswap.org/~aditkal/wine.owl#KalinCellars> <http://www.mindswap.org/~aditkal/wine.owl#KathrynKennedy> <http://www.mindswap.org/~aditkal/wine.owl#LaneTanner> <http://www.mindswap.org/~aditkal/wine.owl#Longridge> <http://www.mindswap.org/~aditkal/wine.owl#Marietta> <http://www.mindswap.org/~aditkal/wine.owl#McGuinnesso> <http://www.mindswap.org/~aditkal/wine.owl#MountEdenVineyard> <http://www.mindswap.org/~aditkal/wine.owl#Mountadam> <http://www.mindswap.org/~aditkal/wine.owl#PageMillWinery> <http://www.mindswap.org/~aditkal/wine.owl#PeterMccoy> <http://www.mindswap.org/~aditkal/wine.owl#PulignyMontrachet> <http://www.mindswap.org/~aditkal/wine.owl#SantaCruzMountainVineyard> <http://www.mindswap.org/~aditkal/wine.owl#SaucelitoCanyon> <http://www.mindswap.org/~aditkal/wine.owl#SchlossRothermel> <http://www.mindswap.org/~aditkal/wine.owl#SchlossVolrad> <http://www.mindswap.org/~aditkal/wine.owl#SeanThackrey> <http://www.mindswap.org/~aditkal/wine.owl#Selaks> <http://www.mindswap.org/~aditkal/wine.owl#SevreEtMaine> <http://www.mindswap.org/~aditkal/wine.owl#StGenevieve> <http://www.mindswap.org/~aditkal/wine.owl#Stonleigh> <http://www.mindswap.org/~aditkal/wine.owl#Taylor> <http://www.mindswap.org/~aditkal/wine.owl#Ventana> <http://www.mindswap.org/~aditkal/wine.owl#WhitehallLane>)
+)

@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://www.democritique.org/Cerveau/Cerveau.owl#Source_URL> <http://www.democritique.org/Cerveau/Cerveau.owl#Nœud_de_Ranvier> ""^^xsd:anyURI)
+DataPropertyRange(<http://www.democritique.org/Cerveau/Cerveau.owl#Source_URL> xsd:anyURI)

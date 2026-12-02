@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.obolibrary.org/obo/WBPhenotype_0000407> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PATO_0001557> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/towards> <http://purl.obolibrary.org/obo/WBbt_0006941>)))
+EquivalentClasses(<http://purl.obolibrary.org/obo/WBPhenotype_0001509> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PATO_0001557> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/towards> <http://purl.obolibrary.org/obo/WBbt_0006941>)))

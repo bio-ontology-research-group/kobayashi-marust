@@ -1,0 +1,3 @@
+object	check	result	detail
+reduce-oxidowl/ext.ofn	finite-model	accepted	9 elements
+ext.ofn	finite-model	cannot_check	convert: 762 blocked nodes; connected part: convert: 762 blocked nodes

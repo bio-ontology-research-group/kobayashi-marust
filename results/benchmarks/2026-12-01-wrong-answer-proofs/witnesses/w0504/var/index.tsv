@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://iridl.ldeo.columbia.edu/ontologies/iridl.owl#permission_contact> <http://iridl.ldeo.columbia.edu/ontologies/AuthorizationRealms.owl#AskCIESIN> "Marc Levy"@en)
+v2	drop	DataPropertyRange(<http://iridl.ldeo.columbia.edu/ontologies/iridl.owl#permission_contact> xsd:string)

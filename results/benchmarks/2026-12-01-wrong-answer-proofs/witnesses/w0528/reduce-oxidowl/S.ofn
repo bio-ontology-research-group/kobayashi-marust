@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(DataProperty(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#defaultPixelCount>))
+Declaration(NamedIndividual(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#PixelCount_P910i_X>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#defaultPixelCount> (<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#defaultPixelCount>)
+
+DataPropertyRange(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#defaultPixelCount> xsd:nonNegativeInteger)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#PixelCount_P910i_X> (<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#PixelCount_P910i_X>)
+
+DataPropertyAssertion(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#defaultPixelCount> <http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#PixelCount_P910i_X> "208"^^xsd:int)
+
+
+)

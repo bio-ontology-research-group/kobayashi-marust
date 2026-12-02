@@ -1,0 +1,5 @@
+Justification J in DL notation:
+  (1) UBERON_0008927 ≡ UBERON_0008922 ⊔ UBERON_0008923
+  (2) UBERON_0009732 ≡ UBERON_0008922 ⊔ UBERON_0008923 ⊔ UBERON_0008926
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

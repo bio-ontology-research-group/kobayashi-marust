@@ -1,0 +1,8 @@
+witness	w0299
+suite	ore
+ontology	ore_ont_2129
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2129.owl
+query	sub
+A	http://purl.obolibrary.org/obo/GO_0003933
+B	http://purl.obolibrary.org/obo/GO_0003934
+serves	jfact/cla,oxidowl/cla

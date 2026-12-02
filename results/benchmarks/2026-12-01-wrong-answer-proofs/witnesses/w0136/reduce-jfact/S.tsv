@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://grapson.com/expression#baseForm> <http://grapson.com/expression1#en-be-V> "be"^^rdf:XMLLiteral)
+DataPropertyRange(<http://grapson.com/expression#baseForm> rdf:XMLLiteral)

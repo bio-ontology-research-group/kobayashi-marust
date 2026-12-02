@@ -1,0 +1,6 @@
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/B>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))
+SubClassOf(<http://ex.org/D> ObjectHasSelf(<http://ex.org/r>))
+SubClassOf(<http://ex.org/D> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/F>)))
+SubClassOf(<http://ex.org/F> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/A>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/G>)))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

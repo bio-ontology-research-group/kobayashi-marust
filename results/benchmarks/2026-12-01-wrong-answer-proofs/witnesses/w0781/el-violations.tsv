@@ -1,0 +1,4 @@
+FunctionalObjectProperty(<http://ex.org/r>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/C> ObjectExactCardinality(1 <http://ex.org/q> <http://ex.org/G>))	UseOfIllegalClassExpression
+SubClassOf(<http://ex.org/C> ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/A>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/D>)))	UseOfObjectPropertyInverse
+SubClassOf(<http://ex.org/G> ObjectExactCardinality(1 <http://ex.org/q> <http://ex.org/F>))	UseOfIllegalClassExpression

@@ -1,0 +1,22 @@
+Prefix(:=<urn:km:witness-query#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-query>
+
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse>)
+
+SubClassOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing>)
+
+
+)

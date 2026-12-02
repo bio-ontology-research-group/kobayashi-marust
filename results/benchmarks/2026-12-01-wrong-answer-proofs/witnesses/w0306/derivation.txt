@@ -1,0 +1,21 @@
+Justification J in DL notation:
+  (1) BFO_0000050 ≡ PPIO_0000091
+  (2) BFO_0000050 ≡ BFO_0000051⁻
+  (3) range(PPIO_0000091) = PPIO_0000064  i.e. ⊤ ⊑ ∀PPIO_0000091.PPIO_0000064
+  (4) domain(PPIO_0000095) = PPIO_0000026  i.e. ∃PPIO_0000095.⊤ ⊑ PPIO_0000026
+  (5) TO_0000144 ⊑ TO_0000162
+  (6) TO_0000162 ⊑ ∃BFO_0000051.TO_0000181
+  (7) PPIO_0000064 ≡ ∃PPIO_0000095.PPIO_0000023
+
+Derivation:
+  [1] y1 ∈ ∀PPIO_0000091.PPIO_0000064    by (3)
+  [2] x ∈ TO_0000144    by x is an instance of TO_0000144 (assumption)
+  [3] x ∈ TO_0000162    by (5) from [2]
+  [4] x ∈ ∃BFO_0000051.TO_0000181    by (6) from [3]
+  [5] y1 ∈ TO_0000181    by a BFO_0000051-successor required by ∃BFO_0000051.TO_0000181 from [4]
+  [6] x ∈ PPIO_0000064    by ∀ propagation via BFO_0000051⁻ ⊑ PPIO_0000091 from [1], [5]
+  [7] x ∈ ∃PPIO_0000095.PPIO_0000023    by (7) from [6]
+  [8] y2 ∈ PPIO_0000023    by a PPIO_0000095-successor required by ∃PPIO_0000095.PPIO_0000023 from [7]
+  [9] x ∈ ∃PPIO_0000095.⊤    by existential (a PPIO_0000095-successor is in ⊤) from [8]
+  [10] x ∈ PPIO_0000026    by (4) from [9]
+  Hence TO_0000144 ⊑ PPIO_0000026.

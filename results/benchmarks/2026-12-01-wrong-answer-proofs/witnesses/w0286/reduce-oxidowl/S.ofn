@@ -1,0 +1,60 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference>))
+Declaration(ObjectProperty(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#author>))
+Declaration(ObjectProperty(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#editor>))
+Declaration(ObjectProperty(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#humanCreator>))
+Declaration(DataProperty(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title>))
+Declaration(NamedIndividual(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#author> (<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#author>)
+
+SubObjectPropertyOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#author> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#humanCreator>)
+
+# Object Property: <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#editor> (<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#editor>)
+
+SubObjectPropertyOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#editor> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#humanCreator>)
+
+
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title> (<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title>)
+
+DataPropertyDomain(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference> (<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference>)
+
+SubClassOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference> ObjectMaxCardinality(1 <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#humanCreator>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377> (<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377>)
+
+ObjectPropertyAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#author> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377> _:genid2147483666)
+ObjectPropertyAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#editor> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377> _:genid2147483667)
+DataPropertyAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#title> <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#a71568377> "Database integration: the key to data interoperability")
+
+
+)

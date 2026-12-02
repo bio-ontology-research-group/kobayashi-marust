@@ -1,0 +1,8 @@
+witness	w0194
+suite	ore
+ontology	ore_ont_1508
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1508.owl
+query	sub
+A	http://purl.obolibrary.org/obo/MP_0008081
+B	http://purl.obolibrary.org/obo/MP_0000217
+serves	elk/cla,whelk/cla

@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) domain(r1) = C212  i.e. ∃r1.⊤ ⊑ C212
+  (2) C191 ⊑ ∀r2⁻.C190 ⊓ ∃r1.C85
+
+Derivation:
+  [1] x ∈ C191    by x is an instance of C191 (assumption)
+  [2] x ∈ ∀r2⁻.C190 ⊓ ∃r1.C85    by (2) from [1]
+  [3] x ∈ ∃r1.C85    by conjunction from [2]
+  [4] y1 ∈ C85    by a r1-successor required by ∃r1.C85 from [3]
+  [5] x ∈ ∃r1.⊤    by existential (a r1-successor is in ⊤) from [4]
+  [6] x ∈ C212    by (1) from [5]
+  Hence C191 ⊑ C212.

@@ -1,0 +1,8 @@
+witness	w0224
+suite	ore
+ontology	ore_ont_15655
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15655.owl
+query	nonsub
+A	http://who.int/icf#Q_Anatomical_Localization
+B	http://who.int/icd#DefinitionSection
+serves	jfact/cla

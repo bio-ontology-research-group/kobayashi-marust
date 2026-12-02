@@ -1,0 +1,17 @@
+Justification J in DL notation:
+  (1) GO_0000306 ≡ GO_0005575 ⊓ ∃extrinsic_to.GO_0005774
+  (2) GO_0005774 ≡ GO_0016020 ⊓ ∃boundary_part_of.GO_0005773
+  (3) GO_0019898 ≡ GO_0005575 ⊓ ∃extrinsic_to.GO_0016020
+
+Derivation:
+  [1] x ∈ GO_0000306    by x is an instance of GO_0000306 (assumption)
+  [2] x ∈ GO_0005575 ⊓ ∃extrinsic_to.GO_0005774    by (1) from [1]
+  [3] x ∈ ∃extrinsic_to.GO_0005774    by conjunction from [2]
+  [4] y1 ∈ GO_0005774    by a extrinsic_to-successor required by ∃extrinsic_to.GO_0005774 from [3]
+  [5] y1 ∈ GO_0016020 ⊓ ∃boundary_part_of.GO_0005773    by (2) from [4]
+  [6] y1 ∈ GO_0016020    by conjunction from [5]
+  [7] x ∈ ∃extrinsic_to.GO_0016020    by existential (a extrinsic_to-successor is in GO_0016020) from [6], [4]
+  [8] x ∈ GO_0005575    by conjunction from [2]
+  [9] x ∈ GO_0005575 ⊓ ∃extrinsic_to.GO_0016020    by conjunction from [7], [8]
+  [10] x ∈ GO_0019898    by (3) from [9]
+  Hence GO_0000306 ⊑ GO_0019898.

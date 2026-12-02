@@ -1,0 +1,8 @@
+witness	w0250
+suite	ore
+ontology	ore_ont_16371
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16371.owl
+query	sub
+A	http://purl.org/olia/morphisto.owl#AttributiveAdjective
+B	http://purl.org/olia/morphisto.owl#SyntacticAdjective
+serves	oxidowl/cla

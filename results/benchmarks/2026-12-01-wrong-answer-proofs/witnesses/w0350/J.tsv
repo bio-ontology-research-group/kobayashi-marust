@@ -1,0 +1,7 @@
+InverseObjectProperties(<http://www.obofoundry.org/ro/ro.owl#preceded_by> <http://www.obofoundry.org/ro/ro.owl#precedes>)
+SubClassOf(<http://neomark.owl#anterolateral_tigh_flap> <http://neomark.owl#free_flap>)
+SubClassOf(<http://neomark.owl#free_flap> <http://neomark.owl#surgical_reconstruction>)
+SubClassOf(<http://neomark.owl#surgical_procedure> <http://neomark.owl#surgical_treatment>)
+SubClassOf(<http://neomark.owl#surgical_reconstruction> ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#preceded_by> <http://neomark.owl#surgical_procedure>))
+SubClassOf(<http://neomark.owl#surgical_treatment> <http://purl.obolibrary.org/obo/OGMS_0000090>)
+SubClassOf(<http://purl.obolibrary.org/obo/OGMS_0000090> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#precedes> <http://neomark.owl#post_treatment>))

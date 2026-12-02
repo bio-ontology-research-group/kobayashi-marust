@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.w3.org/2006/10/rifraf#FiniteRuleSetModel> ObjectIntersectionOf(<http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure> <http://www.w3.org/2006/10/rifraf#RuleSetModel> ObjectAllValuesFrom(<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> <http://www.w3.org/2006/10/rifraf#FiniteUniverseOfDiscourse>) ObjectExactCardinality(1 <http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> owl:Thing)))
+v2	drop	EquivalentClasses(<http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure> ObjectIntersectionOf(<http://www.w3.org/2006/10/rifraf#SemanticStructure> ObjectAllValuesFrom(<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> <http://www.w3.org/2006/10/rifraf#FiniteUniverseOfDiscourse>)))
+v3	drop	ObjectPropertyDomain(<http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> <http://www.w3.org/2006/10/rifraf#RuleSetModel>)
+v4	drop	SubClassOf(<http://www.w3.org/2006/10/rifraf#SemanticStructure> ObjectExactCardinality(1 <http://www.w3.org/2006/10/rifraf#hasUniverseOfDiscourse> owl:Thing))

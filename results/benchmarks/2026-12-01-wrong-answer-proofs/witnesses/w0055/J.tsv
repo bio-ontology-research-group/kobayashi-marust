@@ -1,0 +1,3 @@
+ObjectPropertyDomain(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#EzGNplyLBiS> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sqdsopq>)
+SubClassOf(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#dcsqdcsqd> ObjectExactCardinality(1 <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sqnbyz> owl:Thing))
+SubObjectPropertyOf(<http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sqnbyz> <http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#EzGNplyLBiS>)

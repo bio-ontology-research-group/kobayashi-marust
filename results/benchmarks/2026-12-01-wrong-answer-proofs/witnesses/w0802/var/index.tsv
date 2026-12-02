@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://ex.org/B> <http://ex.org/G>)
+v2	drop	InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+v3	drop	SubClassOf(<http://ex.org/C> ObjectAllValuesFrom(<http://ex.org/r> <http://ex.org/B>))
+v4	drop	SubClassOf(<http://ex.org/G> ObjectSomeValuesFrom(<http://ex.org/ri> <http://ex.org/C>))

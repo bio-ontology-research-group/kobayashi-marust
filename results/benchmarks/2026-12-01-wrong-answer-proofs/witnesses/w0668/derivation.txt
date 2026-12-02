@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Particle ⊑ Preposition ⊔ Unique
+  (2) MorphosyntacticCategory ⊑ LinguisticConcept
+  (3) Adposition ⊑ MorphosyntacticCategory
+  (4) Preposition ⊑ Adposition
+  (5) Unique ⊑ MorphosyntacticCategory
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength2> ObjectExactCardinality(2 <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#hasPathElement> <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathElement>))
+EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathOfLength3> ObjectExactCardinality(3 <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#hasPathElement> <http://www.ontologydesignpatterns.org/ont/lod-analysis-path.owl#PathElement>))

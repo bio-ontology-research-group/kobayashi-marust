@@ -1,0 +1,2 @@
+hermit	error:java.lang.RuntimeException: org.semanticweb.HermiT.datatypes.MalformedLiteralException: Literal "1@x-all"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#PlainLiteral> is malformed	0
+openllet	ok	2

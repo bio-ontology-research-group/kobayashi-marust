@@ -1,0 +1,39 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/intestinal_cell_proliferation>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0008283>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000001>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000460>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000092>))
+Declaration(Class(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000171>))
+Declaration(Class(<http://purl.org/obo/owl/WBbt#WBbt_0005772>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#exists_during>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#has_qualifier>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/intestinal_cell_proliferation> (<http://purl.org/obo/owl/intestinal_cell_proliferation>)
+
+EquivalentClasses(<http://purl.org/obo/owl/intestinal_cell_proliferation> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0008283> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#exists_during> <http://purl.org/obo/owl/WBbt#WBbt_0005772>)))
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000092> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000092>)
+
+EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000092> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/intestinal_cell_proliferation>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+
+# Class: <http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000171> (<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000171>)
+
+EquivalentClasses(<http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000171> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/GO#GO_0008283>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+
+
+)

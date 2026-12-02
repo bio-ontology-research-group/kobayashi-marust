@@ -1,0 +1,4 @@
+SubClassOf(<http://km.bench/random/C101> <http://km.bench/random/C62>)
+SubClassOf(<http://km.bench/random/C12> ObjectIntersectionOf(<http://km.bench/random/C249> ObjectMaxCardinality(1 ObjectInverseOf(<http://km.bench/random/r1>) <http://km.bench/random/C35>)))
+SubClassOf(<http://km.bench/random/C14> <http://km.bench/random/C12>)
+SubClassOf(<http://km.bench/random/C62> <http://km.bench/random/C14>)

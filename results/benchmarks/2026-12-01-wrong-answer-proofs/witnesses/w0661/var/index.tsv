@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	ReflexiveObjectProperty(<http://semanticscience.org/resource/SIO_000028>)
+v2	drop	SubClassOf(<http://semanticscience.org/resource/SIO_000019> <http://semanticscience.org/resource/SIO_000370>)
+v3	drop	SubClassOf(<http://semanticscience.org/resource/SIO_000370> ObjectAllValuesFrom(<http://semanticscience.org/resource/SIO_000145> <http://semanticscience.org/resource/SIO_000003>))
+v4	drop	SubObjectPropertyOf(<http://semanticscience.org/resource/SIO_000028> <http://semanticscience.org/resource/SIO_000145>)

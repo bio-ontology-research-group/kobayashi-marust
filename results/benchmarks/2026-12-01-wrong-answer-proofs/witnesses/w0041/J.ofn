@@ -1,0 +1,121 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0001024>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/meo/version1.0/meo.owl#MEO_001>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#aa_sequence>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#aa_variation>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype_member>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_sequence>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_variation>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_allele>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_variation>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#population>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant>))
+Declaration(Class(<http://www.loria.fr/~coulet/ontology/sopharm/version2.0/#SOPHARM_30000>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasAAVariation>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasHaplotypeMember>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasNucleotideVariation>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasPosition>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasSubSequence>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariantAlleleSequence>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariation>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isAAVariationOf>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isComposedOf>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isHaplotypeForPeopleOf>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isNucleotideVariationOf>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isObservedIn>))
+Declaration(ObjectProperty(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isOneObservedAlleleIn>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasAAVariation> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasAAVariation>)
+
+InverseObjectProperties(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasAAVariation> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isAAVariationOf>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasHaplotypeMember> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasHaplotypeMember>)
+
+ObjectPropertyDomain(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasHaplotypeMember> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasNucleotideVariation> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasNucleotideVariation>)
+
+InverseObjectProperties(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isNucleotideVariationOf> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasNucleotideVariation>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariantAlleleSequence> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariantAlleleSequence>)
+
+InverseObjectProperties(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariantAlleleSequence> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isOneObservedAlleleIn>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariation> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariation>)
+
+InverseObjectProperties(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariation> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isObservedIn>)
+ObjectPropertyDomain(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariation> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isAAVariationOf> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isAAVariationOf>)
+
+ObjectPropertyDomain(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isAAVariationOf> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#aa_variation>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isHaplotypeForPeopleOf> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isHaplotypeForPeopleOf>)
+
+ObjectPropertyDomain(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isHaplotypeForPeopleOf> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isNucleotideVariationOf> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isNucleotideVariationOf>)
+
+ObjectPropertyDomain(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isNucleotideVariationOf> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_variation>)
+
+# Object Property: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isOneObservedAlleleIn> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isOneObservedAlleleIn>)
+
+ObjectPropertyDomain(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isOneObservedAlleleIn> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_sequence>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/SO#SO_0001024> (<http://purl.org/obo/owl/SO#SO_0001024>)
+
+EquivalentClasses(<http://purl.org/obo/owl/SO#SO_0001024> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0001024> <http://www.loria.fr/~coulet/ontology/meo/version1.0/meo.owl#MEO_001>)
+
+# Class: <http://www.loria.fr/~coulet/ontology/meo/version1.0/meo.owl#MEO_001> (<http://www.loria.fr/~coulet/ontology/meo/version1.0/meo.owl#MEO_001>)
+
+SubClassOf(<http://www.loria.fr/~coulet/ontology/meo/version1.0/meo.owl#MEO_001> <http://www.loria.fr/~coulet/ontology/sopharm/version2.0/#SOPHARM_30000>)
+
+# Class: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#aa_variation> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#aa_variation>)
+
+SubClassOf(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#aa_variation> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_variation>)
+
+# Class: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype>)
+
+EquivalentClasses(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype> ObjectIntersectionOf(ObjectAllValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasHaplotypeMember> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#haplotype_member>) ObjectAllValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isComposedOf> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_allele>) ObjectAllValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isHaplotypeForPeopleOf> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#population>)))
+
+# Class: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_variation> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_variation>)
+
+SubClassOf(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_variation> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_variation>)
+
+# Class: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_allele> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_allele>)
+
+EquivalentClasses(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_allele> ObjectIntersectionOf(ObjectAllValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasVariantAlleleSequence> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_sequence>) ObjectAllValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#isObservedIn> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant>)))
+
+# Class: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_variation> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_variation>)
+
+DisjointClasses(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#observed_variation> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant>)
+
+# Class: <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant> (<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant>)
+
+EquivalentClasses(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant> ObjectUnionOf(ObjectIntersectionOf(ObjectAllValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasPosition> ObjectSomeValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasSubSequence> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#aa_sequence>)) ObjectExactCardinality(1 <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasAAVariation>)) ObjectIntersectionOf(ObjectAllValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasPosition> ObjectSomeValuesFrom(<http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasSubSequence> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#nucleotide_sequence>)) ObjectExactCardinality(1 <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#hasNucleotideVariation>))))
+
+# Class: <http://www.loria.fr/~coulet/ontology/sopharm/version2.0/#SOPHARM_30000> (<http://www.loria.fr/~coulet/ontology/sopharm/version2.0/#SOPHARM_30000>)
+
+SubClassOf(<http://www.loria.fr/~coulet/ontology/sopharm/version2.0/#SOPHARM_30000> <http://www.loria.fr/~coulet/ontology/snpontology/version1.5/snpontology_full.owl#variant>)
+
+
+)

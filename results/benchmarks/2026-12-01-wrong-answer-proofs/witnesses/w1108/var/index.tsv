@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://km.bench/random/C7> ObjectIntersectionOf(<http://km.bench/random/C15> ObjectSomeValuesFrom(<http://km.bench/random/r0> <http://km.bench/random/C16>)))
+v2	drop	InverseObjectProperties(<http://km.bench/random/r1> <http://km.bench/random/r0>)
+v3	drop	ObjectPropertyRange(<http://km.bench/random/r1> <http://km.bench/random/C20>)

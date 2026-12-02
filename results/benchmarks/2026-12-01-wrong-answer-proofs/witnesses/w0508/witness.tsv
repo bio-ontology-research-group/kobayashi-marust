@@ -1,0 +1,8 @@
+witness	w0508
+suite	ore
+ontology	ore_ont_6485
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6485.owl
+query	sub
+A	http://ontology.dumontierlab.com/AcylBromideGroup
+B	http://ontology.dumontierlab.com/Atom
+serves	elk/cla,whelk/cla

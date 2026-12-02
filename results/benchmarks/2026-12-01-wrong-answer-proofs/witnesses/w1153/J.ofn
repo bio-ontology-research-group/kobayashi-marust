@@ -1,0 +1,40 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://km.bench/random/C101>))
+Declaration(Class(<http://km.bench/random/C12>))
+Declaration(Class(<http://km.bench/random/C14>))
+Declaration(Class(<http://km.bench/random/C249>))
+Declaration(Class(<http://km.bench/random/C35>))
+Declaration(Class(<http://km.bench/random/C62>))
+Declaration(ObjectProperty(<http://km.bench/random/r1>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://km.bench/random/C101> (<http://km.bench/random/C101>)
+
+SubClassOf(<http://km.bench/random/C101> <http://km.bench/random/C62>)
+
+# Class: <http://km.bench/random/C12> (<http://km.bench/random/C12>)
+
+SubClassOf(<http://km.bench/random/C12> ObjectIntersectionOf(<http://km.bench/random/C249> ObjectMaxCardinality(1 ObjectInverseOf(<http://km.bench/random/r1>) <http://km.bench/random/C35>)))
+
+# Class: <http://km.bench/random/C14> (<http://km.bench/random/C14>)
+
+SubClassOf(<http://km.bench/random/C14> <http://km.bench/random/C12>)
+
+# Class: <http://km.bench/random/C62> (<http://km.bench/random/C62>)
+
+SubClassOf(<http://km.bench/random/C62> <http://km.bench/random/C14>)
+
+
+)

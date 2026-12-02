@@ -1,0 +1,15 @@
+Justification J in DL notation:
+  (1) CHEMINF_000001 ⊑ CHEMINF_000094
+  (2) CHEMINF_000017 ≡ ∃IAO_0000136.CHEMINF_000000
+  (3) CHEMINF_000087 ⊑ CHEMINF_000123
+  (4) CHEMINF_000094 ⊑ CHEMINF_000087
+  (5) CHEMINF_000123 ⊑ ∃IAO_0000136.CHEMINF_000000
+
+Derivation:
+  [1] x ∈ CHEMINF_000001    by x is an instance of CHEMINF_000001 (assumption)
+  [2] x ∈ CHEMINF_000094    by (1) from [1]
+  [3] x ∈ CHEMINF_000087    by (4) from [2]
+  [4] x ∈ CHEMINF_000123    by (3) from [3]
+  [5] x ∈ ∃IAO_0000136.CHEMINF_000000    by (5) from [4]
+  [6] x ∈ CHEMINF_000017    by (2) from [5]
+  Hence CHEMINF_000001 ⊑ CHEMINF_000017.

@@ -1,0 +1,19 @@
+Justification J in DL notation:
+  (1) r3 ≡ r0⁻
+  (2) range(r0) = C211  i.e. ⊤ ⊑ ∀r0.C211
+  (3) C120 ⊑ C80
+  (4) C211 ⊑ C4
+  (5) C4 ⊑ C1
+  (6) C80 ⊑ ∃r3.C156 ⊓ ∃r6.C240
+
+Derivation:
+  [1] y1 ∈ ∀r0.C211    by (2)
+  [2] x ∈ C120    by x is an instance of C120 (assumption)
+  [3] x ∈ C80    by (3) from [2]
+  [4] x ∈ ∃r3.C156 ⊓ ∃r6.C240    by (6) from [3]
+  [5] x ∈ ∃r3.C156    by conjunction from [4]
+  [6] y1 ∈ C156    by a r3-successor required by ∃r3.C156 from [5]
+  [7] x ∈ C211    by ∀ propagation via r3⁻ ⊑ r0 from [1], [6]
+  [8] x ∈ C4    by (4) from [7]
+  [9] x ∈ C1    by (5) from [8]
+  Hence C120 ⊑ C1.

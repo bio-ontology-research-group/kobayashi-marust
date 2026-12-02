@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.mygrid.org.uk/ontology#Affymetrix_probe_set_id> <http://www.mygrid.org.uk/ontology#nucleotide_sequence_id>)
+v2	drop	SubClassOf(<http://www.mygrid.org.uk/ontology#nucleotide_sequence_id> <http://www.mygrid.org.uk/ontology#biological_sequence_id>)

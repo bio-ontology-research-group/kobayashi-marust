@@ -1,0 +1,50 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biological_Entity>))
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biomolecules>))
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Carboxylic_Acid_Group>))
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Dicarboxylic_acids>))
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acids_and_Conjugates>))
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acyls>))
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Lipid>))
+Declaration(Class(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Small_Molecules>))
+Declaration(ObjectProperty(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#hasPart>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biomolecules> (<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biomolecules>)
+
+SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biomolecules> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biological_Entity>)
+
+# Class: <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Dicarboxylic_acids> (<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Dicarboxylic_acids>)
+
+EquivalentClasses(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Dicarboxylic_acids> ObjectIntersectionOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acids_and_Conjugates> ObjectAllValuesFrom(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#hasPart> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Carboxylic_Acid_Group>) ObjectExactCardinality(2 <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#hasPart> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Carboxylic_Acid_Group>)))
+
+# Class: <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acids_and_Conjugates> (<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acids_and_Conjugates>)
+
+SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acids_and_Conjugates> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acyls>)
+
+# Class: <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acyls> (<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acyls>)
+
+SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Fatty_Acyls> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Lipid>)
+
+# Class: <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Lipid> (<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Lipid>)
+
+SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Lipid> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Small_Molecules>)
+
+# Class: <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Small_Molecules> (<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Small_Molecules>)
+
+SubClassOf(<http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Small_Molecules> <http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biomolecules>)
+
+
+)

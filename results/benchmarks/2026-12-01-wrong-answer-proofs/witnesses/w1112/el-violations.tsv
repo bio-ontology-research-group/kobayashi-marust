@@ -1,0 +1,1 @@
+SubClassOf(<http://km.bench/random/C83> ObjectIntersectionOf(ObjectIntersectionOf(<http://km.bench/random/C140> <http://km.bench/random/C241>) ObjectAllValuesFrom(<http://km.bench/random/r8> <http://km.bench/random/C124>)))	UseOfIllegalClassExpression

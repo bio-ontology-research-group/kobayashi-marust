@@ -1,0 +1,8 @@
+witness	w1156
+suite	random
+ontology	scaled-sroiq-2500-4
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-sroiq-2500-4.ofn
+query	inconsistent
+A	
+B	
+serves	elk/cla,elk/con,whelk/cla,whelk/con

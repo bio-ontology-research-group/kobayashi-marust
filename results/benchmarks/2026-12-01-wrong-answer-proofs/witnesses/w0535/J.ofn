@@ -1,0 +1,85 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#AgentCapability>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#AttributeValue>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Capability>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Event>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#GenericSubstance>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#GoodThing>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#InheritableType>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Object>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#ObjectType>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#PhysicalSubstance>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Resource>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#SituationProcessEventOrState>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#SubstanceType>))
+Declaration(ObjectProperty(<http://micra.com/COSMO/COSMO.owl#hasQualitativeAttribute>))
+Declaration(NamedIndividual(<http://micra.com/COSMO/COSMO.owl#Salient>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://micra.com/COSMO/COSMO.owl#hasQualitativeAttribute> (<http://micra.com/COSMO/COSMO.owl#hasQualitativeAttribute>)
+
+ObjectPropertyDomain(<http://micra.com/COSMO/COSMO.owl#hasQualitativeAttribute> ObjectUnionOf(<http://micra.com/COSMO/COSMO.owl#Event> <http://micra.com/COSMO/COSMO.owl#Object> <http://micra.com/COSMO/COSMO.owl#ObjectType> <http://micra.com/COSMO/COSMO.owl#PhysicalSubstance> <http://micra.com/COSMO/COSMO.owl#SubstanceType>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage> (<http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage> <http://micra.com/COSMO/COSMO.owl#AgentCapability>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#AgentCapability> (<http://micra.com/COSMO/COSMO.owl#AgentCapability>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#AgentCapability> <http://micra.com/COSMO/COSMO.owl#Capability>)
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#AgentCapability> <http://micra.com/COSMO/COSMO.owl#Resource>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#AttributeValue> (<http://micra.com/COSMO/COSMO.owl#AttributeValue>)
+
+DisjointClasses(<http://micra.com/COSMO/COSMO.owl#AttributeValue> <http://micra.com/COSMO/COSMO.owl#GenericSubstance>)
+DisjointClasses(<http://micra.com/COSMO/COSMO.owl#AttributeValue> <http://micra.com/COSMO/COSMO.owl#Object>)
+DisjointClasses(<http://micra.com/COSMO/COSMO.owl#AttributeValue> <http://micra.com/COSMO/COSMO.owl#SituationProcessEventOrState>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Capability> (<http://micra.com/COSMO/COSMO.owl#Capability>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#Capability> <http://micra.com/COSMO/COSMO.owl#AttributeValue>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Event> (<http://micra.com/COSMO/COSMO.owl#Event>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#Event> <http://micra.com/COSMO/COSMO.owl#SituationProcessEventOrState>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#GoodThing> (<http://micra.com/COSMO/COSMO.owl#GoodThing>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#GoodThing> ObjectHasValue(<http://micra.com/COSMO/COSMO.owl#hasQualitativeAttribute> <http://micra.com/COSMO/COSMO.owl#Salient>))
+
+# Class: <http://micra.com/COSMO/COSMO.owl#ObjectType> (<http://micra.com/COSMO/COSMO.owl#ObjectType>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#ObjectType> <http://micra.com/COSMO/COSMO.owl#InheritableType>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#PhysicalSubstance> (<http://micra.com/COSMO/COSMO.owl#PhysicalSubstance>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#PhysicalSubstance> <http://micra.com/COSMO/COSMO.owl#GenericSubstance>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Resource> (<http://micra.com/COSMO/COSMO.owl#Resource>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#Resource> <http://micra.com/COSMO/COSMO.owl#GoodThing>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#SubstanceType> (<http://micra.com/COSMO/COSMO.owl#SubstanceType>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#SubstanceType> <http://micra.com/COSMO/COSMO.owl#InheritableType>)
+
+
+
+)

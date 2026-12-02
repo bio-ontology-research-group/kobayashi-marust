@@ -1,0 +1,3 @@
+InverseFunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/B> ObjectHasSelf(<http://ex.org/r>))
+SubClassOf(<http://ex.org/D> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/B>))

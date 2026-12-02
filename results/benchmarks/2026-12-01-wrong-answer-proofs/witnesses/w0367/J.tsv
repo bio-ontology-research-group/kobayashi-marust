@@ -1,0 +1,7 @@
+EquivalentClasses(<http://purl.org/obo/owl/FBbt#FBbt_00002038> ObjectIntersectionOf(<http://purl.org/obo/owl/FBbt#FBbt_00005124> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#fasciculates_with> <http://purl.org/obo/owl/FBbt#FBbt_00002037>)))
+EquivalentClasses(<http://purl.org/obo/owl/FBbt#FBbt_00002098> ObjectIntersectionOf(<http://purl.org/obo/owl/FBbt#FBbt_00005209> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/FBbt#FBbt_00007306>)))
+EquivalentClasses(<http://purl.org/obo/owl/FBbt#FBbt_00005124> ObjectIntersectionOf(<http://purl.org/obo/owl/FBbt#FBbt_00005106> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_function_realized_as_process> <http://purl.org/obo/owl/GO#GO_0050906>)))
+ObjectPropertyDomain(<http://purl.org/obo/owl/obo#fasciculates_with> <http://purl.org/obo/owl/FBbt#FBbt_00005106>)
+SubClassOf(<http://purl.org/obo/owl/FBbt#FBbt_00002085> <http://purl.org/obo/owl/FBbt#FBbt_00002037>)
+SubClassOf(<http://purl.org/obo/owl/FBbt#FBbt_00002098> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#fasciculates_with> <http://purl.org/obo/owl/FBbt#FBbt_00002085>))
+SubClassOf(<http://purl.org/obo/owl/FBbt#FBbt_00005209> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_function_realized_as_process> <http://purl.org/obo/owl/GO#GO_0050906>))

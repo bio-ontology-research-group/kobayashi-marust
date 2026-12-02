@@ -1,0 +1,3 @@
+object	check	result	detail
+reduce-oxidowl/ext.ofn	finite-model	cannot_check	convert: export status declined: cb-horn declines SWRL rules and cardinality restrictions; connected part: convert: export status declined: cb-horn declines SWRL rules and cardinality restrictions
+ext.ofn	finite-model	cannot_check	convert: 40 blocked nodes; connected part: convert: 40 blocked nodes

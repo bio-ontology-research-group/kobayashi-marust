@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) domain(nucleotide_sequence) = TMO_0215
+  (2) rs9923231_A_ ≡ rs9923231 ⊓ ∃nucleotide_sequence.{"A"}
+
+Derivation:
+  [1] x ∈ rs9923231_A_    by x is an instance of rs9923231_A_ (assumption)
+  [2] x ∈ rs9923231 ⊓ ∃nucleotide_sequence.{"A"}    by (2) from [1]
+  [3] x ∈ ∃nucleotide_sequence.{"A"}    by conjunction from [2]
+  [4] x ∈ ∃nucleotide_sequence.⊤ᴰ    by has a data value from [3]
+  [5] x ∈ TMO_0215    by (1) from [4]
+  Hence rs9923231_A_ ⊑ TMO_0215.

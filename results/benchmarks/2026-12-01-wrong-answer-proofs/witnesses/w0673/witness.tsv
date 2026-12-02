@@ -1,0 +1,8 @@
+witness	w0673
+suite	ore
+ontology	ore_ont_9957
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9957.owl
+query	unsat
+A	http://sswapmeet.sswap.info/ENVO/ENVO_00000344
+B	
+serves	oxidowl/cla

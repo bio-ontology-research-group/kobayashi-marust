@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) domain(hasParamValue) = Parameter  i.e. ∃hasParamValue.⊤ ⊑ Parameter
+  (2) InvalidParameter_should_be_disjointwithOWLThing ≡ =0 hasFunctor ⊓ =1 hasParamValue ⊓ DataMaxCardinality(0 hasParamPos)
+  (3) InvalidParameter_should_be_disjointwithOWLThing , Parameter are disjoint
+
+Derivation:
+  [1] x ∈ InvalidParameter_should_be_disjointwithOWLThing    by x is an instance of InvalidParameter_should_be_disjointwithOWLThing (assumption)
+  [2] x ∈ =0 hasFunctor ⊓ =1 hasParamValue ⊓ DataMaxCardinality(0 hasParamPos)    by (2) from [1]
+  [3] x ∈ =1 hasParamValue    by conjunction from [2]
+  [4] x ∈ ∃hasParamValue.⊤    by at least one successor from [3]
+  [5] x ∈ Parameter    by (1) from [4]
+  [6] x ∈ InvalidParameter_should_be_disjointwithOWLThing ⊓ Parameter    by conjunction from [5], [1]
+  [7] x ∈ ⊥    by (3) from [6]
+  Hence InvalidParameter_should_be_disjointwithOWLThing is unsatisfiable.

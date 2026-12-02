@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) OKFinishedLoan ⊑ FinishedLoan ⊓ OKLoan
+
+Derivation:
+  [1] x ∈ OKFinishedLoan    by x is an instance of OKFinishedLoan (assumption)
+  [2] x ∈ FinishedLoan ⊓ OKLoan    by (1) from [1]
+  [3] x ∈ FinishedLoan    by conjunction from [2]
+  Hence OKFinishedLoan ⊑ FinishedLoan.

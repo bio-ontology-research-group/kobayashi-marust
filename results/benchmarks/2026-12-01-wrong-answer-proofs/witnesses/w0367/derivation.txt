@@ -1,0 +1,25 @@
+Justification J in DL notation:
+  (1) domain(fasciculates_with) = FBbt_00005106  i.e. ∃fasciculates_with.⊤ ⊑ FBbt_00005106
+  (2) FBbt_00002038 ≡ FBbt_00005124 ⊓ ∃fasciculates_with.FBbt_00002037
+  (3) FBbt_00002085 ⊑ FBbt_00002037
+  (4) FBbt_00002098 ≡ FBbt_00005209 ⊓ ∃part_of.FBbt_00007306
+  (5) FBbt_00002098 ⊑ ∃fasciculates_with.FBbt_00002085
+  (6) FBbt_00005124 ≡ FBbt_00005106 ⊓ ∃has_function_realized_as_process.GO_0050906
+  (7) FBbt_00005209 ⊑ ∃has_function_realized_as_process.GO_0050906
+
+Derivation:
+  [1] x ∈ FBbt_00002098    by x is an instance of FBbt_00002098 (assumption)
+  [2] x ∈ ∃fasciculates_with.FBbt_00002085    by (5) from [1]
+  [3] y1 ∈ FBbt_00002085    by a fasciculates_with-successor required by ∃fasciculates_with.FBbt_00002085 from [2]
+  [4] x ∈ ∃fasciculates_with.⊤    by existential (a fasciculates_with-successor is in ⊤) from [3]
+  [5] x ∈ FBbt_00005106    by (1) from [4]
+  [6] x ∈ FBbt_00005209 ⊓ ∃part_of.FBbt_00007306    by (4) from [1]
+  [7] x ∈ FBbt_00005209    by conjunction from [6]
+  [8] x ∈ ∃has_function_realized_as_process.GO_0050906    by (7) from [7]
+  [9] x ∈ FBbt_00005106 ⊓ ∃has_function_realized_as_process.GO_0050906    by conjunction from [5], [8]
+  [10] x ∈ FBbt_00005124    by (6) from [9]
+  [11] y1 ∈ FBbt_00002037    by (3) from [3]
+  [12] x ∈ ∃fasciculates_with.FBbt_00002037    by existential (a fasciculates_with-successor is in FBbt_00002037) from [11], [3]
+  [13] x ∈ FBbt_00005124 ⊓ ∃fasciculates_with.FBbt_00002037    by conjunction from [10], [12]
+  [14] x ∈ FBbt_00002038    by (2) from [13]
+  Hence FBbt_00002098 ⊑ FBbt_00002038.

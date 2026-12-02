@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) C106 ≡ C87 ⊓ ∃r5.C83
+  (2) C87 ⊑ C34
+
+Derivation:
+  [1] x ∈ C106    by x is an instance of C106 (assumption)
+  [2] x ∈ C87 ⊓ ∃r5.C83    by (1) from [1]
+  [3] x ∈ C87    by conjunction from [2]
+  [4] x ∈ C34    by (2) from [3]
+  Hence C106 ⊑ C34.

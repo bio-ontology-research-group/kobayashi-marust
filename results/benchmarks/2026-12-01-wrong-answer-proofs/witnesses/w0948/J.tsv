@@ -1,0 +1,7 @@
+ClassAssertion(<http://ex.org/G> <http://ex.org/a5>)
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a0> "1"^^xsd:integer)
+FunctionalDataProperty(<http://ex.org/d0>)
+InverseFunctionalObjectProperty(<http://ex.org/r>)
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a0> <http://ex.org/a2>)
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a5> <http://ex.org/a2>)
+SubClassOf(<http://ex.org/G> DataHasValue(<http://ex.org/d0> "2"^^xsd:integer))

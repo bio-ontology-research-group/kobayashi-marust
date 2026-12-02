@@ -1,0 +1,2 @@
+EquivalentClasses(<http://lod.taxonconcept.org/ontology/txn.owl#Occurrence> <http://rdf.geospecies.org/ont/geospecies#Observation>)
+SubClassOf(<http://rdf.geospecies.org/ont/geospecies#Observation> <http://purl.org/NET/c4dm/event.owl#Event>)

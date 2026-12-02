@@ -1,0 +1,42 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/WBbt_0005674>))
+Declaration(Class(<http://purl.obolibrary.org/obo/WBbt_0005699>))
+Declaration(Class(<http://purl.obolibrary.org/obo/WBbt_0005700>))
+Declaration(Class(<http://purl.obolibrary.org/obo/WBbt_0005701>))
+Declaration(Class(<http://purl.obolibrary.org/obo/WBbt_0005702>))
+Declaration(Class(<http://purl.obolibrary.org/obo/WBbt_0008463>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/WBbt_0005674> (<http://purl.obolibrary.org/obo/WBbt_0005674>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005674> <http://purl.obolibrary.org/obo/WBbt_0005700>)
+
+# Class: <http://purl.obolibrary.org/obo/WBbt_0005700> (<http://purl.obolibrary.org/obo/WBbt_0005700>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005700> <http://purl.obolibrary.org/obo/WBbt_0005699>)
+
+# Class: <http://purl.obolibrary.org/obo/WBbt_0005701> (<http://purl.obolibrary.org/obo/WBbt_0005701>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005701> <http://purl.obolibrary.org/obo/WBbt_0005699>)
+
+# Class: <http://purl.obolibrary.org/obo/WBbt_0005702> (<http://purl.obolibrary.org/obo/WBbt_0005702>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005702> <http://purl.obolibrary.org/obo/WBbt_0005701>)
+
+# Class: <http://purl.obolibrary.org/obo/WBbt_0008463> (<http://purl.obolibrary.org/obo/WBbt_0008463>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/WBbt_0008463> ObjectUnionOf(<http://purl.obolibrary.org/obo/WBbt_0005674> <http://purl.obolibrary.org/obo/WBbt_0005702>))
+
+
+)

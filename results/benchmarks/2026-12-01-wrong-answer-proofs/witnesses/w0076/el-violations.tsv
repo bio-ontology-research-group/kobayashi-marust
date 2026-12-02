@@ -1,0 +1,1 @@
+SubClassOf(<http://data.nasa.gov/qudt/owl/qudt#EnumerationElement> DataExactCardinality(1 <http://data.nasa.gov/qudt/owl/qudt#literal> rdfs:Literal))	UseOfIllegalClassExpression

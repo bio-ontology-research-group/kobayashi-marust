@@ -1,0 +1,12 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://galen.org/galen.owl#Anonymous-241> ObjectIntersectionOf(<http://galen.org/galen.owl#JointArticulationProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasRange> ObjectIntersectionOf(<http://galen.org/galen.owl#Range> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasExpectedLevelState> <http://galen.org/galen.owl#elevatedLevel>)))))
+v2	drop	EquivalentClasses(<http://galen.org/galen.owl#Anonymous-324> ObjectIntersectionOf(<http://galen.org/galen.owl#BodyProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus> <http://galen.org/galen.owl#pathological>)))
+v3	drop	EquivalentClasses(<http://galen.org/galen.owl#Anonymous-331> ObjectIntersectionOf(<http://galen.org/galen.owl#JointArticulationProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasScope> ObjectIntersectionOf(<http://galen.org/galen.owl#Scope> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasExpectedLevelState> <http://galen.org/galen.owl#elevatedLevel>)))))
+v4	drop	FunctionalObjectProperty(<http://galen.org/galen.owl#StatusAttribute>)
+v5	drop	SubClassOf(<http://galen.org/galen.owl#Anonymous-241> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasScope> ObjectIntersectionOf(<http://galen.org/galen.owl#Scope> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasExpectedLevelState> <http://galen.org/galen.owl#elevatedLevel>))))
+v6	drop	SubClassOf(<http://galen.org/galen.owl#Anonymous-331> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasPathologicalStatus> <http://galen.org/galen.owl#pathological>))
+v7	drop	SubClassOf(<http://galen.org/galen.owl#GenericBodyProcess> <http://galen.org/galen.owl#BodyProcess>)
+v8	drop	SubClassOf(<http://galen.org/galen.owl#JointArticulationProcess> <http://galen.org/galen.owl#GenericBodyProcess>)
+v9	drop	SubClassOf(<http://galen.org/galen.owl#JointArticulationProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus> <http://galen.org/galen.owl#physiological>))
+v10	drop	SubObjectPropertyOf(<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus> <http://galen.org/galen.owl#StatusAttribute>)
+v11	drop	SubObjectPropertyOf(<http://galen.org/galen.owl#hasPathologicalStatus> <http://galen.org/galen.owl#StatusAttribute>)

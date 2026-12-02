@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://km.bench/random/C101> <http://km.bench/random/C62>)
+v2	drop	SubClassOf(<http://km.bench/random/C12> ObjectIntersectionOf(<http://km.bench/random/C249> ObjectMaxCardinality(1 ObjectInverseOf(<http://km.bench/random/r1>) <http://km.bench/random/C35>)))
+v3	drop	SubClassOf(<http://km.bench/random/C14> <http://km.bench/random/C12>)
+v4	drop	SubClassOf(<http://km.bench/random/C62> <http://km.bench/random/C14>)

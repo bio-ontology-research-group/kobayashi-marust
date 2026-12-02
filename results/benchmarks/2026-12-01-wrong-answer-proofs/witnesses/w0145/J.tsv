@@ -1,0 +1,3 @@
+EquivalentClasses(<http://purl.obolibrary.org/obo/GO_0000306> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/GO_0005575> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/extrinsic_to> <http://purl.obolibrary.org/obo/GO_0005774>)))
+EquivalentClasses(<http://purl.obolibrary.org/obo/GO_0005774> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/GO_0016020> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/boundary_part_of> <http://purl.obolibrary.org/obo/GO_0005773>)))
+EquivalentClasses(<http://purl.obolibrary.org/obo/GO_0019898> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/GO_0005575> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/extrinsic_to> <http://purl.obolibrary.org/obo/GO_0016020>)))

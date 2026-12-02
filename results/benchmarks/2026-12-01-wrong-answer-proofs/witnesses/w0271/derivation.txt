@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) hasChemical ⊑ hasSubstance
+  (2) RELAPPROXC4213 ⊑ ∃hasChemical.RELAPPROXC4214
+  (3) ∃hasSubstance.RELAPPROXC4214 ⊑ RELAPPROXC4257
+
+Derivation:
+  [1] x ∈ RELAPPROXC4213    by x is an instance of RELAPPROXC4213 (assumption)
+  [2] x ∈ ∃hasChemical.RELAPPROXC4214    by (2) from [1]
+  [3] y1 ∈ RELAPPROXC4214    by a hasChemical-successor required by ∃hasChemical.RELAPPROXC4214 from [2]
+  [4] x ∈ ∃hasSubstance.RELAPPROXC4214    by existential (a hasChemical-successor is in RELAPPROXC4214) from [3], [3]
+  [5] x ∈ RELAPPROXC4257    by (3) from [4]
+  Hence RELAPPROXC4213 ⊑ RELAPPROXC4257.

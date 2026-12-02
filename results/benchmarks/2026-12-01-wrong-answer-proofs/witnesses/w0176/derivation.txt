@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) CurveInterpolation ⊑ ObjectOneOf(circularArc2PointWithBulge circularArc3Points circularArcCenterPointWithRadius cubicSpline linear polynomialSpline rationalSpline)
+  (2) CurveInterpolation(circularArc2PointWithBulge)
+  (3) CurveInterpolation(circularArc3Points)
+  (4) CurveInterpolation(circularArcCenterPointWithRadius)
+  (5) CurveInterpolation(cubicSpline)
+  (6) CurveInterpolation(linear)
+  (7) CurveInterpolation(polynomialSpline)
+  (8) CurveInterpolation(rationalSpline)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

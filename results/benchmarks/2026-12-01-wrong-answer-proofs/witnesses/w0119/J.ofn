@@ -1,0 +1,31 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Autre_type>))
+Declaration(Class(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Type_de_variable>))
+Declaration(Class(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Variable_biomédicale>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Autre_type> (<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Autre_type>)
+
+SubClassOf(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Autre_type> <http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Type_de_variable>)
+
+# Class: <http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Type_de_variable> (<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Type_de_variable>)
+
+SubClassOf(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Type_de_variable> <http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Variable_biomédicale>)
+
+# Class: <http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Variable_biomédicale> (<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Variable_biomédicale>)
+
+DisjointClasses(<http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Variable_biomédicale> owl:Thing)
+
+
+)

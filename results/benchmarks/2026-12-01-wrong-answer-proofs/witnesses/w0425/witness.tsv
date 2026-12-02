@@ -1,0 +1,8 @@
+witness	w0425
+suite	ore
+ontology	ore_ont_4827
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4827.owl
+query	sub
+A	http://purl.org/olia/olia-top.owl#DegreeFeature
+B	http://purl.org/olia/olia-top.owl#MorphosyntacticCategory
+serves	elk/cla,openllet/cla,oxidowl/cla

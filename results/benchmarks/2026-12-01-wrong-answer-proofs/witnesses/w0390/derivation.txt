@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) RELAPPROXC221 ⊑ goal
+  (2) RELAPPROXC221 ⊑ ∃is-main-goal-of.plan
+  (3) RELAPPROXC217 ⊓ goal ⊑ RELAPPROXC215
+  (4) ∃is-main-goal-of.plan ⊑ RELAPPROXC217
+
+Derivation:
+  [1] x ∈ RELAPPROXC221    by x is an instance of RELAPPROXC221 (assumption)
+  [2] x ∈ ∃is-main-goal-of.plan    by (2) from [1]
+  [3] x ∈ RELAPPROXC217    by (4) from [2]
+  [4] x ∈ goal    by (1) from [1]
+  [5] x ∈ RELAPPROXC217 ⊓ goal    by conjunction from [3], [4]
+  [6] x ∈ RELAPPROXC215    by (3) from [5]
+  Hence RELAPPROXC221 ⊑ RELAPPROXC215.

@@ -1,0 +1,99 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: compact bridge output cannot bypass HT certification; elc: residual clauses do not hold in the EL canonical model; no ELC certificate appli; cb: typed source declined: normalized clause 191 has no certified typed-source const
+v1	finite-model	cannot_check	convert: 145 elements > 64 (checker limit)
+v2	finite-model	accepted	62 elements
+v3	finite-model	cannot_check	convert: 200 elements > 64 (checker limit)
+v4	finite-model	cannot_check	convert: 1086 elements > 64 (checker limit)
+v5	finite-model	cannot_check	convert: 1086 elements > 64 (checker limit)
+v6	finite-model	cannot_check	convert: 1086 elements > 64 (checker limit)
+v7	finite-model	cannot_check	convert: 1086 elements > 64 (checker limit)
+v8	finite-model	cannot_check	convert: 1086 elements > 64 (checker limit)
+v9	finite-model	cannot_check	convert: 258 elements > 64 (checker limit)
+v10	finite-model	cannot_check	convert: 99 elements > 64 (checker limit)
+v11	finite-model	cannot_check	convert: 511 elements > 64 (checker limit)
+v12	finite-model	cannot_check	convert: 196 elements > 64 (checker limit)
+v13	finite-model	cannot_check	convert: 510 elements > 64 (checker limit)
+v14	finite-model	cannot_check	convert: 88 elements > 64 (checker limit)
+v15	finite-model	cannot_check	convert: 192 elements > 64 (checker limit)
+v16	finite-model	cannot_check	convert: 94 elements > 64 (checker limit)
+v17	finite-model	cannot_check	convert: 317 elements > 64 (checker limit)
+v18	finite-model	cannot_check	convert: 91 elements > 64 (checker limit)
+v19	finite-model	cannot_check	convert: 92 elements > 64 (checker limit)
+v20	finite-model	accepted	28 elements
+v21	finite-model	cannot_check	convert: 194 elements > 64 (checker limit)
+v22	finite-model	cannot_check	convert: 319 elements > 64 (checker limit)
+v23	finite-model	cannot_check	convert: 508 elements > 64 (checker limit)
+v24	finite-model	cannot_check	convert: 256 elements > 64 (checker limit)
+v25	finite-model	cannot_check	convert: 187 elements > 64 (checker limit)
+v26	finite-model	cannot_check	convert: 191 elements > 64 (checker limit)
+v27	finite-model	cannot_check	convert: 826 elements > 64 (checker limit)
+v28	finite-model	cannot_check	convert: 827 elements > 64 (checker limit)
+v29	finite-model	accepted	60 elements
+v30	finite-model	cannot_check	convert: 507 elements > 64 (checker limit)
+v31	finite-model	cannot_check	convert: 585 elements > 64 (checker limit)
+v32	finite-model	accepted	52 elements
+v33	finite-model	cannot_check	convert: 102 elements > 64 (checker limit)
+v34	finite-model	accepted	58 elements
+v35	finite-model	accepted	57 elements
+v36	finite-model	cannot_check	convert: 825 elements > 64 (checker limit)
+v37	finite-model	accepted	51 elements
+v38	finite-model	cannot_check	convert: 103 elements > 64 (checker limit)
+v39	finite-model	accepted	17 elements
+v40	finite-model	cannot_check	convert: 97 elements > 64 (checker limit)
+v41	finite-model	accepted	26 elements
+v42	finite-model	cannot_check	convert: 441 elements > 64 (checker limit)
+v43	finite-model	cannot_check	convert: 90 elements > 64 (checker limit)
+v44	finite-model	accepted	31 elements
+v45	finite-model	cannot_check	convert: 193 elements > 64 (checker limit)
+v46	finite-model	cannot_check	convert: 506 elements > 64 (checker limit)
+v47	finite-model	cannot_check	convert: 505 elements > 64 (checker limit)
+v48	finite-model	cannot_check	convert: 509 elements > 64 (checker limit)
+v49	finite-model	accepted	30 elements
+v50	finite-model	cannot_check	convert: 89 elements > 64 (checker limit)
+v51	finite-model	cannot_check	convert: 255 elements > 64 (checker limit)
+v52	finite-model	cannot_check	convert: 96 elements > 64 (checker limit)
+v53	finite-model	accepted	25 elements
+v54	finite-model	cannot_check	convert: 831 elements > 64 (checker limit)
+v55	finite-model	cannot_check	convert: 830 elements > 64 (checker limit)
+v56	finite-model	cannot_check	convert: 189 elements > 64 (checker limit)
+v57	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v58	finite-model	accepted	56 elements
+v59	finite-model	cannot_check	convert: 513 elements > 64 (checker limit)
+v60	finite-model	cannot_check	convert: 188 elements > 64 (checker limit)
+v61	finite-model	accepted	36 elements
+v62	finite-model	accepted	21 elements
+v63	finite-model	accepted	54 elements
+v64	finite-model	cannot_check	convert: 195 elements > 64 (checker limit)
+v65	finite-model	accepted	29 elements
+v66	finite-model	accepted	20 elements
+v67	finite-model	cannot_check	convert: 590 elements > 64 (checker limit)
+v68	finite-model	cannot_check	convert: 98 elements > 64 (checker limit)
+v69	finite-model	cannot_check	convert: 589 elements > 64 (checker limit)
+v70	finite-model	accepted	53 elements
+v71	finite-model	cannot_check	convert: 95 elements > 64 (checker limit)
+v72	finite-model	cannot_check	convert: 512 elements > 64 (checker limit)
+v73	finite-model	cannot_check	convert: 190 elements > 64 (checker limit)
+v74	finite-model	cannot_check	convert: 588 elements > 64 (checker limit)
+v75	finite-model	cannot_check	convert: 587 elements > 64 (checker limit)
+v76	finite-model	cannot_check	convert: 257 elements > 64 (checker limit)
+v77	finite-model	accepted	35 elements
+v78	finite-model	cannot_check	convert: 829 elements > 64 (checker limit)
+v79	finite-model	cannot_check	convert: 828 elements > 64 (checker limit)
+v80	finite-model	accepted	19 elements
+v81	finite-model	cannot_check	convert: 442 elements > 64 (checker limit)
+v82	finite-model	accepted	55 elements
+v83	finite-model	cannot_check	convert: 318 elements > 64 (checker limit)
+v84	finite-model	accepted	34 elements
+v85	finite-model	cannot_check	convert: 586 elements > 64 (checker limit)
+v86	finite-model	cannot_check	convert: 832 elements > 64 (checker limit)
+v87	finite-model	cannot_check	convert: 199 elements > 64 (checker limit)
+v88	finite-model	accepted	33 elements
+v89	finite-model	cannot_check	convert: 101 elements > 64 (checker limit)
+v90	finite-model	accepted	61 elements
+v91	finite-model	cannot_check	convert: 198 elements > 64 (checker limit)
+v92	finite-model	cannot_check	convert: 100 elements > 64 (checker limit)
+v93	finite-model	cannot_check	convert: 197 elements > 64 (checker limit)
+v94	finite-model	cannot_check	convert: 93 elements > 64 (checker limit)
+v95	finite-model	accepted	32 elements
+v96	finite-model	accepted	27 elements
+v97	finite-model	accepted	59 elements

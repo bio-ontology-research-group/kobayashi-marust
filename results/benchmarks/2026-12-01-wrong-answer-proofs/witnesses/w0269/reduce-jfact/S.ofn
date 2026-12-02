@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Lens>))
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Zoom>))
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/sigma.owl#Sigma28-80_3.5-5.6MACRO>))
+Declaration(DataProperty(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasFixedEffectiveFocalLength>))
+Declaration(DataProperty(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasMaxEffectiveFocalLength>))
+Declaration(DataProperty(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasMinEffectiveFocalLength>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Zoom> (<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Zoom>)
+
+EquivalentClasses(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Zoom> ObjectIntersectionOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Lens> DataSomeValuesFrom(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasMaxEffectiveFocalLength> xsd:integer) DataSomeValuesFrom(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasMinEffectiveFocalLength> xsd:integer)))
+SubClassOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Zoom> ObjectComplementOf(DataSomeValuesFrom(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasFixedEffectiveFocalLength> xsd:integer)))
+
+# Class: <http://www.photographyontology.org.uk/ontologies/photography/sigma.owl#Sigma28-80_3.5-5.6MACRO> (<http://www.photographyontology.org.uk/ontologies/photography/sigma.owl#Sigma28-80_3.5-5.6MACRO>)
+
+SubClassOf(<http://www.photographyontology.org.uk/ontologies/photography/sigma.owl#Sigma28-80_3.5-5.6MACRO> <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Lens>)
+SubClassOf(<http://www.photographyontology.org.uk/ontologies/photography/sigma.owl#Sigma28-80_3.5-5.6MACRO> DataHasValue(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasMinEffectiveFocalLength> "28"^^xsd:integer))
+
+
+)

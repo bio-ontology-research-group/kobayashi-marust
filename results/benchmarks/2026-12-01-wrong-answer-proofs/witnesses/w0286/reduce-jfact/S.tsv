@@ -1,0 +1,3 @@
+ClassAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Date> _:genid2147483669)
+DataPropertyAssertion(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#month> _:genid2147483669 "10"^^xsd:string)
+SubClassOf(<http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Date> DataMaxCardinality(1 <http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#month> rdfs:Literal))

@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) Measurement ⊑ Research
+  (2) Research ⊑ HumanActivity
+  (3) BaseUnit ⊑ Unit
+  (4) BaseUnitOrUnitDerivedWithoutChangingOfDimension ≡ BaseUnit ⊔ UnitDerivedWithoutChangingOfDimension
+  (5) DerivedUnit ⊑ Unit
+  (6) SimpleUnit ⊑ DerivedUnit
+  (7) Unit ⊑ Measurement
+  (8) UnitDerivedWithoutChangingOfDimension ⊑ SimpleUnit
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231>))
+Declaration(Class(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231_A_>))
+Declaration(Class(<http://www.w3.org/2001/sw/hcls/ns/transmed/TMO_0215>))
+Declaration(DataProperty(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#nucleotide_sequence>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://example.org/temporary_namespace/resource/tmo_warfarin_example#nucleotide_sequence> (<http://example.org/temporary_namespace/resource/tmo_warfarin_example#nucleotide_sequence>)
+
+DataPropertyDomain(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#nucleotide_sequence> <http://www.w3.org/2001/sw/hcls/ns/transmed/TMO_0215>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231_A_> (<http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231_A_>)
+
+EquivalentClasses(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231_A_> ObjectIntersectionOf(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231> DataHasValue(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#nucleotide_sequence> "A")))
+
+
+)

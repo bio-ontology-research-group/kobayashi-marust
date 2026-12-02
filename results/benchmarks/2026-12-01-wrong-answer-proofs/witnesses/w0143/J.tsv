@@ -1,0 +1,7 @@
+EquivalentClasses(<http://ccdb.ucsd.edu/SAO/1.2#sao4891459441> ObjectIntersectionOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1417703748> ObjectSomeValuesFrom(<http://ccdb.ucsd.edu/SAO/1.2#sao1490541696> <http://ccdb.ucsd.edu/SAO/1.2#sao1744435799>) ObjectAllValuesFrom(<http://ccdb.ucsd.edu/SAO/1.2#sao1490541696> <http://ccdb.ucsd.edu/SAO/1.2#sao1744435799>)))
+InverseFunctionalObjectProperty(<http://ccdb.ucsd.edu/SAO/1.2#sao924725934>)
+InverseObjectProperties(<http://ccdb.ucsd.edu/SAO/1.2#sao924725934> <http://ccdb.ucsd.edu/SAO/1.2#sao1490541696>)
+ObjectPropertyDomain(<http://ccdb.ucsd.edu/SAO/1.2#sao1490541696> <http://ccdb.ucsd.edu/SAO/1.2#sao1417703748>)
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1103104164> <http://ccdb.ucsd.edu/SAO/1.2#sao226523927>)
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1233810115> ObjectSomeValuesFrom(<http://ccdb.ucsd.edu/SAO/1.2#sao1490541696> <http://ccdb.ucsd.edu/SAO/1.2#sao1744435799>))
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao226523927> <http://ccdb.ucsd.edu/SAO/1.2#sao1233810115>)

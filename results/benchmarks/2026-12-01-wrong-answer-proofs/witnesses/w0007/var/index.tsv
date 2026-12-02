@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0004863> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0003674> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#negatively_regulates> <http://purl.org/obo/owl/GO#GO_0004697>)))
+v2	drop	EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0008426> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0003674> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#negatively_regulates> <http://purl.org/obo/owl/GO#GO_0004697>)))

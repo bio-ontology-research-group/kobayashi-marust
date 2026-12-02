@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) C17 ≡ C19 ⊓ ∃r1.C7
+
+Derivation:
+  [1] x ∈ C17    by x is an instance of C17 (assumption)
+  [2] x ∈ C19 ⊓ ∃r1.C7    by (1) from [1]
+  [3] x ∈ C19    by conjunction from [2]
+  Hence C17 ⊑ C19.

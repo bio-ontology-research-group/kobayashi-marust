@@ -1,0 +1,4 @@
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a3> "1"^^xsd:integer)
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a5> "2"^^xsd:integer)
+FunctionalDataProperty(<http://ex.org/d0>)
+SameIndividual(<http://ex.org/a3> <http://ex.org/a5>)

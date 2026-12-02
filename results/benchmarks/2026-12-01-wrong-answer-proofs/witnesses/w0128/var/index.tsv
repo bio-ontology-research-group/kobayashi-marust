@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/annotations.owl#hasTopic> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/annotations.owl#sz_2007-03-29_bahn_praesentiert_bestes_ergebnis_ihrer_geschichte> "Managergehälter"@de)
+v2	drop	DataPropertyRange(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/annotations.owl#hasTopic> xsd:string)

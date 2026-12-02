@@ -1,0 +1,3 @@
+ClassAssertion(<http://www.w3.org/2007/uwa/context/hardware.owl#PointingResolution> <http://www.w3.org/2007/uwa/context/hardware.owl#PointingResolution_LINE>)
+DataPropertyAssertion(<http://www.w3.org/2007/uwa/context/common.owl#id> <http://www.w3.org/2007/uwa/context/hardware.owl#PointingResolution_LINE> "__PointingResolution_Line"^^xsd:string)
+SubClassOf(<http://www.w3.org/2007/uwa/context/hardware.owl#PointingResolution> DataExactCardinality(1 <http://www.w3.org/2007/uwa/context/common.owl#id> rdfs:Literal))

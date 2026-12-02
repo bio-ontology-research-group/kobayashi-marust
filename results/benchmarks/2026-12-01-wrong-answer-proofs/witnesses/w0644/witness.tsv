@@ -1,0 +1,8 @@
+witness	w0644
+suite	ore
+ontology	ore_ont_9240
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9240.owl
+query	sub
+A	http://www.bioassayontology.org/bao#BAO_0200001
+B	http://www.bioassayontology.org/bao#BAO_0200079
+serves	elk/cla,oxidowl/cla,whelk/cla

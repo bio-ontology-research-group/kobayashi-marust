@@ -1,0 +1,4 @@
+ClassAssertion(<http://ex.org/B> <http://ex.org/a1>)
+InverseFunctionalObjectProperty(<http://ex.org/t>)
+ObjectPropertyAssertion(<http://ex.org/t> <http://ex.org/a1> <http://ex.org/a5>)
+SubClassOf(<http://ex.org/D> ObjectHasValue(<http://ex.org/t> <http://ex.org/a5>))

@@ -1,0 +1,37 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://aims.fao.org/aos/geopolitical.owl#codeFAOSTAT>))
+Declaration(DataProperty(<http://aims.fao.org/aos/geopolitical.owl#hasCode>))
+Declaration(NamedIndividual(<http://aims.fao.org/aos/geopolitical.owl#NFIDC>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://aims.fao.org/aos/geopolitical.owl#codeFAOSTAT> (<http://aims.fao.org/aos/geopolitical.owl#codeFAOSTAT>)
+
+SubDataPropertyOf(<http://aims.fao.org/aos/geopolitical.owl#codeFAOSTAT> <http://aims.fao.org/aos/geopolitical.owl#hasCode>)
+
+# Data Property: <http://aims.fao.org/aos/geopolitical.owl#hasCode> (<http://aims.fao.org/aos/geopolitical.owl#hasCode>)
+
+DataPropertyRange(<http://aims.fao.org/aos/geopolitical.owl#hasCode> xsd:string)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://aims.fao.org/aos/geopolitical.owl#NFIDC> (<http://aims.fao.org/aos/geopolitical.owl#NFIDC>)
+
+DataPropertyAssertion(<http://aims.fao.org/aos/geopolitical.owl#codeFAOSTAT> <http://aims.fao.org/aos/geopolitical.owl#NFIDC> "401"^^xsd:integer)
+
+
+)

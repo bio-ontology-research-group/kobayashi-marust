@@ -1,0 +1,8 @@
+witness	w0458
+suite	ore
+ontology	ore_ont_5604
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5604.owl
+query	sub
+A	http://semanticscience.org/resource/CHEMINF_000001
+B	http://semanticscience.org/resource/CHEMINF_000017
+serves	oxidowl/cla

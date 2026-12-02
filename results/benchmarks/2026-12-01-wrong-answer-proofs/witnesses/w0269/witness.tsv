@@ -1,0 +1,8 @@
+witness	w0269
+suite	ore
+ontology	ore_ont_16708
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16708.owl
+query	sat
+A	http://www.photographyontology.org.uk/ontologies/photography/sigma.owl#Sigma28-80_3.5-5.6MACRO
+B	
+serves	jfact/cla

@@ -1,0 +1,8 @@
+witness	w0490
+suite	ore
+ontology	ore_ont_6146
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6146.owl
+query	sub
+A	http://purl.org/obo/owl/SO#SO_0000170
+B	http://purl.org/obo/owl/SO#SO_0000727
+serves	jfact/cla,oxidowl/cla

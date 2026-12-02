@@ -1,0 +1,8 @@
+witness	w0108
+suite	ore
+ontology	ore_ont_13077
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13077.owl
+query	sub
+A	http://www.polizei.hessen.de/CRIME/DomusAG#Chilene
+B	http://www.polizei.hessen.de/CRIME/DomusAG#Auslaender
+serves	oxidowl/cla

@@ -1,0 +1,8 @@
+witness	w1129
+suite	random
+ontology	scaled-shiq-250-3
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-shiq-250-3.ofn
+query	consistent
+A	
+B	
+serves	oxidowl/cla,oxidowl/con

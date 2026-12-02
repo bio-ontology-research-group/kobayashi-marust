@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator>))
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_XValidation>))
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#Operator>))
+Declaration(DataProperty(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#executionServiceURI>))
+Declaration(DataProperty(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#operatorName>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator> (<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator>)
+
+EquivalentClasses(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator> ObjectIntersectionOf(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#Operator> DataExactCardinality(1 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#executionServiceURI> DataOneOf("http://rapid-i.dyndns.org:8080/e-LICO/ExecutorService?wsdl"))))
+
+# Class: <http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_XValidation> (<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_XValidation>)
+
+EquivalentClasses(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_XValidation> ObjectIntersectionOf(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator> DataExactCardinality(1 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#operatorName> DataOneOf("x_validation"))))
+
+# Class: <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#Operator> (<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#Operator>)
+
+SubClassOf(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#Operator> DataMaxCardinality(1 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#operatorName>))
+
+
+)

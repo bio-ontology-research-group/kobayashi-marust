@@ -1,0 +1,26 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.absoluteiri.edu/RELAPPROXC142>))
+Declaration(Class(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Request.owl#Request_Profile>))
+Declaration(Class(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/ZefiroRequest.owl#ExampleCapability>))
+Declaration(ObjectProperty(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Profile.owl#profile_cap>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Request.owl#Request_Profile> (<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Request.owl#Request_Profile>)
+
+SubClassOf(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Request.owl#Request_Profile> ObjectSomeValuesFrom(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Profile.owl#profile_cap> <http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/ZefiroRequest.owl#ExampleCapability>))
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Profile.owl#profile_cap> <http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/ZefiroRequest.owl#ExampleCapability>) <http://www.absoluteiri.edu/RELAPPROXC142>)
+)

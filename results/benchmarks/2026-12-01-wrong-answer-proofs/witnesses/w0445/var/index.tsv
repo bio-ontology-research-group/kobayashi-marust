@@ -1,0 +1,9 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/chemtop/dev#Hydrocarbon> ObjectIntersectionOf(<http://purl.org/chemtop/dev#MonoMolecularEntity> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasProperPart> <http://purl.org/chemtop/dev#CarbonAtom>) ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasProperPart> <http://purl.org/chemtop/dev#HydrogenAtom>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> ObjectUnionOf(<http://purl.org/chemtop/dev#CarbonAtom> <http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> <http://purl.org/chemtop/dev#HydrogenAtom>))))
+v2	drop	EquivalentClasses(<http://purl.org/chemtop/dev#MolecularGroup> ObjectIntersectionOf(<http://purl.org/chemtop/dev#MonoMolecularEntity> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#properPartOf> <http://purl.org/chemtop/dev#EntireMolecularEntity>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#Atom>)))
+v3	drop	SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> <http://purl.org/chemtop/dev#StructuralGroup>)
+v4	drop	SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> ObjectUnionOf(<http://purl.org/chemtop/dev#CarbonAtom> <http://purl.org/chemtop/dev#HydrogenAtom>)))
+v5	drop	SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#CarbonAtom>))
+v6	drop	SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#HydrogenAtom>))
+v7	drop	SubClassOf(<http://purl.org/chemtop/dev#StructuralGroup> <http://purl.org/chemtop/dev#MolecularGroup>)
+v8	drop	SubObjectPropertyOf(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#hasProperPart>)

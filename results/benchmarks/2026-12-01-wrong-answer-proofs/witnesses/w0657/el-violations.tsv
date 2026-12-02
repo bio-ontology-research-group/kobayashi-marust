@@ -1,0 +1,2 @@
+InverseObjectProperties(<http://semanticscience.org/resource/SIO_000096> <http://semanticscience.org/resource/SIO_000054>)	UseOfIllegalAxiom
+SubClassOf(<http://semanticscience.org/resource/SIO_000004> ObjectAllValuesFrom(<http://semanticscience.org/resource/SIO_000053> <http://semanticscience.org/resource/SIO_000004>))	UseOfIllegalClassExpression

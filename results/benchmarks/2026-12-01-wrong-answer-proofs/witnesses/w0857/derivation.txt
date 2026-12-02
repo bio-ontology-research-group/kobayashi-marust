@@ -1,0 +1,17 @@
+Justification J in DL notation:
+  (1) A ⊑ ∃ri.E
+  (2) C ⊑ ∃r⁻.A ⊓ ∃r⁻.C
+  (3) E , ⊤ are disjoint
+
+Derivation:
+  [1] x ∈ C    by x is an instance of C (assumption)
+  [2] x ∈ ∃r⁻.A ⊓ ∃r⁻.C    by (2) from [1]
+  [3] x ∈ ∃r⁻.A    by conjunction from [2]
+  [4] y1 ∈ A    by a r⁻-successor required by ∃r⁻.A from [3]
+  [5] y1 ∈ ∃ri.E    by (1) from [4]
+  [6] y2 ∈ E    by a ri-successor required by ∃ri.E from [5]
+  [7] y2 ∈ E ⊓ ⊤    by conjunction from [6]
+  [8] y2 ∈ ⊥    by (3) from [7]
+  [9] y1 ∈ ⊥    by a related element is impossible from [8], [6]
+  [10] x ∈ ⊥    by a related element is impossible from [9], [4]
+  Hence C is unsatisfiable.

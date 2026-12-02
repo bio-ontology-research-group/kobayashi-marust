@@ -1,0 +1,9 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v2	drop	InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+v3	drop	SubClassOf(<http://ex.org/A> ObjectHasSelf(<http://ex.org/ri>))
+v4	drop	SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(<http://ex.org/ri> <http://ex.org/D>))
+v5	drop	SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/G>))
+v6	drop	SubClassOf(<http://ex.org/D> ObjectAllValuesFrom(ObjectInverseOf(<http://ex.org/s>) <http://ex.org/A>))
+v7	drop	SubClassOf(<http://ex.org/D> ObjectHasSelf(<http://ex.org/s>))
+v8	drop	SubClassOf(<http://ex.org/G> ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/B>))

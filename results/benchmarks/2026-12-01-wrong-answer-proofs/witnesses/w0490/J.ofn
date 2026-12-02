@@ -1,0 +1,46 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0000167>))
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0000170>))
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0000174>))
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0000235>))
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0000727>))
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0001055>))
+Declaration(Class(<http://purl.org/obo/owl/SO#SO_0001203>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#has_part>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/SO#SO_0000167> (<http://purl.org/obo/owl/SO#SO_0000167>)
+
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000167> <http://purl.org/obo/owl/SO#SO_0001055>)
+
+# Class: <http://purl.org/obo/owl/SO#SO_0000170> (<http://purl.org/obo/owl/SO#SO_0000170>)
+
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000170> <http://purl.org/obo/owl/SO#SO_0001203>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000170> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_part> <http://purl.org/obo/owl/SO#SO_0000174>))
+
+# Class: <http://purl.org/obo/owl/SO#SO_0000174> (<http://purl.org/obo/owl/SO#SO_0000174>)
+
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000174> <http://purl.org/obo/owl/SO#SO_0000235>)
+
+# Class: <http://purl.org/obo/owl/SO#SO_0000727> (<http://purl.org/obo/owl/SO#SO_0000727>)
+
+EquivalentClasses(<http://purl.org/obo/owl/SO#SO_0000727> ObjectIntersectionOf(<http://purl.org/obo/owl/SO#SO_0001055> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_part> <http://purl.org/obo/owl/SO#SO_0000235>)))
+
+# Class: <http://purl.org/obo/owl/SO#SO_0001203> (<http://purl.org/obo/owl/SO#SO_0001203>)
+
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0001203> <http://purl.org/obo/owl/SO#SO_0000167>)
+
+
+)

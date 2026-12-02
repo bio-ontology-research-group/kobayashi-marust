@@ -1,0 +1,1 @@
+EquivalentClasses(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#BlandFishCourse> ObjectIntersectionOf(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#MealCourse> ObjectAllValuesFrom(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#hasFood> <http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#BlandFish>)))	UseOfIllegalClassExpression

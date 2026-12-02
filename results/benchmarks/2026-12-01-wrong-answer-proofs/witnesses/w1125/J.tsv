@@ -1,0 +1,3 @@
+SubClassOf(<http://km.bench/random/C18> <http://km.bench/random/C11>)
+SubClassOf(<http://km.bench/random/C8> <http://km.bench/random/C7>)
+SubClassOf(ObjectIntersectionOf(<http://km.bench/random/C7> <http://km.bench/random/C8>) <http://km.bench/random/C18>)

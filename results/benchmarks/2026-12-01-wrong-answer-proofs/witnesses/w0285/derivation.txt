@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) AAM ⊑ AirAttackMissile
+
+Derivation:
+  [1] x ∈ AAM    by x is an instance of AAM (assumption)
+  [2] x ∈ AirAttackMissile    by (1) from [1]
+  Hence AAM ⊑ AirAttackMissile.

@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease>))
+Declaration(Class(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament>))
+Declaration(Class(<http://www.biopax.org/release/biopax-level3.owl#PhysicalEntity>))
+Declaration(Class(<http://www.biopax.org/release/biopax-level3.owl#SmallMolecule>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#has_participant>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease> (<http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease>)
+
+DisjointClasses(<http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease> <http://www.biopax.org/release/biopax-level3.owl#PhysicalEntity>)
+
+# Class: <http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> (<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament>)
+
+SubClassOf(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_participant> <http://www.biopax.org/release/biopax-level3.owl#SmallMolecule>))
+SubClassOf(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_participant> <http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease>))
+
+# Class: <http://www.biopax.org/release/biopax-level3.owl#SmallMolecule> (<http://www.biopax.org/release/biopax-level3.owl#SmallMolecule>)
+
+SubClassOf(<http://www.biopax.org/release/biopax-level3.owl#SmallMolecule> <http://www.biopax.org/release/biopax-level3.owl#PhysicalEntity>)
+
+
+)

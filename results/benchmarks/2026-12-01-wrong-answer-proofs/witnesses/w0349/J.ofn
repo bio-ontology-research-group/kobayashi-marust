@@ -1,0 +1,28 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.dumontierlab.com/atom-primitive#BromineAtom>))
+Declaration(Class(<http://ontology.dumontierlab.com/atom-primitive#CarbonAtom>))
+Declaration(Class(<http://ontology.dumontierlab.com/atom-primitive#OxygenAtom>))
+Declaration(Class(<http://ontology.dumontierlab.com/organic-functional-group-primitive#AcylBromideGroup>))
+Declaration(Class(<http://ontology.dumontierlab.com/organic-functional-group-primitive#OrganicGroup>))
+Declaration(ObjectProperty(<http://ontology.dumontierlab.com/atom-primitive#hasDoubleBondWith>))
+Declaration(ObjectProperty(<http://ontology.dumontierlab.com/atom-primitive#hasSingleBondWith>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.dumontierlab.com/organic-functional-group-primitive#AcylBromideGroup> (<http://ontology.dumontierlab.com/organic-functional-group-primitive#AcylBromideGroup>)
+
+EquivalentClasses(<http://ontology.dumontierlab.com/organic-functional-group-primitive#AcylBromideGroup> ObjectIntersectionOf(<http://ontology.dumontierlab.com/atom-primitive#CarbonAtom> ObjectExactCardinality(1 <http://ontology.dumontierlab.com/atom-primitive#hasDoubleBondWith> <http://ontology.dumontierlab.com/atom-primitive#OxygenAtom>) ObjectExactCardinality(1 <http://ontology.dumontierlab.com/atom-primitive#hasSingleBondWith> <http://ontology.dumontierlab.com/atom-primitive#BromineAtom>) ObjectExactCardinality(1 <http://ontology.dumontierlab.com/atom-primitive#hasSingleBondWith> <http://ontology.dumontierlab.com/organic-functional-group-primitive#OrganicGroup>)))
+
+
+)

@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) proper_part_of ≡ has_proper_part⁻
+  (2) Class_4 ⊑ ∃proper_part_of.birnlex_1115
+  (3) birnlex_1115 ⊑ ∀has_proper_part.birnlex_1700
+  (4) birnlex_1700 ⊑ birnlex_1677
+
+Derivation:
+  [1] x ∈ Class_4    by x is an instance of Class_4 (assumption)
+  [2] x ∈ ∃proper_part_of.birnlex_1115    by (2) from [1]
+  [3] y1 ∈ birnlex_1115    by a proper_part_of-successor required by ∃proper_part_of.birnlex_1115 from [2]
+  [4] y1 ∈ ∀has_proper_part.birnlex_1700    by (3) from [3]
+  [5] x ∈ birnlex_1700    by ∀ propagation via proper_part_of⁻ ⊑ has_proper_part from [4], [3]
+  [6] x ∈ birnlex_1677    by (4) from [5]
+  Hence Class_4 ⊑ birnlex_1677.

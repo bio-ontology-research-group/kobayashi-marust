@@ -1,0 +1,8 @@
+witness	w0190
+suite	ore
+ontology	ore_ont_15010
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15010.owl
+query	sub
+A	http://purl.org/obo/owl/DC_CL#DC_CL_1110000
+B	http://purl.org/obo/owl/CL#CL_0000738
+serves	elk/cla,oxidowl/cla

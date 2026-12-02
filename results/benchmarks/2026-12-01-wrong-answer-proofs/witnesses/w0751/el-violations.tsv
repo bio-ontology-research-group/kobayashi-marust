@@ -1,0 +1,1 @@
+SubClassOf(<http://ex.org/A> ObjectAllValuesFrom(<http://ex.org/r> <http://ex.org/E>))	UseOfIllegalClassExpression

@@ -1,0 +1,2 @@
+FunctionalObjectProperty(<http://ex.org/r>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/F> ObjectMinCardinality(3 <http://ex.org/s> <http://ex.org/E>))	UseOfIllegalClassExpression

@@ -1,0 +1,6 @@
+DisjointClasses(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#description> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#task>)
+InverseObjectProperties(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expressed-by>)
+ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expressed-by> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#description>)
+SubClassOf(<http://omv.ontoware.org/2005/05/ontology#OntologyTask> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#task>)
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/odSolutions.owl#CompetencyQuestion> <http://www.loa-cnr.it/ontologies/OD/odSolutions.owl#UseCasePattern>)
+SubClassOf(<http://www.loa-cnr.it/ontologies/OD/odSolutions.owl#UseCasePattern> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses> <http://omv.ontoware.org/2005/05/ontology#OntologyTask>))

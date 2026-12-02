@@ -1,0 +1,20 @@
+Justification J in DL notation:
+  (1) q ≡ r
+  (2) C , G are disjoint
+  (3) G ⊑ ∃q.A ⊓ ∃u.E
+  (4) G ⊑ ∀r.C
+  (5) G ⊑ ∀r.G
+
+Derivation:
+  [1] x ∈ G    by x is an instance of G (assumption)
+  [2] x ∈ ∀r.G    by (5) from [1]
+  [3] x ∈ ∃q.A ⊓ ∃u.E    by (3) from [1]
+  [4] x ∈ ∃q.A    by conjunction from [3]
+  [5] y1 ∈ A    by a q-successor required by ∃q.A from [4]
+  [6] y1 ∈ G    by ∀ propagation via q ⊑ r from [2], [5]
+  [7] x ∈ ∀r.C    by (4) from [1]
+  [8] y1 ∈ C    by ∀ propagation via q ⊑ r from [7], [5]
+  [9] y1 ∈ C ⊓ G    by conjunction from [6], [8]
+  [10] y1 ∈ ⊥    by (2) from [9]
+  [11] x ∈ ⊥    by a related element is impossible from [10], [5]
+  Hence G is unsatisfiable.

@@ -1,0 +1,8 @@
+witness	w0660
+suite	ore
+ontology	ore_ont_9695
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9695.owl
+query	sub
+A	http://purl.obolibrary.org/obo/WBPhenotype_0000407
+B	http://purl.obolibrary.org/obo/WBPhenotype_0001509
+serves	jfact/cla,oxidowl/cla

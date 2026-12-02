@@ -1,0 +1,56 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#endurant>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#physical-realization>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/InformationObjects.owl#linguistic-object>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/InformationObjects.owl#morpheme>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/InformationObjects.owl#word>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#part-of>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#realized-by>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses>)
+
+ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object>)
+
+# Object Property: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#realized-by> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#realized-by>)
+
+ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#realized-by> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant> (<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant>)
+
+SubClassOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#endurant>)
+
+# Class: <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object> (<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object>)
+
+SubClassOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-object> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#non-physical-endurant>)
+
+# Class: <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object> (<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object>)
+
+SubClassOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#realized-by> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#physical-realization>))
+
+# Class: <http://www.loa-cnr.it/ontologies/InformationObjects.owl#morpheme> (<http://www.loa-cnr.it/ontologies/InformationObjects.owl#morpheme>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/InformationObjects.owl#morpheme> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/InformationObjects.owl#linguistic-object> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#part-of> <http://www.loa-cnr.it/ontologies/InformationObjects.owl#word>) ObjectMinCardinality(1 <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#expresses>)))
+
+
+)

@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) CHEMINF_000331 ≡ CHEMINF_000606⁻
+  (2) range(CHEMINF_000606) = IAO_0000064  i.e. ⊤ ⊑ ∀CHEMINF_000606.IAO_0000064
+  (3) CHEMINF_000341 ⊑ ∃CHEMINF_000331.CHEMINF_000500
+
+Derivation:
+  [1] y1 ∈ ∀CHEMINF_000606.IAO_0000064    by (2)
+  [2] x ∈ CHEMINF_000341    by x is an instance of CHEMINF_000341 (assumption)
+  [3] x ∈ ∃CHEMINF_000331.CHEMINF_000500    by (3) from [2]
+  [4] y1 ∈ CHEMINF_000500    by a CHEMINF_000331-successor required by ∃CHEMINF_000331.CHEMINF_000500 from [3]
+  [5] x ∈ IAO_0000064    by ∀ propagation via CHEMINF_000331⁻ ⊑ CHEMINF_000606 from [1], [4]
+  Hence CHEMINF_000341 ⊑ IAO_0000064.

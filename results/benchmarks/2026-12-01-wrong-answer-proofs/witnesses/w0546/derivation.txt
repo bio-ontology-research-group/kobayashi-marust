@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) Budipine ≡ ∃is_a.NMDA_antagonist
+  (2) Memantine ≡ ∃is_a.NMDA_antagonist
+
+Derivation:
+  [1] x ∈ Budipine    by x is an instance of Budipine (assumption)
+  [2] x ∈ ∃is_a.NMDA_antagonist    by (1) from [1]
+  [3] x ∈ Memantine    by (2) from [2]
+  Hence Budipine ⊑ Memantine.

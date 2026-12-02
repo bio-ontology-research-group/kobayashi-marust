@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://ontology.dumontierlab.com/AcylBromideGroup> ObjectIntersectionOf(<http://ontology.dumontierlab.com/CarbonAtom> ObjectExactCardinality(1 <http://ontology.dumontierlab.com/hasDoubleBondWith> <http://ontology.dumontierlab.com/OxygenAtom>) ObjectExactCardinality(1 <http://ontology.dumontierlab.com/hasSingleBondWith> <http://ontology.dumontierlab.com/BromineAtom>) ObjectExactCardinality(1 <http://ontology.dumontierlab.com/hasSingleBondWith> <http://ontology.dumontierlab.com/OrganicGroup>)))
+v2	drop	ObjectPropertyDomain(<http://ontology.dumontierlab.com/hasDoubleBondWith> <http://ontology.dumontierlab.com/Atom>)

@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC221> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#goal>)
+v2	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC221> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#is-main-goal-of> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#plan>))
+v3	drop	SubClassOf(ObjectIntersectionOf(<http://www.absoluteiri.edu/RELAPPROXC217> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#goal>) <http://www.absoluteiri.edu/RELAPPROXC215>)
+v4	drop	SubClassOf(ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#is-main-goal-of> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#plan>) <http://www.absoluteiri.edu/RELAPPROXC217>)

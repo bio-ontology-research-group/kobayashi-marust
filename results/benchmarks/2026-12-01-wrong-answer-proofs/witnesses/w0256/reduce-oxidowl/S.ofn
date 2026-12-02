@@ -1,0 +1,36 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#accomplishment>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#action>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#activity>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#cognitive-state>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#phenomenon>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#plan>))
+Declaration(Class(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#task>))
+Declaration(ObjectProperty(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#generically-dependent-on>))
+Declaration(ObjectProperty(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#part>))
+Declaration(ObjectProperty(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#specifically-constantly-dependent-on>))
+Declaration(ObjectProperty(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#sequenced-by>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#activity> (<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#activity>)
+
+EquivalentClasses(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#activity> ObjectIntersectionOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#action> ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#generically-dependent-on> <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#plan>) ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#part> <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#action>) ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#sequenced-by> <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#task>)))
+
+# Class: <http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#phenomenon> (<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#phenomenon>)
+
+EquivalentClasses(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#phenomenon> ObjectIntersectionOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#accomplishment> ObjectAllValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#specifically-constantly-dependent-on> ObjectComplementOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#cognitive-state>)) ObjectAllValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#sequenced-by> ObjectComplementOf(<http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/ExtendedDnS.owl#task>))))
+
+
+)

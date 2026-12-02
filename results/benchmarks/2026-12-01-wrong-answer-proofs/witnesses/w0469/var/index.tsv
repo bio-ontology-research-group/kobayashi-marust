@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation> <http://purl.org/olia/olia.owl#ParentheticalPunctuation>)
+v2	drop	SubClassOf(<http://purl.org/olia/olia.owl#ParentheticalPunctuation> <http://purl.org/olia/olia.owl#SecondaryPunctuation>)
+v3	drop	SubClassOf(<http://purl.org/olia/olia.owl#RightParentheticalPunctuation> <http://purl.org/olia/olia.owl#ParentheticalPunctuation>)
+v4	drop	SubClassOf(<http://purl.org/olia/olia.owl#SentenceMedialPunctuation> <http://purl.org/olia/olia.owl#SecondaryPunctuation>)
+v5	drop	SubClassOf(<http://purl.org/olia/stts.owl#SentenceInternalPunctuation> ObjectUnionOf(<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation> <http://purl.org/olia/olia.owl#RightParentheticalPunctuation> <http://purl.org/olia/olia.owl#SentenceMedialPunctuation>))

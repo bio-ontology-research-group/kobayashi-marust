@@ -1,0 +1,8 @@
+witness	w0031
+suite	ore
+ontology	ore_ont_10908
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_10908.owl
+query	consistent
+A	
+B	
+serves	oxidowl/cla,oxidowl/con

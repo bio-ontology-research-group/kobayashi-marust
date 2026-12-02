@@ -1,0 +1,8 @@
+witness	w0552
+suite	ore
+ontology	ore_ont_7339
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7339.owl
+query	sub
+A	http://multimedialab.elis.ugent.be/users/chpoppe/Ontologies/Address.owl#AddressComponentTypes
+B	http://multimedialab.elis.ugent.be/users/chpoppe/Ontologies/Address.owl#AddressComponentType
+serves	elk/cla,oxidowl/cla

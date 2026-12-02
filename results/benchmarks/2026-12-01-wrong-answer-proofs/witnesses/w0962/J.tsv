@@ -1,0 +1,6 @@
+ClassAssertion(<http://ex.org/A> <http://ex.org/a4>)
+FunctionalObjectProperty(<http://ex.org/r>)
+InverseFunctionalObjectProperty(<http://ex.org/t>)
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/C>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))
+SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/F>))
+SubClassOf(<http://ex.org/F> ObjectHasValue(<http://ex.org/t> <http://ex.org/a0>))

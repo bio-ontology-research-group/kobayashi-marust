@@ -1,0 +1,1085 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/acceleration/Gal>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/acceleration/standard-acceleration-of-free-fall>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/acidity/pH>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/action-area/barn>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/action/Planck-constant>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/byte>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/equivalents>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/mole>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/osmole-of-dissolved-particles>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Kunkel-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Mac-Lagan-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/United-States-Pharmacopeia-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/arbitary-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/international-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/acre-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/acre-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/are>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/circular-mil>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/section>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/square-foot>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/square-inch>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/square-mile>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/square-rod>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/square-yard>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/area/township>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-antistreptolysin-O/Todd-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Dye-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Somogyi-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgA/APL-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgG/GPL-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgM/MPL-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-factor-VIII-inhibitor/Bethesda-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/Bodansky-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/King-Armstrong-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-tuberculin/tuberculin-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/brightness/Lambert>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/Unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/katal>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/depth-of-water/fathom>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/Sievert>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/radiation-equivalent-man>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/bushel>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-pint>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-quart>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/historical-winchester-gallon>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/peck>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/dynamic-viscosity/Poise>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-capacitance/Farad>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/Coulomb>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/elementary-charge>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/Siemens>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/mho>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Ampere>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Biot>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-permittivity/permittivity-of-vacuum>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-microvolt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-millivolt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-volt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential/Volt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/electric-resistance/Ohm>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/Gray>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/radiation-absorbed-dose>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-39_F>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-59_F>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-60_F>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/Joule>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-15_C>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-20_C>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/electronvolt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/erg>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-British-thermal-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-calorie>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-British-thermal-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-calorie>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/nutrition-label-Calories>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-British-thermal-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-calorie>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-resistance/peripheral-vascular-resistance-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/Queen_Anne_s-wine-gallon>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/barrel>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/cord>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-dram>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-ounce>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/gill>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/minim>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/pint>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/quart>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/flux-of-magnetic-induction/Maxwell>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/force/Newton>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/force/dyne>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/force/gram-force>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/force/pound-force>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-billion>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-million>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-thousand>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-trillion>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/fraction/percent>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/frequency/Herz>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/gauge-of-catheters/Charriere>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/height-of-horses/hand>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-centesimal-series>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-decimal-series>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/illuminance/lux>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/illuminance/phot>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/inductance/Henry>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/ion-dose/Roentgen>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/kinematic-viscosity/Stokes>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/Angstrom>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-pica>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-point>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/Ramden_s-chain>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/astronomic-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/cicero>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/didot>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/foot-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/foot-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/foot-3>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/furlong>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/inch-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/inch-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/inch-3>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/light-year>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/ligne>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/line>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Ramden_s-chain>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/meter>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/mil-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/mil-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/mile-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/mile-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/pace>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/parsec>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/pica>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/pied>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/point>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/pouce>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/rod-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/rod-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/statute-mile>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/yard-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/yard-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/length/yard-3>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/level/bel>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/level/neper>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/Kayser>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/mesh>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/lum.-intensity-density/stilb>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/luminous-flux/lumen>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/luminous-intensity/candela>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/magentic-flux/Weber>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-field-intensity/Oersted>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Gauss>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Tesla>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-permeability/permeability-of-vacuum>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-tension/Gilbert>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/carat-of-gold-alloys>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/gram-percent>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/electron-mass>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/grain>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/gram>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/long-hunderdweight>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/long-ton>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/metric-carat>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-3>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/pennyweight>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-3>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/proton-mass>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/scruple>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/short-hundredweight>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/short-ton>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/stone>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/tonne>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/mass/unified-atomic-mass-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/metabolic-cost-of-physical-activity/metabolic-equivalent>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-pi>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/circle>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/gon>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/minute>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/radian>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/second>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-kilowatt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-watt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/power/Watt>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/power/horsepower>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure-level/bel-sound-pressure>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/Pascal>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/bar>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-mercury-column>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-water-column>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-mercury-column>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-water-column>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/pound-per-sqare-inch>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/standard-atmosphere>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/pressure/technical-atmosphere>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Becquerel>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Curie>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/refraction-of-a-lens/diopter>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/sedimentation-coefficient/Svedberg-unit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/signal-transmission-rate/baud>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/spere>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/streadian>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/temperature/Kelvin>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Celsius>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Fahrenheit>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/day>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/hour>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-month>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-year>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-month>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-year>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/minute>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/month>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/second>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/synodal-month>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/tropical-year>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/week>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/time/year>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Boltzmann-constant>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Newtonian-constant-of-gravitation>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/velocity/velocity-of-light>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/high-power-field>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/low-power-field>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/board-foot>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/bushel>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/cord>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-foot>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-inch>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-yard>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/cup>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/drop>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-dram>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-ounce>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/gallon>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/gill>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-1>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-2>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/minim>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/peck>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/pint>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/quart>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/stere>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/tablespoon>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/volume/teaspoon>))
+Declaration(NamedIndividual(<http://purl.oclc.org/NET/muo/ucum/unit/x-ray-attenuation/Hounsfield-unit>))
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/acceleration/Gal> (<http://purl.oclc.org/NET/muo/ucum/unit/acceleration/Gal>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/acceleration/standard-acceleration-of-free-fall> (<http://purl.oclc.org/NET/muo/ucum/unit/acceleration/standard-acceleration-of-free-fall>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/acidity/pH> (<http://purl.oclc.org/NET/muo/ucum/unit/acidity/pH>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/action-area/barn> (<http://purl.oclc.org/NET/muo/ucum/unit/action-area/barn>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/action/Planck-constant> (<http://purl.oclc.org/NET/muo/ucum/unit/action/Planck-constant>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-1> (<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-2> (<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/byte> (<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/byte>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/equivalents> (<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/equivalents>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/mole> (<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/mole>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/osmole-of-dissolved-particles> (<http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/osmole-of-dissolved-particles>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Kunkel-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Kunkel-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Mac-Lagan-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Mac-Lagan-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/United-States-Pharmacopeia-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/United-States-Pharmacopeia-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/arbitary-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/arbitary-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/international-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/international-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/acre-1> (<http://purl.oclc.org/NET/muo/ucum/unit/area/acre-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/acre-2> (<http://purl.oclc.org/NET/muo/ucum/unit/area/acre-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/are> (<http://purl.oclc.org/NET/muo/ucum/unit/area/are>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/circular-mil> (<http://purl.oclc.org/NET/muo/ucum/unit/area/circular-mil>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/section> (<http://purl.oclc.org/NET/muo/ucum/unit/area/section>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/square-foot> (<http://purl.oclc.org/NET/muo/ucum/unit/area/square-foot>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/square-inch> (<http://purl.oclc.org/NET/muo/ucum/unit/area/square-inch>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/square-mile> (<http://purl.oclc.org/NET/muo/ucum/unit/area/square-mile>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/square-rod> (<http://purl.oclc.org/NET/muo/ucum/unit/area/square-rod>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/square-yard> (<http://purl.oclc.org/NET/muo/ucum/unit/area/square-yard>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/area/township> (<http://purl.oclc.org/NET/muo/ucum/unit/area/township>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-antistreptolysin-O/Todd-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-antistreptolysin-O/Todd-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Dye-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Dye-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Somogyi-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Somogyi-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgA/APL-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgA/APL-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgG/GPL-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgG/GPL-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgM/MPL-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgM/MPL-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-factor-VIII-inhibitor/Bethesda-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-factor-VIII-inhibitor/Bethesda-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/Bodansky-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/Bodansky-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/King-Armstrong-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/King-Armstrong-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-tuberculin/tuberculin-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-tuberculin/tuberculin-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/brightness/Lambert> (<http://purl.oclc.org/NET/muo/ucum/unit/brightness/Lambert>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/Unit> (<http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/Unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/katal> (<http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/katal>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/depth-of-water/fathom> (<http://purl.oclc.org/NET/muo/ucum/unit/depth-of-water/fathom>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/Sievert> (<http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/Sievert>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/radiation-equivalent-man> (<http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/radiation-equivalent-man>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/bushel> (<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/bushel>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-pint> (<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-pint>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-quart> (<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-quart>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/historical-winchester-gallon> (<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/historical-winchester-gallon>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/peck> (<http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/peck>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/dynamic-viscosity/Poise> (<http://purl.oclc.org/NET/muo/ucum/unit/dynamic-viscosity/Poise>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-capacitance/Farad> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-capacitance/Farad>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/Coulomb> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/Coulomb>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/elementary-charge> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/elementary-charge>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/Siemens> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/Siemens>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/mho> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/mho>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Ampere> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Ampere>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Biot> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Biot>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-permittivity/permittivity-of-vacuum> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-permittivity/permittivity-of-vacuum>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-microvolt> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-microvolt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-millivolt> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-millivolt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-volt> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-volt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential/Volt> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-potential/Volt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/electric-resistance/Ohm> (<http://purl.oclc.org/NET/muo/ucum/unit/electric-resistance/Ohm>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/Gray> (<http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/Gray>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/radiation-absorbed-dose> (<http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/radiation-absorbed-dose>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-39_F> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-39_F>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-59_F> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-59_F>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-60_F> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-60_F>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/Joule> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/Joule>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-15_C> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-15_C>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-20_C> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-20_C>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/electronvolt> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/electronvolt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/erg> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/erg>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-British-thermal-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-British-thermal-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-calorie> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-calorie>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-British-thermal-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-British-thermal-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-calorie> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-calorie>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/nutrition-label-Calories> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/nutrition-label-Calories>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-British-thermal-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-British-thermal-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-calorie> (<http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-calorie>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-resistance/peripheral-vascular-resistance-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-resistance/peripheral-vascular-resistance-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/Queen_Anne_s-wine-gallon> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/Queen_Anne_s-wine-gallon>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/barrel> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/barrel>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/cord> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/cord>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-dram> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-dram>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-ounce> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-ounce>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/gill> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/gill>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/minim> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/minim>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/pint> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/pint>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/quart> (<http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/quart>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/flux-of-magnetic-induction/Maxwell> (<http://purl.oclc.org/NET/muo/ucum/unit/flux-of-magnetic-induction/Maxwell>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/force/Newton> (<http://purl.oclc.org/NET/muo/ucum/unit/force/Newton>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/force/dyne> (<http://purl.oclc.org/NET/muo/ucum/unit/force/dyne>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/force/gram-force> (<http://purl.oclc.org/NET/muo/ucum/unit/force/gram-force>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/force/pound-force> (<http://purl.oclc.org/NET/muo/ucum/unit/force/pound-force>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-billion> (<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-billion>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-million> (<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-million>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-thousand> (<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-thousand>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-trillion> (<http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-trillion>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/fraction/percent> (<http://purl.oclc.org/NET/muo/ucum/unit/fraction/percent>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/frequency/Herz> (<http://purl.oclc.org/NET/muo/ucum/unit/frequency/Herz>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/gauge-of-catheters/Charriere> (<http://purl.oclc.org/NET/muo/ucum/unit/gauge-of-catheters/Charriere>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/height-of-horses/hand> (<http://purl.oclc.org/NET/muo/ucum/unit/height-of-horses/hand>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-centesimal-series> (<http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-centesimal-series>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-decimal-series> (<http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-decimal-series>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/illuminance/lux> (<http://purl.oclc.org/NET/muo/ucum/unit/illuminance/lux>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/illuminance/phot> (<http://purl.oclc.org/NET/muo/ucum/unit/illuminance/phot>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/inductance/Henry> (<http://purl.oclc.org/NET/muo/ucum/unit/inductance/Henry>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/ion-dose/Roentgen> (<http://purl.oclc.org/NET/muo/ucum/unit/ion-dose/Roentgen>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/kinematic-viscosity/Stokes> (<http://purl.oclc.org/NET/muo/ucum/unit/kinematic-viscosity/Stokes>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/Angstrom> (<http://purl.oclc.org/NET/muo/ucum/unit/length/Angstrom>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-pica> (<http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-pica>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-point> (<http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-point>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/Ramden_s-chain> (<http://purl.oclc.org/NET/muo/ucum/unit/length/Ramden_s-chain>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/astronomic-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/length/astronomic-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/cicero> (<http://purl.oclc.org/NET/muo/ucum/unit/length/cicero>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/didot> (<http://purl.oclc.org/NET/muo/ucum/unit/length/didot>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/foot-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/foot-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/foot-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/foot-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/foot-3> (<http://purl.oclc.org/NET/muo/ucum/unit/length/foot-3>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/furlong> (<http://purl.oclc.org/NET/muo/ucum/unit/length/furlong>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/inch-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/inch-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/inch-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/inch-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/inch-3> (<http://purl.oclc.org/NET/muo/ucum/unit/length/inch-3>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/light-year> (<http://purl.oclc.org/NET/muo/ucum/unit/length/light-year>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/ligne> (<http://purl.oclc.org/NET/muo/ucum/unit/length/ligne>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/line> (<http://purl.oclc.org/NET/muo/ucum/unit/length/line>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Ramden_s-chain> (<http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Ramden_s-chain>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/meter> (<http://purl.oclc.org/NET/muo/ucum/unit/length/meter>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/mil-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/mil-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/mil-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/mil-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/mile-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/mile-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/mile-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/mile-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/pace> (<http://purl.oclc.org/NET/muo/ucum/unit/length/pace>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/parsec> (<http://purl.oclc.org/NET/muo/ucum/unit/length/parsec>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/pica> (<http://purl.oclc.org/NET/muo/ucum/unit/length/pica>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/pied> (<http://purl.oclc.org/NET/muo/ucum/unit/length/pied>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/point> (<http://purl.oclc.org/NET/muo/ucum/unit/length/point>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/pouce> (<http://purl.oclc.org/NET/muo/ucum/unit/length/pouce>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/rod-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/rod-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/rod-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/rod-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/statute-mile> (<http://purl.oclc.org/NET/muo/ucum/unit/length/statute-mile>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/yard-1> (<http://purl.oclc.org/NET/muo/ucum/unit/length/yard-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/yard-2> (<http://purl.oclc.org/NET/muo/ucum/unit/length/yard-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/length/yard-3> (<http://purl.oclc.org/NET/muo/ucum/unit/length/yard-3>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/level/bel> (<http://purl.oclc.org/NET/muo/ucum/unit/level/bel>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/level/neper> (<http://purl.oclc.org/NET/muo/ucum/unit/level/neper>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/Kayser> (<http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/Kayser>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/mesh> (<http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/mesh>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/lum.-intensity-density/stilb> (<http://purl.oclc.org/NET/muo/ucum/unit/lum.-intensity-density/stilb>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/luminous-flux/lumen> (<http://purl.oclc.org/NET/muo/ucum/unit/luminous-flux/lumen>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/luminous-intensity/candela> (<http://purl.oclc.org/NET/muo/ucum/unit/luminous-intensity/candela>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/magentic-flux/Weber> (<http://purl.oclc.org/NET/muo/ucum/unit/magentic-flux/Weber>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-field-intensity/Oersted> (<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-field-intensity/Oersted>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Gauss> (<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Gauss>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Tesla> (<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Tesla>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-permeability/permeability-of-vacuum> (<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-permeability/permeability-of-vacuum>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-tension/Gilbert> (<http://purl.oclc.org/NET/muo/ucum/unit/magnetic-tension/Gilbert>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/carat-of-gold-alloys> (<http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/carat-of-gold-alloys>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/gram-percent> (<http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/gram-percent>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-1> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-2> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/electron-mass> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/electron-mass>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/grain> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/grain>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/gram> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/gram>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/long-hunderdweight> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/long-hunderdweight>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/long-ton> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/long-ton>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/metric-carat> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/metric-carat>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-1> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-2> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-3> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-3>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/pennyweight> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/pennyweight>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-1> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-2> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-3> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-3>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/proton-mass> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/proton-mass>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/scruple> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/scruple>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/short-hundredweight> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/short-hundredweight>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/short-ton> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/short-ton>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/stone> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/stone>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/tonne> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/tonne>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/mass/unified-atomic-mass-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/mass/unified-atomic-mass-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/metabolic-cost-of-physical-activity/metabolic-equivalent> (<http://purl.oclc.org/NET/muo/ucum/unit/metabolic-cost-of-physical-activity/metabolic-equivalent>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-pi> (<http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-pi>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-1> (<http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-2> (<http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/circle> (<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/circle>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree> (<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/gon> (<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/gon>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/minute> (<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/minute>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/radian> (<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/radian>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/second> (<http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/second>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-kilowatt> (<http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-kilowatt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-watt> (<http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-watt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/power/Watt> (<http://purl.oclc.org/NET/muo/ucum/unit/power/Watt>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/power/horsepower> (<http://purl.oclc.org/NET/muo/ucum/unit/power/horsepower>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure-level/bel-sound-pressure> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure-level/bel-sound-pressure>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/Pascal> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/Pascal>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/bar> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/bar>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-mercury-column> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-mercury-column>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-water-column> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-water-column>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-mercury-column> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-mercury-column>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-water-column> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-water-column>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/pound-per-sqare-inch> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/pound-per-sqare-inch>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/standard-atmosphere> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/standard-atmosphere>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/pressure/technical-atmosphere> (<http://purl.oclc.org/NET/muo/ucum/unit/pressure/technical-atmosphere>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Becquerel> (<http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Becquerel>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Curie> (<http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Curie>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/refraction-of-a-lens/diopter> (<http://purl.oclc.org/NET/muo/ucum/unit/refraction-of-a-lens/diopter>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/sedimentation-coefficient/Svedberg-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/sedimentation-coefficient/Svedberg-unit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/signal-transmission-rate/baud> (<http://purl.oclc.org/NET/muo/ucum/unit/signal-transmission-rate/baud>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/spere> (<http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/spere>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/streadian> (<http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/streadian>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/temperature/Kelvin> (<http://purl.oclc.org/NET/muo/ucum/unit/temperature/Kelvin>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Celsius> (<http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Celsius>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Fahrenheit> (<http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Fahrenheit>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/day> (<http://purl.oclc.org/NET/muo/ucum/unit/time/day>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/hour> (<http://purl.oclc.org/NET/muo/ucum/unit/time/hour>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-month> (<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-month>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-year> (<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-year>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-month> (<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-month>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-year> (<http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-year>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/minute> (<http://purl.oclc.org/NET/muo/ucum/unit/time/minute>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/month> (<http://purl.oclc.org/NET/muo/ucum/unit/time/month>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/second> (<http://purl.oclc.org/NET/muo/ucum/unit/time/second>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/synodal-month> (<http://purl.oclc.org/NET/muo/ucum/unit/time/synodal-month>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/tropical-year> (<http://purl.oclc.org/NET/muo/ucum/unit/time/tropical-year>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/week> (<http://purl.oclc.org/NET/muo/ucum/unit/time/week>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/time/year> (<http://purl.oclc.org/NET/muo/ucum/unit/time/year>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Boltzmann-constant> (<http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Boltzmann-constant>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Newtonian-constant-of-gravitation> (<http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Newtonian-constant-of-gravitation>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-1> (<http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-2> (<http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/velocity/velocity-of-light> (<http://purl.oclc.org/NET/muo/ucum/unit/velocity/velocity-of-light>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/high-power-field> (<http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/high-power-field>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/low-power-field> (<http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/low-power-field>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/board-foot> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/board-foot>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/bushel> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/bushel>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/cord> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/cord>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-foot> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-foot>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-inch> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-inch>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-yard> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-yard>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/cup> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/cup>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/drop> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/drop>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-dram> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-dram>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-ounce> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-ounce>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/gallon> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/gallon>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/gill> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/gill>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-1> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-1>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-2> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-2>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/minim> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/minim>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/peck> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/peck>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/pint> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/pint>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/quart> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/quart>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/stere> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/stere>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/tablespoon> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/tablespoon>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/volume/teaspoon> (<http://purl.oclc.org/NET/muo/ucum/unit/volume/teaspoon>)
+
+
+# Individual: <http://purl.oclc.org/NET/muo/ucum/unit/x-ray-attenuation/Hounsfield-unit> (<http://purl.oclc.org/NET/muo/ucum/unit/x-ray-attenuation/Hounsfield-unit>)
+
+
+
+DifferentIndividuals(<http://purl.oclc.org/NET/muo/ucum/unit/acceleration/Gal> <http://purl.oclc.org/NET/muo/ucum/unit/acceleration/standard-acceleration-of-free-fall> <http://purl.oclc.org/NET/muo/ucum/unit/acidity/pH> <http://purl.oclc.org/NET/muo/ucum/unit/action-area/barn> <http://purl.oclc.org/NET/muo/ucum/unit/action/Planck-constant> <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-1> <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/bit-2> <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-information/byte> <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/equivalents> <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/mole> <http://purl.oclc.org/NET/muo/ucum/unit/amount-of-substance/osmole-of-dissolved-particles> <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Kunkel-unit> <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary-biologic-activity/Mac-Lagan-unit> <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/United-States-Pharmacopeia-unit> <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/arbitary-unit> <http://purl.oclc.org/NET/muo/ucum/unit/arbitrary/international-unit> <http://purl.oclc.org/NET/muo/ucum/unit/area/acre-1> <http://purl.oclc.org/NET/muo/ucum/unit/area/acre-2> <http://purl.oclc.org/NET/muo/ucum/unit/area/are> <http://purl.oclc.org/NET/muo/ucum/unit/area/circular-mil> <http://purl.oclc.org/NET/muo/ucum/unit/area/section> <http://purl.oclc.org/NET/muo/ucum/unit/area/square-foot> <http://purl.oclc.org/NET/muo/ucum/unit/area/square-inch> <http://purl.oclc.org/NET/muo/ucum/unit/area/square-mile> <http://purl.oclc.org/NET/muo/ucum/unit/area/square-rod> <http://purl.oclc.org/NET/muo/ucum/unit/area/square-yard> <http://purl.oclc.org/NET/muo/ucum/unit/area/township> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-antistreptolysin-O/Todd-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Dye-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-amylase/Somogyi-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgA/APL-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgG/GPL-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-anticardiolipin-IgM/MPL-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-factor-VIII-inhibitor/Bethesda-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/Bodansky-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-phosphatase/King-Armstrong-unit> <http://purl.oclc.org/NET/muo/ucum/unit/biologic-activity-of-tuberculin/tuberculin-unit> <http://purl.oclc.org/NET/muo/ucum/unit/brightness/Lambert> <http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/Unit> <http://purl.oclc.org/NET/muo/ucum/unit/catalytic-activity/katal> <http://purl.oclc.org/NET/muo/ucum/unit/depth-of-water/fathom> <http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/Sievert> <http://purl.oclc.org/NET/muo/ucum/unit/dose-equivalent/radiation-equivalent-man> <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/bushel> <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-pint> <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/dry-quart> <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/historical-winchester-gallon> <http://purl.oclc.org/NET/muo/ucum/unit/dry-volume/peck> <http://purl.oclc.org/NET/muo/ucum/unit/dynamic-viscosity/Poise> <http://purl.oclc.org/NET/muo/ucum/unit/electric-capacitance/Farad> <http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/Coulomb> <http://purl.oclc.org/NET/muo/ucum/unit/electric-charge/elementary-charge> <http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/Siemens> <http://purl.oclc.org/NET/muo/ucum/unit/electric-conductance/mho> <http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Ampere> <http://purl.oclc.org/NET/muo/ucum/unit/electric-current/Biot> <http://purl.oclc.org/NET/muo/ucum/unit/electric-permittivity/permittivity-of-vacuum> <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-microvolt> <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-millivolt> <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential-level/bel-volt> <http://purl.oclc.org/NET/muo/ucum/unit/electric-potential/Volt> <http://purl.oclc.org/NET/muo/ucum/unit/electric-resistance/Ohm> <http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/Gray> <http://purl.oclc.org/NET/muo/ucum/unit/energy-dose/radiation-absorbed-dose> <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit> <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-39_F> <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-59_F> <http://purl.oclc.org/NET/muo/ucum/unit/energy/British-thermal-unit-at-60_F> <http://purl.oclc.org/NET/muo/ucum/unit/energy/Joule> <http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie> <http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-15_C> <http://purl.oclc.org/NET/muo/ucum/unit/energy/calorie-at-20_C> <http://purl.oclc.org/NET/muo/ucum/unit/energy/electronvolt> <http://purl.oclc.org/NET/muo/ucum/unit/energy/erg> <http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-British-thermal-unit> <http://purl.oclc.org/NET/muo/ucum/unit/energy/international-table-calorie> <http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-British-thermal-unit> <http://purl.oclc.org/NET/muo/ucum/unit/energy/mean-calorie> <http://purl.oclc.org/NET/muo/ucum/unit/energy/nutrition-label-Calories> <http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-British-thermal-unit> <http://purl.oclc.org/NET/muo/ucum/unit/energy/thermochemical-calorie> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-resistance/peripheral-vascular-resistance-unit> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/Queen_Anne_s-wine-gallon> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/barrel> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/cord> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-dram> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/fluid-ounce> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/gill> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/minim> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/pint> <http://purl.oclc.org/NET/muo/ucum/unit/fluid-volume/quart> <http://purl.oclc.org/NET/muo/ucum/unit/flux-of-magnetic-induction/Maxwell> <http://purl.oclc.org/NET/muo/ucum/unit/force/Newton> <http://purl.oclc.org/NET/muo/ucum/unit/force/dyne> <http://purl.oclc.org/NET/muo/ucum/unit/force/gram-force> <http://purl.oclc.org/NET/muo/ucum/unit/force/pound-force> <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-billion> <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-million> <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-thousand> <http://purl.oclc.org/NET/muo/ucum/unit/fraction/parts-per-trillion> <http://purl.oclc.org/NET/muo/ucum/unit/fraction/percent> <http://purl.oclc.org/NET/muo/ucum/unit/frequency/Herz> <http://purl.oclc.org/NET/muo/ucum/unit/gauge-of-catheters/Charriere> <http://purl.oclc.org/NET/muo/ucum/unit/height-of-horses/hand> <http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-centesimal-series> <http://purl.oclc.org/NET/muo/ucum/unit/homeopathic-potency/homeopathic-potency-of-decimal-series> <http://purl.oclc.org/NET/muo/ucum/unit/illuminance/lux> <http://purl.oclc.org/NET/muo/ucum/unit/illuminance/phot> <http://purl.oclc.org/NET/muo/ucum/unit/inductance/Henry> <http://purl.oclc.org/NET/muo/ucum/unit/ion-dose/Roentgen> <http://purl.oclc.org/NET/muo/ucum/unit/kinematic-viscosity/Stokes> <http://purl.oclc.org/NET/muo/ucum/unit/length/Angstrom> <http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/Gunter_s-chain-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-pica> <http://purl.oclc.org/NET/muo/ucum/unit/length/Printer_s-point> <http://purl.oclc.org/NET/muo/ucum/unit/length/Ramden_s-chain> <http://purl.oclc.org/NET/muo/ucum/unit/length/astronomic-unit> <http://purl.oclc.org/NET/muo/ucum/unit/length/cicero> <http://purl.oclc.org/NET/muo/ucum/unit/length/didot> <http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/fathom-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/foot-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/foot-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/foot-3> <http://purl.oclc.org/NET/muo/ucum/unit/length/furlong> <http://purl.oclc.org/NET/muo/ucum/unit/length/inch-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/inch-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/inch-3> <http://purl.oclc.org/NET/muo/ucum/unit/length/light-year> <http://purl.oclc.org/NET/muo/ucum/unit/length/ligne> <http://purl.oclc.org/NET/muo/ucum/unit/length/line> <http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Gunter_s-chain-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/link-for-Ramden_s-chain> <http://purl.oclc.org/NET/muo/ucum/unit/length/meter> <http://purl.oclc.org/NET/muo/ucum/unit/length/mil-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/mil-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/mile-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/mile-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/nautic-mile-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/pace> <http://purl.oclc.org/NET/muo/ucum/unit/length/parsec> <http://purl.oclc.org/NET/muo/ucum/unit/length/pica> <http://purl.oclc.org/NET/muo/ucum/unit/length/pied> <http://purl.oclc.org/NET/muo/ucum/unit/length/point> <http://purl.oclc.org/NET/muo/ucum/unit/length/pouce> <http://purl.oclc.org/NET/muo/ucum/unit/length/rod-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/rod-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/statute-mile> <http://purl.oclc.org/NET/muo/ucum/unit/length/yard-1> <http://purl.oclc.org/NET/muo/ucum/unit/length/yard-2> <http://purl.oclc.org/NET/muo/ucum/unit/length/yard-3> <http://purl.oclc.org/NET/muo/ucum/unit/level/bel> <http://purl.oclc.org/NET/muo/ucum/unit/level/neper> <http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/Kayser> <http://purl.oclc.org/NET/muo/ucum/unit/lineic-number/mesh> <http://purl.oclc.org/NET/muo/ucum/unit/lum.-intensity-density/stilb> <http://purl.oclc.org/NET/muo/ucum/unit/luminous-flux/lumen> <http://purl.oclc.org/NET/muo/ucum/unit/luminous-intensity/candela> <http://purl.oclc.org/NET/muo/ucum/unit/magentic-flux/Weber> <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-field-intensity/Oersted> <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Gauss> <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-flux-density/Tesla> <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-permeability/permeability-of-vacuum> <http://purl.oclc.org/NET/muo/ucum/unit/magnetic-tension/Gilbert> <http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/carat-of-gold-alloys> <http://purl.oclc.org/NET/muo/ucum/unit/mass-fraction/gram-percent> <http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-1> <http://purl.oclc.org/NET/muo/ucum/unit/mass/dram-2> <http://purl.oclc.org/NET/muo/ucum/unit/mass/electron-mass> <http://purl.oclc.org/NET/muo/ucum/unit/mass/grain> <http://purl.oclc.org/NET/muo/ucum/unit/mass/gram> <http://purl.oclc.org/NET/muo/ucum/unit/mass/long-hunderdweight> <http://purl.oclc.org/NET/muo/ucum/unit/mass/long-ton> <http://purl.oclc.org/NET/muo/ucum/unit/mass/metric-carat> <http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-1> <http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-2> <http://purl.oclc.org/NET/muo/ucum/unit/mass/ounce-3> <http://purl.oclc.org/NET/muo/ucum/unit/mass/pennyweight> <http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-1> <http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-2> <http://purl.oclc.org/NET/muo/ucum/unit/mass/pound-3> <http://purl.oclc.org/NET/muo/ucum/unit/mass/proton-mass> <http://purl.oclc.org/NET/muo/ucum/unit/mass/scruple> <http://purl.oclc.org/NET/muo/ucum/unit/mass/short-hundredweight> <http://purl.oclc.org/NET/muo/ucum/unit/mass/short-ton> <http://purl.oclc.org/NET/muo/ucum/unit/mass/stone> <http://purl.oclc.org/NET/muo/ucum/unit/mass/tonne> <http://purl.oclc.org/NET/muo/ucum/unit/mass/unified-atomic-mass-unit> <http://purl.oclc.org/NET/muo/ucum/unit/metabolic-cost-of-physical-activity/metabolic-equivalent> <http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-pi> <http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-1> <http://purl.oclc.org/NET/muo/ucum/unit/number/the-number-ten-for-arbitrary-powers-2> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/circle> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/degree> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/gon> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/minute> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/radian> <http://purl.oclc.org/NET/muo/ucum/unit/plane-angle/second> <http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-kilowatt> <http://purl.oclc.org/NET/muo/ucum/unit/power-level/bel-watt> <http://purl.oclc.org/NET/muo/ucum/unit/power/Watt> <http://purl.oclc.org/NET/muo/ucum/unit/power/horsepower> <http://purl.oclc.org/NET/muo/ucum/unit/pressure-level/bel-sound-pressure> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/Pascal> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/bar> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-mercury-column> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/inch-of-water-column> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-mercury-column> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/meter-of-water-column> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/pound-per-sqare-inch> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/standard-atmosphere> <http://purl.oclc.org/NET/muo/ucum/unit/pressure/technical-atmosphere> <http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Becquerel> <http://purl.oclc.org/NET/muo/ucum/unit/radioactivity/Curie> <http://purl.oclc.org/NET/muo/ucum/unit/refraction-of-a-lens/diopter> <http://purl.oclc.org/NET/muo/ucum/unit/sedimentation-coefficient/Svedberg-unit> <http://purl.oclc.org/NET/muo/ucum/unit/signal-transmission-rate/baud> <http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/spere> <http://purl.oclc.org/NET/muo/ucum/unit/solid-angle/streadian> <http://purl.oclc.org/NET/muo/ucum/unit/temperature/Kelvin> <http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Celsius> <http://purl.oclc.org/NET/muo/ucum/unit/temperature/degree-Fahrenheit> <http://purl.oclc.org/NET/muo/ucum/unit/time/day> <http://purl.oclc.org/NET/muo/ucum/unit/time/hour> <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-month> <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Gregorian-year> <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-month> <http://purl.oclc.org/NET/muo/ucum/unit/time/mean-Julian-year> <http://purl.oclc.org/NET/muo/ucum/unit/time/minute> <http://purl.oclc.org/NET/muo/ucum/unit/time/month> <http://purl.oclc.org/NET/muo/ucum/unit/time/second> <http://purl.oclc.org/NET/muo/ucum/unit/time/synodal-month> <http://purl.oclc.org/NET/muo/ucum/unit/time/tropical-year> <http://purl.oclc.org/NET/muo/ucum/unit/time/week> <http://purl.oclc.org/NET/muo/ucum/unit/time/year> <http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Boltzmann-constant> <http://purl.oclc.org/NET/muo/ucum/unit/unclassified/Newtonian-constant-of-gravitation> <http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-1> <http://purl.oclc.org/NET/muo/ucum/unit/velocity/knot-2> <http://purl.oclc.org/NET/muo/ucum/unit/velocity/velocity-of-light> <http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/high-power-field> <http://purl.oclc.org/NET/muo/ucum/unit/view-area-in-microscope/low-power-field> <http://purl.oclc.org/NET/muo/ucum/unit/volume/board-foot> <http://purl.oclc.org/NET/muo/ucum/unit/volume/bushel> <http://purl.oclc.org/NET/muo/ucum/unit/volume/cord> <http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-foot> <http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-inch> <http://purl.oclc.org/NET/muo/ucum/unit/volume/cubic-yard> <http://purl.oclc.org/NET/muo/ucum/unit/volume/cup> <http://purl.oclc.org/NET/muo/ucum/unit/volume/drop> <http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-dram> <http://purl.oclc.org/NET/muo/ucum/unit/volume/fluid-ounce> <http://purl.oclc.org/NET/muo/ucum/unit/volume/gallon> <http://purl.oclc.org/NET/muo/ucum/unit/volume/gill> <http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-1> <http://purl.oclc.org/NET/muo/ucum/unit/volume/liter-2> <http://purl.oclc.org/NET/muo/ucum/unit/volume/minim> <http://purl.oclc.org/NET/muo/ucum/unit/volume/peck> <http://purl.oclc.org/NET/muo/ucum/unit/volume/pint> <http://purl.oclc.org/NET/muo/ucum/unit/volume/quart> <http://purl.oclc.org/NET/muo/ucum/unit/volume/stere> <http://purl.oclc.org/NET/muo/ucum/unit/volume/tablespoon> <http://purl.oclc.org/NET/muo/ucum/unit/volume/teaspoon> <http://purl.oclc.org/NET/muo/ucum/unit/x-ray-attenuation/Hounsfield-unit>)
+)

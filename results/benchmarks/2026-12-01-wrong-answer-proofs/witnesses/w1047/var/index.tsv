@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://ex.org/A> <http://ex.org/a3>)
+v2	drop	ClassAssertion(<http://ex.org/E> <http://ex.org/a3>)
+v3	drop	DisjointClasses(<http://ex.org/E> <http://ex.org/G>)
+v4	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v5	drop	SubClassOf(<http://ex.org/A> ObjectHasSelf(<http://ex.org/r>))
+v6	drop	SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/G>))

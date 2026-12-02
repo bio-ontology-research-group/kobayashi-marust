@@ -1,0 +1,2 @@
+hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.	0
+openllet	ok	2

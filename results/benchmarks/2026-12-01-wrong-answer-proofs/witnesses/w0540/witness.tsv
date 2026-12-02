@@ -1,0 +1,8 @@
+witness	w0540
+suite	ore
+ontology	ore_ont_7015
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7015.owl
+query	sub
+A	http://purl.org/obo/owl/CMO#CMO_0000489
+B	http://purl.org/obo/owl/CMO#CMO_0000751
+serves	oxidowl/cla

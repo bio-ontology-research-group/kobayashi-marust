@@ -1,0 +1,8 @@
+witness	w0645
+suite	ore
+ontology	ore_ont_9248
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9248.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral
+B	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical
+serves	elk/cla,whelk/cla

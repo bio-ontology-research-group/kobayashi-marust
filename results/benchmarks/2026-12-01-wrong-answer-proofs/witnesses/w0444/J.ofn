@@ -1,0 +1,31 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/chemtop/dev#AminoAcidMonomer>))
+Declaration(Class(<http://purl.org/chemtop/dev#AminoAcidSequence>))
+Declaration(Class(<http://purl.org/chemtop/dev#EntireOligopeptideMolecule>))
+Declaration(Class(<http://purl.org/chemtop/dev#Peptide>))
+Declaration(ObjectProperty(<http://purl.org/chemtop/dev#hasComponentPart>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/chemtop/dev#AminoAcidSequence> (<http://purl.org/chemtop/dev#AminoAcidSequence>)
+
+EquivalentClasses(<http://purl.org/chemtop/dev#AminoAcidSequence> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>)))
+SubClassOf(<http://purl.org/chemtop/dev#AminoAcidSequence> <http://purl.org/chemtop/dev#Peptide>)
+
+# Class: <http://purl.org/chemtop/dev#EntireOligopeptideMolecule> (<http://purl.org/chemtop/dev#EntireOligopeptideMolecule>)
+
+EquivalentClasses(<http://purl.org/chemtop/dev#EntireOligopeptideMolecule> ObjectIntersectionOf(<http://purl.org/chemtop/dev#Peptide> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>)))
+
+
+)

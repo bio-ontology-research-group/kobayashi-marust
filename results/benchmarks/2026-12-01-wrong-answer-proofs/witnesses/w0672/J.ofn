@@ -1,0 +1,24 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#AgreementMethodType>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#EncryptionPropertyType>))
+Declaration(ObjectProperty(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#any>))
+
+############################
+#   Classes
+############################
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#EncryptionPropertyType> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#EncryptionPropertyType>)
+
+EquivalentClasses(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#EncryptionPropertyType> ObjectMinCardinality(0 <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#any>))
+
+
+)

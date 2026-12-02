@@ -1,0 +1,2 @@
+ObjectPropertyDomain(<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#country> <http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#Border>)
+SubClassOf(<http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#CountryPercent> ObjectExactCardinality(1 <http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#country> owl:Thing))

@@ -1,0 +1,8 @@
+witness	w0153
+suite	ore
+ontology	ore_ont_1397
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1397.owl
+query	sub
+A	http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais
+B	http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Gamay
+serves	elk/cla

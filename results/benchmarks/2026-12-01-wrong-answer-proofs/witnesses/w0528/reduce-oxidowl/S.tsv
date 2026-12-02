@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#defaultPixelCount> <http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#PixelCount_P910i_X> "208"^^xsd:int)
+DataPropertyRange(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#defaultPixelCount> xsd:nonNegativeInteger)

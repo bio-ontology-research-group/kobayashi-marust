@@ -1,0 +1,2 @@
+object	check	result	detail
+ext.ofn	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)

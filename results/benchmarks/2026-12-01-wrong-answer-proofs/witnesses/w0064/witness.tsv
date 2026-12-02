@@ -1,0 +1,8 @@
+witness	w0064
+suite	ore
+ontology	ore_ont_11647
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11647.owl
+query	sat
+A	http://paul.staroch.name/thesis/SmartHomeWeather.owl#CurrentWeatherReport
+B	
+serves	factpp/cla

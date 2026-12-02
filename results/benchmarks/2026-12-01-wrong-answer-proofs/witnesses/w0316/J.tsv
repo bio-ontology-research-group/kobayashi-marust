@@ -1,0 +1,2 @@
+DataPropertyDomain(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#nucleotide_sequence> <http://www.w3.org/2001/sw/hcls/ns/transmed/TMO_0215>)
+EquivalentClasses(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231_A_> ObjectIntersectionOf(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231> DataHasValue(<http://example.org/temporary_namespace/resource/tmo_warfarin_example#nucleotide_sequence> "A"^^xsd:string)))

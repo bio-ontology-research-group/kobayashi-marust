@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://ex.org/A> <http://ex.org/E>)
+v2	drop	InverseFunctionalObjectProperty(<http://ex.org/r>)
+v3	drop	SubClassOf(<http://ex.org/A> ObjectHasSelf(<http://ex.org/r>))
+v4	drop	SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/B>))
+v5	drop	SubClassOf(<http://ex.org/B> ObjectMinCardinality(3 <http://ex.org/s> <http://ex.org/E>))
+v6	drop	SubClassOf(<http://ex.org/E> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/A>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>)))

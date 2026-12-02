@@ -1,0 +1,1 @@
+SubClassOf(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_participant> <http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease>))	UseOfIllegalClassExpression

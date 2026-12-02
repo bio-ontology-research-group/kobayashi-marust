@@ -1,0 +1,5 @@
+SubClassOf(<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation> <http://purl.org/olia/olia.owl#ParentheticalPunctuation>)
+SubClassOf(<http://purl.org/olia/olia.owl#ParentheticalPunctuation> <http://purl.org/olia/olia.owl#SecondaryPunctuation>)
+SubClassOf(<http://purl.org/olia/olia.owl#RightParentheticalPunctuation> <http://purl.org/olia/olia.owl#ParentheticalPunctuation>)
+SubClassOf(<http://purl.org/olia/olia.owl#SentenceMedialPunctuation> <http://purl.org/olia/olia.owl#SecondaryPunctuation>)
+SubClassOf(<http://purl.org/olia/stts.owl#SentenceInternalPunctuation> ObjectUnionOf(<http://purl.org/olia/olia.owl#LeftParentheticalPunctuation> <http://purl.org/olia/olia.owl#RightParentheticalPunctuation> <http://purl.org/olia/olia.owl#SentenceMedialPunctuation>))

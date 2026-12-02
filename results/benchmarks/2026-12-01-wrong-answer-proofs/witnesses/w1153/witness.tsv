@@ -1,0 +1,8 @@
+witness	w1153
+suite	random
+ontology	scaled-sroiq-250-4
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-sroiq-250-4.ofn
+query	sub
+A	http://km.bench/random/C101
+B	http://km.bench/random/C249
+serves	elk/cla,whelk/cla

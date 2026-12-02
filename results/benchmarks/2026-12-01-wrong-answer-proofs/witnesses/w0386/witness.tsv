@@ -1,0 +1,8 @@
+witness	w0386
+suite	ore
+ontology	ore_ont_3910
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3910.owl
+query	sub
+A	http://www.absoluteiri.edu/RELAPPROXC559
+B	http://www.absoluteiri.edu/RELAPPROXC558
+serves	oxidowl/cla,whelk/cla

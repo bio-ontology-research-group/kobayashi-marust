@@ -1,0 +1,5 @@
+DisjointClasses(<http://ex.org/B> <http://ex.org/C>)
+FunctionalObjectProperty(<http://ex.org/r>)
+SubClassOf(<http://ex.org/D> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/E>)))
+SubClassOf(<http://ex.org/D> ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>))
+SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

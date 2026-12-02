@@ -1,0 +1,2 @@
+DataPropertyRange(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#conversionFactor> xsd:float)
+SubClassOf(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#MeterToCentimeter> DataHasValue(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#conversionFactor> "100"^^xsd:int))

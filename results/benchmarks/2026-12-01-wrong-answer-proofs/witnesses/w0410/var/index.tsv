@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000251> <http://purl.obolibrary.org/obo/FBbi_00000345>)
+v2	drop	SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000251> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000316>))
+v3	drop	SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000345> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000341>))
+v4	drop	SubClassOf(ObjectIntersectionOf(<http://purl.obolibrary.org/obo/FBbi_00000345> <http://www.absoluteiri.edu/RELAPPROXC1039> <http://www.absoluteiri.edu/RELAPPROXC1040>) <http://purl.obolibrary.org/obo/FBbi_00000246>)
+v5	drop	SubClassOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000316>) <http://www.absoluteiri.edu/RELAPPROXC1040>)
+v6	drop	SubClassOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000341>) <http://www.absoluteiri.edu/RELAPPROXC1039>)

@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	ClassAssertion(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/B>) <http://ex.org/a4>)
+v2	drop	ClassAssertion(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/G>) <http://ex.org/a3>)
+v3	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v4	drop	InverseFunctionalObjectProperty(<http://ex.org/t>)
+v5	drop	SameIndividual(<http://ex.org/a3> <http://ex.org/a4>)
+v6	drop	SubClassOf(<http://ex.org/B> ObjectHasValue(<http://ex.org/t> <http://ex.org/a0>))

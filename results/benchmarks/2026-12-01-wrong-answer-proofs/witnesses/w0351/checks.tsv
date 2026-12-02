@@ -1,0 +1,4 @@
+ext.ofn	hermit	consistent
+ext.ofn	openllet	error:timeout
+ext.ofn	konclude	consistent
+ext.ofn	km	consistent 

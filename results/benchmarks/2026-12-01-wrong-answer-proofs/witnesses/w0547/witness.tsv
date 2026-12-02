@@ -1,0 +1,8 @@
+witness	w0547
+suite	ore
+ontology	ore_ont_7226
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7226.owl
+query	sub
+A	http://www.absoluteiri.edu/RELAPPROXC1023
+B	http://aims.fao.org/aos/geopolitical.owl#area
+serves	oxidowl/cla

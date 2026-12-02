@@ -1,0 +1,41 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models>))
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_append>))
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_empty>))
+Declaration(Class(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#Model>))
+Declaration(ObjectProperty(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#uses>))
+Declaration(ObjectProperty(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesFirstModel>))
+Declaration(ObjectProperty(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesModel>))
+Declaration(ObjectProperty(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesSecondModel>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesFirstModel> (<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesFirstModel>)
+
+SubObjectPropertyOf(<http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesFirstModel> <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesModel>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_append> (<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_append>)
+
+EquivalentClasses(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_append> ObjectIntersectionOf(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models> ObjectExactCardinality(2 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#uses> <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#Model>) ObjectExactCardinality(1 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesFirstModel> <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#Model>) ObjectExactCardinality(1 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesSecondModel> <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#Model>)))
+
+# Class: <http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_empty> (<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_empty>)
+
+EquivalentClasses(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models_empty> ObjectIntersectionOf(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Group_Models> ObjectExactCardinality(0 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-DMWF.owl#usesModel>)))
+
+
+)

@@ -1,0 +1,8 @@
+witness	w0279
+suite	ore
+ontology	ore_ont_1823
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1823.owl
+query	sub
+A	http://www.kanzaki.com/ns/exif#Data-unknown
+B	http://www.kanzaki.com/ns/exif#Data-colorSpace
+serves	oxidowl/cla

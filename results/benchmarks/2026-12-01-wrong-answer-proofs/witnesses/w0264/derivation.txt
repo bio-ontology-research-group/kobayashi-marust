@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) domain(shape) = Node
+  (2) Crosswalk ⊑ ∃shape.{"ellipse"}
+  (3) Node ⊑ Graphic
+
+Derivation:
+  [1] x ∈ Crosswalk    by x is an instance of Crosswalk (assumption)
+  [2] x ∈ ∃shape.{"ellipse"}    by (2) from [1]
+  [3] x ∈ ∃shape.⊤ᴰ    by has a data value from [2]
+  [4] x ∈ Node    by (1) from [3]
+  [5] x ∈ Graphic    by (3) from [4]
+  Hence Crosswalk ⊑ Graphic.

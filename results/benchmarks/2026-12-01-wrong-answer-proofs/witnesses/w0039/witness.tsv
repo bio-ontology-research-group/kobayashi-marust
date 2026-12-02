@@ -1,0 +1,8 @@
+witness	w0039
+suite	ore
+ontology	ore_ont_11157
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11157.owl
+query	sub
+A	http://www.mygrid.org.uk/ontology#Affymetrix_probe_set_id
+B	http://www.mygrid.org.uk/ontology#biological_sequence_id
+serves	factpp/cla,jfact/cla

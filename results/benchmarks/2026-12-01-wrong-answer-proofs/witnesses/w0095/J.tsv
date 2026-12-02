@@ -1,0 +1,6 @@
+FunctionalObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>)
+InverseObjectProperties(<http://purl.org/obo/owl/OBO_REL#bearer_of> <http://purl.org/obo/owl/OBO_REL#inheres_in>)
+SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_24432> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.obolibrary.org/obo/CHEBI_37577>))
+SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_27027> <http://purl.obolibrary.org/obo/CHEBI_24432>)
+SubClassOf(<http://purl.obolibrary.org/obo/CHEBI_27363> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo#has_role> <http://purl.obolibrary.org/obo/CHEBI_27027>))
+SubObjectPropertyOf(<http://purl.obolibrary.org/obo#has_role> <http://purl.org/obo/owl/OBO_REL#bearer_of>)

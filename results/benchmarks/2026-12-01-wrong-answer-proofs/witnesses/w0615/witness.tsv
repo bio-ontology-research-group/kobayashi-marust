@@ -1,0 +1,8 @@
+witness	w0615
+suite	ore
+ontology	ore_ont_8666
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8666.owl
+query	sub
+A	http:/cui.unige.chch/isi/onto/inspire-TN#X_EmptyList
+B	http:/cui.unige.chch/isi/onto/inspire-TN#X_List_Links
+serves	elk/cla,whelk/cla

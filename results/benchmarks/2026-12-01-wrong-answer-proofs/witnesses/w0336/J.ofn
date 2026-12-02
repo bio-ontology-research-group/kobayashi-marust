@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFish>))
+Declaration(Class(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFishCourse>))
+Declaration(Class(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#ConsumableThing>))
+Declaration(Class(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#MealCourse>))
+Declaration(ObjectProperty(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#hasFood>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFishCourse> (<http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFishCourse>)
+
+EquivalentClasses(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFishCourse> ObjectIntersectionOf(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#MealCourse> ObjectAllValuesFrom(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#hasFood> <http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFish>)))
+
+# Class: <http://www.w3.org/2001/sw/WebOnt/guide-src/food#MealCourse> (<http://www.w3.org/2001/sw/WebOnt/guide-src/food#MealCourse>)
+
+SubClassOf(<http://www.w3.org/2001/sw/WebOnt/guide-src/food#MealCourse> <http://www.w3.org/2001/sw/WebOnt/guide-src/food#ConsumableThing>)
+
+
+)

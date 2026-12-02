@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://aims.fao.org/aos/geopolitical.owl#validSince> <http://aims.fao.org/aos/geopolitical.owl#SADC> "1992"^^xsd:string)
+DataPropertyRange(<http://aims.fao.org/aos/geopolitical.owl#validSince> xsd:int)

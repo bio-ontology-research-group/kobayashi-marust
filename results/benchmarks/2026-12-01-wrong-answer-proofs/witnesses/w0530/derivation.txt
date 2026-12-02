@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Nikkor16-85VR ⊑ Lens
+  (2) Nikkor16-85VR ⊑ ∃hasMaxEffectiveFocalLength.{"85"^^xsd:integer}
+  (3) Nikkor16-85VR ⊑ ∃hasMinEffectiveFocalLength.{"16"^^xsd:integer}
+  (4) NormalLens ≡ ((∃hasMaxEffectiveFocalLength.DatatypeRestriction(integer maxExclusive "100"^^xsd:integer) ⊓ ∃hasMinEffectiveFocalLength.DatatypeRestriction(integer minExclusive "24"^^xsd:integer)) ⊔ (∃hasMaxEffectiveFocalLength.DatatypeRestriction(integer minExclusive "24"^^xsd:integer) ⊓ ∃hasMinEffectiveFocalLength.DatatypeRestriction(integer maxInclusive "24"^^xsd:integer)) ⊔ (∃hasMaxEffectiveFocalLength.DatatypeRestriction(integer minInclusive "100"^^xsd:integer) ⊓ ∃hasMinEffectiveFocalLength.DatatypeRestriction(integer maxExclusive "100"^^xsd:integer)) ⊔ ∃hasFixedEffectiveFocalLength.DatatypeRestriction(integer minExclusive "24"^^xsd:integer maxExclusive "100"^^xsd:integer)) ⊓ Lens
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

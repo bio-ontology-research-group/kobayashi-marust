@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) AttributiveAdjective ≡ SyntacticAdjective ⊓ ¬AdjectiveInAdverbialFunction ⊓ ¬PredicativeAdjective
+
+Derivation:
+  [1] x ∈ AttributiveAdjective    by x is an instance of AttributiveAdjective (assumption)
+  [2] x ∈ SyntacticAdjective ⊓ ¬AdjectiveInAdverbialFunction ⊓ ¬PredicativeAdjective    by (1) from [1]
+  [3] x ∈ SyntacticAdjective    by conjunction from [2]
+  Hence AttributiveAdjective ⊑ SyntacticAdjective.

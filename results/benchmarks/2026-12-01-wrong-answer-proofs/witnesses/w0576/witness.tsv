@@ -1,0 +1,9 @@
+witness	w0576
+suite	ore
+ontology	ore_ont_786
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_786.owl
+query	sub
+A	http://www.co-ode.org/ontologies/galen#Anonymous-669
+B	http://www.co-ode.org/ontologies/galen#Anonymous-649
+serves	elk/cla,whelk/cla
+round2_oracle	km

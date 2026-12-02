@@ -1,0 +1,8 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://ex.org/A> <http://ex.org/a0>)
+v2	drop	ClassAssertion(<http://ex.org/B> <http://ex.org/a3>)
+v3	drop	DisjointClasses(<http://ex.org/A> <http://ex.org/B>)
+v4	drop	EquivalentObjectProperties(<http://ex.org/q> <http://ex.org/r>)
+v5	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v6	drop	ObjectPropertyAssertion(<http://ex.org/q> <http://ex.org/a4> <http://ex.org/a3>)
+v7	drop	ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a4> <http://ex.org/a0>)

@@ -1,0 +1,8 @@
+witness	w0179
+suite	ore
+ontology	ore_ont_1478
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1478.owl
+query	sub
+A	http://www.loa-cnr.it/ontologies/InformationObjects.owl#morpheme
+B	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#endurant
+serves	elk/cla,whelk/cla

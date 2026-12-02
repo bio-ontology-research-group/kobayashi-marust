@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) nifext_103 ⊑ nlx_neuron_nt_090802
+  (2) nlx_neuron_nt_090802 ≡ sao1417703748 ⊓ ∃has_neurotransmitter.sao185580330
+
+Derivation:
+  [1] x ∈ nifext_103    by x is an instance of nifext_103 (assumption)
+  [2] x ∈ nlx_neuron_nt_090802    by (1) from [1]
+  [3] x ∈ sao1417703748 ⊓ ∃has_neurotransmitter.sao185580330    by (2) from [2]
+  [4] x ∈ sao1417703748    by conjunction from [3]
+  Hence nifext_103 ⊑ sao1417703748.

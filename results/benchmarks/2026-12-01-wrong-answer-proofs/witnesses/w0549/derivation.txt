@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) Request_Profile ⊑ ∃profile_cap.ExampleCapability
+  (2) ∃profile_cap.ExampleCapability ⊑ RELAPPROXC142
+
+Derivation:
+  [1] x ∈ Request_Profile    by x is an instance of Request_Profile (assumption)
+  [2] x ∈ ∃profile_cap.ExampleCapability    by (1) from [1]
+  [3] x ∈ RELAPPROXC142    by (2) from [2]
+  Hence Request_Profile ⊑ RELAPPROXC142.

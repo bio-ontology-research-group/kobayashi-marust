@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC2268> ObjectSomeValuesFrom(<http://www.biopax.org/release/biopax-level2.owl#ID> <http://www.absoluteiri.edu/RELAPPROXC2265RELAPPROXQ2>))
+v2	drop	SubClassOf(<http://www.biopax.org/release/biopax-level2.owl#xref> <http://www.absoluteiri.edu/RELAPPROXC11>)
+v3	drop	SubClassOf(ObjectSomeValuesFrom(<http://www.biopax.org/release/biopax-level2.owl#ID> owl:Thing) <http://www.biopax.org/release/biopax-level2.owl#xref>)

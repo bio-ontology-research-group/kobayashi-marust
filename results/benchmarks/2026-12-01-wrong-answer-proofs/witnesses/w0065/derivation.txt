@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) AacType ⊑ codeOprPG
+  (2) codeOprPG ⊑ PropertyGroup
+
+Derivation:
+  [1] x ∈ AacType    by x is an instance of AacType (assumption)
+  [2] x ∈ codeOprPG    by (1) from [1]
+  [3] x ∈ PropertyGroup    by (2) from [2]
+  Hence AacType ⊑ PropertyGroup.

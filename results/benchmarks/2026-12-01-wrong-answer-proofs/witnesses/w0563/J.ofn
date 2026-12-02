@@ -1,0 +1,78 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Meritage>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Sauternes>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlanc>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Semillon>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#SemillonOrSauvignonBlanc>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine>))
+Declaration(ObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>))
+Declaration(ObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Red>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Rose>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlancGrape>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SemillonGrape>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#White>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> (<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>)
+
+FunctionalObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>)
+ObjectPropertyDomain(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#Wine>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#Meritage> (<http://swat.cse.lehigh.edu/onto/wine.owl#Meritage>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#Meritage> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine> ObjectMinCardinality(2 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>)))
+SubClassOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Meritage> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#Red>))
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#Sauternes> (<http://swat.cse.lehigh.edu/onto/wine.owl#Sauternes>)
+
+SubClassOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Sauternes> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#White>))
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlanc> (<http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlanc>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlanc> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#SemillonOrSauvignonBlanc> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlancGrape>) ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>)))
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#Semillon> (<http://swat.cse.lehigh.edu/onto/wine.owl#Semillon>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#Semillon> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#SemillonOrSauvignonBlanc> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#SemillonGrape>) ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>)))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne> (<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne>)
+
+ClassAssertion(<http://swat.cse.lehigh.edu/onto/wine.owl#Sauternes> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne>)
+ObjectPropertyAssertion(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne> <http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlancGrape>)
+ObjectPropertyAssertion(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne> <http://swat.cse.lehigh.edu/onto/wine.owl#SemillonGrape>)
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Red> (<http://swat.cse.lehigh.edu/onto/wine.owl#Red>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Rose> (<http://swat.cse.lehigh.edu/onto/wine.owl#Rose>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#White> (<http://swat.cse.lehigh.edu/onto/wine.owl#White>)
+
+
+
+DifferentIndividuals(<http://swat.cse.lehigh.edu/onto/wine.owl#Red> <http://swat.cse.lehigh.edu/onto/wine.owl#Rose> <http://swat.cse.lehigh.edu/onto/wine.owl#White>)
+)

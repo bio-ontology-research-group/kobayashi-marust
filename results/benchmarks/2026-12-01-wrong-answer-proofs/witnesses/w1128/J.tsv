@@ -1,0 +1,2 @@
+EquivalentClasses(<http://km.bench/random/C240> ObjectIntersectionOf(<http://km.bench/random/C4> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r7>) <http://km.bench/random/C134>)))
+SubClassOf(<http://km.bench/random/C4> <http://km.bench/random/C2>)

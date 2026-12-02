@@ -1,0 +1,8 @@
+witness	w0202
+suite	ore
+ontology	ore_ont_15217
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15217.owl
+query	sub
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/4cc694e0-4438-4338-b44e-76a73ac4dcec_dontology.rdfs#Action
+B	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/4cc694e0-4438-4338-b44e-76a73ac4dcec_dontology.rdfs#BioMaterialPackage
+serves	oxidowl/cla

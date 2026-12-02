@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) ADConverter ⊑ AudioAccessory
+
+Derivation:
+  [1] x ∈ ADConverter    by x is an instance of ADConverter (assumption)
+  [2] x ∈ AudioAccessory    by (1) from [1]
+  Hence ADConverter ⊑ AudioAccessory.

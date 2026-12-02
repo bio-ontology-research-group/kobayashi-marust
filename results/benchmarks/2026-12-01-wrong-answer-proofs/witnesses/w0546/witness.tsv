@@ -1,0 +1,8 @@
+witness	w0546
+suite	ore
+ontology	ore_ont_7216
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7216.owl
+query	sub
+A	http://protegeuserexample#Budipine
+B	http://protegeuserexample#Memantine
+serves	jfact/cla,oxidowl/cla

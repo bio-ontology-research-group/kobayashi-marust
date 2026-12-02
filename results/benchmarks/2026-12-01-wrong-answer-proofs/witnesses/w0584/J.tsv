@@ -1,0 +1,1 @@
+EquivalentClasses(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension> ObjectUnionOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension>))

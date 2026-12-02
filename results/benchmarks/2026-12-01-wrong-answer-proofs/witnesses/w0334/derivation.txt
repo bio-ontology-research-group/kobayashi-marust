@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) FunctionalDataProperty(...)  [not used by the rules below]
+  (2) domain(sao841626191) = sao1224657022 ⊔ sao1355908696 ⊔ sao1813327414
+  (3) sao1224657022 ⊑ sao1813327414
+  (4) sao1355908696 ⊑ ∃sao841626191.{"bipolar"}
+  (5) sao1785599611 ⊑ ∃sao841626191.{"multipolar"}
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

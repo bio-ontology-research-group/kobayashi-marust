@@ -1,0 +1,1 @@
+ObjectPropertyDomain(<http://micra.com/COSMO/COSMO.owl#consumes> ObjectUnionOf(<http://micra.com/COSMO/COSMO.owl#Device> <http://micra.com/COSMO/COSMO.owl#ObjectType>))	UseOfIllegalClassExpression

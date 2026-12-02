@@ -1,0 +1,1 @@
+EquivalentClasses(<http://www.kanzaki.com/ns/exif#Data-colorSpace> ObjectUnionOf(<http://www.kanzaki.com/ns/exif#Data-unknown> ObjectOneOf(<http://www.kanzaki.com/ns/exif#sRGB> <http://www.kanzaki.com/ns/exif#uncalibrated>)))

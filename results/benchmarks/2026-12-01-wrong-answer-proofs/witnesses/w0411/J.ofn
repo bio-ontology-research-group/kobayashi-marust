@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject>))
+Declaration(Class(<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource>))
+Declaration(Class(<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType>))
+Declaration(ObjectProperty(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies>))
+Declaration(ObjectProperty(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#isClassifiedBy>))
+Declaration(NamedIndividual(<http://www.ontologydesignpatterns.org/cpont/codo/coddata.owl#LinguisticKType>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies> (<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies>)
+
+InverseObjectProperties(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#isClassifiedBy> <http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject> (<http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject>)
+
+SubClassOf(<http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject> ObjectHasValue(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#isClassifiedBy> <http://www.ontologydesignpatterns.org/cpont/codo/coddata.owl#LinguisticKType>))
+
+# Class: <http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType> (<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType>)
+
+SubClassOf(<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType> ObjectAllValuesFrom(<http://www.ontologydesignpatterns.org/cp/owl/classification.owl#classifies> <http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.ontologydesignpatterns.org/cpont/codo/coddata.owl#LinguisticKType> (<http://www.ontologydesignpatterns.org/cpont/codo/coddata.owl#LinguisticKType>)
+
+ClassAssertion(<http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeType> <http://www.ontologydesignpatterns.org/cpont/codo/coddata.owl#LinguisticKType>)
+
+
+)

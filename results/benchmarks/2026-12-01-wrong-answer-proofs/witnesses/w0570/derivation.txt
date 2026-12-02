@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) BaseUnit ⊑ Unit
+  (2) BaseUnitOrUnitDerivedtWithoutChangingOfDimension ≡ BaseUnit ⊔ UnitDerivedWithoutChangingOfDimension
+  (3) DerivedUnit ⊑ Unit
+  (4) PrefixOrUnit ≡ Prefix ⊔ Unit
+  (5) SimpleUnit ⊑ DerivedUnit
+  (6) UnitDerivedWithoutChangingOfDimension ⊑ SimpleUnit
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

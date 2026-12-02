@@ -1,0 +1,4 @@
+DisjointClasses(<http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease> <http://www.biopax.org/release/biopax-level3.owl#PhysicalEntity>)
+SubClassOf(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> ObjectAllValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_participant> <http://chem2bio2rdf.org/chem2bio2rdf.owl#Disease>))
+SubClassOf(<http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament> ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_participant> <http://www.biopax.org/release/biopax-level3.owl#SmallMolecule>))
+SubClassOf(<http://www.biopax.org/release/biopax-level3.owl#SmallMolecule> <http://www.biopax.org/release/biopax-level3.owl#PhysicalEntity>)

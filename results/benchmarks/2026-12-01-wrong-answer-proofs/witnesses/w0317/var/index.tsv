@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.inter2geo.eu/2008/ontology/GeoSkills#commonName> <http://www.inter2geo.eu/2008/ontology/GeoSkills#Absolute_frequency_r> "Absolute frequentie"@nl)
+v2	drop	DataPropertyRange(<http://www.inter2geo.eu/2008/ontology/GeoSkills#commonName> xsd:string)

@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DryRiesling>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Riesling>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteNonSweetWine>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine>))
+Declaration(ObjectProperty(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasSugar>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Dry>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#OffDry>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Sweet>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DryRiesling> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DryRiesling>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DryRiesling> ObjectIntersectionOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Riesling> ObjectHasValue(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasSugar> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Dry>)))
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteNonSweetWine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteNonSweetWine>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteNonSweetWine> ObjectIntersectionOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine> ObjectAllValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasSugar> ObjectOneOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Dry> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#OffDry>))))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Dry> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Dry>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#OffDry> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#OffDry>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Sweet> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Sweet>)
+
+
+
+DifferentIndividuals(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Dry> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#OffDry> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Sweet>)
+)

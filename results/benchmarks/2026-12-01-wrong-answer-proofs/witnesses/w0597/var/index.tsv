@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#Reference> ObjectUnionOf(ObjectMinCardinality(1 <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#hasInterpretation> owl:Thing) ObjectMinCardinality(1 <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isDenotedBy> owl:Thing)))
+v2	drop	InverseObjectProperties(<http://www.loa-cnr.it/ontologies/DUL.owl#isClassifiedBy> <http://www.loa-cnr.it/ontologies/DUL.owl#classifies>)
+v3	drop	InverseObjectProperties(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#hasInterpretation> <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isInterpretationOf>)
+v4	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/DUL.owl#Action> ObjectMinCardinality(1 <http://www.loa-cnr.it/ontologies/DUL.owl#executesTask> owl:Thing))
+v5	drop	SubObjectPropertyOf(<http://www.loa-cnr.it/ontologies/DUL.owl#classifies> <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isInterpretationOf>)
+v6	drop	SubObjectPropertyOf(<http://www.loa-cnr.it/ontologies/DUL.owl#executesTask> <http://www.loa-cnr.it/ontologies/DUL.owl#isClassifiedBy>)

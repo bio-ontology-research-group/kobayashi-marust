@@ -1,0 +1,8 @@
+witness	w0336
+suite	ore
+ontology	ore_ont_3010
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3010.owl
+query	sub
+A	http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFishCourse
+B	http://www.w3.org/2001/sw/WebOnt/guide-src/food#ConsumableThing
+serves	elk/cla

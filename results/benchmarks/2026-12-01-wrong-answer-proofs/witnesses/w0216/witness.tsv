@@ -1,0 +1,8 @@
+witness	w0216
+suite	ore
+ontology	ore_ont_15514
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15514.owl
+query	sub
+A	http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00147
+B	http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00001
+serves	elk/cla,oxidowl/cla,whelk/cla

@@ -1,0 +1,96 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AbstractObject>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AilmentCondition>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Event>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GenericSubstance>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricFigure>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricallyDescribableThing-Intangible>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#InheritableType>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Malfunction>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Object>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#ObjectType>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalObjectType>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalSubstance>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SituationProcessEventOrState>))
+Declaration(Class(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SubstanceType>))
+Declaration(ObjectProperty(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasAttributeValue>))
+Declaration(ObjectProperty(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasQualitativeAttribute>))
+Declaration(NamedIndividual(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Salient>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasAttributeValue> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasAttributeValue>)
+
+ObjectPropertyDomain(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasAttributeValue> ObjectUnionOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricFigure> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Object> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#ObjectType> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalObjectType> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalSubstance> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SubstanceType>))
+
+# Object Property: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasQualitativeAttribute> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasQualitativeAttribute>)
+
+SubObjectPropertyOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasQualitativeAttribute> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasAttributeValue>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AbstractObject> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AbstractObject>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AbstractObject> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Object>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AilmentCondition> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AilmentCondition>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AilmentCondition> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Malfunction>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Event> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Event>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Event> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SituationProcessEventOrState>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GenericSubstance> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GenericSubstance>)
+
+DisjointClasses(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GenericSubstance> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SituationProcessEventOrState>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricFigure> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricFigure>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricFigure> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricallyDescribableThing-Intangible>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricallyDescribableThing-Intangible> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricallyDescribableThing-Intangible>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GeometricallyDescribableThing-Intangible> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AbstractObject>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Malfunction> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Malfunction>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Malfunction> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Event>)
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Malfunction> ObjectHasValue(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#hasQualitativeAttribute> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Salient>))
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Object> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Object>)
+
+DisjointClasses(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#Object> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SituationProcessEventOrState>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#ObjectType> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#ObjectType>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#ObjectType> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#InheritableType>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalObjectType> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalObjectType>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalObjectType> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#ObjectType>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalSubstance> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalSubstance>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#PhysicalSubstance> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#GenericSubstance>)
+
+# Class: <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SubstanceType> (<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SubstanceType>)
+
+SubClassOf(<http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#SubstanceType> <http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#InheritableType>)
+
+
+
+)

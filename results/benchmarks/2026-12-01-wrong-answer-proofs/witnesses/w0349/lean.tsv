@@ -1,0 +1,3 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: HT Lean certification requires the global consistency route; elc: residual clauses do not hold in the EL canonical model; no ELC certificate appli; cb: live CB publication has no blocked saturation
+v1	finite-model	accepted	7 elements

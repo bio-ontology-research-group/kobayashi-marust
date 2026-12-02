@@ -1,0 +1,8 @@
+witness	w0488
+suite	ore
+ontology	ore_ont_6111
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6111.owl
+query	sub
+A	http://www.owl-ontologies.com/unnamed.owl#Bunch_of_mitochondria
+B	http://www.owl-ontologies.com/unnamed.owl#Probe
+serves	jfact/cla

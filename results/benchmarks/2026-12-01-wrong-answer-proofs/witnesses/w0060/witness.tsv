@@ -1,0 +1,8 @@
+witness	w0060
+suite	ore
+ontology	ore_ont_11623
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11623.owl
+query	sub
+A	http://example.org/factkb#AmpicillinResistance
+B	http://example.org/factkb#AntimicrobialResistance
+serves	jfact/cla

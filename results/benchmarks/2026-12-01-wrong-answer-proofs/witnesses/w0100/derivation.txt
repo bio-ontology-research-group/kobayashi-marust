@@ -1,0 +1,15 @@
+Justification J in DL notation:
+  (1) E10.Transfer_of_Custody ⊑ E7.Activity
+  (2) E2.Temporal_Entity ⊑ E1.CRM_Entity
+  (3) E4.Period ⊑ E2.Temporal_Entity
+  (4) E5.Event ⊑ E4.Period
+  (5) E7.Activity ⊑ E5.Event
+
+Derivation:
+  [1] x ∈ E10.Transfer_of_Custody    by x is an instance of E10.Transfer_of_Custody (assumption)
+  [2] x ∈ E7.Activity    by (1) from [1]
+  [3] x ∈ E5.Event    by (5) from [2]
+  [4] x ∈ E4.Period    by (4) from [3]
+  [5] x ∈ E2.Temporal_Entity    by (3) from [4]
+  [6] x ∈ E1.CRM_Entity    by (2) from [5]
+  Hence E10.Transfer_of_Custody ⊑ E1.CRM_Entity.

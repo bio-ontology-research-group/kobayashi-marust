@@ -1,0 +1,33 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num>))
+Declaration(NamedIndividual(<http://lsdis.cs.uga.edy/EnzyO.owl#R00086>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num> (<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num>)
+
+FunctionalDataProperty(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num>)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://lsdis.cs.uga.edy/EnzyO.owl#R00086> (<http://lsdis.cs.uga.edy/EnzyO.owl#R00086>)
+
+DataPropertyAssertion(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num> <http://lsdis.cs.uga.edy/EnzyO.owl#R00086> "3.6.1.15")
+DataPropertyAssertion(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num> <http://lsdis.cs.uga.edy/EnzyO.owl#R00086> "3.6.1.3")
+
+
+)

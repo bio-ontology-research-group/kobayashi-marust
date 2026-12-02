@@ -1,0 +1,6 @@
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/DUL.owl#Entity> ObjectUnionOf(<http://www.loa-cnr.it/ontologies/DUL.owl#Abstract> <http://www.loa-cnr.it/ontologies/DUL.owl#Event> <http://www.loa-cnr.it/ontologies/DUL.owl#Object> <http://www.loa-cnr.it/ontologies/DUL.owl#Quality> <http://www.loa-cnr.it/ontologies/DUL.owl#Region>))
+EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#Context> ObjectSomeValuesFrom(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isContextOf> <http://www.loa-cnr.it/ontologies/DUL.owl#Entity>))
+InverseObjectProperties(<http://www.loa-cnr.it/ontologies/DUL.owl#isParticipantIn> <http://www.loa-cnr.it/ontologies/DUL.owl#hasParticipant>)
+ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/DUL.owl#isParticipantIn> <http://www.loa-cnr.it/ontologies/DUL.owl#Object>)
+SubClassOf(<http://www.loa-cnr.it/ontologies/DUL.owl#Action> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/DUL.owl#hasParticipant> <http://www.loa-cnr.it/ontologies/DUL.owl#Agent>))
+SubObjectPropertyOf(<http://www.loa-cnr.it/ontologies/DUL.owl#hasParticipant> <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isContextOf>)

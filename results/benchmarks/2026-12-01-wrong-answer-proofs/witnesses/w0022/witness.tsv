@@ -1,0 +1,8 @@
+witness	w0022
+suite	ore
+ontology	ore_ont_10580
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_10580.owl
+query	sub
+A	http://purl.org/obo/owl/BSPO#BSPO_0000026
+B	http://purl.org/obo/owl/BSPO#BSPO_0000071
+serves	oxidowl/cla

@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) DemonstrativePronoun ⊑ DemonstrativeDeterminer ⊔ DemonstrativePronoun
+  (2) AttributivePronoun ≡ Determiner ⊓ Pronoun
+  (3) DemonstrativeDeterminer ⊑ AttributivePronoun
+  (4) DemonstrativePronoun ⊑ Pronoun
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

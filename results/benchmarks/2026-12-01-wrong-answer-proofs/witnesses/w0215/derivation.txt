@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) studies-at ⊑ has-affiliation
+  (2) RELAPPROXC420 ⊑ ∃studies-at.RELAPPROXC47
+  (3) Affiliated-Person ⊑ Person
+  (4) Person ⊑ Tangible-Thing
+  (5) Tangible-Thing ⊑ RELAPPROXC233
+  (6) ∃has-affiliation.⊤ ⊑ Affiliated-Person
+
+Derivation:
+  [1] x ∈ RELAPPROXC420    by x is an instance of RELAPPROXC420 (assumption)
+  [2] x ∈ ∃studies-at.RELAPPROXC47    by (2) from [1]
+  [3] y1 ∈ RELAPPROXC47    by a studies-at-successor required by ∃studies-at.RELAPPROXC47 from [2]
+  [4] x ∈ ∃has-affiliation.⊤    by existential (a studies-at-successor is in ⊤) from [3]
+  [5] x ∈ Affiliated-Person    by (6) from [4]
+  [6] x ∈ Person    by (3) from [5]
+  [7] x ∈ Tangible-Thing    by (4) from [6]
+  [8] x ∈ RELAPPROXC233    by (5) from [7]
+  Hence RELAPPROXC420 ⊑ RELAPPROXC233.

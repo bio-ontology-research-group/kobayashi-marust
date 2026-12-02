@@ -1,0 +1,4 @@
+ClassAssertion(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion>)
+ObjectPropertyAssertion(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#locatedIn> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#FrenchRegion>)
+SubClassOf(ObjectIntersectionOf(<http://www.absoluteiri.edu/RELAPPROXC509> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine>) <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#FrenchWine>)
+SubClassOf(ObjectSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#locatedIn> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#FrenchRegion>) <http://www.absoluteiri.edu/RELAPPROXC509>)

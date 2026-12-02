@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(institution) = Raport  i.e. ∃institution.⊤ ⊑ Raport
+  (2) Mémoire ⊑ =1 institution
+
+Derivation:
+  [1] x ∈ Mémoire    by x is an instance of Mémoire (assumption)
+  [2] x ∈ =1 institution    by (2) from [1]
+  [3] x ∈ ∃institution.⊤    by at least one successor from [2]
+  [4] x ∈ Raport    by (1) from [3]
+  Hence Mémoire ⊑ Raport.

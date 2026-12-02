@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0021772> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0048856> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#results_in_development_of> <http://purl.org/obo/owl/UBERON#UBERON_0002264>)))
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0021988> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0048856> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#results_in_development_of> <http://purl.org/obo/owl/UBERON#UBERON_0002264>)))

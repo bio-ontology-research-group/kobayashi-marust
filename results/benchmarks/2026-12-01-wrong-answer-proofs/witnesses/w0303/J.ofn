@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Gamay>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine>))
+Declaration(ObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#locatedIn>))
+Declaration(ObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#BeaujolaisRegion>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#GamayGrape>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais> (<http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#locatedIn> <http://swat.cse.lehigh.edu/onto/wine.owl#BeaujolaisRegion>)))
+SubClassOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#GamayGrape>))
+SubClassOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais> ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>))
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#Gamay> (<http://swat.cse.lehigh.edu/onto/wine.owl#Gamay>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#Gamay> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#GamayGrape>) ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>)))
+
+
+
+)

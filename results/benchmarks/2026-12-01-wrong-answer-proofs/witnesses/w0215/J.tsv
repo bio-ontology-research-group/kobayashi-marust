@@ -1,0 +1,6 @@
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC420> ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at> <http://www.absoluteiri.edu/RELAPPROXC47>))
+SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person>)
+SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing>)
+SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing> <http://www.absoluteiri.edu/RELAPPROXC233>)
+SubClassOf(ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#has-affiliation> owl:Thing) <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person>)
+SubObjectPropertyOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#has-affiliation>)

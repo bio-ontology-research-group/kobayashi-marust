@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v2	drop	SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/C>))
+v3	drop	SubClassOf(<http://ex.org/C> ObjectMinCardinality(1 <http://ex.org/r> <http://ex.org/C>))

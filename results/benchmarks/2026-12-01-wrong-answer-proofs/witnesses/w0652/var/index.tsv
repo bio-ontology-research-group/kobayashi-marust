@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	InverseObjectProperties(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#hasBeginningTime> <http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#beginningTimeFor>)
+v2	drop	ObjectPropertyDomain(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#hasBeginningTime> <http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#Viewing>)
+v3	drop	SubClassOf(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginningTime> ObjectMinCardinality(1 <http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#beginningTimeFor> owl:Thing))
+v4	drop	SubClassOf(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#Viewing> ObjectAllValuesFrom(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#hasBeginningTime> <http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginninggTime>))

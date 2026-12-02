@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.owl-ontologies.com/symbols.owl#title> <http://www.owl-ontologies.com/symbols.owl#Cauchy_sequence-def_Cauchy_seq> "Definice cauchyovské posloupnosti"@cs)
+v2	drop	DataPropertyRange(<http://www.owl-ontologies.com/symbols.owl#title> xsd:string)

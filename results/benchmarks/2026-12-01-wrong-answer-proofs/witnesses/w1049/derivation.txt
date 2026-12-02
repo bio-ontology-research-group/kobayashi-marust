@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) F , ⊤ are disjoint
+  (2) F(a2)
+
+Derivation:
+  [1] a2 ∈ F    by (2)
+  [2] a2 ∈ F ⊓ ⊤    by conjunction from [1]
+  [3] a2 ∈ ⊥    by (1) from [2]
+  Hence the ontology is inconsistent.

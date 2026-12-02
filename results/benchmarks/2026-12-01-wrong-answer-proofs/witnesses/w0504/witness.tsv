@@ -1,0 +1,8 @@
+witness	w0504
+suite	ore
+ontology	ore_ont_6446
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6446.owl
+query	inconsistent
+A	
+B	
+serves	elk/cla,elk/con,factpp/cla,factpp/con,whelk/cla,whelk/con

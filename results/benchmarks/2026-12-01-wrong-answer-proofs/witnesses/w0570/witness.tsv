@@ -1,0 +1,8 @@
+witness	w0570
+suite	ore
+ontology	ore_ont_7818
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_7818.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/ontology/units.owl#BaseUnitOrUnitDerivedtWithoutChangingOfDimension
+B	http://sweet.jpl.nasa.gov/ontology/units.owl#PrefixOrUnit
+serves	elk/cla,oxidowl/cla

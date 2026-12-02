@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000652> <http://purl.obolibrary.org/obo/TO_0000748>)
+v2	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000736> <http://purl.obolibrary.org/obo/TO_0000836>)
+v3	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000747> <http://purl.obolibrary.org/obo/TO_0000736>)
+v4	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000748> <http://purl.obolibrary.org/obo/TO_0000747>)
+v5	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000836> <http://purl.obolibrary.org/obo/TO_0000839>)
+v6	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000839> <http://purl.obolibrary.org/obo/TO_0000017>)

@@ -1,0 +1,37 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.kupkb.org/data/kupo/KUPO_0001013>))
+Declaration(Class(<http://www.kupkb.org/data/kupo/KUPO_0001015>))
+Declaration(Class(<http://www.kupkb.org/data/kupo/KUPO_0001091>))
+Declaration(Class(<http://www.kupkb.org/data/kupo/KUPO_0001092>))
+Declaration(Class(<http://www.kupkb.org/data/kupo/KUPO_0001093>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.kupkb.org/data/kupo/KUPO_0001015> (<http://www.kupkb.org/data/kupo/KUPO_0001015>)
+
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001015> ObjectUnionOf(<http://www.kupkb.org/data/kupo/KUPO_0001091> <http://www.kupkb.org/data/kupo/KUPO_0001093>))
+
+# Class: <http://www.kupkb.org/data/kupo/KUPO_0001091> (<http://www.kupkb.org/data/kupo/KUPO_0001091>)
+
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001091> <http://www.kupkb.org/data/kupo/KUPO_0001013>)
+
+# Class: <http://www.kupkb.org/data/kupo/KUPO_0001092> (<http://www.kupkb.org/data/kupo/KUPO_0001092>)
+
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001092> <http://www.kupkb.org/data/kupo/KUPO_0001013>)
+
+# Class: <http://www.kupkb.org/data/kupo/KUPO_0001093> (<http://www.kupkb.org/data/kupo/KUPO_0001093>)
+
+SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001093> <http://www.kupkb.org/data/kupo/KUPO_0001092>)
+
+
+)

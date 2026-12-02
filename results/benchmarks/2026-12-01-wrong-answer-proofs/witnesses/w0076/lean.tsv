@@ -1,0 +1,8 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=-
+v1	finite-model	cannot_check	convert: data values (checker is object-only)
+v2	finite-model	cannot_check	convert: data values (checker is object-only)
+v3	finite-model	cannot_check	convert: data values (checker is object-only)
+v4	finite-model	cannot_check	convert: data values (checker is object-only)
+v5	finite-model	cannot_check	convert: data values (checker is object-only)
+v6	finite-model	cannot_check	convert: data values (checker is object-only)

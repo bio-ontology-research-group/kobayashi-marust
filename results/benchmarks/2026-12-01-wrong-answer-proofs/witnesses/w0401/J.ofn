@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://www.biopax.org/release/biopax-level2.owl#MOLECULAR-WEIGHT>))
+Declaration(NamedIndividual(<http://www.biopax.org/examples/glycolysis#smallMolecule111>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.biopax.org/release/biopax-level2.owl#MOLECULAR-WEIGHT> (<http://www.biopax.org/release/biopax-level2.owl#MOLECULAR-WEIGHT>)
+
+DataPropertyRange(<http://www.biopax.org/release/biopax-level2.owl#MOLECULAR-WEIGHT> xsd:double)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.biopax.org/examples/glycolysis#smallMolecule111> (<http://www.biopax.org/examples/glycolysis#smallMolecule111>)
+
+DataPropertyAssertion(<http://www.biopax.org/release/biopax-level2.owl#MOLECULAR-WEIGHT> <http://www.biopax.org/examples/glycolysis#smallMolecule111> "39.098"^^xsd:float)
+
+
+)

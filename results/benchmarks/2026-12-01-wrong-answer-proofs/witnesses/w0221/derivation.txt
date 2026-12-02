@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) LineBarGraph ≡ BarGraph ⊓ LineGraph
+
+Derivation:
+  [1] x ∈ LineBarGraph    by x is an instance of LineBarGraph (assumption)
+  [2] x ∈ BarGraph ⊓ LineGraph    by (1) from [1]
+  [3] x ∈ LineGraph    by conjunction from [2]
+  Hence LineBarGraph ⊑ LineGraph.

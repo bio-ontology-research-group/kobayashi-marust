@@ -1,0 +1,54 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(ObjectProperty(<http://ex.org/r>))
+Declaration(ObjectProperty(<http://ex.org/t>))
+Declaration(NamedIndividual(<http://ex.org/a0>))
+Declaration(NamedIndividual(<http://ex.org/a1>))
+Declaration(NamedIndividual(<http://ex.org/a2>))
+Declaration(NamedIndividual(<http://ex.org/a4>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://ex.org/r> (<http://ex.org/r>)
+
+FunctionalObjectProperty(<http://ex.org/r>)
+
+# Object Property: <http://ex.org/t> (<http://ex.org/t>)
+
+FunctionalObjectProperty(<http://ex.org/t>)
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://ex.org/a0> (<http://ex.org/a0>)
+
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a0> <http://ex.org/a2>)
+
+# Individual: <http://ex.org/a1> (<http://ex.org/a1>)
+
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a1> <http://ex.org/a0>)
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a1> <http://ex.org/a2>)
+ObjectPropertyAssertion(<http://ex.org/t> <http://ex.org/a1> <http://ex.org/a2>)
+ObjectPropertyAssertion(<http://ex.org/t> <http://ex.org/a1> <http://ex.org/a4>)
+
+# Individual: <http://ex.org/a2> (<http://ex.org/a2>)
+
+
+# Individual: <http://ex.org/a4> (<http://ex.org/a4>)
+
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a4> <http://ex.org/a1>)
+
+
+DifferentIndividuals(<http://ex.org/a1> <http://ex.org/a2>)
+)

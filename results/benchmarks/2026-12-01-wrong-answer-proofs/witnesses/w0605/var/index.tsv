@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	InverseObjectProperties(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfies> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfied-by>)
+v2	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session-schema> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#e-collaboration>)
+v3	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfies> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session-schema>))
+v4	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#e-collaboration> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-workflow>)
+v5	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence> ObjectAllValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#satisfied-by> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence-situation>))
+v6	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-workflow> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence>)

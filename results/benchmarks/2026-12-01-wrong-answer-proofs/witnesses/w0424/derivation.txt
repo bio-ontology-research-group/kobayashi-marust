@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) domain(specifically-constantly-dependent-on) = particular  i.e. ∃specifically-constantly-dependent-on.⊤ ⊑ particular
+  (2) domain(about) = information-object  i.e. ∃about.⊤ ⊑ information-object
+  (3) domain(expresses) = information-object  i.e. ∃expresses.⊤ ⊑ information-object
+  (4) domain(interpreted-by) = information-object  i.e. ∃interpreted-by.⊤ ⊑ information-object
+  (5) realizes ≡ realized-by⁻
+  (6) collection ≡ social-object ⊓ ∀member.endurant ⊓ ∃covered-by.role ⊓ ∃member.endurant ⊓ ≥2 member
+  (7) collection , information-object are disjoint
+  (8) physical-plurality ≡ non-agentive-physical-object ⊓ ∃realizes.collection ⊓ ∃specifically-constantly-dependent-on.collection
+  (9) information-object ≡ social-object ⊓ ∀about.particular ⊓ ∀expresses.description ⊓ ∀interpreted-by.(agentive-physical-object ⊔ agentive-social-object) ⊓ ∃realized-by.particular
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

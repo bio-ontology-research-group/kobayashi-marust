@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) AltitudeDependentParameter ≡ Parameter ⊓ ∃hasCoordinate.Altitude
+
+Derivation:
+  [1] x ∈ AltitudeDependentParameter    by x is an instance of AltitudeDependentParameter (assumption)
+  [2] x ∈ Parameter ⊓ ∃hasCoordinate.Altitude    by (1) from [1]
+  [3] x ∈ Parameter    by conjunction from [2]
+  Hence AltitudeDependentParameter ⊑ Parameter.

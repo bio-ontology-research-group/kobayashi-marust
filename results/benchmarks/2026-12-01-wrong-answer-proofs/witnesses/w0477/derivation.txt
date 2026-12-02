@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) CHEBI_17677 ⊑ CHEBI_23521
+  (2) CHEBI_18254 ⊑ CHEBI_33838
+  (3) CHEBI_23521 ⊑ CHEBI_23523
+  (4) CHEBI_23523 ⊑ CHEBI_23524
+  (5) CHEBI_23524 ⊑ CHEBI_39446
+  (6) CHEBI_37563 ⊑ CHEBI_23521
+  (7) CHEBI_39446 ⊑ CHEBI_18254
+  (8) GO_0001882 ≡ GO_0005488 ⊓ ∃results_in_joining_of.CHEBI_33838
+  (9) GO_0002135 ≡ GO_0005488 ⊓ ∃results_in_joining_of.anon_chemical_6
+  (10) anon_chemical_6 ≡ CHEBI_17677 ⊔ CHEBI_37563
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

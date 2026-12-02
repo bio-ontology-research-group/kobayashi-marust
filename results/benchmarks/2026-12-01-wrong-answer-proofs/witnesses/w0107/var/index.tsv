@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num> <http://lsdis.cs.uga.edy/EnzyO.owl#R00086> "3.6.1.15"^^xsd:string)
+v2	drop	DataPropertyAssertion(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num> <http://lsdis.cs.uga.edy/EnzyO.owl#R00086> "3.6.1.3"^^xsd:string)
+v3	drop	FunctionalDataProperty(<http://lsdis.cs.uga.edy/EnzyO.owl#has_ec_num>)

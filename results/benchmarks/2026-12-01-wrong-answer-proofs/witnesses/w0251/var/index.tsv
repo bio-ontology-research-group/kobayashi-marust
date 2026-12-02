@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/olia/olia.owl#AttributivePronoun> ObjectIntersectionOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#Pronoun>))
+v2	drop	SubClassOf(<http://purl.org/olia/morphisto.owl#DemonstrativePronoun> ObjectUnionOf(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer> <http://purl.org/olia/olia.owl#DemonstrativePronoun>))
+v3	drop	SubClassOf(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer> <http://purl.org/olia/olia.owl#AttributivePronoun>)
+v4	drop	SubClassOf(<http://purl.org/olia/olia.owl#DemonstrativePronoun> <http://purl.org/olia/olia.owl#Pronoun>)

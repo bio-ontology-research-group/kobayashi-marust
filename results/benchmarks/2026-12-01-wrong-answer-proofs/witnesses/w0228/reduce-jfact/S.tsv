@@ -1,0 +1,3 @@
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine> ObjectIntersectionOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine> ObjectSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#locatedIn> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion>)))
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine>))
+SubClassOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine> DataSomeValuesFrom(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#hasPrice> xsd:double))

@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(hasScope) = Package  i.e. ∃hasScope.⊤ ⊑ Package
+  (2) DR ⊑ =1 hasScope
+
+Derivation:
+  [1] x ∈ DR    by x is an instance of DR (assumption)
+  [2] x ∈ =1 hasScope    by (2) from [1]
+  [3] x ∈ ∃hasScope.⊤    by at least one successor from [2]
+  [4] x ∈ Package    by (1) from [3]
+  Hence DR ⊑ Package.

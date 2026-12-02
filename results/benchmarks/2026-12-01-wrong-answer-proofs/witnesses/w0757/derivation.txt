@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) r ≡ ri⁻
+  (2) C ⊑ ∀ri.D
+  (3) E ⊑ ∃r.C ⊓ ∃s.B
+
+Derivation:
+  [1] x ∈ E    by x is an instance of E (assumption)
+  [2] x ∈ ∃r.C ⊓ ∃s.B    by (3) from [1]
+  [3] x ∈ ∃r.C    by conjunction from [2]
+  [4] y1 ∈ C    by a r-successor required by ∃r.C from [3]
+  [5] y1 ∈ ∀ri.D    by (2) from [4]
+  [6] x ∈ D    by ∀ propagation via r⁻ ⊑ ri from [5], [4]
+  Hence E ⊑ D.

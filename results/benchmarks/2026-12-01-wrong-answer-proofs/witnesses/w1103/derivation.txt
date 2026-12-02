@@ -1,0 +1,22 @@
+Justification J in DL notation:
+  (1) C101 ⊑ C79
+  (2) C121 ⊑ C13
+  (3) C13 ⊑ C215
+  (4) C215 ⊑ C88
+  (5) C30 ⊑ C12
+  (6) C5 ≡ C121 ⊓ ∃r2.C30
+  (7) C79 ⊑ C5
+  (8) C88 ⊑ C30
+
+Derivation:
+  [1] x ∈ C101    by x is an instance of C101 (assumption)
+  [2] x ∈ C79    by (1) from [1]
+  [3] x ∈ C5    by (7) from [2]
+  [4] x ∈ C121 ⊓ ∃r2.C30    by (6) from [3]
+  [5] x ∈ C121    by conjunction from [4]
+  [6] x ∈ C13    by (2) from [5]
+  [7] x ∈ C215    by (3) from [6]
+  [8] x ∈ C88    by (4) from [7]
+  [9] x ∈ C30    by (8) from [8]
+  [10] x ∈ C12    by (5) from [9]
+  Hence C101 ⊑ C12.

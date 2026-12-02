@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) Bunch_of_mitochondria ⊑ Probe-Clinical_part_of_Cell
+  (2) Probe-Clinical_part_of_Cell ⊑ Probe-Part_of_Cell
+  (3) Probe-Part_of_Cell ⊑ Probe
+
+Derivation:
+  [1] x ∈ Bunch_of_mitochondria    by x is an instance of Bunch_of_mitochondria (assumption)
+  [2] x ∈ Probe-Clinical_part_of_Cell    by (1) from [1]
+  [3] x ∈ Probe-Part_of_Cell    by (2) from [2]
+  [4] x ∈ Probe    by (3) from [3]
+  Hence Bunch_of_mitochondria ⊑ Probe.

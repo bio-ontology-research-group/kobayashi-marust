@@ -1,0 +1,8 @@
+witness	w0063
+suite	ore
+ontology	ore_ont_11647
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11647.owl
+query	sub
+A	http://paul.staroch.name/thesis/SmartHomeWeather.owl#AstronomicalTwilight
+B	http://paul.staroch.name/thesis/SmartHomeWeather.owl#SunBelowHorizon
+serves	elk/cla,whelk/cla

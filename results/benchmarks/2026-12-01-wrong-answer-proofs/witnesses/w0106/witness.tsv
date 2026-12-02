@@ -1,0 +1,8 @@
+witness	w0106
+suite	ore
+ontology	ore_ont_13035
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13035.owl
+query	sub
+A	http://www.absoluteiri.edu/RELAPPROXC359
+B	http://grapson.com/meta#Object
+serves	oxidowl/cla,whelk/cla

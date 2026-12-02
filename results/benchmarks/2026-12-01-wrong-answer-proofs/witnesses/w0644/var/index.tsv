@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.bioassayontology.org/bao#BAO_0200431> ObjectIntersectionOf(<http://www.bioassayontology.org/bao#BAO_0200466> ObjectSomeValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200487> <http://www.bioassayontology.org/bao#BAO_0200079>) ObjectAllValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200487> <http://www.bioassayontology.org/bao#BAO_0200079>)))
+v2	drop	InverseObjectProperties(<http://www.bioassayontology.org/bao#BAO_0200808> <http://www.bioassayontology.org/bao#BAO_0200487>)
+v3	drop	SubClassOf(<http://www.bioassayontology.org/bao#BAO_0200001> <http://www.bioassayontology.org/bao#BAO_0200291>)
+v4	drop	SubClassOf(<http://www.bioassayontology.org/bao#BAO_0200291> ObjectSomeValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200808> <http://www.bioassayontology.org/bao#BAO_0200431>))

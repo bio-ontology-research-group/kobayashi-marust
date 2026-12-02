@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#knowledgeResource> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#working-resource>)
+v2	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC283> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object>)
+v3	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC283> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#classified-by> ObjectOneOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#working-resource>)))
+v4	drop	SubClassOf(ObjectIntersectionOf(<http://www.absoluteiri.edu/RELAPPROXC267> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#information-object>) <http://www.absoluteiri.edu/RELAPPROXC262>)
+v5	drop	SubClassOf(ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#classified-by> <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#knowledgeResource>) <http://www.absoluteiri.edu/RELAPPROXC267>)

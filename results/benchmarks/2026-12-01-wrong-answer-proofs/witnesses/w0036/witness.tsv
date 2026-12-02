@@ -1,0 +1,8 @@
+witness	w0036
+suite	ore
+ontology	ore_ont_11125
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11125.owl
+query	sub
+A	http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#CountryPercent
+B	http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#Border
+serves	elk/cla,oxidowl/cla,whelk/cla

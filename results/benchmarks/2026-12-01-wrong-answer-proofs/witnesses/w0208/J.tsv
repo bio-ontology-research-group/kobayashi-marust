@@ -1,0 +1,3 @@
+EquivalentClasses(<http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Article_in_Book> <http://lsdis.cs.uga.edu/projects/semdis/opus#Book_Chapter>)
+EquivalentClasses(<http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Publication> <http://lsdis.cs.uga.edu/projects/semdis/opus#Publication>)
+SubClassOf(<http://lsdis.cs.uga.edu/projects/semdis/opus#Book_Chapter> <http://lsdis.cs.uga.edu/projects/semdis/opus#Publication>)

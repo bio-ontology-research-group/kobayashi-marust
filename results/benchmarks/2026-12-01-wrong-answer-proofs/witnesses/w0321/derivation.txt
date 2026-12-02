@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) GO_0003857 ≡ GO_0003824 ⊓ ∃OBO_REL_has_input.CHEBI_15455 ⊓ ∃OBO_REL_has_input.CHEBI_15846 ⊓ ∃OBO_REL_has_output.CHEBI_15378 ⊓ ∃OBO_REL_has_output.CHEBI_15489 ⊓ ∃OBO_REL_has_output.CHEBI_16908
+  (2) GO_0016509 ≡ GO_0003824 ⊓ ∃OBO_REL_has_input.CHEBI_15455 ⊓ ∃OBO_REL_has_input.CHEBI_15846 ⊓ ∃OBO_REL_has_output.CHEBI_15378 ⊓ ∃OBO_REL_has_output.CHEBI_15489 ⊓ ∃OBO_REL_has_output.CHEBI_16908
+
+Derivation:
+  [1] x ∈ GO_0003857    by x is an instance of GO_0003857 (assumption)
+  [2] x ∈ GO_0003824 ⊓ ∃OBO_REL_has_input.CHEBI_15455 ⊓ ∃OBO_REL_has_input.CHEBI_15846 ⊓ ∃OBO_REL_has_output.CHEBI_15378 ⊓ ∃OBO_REL_has_output.CHEBI_15489 ⊓ ∃OBO_REL_has_output.CHEBI_16908    by (1) from [1]
+  [3] x ∈ GO_0016509    by (2) from [2]
+  Hence GO_0003857 ⊑ GO_0016509.

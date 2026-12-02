@@ -1,0 +1,3 @@
+InverseObjectProperties(<http://km.bench/random/r1> <http://km.bench/random/r0>)
+ObjectPropertyRange(<http://km.bench/random/r0> <http://km.bench/random/C20>)
+SubClassOf(<http://km.bench/random/C9> ObjectSomeValuesFrom(<http://km.bench/random/r1> ObjectSomeValuesFrom(<http://km.bench/random/r2> <http://km.bench/random/C3>)))

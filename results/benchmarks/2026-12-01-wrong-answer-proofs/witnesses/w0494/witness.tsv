@@ -1,0 +1,8 @@
+witness	w0494
+suite	ore
+ontology	ore_ont_6258
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6258.owl
+query	unsat
+A	http://www.loa-cnr.it/ontologies/OD/odSolutions.owl#CompetencyQuestion
+B	
+serves	oxidowl/cla

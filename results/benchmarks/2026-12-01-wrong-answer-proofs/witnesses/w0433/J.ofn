@@ -1,0 +1,73 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedAgent>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedBacillusAnthracis>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacillusAnthracis>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacterialAgent>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Bacterium>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiochemicalAgent>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiologicallyActiveSubstance>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#CorpuscularObject>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Microorganism>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#OrganicObject>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Organism>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Substance>))
+############################
+#   Classes
+############################
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedAgent> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedAgent>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedAgent> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiochemicalAgent>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedBacillusAnthracis> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedBacillusAnthracis>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedBacillusAnthracis> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedAgent>)
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedBacillusAnthracis> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacillusAnthracis>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacillusAnthracis> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacillusAnthracis>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacillusAnthracis> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacterialAgent>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacterialAgent> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacterialAgent>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BacterialAgent> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Bacterium>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Bacterium> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Bacterium>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Bacterium> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Microorganism>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiochemicalAgent> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiochemicalAgent>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiochemicalAgent> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiologicallyActiveSubstance>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiologicallyActiveSubstance> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiologicallyActiveSubstance>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#BiologicallyActiveSubstance> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Substance>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#CorpuscularObject> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#CorpuscularObject>)
+
+DisjointClasses(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#CorpuscularObject> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Substance>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Microorganism> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Microorganism>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Microorganism> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Organism>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#OrganicObject> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#OrganicObject>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#OrganicObject> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#CorpuscularObject>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Organism> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Organism>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#Organism> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#OrganicObject>)
+
+
+)

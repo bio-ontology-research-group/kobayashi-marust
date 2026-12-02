@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) DatatypeDefinition(...)  [not used by the rules below]
+  (2) DatatypeDefinition(...)  [not used by the rules below]
+  (3) HighPriceWine ≡ ∃hasPrice.HighPriceForWine
+  (4) LowPriceWine ≡ ∃hasPrice.LowPriceForWine
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

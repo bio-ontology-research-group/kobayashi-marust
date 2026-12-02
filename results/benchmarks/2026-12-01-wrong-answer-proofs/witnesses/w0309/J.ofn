@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Quality.owl#sao1786354232>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao-250931889>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1145756102>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1799103720>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao317384566>))
+Declaration(ObjectProperty(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao5320776245>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1145756102> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1145756102>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1145756102> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao-250931889>)
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1799103720> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1799103720>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1799103720> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1145756102>)
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao317384566> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao317384566>)
+
+EquivalentClasses(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao317384566> ObjectIntersectionOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao1799103720> ObjectSomeValuesFrom(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao5320776245> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Quality.owl#sao1786354232>)))
+
+
+)

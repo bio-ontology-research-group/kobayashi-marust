@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://ontology.dumontierlab.com/subatomic-particle-primitive#BetaParticle> ObjectUnionOf(<http://ontology.dumontierlab.com/subatomic-particle-primitive#Electron> <http://ontology.dumontierlab.com/subatomic-particle-primitive#Positron>))

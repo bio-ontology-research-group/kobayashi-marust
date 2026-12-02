@@ -1,0 +1,9 @@
+status	ok
+factory	cli
+oracle	classification-claim
+ontology_logical_axioms	562
+module_logical_axioms	562
+result_axioms	2
+checks	18
+module_s	0.830883763
+search_s	2.167434377

@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Apply_Model> ObjectIntersectionOf(<http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator> DataExactCardinality(1 <http://www.e-LICO.eu/ontologies/dmo/e-Lico-eProPlan-Core.owl#operatorName> DataOneOf("apply_model"^^xsd:string))))

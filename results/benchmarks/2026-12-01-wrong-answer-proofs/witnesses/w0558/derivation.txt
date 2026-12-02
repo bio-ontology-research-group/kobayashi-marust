@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) Agent ⊑ PrepositionalComplement
+  (2) PrepositionalComplement ≡ Complement ⊓ PrepositionalSyntagm
+  (3) PrepositionalSyntagm ≡ Syntagm ⊓ ∀head.Preposition ⊓ ∃head.Preposition
+
+Derivation:
+  [1] x ∈ Agent    by x is an instance of Agent (assumption)
+  [2] x ∈ PrepositionalComplement    by (1) from [1]
+  [3] x ∈ Complement ⊓ PrepositionalSyntagm    by (2) from [2]
+  [4] x ∈ PrepositionalSyntagm    by conjunction from [3]
+  [5] x ∈ Syntagm ⊓ ∀head.Preposition ⊓ ∃head.Preposition    by (3) from [4]
+  [6] x ∈ Syntagm    by conjunction from [5]
+  Hence Agent ⊑ Syntagm.

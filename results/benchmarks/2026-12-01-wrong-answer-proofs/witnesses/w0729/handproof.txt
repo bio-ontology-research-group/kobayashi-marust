@@ -1,0 +1,6 @@
+Hand proof of B ⊑ G:
+(1) r ≡ ri⁻   (2) r is functional   (3) A ⊑ ∃ri.Self   (4) B ⊑ ∃ri.D   (5) B ⊑ ∃r⁻.G   (6) D ⊑ ∀s⁻.A   (7) D ⊑ ∃s.Self   (8) G ⊑ ∃r⁻.B
+Every b ∈ B has r(b, b): by (4) some d ∈ D has r(d, b) (1); s(d, d) (7) gives d ∈ A (6), so r(d, d) (3, 1);
+d has r-successors b and d, so b = d (2).
+Let b ∈ B. By (5) some g ∈ G has r(g, b); by (8) some b' ∈ B has r(b', g). b' has r-successors g and b'
+(r(b', b') as above), so g = b' (2) and g ∈ B. Then g has r-successors b and g, so b = g (2). Hence b ∈ G.

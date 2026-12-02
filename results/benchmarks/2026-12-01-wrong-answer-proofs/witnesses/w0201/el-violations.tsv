@@ -1,0 +1,6 @@
+DisjointUnion(<f://m#AdministrativeArea> <f://m#Country> <f://m#Province>)	UseOfIllegalAxiom
+DisjointUnion(<f://m#GeographicalNonPoliticalThing> <f://m#Continent> <f://m#Desert> <f://m#Estuary> <f://m#Island> <f://m#Islands> <f://m#Mountain> <f://m#Mountains> <f://m#Source> <f://m#Water>)	UseOfIllegalAxiom
+DisjointUnion(<f://m#NonGeographicalPoliticalThing> <f://m#Border> <f://m#Country> <f://m#Organization> <f://m#Province>)	UseOfIllegalAxiom
+DisjointUnion(<f://m#PoliticalThing> <f://m#City> <f://m#NonGeographicalPoliticalThing>)	UseOfIllegalAxiom
+DisjointUnion(<f://m#Water> <f://m#Lake> <f://m#River> <f://m#Sea>)	UseOfIllegalAxiom
+EquivalentClasses(<f://m#EncompassedArea> ObjectIntersectionOf(<f://m#LargeArea> ObjectComplementOf(<f://m#Continent>) ObjectComplementOf(<f://m#Sea>)))	UseOfIllegalClassExpression

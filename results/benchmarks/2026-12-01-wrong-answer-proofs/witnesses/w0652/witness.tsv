@@ -1,0 +1,8 @@
+witness	w0652
+suite	ore
+ontology	ore_ont_9557
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9557.owl
+query	sub
+A	http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginningTime
+B	http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginninggTime
+serves	elk/cla,whelk/cla

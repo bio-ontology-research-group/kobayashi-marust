@@ -1,0 +1,22 @@
+Prefix(:=<urn:km:witness-query#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-query>
+
+Declaration(Class(<http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-167>))
+Declaration(Class(<http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-172>))
+############################
+#   Classes
+############################
+
+# Class: <http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-167> (<http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-167>)
+
+SubClassOf(<http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-167> <http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-172>)
+
+
+)

@@ -1,0 +1,4 @@
+ClassAssertion(<http://ex.org/A> <http://ex.org/a5>)
+DataPropertyAssertion(<http://ex.org/d1> <http://ex.org/a5> "1"^^xsd:integer)
+DataPropertyAssertion(<http://ex.org/d1> <http://ex.org/a5> "2"^^xsd:integer)
+SubClassOf(<http://ex.org/A> DataMaxCardinality(1 <http://ex.org/d1> rdfs:Literal))

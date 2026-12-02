@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) FunctionalObjectProperty(...)  [not used by the rules below]
+  (2) s ⊑ r
+  (3) FunctionalDataProperty(...)  [not used by the rules below]
+  (4) A ⊑ ∃r.{a4}
+  (5) DataPropertyAssertion(...)  [not used by the rules below]
+  (6) A(a2)
+  (7) ∃s.{a0}(a2)
+  (8) DataPropertyAssertion(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

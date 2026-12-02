@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.csml.org/cso/version3/cso30.owl#Image>))
+Declaration(DataProperty(<http://www.csml.org/cso/version3/cso30.owl#FILETYPE>))
+Declaration(NamedIndividual(<http://www.csml.org/cso/version3/cso30.owl#230>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.csml.org/cso/version3/cso30.owl#Image> (<http://www.csml.org/cso/version3/cso30.owl#Image>)
+
+SubClassOf(<http://www.csml.org/cso/version3/cso30.owl#Image> DataExactCardinality(1 <http://www.csml.org/cso/version3/cso30.owl#FILETYPE>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.csml.org/cso/version3/cso30.owl#230> (<http://www.csml.org/cso/version3/cso30.owl#230>)
+
+ClassAssertion(<http://www.csml.org/cso/version3/cso30.owl#Image> <http://www.csml.org/cso/version3/cso30.owl#230>)
+DataPropertyAssertion(<http://www.csml.org/cso/version3/cso30.owl#FILETYPE> <http://www.csml.org/cso/version3/cso30.owl#230> "internal")
+
+
+)

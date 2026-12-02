@@ -1,0 +1,2 @@
+EquivalentClasses(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2508> ObjectUnionOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2500> <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2502>))
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2508> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#_birnlex_retired_class>)

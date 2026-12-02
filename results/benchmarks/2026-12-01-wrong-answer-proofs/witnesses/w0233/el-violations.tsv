@@ -1,0 +1,1 @@
+SubClassOf(<http://purl.org/co/List> ObjectIntersectionOf(<http://purl.org/co/Bag> ObjectAllValuesFrom(<http://purl.org/co/item> <http://purl.org/co/ListItem>)))	UseOfIllegalClassExpression

@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/UBERON#FMA_75364-MA_0001117>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#FMA_7647-MA_0000216-MIAA_0000183-XAO_0000020-ZFA_0000075>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#part_of>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/UBERON#FMA_75364-MA_0001117> (<http://purl.org/obo/owl/UBERON#FMA_75364-MA_0001117>)
+
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#FMA_75364-MA_0001117> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#FMA_7647-MA_0000216-MIAA_0000183-XAO_0000020-ZFA_0000075>)))
+
+# Class: <http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938> (<http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938>)
+
+SubClassOf(<http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#FMA_7647-MA_0000216-MIAA_0000183-XAO_0000020-ZFA_0000075>))
+
+
+)

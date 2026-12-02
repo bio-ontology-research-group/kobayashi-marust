@@ -1,0 +1,8 @@
+witness	w0362
+suite	ore
+ontology	ore_ont_3504
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3504.owl
+query	sub
+A	http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#CommunicationEvent
+B	http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#Event
+serves	oxidowl/cla

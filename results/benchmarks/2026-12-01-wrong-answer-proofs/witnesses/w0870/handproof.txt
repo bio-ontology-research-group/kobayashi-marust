@@ -1,0 +1,6 @@
+Hand proof that A is unsatisfiable:
+(1) r functional (2) r inverse functional (3) A ⊑ ∃r.E (4) B ⊑ ∃r.A (5) B ⊓ D ⊑ ⊥ (6) E ⊑ ∃r.C ⊓ ∃s.B (7) E ⊑ ∃r.Self (8) A ⊓ C ⊑ D
+Every a ∈ A equals its E-successor and lies in C and D: by (3) r(a, e) with e ∈ E; by (7) r(e, e); by (2) a = e;
+by (6) r(e, c) with c ∈ C, and by (1) c = e; so a ∈ A ⊓ C ⊑ D (8), and r(a, a).
+Let a ∈ A. As a ∈ E, by (6) s(a, b) with b ∈ B; by (4) r(b, a') with a' ∈ A. By the above r(a', a'), so a' has the
+r-predecessors b and a' and b = a' (2). Hence b ∈ A, so b ∈ D, and b ∈ B ⊓ D contradicts (5).

@@ -1,0 +1,6 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: compact bridge output cannot bypass HT certification; ht: compact bridge output cannot bypass HT certification; ht: compact bridge output cannot bypass HT certification; cb: nominal mode: certified CB would use the unordered regime, which is incomplete w
+v1	finite-model	cannot_check	convert: data values (checker is object-only)
+v2	finite-model	cannot_check	convert: data values (checker is object-only)
+v3	finite-model	cannot_check	convert: data values (checker is object-only)
+v4	finite-model	cannot_check	convert: data values (checker is object-only)

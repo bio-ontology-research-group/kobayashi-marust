@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	AsymmetricObjectProperty(<http://km.bench/random/r1>)
+v2	drop	ClassAssertion(<http://km.bench/random/C10> <http://km.bench/random/i2>)
+v3	drop	EquivalentClasses(<http://km.bench/random/C8> ObjectIntersectionOf(<http://km.bench/random/C15> ObjectSomeValuesFrom(<http://km.bench/random/r1> <http://km.bench/random/C14>)))
+v4	drop	InverseObjectProperties(<http://km.bench/random/r0> <http://km.bench/random/r1>)
+v5	drop	SubClassOf(<http://km.bench/random/C10> <http://km.bench/random/C8>)
+v6	drop	SymmetricObjectProperty(<http://km.bench/random/r0>)

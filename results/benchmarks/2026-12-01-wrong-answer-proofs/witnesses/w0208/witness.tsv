@@ -1,0 +1,8 @@
+witness	w0208
+suite	ore
+ontology	ore_ont_15318
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15318.owl
+query	sub
+A	http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Article_in_Book
+B	http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Publication
+serves	oxidowl/cla

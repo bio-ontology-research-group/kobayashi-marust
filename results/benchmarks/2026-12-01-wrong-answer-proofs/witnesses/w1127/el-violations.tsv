@@ -1,0 +1,2 @@
+FunctionalObjectProperty(<http://km.bench/random/r4>)	UseOfIllegalAxiom
+SubClassOf(<http://km.bench/random/C203> ObjectIntersectionOf(ObjectAllValuesFrom(<http://km.bench/random/r2> <http://km.bench/random/C106>) ObjectMinCardinality(2 <http://km.bench/random/r4> <http://km.bench/random/C116>)))	UseOfIllegalClassExpression

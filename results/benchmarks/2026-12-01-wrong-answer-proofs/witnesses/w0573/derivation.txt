@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) AdverbialNoun ⊑ Adverb ⊓ CommonNoun
+
+Derivation:
+  [1] x ∈ AdverbialNoun    by x is an instance of AdverbialNoun (assumption)
+  [2] x ∈ Adverb ⊓ CommonNoun    by (1) from [1]
+  [3] x ∈ CommonNoun    by conjunction from [2]
+  Hence AdverbialNoun ⊑ CommonNoun.

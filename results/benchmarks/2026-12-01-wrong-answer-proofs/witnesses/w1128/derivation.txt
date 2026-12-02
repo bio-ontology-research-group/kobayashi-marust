@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) C240 ≡ C4 ⊓ ∃r7⁻.C134
+  (2) C4 ⊑ C2
+
+Derivation:
+  [1] x ∈ C240    by x is an instance of C240 (assumption)
+  [2] x ∈ C4 ⊓ ∃r7⁻.C134    by (1) from [1]
+  [3] x ∈ C4    by conjunction from [2]
+  [4] x ∈ C2    by (2) from [3]
+  Hence C240 ⊑ C2.

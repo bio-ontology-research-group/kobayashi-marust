@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) A ⊑ ∃s.E
+  (2) E , ⊤ are disjoint
+
+Derivation:
+  [1] x ∈ A    by x is an instance of A (assumption)
+  [2] x ∈ ∃s.E    by (1) from [1]
+  [3] y1 ∈ E    by a s-successor required by ∃s.E from [2]
+  [4] y1 ∈ E ⊓ ⊤    by conjunction from [3]
+  [5] y1 ∈ ⊥    by (2) from [4]
+  [6] x ∈ ⊥    by a related element is impossible from [5], [3]
+  Hence A is unsatisfiable.

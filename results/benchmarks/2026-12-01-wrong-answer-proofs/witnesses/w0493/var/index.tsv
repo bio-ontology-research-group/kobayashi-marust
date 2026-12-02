@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale> ObjectIntersectionOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region> ObjectAllValuesFrom(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#proper-part> ObjectComplementOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region>))))
+v2	drop	SubClassOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region> <http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#abstract>)

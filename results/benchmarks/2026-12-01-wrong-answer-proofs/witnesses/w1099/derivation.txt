@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) C10 ≡ C5 ⊓ ∃r2.C23
+
+Derivation:
+  [1] x ∈ C10    by x is an instance of C10 (assumption)
+  [2] x ∈ C5 ⊓ ∃r2.C23    by (1) from [1]
+  [3] x ∈ C5    by conjunction from [2]
+  Hence C10 ⊑ C5.

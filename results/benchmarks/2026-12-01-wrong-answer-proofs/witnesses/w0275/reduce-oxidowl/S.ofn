@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://purl.org/biotop/dev#Action>))
+Declaration(Class(<http://purl.org/biotop/dev#ArtefactRole>))
+Declaration(Class(<http://purl.org/biotop/dev#BiologicalAction>))
+Declaration(Class(<http://purl.org/biotop/dev#MachineAction>))
+Declaration(Class(<http://purl.org/biotop/dev#MaterialEntity>))
+Declaration(Class(<http://purl.org/biotop/dev#StructuredBiologicalEntity>))
+Declaration(ObjectProperty(<http://purl.org/biotop/dev#hasAgent>))
+Declaration(ObjectProperty(<http://purl.org/biotop/dev#hasGranularPart>))
+Declaration(ObjectProperty(<http://purl.org/biotop/dev#hasInherence>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/biotop/dev#BiologicalAction> (<http://purl.org/biotop/dev#BiologicalAction>)
+
+EquivalentClasses(<http://purl.org/biotop/dev#BiologicalAction> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> ObjectUnionOf(<http://purl.org/biotop/dev#StructuredBiologicalEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasGranularPart> <http://purl.org/biotop/dev#StructuredBiologicalEntity>))))
+
+# Class: <http://purl.org/biotop/dev#MachineAction> (<http://purl.org/biotop/dev#MachineAction>)
+
+EquivalentClasses(<http://purl.org/biotop/dev#MachineAction> ObjectIntersectionOf(<http://purl.org/biotop/dev#Action> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> ObjectIntersectionOf(<http://purl.org/biotop/dev#MaterialEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasInherence> <http://purl.org/biotop/dev#ArtefactRole>))) ObjectAllValuesFrom(<http://purl.org/biotop/dev#hasAgent> ObjectComplementOf(ObjectUnionOf(<http://purl.org/biotop/dev#StructuredBiologicalEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasGranularPart> <http://purl.org/biotop/dev#StructuredBiologicalEntity>))))))
+
+
+)

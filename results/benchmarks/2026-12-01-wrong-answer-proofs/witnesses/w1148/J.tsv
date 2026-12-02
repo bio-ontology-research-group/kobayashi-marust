@@ -1,0 +1,3 @@
+AsymmetricObjectProperty(<http://km.bench/random/r0>)
+ClassAssertion(<http://km.bench/random/C13> <http://km.bench/random/i2>)
+SubClassOf(<http://km.bench/random/C13> ObjectSomeValuesFrom(<http://km.bench/random/r2> ObjectHasSelf(<http://km.bench/random/r0>)))

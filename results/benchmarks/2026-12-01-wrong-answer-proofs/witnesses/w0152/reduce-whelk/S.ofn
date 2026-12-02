@@ -1,0 +1,200 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CabernetFranc>))
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Wine>))
+Declaration(ObjectProperty(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Bancroft>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CabernetFrancGrape>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauChevalBlanc>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDYchem>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDeMeursault>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauLafiteRothschild>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMargauxWinery>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMorgon>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeLaPoussie>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeVougeot>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CongressSprings>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Corbans>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CortonMontrachet>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Cotturi>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DAnjou>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Elyse>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Forman>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Foxen>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#GaryFarrell>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KalinCellars>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KathrynKennedy>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#LaneTanner>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Longridge>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Marietta>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#McGuinnesso>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#MountEdenVineyard>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Mountadam>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PageMillWinery>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PeterMccoy>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PulignyMontrachet>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SantaCruzMountainVineyard>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SaucelitoCanyon>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossRothermel>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossVolrad>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SeanThackrey>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Selaks>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SevreEtMaine>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#StGenevieve>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Stonleigh>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Taylor>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Ventana>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLane>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLaneCabernetFranc>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CabernetFranc> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CabernetFranc>)
+
+EquivalentClasses(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CabernetFranc> ObjectIntersectionOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Wine> ObjectHasValue(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CabernetFrancGrape>) ObjectMaxCardinality(1 <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#madeFromGrape>)))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Bancroft> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Bancroft>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauChevalBlanc> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauChevalBlanc>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDYchem> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDYchem>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDeMeursault> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDeMeursault>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauLafiteRothschild> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauLafiteRothschild>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMargauxWinery> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMargauxWinery>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMorgon> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMorgon>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeLaPoussie> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeLaPoussie>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeVougeot> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeVougeot>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CongressSprings> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CongressSprings>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Corbans> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Corbans>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CortonMontrachet> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CortonMontrachet>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Cotturi> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Cotturi>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DAnjou> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DAnjou>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Elyse> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Elyse>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Forman> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Forman>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Foxen> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Foxen>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#GaryFarrell> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#GaryFarrell>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KalinCellars> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KalinCellars>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KathrynKennedy> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KathrynKennedy>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#LaneTanner> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#LaneTanner>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Longridge> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Longridge>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Marietta> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Marietta>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#McGuinnesso> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#McGuinnesso>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#MountEdenVineyard> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#MountEdenVineyard>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Mountadam> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Mountadam>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PageMillWinery> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PageMillWinery>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PeterMccoy> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PeterMccoy>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PulignyMontrachet> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PulignyMontrachet>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SantaCruzMountainVineyard> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SantaCruzMountainVineyard>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SaucelitoCanyon> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SaucelitoCanyon>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossRothermel> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossRothermel>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossVolrad> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossVolrad>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SeanThackrey> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SeanThackrey>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Selaks> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Selaks>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SevreEtMaine> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SevreEtMaine>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#StGenevieve> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#StGenevieve>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Stonleigh> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Stonleigh>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Taylor> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Taylor>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Ventana> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Ventana>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLane> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLane>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLaneCabernetFranc> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLaneCabernetFranc>)
+
+ClassAssertion(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CabernetFranc> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLaneCabernetFranc>)
+
+
+DifferentIndividuals(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Bancroft> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauChevalBlanc> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDYchem> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauDeMeursault> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauLafiteRothschild> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMargauxWinery> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ChateauMorgon> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeLaPoussie> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#ClosDeVougeot> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CongressSprings> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Corbans> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#CortonMontrachet> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Cotturi> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DAnjou> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Elyse> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Forman> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Foxen> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#GaryFarrell> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KalinCellars> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#KathrynKennedy> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#LaneTanner> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Longridge> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Marietta> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#McGuinnesso> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#MountEdenVineyard> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Mountadam> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PageMillWinery> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PeterMccoy> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#PulignyMontrachet> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SantaCruzMountainVineyard> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SaucelitoCanyon> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossRothermel> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SchlossVolrad> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SeanThackrey> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Selaks> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#SevreEtMaine> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#StGenevieve> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Stonleigh> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Taylor> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Ventana> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhitehallLane>)
+)

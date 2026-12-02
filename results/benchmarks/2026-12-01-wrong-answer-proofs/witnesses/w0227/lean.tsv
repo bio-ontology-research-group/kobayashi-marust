@@ -1,0 +1,6 @@
+object	check	result	detail
+J	entailment-certificate	accepted	exit=0 holds=True accepted=elc-cert-check
+v1	finite-model	cannot_check	no export (exit 2) rg/TR/2003/PR-owl-guide-20031209/wine#HighPriceForWine> is outside the OWL 2 datatype map and has no datatype definition
+v2	finite-model	cannot_check	no export (exit 2) org/TR/2003/PR-owl-guide-20031209/wine#LowPriceForWine> is outside the OWL 2 datatype map and has no datatype definition
+v3	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)
+v4	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)

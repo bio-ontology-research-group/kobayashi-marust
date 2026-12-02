@@ -1,0 +1,8 @@
+witness	w0387
+suite	ore
+ontology	ore_ont_3910
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3910.owl
+query	nonsub
+A	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion
+B	http://www.absoluteiri.edu/RELAPPROXC509
+serves	jfact/cla

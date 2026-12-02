@@ -1,0 +1,8 @@
+witness	w0943
+suite	random
+ontology	fuzz-standard-fz3-m22_79
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/fuzz-standard-fz3-m22_79.ofn
+query	inconsistent
+A	
+B	
+serves	elk/cla,elk/con

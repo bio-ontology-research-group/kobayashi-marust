@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) nameListFR ⊑ hasListName
+  (2) RELAPPROXC1023 ⊑ ∃nameListFR.RELAPPROXC410RELAPPROXQ2
+  (3) ∃hasListName.⊤ ⊑ area
+
+Derivation:
+  [1] x ∈ RELAPPROXC1023    by x is an instance of RELAPPROXC1023 (assumption)
+  [2] x ∈ ∃nameListFR.RELAPPROXC410RELAPPROXQ2    by (2) from [1]
+  [3] y1 ∈ RELAPPROXC410RELAPPROXQ2    by a nameListFR-successor required by ∃nameListFR.RELAPPROXC410RELAPPROXQ2 from [2]
+  [4] x ∈ ∃hasListName.⊤    by existential (a nameListFR-successor is in ⊤) from [3]
+  [5] x ∈ area    by (3) from [4]
+  Hence RELAPPROXC1023 ⊑ area.

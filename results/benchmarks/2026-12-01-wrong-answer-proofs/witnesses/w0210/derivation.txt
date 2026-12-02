@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) FBbi_00000398 ⊑ ∃FBbi_00000346.FBbi_00000419
+  (2) ∃FBbi_00000346.⊤ ⊑ FBbi_00000222
+
+Derivation:
+  [1] x ∈ FBbi_00000398    by x is an instance of FBbi_00000398 (assumption)
+  [2] x ∈ ∃FBbi_00000346.FBbi_00000419    by (1) from [1]
+  [3] y1 ∈ FBbi_00000419    by a FBbi_00000346-successor required by ∃FBbi_00000346.FBbi_00000419 from [2]
+  [4] x ∈ ∃FBbi_00000346.⊤    by existential (a FBbi_00000346-successor is in ⊤) from [3]
+  [5] x ∈ FBbi_00000222    by (2) from [4]
+  Hence FBbi_00000398 ⊑ FBbi_00000222.

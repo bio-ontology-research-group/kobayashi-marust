@@ -1,0 +1,9 @@
+status	ok
+factory	openllet.owlapi.OpenlletReasonerFactory
+oracle	classification-claim
+ontology_logical_axioms	3147
+module_logical_axioms	3147
+result_axioms	1
+checks	19
+module_s	1.230877088
+search_s	1.037434386

@@ -1,0 +1,110 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/IAO_0000030>))
+Declaration(Class(<http://purl.obolibrary.org/obo/IAO_0000033>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0000011>))
+Declaration(Class(<http://semanticscience.org/resource/CDK_000100>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000065>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000144>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000263>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000450>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_000451>))
+Declaration(Class(<http://semanticscience.org/resource/CHEMINF_001000>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/snap#Continuant>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/snap#DependentContinuant>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/snap#GenericallyDependentContinuant>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/snap#IndependentContinuant>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/snap#SpatialRegion>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/snap#SpecificallyDependentContinuant>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#FiatProcessPart>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#Occurrent>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#Process>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#ProcessAggregate>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#ProcessBoundary>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#ProcessualContext>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#ProcessualEntity>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#SpatiotemporalRegion>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/span#TemporalRegion>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/OBI_0000299>))
+Declaration(ObjectProperty(<http://semanticscience.org/resource/CHEMINF_000047>))
+Declaration(ObjectProperty(<http://semanticscience.org/resource/CHEMINF_000331>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#part_of>))
+Declaration(NamedIndividual(<http://semanticscience.org/resource/CDK_000100>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/CDK_000001>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.obolibrary.org/obo/OBI_0000299> (<http://purl.obolibrary.org/obo/OBI_0000299>)
+
+ObjectPropertyDomain(<http://purl.obolibrary.org/obo/OBI_0000299> <http://purl.obolibrary.org/obo/OBI_0000011>)
+
+# Object Property: <http://semanticscience.org/resource/CHEMINF_000047> (<http://semanticscience.org/resource/CHEMINF_000047>)
+
+ObjectPropertyRange(<http://semanticscience.org/resource/CHEMINF_000047> <http://purl.obolibrary.org/obo/IAO_0000033>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/IAO_0000030> (<http://purl.obolibrary.org/obo/IAO_0000030>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/IAO_0000030> <http://www.ifomis.org/bfo/1.1/snap#GenericallyDependentContinuant>)
+
+# Class: <http://purl.obolibrary.org/obo/IAO_0000033> (<http://purl.obolibrary.org/obo/IAO_0000033>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/IAO_0000033> <http://purl.obolibrary.org/obo/IAO_0000030>)
+
+# Class: <http://purl.obolibrary.org/obo/OBI_0000011> (<http://purl.obolibrary.org/obo/OBI_0000011>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/OBI_0000011> <http://www.ifomis.org/bfo/1.1/span#Process>)
+
+# Class: <http://semanticscience.org/resource/CDK_000100> (<http://semanticscience.org/resource/CDK_000100>)
+
+EquivalentClasses(<http://semanticscience.org/resource/CDK_000100> ObjectIntersectionOf(<http://semanticscience.org/resource/CHEMINF_000451> ObjectSomeValuesFrom(<http://semanticscience.org/resource/CHEMINF_000047> <http://semanticscience.org/resource/CHEMINF_001000>)))
+
+# Class: <http://semanticscience.org/resource/CHEMINF_000450> (<http://semanticscience.org/resource/CHEMINF_000450>)
+
+EquivalentClasses(<http://semanticscience.org/resource/CHEMINF_000450> ObjectIntersectionOf(<http://semanticscience.org/resource/CHEMINF_000144> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBI_0000299> <http://semanticscience.org/resource/CHEMINF_000065>)))
+
+# Class: <http://semanticscience.org/resource/CHEMINF_001000> (<http://semanticscience.org/resource/CHEMINF_001000>)
+
+EquivalentClasses(<http://semanticscience.org/resource/CHEMINF_001000> ObjectIntersectionOf(<http://semanticscience.org/resource/CHEMINF_000450> ObjectSomeValuesFrom(<http://semanticscience.org/resource/CHEMINF_000331> <http://semanticscience.org/resource/CHEMINF_000263>)))
+
+# Class: <http://www.ifomis.org/bfo/1.1/snap#Continuant> (<http://www.ifomis.org/bfo/1.1/snap#Continuant>)
+
+EquivalentClasses(<http://www.ifomis.org/bfo/1.1/snap#Continuant> ObjectUnionOf(<http://www.ifomis.org/bfo/1.1/snap#DependentContinuant> <http://www.ifomis.org/bfo/1.1/snap#IndependentContinuant> <http://www.ifomis.org/bfo/1.1/snap#SpatialRegion>))
+DisjointClasses(<http://www.ifomis.org/bfo/1.1/snap#Continuant> <http://www.ifomis.org/bfo/1.1/span#Occurrent>)
+
+# Class: <http://www.ifomis.org/bfo/1.1/snap#DependentContinuant> (<http://www.ifomis.org/bfo/1.1/snap#DependentContinuant>)
+
+EquivalentClasses(<http://www.ifomis.org/bfo/1.1/snap#DependentContinuant> ObjectUnionOf(<http://www.ifomis.org/bfo/1.1/snap#GenericallyDependentContinuant> <http://www.ifomis.org/bfo/1.1/snap#SpecificallyDependentContinuant>))
+
+# Class: <http://www.ifomis.org/bfo/1.1/span#Occurrent> (<http://www.ifomis.org/bfo/1.1/span#Occurrent>)
+
+EquivalentClasses(<http://www.ifomis.org/bfo/1.1/span#Occurrent> ObjectUnionOf(<http://www.ifomis.org/bfo/1.1/span#ProcessualEntity> <http://www.ifomis.org/bfo/1.1/span#SpatiotemporalRegion> <http://www.ifomis.org/bfo/1.1/span#TemporalRegion>))
+
+# Class: <http://www.ifomis.org/bfo/1.1/span#ProcessualEntity> (<http://www.ifomis.org/bfo/1.1/span#ProcessualEntity>)
+
+EquivalentClasses(<http://www.ifomis.org/bfo/1.1/span#ProcessualEntity> ObjectUnionOf(<http://www.ifomis.org/bfo/1.1/span#FiatProcessPart> <http://www.ifomis.org/bfo/1.1/span#Process> <http://www.ifomis.org/bfo/1.1/span#ProcessAggregate> <http://www.ifomis.org/bfo/1.1/span#ProcessBoundary> <http://www.ifomis.org/bfo/1.1/span#ProcessualContext>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://semanticscience.org/resource/CDK_000100> (<http://semanticscience.org/resource/CDK_000100>)
+
+ObjectPropertyAssertion(<http://www.obofoundry.org/ro/ro.owl#part_of> <http://semanticscience.org/resource/CDK_000100> <http://www.semanticweb.org/ontologies/CDK_000001>)
+
+
+)

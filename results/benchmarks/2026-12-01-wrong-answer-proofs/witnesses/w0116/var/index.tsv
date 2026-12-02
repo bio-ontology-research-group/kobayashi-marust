@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.owl-ontologies.com/autos.owl#hasCupHolder> <http://www.owl-ontologies.com/autos.owl#Ferrari_575M_CnC> ""^^xsd:string)
+v2	drop	DataPropertyRange(<http://www.owl-ontologies.com/autos.owl#hasCupHolder> DataOneOf("front"^^xsd:string "front and rear"^^xsd:string "rear"^^xsd:string))

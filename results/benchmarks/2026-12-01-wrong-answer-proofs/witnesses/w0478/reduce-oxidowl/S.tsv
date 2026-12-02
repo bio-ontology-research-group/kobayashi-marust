@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#hasDisplayBitsPerPixel> <http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#Display_SonyEricsson_P910> "16"^^xsd:int)
+DataPropertyRange(<http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#hasDisplayBitsPerPixel> xsd:positiveInteger)

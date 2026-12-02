@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://km.bench/random/r10>)
+v2	drop	InverseObjectProperties(<http://km.bench/random/r10> <http://km.bench/random/r35>)
+v3	drop	InverseObjectProperties(<http://km.bench/random/r35> <http://km.bench/random/r5>)
+v4	drop	SubClassOf(<http://km.bench/random/C1334> ObjectMinCardinality(2 <http://km.bench/random/r5> ObjectMinCardinality(1 <http://km.bench/random/r43> <http://km.bench/random/C1927>)))

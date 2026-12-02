@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Aborrecido> <http://www.owl-ontologies.com/unnamed.owl#Ansiedade-Confidente>)
+v2	drop	SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Ansiedade-Confidente> <http://www.owl-ontologies.com/unnamed.owl#Emoção>)

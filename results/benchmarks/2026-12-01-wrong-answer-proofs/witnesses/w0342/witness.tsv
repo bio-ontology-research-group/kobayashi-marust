@@ -1,0 +1,8 @@
+witness	w0342
+suite	ore
+ontology	ore_ont_3077
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3077.owl
+query	sub
+A	http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage
+B	http://micra.com/COSMO/COSMO.owl#InheritableType
+serves	elk/cla,whelk/cla

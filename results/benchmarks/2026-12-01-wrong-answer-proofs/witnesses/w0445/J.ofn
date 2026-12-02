@@ -1,0 +1,56 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/chemtop/dev#Atom>))
+Declaration(Class(<http://purl.org/chemtop/dev#CarbonAtom>))
+Declaration(Class(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure>))
+Declaration(Class(<http://purl.org/chemtop/dev#EntireMolecularEntity>))
+Declaration(Class(<http://purl.org/chemtop/dev#Hydrocarbon>))
+Declaration(Class(<http://purl.org/chemtop/dev#HydrogenAtom>))
+Declaration(Class(<http://purl.org/chemtop/dev#MolecularGroup>))
+Declaration(Class(<http://purl.org/chemtop/dev#MonoMolecularEntity>))
+Declaration(Class(<http://purl.org/chemtop/dev#StructuralGroup>))
+Declaration(ObjectProperty(<http://purl.org/chemtop/dev#hasComponentPart>))
+Declaration(ObjectProperty(<http://purl.org/chemtop/dev#hasProperPart>))
+Declaration(ObjectProperty(<http://purl.org/chemtop/dev#properPartOf>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/chemtop/dev#hasComponentPart> (<http://purl.org/chemtop/dev#hasComponentPart>)
+
+SubObjectPropertyOf(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#hasProperPart>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> (<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure>)
+
+SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> <http://purl.org/chemtop/dev#StructuralGroup>)
+SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#CarbonAtom>))
+SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#HydrogenAtom>))
+SubClassOf(<http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> ObjectUnionOf(<http://purl.org/chemtop/dev#CarbonAtom> <http://purl.org/chemtop/dev#HydrogenAtom>)))
+
+# Class: <http://purl.org/chemtop/dev#Hydrocarbon> (<http://purl.org/chemtop/dev#Hydrocarbon>)
+
+EquivalentClasses(<http://purl.org/chemtop/dev#Hydrocarbon> ObjectIntersectionOf(<http://purl.org/chemtop/dev#MonoMolecularEntity> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasProperPart> <http://purl.org/chemtop/dev#CarbonAtom>) ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasProperPart> <http://purl.org/chemtop/dev#HydrogenAtom>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> ObjectUnionOf(<http://purl.org/chemtop/dev#CarbonAtom> <http://purl.org/chemtop/dev#CarbonHydrogenSubstructure> <http://purl.org/chemtop/dev#HydrogenAtom>))))
+
+# Class: <http://purl.org/chemtop/dev#MolecularGroup> (<http://purl.org/chemtop/dev#MolecularGroup>)
+
+EquivalentClasses(<http://purl.org/chemtop/dev#MolecularGroup> ObjectIntersectionOf(<http://purl.org/chemtop/dev#MonoMolecularEntity> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#properPartOf> <http://purl.org/chemtop/dev#EntireMolecularEntity>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#Atom>)))
+
+# Class: <http://purl.org/chemtop/dev#StructuralGroup> (<http://purl.org/chemtop/dev#StructuralGroup>)
+
+SubClassOf(<http://purl.org/chemtop/dev#StructuralGroup> <http://purl.org/chemtop/dev#MolecularGroup>)
+
+
+)

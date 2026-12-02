@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) RELAPPROXC283 ⊑ information-object
+  (2) RELAPPROXC283 ⊑ ∃classified-by.{working-resource}
+  (3) knowledgeResource(working-resource)
+  (4) RELAPPROXC267 ⊓ information-object ⊑ RELAPPROXC262
+  (5) ∃classified-by.knowledgeResource ⊑ RELAPPROXC267
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

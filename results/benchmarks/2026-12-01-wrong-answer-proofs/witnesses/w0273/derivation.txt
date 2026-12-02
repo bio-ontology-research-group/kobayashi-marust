@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) ear_skin_pigmentation ≡ GO_0043473 ⊓ ∃has_central_participant.MA_0001233
+  (2) MP_0000015 ≡ PATO_0000001 ⊓ ∃inheres_in.ear_skin_pigmentation ⊓ ∃qualifier.PATO_0000460
+  (3) MP_0001186 ≡ PATO_0000001 ⊓ ∃inheres_in.GO_0043473 ⊓ ∃qualifier.PATO_0000460
+
+Derivation:
+  [1] x ∈ MP_0000015    by x is an instance of MP_0000015 (assumption)
+  [2] x ∈ PATO_0000001 ⊓ ∃inheres_in.ear_skin_pigmentation ⊓ ∃qualifier.PATO_0000460    by (2) from [1]
+  [3] x ∈ PATO_0000001    by conjunction from [2]
+  [4] x ∈ ∃inheres_in.ear_skin_pigmentation    by conjunction from [2]
+  [5] y1 ∈ ear_skin_pigmentation    by a inheres_in-successor required by ∃inheres_in.ear_skin_pigmentation from [4]
+  [6] y1 ∈ GO_0043473 ⊓ ∃has_central_participant.MA_0001233    by (1) from [5]
+  [7] y1 ∈ GO_0043473    by conjunction from [6]
+  [8] x ∈ ∃inheres_in.GO_0043473    by existential (a inheres_in-successor is in GO_0043473) from [7], [5]
+  [9] x ∈ ∃qualifier.PATO_0000460    by conjunction from [2]
+  [10] x ∈ PATO_0000001 ⊓ ∃inheres_in.GO_0043473 ⊓ ∃qualifier.PATO_0000460    by conjunction from [3], [8], [9]
+  [11] x ∈ MP_0001186    by (3) from [10]
+  Hence MP_0000015 ⊑ MP_0001186.

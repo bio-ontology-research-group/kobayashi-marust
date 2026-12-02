@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.susirichter.de/BSOnt/bso.owl#hat_Zusatztitel> <http://www.susirichter.de/BSOnt/bso.owl#IGA_2006_Finalist> "Finalist General Strategy, multi-Player category"@de)
+v2	drop	DataPropertyRange(<http://www.susirichter.de/BSOnt/bso.owl#hat_Zusatztitel> xsd:string)

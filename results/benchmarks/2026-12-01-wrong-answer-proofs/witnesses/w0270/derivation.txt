@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) 207bc359-566b-454b-abc7-6374b4eb034e-109 ≡ 207bc359-566b-454b-abc7-6374b4eb034e-114
+
+Derivation:
+  [1] x ∈ 207bc359-566b-454b-abc7-6374b4eb034e-109    by x is an instance of 207bc359-566b-454b-abc7-6374b4eb034e-109 (assumption)
+  [2] x ∈ 207bc359-566b-454b-abc7-6374b4eb034e-114    by (1) from [1]
+  Hence 207bc359-566b-454b-abc7-6374b4eb034e-109 ⊑ 207bc359-566b-454b-abc7-6374b4eb034e-114.

@@ -1,0 +1,77 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#BodyProcess>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#CardiacFunction>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#CardiacInsufficiencyDueToProsthesis>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#Effectiveness>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#IneffectiveCardiacFunction>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#IntrinsicallyPathologicalBodyProcess>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#NAMEDCirculatoryProcess>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#NAMEDPhysiologicalProcess>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#ProstheticHeartValve>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#ineffective>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#pathological>))
+Declaration(Class(<http://www.co-ode.org/ontologies/galen#physiological>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#StatusAttribute>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#hasEffectiveness>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#hasIntrinsicPathologicalStatus>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#hasPathologicalStatus>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#hasState>))
+Declaration(ObjectProperty(<http://www.co-ode.org/ontologies/galen#isSpecificConsequenceOf>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.co-ode.org/ontologies/galen#StatusAttribute> (<http://www.co-ode.org/ontologies/galen#StatusAttribute>)
+
+FunctionalObjectProperty(<http://www.co-ode.org/ontologies/galen#StatusAttribute>)
+
+# Object Property: <http://www.co-ode.org/ontologies/galen#hasIntrinsicPathologicalStatus> (<http://www.co-ode.org/ontologies/galen#hasIntrinsicPathologicalStatus>)
+
+SubObjectPropertyOf(<http://www.co-ode.org/ontologies/galen#hasIntrinsicPathologicalStatus> <http://www.co-ode.org/ontologies/galen#StatusAttribute>)
+
+# Object Property: <http://www.co-ode.org/ontologies/galen#hasPathologicalStatus> (<http://www.co-ode.org/ontologies/galen#hasPathologicalStatus>)
+
+SubObjectPropertyOf(<http://www.co-ode.org/ontologies/galen#hasPathologicalStatus> <http://www.co-ode.org/ontologies/galen#StatusAttribute>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.co-ode.org/ontologies/galen#CardiacFunction> (<http://www.co-ode.org/ontologies/galen#CardiacFunction>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#CardiacFunction> <http://www.co-ode.org/ontologies/galen#NAMEDCirculatoryProcess>)
+
+# Class: <http://www.co-ode.org/ontologies/galen#CardiacInsufficiencyDueToProsthesis> (<http://www.co-ode.org/ontologies/galen#CardiacInsufficiencyDueToProsthesis>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#CardiacInsufficiencyDueToProsthesis> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#IneffectiveCardiacFunction> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#isSpecificConsequenceOf> <http://www.co-ode.org/ontologies/galen#ProstheticHeartValve>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#IneffectiveCardiacFunction> (<http://www.co-ode.org/ontologies/galen#IneffectiveCardiacFunction>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#IneffectiveCardiacFunction> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#CardiacFunction> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasEffectiveness> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#Effectiveness> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasState> <http://www.co-ode.org/ontologies/galen#ineffective>)))))
+
+# Class: <http://www.co-ode.org/ontologies/galen#IntrinsicallyPathologicalBodyProcess> (<http://www.co-ode.org/ontologies/galen#IntrinsicallyPathologicalBodyProcess>)
+
+EquivalentClasses(<http://www.co-ode.org/ontologies/galen#IntrinsicallyPathologicalBodyProcess> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyProcess> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasIntrinsicPathologicalStatus> <http://www.co-ode.org/ontologies/galen#pathological>)))
+
+# Class: <http://www.co-ode.org/ontologies/galen#NAMEDCirculatoryProcess> (<http://www.co-ode.org/ontologies/galen#NAMEDCirculatoryProcess>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#NAMEDCirculatoryProcess> <http://www.co-ode.org/ontologies/galen#NAMEDPhysiologicalProcess>)
+
+# Class: <http://www.co-ode.org/ontologies/galen#NAMEDPhysiologicalProcess> (<http://www.co-ode.org/ontologies/galen#NAMEDPhysiologicalProcess>)
+
+SubClassOf(<http://www.co-ode.org/ontologies/galen#NAMEDPhysiologicalProcess> <http://www.co-ode.org/ontologies/galen#BodyProcess>)
+SubClassOf(<http://www.co-ode.org/ontologies/galen#NAMEDPhysiologicalProcess> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasIntrinsicPathologicalStatus> <http://www.co-ode.org/ontologies/galen#physiological>))
+
+
+SubClassOf(ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#BodyProcess> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasEffectiveness> ObjectIntersectionOf(<http://www.co-ode.org/ontologies/galen#Effectiveness> ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasState> <http://www.co-ode.org/ontologies/galen#ineffective>))) ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasIntrinsicPathologicalStatus> <http://www.co-ode.org/ontologies/galen#physiological>)) ObjectSomeValuesFrom(<http://www.co-ode.org/ontologies/galen#hasPathologicalStatus> <http://www.co-ode.org/ontologies/galen#pathological>))
+)

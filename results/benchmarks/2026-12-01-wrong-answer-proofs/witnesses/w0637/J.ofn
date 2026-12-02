@@ -1,0 +1,45 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Film>))
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Format>))
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormat>))
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm>))
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#RollFilm>))
+Declaration(Class(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm>))
+Declaration(ObjectProperty(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasFormat>))
+Declaration(DataProperty(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#height>))
+Declaration(DataProperty(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#width>))
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormat> (<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormat>)
+
+EquivalentClasses(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormat> ObjectIntersectionOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Format> DataSomeValuesFrom(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#height> DatatypeRestriction(xsd:integer xsd:minExclusive "36"^^xsd:integer xsd:maxExclusive "101"^^xsd:integer)) DataSomeValuesFrom(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#width> DatatypeRestriction(xsd:integer xsd:minExclusive "24"^^xsd:integer xsd:maxExclusive "127"^^xsd:integer))))
+
+# Class: <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm> (<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm>)
+
+EquivalentClasses(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm> ObjectIntersectionOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Film> ObjectSomeValuesFrom(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasFormat> <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormat>)))
+
+# Class: <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#RollFilm> (<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#RollFilm>)
+
+SubClassOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#RollFilm> <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Film>)
+
+# Class: <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm> (<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm>)
+
+SubClassOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm> <http://www.photographyontology.org.uk/ontologies/photography/photography.owl#RollFilm>)
+SubClassOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm> ObjectSomeValuesFrom(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#hasFormat> ObjectIntersectionOf(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#Format> DataHasValue(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#height> "60"^^xsd:integer) DataHasValue(<http://www.photographyontology.org.uk/ontologies/photography/photography.owl#width> "60"^^xsd:integer))))
+
+
+)

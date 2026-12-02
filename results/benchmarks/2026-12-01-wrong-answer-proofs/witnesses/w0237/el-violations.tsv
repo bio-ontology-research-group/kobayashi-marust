@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.owl-ontologies.com/unnamed.owl#Generic_Goal> ObjectAllValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#achievedBy> <http://www.owl-ontologies.com/unnamed.owl#Generic_Practice>))	UseOfIllegalClassExpression
+EquivalentClasses(<http://www.owl-ontologies.com/unnamed.owl#Generic_Practice> ObjectAllValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#organizedBy> <http://www.owl-ontologies.com/unnamed.owl#Common_Feature>))	UseOfIllegalClassExpression

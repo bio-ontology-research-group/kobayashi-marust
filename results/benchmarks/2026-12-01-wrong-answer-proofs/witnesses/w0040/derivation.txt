@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Service ⊑ serviceDescription
+
+Derivation:
+  [1] x ∈ Service    by x is an instance of Service (assumption)
+  [2] x ∈ serviceDescription    by (1) from [1]
+  Hence Service ⊑ serviceDescription.

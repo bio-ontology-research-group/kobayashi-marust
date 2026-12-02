@@ -1,0 +1,2 @@
+SubClassOf(<http://ex.org/E> ObjectAllValuesFrom(ObjectInverseOf(<http://ex.org/s>) <http://ex.org/C>))	UseOfIllegalClassExpression
+SubClassOf(<http://ex.org/E> ObjectAllValuesFrom(ObjectInverseOf(<http://ex.org/s>) <http://ex.org/C>))	UseOfObjectPropertyInverse

@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://www.owl-ontologies.com/autos.owl#hasCupHolder>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/autos.owl#Ferrari_575M_CnC>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.owl-ontologies.com/autos.owl#hasCupHolder> (<http://www.owl-ontologies.com/autos.owl#hasCupHolder>)
+
+DataPropertyRange(<http://www.owl-ontologies.com/autos.owl#hasCupHolder> DataOneOf("front" "front and rear" "rear"))
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.owl-ontologies.com/autos.owl#Ferrari_575M_CnC> (<http://www.owl-ontologies.com/autos.owl#Ferrari_575M_CnC>)
+
+DataPropertyAssertion(<http://www.owl-ontologies.com/autos.owl#hasCupHolder> <http://www.owl-ontologies.com/autos.owl#Ferrari_575M_CnC> "")
+
+
+)

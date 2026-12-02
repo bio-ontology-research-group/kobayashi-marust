@@ -1,0 +1,8 @@
+witness	w0143
+suite	ore
+ontology	ore_ont_13859
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13859.owl
+query	sub
+A	http://ccdb.ucsd.edu/SAO/1.2#sao1103104164
+B	http://ccdb.ucsd.edu/SAO/1.2#sao4891459441
+serves	elk/cla,whelk/cla

@@ -1,0 +1,3 @@
+FunctionalObjectProperty(<http://ex.org/r>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/B> ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/C>))	UseOfObjectPropertyInverse
+SubClassOf(<http://ex.org/C> ObjectMinCardinality(1 <http://ex.org/r> <http://ex.org/C>))	UseOfIllegalClassExpression

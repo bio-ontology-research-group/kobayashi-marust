@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	InverseObjectProperties(<http://semanticscience.org/resource/CHEMINF_000331> <http://semanticscience.org/resource/CHEMINF_000606>)
+v2	drop	ObjectPropertyRange(<http://semanticscience.org/resource/CHEMINF_000606> <http://purl.obolibrary.org/obo/IAO_0000064>)
+v3	drop	SubClassOf(<http://semanticscience.org/resource/CHEMINF_000341> ObjectSomeValuesFrom(<http://semanticscience.org/resource/CHEMINF_000331> <http://semanticscience.org/ontology/cheminf.owl/CHEMINF_000500>))

@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+v2	drop	SubClassOf(<http://ex.org/D> ObjectAllValuesFrom(<http://ex.org/ri> <http://ex.org/C>))
+v3	drop	SubClassOf(<http://ex.org/D> ObjectHasSelf(<http://ex.org/r>))

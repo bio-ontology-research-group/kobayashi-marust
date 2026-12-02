@@ -1,0 +1,8 @@
+witness	w0287
+suite	ore
+ontology	ore_ont_1898
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1898.owl
+query	sub
+A	http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Academic
+B	http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference
+serves	elk/cla,whelk/cla

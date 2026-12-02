@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/obo/owl/MP#MP_0000015> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#inheres_in> <http://purl.org/obo/owl/ear_skin_pigmentation>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+v2	drop	EquivalentClasses(<http://purl.org/obo/owl/MP#MP_0001186> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000001> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#inheres_in> <http://purl.org/obo/owl/GO#GO_0043473>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#qualifier> <http://purl.org/obo/owl/PATO#PATO_0000460>)))
+v3	drop	EquivalentClasses(<http://purl.org/obo/owl/ear_skin_pigmentation> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0043473> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#has_central_participant> <http://purl.org/obo/owl/MA#MA_0001233>)))

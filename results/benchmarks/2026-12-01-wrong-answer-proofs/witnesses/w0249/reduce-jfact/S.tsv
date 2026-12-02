@@ -1,0 +1,4 @@
+ClassAssertion(<http://purl.org/olia/morphisto.owl#Interjection> <http://purl.org/olia/morphisto.owl#INTJ>)
+DataPropertyAssertion(<http://purl.org/olia/system.owl#hasTagStartingWith> <http://purl.org/olia/morphisto.owl#INTJ> "INTJ"^^xsd:string)
+SubClassOf(<http://purl.org/olia/morphisto.owl#Interjection> <http://purl.org/olia/morphisto.owl#WordClass>)
+SubClassOf(<http://purl.org/olia/morphisto.owl#WordClass> DataExactCardinality(1 <http://purl.org/olia/system.owl#hasTagStartingWith> rdfs:Literal))

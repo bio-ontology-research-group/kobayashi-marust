@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) Occurrence ≡ Observation
+  (2) Observation ⊑ Event
+
+Derivation:
+  [1] x ∈ Occurrence    by x is an instance of Occurrence (assumption)
+  [2] x ∈ Observation    by (1) from [1]
+  [3] x ∈ Event    by (2) from [2]
+  Hence Occurrence ⊑ Event.

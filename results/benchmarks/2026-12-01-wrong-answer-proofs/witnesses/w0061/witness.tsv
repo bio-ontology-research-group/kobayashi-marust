@@ -1,0 +1,9 @@
+witness	w0061
+suite	ore
+ontology	ore_ont_11629
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11629.owl
+query	sub
+A	http://www.co-ode.org/ontologies/galen#Anonymous-361
+B	http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity
+serves	elk/cla,whelk/cla
+round2_oracle	km

@@ -1,0 +1,96 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#ApplyingPaint>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#ArtifactObject>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#ConsciousActivity>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#CreatingAnArtifact>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#CreatingaRepresentation>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Device>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#IBOCreation>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#InheritableType>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#MarkingOnASurface>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#MentalEvent>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#MentalSituation>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#ObjectType>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#PhysicalObject>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#PurposefulAction>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#SituationProcessEventOrState>))
+Declaration(ObjectProperty(<http://micra.com/COSMO/COSMO.owl#consumes>))
+Declaration(NamedIndividual(<http://micra.com/COSMO/COSMO.owl#Paint>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://micra.com/COSMO/COSMO.owl#consumes> (<http://micra.com/COSMO/COSMO.owl#consumes>)
+
+ObjectPropertyDomain(<http://micra.com/COSMO/COSMO.owl#consumes> ObjectUnionOf(<http://micra.com/COSMO/COSMO.owl#Device> <http://micra.com/COSMO/COSMO.owl#ObjectType>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://micra.com/COSMO/COSMO.owl#ApplyingPaint> (<http://micra.com/COSMO/COSMO.owl#ApplyingPaint>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#ApplyingPaint> <http://micra.com/COSMO/COSMO.owl#MarkingOnASurface>)
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#ApplyingPaint> ObjectHasValue(<http://micra.com/COSMO/COSMO.owl#consumes> <http://micra.com/COSMO/COSMO.owl#Paint>))
+
+# Class: <http://micra.com/COSMO/COSMO.owl#ArtifactObject> (<http://micra.com/COSMO/COSMO.owl#ArtifactObject>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#ArtifactObject> <http://micra.com/COSMO/COSMO.owl#PhysicalObject>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#ConsciousActivity> (<http://micra.com/COSMO/COSMO.owl#ConsciousActivity>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#ConsciousActivity> <http://micra.com/COSMO/COSMO.owl#MentalEvent>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#CreatingAnArtifact> (<http://micra.com/COSMO/COSMO.owl#CreatingAnArtifact>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#CreatingAnArtifact> <http://micra.com/COSMO/COSMO.owl#PurposefulAction>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#CreatingaRepresentation> (<http://micra.com/COSMO/COSMO.owl#CreatingaRepresentation>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#CreatingaRepresentation> <http://micra.com/COSMO/COSMO.owl#CreatingAnArtifact>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Device> (<http://micra.com/COSMO/COSMO.owl#Device>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#Device> <http://micra.com/COSMO/COSMO.owl#ArtifactObject>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#IBOCreation> (<http://micra.com/COSMO/COSMO.owl#IBOCreation>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#IBOCreation> <http://micra.com/COSMO/COSMO.owl#CreatingaRepresentation>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#MarkingOnASurface> (<http://micra.com/COSMO/COSMO.owl#MarkingOnASurface>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#MarkingOnASurface> <http://micra.com/COSMO/COSMO.owl#IBOCreation>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#MentalEvent> (<http://micra.com/COSMO/COSMO.owl#MentalEvent>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#MentalEvent> <http://micra.com/COSMO/COSMO.owl#MentalSituation>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#MentalSituation> (<http://micra.com/COSMO/COSMO.owl#MentalSituation>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#MentalSituation> <http://micra.com/COSMO/COSMO.owl#SituationProcessEventOrState>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#ObjectType> (<http://micra.com/COSMO/COSMO.owl#ObjectType>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#ObjectType> <http://micra.com/COSMO/COSMO.owl#InheritableType>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#PhysicalObject> (<http://micra.com/COSMO/COSMO.owl#PhysicalObject>)
+
+DisjointClasses(<http://micra.com/COSMO/COSMO.owl#PhysicalObject> <http://micra.com/COSMO/COSMO.owl#SituationProcessEventOrState>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#PurposefulAction> (<http://micra.com/COSMO/COSMO.owl#PurposefulAction>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#PurposefulAction> <http://micra.com/COSMO/COSMO.owl#ConsciousActivity>)
+
+
+
+)

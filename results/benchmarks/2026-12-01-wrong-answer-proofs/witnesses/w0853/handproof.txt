@@ -1,0 +1,5 @@
+Hand proof of C ⊑ A:
+(1) r ≡ ri⁻   (2) r is functional   (3) A ⊑ ∃r.E   (4) C ⊑ ∃r⁻.A ⊓ ∃r⁻.G   (5) E ⊑ ∃r.A   (6) E ⊑ ∃ri.C
+Every c ∈ C is in E: by (4) some a ∈ A has r(a, c); by (3) a has an r-successor e ∈ E; by (2) c = e.
+Let c ∈ C, so c ∈ E. By (6) some c' ∈ C has ri(c, c'), i.e. r(c', c) (1). c' ∈ C is in E, so by (5) c' has an
+r-successor in A; by (2) it is c. Hence c ∈ A.

@@ -1,0 +1,8 @@
+witness	w0493
+suite	ore
+ontology	ore_ont_6246
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6246.owl
+query	sub
+A	http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale
+B	http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#abstract
+serves	elk/cla,oxidowl/cla

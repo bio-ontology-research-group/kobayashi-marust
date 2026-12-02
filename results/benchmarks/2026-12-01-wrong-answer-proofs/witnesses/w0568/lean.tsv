@@ -1,0 +1,12 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: compact bridge output cannot bypass HT certification; ht: compact bridge output cannot bypass HT certification; cb: nominal mode: certified CB would use the unordered regime, which is incomplete w
+v1	finite-model	accepted	39 elements
+v2	finite-model	accepted	28 elements
+v3	finite-model	accepted	28 elements
+v4	finite-model	accepted	10 elements (the part connected to the named individuals; KM's full export was rejected)
+v5	finite-model	accepted	37 elements
+v6	finite-model	accepted	10 elements (the part connected to the named individuals; KM's full export was rejected)
+v7	finite-model	accepted	32 elements
+v8	finite-model	accepted	12 elements (the part connected to the named individuals; KM's full export was rejected)
+v9	finite-model	accepted	24 elements
+v10	finite-model	accepted	43 elements

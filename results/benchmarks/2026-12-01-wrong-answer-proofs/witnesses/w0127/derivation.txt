@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) domain(has-publication-reference) = book  i.e. ∃has-publication-reference.⊤ ⊑ book
+  (2) article-in-a-composite-publication ⊑ publication
+  (3) publication ⊑ ≥1 has-publication-reference
+
+Derivation:
+  [1] x ∈ article-in-a-composite-publication    by x is an instance of article-in-a-composite-publication (assumption)
+  [2] x ∈ publication    by (2) from [1]
+  [3] x ∈ ≥1 has-publication-reference    by (3) from [2]
+  [4] x ∈ ∃has-publication-reference.⊤    by at least one successor from [3]
+  [5] x ∈ book    by (1) from [4]
+  Hence article-in-a-composite-publication ⊑ book.

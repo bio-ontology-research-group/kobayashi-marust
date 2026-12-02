@@ -1,0 +1,8 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.oclc.org/PPIO#PPIO_0000064> ObjectSomeValuesFrom(<http://purl.oclc.org/PPIO#PPIO_0000095> <http://purl.oclc.org/PPIO#PPIO_0000023>))
+v2	drop	EquivalentObjectProperties(<http://purl.obolibrary.org/obo/BFO_0000050> <http://purl.oclc.org/PPIO#PPIO_0000091>)
+v3	drop	InverseObjectProperties(<http://purl.obolibrary.org/obo/BFO_0000050> <http://purl.obolibrary.org/obo/BFO_0000051>)
+v4	drop	ObjectPropertyDomain(<http://purl.oclc.org/PPIO#PPIO_0000095> <http://purl.oclc.org/PPIO#PPIO_0000026>)
+v5	drop	ObjectPropertyRange(<http://purl.oclc.org/PPIO#PPIO_0000091> <http://purl.oclc.org/PPIO#PPIO_0000064>)
+v6	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000144> <http://purl.obolibrary.org/obo/TO_0000162>)
+v7	drop	SubClassOf(<http://purl.obolibrary.org/obo/TO_0000162> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000051> <http://purl.obolibrary.org/obo/TO_0000181>))

@@ -1,0 +1,8 @@
+witness	w0240
+suite	ore
+ontology	ore_ont_1618
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1618.owl
+query	unsat
+A	http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Case
+B	
+serves	oxidowl/cla

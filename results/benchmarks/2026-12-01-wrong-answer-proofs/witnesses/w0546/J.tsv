@@ -1,0 +1,2 @@
+EquivalentClasses(<http://protegeuserexample#Budipine> ObjectSomeValuesFrom(<http://www.semanticweb.org/ontologies/2011/1/Ontology1296772722296.owl#is_a> <http://protegeuserexample#NMDA_antagonist>))
+EquivalentClasses(<http://protegeuserexample#Memantine> ObjectSomeValuesFrom(<http://www.semanticweb.org/ontologies/2011/1/Ontology1296772722296.owl#is_a> <http://protegeuserexample#NMDA_antagonist>))

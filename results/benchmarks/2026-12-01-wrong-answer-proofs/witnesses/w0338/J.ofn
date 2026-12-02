@@ -1,0 +1,33 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://www.mathweb.org/owl/status.owl#description>))
+Declaration(NamedIndividual(<http://www.mathweb.org/owl/status.owl#Satisfiable>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.mathweb.org/owl/status.owl#description> (<http://www.mathweb.org/owl/status.owl#description>)
+
+FunctionalDataProperty(<http://www.mathweb.org/owl/status.owl#description>)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.mathweb.org/owl/status.owl#Satisfiable> (<http://www.mathweb.org/owl/status.owl#Satisfiable>)
+
+DataPropertyAssertion(<http://www.mathweb.org/owl/status.owl#description> <http://www.mathweb.org/owl/status.owl#Satisfiable> "Satisfiable")
+DataPropertyAssertion(<http://www.mathweb.org/owl/status.owl#description> <http://www.mathweb.org/owl/status.owl#Satisfiable> "The problem is satisfiable modula its theory.")
+
+
+)

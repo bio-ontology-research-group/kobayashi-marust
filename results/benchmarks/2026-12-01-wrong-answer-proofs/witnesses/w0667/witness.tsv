@@ -1,0 +1,8 @@
+witness	w0667
+suite	ore
+ontology	ore_ont_9864
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9864.owl
+query	sub
+A	http://purl.org/olia/genia.owl#BaseForm
+B	http://purl.org/olia/olia-top.owl#MorphosyntacticCategory
+serves	oxidowl/cla

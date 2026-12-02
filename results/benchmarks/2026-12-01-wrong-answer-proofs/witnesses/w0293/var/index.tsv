@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/biotop/core/dev#AminoAcidSequence> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#AminoAcidMonomer>) ObjectAllValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#AminoAcidMonomer>)))
+v2	drop	EquivalentClasses(<http://purl.org/biotop/core/dev#EntireOligopeptideMolecule> ObjectIntersectionOf(<http://purl.org/biotop/core/dev#Peptide> ObjectSomeValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#AminoAcidMonomer>) ObjectAllValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#AminoAcidMonomer>)))
+v3	drop	SubClassOf(<http://purl.org/biotop/core/dev#AminoAcidSequence> <http://purl.org/biotop/core/dev#Peptide>)

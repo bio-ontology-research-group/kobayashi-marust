@@ -1,0 +1,4 @@
+ObjectPropertyDomain(<http://purl.org/olia/olia.owl#hasDegree> ObjectUnionOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia.owl#Adverb>))
+SubClassOf(<http://purl.org/olia/olia-top.owl#DegreeFeature> ObjectHasSelf(<http://purl.org/olia/olia.owl#hasDegree>))
+SubClassOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+SubClassOf(<http://purl.org/olia/olia.owl#Adverb> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)

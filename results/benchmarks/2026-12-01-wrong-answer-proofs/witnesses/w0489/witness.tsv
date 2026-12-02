@@ -1,0 +1,8 @@
+witness	w0489
+suite	ore
+ontology	ore_ont_6134
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6134.owl
+query	sub
+A	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#Class_4
+B	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1677
+serves	elk/cla,whelk/cla

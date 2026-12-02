@@ -1,0 +1,31 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Axiom_1>))
+Declaration(Class(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Navegador>))
+Declaration(Class(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone>))
+Declaration(Class(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone_inovador>))
+Declaration(Class(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Tela_touch_screen>))
+Declaration(ObjectProperty(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#tem_tela>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Axiom_1> (<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Axiom_1>)
+
+EquivalentClasses(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Axiom_1> ObjectUnionOf(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Navegador> <http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone>))
+
+# Class: <http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone_inovador> (<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone_inovador>)
+
+EquivalentClasses(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone_inovador> ObjectIntersectionOf(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone> ObjectUnionOf(ObjectAllValuesFrom(<http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#tem_tela> <http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Tela_touch_screen>) ObjectMinCardinality(2 <http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#tem_tela>))))
+
+
+)

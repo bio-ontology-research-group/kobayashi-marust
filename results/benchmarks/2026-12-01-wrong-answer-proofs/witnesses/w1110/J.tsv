@@ -1,0 +1,5 @@
+InverseObjectProperties(<http://km.bench/random/r0> <http://km.bench/random/r1>)
+ObjectPropertyRange(<http://km.bench/random/r1> <http://km.bench/random/C18>)
+SubClassOf(<http://km.bench/random/C10> <http://km.bench/random/C1>)
+SubClassOf(<http://km.bench/random/C18> <http://km.bench/random/C10>)
+SubClassOf(<http://km.bench/random/C21> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://km.bench/random/r0> <http://km.bench/random/C14>) ObjectSomeValuesFrom(<http://km.bench/random/r2> <http://km.bench/random/C2>)))

@@ -1,0 +1,8 @@
+witness	w0305
+suite	ore
+ontology	ore_ont_2232
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2232.owl
+query	sub
+A	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2500
+B	http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#_birnlex_retired_class
+serves	oxidowl/cla

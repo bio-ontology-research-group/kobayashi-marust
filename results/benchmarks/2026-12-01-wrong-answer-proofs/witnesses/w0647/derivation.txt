@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) BFO_0000050 is transitive
+  (2) PO_0000224 ⊑ PO_0009013
+  (3) PO_0000224 ⊑ ∃BFO_0000050.PO_0020148
+  (4) PO_0006079 ≡ PO_0009013 ⊓ ∃BFO_0000050.PO_0009006
+  (5) PO_0020148 ⊑ PO_0006079
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

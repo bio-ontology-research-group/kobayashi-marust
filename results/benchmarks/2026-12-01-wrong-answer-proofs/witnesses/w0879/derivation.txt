@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) FunctionalObjectProperty(...)  [not used by the rules below]
+  (2) A ⊑ ∃r.F
+  (3) C ⊑ ≥2 r.A
+  (4) E ⊑ ∃r.C ⊓ ∃s.B
+  (5) F ⊑ ∃r.E
+  (6) A(a2)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

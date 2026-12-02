@@ -1,0 +1,3 @@
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC4584> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/matr.owl#hasSubstance> <http://www.absoluteiri.edu/RELAPPROXC4585>))
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.1/matr.owl#hasChemical> <http://www.absoluteiri.edu/RELAPPROXC4585>) <http://www.absoluteiri.edu/RELAPPROXC4701>)
+SubObjectPropertyOf(<http://sweet.jpl.nasa.gov/2.1/matr.owl#hasSubstance> <http://sweet.jpl.nasa.gov/2.1/matr.owl#hasChemical>)

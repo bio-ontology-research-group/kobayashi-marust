@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(LOGID) = RefLogElement
+  (2) LogValue ⊑ =1 LOGID
+
+Derivation:
+  [1] x ∈ LogValue    by x is an instance of LogValue (assumption)
+  [2] x ∈ =1 LOGID    by (2) from [1]
+  [3] x ∈ ∃LOGID.⊤ᴰ    by has a data value from [2]
+  [4] x ∈ RefLogElement    by (1) from [3]
+  Hence LogValue ⊑ RefLogElement.

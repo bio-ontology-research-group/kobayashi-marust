@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) domain(hsgiuyza) = sdcsqhyz  i.e. ∃hsgiuyza.⊤ ⊑ sdcsqhyz
+  (2) azzauhuie ⊑ dqzdxdcsqj
+  (3) dqzdxdcsqj ⊑ =1 hsgiuyza
+
+Derivation:
+  [1] x ∈ azzauhuie    by x is an instance of azzauhuie (assumption)
+  [2] x ∈ dqzdxdcsqj    by (2) from [1]
+  [3] x ∈ =1 hsgiuyza    by (3) from [2]
+  [4] x ∈ ∃hsgiuyza.⊤    by at least one successor from [3]
+  [5] x ∈ sdcsqhyz    by (1) from [4]
+  Hence azzauhuie ⊑ sdcsqhyz.

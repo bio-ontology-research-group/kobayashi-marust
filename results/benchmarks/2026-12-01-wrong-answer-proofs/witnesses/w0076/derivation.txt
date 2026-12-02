@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) symbol ⊑ literal
+  (2) Dimension ⊑ EnumerationElement
+  (3) EnumerationElement ⊑ =1 literal
+  (4) Dimension(Dimension_CGS_L)
+  (5) DataPropertyAssertion(...)  [not used by the rules below]
+  (6) DataPropertyAssertion(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

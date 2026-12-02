@@ -1,0 +1,4 @@
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC105> ObjectSomeValuesFrom(<http://www.absoluteiri.edu/RELAPPROXR29> <http://www.absoluteiri.edu/RELAPPROXC9>))
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Registration_fee> <http://www.absoluteiri.edu/RELAPPROXC104>)
+SubClassOf(ObjectSomeValuesFrom(<http://www.owl-ontologies.com/unnamed.owl#payed_by> owl:Thing) <http://www.owl-ontologies.com/unnamed.owl#Registration_fee>)
+SubObjectPropertyOf(<http://www.absoluteiri.edu/RELAPPROXR29> <http://www.owl-ontologies.com/unnamed.owl#payed_by>)

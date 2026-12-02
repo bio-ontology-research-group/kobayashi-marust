@@ -1,0 +1,3 @@
+object	check	result	detail
+reduce-oxidowl/ext.ofn	finite-model	accepted	13 elements
+ext.ofn	finite-model	cannot_check	convert: export status partial: class UJI_Fire_Extinguisher requires an alternative nominal branch; connected part: convert: export status partial: class UJI_Fire_Extinguisher requires an alternative nominal branch

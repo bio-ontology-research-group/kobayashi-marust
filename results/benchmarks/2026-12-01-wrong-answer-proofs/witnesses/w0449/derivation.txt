@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) Condition ≡ Disposition ⊔ Function ⊔ MaterialObject ⊔ Process
+  (2) InstantaneousProcess ≡ Process ⊓ ∀projectsOnto.PointInTime
+
+Derivation:
+  [1] x ∈ InstantaneousProcess    by x is an instance of InstantaneousProcess (assumption)
+  [2] x ∈ Process ⊓ ∀projectsOnto.PointInTime    by (2) from [1]
+  [3] x ∈ Process    by conjunction from [2]
+  [4] x ∈ Disposition ⊔ Function ⊔ MaterialObject ⊔ Process    by union from [3]
+  [5] x ∈ Condition    by (1) from [4]
+  Hence InstantaneousProcess ⊑ Condition.

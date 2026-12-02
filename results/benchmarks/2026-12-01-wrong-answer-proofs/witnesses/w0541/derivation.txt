@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) FBbi_00000013 ≡ FBbi_00000419
+
+Derivation:
+  [1] x ∈ FBbi_00000013    by x is an instance of FBbi_00000013 (assumption)
+  [2] x ∈ FBbi_00000419    by (1) from [1]
+  Hence FBbi_00000013 ⊑ FBbi_00000419.

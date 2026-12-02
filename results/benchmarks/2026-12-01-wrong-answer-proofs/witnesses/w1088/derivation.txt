@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) r3 ⊑ r7
+  (2) r7 ⊑ r8
+  (3) r8 is transitive
+  (4) C1 ⊑ ∃r3.C153
+  (5) C133 ⊑ C20
+  (6) C137 ≡ C20 ⊓ ∃r8.C245
+  (7) C153 ⊑ C59
+  (8) C185 ⊑ C137
+  (9) C20 ⊑ C1
+  (10) C59 ⊑ C185
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

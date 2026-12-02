@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://www.owl-ontologies.com/unnamed.owl#Course_Title> <http://www.owl-ontologies.com/unnamed.owl#Ontologies_SemanticWeb> "Ontologies and Semantic Web"@en)
+DataPropertyRange(<http://www.owl-ontologies.com/unnamed.owl#Course_Title> xsd:string)

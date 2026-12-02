@@ -1,0 +1,8 @@
+witness	w0188
+suite	ore
+ontology	ore_ont_14936
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_14936.owl
+query	sub
+A	http://purl.org/biotop/core/dev#OrganismInteraction
+B	http://purl.org/biotop/core/dev#BiologicalAction
+serves	elk/cla,jfact/cla,whelk/cla

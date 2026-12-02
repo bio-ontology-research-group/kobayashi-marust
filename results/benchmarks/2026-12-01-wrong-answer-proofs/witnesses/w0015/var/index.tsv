@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#EuropeanCountry> ObjectIntersectionOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#Country> ObjectHasValue(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#encompassed> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#Europe>)))

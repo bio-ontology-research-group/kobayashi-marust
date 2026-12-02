@@ -1,0 +1,16 @@
+EquivalentClasses(<http://km.bench/random/C280> ObjectIntersectionOf(<http://km.bench/random/C2208> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r986>) <http://km.bench/random/C23632>)))	UseOfObjectPropertyInverse
+EquivalentClasses(<http://km.bench/random/C594> ObjectIntersectionOf(<http://km.bench/random/C9400> ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r667>) <http://km.bench/random/C10869>)))	UseOfObjectPropertyInverse
+FunctionalObjectProperty(<http://km.bench/random/r8>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r124> <http://km.bench/random/r315>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r197> <http://km.bench/random/r345>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r197> <http://km.bench/random/r8>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r265> <http://km.bench/random/r345>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r265> <http://km.bench/random/r484>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r484> <http://km.bench/random/r124>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r491> <http://km.bench/random/r315>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://km.bench/random/r98> <http://km.bench/random/r491>)	UseOfIllegalAxiom
+SubClassOf(<http://km.bench/random/C152> ObjectUnionOf(<http://km.bench/random/C3862> ObjectSomeValuesFrom(<http://km.bench/random/r613> <http://km.bench/random/C24488>)))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C16011> ObjectMinCardinality(2 <http://km.bench/random/r98> <http://km.bench/random/C4751>))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C312> ObjectUnionOf(<http://km.bench/random/C23452> <http://km.bench/random/C6368>))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C319> ObjectMinCardinality(1 <http://km.bench/random/r224> <http://km.bench/random/C16883>))	UseOfIllegalClassExpression
+SubClassOf(<http://km.bench/random/C4513> ObjectMinCardinality(3 <http://km.bench/random/r251> <http://km.bench/random/C3044>))	UseOfIllegalClassExpression

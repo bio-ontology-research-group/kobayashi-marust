@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	FunctionalDataProperty(<http://laits.gmu.edu/~pzhao//GGWS/ontology/fgdc/instrument#affc2>)
+v2	drop	SubClassOf(<http://laits.gmu.edu/~pzhao//GGWS/ontology/fgdc/instrument#Distortion_Type_Affine> DataExactCardinality(2 <http://laits.gmu.edu/~pzhao//GGWS/ontology/fgdc/instrument#affc2> rdfs:Literal))

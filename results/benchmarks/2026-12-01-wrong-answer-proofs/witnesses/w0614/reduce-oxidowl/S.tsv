@@ -1,0 +1,2 @@
+EquivalentClasses(<http:/cui.unige.chch/isi/onto/inspire-TN#X_EmptyList> ObjectIntersectionOf(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List> ObjectMaxCardinality(0 <http:/cui.unige.chch/isi/onto/inspire-TN#x_hasContents> owl:Thing) ObjectMaxCardinality(0 <http:/cui.unige.chch/isi/onto/inspire-TN#x_hasNext> owl:Thing)))
+EquivalentClasses(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List_Min1> ObjectIntersectionOf(<http:/cui.unige.chch/isi/onto/inspire-TN#X_List> ObjectSomeValuesFrom(<http:/cui.unige.chch/isi/onto/inspire-TN#x_hasContents> owl:Thing)))

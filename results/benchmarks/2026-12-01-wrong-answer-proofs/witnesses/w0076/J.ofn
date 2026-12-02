@@ -1,0 +1,50 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://data.nasa.gov/qudt/owl/qudt#Dimension>))
+Declaration(Class(<http://data.nasa.gov/qudt/owl/qudt#EnumerationElement>))
+Declaration(DataProperty(<http://data.nasa.gov/qudt/owl/qudt#literal>))
+Declaration(DataProperty(<http://data.nasa.gov/qudt/owl/qudt#symbol>))
+Declaration(NamedIndividual(<http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://data.nasa.gov/qudt/owl/qudt#symbol> (<http://data.nasa.gov/qudt/owl/qudt#symbol>)
+
+SubDataPropertyOf(<http://data.nasa.gov/qudt/owl/qudt#symbol> <http://data.nasa.gov/qudt/owl/qudt#literal>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://data.nasa.gov/qudt/owl/qudt#Dimension> (<http://data.nasa.gov/qudt/owl/qudt#Dimension>)
+
+SubClassOf(<http://data.nasa.gov/qudt/owl/qudt#Dimension> <http://data.nasa.gov/qudt/owl/qudt#EnumerationElement>)
+
+# Class: <http://data.nasa.gov/qudt/owl/qudt#EnumerationElement> (<http://data.nasa.gov/qudt/owl/qudt#EnumerationElement>)
+
+SubClassOf(<http://data.nasa.gov/qudt/owl/qudt#EnumerationElement> DataExactCardinality(1 <http://data.nasa.gov/qudt/owl/qudt#literal>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L> (<http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L>)
+
+ClassAssertion(<http://data.nasa.gov/qudt/owl/qudt#Dimension> <http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L>)
+DataPropertyAssertion(<http://data.nasa.gov/qudt/owl/qudt#literal> <http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L> "L")
+DataPropertyAssertion(<http://data.nasa.gov/qudt/owl/qudt#symbol> <http://data.nasa.gov/qudt/owl/dimension#Dimension_CGS_L> "L ")
+
+
+)

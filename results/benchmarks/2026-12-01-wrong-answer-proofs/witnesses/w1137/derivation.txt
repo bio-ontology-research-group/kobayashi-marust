@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) FunctionalObjectProperty(...)  [not used by the rules below]
+  (2) C1045 ⊑ C510
+  (3) C1279 ⊑ C545
+  (4) C2001 ⊑ C819
+  (5) C2141 ⊑ C2001
+  (6) C230 ⊑ ∃r50.C2141
+  (7) C510 ≡ C874 ⊓ ∃r31.C1279
+  (8) C545 ⊑ C230
+  (9) C819 ⊑ C923 ⊓ ≥2 r32.C1029
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

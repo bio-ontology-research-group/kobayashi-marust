@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://e-tourism.deri.at/ont/e-tourism.owl#hasArea> <http://e-tourism.deri.at/ont/e-tourism.owl#CityhotelGuestroom1> "25.0"^^xsd:float)
+DataPropertyRange(<http://e-tourism.deri.at/ont/e-tourism.owl#hasArea> xsd:decimal)

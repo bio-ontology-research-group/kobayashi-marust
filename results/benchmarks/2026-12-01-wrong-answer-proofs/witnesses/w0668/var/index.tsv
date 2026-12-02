@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.org/olia/genia.owl#Particle> ObjectUnionOf(<http://purl.org/olia/olia.owl#Preposition> <http://purl.org/olia/olia.owl#Unique>))
+v2	drop	SubClassOf(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory> <http://purl.org/olia/olia-top.owl#LinguisticConcept>)
+v3	drop	SubClassOf(<http://purl.org/olia/olia.owl#Adposition> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+v4	drop	SubClassOf(<http://purl.org/olia/olia.owl#Preposition> <http://purl.org/olia/olia.owl#Adposition>)
+v5	drop	SubClassOf(<http://purl.org/olia/olia.owl#Unique> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)

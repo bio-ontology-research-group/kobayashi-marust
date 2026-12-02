@@ -1,0 +1,24 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: compact bridge output cannot bypass HT certification; elc: residual clauses do not hold in the EL canonical model; no ELC certificate appli; cb: typed source declined: normalized clause 13 has no certified typed-source constr
+v1	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v2	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v3	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v4	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v5	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v6	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v7	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v8	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v9	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v10	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v11	finite-model	accepted	22 elements
+v12	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v13	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v14	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v15	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v16	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v17	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v18	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v19	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v20	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v21	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v22	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term

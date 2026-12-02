@@ -1,0 +1,3 @@
+object	check	result	detail
+reduce-oxidowl/ext.ofn	finite-model	accepted	12 elements
+ext.ofn	finite-model	cannot_check	convert: export status partial: export witness probe budget exceeded at PORO_0000587 after 352/700 class witnesses; connected part: convert: export status partial: export witness probe budget exceeded at PORO_0000587 after 352/700 class witnesses

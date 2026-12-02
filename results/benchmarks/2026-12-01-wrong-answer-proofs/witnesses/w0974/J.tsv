@@ -1,0 +1,6 @@
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a1> "2"^^xsd:integer)
+DataPropertyAssertion(<http://ex.org/d0> <http://ex.org/a5> "1"^^xsd:integer)
+FunctionalDataProperty(<http://ex.org/d0>)
+FunctionalObjectProperty(<http://ex.org/t>)
+ObjectPropertyAssertion(<http://ex.org/t> <http://ex.org/a3> <http://ex.org/a1>)
+ObjectPropertyAssertion(<http://ex.org/t> <http://ex.org/a3> <http://ex.org/a5>)

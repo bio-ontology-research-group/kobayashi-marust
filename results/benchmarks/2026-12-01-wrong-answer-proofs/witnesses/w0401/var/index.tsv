@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.biopax.org/release/biopax-level2.owl#MOLECULAR-WEIGHT> <http://www.biopax.org/examples/glycolysis#smallMolecule111> "39.098"^^xsd:float)
+v2	drop	DataPropertyRange(<http://www.biopax.org/release/biopax-level2.owl#MOLECULAR-WEIGHT> xsd:double)

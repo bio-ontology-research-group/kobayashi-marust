@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_15378>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_15455>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_15489>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_15846>))
+Declaration(Class(<http://purl.obolibrary.org/obo/CHEBI_16908>))
+Declaration(Class(<http://purl.obolibrary.org/obo/GO_0003824>))
+Declaration(Class(<http://purl.obolibrary.org/obo/GO_0003857>))
+Declaration(Class(<http://purl.obolibrary.org/obo/GO_0016509>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/OBO_REL_has_input>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/OBO_REL_has_output>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/GO_0003857> (<http://purl.obolibrary.org/obo/GO_0003857>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/GO_0003857> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/GO_0003824> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_input> <http://purl.obolibrary.org/obo/CHEBI_15455>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_input> <http://purl.obolibrary.org/obo/CHEBI_15846>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_output> <http://purl.obolibrary.org/obo/CHEBI_15378>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_output> <http://purl.obolibrary.org/obo/CHEBI_15489>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_output> <http://purl.obolibrary.org/obo/CHEBI_16908>)))
+
+# Class: <http://purl.obolibrary.org/obo/GO_0016509> (<http://purl.obolibrary.org/obo/GO_0016509>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/GO_0016509> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/GO_0003824> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_input> <http://purl.obolibrary.org/obo/CHEBI_15455>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_input> <http://purl.obolibrary.org/obo/CHEBI_15846>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_output> <http://purl.obolibrary.org/obo/CHEBI_15378>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_output> <http://purl.obolibrary.org/obo/CHEBI_15489>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBO_REL_has_output> <http://purl.obolibrary.org/obo/CHEBI_16908>)))
+
+
+)

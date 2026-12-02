@@ -1,0 +1,5 @@
+DataPropertyDomain(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> ObjectUnionOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022> <http://ccdb.ucsd.edu/SAO/1.2#sao1355908696> <http://ccdb.ucsd.edu/SAO/1.2#sao1813327414>))
+FunctionalDataProperty(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191>)
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022> <http://ccdb.ucsd.edu/SAO/1.2#sao1813327414>)
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1355908696> DataHasValue(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> "bipolar"^^xsd:string))
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1785599611> DataHasValue(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> "multipolar"^^xsd:string))

@@ -1,0 +1,22 @@
+Prefix(:=<urn:km:witness-query#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-query>
+
+Declaration(Class(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#_birnlex_retired_class>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2500>))
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2500> (<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2500>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2500> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#_birnlex_retired_class>)
+
+
+)

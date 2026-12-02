@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.obolibrary.org/obo/PORO_0000449> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PORO_0000017> ObjectExactCardinality(5 <http://purl.obolibrary.org/obo/RO_0002180> <http://purl.obolibrary.org/obo/PORO_0000045>)))
+EquivalentClasses(<http://purl.obolibrary.org/obo/PORO_0000587> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PORO_0000017> ObjectExactCardinality(4 <http://purl.obolibrary.org/obo/RO_0002180> <http://purl.obolibrary.org/obo/PORO_0000045>)))

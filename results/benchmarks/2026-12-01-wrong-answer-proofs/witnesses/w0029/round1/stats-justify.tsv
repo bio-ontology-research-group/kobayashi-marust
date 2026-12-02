@@ -1,0 +1,9 @@
+status	timeout
+factory	openllet.owlapi.OpenlletReasonerFactory
+oracle	consistency-of-J+Q
+ontology_logical_axioms	1152
+module_logical_axioms	1152
+result_axioms	0
+checks	1
+module_s	2.256469789
+search_s	600.047563267

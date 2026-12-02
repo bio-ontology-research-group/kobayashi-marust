@@ -1,0 +1,4 @@
+object	check	result	detail
+reduce-jfact/ext.ofn	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)
+reduce-oxidowl/ext.ofn	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)
+ext.ofn	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)

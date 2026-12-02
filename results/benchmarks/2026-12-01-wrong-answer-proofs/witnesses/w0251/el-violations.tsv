@@ -1,0 +1,1 @@
+SubClassOf(<http://purl.org/olia/morphisto.owl#DemonstrativePronoun> ObjectUnionOf(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer> <http://purl.org/olia/olia.owl#DemonstrativePronoun>))	UseOfIllegalClassExpression

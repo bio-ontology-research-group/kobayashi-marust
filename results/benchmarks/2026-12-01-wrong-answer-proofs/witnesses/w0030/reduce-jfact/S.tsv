@@ -1,0 +1,3 @@
+DataPropertyAssertion(<http://www.biopax.org/release/biopax-level2.owl#SPONTANEOUS> <http://www.biopax.org/release/biopax-level2.owl#biochemicalReaction13> "NOT-SPONTANEOUS"^^xsd:string)
+DataPropertyDomain(<http://www.biopax.org/release/biopax-level2.owl#SPONTANEOUS> <http://www.biopax.org/release/biopax-level2.owl#conversion>)
+SubClassOf(<http://www.biopax.org/release/biopax-level2.owl#conversion> DataMaxCardinality(1 <http://www.biopax.org/release/biopax-level2.owl#SPONTANEOUS> rdfs:Literal))

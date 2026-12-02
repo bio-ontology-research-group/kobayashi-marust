@@ -1,0 +1,44 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://who.int/icd#DefinitionSection>))
+Declaration(Class(<http://who.int/icf#Q_Anatomical_Localization>))
+Declaration(Class(<http://who.int/icf#Q_Barrier_or_Facilitator>))
+Declaration(ObjectProperty(<http://who.int/icd#definition>))
+Declaration(NamedIndividual(<http://who.int/icf#DefinitionTerm_5>))
+Declaration(NamedIndividual(<http://who.int/icf#Q_Anatomical_Localization>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://who.int/icd#definition> (<http://who.int/icd#definition>)
+
+ObjectPropertyDomain(<http://who.int/icd#definition> <http://who.int/icd#DefinitionSection>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://who.int/icf#Q_Anatomical_Localization> (<http://who.int/icf#Q_Anatomical_Localization>)
+
+DisjointClasses(<http://who.int/icf#Q_Anatomical_Localization> <http://who.int/icf#Q_Barrier_or_Facilitator>)
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://who.int/icf#Q_Anatomical_Localization> (<http://who.int/icf#Q_Anatomical_Localization>)
+
+ObjectPropertyAssertion(<http://who.int/icd#definition> <http://who.int/icf#Q_Anatomical_Localization> <http://who.int/icf#DefinitionTerm_5>)
+
+
+)

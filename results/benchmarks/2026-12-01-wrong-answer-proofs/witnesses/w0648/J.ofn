@@ -1,0 +1,34 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.sensocomune.org/ontologies/SensoComune.owl#ConcreteEntity>))
+Declaration(Class(<http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant>))
+Declaration(Class(<http://www.sensocomune.org/ontologies/SensoComune.owl#Feature>))
+Declaration(Class(<http://www.sensocomune.org/ontologies/SensoComune.owl#Quale>))
+Declaration(ObjectProperty(<http://www.sensocomune.org/ontologies/SensoComune.owl#inherentIn>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant> (<http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant>)
+
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant> <http://www.sensocomune.org/ontologies/SensoComune.owl#ConcreteEntity>)
+
+# Class: <http://www.sensocomune.org/ontologies/SensoComune.owl#Feature> (<http://www.sensocomune.org/ontologies/SensoComune.owl#Feature>)
+
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Feature> ObjectIntersectionOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Quale> ObjectAllValuesFrom(<http://www.sensocomune.org/ontologies/SensoComune.owl#inherentIn> <http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant>)))
+
+# Class: <http://www.sensocomune.org/ontologies/SensoComune.owl#Quale> (<http://www.sensocomune.org/ontologies/SensoComune.owl#Quale>)
+
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Quale> <http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant>)
+
+
+)

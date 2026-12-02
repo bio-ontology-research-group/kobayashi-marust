@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) domain(codiceCDS) = CentroDiSpesa
+  (2) Dipartimento ⊑ =1 codiceCDS
+
+Derivation:
+  [1] x ∈ Dipartimento    by x is an instance of Dipartimento (assumption)
+  [2] x ∈ =1 codiceCDS    by (2) from [1]
+  [3] x ∈ ∃codiceCDS.⊤ᴰ    by has a data value from [2]
+  [4] x ∈ CentroDiSpesa    by (1) from [3]
+  Hence Dipartimento ⊑ CentroDiSpesa.

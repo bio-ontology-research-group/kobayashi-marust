@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) WBbt_0005674 ⊑ WBbt_0005700
+  (2) WBbt_0005700 ⊑ WBbt_0005699
+  (3) WBbt_0005701 ⊑ WBbt_0005699
+  (4) WBbt_0005702 ⊑ WBbt_0005701
+  (5) WBbt_0008463 ≡ WBbt_0005674 ⊔ WBbt_0005702
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

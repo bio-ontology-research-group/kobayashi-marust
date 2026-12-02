@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Bunch_of_mitochondria> <http://www.owl-ontologies.com/unnamed.owl#Probe-Clinical_part_of_Cell>)
+v2	drop	SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Probe-Clinical_part_of_Cell> <http://www.owl-ontologies.com/unnamed.owl#Probe-Part_of_Cell>)
+v3	drop	SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#Probe-Part_of_Cell> <http://www.owl-ontologies.com/unnamed.owl#Probe>)

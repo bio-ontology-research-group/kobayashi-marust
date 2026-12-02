@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) PR_000000468 ⊑ PR_000000364
+  (2) PR_000000469 ⊑ PR_000000364
+  (3) PR_000002570 ≡ PR_000000468 ⊓ ∃has_part.PR_000021935 ⊓ ∃lacks_part.PR_000025513
+  (4) PR_000002571 ≡ PR_000000469 ⊓ ∃has_part.PR_000021935 ⊓ ∃lacks_part.PR_000025513
+  (5) PR_000025953 ≡ PR_000002570 ⊓ ∃only_in_taxon.NCBITaxon_9606
+  (6) PR_000025960 ≡ PR_000025953 ⊔ PR_000025966
+  (7) PR_000025966 ≡ PR_000002571 ⊓ ∃only_in_taxon.NCBITaxon_9606
+  (8) _Q15796 ≡ PR_000000364 ⊓ ∃only_in_taxon.NCBITaxon_9606
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

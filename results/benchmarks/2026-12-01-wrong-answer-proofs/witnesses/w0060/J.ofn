@@ -1,0 +1,49 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://example.org/factkb#Ampicillin>))
+Declaration(Class(<http://example.org/factkb#AmpicillinResistance>))
+Declaration(Class(<http://example.org/factkb#Antimicrobial>))
+Declaration(Class(<http://example.org/factkb#AntimicrobialResistance>))
+Declaration(Class(<http://example.org/factkb#BetaLactamAntimicrobial>))
+Declaration(Class(<http://example.org/factkb#Penicillin>))
+Declaration(Class(<http://example.org/factkb#Sensitivity>))
+Declaration(Class(<http://example.org/factkb#presence>))
+Declaration(Class(<http://example.org/factkb#resistant>))
+Declaration(ObjectProperty(<http://example.org/factkb#isPresenceAbsenceOf>))
+Declaration(ObjectProperty(<http://example.org/factkb#isStateOf>))
+Declaration(ObjectProperty(<http://example.org/factkb#isWithReferenceTo>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://example.org/factkb#Ampicillin> (<http://example.org/factkb#Ampicillin>)
+
+SubClassOf(<http://example.org/factkb#Ampicillin> <http://example.org/factkb#Penicillin>)
+
+# Class: <http://example.org/factkb#AmpicillinResistance> (<http://example.org/factkb#AmpicillinResistance>)
+
+EquivalentClasses(<http://example.org/factkb#AmpicillinResistance> ObjectIntersectionOf(<http://example.org/factkb#resistant> ObjectSomeValuesFrom(<http://example.org/factkb#isStateOf> ObjectIntersectionOf(<http://example.org/factkb#Sensitivity> ObjectSomeValuesFrom(<http://example.org/factkb#isWithReferenceTo> ObjectIntersectionOf(<http://example.org/factkb#presence> ObjectSomeValuesFrom(<http://example.org/factkb#isPresenceAbsenceOf> <http://example.org/factkb#Ampicillin>)))))))
+
+# Class: <http://example.org/factkb#AntimicrobialResistance> (<http://example.org/factkb#AntimicrobialResistance>)
+
+EquivalentClasses(<http://example.org/factkb#AntimicrobialResistance> ObjectIntersectionOf(<http://example.org/factkb#resistant> ObjectSomeValuesFrom(<http://example.org/factkb#isStateOf> ObjectIntersectionOf(<http://example.org/factkb#Sensitivity> ObjectSomeValuesFrom(<http://example.org/factkb#isWithReferenceTo> ObjectIntersectionOf(<http://example.org/factkb#presence> ObjectSomeValuesFrom(<http://example.org/factkb#isPresenceAbsenceOf> <http://example.org/factkb#Antimicrobial>)))))))
+
+# Class: <http://example.org/factkb#BetaLactamAntimicrobial> (<http://example.org/factkb#BetaLactamAntimicrobial>)
+
+SubClassOf(<http://example.org/factkb#BetaLactamAntimicrobial> <http://example.org/factkb#Antimicrobial>)
+
+# Class: <http://example.org/factkb#Penicillin> (<http://example.org/factkb#Penicillin>)
+
+SubClassOf(<http://example.org/factkb#Penicillin> <http://example.org/factkb#BetaLactamAntimicrobial>)
+
+
+)

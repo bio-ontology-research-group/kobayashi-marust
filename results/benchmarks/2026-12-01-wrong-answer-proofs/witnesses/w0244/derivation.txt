@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Abreviatura ⊑ Categoría
+
+Derivation:
+  [1] x ∈ Abreviatura    by x is an instance of Abreviatura (assumption)
+  [2] x ∈ Categoría    by (1) from [1]
+  Hence Abreviatura ⊑ Categoría.

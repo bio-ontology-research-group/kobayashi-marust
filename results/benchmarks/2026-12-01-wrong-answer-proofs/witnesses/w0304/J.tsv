@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#FMA_75364-MA_0001117> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#FMA_7647-MA_0000216-MIAA_0000183-XAO_0000020-ZFA_0000075>)))
+SubClassOf(<http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#FMA_7647-MA_0000216-MIAA_0000183-XAO_0000020-ZFA_0000075>))

@@ -1,0 +1,14 @@
+Justification J in DL notation:
+  (1) domain(KISAO_0000245) = KISAO_0000000  i.e. ∃KISAO_0000245.⊤ ⊑ KISAO_0000000
+  (2) KISAO_0000352 ≡ KISAO_0000000 ⊓ ∃KISAO_0000245.KISAO_0000322
+  (3) KISAO_0000417 ⊑ ∃KISAO_0000245.KISAO_0000322
+
+Derivation:
+  [1] x ∈ KISAO_0000417    by x is an instance of KISAO_0000417 (assumption)
+  [2] x ∈ ∃KISAO_0000245.KISAO_0000322    by (3) from [1]
+  [3] y1 ∈ KISAO_0000322    by a KISAO_0000245-successor required by ∃KISAO_0000245.KISAO_0000322 from [2]
+  [4] x ∈ ∃KISAO_0000245.⊤    by existential (a KISAO_0000245-successor is in ⊤) from [3]
+  [5] x ∈ KISAO_0000000    by (1) from [4]
+  [6] x ∈ KISAO_0000000 ⊓ ∃KISAO_0000245.KISAO_0000322    by conjunction from [2], [5]
+  [7] x ∈ KISAO_0000352    by (2) from [6]
+  Hence KISAO_0000417 ⊑ KISAO_0000352.

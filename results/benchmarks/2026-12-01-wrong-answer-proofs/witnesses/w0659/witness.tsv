@@ -1,0 +1,8 @@
+witness	w0659
+suite	ore
+ontology	ore_ont_9690
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9690.owl
+query	sub
+A	http://lod.taxonconcept.org/ontology/txn.owl#Occurrence
+B	http://purl.org/NET/c4dm/event.owl#Event
+serves	oxidowl/cla

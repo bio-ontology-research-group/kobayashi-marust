@@ -1,0 +1,77 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://example.org/factkb#BodyProcess>))
+Declaration(Class(<http://example.org/factkb#CardiacFunction>))
+Declaration(Class(<http://example.org/factkb#CardiacInsufficiencyDueToProsthesis>))
+Declaration(Class(<http://example.org/factkb#Effectiveness>))
+Declaration(Class(<http://example.org/factkb#IneffectiveCardiacFunction>))
+Declaration(Class(<http://example.org/factkb#IntrinsicallyPathologicalBodyProcess>))
+Declaration(Class(<http://example.org/factkb#NAMEDCirculatoryProcess>))
+Declaration(Class(<http://example.org/factkb#NAMEDPhysiologicalProcess>))
+Declaration(Class(<http://example.org/factkb#ProstheticHeartValve>))
+Declaration(Class(<http://example.org/factkb#ineffective>))
+Declaration(Class(<http://example.org/factkb#pathological>))
+Declaration(Class(<http://example.org/factkb#physiological>))
+Declaration(ObjectProperty(<http://example.org/factkb#StatusAttribute>))
+Declaration(ObjectProperty(<http://example.org/factkb#hasEffectiveness>))
+Declaration(ObjectProperty(<http://example.org/factkb#hasIntrinsicPathologicalStatus>))
+Declaration(ObjectProperty(<http://example.org/factkb#hasPathologicalStatus>))
+Declaration(ObjectProperty(<http://example.org/factkb#hasState>))
+Declaration(ObjectProperty(<http://example.org/factkb#isSpecificConsequenceOf>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://example.org/factkb#StatusAttribute> (<http://example.org/factkb#StatusAttribute>)
+
+FunctionalObjectProperty(<http://example.org/factkb#StatusAttribute>)
+
+# Object Property: <http://example.org/factkb#hasIntrinsicPathologicalStatus> (<http://example.org/factkb#hasIntrinsicPathologicalStatus>)
+
+SubObjectPropertyOf(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#StatusAttribute>)
+
+# Object Property: <http://example.org/factkb#hasPathologicalStatus> (<http://example.org/factkb#hasPathologicalStatus>)
+
+SubObjectPropertyOf(<http://example.org/factkb#hasPathologicalStatus> <http://example.org/factkb#StatusAttribute>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://example.org/factkb#CardiacFunction> (<http://example.org/factkb#CardiacFunction>)
+
+SubClassOf(<http://example.org/factkb#CardiacFunction> <http://example.org/factkb#NAMEDCirculatoryProcess>)
+
+# Class: <http://example.org/factkb#CardiacInsufficiencyDueToProsthesis> (<http://example.org/factkb#CardiacInsufficiencyDueToProsthesis>)
+
+EquivalentClasses(<http://example.org/factkb#CardiacInsufficiencyDueToProsthesis> ObjectIntersectionOf(<http://example.org/factkb#IneffectiveCardiacFunction> ObjectSomeValuesFrom(<http://example.org/factkb#isSpecificConsequenceOf> <http://example.org/factkb#ProstheticHeartValve>)))
+
+# Class: <http://example.org/factkb#IneffectiveCardiacFunction> (<http://example.org/factkb#IneffectiveCardiacFunction>)
+
+EquivalentClasses(<http://example.org/factkb#IneffectiveCardiacFunction> ObjectIntersectionOf(<http://example.org/factkb#CardiacFunction> ObjectSomeValuesFrom(<http://example.org/factkb#hasEffectiveness> ObjectIntersectionOf(<http://example.org/factkb#Effectiveness> ObjectSomeValuesFrom(<http://example.org/factkb#hasState> <http://example.org/factkb#ineffective>)))))
+
+# Class: <http://example.org/factkb#IntrinsicallyPathologicalBodyProcess> (<http://example.org/factkb#IntrinsicallyPathologicalBodyProcess>)
+
+EquivalentClasses(<http://example.org/factkb#IntrinsicallyPathologicalBodyProcess> ObjectIntersectionOf(<http://example.org/factkb#BodyProcess> ObjectSomeValuesFrom(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#pathological>)))
+
+# Class: <http://example.org/factkb#NAMEDCirculatoryProcess> (<http://example.org/factkb#NAMEDCirculatoryProcess>)
+
+SubClassOf(<http://example.org/factkb#NAMEDCirculatoryProcess> <http://example.org/factkb#NAMEDPhysiologicalProcess>)
+
+# Class: <http://example.org/factkb#NAMEDPhysiologicalProcess> (<http://example.org/factkb#NAMEDPhysiologicalProcess>)
+
+SubClassOf(<http://example.org/factkb#NAMEDPhysiologicalProcess> <http://example.org/factkb#BodyProcess>)
+SubClassOf(<http://example.org/factkb#NAMEDPhysiologicalProcess> ObjectSomeValuesFrom(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#physiological>))
+
+
+SubClassOf(ObjectIntersectionOf(<http://example.org/factkb#BodyProcess> ObjectSomeValuesFrom(<http://example.org/factkb#hasEffectiveness> ObjectIntersectionOf(<http://example.org/factkb#Effectiveness> ObjectSomeValuesFrom(<http://example.org/factkb#hasState> <http://example.org/factkb#ineffective>))) ObjectSomeValuesFrom(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#physiological>)) ObjectSomeValuesFrom(<http://example.org/factkb#hasPathologicalStatus> <http://example.org/factkb#pathological>))
+)

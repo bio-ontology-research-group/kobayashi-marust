@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) AddressComponentTypes ≡ ObjectOneOf(AddressCity AddressPostbox AddressRoom AddressState AddressStreet AddressUnit)
+  (2) AddressComponentType(AddressCity)
+  (3) AddressComponentType(AddressPostbox)
+  (4) AddressComponentType(AddressRoom)
+  (5) AddressComponentType(AddressState)
+  (6) AddressComponentType(AddressStreet)
+  (7) AddressComponentType(AddressUnit)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

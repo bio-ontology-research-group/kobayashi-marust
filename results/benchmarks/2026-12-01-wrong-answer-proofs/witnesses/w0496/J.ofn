@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais>))
+Declaration(Class(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Gamay>))
+Declaration(Class(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Wine>))
+Declaration(ObjectProperty(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#locatedIn>))
+Declaration(ObjectProperty(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#madeFromGrape>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#BeaujolaisRegion>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#GamayGrape>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais> (<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais> ObjectIntersectionOf(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Wine> ObjectHasValue(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#locatedIn> <http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#BeaujolaisRegion>)))
+SubClassOf(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais> ObjectHasValue(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#madeFromGrape> <http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#GamayGrape>))
+SubClassOf(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais> ObjectMaxCardinality(1 <http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#madeFromGrape>))
+
+# Class: <http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Gamay> (<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Gamay>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Gamay> ObjectIntersectionOf(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Wine> ObjectHasValue(<http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#madeFromGrape> <http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#GamayGrape>) ObjectMaxCardinality(1 <http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#madeFromGrape>)))
+
+
+
+)

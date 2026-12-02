@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet>))
+Declaration(Class(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame>))
+Declaration(Class(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement>))
+Declaration(ObjectProperty(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/annotationSetFrame>))
+Declaration(ObjectProperty(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/hasFrameElement>))
+Declaration(DataProperty(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType>))
+Declaration(DataProperty(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/annotationSet_ID>))
+
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType> (<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType>)
+
+FunctionalDataProperty(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet> (<http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet>)
+
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet> ObjectSomeValuesFrom(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/annotationSetFrame> <http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame>))
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet> DataExactCardinality(1 <http://www.ontologydesignpatterns.org/ont/framenet/tbox/annotationSet_ID> xsd:int))
+
+# Class: <http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame> (<http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame>)
+
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame> ObjectSomeValuesFrom(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/hasFrameElement> <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement>))
+
+# Class: <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement> (<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement>)
+
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement> DataExactCardinality(1 <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType> xsd:string))
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/framenet/tbox/FrameElement> DataExactCardinality(1 <http://www.ontologydesignpatterns.org/ont/framenet/tbox/FE_coreType> DataOneOf("Core" "Core-Unexpressed" "Extra-Thematic" "Peripheral")))
+
+
+)

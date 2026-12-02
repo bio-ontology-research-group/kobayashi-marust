@@ -1,0 +1,8 @@
+witness	w0140
+suite	ore
+ontology	ore_ont_13737
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_13737.owl
+query	sub
+A	http://172.16.83.69/univ-bench-dl.owl#BaseballFan
+B	http://172.16.83.69/univ-bench-dl.owl#PeopleWithHobby
+serves	elk/cla,oxidowl/cla,whelk/cla

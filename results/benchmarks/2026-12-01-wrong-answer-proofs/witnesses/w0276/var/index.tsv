@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#OKFinishedLoan> ObjectIntersectionOf(<http://www.owl-ontologies.com/unnamed.owl#FinishedLoan> <http://www.owl-ontologies.com/unnamed.owl#OKLoan>))

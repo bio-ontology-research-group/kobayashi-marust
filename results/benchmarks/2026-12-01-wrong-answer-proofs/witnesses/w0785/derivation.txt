@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) r ≡ ri⁻
+  (2) A ⊑ ∀ri.B
+  (3) A ⊑ ObjectHasSelf(r)
+  (4) A , C are disjoint
+  (5) B ⊑ ∃r⁻.D
+  (6) D ⊑ ∀r.C
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

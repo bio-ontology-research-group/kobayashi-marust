@@ -1,0 +1,71 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Case>))
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Device>))
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Reading>))
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Sensor>))
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#StorageLocation>))
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingThing>))
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingTransport>))
+Declaration(Class(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#YardThing>))
+Declaration(Class(<http://www.w3.org/2003/01/geo/wgs84_pos#SpatialThing>))
+Declaration(ObjectProperty(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#has_device>))
+Declaration(ObjectProperty(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#is_mountedTo>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#has_device> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#has_device>)
+
+InverseObjectProperties(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#has_device> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#is_mountedTo>)
+
+# Object Property: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#is_mountedTo> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#is_mountedTo>)
+
+ObjectPropertyDomain(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#is_mountedTo> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Device>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Case> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Case>)
+
+SubClassOf(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Case> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingTransport>)
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Device> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Device>)
+
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Reading> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Reading>)
+
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Sensor> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Sensor>)
+
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#StorageLocation> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#StorageLocation>)
+
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingThing> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingThing>)
+
+SubClassOf(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingThing> ObjectSomeValuesFrom(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#has_device> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Sensor>))
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingTransport> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingTransport>)
+
+SubClassOf(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingTransport> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingThing>)
+
+# Class: <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#YardThing> (<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#YardThing>)
+
+
+# Class: <http://www.w3.org/2003/01/geo/wgs84_pos#SpatialThing> (<http://www.w3.org/2003/01/geo/wgs84_pos#SpatialThing>)
+
+
+
+DisjointClasses(<http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Device> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Reading> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Sensor> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#StorageLocation> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#TrackingThing> <http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#YardThing> <http://www.w3.org/2003/01/geo/wgs84_pos#SpatialThing>)
+)

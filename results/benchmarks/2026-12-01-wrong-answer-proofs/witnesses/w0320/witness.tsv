@@ -1,0 +1,8 @@
+witness	w0320
+suite	ore
+ontology	ore_ont_2608
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2608.owl
+query	sub
+A	http://purl.obolibrary.org/obo/UO_0000176
+B	http://purl.obolibrary.org/obo/UO_0000273
+serves	jfact/cla,oxidowl/cla

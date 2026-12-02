@@ -1,0 +1,69 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Abiotic_Disorder>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Biotic_Disorder>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Insect_Damage>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Mineral_Malnutrition>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Pest_Damage>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Pest_Insect>))
+Declaration(Class(<http://www.owl-ontologies.com/PPOntology.owl#Pest_Nematode>))
+Declaration(ObjectProperty(<http://www.owl-ontologies.com/PPOntology.owl#has_factor>))
+Declaration(NamedIndividual(<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress_27>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.owl-ontologies.com/PPOntology.owl#has_factor> (<http://www.owl-ontologies.com/PPOntology.owl#has_factor>)
+
+ObjectPropertyDomain(<http://www.owl-ontologies.com/PPOntology.owl#has_factor> ObjectUnionOf(<http://www.owl-ontologies.com/PPOntology.owl#Biotic_Disorder> <http://www.owl-ontologies.com/PPOntology.owl#Mineral_Malnutrition>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.owl-ontologies.com/PPOntology.owl#Abiotic_Disorder> (<http://www.owl-ontologies.com/PPOntology.owl#Abiotic_Disorder>)
+
+DisjointClasses(<http://www.owl-ontologies.com/PPOntology.owl#Abiotic_Disorder> <http://www.owl-ontologies.com/PPOntology.owl#Biotic_Disorder>)
+
+# Class: <http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress> (<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress>)
+
+SubClassOf(<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress>)
+
+# Class: <http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress> (<http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress>)
+
+SubClassOf(<http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Abiotic_Disorder>)
+DisjointClasses(<http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Mineral_Malnutrition>)
+
+# Class: <http://www.owl-ontologies.com/PPOntology.owl#Insect_Damage> (<http://www.owl-ontologies.com/PPOntology.owl#Insect_Damage>)
+
+EquivalentClasses(<http://www.owl-ontologies.com/PPOntology.owl#Insect_Damage> ObjectIntersectionOf(<http://www.owl-ontologies.com/PPOntology.owl#Pest_Damage> ObjectAllValuesFrom(<http://www.owl-ontologies.com/PPOntology.owl#has_factor> <http://www.owl-ontologies.com/PPOntology.owl#Pest_Insect>)))
+DisjointClasses(<http://www.owl-ontologies.com/PPOntology.owl#Insect_Damage> <http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage>)
+
+# Class: <http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage> (<http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage>)
+
+EquivalentClasses(<http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage> ObjectAllValuesFrom(<http://www.owl-ontologies.com/PPOntology.owl#has_factor> <http://www.owl-ontologies.com/PPOntology.owl#Pest_Nematode>))
+SubClassOf(<http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage> <http://www.owl-ontologies.com/PPOntology.owl#Pest_Damage>)
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress_27> (<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress_27>)
+
+ClassAssertion(<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress_27>)
+
+
+)

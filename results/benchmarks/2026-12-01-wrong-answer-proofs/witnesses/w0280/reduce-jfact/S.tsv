@@ -1,0 +1,3 @@
+ClassAssertion(<http://www.csml.org/cso/version3/cso30.owl#Image> <http://www.csml.org/cso/version3/cso30.owl#230>)
+DataPropertyAssertion(<http://www.csml.org/cso/version3/cso30.owl#FILETYPE> <http://www.csml.org/cso/version3/cso30.owl#230> "internal"^^xsd:string)
+SubClassOf(<http://www.csml.org/cso/version3/cso30.owl#Image> DataExactCardinality(1 <http://www.csml.org/cso/version3/cso30.owl#FILETYPE> rdfs:Literal))

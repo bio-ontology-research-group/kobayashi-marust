@@ -1,0 +1,3 @@
+InverseFunctionalObjectProperty(<http://ex.org/r>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/A> ObjectMinCardinality(1 <http://ex.org/ri> <http://ex.org/B>))	UseOfIllegalClassExpression

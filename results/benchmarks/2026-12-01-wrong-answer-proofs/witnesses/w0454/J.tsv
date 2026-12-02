@@ -1,0 +1,7 @@
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000180> <http://purl.org/obo/owl/SO#SO_0000101>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000186> <http://purl.org/obo/owl/SO#SO_0000180>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000286> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/SO#SO_0000186>))
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000422> <http://purl.org/obo/owl/SO#SO_0000848>)
+SubClassOf(<http://purl.org/obo/owl/SO#SO_0000848> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/SO#SO_0000286>))
+SubClassOf(ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/SO#SO_0000101>) <http://www.absoluteiri.edu/RELAPPROXC2354>)
+SubObjectPropertyOf(ObjectPropertyChain(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/OBO_REL#part_of>) <http://purl.org/obo/owl/OBO_REL#part_of>)

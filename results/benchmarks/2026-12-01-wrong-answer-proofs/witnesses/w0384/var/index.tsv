@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#hasImpactOn> <http://sweet.jpl.nasa.gov/2.2/realm.owl#Atmosphere>))
+v2	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.2/state.owl#OrdinalProperty> <http://sweet.jpl.nasa.gov/2.2/quan.owl#Property>)
+v3	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#Impact> <http://sweet.jpl.nasa.gov/2.2/state.owl#OrdinalProperty>)
+v4	drop	SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#hasImpactOn> owl:Thing) <http://sweet.jpl.nasa.gov/2.2/stateRoleImpact.owl#Impact>)

@@ -1,0 +1,8 @@
+witness	w0398
+suite	ore
+ontology	ore_ont_412
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_412.owl
+query	sub
+A	http://purl.org/biotop/biotop.owl#AminoAcidSequence
+B	http://www.absoluteiri.edu/RELAPPROXC1289
+serves	whelk/cla

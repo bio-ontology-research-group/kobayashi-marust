@@ -1,0 +1,2 @@
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/G> ObjectAllValuesFrom(<http://ex.org/ri> <http://ex.org/E>))	UseOfIllegalClassExpression

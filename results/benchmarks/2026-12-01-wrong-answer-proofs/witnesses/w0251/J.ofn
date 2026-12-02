@@ -1,0 +1,38 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/olia/morphisto.owl#DemonstrativePronoun>))
+Declaration(Class(<http://purl.org/olia/olia.owl#AttributivePronoun>))
+Declaration(Class(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer>))
+Declaration(Class(<http://purl.org/olia/olia.owl#DemonstrativePronoun>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Determiner>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Pronoun>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/olia/morphisto.owl#DemonstrativePronoun> (<http://purl.org/olia/morphisto.owl#DemonstrativePronoun>)
+
+SubClassOf(<http://purl.org/olia/morphisto.owl#DemonstrativePronoun> ObjectUnionOf(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer> <http://purl.org/olia/olia.owl#DemonstrativePronoun>))
+
+# Class: <http://purl.org/olia/olia.owl#AttributivePronoun> (<http://purl.org/olia/olia.owl#AttributivePronoun>)
+
+EquivalentClasses(<http://purl.org/olia/olia.owl#AttributivePronoun> ObjectIntersectionOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#Pronoun>))
+
+# Class: <http://purl.org/olia/olia.owl#DemonstrativeDeterminer> (<http://purl.org/olia/olia.owl#DemonstrativeDeterminer>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer> <http://purl.org/olia/olia.owl#AttributivePronoun>)
+
+# Class: <http://purl.org/olia/olia.owl#DemonstrativePronoun> (<http://purl.org/olia/olia.owl#DemonstrativePronoun>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#DemonstrativePronoun> <http://purl.org/olia/olia.owl#Pronoun>)
+
+
+)

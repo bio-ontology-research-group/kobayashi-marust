@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Fluid ≡ Gas ⊔ Liquid
+
+Derivation:
+  [1] x ∈ Gas    by x is an instance of Gas (assumption)
+  [2] x ∈ Gas ⊔ Liquid    by union from [1]
+  [3] x ∈ Fluid    by (1) from [2]
+  Hence Gas ⊑ Fluid.

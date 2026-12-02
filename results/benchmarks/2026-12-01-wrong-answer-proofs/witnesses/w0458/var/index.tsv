@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://semanticscience.org/resource/CHEMINF_000017> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> <http://semanticscience.org/resource/CHEMINF_000000>))
+v2	drop	SubClassOf(<http://semanticscience.org/resource/CHEMINF_000001> <http://semanticscience.org/resource/CHEMINF_000094>)
+v3	drop	SubClassOf(<http://semanticscience.org/resource/CHEMINF_000087> <http://semanticscience.org/resource/CHEMINF_000123>)
+v4	drop	SubClassOf(<http://semanticscience.org/resource/CHEMINF_000094> <http://semanticscience.org/resource/CHEMINF_000087>)
+v5	drop	SubClassOf(<http://semanticscience.org/resource/CHEMINF_000123> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> <http://semanticscience.org/resource/CHEMINF_000000>))

@@ -1,0 +1,11 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress_27>)
+v2	drop	DisjointClasses(<http://www.owl-ontologies.com/PPOntology.owl#Abiotic_Disorder> <http://www.owl-ontologies.com/PPOntology.owl#Biotic_Disorder>)
+v3	drop	DisjointClasses(<http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Mineral_Malnutrition>)
+v4	drop	DisjointClasses(<http://www.owl-ontologies.com/PPOntology.owl#Insect_Damage> <http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage>)
+v5	drop	EquivalentClasses(<http://www.owl-ontologies.com/PPOntology.owl#Insect_Damage> ObjectIntersectionOf(<http://www.owl-ontologies.com/PPOntology.owl#Pest_Damage> ObjectAllValuesFrom(<http://www.owl-ontologies.com/PPOntology.owl#has_factor> <http://www.owl-ontologies.com/PPOntology.owl#Pest_Insect>)))
+v6	drop	EquivalentClasses(<http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage> ObjectAllValuesFrom(<http://www.owl-ontologies.com/PPOntology.owl#has_factor> <http://www.owl-ontologies.com/PPOntology.owl#Pest_Nematode>))
+v7	drop	ObjectPropertyDomain(<http://www.owl-ontologies.com/PPOntology.owl#has_factor> ObjectUnionOf(<http://www.owl-ontologies.com/PPOntology.owl#Biotic_Disorder> <http://www.owl-ontologies.com/PPOntology.owl#Mineral_Malnutrition>))
+v8	drop	SubClassOf(<http://www.owl-ontologies.com/PPOntology.owl#Climatic_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress>)
+v9	drop	SubClassOf(<http://www.owl-ontologies.com/PPOntology.owl#Environmental_Stress> <http://www.owl-ontologies.com/PPOntology.owl#Abiotic_Disorder>)
+v10	drop	SubClassOf(<http://www.owl-ontologies.com/PPOntology.owl#Nematode_Damage> <http://www.owl-ontologies.com/PPOntology.owl#Pest_Damage>)

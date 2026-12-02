@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v2	drop	SubClassOf(<http://ex.org/D> ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/E>))
+v3	drop	SubClassOf(<http://ex.org/E> ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/E>))
+v4	drop	SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)
+v5	drop	SymmetricObjectProperty(<http://ex.org/r>)

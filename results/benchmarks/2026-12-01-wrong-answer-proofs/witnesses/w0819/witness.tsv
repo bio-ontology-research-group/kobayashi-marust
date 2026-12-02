@@ -1,0 +1,8 @@
+witness	w0819
+suite	random
+ontology	fuzz-blocking-fzb4-b58_79
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/fuzz-blocking-fzb4-b58_79.ofn
+query	sub
+A	http://ex.org/B
+B	http://ex.org/D
+serves	jfact/cla

@@ -1,0 +1,7 @@
+DisjointClasses(<http://sswapmeet.sswap.info/ENVO/ENVO_00002297> <http://sswapmeet.sswap.info/ENVO/ENVO_00010483>)
+SubClassOf(<http://sswapmeet.sswap.info/ENVO/ENVO_00000000> <http://sswapmeet.sswap.info/ENVO/ENVO_00002297>)
+SubClassOf(<http://sswapmeet.sswap.info/ENVO/ENVO_00000191> <http://sswapmeet.sswap.info/ENVO/ENVO_00000000>)
+SubClassOf(<http://sswapmeet.sswap.info/ENVO/ENVO_00000344> <http://sswapmeet.sswap.info/ENVO/ENVO_01000017>)
+SubClassOf(<http://sswapmeet.sswap.info/ENVO/ENVO_00001995> <http://sswapmeet.sswap.info/ENVO/ENVO_00000191>)
+SubClassOf(<http://sswapmeet.sswap.info/ENVO/ENVO_00001995> <http://sswapmeet.sswap.info/ENVO/ENVO_00010483>)
+SubClassOf(<http://sswapmeet.sswap.info/ENVO/ENVO_01000017> <http://sswapmeet.sswap.info/ENVO/ENVO_00001995>)

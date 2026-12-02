@@ -1,0 +1,2 @@
+DataPropertyAssertion(<http://www.science.uva.nl/~jliem/ontologies/DynaLearn.owl#hasQuestionRequestID> <http://www.science.uva.nl/~jliem/ontologies/DynaLearn.owl#QuestionRequest1> "1"^^xsd:string)
+DataPropertyRange(<http://www.science.uva.nl/~jliem/ontologies/DynaLearn.owl#hasQuestionRequestID> xsd:int)

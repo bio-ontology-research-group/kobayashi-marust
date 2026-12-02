@@ -1,0 +1,8 @@
+witness	w0520
+suite	ore
+ontology	ore_ont_6822
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6822.owl
+query	sub
+A	http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#LanguageLevel
+B	http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#OrderingClassification
+serves	jfact/cla

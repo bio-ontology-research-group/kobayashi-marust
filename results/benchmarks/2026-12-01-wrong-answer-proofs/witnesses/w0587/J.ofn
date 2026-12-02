@@ -1,0 +1,57 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#DerivedUnit>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#SimpleUnit>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit>))
+Declaration(Class(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension>))
+############################
+#   Classes
+############################
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement> (<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research> (<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Research> <http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit> (<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension> (<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension>)
+
+EquivalentClasses(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension> ObjectUnionOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension>))
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#DerivedUnit> (<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#DerivedUnit>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#DerivedUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#SimpleUnit> (<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#SimpleUnit>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#SimpleUnit> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#DerivedUnit>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit> (<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#Unit> <http://sweet.jpl.nasa.gov/2.0/sciResearch.owl#Measurement>)
+
+# Class: <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension> (<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension>)
+
+SubClassOf(<http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#UnitDerivedWithoutChangingOfDimension> <http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#SimpleUnit>)
+
+
+)

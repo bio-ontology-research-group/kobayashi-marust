@@ -1,0 +1,8 @@
+witness	w0633
+suite	ore
+ontology	ore_ont_9012
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9012.owl
+query	sub
+A	http://www.co-ode.org/roberts/flower.owl#PerigynousFlower
+B	http://www.co-ode.org/roberts/flower.owl#EpigynousFlower
+serves	jfact/cla

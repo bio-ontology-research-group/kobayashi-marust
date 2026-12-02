@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#abstract>))
+Declaration(Class(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale>))
+Declaration(Class(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region>))
+Declaration(ObjectProperty(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#proper-part>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale> (<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale>)
+
+EquivalentClasses(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale> ObjectIntersectionOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region> ObjectAllValuesFrom(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#proper-part> ObjectComplementOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region>))))
+
+# Class: <http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region> (<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region>)
+
+SubClassOf(<http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#region> <http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#abstract>)
+
+
+)

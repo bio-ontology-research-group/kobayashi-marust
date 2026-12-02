@@ -1,0 +1,4 @@
+EquivalentClasses(<http://purl.org/olia/olia.owl#AttributivePronoun> ObjectIntersectionOf(<http://purl.org/olia/olia.owl#Determiner> <http://purl.org/olia/olia.owl#Pronoun>))
+SubClassOf(<http://purl.org/olia/morphisto.owl#DemonstrativePronoun> ObjectUnionOf(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer> <http://purl.org/olia/olia.owl#DemonstrativePronoun>))
+SubClassOf(<http://purl.org/olia/olia.owl#DemonstrativeDeterminer> <http://purl.org/olia/olia.owl#AttributivePronoun>)
+SubClassOf(<http://purl.org/olia/olia.owl#DemonstrativePronoun> <http://purl.org/olia/olia.owl#Pronoun>)

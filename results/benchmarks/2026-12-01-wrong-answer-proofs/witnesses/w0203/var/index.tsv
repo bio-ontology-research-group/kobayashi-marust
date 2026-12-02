@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.co-ode.org/roberts/pto.owl#AtomicVolume> ObjectIntersectionOf(<http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#Quantity> ObjectSomeValuesFrom(<http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#hasUnit> <http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#CubicCentimetrePerMole>)))

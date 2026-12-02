@@ -1,0 +1,42 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E1.CRM_Entity>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E10.Transfer_of_Custody>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E2.Temporal_Entity>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E4.Period>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E5.Event>))
+Declaration(Class(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E7.Activity>))
+############################
+#   Classes
+############################
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E10.Transfer_of_Custody> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E10.Transfer_of_Custody>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E10.Transfer_of_Custody> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E7.Activity>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E2.Temporal_Entity> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E2.Temporal_Entity>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E2.Temporal_Entity> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E1.CRM_Entity>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E4.Period> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E4.Period>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E4.Period> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E2.Temporal_Entity>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E5.Event> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E5.Event>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E5.Event> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E4.Period>)
+
+# Class: <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E7.Activity> (<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E7.Activity>)
+
+SubClassOf(<file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E7.Activity> <file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E5.Event>)
+
+
+)

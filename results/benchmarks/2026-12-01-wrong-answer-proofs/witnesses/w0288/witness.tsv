@@ -1,0 +1,8 @@
+witness	w0288
+suite	ore
+ontology	ore_ont_1931
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1931.owl
+query	sub
+A	http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone_inovador
+B	http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Axiom_1
+serves	elk/cla,oxidowl/cla,whelk/cla

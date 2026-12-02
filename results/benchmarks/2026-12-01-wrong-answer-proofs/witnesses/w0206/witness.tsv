@@ -1,0 +1,8 @@
+witness	w0206
+suite	ore
+ontology	ore_ont_15291
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15291.owl
+query	sub
+A	http://ontology.dumontierlab.com/LineBarGraph
+B	http://ontology.dumontierlab.com/LineGraph
+serves	oxidowl/cla

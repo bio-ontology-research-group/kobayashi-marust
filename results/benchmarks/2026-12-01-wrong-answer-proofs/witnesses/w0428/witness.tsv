@@ -1,0 +1,8 @@
+witness	w0428
+suite	ore
+ontology	ore_ont_4903
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4903.owl
+query	sub
+A	http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000096
+B	http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1857000
+serves	elk/cla,whelk/cla

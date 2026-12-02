@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) CommunicationEvent ≡ Event ⊓ ∃hasDocument.Document
+
+Derivation:
+  [1] x ∈ CommunicationEvent    by x is an instance of CommunicationEvent (assumption)
+  [2] x ∈ Event ⊓ ∃hasDocument.Document    by (1) from [1]
+  [3] x ∈ Event    by conjunction from [2]
+  Hence CommunicationEvent ⊑ Event.

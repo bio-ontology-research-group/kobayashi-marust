@@ -1,0 +1,3 @@
+SubClassOf(<http://human.owl#NCI_C12220> <http://human.owl#NCI_C38617>)
+SubClassOf(<http://human.owl#NCI_C32221> <http://human.owl#NCI_C12219>)
+SubClassOf(<http://human.owl#NCI_C38617> <http://human.owl#NCI_C32221>)

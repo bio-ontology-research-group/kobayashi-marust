@@ -1,0 +1,80 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/biotop/biotoplite.owl#Disposition>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AfricanElephant>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Animal>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByAnatomyPartition>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#CarnivoreAnimal>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Eating>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Elephant>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#HerbivoreAnimal>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Living>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Mammal>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#MammaryGlandTemplate>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#OmnivoreAnimal>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Plant>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Trunk>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#VertebralColumn>))
+Declaration(Class(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Vertebrate>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotoplite.owl#bearerOf>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotoplite.owl#derivesFrom>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotoplite.owl#hasLocus>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotoplite.owl#hasPatient>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotoplite.owl#hasProperPart>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotoplite.owl#hasRealization>))
+Declaration(ObjectProperty(<http://purl.org/biotop/biotoplite.owl#participatesIn>))
+Declaration(NamedIndividual(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Africa>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AfricanElephant> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AfricanElephant>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AfricanElephant> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#derivesFrom> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Elephant> ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#participatesIn> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Living> ObjectHasValue(<http://purl.org/biotop/biotoplite.owl#hasLocus> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Africa>))))) ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasProperPart> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#MammaryGlandTemplate>) ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasProperPart> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Trunk>)))
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByAnatomyPartition> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByAnatomyPartition>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByAnatomyPartition> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition>)
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Animal> ObjectUnionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#CarnivoreAnimal> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#HerbivoreAnimal>)))
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#CarnivoreAnimal> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#CarnivoreAnimal>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#CarnivoreAnimal> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition> ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#bearerOf> ObjectIntersectionOf(<http://purl.org/biotop/biotoplite.owl#Disposition> ObjectAllValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasRealization> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Eating> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasPatient> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Animal>) ObjectAllValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasPatient> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Animal>))))))))
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Elephant> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Elephant>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Elephant> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasProperPart> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#MammaryGlandTemplate>) ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasProperPart> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Trunk>)))
+SubClassOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Elephant> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Mammal>)
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#HerbivoreAnimal> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#HerbivoreAnimal>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#HerbivoreAnimal> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition> ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#bearerOf> ObjectIntersectionOf(<http://purl.org/biotop/biotoplite.owl#Disposition> ObjectAllValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasRealization> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Eating> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasPatient> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Plant>) ObjectAllValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasPatient> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Plant>))))))))
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Mammal> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Mammal>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Mammal> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Vertebrate> ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasProperPart> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#MammaryGlandTemplate>)))
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#OmnivoreAnimal> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#OmnivoreAnimal>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#OmnivoreAnimal> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByNutritionPartition> ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#bearerOf> ObjectIntersectionOf(<http://purl.org/biotop/biotoplite.owl#Disposition> ObjectAllValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasRealization> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Eating> ObjectUnionOf(ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasPatient> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Animal>) ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasPatient> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Plant>))))))))
+
+# Class: <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Vertebrate> (<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Vertebrate>)
+
+EquivalentClasses(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#Vertebrate> ObjectIntersectionOf(<http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AnimalByAnatomyPartition> ObjectSomeValuesFrom(<http://purl.org/biotop/biotoplite.owl#hasProperPart> <http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#VertebralColumn>)))
+
+
+
+)

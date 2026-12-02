@@ -1,0 +1,3 @@
+DisjointClasses(<http://www.w3.org/2006/10/rifraf#InvalidParameter_should_be_disjointwithOWLThing> <http://www.w3.org/2006/10/rifraf#Parameter>)
+EquivalentClasses(<http://www.w3.org/2006/10/rifraf#InvalidParameter_should_be_disjointwithOWLThing> ObjectIntersectionOf(ObjectExactCardinality(0 <http://www.w3.org/2006/10/rifraf#hasFunctor> owl:Thing) ObjectExactCardinality(1 <http://www.w3.org/2006/10/rifraf#hasParamValue> owl:Thing) DataMaxCardinality(0 <http://www.w3.org/2006/10/rifraf#hasParamPos> rdfs:Literal)))
+ObjectPropertyDomain(<http://www.w3.org/2006/10/rifraf#hasParamValue> <http://www.w3.org/2006/10/rifraf#Parameter>)

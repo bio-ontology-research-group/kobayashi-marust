@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) C152 ≡ C60 ⊓ ∃r9⁻.C244
+  (2) C60 ⊑ C44
+
+Derivation:
+  [1] x ∈ C152    by x is an instance of C152 (assumption)
+  [2] x ∈ C60 ⊓ ∃r9⁻.C244    by (1) from [1]
+  [3] x ∈ C60    by conjunction from [2]
+  [4] x ∈ C44    by (2) from [3]
+  Hence C152 ⊑ C44.

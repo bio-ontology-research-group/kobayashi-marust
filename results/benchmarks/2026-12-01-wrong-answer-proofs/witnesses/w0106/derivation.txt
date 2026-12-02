@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Sign ⊑ Object
+  (2) ⊤ ⊑ Sign
+
+Derivation:
+  [1] x ∈ Sign    by (2)
+  [2] x ∈ Object    by (1) from [1]
+  Hence RELAPPROXC359 ⊑ Object.

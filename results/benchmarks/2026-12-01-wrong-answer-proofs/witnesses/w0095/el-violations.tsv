@@ -1,0 +1,2 @@
+FunctionalObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://purl.org/obo/owl/OBO_REL#bearer_of> <http://purl.org/obo/owl/OBO_REL#inheres_in>)	UseOfIllegalAxiom

@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid> ObjectUnionOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid>))
+v2	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter>)
+v3	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#Liquid> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter>)
+v4	drop	SubClassOf(<http://sweet.jpl.nasa.gov/2.0/chemState.owl#StateOfMatter> <http://sweet.jpl.nasa.gov/2.0/chemState.owl#ChemicalState>)

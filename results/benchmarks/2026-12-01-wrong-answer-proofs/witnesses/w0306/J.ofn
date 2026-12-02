@@ -1,0 +1,56 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000144>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000162>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000181>))
+Declaration(Class(<http://purl.oclc.org/PPIO#PPIO_0000023>))
+Declaration(Class(<http://purl.oclc.org/PPIO#PPIO_0000026>))
+Declaration(Class(<http://purl.oclc.org/PPIO#PPIO_0000064>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/BFO_0000050>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/BFO_0000051>))
+Declaration(ObjectProperty(<http://purl.oclc.org/PPIO#PPIO_0000091>))
+Declaration(ObjectProperty(<http://purl.oclc.org/PPIO#PPIO_0000095>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.obolibrary.org/obo/BFO_0000050> (<http://purl.obolibrary.org/obo/BFO_0000050>)
+
+EquivalentObjectProperties(<http://purl.obolibrary.org/obo/BFO_0000050> <http://purl.oclc.org/PPIO#PPIO_0000091>)
+InverseObjectProperties(<http://purl.obolibrary.org/obo/BFO_0000050> <http://purl.obolibrary.org/obo/BFO_0000051>)
+
+# Object Property: <http://purl.oclc.org/PPIO#PPIO_0000091> (<http://purl.oclc.org/PPIO#PPIO_0000091>)
+
+ObjectPropertyRange(<http://purl.oclc.org/PPIO#PPIO_0000091> <http://purl.oclc.org/PPIO#PPIO_0000064>)
+
+# Object Property: <http://purl.oclc.org/PPIO#PPIO_0000095> (<http://purl.oclc.org/PPIO#PPIO_0000095>)
+
+ObjectPropertyDomain(<http://purl.oclc.org/PPIO#PPIO_0000095> <http://purl.oclc.org/PPIO#PPIO_0000026>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000144> (<http://purl.obolibrary.org/obo/TO_0000144>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000144> <http://purl.obolibrary.org/obo/TO_0000162>)
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000162> (<http://purl.obolibrary.org/obo/TO_0000162>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000162> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000051> <http://purl.obolibrary.org/obo/TO_0000181>))
+
+# Class: <http://purl.oclc.org/PPIO#PPIO_0000064> (<http://purl.oclc.org/PPIO#PPIO_0000064>)
+
+EquivalentClasses(<http://purl.oclc.org/PPIO#PPIO_0000064> ObjectSomeValuesFrom(<http://purl.oclc.org/PPIO#PPIO_0000095> <http://purl.oclc.org/PPIO#PPIO_0000023>))
+
+
+)

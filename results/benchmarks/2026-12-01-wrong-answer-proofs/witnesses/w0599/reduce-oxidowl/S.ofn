@@ -1,0 +1,59 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#BirnlexAbbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Hof-et-al-mouse-2000_abbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#NeuroNames_abbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Franklin-mouse-2001_abbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Watson-rat-1998_abbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#SumsDB_abbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1992_abbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1998_abbrevSource>))
+Declaration(NamedIndividual(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-2004_abbrevSource>))
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#BirnlexAbbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#BirnlexAbbrevSource>)
+
+EquivalentClasses(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#BirnlexAbbrevSource> ObjectOneOf(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Hof-et-al-mouse-2000_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#NeuroNames_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Franklin-mouse-2001_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Watson-rat-1998_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#SumsDB_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1992_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1998_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-2004_abbrevSource>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Hof-et-al-mouse-2000_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Hof-et-al-mouse-2000_abbrevSource>)
+
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#NeuroNames_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#NeuroNames_abbrevSource>)
+
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Franklin-mouse-2001_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Franklin-mouse-2001_abbrevSource>)
+
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Watson-rat-1998_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Watson-rat-1998_abbrevSource>)
+
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#SumsDB_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#SumsDB_abbrevSource>)
+
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1992_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1992_abbrevSource>)
+
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1998_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1998_abbrevSource>)
+
+
+# Individual: <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-2004_abbrevSource> (<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-2004_abbrevSource>)
+
+
+
+DifferentIndividuals(<http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Hof-et-al-mouse-2000_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#NeuroNames_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Franklin-mouse-2001_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Paxinos-Watson-rat-1998_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#SumsDB_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1992_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-1998_abbrevSource> <http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#Swanson-rat-2004_abbrevSource>)
+)

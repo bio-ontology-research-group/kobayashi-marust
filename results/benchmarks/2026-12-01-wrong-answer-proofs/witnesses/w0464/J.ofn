@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#name>))
+Declaration(NamedIndividual(<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#AliceBlue>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#name> (<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#name>)
+
+DataPropertyRange(<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#name> xsd:string)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#AliceBlue> (<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#AliceBlue>)
+
+DataPropertyAssertion(<http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#name> <http://cmrc.ucc.ie/ontologies/multimedia/image/color.owl#AliceBlue> "Alice Blue"@en)
+
+
+)

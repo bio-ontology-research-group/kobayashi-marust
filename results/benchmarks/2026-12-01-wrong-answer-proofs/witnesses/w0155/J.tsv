@@ -1,0 +1,5 @@
+EquivalentClasses(<http://purl.obolibrary.org/obo/WBbt_0008463> ObjectUnionOf(<http://purl.obolibrary.org/obo/WBbt_0005674> <http://purl.obolibrary.org/obo/WBbt_0005702>))
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005674> <http://purl.obolibrary.org/obo/WBbt_0005700>)
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005700> <http://purl.obolibrary.org/obo/WBbt_0005699>)
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005701> <http://purl.obolibrary.org/obo/WBbt_0005699>)
+SubClassOf(<http://purl.obolibrary.org/obo/WBbt_0005702> <http://purl.obolibrary.org/obo/WBbt_0005701>)

@@ -1,0 +1,3 @@
+InverseObjectProperties(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#hasBeginningTime> <http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#beginningTimeFor>)	UseOfIllegalAxiom
+SubClassOf(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginningTime> ObjectMinCardinality(1 <http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#beginningTimeFor> owl:Thing))	UseOfIllegalClassExpression
+SubClassOf(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#Viewing> ObjectAllValuesFrom(<http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#hasBeginningTime> <http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginninggTime>))	UseOfIllegalClassExpression

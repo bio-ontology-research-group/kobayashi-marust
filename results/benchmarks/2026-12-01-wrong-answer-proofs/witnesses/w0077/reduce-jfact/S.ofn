@@ -1,0 +1,95 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Building>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Government>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#HumanOccupationConstruct>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#IndoorLocation>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Mausoleum>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#Organization>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#OutdoorLocation>))
+Declaration(Class(<http://micra.com/COSMO/COSMO.owl#PhysicalObject>))
+Declaration(ObjectProperty(<http://micra.com/COSMO/COSMO.owl#isContainedIn>))
+Declaration(ObjectProperty(<http://micra.com/COSMO/COSMO.owl#isOwnedBy>))
+Declaration(DataProperty(<http://micra.com/COSMO/COSMO.owl#hasMassInGrams>))
+Declaration(NamedIndividual(<http://micra.com/COSMO/COSMO.owl#GovernmentOfIndia>))
+Declaration(NamedIndividual(<http://micra.com/COSMO/COSMO.owl#HumanOccupationConstruct>))
+Declaration(NamedIndividual(<http://micra.com/COSMO/COSMO.owl#PatrickCassidy>))
+Declaration(NamedIndividual(<http://micra.com/COSMO/COSMO.owl#PatsResidence>))
+Declaration(NamedIndividual(<http://micra.com/COSMO/COSMO.owl#TajMahal>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://micra.com/COSMO/COSMO.owl#isOwnedBy> (<http://micra.com/COSMO/COSMO.owl#isOwnedBy>)
+
+FunctionalObjectProperty(<http://micra.com/COSMO/COSMO.owl#isOwnedBy>)
+
+
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://micra.com/COSMO/COSMO.owl#hasMassInGrams> (<http://micra.com/COSMO/COSMO.owl#hasMassInGrams>)
+
+DataPropertyDomain(<http://micra.com/COSMO/COSMO.owl#hasMassInGrams> <http://micra.com/COSMO/COSMO.owl#PhysicalObject>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Building> (<http://micra.com/COSMO/COSMO.owl#Building>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#Building> <http://micra.com/COSMO/COSMO.owl#HumanOccupationConstruct>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Government> (<http://micra.com/COSMO/COSMO.owl#Government>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#Government> <http://micra.com/COSMO/COSMO.owl#Organization>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#IndoorLocation> (<http://micra.com/COSMO/COSMO.owl#IndoorLocation>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#IndoorLocation> ObjectHasValue(<http://micra.com/COSMO/COSMO.owl#isContainedIn> <http://micra.com/COSMO/COSMO.owl#HumanOccupationConstruct>))
+DisjointClasses(<http://micra.com/COSMO/COSMO.owl#IndoorLocation> <http://micra.com/COSMO/COSMO.owl#OutdoorLocation>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Mausoleum> (<http://micra.com/COSMO/COSMO.owl#Mausoleum>)
+
+SubClassOf(<http://micra.com/COSMO/COSMO.owl#Mausoleum> <http://micra.com/COSMO/COSMO.owl#Building>)
+
+# Class: <http://micra.com/COSMO/COSMO.owl#Organization> (<http://micra.com/COSMO/COSMO.owl#Organization>)
+
+DisjointClasses(<http://micra.com/COSMO/COSMO.owl#Organization> <http://micra.com/COSMO/COSMO.owl#PhysicalObject>)
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://micra.com/COSMO/COSMO.owl#GovernmentOfIndia> (<http://micra.com/COSMO/COSMO.owl#GovernmentOfIndia>)
+
+ClassAssertion(<http://micra.com/COSMO/COSMO.owl#Government> <http://micra.com/COSMO/COSMO.owl#GovernmentOfIndia>)
+
+# Individual: <http://micra.com/COSMO/COSMO.owl#PatrickCassidy> (<http://micra.com/COSMO/COSMO.owl#PatrickCassidy>)
+
+DataPropertyAssertion(<http://micra.com/COSMO/COSMO.owl#hasMassInGrams> <http://micra.com/COSMO/COSMO.owl#PatrickCassidy> "85000.0"^^xsd:float)
+
+# Individual: <http://micra.com/COSMO/COSMO.owl#PatsResidence> (<http://micra.com/COSMO/COSMO.owl#PatsResidence>)
+
+ClassAssertion(<http://micra.com/COSMO/COSMO.owl#Building> <http://micra.com/COSMO/COSMO.owl#PatsResidence>)
+ObjectPropertyAssertion(<http://micra.com/COSMO/COSMO.owl#isOwnedBy> <http://micra.com/COSMO/COSMO.owl#PatsResidence> <http://micra.com/COSMO/COSMO.owl#PatrickCassidy>)
+
+# Individual: <http://micra.com/COSMO/COSMO.owl#TajMahal> (<http://micra.com/COSMO/COSMO.owl#TajMahal>)
+
+ClassAssertion(<http://micra.com/COSMO/COSMO.owl#Mausoleum> <http://micra.com/COSMO/COSMO.owl#TajMahal>)
+ObjectPropertyAssertion(<http://micra.com/COSMO/COSMO.owl#isOwnedBy> <http://micra.com/COSMO/COSMO.owl#TajMahal> <http://micra.com/COSMO/COSMO.owl#GovernmentOfIndia>)
+
+
+)

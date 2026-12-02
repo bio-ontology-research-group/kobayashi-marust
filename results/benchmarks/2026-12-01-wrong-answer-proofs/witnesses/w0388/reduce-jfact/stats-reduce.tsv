@@ -1,0 +1,9 @@
+status	result-not-reproduced
+factory	uk.ac.manchester.cs.jfact.JFactFactory
+oracle	classification-claim
+ontology_logical_axioms	18728
+module_logical_axioms	18728
+result_axioms	3681
+checks	9288
+module_s	2.117373701
+search_s	3855.595321217

@@ -1,0 +1,8 @@
+witness	w0427
+suite	ore
+ontology	ore_ont_4898
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4898.owl
+query	sub
+A	http://purl.org/obo/owl/GO#GO_0001410
+B	http://purl.org/obo/owl/GO#GO_0048646
+serves	oxidowl/cla

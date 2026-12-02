@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) GO_0003876 ≡ GO_0003824 ⊓ ∃has_input.CHEBI_15377 ⊓ ∃has_input.CHEBI_16027 ⊓ ∃has_output.CHEBI_16134 ⊓ ∃has_output.CHEBI_17202
+  (2) GO_0047623 ≡ GO_0003824 ⊓ ∃has_input.CHEBI_15377 ⊓ ∃has_input.CHEBI_16027 ⊓ ∃has_output.CHEBI_16134 ⊓ ∃has_output.CHEBI_17202
+
+Derivation:
+  [1] x ∈ GO_0003876    by x is an instance of GO_0003876 (assumption)
+  [2] x ∈ GO_0003824 ⊓ ∃has_input.CHEBI_15377 ⊓ ∃has_input.CHEBI_16027 ⊓ ∃has_output.CHEBI_16134 ⊓ ∃has_output.CHEBI_17202    by (1) from [1]
+  [3] x ∈ GO_0047623    by (2) from [2]
+  Hence GO_0003876 ⊑ GO_0047623.

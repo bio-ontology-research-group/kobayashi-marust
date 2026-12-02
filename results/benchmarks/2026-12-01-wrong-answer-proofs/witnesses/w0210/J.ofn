@@ -1,0 +1,26 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/FBbi#FBbi_00000222>))
+Declaration(Class(<http://purl.org/obo/owl/FBbi#FBbi_00000398>))
+Declaration(Class(<http://purl.org/obo/owl/FBbi#FBbi_00000419>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/FBbi#FBbi_00000346>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/FBbi#FBbi_00000398> (<http://purl.org/obo/owl/FBbi#FBbi_00000398>)
+
+SubClassOf(<http://purl.org/obo/owl/FBbi#FBbi_00000398> ObjectSomeValuesFrom(<http://purl.org/obo/owl/FBbi#FBbi_00000346> <http://purl.org/obo/owl/FBbi#FBbi_00000419>))
+
+
+SubClassOf(ObjectSomeValuesFrom(<http://purl.org/obo/owl/FBbi#FBbi_00000346> owl:Thing) <http://purl.org/obo/owl/FBbi#FBbi_00000222>)
+)

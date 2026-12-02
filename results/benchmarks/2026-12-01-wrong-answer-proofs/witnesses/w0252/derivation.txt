@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) IAO_0000078 ≡ ObjectOneOf(IAO_0000002 IAO_0000120 IAO_0000121 IAO_0000122 IAO_0000123 IAO_0000124 IAO_0000125)
+  (2) IAO_0000078(IAO_0000423)
+  (3) IAO_0000078(IAO_0000428)
+  (4) DifferentIndividuals(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

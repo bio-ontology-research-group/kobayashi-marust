@@ -1,0 +1,22 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#LanguageLevel>))
+Declaration(Class(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#OrderingClassification>))
+############################
+#   Classes
+############################
+
+# Class: <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#LanguageLevel> (<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#LanguageLevel>)
+
+SubClassOf(<http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#LanguageLevel> <http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#OrderingClassification>)
+
+
+)

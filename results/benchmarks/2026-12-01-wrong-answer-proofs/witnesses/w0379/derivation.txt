@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) OMRSE_00000030 ≡ =1 OBI_0000846.OMRSE_00000029
+  (2) OMRSE_00000031 ≡ =1 OBI_0000846.OMRSE_00000029
+
+Derivation:
+  [1] x ∈ OMRSE_00000030    by x is an instance of OMRSE_00000030 (assumption)
+  [2] x ∈ =1 OBI_0000846.OMRSE_00000029    by (1) from [1]
+  [3] x ∈ OMRSE_00000031    by (2) from [2]
+  Hence OMRSE_00000030 ⊑ OMRSE_00000031.

@@ -1,0 +1,10 @@
+Justification J in DL notation:
+  (1) BaseForm ⊑ (ImperativeVerb ⊔ IndicativeVerb ⊔ Infinitive ⊔ SubjunctiveVerb) ⊓ Verb
+  (2) Verb ⊑ MorphosyntacticCategory
+
+Derivation:
+  [1] x ∈ BaseForm    by x is an instance of BaseForm (assumption)
+  [2] x ∈ (ImperativeVerb ⊔ IndicativeVerb ⊔ Infinitive ⊔ SubjunctiveVerb) ⊓ Verb    by (1) from [1]
+  [3] x ∈ Verb    by conjunction from [2]
+  [4] x ∈ MorphosyntacticCategory    by (2) from [3]
+  Hence BaseForm ⊑ MorphosyntacticCategory.

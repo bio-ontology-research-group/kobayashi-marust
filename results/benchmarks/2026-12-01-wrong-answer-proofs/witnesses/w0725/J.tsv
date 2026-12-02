@@ -1,0 +1,4 @@
+InverseFunctionalObjectProperty(<http://ex.org/r>)
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)
+SubClassOf(<http://ex.org/C> ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/A>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/E>)))
+SubClassOf(<http://ex.org/E> ObjectMinCardinality(2 <http://ex.org/ri> <http://ex.org/G>))

@@ -1,0 +1,5 @@
+FunctionalObjectProperty(<http://ex.org/r>)	UseOfIllegalAxiom
+InverseObjectProperties(<http://ex.org/r> <http://ex.org/ri>)	UseOfIllegalAxiom
+SubClassOf(<http://ex.org/D> ObjectAllValuesFrom(ObjectInverseOf(<http://ex.org/s>) <http://ex.org/A>))	UseOfIllegalClassExpression
+SubClassOf(<http://ex.org/D> ObjectAllValuesFrom(ObjectInverseOf(<http://ex.org/s>) <http://ex.org/A>))	UseOfObjectPropertyInverse
+SubClassOf(<http://ex.org/G> ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/B>))	UseOfObjectPropertyInverse

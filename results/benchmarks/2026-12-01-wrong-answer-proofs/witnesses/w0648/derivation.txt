@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) Continuant ⊑ ConcreteEntity
+  (2) Feature ⊑ Quale ⊓ ∀inherentIn.Continuant
+  (3) Quale ⊑ Continuant
+
+Derivation:
+  [1] x ∈ Feature    by x is an instance of Feature (assumption)
+  [2] x ∈ Quale ⊓ ∀inherentIn.Continuant    by (2) from [1]
+  [3] x ∈ Quale    by conjunction from [2]
+  [4] x ∈ Continuant    by (3) from [3]
+  [5] x ∈ ConcreteEntity    by (1) from [4]
+  Hence Feature ⊑ ConcreteEntity.

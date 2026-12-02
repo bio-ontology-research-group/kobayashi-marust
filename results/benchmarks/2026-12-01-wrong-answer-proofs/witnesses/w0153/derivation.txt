@@ -1,0 +1,15 @@
+Justification J in DL notation:
+  (1) Beaujolais ≡ Wine ⊓ ∃locatedIn.{BeaujolaisRegion}
+  (2) Beaujolais ⊑ ∃madeFromGrape.{GamayGrape}
+  (3) Beaujolais ⊑ ≤1 madeFromGrape
+  (4) Gamay ≡ Wine ⊓ ∃madeFromGrape.{GamayGrape} ⊓ ≤1 madeFromGrape
+
+Derivation:
+  [1] x ∈ Beaujolais    by x is an instance of Beaujolais (assumption)
+  [2] x ∈ ≤1 madeFromGrape    by (3) from [1]
+  [3] x ∈ ∃madeFromGrape.{GamayGrape}    by (2) from [1]
+  [4] x ∈ Wine ⊓ ∃locatedIn.{BeaujolaisRegion}    by (1) from [1]
+  [5] x ∈ Wine    by conjunction from [4]
+  [6] x ∈ Wine ⊓ ∃madeFromGrape.{GamayGrape} ⊓ ≤1 madeFromGrape    by conjunction from [2], [3], [5]
+  [7] x ∈ Gamay    by (4) from [6]
+  Hence Beaujolais ⊑ Gamay.

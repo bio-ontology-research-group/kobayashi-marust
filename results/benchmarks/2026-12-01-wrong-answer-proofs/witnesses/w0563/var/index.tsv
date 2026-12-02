@@ -1,0 +1,12 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://swat.cse.lehigh.edu/onto/wine.owl#Sauternes> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne>)
+v2	drop	DifferentIndividuals(<http://swat.cse.lehigh.edu/onto/wine.owl#Red> <http://swat.cse.lehigh.edu/onto/wine.owl#Rose> <http://swat.cse.lehigh.edu/onto/wine.owl#White>)
+v3	drop	EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#Meritage> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine> ObjectMinCardinality(2 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> owl:Thing)))
+v4	drop	EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlanc> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#SemillonOrSauvignonBlanc> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlancGrape>) ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> owl:Thing)))
+v5	drop	EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#Semillon> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#SemillonOrSauvignonBlanc> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#SemillonGrape>) ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> owl:Thing)))
+v6	drop	FunctionalObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor>)
+v7	drop	ObjectPropertyAssertion(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne> <http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlancGrape>)
+v8	drop	ObjectPropertyAssertion(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchemSauterne> <http://swat.cse.lehigh.edu/onto/wine.owl#SemillonGrape>)
+v9	drop	ObjectPropertyDomain(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#Wine>)
+v10	drop	SubClassOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Meritage> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#Red>))
+v11	drop	SubClassOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Sauternes> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasColor> <http://swat.cse.lehigh.edu/onto/wine.owl#White>))

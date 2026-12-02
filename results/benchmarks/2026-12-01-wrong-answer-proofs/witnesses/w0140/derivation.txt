@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) isCrazyAbout ⊑ like
+  (2) BaseballFan ≡ Person ⊓ ∃isCrazyAbout.{Baseball}
+  (3) PeopleWithHobby ≡ Person ⊓ ≥1 like
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

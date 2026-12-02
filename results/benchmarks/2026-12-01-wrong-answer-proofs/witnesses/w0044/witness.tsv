@@ -1,0 +1,8 @@
+witness	w0044
+suite	ore
+ontology	ore_ont_11371
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11371.owl
+query	sub
+A	http://unigrids.org/2006/05/ontology/grid-ontology/Incarnation_Point
+B	http://unigrids.org/2006/05/ontology/grid-ontology/Resource
+serves	oxidowl/cla

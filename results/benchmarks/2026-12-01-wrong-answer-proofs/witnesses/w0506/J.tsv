@@ -1,0 +1,3 @@
+SubClassOf(<http://sweet.jpl.nasa.gov/2.3/reprMathOperation.owl#Operation> <http://sweet.jpl.nasa.gov/2.3/reprMathOperation.owl#MathematicalProcess>)
+SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC4957> ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.3/relaMath.owl#hasOutput> <http://www.absoluteiri.edu/RELAPPROXC4958>))
+SubClassOf(ObjectSomeValuesFrom(<http://sweet.jpl.nasa.gov/2.3/relaMath.owl#hasOutput> owl:Thing) <http://sweet.jpl.nasa.gov/2.3/reprMathOperation.owl#Operation>)

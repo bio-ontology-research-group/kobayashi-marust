@@ -1,0 +1,6 @@
+ClassAssertion(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Derivative> <http://www.science.uva.nl/~jliem/ontologies/model.owl#Derivative3>)
+DataPropertyAssertion(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#has_yposition_on_screen> <http://www.science.uva.nl/~jliem/ontologies/model.owl#Derivative3> "163"^^xsd:string)
+EquivalentClasses(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QualitativeModelIngredient> ObjectUnionOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Aggregate> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BuildingBlock>))
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BuildingBlock>)
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#Derivative> <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock>)
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#QualitativeModelIngredient> DataMaxCardinality(1 <http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#has_yposition_on_screen> rdfs:Literal))

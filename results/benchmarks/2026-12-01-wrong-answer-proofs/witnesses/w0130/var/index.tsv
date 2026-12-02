@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV> <http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#UUV>)
+v2	drop	SubClassOf(<http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV> <http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#UUV>)

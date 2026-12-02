@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://sweet.jpl.nasa.gov/ontology/units.owl#BaseUnitOrUnitDerivedtWithoutChangingOfDimension> ObjectUnionOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#BaseUnit> <http://sweet.jpl.nasa.gov/ontology/units.owl#UnitDerivedWithoutChangingOfDimension>))
+v2	drop	EquivalentClasses(<http://sweet.jpl.nasa.gov/ontology/units.owl#PrefixOrUnit> ObjectUnionOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#Prefix> <http://sweet.jpl.nasa.gov/ontology/units.owl#Unit>))
+v3	drop	SubClassOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#BaseUnit> <http://sweet.jpl.nasa.gov/ontology/units.owl#Unit>)
+v4	drop	SubClassOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#DerivedUnit> <http://sweet.jpl.nasa.gov/ontology/units.owl#Unit>)
+v5	drop	SubClassOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#SimpleUnit> <http://sweet.jpl.nasa.gov/ontology/units.owl#DerivedUnit>)
+v6	drop	SubClassOf(<http://sweet.jpl.nasa.gov/ontology/units.owl#UnitDerivedWithoutChangingOfDimension> <http://sweet.jpl.nasa.gov/ontology/units.owl#SimpleUnit>)

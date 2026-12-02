@@ -1,0 +1,8 @@
+witness	w0354
+suite	ore
+ontology	ore_ont_330
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_330.owl
+query	sub
+A	http://purl.org/obo/owl/PO#PO_0000224
+B	http://purl.org/obo/owl/PO#PO_0006079
+serves	oxidowl/cla

@@ -1,0 +1,35 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#Value>))
+Declaration(DataProperty(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#value>))
+Declaration(NamedIndividual(<http://www-is.informatik.uni-oldenburg.de/eustel/bscinformatik-l.owl#v_1.7>))
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#Value> (<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#Value>)
+
+SubClassOf(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#Value> DataMaxCardinality(1 <http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#value>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www-is.informatik.uni-oldenburg.de/eustel/bscinformatik-l.owl#v_1.7> (<http://www-is.informatik.uni-oldenburg.de/eustel/bscinformatik-l.owl#v_1.7>)
+
+ClassAssertion(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#Value> <http://www-is.informatik.uni-oldenburg.de/eustel/bscinformatik-l.owl#v_1.7>)
+DataPropertyAssertion(<http://www-is.informatik.uni-oldenburg.de/eustel/cmo.owl#value> <http://www-is.informatik.uni-oldenburg.de/eustel/bscinformatik-l.owl#v_1.7> "1.7"^^xsd:double)
+
+
+)

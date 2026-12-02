@@ -1,0 +1,12 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.org/biotop/biotop.owl#AminoAcidSequence> <http://purl.org/biotop/biotop.owl#PeptideStructure>)
+v2	drop	SubClassOf(<http://purl.org/biotop/biotop.owl#PeptideStructure> <http://purl.org/biotop/chemtop.owl#Peptide>)
+v3	drop	SubClassOf(<http://purl.org/biotop/chemtop.owl#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/biotop/chemtop.owl#hasComponentPart> <http://purl.org/biotop/chemtop.owl#CarbonAtom>))
+v4	drop	SubClassOf(<http://purl.org/biotop/chemtop.owl#OrganicMolecule> ObjectSomeValuesFrom(<http://purl.org/biotop/chemtop.owl#hasProperPart> <http://purl.org/biotop/chemtop.owl#CarbonHydrogenSubstructure>))
+v5	drop	SubClassOf(<http://purl.org/biotop/chemtop.owl#Peptide> <http://purl.org/biotop/chemtop.owl#OrganicMolecule>)
+v6	drop	SubClassOf(ObjectSomeValuesFrom(<http://purl.org/biotop/chemtop.owl#hasProperPart> <http://purl.org/biotop/chemtop.owl#CarbonAtom>) <http://www.absoluteiri.edu/RELAPPROXC1289>)
+v7	drop	SubObjectPropertyOf(<http://purl.org/biotop/biotop.owl#hasComponentPart> <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>)
+v8	drop	SubObjectPropertyOf(<http://purl.org/biotop/biotop.owl#hasProperPhysicalPart> <http://purl.org/biotop/chemtop.owl#hasProperPart>)
+v9	drop	SubObjectPropertyOf(<http://purl.org/biotop/chemtop.owl#hasComponentPart> <http://purl.org/biotop/biotop.owl#hasComponentPart>)
+v10	drop	SubObjectPropertyOf(<http://purl.org/biotop/chemtop.owl#hasProperPart> <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>)
+v11	drop	SubObjectPropertyOf(ObjectPropertyChain(<http://purl.org/biotop/biotop.owl#hasProperPhysicalPart> <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>) <http://purl.org/biotop/biotop.owl#hasProperPhysicalPart>)

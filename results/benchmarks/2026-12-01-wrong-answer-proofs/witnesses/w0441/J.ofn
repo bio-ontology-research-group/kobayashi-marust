@@ -1,0 +1,37 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#AttackingMiddlefielder>))
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#CentralMiddlefielder>))
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodAbility>))
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodPlaymaker>))
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#Player>))
+Declaration(Class(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#VeryGoodAbility>))
+Declaration(ObjectProperty(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasOrganizationSkills>))
+Declaration(ObjectProperty(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#playsInPosition>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasOrganizationSkills> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasOrganizationSkills>)
+
+ObjectPropertyDomain(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasOrganizationSkills> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#Player>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodPlaymaker> (<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodPlaymaker>)
+
+EquivalentClasses(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodPlaymaker> ObjectIntersectionOf(ObjectUnionOf(ObjectSomeValuesFrom(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasOrganizationSkills> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodAbility>) ObjectSomeValuesFrom(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#hasOrganizationSkills> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#VeryGoodAbility>)) ObjectUnionOf(ObjectSomeValuesFrom(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#playsInPosition> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#AttackingMiddlefielder>) ObjectSomeValuesFrom(<http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#playsInPosition> <http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#CentralMiddlefielder>))))
+
+
+)

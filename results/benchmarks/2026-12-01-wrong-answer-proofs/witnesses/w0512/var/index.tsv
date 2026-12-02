@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	DataPropertyAssertion(<http://www.fadyart.com/Finance.owl#hasAsDenomination> <http://www.fadyart.com/Finance.owl#genericFinancialInstrument1> "Saving bond 2008-2013 5%"@en)
+v2	drop	DataPropertyRange(<http://www.fadyart.com/Finance.owl#hasAsDenomination> xsd:string)

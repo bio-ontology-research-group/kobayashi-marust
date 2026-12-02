@@ -1,0 +1,8 @@
+witness	w0632
+suite	ore
+ontology	ore_ont_9012
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9012.owl
+query	sub
+A	http://www.co-ode.org/roberts/flower.owl#CarpelateFlower
+B	http://www.co-ode.org/roberts/flower.owl#MonosporangiateFlower
+serves	elk/cla,oxidowl/cla,whelk/cla

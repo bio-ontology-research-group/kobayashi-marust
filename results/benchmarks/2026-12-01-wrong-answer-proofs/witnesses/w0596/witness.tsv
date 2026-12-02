@@ -1,0 +1,8 @@
+witness	w0596
+suite	ore
+ontology	ore_ont_8250
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8250.owl
+query	sub
+A	http://security.polito.it/ontology/virtual.owl#DomainWithRemoteDisk
+B	http://security.polito.it/ontology/virtual.owl#Virtual
+serves	elk/cla,oxidowl/cla,whelk/cla

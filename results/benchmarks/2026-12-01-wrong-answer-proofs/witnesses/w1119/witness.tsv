@@ -1,0 +1,8 @@
+witness	w1119
+suite	random
+ontology	scaled-horn-2500-4
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-horn-2500-4.ofn
+query	sub
+A	http://km.bench/random/C1002
+B	http://km.bench/random/C151
+serves	elk/cla,whelk/cla

@@ -1,0 +1,8 @@
+witness	w1089
+suite	random
+ontology	scaled-alchi-250-2
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-alchi-250-2.ofn
+query	sub
+A	http://km.bench/random/C135
+B	http://km.bench/random/C11
+serves	elk/cla,whelk/cla

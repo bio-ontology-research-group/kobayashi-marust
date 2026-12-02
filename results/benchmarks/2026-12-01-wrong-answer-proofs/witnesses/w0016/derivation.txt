@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) EncryptionPropertyType ≡ ≥0 any
+
+Derivation:
+  [1] x ∈ ≥0 any    by ≥0 holds everywhere
+  [2] x ∈ EncryptionPropertyType    by (1) from [1]
+  Hence AgreementMethodType ⊑ EncryptionPropertyType.

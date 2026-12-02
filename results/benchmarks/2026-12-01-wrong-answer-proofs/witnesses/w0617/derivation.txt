@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) RELAPPROXC2268 ⊑ ∃ID.RELAPPROXC2265RELAPPROXQ2
+  (2) xref ⊑ RELAPPROXC11
+  (3) ∃ID.⊤ ⊑ xref
+
+Derivation:
+  [1] x ∈ RELAPPROXC2268    by x is an instance of RELAPPROXC2268 (assumption)
+  [2] x ∈ ∃ID.RELAPPROXC2265RELAPPROXQ2    by (1) from [1]
+  [3] y1 ∈ RELAPPROXC2265RELAPPROXQ2    by a ID-successor required by ∃ID.RELAPPROXC2265RELAPPROXQ2 from [2]
+  [4] x ∈ ∃ID.⊤    by existential (a ID-successor is in ⊤) from [3]
+  [5] x ∈ xref    by (3) from [4]
+  [6] x ∈ RELAPPROXC11    by (2) from [5]
+  Hence RELAPPROXC2268 ⊑ RELAPPROXC11.

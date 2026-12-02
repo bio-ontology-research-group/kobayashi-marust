@@ -1,0 +1,8 @@
+witness	w0262
+suite	ore
+ontology	ore_ont_16535
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16535.owl
+query	sub
+A	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#co-participation-situation
+B	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#situation
+serves	elk/cla,whelk/cla

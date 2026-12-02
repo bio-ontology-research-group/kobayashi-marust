@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://human.owl#NCI_C12220> <http://human.owl#NCI_C38617>)
+v2	drop	SubClassOf(<http://human.owl#NCI_C32221> <http://human.owl#NCI_C12219>)
+v3	drop	SubClassOf(<http://human.owl#NCI_C38617> <http://human.owl#NCI_C32221>)

@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) FBbi_00000251 ⊑ FBbi_00000345
+  (2) FBbi_00000251 ⊑ ∃FBbi_00000346.FBbi_00000316
+  (3) FBbi_00000345 ⊑ ∃FBbi_00000346.FBbi_00000341
+  (4) FBbi_00000345 ⊓ RELAPPROXC1039 ⊓ RELAPPROXC1040 ⊑ FBbi_00000246
+  (5) ∃FBbi_00000346.FBbi_00000316 ⊑ RELAPPROXC1040
+  (6) ∃FBbi_00000346.FBbi_00000341 ⊑ RELAPPROXC1039
+
+Derivation:
+  [1] x ∈ FBbi_00000251    by x is an instance of FBbi_00000251 (assumption)
+  [2] x ∈ ∃FBbi_00000346.FBbi_00000316    by (2) from [1]
+  [3] x ∈ RELAPPROXC1040    by (5) from [2]
+  [4] x ∈ FBbi_00000345    by (1) from [1]
+  [5] x ∈ ∃FBbi_00000346.FBbi_00000341    by (3) from [4]
+  [6] x ∈ RELAPPROXC1039    by (6) from [5]
+  [7] x ∈ FBbi_00000345 ⊓ RELAPPROXC1039 ⊓ RELAPPROXC1040    by conjunction from [3], [6], [4]
+  [8] x ∈ FBbi_00000246    by (4) from [7]
+  Hence FBbi_00000251 ⊑ FBbi_00000246.

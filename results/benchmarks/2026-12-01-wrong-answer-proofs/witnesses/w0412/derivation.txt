@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) UO_0000009 ≡ UO_1000021 ⊓ ∃has_prefix.UO_0000294
+
+Derivation:
+  [1] x ∈ UO_0000009    by x is an instance of UO_0000009 (assumption)
+  [2] x ∈ UO_1000021 ⊓ ∃has_prefix.UO_0000294    by (1) from [1]
+  [3] x ∈ UO_1000021    by conjunction from [2]
+  Hence UO_0000009 ⊑ UO_1000021.

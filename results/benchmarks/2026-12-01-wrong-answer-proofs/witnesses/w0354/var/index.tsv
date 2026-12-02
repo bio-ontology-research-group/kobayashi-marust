@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/obo/owl/PO#PO_0006079> ObjectIntersectionOf(<http://purl.org/obo/owl/PO#PO_0009013> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/PO#PO_0009006>)))
+v2	drop	SubClassOf(<http://purl.org/obo/owl/PO#PO_0000224> <http://purl.org/obo/owl/PO#PO_0009013>)
+v3	drop	SubClassOf(<http://purl.org/obo/owl/PO#PO_0000224> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/PO#PO_0020148>))
+v4	drop	SubClassOf(<http://purl.org/obo/owl/PO#PO_0020148> <http://purl.org/obo/owl/PO#PO_0006079>)
+v5	drop	TransitiveObjectProperty(<http://purl.org/obo/owl/OBO_REL#part_of>)

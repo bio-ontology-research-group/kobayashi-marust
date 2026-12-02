@@ -1,0 +1,8 @@
+witness	w0268
+suite	ore
+ontology	ore_ont_16708
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16708.owl
+query	sub
+A	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm
+B	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm
+serves	elk/cla,oxidowl/cla,whelk/cla

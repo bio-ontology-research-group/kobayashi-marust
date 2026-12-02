@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) BSPO_0000026 ≡ BSPO_0000070 ⊓ ∃overlaps.BSPO_0000055 ⊓ ∃overlaps.BSPO_0000063
+  (2) BSPO_0000071 ≡ BSPO_0000070 ⊓ ∃overlaps.BSPO_0000055
+
+Derivation:
+  [1] x ∈ BSPO_0000026    by x is an instance of BSPO_0000026 (assumption)
+  [2] x ∈ BSPO_0000070 ⊓ ∃overlaps.BSPO_0000055 ⊓ ∃overlaps.BSPO_0000063    by (1) from [1]
+  [3] x ∈ ∃overlaps.BSPO_0000055    by conjunction from [2]
+  [4] x ∈ BSPO_0000070    by conjunction from [2]
+  [5] x ∈ BSPO_0000070 ⊓ ∃overlaps.BSPO_0000055    by conjunction from [3], [4]
+  [6] x ∈ BSPO_0000071    by (2) from [5]
+  Hence BSPO_0000026 ⊑ BSPO_0000071.

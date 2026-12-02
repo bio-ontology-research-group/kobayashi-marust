@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Unpublished_Work ≡ Poster ⊓ Unpublished
+
+Derivation:
+  [1] x ∈ Unpublished_Work    by x is an instance of Unpublished_Work (assumption)
+  [2] x ∈ Poster ⊓ Unpublished    by (1) from [1]
+  [3] x ∈ Poster    by conjunction from [2]
+  Hence Unpublished_Work ⊑ Poster.

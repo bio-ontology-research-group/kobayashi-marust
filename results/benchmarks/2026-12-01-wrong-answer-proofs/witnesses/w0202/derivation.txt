@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) Action ⊑ BioMaterialPackage
+
+Derivation:
+  [1] x ∈ Action    by x is an instance of Action (assumption)
+  [2] x ∈ BioMaterialPackage    by (1) from [1]
+  Hence Action ⊑ BioMaterialPackage.

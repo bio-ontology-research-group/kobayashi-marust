@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) F10_Person ⊑ E21_Person
+
+Derivation:
+  [1] x ∈ F10_Person    by x is an instance of F10_Person (assumption)
+  [2] x ∈ E21_Person    by (1) from [1]
+  Hence F10_Person ⊑ E21_Person.

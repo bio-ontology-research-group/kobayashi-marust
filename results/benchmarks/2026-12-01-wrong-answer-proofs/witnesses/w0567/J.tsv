@@ -1,0 +1,2 @@
+EquivalentClasses(<http://purl.org/ycmi/senselab/neuron_ontology.owl#amylin> ObjectHasValue(<http://purl.org/science/owl/sciencecommons/has_peptide_sequence_described_by> <http://purl.org/commons/record/uniprotkb/P30988>))
+EquivalentClasses(<http://purl.org/ycmi/senselab/neuron_ontology.owl#calcitonin> ObjectHasValue(<http://purl.org/science/owl/sciencecommons/has_peptide_sequence_described_by> <http://purl.org/commons/record/uniprotkb/P30988>))

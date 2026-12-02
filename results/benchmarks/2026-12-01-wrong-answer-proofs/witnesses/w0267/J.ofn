@@ -1,0 +1,73 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://galen.org/galen.owl#Anonymous-241>))
+Declaration(Class(<http://galen.org/galen.owl#Anonymous-324>))
+Declaration(Class(<http://galen.org/galen.owl#Anonymous-331>))
+Declaration(Class(<http://galen.org/galen.owl#BodyProcess>))
+Declaration(Class(<http://galen.org/galen.owl#GenericBodyProcess>))
+Declaration(Class(<http://galen.org/galen.owl#JointArticulationProcess>))
+Declaration(Class(<http://galen.org/galen.owl#Range>))
+Declaration(Class(<http://galen.org/galen.owl#Scope>))
+Declaration(Class(<http://galen.org/galen.owl#elevatedLevel>))
+Declaration(Class(<http://galen.org/galen.owl#pathological>))
+Declaration(Class(<http://galen.org/galen.owl#physiological>))
+Declaration(ObjectProperty(<http://galen.org/galen.owl#StatusAttribute>))
+Declaration(ObjectProperty(<http://galen.org/galen.owl#hasExpectedLevelState>))
+Declaration(ObjectProperty(<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus>))
+Declaration(ObjectProperty(<http://galen.org/galen.owl#hasPathologicalStatus>))
+Declaration(ObjectProperty(<http://galen.org/galen.owl#hasRange>))
+Declaration(ObjectProperty(<http://galen.org/galen.owl#hasScope>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://galen.org/galen.owl#StatusAttribute> (<http://galen.org/galen.owl#StatusAttribute>)
+
+FunctionalObjectProperty(<http://galen.org/galen.owl#StatusAttribute>)
+
+# Object Property: <http://galen.org/galen.owl#hasIntrinsicPathologicalStatus> (<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus>)
+
+SubObjectPropertyOf(<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus> <http://galen.org/galen.owl#StatusAttribute>)
+
+# Object Property: <http://galen.org/galen.owl#hasPathologicalStatus> (<http://galen.org/galen.owl#hasPathologicalStatus>)
+
+SubObjectPropertyOf(<http://galen.org/galen.owl#hasPathologicalStatus> <http://galen.org/galen.owl#StatusAttribute>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://galen.org/galen.owl#Anonymous-241> (<http://galen.org/galen.owl#Anonymous-241>)
+
+EquivalentClasses(<http://galen.org/galen.owl#Anonymous-241> ObjectIntersectionOf(<http://galen.org/galen.owl#JointArticulationProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasRange> ObjectIntersectionOf(<http://galen.org/galen.owl#Range> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasExpectedLevelState> <http://galen.org/galen.owl#elevatedLevel>)))))
+SubClassOf(<http://galen.org/galen.owl#Anonymous-241> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasScope> ObjectIntersectionOf(<http://galen.org/galen.owl#Scope> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasExpectedLevelState> <http://galen.org/galen.owl#elevatedLevel>))))
+
+# Class: <http://galen.org/galen.owl#Anonymous-324> (<http://galen.org/galen.owl#Anonymous-324>)
+
+EquivalentClasses(<http://galen.org/galen.owl#Anonymous-324> ObjectIntersectionOf(<http://galen.org/galen.owl#BodyProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus> <http://galen.org/galen.owl#pathological>)))
+
+# Class: <http://galen.org/galen.owl#Anonymous-331> (<http://galen.org/galen.owl#Anonymous-331>)
+
+EquivalentClasses(<http://galen.org/galen.owl#Anonymous-331> ObjectIntersectionOf(<http://galen.org/galen.owl#JointArticulationProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasScope> ObjectIntersectionOf(<http://galen.org/galen.owl#Scope> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasExpectedLevelState> <http://galen.org/galen.owl#elevatedLevel>)))))
+SubClassOf(<http://galen.org/galen.owl#Anonymous-331> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasPathologicalStatus> <http://galen.org/galen.owl#pathological>))
+
+# Class: <http://galen.org/galen.owl#GenericBodyProcess> (<http://galen.org/galen.owl#GenericBodyProcess>)
+
+SubClassOf(<http://galen.org/galen.owl#GenericBodyProcess> <http://galen.org/galen.owl#BodyProcess>)
+
+# Class: <http://galen.org/galen.owl#JointArticulationProcess> (<http://galen.org/galen.owl#JointArticulationProcess>)
+
+SubClassOf(<http://galen.org/galen.owl#JointArticulationProcess> <http://galen.org/galen.owl#GenericBodyProcess>)
+SubClassOf(<http://galen.org/galen.owl#JointArticulationProcess> ObjectSomeValuesFrom(<http://galen.org/galen.owl#hasIntrinsicPathologicalStatus> <http://galen.org/galen.owl#physiological>))
+
+
+)

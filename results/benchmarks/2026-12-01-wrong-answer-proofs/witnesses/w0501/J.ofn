@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/BFO_0000040>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0000047>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0000094>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0000112>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0100051>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0100067>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0600014>))
+Declaration(Class(<http://purl.obolibrary.org/obo/OBI_0600044>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/BFO_0000087>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/OBI_0000312>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/OBI_0000047> (<http://purl.obolibrary.org/obo/OBI_0000047>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/OBI_0000047> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/BFO_0000040> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBI_0000312> <http://purl.obolibrary.org/obo/OBI_0000094>)))
+
+# Class: <http://purl.obolibrary.org/obo/OBI_0100051> (<http://purl.obolibrary.org/obo/OBI_0100051>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/OBI_0100051> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/BFO_0000040> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/BFO_0000087> <http://purl.obolibrary.org/obo/OBI_0000112>)))
+
+# Class: <http://purl.obolibrary.org/obo/OBI_0100067> (<http://purl.obolibrary.org/obo/OBI_0100067>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/OBI_0100067> <http://purl.obolibrary.org/obo/OBI_0100051>)
+SubClassOf(<http://purl.obolibrary.org/obo/OBI_0100067> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBI_0000312> <http://purl.obolibrary.org/obo/OBI_0600044>))
+
+# Class: <http://purl.obolibrary.org/obo/OBI_0600014> (<http://purl.obolibrary.org/obo/OBI_0600014>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/OBI_0600014> <http://purl.obolibrary.org/obo/OBI_0000094>)
+
+# Class: <http://purl.obolibrary.org/obo/OBI_0600044> (<http://purl.obolibrary.org/obo/OBI_0600044>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/OBI_0600044> <http://purl.obolibrary.org/obo/OBI_0600014>)
+
+
+)

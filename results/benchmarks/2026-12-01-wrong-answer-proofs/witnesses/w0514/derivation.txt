@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) AIDS-Related_Plasmablastic_Lymphoma_of_the_Oral_Cavity ≡ AIDS-Related_Plasmablastic_Lymphoma_of_Mucosa_Site ⊓ ∀Disease_Has_Associated_Anatomic_Site.Oral_Cavity ⊓ ∀Disease_Has_Primary_Anatomic_Site.Oral_Cavity
+
+Derivation:
+  [1] x ∈ AIDS-Related_Plasmablastic_Lymphoma_of_the_Oral_Cavity    by x is an instance of AIDS-Related_Plasmablastic_Lymphoma_of_the_Oral_Cavity (assumption)
+  [2] x ∈ AIDS-Related_Plasmablastic_Lymphoma_of_Mucosa_Site ⊓ ∀Disease_Has_Associated_Anatomic_Site.Oral_Cavity ⊓ ∀Disease_Has_Primary_Anatomic_Site.Oral_Cavity    by (1) from [1]
+  [3] x ∈ AIDS-Related_Plasmablastic_Lymphoma_of_Mucosa_Site    by conjunction from [2]
+  Hence AIDS-Related_Plasmablastic_Lymphoma_of_the_Oral_Cavity ⊑ AIDS-Related_Plasmablastic_Lymphoma_of_Mucosa_Site.

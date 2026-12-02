@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) RELAPPROXC138 ⊑ ∃element.⊥
+
+Derivation:
+  [1] x ∈ RELAPPROXC138    by x is an instance of RELAPPROXC138 (assumption)
+  [2] x ∈ ∃element.⊥    by (1) from [1]
+  [3] y1 ∈ ⊥    by a element-successor required by ∃element.⊥ from [2]
+  [4] x ∈ ⊥    by a related element is impossible from [3], [3]
+  Hence RELAPPROXC138 is unsatisfiable.

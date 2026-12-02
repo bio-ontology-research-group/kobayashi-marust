@@ -1,0 +1,8 @@
+witness	w0650
+suite	ore
+ontology	ore_ont_9540
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9540.owl
+query	sub
+A	http://krono.act.uji.es/people/Ernesto/qimage-ontology/OntologyQimage.owl#Image_type
+B	http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_office_door
+serves	elk/cla,konclude/cla,whelk/cla

@@ -1,0 +1,5 @@
+Justification J in DL notation:
+  (1) CarpelateFlower ≡ Flower ⊓ ¬∃hasPart.Androecium ⊓ ∃hasPart.Gynoecium
+  (2) MonosporangiateFlower ≡ (∃hasPart.Androecium ⊔ ∃hasPart.Gynoecium) ⊓ Flower ⊓ ¬(∃hasPart.Androecium ⊓ ∃hasPart.Gynoecium)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

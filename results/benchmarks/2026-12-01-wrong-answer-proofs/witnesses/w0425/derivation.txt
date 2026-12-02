@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) domain(hasDegree) = Adjective ⊔ Adverb  i.e. ∃hasDegree.⊤ ⊑ Adjective ⊔ Adverb
+  (2) DegreeFeature ⊑ ObjectHasSelf(hasDegree)
+  (3) Adjective ⊑ MorphosyntacticCategory
+  (4) Adverb ⊑ MorphosyntacticCategory
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

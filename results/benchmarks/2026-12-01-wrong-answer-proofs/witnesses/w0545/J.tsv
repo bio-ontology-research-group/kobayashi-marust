@@ -1,0 +1,6 @@
+EquivalentClasses(<http://purl.obolibrary.org/obo/PR_000027965> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PR_000027964> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/46bb8166-7f78-4f2e-9b61-5d3b96472a86_prerelease.obo#only_in_taxon> <http://purl.obolibrary.org/obo/NCBITaxon_3702>)))
+EquivalentClasses(<http://purl.obolibrary.org/obo/PR_000027967> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PR_000027966> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/46bb8166-7f78-4f2e-9b61-5d3b96472a86_prerelease.obo#only_in_taxon> <http://purl.obolibrary.org/obo/NCBITaxon_3702>)))
+EquivalentClasses(<http://purl.obolibrary.org/obo/PR_000028456> ObjectUnionOf(<http://purl.obolibrary.org/obo/PR_000027965> <http://purl.obolibrary.org/obo/PR_000027967>))
+SubClassOf(<http://purl.obolibrary.org/obo/PR_000027961> <http://purl.obolibrary.org/obo/PR_000000004>)
+SubClassOf(<http://purl.obolibrary.org/obo/PR_000027964> <http://purl.obolibrary.org/obo/PR_000027961>)
+SubClassOf(<http://purl.obolibrary.org/obo/PR_000027966> <http://purl.obolibrary.org/obo/PR_000027961>)

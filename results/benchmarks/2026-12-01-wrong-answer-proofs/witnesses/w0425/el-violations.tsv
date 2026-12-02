@@ -1,0 +1,1 @@
+ObjectPropertyDomain(<http://purl.org/olia/olia.owl#hasDegree> ObjectUnionOf(<http://purl.org/olia/olia.owl#Adjective> <http://purl.org/olia/olia.owl#Adverb>))	UseOfIllegalClassExpression

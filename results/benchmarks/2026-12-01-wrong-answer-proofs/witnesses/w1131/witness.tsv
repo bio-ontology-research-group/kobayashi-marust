@@ -1,0 +1,8 @@
+witness	w1131
+suite	random
+ontology	scaled-shiq-250-4
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/scaled-shiq-250-4.ofn
+query	unsat
+A	http://km.bench/random/C107
+B	
+serves	elk/cla,oxidowl/cla,whelk/cla

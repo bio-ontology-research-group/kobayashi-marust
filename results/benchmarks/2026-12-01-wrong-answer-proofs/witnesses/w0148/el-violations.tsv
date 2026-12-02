@@ -1,0 +1,3 @@
+InverseObjectProperties(<http://www.owl-ontologies.com/unnamed.owl#Owner> <http://www.owl-ontologies.com/unnamed.owl#Owner>)	UseOfIllegalAxiom
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#DigitalPhoto> DataExactCardinality(1 <http://www.owl-ontologies.com/unnamed.owl#exif_aperture> rdfs:Literal))	UseOfIllegalClassExpression
+SubClassOf(<http://www.owl-ontologies.com/unnamed.owl#FlickrPhoto> ObjectExactCardinality(1 <http://www.owl-ontologies.com/unnamed.owl#Owner> owl:Thing))	UseOfIllegalClassExpression

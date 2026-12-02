@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	ClassAssertion(<http://ex.org/A> <http://ex.org/a5>)
+v2	drop	DataPropertyAssertion(<http://ex.org/d1> <http://ex.org/a5> "1"^^xsd:integer)
+v3	drop	DataPropertyAssertion(<http://ex.org/d1> <http://ex.org/a5> "2"^^xsd:integer)
+v4	drop	SubClassOf(<http://ex.org/A> DataMaxCardinality(1 <http://ex.org/d1> rdfs:Literal))

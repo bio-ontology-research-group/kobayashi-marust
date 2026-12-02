@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) domain(EzGNplyLBiS) = sqdsopq  i.e. ∃EzGNplyLBiS.⊤ ⊑ sqdsopq
+  (2) sqnbyz ⊑ EzGNplyLBiS
+  (3) dcsqdcsqd ⊑ =1 sqnbyz
+
+Derivation:
+  [1] x ∈ ∃EzGNplyLBiS.⊤    by existential (a sqnbyz-successor is in ⊤)
+  [2] x ∈ sqdsopq    by (1) from [1]
+  Hence dcsqdcsqd ⊑ sqdsopq.

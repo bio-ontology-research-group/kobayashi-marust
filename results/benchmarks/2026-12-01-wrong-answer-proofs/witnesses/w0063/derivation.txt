@@ -1,0 +1,5 @@
+Justification J in DL notation:
+  (1) AstronomicalTwilight ≡ WeatherPhenomenon ⊓ ∃hasSunDirection.(∃measuredIn.{degree} ⊓ ∃numericalValue.DatatypeRestriction(nonNegativeInteger maxExclusive "360"^^xsd:integer)) ⊓ ∃hasSunElevationAngle.(∃measuredIn.{degree} ⊓ ∃numericalValue.DatatypeRestriction(float maxExclusive "-12.0"^^xsd:float) ⊓ ∃numericalValue.DatatypeRestriction(float minInclusive "-18.0"^^xsd:float))
+  (2) SunBelowHorizon ≡ WeatherPhenomenon ⊓ ∃hasSunDirection.(∃measuredIn.{degree} ⊓ ∃numericalValue.DatatypeRestriction(nonNegativeInteger maxExclusive "360"^^xsd:integer)) ⊓ ∃hasSunElevationAngle.(∃measuredIn.{degree} ⊓ ∃numericalValue.DatatypeRestriction(float maxExclusive "0.0"^^xsd:float))
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

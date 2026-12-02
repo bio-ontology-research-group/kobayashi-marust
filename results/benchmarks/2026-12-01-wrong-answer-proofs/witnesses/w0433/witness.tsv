@@ -1,0 +1,8 @@
+witness	w0433
+suite	ore
+ontology	ore_ont_5059
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5059.owl
+query	unsat
+A	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedBacillusAnthracis
+B	
+serves	oxidowl/cla

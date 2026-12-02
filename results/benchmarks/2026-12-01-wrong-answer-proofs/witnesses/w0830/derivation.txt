@@ -1,0 +1,16 @@
+Justification J in DL notation:
+  (1) A ⊑ ∃r.B
+  (2) B ⊑ ∃r.C
+  (3) C , ⊤ are disjoint
+
+Derivation:
+  [1] x ∈ A    by x is an instance of A (assumption)
+  [2] x ∈ ∃r.B    by (1) from [1]
+  [3] y1 ∈ B    by a r-successor required by ∃r.B from [2]
+  [4] y1 ∈ ∃r.C    by (2) from [3]
+  [5] y2 ∈ C    by a r-successor required by ∃r.C from [4]
+  [6] y2 ∈ C ⊓ ⊤    by conjunction from [5]
+  [7] y2 ∈ ⊥    by (3) from [6]
+  [8] y1 ∈ ⊥    by a related element is impossible from [7], [5]
+  [9] x ∈ ⊥    by a related element is impossible from [8], [3]
+  Hence A is unsatisfiable.

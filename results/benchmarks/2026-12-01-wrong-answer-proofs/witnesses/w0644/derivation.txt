@@ -1,0 +1,15 @@
+Justification J in DL notation:
+  (1) BAO_0200808 ≡ BAO_0200487⁻
+  (2) BAO_0200001 ⊑ BAO_0200291
+  (3) BAO_0200291 ⊑ ∃BAO_0200808.BAO_0200431
+  (4) BAO_0200431 ≡ BAO_0200466 ⊓ ∀BAO_0200487.BAO_0200079 ⊓ ∃BAO_0200487.BAO_0200079
+
+Derivation:
+  [1] x ∈ BAO_0200001    by x is an instance of BAO_0200001 (assumption)
+  [2] x ∈ BAO_0200291    by (2) from [1]
+  [3] x ∈ ∃BAO_0200808.BAO_0200431    by (3) from [2]
+  [4] y1 ∈ BAO_0200431    by a BAO_0200808-successor required by ∃BAO_0200808.BAO_0200431 from [3]
+  [5] y1 ∈ BAO_0200466 ⊓ ∀BAO_0200487.BAO_0200079 ⊓ ∃BAO_0200487.BAO_0200079    by (4) from [4]
+  [6] y1 ∈ ∀BAO_0200487.BAO_0200079    by conjunction from [5]
+  [7] x ∈ BAO_0200079    by ∀ propagation via BAO_0200808⁻ ⊑ BAO_0200487 from [6], [4]
+  Hence BAO_0200001 ⊑ BAO_0200079.

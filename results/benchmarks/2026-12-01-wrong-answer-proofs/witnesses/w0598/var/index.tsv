@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.loa-cnr.it/ontologies/DUL.owl#Entity> ObjectUnionOf(<http://www.loa-cnr.it/ontologies/DUL.owl#Abstract> <http://www.loa-cnr.it/ontologies/DUL.owl#Event> <http://www.loa-cnr.it/ontologies/DUL.owl#Object> <http://www.loa-cnr.it/ontologies/DUL.owl#Quality> <http://www.loa-cnr.it/ontologies/DUL.owl#Region>))
+v2	drop	EquivalentClasses(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#Context> ObjectSomeValuesFrom(<http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isContextOf> <http://www.loa-cnr.it/ontologies/DUL.owl#Entity>))
+v3	drop	InverseObjectProperties(<http://www.loa-cnr.it/ontologies/DUL.owl#isParticipantIn> <http://www.loa-cnr.it/ontologies/DUL.owl#hasParticipant>)
+v4	drop	ObjectPropertyDomain(<http://www.loa-cnr.it/ontologies/DUL.owl#isParticipantIn> <http://www.loa-cnr.it/ontologies/DUL.owl#Object>)
+v5	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/DUL.owl#Action> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/DUL.owl#hasParticipant> <http://www.loa-cnr.it/ontologies/DUL.owl#Agent>))
+v6	drop	SubObjectPropertyOf(<http://www.loa-cnr.it/ontologies/DUL.owl#hasParticipant> <http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#isContextOf>)

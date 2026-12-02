@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) hasSemanticRole ⊑ hasFeature
+  (2) domain(hasFeature) = LinguisticAnnotation  i.e. ∃hasFeature.⊤ ⊑ LinguisticAnnotation
+  (3) CausalAdverb ≡ Adverb ⊓ ∃hasSemanticRole.CauseRole
+
+Derivation:
+  [1] x ∈ CausalAdverb    by x is an instance of CausalAdverb (assumption)
+  [2] x ∈ Adverb ⊓ ∃hasSemanticRole.CauseRole    by (3) from [1]
+  [3] x ∈ ∃hasSemanticRole.CauseRole    by conjunction from [2]
+  [4] y1 ∈ CauseRole    by a hasSemanticRole-successor required by ∃hasSemanticRole.CauseRole from [3]
+  [5] x ∈ ∃hasFeature.⊤    by existential (a hasSemanticRole-successor is in ⊤) from [4]
+  [6] x ∈ LinguisticAnnotation    by (2) from [5]
+  Hence CausalAdverb ⊑ LinguisticAnnotation.

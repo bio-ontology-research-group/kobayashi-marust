@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.mindswap.org/~aditkal/wine.owl#Gamay> ObjectIntersectionOf(<http://www.mindswap.org/~aditkal/wine.owl#Wine> ObjectHasValue(<http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> <http://www.mindswap.org/~aditkal/wine.owl#GamayGrape>) ObjectMaxCardinality(1 <http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> owl:Thing)))	UseOfIllegalClassExpression
+SubClassOf(<http://www.mindswap.org/~aditkal/wine.owl#Beaujolais> ObjectMaxCardinality(1 <http://www.mindswap.org/~aditkal/wine.owl#madeFromGrape> owl:Thing))	UseOfIllegalClassExpression

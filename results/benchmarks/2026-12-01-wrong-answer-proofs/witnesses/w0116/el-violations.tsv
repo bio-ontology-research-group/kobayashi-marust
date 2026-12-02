@@ -1,0 +1,1 @@
+DataPropertyRange(<http://www.owl-ontologies.com/autos.owl#hasCupHolder> DataOneOf("front"^^xsd:string "front and rear"^^xsd:string "rear"^^xsd:string))	UseOfDataOneOfWithMultipleLiterals

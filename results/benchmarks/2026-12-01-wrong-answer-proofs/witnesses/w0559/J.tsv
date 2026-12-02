@@ -1,0 +1,4 @@
+InverseObjectProperties(<http://semanticscience.org/resource/SIO_000096> <http://semanticscience.org/resource/SIO_000054>)
+SubClassOf(<http://semanticscience.org/resource/SIO_000004> ObjectAllValuesFrom(<http://semanticscience.org/resource/SIO_000053> <http://semanticscience.org/resource/SIO_000004>))
+SubClassOf(<http://semanticscience.org/resource/SIO_000022> ObjectSomeValuesFrom(<http://semanticscience.org/resource/SIO_000096> <http://semanticscience.org/resource/SIO_000004>))
+SubObjectPropertyOf(<http://semanticscience.org/resource/SIO_000054> <http://semanticscience.org/resource/SIO_000053>)

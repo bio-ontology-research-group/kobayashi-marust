@@ -1,0 +1,3 @@
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant> <http://www.sensocomune.org/ontologies/SensoComune.owl#ConcreteEntity>)
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Feature> ObjectIntersectionOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Quale> ObjectAllValuesFrom(<http://www.sensocomune.org/ontologies/SensoComune.owl#inherentIn> <http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant>)))
+SubClassOf(<http://www.sensocomune.org/ontologies/SensoComune.owl#Quale> <http://www.sensocomune.org/ontologies/SensoComune.owl#Continuant>)

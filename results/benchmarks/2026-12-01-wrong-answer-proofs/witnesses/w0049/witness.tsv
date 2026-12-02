@@ -1,0 +1,8 @@
+witness	w0049
+suite	ore
+ontology	ore_ont_11416
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11416.owl
+query	sub
+A	http://iridl.ldeo.columbia.edu/ontologies/john/enlbib.owl#Unpublished_Work
+B	http://iridl.ldeo.columbia.edu/ontologies/iribib.owl#Poster
+serves	oxidowl/cla

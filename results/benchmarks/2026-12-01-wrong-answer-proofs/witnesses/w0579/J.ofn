@@ -1,0 +1,51 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#AbbauUndDeponieflaeche>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#BetriebsgebietImAllgemeinen>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#AgroIndustrialBuilding>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#CommercialBuilding>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#CommercialUse>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#DumpSiteBuilding>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#FirmBuilding>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialBuilding>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialUse>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#InfrastructureBuilding>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#MiningBuilding>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#SalineBuilding>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPrimaryUse>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#AbbauUndDeponieflaeche> (<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#AbbauUndDeponieflaeche>)
+
+EquivalentClasses(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#AbbauUndDeponieflaeche> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> ObjectUnionOf(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#DumpSiteBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#MiningBuilding>)) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPrimaryUse> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialUse>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> ObjectUnionOf(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#DumpSiteBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#MiningBuilding>)) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPrimaryUse> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialUse>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>)))
+
+# Class: <http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#BetriebsgebietImAllgemeinen> (<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#BetriebsgebietImAllgemeinen>)
+
+EquivalentClasses(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#BetriebsgebietImAllgemeinen> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#FirmBuilding>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPrimaryUse> ObjectUnionOf(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#CommercialUse> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialUse>)) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#FirmBuilding>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPrimaryUse> ObjectUnionOf(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#CommercialUse> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialUse>)) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>)))
+
+# Class: <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#FirmBuilding> (<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#FirmBuilding>)
+
+EquivalentClasses(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#FirmBuilding> ObjectUnionOf(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#CommercialBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialBuilding>))
+
+# Class: <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialBuilding> (<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialBuilding>)
+
+EquivalentClasses(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#IndustrialBuilding> ObjectUnionOf(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#AgroIndustrialBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#DumpSiteBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#InfrastructureBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#MiningBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#SalineBuilding>))
+
+
+)

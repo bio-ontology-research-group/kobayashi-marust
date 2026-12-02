@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) hasComponentPart ⊑ hasProperPart
+  (2) CarbonHydrogenSubstructure ⊑ StructuralGroup
+  (3) CarbonHydrogenSubstructure ⊑ ∃hasComponentPart.CarbonAtom
+  (4) CarbonHydrogenSubstructure ⊑ ∃hasComponentPart.HydrogenAtom
+  (5) CarbonHydrogenSubstructure ⊑ ∀hasComponentPart.(CarbonAtom ⊔ HydrogenAtom)
+  (6) Hydrocarbon ≡ MonoMolecularEntity ⊓ ∀hasComponentPart.(CarbonAtom ⊔ CarbonHydrogenSubstructure ⊔ HydrogenAtom) ⊓ ∃hasProperPart.CarbonAtom ⊓ ∃hasProperPart.HydrogenAtom
+  (7) MolecularGroup ≡ MonoMolecularEntity ⊓ ∀hasComponentPart.Atom ⊓ ∃properPartOf.EntireMolecularEntity
+  (8) StructuralGroup ⊑ MolecularGroup
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

@@ -1,0 +1,8 @@
+witness	w0503
+suite	ore
+ontology	ore_ont_6443
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6443.owl
+query	sub
+A	http://www.absoluteiri.edu/RELAPPROXC4976
+B	http://sweet.jpl.nasa.gov/2.3/reprMath.owl#Collection
+serves	openllet/cla

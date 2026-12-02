@@ -1,0 +1,3 @@
+DataPropertyDomain(<http://sweet.jpl.nasa.gov/ontology/substance.owl#hasAtoms> <http://sweet.jpl.nasa.gov/ontology/substance.owl#Element>)
+EquivalentClasses(<http://sweet.jpl.nasa.gov/ontology/substance.owl#ChemicalElement> <http://sweet.jpl.nasa.gov/ontology/substance.owl#Element>)
+SubClassOf(<http://sweet.jpl.nasa.gov/ontology/substance.owl#C2> DataHasValue(<http://sweet.jpl.nasa.gov/ontology/substance.owl#hasAtoms> "2"^^xsd:integer))

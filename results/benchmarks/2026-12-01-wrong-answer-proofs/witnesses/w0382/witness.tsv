@@ -1,0 +1,8 @@
+witness	w0382
+suite	ore
+ontology	ore_ont_3843
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3843.owl
+query	sub
+A	http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject
+B	http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource
+serves	elk/cla,oxidowl/cla,whelk/cla

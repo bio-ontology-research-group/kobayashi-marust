@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/UBERON_0008922>))
+Declaration(Class(<http://purl.obolibrary.org/obo/UBERON_0008923>))
+Declaration(Class(<http://purl.obolibrary.org/obo/UBERON_0008926>))
+Declaration(Class(<http://purl.obolibrary.org/obo/UBERON_0008927>))
+Declaration(Class(<http://purl.obolibrary.org/obo/UBERON_0009732>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/UBERON_0008927> (<http://purl.obolibrary.org/obo/UBERON_0008927>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/UBERON_0008927> ObjectUnionOf(<http://purl.obolibrary.org/obo/UBERON_0008922> <http://purl.obolibrary.org/obo/UBERON_0008923>))
+
+# Class: <http://purl.obolibrary.org/obo/UBERON_0009732> (<http://purl.obolibrary.org/obo/UBERON_0009732>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/UBERON_0009732> ObjectUnionOf(<http://purl.obolibrary.org/obo/UBERON_0008922> <http://purl.obolibrary.org/obo/UBERON_0008923> <http://purl.obolibrary.org/obo/UBERON_0008926>))
+
+
+)

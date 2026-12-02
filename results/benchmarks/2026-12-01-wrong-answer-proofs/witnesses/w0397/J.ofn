@@ -1,0 +1,38 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-420949334>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-867568886>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao109906988>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao1586851177>))
+Declaration(Class(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188>))
+############################
+#   Classes
+############################
+
+# Class: <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-420949334> (<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-420949334>)
+
+DisjointClasses(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-420949334> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-867568886>)
+
+# Class: <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao109906988> (<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao109906988>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao109906988> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao1586851177>)
+
+# Class: <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao1586851177> (<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao1586851177>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao1586851177> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188>)
+
+# Class: <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188> (<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188>)
+
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-420949334>)
+SubClassOf(<http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao280355188> <http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao-867568886>)
+
+
+)

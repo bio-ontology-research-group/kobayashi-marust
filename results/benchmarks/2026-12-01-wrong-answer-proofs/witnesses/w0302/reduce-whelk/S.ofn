@@ -1,0 +1,200 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#CabernetFranc>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine>))
+Declaration(ObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Bancroft>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#CabernetFrancGrape>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauChevalBlanc>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchem>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDeMeursault>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauLafiteRothschild>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMargauxWinery>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMorgon>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeLaPoussie>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeVougeot>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#CongressSprings>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Corbans>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#CortonMontrachet>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Cotturi>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#DAnjou>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Elyse>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Forman>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Foxen>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#GaryFarrell>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#KalinCellars>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#KathrynKennedy>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#LaneTanner>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Longridge>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Marietta>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#McGuinnesso>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#MountEdenVineyard>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Mountadam>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#PageMillWinery>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#PeterMccoy>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#PulignyMontrachet>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SantaCruzMountainVineyard>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SaucelitoCanyon>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SchlossRothermel>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SchlossVolrad>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SeanThackrey>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Selaks>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#SevreEtMaine>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#StGenevieve>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Stonleigh>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Taylor>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Ventana>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLane>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLaneCabernetFranc>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#CabernetFranc> (<http://swat.cse.lehigh.edu/onto/wine.owl#CabernetFranc>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#CabernetFranc> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Wine> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape> <http://swat.cse.lehigh.edu/onto/wine.owl#CabernetFrancGrape>) ObjectMaxCardinality(1 <http://swat.cse.lehigh.edu/onto/wine.owl#madeFromGrape>)))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Bancroft> (<http://swat.cse.lehigh.edu/onto/wine.owl#Bancroft>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauChevalBlanc> (<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauChevalBlanc>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchem> (<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchem>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDeMeursault> (<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDeMeursault>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauLafiteRothschild> (<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauLafiteRothschild>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMargauxWinery> (<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMargauxWinery>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMorgon> (<http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMorgon>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeLaPoussie> (<http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeLaPoussie>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeVougeot> (<http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeVougeot>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#CongressSprings> (<http://swat.cse.lehigh.edu/onto/wine.owl#CongressSprings>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Corbans> (<http://swat.cse.lehigh.edu/onto/wine.owl#Corbans>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#CortonMontrachet> (<http://swat.cse.lehigh.edu/onto/wine.owl#CortonMontrachet>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Cotturi> (<http://swat.cse.lehigh.edu/onto/wine.owl#Cotturi>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#DAnjou> (<http://swat.cse.lehigh.edu/onto/wine.owl#DAnjou>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Elyse> (<http://swat.cse.lehigh.edu/onto/wine.owl#Elyse>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Forman> (<http://swat.cse.lehigh.edu/onto/wine.owl#Forman>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Foxen> (<http://swat.cse.lehigh.edu/onto/wine.owl#Foxen>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#GaryFarrell> (<http://swat.cse.lehigh.edu/onto/wine.owl#GaryFarrell>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#KalinCellars> (<http://swat.cse.lehigh.edu/onto/wine.owl#KalinCellars>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#KathrynKennedy> (<http://swat.cse.lehigh.edu/onto/wine.owl#KathrynKennedy>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#LaneTanner> (<http://swat.cse.lehigh.edu/onto/wine.owl#LaneTanner>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Longridge> (<http://swat.cse.lehigh.edu/onto/wine.owl#Longridge>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Marietta> (<http://swat.cse.lehigh.edu/onto/wine.owl#Marietta>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#McGuinnesso> (<http://swat.cse.lehigh.edu/onto/wine.owl#McGuinnesso>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#MountEdenVineyard> (<http://swat.cse.lehigh.edu/onto/wine.owl#MountEdenVineyard>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Mountadam> (<http://swat.cse.lehigh.edu/onto/wine.owl#Mountadam>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#PageMillWinery> (<http://swat.cse.lehigh.edu/onto/wine.owl#PageMillWinery>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#PeterMccoy> (<http://swat.cse.lehigh.edu/onto/wine.owl#PeterMccoy>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#PulignyMontrachet> (<http://swat.cse.lehigh.edu/onto/wine.owl#PulignyMontrachet>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#SantaCruzMountainVineyard> (<http://swat.cse.lehigh.edu/onto/wine.owl#SantaCruzMountainVineyard>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#SaucelitoCanyon> (<http://swat.cse.lehigh.edu/onto/wine.owl#SaucelitoCanyon>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#SchlossRothermel> (<http://swat.cse.lehigh.edu/onto/wine.owl#SchlossRothermel>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#SchlossVolrad> (<http://swat.cse.lehigh.edu/onto/wine.owl#SchlossVolrad>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#SeanThackrey> (<http://swat.cse.lehigh.edu/onto/wine.owl#SeanThackrey>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Selaks> (<http://swat.cse.lehigh.edu/onto/wine.owl#Selaks>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#SevreEtMaine> (<http://swat.cse.lehigh.edu/onto/wine.owl#SevreEtMaine>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#StGenevieve> (<http://swat.cse.lehigh.edu/onto/wine.owl#StGenevieve>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Stonleigh> (<http://swat.cse.lehigh.edu/onto/wine.owl#Stonleigh>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Taylor> (<http://swat.cse.lehigh.edu/onto/wine.owl#Taylor>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Ventana> (<http://swat.cse.lehigh.edu/onto/wine.owl#Ventana>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLane> (<http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLane>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLaneCabernetFranc> (<http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLaneCabernetFranc>)
+
+ClassAssertion(<http://swat.cse.lehigh.edu/onto/wine.owl#CabernetFranc> <http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLaneCabernetFranc>)
+
+
+DifferentIndividuals(<http://swat.cse.lehigh.edu/onto/wine.owl#Bancroft> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauChevalBlanc> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDYchem> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauDeMeursault> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauLafiteRothschild> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMargauxWinery> <http://swat.cse.lehigh.edu/onto/wine.owl#ChateauMorgon> <http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeLaPoussie> <http://swat.cse.lehigh.edu/onto/wine.owl#ClosDeVougeot> <http://swat.cse.lehigh.edu/onto/wine.owl#CongressSprings> <http://swat.cse.lehigh.edu/onto/wine.owl#Corbans> <http://swat.cse.lehigh.edu/onto/wine.owl#CortonMontrachet> <http://swat.cse.lehigh.edu/onto/wine.owl#Cotturi> <http://swat.cse.lehigh.edu/onto/wine.owl#DAnjou> <http://swat.cse.lehigh.edu/onto/wine.owl#Elyse> <http://swat.cse.lehigh.edu/onto/wine.owl#Forman> <http://swat.cse.lehigh.edu/onto/wine.owl#Foxen> <http://swat.cse.lehigh.edu/onto/wine.owl#GaryFarrell> <http://swat.cse.lehigh.edu/onto/wine.owl#KalinCellars> <http://swat.cse.lehigh.edu/onto/wine.owl#KathrynKennedy> <http://swat.cse.lehigh.edu/onto/wine.owl#LaneTanner> <http://swat.cse.lehigh.edu/onto/wine.owl#Longridge> <http://swat.cse.lehigh.edu/onto/wine.owl#Marietta> <http://swat.cse.lehigh.edu/onto/wine.owl#McGuinnesso> <http://swat.cse.lehigh.edu/onto/wine.owl#MountEdenVineyard> <http://swat.cse.lehigh.edu/onto/wine.owl#Mountadam> <http://swat.cse.lehigh.edu/onto/wine.owl#PageMillWinery> <http://swat.cse.lehigh.edu/onto/wine.owl#PeterMccoy> <http://swat.cse.lehigh.edu/onto/wine.owl#PulignyMontrachet> <http://swat.cse.lehigh.edu/onto/wine.owl#SantaCruzMountainVineyard> <http://swat.cse.lehigh.edu/onto/wine.owl#SaucelitoCanyon> <http://swat.cse.lehigh.edu/onto/wine.owl#SchlossRothermel> <http://swat.cse.lehigh.edu/onto/wine.owl#SchlossVolrad> <http://swat.cse.lehigh.edu/onto/wine.owl#SeanThackrey> <http://swat.cse.lehigh.edu/onto/wine.owl#Selaks> <http://swat.cse.lehigh.edu/onto/wine.owl#SevreEtMaine> <http://swat.cse.lehigh.edu/onto/wine.owl#StGenevieve> <http://swat.cse.lehigh.edu/onto/wine.owl#Stonleigh> <http://swat.cse.lehigh.edu/onto/wine.owl#Taylor> <http://swat.cse.lehigh.edu/onto/wine.owl#Ventana> <http://swat.cse.lehigh.edu/onto/wine.owl#WhitehallLane>)
+)

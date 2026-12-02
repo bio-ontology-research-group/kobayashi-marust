@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) SIO_000054 ⊑ SIO_000053
+  (2) SIO_000096 ≡ SIO_000054⁻
+  (3) SIO_000004 ⊑ ∀SIO_000053.SIO_000004
+  (4) SIO_000022 ⊑ ∃SIO_000096.SIO_000004
+
+Derivation:
+  [1] x ∈ SIO_000022    by x is an instance of SIO_000022 (assumption)
+  [2] x ∈ ∃SIO_000096.SIO_000004    by (4) from [1]
+  [3] y1 ∈ SIO_000004    by a SIO_000096-successor required by ∃SIO_000096.SIO_000004 from [2]
+  [4] y1 ∈ ∀SIO_000053.SIO_000004    by (3) from [3]
+  [5] x ∈ SIO_000004    by ∀ propagation via SIO_000096⁻ ⊑ SIO_000053 from [4], [3]
+  Hence SIO_000022 ⊑ SIO_000004.

@@ -1,0 +1,6 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=0 holds=True accepted=- cannot_check=ht: compact bridge output cannot bypass HT certification; elc: residual clauses do not hold in the EL canonical model; no ELC certificate appli; cb: typed source declined: normalized clause 12 has no certified typed-source constr
+v1	finite-model	accepted	4 elements
+v2	finite-model	accepted	2 elements
+v3	finite-model	cannot_check	convert: 1 blocked nodes
+v4	finite-model	accepted	2 elements

@@ -1,0 +1,47 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000017>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000652>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000736>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000747>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000748>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000836>))
+Declaration(Class(<http://purl.obolibrary.org/obo/TO_0000839>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000652> (<http://purl.obolibrary.org/obo/TO_0000652>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000652> <http://purl.obolibrary.org/obo/TO_0000748>)
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000736> (<http://purl.obolibrary.org/obo/TO_0000736>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000736> <http://purl.obolibrary.org/obo/TO_0000836>)
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000747> (<http://purl.obolibrary.org/obo/TO_0000747>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000747> <http://purl.obolibrary.org/obo/TO_0000736>)
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000748> (<http://purl.obolibrary.org/obo/TO_0000748>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000748> <http://purl.obolibrary.org/obo/TO_0000747>)
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000836> (<http://purl.obolibrary.org/obo/TO_0000836>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000836> <http://purl.obolibrary.org/obo/TO_0000839>)
+
+# Class: <http://purl.obolibrary.org/obo/TO_0000839> (<http://purl.obolibrary.org/obo/TO_0000839>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/TO_0000839> <http://purl.obolibrary.org/obo/TO_0000017>)
+
+
+)

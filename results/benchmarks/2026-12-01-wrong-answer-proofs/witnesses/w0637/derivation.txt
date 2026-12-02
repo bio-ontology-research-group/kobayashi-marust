@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) MediumFormat ≡ Format ⊓ ∃height.DatatypeRestriction(integer minExclusive "36"^^xsd:integer maxExclusive "101"^^xsd:integer) ⊓ ∃width.DatatypeRestriction(integer minExclusive "24"^^xsd:integer maxExclusive "127"^^xsd:integer)
+  (2) MediumFormatFilm ≡ Film ⊓ ∃hasFormat.MediumFormat
+  (3) RollFilm ⊑ Film
+  (4) 120RollFilm ⊑ RollFilm
+  (5) 120RollFilm ⊑ ∃hasFormat.(Format ⊓ ∃height.{"60"^^xsd:integer} ⊓ ∃width.{"60"^^xsd:integer})
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

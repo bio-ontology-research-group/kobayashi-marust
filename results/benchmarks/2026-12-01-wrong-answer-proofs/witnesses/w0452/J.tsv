@@ -1,0 +1,1 @@
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0000023> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0008152> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#has_participant> <http://purl.org/obo/owl/CHEBI#CHEBI_17306>)))

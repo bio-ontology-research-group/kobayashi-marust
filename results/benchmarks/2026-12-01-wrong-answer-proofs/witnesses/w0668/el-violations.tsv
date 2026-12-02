@@ -1,0 +1,1 @@
+SubClassOf(<http://purl.org/olia/genia.owl#Particle> ObjectUnionOf(<http://purl.org/olia/olia.owl#Preposition> <http://purl.org/olia/olia.owl#Unique>))	UseOfIllegalClassExpression

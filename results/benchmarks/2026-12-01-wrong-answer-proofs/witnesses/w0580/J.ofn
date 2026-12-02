@@ -1,0 +1,41 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#Kettendoerfer>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#LaendlicheSammelsiedlungStrassendorf>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#AlongRoadPlacement>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#Building>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ContinuousContinuity>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#UrbanLocation>))
+Declaration(Class(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#VillageSettlementType>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasContinuity>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasLocation>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPlacement>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSettlementType>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource>))
+Declaration(ObjectProperty(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#Kettendoerfer> (<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#Kettendoerfer>)
+
+EquivalentClasses(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#Kettendoerfer> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#Building>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasContinuity> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ContinuousContinuity>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasLocation> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#UrbanLocation>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPlacement> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#AlongRoadPlacement>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSettlementType> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#VillageSettlementType>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#Building>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasContinuity> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ContinuousContinuity>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasLocation> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#UrbanLocation>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPlacement> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#AlongRoadPlacement>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSettlementType> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#VillageSettlementType>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>)))
+
+# Class: <http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#LaendlicheSammelsiedlungStrassendorf> (<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#LaendlicheSammelsiedlungStrassendorf>)
+
+EquivalentClasses(<http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#LaendlicheSammelsiedlungStrassendorf> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#Building>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasContinuity> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ContinuousContinuity>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasLocation> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#UrbanLocation>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPlacement> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#AlongRoadPlacement>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSettlementType> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#VillageSettlementType>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectSomeValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasBuilding> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#Building>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasContinuity> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ContinuousContinuity>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasLocation> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#UrbanLocation>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasPlacement> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#AlongRoadPlacement>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSettlementType> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#VillageSettlementType>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSource> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#RealraumanalyseSource>) ObjectAllValuesFrom(<http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#hasSurface> <http://harmonisa.uni-klu.ac.at/ontology/skeleton.owl#ArtificialSurface>)))
+
+
+)

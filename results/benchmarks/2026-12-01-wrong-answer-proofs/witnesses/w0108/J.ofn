@@ -1,0 +1,25 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.polizei.hessen.de/CRIME/DomusAG#Auslaender>))
+Declaration(Class(<http://www.polizei.hessen.de/CRIME/DomusAG#Chilene>))
+Declaration(Class(<http://www.polizei.hessen.de/CRIME/DomusAG#Lateinamerikaner>))
+Declaration(Class(<http://www.polizei.hessen.de/CRIME/DomusAG#Osteuropaeer>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.polizei.hessen.de/CRIME/DomusAG#Chilene> (<http://www.polizei.hessen.de/CRIME/DomusAG#Chilene>)
+
+SubClassOf(<http://www.polizei.hessen.de/CRIME/DomusAG#Chilene> <http://www.polizei.hessen.de/CRIME/DomusAG#Lateinamerikaner>)
+
+
+SubClassOf(ObjectUnionOf(<http://www.polizei.hessen.de/CRIME/DomusAG#Lateinamerikaner> <http://www.polizei.hessen.de/CRIME/DomusAG#Osteuropaeer>) <http://www.polizei.hessen.de/CRIME/DomusAG#Auslaender>)
+)

@@ -1,0 +1,56 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/biotop/core/dev#Atom>))
+Declaration(Class(<http://purl.org/biotop/core/dev#CarbonAtom>))
+Declaration(Class(<http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure>))
+Declaration(Class(<http://purl.org/biotop/core/dev#EntireMolecularEntity>))
+Declaration(Class(<http://purl.org/biotop/core/dev#Hydrocarbon>))
+Declaration(Class(<http://purl.org/biotop/core/dev#HydrogenAtom>))
+Declaration(Class(<http://purl.org/biotop/core/dev#MolecularGroup>))
+Declaration(Class(<http://purl.org/biotop/core/dev#MonoMolecularEntity>))
+Declaration(Class(<http://purl.org/biotop/core/dev#StructuralGroup>))
+Declaration(ObjectProperty(<http://purl.org/biotop/core/dev#hasComponent>))
+Declaration(ObjectProperty(<http://purl.org/biotop/core/dev#hasProperPart>))
+Declaration(ObjectProperty(<http://purl.org/biotop/core/dev#properPartOf>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/biotop/core/dev#hasComponent> (<http://purl.org/biotop/core/dev#hasComponent>)
+
+SubObjectPropertyOf(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#hasProperPart>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure> (<http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure>)
+
+SubClassOf(<http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure> <http://purl.org/biotop/core/dev#StructuralGroup>)
+SubClassOf(<http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#CarbonAtom>))
+SubClassOf(<http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure> ObjectSomeValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#HydrogenAtom>))
+SubClassOf(<http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure> ObjectAllValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> ObjectUnionOf(<http://purl.org/biotop/core/dev#CarbonAtom> <http://purl.org/biotop/core/dev#HydrogenAtom>)))
+
+# Class: <http://purl.org/biotop/core/dev#Hydrocarbon> (<http://purl.org/biotop/core/dev#Hydrocarbon>)
+
+EquivalentClasses(<http://purl.org/biotop/core/dev#Hydrocarbon> ObjectIntersectionOf(<http://purl.org/biotop/core/dev#MonoMolecularEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/core/dev#hasProperPart> <http://purl.org/biotop/core/dev#CarbonAtom>) ObjectSomeValuesFrom(<http://purl.org/biotop/core/dev#hasProperPart> <http://purl.org/biotop/core/dev#HydrogenAtom>) ObjectAllValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> ObjectUnionOf(<http://purl.org/biotop/core/dev#CarbonAtom> <http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure> <http://purl.org/biotop/core/dev#HydrogenAtom>))))
+
+# Class: <http://purl.org/biotop/core/dev#MolecularGroup> (<http://purl.org/biotop/core/dev#MolecularGroup>)
+
+EquivalentClasses(<http://purl.org/biotop/core/dev#MolecularGroup> ObjectIntersectionOf(<http://purl.org/biotop/core/dev#MonoMolecularEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/core/dev#properPartOf> <http://purl.org/biotop/core/dev#EntireMolecularEntity>) ObjectAllValuesFrom(<http://purl.org/biotop/core/dev#hasComponent> <http://purl.org/biotop/core/dev#Atom>)))
+
+# Class: <http://purl.org/biotop/core/dev#StructuralGroup> (<http://purl.org/biotop/core/dev#StructuralGroup>)
+
+SubClassOf(<http://purl.org/biotop/core/dev#StructuralGroup> <http://purl.org/biotop/core/dev#MolecularGroup>)
+
+
+)

@@ -1,0 +1,15 @@
+Justification J in DL notation:
+  (1) AirPollution ⊑ ∃hasImpactOn.Atmosphere
+  (2) OrdinalProperty ⊑ Property
+  (3) Impact ⊑ OrdinalProperty
+  (4) ∃hasImpactOn.⊤ ⊑ Impact
+
+Derivation:
+  [1] x ∈ AirPollution    by x is an instance of AirPollution (assumption)
+  [2] x ∈ ∃hasImpactOn.Atmosphere    by (1) from [1]
+  [3] y1 ∈ Atmosphere    by a hasImpactOn-successor required by ∃hasImpactOn.Atmosphere from [2]
+  [4] x ∈ ∃hasImpactOn.⊤    by existential (a hasImpactOn-successor is in ⊤) from [3]
+  [5] x ∈ Impact    by (4) from [4]
+  [6] x ∈ OrdinalProperty    by (3) from [5]
+  [7] x ∈ Property    by (2) from [6]
+  Hence AirPollution ⊑ Property.

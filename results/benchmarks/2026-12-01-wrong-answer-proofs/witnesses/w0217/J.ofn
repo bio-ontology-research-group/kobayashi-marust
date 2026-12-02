@@ -1,0 +1,46 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://semanticscience.org/resource/SIO_000000>))
+Declaration(Class(<http://semanticscience.org/resource/SIO_000015>))
+Declaration(Class(<http://semanticscience.org/resource/SIO_000400>))
+Declaration(Class(<http://semanticscience.org/resource/SIO_000401>))
+Declaration(Class(<http://semanticscience.org/resource/SIO_000437>))
+Declaration(Class(<http://semanticscience.org/resource/SIO_000506>))
+Declaration(Class(<http://semanticscience.org/resource/SIO_000507>))
+Declaration(Class(<http://semanticscience.org/resource/SIO_000776>))
+Declaration(ObjectProperty(<http://semanticscience.org/resource/SIO_000369>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://semanticscience.org/resource/SIO_000015> (<http://semanticscience.org/resource/SIO_000015>)
+
+SubClassOf(<http://semanticscience.org/resource/SIO_000015> <http://semanticscience.org/resource/SIO_000776>)
+
+# Class: <http://semanticscience.org/resource/SIO_000437> (<http://semanticscience.org/resource/SIO_000437>)
+
+EquivalentClasses(<http://semanticscience.org/resource/SIO_000437> ObjectIntersectionOf(<http://semanticscience.org/resource/SIO_000507> ObjectAllValuesFrom(<http://semanticscience.org/resource/SIO_000369> ObjectUnionOf(<http://semanticscience.org/resource/SIO_000400> <http://semanticscience.org/resource/SIO_000401>)) ObjectExactCardinality(1 <http://semanticscience.org/resource/SIO_000369> <http://semanticscience.org/resource/SIO_000400>) ObjectExactCardinality(1 <http://semanticscience.org/resource/SIO_000369> <http://semanticscience.org/resource/SIO_000401>)))
+
+# Class: <http://semanticscience.org/resource/SIO_000506> (<http://semanticscience.org/resource/SIO_000506>)
+
+SubClassOf(<http://semanticscience.org/resource/SIO_000506> <http://semanticscience.org/resource/SIO_000015>)
+
+# Class: <http://semanticscience.org/resource/SIO_000507> (<http://semanticscience.org/resource/SIO_000507>)
+
+SubClassOf(<http://semanticscience.org/resource/SIO_000507> <http://semanticscience.org/resource/SIO_000506>)
+
+# Class: <http://semanticscience.org/resource/SIO_000776> (<http://semanticscience.org/resource/SIO_000776>)
+
+SubClassOf(<http://semanticscience.org/resource/SIO_000776> <http://semanticscience.org/resource/SIO_000000>)
+
+
+)

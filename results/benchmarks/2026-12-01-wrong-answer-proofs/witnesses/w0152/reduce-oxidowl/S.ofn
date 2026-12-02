@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DryRiesling>))
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Riesling>))
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhiteNonSweetWine>))
+Declaration(Class(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhiteWine>))
+Declaration(ObjectProperty(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#hasSugar>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Dry>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#OffDry>))
+Declaration(NamedIndividual(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Sweet>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DryRiesling> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DryRiesling>)
+
+EquivalentClasses(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#DryRiesling> ObjectIntersectionOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Riesling> ObjectHasValue(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#hasSugar> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Dry>)))
+
+# Class: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhiteNonSweetWine> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhiteNonSweetWine>)
+
+EquivalentClasses(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhiteNonSweetWine> ObjectIntersectionOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#WhiteWine> ObjectAllValuesFrom(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#hasSugar> ObjectOneOf(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Dry> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#OffDry>))))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Dry> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Dry>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#OffDry> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#OffDry>)
+
+
+# Individual: <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Sweet> (<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Sweet>)
+
+
+
+DifferentIndividuals(<http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Dry> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#OffDry> <http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Sweet>)
+)

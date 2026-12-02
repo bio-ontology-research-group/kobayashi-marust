@@ -1,0 +1,8 @@
+witness	w0587
+suite	ore
+ontology	ore_ont_8019
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8019.owl
+query	sub
+A	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension
+B	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity
+serves	elk/cla

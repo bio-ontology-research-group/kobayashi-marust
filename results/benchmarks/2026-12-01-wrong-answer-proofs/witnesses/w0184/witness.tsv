@@ -1,0 +1,8 @@
+witness	w0184
+suite	ore
+ontology	ore_ont_14863
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_14863.owl
+query	sub
+A	http://purl.org/obo/owl/CHEBI#CHEBI_17347
+B	http://purl.org/obo/owl/ENVO#ENVO_01000034
+serves	jfact/cla,oxidowl/cla

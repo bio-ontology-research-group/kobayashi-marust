@@ -1,0 +1,6 @@
+Justification J in DL notation:
+  (1) ⊤ ⊑ RELAPPROXC32
+
+Derivation:
+  [1] x ∈ RELAPPROXC32    by (1)
+  Hence RELAPPROXC33 ⊑ RELAPPROXC32.

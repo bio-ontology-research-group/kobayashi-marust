@@ -1,0 +1,31 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/olia/genia.owl#BaseForm>))
+Declaration(Class(<http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>))
+Declaration(Class(<http://purl.org/olia/olia.owl#ImperativeVerb>))
+Declaration(Class(<http://purl.org/olia/olia.owl#IndicativeVerb>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Infinitive>))
+Declaration(Class(<http://purl.org/olia/olia.owl#SubjunctiveVerb>))
+Declaration(Class(<http://purl.org/olia/olia.owl#Verb>))
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/olia/genia.owl#BaseForm> (<http://purl.org/olia/genia.owl#BaseForm>)
+
+SubClassOf(<http://purl.org/olia/genia.owl#BaseForm> ObjectIntersectionOf(<http://purl.org/olia/olia.owl#Verb> ObjectUnionOf(<http://purl.org/olia/olia.owl#ImperativeVerb> <http://purl.org/olia/olia.owl#IndicativeVerb> <http://purl.org/olia/olia.owl#Infinitive> <http://purl.org/olia/olia.owl#SubjunctiveVerb>)))
+
+# Class: <http://purl.org/olia/olia.owl#Verb> (<http://purl.org/olia/olia.owl#Verb>)
+
+SubClassOf(<http://purl.org/olia/olia.owl#Verb> <http://purl.org/olia/olia-top.owl#MorphosyntacticCategory>)
+
+
+)

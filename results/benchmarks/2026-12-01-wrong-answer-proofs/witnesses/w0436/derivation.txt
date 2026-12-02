@@ -1,0 +1,13 @@
+Justification J in DL notation:
+  (1) RELAPPROXC101 ⊑ ∃location.TemporalRegionRELAPPROXQ2
+  (2) ConcreteEntity ⊑ RELAPPROXC21
+  (3) ∃location.⊤ ⊑ ConcreteEntity
+
+Derivation:
+  [1] x ∈ RELAPPROXC101    by x is an instance of RELAPPROXC101 (assumption)
+  [2] x ∈ ∃location.TemporalRegionRELAPPROXQ2    by (1) from [1]
+  [3] y1 ∈ TemporalRegionRELAPPROXQ2    by a location-successor required by ∃location.TemporalRegionRELAPPROXQ2 from [2]
+  [4] x ∈ ∃location.⊤    by existential (a location-successor is in ⊤) from [3]
+  [5] x ∈ ConcreteEntity    by (3) from [4]
+  [6] x ∈ RELAPPROXC21    by (2) from [5]
+  Hence RELAPPROXC101 ⊑ RELAPPROXC21.

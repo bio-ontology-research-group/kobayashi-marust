@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	InverseObjectProperties(<http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#is-a-well-formed-formula-of> <http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#formally-orders>)
+v2	drop	ObjectPropertyRange(<http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#formally-orders> <http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#formal-expression>)
+v3	drop	SubClassOf(<http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#axiom> <http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#logical-expression>)
+v4	drop	SubClassOf(<http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#logical-expression> ObjectSomeValuesFrom(<http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#is-a-well-formed-formula-of> <http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#logical-language>))

@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	DataPropertyDomain(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> ObjectUnionOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022> <http://ccdb.ucsd.edu/SAO/1.2#sao1355908696> <http://ccdb.ucsd.edu/SAO/1.2#sao1813327414>))
+v2	drop	FunctionalDataProperty(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191>)
+v3	drop	SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022> <http://ccdb.ucsd.edu/SAO/1.2#sao1813327414>)
+v4	drop	SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1355908696> DataHasValue(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> "bipolar"^^xsd:string))
+v5	drop	SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1785599611> DataHasValue(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> "multipolar"^^xsd:string))

@@ -1,0 +1,8 @@
+witness	w0237
+suite	ore
+ontology	ore_ont_16056
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16056.owl
+query	sub
+A	http://www.owl-ontologies.com/unnamed.owl#AB_Ability_to_Perform
+B	http://www.owl-ontologies.com/unnamed.owl#Generic_Goal
+serves	elk/cla,oxidowl/cla,whelk/cla

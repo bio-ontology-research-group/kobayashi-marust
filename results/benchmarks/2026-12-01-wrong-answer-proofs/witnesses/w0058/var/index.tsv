@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#quality-space> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#region> ObjectAllValuesFrom(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#overlaps> ObjectComplementOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#quality-space>))))
+v2	drop	SubClassOf(<http://www.loa-cnr.it/ontologies/DOLCE-Lite#region> <http://www.loa-cnr.it/ontologies/DOLCE-Lite#abstract>)

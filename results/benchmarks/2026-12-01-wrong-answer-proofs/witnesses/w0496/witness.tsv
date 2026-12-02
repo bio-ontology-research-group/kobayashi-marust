@@ -1,0 +1,8 @@
+witness	w0496
+suite	ore
+ontology	ore_ont_6272
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6272.owl
+query	sub
+A	http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais
+B	http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Gamay
+serves	elk/cla

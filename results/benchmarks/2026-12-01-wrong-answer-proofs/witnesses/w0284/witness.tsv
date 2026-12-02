@@ -1,0 +1,8 @@
+witness	w0284
+suite	ore
+ontology	ore_ont_1853
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_1853.owl
+query	sub
+A	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass
+B	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass
+serves	elk/cla,whelk/cla

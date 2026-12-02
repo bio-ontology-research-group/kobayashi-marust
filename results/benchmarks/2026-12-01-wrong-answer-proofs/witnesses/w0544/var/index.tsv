@@ -1,0 +1,5 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001015> ObjectUnionOf(<http://www.kupkb.org/data/kupo/KUPO_0001091> <http://www.kupkb.org/data/kupo/KUPO_0001093>))
+v2	drop	SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001091> <http://www.kupkb.org/data/kupo/KUPO_0001013>)
+v3	drop	SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001092> <http://www.kupkb.org/data/kupo/KUPO_0001013>)
+v4	drop	SubClassOf(<http://www.kupkb.org/data/kupo/KUPO_0001093> <http://www.kupkb.org/data/kupo/KUPO_0001092>)

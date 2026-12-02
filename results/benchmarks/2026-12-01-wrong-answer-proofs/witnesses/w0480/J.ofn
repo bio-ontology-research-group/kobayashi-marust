@@ -1,0 +1,25 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/IAO_0000010>))
+Declaration(Class(<http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000394__http://www.ebi.ac.uk/efo/swo/SWO_0000023>))
+Declaration(Class(<http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000395__http://www.ebi.ac.uk/efo/swo/SWO_0000023>))
+Declaration(Class(<http://www.ebi.ac.uk/efo/swo/SWO_0000026>))
+############################
+#   Classes
+############################
+
+# Class: <http://www.ebi.ac.uk/efo/swo/SWO_0000026> (<http://www.ebi.ac.uk/efo/swo/SWO_0000026>)
+
+EquivalentClasses(<http://www.ebi.ac.uk/efo/swo/SWO_0000026> ObjectUnionOf(<http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000394__http://www.ebi.ac.uk/efo/swo/SWO_0000023> <http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000395__http://www.ebi.ac.uk/efo/swo/SWO_0000023>))
+SubClassOf(<http://www.ebi.ac.uk/efo/swo/SWO_0000026> <http://purl.obolibrary.org/obo/IAO_0000010>)
+
+
+)

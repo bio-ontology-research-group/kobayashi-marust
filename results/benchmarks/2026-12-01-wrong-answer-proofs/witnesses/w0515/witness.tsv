@@ -1,0 +1,8 @@
+witness	w0515
+suite	ore
+ontology	ore_ont_6722
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6722.owl
+query	sub
+A	http://www.absoluteiri.edu/RELAPPROXC50819
+B	http://www.absoluteiri.edu/RELAPPROXC50818
+serves	whelk/cla

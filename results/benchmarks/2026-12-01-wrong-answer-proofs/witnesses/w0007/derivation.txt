@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) GO_0004863 ≡ GO_0003674 ⊓ ∃negatively_regulates.GO_0004697
+  (2) GO_0008426 ≡ GO_0003674 ⊓ ∃negatively_regulates.GO_0004697
+
+Derivation:
+  [1] x ∈ GO_0008426    by x is an instance of GO_0008426 (assumption)
+  [2] x ∈ GO_0003674 ⊓ ∃negatively_regulates.GO_0004697    by (2) from [1]
+  [3] x ∈ GO_0004863    by (1) from [2]
+  Hence GO_0008426 ⊑ GO_0004863.

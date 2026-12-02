@@ -1,0 +1,229 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Anaemia>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/CRP_Measurement>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Coagulopathy>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/ESR>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Ferritin_Measurement>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Fever>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Finger_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Foot_Joints>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Hand_Joints>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Hepatomegaly>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Hepatosplenomegaly>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Intercarpal_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Interphalangeal_Joint_Foot>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Joint_Pelvis>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Joint_Sacrum>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Acromioclavicular_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Ankle_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Elbow_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Glenohumeral_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Hip_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Intertarsal_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Knee_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Midcarpal_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Sacroiliac_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Sternoclavicular_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Talocalcaneal_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Temporomandibular_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Left_Wrist_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Leukocytosis>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Lower_Limb_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Macrophage_Activation_Syndrome>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Neurological_Symptoms>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Pancytopenia>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Patient1>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Radio_Ulnar_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Radiocarpal_Joint_Structure>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Rash>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Acromioclavicular_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Ankle_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Elbow_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Glenohumeral_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Hip_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Intertarsal_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Knee_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Midcarpal_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Sacroiliac_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Sternoclavicular_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Talocalcaneal_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Temporomandibular_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Right_Wrist_Joint>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Sodium>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Systemic_JIA>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Systemic_JIA_Patient>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Toe_Joints>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Triglyceride_Measurement>))
+Declaration(Class(<http://krono.act.uji.es/ontology/owl/Upper_Limb_Joint>))
+Declaration(ObjectProperty(<http://krono.act.uji.es/ontology/owl/hasAffectedJoint>))
+Declaration(ObjectProperty(<http://krono.act.uji.es/ontology/owl/hasDeficiencyOf>))
+Declaration(ObjectProperty(<http://krono.act.uji.es/ontology/owl/hasDisease>))
+Declaration(ObjectProperty(<http://krono.act.uji.es/ontology/owl/hasHigh>))
+Declaration(ObjectProperty(<http://krono.act.uji.es/ontology/owl/hasRelatedComplications>))
+Declaration(ObjectProperty(<http://krono.act.uji.es/ontology/owl/hasSymptom>))
+Declaration(ObjectProperty(<http://krono.act.uji.es/ontology/owl/hasVeryHigh>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://krono.act.uji.es/ontology/owl/Finger_Joint> (<http://krono.act.uji.es/ontology/owl/Finger_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Foot_Joints> (<http://krono.act.uji.es/ontology/owl/Foot_Joints>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Hand_Joints> (<http://krono.act.uji.es/ontology/owl/Hand_Joints>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Intercarpal_Joint> (<http://krono.act.uji.es/ontology/owl/Intercarpal_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Interphalangeal_Joint_Foot> (<http://krono.act.uji.es/ontology/owl/Interphalangeal_Joint_Foot>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Joint_Pelvis> (<http://krono.act.uji.es/ontology/owl/Joint_Pelvis>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Joint_Sacrum> (<http://krono.act.uji.es/ontology/owl/Joint_Sacrum>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Acromioclavicular_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Acromioclavicular_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Ankle_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Ankle_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Elbow_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Elbow_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Glenohumeral_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Glenohumeral_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Hip_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Hip_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Intertarsal_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Intertarsal_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Knee_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Knee_Joint>)
+
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Left_Knee_Joint> <http://krono.act.uji.es/ontology/owl/Lower_Limb_Joint>)
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Midcarpal_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Midcarpal_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Sacroiliac_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Sacroiliac_Joint>)
+
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Left_Sacroiliac_Joint> <http://krono.act.uji.es/ontology/owl/Lower_Limb_Joint>)
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Sternoclavicular_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Sternoclavicular_Joint>)
+
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Left_Sternoclavicular_Joint> <http://krono.act.uji.es/ontology/owl/Upper_Limb_Joint>)
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Talocalcaneal_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Talocalcaneal_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Temporomandibular_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Temporomandibular_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Left_Wrist_Joint> (<http://krono.act.uji.es/ontology/owl/Left_Wrist_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Lower_Limb_Joint> (<http://krono.act.uji.es/ontology/owl/Lower_Limb_Joint>)
+
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Lower_Limb_Joint> <http://krono.act.uji.es/ontology/owl/Joint>)
+
+# Class: <http://krono.act.uji.es/ontology/owl/Patient1> (<http://krono.act.uji.es/ontology/owl/Patient1>)
+
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasAffectedJoint> <http://krono.act.uji.es/ontology/owl/Left_Knee_Joint>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasAffectedJoint> <http://krono.act.uji.es/ontology/owl/Left_Sacroiliac_Joint>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasAffectedJoint> <http://krono.act.uji.es/ontology/owl/Left_Sternoclavicular_Joint>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasAffectedJoint> <http://krono.act.uji.es/ontology/owl/Right_Elbow_Joint>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasDeficiencyOf> <http://krono.act.uji.es/ontology/owl/Sodium>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasHigh> <http://krono.act.uji.es/ontology/owl/CRP_Measurement>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasHigh> <http://krono.act.uji.es/ontology/owl/Triglyceride_Measurement>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasRelatedComplications> <http://krono.act.uji.es/ontology/owl/Macrophage_Activation_Syndrome>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Anaemia>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Coagulopathy>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Fever>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Hepatomegaly>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Hepatosplenomegaly>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Leukocytosis>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Neurological_Symptoms>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Pancytopenia>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Rash>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasVeryHigh> <http://krono.act.uji.es/ontology/owl/ESR>))
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Patient1> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasVeryHigh> <http://krono.act.uji.es/ontology/owl/Ferritin_Measurement>))
+
+# Class: <http://krono.act.uji.es/ontology/owl/Radio_Ulnar_Joint> (<http://krono.act.uji.es/ontology/owl/Radio_Ulnar_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Radiocarpal_Joint_Structure> (<http://krono.act.uji.es/ontology/owl/Radiocarpal_Joint_Structure>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Acromioclavicular_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Acromioclavicular_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Ankle_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Ankle_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Elbow_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Elbow_Joint>)
+
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Right_Elbow_Joint> <http://krono.act.uji.es/ontology/owl/Upper_Limb_Joint>)
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Glenohumeral_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Glenohumeral_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Hip_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Hip_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Intertarsal_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Intertarsal_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Knee_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Knee_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Midcarpal_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Midcarpal_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Sacroiliac_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Sacroiliac_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Sternoclavicular_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Sternoclavicular_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Talocalcaneal_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Talocalcaneal_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Temporomandibular_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Temporomandibular_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Right_Wrist_Joint> (<http://krono.act.uji.es/ontology/owl/Right_Wrist_Joint>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Systemic_JIA_Patient> (<http://krono.act.uji.es/ontology/owl/Systemic_JIA_Patient>)
+
+EquivalentClasses(<http://krono.act.uji.es/ontology/owl/Systemic_JIA_Patient> ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasDisease> <http://krono.act.uji.es/ontology/owl/Systemic_JIA>))
+
+# Class: <http://krono.act.uji.es/ontology/owl/Toe_Joints> (<http://krono.act.uji.es/ontology/owl/Toe_Joints>)
+
+
+# Class: <http://krono.act.uji.es/ontology/owl/Upper_Limb_Joint> (<http://krono.act.uji.es/ontology/owl/Upper_Limb_Joint>)
+
+SubClassOf(<http://krono.act.uji.es/ontology/owl/Upper_Limb_Joint> <http://krono.act.uji.es/ontology/owl/Joint>)
+
+
+SubClassOf(ObjectIntersectionOf(ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasDeficiencyOf> <http://krono.act.uji.es/ontology/owl/Sodium>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasHigh> <http://krono.act.uji.es/ontology/owl/CRP_Measurement>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasHigh> <http://krono.act.uji.es/ontology/owl/Triglyceride_Measurement>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasRelatedComplications> <http://krono.act.uji.es/ontology/owl/Macrophage_Activation_Syndrome>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Anaemia>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Coagulopathy>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Fever>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Hepatomegaly>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Hepatosplenomegaly>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Leukocytosis>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Neurological_Symptoms>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Pancytopenia>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasSymptom> <http://krono.act.uji.es/ontology/owl/Rash>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasVeryHigh> <http://krono.act.uji.es/ontology/owl/ESR>) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasVeryHigh> <http://krono.act.uji.es/ontology/owl/Ferritin_Measurement>) ObjectMinCardinality(4 <http://krono.act.uji.es/ontology/owl/hasAffectedJoint> <http://krono.act.uji.es/ontology/owl/Joint>)) ObjectSomeValuesFrom(<http://krono.act.uji.es/ontology/owl/hasDisease> <http://krono.act.uji.es/ontology/owl/Systemic_JIA>))
+DisjointClasses(<http://krono.act.uji.es/ontology/owl/Finger_Joint> <http://krono.act.uji.es/ontology/owl/Foot_Joints> <http://krono.act.uji.es/ontology/owl/Hand_Joints> <http://krono.act.uji.es/ontology/owl/Intercarpal_Joint> <http://krono.act.uji.es/ontology/owl/Interphalangeal_Joint_Foot> <http://krono.act.uji.es/ontology/owl/Joint_Pelvis> <http://krono.act.uji.es/ontology/owl/Joint_Sacrum> <http://krono.act.uji.es/ontology/owl/Left_Acromioclavicular_Joint> <http://krono.act.uji.es/ontology/owl/Left_Ankle_Joint> <http://krono.act.uji.es/ontology/owl/Left_Elbow_Joint> <http://krono.act.uji.es/ontology/owl/Left_Glenohumeral_Joint> <http://krono.act.uji.es/ontology/owl/Left_Hip_Joint> <http://krono.act.uji.es/ontology/owl/Left_Intertarsal_Joint> <http://krono.act.uji.es/ontology/owl/Left_Knee_Joint> <http://krono.act.uji.es/ontology/owl/Left_Midcarpal_Joint> <http://krono.act.uji.es/ontology/owl/Left_Sacroiliac_Joint> <http://krono.act.uji.es/ontology/owl/Left_Sternoclavicular_Joint> <http://krono.act.uji.es/ontology/owl/Left_Talocalcaneal_Joint> <http://krono.act.uji.es/ontology/owl/Left_Temporomandibular_Joint> <http://krono.act.uji.es/ontology/owl/Left_Wrist_Joint> <http://krono.act.uji.es/ontology/owl/Radio_Ulnar_Joint> <http://krono.act.uji.es/ontology/owl/Radiocarpal_Joint_Structure> <http://krono.act.uji.es/ontology/owl/Right_Acromioclavicular_Joint> <http://krono.act.uji.es/ontology/owl/Right_Ankle_Joint> <http://krono.act.uji.es/ontology/owl/Right_Elbow_Joint> <http://krono.act.uji.es/ontology/owl/Right_Glenohumeral_Joint> <http://krono.act.uji.es/ontology/owl/Right_Hip_Joint> <http://krono.act.uji.es/ontology/owl/Right_Intertarsal_Joint> <http://krono.act.uji.es/ontology/owl/Right_Knee_Joint> <http://krono.act.uji.es/ontology/owl/Right_Midcarpal_Joint> <http://krono.act.uji.es/ontology/owl/Right_Sacroiliac_Joint> <http://krono.act.uji.es/ontology/owl/Right_Sternoclavicular_Joint> <http://krono.act.uji.es/ontology/owl/Right_Talocalcaneal_Joint> <http://krono.act.uji.es/ontology/owl/Right_Temporomandibular_Joint> <http://krono.act.uji.es/ontology/owl/Right_Wrist_Joint> <http://krono.act.uji.es/ontology/owl/Toe_Joints>)
+)

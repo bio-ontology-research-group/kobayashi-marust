@@ -1,0 +1,44 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022>))
+Declaration(Class(<http://ccdb.ucsd.edu/SAO/1.2#sao1355908696>))
+Declaration(Class(<http://ccdb.ucsd.edu/SAO/1.2#sao1785599611>))
+Declaration(Class(<http://ccdb.ucsd.edu/SAO/1.2#sao1813327414>))
+Declaration(DataProperty(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://ccdb.ucsd.edu/SAO/1.2#sao841626191> (<http://ccdb.ucsd.edu/SAO/1.2#sao841626191>)
+
+FunctionalDataProperty(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191>)
+DataPropertyDomain(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> ObjectUnionOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022> <http://ccdb.ucsd.edu/SAO/1.2#sao1355908696> <http://ccdb.ucsd.edu/SAO/1.2#sao1813327414>))
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://ccdb.ucsd.edu/SAO/1.2#sao1224657022> (<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022>)
+
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1224657022> <http://ccdb.ucsd.edu/SAO/1.2#sao1813327414>)
+
+# Class: <http://ccdb.ucsd.edu/SAO/1.2#sao1355908696> (<http://ccdb.ucsd.edu/SAO/1.2#sao1355908696>)
+
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1355908696> DataHasValue(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> "bipolar"))
+
+# Class: <http://ccdb.ucsd.edu/SAO/1.2#sao1785599611> (<http://ccdb.ucsd.edu/SAO/1.2#sao1785599611>)
+
+SubClassOf(<http://ccdb.ucsd.edu/SAO/1.2#sao1785599611> DataHasValue(<http://ccdb.ucsd.edu/SAO/1.2#sao841626191> "multipolar"))
+
+
+)

@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) ObservationEvent ≡ =1 consistOf.Observations ⊓ =1 doRelease.Alert ⊓ DataAllValuesFrom(usingStrictOrder boolean) ⊓ Event
+
+Derivation:
+  [1] x ∈ ObservationEvent    by x is an instance of ObservationEvent (assumption)
+  [2] x ∈ =1 consistOf.Observations ⊓ =1 doRelease.Alert ⊓ DataAllValuesFrom(usingStrictOrder boolean) ⊓ Event    by (1) from [1]
+  [3] x ∈ Event    by conjunction from [2]
+  Hence ObservationEvent ⊑ Event.

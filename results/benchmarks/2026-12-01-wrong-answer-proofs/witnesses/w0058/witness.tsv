@@ -1,0 +1,8 @@
+witness	w0058
+suite	ore
+ontology	ore_ont_11554
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11554.owl
+query	sub
+A	http://www.loa-cnr.it/ontologies/DOLCE-Lite#quality-space
+B	http://www.loa-cnr.it/ontologies/DOLCE-Lite#abstract
+serves	elk/cla

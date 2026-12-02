@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.obolibrary.org/obo/CL_0001019> ObjectUnionOf(<http://purl.obolibrary.org/obo/CL_0001022> <http://purl.obolibrary.org/obo/CL_0001029>))
+v2	drop	SubClassOf(<http://purl.obolibrary.org/obo/CL_0000576> <http://purl.obolibrary.org/obo/CL_0000766>)
+v3	drop	SubClassOf(<http://purl.obolibrary.org/obo/CL_0000766> <http://purl.obolibrary.org/obo/CL_0000763>)
+v4	drop	SubClassOf(<http://purl.obolibrary.org/obo/CL_0001022> <http://purl.obolibrary.org/obo/CL_0000576>)
+v5	drop	SubClassOf(<http://purl.obolibrary.org/obo/CL_0001029> <http://purl.obolibrary.org/obo/CL_0000763>)

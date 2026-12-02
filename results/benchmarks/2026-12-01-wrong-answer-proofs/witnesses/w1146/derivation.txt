@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) r0 ≡ r1⁻
+  (2) r0 is symmetric
+  (3) AsymmetricObjectProperty(...)  [not used by the rules below]
+  (4) C10 ⊑ C8
+  (5) C8 ≡ C15 ⊓ ∃r1.C14
+  (6) C10(i2)
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

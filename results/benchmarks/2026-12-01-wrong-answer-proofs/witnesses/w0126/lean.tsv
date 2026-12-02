@@ -1,0 +1,6 @@
+object	check	result	detail
+J	entailment-certificate	accepted	exit=0 holds=True accepted=elc-cert-check
+v1	finite-model	accepted	6 elements
+v2	finite-model	accepted	5 elements
+v3	finite-model	accepted	6 elements
+v4	finite-model	accepted	6 elements

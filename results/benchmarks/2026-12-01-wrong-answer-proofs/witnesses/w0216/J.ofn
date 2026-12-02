@@ -1,0 +1,33 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00001>))
+Declaration(Class(<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00002>))
+Declaration(Class(<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00147>))
+Declaration(ObjectProperty(<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl#EMO:00000002152655649554>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl#EMO:00000002152655649554> (<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl#EMO:00000002152655649554>)
+
+ObjectPropertyDomain(<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl#EMO:00000002152655649554> <http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00001>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00147> (<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00147>)
+
+EquivalentClasses(<http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00147> ObjectMinCardinality(2 <http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl#EMO:00000002152655649554> <http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00002>))
+
+
+)

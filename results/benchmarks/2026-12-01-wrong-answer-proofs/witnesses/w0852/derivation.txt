@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) r ≡ ri⁻
+  (2) FunctionalObjectProperty(...)  [not used by the rules below]
+  (3) A ⊑ ∃s.E
+  (4) A ⊑ ∃r⁻.G
+  (5) A ⊑ ObjectHasSelf(r)
+  (6) E ⊑ ∃r.A ⊓ ∃s.B
+  (7) E , G are disjoint
+  (8) F ⊑ ∀ri.A
+  (9) G ⊑ ∀r.F
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

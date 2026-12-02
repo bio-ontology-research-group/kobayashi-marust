@@ -1,0 +1,8 @@
+witness	w0038
+suite	ore
+ontology	ore_ont_11149
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11149.owl
+query	unsat
+A	http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament
+B	
+serves	elk/cla,oxidowl/cla,whelk/cla

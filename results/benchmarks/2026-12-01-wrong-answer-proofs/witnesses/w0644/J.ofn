@@ -1,0 +1,44 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.bioassayontology.org/bao#BAO_0200001>))
+Declaration(Class(<http://www.bioassayontology.org/bao#BAO_0200079>))
+Declaration(Class(<http://www.bioassayontology.org/bao#BAO_0200291>))
+Declaration(Class(<http://www.bioassayontology.org/bao#BAO_0200431>))
+Declaration(Class(<http://www.bioassayontology.org/bao#BAO_0200466>))
+Declaration(ObjectProperty(<http://www.bioassayontology.org/bao#BAO_0200487>))
+Declaration(ObjectProperty(<http://www.bioassayontology.org/bao#BAO_0200808>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://www.bioassayontology.org/bao#BAO_0200487> (<http://www.bioassayontology.org/bao#BAO_0200487>)
+
+InverseObjectProperties(<http://www.bioassayontology.org/bao#BAO_0200808> <http://www.bioassayontology.org/bao#BAO_0200487>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.bioassayontology.org/bao#BAO_0200001> (<http://www.bioassayontology.org/bao#BAO_0200001>)
+
+SubClassOf(<http://www.bioassayontology.org/bao#BAO_0200001> <http://www.bioassayontology.org/bao#BAO_0200291>)
+
+# Class: <http://www.bioassayontology.org/bao#BAO_0200291> (<http://www.bioassayontology.org/bao#BAO_0200291>)
+
+SubClassOf(<http://www.bioassayontology.org/bao#BAO_0200291> ObjectSomeValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200808> <http://www.bioassayontology.org/bao#BAO_0200431>))
+
+# Class: <http://www.bioassayontology.org/bao#BAO_0200431> (<http://www.bioassayontology.org/bao#BAO_0200431>)
+
+EquivalentClasses(<http://www.bioassayontology.org/bao#BAO_0200431> ObjectIntersectionOf(<http://www.bioassayontology.org/bao#BAO_0200466> ObjectSomeValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200487> <http://www.bioassayontology.org/bao#BAO_0200079>) ObjectAllValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200487> <http://www.bioassayontology.org/bao#BAO_0200079>)))
+
+
+)

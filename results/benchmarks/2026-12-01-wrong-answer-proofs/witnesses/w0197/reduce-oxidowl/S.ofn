@@ -1,0 +1,60 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsq>))
+Declaration(ObjectProperty(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dzajj>))
+Declaration(ObjectProperty(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sbqgzga>))
+Declaration(ObjectProperty(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#zand>))
+Declaration(DataProperty(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dznbaln>))
+Declaration(NamedIndividual(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#a71568377>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dzajj> (<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dzajj>)
+
+SubObjectPropertyOf(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dzajj> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sbqgzga>)
+
+# Object Property: <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#zand> (<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#zand>)
+
+SubObjectPropertyOf(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#zand> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sbqgzga>)
+
+
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dznbaln> (<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dznbaln>)
+
+DataPropertyDomain(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dznbaln> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsq>)
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsq> (<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsq>)
+
+SubClassOf(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsq> ObjectMaxCardinality(1 <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sbqgzga>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#a71568377> (<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#a71568377>)
+
+ObjectPropertyAssertion(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dzajj> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#a71568377> _:genid2147483666)
+ObjectPropertyAssertion(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#zand> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#a71568377> _:genid2147483667)
+DataPropertyAssertion(<http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dznbaln> <http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#a71568377> "Database integration: the key to data interoperability")
+
+
+)

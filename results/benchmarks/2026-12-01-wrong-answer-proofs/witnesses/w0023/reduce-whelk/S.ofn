@@ -1,0 +1,200 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CabernetSauvignon>))
+Declaration(Class(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine>))
+Declaration(ObjectProperty(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#madeFromGrape>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bancroft>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CabernetSauvignonGrape>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauChevalBlanc>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDYchem>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDeMeursault>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauLafiteRothschild>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMargauxWinery>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMorgon>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeLaPoussie>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeVougeot>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CongressSprings>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Corbans>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CortonMontrachet>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Cotturi>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DAnjou>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Elyse>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Forman>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#FormanCabernetSauvignon>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Foxen>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#GaryFarrell>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KalinCellars>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KathrynKennedy>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LaneTanner>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Longridge>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Marietta>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#McGuinnesso>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MountEdenVineyard>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Mountadam>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PageMillWinery>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PeterMccoy>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PulignyMontrachet>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SantaCruzMountainVineyard>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SaucelitoCanyon>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossRothermel>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossVolrad>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SeanThackrey>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Selaks>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SevreEtMaine>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#StGenevieve>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Stonleigh>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Taylor>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Ventana>))
+Declaration(NamedIndividual(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhitehallLane>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CabernetSauvignon> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CabernetSauvignon>)
+
+EquivalentClasses(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CabernetSauvignon> ObjectIntersectionOf(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine> ObjectHasValue(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#madeFromGrape> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CabernetSauvignonGrape>) ObjectMaxCardinality(1 <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#madeFromGrape>)))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bancroft> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bancroft>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauChevalBlanc> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauChevalBlanc>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDYchem> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDYchem>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDeMeursault> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDeMeursault>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauLafiteRothschild> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauLafiteRothschild>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMargauxWinery> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMargauxWinery>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMorgon> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMorgon>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeLaPoussie> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeLaPoussie>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeVougeot> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeVougeot>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CongressSprings> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CongressSprings>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Corbans> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Corbans>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CortonMontrachet> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CortonMontrachet>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Cotturi> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Cotturi>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DAnjou> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DAnjou>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Elyse> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Elyse>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Forman> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Forman>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#FormanCabernetSauvignon> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#FormanCabernetSauvignon>)
+
+ClassAssertion(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CabernetSauvignon> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#FormanCabernetSauvignon>)
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Foxen> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Foxen>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#GaryFarrell> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#GaryFarrell>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KalinCellars> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KalinCellars>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KathrynKennedy> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KathrynKennedy>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LaneTanner> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LaneTanner>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Longridge> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Longridge>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Marietta> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Marietta>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#McGuinnesso> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#McGuinnesso>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MountEdenVineyard> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MountEdenVineyard>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Mountadam> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Mountadam>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PageMillWinery> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PageMillWinery>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PeterMccoy> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PeterMccoy>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PulignyMontrachet> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PulignyMontrachet>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SantaCruzMountainVineyard> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SantaCruzMountainVineyard>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SaucelitoCanyon> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SaucelitoCanyon>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossRothermel> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossRothermel>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossVolrad> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossVolrad>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SeanThackrey> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SeanThackrey>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Selaks> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Selaks>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SevreEtMaine> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SevreEtMaine>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#StGenevieve> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#StGenevieve>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Stonleigh> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Stonleigh>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Taylor> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Taylor>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Ventana> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Ventana>)
+
+
+# Individual: <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhitehallLane> (<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhitehallLane>)
+
+
+
+DifferentIndividuals(<http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bancroft> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauChevalBlanc> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDYchem> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauDeMeursault> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauLafiteRothschild> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMargauxWinery> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ChateauMorgon> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeLaPoussie> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#ClosDeVougeot> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CongressSprings> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Corbans> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#CortonMontrachet> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Cotturi> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#DAnjou> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Elyse> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Forman> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Foxen> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#GaryFarrell> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KalinCellars> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#KathrynKennedy> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LaneTanner> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Longridge> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Marietta> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#McGuinnesso> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#MountEdenVineyard> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Mountadam> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PageMillWinery> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PeterMccoy> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#PulignyMontrachet> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SantaCruzMountainVineyard> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SaucelitoCanyon> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossRothermel> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SchlossVolrad> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SeanThackrey> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Selaks> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#SevreEtMaine> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#StGenevieve> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Stonleigh> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Taylor> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Ventana> <http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhitehallLane>)
+)

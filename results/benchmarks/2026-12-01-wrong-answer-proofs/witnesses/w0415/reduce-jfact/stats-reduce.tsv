@@ -1,0 +1,9 @@
+status	timeout
+factory	uk.ac.manchester.cs.jfact.JFactFactory
+oracle	classification-claim
+ontology_logical_axioms	14450
+module_logical_axioms	5915
+result_axioms	0
+checks	4
+module_s	2.2757075
+search_s	696.999292405

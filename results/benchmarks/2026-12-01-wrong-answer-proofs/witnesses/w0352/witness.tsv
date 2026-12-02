@@ -1,0 +1,8 @@
+witness	w0352
+suite	ore
+ontology	ore_ont_3262
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3262.owl
+query	sub
+A	http://www.loa-cnr.it/ontologies/Collections.owl#non-physical-collection
+B	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#endurant
+serves	elk/cla,whelk/cla

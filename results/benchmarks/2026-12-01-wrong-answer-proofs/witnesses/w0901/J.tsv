@@ -1,0 +1,6 @@
+ClassAssertion(<http://ex.org/A> <http://ex.org/a0>)
+ClassAssertion(<http://ex.org/C> <http://ex.org/a1>)
+DisjointClasses(<http://ex.org/B> <http://ex.org/C>)
+FunctionalObjectProperty(<http://ex.org/r>)
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a0> <http://ex.org/a1>)
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/B>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/ri>) <http://ex.org/B>)))

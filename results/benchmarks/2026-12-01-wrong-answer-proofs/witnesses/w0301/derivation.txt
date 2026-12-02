@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) GO_0000122 ≡ ∃RO_0002212.GO_0006366
+  (2) GO_0035949 ≡ ∃RO_0002212.GO_0006366
+
+Derivation:
+  [1] x ∈ GO_0000122    by x is an instance of GO_0000122 (assumption)
+  [2] x ∈ ∃RO_0002212.GO_0006366    by (1) from [1]
+  [3] x ∈ GO_0035949    by (2) from [2]
+  Hence GO_0000122 ⊑ GO_0035949.

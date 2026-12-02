@@ -1,0 +1,4 @@
+object	check	result	detail
+reduce-oxidowl/ext.ofn	finite-model	accepted	8 elements
+reduce-whelk/ext.ofn	finite-model	accepted	44 elements
+ext.ofn	finite-model	cannot_check	source has data axioms or rules (the checker is object-only)

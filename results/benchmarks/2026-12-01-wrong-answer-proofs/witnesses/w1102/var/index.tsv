@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://km.bench/random/C106> ObjectIntersectionOf(<http://km.bench/random/C87> ObjectSomeValuesFrom(<http://km.bench/random/r5> <http://km.bench/random/C83>)))
+v2	drop	SubClassOf(<http://km.bench/random/C87> <http://km.bench/random/C34>)

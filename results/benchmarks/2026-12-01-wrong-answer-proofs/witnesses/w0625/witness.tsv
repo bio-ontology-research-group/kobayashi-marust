@@ -1,0 +1,8 @@
+witness	w0625
+suite	ore
+ontology	ore_ont_8916
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8916.owl
+query	sub
+A	file:/C:/Lea/ontologies/versions%20ATOL/atol_v3.0.obo#Class_1
+B	http://purl.org/obo/owlATOL_0000911
+serves	oxidowl/cla

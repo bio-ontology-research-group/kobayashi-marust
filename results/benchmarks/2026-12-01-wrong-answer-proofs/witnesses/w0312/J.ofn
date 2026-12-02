@@ -1,0 +1,73 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0000003>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0000279>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0007126>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0007129>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0009987>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0022402>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0022414>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0048610>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0051026>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0051276>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0051321>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0051327>))
+Declaration(Class(<http://purl.org/obo/owl/GO#GO_0070192>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#part_of>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/obo/owl/OBO_REL#part_of> (<http://purl.org/obo/owl/OBO_REL#part_of>)
+
+TransitiveObjectProperty(<http://purl.org/obo/owl/OBO_REL#part_of>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/GO#GO_0007126> (<http://purl.org/obo/owl/GO#GO_0007126>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0007126> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0051327>))
+
+# Class: <http://purl.org/obo/owl/GO#GO_0007129> (<http://purl.org/obo/owl/GO#GO_0007129>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0007129> <http://purl.org/obo/owl/GO#GO_0070192>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0022402> (<http://purl.org/obo/owl/GO#GO_0022402>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0022402> <http://purl.org/obo/owl/GO#GO_0009987>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0048610> (<http://purl.org/obo/owl/GO#GO_0048610>)
+
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0048610> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0009987> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0000003>)))
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0048610> <http://purl.org/obo/owl/GO#GO_0022414>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0051026> (<http://purl.org/obo/owl/GO#GO_0051026>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0051026> <http://purl.org/obo/owl/GO#GO_0022402>)
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0051026> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0007129>))
+
+# Class: <http://purl.org/obo/owl/GO#GO_0051321> (<http://purl.org/obo/owl/GO#GO_0051321>)
+
+SubClassOf(<http://purl.org/obo/owl/GO#GO_0051321> <http://purl.org/obo/owl/GO#GO_0048610>)
+
+# Class: <http://purl.org/obo/owl/GO#GO_0051327> (<http://purl.org/obo/owl/GO#GO_0051327>)
+
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0051327> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0000279> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0051321>)))
+
+# Class: <http://purl.org/obo/owl/GO#GO_0070192> (<http://purl.org/obo/owl/GO#GO_0070192>)
+
+EquivalentClasses(<http://purl.org/obo/owl/GO#GO_0070192> ObjectIntersectionOf(<http://purl.org/obo/owl/GO#GO_0051276> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/GO#GO_0007126>)))
+
+
+)

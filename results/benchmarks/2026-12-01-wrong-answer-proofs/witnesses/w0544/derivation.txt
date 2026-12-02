@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) KUPO_0001015 ⊑ KUPO_0001091 ⊔ KUPO_0001093
+  (2) KUPO_0001091 ⊑ KUPO_0001013
+  (3) KUPO_0001092 ⊑ KUPO_0001013
+  (4) KUPO_0001093 ⊑ KUPO_0001092
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

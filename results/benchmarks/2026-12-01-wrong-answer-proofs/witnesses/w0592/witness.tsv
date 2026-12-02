@@ -1,0 +1,8 @@
+witness	w0592
+suite	ore
+ontology	ore_ont_8050
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_8050.owl
+query	sub
+A	http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#article-in-a-composite-publication
+B	http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#book
+serves	elk/cla,oxidowl/cla,whelk/cla

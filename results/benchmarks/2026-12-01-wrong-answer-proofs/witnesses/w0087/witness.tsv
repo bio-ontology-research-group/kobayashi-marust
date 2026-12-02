@@ -1,0 +1,8 @@
+witness	w0087
+suite	ore
+ontology	ore_ont_12433
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_12433.owl
+query	sub
+A	http://localhost/umls-biotop/includes/local/local-biotop-core.owl#OrganismInteraction
+B	http://localhost/umls-biotop/includes/local/local-biotop-core.owl#BiologicalAction
+serves	elk/cla,jfact/cla,whelk/cla

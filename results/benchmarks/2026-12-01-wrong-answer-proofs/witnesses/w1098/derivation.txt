@@ -1,0 +1,21 @@
+Justification J in DL notation:
+  (1) C10007 ⊑ C14616 ⊓ ∃r509.C1234
+  (2) C14616 ⊑ C9038
+  (3) C159 ⊑ C23571
+  (4) C23571 ≡ C20132 ⊓ ∃r707⁻.C20325
+  (5) C2645 ⊑ C159
+  (6) C4971 ⊑ C2645
+  (7) C9038 ⊑ C4971
+
+Derivation:
+  [1] x ∈ C10007    by x is an instance of C10007 (assumption)
+  [2] x ∈ C14616 ⊓ ∃r509.C1234    by (1) from [1]
+  [3] x ∈ C14616    by conjunction from [2]
+  [4] x ∈ C9038    by (2) from [3]
+  [5] x ∈ C4971    by (7) from [4]
+  [6] x ∈ C2645    by (6) from [5]
+  [7] x ∈ C159    by (5) from [6]
+  [8] x ∈ C23571    by (3) from [7]
+  [9] x ∈ C20132 ⊓ ∃r707⁻.C20325    by (4) from [8]
+  [10] x ∈ C20132    by conjunction from [9]
+  Hence C10007 ⊑ C20132.

@@ -1,0 +1,7 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://www.absoluteiri.edu/RELAPPROXC420> ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at> <http://www.absoluteiri.edu/RELAPPROXC47>))
+v2	drop	SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person>)
+v3	drop	SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Person> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing>)
+v4	drop	SubClassOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/support.owl#Tangible-Thing> <http://www.absoluteiri.edu/RELAPPROXC233>)
+v5	drop	SubClassOf(ObjectSomeValuesFrom(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#has-affiliation> owl:Thing) <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#Affiliated-Person>)
+v6	drop	SubObjectPropertyOf(<http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#studies-at> <http://www.informatik.uni-ulm.de/ki/Liebig/owl/portal.owl#has-affiliation>)

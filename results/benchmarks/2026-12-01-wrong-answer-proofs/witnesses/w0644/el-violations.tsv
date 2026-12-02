@@ -1,0 +1,2 @@
+EquivalentClasses(<http://www.bioassayontology.org/bao#BAO_0200431> ObjectIntersectionOf(<http://www.bioassayontology.org/bao#BAO_0200466> ObjectSomeValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200487> <http://www.bioassayontology.org/bao#BAO_0200079>) ObjectAllValuesFrom(<http://www.bioassayontology.org/bao#BAO_0200487> <http://www.bioassayontology.org/bao#BAO_0200079>)))	UseOfIllegalClassExpression
+InverseObjectProperties(<http://www.bioassayontology.org/bao#BAO_0200808> <http://www.bioassayontology.org/bao#BAO_0200487>)	UseOfIllegalAxiom

@@ -1,0 +1,8 @@
+witness	w0270
+suite	ore
+ontology	ore_ont_16750
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_16750.owl
+query	sub
+A	http://kb.phenoscape.org/uuid/207bc359-566b-454b-abc7-6374b4eb034e-109
+B	http://kb.phenoscape.org/uuid/207bc359-566b-454b-abc7-6374b4eb034e-114
+serves	jfact/cla

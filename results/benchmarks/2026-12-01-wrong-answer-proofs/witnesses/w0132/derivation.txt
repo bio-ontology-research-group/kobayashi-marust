@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) EuropeanCountry ≡ Country ⊓ ∃encompassed.{Europe}
+
+Derivation:
+  [1] x ∈ EuropeanCountry    by x is an instance of EuropeanCountry (assumption)
+  [2] x ∈ Country ⊓ ∃encompassed.{Europe}    by (1) from [1]
+  [3] x ∈ Country    by conjunction from [2]
+  Hence EuropeanCountry ⊑ Country.

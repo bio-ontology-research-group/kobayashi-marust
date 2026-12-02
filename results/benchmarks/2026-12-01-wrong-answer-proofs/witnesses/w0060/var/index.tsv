@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://example.org/factkb#AmpicillinResistance> ObjectIntersectionOf(<http://example.org/factkb#resistant> ObjectSomeValuesFrom(<http://example.org/factkb#isStateOf> ObjectIntersectionOf(<http://example.org/factkb#Sensitivity> ObjectSomeValuesFrom(<http://example.org/factkb#isWithReferenceTo> ObjectIntersectionOf(<http://example.org/factkb#presence> ObjectSomeValuesFrom(<http://example.org/factkb#isPresenceAbsenceOf> <http://example.org/factkb#Ampicillin>)))))))
+v2	drop	EquivalentClasses(<http://example.org/factkb#AntimicrobialResistance> ObjectIntersectionOf(<http://example.org/factkb#resistant> ObjectSomeValuesFrom(<http://example.org/factkb#isStateOf> ObjectIntersectionOf(<http://example.org/factkb#Sensitivity> ObjectSomeValuesFrom(<http://example.org/factkb#isWithReferenceTo> ObjectIntersectionOf(<http://example.org/factkb#presence> ObjectSomeValuesFrom(<http://example.org/factkb#isPresenceAbsenceOf> <http://example.org/factkb#Antimicrobial>)))))))
+v3	drop	SubClassOf(<http://example.org/factkb#Ampicillin> <http://example.org/factkb#Penicillin>)
+v4	drop	SubClassOf(<http://example.org/factkb#BetaLactamAntimicrobial> <http://example.org/factkb#Antimicrobial>)
+v5	drop	SubClassOf(<http://example.org/factkb#Penicillin> <http://example.org/factkb#BetaLactamAntimicrobial>)

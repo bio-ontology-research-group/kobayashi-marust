@@ -1,0 +1,2 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://purl.org/olia/brown.owl#AdverbialNoun> ObjectIntersectionOf(<http://purl.org/olia/olia.owl#Adverb> <http://purl.org/olia/olia.owl#CommonNoun>))

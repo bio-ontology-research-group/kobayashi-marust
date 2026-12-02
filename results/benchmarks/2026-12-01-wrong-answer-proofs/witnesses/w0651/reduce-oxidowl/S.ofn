@@ -1,0 +1,79 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/OntologyQimage.owl#Object_type>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_0>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_1>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_10>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_11>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_12>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_2>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_3>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_4>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_5>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_6>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_7>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_8>))
+Declaration(NamedIndividual(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_9>))
+############################
+#   Classes
+############################
+
+# Class: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/OntologyQimage.owl#Object_type> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/OntologyQimage.owl#Object_type>)
+
+EquivalentClasses(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/OntologyQimage.owl#Object_type> ObjectOneOf(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_0> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_1> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_10> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_11> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_12> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_2> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_3> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_4> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_5> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_6> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_7> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_8> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_9>))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_0> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_0>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_1> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_1>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_10> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_10>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_11> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_11>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_12> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_12>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_2> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_2>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_3> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_3>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_4> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_4>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_5> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_5>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_6> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_6>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_7> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_7>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_8> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_8>)
+
+
+# Individual: <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_9> (<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_9>)
+
+
+
+DifferentIndividuals(<http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_0> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_1> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_10> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_11> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_12> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_2> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_3> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_4> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_5> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_6> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_7> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_8> <http://krono.act.uji.es/people/Ernesto/qimage-ontology/image-facts-corridorTI_3.owl#corridorTI_3_Object_9>)
+)

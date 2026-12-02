@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) DisjointUnion(...)  [not used by the rules below]
+  (2) Country ⊑ LargeArea
+  (3) EncompassedArea ≡ LargeArea ⊓ ¬Continent ⊓ ¬Sea
+  (4) GeographicalNonPoliticalThing , PoliticalThing are disjoint
+  (5) DisjointUnion(...)  [not used by the rules below]
+  (6) DisjointUnion(...)  [not used by the rules below]
+  (7) DisjointUnion(...)  [not used by the rules below]
+  (8) Province ⊑ LargeArea
+  (9) DisjointUnion(...)  [not used by the rules below]
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

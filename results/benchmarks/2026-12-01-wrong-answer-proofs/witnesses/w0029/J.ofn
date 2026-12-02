@@ -1,0 +1,103 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Data_Requestor>))
+Declaration(Class(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Hospitalization_Department>))
+Declaration(Class(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Organization_Relation>))
+Declaration(Class(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#OutPatient_Clinic>))
+Declaration(Class(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient>))
+Declaration(Class(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Situation>))
+Declaration(ObjectProperty(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasDataRequestor>))
+Declaration(ObjectProperty(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasHospitalizedDepartment>))
+Declaration(ObjectProperty(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasPatient>))
+Declaration(ObjectProperty(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasR2RRelation>))
+Declaration(ObjectProperty(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasWorkingDepartment>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#DR.ExpertPhysician.inShift.InternalInOut>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalHospitalDepartment>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalOutClinic>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient2.Inpatient.Internal>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.LA.RefferedTo>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.Patient.Insurance>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsNotEqualTo.Patient.Insurance>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.LA.RefferedTo>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.HospitalizedDepartment>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.SupervisionClinic>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.HospitalizedDepartment>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.SupervisionClinic>))
+Declaration(NamedIndividual(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Hospitalization_Department> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Hospitalization_Department>)
+
+DisjointClasses(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Hospitalization_Department> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#OutPatient_Clinic>)
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#DR.ExpertPhysician.inShift.InternalInOut> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#DR.ExpertPhysician.inShift.InternalInOut>)
+
+ClassAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Data_Requestor> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#DR.ExpertPhysician.inShift.InternalInOut>)
+ObjectPropertyAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasWorkingDepartment> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#DR.ExpertPhysician.inShift.InternalInOut> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalOutClinic>)
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalHospitalDepartment> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalHospitalDepartment>)
+
+ClassAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Hospitalization_Department> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalHospitalDepartment>)
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalOutClinic> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalOutClinic>)
+
+ClassAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#OutPatient_Clinic> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalOutClinic>)
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient2.Inpatient.Internal> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient2.Inpatient.Internal>)
+
+ClassAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient2.Inpatient.Internal>)
+ObjectPropertyAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasHospitalizedDepartment> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient2.Inpatient.Internal> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#InternalHospitalDepartment>)
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.LA.RefferedTo> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.LA.RefferedTo>)
+
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.Patient.Insurance> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.Patient.Insurance>)
+
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsNotEqualTo.Patient.Insurance> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsNotEqualTo.Patient.Insurance>)
+
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.LA.RefferedTo> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.LA.RefferedTo>)
+
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.HospitalizedDepartment> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.HospitalizedDepartment>)
+
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.SupervisionClinic> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.SupervisionClinic>)
+
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.HospitalizedDepartment> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.HospitalizedDepartment>)
+
+ClassAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Organization_Relation> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.HospitalizedDepartment>)
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.SupervisionClinic> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.SupervisionClinic>)
+
+
+# Individual: <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient> (<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient>)
+
+ClassAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Situation> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient>)
+ClassAssertion(ObjectExactCardinality(1 <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasR2RRelation>) <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient>)
+ObjectPropertyAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasDataRequestor> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#DR.ExpertPhysician.inShift.InternalInOut>)
+ObjectPropertyAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasPatient> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient2.Inpatient.Internal>)
+ObjectPropertyAssertion(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasR2RRelation> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#SifFly01-ExpertPhysician.DocumentEncounter.InShift.OutPatient> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.HospitalizedDepartment>)
+
+
+DifferentIndividuals(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.LA.RefferedTo> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsEqualTo.Patient.Insurance> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.Employer.IsNotEqualTo.Patient.Insurance> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.LA.RefferedTo> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.HospitalizedDepartment> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsEqualTo.Patient.SupervisionClinic> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.HospitalizedDepartment> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.SupervisionClinic>)
+DLSafeRule(Body(ClassAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Data_Requestor> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#D>)) ClassAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Organization_Relation> <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.HospitalizedDepartment>) ClassAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Patient> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#P>)) ClassAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#Situation> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#S>)) ObjectPropertyAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasDataRequestor> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#S>) Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#D>)) ObjectPropertyAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasHospitalizedDepartment> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#P>) Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#W2>)) ObjectPropertyAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasPatient> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#S>) Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#P>)) ObjectPropertyAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasWorkingDepartment> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#D>) Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#W1>)) DifferentIndividualsAtom(Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#W1>) Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#W2>)))Head(ObjectPropertyAtom(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#hasR2RRelation> Variable(<http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#S>) <http://www.semanticweb.org/ontologies/2008/1/Ontology1204037102846.owl#R2Ro.DR.WorkingDepartment.IsNotEqualTo.Patient.HospitalizedDepartment>)))
+)

@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) Bunch_of_mitochondria ≡ Bunch ⊓ ∀has_grain.Mitochondrion
+
+Derivation:
+  [1] x ∈ Bunch_of_mitochondria    by x is an instance of Bunch_of_mitochondria (assumption)
+  [2] x ∈ Bunch ⊓ ∀has_grain.Mitochondrion    by (1) from [1]
+  [3] x ∈ Bunch    by conjunction from [2]
+  Hence Bunch_of_mitochondria ⊑ Bunch.

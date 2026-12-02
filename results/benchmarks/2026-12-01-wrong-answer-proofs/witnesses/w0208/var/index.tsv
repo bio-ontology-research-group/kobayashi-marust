@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Article_in_Book> <http://lsdis.cs.uga.edu/projects/semdis/opus#Book_Chapter>)
+v2	drop	EquivalentClasses(<http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Publication> <http://lsdis.cs.uga.edu/projects/semdis/opus#Publication>)
+v3	drop	SubClassOf(<http://lsdis.cs.uga.edu/projects/semdis/opus#Book_Chapter> <http://lsdis.cs.uga.edu/projects/semdis/opus#Publication>)

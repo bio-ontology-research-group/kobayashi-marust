@@ -1,0 +1,9 @@
+witness	w0365
+suite	ore
+ontology	ore_ont_3545
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3545.owl
+query	consistent
+A	
+B	
+serves	jfact/cla,jfact/con,openllet/cla,openllet/con,oxidowl/cla,oxidowl/con
+round2_oracle	keep

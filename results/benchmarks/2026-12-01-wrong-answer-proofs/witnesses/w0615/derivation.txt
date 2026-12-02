@@ -1,0 +1,5 @@
+Justification J in DL notation:
+  (1) X_EmptyList ≡ X_List ⊓ ≤0 x_hasContents ⊓ ≤0 x_hasNext
+  (2) X_List_Links ≡ X_List ⊓ ∀x_hasContents.Link ⊓ ∀x_hasNext.X_List_Links
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

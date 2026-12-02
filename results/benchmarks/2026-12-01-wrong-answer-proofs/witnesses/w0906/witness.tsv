@@ -1,0 +1,8 @@
+witness	w0906
+suite	random
+ontology	fuzz-standard-fz2-m12_55
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/fuzz-standard-fz2-m12_55.ofn
+query	sub
+A	http://ex.org/B
+B	http://ex.org/F
+serves	oxidowl/cla

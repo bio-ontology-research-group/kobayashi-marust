@@ -1,0 +1,8 @@
+witness	w0664
+suite	ore
+ontology	ore_ont_9854
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9854.owl
+query	sub
+A	http://www.owl-ontologies.com/unnamed.owl#Aborrecido
+B	http://www.owl-ontologies.com/unnamed.owl#Emoção
+serves	oxidowl/cla

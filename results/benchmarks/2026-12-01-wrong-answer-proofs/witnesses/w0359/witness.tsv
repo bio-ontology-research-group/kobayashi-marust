@@ -1,0 +1,8 @@
+witness	w0359
+suite	ore
+ontology	ore_ont_3411
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3411.owl
+query	consistent
+A	
+B	
+serves	whelk/cla,whelk/con

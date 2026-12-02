@@ -1,0 +1,6 @@
+Hand proof that F is unsatisfiable:
+(1) r functional (2) r inverse functional (3) s ⊑ r (4) A ⊑ ∃r.C (5) A ⊑ ∃r.Self (6) B ⊑ ∃r.A (7) C ⊓ F ⊑ ⊥ (8) F ⊑ ∃r.G (9) G ⊑ ∃s.B
+Let f ∈ F. By (8) r(f, g) with g ∈ G; by (9, 3) r(g, b) with b ∈ B; by (6) r(b, a) with a ∈ A.
+By (5) r(a, a) and by (4) r(a, c) with c ∈ C; by (1) c = a, so a ∈ C.
+a has the r-predecessors b and a, so b = a (2); then a has the r-predecessors g and a, so g = a (2);
+then f and a are both r-predecessors of a, so f = a (2). Hence f ∈ C ⊓ F, contradicting (7).

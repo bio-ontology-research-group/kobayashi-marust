@@ -1,0 +1,6 @@
+v0	J+Q
+v1	drop	DisjointClasses(<http://ex.org/B> <http://ex.org/D>)
+v2	drop	FunctionalObjectProperty(<http://ex.org/r>)
+v3	drop	SubClassOf(<http://ex.org/D> ObjectHasSelf(<http://ex.org/r>))
+v4	drop	SubClassOf(<http://ex.org/D> ObjectMinCardinality(1 <http://ex.org/s> <http://ex.org/B>))
+v5	drop	SubObjectPropertyOf(<http://ex.org/s> <http://ex.org/r>)

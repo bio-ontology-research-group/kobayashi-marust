@@ -1,0 +1,13 @@
+object	check	result	detail
+J	entailment-certificate	accepted	exit=0 holds=True accepted=nominal-cb-input-check
+v1	finite-model	accepted	14 elements
+v2	finite-model	accepted	14 elements
+v3	finite-model	accepted	11 elements
+v4	finite-model	accepted	12 elements
+v5	finite-model	accepted	13 elements
+v6	finite-model	accepted	16 elements
+v7	finite-model	accepted	13 elements
+v8	finite-model	accepted	13 elements
+v9	finite-model	accepted	13 elements
+v10	finite-model	accepted	14 elements
+v11	finite-model	accepted	14 elements

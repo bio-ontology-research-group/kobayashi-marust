@@ -1,0 +1,3 @@
+DataPropertyAssertion(<http://www.mathweb.org/owl/status.owl#description> <http://www.mathweb.org/owl/status.owl#Satisfiable> "Satisfiable"^^xsd:string)
+DataPropertyAssertion(<http://www.mathweb.org/owl/status.owl#description> <http://www.mathweb.org/owl/status.owl#Satisfiable> "The problem is satisfiable modula its theory."^^xsd:string)
+FunctionalDataProperty(<http://www.mathweb.org/owl/status.owl#description>)

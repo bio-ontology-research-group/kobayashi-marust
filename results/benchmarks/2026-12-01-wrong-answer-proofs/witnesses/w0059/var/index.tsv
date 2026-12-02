@@ -1,0 +1,12 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://example.org/factkb#CardiacInsufficiencyDueToProsthesis> ObjectIntersectionOf(<http://example.org/factkb#IneffectiveCardiacFunction> ObjectSomeValuesFrom(<http://example.org/factkb#isSpecificConsequenceOf> <http://example.org/factkb#ProstheticHeartValve>)))
+v2	drop	EquivalentClasses(<http://example.org/factkb#IneffectiveCardiacFunction> ObjectIntersectionOf(<http://example.org/factkb#CardiacFunction> ObjectSomeValuesFrom(<http://example.org/factkb#hasEffectiveness> ObjectIntersectionOf(<http://example.org/factkb#Effectiveness> ObjectSomeValuesFrom(<http://example.org/factkb#hasState> <http://example.org/factkb#ineffective>)))))
+v3	drop	EquivalentClasses(<http://example.org/factkb#IntrinsicallyPathologicalBodyProcess> ObjectIntersectionOf(<http://example.org/factkb#BodyProcess> ObjectSomeValuesFrom(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#pathological>)))
+v4	drop	FunctionalObjectProperty(<http://example.org/factkb#StatusAttribute>)
+v5	drop	SubClassOf(<http://example.org/factkb#CardiacFunction> <http://example.org/factkb#NAMEDCirculatoryProcess>)
+v6	drop	SubClassOf(<http://example.org/factkb#NAMEDCirculatoryProcess> <http://example.org/factkb#NAMEDPhysiologicalProcess>)
+v7	drop	SubClassOf(<http://example.org/factkb#NAMEDPhysiologicalProcess> <http://example.org/factkb#BodyProcess>)
+v8	drop	SubClassOf(<http://example.org/factkb#NAMEDPhysiologicalProcess> ObjectSomeValuesFrom(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#physiological>))
+v9	drop	SubClassOf(ObjectIntersectionOf(<http://example.org/factkb#BodyProcess> ObjectSomeValuesFrom(<http://example.org/factkb#hasEffectiveness> ObjectIntersectionOf(<http://example.org/factkb#Effectiveness> ObjectSomeValuesFrom(<http://example.org/factkb#hasState> <http://example.org/factkb#ineffective>))) ObjectSomeValuesFrom(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#physiological>)) ObjectSomeValuesFrom(<http://example.org/factkb#hasPathologicalStatus> <http://example.org/factkb#pathological>))
+v10	drop	SubObjectPropertyOf(<http://example.org/factkb#hasIntrinsicPathologicalStatus> <http://example.org/factkb#StatusAttribute>)
+v11	drop	SubObjectPropertyOf(<http://example.org/factkb#hasPathologicalStatus> <http://example.org/factkb#StatusAttribute>)

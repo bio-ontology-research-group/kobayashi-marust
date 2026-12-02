@@ -1,0 +1,18 @@
+Justification J in DL notation:
+  (1) greaterThan ⊑ inequality
+  (2) NumericalEntity ⊑ Measurement
+  (3) Measurement ⊑ Research
+  (4) Research ⊑ HumanActivity
+  (5) RELAPPROXC822 ⊑ ∃greaterThan.RELAPPROXC53
+  (6) ∃inequality.⊤ ⊑ NumericalEntity
+
+Derivation:
+  [1] x ∈ RELAPPROXC822    by x is an instance of RELAPPROXC822 (assumption)
+  [2] x ∈ ∃greaterThan.RELAPPROXC53    by (5) from [1]
+  [3] y1 ∈ RELAPPROXC53    by a greaterThan-successor required by ∃greaterThan.RELAPPROXC53 from [2]
+  [4] x ∈ ∃inequality.⊤    by existential (a greaterThan-successor is in ⊤) from [3]
+  [5] x ∈ NumericalEntity    by (6) from [4]
+  [6] x ∈ Measurement    by (2) from [5]
+  [7] x ∈ Research    by (3) from [6]
+  [8] x ∈ HumanActivity    by (4) from [7]
+  Hence RELAPPROXC822 ⊑ HumanActivity.

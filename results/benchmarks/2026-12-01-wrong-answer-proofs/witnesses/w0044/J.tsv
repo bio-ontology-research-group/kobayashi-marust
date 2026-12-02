@@ -1,0 +1,2 @@
+EquivalentClasses(<http://unigrids.org/2006/05/ontology/grid-ontology/Resource> ObjectSomeValuesFrom(<http://unigrids.org/2006/05/ontology/grid-ontology/isMemberOfAdministrativeDomain> <http://unigrids.org/2006/05/ontology/grid-ontology/Administrative_Domain>))
+SubClassOf(<http://unigrids.org/2006/05/ontology/grid-ontology/Incarnation_Point> ObjectSomeValuesFrom(<http://unigrids.org/2006/05/ontology/grid-ontology/isMemberOfAdministrativeDomain> <http://unigrids.org/2006/05/ontology/grid-ontology/Administrative_Domain>))

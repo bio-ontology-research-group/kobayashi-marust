@@ -1,0 +1,9 @@
+status	not-claimed-on-module
+factory	uk.ac.manchester.cs.jfact.JFactFactory
+oracle	classification-claim
+ontology_logical_axioms	11871
+module_logical_axioms	11046
+result_axioms	0
+checks	2
+module_s	2.876732907
+search_s	12.161881424

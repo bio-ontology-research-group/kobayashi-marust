@@ -1,0 +1,17 @@
+Justification J in DL notation:
+  (1) domain(hasUniverseOfDiscourse) = RuleSetModel  i.e. ∃hasUniverseOfDiscourse.⊤ ⊑ RuleSetModel
+  (2) FiniteRuleSetModel ≡ =1 hasUniverseOfDiscourse ⊓ FiniteSemanticStructure ⊓ RuleSetModel ⊓ ∀hasUniverseOfDiscourse.FiniteUniverseOfDiscourse
+  (3) FiniteSemanticStructure ≡ SemanticStructure ⊓ ∀hasUniverseOfDiscourse.FiniteUniverseOfDiscourse
+  (4) SemanticStructure ⊑ =1 hasUniverseOfDiscourse
+
+Derivation:
+  [1] x ∈ FiniteSemanticStructure    by x is an instance of FiniteSemanticStructure (assumption)
+  [2] x ∈ SemanticStructure ⊓ ∀hasUniverseOfDiscourse.FiniteUniverseOfDiscourse    by (3) from [1]
+  [3] x ∈ SemanticStructure    by conjunction from [2]
+  [4] x ∈ =1 hasUniverseOfDiscourse    by (4) from [3]
+  [5] x ∈ ∃hasUniverseOfDiscourse.⊤    by at least one successor from [4]
+  [6] x ∈ RuleSetModel    by (1) from [5]
+  [7] x ∈ ∀hasUniverseOfDiscourse.FiniteUniverseOfDiscourse    by conjunction from [2]
+  [8] x ∈ =1 hasUniverseOfDiscourse ⊓ FiniteSemanticStructure ⊓ RuleSetModel ⊓ ∀hasUniverseOfDiscourse.FiniteUniverseOfDiscourse    by conjunction from [4], [6], [1], [7]
+  [9] x ∈ FiniteRuleSetModel    by (2) from [8]
+  Hence FiniteSemanticStructure ⊑ FiniteRuleSetModel.

@@ -1,0 +1,8 @@
+object	check	result	detail
+J	entailment-certificate	cannot_check	exit=None holds=None accepted=-
+v1	finite-model	cannot_check	convert: 3 blocked nodes
+v2	finite-model	cannot_check	convert: 2 blocked nodes
+v3	finite-model	cannot_check	convert: export status declined: cb-horn declines non-variable body term
+v4	finite-model	cannot_check	convert: export status partial: class C requires an alternative nominal branch
+v5	finite-model	export-not-a-model	finite model rejected: source axiom or requested witness failed
+v6	finite-model	cannot_check	convert: export status partial: class C requires an alternative nominal branch

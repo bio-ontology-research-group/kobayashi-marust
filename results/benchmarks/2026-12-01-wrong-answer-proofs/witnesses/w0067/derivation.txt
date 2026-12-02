@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) NCI_C12220 ⊑ NCI_C38617
+  (2) NCI_C32221 ⊑ NCI_C12219
+  (3) NCI_C38617 ⊑ NCI_C32221
+
+Derivation:
+  [1] x ∈ NCI_C12220    by x is an instance of NCI_C12220 (assumption)
+  [2] x ∈ NCI_C38617    by (1) from [1]
+  [3] x ∈ NCI_C32221    by (3) from [2]
+  [4] x ∈ NCI_C12219    by (2) from [3]
+  Hence NCI_C12220 ⊑ NCI_C12219.

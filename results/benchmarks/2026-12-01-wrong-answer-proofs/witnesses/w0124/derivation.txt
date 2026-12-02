@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) BaseUnitOrUnitDerivedWithoutChangingOfDimension ≡ BaseUnit ⊔ UnitDerivedWithoutChangingOfDimension
+
+Derivation:
+  [1] x ∈ BaseUnit    by x is an instance of BaseUnit (assumption)
+  [2] x ∈ BaseUnit ⊔ UnitDerivedWithoutChangingOfDimension    by union from [1]
+  [3] x ∈ BaseUnitOrUnitDerivedWithoutChangingOfDimension    by (1) from [2]
+  Hence BaseUnit ⊑ BaseUnitOrUnitDerivedWithoutChangingOfDimension.

@@ -1,0 +1,8 @@
+witness	w0364
+suite	ore
+ontology	ore_ont_3529
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3529.owl
+query	sub
+A	http://purl.org/obo/owl/GO#GO_0003876
+B	http://purl.org/obo/owl/GO#GO_0047623
+serves	jfact/cla

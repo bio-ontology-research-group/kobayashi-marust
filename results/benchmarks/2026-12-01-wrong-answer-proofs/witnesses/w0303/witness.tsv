@@ -1,0 +1,8 @@
+witness	w0303
+suite	ore
+ontology	ore_ont_2182
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2182.owl
+query	sub
+A	http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais
+B	http://swat.cse.lehigh.edu/onto/wine.owl#Gamay
+serves	elk/cla

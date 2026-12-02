@@ -1,0 +1,16 @@
+Justification J in DL notation:
+  (1) SIO_000015 ⊑ SIO_000776
+  (2) SIO_000437 ≡ =1 SIO_000369.SIO_000400 ⊓ =1 SIO_000369.SIO_000401 ⊓ SIO_000507 ⊓ ∀SIO_000369.(SIO_000400 ⊔ SIO_000401)
+  (3) SIO_000506 ⊑ SIO_000015
+  (4) SIO_000507 ⊑ SIO_000506
+  (5) SIO_000776 ⊑ SIO_000000
+
+Derivation:
+  [1] x ∈ SIO_000437    by x is an instance of SIO_000437 (assumption)
+  [2] x ∈ =1 SIO_000369.SIO_000400 ⊓ =1 SIO_000369.SIO_000401 ⊓ SIO_000507 ⊓ ∀SIO_000369.(SIO_000400 ⊔ SIO_000401)    by (2) from [1]
+  [3] x ∈ SIO_000507    by conjunction from [2]
+  [4] x ∈ SIO_000506    by (4) from [3]
+  [5] x ∈ SIO_000015    by (3) from [4]
+  [6] x ∈ SIO_000776    by (1) from [5]
+  [7] x ∈ SIO_000000    by (5) from [6]
+  Hence SIO_000437 ⊑ SIO_000000.

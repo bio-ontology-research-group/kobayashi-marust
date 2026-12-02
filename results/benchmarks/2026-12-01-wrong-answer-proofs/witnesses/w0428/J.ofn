@@ -1,0 +1,51 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000010>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000093>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000096>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000453>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000468>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000495>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0745000>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1857000>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_4762000>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_6902000>))
+Declaration(Class(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_8225000>))
+Declaration(Class(<http://purl.org/obo/owl/PATO#PATO_0000049>))
+Declaration(Class(<http://www.ifomis.org/bfo/1.1/snap#Object>))
+Declaration(ObjectProperty(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0367000>))
+Declaration(ObjectProperty(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1568000>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/IAO_0000136>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/IAO_0000221>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/OBI_0000298>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/OBI_0000316>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#inheres_in>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#unfolds_in>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#has_proper_part>))
+Declaration(ObjectProperty(<http://www.obofoundry.org/ro/ro.owl#proper_part_of>))
+Declaration(DataProperty(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_7943000>))
+
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000096> (<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000096>)
+
+EquivalentClasses(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000096> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000093> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_proper_part> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_6902000> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000221> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000049> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_8225000> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#unfolds_in> <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000010>))))) DataSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_7943000> DatatypeRestriction(xsd:decimal xsd:maxInclusive "-.4"^^xsd:decimal)))) ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#proper_part_of> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000495> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_8225000> ObjectSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0367000> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_4762000> ObjectSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1568000> ObjectIntersectionOf(<http://www.ifomis.org/bfo/1.1/snap#Object> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBI_0000298> <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000453>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBI_0000316> <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000468>)))))))))) ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_proper_part> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0745000> DataSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_7943000> DataIntersectionOf(DatatypeRestriction(xsd:decimal xsd:minInclusive "200"^^xsd:decimal) DatatypeRestriction(xsd:decimal xsd:maxInclusive "280"^^xsd:decimal)))))))
+
+# Class: <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1857000> (<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1857000>)
+
+EquivalentClasses(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1857000> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000093> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_proper_part> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_6902000> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000221> ObjectIntersectionOf(<http://purl.org/obo/owl/PATO#PATO_0000049> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_8225000> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#unfolds_in> <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000010>))))) DataSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_7943000> DatatypeRestriction(xsd:decimal xsd:maxInclusive "-.4"^^xsd:decimal)))) ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#proper_part_of> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000495> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_8225000> ObjectSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0367000> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_4762000> ObjectSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1568000> ObjectIntersectionOf(<http://www.ifomis.org/bfo/1.1/snap#Object> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBI_0000298> <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000453>) ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/OBI_0000316> <http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000468>)))))))))) ObjectSomeValuesFrom(<http://www.obofoundry.org/ro/ro.owl#has_proper_part> ObjectIntersectionOf(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0745000> DataSomeValuesFrom(<http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_7943000> DataIntersectionOf(DatatypeRestriction(xsd:decimal xsd:minInclusive "200"^^xsd:decimal) DatatypeRestriction(xsd:decimal xsd:maxInclusive "300"^^xsd:decimal)))))))
+
+
+)

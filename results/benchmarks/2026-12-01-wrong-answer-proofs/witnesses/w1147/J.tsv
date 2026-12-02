@@ -1,0 +1,2 @@
+ReflexiveObjectProperty(<http://km.bench/random/r2>)
+SubClassOf(ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r2>) <http://km.bench/random/C13>) <http://km.bench/random/C17>)

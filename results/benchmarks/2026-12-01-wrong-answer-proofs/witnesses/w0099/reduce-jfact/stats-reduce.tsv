@@ -1,0 +1,9 @@
+status	ok
+factory	uk.ac.manchester.cs.jfact.JFactFactory
+oracle	classification-claim
+ontology_logical_axioms	4895
+module_logical_axioms	4895
+result_axioms	3
+checks	55
+module_s	1.32736948
+search_s	3.931448163

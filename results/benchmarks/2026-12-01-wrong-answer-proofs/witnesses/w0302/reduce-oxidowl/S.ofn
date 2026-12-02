@@ -1,0 +1,48 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#DryRiesling>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#Riesling>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#WhiteNonSweetWine>))
+Declaration(Class(<http://swat.cse.lehigh.edu/onto/wine.owl#WhiteWine>))
+Declaration(ObjectProperty(<http://swat.cse.lehigh.edu/onto/wine.owl#hasSugar>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Dry>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#OffDry>))
+Declaration(NamedIndividual(<http://swat.cse.lehigh.edu/onto/wine.owl#Sweet>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#DryRiesling> (<http://swat.cse.lehigh.edu/onto/wine.owl#DryRiesling>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#DryRiesling> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Riesling> ObjectHasValue(<http://swat.cse.lehigh.edu/onto/wine.owl#hasSugar> <http://swat.cse.lehigh.edu/onto/wine.owl#Dry>)))
+
+# Class: <http://swat.cse.lehigh.edu/onto/wine.owl#WhiteNonSweetWine> (<http://swat.cse.lehigh.edu/onto/wine.owl#WhiteNonSweetWine>)
+
+EquivalentClasses(<http://swat.cse.lehigh.edu/onto/wine.owl#WhiteNonSweetWine> ObjectIntersectionOf(<http://swat.cse.lehigh.edu/onto/wine.owl#WhiteWine> ObjectAllValuesFrom(<http://swat.cse.lehigh.edu/onto/wine.owl#hasSugar> ObjectOneOf(<http://swat.cse.lehigh.edu/onto/wine.owl#Dry> <http://swat.cse.lehigh.edu/onto/wine.owl#OffDry>))))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Dry> (<http://swat.cse.lehigh.edu/onto/wine.owl#Dry>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#OffDry> (<http://swat.cse.lehigh.edu/onto/wine.owl#OffDry>)
+
+
+# Individual: <http://swat.cse.lehigh.edu/onto/wine.owl#Sweet> (<http://swat.cse.lehigh.edu/onto/wine.owl#Sweet>)
+
+
+
+DifferentIndividuals(<http://swat.cse.lehigh.edu/onto/wine.owl#Dry> <http://swat.cse.lehigh.edu/onto/wine.owl#OffDry> <http://swat.cse.lehigh.edu/onto/wine.owl#Sweet>)
+)

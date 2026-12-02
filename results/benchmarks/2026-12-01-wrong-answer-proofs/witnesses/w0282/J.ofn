@@ -1,0 +1,33 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#action>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#time-interval>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#situation>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#agent-co-participation-situation>))
+Declaration(Class(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#co-participation-situation>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#co-participates-with>))
+Declaration(ObjectProperty(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#setting-for>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#agent-co-participation-situation> (<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#agent-co-participation-situation>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#agent-co-participation-situation> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#co-participation-situation> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#setting-for> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#co-participates-with> <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#rational-agent>)))))
+
+# Class: <http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#co-participation-situation> (<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#co-participation-situation>)
+
+EquivalentClasses(<http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#co-participation-situation> ObjectIntersectionOf(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#situation> ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#setting-for> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#action>) ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#setting-for> <http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#time-interval>) ObjectSomeValuesFrom(<http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#setting-for> ObjectMinCardinality(1 <http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#co-participates-with>))))
+
+
+)

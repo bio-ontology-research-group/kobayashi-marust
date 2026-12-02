@@ -1,0 +1,8 @@
+witness	w0420
+suite	ore
+ontology	ore_ont_4668
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_4668.owl
+query	sub
+A	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-Brain-Bridge.owl#nlx_cell_10061313
+B	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#sao1417703748
+serves	oxidowl/cla

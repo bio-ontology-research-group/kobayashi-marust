@@ -1,0 +1,8 @@
+Justification J in DL notation:
+  (1) NDRI ≡ DRI ⊓ NRI
+
+Derivation:
+  [1] x ∈ NDRI    by x is an instance of NDRI (assumption)
+  [2] x ∈ DRI ⊓ NRI    by (1) from [1]
+  [3] x ∈ DRI    by conjunction from [2]
+  Hence NDRI ⊑ DRI.

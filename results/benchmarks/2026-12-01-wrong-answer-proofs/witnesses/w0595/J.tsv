@@ -1,0 +1,2 @@
+DataPropertyDomain(<http://www.ontologydesignpatterns.org/ont/cnr/strutturacnr.owl#codiceCDS> <http://www.ontologydesignpatterns.org/ont/cnr/strutturacnr.owl#CentroDiSpesa>)
+SubClassOf(<http://www.ontologydesignpatterns.org/ont/cnr/retescientifica.owl#Dipartimento> DataExactCardinality(1 <http://www.ontologydesignpatterns.org/ont/cnr/strutturacnr.owl#codiceCDS> rdfs:Literal))

@@ -1,0 +1,6 @@
+SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000251> <http://purl.obolibrary.org/obo/FBbi_00000345>)
+SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000251> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000316>))
+SubClassOf(<http://purl.obolibrary.org/obo/FBbi_00000345> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000341>))
+SubClassOf(ObjectIntersectionOf(<http://purl.obolibrary.org/obo/FBbi_00000345> <http://www.absoluteiri.edu/RELAPPROXC1039> <http://www.absoluteiri.edu/RELAPPROXC1040>) <http://purl.obolibrary.org/obo/FBbi_00000246>)
+SubClassOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000316>) <http://www.absoluteiri.edu/RELAPPROXC1040>)
+SubClassOf(ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/FBbi_00000346> <http://purl.obolibrary.org/obo/FBbi_00000341>) <http://www.absoluteiri.edu/RELAPPROXC1039>)

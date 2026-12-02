@@ -1,0 +1,1 @@
+SubClassOf(<http://km.bench/random/C240> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://km.bench/random/r1> <http://km.bench/random/C134>) ObjectMaxCardinality(2 <http://km.bench/random/r5> ObjectComplementOf(<http://km.bench/random/C165>))))	UseOfIllegalClassExpression

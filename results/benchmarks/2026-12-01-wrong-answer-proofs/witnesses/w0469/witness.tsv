@@ -1,0 +1,8 @@
+witness	w0469
+suite	ore
+ontology	ore_ont_5764
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_5764.owl
+query	sub
+A	http://purl.org/olia/stts.owl#SentenceInternalPunctuation
+B	http://purl.org/olia/olia.owl#SecondaryPunctuation
+serves	elk/cla

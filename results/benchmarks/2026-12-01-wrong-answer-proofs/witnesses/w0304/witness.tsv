@@ -1,0 +1,8 @@
+witness	w0304
+suite	ore
+ontology	ore_ont_22
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_22.owl
+query	sub
+A	http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938
+B	http://purl.org/obo/owl/UBERON#FMA_75364-MA_0001117
+serves	jfact/cla

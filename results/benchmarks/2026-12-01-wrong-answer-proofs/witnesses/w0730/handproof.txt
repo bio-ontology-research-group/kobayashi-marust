@@ -1,0 +1,6 @@
+Hand proof of G ⊑ B (axioms numbered as in derivation.txt / J.ofn):
+(1) r ≡ ri⁻   (2) r is functional   (3) A ⊑ ∃ri.Self   (4) B ⊑ ∃ri.D   (5) D ⊑ ∀s⁻.A   (6) D ⊑ ∃s.Self   (7) G ⊑ ∃r⁻.B
+Let g ∈ G. By (7) there is b ∈ B with r(b, g). By (4) there is d ∈ D with ri(b, d), so r(d, b) by (1).
+By (6) s(d, d), so d is its own s⁻-successor and d ∈ A by (5). By (3) ri(d, d), so r(d, d).
+d has the r-successors b and d; r is functional (2), so b = d, i.e. r(b, b).
+b has the r-successors g and b; by (2) g = b. Hence g ∈ B.

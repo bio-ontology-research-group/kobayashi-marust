@@ -1,0 +1,8 @@
+witness	w0056
+suite	ore
+ontology	ore_ont_11536
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_11536.owl
+query	sub
+A	http://purl.obolibrary.org/obo/HP_0003013
+B	http://purl.obolibrary.org/obo/HP_0005182
+serves	jfact/cla

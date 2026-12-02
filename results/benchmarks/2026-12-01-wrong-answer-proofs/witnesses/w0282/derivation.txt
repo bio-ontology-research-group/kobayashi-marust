@@ -1,0 +1,11 @@
+Justification J in DL notation:
+  (1) agent-co-participation-situation ≡ co-participation-situation ⊓ ∃setting-for.(rational-agent ⊓ ∃co-participates-with.rational-agent)
+  (2) co-participation-situation ≡ situation ⊓ ∃setting-for.action ⊓ ∃setting-for.time-interval ⊓ ∃setting-for.≥1 co-participates-with
+
+Derivation:
+  [1] x ∈ agent-co-participation-situation    by x is an instance of agent-co-participation-situation (assumption)
+  [2] x ∈ co-participation-situation ⊓ ∃setting-for.(rational-agent ⊓ ∃co-participates-with.rational-agent)    by (1) from [1]
+  [3] x ∈ co-participation-situation    by conjunction from [2]
+  [4] x ∈ situation ⊓ ∃setting-for.action ⊓ ∃setting-for.time-interval ⊓ ∃setting-for.≥1 co-participates-with    by (2) from [3]
+  [5] x ∈ situation    by conjunction from [4]
+  Hence agent-co-participation-situation ⊑ situation.

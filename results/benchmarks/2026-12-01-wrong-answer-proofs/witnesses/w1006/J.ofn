@@ -1,0 +1,38 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://ex.org/A>))
+Declaration(Class(<http://ex.org/D>))
+Declaration(Class(<http://ex.org/F>))
+Declaration(ObjectProperty(<http://ex.org/r>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://ex.org/r> (<http://ex.org/r>)
+
+FunctionalObjectProperty(<http://ex.org/r>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://ex.org/A> (<http://ex.org/A>)
+
+SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/F>))
+SubClassOf(<http://ex.org/A> ObjectHasSelf(<http://ex.org/r>))
+
+# Class: <http://ex.org/F> (<http://ex.org/F>)
+
+SubClassOf(<http://ex.org/F> ObjectAllValuesFrom(<http://ex.org/r> <http://ex.org/D>))
+
+
+)

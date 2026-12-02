@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	ObjectPropertyDomain(<http://www.w3.org/2007/05/powder#hasScope> <http://www.w3.org/2007/05/powder#Package>)
+v2	drop	SubClassOf(<http://www.w3.org/2007/05/powder#DR> ObjectExactCardinality(1 <http://www.w3.org/2007/05/powder#hasScope> owl:Thing))

@@ -1,0 +1,1 @@
+SubClassOf(<http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#publication> ObjectMinCardinality(1 <http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#has-publication-reference> owl:Thing))	UseOfIllegalClassExpression

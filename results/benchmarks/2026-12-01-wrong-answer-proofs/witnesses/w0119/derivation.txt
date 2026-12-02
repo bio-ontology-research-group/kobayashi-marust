@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) Autre_type ⊑ Type_de_variable
+  (2) Type_de_variable ⊑ Variable_biomédicale
+  (3) Variable_biomédicale , ⊤ are disjoint
+
+Derivation:
+  [1] x ∈ Autre_type    by x is an instance of Autre_type (assumption)
+  [2] x ∈ Type_de_variable    by (1) from [1]
+  [3] x ∈ Variable_biomédicale    by (2) from [2]
+  [4] x ∈ Variable_biomédicale ⊓ ⊤    by conjunction from [3]
+  [5] x ∈ ⊥    by (3) from [4]
+  Hence Autre_type is unsatisfiable.

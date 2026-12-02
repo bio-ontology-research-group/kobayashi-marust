@@ -1,0 +1,8 @@
+witness	w0656
+suite	ore
+ontology	ore_ont_9635
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_9635.owl
+query	sub
+A	http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure
+B	http://www.w3.org/2006/10/rifraf#FiniteRuleSetModel
+serves	jfact/cla

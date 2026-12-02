@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/obo/owl/DOID#DOID_11426> ObjectIntersectionOf(<http://purl.org/obo/owl/DOID#DOID_289> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/FMA#FMA_7209>)))
+v2	drop	EquivalentClasses(<http://purl.org/obo/owl/DOID#DOID_11432> ObjectIntersectionOf(<http://purl.org/obo/owl/DOID#DOID_289> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#inheres_in> <http://purl.org/obo/owl/FMA#FMA_7209>)))

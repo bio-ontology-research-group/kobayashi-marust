@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://iridl.ldeo.columbia.edu/ontologies/iridl.owl#permission_contact>))
+Declaration(NamedIndividual(<http://iridl.ldeo.columbia.edu/ontologies/AuthorizationRealms.owl#AskCIESIN>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://iridl.ldeo.columbia.edu/ontologies/iridl.owl#permission_contact> (<http://iridl.ldeo.columbia.edu/ontologies/iridl.owl#permission_contact>)
+
+DataPropertyRange(<http://iridl.ldeo.columbia.edu/ontologies/iridl.owl#permission_contact> xsd:string)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://iridl.ldeo.columbia.edu/ontologies/AuthorizationRealms.owl#AskCIESIN> (<http://iridl.ldeo.columbia.edu/ontologies/AuthorizationRealms.owl#AskCIESIN>)
+
+DataPropertyAssertion(<http://iridl.ldeo.columbia.edu/ontologies/iridl.owl#permission_contact> <http://iridl.ldeo.columbia.edu/ontologies/AuthorizationRealms.owl#AskCIESIN> "Marc Levy"@en)
+
+
+)

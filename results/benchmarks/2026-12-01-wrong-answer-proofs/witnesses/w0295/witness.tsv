@@ -1,0 +1,8 @@
+witness	w0295
+suite	ore
+ontology	ore_ont_2012
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2012.owl
+query	sub
+A	http://semanticscience.org/ontology/LineBarGraph
+B	http://semanticscience.org/ontology/LineGraph
+serves	oxidowl/cla

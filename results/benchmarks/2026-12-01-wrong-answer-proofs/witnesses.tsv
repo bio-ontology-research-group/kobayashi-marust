@@ -1,0 +1,1158 @@
+witness	suite	ontology	query	A	B	serves
+w0001	ore	ore_ont_10019	consistent			oxidowl/cla,oxidowl/con
+w0002	ore	ore_ont_10019	sub	http://ontology.dumontierlab.com/AcylBromideGroup	http://ontology.dumontierlab.com/Atom	elk/cla,whelk/cla
+w0003	ore	ore_ont_10109	consistent			oxidowl/cla,oxidowl/con
+w0004	ore	ore_ont_10109	sub	http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Apply_Model	http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_Operator	elk/cla,whelk/cla
+w0005	ore	ore_ont_10109	sat	http://www.e-LICO.eu/ontologies/dmo/e-LICO-DMO-RapidI.owl#RM_XValidation		jfact/cla
+w0006	ore	ore_ont_1016	sub	http://galen.org/galen.owl#Anonymous-241	http://galen.org/galen.owl#Anonymous-324	elk/cla,oxidowl/cla,whelk/cla
+w0007	ore	ore_ont_10176	sub	http://purl.org/obo/owl/GO#GO_0008426	http://purl.org/obo/owl/GO#GO_0004863	jfact/cla,oxidowl/cla
+w0008	ore	ore_ont_10230	consistent			oxidowl/cla,oxidowl/con
+w0009	ore	ore_ont_10242	sub	http://www.absoluteiri.edu/RELAPPROXC4584	http://www.absoluteiri.edu/RELAPPROXC4701	jfact/cla
+w0010	ore	ore_ont_10285	sub	http://ontology.dumontierlab.com/LineBarGraph	http://ontology.dumontierlab.com/LineGraph	oxidowl/cla
+w0011	ore	ore_ont_10320	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0012	ore	ore_ont_10320	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0013	ore	ore_ont_10366	sub	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000042	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000674	jfact/cla,oxidowl/cla
+w0014	ore	ore_ont_10388	sub	http://www.semanticarts.com/ontologies/newGist#ComputerProgram	http://www.semanticarts.com/ontologies/newGist#Actor	oxidowl/cla
+w0015	ore	ore_ont_10391	sub	http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#EuropeanCountry	http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#Country	oxidowl/cla
+w0016	ore	ore_ont_10407	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/bc3cfd4b-ee48-4471-b30f-89f304b7aaac_xenc.owl#AgreementMethodType	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/bc3cfd4b-ee48-4471-b30f-89f304b7aaac_xenc.owl#EncryptionPropertyType	elk/cla,oxidowl/cla,whelk/cla
+w0017	ore	ore_ont_10460	consistent			oxidowl/cla,oxidowl/con
+w0018	ore	ore_ont_10481	sub	http://www.absoluteiri.edu/RELAPPROXC4709	http://www.absoluteiri.edu/RELAPPROXC4590	jfact/cla
+w0019	ore	ore_ont_10503	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,oxidowl/cla,oxidowl/con
+w0020	ore	ore_ont_10517	sub	http://purl.org/olia/emille.owl#Aspect	http://purl.org/olia/olia-top.owl#MorphosyntacticCategory	elk/cla,oxidowl/cla
+w0021	ore	ore_ont_10571	sub	http://ontology.dumontierlab.com/LineBarGraph	http://ontology.dumontierlab.com/LineGraph	oxidowl/cla
+w0022	ore	ore_ont_10580	sub	http://purl.org/obo/owl/BSPO#BSPO_0000026	http://purl.org/obo/owl/BSPO#BSPO_0000071	oxidowl/cla
+w0023	ore	ore_ont_10702	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0024	ore	ore_ont_10702	sub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing	elk/cla
+w0025	ore	ore_ont_10749	sub	http://www.absoluteiri.edu/RELAPPROXC5162	http://www.absoluteiri.edu/RELAPPROXC5528	jfact/cla
+w0026	ore	ore_ont_10752	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/cf952362-c1bd-4e77-b1bc-f861be1b9769_tc8540.owl#D1N0-11	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/cf952362-c1bd-4e77-b1bc-f861be1b9769_tc8540.owl#D2N1-10	oxidowl/cla
+w0027	ore	ore_ont_10754	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0028	ore	ore_ont_10807	sub	http://purl.org/olia/olia.owl#CausalAdverb	http://purl.org/olia/system.owl#LinguisticAnnotation	oxidowl/cla
+w0029	ore	ore_ont_10860	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0030	ore	ore_ont_10874	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0031	ore	ore_ont_10908	consistent			oxidowl/cla,oxidowl/con
+w0032	ore	ore_ont_10952	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0033	ore	ore_ont_11009	sub	http://purl.obolibrary.org/obo/GO_0001410	http://purl.obolibrary.org/obo/GO_0048646	oxidowl/cla
+w0034	ore	ore_ont_11016	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0035	ore	ore_ont_11064	sub	http://www.biomodels.net/kisao/KISAO#KISAO_0000417	http://www.biomodels.net/kisao/KISAO#KISAO_0000352	oxidowl/cla
+w0036	ore	ore_ont_11125	sub	http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#CountryPercent	http://www.cs.toronto.edu/~yuana/2004/11/fackbook-ont#Border	elk/cla,oxidowl/cla,whelk/cla
+w0037	ore	ore_ont_11126	inconsistent			elk/cla,elk/con
+w0038	ore	ore_ont_11149	unsat	http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament		elk/cla,oxidowl/cla,whelk/cla
+w0039	ore	ore_ont_11157	sub	http://www.mygrid.org.uk/ontology#Affymetrix_probe_set_id	http://www.mygrid.org.uk/ontology#biological_sequence_id	factpp/cla,jfact/cla
+w0040	ore	ore_ont_11157	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/0f977442-008d-4c1b-a0fc-bcb4e8e360f2_sadi.owl#Service	http://www.mygrid.org.uk/mygrid-moby-service#serviceDescription	oxidowl/cla
+w0041	ore	ore_ont_1123	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0042	ore	ore_ont_11287	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0043	ore	ore_ont_11291	sub	http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#AgentFragment	http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#Aggregate	oxidowl/cla
+w0044	ore	ore_ont_11371	sub	http://unigrids.org/2006/05/ontology/grid-ontology/Incarnation_Point	http://unigrids.org/2006/05/ontology/grid-ontology/Resource	oxidowl/cla
+w0045	ore	ore_ont_11378	consistent			jfact/cla,jfact/con
+w0046	ore	ore_ont_11378	sub	http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0047	ore	ore_ont_11392	sub	http://www.absoluteiri.edu/RELAPPROXC278	http://www.absoluteiri.edu/RELAPPROXC277	oxidowl/cla,whelk/cla
+w0048	ore	ore_ont_11401	sub	http://ontology.dumontierlab.com/subatomic-particle-primitive#Electron	http://ontology.dumontierlab.com/subatomic-particle-primitive#BetaParticle	oxidowl/cla
+w0049	ore	ore_ont_11416	sub	http://iridl.ldeo.columbia.edu/ontologies/john/enlbib.owl#Unpublished_Work	http://iridl.ldeo.columbia.edu/ontologies/iribib.owl#Poster	oxidowl/cla
+w0050	ore	ore_ont_11460	sub	http://purl.obolibrary.org/obo/PR_000025960	http://purl.obolibrary.org/obo/PR#_Q15796	elk/cla
+w0051	ore	ore_ont_11477	consistent			oxidowl/cla,oxidowl/con
+w0052	ore	ore_ont_11477	sub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing	elk/cla
+w0053	ore	ore_ont_11522	sub	http://www.absoluteiri.edu/RELAPPROXC107	http://www.absoluteiri.edu/RELAPPROXC106	oxidowl/cla,whelk/cla
+w0054	ore	ore_ont_11533	consistent			oxidowl/cla,oxidowl/con
+w0055	ore	ore_ont_11533	sub	http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#dcsqdcsqd	http://oaei.ontologymatching.org/2007/benchmarks/253/onto.rdf#sqdsopq	elk/cla,whelk/cla
+w0056	ore	ore_ont_11536	sub	http://purl.obolibrary.org/obo/HP_0003013	http://purl.obolibrary.org/obo/HP_0005182	jfact/cla
+w0057	ore	ore_ont_11554	consistent			oxidowl/cla,oxidowl/con
+w0058	ore	ore_ont_11554	sub	http://www.loa-cnr.it/ontologies/DOLCE-Lite#quality-space	http://www.loa-cnr.it/ontologies/DOLCE-Lite#abstract	elk/cla
+w0059	ore	ore_ont_11623	sub	http://example.org/factkb#CardiacInsufficiencyDueToProsthesis	http://example.org/factkb#IntrinsicallyPathologicalBodyProcess	elk/cla,whelk/cla
+w0060	ore	ore_ont_11623	sub	http://example.org/factkb#AmpicillinResistance	http://example.org/factkb#AntimicrobialResistance	jfact/cla
+w0061	ore	ore_ont_11629	sub	http://www.co-ode.org/ontologies/galen#Anonymous-361	http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity	elk/cla,whelk/cla
+w0062	ore	ore_ont_11647	consistent			oxidowl/cla,oxidowl/con
+w0063	ore	ore_ont_11647	sub	http://paul.staroch.name/thesis/SmartHomeWeather.owl#AstronomicalTwilight	http://paul.staroch.name/thesis/SmartHomeWeather.owl#SunBelowHorizon	elk/cla,whelk/cla
+w0064	ore	ore_ont_11647	sat	http://paul.staroch.name/thesis/SmartHomeWeather.owl#CurrentWeatherReport		factpp/cla
+w0065	ore	ore_ont_11685	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#AacType	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/d0308acc-16de-419c-9220-1e40df59fbf8_AIXM.owl#PropertyGroup	oxidowl/cla
+w0066	ore	ore_ont_11694	sub	http://www.absoluteiri.edu/RELAPPROXC617	http://www.absoluteiri.edu/RELAPPROXC616	oxidowl/cla,whelk/cla
+w0067	ore	ore_ont_12000	sub	http://human.owl#NCI_C12220	http://human.owl#NCI_C12219	oxidowl/cla
+w0068	ore	ore_ont_12043	sub	http://www.absoluteiri.edu/RELAPPROXC4716	http://www.absoluteiri.edu/RELAPPROXC4597	jfact/cla
+w0069	ore	ore_ont_12061	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/4cc694e0-4438-4338-b44e-76a73ac4dcec_dontology.rdfs#Action	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/4cc694e0-4438-4338-b44e-76a73ac4dcec_dontology.rdfs#BioMaterialPackage	oxidowl/cla
+w0070	ore	ore_ont_12084	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0071	ore	ore_ont_12084	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0072	ore	ore_ont_12112	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/13733e8c-4027-44c3-9c01-f7a1e9762b07_onto.rdf#azzauhuie	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/13733e8c-4027-44c3-9c01-f7a1e9762b07_onto.rdf#sdcsqhyz	elk/cla,oxidowl/cla,whelk/cla
+w0073	ore	ore_ont_12141	sub	http://purl.org/biotop/core/dev#OrganismInteraction	http://purl.org/biotop/core/dev#BiologicalAction	elk/cla,jfact/cla,whelk/cla
+w0074	ore	ore_ont_12141	consistent			oxidowl/cla,oxidowl/con
+w0075	ore	ore_ont_12152	sub	http://www.absoluteiri.edu/RELAPPROXC4584	http://www.absoluteiri.edu/RELAPPROXC4702	jfact/cla
+w0076	ore	ore_ont_12174	inconsistent			elk/cla,elk/con
+w0077	ore	ore_ont_12191	consistent			jfact/cla,jfact/con
+w0078	ore	ore_ont_12191	sub	http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0079	ore	ore_ont_12219	sub	http://www.absoluteiri.edu/RELAPPROXC4604	http://www.absoluteiri.edu/RELAPPROXC4724	jfact/cla
+w0080	ore	ore_ont_12253	sub	http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject	http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource	elk/cla,oxidowl/cla,whelk/cla
+w0081	ore	ore_ont_12270	sub	http://www.absoluteiri.edu/RELAPPROXC511	http://www.absoluteiri.edu/RELAPPROXC507	oxidowl/cla,whelk/cla
+w0082	ore	ore_ont_12325	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0083	ore	ore_ont_12342	consistent			oxidowl/cla,oxidowl/con
+w0084	ore	ore_ont_12369	sub	http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#Mémoire	http://oaei.ontologymatching.org/2006/benchmarks/207/onto.rdf#Raport	elk/cla,oxidowl/cla,whelk/cla
+w0085	ore	ore_ont_12405	sub	http://purl.org/obo/owl/GO#GO_0006830	http://purl.org/obo/owl/GO#GO_0006829	jfact/cla,oxidowl/cla
+w0086	ore	ore_ont_12432	sub	http://www.co-ode.org/ontologies/galen#CardiacInsufficiencyDueToProsthesis	http://www.co-ode.org/ontologies/galen#IntrinsicallyPathologicalBodyProcess	elk/cla,whelk/cla
+w0087	ore	ore_ont_12433	sub	http://localhost/umls-biotop/includes/local/local-biotop-core.owl#OrganismInteraction	http://localhost/umls-biotop/includes/local/local-biotop-core.owl#BiologicalAction	elk/cla,jfact/cla,whelk/cla
+w0088	ore	ore_ont_12433	consistent			oxidowl/cla,oxidowl/con
+w0089	ore	ore_ont_12451	consistent			oxidowl/con
+w0090	ore	ore_ont_12522	sub	http://www.absoluteiri.edu/RELAPPROXC22815	http://www.absoluteiri.edu/RELAPPROXC22814	whelk/cla
+w0091	ore	ore_ont_12536	sub	http://purl.org/stemnet/MHC#HLA_DP_Molecule	http://purl.org/stemnet/MHC#MHC_Class_II_Protein	elk/cla,whelk/cla
+w0092	ore	ore_ont_12566	sub	http://www.aktors.org/ontology/portal#Composite-Publication	http://www.aktors.org/ontology/support#Thing	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0093	ore	ore_ont_12567	sub	http://www.absoluteiri.edu/RELAPPROXC276300	http://www.absoluteiri.edu/RELAPPROXC276299	whelk/cla
+w0094	ore	ore_ont_12653	consistent			oxidowl/cla,oxidowl/con
+w0095	ore	ore_ont_12698	sub	http://purl.obolibrary.org/obo/CHEBI_27363	http://purl.obolibrary.org/obo/CHEBI_37577	elk/cla,whelk/cla
+w0096	ore	ore_ont_12723	sub	http://semanticscience.org/resource/SIO_000022	http://semanticscience.org/resource/SIO_000004	elk/cla,whelk/cla
+w0097	ore	ore_ont_12801	sub	http://purl.obolibrary.org/obo/SO#SO_0000034	http://purl.obolibrary.org/obo/SO#SO_0000001	oxidowl/cla
+w0098	ore	ore_ont_12824	nonsub	http://www.ontologydesignpatterns.org/ont/framenet/tbox/AnnotationSet	http://www.ontologydesignpatterns.org/ont/framenet/tbox/Frame	oxidowl/cla
+w0099	ore	ore_ont_12836	consistent			jfact/cla,jfact/con
+w0100	ore	ore_ont_12906	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/15142ae8-c9b2-4e1a-ac58-284d3db0504a_CIDOC1.rdf#E10.Transfer_of_Custody	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/15142ae8-c9b2-4e1a-ac58-284d3db0504a_CIDOC1.rdf#E1.CRM_Entity	oxidowl/cla
+w0101	ore	ore_ont_12914	sub	http://purl.obolibrary.org/obo/FYPO_0000004	http://purl.obolibrary.org/obo/PATO_0000169	oxidowl/cla
+w0102	ore	ore_ont_12916	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0103	ore	ore_ont_12925	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0104	ore	ore_ont_12925	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0105	ore	ore_ont_12948	consistent			jfact/cla,jfact/con
+w0106	ore	ore_ont_13035	sub	http://www.absoluteiri.edu/RELAPPROXC359	http://grapson.com/meta#Object	oxidowl/cla,whelk/cla
+w0107	ore	ore_ont_13052	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0108	ore	ore_ont_13077	sub	http://www.polizei.hessen.de/CRIME/DomusAG#Chilene	http://www.polizei.hessen.de/CRIME/DomusAG#Auslaender	oxidowl/cla
+w0109	ore	ore_ont_13082	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,whelk/cla,whelk/con
+w0110	ore	ore_ont_13103	sub	http://purl.obolibrary.org/obo/CL_0001019	http://purl.obolibrary.org/obo/CL_0000763	elk/cla
+w0111	ore	ore_ont_13106	sub	http://www.absoluteiri.edu/RELAPPROXC63921	http://www.absoluteiri.edu/RELAPPROXC63920	whelk/cla
+w0112	ore	ore_ont_13113	sub	http://www.absoluteiri.edu/RELAPPROXC2035	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	oxidowl/cla
+w0113	ore	ore_ont_13136	sub	http://purl.org/obo/owl/UBERON#UBERON_0005087	http://purl.org/obo/owl/UBERON#UBERON_0000078	elk/cla,whelk/cla
+w0114	ore	ore_ont_13153	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,oxidowl/cla,whelk/cla
+w0115	ore	ore_ont_13178	sub	http://www.absoluteiri.edu/RELAPPROXC4756	http://www.absoluteiri.edu/RELAPPROXC4633	jfact/cla
+w0116	ore	ore_ont_13219	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0117	ore	ore_ont_13230	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0118	ore	ore_ont_13233	sub	http://www.absoluteiri.edu/RELAPPROXC31892	http://www.absoluteiri.edu/RELAPPROXC31891	whelk/cla
+w0119	ore	ore_ont_1325	unsat	http://www.semanticweb.org/associatedmedicine/lavima/2011/10/Ontology1.owl#Autre_type		oxidowl/cla
+w0120	ore	ore_ont_13277	sub	http://www.absoluteiri.edu/RELAPPROXC132	http://www.absoluteiri.edu/RELAPPROXC131	oxidowl/cla,whelk/cla
+w0121	ore	ore_ont_13299	consistent			oxidowl/con
+w0122	ore	ore_ont_13306	sub	http://www.w3.org/2007/05/powder#DR	http://www.w3.org/2007/05/powder#Package	elk/cla,oxidowl/cla,whelk/cla
+w0123	ore	ore_ont_13336	sub	http://www.absoluteiri.edu/RELAPPROXC4258	http://sweet.jpl.nasa.gov/2.1/repr.owl#Representation	openllet/cla
+w0124	ore	ore_ont_13383	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0125	ore	ore_ont_13383	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0126	ore	ore_ont_1340	sub	http://www.absoluteiri.edu/RELAPPROXC4159	http://sweet.jpl.nasa.gov/2.1/repr.owl#Representation	openllet/cla
+w0127	ore	ore_ont_13404	sub	http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#article-in-a-composite-publication	http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#book	elk/cla,oxidowl/cla,whelk/cla
+w0128	ore	ore_ont_13405	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,whelk/cla,whelk/con
+w0129	ore	ore_ont_13483	consistent			jfact/cla,jfact/con
+w0130	ore	ore_ont_13483	unsat	http://wwwtest.noc.soton.ac.uk/nmf/usl/ontology/collaberativeocean.owl#AUV		oxidowl/cla
+w0131	ore	ore_ont_13503	unsat	http://www.daml.org/2001/03/daml+oil#Nothing		oxidowl/cla
+w0132	ore	ore_ont_13526	sub	http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#EuropeanCountry	http://www.informatik.uni-ulm.de/ki/Liebig/owl/mondial.owl#Country	oxidowl/cla
+w0133	ore	ore_ont_13545	sub	http://www.ifomis.org/bfo/1.1#AlsatianWine	http://www.ifomis.org/bfo/1.1#IndependentContinuant	elk/cla,whelk/cla
+w0134	ore	ore_ont_13545	consistent			oxidowl/con
+w0135	ore	ore_ont_13584	sub	http://grapson.com/expression#American_English	http://grapson.com/expression#Expression	elk/cla,oxidowl/cla,whelk/cla
+w0136	ore	ore_ont_13584	consistent			jfact/cla,jfact/con
+w0137	ore	ore_ont_13591	sub	http://www.absoluteiri.edu/RELAPPROXC33068	http://www.absoluteiri.edu/RELAPPROXC33067	oxidowl/cla,whelk/cla
+w0138	ore	ore_ont_13621	sub	http://www.absoluteiri.edu/RELAPPROXC4583	http://www.absoluteiri.edu/RELAPPROXC4703	jfact/cla
+w0139	ore	ore_ont_13684	sub	http://www.absoluteiri.edu/RELAPPROXC17428	http://www.absoluteiri.edu/RELAPPROXC17427	whelk/cla
+w0140	ore	ore_ont_13737	sub	http://172.16.83.69/univ-bench-dl.owl#BaseballFan	http://172.16.83.69/univ-bench-dl.owl#PeopleWithHobby	elk/cla,oxidowl/cla,whelk/cla
+w0141	ore	ore_ont_13799	sub	http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#CrewRover	http://www.gti6.com/esa-cmsd/example-moon-surface-architecture.owl#Rover	oxidowl/cla
+w0142	ore	ore_ont_13805	consistent			oxidowl/cla,oxidowl/con
+w0143	ore	ore_ont_13859	sub	http://ccdb.ucsd.edu/SAO/1.2#sao1103104164	http://ccdb.ucsd.edu/SAO/1.2#sao4891459441	elk/cla,whelk/cla
+w0144	ore	ore_ont_13859	consistent			oxidowl/con
+w0145	ore	ore_ont_13897	sub	http://purl.obolibrary.org/obo/GO_0000306	http://purl.obolibrary.org/obo/GO_0019898	jfact/cla,oxidowl/cla
+w0146	ore	ore_ont_13898	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0147	ore	ore_ont_13898	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0148	ore	ore_ont_13912	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0149	ore	ore_ont_13937	sub	http://www.absoluteiri.edu/RELAPPROXC53209	http://www.absoluteiri.edu/RELAPPROXC53208	whelk/cla
+w0150	ore	ore_ont_13954	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0151	ore	ore_ont_13954	sub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing	elk/cla
+w0152	ore	ore_ont_1397	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0153	ore	ore_ont_1397	sub	http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais	http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Gamay	elk/cla
+w0154	ore	ore_ont_14012	sub	http://purl.org/obo/owl/UBERON#UBERON_0005087	http://purl.org/obo/owl/UBERON#UBERON_0000078	elk/cla,whelk/cla
+w0155	ore	ore_ont_14066	sub	http://purl.obolibrary.org/obo/WBbt_0008463	http://purl.obolibrary.org/obo/WBbt_0005699	elk/cla
+w0156	ore	ore_ont_14128	sub	http://www.absoluteiri.edu/RELAPPROXC132	http://www.absoluteiri.edu/RELAPPROXC131	oxidowl/cla,whelk/cla
+w0157	ore	ore_ont_14175	sub	http://www.absoluteiri.edu/RELAPPROXC348	http://www.absoluteiri.edu/RELAPPROXC347	oxidowl/cla,whelk/cla
+w0158	ore	ore_ont_14191	sub	http://www.absoluteiri.edu/RELAPPROXC5163	http://www.absoluteiri.edu/RELAPPROXC5530	jfact/cla
+w0159	ore	ore_ont_14194	sub	http://www.absoluteiri.edu/RELAPPROXC4580	http://www.absoluteiri.edu/RELAPPROXC4703	jfact/cla
+w0160	ore	ore_ont_1420	sub	http://www.absoluteiri.edu/RELAPPROXC65	http://www.absoluteiri.edu/RELAPPROXC64	oxidowl/cla,whelk/cla
+w0161	ore	ore_ont_14272	sub	http://purl.org/olia/olia.owl#CausalAdverb	http://purl.org/olia/system.owl#LinguisticAnnotation	oxidowl/cla
+w0162	ore	ore_ont_14280	sub	http://purl.obolibrary.org/obo/FBbt_00000157	http://purl.obolibrary.org/obo/FBbt_00000006	jfact/cla
+w0163	ore	ore_ont_14328	sub	http://www.absoluteiri.edu/RELAPPROXC105	http://www.absoluteiri.edu/RELAPPROXC104	oxidowl/cla
+w0164	ore	ore_ont_14334	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0165	ore	ore_ont_14334	sub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing	elk/cla
+w0166	ore	ore_ont_14341	sub	http://www.absoluteiri.edu/RELAPPROXC106	http://www.absoluteiri.edu/RELAPPROXC117	oxidowl/cla,whelk/cla
+w0167	ore	ore_ont_14348	consistent			oxidowl/cla,oxidowl/con
+w0168	ore	ore_ont_14351	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0169	ore	ore_ont_14370	sub	http://www.absoluteiri.edu/RELAPPROXC229	http://www.absoluteiri.edu/RELAPPROXC228	whelk/cla
+w0170	ore	ore_ont_14379	sub	http://sweet.jpl.nasa.gov/2.0/time.owl#ObservationEvent	http://www.csiro.au/EventOntology#Event	elk/cla,oxidowl/cla,whelk/cla
+w0171	ore	ore_ont_14388	sub	http://www.absoluteiri.edu/RELAPPROXC359	http://grapson.com/meta#Object	oxidowl/cla,whelk/cla
+w0172	ore	ore_ont_14450	sub	http://sweet.jpl.nasa.gov/2.1/phenEnvirImpact.owl#HabitatConversion	http://sweet.jpl.nasa.gov/2.1/stateCategorical.owl#OrdinalProperty	openllet/cla
+w0173	ore	ore_ont_14499	sub	http://bioontology.org/projects/ontologies/fma/fmaOwlDlComponent_2_0#Colonic_gland	http://www.ihtsdo.org/snomedct.owl#Colonic_crypt_of_LieberkÃ¼hn	oxidowl/cla
+w0174	ore	ore_ont_14551	sub	http://purl.obolibrary.org/obo/OBI_0000023	http://purl.obolibrary.org/obo/IAO_0000027	factpp/cla,jfact/cla
+w0175	ore	ore_ont_14551	sub	http://www.ifomis.org/bfo/1.1#AlsatianWine	http://www.ifomis.org/bfo/1.1#IndependentContinuant	elk/cla,whelk/cla
+w0176	ore	ore_ont_1461	sub	http://loki.cae.drexel.edu/~wbs/ontology/2004/09/ogc-gml#CurveInterpolation	http://loki.cae.drexel.edu/~ontology/2004/09/ogc-gml#CurveInterpolation	elk/cla,oxidowl/cla
+w0177	ore	ore_ont_1469	sub	http://www.absoluteiri.edu/RELAPPROXC4584	http://www.absoluteiri.edu/RELAPPROXC4704	jfact/cla
+w0178	ore	ore_ont_1478	consistent			oxidowl/cla,oxidowl/con
+w0179	ore	ore_ont_1478	sub	http://www.loa-cnr.it/ontologies/InformationObjects.owl#morpheme	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#endurant	elk/cla,whelk/cla
+w0180	ore	ore_ont_1481	sub	http://www.absoluteiri.edu/RELAPPROXC461	http://www.absoluteiri.edu/RELAPPROXC460	whelk/cla
+w0181	ore	ore_ont_14818	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0182	ore	ore_ont_14826	sub	http://www.absoluteiri.edu/RELAPPROXC101	http://www.absoluteiri.edu/RELAPPROXC100	oxidowl/cla,whelk/cla
+w0183	ore	ore_ont_14860	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0184	ore	ore_ont_14863	sub	http://purl.org/obo/owl/CHEBI#CHEBI_17347	http://purl.org/obo/owl/ENVO#ENVO_01000034	jfact/cla,oxidowl/cla
+w0185	ore	ore_ont_14883	consistent			oxidowl/cla,oxidowl/con
+w0186	ore	ore_ont_14897	sub	http://purl.org/obo/owl/UBERON#UBERON_0001578	http://purl.org/obo/owl/UBERON#UBERON_0004121	elk/cla,whelk/cla
+w0187	ore	ore_ont_14909	sub	http://www.absoluteiri.edu/RELAPPROXC13622	http://www.absoluteiri.edu/RELAPPROXC13621	oxidowl/cla,whelk/cla
+w0188	ore	ore_ont_14936	sub	http://purl.org/biotop/core/dev#OrganismInteraction	http://purl.org/biotop/core/dev#BiologicalAction	elk/cla,jfact/cla,whelk/cla
+w0189	ore	ore_ont_14936	consistent			oxidowl/cla,oxidowl/con
+w0190	ore	ore_ont_15010	sub	http://purl.org/obo/owl/DC_CL#DC_CL_1110000	http://purl.org/obo/owl/CL#CL_0000738	elk/cla,oxidowl/cla
+w0191	ore	ore_ont_15013	sub	http://human.owl#NCI_C12220	http://human.owl#NCI_C12219	oxidowl/cla
+w0192	ore	ore_ont_15058	consistent			oxidowl/cla,oxidowl/con
+w0193	ore	ore_ont_15063	nonsub	http://whistl.uwaterloo.ca/heio.owl#HighIntegrationEntities	http://whistl.uwaterloo.ca/heio.owl#LowIntegrationEntities	jfact/cla
+w0194	ore	ore_ont_1508	sub	http://purl.obolibrary.org/obo/MP_0008081	http://purl.obolibrary.org/obo/MP_0000217	elk/cla,whelk/cla
+w0195	ore	ore_ont_1509	sub	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-figure	elk/cla,jfact/cla,whelk/cla
+w0196	ore	ore_ont_1509	consistent			oxidowl/cla,oxidowl/con
+w0197	ore	ore_ont_15103	consistent			oxidowl/cla,oxidowl/con
+w0198	ore	ore_ont_15103	sub	http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#dcsqdcsqd	http://oaei.ontologymatching.org/2006/benchmarks/248/onto.rdf#sqdsopq	elk/cla,whelk/cla
+w0199	ore	ore_ont_15145	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/75a65645-51c9-4fe9-9f71-443fde726c1a__v5.0.1__.rdfs#E10_	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/75a65645-51c9-4fe9-9f71-443fde726c1a__v5.0.1__.rdfs#E1_	oxidowl/cla
+w0200	ore	ore_ont_15152	sub	http://purl.obolibrary.org/obo/HP_0000054	http://purl.obolibrary.org/obo/HP_0000038	jfact/cla,oxidowl/cla
+w0201	ore	ore_ont_15167	sub	f://m#AdministrativeArea	f://m#EncompassedArea	elk/cla,oxidowl/cla,whelk/cla
+w0202	ore	ore_ont_15217	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/4cc694e0-4438-4338-b44e-76a73ac4dcec_dontology.rdfs#Action	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/4cc694e0-4438-4338-b44e-76a73ac4dcec_dontology.rdfs#BioMaterialPackage	oxidowl/cla
+w0203	ore	ore_ont_15229	sub	http://www.co-ode.org/roberts/pto.owl#AtomicVolume	http://www.cs.man.ac.uk/~stevensr/ontology/units.owl#Quantity	oxidowl/cla
+w0204	ore	ore_ont_1526	unsat	http://www.daml.org/2001/03/daml+oil#Nothing		oxidowl/cla
+w0205	ore	ore_ont_15273	sub	http://ccdb.ucsd.edu/SAO/1.2#sao1785599611	http://ccdb.ucsd.edu/SAO/1.2#sao1813327414	elk/cla,oxidowl/cla,whelk/cla
+w0206	ore	ore_ont_15291	sub	http://ontology.dumontierlab.com/LineBarGraph	http://ontology.dumontierlab.com/LineGraph	oxidowl/cla
+w0207	ore	ore_ont_15297	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,oxidowl/cla,whelk/cla
+w0208	ore	ore_ont_15318	sub	http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Article_in_Book	http://knowledgeweb.semanticweb.org/semanticportal/OWL/Documentation_Ontology.owl#Publication	oxidowl/cla
+w0209	ore	ore_ont_1533	sub	http://www.absoluteiri.edu/RELAPPROXC4703	http://www.absoluteiri.edu/RELAPPROXC4585	jfact/cla
+w0210	ore	ore_ont_1537	sub	http://purl.org/obo/owl/FBbi#FBbi_00000398	http://purl.org/obo/owl/FBbi#FBbi_00000222	oxidowl/cla
+w0211	ore	ore_ont_15413	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0212	ore	ore_ont_15413	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0213	ore	ore_ont_15475	sub	http://www.absoluteiri.edu/RELAPPROXC4350	http://www.absoluteiri.edu/RELAPPROXC4301	jfact/cla
+w0214	ore	ore_ont_15491	sub	http://purl.obolibrary.org/obo/CL_0001019	http://purl.obolibrary.org/obo/CL_0000763	elk/cla
+w0215	ore	ore_ont_155	sub	http://www.absoluteiri.edu/RELAPPROXC420	http://www.absoluteiri.edu/RELAPPROXC233	oxidowl/cla
+w0216	ore	ore_ont_15514	sub	http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00147	http://www.semanticweb.org/ontologies/2011/1/14/EMO.owl/EMO_00001	elk/cla,oxidowl/cla,whelk/cla
+w0217	ore	ore_ont_15526	sub	http://semanticscience.org/resource/SIO_000437	http://semanticscience.org/resource/SIO_000000	elk/cla,whelk/cla
+w0218	ore	ore_ont_15575	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0219	ore	ore_ont_15575	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0220	ore	ore_ont_15583	sub	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000092	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000171	jfact/cla,oxidowl/cla
+w0221	ore	ore_ont_15596	sub	http://ontology.dumontierlab.com/LineBarGraph	http://ontology.dumontierlab.com/LineGraph	oxidowl/cla
+w0222	ore	ore_ont_15615	sub	http://www.absoluteiri.edu/RELAPPROXC5291	http://www.absoluteiri.edu/RELAPPROXC5646	jfact/cla
+w0223	ore	ore_ont_15635	consistent			konclude/con
+w0224	ore	ore_ont_15655	nonsub	http://who.int/icf#Q_Anatomical_Localization	http://who.int/icd#DefinitionSection	jfact/cla
+w0225	ore	ore_ont_15672	consistent			oxidowl/cla,oxidowl/con
+w0226	ore	ore_ont_15672	sub	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#agent-co-participation-situation	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#situation	elk/cla,whelk/cla
+w0227	ore	ore_ont_15682	sub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#LowPriceWine	elk/cla,konclude-head/cla,konclude/cla,oxidowl/cla,whelk/cla
+w0228	ore	ore_ont_15682	nonsub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsatianWine	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#HighPriceWine	jfact/cla
+w0229	ore	ore_ont_1579	sub	http://www.absoluteiri.edu/RELAPPROXC152196	http://www.absoluteiri.edu/RELAPPROXC152195	whelk/cla
+w0230	ore	ore_ont_15871	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0231	ore	ore_ont_15921	sub	http://www.absoluteiri.edu/RELAPPROXC1790	http://www.absoluteiri.edu/RELAPPROXC11	oxidowl/cla
+w0232	ore	ore_ont_15933	sub	http://purl.org/obo/owl/GO#GO_0001410	http://purl.org/obo/owl/GO#GO_0048646	oxidowl/cla
+w0233	ore	ore_ont_15993	sub	http://purl.org/co/List	http://purl.org/co/Bag	elk/cla
+w0234	ore	ore_ont_15993	sub	http://purl.org/spar/biro/BibliographicReference	http://purl.org/vocab/frbr/core#Endeavour	oxidowl/cla
+w0235	ore	ore_ont_16033	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/0863b2c2-8cf2-462e-831e-87468730b22f_food.owl#BlandFish	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/0863b2c2-8cf2-462e-831e-87468730b22f_food.owl#ConsumableThing	oxidowl/cla
+w0236	ore	ore_ont_16054	sub	http://purl.org/obo/owl/ECO#ECO_0000030	http://purl.org/obo/owl/ECO#ECO_0000247	oxidowl/cla
+w0237	ore	ore_ont_16056	sub	http://www.owl-ontologies.com/unnamed.owl#AB_Ability_to_Perform	http://www.owl-ontologies.com/unnamed.owl#Generic_Goal	elk/cla,oxidowl/cla,whelk/cla
+w0238	ore	ore_ont_16056	sub	http://www.owl-ontologies.com/unnamed.owl#GG3_Institutionalize_a_Defined_Process	http://www.owl-ontologies.com/unnamed.owl#GG2_Institutionalize_a_Managed_Process	jfact/cla
+w0239	ore	ore_ont_16124	sub	http://www.absoluteiri.edu/RELAPPROXC4265	http://www.absoluteiri.edu/RELAPPROXC4219	jfact/cla
+w0240	ore	ore_ont_1618	unsat	http://www.ablazedevelopment.com/ontologies/mmyard/0.1/mmyard.owl#Case		oxidowl/cla
+w0241	ore	ore_ont_16191	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0242	ore	ore_ont_16191	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0243	ore	ore_ont_16268	sub	http://purl.obolibrary.org/obo/GO_0000015	http://purl.obolibrary.org/obo/GO_0043234	oxidowl/cla
+w0244	ore	ore_ont_16274	sub	http://purl.org/olia/parole_es_cat.owl#Abreviatura	http://purl.org/olia/parole_es_cat.owl#Categoría	oxidowl/cla
+w0245	ore	ore_ont_16303	sub	http://www.absoluteiri.edu/RELAPPROXC3935	http://www.absoluteiri.edu/RELAPPROXC3171	whelk/cla
+w0246	ore	ore_ont_16321	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con
+w0247	ore	ore_ont_1634	sub	http://purl.org/obo/owl/UBERON#UBERON_0005087	http://purl.org/obo/owl/UBERON#UBERON_0000078	elk/cla,whelk/cla
+w0248	ore	ore_ont_16351	sub	http://www.absoluteiri.edu/RELAPPROXC74	http://www.absoluteiri.edu/RELAPPROXC73	oxidowl/cla,whelk/cla
+w0249	ore	ore_ont_16371	consistent			jfact/cla,jfact/con
+w0250	ore	ore_ont_16371	sub	http://purl.org/olia/morphisto.owl#AttributiveAdjective	http://purl.org/olia/morphisto.owl#SyntacticAdjective	oxidowl/cla
+w0251	ore	ore_ont_16371	sub	http://purl.org/olia/morphisto.owl#DemonstrativePronoun	http://purl.org/olia/olia.owl#Pronoun	elk/cla
+w0252	ore	ore_ont_16372	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0253	ore	ore_ont_16420	consistent			jfact/cla,jfact/con
+w0254	ore	ore_ont_16420	sub	http://micra.com/COSMO/COSMO.owl#ApplyingPaint	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0255	ore	ore_ont_16425	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/dc5f955e-2cce-4045-94e9-a005e287a311_doc15.rdf#AcquiredAbnormality	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/dc5f955e-2cce-4045-94e9-a005e287a311_doc15.rdf#AnatomicalAbnormality	oxidowl/cla
+w0256	ore	ore_ont_1646	consistent			oxidowl/cla,oxidowl/con
+w0257	ore	ore_ont_1646	sub	http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#quality-space	http://www.informatik.uni-ulm.de/ki/Liebig/reasoner-eval/dolce3971/DOLCE-Lite.owl#abstract	elk/cla
+w0258	ore	ore_ont_16461	sub	http://krono.act.uji.es/ontology/owl/Patient1	http://krono.act.uji.es/ontology/owl/Systemic_JIA_Patient	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0259	ore	ore_ont_16481	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0260	ore	ore_ont_16481	sub	http://www.mindswap.org/~aditkal/wine.owl#Beaujolais	http://www.mindswap.org/~aditkal/wine.owl#Gamay	elk/cla
+w0261	ore	ore_ont_16535	consistent			oxidowl/cla,oxidowl/con
+w0262	ore	ore_ont_16535	sub	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#co-participation-situation	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#situation	elk/cla,whelk/cla
+w0263	ore	ore_ont_16547	sub	http://human.owl#NCI_C12220	http://human.owl#NCI_C12219	oxidowl/cla
+w0264	ore	ore_ont_16630	sub	http://iridl.ldeo.columbia.edu/ontologies/StructureMap.owl#Crosswalk	http://www.w3.org/2001/02pd/gv#Graphic	elk/cla,oxidowl/cla,whelk/cla
+w0265	ore	ore_ont_16632	inconsistent			elk/cla,elk/con
+w0266	ore	ore_ont_16666	sub	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AilmentCondition	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0267	ore	ore_ont_16669	sub	http://galen.org/galen.owl#Anonymous-241	http://galen.org/galen.owl#Anonymous-324	elk/cla,oxidowl/cla,whelk/cla
+w0268	ore	ore_ont_16708	sub	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm	elk/cla,oxidowl/cla,whelk/cla
+w0269	ore	ore_ont_16708	sat	http://www.photographyontology.org.uk/ontologies/photography/sigma.owl#Sigma28-80_3.5-5.6MACRO		jfact/cla
+w0270	ore	ore_ont_16750	sub	http://kb.phenoscape.org/uuid/207bc359-566b-454b-abc7-6374b4eb034e-109	http://kb.phenoscape.org/uuid/207bc359-566b-454b-abc7-6374b4eb034e-114	jfact/cla
+w0271	ore	ore_ont_16759	sub	http://www.absoluteiri.edu/RELAPPROXC4213	http://www.absoluteiri.edu/RELAPPROXC4257	jfact/cla
+w0272	ore	ore_ont_16767	sub	http://www.absoluteiri.edu/RELAPPROXC28342	http://www.absoluteiri.edu/RELAPPROXC28341	whelk/cla
+w0273	ore	ore_ont_16800	sub	http://purl.org/obo/owl/MP#MP_0000015	http://purl.org/obo/owl/MP#MP_0001186	jfact/cla
+w0274	ore	ore_ont_16847	sub	http://purl.org/biotop/dev#OrganismInteraction	http://purl.org/biotop/dev#BiologicalAction	elk/cla,jfact/cla,whelk/cla
+w0275	ore	ore_ont_16847	consistent			oxidowl/cla,oxidowl/con
+w0276	ore	ore_ont_1705	sub	http://www.owl-ontologies.com/unnamed.owl#OKFinishedLoan	http://www.owl-ontologies.com/unnamed.owl#FinishedLoan	oxidowl/cla
+w0277	ore	ore_ont_1707	sub	http://ontology.dumontierlab.com/AcylBromide	http://ontology.dumontierlab.com/CarbonylCompound	elk/cla,whelk/cla
+w0278	ore	ore_ont_1821	sub	http://www.absoluteiri.edu/RELAPPROXC65023	http://www.absoluteiri.edu/RELAPPROXC65022	whelk/cla
+w0279	ore	ore_ont_1823	sub	http://www.kanzaki.com/ns/exif#Data-unknown	http://www.kanzaki.com/ns/exif#Data-colorSpace	oxidowl/cla
+w0280	ore	ore_ont_1833	consistent			jfact/cla,jfact/con
+w0281	ore	ore_ont_1833	sub	http://www.csml.org/cso/version3/cso30.owl#LogValue	http://www.csml.org/cso/version3/cso30.owl#RefLogElement	elk/cla
+w0282	ore	ore_ont_185	sub	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#agent-co-participation-situation	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#situation	elk/cla,oxidowl/cla,whelk/cla
+w0283	ore	ore_ont_1853	consistent			oxidowl/cla,oxidowl/con
+w0284	ore	ore_ont_1853	sub	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass	elk/cla,whelk/cla
+w0285	ore	ore_ont_1886	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AAM	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/10e49329-f732-47f1-a1a1-0ecfff78e25d_SUMO.owl#AirAttackMissile	oxidowl/cla
+w0286	ore	ore_ont_1898	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0287	ore	ore_ont_1898	sub	http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Academic	http://oaei.inrialpes.fr/2005/benchmarks/221/onto.rdf#Reference	elk/cla,whelk/cla
+w0288	ore	ore_ont_1931	sub	http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Smartphone_inovador	http://www.rodrigo.goulart.nom.br/feevale/blogseimagem/Smartphone.owl#Axiom_1	elk/cla,oxidowl/cla,whelk/cla
+w0289	ore	ore_ont_1954	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0000001	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/7e1a735c-e30b-4256-9d4c-1477ad4ee19d_go.rdf#GO0006996	oxidowl/cla
+w0290	ore	ore_ont_1958	consistent			oxidowl/cla,oxidowl/con
+w0291	ore	ore_ont_1958	sub	http://www.ifomis.org/bfo/1.1#AlsatianWine	http://www.ifomis.org/bfo/1.1#IndependentContinuant	elk/cla,whelk/cla
+w0292	ore	ore_ont_1965	sub	http://www.absoluteiri.edu/RELAPPROXC4273	http://www.absoluteiri.edu/RELAPPROXC4230	jfact/cla
+w0293	ore	ore_ont_1997	sub	http://purl.org/biotop/core/dev#AminoAcidSequence	http://purl.org/biotop/core/dev#EntireOligopeptideMolecule	elk/cla,jfact/cla
+w0294	ore	ore_ont_1997	sub	http://purl.org/biotop/core/dev#CarbonHydrogenSubstructure	http://purl.org/biotop/core/dev#Hydrocarbon	whelk/cla
+w0295	ore	ore_ont_2012	sub	http://semanticscience.org/ontology/LineBarGraph	http://semanticscience.org/ontology/LineGraph	oxidowl/cla
+w0296	ore	ore_ont_2036	sub	http://www.absoluteiri.edu/RELAPPROXC63	http://www.absoluteiri.edu/RELAPPROXC62	oxidowl/cla,whelk/cla
+w0297	ore	ore_ont_205	sub	http://purl.obolibrary.org/obo/VO_0000005	http://purl.obolibrary.org/obo/VO_0000742	elk/cla
+w0298	ore	ore_ont_2111	unsat	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000227		elk/cla,whelk/cla
+w0299	ore	ore_ont_2129	sub	http://purl.obolibrary.org/obo/GO_0003933	http://purl.obolibrary.org/obo/GO_0003934	jfact/cla,oxidowl/cla
+w0300	ore	ore_ont_2142	sub	http://www.absoluteiri.edu/RELAPPROXC4111	http://www.absoluteiri.edu/RELAPPROXC4468	whelk/cla
+w0301	ore	ore_ont_218	sub	http://purl.obolibrary.org/obo/GO_0000122	http://purl.obolibrary.org/obo/GO_0035949	jfact/cla
+w0302	ore	ore_ont_2182	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0303	ore	ore_ont_2182	sub	http://swat.cse.lehigh.edu/onto/wine.owl#Beaujolais	http://swat.cse.lehigh.edu/onto/wine.owl#Gamay	elk/cla
+w0304	ore	ore_ont_22	sub	http://purl.org/obo/owl/UBERON#FMA_78497-ZFA_0000938	http://purl.org/obo/owl/UBERON#FMA_75364-MA_0001117	jfact/cla
+w0305	ore	ore_ont_2232	sub	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Molecule.owl#nifext_2500	http://ontology.neuinfo.org/NIF/Backend/BIRNLex_annotation_properties.owl#_birnlex_retired_class	oxidowl/cla
+w0306	ore	ore_ont_2313	sub	http://purl.obolibrary.org/obo/TO_0000144	http://purl.oclc.org/PPIO#PPIO_0000026	elk/cla,whelk/cla
+w0307	ore	ore_ont_2313	sub	http://purl.obolibrary.org/obo/TO_0000652	http://purl.obolibrary.org/obo/TO_0000017	factpp/cla,jfact/cla
+w0308	ore	ore_ont_2318	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0309	ore	ore_ont_2338	sub	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao317384566	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Subcellular.owl#sao-250931889	oxidowl/cla
+w0310	ore	ore_ont_2377	sub	http://purl.obolibrary.org/obo/FYPO_0000004	http://purl.obolibrary.org/obo/PATO_0000169	oxidowl/cla
+w0311	ore	ore_ont_2397	sub	http://www.absoluteiri.edu/RELAPPROXC6405	http://www.absoluteiri.edu/RELAPPROXC6404	whelk/cla
+w0312	ore	ore_ont_2415	sub	http://purl.org/obo/owl/GO#GO_0051026	http://purl.org/obo/owl/GO#GO_0022414	openllet/cla
+w0313	ore	ore_ont_2497	sub	http://purl.obolibrary.org/obo/FBbt_00000157	http://purl.obolibrary.org/obo/FBbt_00000006	jfact/cla
+w0314	ore	ore_ont_2526	consistent			oxidowl/cla,oxidowl/con
+w0315	ore	ore_ont_2526	sub	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass	elk/cla,whelk/cla
+w0316	ore	ore_ont_2548	sub	http://example.org/temporary_namespace/resource/tmo_warfarin_example#rs9923231_A_	http://www.w3.org/2001/sw/hcls/ns/transmed/TMO_0215	elk/cla,whelk/cla
+w0317	ore	ore_ont_257	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0318	ore	ore_ont_260	sub	http://www.absoluteiri.edu/RELAPPROXC4260	http://www.absoluteiri.edu/RELAPPROXC4217	jfact/cla
+w0319	ore	ore_ont_2604	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0320	ore	ore_ont_2608	sub	http://purl.obolibrary.org/obo/UO_0000176	http://purl.obolibrary.org/obo/UO_0000273	jfact/cla,oxidowl/cla
+w0321	ore	ore_ont_264	sub	http://purl.obolibrary.org/obo/GO_0003857	http://purl.obolibrary.org/obo/GO_0016509	jfact/cla,oxidowl/cla
+w0322	ore	ore_ont_2652	sub	http://www.absoluteiri.edu/RELAPPROXC42	http://www.absoluteiri.edu/RELAPPROXC41	oxidowl/cla,whelk/cla
+w0323	ore	ore_ont_2677	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0324	ore	ore_ont_2697	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/8a0c3f0a-41c0-434e-9119-d0cc03f387d9__v5.0.2__.rdfs#E10_	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/8a0c3f0a-41c0-434e-9119-d0cc03f387d9__v5.0.2__.rdfs#E1_	oxidowl/cla
+w0325	ore	ore_ont_2703	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0326	ore	ore_ont_2713	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/87d0a399-d147-45f0-8680-92eb7f975195_ka.owl#Abduction	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/87d0a399-d147-45f0-8680-92eb7f975195_ka.owl#KAThroughMachineLearning	oxidowl/cla
+w0327	ore	ore_ont_2744	sub	http://dataportal.ucar.edu/schemas/vsto.owl#AltitudeDependentParameter	http://dataportal.ucar.edu/schemas/vsto.owl#Parameter	oxidowl/cla
+w0328	ore	ore_ont_2749	inconsistent			elk/cla,elk/con
+w0329	ore	ore_ont_2792	sub	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AilmentCondition	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0330	ore	ore_ont_2826	consistent			oxidowl/cla,oxidowl/con
+w0331	ore	ore_ont_2826	sub	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#BlandFishCourse	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#ConsumableThing	elk/cla
+w0332	ore	ore_ont_2876	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/15142ae8-c9b2-4e1a-ac58-284d3db0504a_CIDOC1.rdf#E10.Transfer_of_Custody	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/15142ae8-c9b2-4e1a-ac58-284d3db0504a_CIDOC1.rdf#E1.CRM_Entity	oxidowl/cla
+w0333	ore	ore_ont_2901	consistent			oxidowl/cla,oxidowl/con
+w0334	ore	ore_ont_2950	sub	http://ccdb.ucsd.edu/SAO/1.2#sao1785599611	http://ccdb.ucsd.edu/SAO/1.2#sao1813327414	elk/cla,oxidowl/cla,whelk/cla
+w0335	ore	ore_ont_3010	consistent			oxidowl/cla,oxidowl/con
+w0336	ore	ore_ont_3010	sub	http://www.w3.org/2001/sw/WebOnt/guide-src/food#BlandFishCourse	http://www.w3.org/2001/sw/WebOnt/guide-src/food#ConsumableThing	elk/cla
+w0337	ore	ore_ont_304	sub	http://www.absoluteiri.edu/RELAPPROXC107	http://www.absoluteiri.edu/RELAPPROXC106	oxidowl/cla,whelk/cla
+w0338	ore	ore_ont_3053	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0339	ore	ore_ont_3060	consistent			oxidowl/cla,oxidowl/con
+w0340	ore	ore_ont_3060	sub	http://www.indiana.edu/~awny/ontologies/scro.owl#AbstractMemberClass	http://www.indiana.edu/~awny/ontologies/scro.owl#InnerClass	elk/cla,whelk/cla
+w0341	ore	ore_ont_3077	consistent			jfact/cla,jfact/con
+w0342	ore	ore_ont_3077	sub	http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0343	ore	ore_ont_3128	sub	http://purl.obolibrary.org/obo/GO_0009553	http://purl.obolibrary.org/obo/GO_0032502	oxidowl/cla
+w0344	ore	ore_ont_3156	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0345	ore	ore_ont_3156	sub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#BlandFishCourse	http://www.w3.org/TR/2003/PR-owl-guide-20031209/food#ConsumableThing	elk/cla
+w0346	ore	ore_ont_3237	sub	http://purl.obolibrary.org/obo/CL_0001019	http://purl.obolibrary.org/obo/CL_0000763	elk/cla
+w0347	ore	ore_ont_3241	sub	http://purl.org/obo/owl/PO#PO_0000224	http://purl.org/obo/owl/PO#PO_0006079	oxidowl/cla
+w0348	ore	ore_ont_3250	consistent			oxidowl/cla,oxidowl/con
+w0349	ore	ore_ont_3250	sub	http://ontology.dumontierlab.com/organic-functional-group-primitive#AcylBromideGroup	http://ontology.dumontierlab.com/atom-primitive#CarbonAtom	elk/cla,whelk/cla
+w0350	ore	ore_ont_3258	sub	http://neomark.owl#anterolateral_tigh_flap	http://neomark.owl#post_treatment	elk/cla,oxidowl/cla,whelk/cla
+w0351	ore	ore_ont_3262	consistent			oxidowl/cla,oxidowl/con
+w0352	ore	ore_ont_3262	sub	http://www.loa-cnr.it/ontologies/Collections.owl#non-physical-collection	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#endurant	elk/cla,whelk/cla
+w0353	ore	ore_ont_3263	sub	http://scai.fraunhofer.de/biomarkerO_CV#APOE_mutation	http://scai.fraunhofer.de/biomarkerO_CV#Beta_APP_gene_mutation	jfact/cla,oxidowl/cla
+w0354	ore	ore_ont_330	sub	http://purl.org/obo/owl/PO#PO_0000224	http://purl.org/obo/owl/PO#PO_0006079	oxidowl/cla
+w0355	ore	ore_ont_3301	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0356	ore	ore_ont_3301	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0357	ore	ore_ont_338	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/F10_Person	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/E21_Person	oxidowl/cla
+w0358	ore	ore_ont_3381	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0359	ore	ore_ont_3411	consistent			whelk/cla,whelk/con
+w0360	ore	ore_ont_3503	sub	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid	http://sweet.jpl.nasa.gov/2.0/chemState.owl#ChemicalState	elk/cla
+w0361	ore	ore_ont_3503	sub	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid	oxidowl/cla
+w0362	ore	ore_ont_3504	sub	http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#CommunicationEvent	http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#Event	oxidowl/cla
+w0363	ore	ore_ont_3504	sub	http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#UniqueIdentifier	http://floss.syr.edu/ontologies/2008/flosscomms-basic.owl#Identifier	jfact/cla
+w0364	ore	ore_ont_3529	sub	http://purl.org/obo/owl/GO#GO_0003876	http://purl.org/obo/owl/GO#GO_0047623	jfact/cla
+w0365	ore	ore_ont_3545	consistent			jfact/cla,jfact/con,openllet/cla,openllet/con,oxidowl/cla,oxidowl/con
+w0366	ore	ore_ont_3561	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0367	ore	ore_ont_3562	sub	http://purl.org/obo/owl/FBbt#FBbt_00002098	http://purl.org/obo/owl/FBbt#FBbt_00002038	jfact/cla
+w0368	ore	ore_ont_3566	sub	http://sadi-ontology.semanticscience.org/pharmacogenomics-primitive-sadi.owl#NDRI	http://sadi-ontology.semanticscience.org/pharmacogenomics-primitive-sadi.owl#DRI	oxidowl/cla
+w0369	ore	ore_ont_3640	sub	http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-167	http://kb.phenoscape.org/uuid/a28cf5ff-710c-424e-9f10-ef8301e9d46e-172	jfact/cla
+w0370	ore	ore_ont_3685	sub	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm	elk/cla,oxidowl/cla,whelk/cla
+w0371	ore	ore_ont_3685	nonsub	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#LargeFormatFilm	jfact/cla
+w0372	ore	ore_ont_3708	consistent			oxidowl/cla,oxidowl/con
+w0373	ore	ore_ont_3708	sub	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass	elk/cla,whelk/cla
+w0374	ore	ore_ont_3771	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/e08840ce-9b69-4ab8-83df-d775c985701c_SUMO.owl#AAM	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/e08840ce-9b69-4ab8-83df-d775c985701c_SUMO.owl#AirAttackMissile	oxidowl/cla
+w0375	ore	ore_ont_3784	sub	http://purl.obolibrary.org/obo/GO_0000023	http://purl.obolibrary.org/obo/GO_0006810	oxidowl/cla
+w0376	ore	ore_ont_3794	sub	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#AbdominalAorta	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteryOfDigestivelViscera	elk/cla,whelk/cla
+w0377	ore	ore_ont_3794	sub	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DividedRightHeartAtrium	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#HollowPathologicalBodyPart	konclude/cla
+w0378	ore	ore_ont_3806	consistent			oxidowl/cla,oxidowl/con
+w0379	ore	ore_ont_3806	sub	http://purl.obolibrary.org/obo/OMRSE_00000030	http://purl.obolibrary.org/obo/OMRSE_00000031	elk/cla,whelk/cla
+w0380	ore	ore_ont_3806	sub	http://purl.obolibrary.org/obo/OMRSE_00000031	http://purl.obolibrary.org/obo/OMRSE_00000030	jfact/cla
+w0381	ore	ore_ont_3816	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0382	ore	ore_ont_3843	sub	http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject	http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource	elk/cla,oxidowl/cla,whelk/cla
+w0383	ore	ore_ont_3884	sub	http://www.absoluteiri.edu/RELAPPROXC188	http://www.absoluteiri.edu/RELAPPROXC187	oxidowl/cla,whelk/cla
+w0384	ore	ore_ont_3905	sub	http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution	http://sweet.jpl.nasa.gov/2.2/quan.owl#Property	openllet/cla
+w0385	ore	ore_ont_3909	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/F10_Person	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/E21_Person	oxidowl/cla
+w0386	ore	ore_ont_3910	sub	http://www.absoluteiri.edu/RELAPPROXC559	http://www.absoluteiri.edu/RELAPPROXC558	oxidowl/cla,whelk/cla
+w0387	ore	ore_ont_3910	nonsub	http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#AlsaceRegion	http://www.absoluteiri.edu/RELAPPROXC509	jfact/cla
+w0388	ore	ore_ont_3917	consistent			jfact/cla,jfact/con
+w0389	ore	ore_ont_3917	sub	http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0390	ore	ore_ont_394	sub	http://www.absoluteiri.edu/RELAPPROXC221	http://www.absoluteiri.edu/RELAPPROXC215	jfact/cla
+w0391	ore	ore_ont_394	sub	http://www.absoluteiri.edu/RELAPPROXC283	http://www.absoluteiri.edu/RELAPPROXC262	oxidowl/cla
+w0392	ore	ore_ont_3966	sub	http://purl.org/obo/owl/FBbi#FBbi_00000256	http://purl.org/obo/owl/FBbi#FBbi_00000257	jfact/cla,oxidowl/cla
+w0393	ore	ore_ont_3978	sub	http://purl.org/obo/owl/GO#GO_0000306	http://purl.org/obo/owl/GO#GO_0019898	jfact/cla
+w0394	ore	ore_ont_399	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0395	ore	ore_ont_4032	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0396	ore	ore_ont_4032	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0397	ore	ore_ont_4074	unsat	http://ontology.neuinfo.org/NIF/1.0/BiomaterialEntities/NIF-Subcellular2.owl#sao109906988		oxidowl/cla
+w0398	ore	ore_ont_412	sub	http://purl.org/biotop/biotop.owl#AminoAcidSequence	http://www.absoluteiri.edu/RELAPPROXC1289	whelk/cla
+w0399	ore	ore_ont_4133	consistent			oxidowl/cla,oxidowl/con
+w0400	ore	ore_ont_4141	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0401	ore	ore_ont_4198	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con
+w0402	ore	ore_ont_4208	sub	http://purl.obolibrary.org/obo/PR_000025960	http://purl.obolibrary.org/obo/PR#_Q15796	elk/cla
+w0403	ore	ore_ont_4223	sub	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#nifext_103	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#sao1417703748	oxidowl/cla
+w0404	ore	ore_ont_4242	sub	http://www.absoluteiri.edu/RELAPPROXC33817	http://www.absoluteiri.edu/RELAPPROXC33816	whelk/cla
+w0405	ore	ore_ont_4313	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/dec31969-74ab-4636-b9e3-2f673cc7b83a_sumonew.owl#AbnormalAnatomicalStructure	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/dec31969-74ab-4636-b9e3-2f673cc7b83a_sumonew.owl#AnatomicalStructure	oxidowl/cla
+w0406	ore	ore_ont_4354	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0407	ore	ore_ont_4354	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0408	ore	ore_ont_4363	sub	http://www.absoluteiri.edu/RELAPPROXC4587	http://www.absoluteiri.edu/RELAPPROXC4705	jfact/cla
+w0409	ore	ore_ont_4383	sub	http://purl.org/obo/owl/HP#HP_0000315	http://purl.org/obo/owl/HP#HP_0000478	jfact/cla,oxidowl/cla
+w0410	ore	ore_ont_4388	sub	http://purl.obolibrary.org/obo/FBbi_00000251	http://purl.obolibrary.org/obo/FBbi_00000246	oxidowl/cla
+w0411	ore	ore_ont_4469	sub	http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject	http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource	elk/cla,oxidowl/cla,whelk/cla
+w0412	ore	ore_ont_4516	sub	http://purl.obolibrary.org/obo/UO_0000009	http://purl.obolibrary.org/obo/UO_1000021	oxidowl/cla
+w0413	ore	ore_ont_4516	sub	http://purl.obolibrary.org/obo/UO_0000176	http://purl.obolibrary.org/obo/UO_0000273	jfact/cla
+w0414	ore	ore_ont_4567	sub	http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0415	ore	ore_ont_4567	nonsub	http://micra.com/COSMO/COSMO.owl#Abandoned	http://micra.com/COSMO/COSMO.owl#AttributeValueType	jfact/cla
+w0416	ore	ore_ont_457	sub	http://purl.obolibrary.org/obo/GO_0001410	http://purl.obolibrary.org/obo/GO_0045165	oxidowl/cla
+w0417	ore	ore_ont_4577	sub	http://www.absoluteiri.edu/RELAPPROXC61048	http://www.absoluteiri.edu/RELAPPROXC61047	whelk/cla
+w0418	ore	ore_ont_4604	sub	http://purl.obolibrary.org/obo/PR_000025960	http://purl.obolibrary.org/obo/PR#_Q15796	elk/cla
+w0419	ore	ore_ont_4652	sub	http://purl.org/obo/owl/GO#GO_0008585	http://purl.org/obo/owl/GO#GO_0061039	jfact/cla,oxidowl/cla
+w0420	ore	ore_ont_4668	sub	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Neuron-Brain-Bridge.owl#nlx_cell_10061313	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-Cell.owl#sao1417703748	oxidowl/cla
+w0421	ore	ore_ont_4737	sub	http://purl.org/obo/owl/SO#SO_0000129	http://purl.org/obo/owl/SO#SO_0000127	jfact/cla,oxidowl/cla
+w0422	ore	ore_ont_4780	sub	http://www.absoluteiri.edu/RELAPPROXC5545	http://www.absoluteiri.edu/RELAPPROXC5186	jfact/cla
+w0423	ore	ore_ont_4796	consistent			oxidowl/cla,oxidowl/con
+w0424	ore	ore_ont_4796	unsat	http://www.loa-cnr.it/ontologies/Collections#physical-plurality		elk/cla,whelk/cla
+w0425	ore	ore_ont_4827	sub	http://purl.org/olia/olia-top.owl#DegreeFeature	http://purl.org/olia/olia-top.owl#MorphosyntacticCategory	elk/cla,openllet/cla,oxidowl/cla
+w0426	ore	ore_ont_4856	sub	http://www.absoluteiri.edu/RELAPPROXC33	http://www.absoluteiri.edu/RELAPPROXC32	oxidowl/cla,whelk/cla
+w0427	ore	ore_ont_4898	sub	http://purl.org/obo/owl/GO#GO_0001410	http://purl.org/obo/owl/GO#GO_0048646	oxidowl/cla
+w0428	ore	ore_ont_4903	sub	http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_0000096	http://purl.bioontology.org/NEMO/ontology/NEMO.owl#NEMO_1857000	elk/cla,whelk/cla
+w0429	ore	ore_ont_4983	sub	http://www.absoluteiri.edu/RELAPPROXC822	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	oxidowl/cla
+w0430	ore	ore_ont_5014	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,whelk/cla,whelk/con
+w0431	ore	ore_ont_5033	consistent			oxidowl/cla,oxidowl/con
+w0432	ore	ore_ont_5033	sub	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass	elk/cla,whelk/cla
+w0433	ore	ore_ont_5059	unsat	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c0a25ce5-ba8a-467c-831b-791ecddbdd1e_SUMO.owl#AerosolizedBacillusAnthracis		oxidowl/cla
+w0434	ore	ore_ont_5074	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/0863b2c2-8cf2-462e-831e-87468730b22f_food.owl#BlandFish	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/0863b2c2-8cf2-462e-831e-87468730b22f_food.owl#ConsumableThing	oxidowl/cla
+w0435	ore	ore_ont_508	sub	http://www.absoluteiri.edu/RELAPPROXC63	http://www.absoluteiri.edu/RELAPPROXC62	oxidowl/cla,whelk/cla
+w0436	ore	ore_ont_5089	sub	http://www.absoluteiri.edu/RELAPPROXC101	http://www.absoluteiri.edu/RELAPPROXC21	oxidowl/cla
+w0437	ore	ore_ont_509	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,oxidowl/cla,whelk/cla
+w0438	ore	ore_ont_5107	consistent			oxidowl/cla,oxidowl/con
+w0439	ore	ore_ont_5107	sub	http://a.com/ontology#Anytime	http://a.com/ontology#Hours	elk/cla
+w0440	ore	ore_ont_5204	consistent			oxidowl/cla,oxidowl/con
+w0441	ore	ore_ont_5204	sub	http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#GoodPlaymaker	http://localhost:8082/FootballOntology_v6/FootballPlayerOntology_v2.owl#Player	elk/cla
+w0442	ore	ore_ont_5260	sub	http://purl.obolibrary.org/obo/CL_0001019	http://purl.obolibrary.org/obo/CL_0000763	elk/cla
+w0443	ore	ore_ont_5295	sub	http://www.absoluteiri.edu/RELAPPROXC146283	http://www.absoluteiri.edu/RELAPPROXC146282	whelk/cla
+w0444	ore	ore_ont_5303	sub	http://purl.org/chemtop/dev#AminoAcidSequence	http://purl.org/chemtop/dev#EntireOligopeptideMolecule	elk/cla,jfact/cla
+w0445	ore	ore_ont_5303	sub	http://purl.org/chemtop/dev#CarbonHydrogenSubstructure	http://purl.org/chemtop/dev#Hydrocarbon	whelk/cla
+w0446	ore	ore_ont_5359	consistent			oxidowl/cla,oxidowl/con
+w0447	ore	ore_ont_5404	sub	http://www.absoluteiri.edu/RELAPPROXC101	http://www.absoluteiri.edu/RELAPPROXC100	whelk/cla
+w0448	ore	ore_ont_5404	unsat	http://www.absoluteiri.edu/RELAPPROXC138		oxidowl/cla
+w0449	ore	ore_ont_541	sub	http://purl.org/biotop/biotoplite.owl#InstantaneousProcess	http://purl.org/biotop/biotoplite.owl#Condition	elk/cla,oxidowl/cla
+w0450	ore	ore_ont_5438	sub	http://purl.obolibrary.org/obo/UBERON_0008927	http://purl.obolibrary.org/obo/UBERON_0009732	elk/cla
+w0451	ore	ore_ont_544	sub	http://purl.org/obo/owl/DOID#DOID_11432	http://purl.org/obo/owl/DOID#DOID_11426	jfact/cla,oxidowl/cla
+w0452	ore	ore_ont_5462	sub	http://purl.org/obo/owl/GO#GO_0000023	http://purl.org/obo/owl/GO#GO_0008152	oxidowl/cla
+w0453	ore	ore_ont_5502	consistent			oxidowl/con
+w0454	ore	ore_ont_5550	sub	http://purl.org/obo/owl/SO#SO_0000422	http://www.absoluteiri.edu/RELAPPROXC2354	oxidowl/cla
+w0455	ore	ore_ont_5564	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0456	ore	ore_ont_5564	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0457	ore	ore_ont_5596	sub	http://www.absoluteiri.edu/RELAPPROXC33068	http://www.absoluteiri.edu/RELAPPROXC33067	whelk/cla
+w0458	ore	ore_ont_5604	sub	http://semanticscience.org/resource/CHEMINF_000001	http://semanticscience.org/resource/CHEMINF_000017	oxidowl/cla
+w0459	ore	ore_ont_5617	sub	http://purl.obolibrary.org/obo/CL_0001019	http://purl.obolibrary.org/obo/CL_0000763	elk/cla
+w0460	ore	ore_ont_5664	sub	http://www.absoluteiri.edu/RELAPPROXC5169	http://www.absoluteiri.edu/RELAPPROXC5528	jfact/cla
+w0461	ore	ore_ont_568	sub	http://www.absoluteiri.edu/RELAPPROXC271	http://www.absoluteiri.edu/RELAPPROXC270	oxidowl/cla,whelk/cla
+w0462	ore	ore_ont_5688	sub	http://www.absoluteiri.edu/RELAPPROXC1458	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	oxidowl/cla
+w0463	ore	ore_ont_5707	sub	http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#axiom	http://neurolog.unice.fr/ontoneurolog/v3.0/ontoneurolog-extension-of-dolce.owl#formal-expression	elk/cla,whelk/cla
+w0464	ore	ore_ont_572	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,whelk/cla,whelk/con
+w0465	ore	ore_ont_5721	sub	http://www.absoluteiri.edu/RELAPPROXC827	http://www.absoluteiri.edu/RELAPPROXC826	oxidowl/cla,whelk/cla
+w0466	ore	ore_ont_5730	sub	http://www.absoluteiri.edu/RELAPPROXC5162	http://www.absoluteiri.edu/RELAPPROXC5525	jfact/cla
+w0467	ore	ore_ont_5742	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c6907ef3-a626-4b34-a474-15a4563b7f29_ish_label.rdfs#E10.Transfer_of_Custody	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/c6907ef3-a626-4b34-a474-15a4563b7f29_ish_label.rdfs#E1.CRM_Entity	oxidowl/cla
+w0468	ore	ore_ont_5764	sub	http://purl.org/olia/olia.owl#CausalAdverb	http://purl.org/olia/system.owl#LinguisticAnnotation	oxidowl/cla
+w0469	ore	ore_ont_5764	sub	http://purl.org/olia/stts.owl#SentenceInternalPunctuation	http://purl.org/olia/olia.owl#SecondaryPunctuation	elk/cla
+w0470	ore	ore_ont_5769	sub	http://www.absoluteiri.edu/RELAPPROXC53483	http://www.absoluteiri.edu/RELAPPROXC53482	whelk/cla
+w0471	ore	ore_ont_5774	sub	file:/D:/3party-APIs/colin/EDSOFunctionOntology.daml#Array	file:/D:/3party-APIs/colin/EDSOFunctionOntology.daml#MatlabDataType	oxidowl/cla
+w0472	ore	ore_ont_580	unsat	http://www.daml.org/2001/03/daml+oil#Nothing		oxidowl/cla
+w0473	ore	ore_ont_5834	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0474	ore	ore_ont_5834	sub	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#BlandFishCourse	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#ConsumableThing	elk/cla
+w0475	ore	ore_ont_5840	sub	http://www.absoluteiri.edu/RELAPPROXC2758	http://www.absoluteiri.edu/RELAPPROXC2757	whelk/cla
+w0476	ore	ore_ont_5852	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/F10_Person	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/E21_Person	oxidowl/cla
+w0477	ore	ore_ont_5857	sub	http://purl.org/obo/owl/GO#GO_0002135	http://purl.org/obo/owl/GO#GO_0001882	elk/cla
+w0478	ore	ore_ont_586	consistent			oxidowl/cla,oxidowl/con
+w0479	ore	ore_ont_5894	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,oxidowl/cla,whelk/cla
+w0480	ore	ore_ont_5940	sub	http://purl.obolibrary.org/obo/_#_hasValue__http://www.ebi.ac.uk/efo/swo/SWO_0000394__http://www.ebi.ac.uk/efo/swo/SWO_0000023	http://purl.obolibrary.org/obo/IAO_0000010	oxidowl/cla
+w0481	ore	ore_ont_5964	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0482	ore	ore_ont_5964	sub	http://semanticscience.org/resource/CHEMINF_000341	http://purl.obolibrary.org/obo/IAO_0000064	elk/cla,whelk/cla
+w0483	ore	ore_ont_5966	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#BlandFish	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/ea19299c-ae9f-4f9a-a2de-3a52ee71e696_oldonto.rdf#ConsumableThing	oxidowl/cla
+w0484	ore	ore_ont_6024	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/5829d1da-f6bd-4115-9aab-c35afec13c32_rm_v5.0.1.rdfs#E10	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/5829d1da-f6bd-4115-9aab-c35afec13c32_rm_v5.0.1.rdfs#E1	oxidowl/cla
+w0485	ore	ore_ont_6067	sub	http://purl.org/obo/owl/FBbi#FBbi_00000013	http://purl.org/obo/owl/FBbi#FBbi_00000419	oxidowl/cla
+w0486	ore	ore_ont_6102	sub	http://www.absoluteiri.edu/RELAPPROXC12309	http://www.absoluteiri.edu/RELAPPROXC12308	whelk/cla
+w0487	ore	ore_ont_6111	sub	http://www.owl-ontologies.com/unnamed.owl#Bunch_of_mitochondria	http://www.owl-ontologies.com/unnamed.owl#Bunch	elk/cla
+w0488	ore	ore_ont_6111	sub	http://www.owl-ontologies.com/unnamed.owl#Bunch_of_mitochondria	http://www.owl-ontologies.com/unnamed.owl#Probe	jfact/cla
+w0489	ore	ore_ont_6134	sub	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#Class_4	http://ontology.neuinfo.org/NIF/BiomaterialEntities/NIF-GrossAnatomy.owl#birnlex_1677	elk/cla,whelk/cla
+w0490	ore	ore_ont_6146	sub	http://purl.org/obo/owl/SO#SO_0000170	http://purl.org/obo/owl/SO#SO_0000727	jfact/cla,oxidowl/cla
+w0491	ore	ore_ont_6198	sub	http://purl.obolibrary.org/obo/OBA_0000002	http://purl.obolibrary.org/obo/OBA_0000001	oxidowl/cla
+w0492	ore	ore_ont_6226	sub	http://www.absoluteiri.edu/RELAPPROXC946	http://www.absoluteiri.edu/RELAPPROXC945	oxidowl/cla,whelk/cla
+w0493	ore	ore_ont_6246	sub	http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#quale	http://ontology.ip.rm.cnr.it/ontologies/DOLCE-Lite#abstract	elk/cla,oxidowl/cla
+w0494	ore	ore_ont_6258	unsat	http://www.loa-cnr.it/ontologies/OD/odSolutions.owl#CompetencyQuestion		oxidowl/cla
+w0495	ore	ore_ont_6272	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0496	ore	ore_ont_6272	sub	http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Beaujolais	http://www.w3.org/TR/2003/CR-owl-guide-20030818/wine#Gamay	elk/cla
+w0497	ore	ore_ont_6278	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0498	ore	ore_ont_6278	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0499	ore	ore_ont_6333	sub	http://ontology.dumontierlab.com/Ketone	http://ontology.dumontierlab.com/AcylCompound	elk/cla,konclude/cla,whelk/cla
+w0500	ore	ore_ont_6354	sub	http://sweet.jpl.nasa.gov/2.2/phenEnvirImpact.owl#AirPollution	http://sweet.jpl.nasa.gov/2.2/quan.owl#Property	openllet/cla
+w0501	ore	ore_ont_6423	sub	http://purl.obolibrary.org/obo/OBI_0100067	http://purl.obolibrary.org/obo/OBI_0000047	jfact/cla,oxidowl/cla
+w0502	ore	ore_ont_6437	sub	http://ccdb.ucsd.edu/SAO/1.2#sao1785599611	http://ccdb.ucsd.edu/SAO/1.2#sao1813327414	elk/cla,oxidowl/cla,whelk/cla
+w0503	ore	ore_ont_6443	sub	http://www.absoluteiri.edu/RELAPPROXC4976	http://sweet.jpl.nasa.gov/2.3/reprMath.owl#Collection	openllet/cla
+w0504	ore	ore_ont_6446	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,whelk/cla,whelk/con
+w0505	ore	ore_ont_6452	sub	http://www.absoluteiri.edu/RELAPPROXC4219	http://www.absoluteiri.edu/RELAPPROXC4265	jfact/cla
+w0506	ore	ore_ont_6483	sub	http://www.absoluteiri.edu/RELAPPROXC4957	http://sweet.jpl.nasa.gov/2.3/reprMathOperation.owl#MathematicalProcess	openllet/cla
+w0507	ore	ore_ont_6485	consistent			oxidowl/cla,oxidowl/con
+w0508	ore	ore_ont_6485	sub	http://ontology.dumontierlab.com/AcylBromideGroup	http://ontology.dumontierlab.com/Atom	elk/cla,whelk/cla
+w0509	ore	ore_ont_6495	sub	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#quality-space	http://www.loa-cnr.it/ontologies/DOLCE-Lite.owl#abstract	elk/cla,oxidowl/cla
+w0510	ore	ore_ont_6615	consistent			oxidowl/cla,oxidowl/con
+w0511	ore	ore_ont_6615	sub	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#AbstractMemberClass	http://www.cs.uwm.edu/~alnusair/ontologies/scro.owl#InnerClass	elk/cla,whelk/cla
+w0512	ore	ore_ont_668	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,whelk/cla,whelk/con
+w0513	ore	ore_ont_6696	sub	http://purl.org/obo/owl/GO#GO_0000022	http://purl.org/obo/owl/GO#GO_0051231	oxidowl/cla
+w0514	ore	ore_ont_6712	sub	http://ncicb.nci.nih.gov/xml/owl/EVS/Thesaurus.owl#AIDS-Related_Plasmablastic_Lymphoma_of_the_Oral_Cavity	http://ncicb.nci.nih.gov/xml/owl/EVS/Thesaurus.owl#AIDS-Related_Plasmablastic_Lymphoma_of_Mucosa_Site	elk/cla
+w0515	ore	ore_ont_6722	sub	http://www.absoluteiri.edu/RELAPPROXC50819	http://www.absoluteiri.edu/RELAPPROXC50818	whelk/cla
+w0516	ore	ore_ont_6727	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0517	ore	ore_ont_6792	sub	http://www.absoluteiri.edu/RELAPPROXC3455	http://www.absoluteiri.edu/RELAPPROXC3452	jfact/cla
+w0518	ore	ore_ont_6812	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E10.Transfer_of_Custody	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/85e7b868-f851-450f-943d-c2cfe8f8ecac_ish_label.rdfs#E1.CRM_Entity	oxidowl/cla
+w0519	ore	ore_ont_6822	sub	http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#EducationOrdering	http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#Education	elk/cla
+w0520	ore	ore_ont_6822	sub	http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#LanguageLevel	http://nazou.fiit.stuba.sk/nazou/ontologies/v0.6.15/classification#OrderingClassification	jfact/cla
+w0521	ore	ore_ont_6833	sub	http://www.absoluteiri.edu/RELAPPROXC38617	http://www.absoluteiri.edu/RELAPPROXC38616	whelk/cla
+w0522	ore	ore_ont_6835	sub	http://www.absoluteiri.edu/RELAPPROXC61077	http://www.absoluteiri.edu/RELAPPROXC61076	whelk/cla
+w0523	ore	ore_ont_6857	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0524	ore	ore_ont_6857	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0525	ore	ore_ont_6923	sub	http://purl.org/olia/olia.owl#CausalAdverb	http://purl.org/olia/system.owl#LinguisticAnnotation	oxidowl/cla
+w0526	ore	ore_ont_6934	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0527	ore	ore_ont_6934	sub	http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#DerivativeItem	http://www.science.uva.nl/~jliem/ontologies/QRvocabulary.owl#BehaviouralBuildingBlock	factpp/cla
+w0528	ore	ore_ont_6951	consistent			oxidowl/cla,oxidowl/con
+w0529	ore	ore_ont_6951	unsat	http://www.w3.org/2001/di/Group/Ontologies/DeliveryContext.owl#MeterToCentimeter		elk/cla,whelk/cla
+w0530	ore	ore_ont_6967	sub	http://www.photographyontology.org.uk/ontologies/photography/nikon.owl#Nikkor16-85VR	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#NormalLens	elk/cla,oxidowl/cla,whelk/cla
+w0531	ore	ore_ont_6967	nonsub	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#LargeFormatFilm	jfact/cla
+w0532	ore	ore_ont_6983	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0533	ore	ore_ont_6983	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0534	ore	ore_ont_699	consistent			jfact/cla,jfact/con
+w0535	ore	ore_ont_699	sub	http://micra.com/COSMO/COSMO.owl#AbilityToCauseDamage	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0536	ore	ore_ont_6999	unsat	http://laits.gmu.edu/~pzhao//GGWS/ontology/fgdc/instrument#Distortion_Type_Affine		elk/cla,oxidowl/cla,whelk/cla
+w0537	ore	ore_ont_7007	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0538	ore	ore_ont_7011	consistent			oxidowl/cla,oxidowl/con
+w0539	ore	ore_ont_7011	sub	http://www.ifomis.org/bfo/1.1#AlsatianWine	http://www.ifomis.org/bfo/1.1#IndependentContinuant	elk/cla,whelk/cla
+w0540	ore	ore_ont_7015	sub	http://purl.org/obo/owl/CMO#CMO_0000489	http://purl.org/obo/owl/CMO#CMO_0000751	oxidowl/cla
+w0541	ore	ore_ont_703	sub	http://purl.obolibrary.org/obo/FBbi_00000013	http://purl.obolibrary.org/obo/FBbi_00000419	oxidowl/cla
+w0542	ore	ore_ont_7108	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0543	ore	ore_ont_7179	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0544	ore	ore_ont_7203	sub	http://www.kupkb.org/data/kupo/KUPO_0001015	http://www.kupkb.org/data/kupo/KUPO_0001013	elk/cla
+w0545	ore	ore_ont_7204	sub	http://purl.obolibrary.org/obo/PR_000028456	http://purl.obolibrary.org/obo/PR_000000004	elk/cla
+w0546	ore	ore_ont_7216	sub	http://protegeuserexample#Budipine	http://protegeuserexample#Memantine	jfact/cla,oxidowl/cla
+w0547	ore	ore_ont_7226	sub	http://www.absoluteiri.edu/RELAPPROXC1023	http://aims.fao.org/aos/geopolitical.owl#area	oxidowl/cla
+w0548	ore	ore_ont_7270	sub	http://www.absoluteiri.edu/RELAPPROXC132	http://www.absoluteiri.edu/RELAPPROXC131	oxidowl/cla,whelk/cla
+w0549	ore	ore_ont_7270	sub	http://www.lia.deis.unibo.it/research/MIDAS/Ontologies/MIDAS_Request.owl#Request_Profile	http://www.absoluteiri.edu/RELAPPROXC142	jfact/cla
+w0550	ore	ore_ont_7327	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0551	ore	ore_ont_7327	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0552	ore	ore_ont_7339	sub	http://multimedialab.elis.ugent.be/users/chpoppe/Ontologies/Address.owl#AddressComponentTypes	http://multimedialab.elis.ugent.be/users/chpoppe/Ontologies/Address.owl#AddressComponentType	elk/cla,oxidowl/cla
+w0553	ore	ore_ont_7389	sub	http://www.absoluteiri.edu/RELAPPROXC15966	http://www.absoluteiri.edu/RELAPPROXC15965	whelk/cla
+w0554	ore	ore_ont_7455	sub	http://www.absoluteiri.edu/RELAPPROXC29699	http://www.absoluteiri.edu/RELAPPROXC29698	whelk/cla
+w0555	ore	ore_ont_7479	sub	http://www.absoluteiri.edu/RELAPPROXC4245	http://www.absoluteiri.edu/RELAPPROXC4291	jfact/cla
+w0556	ore	ore_ont_7499	sub	http://purl.obolibrary.org/obo/VO_0000005	http://purl.obolibrary.org/obo/VO_0000742	elk/cla
+w0557	ore	ore_ont_7517	consistent			oxidowl/cla,oxidowl/con
+w0558	ore	ore_ont_7517	sub	http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Agent	http://www.epistematica.com/ontologies/EsperantoLogicalSyntagmaticAnalysis#Syntagm	elk/cla
+w0559	ore	ore_ont_7532	sub	http://semanticscience.org/resource/SIO_000022	http://semanticscience.org/resource/SIO_000004	elk/cla,whelk/cla
+w0560	ore	ore_ont_7607	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0561	ore	ore_ont_7610	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0562	ore	ore_ont_7668	consistent			oxidowl/cla,oxidowl/con
+w0563	ore	ore_ont_7668	sub	http://swat.cse.lehigh.edu/onto/wine.owl#Semillon	http://swat.cse.lehigh.edu/onto/wine.owl#SauvignonBlanc	elk/cla,jfact/cla
+w0564	ore	ore_ont_7712	sub	http://purl.obolibrary.org/obo/CL_0001019	http://purl.obolibrary.org/obo/CL_0000763	elk/cla
+w0565	ore	ore_ont_7730	sub	http://www.ontologydesignpatterns.org/cp/owl/informationobjectsandrepresentationlanguages.owl#LinguisticObject	http://www.ontologydesignpatterns.org/cpont/codo/codkernel.owl#KnowledgeResource	elk/cla,oxidowl/cla,whelk/cla
+w0566	ore	ore_ont_7775	sub	http://purl.org/ycmi/senselab/neuron_ontology.owl#Canonical_Neuron_1	http://purl.org/ycmi/senselab/neuron_ontology.owl#Neuron	oxidowl/cla
+w0567	ore	ore_ont_7775	sub	http://purl.org/ycmi/senselab/neuron_ontology.owl#calcitonin	http://purl.org/ycmi/senselab/neuron_ontology.owl#amylin	jfact/cla
+w0568	ore	ore_ont_778	sub	http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#AfricanElephant	http://www.imbi.uni-freiburg.de/ontologies/2011/Animals.owl#OmnivoreAnimal	elk/cla,oxidowl/cla,whelk/cla
+w0569	ore	ore_ont_7817	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0570	ore	ore_ont_7818	sub	http://sweet.jpl.nasa.gov/ontology/units.owl#BaseUnitOrUnitDerivedtWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/ontology/units.owl#PrefixOrUnit	elk/cla,oxidowl/cla
+w0571	ore	ore_ont_7820	consistent			oxidowl/cla,oxidowl/con
+w0572	ore	ore_ont_7820	sub	http://www.indiana.edu/~awny/ontologies/scro.owl#AbstractMemberClass	http://www.indiana.edu/~awny/ontologies/scro.owl#InnerClass	elk/cla,whelk/cla
+w0573	ore	ore_ont_7828	sub	http://purl.org/olia/brown.owl#AdverbialNoun	http://purl.org/olia/olia.owl#CommonNoun	oxidowl/cla
+w0574	ore	ore_ont_7828	sub	http://purl.org/olia/brown.owl#Determiner	http://purl.org/olia/olia-top.owl#LinguisticConcept	elk/cla
+w0575	ore	ore_ont_7833	sub	http://purl.obolibrary.org/obo/WBPhenotype_0000036	http://purl.obolibrary.org/obo/WBPhenotype_0000535	jfact/cla,oxidowl/cla
+w0576	ore	ore_ont_786	sub	http://www.co-ode.org/ontologies/galen#Anonymous-669	http://www.co-ode.org/ontologies/galen#Anonymous-649	elk/cla,whelk/cla
+w0577	ore	ore_ont_7868	sub	http://www.absoluteiri.edu/RELAPPROXC70530	http://www.absoluteiri.edu/RELAPPROXC70529	whelk/cla
+w0578	ore	ore_ont_7877	sub	http://harmonisa.uni-klu.ac.at/ontology/corine-si.owl#DumpSites	http://harmonisa.uni-klu.ac.at/ontology/corine-si.owl#IndustrialOrCommercialUnits	elk/cla,oxidowl/cla,whelk/cla
+w0579	ore	ore_ont_7893	sub	http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#AbbauUndDeponieflaeche	http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#BetriebsgebietImAllgemeinen	elk/cla,oxidowl/cla,whelk/cla
+w0580	ore	ore_ont_7893	sub	http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#Kettendoerfer	http://harmonisa.uni-klu.ac.at/ontology/realraum.owl#LaendlicheSammelsiedlungStrassendorf	jfact/cla
+w0581	ore	ore_ont_7901	unsat	http://chem2bio2rdf.org/chem2bio2rdf.owl#DrugTreament		elk/cla,oxidowl/cla,whelk/cla
+w0582	ore	ore_ont_7969	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/5829d1da-f6bd-4115-9aab-c35afec13c32_rm_v5.0.1.rdfs#E10	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/5829d1da-f6bd-4115-9aab-c35afec13c32_rm_v5.0.1.rdfs#E1	oxidowl/cla
+w0583	ore	ore_ont_7988	consistent			whelk/cla,whelk/con
+w0584	ore	ore_ont_8006	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0585	ore	ore_ont_8006	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0586	ore	ore_ont_8019	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0587	ore	ore_ont_8019	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0588	ore	ore_ont_8030	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0589	ore	ore_ont_8030	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0590	ore	ore_ont_8042	consistent			oxidowl/cla,oxidowl/con,whelk/con
+w0591	ore	ore_ont_8042	sub	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#BlandFishCourse	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#ConsumableThing	elk/cla
+w0592	ore	ore_ont_8050	sub	http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#article-in-a-composite-publication	http://kmi.open.ac.uk/semanticweb/ontologies/owl/aktive-portal-ontology-latest.owl#book	elk/cla,oxidowl/cla,whelk/cla
+w0593	ore	ore_ont_8141	consistent			oxidowl/cla,oxidowl/con
+w0594	ore	ore_ont_8148	sub	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#AbilityToDance	http://colab.cim3.net/file/work/SICoP/ontac/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0595	ore	ore_ont_8166	sub	http://www.ontologydesignpatterns.org/ont/cnr/retescientifica.owl#Dipartimento	http://www.ontologydesignpatterns.org/ont/cnr/strutturacnr.owl#CentroDiSpesa	elk/cla,oxidowl/cla,whelk/cla
+w0596	ore	ore_ont_8250	sub	http://security.polito.it/ontology/virtual.owl#DomainWithRemoteDisk	http://security.polito.it/ontology/virtual.owl#Virtual	elk/cla,oxidowl/cla,whelk/cla
+w0597	ore	ore_ont_8273	sub	http://www.loa-cnr.it/ontologies/DUL.owl#Action	http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#Reference	elk/cla,whelk/cla
+w0598	ore	ore_ont_8273	sub	http://www.loa-cnr.it/ontologies/DUL.owl#Action	http://www.ontologydesignpatterns.org/ont/lmm/LMM_L1.owl#Context	jfact/cla
+w0599	ore	ore_ont_8294	consistent			oxidowl/con
+w0600	ore	ore_ont_8362	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0601	ore	ore_ont_8388	sub	http://purl.obolibrary.org/obo/PR_000025960	http://purl.obolibrary.org/obo/PR_000029067	elk/cla
+w0602	ore	ore_ont_8396	sub	http://purl.obolibrary.org/obo/GO_0000001	http://purl.obolibrary.org/obo/GO_0048308	oxidowl/cla
+w0603	ore	ore_ont_8429	sub	http://purl.org/olia/olia.owl#CausalAdverb	http://purl.org/olia/system.owl#LinguisticAnnotation	oxidowl/cla
+w0604	ore	ore_ont_8445	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,whelk/cla,whelk/con
+w0605	ore	ore_ont_8460	sub	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#argumentation-session	http://www.loa-cnr.it/ontologies/OD/OntologyDesign.owl#epistemic-influence-situation	elk/cla,oxidowl/cla,whelk/cla
+w0606	ore	ore_ont_850	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0607	ore	ore_ont_850	sub	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#BlandFishCourse	http://www.w3.org/TR/2003/CR-owl-guide-20030818/food#ConsumableThing	elk/cla
+w0608	ore	ore_ont_8509	sub	http://sweet.jpl.nasa.gov/ontology/substance.owl#C2	http://sweet.jpl.nasa.gov/ontology/substance.owl#ChemicalElement	elk/cla,oxidowl/cla,whelk/cla
+w0609	ore	ore_ont_8578	sub	http://ontology.dumontierlab.com/LineBarGraph	http://ontology.dumontierlab.com/LineGraph	oxidowl/cla
+w0610	ore	ore_ont_8595	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,oxidowl/cla,whelk/cla
+w0611	ore	ore_ont_8631	consistent			oxidowl/cla,oxidowl/con
+w0612	ore	ore_ont_8640	sub	http://www.absoluteiri.edu/RELAPPROXC1307	http://www.absoluteiri.edu/RELAPPROXC1306	oxidowl/cla,whelk/cla
+w0613	ore	ore_ont_8662	sub	http://www.absoluteiri.edu/RELAPPROXC24	http://www.absoluteiri.edu/RELAPPROXC23	oxidowl/cla,whelk/cla
+w0614	ore	ore_ont_8666	consistent			oxidowl/cla,oxidowl/con
+w0615	ore	ore_ont_8666	sub	http:/cui.unige.chch/isi/onto/inspire-TN#X_EmptyList	http:/cui.unige.chch/isi/onto/inspire-TN#X_List_Links	elk/cla,whelk/cla
+w0616	ore	ore_ont_8723	sub	http://www.absoluteiri.edu/RELAPPROXC63186	http://www.absoluteiri.edu/RELAPPROXC63185	whelk/cla
+w0617	ore	ore_ont_8779	sub	http://www.absoluteiri.edu/RELAPPROXC2268	http://www.absoluteiri.edu/RELAPPROXC11	oxidowl/cla
+w0618	ore	ore_ont_8786	consistent			oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0619	ore	ore_ont_8786	sub	http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Beaujolais	http://www.w3.org/2002/03owlt/miscellaneous/consistent001#Gamay	elk/cla
+w0620	ore	ore_ont_8844	sub	http://www.absoluteiri.edu/RELAPPROXC5543	http://www.absoluteiri.edu/RELAPPROXC5188	jfact/cla
+w0621	ore	ore_ont_8864	sub	http://purl.obolibrary.org/obo/MP_0000742	http://purl.obolibrary.org/obo/MP_0004005	jfact/cla,oxidowl/cla
+w0622	ore	ore_ont_8902	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0623	ore	ore_ont_8911	sub	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-social-object	http://www.loa-cnr.it/ontologies/ExtendedDnS.owl#agentive-figure	elk/cla,jfact/cla,whelk/cla
+w0624	ore	ore_ont_8911	consistent			oxidowl/cla,oxidowl/con
+w0625	ore	ore_ont_8916	sub	file:/C:/Lea/ontologies/versions%20ATOL/atol_v3.0.obo#Class_1	http://purl.org/obo/owlATOL_0000911	oxidowl/cla
+w0626	ore	ore_ont_8937	sub	http://www.absoluteiri.edu/RELAPPROXC24	http://www.absoluteiri.edu/RELAPPROXC23	oxidowl/cla,whelk/cla
+w0627	ore	ore_ont_8940	sub	http://purl.org/obo/owl/SO#SO_0000698	http://purl.org/obo/owl/SO#SO_0000697	jfact/cla,oxidowl/cla
+w0628	ore	ore_ont_8941	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,whelk/cla,whelk/con
+w0629	ore	ore_ont_8948	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnit	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	oxidowl/cla
+w0630	ore	ore_ont_8948	sub	http://sweet.jpl.nasa.gov/2.0/sciUnits.owl#BaseUnitOrUnitDerivedWithoutChangingOfDimension	http://sweet.jpl.nasa.gov/2.0/human.owl#HumanActivity	elk/cla
+w0631	ore	ore_ont_8975	sub	http://ontology.dumontierlab.com/LineBarGraph	http://ontology.dumontierlab.com/LineGraph	oxidowl/cla
+w0632	ore	ore_ont_9012	sub	http://www.co-ode.org/roberts/flower.owl#CarpelateFlower	http://www.co-ode.org/roberts/flower.owl#MonosporangiateFlower	elk/cla,oxidowl/cla,whelk/cla
+w0633	ore	ore_ont_9012	sub	http://www.co-ode.org/roberts/flower.owl#PerigynousFlower	http://www.co-ode.org/roberts/flower.owl#EpigynousFlower	jfact/cla
+w0634	ore	ore_ont_9024	sub	http://purl.org/biotop/core/dev#OrganismInteraction	http://purl.org/biotop/core/dev#BiologicalAction	elk/cla,jfact/cla,whelk/cla
+w0635	ore	ore_ont_9024	consistent			oxidowl/cla,oxidowl/con
+w0636	ore	ore_ont_904	sub	http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#LC_Dicarboxylic_acids	http://NUS.I2R.lipidontology.biochem.nus.edu.sg/lipidversion3.owl#Biological_Entity	elk/cla,whelk/cla
+w0637	ore	ore_ont_9054	sub	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#MediumFormatFilm	elk/cla,oxidowl/cla,whelk/cla
+w0638	ore	ore_ont_9054	nonsub	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#120RollFilm	http://www.photographyontology.org.uk/ontologies/photography/photography.owl#LargeFormatFilm	jfact/cla
+w0639	ore	ore_ont_9096	sub	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid	http://sweet.jpl.nasa.gov/2.0/chemState.owl#ChemicalState	elk/cla
+w0640	ore	ore_ont_9096	sub	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Gas	http://sweet.jpl.nasa.gov/2.0/chemState.owl#Fluid	oxidowl/cla
+w0641	ore	ore_ont_9122	sub	http://www.absoluteiri.edu/RELAPPROXC352	http://www.absoluteiri.edu/RELAPPROXC351	whelk/cla
+w0642	ore	ore_ont_9151	consistent			jfact/cla,jfact/con
+w0643	ore	ore_ont_9151	sub	http://micra.com/COSMO/COSMO.owl#ApplyingPaint	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0644	ore	ore_ont_9240	sub	http://www.bioassayontology.org/bao#BAO_0200001	http://www.bioassayontology.org/bao#BAO_0200079	elk/cla,oxidowl/cla,whelk/cla
+w0645	ore	ore_ont_9248	sub	http://sweet.jpl.nasa.gov/2.0/chemCharge.owl#Neutral	http://sweet.jpl.nasa.gov/2.0/chem.owl#Chemical	elk/cla,whelk/cla
+w0646	ore	ore_ont_9386	sub	http://www.absoluteiri.edu/RELAPPROXC3139	http://www.absoluteiri.edu/RELAPPROXC3138	oxidowl/cla,whelk/cla
+w0647	ore	ore_ont_9402	sub	http://purl.obolibrary.org/obo/PO_0000224	http://purl.obolibrary.org/obo/PO_0006079	oxidowl/cla
+w0648	ore	ore_ont_9422	sub	http://www.sensocomune.org/ontologies/SensoComune.owl#Feature	http://www.sensocomune.org/ontologies/SensoComune.owl#ConcreteEntity	elk/cla,oxidowl/cla
+w0649	ore	ore_ont_9429	sub	http://purl.obolibrary.org/obo/OBI_0000023	http://purl.obolibrary.org/obo/IAO_0000027	factpp/cla,jfact/cla
+w0650	ore	ore_ont_9540	sub	http://krono.act.uji.es/people/Ernesto/qimage-ontology/OntologyQimage.owl#Image_type	http://krono.act.uji.es/people/Ernesto/qimage-ontology/QimageUJIDescriptions.owl#Image_with_uji_office_door	elk/cla,konclude/cla,whelk/cla
+w0651	ore	ore_ont_9540	consistent			oxidowl/cla,oxidowl/con
+w0652	ore	ore_ont_9557	sub	http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginningTime	http://osm.cs.byu.edu/CS652s04/ontologies/OWL/obituary.owl#BeginninggTime	elk/cla,whelk/cla
+w0653	ore	ore_ont_9577	consistent			jfact/cla,jfact/con
+w0654	ore	ore_ont_9577	sub	http://micra.com/COSMO/COSMO.owl#ApplyingPaint	http://micra.com/COSMO/COSMO.owl#InheritableType	elk/cla,whelk/cla
+w0655	ore	ore_ont_9635	unsat	http://www.w3.org/2006/10/rifraf#InvalidParameter_should_be_disjointwithOWLThing		elk/cla,oxidowl/cla,whelk/cla
+w0656	ore	ore_ont_9635	sub	http://www.w3.org/2006/10/rifraf#FiniteSemanticStructure	http://www.w3.org/2006/10/rifraf#FiniteRuleSetModel	jfact/cla
+w0657	ore	ore_ont_9662	sub	http://semanticscience.org/resource/SIO_000022	http://semanticscience.org/resource/SIO_000004	elk/cla,oxidowl/cla,whelk/cla
+w0658	ore	ore_ont_9684	sub	http://purl.org/obo/owl/UBERON#UBERON_0001578	http://purl.org/obo/owl/UBERON#UBERON_0004121	elk/cla,whelk/cla
+w0659	ore	ore_ont_9690	sub	http://lod.taxonconcept.org/ontology/txn.owl#Occurrence	http://purl.org/NET/c4dm/event.owl#Event	oxidowl/cla
+w0660	ore	ore_ont_9695	sub	http://purl.obolibrary.org/obo/WBPhenotype_0000407	http://purl.obolibrary.org/obo/WBPhenotype_0001509	jfact/cla,oxidowl/cla
+w0661	ore	ore_ont_9786	sub	http://semanticscience.org/resource/SIO_000019	http://semanticscience.org/resource/SIO_000003	elk/cla,whelk/cla
+w0662	ore	ore_ont_9800	consistent			jfact/cla,jfact/con,oxidowl/cla,oxidowl/con
+w0663	ore	ore_ont_9805	sub	http://www.absoluteiri.edu/RELAPPROXC60	http://www.absoluteiri.edu/RELAPPROXC59	oxidowl/cla,whelk/cla
+w0664	ore	ore_ont_9854	sub	http://www.owl-ontologies.com/unnamed.owl#Aborrecido	http://www.owl-ontologies.com/unnamed.owl#Emoção	oxidowl/cla
+w0665	ore	ore_ont_9855	sub	http://www.co-ode.org/ontologies/galen#Anonymous-361	http://www.co-ode.org/ontologies/galen#AnatomyInBodyCavity	elk/cla,whelk/cla
+w0666	ore	ore_ont_9857	sub	http://purl.org/obo/owl/GO#GO_0060980	http://purl.org/obo/owl/GO#GO_0035441	jfact/cla,oxidowl/cla
+w0667	ore	ore_ont_9864	sub	http://purl.org/olia/genia.owl#BaseForm	http://purl.org/olia/olia-top.owl#MorphosyntacticCategory	oxidowl/cla
+w0668	ore	ore_ont_9864	sub	http://purl.org/olia/genia.owl#Particle	http://purl.org/olia/olia-top.owl#LinguisticConcept	elk/cla
+w0669	ore	ore_ont_9884	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/37655913-5760-4cc7-930b-1bcc44039b01_tap.rdf#ADConverter	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/37655913-5760-4cc7-930b-1bcc44039b01_tap.rdf#AudioAccessory	oxidowl/cla
+w0670	ore	ore_ont_9890	sub	http://www.ifomis.org/bfo/1.1#AlsatianWine	http://www.ifomis.org/bfo/1.1#IndependentContinuant	elk/cla,whelk/cla
+w0671	ore	ore_ont_9890	consistent			oxidowl/con
+w0672	ore	ore_ont_9941	sub	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#AgreementMethodType	file:/media/owl/Seagate%20Expansion%20Drive/mowlcorp_rep/mowlcorp_2014.10.07_orig/files/56c621b6-dc1e-47cd-bed6-5db84be21d10_xenc.owl#EncryptionPropertyType	elk/cla,oxidowl/cla,whelk/cla
+w0673	ore	ore_ont_9957	unsat	http://sswapmeet.sswap.info/ENVO/ENVO_00000344		oxidowl/cla
+w0674	ore	ore_ont_9998	sub	http://purl.org/obo/owl/GO#GO_0021772	http://purl.org/obo/owl/GO#GO_0021988	jfact/cla,oxidowl/cla
+w0675	random	fuzz-blocking-fzb0-b51_59	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0676	random	fuzz-blocking-fzb0-b51_59	sub	http://ex.org/D	http://ex.org/E	sequoia/cla
+w0677	random	fuzz-blocking-fzb0-b51_97	sub	http://ex.org/A	http://ex.org/C	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0678	random	fuzz-blocking-fzb0-b52_8	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0679	random	fuzz-blocking-fzb0-b52_93	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0680	random	fuzz-blocking-fzb0-b53_11	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0681	random	fuzz-blocking-fzb0-b53_141	unsat	http://ex.org/B		elk/cla,oxidowl/cla,whelk/cla
+w0682	random	fuzz-blocking-fzb0-b53_145	sub	http://ex.org/A	http://ex.org/G	elk/cla,oxidowl/cla,whelk/cla
+w0683	random	fuzz-blocking-fzb0-b53_83	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0684	random	fuzz-blocking-fzb0-b54_121	sub	http://ex.org/A	http://ex.org/B	elk/cla,whelk/cla
+w0685	random	fuzz-blocking-fzb0-b54_14	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0686	random	fuzz-blocking-fzb0-b54_54	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0687	random	fuzz-blocking-fzb0-b54_60	unsat	http://ex.org/A		elk/cla,whelk/cla
+w0688	random	fuzz-blocking-fzb0-b55_103	unsat	http://ex.org/E		elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0689	random	fuzz-blocking-fzb0-b55_107	sub	http://ex.org/A	http://ex.org/D	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0690	random	fuzz-blocking-fzb0-b55_110	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0691	random	fuzz-blocking-fzb0-b55_14	sub	http://ex.org/A	http://ex.org/B	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0692	random	fuzz-blocking-fzb0-b55_39	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0693	random	fuzz-blocking-fzb0-b55_8	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0694	random	fuzz-blocking-fzb0-b56_45	unsat	http://ex.org/E		elk/cla,konclude-head/cla,konclude/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0695	random	fuzz-blocking-fzb0-b56_57	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0696	random	fuzz-blocking-fzb0-b56_74	unsat	http://ex.org/B		elk/cla,oxidowl/cla,whelk/cla
+w0697	random	fuzz-blocking-fzb0-b57_14	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w0698	random	fuzz-blocking-fzb0-b57_43	sub	http://ex.org/B	http://ex.org/A	elk/cla,openllet/cla,oxidowl/cla,whelk/cla
+w0699	random	fuzz-blocking-fzb0-b57_77	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0700	random	fuzz-blocking-fzb0-b57_92	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w0701	random	fuzz-blocking-fzb0-b57_92	sub	http://ex.org/C	http://ex.org/A	jfact/cla,sequoia/cla
+w0702	random	fuzz-blocking-fzb0-b58_107	unsat	http://ex.org/E		elk/cla,whelk/cla
+w0703	random	fuzz-blocking-fzb0-b58_134	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0704	random	fuzz-blocking-fzb0-b58_134	sub	http://ex.org/B	http://ex.org/G	konclude/cla,sequoia/cla
+w0705	random	fuzz-blocking-fzb0-b58_145	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0706	random	fuzz-blocking-fzb0-b58_149	unsat	http://ex.org/B		elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0707	random	fuzz-blocking-fzb0-b58_30	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0708	random	fuzz-blocking-fzb0-b58_30	sub	http://ex.org/A	http://ex.org/D	sequoia/cla
+w0709	random	fuzz-blocking-fzb0-b58_42	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0710	random	fuzz-blocking-fzb0-b58_45	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0711	random	fuzz-blocking-fzb1-b51_104	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0712	random	fuzz-blocking-fzb1-b51_104	sub	http://ex.org/G	http://ex.org/C	sequoia/cla
+w0713	random	fuzz-blocking-fzb1-b51_132	sub	http://ex.org/B	http://ex.org/A	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0714	random	fuzz-blocking-fzb1-b51_49	sub	http://ex.org/A	http://ex.org/B	elk/cla,sequoia/cla,whelk/cla
+w0715	random	fuzz-blocking-fzb1-b51_49	unsat	http://ex.org/E		oxidowl/cla,rustdl/cla
+w0716	random	fuzz-blocking-fzb1-b51_49	sub	http://ex.org/B	http://ex.org/A	jfact/cla
+w0717	random	fuzz-blocking-fzb1-b51_87	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0718	random	fuzz-blocking-fzb1-b52_123	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0719	random	fuzz-blocking-fzb1-b52_42	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0720	random	fuzz-blocking-fzb1-b52_65	sub	http://ex.org/A	http://ex.org/D	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0721	random	fuzz-blocking-fzb1-b52_90	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0722	random	fuzz-blocking-fzb1-b53_76	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0723	random	fuzz-blocking-fzb1-b53_76	sub	http://ex.org/F	http://ex.org/E	jfact/cla,sequoia/cla
+w0724	random	fuzz-blocking-fzb1-b54_123	unsat	http://ex.org/A		elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0725	random	fuzz-blocking-fzb1-b54_28	unsat	http://ex.org/C		elk/cla,oxidowl/cla,whelk/cla
+w0726	random	fuzz-blocking-fzb1-b54_28	sub	http://ex.org/A	http://ex.org/B	sequoia/cla
+w0727	random	fuzz-blocking-fzb1-b54_64	sub	http://ex.org/B	http://ex.org/A	elk/cla,oxidowl/cla,whelk/cla
+w0728	random	fuzz-blocking-fzb1-b55_113	sub	http://ex.org/B	http://ex.org/A	elk/cla,oxidowl/cla,whelk/cla
+w0729	random	fuzz-blocking-fzb1-b55_4	sub	http://ex.org/B	http://ex.org/G	elk/cla,konclude-head/cla,konclude/cla,oxidowl/cla,whelk/cla
+w0730	random	fuzz-blocking-fzb1-b55_4	sub	http://ex.org/G	http://ex.org/B	jfact/cla
+w0731	random	fuzz-blocking-fzb1-b55_56	unsat	http://ex.org/A		oxidowl/cla,rustdl/cla
+w0732	random	fuzz-blocking-fzb1-b55_60	sub	http://ex.org/A	http://ex.org/C	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0733	random	fuzz-blocking-fzb1-b55_77	sub	http://ex.org/A	http://ex.org/C	elk/cla,oxidowl/cla,whelk/cla
+w0734	random	fuzz-blocking-fzb1-b56_113	sub	http://ex.org/B	http://ex.org/A	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0735	random	fuzz-blocking-fzb1-b56_86	unsat	http://ex.org/F		elk/cla,konclude/cla,oxidowl/cla,whelk/cla
+w0736	random	fuzz-blocking-fzb1-b56_89	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0737	random	fuzz-blocking-fzb1-b58_110	sub	http://ex.org/A	http://ex.org/F	elk/cla,konclude/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0738	random	fuzz-blocking-fzb1-b58_119	unsat	http://ex.org/B		elk/cla,konclude/cla,oxidowl/cla,whelk/cla
+w0739	random	fuzz-blocking-fzb1-b58_119	unsat	http://ex.org/C		rustdl/cla
+w0740	random	fuzz-blocking-fzb1-b58_120	unsat	http://ex.org/C		elk/cla,oxidowl/cla,whelk/cla
+w0741	random	fuzz-blocking-fzb1-b58_129	sub	http://ex.org/F	http://ex.org/C	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0742	random	fuzz-blocking-fzb1-b58_64	sub	http://ex.org/F	http://ex.org/D	elk/cla,oxidowl/cla,whelk/cla
+w0743	random	fuzz-blocking-fzb1-b58_9	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0744	random	fuzz-blocking-fzb2-b51_105	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0745	random	fuzz-blocking-fzb2-b51_119	unsat	http://ex.org/B		elk/cla,oxidowl/cla,whelk/cla
+w0746	random	fuzz-blocking-fzb2-b51_50	sub	http://ex.org/C	http://ex.org/A	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0747	random	fuzz-blocking-fzb2-b52_41	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0748	random	fuzz-blocking-fzb2-b52_69	unsat	http://ex.org/C		elk/cla,oxidowl/cla,whelk/cla
+w0749	random	fuzz-blocking-fzb2-b52_69	unsat	http://ex.org/B		rustdl/cla
+w0750	random	fuzz-blocking-fzb2-b52_79	unsat	http://ex.org/D		elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0751	random	fuzz-blocking-fzb2-b52_89	sub	http://ex.org/A	http://ex.org/E	elk/cla,sequoia/cla,whelk/cla
+w0752	random	fuzz-blocking-fzb2-b53_105	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0753	random	fuzz-blocking-fzb2-b53_98	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0754	random	fuzz-blocking-fzb2-b54_20	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w0755	random	fuzz-blocking-fzb2-b54_20	sub	http://ex.org/F	http://ex.org/A	jfact/cla
+w0756	random	fuzz-blocking-fzb2-b55_132	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0757	random	fuzz-blocking-fzb2-b55_143	sub	http://ex.org/E	http://ex.org/D	elk/cla,oxidowl/cla,whelk/cla
+w0758	random	fuzz-blocking-fzb2-b57_112	unsat	http://ex.org/C		elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0759	random	fuzz-blocking-fzb2-b57_2	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0760	random	fuzz-blocking-fzb2-b58_36	unsat	http://ex.org/E		elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0761	random	fuzz-blocking-fzb2-b58_36	sub	http://ex.org/D	http://ex.org/B	jfact/cla
+w0762	random	fuzz-blocking-fzb2-b58_71	unsat	http://ex.org/D		elk/cla,oxidowl/cla,whelk/cla
+w0763	random	fuzz-blocking-fzb2-b58_75	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0764	random	fuzz-blocking-fzb3-b51_27	unsat	http://ex.org/E		elk/cla,sequoia/cla,whelk/cla
+w0765	random	fuzz-blocking-fzb3-b51_27	sub	http://ex.org/G	http://ex.org/D	jfact/cla
+w0766	random	fuzz-blocking-fzb3-b51_32	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0767	random	fuzz-blocking-fzb3-b51_32	sub	http://ex.org/B	http://ex.org/C	sequoia/cla
+w0768	random	fuzz-blocking-fzb3-b52_119	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0769	random	fuzz-blocking-fzb3-b52_4	unsat	http://ex.org/C		elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0770	random	fuzz-blocking-fzb3-b52_94	unsat	http://ex.org/A		oxidowl/cla
+w0771	random	fuzz-blocking-fzb3-b53_135	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0772	random	fuzz-blocking-fzb3-b53_142	sub	http://ex.org/B	http://ex.org/C	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0773	random	fuzz-blocking-fzb3-b53_36	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w0774	random	fuzz-blocking-fzb3-b54_121	sub	http://ex.org/A	http://ex.org/B	elk/cla,whelk/cla
+w0775	random	fuzz-blocking-fzb3-b54_126	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0776	random	fuzz-blocking-fzb3-b54_42	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0777	random	fuzz-blocking-fzb3-b54_8	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0778	random	fuzz-blocking-fzb3-b55_116	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0779	random	fuzz-blocking-fzb3-b55_12	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0780	random	fuzz-blocking-fzb3-b55_127	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0781	random	fuzz-blocking-fzb3-b55_135	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0782	random	fuzz-blocking-fzb3-b55_87	unsat	http://ex.org/A		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0783	random	fuzz-blocking-fzb3-b56_72	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0784	random	fuzz-blocking-fzb3-b56_99	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0785	random	fuzz-blocking-fzb3-b57_11	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0786	random	fuzz-blocking-fzb3-b57_11	sub	http://ex.org/E	http://ex.org/C	konclude/cla
+w0787	random	fuzz-blocking-fzb3-b57_16	sub	http://ex.org/A	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w0788	random	fuzz-blocking-fzb3-b58_135	sub	http://ex.org/A	http://ex.org/B	elk/cla,sequoia/cla,whelk/cla
+w0789	random	fuzz-blocking-fzb3-b58_135	unsat	http://ex.org/C		oxidowl/cla,rustdl/cla
+w0790	random	fuzz-blocking-fzb3-b58_21	unsat	http://ex.org/D		elk/cla,oxidowl/cla,whelk/cla
+w0791	random	fuzz-blocking-fzb3-b58_21	sub	http://ex.org/A	http://ex.org/B	sequoia/cla
+w0792	random	fuzz-blocking-fzb3-b58_90	unsat	http://ex.org/A		oxidowl/cla,rustdl/cla
+w0793	random	fuzz-blocking-fzb4-b52_131	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0794	random	fuzz-blocking-fzb4-b52_20	unsat	http://ex.org/A		oxidowl/cla
+w0795	random	fuzz-blocking-fzb4-b52_55	sub	http://ex.org/A	http://ex.org/G	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0796	random	fuzz-blocking-fzb4-b52_70	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0797	random	fuzz-blocking-fzb4-b52_70	sub	http://ex.org/A	http://ex.org/C	jfact/cla
+w0798	random	fuzz-blocking-fzb4-b53_138	sub	http://ex.org/G	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0799	random	fuzz-blocking-fzb4-b53_21	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0800	random	fuzz-blocking-fzb4-b53_76	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0801	random	fuzz-blocking-fzb4-b53_76	sub	http://ex.org/F	http://ex.org/E	jfact/cla,sequoia/cla
+w0802	random	fuzz-blocking-fzb4-b53_86	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0803	random	fuzz-blocking-fzb4-b54_64	sub	http://ex.org/B	http://ex.org/A	elk/cla,oxidowl/cla,whelk/cla
+w0804	random	fuzz-blocking-fzb4-b54_70	unsat	http://ex.org/E		elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0805	random	fuzz-blocking-fzb4-b55_2	sub	http://ex.org/B	http://ex.org/C	elk/cla,oxidowl/cla,whelk/cla
+w0806	random	fuzz-blocking-fzb4-b55_4	sub	http://ex.org/B	http://ex.org/G	elk/cla,jfact/cla,konclude-head/cla,konclude/cla,oxidowl/cla,whelk/cla
+w0807	random	fuzz-blocking-fzb4-b55_97	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0808	random	fuzz-blocking-fzb4-b56_119	sub	http://ex.org/A	http://ex.org/B	elk/cla,jfact/cla,whelk/cla
+w0809	random	fuzz-blocking-fzb4-b56_143	unsat	http://ex.org/A		elk/cla,whelk/cla
+w0810	random	fuzz-blocking-fzb4-b56_15	unsat	http://ex.org/F		elk/cla,oxidowl/cla,whelk/cla
+w0811	random	fuzz-blocking-fzb4-b56_70	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0812	random	fuzz-blocking-fzb4-b57_137	sub	http://ex.org/A	http://ex.org/C	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0813	random	fuzz-blocking-fzb4-b57_16	sub	http://ex.org/A	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w0814	random	fuzz-blocking-fzb4-b57_49	unsat	http://ex.org/D		elk/cla,oxidowl/cla,whelk/cla
+w0815	random	fuzz-blocking-fzb4-b58_117	sub	http://ex.org/E	http://ex.org/G	elk/cla,jfact/cla,whelk/cla
+w0816	random	fuzz-blocking-fzb4-b58_117	unsat	http://ex.org/A		oxidowl/cla,rustdl/cla
+w0817	random	fuzz-blocking-fzb4-b58_143	unsat	http://ex.org/A		oxidowl/cla
+w0818	random	fuzz-blocking-fzb4-b58_79	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0819	random	fuzz-blocking-fzb4-b58_79	sub	http://ex.org/B	http://ex.org/D	jfact/cla
+w0820	random	fuzz-blocking-fzb4-b58_79	sub	http://ex.org/D	http://ex.org/B	konclude/cla
+w0821	random	fuzz-blocking-fzb5-b61_125	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0822	random	fuzz-blocking-fzb5-b61_18	sub	http://ex.org/D	http://ex.org/C	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0823	random	fuzz-blocking-fzb5-b61_19	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0824	random	fuzz-blocking-fzb5-b61_21	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0825	random	fuzz-blocking-fzb5-b61_53	sub	http://ex.org/A	http://ex.org/D	elk/cla,oxidowl/cla,whelk/cla
+w0826	random	fuzz-blocking-fzb5-b62_108	unsat	http://ex.org/B		elk/cla,oxidowl/cla,whelk/cla
+w0827	random	fuzz-blocking-fzb5-b62_114	sub	http://ex.org/G	http://ex.org/B	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0828	random	fuzz-blocking-fzb5-b62_127	unsat	http://ex.org/A		elk/cla,whelk/cla
+w0829	random	fuzz-blocking-fzb5-b62_93	sub	http://ex.org/A	http://ex.org/C	elk/cla,oxidowl/cla,whelk/cla
+w0830	random	fuzz-blocking-fzb5-b63_147	unsat	http://ex.org/A		oxidowl/cla
+w0831	random	fuzz-blocking-fzb5-b63_75	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0832	random	fuzz-blocking-fzb5-b63_79	unsat	http://ex.org/C		elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0833	random	fuzz-blocking-fzb5-b64_55	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0834	random	fuzz-blocking-fzb5-b64_67	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0835	random	fuzz-blocking-fzb5-b64_82	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0836	random	fuzz-blocking-fzb5-b64_93	sub	http://ex.org/B	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w0837	random	fuzz-blocking-fzb5-b65_12	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0838	random	fuzz-blocking-fzb5-b65_80	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0839	random	fuzz-blocking-fzb5-b66_118	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0840	random	fuzz-blocking-fzb5-b66_29	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0841	random	fuzz-blocking-fzb5-b66_38	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w0842	random	fuzz-blocking-fzb5-b67_101	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0843	random	fuzz-blocking-fzb5-b67_128	sub	http://ex.org/F	http://ex.org/A	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0844	random	fuzz-blocking-fzb5-b67_128	sub	http://ex.org/D	http://ex.org/C	sequoia/cla
+w0845	random	fuzz-blocking-fzb5-b67_134	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0846	random	fuzz-blocking-fzb5-b67_145	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0847	random	fuzz-blocking-fzb5-b67_57	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0848	random	fuzz-blocking-fzb5-b68_117	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0849	random	fuzz-blocking-fzb5-b68_131	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0850	random	fuzz-blocking-fzb5-b68_14	sub	http://ex.org/F	http://ex.org/A	elk/cla,konclude-head/cla,konclude/cla,oxidowl/cla,whelk/cla
+w0851	random	fuzz-blocking-fzb5-b68_81	sub	http://ex.org/A	http://ex.org/E	elk/cla,whelk/cla
+w0852	random	fuzz-blocking-fzb6-b51_12	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0853	random	fuzz-blocking-fzb6-b51_140	sub	http://ex.org/C	http://ex.org/A	elk/cla,jfact/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0854	random	fuzz-blocking-fzb6-b51_35	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0855	random	fuzz-blocking-fzb6-b51_45	unsat	http://ex.org/F		elk/cla,oxidowl/cla,whelk/cla
+w0856	random	fuzz-blocking-fzb6-b51_92	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w0857	random	fuzz-blocking-fzb6-b52_61	unsat	http://ex.org/C		elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0858	random	fuzz-blocking-fzb6-b53_100	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0859	random	fuzz-blocking-fzb6-b54_17	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0860	random	fuzz-blocking-fzb6-b55_18	sub	http://ex.org/B	http://ex.org/F	oxidowl/cla
+w0861	random	fuzz-blocking-fzb6-b55_25	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0862	random	fuzz-blocking-fzb6-b55_50	unsat	http://ex.org/C		elk/cla,oxidowl/cla,whelk/cla
+w0863	random	fuzz-blocking-fzb6-b55_50	unsat	http://ex.org/E		rustdl/cla
+w0864	random	fuzz-blocking-fzb6-b55_85	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0865	random	fuzz-blocking-fzb6-b56_129	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0866	random	fuzz-blocking-fzb6-b56_130	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0867	random	fuzz-blocking-fzb6-b56_40	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0868	random	fuzz-blocking-fzb6-b56_43	sub	http://ex.org/A	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w0869	random	fuzz-blocking-fzb6-b56_50	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0870	random	fuzz-blocking-fzb6-b56_54	unsat	http://ex.org/A		elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0871	random	fuzz-blocking-fzb6-b57_45	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0872	random	fuzz-blocking-fzb6-b57_60	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0873	random	fuzz-blocking-fzb6-b57_63	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0874	random	fuzz-blocking-fzb6-b57_63	unsat	http://ex.org/E		rustdl/cla
+w0875	random	fuzz-blocking-fzb6-b58_40	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0876	random	fuzz-blocking-fzb6-b58_41	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0877	random	fuzz-blocking-fzb6-b58_46	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0878	random	fuzz-blocking-fzb6-b58_88	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0879	random	fuzz-blocking-fzb7-b61_22	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0880	random	fuzz-blocking-fzb7-b61_96	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0881	random	fuzz-blocking-fzb7-b62_123	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0882	random	fuzz-blocking-fzb7-b62_73	unsat	http://ex.org/E		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0883	random	fuzz-blocking-fzb7-b62_95	unsat	http://ex.org/D		rustdl/cla
+w0884	random	fuzz-blocking-fzb7-b62_96	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0885	random	fuzz-blocking-fzb7-b63_106	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0886	random	fuzz-blocking-fzb7-b63_106	unsat	http://ex.org/D		rustdl/cla
+w0887	random	fuzz-blocking-fzb7-b63_7	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0888	random	fuzz-blocking-fzb7-b64_104	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0889	random	fuzz-blocking-fzb7-b64_12	unsat	http://ex.org/B		elk/cla,oxidowl/cla,whelk/cla
+w0890	random	fuzz-blocking-fzb7-b64_99	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0891	random	fuzz-blocking-fzb7-b65_20	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0892	random	fuzz-blocking-fzb7-b65_40	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0893	random	fuzz-blocking-fzb7-b65_40	sub	http://ex.org/G	http://ex.org/F	openllet/cla,sequoia/cla
+w0894	random	fuzz-blocking-fzb7-b66_130	unsat	http://ex.org/A		oxidowl/cla,rustdl/cla
+w0895	random	fuzz-blocking-fzb7-b66_82	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0896	random	fuzz-blocking-fzb7-b67_61	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0897	random	fuzz-blocking-fzb7-b67_96	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0898	random	fuzz-blocking-fzb7-b67_96	sub	http://ex.org/B	http://ex.org/A	sequoia/cla
+w0899	random	fuzz-blocking-fzb7-b68_115	unsat	http://ex.org/C		elk/cla,whelk/cla
+w0900	random	fuzz-blocking-fzb7-b68_68	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0901	random	fuzz-standard-fz2-m11_117	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0902	random	fuzz-standard-fz2-m11_128	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0903	random	fuzz-standard-fz2-m12_104	inconsistent			elk/cla,elk/con
+w0904	random	fuzz-standard-fz2-m12_116	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0905	random	fuzz-standard-fz2-m12_12	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0906	random	fuzz-standard-fz2-m12_55	sub	http://ex.org/B	http://ex.org/F	oxidowl/cla
+w0907	random	fuzz-standard-fz2-m12_6	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0908	random	fuzz-standard-fz2-m13_140	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0909	random	fuzz-standard-fz2-m13_99	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0910	random	fuzz-standard-fz2-m14_149	sub	http://ex.org/D	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w0911	random	fuzz-standard-fz2-m14_18	sub	http://ex.org/B	http://ex.org/A	elk/cla,jfact/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0912	random	fuzz-standard-fz2-m14_41	sub	http://ex.org/B	http://ex.org/G	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0913	random	fuzz-standard-fz2-m14_44	unsat	http://ex.org/A		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0914	random	fuzz-standard-fz2-m14_67	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0915	random	fuzz-standard-fz2-m14_82	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0916	random	fuzz-standard-fz2-m14_93	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0917	random	fuzz-standard-fz3-m21_101	unsat	http://ex.org/G		elk/cla,oxidowl/cla,whelk/cla
+w0918	random	fuzz-standard-fz3-m21_110	sub	http://ex.org/B	http://ex.org/A	elk/cla,whelk/cla
+w0919	random	fuzz-standard-fz3-m21_110	unsat	http://ex.org/C		oxidowl/cla,rustdl/cla
+w0920	random	fuzz-standard-fz3-m21_132	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0921	random	fuzz-standard-fz3-m21_136	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0922	random	fuzz-standard-fz3-m21_154	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0923	random	fuzz-standard-fz3-m21_168	inconsistent			elk/cla,elk/con
+w0924	random	fuzz-standard-fz3-m21_174	sub	http://ex.org/A	http://ex.org/G	elk/cla,oxidowl/cla,whelk/cla
+w0925	random	fuzz-standard-fz3-m21_204	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0926	random	fuzz-standard-fz3-m21_222	sub	http://ex.org/A	http://ex.org/D	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0927	random	fuzz-standard-fz3-m21_36	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0928	random	fuzz-standard-fz3-m21_91	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0929	random	fuzz-standard-fz3-m22_105	sub	http://ex.org/A	http://ex.org/D	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0930	random	fuzz-standard-fz3-m22_115	inconsistent			elk/cla,elk/con
+w0931	random	fuzz-standard-fz3-m22_131	inconsistent			elk/cla,elk/con
+w0932	random	fuzz-standard-fz3-m22_149	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0933	random	fuzz-standard-fz3-m22_160	inconsistent			elk/cla,elk/con
+w0934	random	fuzz-standard-fz3-m22_186	unsat	http://ex.org/A		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0935	random	fuzz-standard-fz3-m22_210	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0936	random	fuzz-standard-fz3-m22_36	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0937	random	fuzz-standard-fz3-m22_59	inconsistent			elk/cla,elk/con
+w0938	random	fuzz-standard-fz3-m22_6	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0939	random	fuzz-standard-fz3-m22_60	sub	http://ex.org/E	http://ex.org/D	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0940	random	fuzz-standard-fz3-m22_63	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0941	random	fuzz-standard-fz3-m22_76	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0942	random	fuzz-standard-fz3-m22_77	sub	http://ex.org/B	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w0943	random	fuzz-standard-fz3-m22_79	inconsistent			elk/cla,elk/con
+w0944	random	fuzz-standard-fz3-m22_81	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0945	random	fuzz-standard-fz3-m23_182	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0946	random	fuzz-standard-fz3-m23_189	sub	http://ex.org/B	http://ex.org/A	elk/cla,oxidowl/cla,whelk/cla
+w0947	random	fuzz-standard-fz3-m23_20	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0948	random	fuzz-standard-fz3-m23_224	inconsistent			elk/cla,elk/con
+w0949	random	fuzz-standard-fz3-m23_42	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0950	random	fuzz-standard-fz3-m23_45	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0951	random	fuzz-standard-fz3-m24_131	inconsistent			elk/cla,elk/con
+w0952	random	fuzz-standard-fz3-m24_15	unsat	http://ex.org/F		elk/cla,oxidowl/cla,whelk/cla
+w0953	random	fuzz-standard-fz3-m24_15	sub	http://ex.org/A	http://ex.org/B	factpp/cla
+w0954	random	fuzz-standard-fz3-m24_166	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0955	random	fuzz-standard-fz3-m24_227	unsat	http://ex.org/C		elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0956	random	fuzz-standard-fz3-m24_230	unsat	http://ex.org/C		elk/cla,oxidowl/cla,whelk/cla
+w0957	random	fuzz-standard-fz3-m24_260	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0958	random	fuzz-standard-fz3-m24_37	sub	http://ex.org/B	http://ex.org/C	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w0959	random	fuzz-standard-fz3-m24_56	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0960	random	fuzz-standard-fz3-m25_111	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0961	random	fuzz-standard-fz3-m25_13	sub	http://ex.org/A	http://ex.org/D	elk/cla,oxidowl/cla,whelk/cla
+w0962	random	fuzz-standard-fz3-m25_189	sub	http://ex.org/F	http://ex.org/C	elk/cla,jfact/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w0963	random	fuzz-standard-fz3-m25_197	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w0964	random	fuzz-standard-fz3-m25_220	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0965	random	fuzz-standard-fz3-m25_223	inconsistent			elk/cla,elk/con,oxidowl/con,whelk/cla,whelk/con
+w0966	random	fuzz-standard-fz3-m25_235	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0967	random	fuzz-standard-fz3-m25_257	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0968	random	fuzz-standard-fz3-m25_36	sub	http://ex.org/C	http://ex.org/A	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0969	random	fuzz-standard-fz3-m25_84	unsat	http://ex.org/C		elk/cla,oxidowl/cla,whelk/cla
+w0970	random	fuzz-standard-fz3-m25_89	sub	http://ex.org/A	http://ex.org/B	elk/cla,sequoia/cla,whelk/cla
+w0971	random	fuzz-standard-fz3-m26_105	unsat	http://ex.org/A		elk/cla,konclude-head/cla,oxidowl/cla,whelk/cla
+w0972	random	fuzz-standard-fz3-m26_150	unsat	http://ex.org/A		oxidowl/cla,rustdl/cla
+w0973	random	fuzz-standard-fz3-m26_162	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0974	random	fuzz-standard-fz3-m26_165	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0975	random	fuzz-standard-fz3-m26_215	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0976	random	fuzz-standard-fz3-m26_24	sub	http://ex.org/B	http://ex.org/A	elk/cla,oxidowl/cla,whelk/cla
+w0977	random	fuzz-standard-fz3-m26_32	inconsistent			elk/cla,elk/con
+w0978	random	fuzz-standard-fz3-m26_51	unsat	http://ex.org/F		elk/cla,oxidowl/cla,whelk/cla
+w0979	random	fuzz-standard-fz3-m27_108	inconsistent			elk/cla,elk/con
+w0980	random	fuzz-standard-fz3-m27_131	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0981	random	fuzz-standard-fz3-m27_165	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0982	random	fuzz-standard-fz3-m27_219	sub	http://ex.org/B	http://ex.org/C	elk/cla,oxidowl/cla,whelk/cla
+w0983	random	fuzz-standard-fz3-m27_231	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0984	random	fuzz-standard-fz3-m28_138	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0985	random	fuzz-standard-fz3-m28_151	unsat	http://ex.org/A		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w0986	random	fuzz-standard-fz3-m28_170	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0987	random	fuzz-standard-fz3-m28_193	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0988	random	fuzz-standard-fz3-m28_22	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0989	random	fuzz-standard-fz3-m28_44	sub	http://ex.org/A	http://ex.org/C	elk/cla,oxidowl/cla,whelk/cla
+w0990	random	fuzz-standard-fz3-m28_51	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0991	random	fuzz-standard-fz3-m28_54	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w0992	random	fuzz-standard-fz4-m31_101	unsat	http://ex.org/C		elk/cla,oxidowl/cla,whelk/cla
+w0993	random	fuzz-standard-fz4-m31_123	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0994	random	fuzz-standard-fz4-m31_152	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w0995	random	fuzz-standard-fz4-m31_203	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0996	random	fuzz-standard-fz4-m31_220	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0997	random	fuzz-standard-fz4-m31_23	unsat	http://ex.org/A		oxidowl/cla,rustdl/cla
+w0998	random	fuzz-standard-fz4-m31_238	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w0999	random	fuzz-standard-fz4-m31_249	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1000	random	fuzz-standard-fz4-m31_264	unsat	http://ex.org/D		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w1001	random	fuzz-standard-fz4-m31_264	unsat	http://ex.org/G		rustdl/cla
+w1002	random	fuzz-standard-fz4-m31_3	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1003	random	fuzz-standard-fz4-m31_47	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1004	random	fuzz-standard-fz4-m31_59	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1005	random	fuzz-standard-fz4-m31_69	inconsistent			elk/cla,elk/con
+w1006	random	fuzz-standard-fz4-m31_91	sub	http://ex.org/A	http://ex.org/D	elk/cla,oxidowl/cla,whelk/cla
+w1007	random	fuzz-standard-fz4-m32_160	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1008	random	fuzz-standard-fz4-m32_2	inconsistent			elk/cla,elk/con
+w1009	random	fuzz-standard-fz4-m32_229	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1010	random	fuzz-standard-fz4-m32_246	unsat	http://ex.org/F		elk/cla,oxidowl/cla,whelk/cla
+w1011	random	fuzz-standard-fz4-m32_246	sub	http://ex.org/A	http://ex.org/B	rustdl/cla
+w1012	random	fuzz-standard-fz4-m33_139	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w1013	random	fuzz-standard-fz4-m33_141	sub	http://ex.org/B	http://ex.org/A	elk/cla,jfact/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w1014	random	fuzz-standard-fz4-m33_147	sub	http://ex.org/B	http://ex.org/G	elk/cla,oxidowl/cla,whelk/cla
+w1015	random	fuzz-standard-fz4-m33_162	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1016	random	fuzz-standard-fz4-m33_191	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1017	random	fuzz-standard-fz4-m33_200	sub	http://ex.org/A	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w1018	random	fuzz-standard-fz4-m33_225	inconsistent			elk/cla,elk/con
+w1019	random	fuzz-standard-fz4-m33_234	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1020	random	fuzz-standard-fz4-m33_247	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w1021	random	fuzz-standard-fz4-m33_257	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1022	random	fuzz-standard-fz4-m33_29	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1023	random	fuzz-standard-fz4-m33_35	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1024	random	fuzz-standard-fz4-m33_36	inconsistent			elk/cla,elk/con
+w1025	random	fuzz-standard-fz4-m33_42	unsat	http://ex.org/A		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w1026	random	fuzz-standard-fz4-m33_48	sub	http://ex.org/C	http://ex.org/A	elk/cla,oxidowl/cla,whelk/cla
+w1027	random	fuzz-standard-fz4-m33_68	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1028	random	fuzz-standard-fz4-m34_167	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1029	random	fuzz-standard-fz4-m34_174	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1030	random	fuzz-standard-fz4-m34_179	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1031	random	fuzz-standard-fz4-m34_186	sub	http://ex.org/B	http://ex.org/C	elk/cla,oxidowl/cla,whelk/cla
+w1032	random	fuzz-standard-fz4-m34_195	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1033	random	fuzz-standard-fz4-m34_206	unsat	http://ex.org/A		oxidowl/cla
+w1034	random	fuzz-standard-fz4-m34_210	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1035	random	fuzz-standard-fz4-m34_211	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1036	random	fuzz-standard-fz4-m34_215	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1037	random	fuzz-standard-fz4-m34_27	sub	http://ex.org/B	http://ex.org/F	oxidowl/cla
+w1038	random	fuzz-standard-fz4-m34_32	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w1039	random	fuzz-standard-fz4-m34_38	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1040	random	fuzz-standard-fz4-m34_48	inconsistent			elk/cla,elk/con
+w1041	random	fuzz-standard-fz4-m34_71	unsat	http://ex.org/E		elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w1042	random	fuzz-standard-fz4-m34_82	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1043	random	fuzz-standard-fz4-m35_187	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1044	random	fuzz-standard-fz4-m35_192	sub	http://ex.org/E	http://ex.org/A	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w1045	random	fuzz-standard-fz4-m35_209	sub	http://ex.org/C	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w1046	random	fuzz-standard-fz4-m35_212	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1047	random	fuzz-standard-fz4-m35_264	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1048	random	fuzz-standard-fz4-m35_40	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1049	random	fuzz-standard-fz4-m35_75	inconsistent			rustdl/cla,rustdl/con
+w1050	random	fuzz-standard-fz4-m36_208	inconsistent			elk/cla,elk/con
+w1051	random	fuzz-standard-fz4-m36_48	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1052	random	fuzz-standard-fz4-m36_7	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1053	random	fuzz-standard-fz4-m36_70	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1054	random	fuzz-standard-fz4-m37_108	inconsistent			elk/cla,elk/con
+w1055	random	fuzz-standard-fz4-m37_126	sub	http://ex.org/D	http://ex.org/B	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w1056	random	fuzz-standard-fz4-m37_129	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1057	random	fuzz-standard-fz4-m37_130	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1058	random	fuzz-standard-fz4-m37_131	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1059	random	fuzz-standard-fz4-m37_135	sub	http://ex.org/B	http://ex.org/E	elk/cla,oxidowl/cla,whelk/cla
+w1060	random	fuzz-standard-fz4-m37_142	inconsistent			elk/cla,elk/con
+w1061	random	fuzz-standard-fz4-m37_152	sub	http://ex.org/A	http://ex.org/B	elk/cla,oxidowl/cla,whelk/cla
+w1062	random	fuzz-standard-fz4-m37_154	inconsistent			elk/cla,elk/con
+w1063	random	fuzz-standard-fz4-m37_169	unsat	http://ex.org/E		elk/cla,oxidowl/cla,whelk/cla
+w1064	random	fuzz-standard-fz4-m37_169	sub	http://ex.org/A	http://ex.org/D	sequoia/cla
+w1065	random	fuzz-standard-fz4-m37_207	sub	http://ex.org/B	http://ex.org/A	elk/cla,jfact/cla,oxidowl/cla,whelk/cla
+w1066	random	fuzz-standard-fz4-m37_225	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1067	random	fuzz-standard-fz4-m37_230	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1068	random	fuzz-standard-fz4-m37_251	inconsistent			elk/cla,elk/con
+w1069	random	fuzz-standard-fz4-m37_257	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1070	random	fuzz-standard-fz4-m37_32	unsat	http://ex.org/A		elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
+w1071	random	fuzz-standard-fz4-m37_42	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1072	random	fuzz-standard-fz4-m37_7	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1073	random	fuzz-standard-fz4-m37_82	unsat	http://ex.org/A		elk/cla,oxidowl/cla,whelk/cla
+w1074	random	fuzz-standard-fz4-m37_95	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1075	random	fuzz-standard-fz4-m38_132	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1076	random	fuzz-standard-fz4-m38_159	inconsistent			elk/cla,elk/con
+w1077	random	fuzz-standard-fz4-m38_195	sub	http://ex.org/A	http://ex.org/F	elk/cla,whelk/cla
+w1078	random	fuzz-standard-fz4-m38_220	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1079	random	fuzz-standard-fz4-m38_223	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1080	random	fuzz-standard-fz4-m38_232	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1081	random	fuzz-standard-fz4-m38_41	sub	http://ex.org/B	http://ex.org/F	oxidowl/cla
+w1082	random	fuzz-standard-fz4-m38_69	inconsistent			elk/cla,elk/con,oxidowl/cla,oxidowl/con,whelk/cla,whelk/con
+w1083	random	scaled-alchi-25-1	sub	http://km.bench/random/C16	http://km.bench/random/C10	elk/cla,whelk/cla
+w1084	random	scaled-alchi-25-2	sub	http://km.bench/random/C17	http://km.bench/random/C19	oxidowl/cla
+w1085	random	scaled-alchi-25-3	sub	http://km.bench/random/C9	http://km.bench/random/C20	elk/cla,openllet/cla,oxidowl/cla,whelk/cla
+w1086	random	scaled-alchi-25-4	sub	http://km.bench/random/C0	http://km.bench/random/C11	elk/cla,whelk/cla
+w1087	random	scaled-alchi-250-1	sub	http://km.bench/random/C191	http://km.bench/random/C212	elk/cla,oxidowl/cla,whelk/cla
+w1088	random	scaled-alchi-250-1	sub	http://km.bench/random/C133	http://km.bench/random/C137	jfact/cla
+w1089	random	scaled-alchi-250-2	sub	http://km.bench/random/C135	http://km.bench/random/C11	elk/cla,whelk/cla
+w1090	random	scaled-alchi-250-3	sub	http://km.bench/random/C106	http://km.bench/random/C128	elk/cla,whelk/cla
+w1091	random	scaled-alchi-250-3	unsat	http://km.bench/random/C109		oxidowl/cla
+w1092	random	scaled-alchi-250-4	sub	http://km.bench/random/C100	http://km.bench/random/C102	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w1093	random	scaled-alchi-2500-1	sub	http://km.bench/random/C1001	http://km.bench/random/C31	elk/cla,whelk/cla
+w1094	random	scaled-alchi-2500-2	unsat	http://km.bench/random/C1111		elk/cla,whelk/cla
+w1095	random	scaled-alchi-2500-3	unsat	http://km.bench/random/C1566		elk/cla,whelk/cla
+w1096	random	scaled-alchi-2500-4	unsat	http://km.bench/random/C1308		elk/cla,whelk/cla
+w1097	random	scaled-alchi-25000-2	unsat	http://km.bench/random/C11706		elk/cla,whelk/cla
+w1098	random	scaled-alchi-25000-3	sub	http://km.bench/random/C10007	http://km.bench/random/C20132	elk/cla,whelk/cla
+w1099	random	scaled-el-25-2	sub	http://km.bench/random/C10	http://km.bench/random/C5	oxidowl/cla
+w1100	random	scaled-el-25-3	sub	http://km.bench/random/C13	http://km.bench/random/C15	jfact/cla,oxidowl/cla
+w1101	random	scaled-el-250-1	sub	http://km.bench/random/C105	http://km.bench/random/C109	oxidowl/cla
+w1102	random	scaled-el-250-2	sub	http://km.bench/random/C106	http://km.bench/random/C34	oxidowl/cla
+w1103	random	scaled-el-250-3	sub	http://km.bench/random/C101	http://km.bench/random/C12	oxidowl/cla
+w1104	random	scaled-el-250-4	sub	http://km.bench/random/C100	http://km.bench/random/C20	oxidowl/cla
+w1105	random	scaled-el-2500-1	sub	http://km.bench/random/C1816	http://km.bench/random/C1630	jfact/cla
+w1106	random	scaled-el-2500-3	sub	http://km.bench/random/C146	http://km.bench/random/C230	jfact/cla
+w1107	random	scaled-el-2500-4	sub	http://km.bench/random/C100	http://km.bench/random/C1134	oxidowl/cla
+w1108	random	scaled-horn-25-1	sub	http://km.bench/random/C7	http://km.bench/random/C20	elk/cla,oxidowl/cla,whelk/cla
+w1109	random	scaled-horn-25-2	sub	http://km.bench/random/C0	http://km.bench/random/C17	elk/cla,jfact/cla,sequoia/cla,whelk/cla
+w1110	random	scaled-horn-25-3	sub	http://km.bench/random/C21	http://km.bench/random/C1	elk/cla,oxidowl/cla,whelk/cla
+w1111	random	scaled-horn-25-4	sub	http://km.bench/random/C10	http://km.bench/random/C16	elk/cla,oxidowl/cla,sequoia/cla,whelk/cla
+w1112	random	scaled-horn-250-1	sub	http://km.bench/random/C198	http://km.bench/random/C10	elk/cla
+w1113	random	scaled-horn-250-2	sub	http://km.bench/random/C108	http://km.bench/random/C10	elk/cla,oxidowl/cla,whelk/cla
+w1114	random	scaled-horn-250-3	sub	http://km.bench/random/C152	http://km.bench/random/C44	elk/cla,whelk/cla
+w1115	random	scaled-horn-250-4	sub	http://km.bench/random/C145	http://km.bench/random/C1	elk/cla,oxidowl/cla,whelk/cla
+w1116	random	scaled-horn-2500-1	sub	http://km.bench/random/C1023	http://km.bench/random/C26	elk/cla,rustdl/cla,whelk/cla
+w1117	random	scaled-horn-2500-2	sub	http://km.bench/random/C1001	http://km.bench/random/C1018	elk/cla,whelk/cla
+w1118	random	scaled-horn-2500-3	unsat	http://km.bench/random/C1039		elk/cla,whelk/cla
+w1119	random	scaled-horn-2500-4	sub	http://km.bench/random/C1002	http://km.bench/random/C151	elk/cla,whelk/cla
+w1120	random	scaled-horn-25000-2	sub	http://km.bench/random/C10010	http://km.bench/random/C10643	elk/cla,whelk/cla
+w1121	random	scaled-horn-25000-4	unsat	http://km.bench/random/C10001		elk/cla,whelk/cla
+w1122	random	scaled-shiq-25-1	sub	http://km.bench/random/C12	http://km.bench/random/C5	oxidowl/cla
+w1123	random	scaled-shiq-25-2	unsat	http://km.bench/random/C16		elk/cla,oxidowl/cla,whelk/cla
+w1124	random	scaled-shiq-25-3	sub	http://km.bench/random/C17	http://km.bench/random/C1	elk/cla,oxidowl/cla,whelk/cla
+w1125	random	scaled-shiq-25-3	sub	http://km.bench/random/C8	http://km.bench/random/C11	jfact/cla
+w1126	random	scaled-shiq-25-4	unsat	http://km.bench/random/C15		elk/cla,oxidowl/cla,whelk/cla
+w1127	random	scaled-shiq-250-1	unsat	http://km.bench/random/C203		elk/cla,whelk/cla
+w1128	random	scaled-shiq-250-2	sub	http://km.bench/random/C240	http://km.bench/random/C2	elk/cla,oxidowl/cla,whelk/cla
+w1129	random	scaled-shiq-250-3	consistent			oxidowl/cla,oxidowl/con
+w1130	random	scaled-shiq-250-3	sub	http://km.bench/random/C168	http://km.bench/random/C148	elk/cla,whelk/cla
+w1131	random	scaled-shiq-250-4	unsat	http://km.bench/random/C107		elk/cla,oxidowl/cla,whelk/cla
+w1132	random	scaled-shiq-250-4	sub	http://km.bench/random/C240	http://km.bench/random/C193	jfact/cla
+w1133	random	scaled-shiq-2500-1	unsat	http://km.bench/random/C1334		elk/cla,whelk/cla
+w1134	random	scaled-shiq-2500-1	consistent			oxidowl/con
+w1135	random	scaled-shiq-2500-1	sub	http://km.bench/random/C2327	http://km.bench/random/C111	jfact/cla
+w1136	random	scaled-shiq-2500-2	unsat	http://km.bench/random/C1025		elk/cla,whelk/cla
+w1137	random	scaled-shiq-2500-3	unsat	http://km.bench/random/C1045		elk/cla,whelk/cla
+w1138	random	scaled-shiq-2500-3	consistent			oxidowl/con
+w1139	random	scaled-shiq-2500-4	unsat	http://km.bench/random/C10		elk/cla,whelk/cla
+w1140	random	scaled-shiq-2500-4	consistent			oxidowl/con
+w1141	random	scaled-shiq-25000-1	unsat	http://km.bench/random/C10000		elk/cla,whelk/cla
+w1142	random	scaled-shiq-25000-1	sub	http://km.bench/random/C10075	http://km.bench/random/C1059	konclude/cla
+w1143	random	scaled-shiq-25000-2	unsat	http://km.bench/random/C10000		elk/cla,whelk/cla
+w1144	random	scaled-shiq-25000-3	unsat	http://km.bench/random/C1		elk/cla,whelk/cla
+w1145	random	scaled-shiq-25000-4	unsat	http://km.bench/random/C10002		elk/cla,whelk/cla
+w1146	random	scaled-sroiq-25-1	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1147	random	scaled-sroiq-25-2	sub	http://km.bench/random/C13	http://km.bench/random/C17	elk/cla,oxidowl/cla,whelk/cla
+w1148	random	scaled-sroiq-25-3	inconsistent			elk/cla,elk/con,factpp/cla,factpp/con,jfact/cla,jfact/con,whelk/cla,whelk/con
+w1149	random	scaled-sroiq-250-2	consistent			oxidowl/cla,oxidowl/con
+w1150	random	scaled-sroiq-250-2	sub	http://km.bench/random/C104	http://km.bench/random/C111	elk/cla,whelk/cla
+w1151	random	scaled-sroiq-250-3	consistent			oxidowl/cla,oxidowl/con
+w1152	random	scaled-sroiq-250-3	sub	http://km.bench/random/C120	http://km.bench/random/C1	elk/cla,whelk/cla
+w1153	random	scaled-sroiq-250-4	sub	http://km.bench/random/C101	http://km.bench/random/C249	elk/cla,whelk/cla
+w1154	random	scaled-sroiq-2500-2	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1155	random	scaled-sroiq-2500-3	inconsistent			elk/cla,elk/con
+w1156	random	scaled-sroiq-2500-4	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con
+w1157	random	scaled-sroiq-25000-2	inconsistent			elk/cla,elk/con,whelk/cla,whelk/con

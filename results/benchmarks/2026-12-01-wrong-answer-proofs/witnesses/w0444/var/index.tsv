@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.org/chemtop/dev#AminoAcidSequence> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>)))
+v2	drop	EquivalentClasses(<http://purl.org/chemtop/dev#EntireOligopeptideMolecule> ObjectIntersectionOf(<http://purl.org/chemtop/dev#Peptide> ObjectSomeValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>) ObjectAllValuesFrom(<http://purl.org/chemtop/dev#hasComponentPart> <http://purl.org/chemtop/dev#AminoAcidMonomer>)))
+v3	drop	SubClassOf(<http://purl.org/chemtop/dev#AminoAcidSequence> <http://purl.org/chemtop/dev#Peptide>)

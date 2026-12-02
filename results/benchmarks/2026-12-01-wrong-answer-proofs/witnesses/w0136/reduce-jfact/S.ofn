@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(DataProperty(<http://grapson.com/expression#baseForm>))
+Declaration(NamedIndividual(<http://grapson.com/expression1#en-be-V>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://grapson.com/expression#baseForm> (<http://grapson.com/expression#baseForm>)
+
+DataPropertyRange(<http://grapson.com/expression#baseForm> rdf:XMLLiteral)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://grapson.com/expression1#en-be-V> (<http://grapson.com/expression1#en-be-V>)
+
+DataPropertyAssertion(<http://grapson.com/expression#baseForm> <http://grapson.com/expression1#en-be-V> "be"^^rdf:XMLLiteral)
+
+
+)

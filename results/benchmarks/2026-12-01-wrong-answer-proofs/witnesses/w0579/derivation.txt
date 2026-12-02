@@ -1,0 +1,7 @@
+Justification J in DL notation:
+  (1) AbbauUndDeponieflaeche ≡ ∀hasBuilding.(DumpSiteBuilding ⊔ MiningBuilding) ⊓ ∀hasPrimaryUse.IndustrialUse ⊓ ∀hasSource.RealraumanalyseSource ⊓ ∀hasSurface.ArtificialSurface ⊓ ∃hasBuilding.(DumpSiteBuilding ⊔ MiningBuilding) ⊓ ∃hasPrimaryUse.IndustrialUse ⊓ ∃hasSource.RealraumanalyseSource ⊓ ∃hasSurface.ArtificialSurface
+  (2) BetriebsgebietImAllgemeinen ≡ ∀hasBuilding.FirmBuilding ⊓ ∀hasPrimaryUse.(CommercialUse ⊔ IndustrialUse) ⊓ ∀hasSource.RealraumanalyseSource ⊓ ∀hasSurface.ArtificialSurface ⊓ ∃hasBuilding.FirmBuilding ⊓ ∃hasPrimaryUse.(CommercialUse ⊔ IndustrialUse) ⊓ ∃hasSource.RealraumanalyseSource ⊓ ∃hasSurface.ArtificialSurface
+  (3) FirmBuilding ≡ CommercialBuilding ⊔ IndustrialBuilding
+  (4) IndustrialBuilding ≡ AgroIndustrialBuilding ⊔ DumpSiteBuilding ⊔ InfrastructureBuilding ⊔ MiningBuilding ⊔ SalineBuilding
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

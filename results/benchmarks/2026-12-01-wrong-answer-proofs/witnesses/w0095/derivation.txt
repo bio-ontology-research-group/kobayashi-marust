@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) has_role ⊑ bearer_of
+  (2) bearer_of ≡ inheres_in⁻
+  (3) FunctionalObjectProperty(...)  [not used by the rules below]
+  (4) CHEBI_24432 ⊑ ∃inheres_in.CHEBI_37577
+  (5) CHEBI_27027 ⊑ CHEBI_24432
+  (6) CHEBI_27363 ⊑ ∃has_role.CHEBI_27027
+
+No short rule-based derivation generated (needs reasoning by cases, cardinalities, datatypes or nominals); entailment and minimality rest on the reasoner checks.

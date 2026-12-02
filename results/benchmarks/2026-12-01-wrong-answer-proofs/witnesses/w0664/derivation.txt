@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) Aborrecido ⊑ Ansiedade-Confidente
+  (2) Ansiedade-Confidente ⊑ Emoção
+
+Derivation:
+  [1] x ∈ Aborrecido    by x is an instance of Aborrecido (assumption)
+  [2] x ∈ Ansiedade-Confidente    by (1) from [1]
+  [3] x ∈ Emoção    by (2) from [2]
+  Hence Aborrecido ⊑ Emoção.

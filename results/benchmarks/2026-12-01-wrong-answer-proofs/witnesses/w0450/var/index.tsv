@@ -1,0 +1,3 @@
+v0	J+Q
+v1	drop	EquivalentClasses(<http://purl.obolibrary.org/obo/UBERON_0008927> ObjectUnionOf(<http://purl.obolibrary.org/obo/UBERON_0008922> <http://purl.obolibrary.org/obo/UBERON_0008923>))
+v2	drop	EquivalentClasses(<http://purl.obolibrary.org/obo/UBERON_0009732> ObjectUnionOf(<http://purl.obolibrary.org/obo/UBERON_0008922> <http://purl.obolibrary.org/obo/UBERON_0008923> <http://purl.obolibrary.org/obo/UBERON_0008926>))

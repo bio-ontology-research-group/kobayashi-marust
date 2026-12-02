@@ -1,0 +1,29 @@
+Prefix(:=<urn:km:witness-S#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-S>
+
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#MainClause>))
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#PredicativePhrase>))
+Declaration(Class(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#SubordinateClause>))
+Declaration(ObjectProperty(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#subordinatedTo>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#MainClause> (<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#MainClause>)
+
+EquivalentClasses(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#MainClause> ObjectIntersectionOf(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#PredicativePhrase> ObjectAllValuesFrom(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#subordinatedTo> owl:Nothing)))
+
+# Class: <http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#SubordinateClause> (<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#SubordinateClause>)
+
+EquivalentClasses(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#SubordinateClause> ObjectIntersectionOf(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#PredicativePhrase> ObjectSomeValuesFrom(<http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#subordinatedTo> <http://www.epistematica.com/ontologies/EsperantoPeriodAnalysis#PredicativePhrase>)))
+
+
+)

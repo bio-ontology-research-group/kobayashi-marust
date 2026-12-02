@@ -1,0 +1,8 @@
+witness	w0392
+suite	ore
+ontology	ore_ont_3966
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_3966.owl
+query	sub
+A	http://purl.org/obo/owl/FBbi#FBbi_00000256
+B	http://purl.org/obo/owl/FBbi#FBbi_00000257
+serves	jfact/cla,oxidowl/cla

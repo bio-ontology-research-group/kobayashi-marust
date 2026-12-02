@@ -1,0 +1,4 @@
+v0	J+Q
+v1	drop	SubClassOf(<http://km.bench/random/C104> <http://km.bench/random/C28>)
+v2	drop	SubClassOf(<http://km.bench/random/C191> <http://km.bench/random/C111>)
+v3	drop	SubClassOf(<http://km.bench/random/C28> ObjectIntersectionOf(ObjectIntersectionOf(<http://km.bench/random/C191> <http://km.bench/random/C244>) ObjectSomeValuesFrom(ObjectInverseOf(<http://km.bench/random/r3>) <http://km.bench/random/C73>)))

@@ -1,0 +1,50 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.obolibrary.org/obo/NCBITaxon_3702>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PR_000000004>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PR_000027961>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PR_000027964>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PR_000027965>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PR_000027966>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PR_000027967>))
+Declaration(Class(<http://purl.obolibrary.org/obo/PR_000028456>))
+Declaration(ObjectProperty(<http://purl.obolibrary.org/obo/46bb8166-7f78-4f2e-9b61-5d3b96472a86_prerelease.obo#only_in_taxon>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.obolibrary.org/obo/PR_000027961> (<http://purl.obolibrary.org/obo/PR_000027961>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/PR_000027961> <http://purl.obolibrary.org/obo/PR_000000004>)
+
+# Class: <http://purl.obolibrary.org/obo/PR_000027964> (<http://purl.obolibrary.org/obo/PR_000027964>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/PR_000027964> <http://purl.obolibrary.org/obo/PR_000027961>)
+
+# Class: <http://purl.obolibrary.org/obo/PR_000027965> (<http://purl.obolibrary.org/obo/PR_000027965>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/PR_000027965> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PR_000027964> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/46bb8166-7f78-4f2e-9b61-5d3b96472a86_prerelease.obo#only_in_taxon> <http://purl.obolibrary.org/obo/NCBITaxon_3702>)))
+
+# Class: <http://purl.obolibrary.org/obo/PR_000027966> (<http://purl.obolibrary.org/obo/PR_000027966>)
+
+SubClassOf(<http://purl.obolibrary.org/obo/PR_000027966> <http://purl.obolibrary.org/obo/PR_000027961>)
+
+# Class: <http://purl.obolibrary.org/obo/PR_000027967> (<http://purl.obolibrary.org/obo/PR_000027967>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/PR_000027967> ObjectIntersectionOf(<http://purl.obolibrary.org/obo/PR_000027966> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/46bb8166-7f78-4f2e-9b61-5d3b96472a86_prerelease.obo#only_in_taxon> <http://purl.obolibrary.org/obo/NCBITaxon_3702>)))
+
+# Class: <http://purl.obolibrary.org/obo/PR_000028456> (<http://purl.obolibrary.org/obo/PR_000028456>)
+
+EquivalentClasses(<http://purl.obolibrary.org/obo/PR_000028456> ObjectUnionOf(<http://purl.obolibrary.org/obo/PR_000027965> <http://purl.obolibrary.org/obo/PR_000027967>))
+
+
+)

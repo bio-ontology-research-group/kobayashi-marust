@@ -1,0 +1,10 @@
+v0	J+Q
+v1	drop	FunctionalObjectProperty(<http://km.bench/random/r0>)
+v2	drop	InverseObjectProperties(<http://km.bench/random/r85> <http://km.bench/random/r0>)
+v3	drop	InverseObjectProperties(<http://km.bench/random/r85> <http://km.bench/random/r155>)
+v4	drop	SubClassOf(<http://km.bench/random/C10002> <http://km.bench/random/C3508>)
+v5	drop	SubClassOf(<http://km.bench/random/C2078> ObjectMinCardinality(3 <http://km.bench/random/r51> <http://km.bench/random/C11234>))
+v6	drop	SubClassOf(<http://km.bench/random/C2240> <http://km.bench/random/C6722>)
+v7	drop	SubClassOf(<http://km.bench/random/C3508> <http://km.bench/random/C2240>)
+v8	drop	SubClassOf(<http://km.bench/random/C6722> <http://km.bench/random/C2078>)
+v9	drop	SubObjectPropertyOf(<http://km.bench/random/r51> <http://km.bench/random/r155>)

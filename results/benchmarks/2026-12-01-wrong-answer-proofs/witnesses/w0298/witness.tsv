@@ -1,0 +1,8 @@
+witness	w0298
+suite	ore
+ontology	ore_ont_2111
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_2111.owl
+query	unsat
+A	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000227
+B	
+serves	elk/cla,whelk/cla

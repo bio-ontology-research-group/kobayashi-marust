@@ -1,0 +1,8 @@
+witness	w0014
+suite	ore
+ontology	ore_ont_10388
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_10388.owl
+query	sub
+A	http://www.semanticarts.com/ontologies/newGist#ComputerProgram
+B	http://www.semanticarts.com/ontologies/newGist#Actor
+serves	oxidowl/cla

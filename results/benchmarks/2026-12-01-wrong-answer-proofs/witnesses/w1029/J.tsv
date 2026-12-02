@@ -1,0 +1,7 @@
+ClassAssertion(<http://ex.org/A> <http://ex.org/a5>)
+ClassAssertion(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/F>) <http://ex.org/a1>)
+DisjointClasses(<http://ex.org/B> <http://ex.org/F>)
+FunctionalObjectProperty(<http://ex.org/r>)
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a1> <http://ex.org/a3>)
+ObjectPropertyAssertion(<http://ex.org/r> <http://ex.org/a5> <http://ex.org/a3>)
+SubClassOf(<http://ex.org/A> ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/B>))

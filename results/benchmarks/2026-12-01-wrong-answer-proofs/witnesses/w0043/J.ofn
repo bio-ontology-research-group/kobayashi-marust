@@ -1,0 +1,30 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#Agent>))
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#AgentFragment>))
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#Aggregate>))
+Declaration(Class(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#ModelFragment>))
+Declaration(ObjectProperty(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#hasCondition>))
+
+############################
+#   Classes
+############################
+
+# Class: <http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#AgentFragment> (<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#AgentFragment>)
+
+EquivalentClasses(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#AgentFragment> ObjectIntersectionOf(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#ModelFragment> ObjectSomeValuesFrom(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#hasCondition> <http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#Agent>)))
+
+# Class: <http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#ModelFragment> (<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#ModelFragment>)
+
+SubClassOf(<http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#ModelFragment> <http://www.science.uva.nl/~jliem/ontologies/qrontology.owl#Aggregate>)
+
+
+)

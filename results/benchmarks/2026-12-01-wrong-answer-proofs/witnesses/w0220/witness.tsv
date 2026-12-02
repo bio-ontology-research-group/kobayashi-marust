@@ -1,0 +1,8 @@
+witness	w0220
+suite	ore
+ontology	ore_ont_15583
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_15583.owl
+query	sub
+A	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000092
+B	http://purl.org/obo/owl/WBPhenotype#WBPhenotype_0000171
+serves	jfact/cla,oxidowl/cla

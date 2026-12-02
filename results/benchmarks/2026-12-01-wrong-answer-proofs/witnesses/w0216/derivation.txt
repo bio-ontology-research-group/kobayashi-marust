@@ -1,0 +1,12 @@
+Justification J in DL notation:
+  (1) domain(EMO:00000002152655649554) = EMO_00001  i.e. ∃EMO:00000002152655649554.⊤ ⊑ EMO_00001
+  (2) EMO_00147 ≡ ≥2 EMO:00000002152655649554.EMO_00002
+
+Derivation:
+  [1] x ∈ EMO_00147    by x is an instance of EMO_00147 (assumption)
+  [2] x ∈ ≥2 EMO:00000002152655649554.EMO_00002    by (2) from [1]
+  [3] x ∈ ∃EMO:00000002152655649554.EMO_00002    by at least one successor from [2]
+  [4] y1 ∈ EMO_00002    by a EMO:00000002152655649554-successor required by ∃EMO:00000002152655649554.EMO_00002 from [3]
+  [5] x ∈ ∃EMO:00000002152655649554.⊤    by existential (a EMO:00000002152655649554-successor is in ⊤) from [4]
+  [6] x ∈ EMO_00001    by (1) from [5]
+  Hence EMO_00147 ⊑ EMO_00001.

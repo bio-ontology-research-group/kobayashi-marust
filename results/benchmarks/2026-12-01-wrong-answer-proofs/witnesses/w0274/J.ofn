@@ -1,0 +1,63 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/biotop/dev#Action>))
+Declaration(Class(<http://purl.org/biotop/dev#Affecting>))
+Declaration(Class(<http://purl.org/biotop/dev#BiologicalAction>))
+Declaration(Class(<http://purl.org/biotop/dev#GroupInteraction>))
+Declaration(Class(<http://purl.org/biotop/dev#Interacting>))
+Declaration(Class(<http://purl.org/biotop/dev#Organism>))
+Declaration(Class(<http://purl.org/biotop/dev#OrganismInteraction>))
+Declaration(Class(<http://purl.org/biotop/dev#ProcessualEntity>))
+Declaration(Class(<http://purl.org/biotop/dev#StructuredBiologicalEntity>))
+Declaration(Class(<http://purl.org/biotop/dev#SubstanceInteraction>))
+Declaration(ObjectProperty(<http://purl.org/biotop/dev#hasAgent>))
+Declaration(ObjectProperty(<http://purl.org/biotop/dev#hasGranularPart>))
+Declaration(ObjectProperty(<http://purl.org/biotop/dev#hasParticipant>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/biotop/dev#hasAgent> (<http://purl.org/biotop/dev#hasAgent>)
+
+SubObjectPropertyOf(<http://purl.org/biotop/dev#hasAgent> <http://purl.org/biotop/dev#hasParticipant>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/biotop/dev#Action> (<http://purl.org/biotop/dev#Action>)
+
+EquivalentClasses(<http://purl.org/biotop/dev#Action> ObjectIntersectionOf(<http://purl.org/biotop/dev#ProcessualEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> owl:Thing)))
+
+# Class: <http://purl.org/biotop/dev#Affecting> (<http://purl.org/biotop/dev#Affecting>)
+
+SubClassOf(<http://purl.org/biotop/dev#Affecting> <http://purl.org/biotop/dev#Action>)
+
+# Class: <http://purl.org/biotop/dev#BiologicalAction> (<http://purl.org/biotop/dev#BiologicalAction>)
+
+EquivalentClasses(<http://purl.org/biotop/dev#BiologicalAction> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasAgent> ObjectUnionOf(<http://purl.org/biotop/dev#StructuredBiologicalEntity> ObjectSomeValuesFrom(<http://purl.org/biotop/dev#hasGranularPart> <http://purl.org/biotop/dev#StructuredBiologicalEntity>))))
+
+# Class: <http://purl.org/biotop/dev#Interacting> (<http://purl.org/biotop/dev#Interacting>)
+
+EquivalentClasses(<http://purl.org/biotop/dev#Interacting> ObjectUnionOf(<http://purl.org/biotop/dev#GroupInteraction> <http://purl.org/biotop/dev#OrganismInteraction> <http://purl.org/biotop/dev#SubstanceInteraction>))
+SubClassOf(<http://purl.org/biotop/dev#Interacting> <http://purl.org/biotop/dev#Affecting>)
+
+# Class: <http://purl.org/biotop/dev#Organism> (<http://purl.org/biotop/dev#Organism>)
+
+SubClassOf(<http://purl.org/biotop/dev#Organism> <http://purl.org/biotop/dev#StructuredBiologicalEntity>)
+
+# Class: <http://purl.org/biotop/dev#OrganismInteraction> (<http://purl.org/biotop/dev#OrganismInteraction>)
+
+SubClassOf(<http://purl.org/biotop/dev#OrganismInteraction> ObjectAllValuesFrom(<http://purl.org/biotop/dev#hasParticipant> <http://purl.org/biotop/dev#Organism>))
+
+
+)

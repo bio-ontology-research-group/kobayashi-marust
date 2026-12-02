@@ -1,0 +1,5 @@
+EquivalentClasses(<http://semanticscience.org/resource/CHEMINF_000017> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> <http://semanticscience.org/resource/CHEMINF_000000>))
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000001> <http://semanticscience.org/resource/CHEMINF_000094>)
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000087> <http://semanticscience.org/resource/CHEMINF_000123>)
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000094> <http://semanticscience.org/resource/CHEMINF_000087>)
+SubClassOf(<http://semanticscience.org/resource/CHEMINF_000123> ObjectSomeValuesFrom(<http://purl.obolibrary.org/obo/IAO_0000136> <http://semanticscience.org/resource/CHEMINF_000000>))

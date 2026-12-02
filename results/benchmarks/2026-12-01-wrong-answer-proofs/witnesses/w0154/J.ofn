@@ -1,0 +1,88 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000061>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000077>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000078>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000483>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000924>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000925>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0000926>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0001048>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0001091>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0001555>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0003351>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0003929>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0005085>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0005087>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0007497>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0007690>))
+Declaration(Class(<http://purl.org/obo/owl/UBERON#UBERON_0009722>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/OBO_REL#part_of>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#develops_from>))
+Declaration(ObjectProperty(<http://purl.org/obo/owl/obo#develops_into>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://purl.org/obo/owl/obo#develops_from> (<http://purl.org/obo/owl/obo#develops_from>)
+
+InverseObjectProperties(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/obo#develops_into>)
+TransitiveObjectProperty(<http://purl.org/obo/owl/obo#develops_from>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0000077> (<http://purl.org/obo/owl/UBERON#UBERON_0000077>)
+
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#UBERON_0000077> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#UBERON_0000061> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/UBERON#UBERON_0000925>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/UBERON#UBERON_0000926>)))
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0000078> (<http://purl.org/obo/owl/UBERON#UBERON_0000078>)
+
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#UBERON_0000078> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#UBERON_0000061> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/UBERON#UBERON_0000924>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/UBERON#UBERON_0000925>) ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/UBERON#UBERON_0000926>)))
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0003351> (<http://purl.org/obo/owl/UBERON#UBERON_0003351>)
+
+SubClassOf(<http://purl.org/obo/owl/UBERON#UBERON_0003351> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/UBERON#UBERON_0007690>))
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0003929> (<http://purl.org/obo/owl/UBERON#UBERON_0003929>)
+
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#UBERON_0003929> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#UBERON_0000483> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#UBERON_0001555>)))
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0005085> (<http://purl.org/obo/owl/UBERON#UBERON_0005085>)
+
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#UBERON_0005085> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#UBERON_0001048> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#UBERON_0000924>)))
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0005087> (<http://purl.org/obo/owl/UBERON#UBERON_0005087>)
+
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#UBERON_0005087> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#UBERON_0001048> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_into> <http://purl.org/obo/owl/UBERON#UBERON_0001091>)))
+SubClassOf(<http://purl.org/obo/owl/UBERON#UBERON_0005087> <http://purl.org/obo/owl/UBERON#UBERON_0000077>)
+SubClassOf(<http://purl.org/obo/owl/UBERON#UBERON_0005087> <http://purl.org/obo/owl/UBERON#UBERON_0005085>)
+SubClassOf(<http://purl.org/obo/owl/UBERON#UBERON_0005087> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#UBERON_0003351>))
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0007497> (<http://purl.org/obo/owl/UBERON#UBERON_0007497>)
+
+EquivalentClasses(<http://purl.org/obo/owl/UBERON#UBERON_0007497> ObjectIntersectionOf(<http://purl.org/obo/owl/UBERON#UBERON_0000483> ObjectSomeValuesFrom(<http://purl.org/obo/owl/obo#develops_into> <http://purl.org/obo/owl/UBERON#UBERON_0000061>)))
+SubClassOf(<http://purl.org/obo/owl/UBERON#UBERON_0007497> <http://purl.org/obo/owl/UBERON#UBERON_0001048>)
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0007690> (<http://purl.org/obo/owl/UBERON#UBERON_0007690>)
+
+SubClassOf(<http://purl.org/obo/owl/UBERON#UBERON_0007690> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#UBERON_0009722>))
+
+# Class: <http://purl.org/obo/owl/UBERON#UBERON_0009722> (<http://purl.org/obo/owl/UBERON#UBERON_0009722>)
+
+SubClassOf(<http://purl.org/obo/owl/UBERON#UBERON_0009722> ObjectSomeValuesFrom(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/UBERON#UBERON_0003929>))
+
+
+SubObjectPropertyOf(ObjectPropertyChain(<http://purl.org/obo/owl/OBO_REL#part_of> <http://purl.org/obo/owl/obo#develops_from>) <http://purl.org/obo/owl/obo#develops_from>)
+SubObjectPropertyOf(ObjectPropertyChain(<http://purl.org/obo/owl/obo#develops_from> <http://purl.org/obo/owl/OBO_REL#part_of>) <http://purl.org/obo/owl/obo#develops_from>)
+)

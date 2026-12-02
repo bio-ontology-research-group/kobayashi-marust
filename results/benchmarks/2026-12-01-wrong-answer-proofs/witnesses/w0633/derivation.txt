@@ -1,0 +1,9 @@
+Justification J in DL notation:
+  (1) EpigynousFlower ≡ Flower ⊓ ∃hasPart.(Gynoecium ⊓ ∃hasPart.(Pistil ⊓ ∃hasPart.(Carpel ⊓ ∃hasPart.(Ovary ⊓ ∃hasOvaryPosition.InferiorOvaryPosition))))
+  (2) PerigynousFlower ≡ Flower ⊓ ∃hasPart.(Gynoecium ⊓ ∃hasPart.(Pistil ⊓ ∃hasPart.(Carpel ⊓ ∃hasPart.(Ovary ⊓ ∃hasOvaryPosition.InferiorOvaryPosition))))
+
+Derivation:
+  [1] x ∈ PerigynousFlower    by x is an instance of PerigynousFlower (assumption)
+  [2] x ∈ Flower ⊓ ∃hasPart.(Gynoecium ⊓ ∃hasPart.(Pistil ⊓ ∃hasPart.(Carpel ⊓ ∃hasPart.(Ovary ⊓ ∃hasOvaryPosition.InferiorOvaryPosition))))    by (2) from [1]
+  [3] x ∈ EpigynousFlower    by (1) from [2]
+  Hence PerigynousFlower ⊑ EpigynousFlower.

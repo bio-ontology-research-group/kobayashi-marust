@@ -1,0 +1,8 @@
+witness	w0485
+suite	ore
+ontology	ore_ont_6067
+source	/ibex/project/c2014/hohndor/km/corpus/pool_sample/files/ore_ont_6067.owl
+query	sub
+A	http://purl.org/obo/owl/FBbi#FBbi_00000013
+B	http://purl.org/obo/owl/FBbi#FBbi_00000419
+serves	oxidowl/cla

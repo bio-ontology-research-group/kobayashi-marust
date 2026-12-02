@@ -1,0 +1,32 @@
+Prefix(:=<urn:km:witness-J#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-J>
+
+Declaration(DataProperty(<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc>))
+Declaration(NamedIndividual(<http://www.fao.org/aims/aos/agrovoc#i_ar_1011>))
+############################
+#   Data Properties
+############################
+
+# Data Property: <http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc> (<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc>)
+
+DataPropertyRange(<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc> xsd:int)
+
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <http://www.fao.org/aims/aos/agrovoc#i_ar_1011> (<http://www.fao.org/aims/aos/agrovoc#i_ar_1011>)
+
+DataPropertyAssertion(<http://www.fao.org/aims/aos/agrovoc#hasCodeAgrovoc> <http://www.fao.org/aims/aos/agrovoc#i_ar_1011> "1011")
+
+
+)

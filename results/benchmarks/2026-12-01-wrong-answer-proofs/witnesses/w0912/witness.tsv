@@ -1,0 +1,8 @@
+witness	w0912
+suite	random
+ontology	fuzz-standard-fz2-m14_41
+source	/ibex/scratch/projects/c2014/hohndor/km/bench-suites-20261201/random/files/fuzz-standard-fz2-m14_41.ofn
+query	sub
+A	http://ex.org/B
+B	http://ex.org/G
+serves	elk/cla,oxidowl/cla,rustdl/cla,whelk/cla
