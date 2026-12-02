@@ -4,6 +4,18 @@
 
 ### Fixed
 
+- `--route auto` routed an ontology differently when it was given as
+  OWL/XML, RDF/XML or Turtle instead of functional syntax (issue #7). The
+  automatic data-source attempt (the ground-rule source for DL-safe rules)
+  and the other source-based route decisions read the input file with the
+  functional-syntax reader and saw nothing in the other syntaxes, so a rule
+  ontology went to the slow `ht_rules` route. IAO's logical content took
+  1,390-1,440 s on 1.9.0 as OWL/XML, RDF/XML or Turtle and now takes 0.1 s
+  in every syntax, as in functional syntax; the answers were and are identical (1,319
+  subsumptions). Classification now continues with the validated
+  functional-syntax copy of the input, so every syntax takes the same route.
+  `KM_CLASSIFICATION_CHECK=1` also accepts the other syntaxes now. Test:
+  `engine/tests/input_syntax_routing.rs`.
 - `km classify --export-model` wrote structures that are not models of the
   ontology: on 53 inputs of the wrong-answer proofs (2026-12-01 runs) the Lean
   finite-model checker rejected KM's export, also on 2-axiom inputs. All 53

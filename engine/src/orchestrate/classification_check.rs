@@ -43,7 +43,9 @@ fn source_names(canonical: &str) -> Result<BTreeSet<String>, OrchestrateError> {
 
 impl Snapshot {
     pub fn prepare(ontology: &Path) -> Result<Self, OrchestrateError> {
-        Self::from_source(std::fs::read_to_string(ontology)?)
+        // Check the functional-syntax form of any accepted input syntax.
+        let prepared = super::input::prepare_for_reasoning(ontology)?;
+        Self::from_source(std::fs::read_to_string(prepared.path())?)
     }
 
     pub fn from_source(original: String) -> Result<Self, OrchestrateError> {

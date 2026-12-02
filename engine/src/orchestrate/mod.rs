@@ -2398,6 +2398,18 @@ fn classify_with_evidence_inner(
                 &source,
             ).map_err(OrchestrateError::from_conformance)?;
         }
+        // OWL/XML, RDF/XML and Turtle input was converted to functional
+        // syntax above, and that conversion has just been validated. Every
+        // later source decision (rule reductions, the data-source and
+        // symbolic candidates, the ABox quotients) reads its input file as
+        // functional syntax, so continue with the converted copy: the same
+        // ontology then takes the same route whatever its syntax (issue #7).
+        // Re-enter at this depth, so depth-gated decisions see no difference.
+        if let Some(converted) = prepared_input.converted_path() {
+            let _trusted = TrustedRewrite::register(converted);
+            timing_mark("converted input continues as functional syntax");
+            return classify_with_evidence_inner(initial_cfg, converted, retain_grouped_output);
+        }
         // Every input, including independently generated trusted rewrites,
         // reaches probes only after semantic builtin aliases are canonical.
         // The registration proves a rewrite of the validated original source;
