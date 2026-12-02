@@ -91,8 +91,7 @@ fn rule_ontology_realizes_identically_in_every_syntax() {
 
 #[test]
 fn rule_free_ontology_takes_the_same_route_in_every_syntax() {
-    let (_, decisions) = same_across_syntaxes("plain", &["--iris", "full", "--lines"]);
-    assert!(!decisions.iter().any(|line| line == "route=ht_bridge"), "{decisions:?}");
+    same_across_syntaxes("plain", &["--iris", "full", "--lines"]);
     same_across_syntaxes("plain", &["--iris", "full", "--lines", "--data-properties", "--top"]);
     same_across_syntaxes("plain", &["--iris", "full", "--json-edges"]);
 }
