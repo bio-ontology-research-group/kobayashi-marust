@@ -38,6 +38,13 @@ branches made after 1.8.0 (entries below).
   `docs/EL-RUST-REFINEMENT.md`, `docs/CB-ALGORITHM-PROOF.md`,
   `docs/FRONTEND-AUTOMATA.md` and `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`.
 
+### Known issues
+
+- KM misses `C ⊑ A` and `C ⊑ D` on a 5-axiom ontology with a functional and
+  inverse-functional role, a nominal and a role assertion (every release
+  back to 1.6.5; test in
+  `results/benchmarks/2026-12-02-v1.9.0-rerun/km-issues/nominal-inverse-functional-miss/`).
+
 ### Changed
 
 - KM's own hypertableau (`hypertableau::Ht` and the older `Tableau`) no
