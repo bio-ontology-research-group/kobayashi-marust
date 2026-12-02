@@ -23,8 +23,9 @@ and the competitors, which were not rerun.
   (head: 7; with `--max-axioms 4096` 3 against 10), all on one query
   (`fuzz-standard-fz4-m32_246`, 002). They are not a search error: KM's classification
   misses the entailment on the smaller set, so KM keeps an axiom that is not needed. A
-  new wrong answer, present in every KM release back to 1.6.5, not fixed in 1.9.0:
-  `km-issues/nominal-inverse-functional-miss/` (5 axioms, `check.sh /path/to/km`).
+  new wrong answer, present in every KM release back to 1.6.5:
+  `km-issues/nominal-inverse-functional-miss/` (5 axioms, `check.sh /path/to/km`). Fixed
+  afterwards in 2416fcf3; the final build's rows are in `../2026-12-02-v1.9.0-fix-rerun/`.
   KM 1.9.0 answers more queries (319 against 312; 367 against 360 with
   `--max-axioms 4096`) and the median time per query halves on the command line
   (1.27 s against 2.50 s), because the search no longer deletes declarations.

@@ -1290,6 +1290,14 @@ Refinement obligations (not proved; each is a precise statement):
    concept's node is not a `SatGraph` node seeded with that concept, so
    `sufficient_row` does not cover its row (see section 7, "Substituted
    trigger concept", 2026-12-02).
+   It also includes the *backend cache of the retained consistency
+   base*: an individual whose ABox edges stay in the cached association
+   (neighbour-expansion block) is, in the Lean graph, a nominal node that
+   has those edges. Every rule whose applicability depends on them (`≤`
+   merges, `∀` over them) must see them, so the port must release the block
+   whenever its own state could make such a rule applicable: after new
+   concepts, merges, and new links of the node itself (see section 7,
+   "Cached ABox edge at a new successor", 2026-12-02).
 6. *Absorption*: the port's terminology is `Faithful` to the source TBox.
 7. *KP-set*: every published subsumer is a known subsumer or a candidate
    whose `A ⊓ ¬B` test closed; every non-published candidate was absent from a
@@ -1808,6 +1816,41 @@ Refinement obligations (not proved; each is a precise statement):
   not re-proved here.
 
 ## 7. Counterexamples
+
+**Cached ABox edge at a new successor (2026-12-02, KM 1.9.0; found by the
+justification-suite rerun, `fuzz-standard-fz4-m32_246`).**  Input
+`engine/tests/fixtures/nominal_inverse_functional_self_loop_miss.ofn`
+(5 logical axioms): `r` functional and inverse functional, `A ⊑ ∃r.{a}`,
+`C ⊑ ∃r⁻.A ⊓ ∃r⁻.D`, `r(a, a)`. An instance x of C has r-predecessors y ∈ A
+and z ∈ D; `r(y, a)` and functionality give x = a, then `r(a, a)` and inverse
+functionality give y = z = a, so `C ⊑ A` and `C ⊑ D` (HermiT and
+Konclude master agree; Konclude 0.7.0 does not finish in 60 s). KM 1.6.5 to
+1.9.0 answered neither, with and without the saturation pre-pass.
+Cause: class jobs start from the retained consistency base, where `a`'s edge
+`r(a, a)` stays in the cached association and `a` carries the
+neighbour-expansion block. The job for C merges its root into `a`, and `a`
+then creates its r⁻-successor itself. The backend-synchronisation retest, whose
+cardinality test adds a node's materialized links to its cached neighbours
+and releases the block above an at-most bound, ran only for nodes marked
+directly modified (new concepts, merges). The node's own new links did not
+mark it, so `≤1 r⁻` at `a` saw the new successor and not the cached self-loop,
+and the model of C stayed open without the merge. Fixed by scheduling the
+retest after the node's own new links (∃, ≥, `Self`, nominal and new-nominal
+links; `retest_native_nominal_after_new_links`, `u36.rs`); the block is
+released only when a bound is at risk. Test
+`new_successor_of_cached_nominal_meets_its_abox_self_loop`
+(`engine/tests/benchmark_suite_regressions.rs`).
+
+*Did the proof's model miss it?* No theorem is wrong. In `KPortN`/`NStep`
+the ABox edges are edges of the graph from the initial state, and the
+non-generating rules (`≤` merges among them) apply at every alive node, so
+`≤1 r⁻` at `a` is applicable to `{a, y}` and a final clash-free state must
+have merged them (`KPortNE.kportN_nofinal`). The port's backend cache, which
+holds `a`'s edges outside the completion graph, is not modelled; the case
+lies in refinement obligation 5 of section 5 (caches) and makes obligation 2
+(completion) fail on the port's graph read without its cached edges. A
+Rust-side check of obligation 2 that counts cached neighbours as edges would
+have caught it; it is not implemented.
 
 **Substituted trigger concept (2026-12-02, KM 1.9.0; found by the
 2026-12-01 random-ontology suite, `scaled-alchi-250-1`).**  Input

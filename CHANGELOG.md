@@ -6,7 +6,7 @@
 
 Benchmark release: four new benchmark suites (competitors on the ORE pool,
 random ontologies, incremental updates, justifications), each with KM's
-command line and its Protégé plugin, and the three fixes they led to. Notes:
+command line and its Protégé plugin, and the four fixes they led to. Notes:
 `docs/RELEASE-1.9.0.md`. Also contains the release merge of the proof
 branches made after 1.8.0 (entries below).
 
@@ -19,6 +19,15 @@ branches made after 1.8.0 (entries below).
   own node (`triggerImpHash`); the port now does too. Found by the
   random-ontology suite (`scaled-alchi-250-1`); KM 1.7.0 and 1.8.0 have the
   bug (`docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, section 7).
+- Missed subsumptions on the Konclude-port route with an individual whose
+  role assertions meet a new successor: with `r` functional and inverse
+  functional, `A ⊑ ∃r.{a}`, `C ⊑ ∃r⁻.A ⊓ ∃r⁻.D` and `r(a, a)`, KM missed
+  `C ⊑ A` and `C ⊑ D`. The class test kept `a`'s assertion `r(a, a)` in the
+  cached consistency model while `a` got a new r⁻-successor, so the at-most
+  restriction at `a` never saw both. New links of such an individual now make
+  KM recheck whether the cached assertions are needed. Found by the
+  justification-suite rerun; every release back to 1.6.5 has the bug
+  (`docs/KONCLUDE-HT-ALGORITHM-PROOF.md`, section 7).
 - `km explain` (and the Protégé plugin's explanations) could return a
   justification that strictly contains another one. Declarations and
   annotation axioms are no longer deletion candidates: they stay in every
@@ -37,13 +46,6 @@ branches made after 1.8.0 (entries below).
   the Konclude port's probe-root NN rule (two wrong answers). Details in
   `docs/EL-RUST-REFINEMENT.md`, `docs/CB-ALGORITHM-PROOF.md`,
   `docs/FRONTEND-AUTOMATA.md` and `docs/KONCLUDE-HT-ALGORITHM-PROOF.md`.
-
-### Known issues
-
-- KM misses `C ⊑ A` and `C ⊑ D` on a 5-axiom ontology with a functional and
-  inverse-functional role, a nominal and a role assertion (every release
-  back to 1.6.5; test in
-  `results/benchmarks/2026-12-02-v1.9.0-rerun/km-issues/nominal-inverse-functional-miss/`).
 
 ### Changed
 

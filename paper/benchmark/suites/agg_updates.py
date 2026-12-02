@@ -21,9 +21,10 @@ from pathlib import Path
 
 R, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
-ORDER = ['km-head', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'km-head:fresh', 'km-1.7.0:fresh', 'konclude:fresh',
+ORDER = ['km-1.9.0-fix', 'km-owlapi-1.9.0-fix', 'km-1.9.0-fix:fresh', 'km-head', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'km-head:fresh', 'km-1.7.0:fresh', 'konclude:fresh',
          'elk', 'whelk', 'hermit', 'openllet', 'openllet-inc', 'jfact', 'factpp']
-NAMES = {'km-head': 'KM head, CLI session (`km incremental-source`)', 'km-1.7.0': 'KM 1.7.0, CLI session',
+NAMES = {'km-1.9.0-fix': 'KM 1.9.0 with the nominal fix, CLI session', 'km-owlapi-1.9.0-fix': 'KM 1.9.0 with the nominal fix, Protégé plugin', 'km-1.9.0-fix:fresh': 'KM 1.9.0 with the nominal fix, fresh per revision',
+         'km-head': 'KM head, CLI session (`km incremental-source`)', 'km-1.7.0': 'KM 1.7.0, CLI session',
          'km-owlapi-head': 'KM head, Protégé plugin (OWL API, flush)', 'km-owlapi-1.7.0': 'KM 1.7.0, Protégé plugin',
          'km-head:fresh': 'KM head, fresh `km classify` per revision', 'km-1.7.0:fresh': 'KM 1.7.0, fresh per revision',
          'konclude:fresh': 'Konclude 0.7.0-1138, fresh per revision', 'elk': 'ELK 0.6.0 (incremental)',
@@ -139,5 +140,7 @@ def paired(left):
 
 
 md += paired('km-head') + paired('km-owlapi-head')
+if 'km-1.9.0-fix' in present:
+    md += paired('km-1.9.0-fix') + paired('km-owlapi-1.9.0-fix')
 (OUT / 'summary.md').write_text('\n'.join(md) + '\n')
 print('\n'.join(md))

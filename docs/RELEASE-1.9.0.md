@@ -1,23 +1,26 @@
-# KM 1.9.0: benchmarks against the other OWL reasoners, and three fixes
+# KM 1.9.0: benchmarks against the other OWL reasoners, and four fixes
 
 KM 1.9.0 is a benchmark release. We measured KM, on its command line and
 through its Protégé plugin, against eleven builds of ten other OWL reasoners
 on 1,708 real ontologies, 480 generated ones, incremental edits and
 explanation queries. KM solves almost every input and is the fastest
 complete reasoner in total time. The benchmarks found two wrong KM answers,
-both small missed subsumptions: this release fixes the first, and the second,
-found while checking the fixes, is listed below as a known issue. Two more
+both small missed subsumptions, and this release fixes both. Two more
 problems found on the way are fixed: explanations that were not minimal, and
 a slow path in the Protégé plugin on ontologies with large ABoxes.
 
-If you use KM 1.8.0 or 1.7.0, update: both have the missed-subsumption bug
-described below.
+If you use KM 1.8.0 or 1.7.0, update: both have the two missed-subsumption
+bugs described below.
 
 ## What changes for users
 
-- **One wrong answer fixed** (classification). On some ontologies whose
+- **Two wrong answers fixed** (classification). On some ontologies whose
   classes are defined through a transitive property, KM could miss an
-  entailed subclass relation, depending on the order of the axioms.
+  entailed subclass relation, depending on the order of the axioms. On
+  ontologies where a named individual's own property assertions meet an
+  at-most restriction (for example a functional and inverse-functional
+  property), KM could miss subclass relations that follow from that
+  individual; every release since 1.6.5 had this bug.
 - **Explanations are minimal again.** `km explain` and the plugin's
   explanation panel could list a justification that contains another listed
   justification. Justifications now consist of logical axioms only
@@ -27,7 +30,7 @@ described below.
   `km` carries the comments the OWL API writes; KM's ABox shortcut now reads
   them. `KM_PLUGIN_TIMING=1` prints where the plugin spends its time.
 
-Engine changes are limited to these three fixes; everything else in the
+Engine changes are limited to these four fixes; everything else in the
 engine is the release merge of the proof branches made after 1.8.0
 (`RELEASE-MERGE-1.8.x.md`, `CHANGELOG.md`).
 
@@ -35,8 +38,8 @@ engine is the release merge of the proof branches made after 1.8.0
 
 All runs on Ibex `cpu_intel_gold_6248` nodes, one core, 240 s and 20 GiB per
 run (the KM release protocol), 2026-12-01. "KM head" is the release merge
-`ccb8e659` before the three fixes; the KM 1.9.0 rows (section "Rerun with
-1.9.0") are the fixed build. Each suite has its own directory under
+`ccb8e659` before the fixes; the KM 1.9.0 rows (sections "Rerun with
+1.9.0" and "Second rerun, with the fourth fix") are the fixed builds. Each suite has its own directory under
 `results/benchmarks/` with method, tables and per-input data.
 
 ### Competitors on the 1,708 ORE pool inputs (`2026-12-01-competitors/`)
@@ -90,8 +93,9 @@ Every KM justification was entailed and taken from the input; 7 (10 with
 
 ### Rerun with 1.9.0
 
-The KM rows the fixes can affect were run again with the 1.9.0 build on
-2026-12-02, same protocol (`results/benchmarks/2026-12-02-v1.9.0-rerun/`):
+The KM rows the first three fixes can affect were run again with a 1.9.0
+build that had them (`9f886bf8`) on 2026-12-02, same protocol
+(`results/benchmarks/2026-12-02-v1.9.0-rerun/`):
 
 | suite | KM release merge (before) | KM 1.9.0 |
 |---|---|---|
@@ -107,7 +111,7 @@ Through the plugin, ore_ont_1123 is now solved and ore_ont_12898 and
 ore_ont_8486 time out (solved before in 217 s and 171 s). No returned
 justification strictly contains another or carries a declaration. The 3
 remaining non-minimal sets are all on one query and come from a different,
-older bug (next section).
+older bug, fixed afterwards (bug 4 below).
 
 The rerun rows ran at other times and on other nodes than the earlier rows. To
 separate the builds from the nodes, job 56903851 ran the release merge and 1.9.0
@@ -132,16 +136,33 @@ plugin's two new timeouts are inputs that need 164-235 s with either build
 (ore_ont_12898 is about 3 % slower with 1.9.0).
 The plugin gains on large-ABox inputs (ore_ont_1886 −27 %, ore_ont_1123 solved).
 
-## Known wrong answer, not fixed in 1.9.0
+### Second rerun, with the fourth fix
 
-The rerun found one more wrong answer, through the justification checks:
-KM misses `C ⊑ A` and `C ⊑ D` on a 5-axiom ontology (`r` functional and
-inverse functional, `A ⊑ ∃r.{a}`, `C ⊑ ∃r⁻.A ⊓ ∃r⁻.D`, `r(a, a)`). Every
-KM release back to 1.6.5 gives the same answer; the input goes to the
-Konclude port, and its saturation pre-pass is not the cause. Test:
-`results/benchmarks/2026-12-02-v1.9.0-rerun/km-issues/nominal-inverse-functional-miss/`
-(`check.sh /path/to/km`). It is outside this release's scope (engine changes
-limited to the three fixes below).
+After bug 4 below was fixed, the KM rows were run again with the final
+engine (`results/benchmarks/2026-12-02-v1.9.0-fix-rerun/`, same protocol;
+the justification suite was not rerun):
+
+| suite | earlier KM | KM 1.9.0 final |
+|---|---|---|
+| random, command line: solved, differ from majority, total time | first 1.9.0 build: 479, 0, 418 s | 479, 0, 381 s |
+| random, plugin: solved, differ from majority, time on common inputs | first 1.9.0 build: 478, 0, 2,038 s | 479, 0, 2,100 s (+3 %) |
+| ORE pool, command line: solved, answers changed, total time | release merge: 1,695, 2,640 s | 1,695, none changed, 2,542 s |
+| incremental, CLI session: updates' total time, differ from majority | release merge: 214.6 s, 0 | 212.7 s, 0 |
+| incremental, plugin | release merge: 1,904 s, 0 | 1,716 s, 0 |
+| incremental, fresh `km classify` | release merge: 387 s, 0 | 348 s, 0 |
+
+No KM answer changed, except on scaled-alchi-250-1 (bug 1). On 8 ORE inputs
+the benchmark harness sampled 20-70 % more peak memory than for the first
+1.9.0 build; run alternately on one node, both builds use the same memory
+(within 5 %) and time (within 1 %) on them, so this is measurement variation.
+
+To look for related bugs, 6,003 generated ontologies near the shape of bug 4
+(functional and inverse-functional properties, individuals in class
+definitions, property assertions on individuals, inverse properties) were
+checked against HermiT. No classification answer differed. 14 inputs differ
+in their individuals' types, all HermiT errors (HermiT's own consistency test
+confirms KM's answer; KM 1.7.0 and 1.8.0 give the same answers); 78 inputs
+got no HermiT answer and are unchecked.
 
 ## Bugs found and fixed
 
@@ -168,6 +189,24 @@ limited to the three fixes below).
    native session took 18.2 s through the plugin against 2.0 s for
    `km classify` on the original file, because KM's ABox quotient declined
    the OWL API's `#` banner comments (`engine/src/orchestrate/abox_quotient.rs`).
+
+4. **Missed subsumption with an individual's own property assertions
+   (justification-suite rerun).** Test:
+   `engine/tests/fixtures/nominal_inverse_functional_self_loop_miss.ofn`
+   (5 axioms: `r` functional and inverse functional, `A ⊑ ∃r.{a}`,
+   `C ⊑ ∃r⁻.A ⊓ ∃r⁻.D`, `r(a, a)`; HermiT and Konclude master find
+   `C ⊑ A` and `C ⊑ D`). Every KM release back to 1.6.5 missed both. Cause:
+   the Konclude port tests each class from a copy of the consistency model in
+   which `a`'s assertion `r(a, a)` is kept in a cache, not in the model. KM
+   rechecks whether the cached assertions are needed when the individual
+   gets new labels or is merged, but not when the individual itself creates
+   new links. Here `a` gets a new r⁻-link, and the at-most restriction
+   `≤1 r⁻` at `a` saw only that link, so the two r-predecessors were never
+   merged. New links now trigger the recheck too
+   (`engine/src/konclude_ht/completion/u36.rs`). The Lean proof of the
+   Konclude port has `a`'s assertions in its graph and does not model the
+   cache; the case lies in an open refinement obligation, recorded in
+   `KONCLUDE-HT-ALGORITHM-PROOF.md`, sections 5 and 7.
 
 Regression tests: `engine/tests/benchmark_suite_regressions.rs` and unit
 tests next to each fix.
@@ -219,32 +258,35 @@ node. For the four new suites, with
 | justifications | `bash $R/src/suites/submit.sh justifications` |
 | tables of a suite | `bash $R/src/suites/submit.sh agg <suite>` |
 | KM 1.9.0 rows of the random, plugin and justification suites, with tables | `bash $R/src/suites/submit.sh rerun-1.9.0` (needs `$R/src/km-1.9.0.tgz`, a `git archive HEAD engine protege`, and `km-1.9.0.commit`) |
+| final 1.9.0 rows (random, ORE pool command line, incremental), with tables | `bash $R/src/suites/submit.sh rerun-1.9.0-fix` (needs `$R/src/km-1.9.0-fix.tgz` and `km-1.9.0-fix.commit`) |
 
 The one-time preparation steps (`build`, `prep`, `inventory`) are listed at
 the top of `submit.sh` and in each suite's README.
 
 ## Release checks
 
-On `9f886bf8` (the engine and plugin sources of this release; later commits
-change only documents and results), lc office workstation, 2026-12-02:
+On `2416fcf3` (the engine and plugin sources of this release, with all four
+fixes; later commits change only benchmark scripts, documents and results),
+lc office workstation, 2026-12-02:
 
-| check | result | release merge before the fixes |
+| check | result | first 1.9.0 build (`9f886bf8`, three fixes) |
 |---|---|---|
 | Lean rules certification gate (`lean/run-rules-certification-gate.sh`) | 40 of 40 pass | 40 of 40 |
-| Rust tests, CI recipe (library without the 22 checker-bound tests, every integration target but three) | 3,919 passed, 0 failed, 13 ignored | 3,912 passed, 13 ignored |
+| Rust tests, CI recipe (library without the 22 checker-bound tests, every integration target but three) | 3,920 passed, 0 failed, 13 ignored (one new test) | 3,919 passed, 13 ignored |
 | Java plugin tests (`mvn verify`, Protégé 5 and 6) | 263 run, 0 failures, 0 errors, 35 skipped, on both | the same |
-| Lean HT certification gate (covers the Konclude port that fix 1 changes) | 254 of 254 pass | 254 of 254 |
+| Lean HT certification gate (covers the Konclude port that fixes 1 and 4 change) | 254 of 254 pass | 254 of 254 |
 
 The cb, elc and routing gates were not rerun: the fixes do not touch the CB
 engine, the EL worker or the routing tables.
 
 ## Not checked
 
-- The incremental suite and the competitor run were not repeated with 1.9.0;
-  their KM rows are the release merge before the fixes. Fix 1 changes only
-  which saturation nodes are shared, fix 2 only `km explain`, fix 3 only
-  inputs with comments, so their answers should not change; the times of
-  the plugin rows in the incremental suite may improve.
+- The competitor run's tables keep the release merge's KM rows; the final
+  1.9.0 command line was rerun on the same 1,708 inputs (no answer changed),
+  its plugin only on the random and incremental suites. The justification
+  suite was not rerun with the fourth fix.
+- The 78 generated inputs of the related-bug search on which HermiT gave no
+  answer.
 - The plugin profile was measured on five inputs on a shared workstation,
   not on Ibex.
 - Whether other optimisations of the Konclude port's saturation (beyond the
