@@ -1,0 +1,10 @@
+Prefix(:=<http://ex.org/>)
+Ontology(
+Declaration(Class(:A)) Declaration(Class(:C)) Declaration(Class(:D))
+Declaration(ObjectProperty(:r)) Declaration(NamedIndividual(:a))
+FunctionalObjectProperty(:r)
+InverseFunctionalObjectProperty(:r)
+SubClassOf(:A ObjectHasValue(:r :a))
+SubClassOf(:C ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(:r) :A) ObjectSomeValuesFrom(ObjectInverseOf(:r) :D)))
+ObjectPropertyAssertion(:r :a :a)
+)

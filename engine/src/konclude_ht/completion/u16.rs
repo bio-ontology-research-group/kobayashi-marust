@@ -1073,6 +1073,9 @@ impl CompletionTaskHandleAlgorithm {
             }
         }
         let _ = (concept_linker_it, negate);
+        // See `create_distinct_successor_individuals`: the new links count
+        // against the cached neighbours of a backend-blocked individual.
+        self.retest_native_nominal_after_new_links(indi, ctx);
         created
     }
 

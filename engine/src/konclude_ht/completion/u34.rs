@@ -363,6 +363,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             true,
                             calc_alg_context,
                         );
+                        self.retest_native_nominal_after_new_links(loc_nominal_indi, calc_alg_context);
+                        self.retest_native_nominal_after_new_links(*process_indi, calc_alg_context);
 
                         self.propagate_individual_node_modified(
                             &mut loc_nominal_indi,
@@ -512,6 +514,8 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                             true,
                             calc_alg_context,
                         );
+                        self.retest_native_nominal_after_new_links(*process_indi, calc_alg_context);
+                        self.retest_native_nominal_after_new_links(loc_nominal_indi, calc_alg_context);
 
                         self.propagate_individual_node_modified(
                             &mut loc_nominal_indi,

@@ -577,6 +577,42 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
         true
     }
 
+    /// Schedule the backend-synchronisation retest of `node` after the
+    /// node itself created successor links (∃, ≥ and new-nominal steps).
+    ///
+    /// The cardinality test of that retest
+    /// (`test_individual_node_backend_cache_expansion_blocking_critical_cardinality`)
+    /// adds the materialized links of a role to the neighbours the cached
+    /// association still holds, and releases the neighbour-expansion block when
+    /// the sum exceeds an at-most bound of the node. It runs only when the node is
+    /// marked directly modified. Merges and new concepts mark the node, but the
+    /// node's own new successors did not, so a nominal whose cached ABox edge
+    /// (e.g. `r(a, a)`) and a new `r`-link together violate `≤1 r` kept its block:
+    /// the at-most rule saw only the new link and never merged it with the cached
+    /// neighbour (`results/benchmarks/2026-12-02-v1.9.0-rerun/km-issues/
+    /// nominal-inverse-functional-miss`, missed `C ⊑ A`, `C ⊑ D`). The retest only
+    /// re-evaluates the block; it releases it only when a bound is at risk.
+    pub(crate) fn retest_native_nominal_after_new_links(
+        &mut self,
+        node: NodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        if node.is_none() || node.index() >= calc_alg_context.process_context().node_count() {
+            return;
+        }
+        if !calc_alg_context
+            .process_context()
+            .node(node)
+            .has_partial_processing_restriction_flags(
+                IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDNEIGHBOUREXPANSIONBLOCKED
+                    | IndividualProcessNode::PRF_SYNCHRONIZEDBACKENDSUCCESSOREXPANSIONBLOCKED,
+            )
+        {
+            return;
+        }
+        self.invalidate_native_nominal_backend_blocking(node, calc_alg_context);
+    }
+
     /// Konclude's FULL_CONCEPT_SET synchronization check for the typed native
     /// representative replay. Every current descriptor except the positive own
     /// nominal must occur in the cached label with the same determinism bit.

@@ -1777,6 +1777,7 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
             false,
             calc_alg_context,
         );
+        self.retest_native_nominal_after_new_links(*indi, calc_alg_context);
         let ancestor_depth = calc_alg_context
             .process_context()
             .node(*indi)
@@ -1959,6 +1960,10 @@ impl super::algorithm::CompletionTaskHandleAlgorithm {
                 );
             }
         }
+        // New successors of an individual whose ABox neighbours are still held
+        // by the cached association: retest the expansion block, so that the
+        // cardinality test counts the new links next to the cached neighbours.
+        self.retest_native_nominal_after_new_links(*indi, calc_alg_context);
     }
 
     // =======================================================================

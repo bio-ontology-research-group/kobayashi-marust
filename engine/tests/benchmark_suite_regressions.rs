@@ -1,5 +1,6 @@
-//! Regressions for the two wrong KM answers found by the 2026-12-01
-//! benchmark suites (docs/RELEASE-1.9.0.md, "Bugs found and fixed").
+//! Regressions for the wrong KM answers found by the 2026-12-01
+//! benchmark suites and their 1.9.0 rerun (docs/RELEASE-1.9.0.md, "Bugs
+//! found and fixed").
 //!
 //! - `el_transitive_range_miss.ofn` (random-ontology suite,
 //!   `scaled-alchi-250-1`): `C20 ⊑ C1 ⊑ ∃r3.C153`, `C153 ⊑ … ⊑ C137`,
@@ -13,6 +14,14 @@
 //!   deletion search removed declarations, the input check made that
 //!   non-monotone, and `km explain` returned a 10-axiom justification that
 //!   strictly contains a 9-axiom one.
+//! - `nominal_inverse_functional_self_loop_miss.ofn` (justification suite
+//!   rerun, `fuzz-standard-fz4-m32_246`): `r` functional and inverse
+//!   functional, `A ⊑ ∃r.{a}`, `C ⊑ ∃r⁻.A ⊓ ∃r⁻.D`, `r(a, a)`, so an
+//!   instance of C is `a` and its two r-predecessors are `a` too:
+//!   `C ⊑ A`, `C ⊑ D`. The Konclude-port bridge kept `a`'s ABox edge
+//!   `r(a, a)` in the cached association while the class test gave `a` a new
+//!   r⁻-successor, so `≤1 r⁻` at `a` saw one neighbour, not two. KM 1.6.5
+//!   to 1.9.0 before the fix missed both subsumptions.
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -90,4 +99,24 @@ fn explanation_never_returns_a_strict_superset_or_a_declaration() {
     // entail D ⊑ F; so does that axiom with them, so exactly one support.
     assert_eq!(sets.len(), 1, "{sets:?}");
     assert_eq!(sets[0].len(), 9);
+}
+
+#[test]
+fn new_successor_of_cached_nominal_meets_its_abox_self_loop() {
+    let path = fixture("nominal_inverse_functional_self_loop_miss.ofn");
+    for route in [None, Some("ht_bridge")] {
+        let mut args = vec!["classify", "--lines"];
+        if let Some(route) = route {
+            args.extend(["--route", route]);
+        }
+        args.push(path.to_str().unwrap());
+        let output = km(&args);
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let lines = String::from_utf8_lossy(&output.stdout);
+        for pair in ["SUB\t:C\t:A", "SUB\t:C\t:D"] {
+            assert!(lines.lines().any(|line| line == pair), "{route:?}: missing {pair:?}:\n{lines}");
+        }
+        // Nothing else follows: A and D stay apart and below owl:Thing.
+        assert!(!lines.lines().any(|line| line == "SUB\t:A\t:D" || line == "SUB\t:D\t:A"), "{lines}");
+    }
 }
