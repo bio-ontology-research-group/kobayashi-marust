@@ -21,8 +21,8 @@ from pathlib import Path
 
 R, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
-ORDER = ['km-head', 'km-head-maxax', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'hermit', 'openllet', 'jfact', 'factpp', 'elk']
-NAMES = {'km-head': 'KM head, CLI (`km explain`)', 'km-head-maxax': 'KM head, CLI with --max-axioms 4096', 'km-1.7.0': 'KM 1.7.0, CLI', 'km-owlapi-head': 'KM head, Protégé plugin (OWL Explanation API)',
+ORDER = ['km-1.9.0', 'km-1.9.0-maxax', 'km-owlapi-1.9.0', 'km-head', 'km-head-maxax', 'km-1.7.0', 'km-owlapi-head', 'km-owlapi-1.7.0', 'hermit', 'openllet', 'jfact', 'factpp', 'elk']
+NAMES = {'km-1.9.0': 'KM 1.9.0, CLI (`km explain`)', 'km-1.9.0-maxax': 'KM 1.9.0, CLI with --max-axioms 4096', 'km-owlapi-1.9.0': 'KM 1.9.0, Protégé plugin (OWL Explanation API)', 'km-head': 'KM head, CLI (`km explain`)', 'km-head-maxax': 'KM head, CLI with --max-axioms 4096', 'km-1.7.0': 'KM 1.7.0, CLI', 'km-owlapi-head': 'KM head, Protégé plugin (OWL Explanation API)',
          'km-owlapi-1.7.0': 'KM 1.7.0, Protégé plugin', 'hermit': 'OWL Explanation + HermiT', 'openllet': 'OWL Explanation + Openllet',
          'jfact': 'OWL Explanation + JFact', 'factpp': 'OWL Explanation + FaCT++', 'elk': 'OWL Explanation + ELK'}
 LIMIT = 10
