@@ -1,0 +1,9 @@
+
+Ontology(<http://example.org/export-inverse>
+Declaration(Class(<http://example.org/D>)) Declaration(Class(<http://example.org/V>)) Declaration(Class(<http://example.org/F>)) Declaration(Class(<http://example.org/P>)) Declaration(Class(<http://example.org/Virtual>))
+Declaration(ObjectProperty(<http://example.org/dev>)) Declaration(ObjectProperty(<http://example.org/src>)) Declaration(ObjectProperty(<http://example.org/tgt>))
+Declaration(NamedIndividual(<http://example.org/x>))
+EquivalentClasses(<http://example.org/D> ObjectIntersectionOf(<http://example.org/V> ObjectSomeValuesFrom(<http://example.org/dev> ObjectSomeValuesFrom(<http://example.org/src> ObjectIntersectionOf(<http://example.org/F> ObjectSomeValuesFrom(ObjectInverseOf(<http://example.org/tgt>) <http://example.org/P>))))))
+ClassAssertion(<http://example.org/D> <http://example.org/x>)
+ClassAssertion(ObjectComplementOf(<http://example.org/Virtual>) <http://example.org/x>)
+)

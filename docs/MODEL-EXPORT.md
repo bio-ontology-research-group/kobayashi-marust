@@ -1,6 +1,9 @@
 # Model export (`km classify --export-model FILE [--export-model-budget SECONDS]`)
 
-Status: implemented on the `el-canonical`, `ht-bridge`, and `cb-horn` routes.
+Status: implemented on the `el-canonical`, `ht-bridge`, and `cb-horn` routes;
+every export is checked against the source before it is written (below), and
+an export that is not a model is replaced by a searched finite model
+(`finite-search`) or refused.
 
 `km classify --export-model FILE` writes a finite representation of a model of
 the input ontology over source-level IRIs after classification finishes. The
@@ -112,6 +115,73 @@ normalizer symbols such as `Q_*`, `__def__*`, and `__trig__*` are stripped).
    Downstream hint generation (`km-hints from-export`) emits the primary model as
    `model0` and the auxiliary base model as `model1` so every negative row is
    confirmed by at least one exported model.
+
+## Checked before publication
+
+KM 1.9.0 wrote structures that are not models (53 inputs of the
+2026-12-01 wrong-answer proofs: an `ht-bridge` element in `D` whose
+`src`-successor has no `tgt`-predecessor, a functional role with two
+successors, an individual without its reflexive loop on `cb-horn`). The
+classification answers on those inputs were right; only the export was wrong.
+Its causes:
+
+- `ht-bridge` assembles the model from several partial sources: the
+  consistency completion graph, completion graphs of per-class probes, and
+  unfoldings of Konclude's saturation graph. A saturation node stands for
+  every element with its label, so one exported element is reused as the
+  successor of several parents (`sat_to_local`), which breaks functional and
+  inverse-functional roles and inverse existentials. Probe components truncated
+  by caching (`abbreviated_by_cache`) are still appended when the uncached
+  retry fails or is skipped (nominals), and their successors are missing.
+- `cb-horn`: an individual with two or more assertion markers gets a new
+  element that copies the out-edges of its witnesses; a witness's self-loop
+  (`HasSelf`, a reflexive role) became an edge to the witness, and the new
+  element was not closed under the RBox. Fixed: the loop is repeated on the new
+  element and the RBox closure runs again.
+
+The general guard: `publish_checked` (`orchestrate/model_export.rs`) reads
+the rendered JSON lines back and evaluates every axiom of the source
+(`orchestrate/model_check.rs`; the source as parsed by the frontend in
+full-IRI mode, with `ObjectPropertyDomain`/`Range` as class inclusions) on the
+written structure, the primary model and the auxiliary base model. Class
+expressions are evaluated as sets of elements (or complements of sets),
+memoised per expression. Then:
+
+- **a model**: written with `"checked": true` in the header;
+- **cannot check** (data values or data axioms, keys, rules, anonymous
+  individuals, axioms the parser drops, blocked nodes whose model is the
+  unravelling): written as before with `"checked": false` and the reason in
+  `"check_note"`;
+- **not a model**: KM searches a finite model (`finite_cover::search_model`,
+  the finite-cover grounding and SAT solver over 1 to 32 elements) in which
+  each witnessed class `C` has an instance and, for each class `D` outside the
+  intersection of the classes of `C`'s witnesses, an instance outside `D`, so
+  the new export separates exactly what the old one claimed. When no such
+  model is found within two thirds of the budget, a model of 4 to 16 elements
+  with an instance of every witnessed class is searched and as many
+  separations as possible are added; the export is then `"status":
+  "partial"` with the missing pairs in `"unseparated_rows"` (some ontologies
+  separate two classes only in infinite models, e.g. functional `r` with
+  `A ⊑ ∃r.B`, `B ⊑ ∃r⁻.C`, `C ⊑ B`: every finite model puts `B` in `C`). The
+  searched model is written with `"route": "finite-search"`,
+  `"checked": true`, and `"replaces"` naming the failed route and axiom, and
+  is itself checked before it is written. The search time is
+  `--export-model-budget` (default 5 s, at most 60 s).
+- **not a model and no finite model found**: the file holds only a
+  `"status": "declined"` header with the reason, stderr says
+  `model export refused: …`, and `km classify` exits 1 after printing the
+  classification. A non-model is never written.
+
+`km check-model ONTOLOGY EXPORT.jsonl` runs the same check on any export
+(exit 0: a model, 1: not a model, 3: cannot check).
+
+Cost: the check reads the export once and evaluates each axiom over the
+element sets: under 2 ms on the 53 inputs; on the generated benchmark inputs
+0.4 ms to 1.1 s (23,056 elements, 311,634 edges), median 5 % of the export
+run, at most 31 % (`results/benchmarks/2026-12-02-model-export-fix/cost.tsv`).
+The Lean checker `km-owl-finite-model-check` is not called at run time: it
+reads at most 64 elements and no data values, and is a separate 119 MB
+binary; it accepts every model the 53 inputs now export.
 
 ---
 

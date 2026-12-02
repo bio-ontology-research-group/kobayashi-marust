@@ -1734,6 +1734,12 @@ pub fn classify_extended(
         }
         let model_plan = exported_model
             .and_then(|res| res.ok().flatten())
+            // The negative bound needs `M_0` to be a model when the ABox was
+            // not elided (docs/MODEL-EXPORT.md); a structure the check proves
+            // is not one goes to the exact probes instead.
+            .filter(|(raw, meta)| {
+                raw.abox_elided || !super::model_export::raw_is_proved_non_model(raw, meta, &text)
+            })
             .and_then(|(raw, meta)| {
                 super::abox_rows::from_exported_model(
                     &text,

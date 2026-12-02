@@ -1,0 +1,22 @@
+{"blocked":0,"checked":true,"closure":"none: the edges of each role are its extension","edges":1,"elements":5,"format":"km-model-v1","kind":"model","replaces":"ht-bridge export failed the model check: axiom EquivalentClasses(Name(\"C16\"), And({Name(\"C10\"), Exists(Inverse(\"r1\"), Name(\"C14\"))})) fails at e5","route":"finite-search","status":"ok","witness_exact":false}
+{"classes":["http://km.bench/random/C0","http://km.bench/random/C10","http://km.bench/random/C14","http://km.bench/random/C8"],"context":"__search_0","id":"e0","kind":"element"}
+{"classes":["http://km.bench/random/C15","http://km.bench/random/C2","http://km.bench/random/C21","http://km.bench/random/C8"],"context":"__search_1","id":"e1","kind":"element"}
+{"classes":["http://km.bench/random/C0","http://km.bench/random/C10","http://km.bench/random/C15","http://km.bench/random/C16","http://km.bench/random/C2"],"context":"__search_2","id":"e2","individuals":["urn:km:witness#x"],"kind":"element"}
+{"classes":["http://km.bench/random/C0","http://km.bench/random/C14","http://km.bench/random/C21"],"context":"__search_3","id":"e3","kind":"element"}
+{"classes":["http://km.bench/random/C14","http://km.bench/random/C2"],"context":"__search_4","id":"e4","kind":"element"}
+{"from":"e0","kind":"edge","role":"http://km.bench/random/r1","to":"e2"}
+{"class":"http://km.bench/random/C0","element":"e3","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C0","element":"e2","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C10","element":"e0","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C10","element":"e2","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C14","element":"e4","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C14","element":"e0","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C15","element":"e1","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C15","element":"e2","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C16","element":"e2","exact":true,"kind":"witness"}
+{"class":"http://km.bench/random/C2","element":"e4","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C2","element":"e1","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C21","element":"e3","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C21","element":"e1","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C8","element":"e0","exact":false,"kind":"witness"}
+{"class":"http://km.bench/random/C8","element":"e1","exact":false,"kind":"witness"}

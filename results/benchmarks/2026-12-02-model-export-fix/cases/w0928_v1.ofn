@@ -1,0 +1,66 @@
+Prefix(:=<urn:km:witness-variant-1#>)
+Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
+Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
+Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
+Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
+Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
+
+
+Ontology(<urn:km:witness-variant-1>
+
+Declaration(Class(<http://ex.org/A>))
+Declaration(Class(<http://ex.org/B>))
+Declaration(Class(<http://ex.org/C>))
+Declaration(Class(<http://ex.org/D>))
+Declaration(Class(<http://ex.org/E>))
+Declaration(Class(<http://ex.org/G>))
+Declaration(ObjectProperty(<http://ex.org/q>))
+Declaration(ObjectProperty(<http://ex.org/r>))
+Declaration(ObjectProperty(<http://ex.org/s>))
+Declaration(ObjectProperty(<http://ex.org/u>))
+Declaration(NamedIndividual(<urn:km:witness#x>))
+############################
+#   Object Properties
+############################
+
+# Object Property: <http://ex.org/q> (<http://ex.org/q>)
+
+EquivalentObjectProperties(<http://ex.org/q> <http://ex.org/r>)
+
+# Object Property: <http://ex.org/r> (<http://ex.org/r>)
+
+InverseFunctionalObjectProperty(<http://ex.org/r>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <http://ex.org/A> (<http://ex.org/A>)
+
+SubClassOf(<http://ex.org/A> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/C>)))
+SubClassOf(<http://ex.org/A> ObjectAllValuesFrom(<http://ex.org/r> <http://ex.org/E>))
+
+# Class: <http://ex.org/C> (<http://ex.org/C>)
+
+SubClassOf(<http://ex.org/C> ObjectIntersectionOf(ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/A>) ObjectSomeValuesFrom(ObjectInverseOf(<http://ex.org/r>) <http://ex.org/G>)))
+
+# Class: <http://ex.org/E> (<http://ex.org/E>)
+
+SubClassOf(<http://ex.org/E> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/r> <http://ex.org/C>) ObjectSomeValuesFrom(<http://ex.org/s> <http://ex.org/B>)))
+
+# Class: <http://ex.org/G> (<http://ex.org/G>)
+
+SubClassOf(<http://ex.org/G> ObjectIntersectionOf(ObjectSomeValuesFrom(<http://ex.org/q> <http://ex.org/D>) ObjectSomeValuesFrom(<http://ex.org/u> <http://ex.org/B>)))
+
+
+############################
+#   Named Individuals
+############################
+
+# Individual: <urn:km:witness#x> (<urn:km:witness#x>)
+
+ClassAssertion(<http://ex.org/A> <urn:km:witness#x>)
+
+
+)

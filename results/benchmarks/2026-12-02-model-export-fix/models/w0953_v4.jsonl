@@ -1,0 +1,1 @@
+{"format":"km-model-v1","kind":"model","reason":"the ht-bridge export is not a model of the ontology (axiom InverseFunctionalRole(\"r\") fails at e4), and no finite model of at most 32 elements with an instance of every witnessed class was found within 60 s","status":"declined"}

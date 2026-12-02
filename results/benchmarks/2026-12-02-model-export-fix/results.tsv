@@ -1,0 +1,57 @@
+case	km_exit	status	route	unseparated	lean	axiom_check	hermit_diagram	openllet_diagram	classification_vs_hermit
+w0576_v7	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 20 subsumptions, 0 unsat
+w0729_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0729_v3	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0729_v4	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0729_v6	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0729_v7	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0733_v4	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0736_v1	0	partial	finite-search	1	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 5 subsumptions, 0 unsat
+w0737_v3	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0737_v5	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 2 subsumptions, 0 unsat
+w0755_v1	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0755_v6	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0788_v5	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0806_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0806_v3	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0806_v4	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0806_v6	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0806_v7	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0808_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0808_v4	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0809_v1	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0837_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0853_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0853_v5	0	partial	finite-search	1	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0868_v4	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0887_v1	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0887_v2	0	partial	finite-search	2	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 2 subsumptions, 0 unsat
+w0887_v3	0	partial	finite-search	1	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0891_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0900_v1	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0916_v3	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 2 subsumptions, 0 unsat
+w0928_v1	0	declined	-	0	no-model	CANNOT export status declined: cb-horn unit-fact structure d			SAME 5 subsumptions, 0 unsat
+w0952_v5	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0953_v4	1	declined	-	0	no-model	CANNOT export status declined: the ht-bridge export is not a			SAME 0 subsumptions, 0 unsat
+w0958_v4	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0964_v1	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0964_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0964_v5	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0976_v1	0	partial	finite-search	1	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0976_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w0976_v3	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w1026_v1	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w1026_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w1065_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w1065_v4	0	partial	finite-search	1	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+w1065_v6	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w1072_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w1083_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 10 subsumptions, 0 unsat
+w1083_v3	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 7 subsumptions, 0 unsat
+w1123_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 6 subsumptions, 0 unsat
+w1135_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 55 subsumptions, 0 unsat
+w1147_v2	0	ok	cb-horn	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w1156_v2	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+export-inverse	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 1 subsumptions, 0 unsat
+export-self-inverse-functional	0	ok	finite-search	0	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 0 subsumptions, 0 unsat
+w0928_v1 (--route ht_bridge)	0	partial	finite-search	3	accepted	MODEL	hermit (full diagram): consistent	openllet (full diagram): consistent	SAME 5 subsumptions, 0 unsat

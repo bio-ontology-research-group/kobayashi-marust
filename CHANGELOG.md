@@ -2,6 +2,48 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `km classify --export-model` wrote structures that are not models of the
+  ontology: on 53 inputs of the wrong-answer proofs (2026-12-01 runs) the Lean
+  finite-model checker rejected KM's export, also on 2-axiom inputs. All 53
+  came from the `ht-bridge` route (52) and the `cb-horn` route (1); the
+  classification answers on them were right (all 53 and both minimal tests
+  agree with HermiT). Causes: `ht-bridge` reuses one saturation-graph node as
+  the element of several successors (two successors of a functional role,
+  missing inverse predecessors) and appends probe components that caching
+  truncated; `cb-horn` gave an individual with two assertion markers the
+  witness's self-loop as an edge to the witness and no RBox closure (fixed at
+  the cause). Every export is now checked against the source before it is
+  written (`orchestrate/model_check.rs`, every source axiom evaluated on the
+  written structure). An export that fails is replaced by a finite model found
+  by SAT search with the same class separations (`"route": "finite-search"`,
+  `"replaces"` names the failed axiom); where finite models cannot separate two
+  classes, the export is `partial` and lists them in `unseparated_rows`; where
+  no finite model is found, KM refuses: the file holds a `declined` header,
+  stderr says `model export refused: …`, and `km classify` exits 1 after the
+  classification. Exports the check cannot read (data values, rules, blocked
+  nodes) carry `"checked": false` and the reason. On the 53 inputs: 52 checked
+  models (45 complete, 7 partial), 1 refusal (`w0953` variant 4 has no finite
+  model); all 52 accepted by the Lean checker, an axiom-by-axiom OWL API check,
+  and HermiT and Openllet (ontology plus the model's full diagram consistent).
+  (`w0928` variant 1 needs `--route ht_bridge`; the default run now picks
+  `cb-horn`, which declines.) On the 29 generated benchmark inputs (25 to
+  25,000 axioms) the check took 0.4 ms to 1.1 s where it could read the export
+  (10 inputs; median 5 % of the export run, at most 31 %: 150 ms of 0.48 s on
+  `el-2500-1`); 10 exports have blocked nodes and are not checked; it found
+  `sroiq-25-2`'s `ht-bridge` export not to be a model and replaced it
+  (`results/benchmarks/2026-12-02-model-export-fix/`, docs/MODEL-EXPORT.md,
+  "Checked before publication").
+- `km classify --values` / `--different` no longer use an exported structure
+  the check proves is not a model for the negative bound; those rows go to the
+  exact probes.
+
+### Added
+
+- `km check-model ONTOLOGY EXPORT.jsonl`: check a model export against the
+  ontology (exit 0 a model, 1 not a model, 3 cannot check).
+
 ## [1.9.0] - 2026-12-02
 
 Benchmark release: four new benchmark suites (competitors on the ORE pool,

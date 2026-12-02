@@ -1,0 +1,19 @@
+{"blocked":0,"checked":true,"closure":"none: the edges of each role are its extension","edges":10,"elements":4,"format":"km-model-v1","kind":"model","replaces":"ht-bridge export failed the model check: axiom FunctionalRole(\"r\") fails at e3","route":"finite-search","status":"ok","witness_exact":true}
+{"classes":["http://ex.org/G"],"context":"__search_0","id":"e0","kind":"element"}
+{"classes":["http://ex.org/A","http://ex.org/D"],"context":"__search_1","id":"e1","kind":"element"}
+{"classes":["http://ex.org/B"],"context":"__search_2","id":"e2","individuals":["urn:km:witness#x"],"kind":"element"}
+{"classes":["http://ex.org/A"],"context":"__search_3","id":"e3","kind":"element"}
+{"from":"e0","kind":"edge","role":"http://ex.org/r","to":"e2"}
+{"from":"e0","kind":"edge","role":"http://ex.org/ri","to":"e2"}
+{"from":"e0","kind":"edge","role":"http://ex.org/s","to":"e0"}
+{"from":"e0","kind":"edge","role":"http://ex.org/s","to":"e2"}
+{"from":"e0","kind":"edge","role":"http://ex.org/s","to":"e3"}
+{"from":"e1","kind":"edge","role":"http://ex.org/r","to":"e2"}
+{"from":"e1","kind":"edge","role":"http://ex.org/s","to":"e1"}
+{"from":"e2","kind":"edge","role":"http://ex.org/r","to":"e0"}
+{"from":"e2","kind":"edge","role":"http://ex.org/ri","to":"e0"}
+{"from":"e2","kind":"edge","role":"http://ex.org/ri","to":"e1"}
+{"class":"http://ex.org/A","element":"e3","exact":true,"kind":"witness"}
+{"class":"http://ex.org/B","element":"e2","exact":true,"kind":"witness"}
+{"class":"http://ex.org/D","element":"e1","exact":true,"kind":"witness"}
+{"class":"http://ex.org/G","element":"e0","exact":true,"kind":"witness"}

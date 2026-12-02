@@ -1,0 +1,11 @@
+{"blocked":0,"checked":true,"closure":"none: the edges of each role are closed under the RBox (sub-roles, inverses, symmetry, reflexivity, transitivity, and role chains)","edges":4,"elements":4,"format":"km-model-v1","kind":"model","route":"cb-horn","status":"ok","witness_exact":true}
+{"classes":[],"context":"⊤","id":"e0","kind":"element"}
+{"classes":["http://km.bench/random/C13"],"context":"http://km.bench/random/C13","id":"e1","kind":"element"}
+{"classes":["http://km.bench/random/C17"],"context":"http://km.bench/random/C17","id":"e2","kind":"element"}
+{"classes":["http://km.bench/random/C13"],"context":"__nom__x","id":"e3","individuals":["urn:km:witness#x"],"kind":"element"}
+{"from":"e0","kind":"edge","role":"http://km.bench/random/r2","to":"e0"}
+{"from":"e1","kind":"edge","role":"http://km.bench/random/r2","to":"e1"}
+{"from":"e2","kind":"edge","role":"http://km.bench/random/r2","to":"e2"}
+{"from":"e3","kind":"edge","role":"http://km.bench/random/r2","to":"e3"}
+{"class":"http://km.bench/random/C13","element":"e1","exact":true,"kind":"witness"}
+{"class":"http://km.bench/random/C17","element":"e2","exact":true,"kind":"witness"}

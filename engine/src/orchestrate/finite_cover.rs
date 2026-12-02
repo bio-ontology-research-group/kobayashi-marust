@@ -156,6 +156,8 @@ struct Solver {
     order: VarHeap,
     ok: bool,
     conflicts: u64,
+    /// Wall-clock limit (model export search); `Budget` when reached.
+    deadline: Option<std::time::Instant>,
 }
 
 const NO_REASON: u32 = u32::MAX;
@@ -184,6 +186,7 @@ impl Solver {
             order: VarHeap { heap: Vec::new(), index: Vec::new() },
             ok: true,
             conflicts: 0,
+            deadline: None,
         }
     }
 
@@ -442,7 +445,10 @@ impl Solver {
             if let Some(confl) = self.propagate() {
                 self.conflicts += 1;
                 since_restart += 1;
-                if *budget == 0 {
+                if *budget == 0
+                    || (self.conflicts % 256 == 0
+                        && self.deadline.is_some_and(|d| std::time::Instant::now() >= d))
+                {
                     break Outcome::Budget;
                 }
                 *budget -= 1;
@@ -972,7 +978,7 @@ fn list_operands(text: &str, open: usize) -> Option<(Vec<&str>, usize)> {
 /// ObjectAllValuesFrom(R C))` (OWL 2 Direct Semantics, the same equivalences
 /// the parser applies to its complex cases). Axiom annotations are dropped.
 /// Declines on a shape it cannot split into exactly two operands.
-fn desugar_domain_range(text: &str) -> Result<String, Decline> {
+pub(super) fn desugar_domain_range(text: &str) -> Result<String, Decline> {
     const HEADS: [&str; 2] = ["ObjectPropertyDomain(", "ObjectPropertyRange("];
     if !HEADS.iter().any(|h| text.contains(h)) {
         return Ok(text.to_string());
@@ -1459,9 +1465,266 @@ fn run_cover(text: &str, query: Option<&CoverQuery>, full_names: bool) -> Result
     }
 }
 
+// ---------------------------------------------------------------------------
+// Finite model search for model export (`docs/MODEL-EXPORT.md`)
+// ---------------------------------------------------------------------------
+
+/// A finite interpretation found by search, over full source IRIs.
+pub(crate) struct SearchedModel {
+    pub n: usize,
+    /// Element -> source classes.
+    pub labels: Vec<Vec<String>>,
+    /// Source role edges (internal converse proxies are left out; their base
+    /// role carries the same pairs).
+    pub edges: Vec<(usize, String, usize)>,
+    /// Individual -> element.
+    pub individuals: Vec<(String, usize)>,
+}
+
+/// Domain sizes tried, in order.
+const SEARCH_SIZES: &[usize] = &[1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32];
+/// Conflict budget per domain size.
+const SEARCH_CONFLICTS: u64 = 200_000;
+
+/// The source parsed for the search: axioms over internal names.
+struct SearchSource {
+    reg: IriRegistry,
+    axioms: Vec<Axiom>,
+}
+
+fn search_source(text: &str) -> Result<SearchSource, Decline> {
+    let canonical = crate::frontend::builtin_aliases::canonicalize_full(text)
+        .map_err(|e| Decline(format!("canonicalize: {e}")))?;
+    for head in UNSUPPORTED_HEADS {
+        if canonical.contains(head) && *head != "DataProperty(" {
+            return decline(format!("unsupported construct {head}"));
+        }
+    }
+    let canonical = desugar_domain_range(&canonical)?;
+    let mut reg = IriRegistry::new();
+    let ontology = parse::parse_axioms(&mut reg, &canonical).map_err(|e| Decline(format!("parse: {}", e.0)))?;
+    if !ontology.dropped_source_axioms().is_empty() {
+        return decline("dropped source axioms");
+    }
+    let axioms: Vec<Axiom> = ontology.axioms_iter().cloned().collect();
+    if axioms.len() > 20_000 {
+        return decline("size bound");
+    }
+    Ok(SearchSource { reg, axioms })
+}
+
+/// The ontology grounded over `m` elements, with the solver stopping at
+/// `deadline`.
+fn ground_source<'a>(
+    src: &SearchSource,
+    m: usize,
+    no_cover: &'a HashMap<String, usize>,
+    deadline: std::time::Instant,
+) -> Result<Grounding<'a>, Decline> {
+    let mut solver = Solver::new();
+    solver.deadline = Some(deadline);
+    let t = pos(solver.new_var());
+    solver.add_clause(&[t]);
+    let mut g = Grounding {
+        solver,
+        m,
+        t,
+        cover_elem: no_cover,
+        ind_vars: HashMap::new(),
+        class_vars: HashMap::new(),
+        role_vars: HashMap::new(),
+        memo: HashMap::new(),
+        clause_count: 0,
+    };
+    for ax in &src.axioms {
+        g.axiom(ax)?;
+    }
+    Ok(g)
+}
+
+/// The model of the last `Sat` answer of `g`, over source IRIs.
+fn searched_model(g: &Grounding<'_>, reg: &IriRegistry) -> SearchedModel {
+    let m = g.m;
+    let mut labels: Vec<Vec<String>> = vec![Vec::new(); m];
+    for (name, vars) in &g.class_vars {
+        if name.starts_with("__") {
+            continue;
+        }
+        let full = reg.full_iri(name);
+        for (d, &l) in vars.iter().enumerate() {
+            if g.solver.model_value(l) {
+                labels[d].push(full.clone());
+            }
+        }
+    }
+    for l in &mut labels {
+        l.sort();
+    }
+    let mut edges = Vec::new();
+    for (name, vars) in &g.role_vars {
+        if name.starts_with("__") {
+            continue;
+        }
+        let full = reg.full_iri(name);
+        for (i, &l) in vars.iter().enumerate() {
+            if g.solver.model_value(l) {
+                edges.push((i / m, full.clone(), i % m));
+            }
+        }
+    }
+    edges.sort();
+    let mut individuals: Vec<(String, usize)> = g
+        .ind_vars
+        .iter()
+        .map(|(name, vars)| {
+            let d = vars.iter().position(|&l| g.solver.model_value(l)).expect("exactly-one individual constraint");
+            (reg.full_iri(name), d)
+        })
+        .collect();
+    individuals.sort();
+    SearchedModel { n: m, labels, edges, individuals }
+}
+
+/// Search a finite model of the functional-syntax source `text` in which
+/// every class of `separations` has an instance and, for each `(C, Ds)` and
+/// each `D` of `Ds`, some instance of `C` is not in `D` (so the instances of
+/// `C` separate `C` from every class it is not subsumed by). Domains of
+/// `SEARCH_SIZES` up to `max_elems` are tried until `deadline`.
+///
+/// With `greedy`, the instances are required and the separations are
+/// wanted: on one domain of `max_elems` elements, separations are added one
+/// at a time while a model keeps them all (some ontologies separate two
+/// classes only in infinite models). The caller reads which separations the
+/// model has.
+///
+/// `Ok(None)`: no such model was found within the bounds (which says nothing
+/// about the ontology). `Err`: the grounding declines the source. The result
+/// is untrusted; the caller checks it against the source.
+pub(crate) fn search_model(
+    text: &str,
+    separations: &[(String, Vec<String>)],
+    max_elems: usize,
+    deadline: std::time::Instant,
+    greedy: bool,
+) -> Result<Option<SearchedModel>, Decline> {
+    let mut src = search_source(text)?;
+    let class = |reg: &mut IriRegistry, full: &str| Concept::Name(reg.short(&format!("<{full}>")));
+    let wants: Vec<(Concept, Vec<Concept>)> = separations
+        .iter()
+        .map(|(c, ds)| (class(&mut src.reg, c), ds.iter().map(|d| class(&mut src.reg, d)).collect()))
+        .collect();
+    let no_cover: HashMap<String, usize> = HashMap::new();
+    let sizes: Vec<usize> = if greedy {
+        vec![max_elems.max(1)]
+    } else {
+        SEARCH_SIZES.iter().copied().filter(|&m| m <= max_elems.max(1)).collect()
+    };
+    for m in sizes {
+        if std::time::Instant::now() >= deadline {
+            return Ok(None);
+        }
+        let mut g = ground_source(&src, m, &no_cover, deadline)?;
+        let mut selectors: Vec<Lit> = Vec::new();
+        for (c, ds) in &wants {
+            let cs: Vec<Lit> = (0..m).map(|d| g.eval(c, d)).collect::<Result<_, _>>()?;
+            g.clause(&cs)?;
+            for dd in ds {
+                let mut opts = Vec::with_capacity(m);
+                for d in 0..m {
+                    let x = g.eval(dd, d)?;
+                    opts.push(g.and(&[cs[d], neg(x)])?);
+                }
+                if greedy {
+                    selectors.push(g.or(&opts)?);
+                } else {
+                    g.clause(&opts)?;
+                }
+            }
+        }
+        if std::time::Instant::now() >= deadline {
+            return Ok(None);
+        }
+        let mut budget = SEARCH_CONFLICTS;
+        match g.solver.solve(&[], &mut budget) {
+            Outcome::Unsat | Outcome::Budget => continue,
+            Outcome::Sat => {}
+        }
+        if !greedy {
+            return Ok(Some(searched_model(&g, &src.reg)));
+        }
+        // Greedy: keep the separations the last model has, then try to add
+        // each missing one under assumptions (no clause is added).
+        let mut best = searched_model(&g, &src.reg);
+        let mut kept: Vec<Lit> = selectors.iter().copied().filter(|&l| g.solver.model_value(l)).collect();
+        g.solver.reset();
+        for &sel in &selectors {
+            if kept.contains(&sel) || std::time::Instant::now() >= deadline {
+                continue;
+            }
+            let mut assume = kept.clone();
+            assume.push(sel);
+            let mut budget = SEARCH_CONFLICTS / 10;
+            if let Outcome::Sat = g.solver.solve(&assume, &mut budget) {
+                best = searched_model(&g, &src.reg);
+                kept = selectors.iter().copied().filter(|&l| g.solver.model_value(l)).collect();
+            }
+            g.solver.reset();
+        }
+        return Ok(Some(best));
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn has(m: &SearchedModel, d: usize, c: &str) -> bool {
+        m.labels[d].iter().any(|x| x == c)
+    }
+
+    #[test]
+    fn export_search_finds_separating_models() {
+        let text = "Ontology(<urn:t>\nFunctionalObjectProperty(<urn:r>)\n\
+                    SubClassOf(<urn:A> ObjectSomeValuesFrom(<urn:r> <urn:B>))\nClassAssertion(<urn:A> <urn:x>)\n)";
+        let far = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let seps = vec![
+            ("urn:A".to_string(), vec!["urn:B".to_string()]),
+            ("urn:B".to_string(), vec!["urn:A".to_string()]),
+        ];
+        let m = search_model(text, &seps, 32, far, false).unwrap().expect("a model exists");
+        assert!((0..m.n).any(|d| has(&m, d, "urn:A") && !has(&m, d, "urn:B")));
+        assert!((0..m.n).any(|d| has(&m, d, "urn:B") && !has(&m, d, "urn:A")));
+        let x = m.individuals.iter().find(|(i, _)| i == "urn:x").unwrap().1;
+        assert!(has(&m, x, "urn:A"));
+        // every A element has exactly one r-successor, in B
+        for d in (0..m.n).filter(|&d| has(&m, d, "urn:A")) {
+            let succ: Vec<usize> = m.edges.iter().filter(|(f, r, _)| *f == d && r == "urn:r").map(|e| e.2).collect();
+            assert_eq!(succ.len(), 1);
+            assert!(has(&m, succ[0], "urn:B"));
+        }
+    }
+
+    #[test]
+    fn export_search_keeps_the_separations_finite_models_allow() {
+        // Every finite model puts the B elements in C (functional r, each B
+        // has an r-predecessor in C, C ⊑ B); infinite models need not.
+        let text = "Ontology(<urn:t>\nFunctionalObjectProperty(<urn:r>)\n\
+                    SubClassOf(<urn:A> ObjectSomeValuesFrom(<urn:r> <urn:B>))\n\
+                    SubClassOf(<urn:B> ObjectSomeValuesFrom(ObjectInverseOf(<urn:r>) <urn:C>))\n\
+                    SubClassOf(<urn:B> <urn:A>)\nSubClassOf(<urn:C> <urn:B>)\nClassAssertion(<urn:A> <urn:x>)\n)";
+        let seps = vec![
+            ("urn:A".to_string(), vec!["urn:B".to_string(), "urn:C".to_string()]),
+            ("urn:B".to_string(), vec!["urn:C".to_string()]),
+            ("urn:C".to_string(), vec![]),
+        ];
+        let soon = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        assert!(search_model(text, &seps, 6, soon, false).unwrap().is_none());
+        let far = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let m = search_model(text, &seps, 6, far, true).unwrap().expect("instances exist");
+        assert!((0..m.n).any(|d| has(&m, d, "urn:A") && !has(&m, d, "urn:B")), "A is separated from B");
+        assert!(!(0..m.n).any(|d| has(&m, d, "urn:B") && !has(&m, d, "urn:C")), "B ⊑ C in finite models");
+    }
 
     #[test]
     fn partitions_are_bell_numbers() {

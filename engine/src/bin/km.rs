@@ -41,6 +41,7 @@ fn main() {
         Some("check-query") => check_query_cmd(&args[2..]),
         Some("decide-query") => decide_query_cmd(&args[2..]),
         Some("finite-cover-model") => finite_cover_model_cmd(&args[2..]),
+        Some("check-model") => check_model_cmd(&args[2..]),
         // worker subcommands: the orchestrator re-invokes `km <sub>` for these.
         Some("ofn") => cli::run_ofn(&args[2..]),
         Some("elc") => cli::run_elc(),
@@ -76,6 +77,7 @@ fn main() {
             eprintln!("       km decide-query SOURCE.ofn QUERY.ofn");
             eprintln!("       km features [--format FORMAT] <ontology> ...");
             eprintln!("       km finite-cover-model <ontology.ofn> [nonsub <A> <B> | nontype <C> <a>]");
+            eprintln!("       km check-model <ontology> <export.jsonl>");
             eprintln!("       km profile [--format FORMAT] <ontology> ...");
             eprintln!("       km routes [--help]");
             eprintln!("       km incremental   (JSONL exact EL++/CB/direct-HT session)");
@@ -130,6 +132,40 @@ fn decide_query_cmd(rest: &[String]) {
         Err(error) => {
             eprintln!("{error}");
             exit(error.exit_code());
+        }
+    }
+}
+
+/// `km check-model ONTOLOGY EXPORT`: check a `--export-model` file against
+/// the ontology (every source axiom on the exported structure). Exit 0: a
+/// model; 1: not a model; 3: the check cannot decide (data values, rules,
+/// blocked nodes, ...).
+fn check_model_cmd(rest: &[String]) {
+    let [ontology, export] = rest else {
+        eprintln!("usage: km check-model <ontology> <export.jsonl>");
+        exit(2);
+    };
+    let text = orchestrate::input::prepare(Path::new(ontology))
+        .map_err(|e| e.to_string())
+        .and_then(|p| std::fs::read_to_string(p.path()).map_err(|e| e.to_string()))
+        .unwrap_or_else(|e| {
+            eprintln!("{ontology}: {e}");
+            exit(2)
+        });
+    let model = std::fs::read_to_string(export).unwrap_or_else(|e| {
+        eprintln!("{export}: {e}");
+        exit(2)
+    });
+    use orchestrate::model_check::Verdict;
+    match orchestrate::model_check::check_export(&text, &model) {
+        Verdict::Model => println!("model: every axiom of the ontology holds in the exported structure"),
+        Verdict::NotModel(why) => {
+            println!("not a model: {why}");
+            exit(1);
+        }
+        Verdict::Unchecked(why) => {
+            println!("cannot check: {why}");
+            exit(3);
         }
     }
 }

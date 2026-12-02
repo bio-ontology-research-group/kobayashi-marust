@@ -29,6 +29,7 @@ pub(crate) mod inert_sorts;
 pub mod input;
 pub mod mirror;
 pub mod model_export;
+pub mod model_check;
 mod abox_quotient;
 mod positive_abox_quotient;
 mod symbolic_source;

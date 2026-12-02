@@ -1,0 +1,9 @@
+Ontology(<urn:t>
+Declaration(Class(<urn:A>))
+Declaration(ObjectProperty(<urn:r>))
+Declaration(NamedIndividual(<urn:x>))
+InverseFunctionalObjectProperty(<urn:r>)
+SubClassOf(<urn:A> ObjectSomeValuesFrom(<urn:r> <urn:A>))
+ClassAssertion(<urn:A> <urn:x>)
+ClassAssertion(ObjectComplementOf(ObjectSomeValuesFrom(ObjectInverseOf(<urn:r>) owl:Thing)) <urn:x>)
+)
