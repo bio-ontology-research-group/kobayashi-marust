@@ -225,7 +225,7 @@ class RetainedFunctionalSyntax {
                 && admissibleDelta(root, old, suppliedAdded, suppliedRemoved);
         // A certified delta is applied to the committed set only at commit();
         // until then membership in the next revision is an overlay on `old`.
-        final Set<OWLAxiom> nextAxioms = supplied ? null : new HashSet<>(root.getAxioms(Imports.INCLUDED));
+        final Set<OWLAxiom> nextAxioms = supplied ? null : FastFunctionalRenderer.axiomSet(root, Imports.INCLUDED);
         final java.util.function.Predicate<OWLAxiom> inNext = supplied
                 ? a -> (old.axioms.contains(a) && !suppliedRemoved.contains(a)) || suppliedAdded.contains(a)
                 : nextAxioms::contains;
@@ -293,6 +293,8 @@ class RetainedFunctionalSyntax {
         String source;
         try {
             Capture capture = createCapture(snapshot);
+            // root has no imports here, so its signature with imports is its own.
+            if (snapshot == root && root.getImportsDeclarations().isEmpty()) capture.withSignature(signature);
             snapshot.accept(capture);
             if (capture.pending != null) throw new CaptureIneligible("unclosed axiom capture");
             source = capture.output.toString();
@@ -429,27 +431,25 @@ class RetainedFunctionalSyntax {
 
     Capture createCapture(OWLOntology ontology) { return new Capture(ontology); }
 
-    static class Capture extends FunctionalSyntaxObjectRenderer {
-        final StringWriter output;
+    static class Capture extends FastFunctionalRenderer {
+        final FastFunctionalRenderer.Sink output;
         final List<Span> spans = new ArrayList<>();
         OWLAxiom pending;
         int start;
-        Capture(OWLOntology ontology) { this(ontology, new StringWriter()); }
-        private Capture(OWLOntology ontology, StringWriter output) {
-            super(ontology, new FunctionalSyntaxDocumentFormat(), output);
-            this.output = output;
-            fullIri(this);
+        Capture(OWLOntology ontology) {
+            super(ontology);
+            this.output = sink();
         }
         @Override protected void writeAxiomStart(OWLXMLVocabulary vocabulary, OWLAxiom axiom) {
             if (pending != null) throw new CaptureIneligible("nested axiom capture");
             pending = axiom;
-            start = output.getBuffer().length();
+            start = output.length();
             super.writeAxiomStart(vocabulary, axiom);
         }
         @Override protected void writeAxiomEnd() {
             super.writeAxiomEnd();
             if (pending == null) throw new CaptureIneligible("missing axiom capture");
-            spans.add(new Span(pending, start, output.getBuffer().length()));
+            spans.add(new Span(pending, start, output.length()));
             pending = null;
         }
     }

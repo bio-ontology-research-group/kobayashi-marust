@@ -8,6 +8,7 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 
 use super::sexpr;
 
@@ -307,6 +308,50 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     if !enabled() {
         return Ok((Cow::Borrowed(text), Vec::new()));
     }
+    if text.len() > REWRITE_MEMO_LIMIT {
+        return rewrite_source_uncached(text);
+    }
+    {
+        let memo = REWRITE_MEMO.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(hit) = memo.iter().find(|entry| *entry.input == *text) {
+            let rewritten = match &hit.output {
+                None => Cow::Borrowed(text),
+                Some(output) => Cow::Owned(output.to_string()),
+            };
+            return Ok((rewritten, hit.notes.clone()));
+        }
+    }
+    let (rewritten, notes) = rewrite_source_uncached(text)?;
+    let output = match &rewritten {
+        Cow::Borrowed(_) => None,
+        Cow::Owned(output) if output.len() <= REWRITE_MEMO_LIMIT => Some(Arc::from(output.as_str())),
+        Cow::Owned(_) => return Ok((rewritten, notes)),
+    };
+    let mut memo = REWRITE_MEMO.lock().unwrap_or_else(|e| e.into_inner());
+    if memo.len() >= REWRITE_MEMO_ENTRIES {
+        memo.remove(0);
+    }
+    memo.push(RewriteMemo { input: Arc::from(text), output, notes: notes.clone() });
+    Ok((rewritten, notes))
+}
+
+/// One computed rewrite: the input document, its rewrite (`None`: unchanged) and notes.
+struct RewriteMemo {
+    input: Arc<str>,
+    output: Option<Arc<str>>,
+    notes: Vec<String>,
+}
+
+// `rewrite_source` is a pure function of the document while lenient mode is
+// on, and one classification calls it on the same document more than once
+// (user-input validation, the pipeline, and the incremental session before
+// both): on large inputs each call is a full tokenisation (about 1 s on a
+// 60 MB source). The last two results are kept; a hit needs byte equality.
+const REWRITE_MEMO_ENTRIES: usize = 2;
+const REWRITE_MEMO_LIMIT: usize = 256 * 1024 * 1024;
+static REWRITE_MEMO: Mutex<Vec<RewriteMemo>> = Mutex::new(Vec::new());
+
+fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String> {
     let mut notes = Vec::new();
     let mut working: Cow<'_, str> = Cow::Borrowed(text);
 

@@ -19,7 +19,7 @@ mod xml_literal;
 /// standalone loader expects a self-contained document; refusal is a loading
 /// limitation, not evidence that the imported ontology is outside OWL 2 DL.
 pub fn has_imports(text: &str) -> Result<bool, String> {
-    if USER_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(source, _)| &**source == text) {
+    if user_slot().lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(source, _)| &**source == text) {
         // check_user_source traversed exactly this document and found none.
         return Ok(false);
     }
@@ -152,6 +152,24 @@ static VALIDATED_SOURCE: Mutex<Option<Arc<str>>> = Mutex::new(None);
 // only with `KM_CACHE_CONFORMANCE`, like the cache above.
 static USER_SOURCE: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
 
+// The same two caches for documents validated with unknown datatypes free
+// (`--unknown-datatypes=free` or `--lenient`, the Protégé plugin's mode).
+// Validation depends on the mode, so each mode has its own slots: a document
+// accepted in free mode is never reused by a strict check, nor the reverse
+// (an incremental session can switch the mode between requests).
+static VALIDATED_SOURCE_FREE: Mutex<Option<Arc<str>>> = Mutex::new(None);
+static USER_SOURCE_FREE: Mutex<Option<(Arc<str>, SourceFacts)>> = Mutex::new(None);
+
+/// The validated-document slot of the current datatype mode.
+fn validated_slot() -> &'static Mutex<Option<Arc<str>>> {
+    if unknown_datatypes_free() { &VALIDATED_SOURCE_FREE } else { &VALIDATED_SOURCE }
+}
+
+/// The user-source slot of the current datatype mode.
+fn user_slot() -> &'static Mutex<Option<(Arc<str>, SourceFacts)>> {
+    if unknown_datatypes_free() { &USER_SOURCE_FREE } else { &USER_SOURCE }
+}
+
 /// Pure functions of a validated source document, computed during the shared
 /// conformance traversal so the orchestrator's scheduling scans need not parse
 /// the same text again. Each field equals the value its consumer would compute.
@@ -167,14 +185,14 @@ pub struct SourceFacts {
 
 /// Facts for exactly `text`, when `check_user_source` accepted it in this thread.
 pub fn cached_source_facts(text: &str) -> Option<SourceFacts> {
-    USER_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+    user_slot().lock().unwrap_or_else(|e| e.into_inner()).as_ref()
         .filter(|(source, _)| &**source == text).map(|(_, facts)| facts.clone())
 }
 
 /// Private admission provenance only: no statistics clone and no caller flag.
 /// The entry is installed only after exact successful public-source validation.
 pub(crate) fn cached_user_source_accepted(text: &str) -> bool {
-    USER_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+    user_slot().lock().unwrap_or_else(|e| e.into_inner()).as_ref()
         .is_some_and(|(source, _)| &**source == text)
 }
 
@@ -245,7 +263,6 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
     let mut entities = Slot::Live(entities::Checker::default());
     let mut datatypes = Slot::Live(datatypes::Checker::default());
     let cache_enabled = std::env::var_os("KM_CACHE_CONFORMANCE").is_some()
-        && !unknown_datatypes_free()
         && text.len() <= VALIDATED_SOURCE_CACHE_LIMIT;
     let mut profile = (cache_enabled && text.len() <= SOURCE_STATISTICS_BOUND)
         .then(super::profile::SourceProfileBuilder::new);
@@ -282,7 +299,7 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
         return Err(Imports);
     }
     let reused = cache_enabled
-        && VALIDATED_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(text);
+        && validated_slot().lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(text);
     if !reused {
         let t = timing.then(std::time::Instant::now);
         check_literal_datatypes(text).map_err(Invalid)?;
@@ -298,7 +315,7 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
         match &entities { Slot::Failed(error) => return Err(Invalid(error.clone())), Slot::Live(c) => c.finish().map_err(Invalid)? }
         match datatypes { Slot::Failed(error) => return Err(Invalid(error)), Slot::Live(c) => c.finish().map_err(Invalid)? }
         if cache_enabled {
-            *VALIDATED_SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::from(text));
+            *validated_slot().lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::from(text));
         }
     }
     check_iri_prefixes(text).map_err(Invalid)?;
@@ -318,9 +335,9 @@ pub fn check_user_source(text: &str) -> Result<(), UserSourceError> {
             high_object_cardinality_without_rules: cardinality.high && !cardinality.rule,
         };
         // Share one retained copy between both exact-document caches.
-        let retained = VALIDATED_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        let retained = validated_slot().lock().unwrap_or_else(|e| e.into_inner()).clone()
             .filter(|cached| &**cached == text).unwrap_or_else(|| Arc::from(text));
-        *USER_SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = Some((retained, facts));
+        *user_slot().lock().unwrap_or_else(|e| e.into_inner()) = Some((retained, facts));
     }
     if let Some(start) = start {
         eprintln!("CONFORMANCE user-source seconds={:.6} bytes={} reused={}",
@@ -333,13 +350,14 @@ pub fn check_source(text: &str) -> Result<(), String> {
     let timing = std::env::var_os("KM_CONFORMANCE_TIMING").is_some();
     let start = timing.then(std::time::Instant::now);
     let mut reused = false;
-    let result = if std::env::var_os("KM_CACHE_CONFORMANCE").is_some() && !unknown_datatypes_free() {
+    let result = if std::env::var_os("KM_CACHE_CONFORMANCE").is_some() {
         // Take the retained copy out while validating so the lock is never
         // held across a long check; put it, or the new document, back after.
-        let mut cache = VALIDATED_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let slot = validated_slot();
+        let mut cache = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
         reused = cache.as_deref() == Some(text);
         let result = check_source_cached(text, &mut cache, VALIDATED_SOURCE_CACHE_LIMIT);
-        *VALIDATED_SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = cache;
+        *slot.lock().unwrap_or_else(|e| e.into_inner()) = cache;
         result
     } else {
         check_source_uncached(text)

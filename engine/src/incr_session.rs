@@ -460,6 +460,9 @@ impl Taxonomy {
     }
 
     fn write_json<W: Write>(&self, w: &mut W) -> std::io::Result<()> {
+        if indexed_results() {
+            return self.write_indexed_json(w);
+        }
         let escaped = &self.escaped;
         let cache_chunks = self.pair_count() <= CHUNK_CACHE_PAIRS;
         w.write_all(b"{\"consistent\":")?;
@@ -517,6 +520,58 @@ impl Taxonomy {
                 w.write_all(b",")?;
             }
             w.write_all(escaped[*u as usize].as_bytes())?;
+        }
+        write!(w, "],\"dropped\":{}", self.dropped)?;
+        if !self.lenient.is_empty() {
+            w.write_all(b",\"lenient\":")?;
+            serde_json::to_writer(&mut *w, &*self.lenient).map_err(std::io::Error::other)?;
+        }
+        w.write_all(b"}")
+    }
+}
+
+/// `KM_SESSION_RESULT=indexed` (set by the Protégé plugin when it starts the
+/// session): complete answers list every IRI once and give the rows as
+/// numbers into that list. A session started without it publishes the pair
+/// list below, so older clients are unaffected; a client that sets it reads
+/// both forms (an older `km` ignores the variable).
+fn indexed_results() -> bool {
+    static INDEXED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *INDEXED.get_or_init(|| std::env::var("KM_SESSION_RESULT").is_ok_and(|v| v == "indexed"))
+}
+
+impl Taxonomy {
+    /// The complete answer in indexed form: `iris` (each IRI once, in id
+    /// order) and then `supers`, one array per subject with a non-empty row,
+    /// `[subject, superclass, ...]` as positions in `iris`. The relation and
+    /// the other fields are those of [`Taxonomy::write_json`]; on an answer
+    /// with millions of pairs this is tens of times smaller than the pair
+    /// list, which repeats both full IRIs in every pair.
+    fn write_indexed_json<W: Write>(&self, w: &mut W) -> std::io::Result<()> {
+        w.write_all(b"{\"consistent\":")?;
+        w.write_all(if self.consistent { b"true" } else { b"false" })?;
+        w.write_all(b",\"iris\":[")?;
+        for (k, iri) in self.escaped.iter().enumerate() {
+            if k > 0 { w.write_all(b",")?; }
+            w.write_all(iri.as_bytes())?;
+        }
+        w.write_all(b"],\"supers\":[")?;
+        let mut first = true;
+        for (s, row) in self.rows.iter().enumerate() {
+            let Some(row) = row else { continue };
+            if row.is_empty() { continue; }
+            if !first { w.write_all(b",")?; }
+            first = false;
+            write!(w, "[{s}")?;
+            for &o in row.iter() {
+                write!(w, ",{o}")?;
+            }
+            w.write_all(b"]")?;
+        }
+        w.write_all(b"],\"unsatisfiable\":[")?;
+        for (k, u) in self.unsat.iter().enumerate() {
+            if k > 0 { w.write_all(b",")?; }
+            w.write_all(self.escaped[*u as usize].as_bytes())?;
         }
         write!(w, "],\"dropped\":{}", self.dropped)?;
         if !self.lenient.is_empty() {
