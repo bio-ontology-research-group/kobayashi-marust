@@ -19,7 +19,7 @@ claims `"status":"ok","witness_exact":true`.
   accepted by the Lean checker).
 
 Run `bash check.sh KM LEAN_BIN_DIR` (exit 1 while the bug is present). In the
-proofs, 53 of 4,635 minimality checks hit this (the variant is still shown
+proofs, 53 of 4,656 minimality checks hit this (the variant is still shown
 consistent by the reasoners; only the Lean model check is missing there).
 
 Side note: the export writes prefixed names (`:D`) when the input uses a

@@ -11,7 +11,7 @@ from pathlib import Path
 
 r1, r2, out = map(Path, sys.argv[1:4])
 KEEP = ["witness.tsv", "source.sha256", "J.ofn", "J.tsv", "query.ofn", "checks.tsv", "justify-attempts.tsv",
-        "stats-justify.tsv", "el-violations.tsv", "lean.tsv", "derivation.txt", "handproof.txt", "status", "factpp.stderr", "model.json"]
+        "stats-justify.tsv", "el-violations.tsv", "lean.tsv", "derivation.txt", "handproof.txt", "status", "factpp.stderr", "model.json", "km-explain.json"]
 RKEEP = ["S.ofn", "S.tsv", "query.ofn", "stats-reduce.tsv", "status", "checks.tsv", "model.json"]
 
 

@@ -1,0 +1,133 @@
+var/v0.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v10.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v11.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v12.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v13.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v14.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v15.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v16.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v17.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v18.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v1.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v2.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v3.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v4.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v5.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v6.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v7.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v8.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v9.ofn	hermit	error:java.lang.RuntimeException: java.lang.IllegalArgumentException: A SWRL rule uses a built-in atom, but built-in atoms are not supported yet.
+var/v0.ofn	openllet	consistent
+var/v10.ofn	openllet	consistent
+var/v11.ofn	openllet	consistent
+var/v12.ofn	openllet	consistent
+var/v13.ofn	openllet	consistent
+var/v14.ofn	openllet	consistent
+var/v15.ofn	openllet	consistent
+var/v16.ofn	openllet	consistent
+var/v17.ofn	openllet	consistent
+var/v18.ofn	openllet	consistent
+var/v1.ofn	openllet	consistent
+var/v2.ofn	openllet	consistent
+var/v3.ofn	openllet	consistent
+var/v4.ofn	openllet	consistent
+var/v5.ofn	openllet	consistent
+var/v6.ofn	openllet	consistent
+var/v7.ofn	openllet	consistent
+var/v8.ofn	openllet	consistent
+var/v9.ofn	openllet	consistent
+var/v0.ofn	jfact	consistent
+var/v10.ofn	jfact	consistent
+var/v11.ofn	jfact	consistent
+var/v12.ofn	jfact	consistent
+var/v13.ofn	jfact	consistent
+var/v14.ofn	jfact	consistent
+var/v15.ofn	jfact	consistent
+var/v16.ofn	jfact	consistent
+var/v17.ofn	jfact	consistent
+var/v18.ofn	jfact	consistent
+var/v1.ofn	jfact	consistent
+var/v2.ofn	jfact	consistent
+var/v3.ofn	jfact	consistent
+var/v4.ofn	jfact	consistent
+var/v5.ofn	jfact	consistent
+var/v6.ofn	jfact	consistent
+var/v7.ofn	jfact	consistent
+var/v8.ofn	jfact	consistent
+var/v9.ofn	jfact	consistent
+var/v0.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v10.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v11.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v12.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v13.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v14.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v15.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v16.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v17.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v18.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v1.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v2.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v3.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v4.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v5.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v6.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v7.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v8.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v9.ofn	factpp	error:java.lang.NoSuchMethodError: 'org.semanticweb.owlapi.model.OWLOntology org.semanticweb.owlapi.model.OWLOntologyManager.createOntology(java.util.Collection)'
+var/v0.ofn	konclude	inconsistent
+var/v0.ofn	konclude-head	inconsistent
+var/v0.ofn	km	error
+var/v10.ofn	konclude	consistent
+var/v10.ofn	konclude-head	consistent
+var/v10.ofn	km	error
+var/v11.ofn	konclude	consistent
+var/v11.ofn	konclude-head	consistent
+var/v11.ofn	km	error
+var/v12.ofn	konclude	consistent
+var/v12.ofn	konclude-head	consistent
+var/v12.ofn	km	error
+var/v13.ofn	konclude	consistent
+var/v13.ofn	konclude-head	consistent
+var/v13.ofn	km	error
+var/v14.ofn	konclude	consistent
+var/v14.ofn	konclude-head	consistent
+var/v14.ofn	km	error
+var/v15.ofn	konclude	consistent
+var/v15.ofn	konclude-head	consistent
+var/v15.ofn	km	error
+var/v16.ofn	konclude	consistent
+var/v16.ofn	konclude-head	consistent
+var/v16.ofn	km	error
+var/v17.ofn	konclude	consistent
+var/v17.ofn	konclude-head	consistent
+var/v17.ofn	km	error
+var/v18.ofn	konclude	consistent
+var/v18.ofn	konclude-head	consistent
+var/v18.ofn	km	error
+var/v1.ofn	konclude	consistent
+var/v1.ofn	konclude-head	consistent
+var/v1.ofn	km	error
+var/v2.ofn	konclude	consistent
+var/v2.ofn	konclude-head	consistent
+var/v2.ofn	km	error
+var/v3.ofn	konclude	consistent
+var/v3.ofn	konclude-head	consistent
+var/v3.ofn	km	error
+var/v4.ofn	konclude	consistent
+var/v4.ofn	konclude-head	consistent
+var/v4.ofn	km	error
+var/v5.ofn	konclude	consistent
+var/v5.ofn	konclude-head	consistent
+var/v5.ofn	km	error
+var/v6.ofn	konclude	consistent
+var/v6.ofn	konclude-head	consistent
+var/v6.ofn	km	error
+var/v7.ofn	konclude	consistent
+var/v7.ofn	konclude-head	consistent
+var/v7.ofn	km	error
+var/v8.ofn	konclude	consistent
+var/v8.ofn	konclude-head	consistent
+var/v8.ofn	km	error
+var/v9.ofn	konclude	consistent
+var/v9.ofn	konclude-head	consistent
+var/v9.ofn	km	error

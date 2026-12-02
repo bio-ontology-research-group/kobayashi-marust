@@ -6,3 +6,4 @@ query	sub
 A	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#AbdominalAorta
 B	file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteryOfDigestivelViscera
 serves	elk/cla,whelk/cla
+round2_oracle	km explain (local, ws)

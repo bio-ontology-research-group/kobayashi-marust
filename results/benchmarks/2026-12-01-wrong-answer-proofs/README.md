@@ -8,25 +8,23 @@ module on which the reasoner still errs) for a claim that is false.
 
 ## Result
 
-- **2,735 of the 2,737 wrong answers (99.9 %) have a verified proof**: all 2,314 counted wrong
-  classification answers except 2, and all 423 wrong consistency-task answers. They rest on
-  1,156 verified witnesses out of 1,157. No witness shows KM wrong: KM's own checks agree with
-  every verified witness (on 3 KM declines some variants: an unknown datatype once its
-  `DatatypeDefinition` is dropped, and DL-safe rules with dropped clauses).
-- Not settled (2 wrong answers, 1 witness `w0376`): ELK and Whelk miss
-  `AbdominalAorta ⊑ ArteryOfDigestivelViscera` in the GALEN input `ore_ont_3794`. HermiT needs more
-  than 10 minutes per check on the 21,000-axiom module, Openllet and JFact crash, and the search
-  with KM as oracle (Ibex job 56932986) had not finished when this was written. The answer itself is
-  not in doubt (the voter majority and KM agree); only the small proof is missing.
-- Per reasoner (wrong answers / with verified proof, both suites and tasks): OxidOWL 830 / 830,
-  ELK 792 / 791, Whelk 741 / 740, JFact 215 / 215, Sequoia 48 / 48, FaCT++ 41 / 41, RustDL 34 / 34,
-  Konclude 0.7.0 16 / 16, Openllet 14 / 14, Konclude master 6 / 6 (`counts.md` splits them).
-- Justifications: 1,035, median 4 axioms, largest 97; 975 have at most 10 axioms, 176 a single
+- **All 2,737 wrong answers have a verified proof** (2,314 counted wrong classification answers
+  and 423 wrong consistency-task answers), resting on 1,157 witnesses. No witness shows KM wrong:
+  KM's own checks agree with every witness (on 3 KM declines some variants: an unknown datatype
+  once its `DatatypeDefinition` is dropped, and DL-safe rules with dropped clauses).
+- Per reasoner (wrong answers, both suites and tasks, all proved): OxidOWL 830, ELK 792,
+  Whelk 741, JFact 215, Sequoia 48, FaCT++ 41, RustDL 34, Konclude 0.7.0 16, Openllet 14,
+  Konclude master 6 (`counts.md` splits them by suite and task).
+- Justifications: 1,036, median 4 axioms, largest 97; 975 have at most 10 axioms, 176 a single
   axiom. 472 of the small ones come with a generated step-by-step derivation, 6 with a hand proof.
 - Unsound claims (121 witnesses: 9 subsumptions, 3 unsatisfiable classes, 109 wrong
   "inconsistent"): O+Q is consistent for at least two trusted reasoners and KM in every case;
-  the erring reasoner was reduced to a smallest failing module in 120 runs (15 hit the 4-hour
-  limit, 5 did not reproduce the error on the module through the reasoner's other interface).
+  the erring reasoner was reduced to a smallest failing module in 120 runs (15 more timed out,
+  5 did not reproduce the error on the module through the reasoner's other interface).
+- Hardest cases: 5 subsumptions in the GALEN-like inputs (`ore_ont_3794`, `786`, `9855`, `11629`)
+  where each HermiT check on the 15,000–21,000-axiom module took over 10 minutes; their
+  justifications (11–21 axioms) were found with KM as the oracle (`w0376` with `km explain`,
+  `km-explain.json`) and then checked by HermiT, Openllet, JFact and Konclude master.
 
 ## What was proved
 
@@ -50,7 +48,8 @@ unsatisfiable class or subsumption; a missed unsatisfiable class; a missed subsu
 (among those, edges of the reference's own hierarchy first, as they tend to have short
 proofs). Within an input the witness shared by most wrong answers is taken first, so one
 proof serves several reasoners where they miss the same entailment: 1,157 witnesses for the
-2,737 wrong answers (`witnesses.tsv`; 672 witnesses serve more than one wrong answer).
+2,737 wrong answers (`witnesses.tsv`; 775 witnesses serve more than one wrong answer, 672 of
+them the answers of several reasoners).
 
 **Proof by kind** (every check is a consistency check of a small file, `Q` being the
 witness assertions for a fresh individual `x`: `A(x), ¬B(x)` for A ⊑ B, `A(x)` for an
@@ -97,10 +96,10 @@ v1.9.0 Lean sources):
   to the named individuals is tried (a generated substructure). The checker is object-only
   (no datatypes, no rules) and limited to 64 elements.
 
-Coverage: KM's Lean-checked certificate confirms the entailment for 474 of the 1,035
+Coverage: KM's Lean-checked certificate confirms the entailment for 474 of the 1,036
 justifications (ELC or CB route; the others go through routes without a publication checker:
-HT, nominals, data, rules). Of the 4,635 minimality checks (one per axiom of J), 3,536 are
-proved by a Lean-accepted finite model; 723 justifications have every axiom's removal proved
+HT, nominals, data, rules). Of the 4,656 minimality checks (one per axiom of J), 3,557 are
+proved by a Lean-accepted finite model; 724 justifications have every axiom's removal proved
 this way. 1,046 checks could not be done (data or rules, more than 64 elements, partial or
 declined export) and on 53 the Lean checker rejected KM's export (see Findings). 71 of the 121
 countermodel witnesses have a Lean-accepted finite model of S+Q or O+Q (`model.json`).
@@ -139,7 +138,7 @@ On Ibex (`/ibex/scratch/projects/c2014/hohndor/km/wrong-answer-proofs-20261202`)
 `scripts/wrong_pairs.py` (locally) → `diff.sbatch` (`diff_witness.py`, job 56921280) →
 `prove.sbatch` / `prove-packed.sbatch` (`prove_one.sh`, jobs 56921575, 56923521–26, 56923529,
 56925298) → `round2.sbatch` (`prove_round2.sh`, jobs 56925299, 56927494, 56929567, 56930650,
-56930886, 56931127, 56931702, 56932986). KM on Ibex: the v1.9.0 build
+56930886, 56931127, 56931702; `w0376` locally with `km explain`). KM on Ibex: the v1.9.0 build
 (`bench-suites-20261201/bin/km-1.9.0-fix`, same engine sources as `bd2798a2`); KM and the Lean
 checkers locally (ws): release build and `lean/.lake/build/bin` of the v1.9.0 sources.
 Then, locally: `lean_checks.py`, `derive.py`, `assemble.py`, `collect.py`.
@@ -161,9 +160,10 @@ Then, locally: `lean_checks.py`, `derive.py`, `assemble.py`, `collect.py`.
   with SWRL built-ins but no data values, which DL-safe semantics cannot fire (Konclude does not
   evaluate the rules; see `../2026-08-01-10860-rule-sandwich/`); the witness kept (`w0029`) is
   the HermiT justification without built-ins (15 axioms; the rule fires on asserted individuals
-  and exceeds an exact cardinality). The Konclude subset is not used.
-- **ELK and Whelk**: every ELK and Whelk error has a verified proof except `w0376` above. Of their 1,533 wrong answers, 1,238 have a justification with
-  an axiom outside OWL 2 EL (listed in the witness README; incompleteness by design) and 202 one
+  and exceeds an exact cardinality). The Konclude subset is kept, unused, in
+  `witnesses/w0029/rejected-konclude-subset/`.
+- **ELK and Whelk**: every ELK and Whelk error has a verified proof. Of their 1,533 wrong
+  answers, 1,238 have a justification with an axiom outside OWL 2 EL (listed in the witness README; incompleteness by design) and 202 one
   inside the OWL 2 EL profile that uses datatypes (some with ABox assertions), which ELK and Whelk
   do not implement. Real Whelk errors inside EL: 61 answers whose justification is
   `owl:Thing ⊑ C` (with at most one more subclass axiom), whose consequences `X ⊑ C` Whelk drops
@@ -172,7 +172,10 @@ Then, locally: `lean_checks.py`, `derive.py`, `assemble.py`, `collect.py`.
 
 ## Not checked
 
-- `w0376` (2 wrong answers), above.
+- `w0376` was checked on ws (HermiT, Openllet, JFact, KM, Lean), not with Konclude; its
+  justification is KM's (`km explain`), the other second-round ones KM's or Konclude's QuickXplain.
+- The 2 inputs KM did not solve (`ore_ont_6712`, `scaled-shiq-25000-3`) use Konclude's answer as
+  the reference; there the proofs show the majority right, not KM.
 - Minimality is subset-minimality of the found justification (one-axiom removal), not minimum size;
   other justifications may exist.
 - The countermodel side checks consistency of O+Q with reasoners and KM; a Lean-checked finite

@@ -1,4 +1,4 @@
-Prefix(:=<urn:km:witness-J#>)
+Prefix(:=<urn:km:witness-extension#>)
 Prefix(owl:=<http://www.w3.org/2002/07/owl#>)
 Prefix(rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>)
 Prefix(xml:=<http://www.w3.org/XML/1998/namespace>)
@@ -6,9 +6,113 @@ Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>)
 Prefix(rdfs:=<http://www.w3.org/2000/01/rdf-schema#>)
 
 
-Ontology(<urn:km:witness-J>
+Ontology(<urn:km:witness-extension>
 
 Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#AbdominalAorta>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteriaeRectaeOfLargeIntestine>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#Artery>))
 Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteryOfDigestivelViscera>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArterywhichservesDigestiveSystemComponent>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyPart>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructure>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructurewhichIsDivisionOfDigestiveSystem>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DigestiveSystem>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DigestiveSystemComponent>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#LargeIntestine>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#MarginalArtery>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDArtery>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDBodyPart>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDGITractBodyPart>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDInternalBodyPart>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDSystemicArtery>))
+Declaration(Class(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#SuperiorMesentericArtery>))
+Declaration(ObjectProperty(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#IsDivisionOf>))
+Declaration(ObjectProperty(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasBranch>))
+Declaration(ObjectProperty(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isBranchOf>))
+Declaration(ObjectProperty(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isServedBy>))
+Declaration(ObjectProperty(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isStructuralComponentOf>))
+Declaration(ObjectProperty(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#serves>))
+############################
+#   Object Properties
+############################
 
+# Object Property: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasBranch> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasBranch>)
+
+InverseObjectProperties(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasBranch> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isBranchOf>)
+
+# Object Property: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isServedBy> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isServedBy>)
+
+InverseObjectProperties(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#serves> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isServedBy>)
+
+# Object Property: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isStructuralComponentOf> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isStructuralComponentOf>)
+
+SubObjectPropertyOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isStructuralComponentOf> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#IsDivisionOf>)
+
+
+############################
+#   Classes
+############################
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#AbdominalAorta> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#AbdominalAorta>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#AbdominalAorta> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDSystemicArtery>)
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#AbdominalAorta> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasBranch> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#SuperiorMesentericArtery>))
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteriaeRectaeOfLargeIntestine> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteriaeRectaeOfLargeIntestine>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteriaeRectaeOfLargeIntestine> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#serves> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#LargeIntestine>))
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteryOfDigestivelViscera> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteryOfDigestivelViscera>)
+
+EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteryOfDigestivelViscera> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArterywhichservesDigestiveSystemComponent>)
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArterywhichservesDigestiveSystemComponent> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArterywhichservesDigestiveSystemComponent>)
+
+EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArterywhichservesDigestiveSystemComponent> ObjectIntersectionOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#Artery> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#serves> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DigestiveSystemComponent>)))
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyPart> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyPart>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyPart> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructure>)
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructurewhichIsDivisionOfDigestiveSystem> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructurewhichIsDivisionOfDigestiveSystem>)
+
+EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructurewhichIsDivisionOfDigestiveSystem> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DigestiveSystemComponent>)
+EquivalentClasses(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructurewhichIsDivisionOfDigestiveSystem> ObjectIntersectionOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyStructure> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#IsDivisionOf> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DigestiveSystem>)))
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#LargeIntestine> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#LargeIntestine>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#LargeIntestine> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDGITractBodyPart>)
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#MarginalArtery> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#MarginalArtery>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#MarginalArtery> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasBranch> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#ArteriaeRectaeOfLargeIntestine>))
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDArtery> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDArtery>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDArtery> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#Artery>)
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDBodyPart> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDBodyPart>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDBodyPart> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#BodyPart>)
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDGITractBodyPart> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDGITractBodyPart>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDGITractBodyPart> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDInternalBodyPart>)
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDGITractBodyPart> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isStructuralComponentOf> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#DigestiveSystem>))
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDInternalBodyPart> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDInternalBodyPart>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDInternalBodyPart> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDBodyPart>)
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDSystemicArtery> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDSystemicArtery>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDSystemicArtery> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#NAMEDArtery>)
+
+# Class: <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#SuperiorMesentericArtery> (<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#SuperiorMesentericArtery>)
+
+SubClassOf(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#SuperiorMesentericArtery> ObjectSomeValuesFrom(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#hasBranch> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#MarginalArtery>))
+
+
+
+SubObjectPropertyOf(ObjectPropertyChain(<file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isServedBy> <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isBranchOf>) <file:/I:/ore2015/pool/full/OpenGALEN7_FULL_WithPropertyChains.owl#isServedBy>)
 )

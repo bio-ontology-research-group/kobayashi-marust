@@ -374,7 +374,7 @@ w0372	ore	ore_ont_3708	consistent	O consistent	oxidowl/cla,oxidowl/con	verified	
 w0373	ore	ore_ont_3708	sub	AbstractMemberClass ⊑ InnerClass	elk/cla,whelk/cla	verified	7	hermit,openllet,konclude		agrees	entailment cannot_check; minimality 7/7 finite models accepted	
 w0374	ore	ore_ont_3771	sub	AAM ⊑ AirAttackMissile	oxidowl/cla	verified	1	hermit,openllet,konclude		agrees	entailment accepted; minimality 1/1 finite models accepted	
 w0375	ore	ore_ont_3784	sub	GO_0000023 ⊑ GO_0006810	oxidowl/cla	verified	1	hermit,openllet,konclude		agrees	entailment accepted; minimality 1/1 finite models accepted	
-w0376	ore	ore_ont_3794	sub	AbdominalAorta ⊑ ArteryOfDigestivelViscera	elk/cla,whelk/cla	no justification (HermiT: timeout; Openllet: error:java.lang.RuntimeException: java.lang.StackOverflowError; JFact: error:java.lang.RuntimeException: java.lang.StackOverflowError)						
+w0376	ore	ore_ont_3794	sub	AbdominalAorta ⊑ ArteryOfDigestivelViscera	elk/cla,whelk/cla	verified	21	hermit,openllet,jfact		agrees	entailment cannot_check; minimality 21/21 finite models accepted	
 w0377	ore	ore_ont_3794	sub	DividedRightHeartAtrium ⊑ HollowPathologicalBodyPart	konclude/cla	verified	15	hermit,openllet,konclude-head,jfact		agrees	entailment accepted; minimality 15/15 finite models accepted	
 w0378	ore	ore_ont_3806	consistent	O consistent	oxidowl/cla,oxidowl/con	verified	2	hermit,openllet,konclude		agrees	reduce-oxidowl/ext.ofn: accepted; ext.ofn: cannot_check	
 w0379	ore	ore_ont_3806	sub	OMRSE_00000030 ⊑ OMRSE_00000031	elk/cla,whelk/cla	verified	2	hermit,openllet,konclude		agrees	entailment accepted; minimality 2/2 finite models accepted	

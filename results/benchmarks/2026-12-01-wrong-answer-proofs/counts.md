@@ -1,6 +1,6 @@
 | suite | task | reasoner | wrong answers | verified proof | not verified | disputed |
 |---|---|---|---:|---:|---:|---:|
-| ore | classification | ELK | 261 | 260 | 1 | 0 |
+| ore | classification | ELK | 261 | 261 | 0 | 0 |
 | ore | classification | FaCT++ | 22 | 22 | 0 | 0 |
 | ore | classification | JFact | 135 | 135 | 0 | 0 |
 | ore | classification | Konclude 0.7.0 | 4 | 4 | 0 | 0 |
@@ -9,7 +9,7 @@
 | ore | classification | OxidOWL | 349 | 349 | 0 | 0 |
 | ore | classification | RustDL | 1 | 1 | 0 | 0 |
 | ore | classification | Sequoia | 1 | 1 | 0 | 0 |
-| ore | classification | Whelk | 250 | 249 | 1 | 0 |
+| ore | classification | Whelk | 250 | 250 | 0 | 0 |
 | ore | consistency | ELK | 33 | 33 | 0 | 0 |
 | ore | consistency | FaCT++ | 16 | 16 | 0 | 0 |
 | ore | consistency | JFact | 35 | 35 | 0 | 0 |
