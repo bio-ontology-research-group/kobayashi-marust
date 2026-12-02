@@ -134,8 +134,21 @@ impl<'a> Lexer<'a> {
     /// Next token and its start offset. `Err(())` marks unsupported syntax.
     fn next(&mut self) -> Result<Option<(usize, Tok<'a>)>, ()> {
         let bytes = self.text.as_bytes();
-        while self.pos < bytes.len() && bytes[self.pos].is_ascii_whitespace() {
-            self.pos += 1;
+        // Whitespace and comments (`#` to the end of the line, OWL 2
+        // functional syntax section 2.4; the main parser's rule). The OWL API
+        // writer puts banner comments between entity blocks, so without this
+        // every Protégé/OWL API source lost the quotient (2026-12-01
+        // plugin-timing profile, ore_ont_1886: 18 s instead of 2 s).
+        loop {
+            while self.pos < bytes.len() && bytes[self.pos].is_ascii_whitespace() {
+                self.pos += 1;
+            }
+            if bytes.get(self.pos) != Some(&b'#') {
+                break;
+            }
+            while self.pos < bytes.len() && bytes[self.pos] != b'\n' && bytes[self.pos] != b'\r' {
+                self.pos += 1;
+            }
         }
         if self.pos >= bytes.len() {
             return Ok(None);
@@ -150,7 +163,6 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
                 Tok::Close
             }
-            b'#' => return Err(()),
             b'<' => {
                 let end = memchr(b'>', &bytes[start..]).ok_or(())?;
                 let iri = &self.text[start..start + end + 1];
@@ -1899,6 +1911,26 @@ mod tests {
         (0..n).map(|i| body.replace("{i}", &i.to_string())).collect::<Vec<_>>().join("\n")
     }
 
+    /// OWL API banner comments (the Protégé plugin's source) do not stop the
+    /// quotient; `#` inside IRIs and literals stays text.
+    #[test]
+    fn comments_are_skipped_like_the_main_parser() {
+        let _test_env = crate::test_env::write();
+        let plain = format!(
+            "{HEAD}SubClassOf(:A :B)\n{}\nAnnotationAssertion(<http://www.w3.org/2000/01/rdf-schema#label> :A \"x\n# not a comment\")\n)\n",
+            many("ClassAssertion(:A :a{i})", 20)
+        );
+        let commented = plain
+            .replacen("SubClassOf", "############################\n#   Classes\n############################\n\n# Class: <http://e/A> (\"A\")\nSubClassOf", 1)
+            .replacen(")\n)\n", ") # trailing comment\n)\n", 1);
+        assert_ne!(plain, commented);
+        let a = build(&plain).expect("plain source builds");
+        let b = build(&commented).expect("commented source builds");
+        assert_eq!(quotient_lines(&plain), quotient_lines(&commented));
+        assert!(b.contains("# not a comment"), "{b}");
+        assert!(a.contains("# not a comment"));
+    }
+
     #[test]
     fn source_subset_flag_is_exact() {
         let _test_env = crate::test_env::write();
@@ -1931,7 +1963,7 @@ mod tests {
     }
 
     #[test]
-    fn declines_nominals_keys_rules_universal_role_and_comments() {
+    fn declines_nominals_keys_rules_and_universal_role() {
         let _test_env = crate::test_env::write();
         for axiom in [
             "HasKey(:A () (:p))",
@@ -1944,8 +1976,12 @@ mod tests {
             );
             assert!(build(&text).is_none(), "{axiom}");
         }
+        // Comments are skipped since 1.9.0 (OWL API banners, see
+        // `comments_are_skipped_like_the_main_parser`): same quotient.
         let comment = format!("{HEAD}# comment\n{}\n)\n", many("ClassAssertion(:A :a{i})", 20));
-        assert!(build(&comment).is_none());
+        let plain = format!("{HEAD}{}\n)\n", many("ClassAssertion(:A :a{i})", 20));
+        assert!(build(&comment).is_some());
+        assert_eq!(quotient_lines(&comment), quotient_lines(&plain));
         let abox_nominal = format!(
             "{HEAD}{}\nClassAssertion(ObjectHasValue(:r :x) :y)\n)\n",
             many("ClassAssertion(:A :a{i})", 20)

@@ -389,7 +389,19 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         }
     }
 
+    /** {@code KM_PLUGIN_TIMING=1}: phase times of each classification on stderr (diagnostic). */
+    private static final boolean PLUGIN_TIMING = System.getenv("KM_PLUGIN_TIMING") != null;
+    private long timingLap = System.nanoTime();
+
+    private void timing(String phase) {
+        if (!PLUGIN_TIMING) return;
+        long now = System.nanoTime();
+        System.err.printf("KM_PLUGIN_TIMING %s %.3f s%n", phase, (now - timingLap) / 1e9);
+        timingLap = now;
+    }
+
     private void classifySource(Set<OWLAxiom> added, Set<OWLAxiom> removed) {
+        timing("idle");
         OWLOntology ont = getRootOntology();
         final RetainedFunctionalSyntax.Prepared prepared;
         final String candidateSource;
@@ -399,6 +411,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         } catch (Exception error) {
             throw new ReasonerInternalException(error);
         }
+        timing("serialize");
         ForestABoxRollup rollup = strictChecking ? null : ForestABoxRollup.tryBuild(ont, df, candidateSource);
         String pregrounded = null;
         if (!strictChecking && rollup == null && added == null && removed == null
@@ -408,6 +421,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         }
         String sessionSource = rollup != null ? rollup.rolledSource
                 : (pregrounded != null ? pregrounded : candidateSource);
+        timing("rollup");
 
         // Whether the native answer differs from the one the Java hierarchy was built from.
         boolean answerChanged;
@@ -445,6 +459,7 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         } finally {
             sessionBusy = false;
         }
+        timing("native-session");
         // Complete top bits before committing any Java revision. The fresh probe
         // occurs only in the query, so original DL-safe grounding stays fixed.
         Set<String> checkedTop = Collections.emptySet();
@@ -512,7 +527,9 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         if (strictChecking || !hierarchyBuilt || answerChanged || classSetChanged) {
             boolean incremental = !strictChecking && hierarchyBuilt && !classSetChanged && session.lastDeltaSubjects() != null;
             hierarchyBuilt = false;
+            timing("commit");
             rebuildHierarchy(session, classes, incremental, sessionSource, checkedTop);
+            timing("rebuild-hierarchy");
             lastPreparedClasses = prepared.classes;
             lastClasses = classes;
             hierarchyBuilt = true;
