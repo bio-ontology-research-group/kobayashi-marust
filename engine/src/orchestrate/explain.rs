@@ -274,7 +274,30 @@ impl From<OrchestrateError> for ExplainError {
 struct SourceDocument {
     top_level: Vec<String>,
     ontology_metadata: Vec<String>,
+    /// Logical source axioms: the deletion candidates.
     axioms: Vec<SourceAxiom>,
+    /// Declarations and annotation axioms. They have no logical content, so
+    /// they stay in every candidate subset and never enter a justification.
+    /// Deleting them made the oracle non-monotone: the input check accepts a
+    /// subset with no declarations but rejects one that declares some
+    /// entities and not another it uses, so the deletion search kept a
+    /// declaration and returned a non-minimal superset of another
+    /// justification (2026-12-01 justification suite, regression test
+    /// `declarations_are_background_not_deletion_candidates`).
+    background: Vec<String>,
+}
+
+/// Ontology children without logical content (OWL 2 structural spec,
+/// sections 5.8 and 10.2).
+fn is_background_axiom(head: &str) -> bool {
+    matches!(
+        head,
+        "Declaration"
+            | "AnnotationAssertion"
+            | "SubAnnotationPropertyOf"
+            | "AnnotationPropertyDomain"
+            | "AnnotationPropertyRange"
+    )
 }
 
 impl SourceDocument {
@@ -300,6 +323,7 @@ impl SourceDocument {
         let mut top_level = Vec::new();
         let mut ontology_metadata = Vec::new();
         let mut axioms = Vec::new();
+        let mut background = Vec::new();
         let mut ontology_seen = false;
         while parser.peek().is_some() {
             let node = parser.parse().map_err(ExplainError::Parse)?;
@@ -314,6 +338,9 @@ impl SourceDocument {
                     for (child_index, child) in args.iter().enumerate() {
                         match child {
                             Node::Atom(_) => ontology_metadata.push(render_node(child)),
+                            Node::List(head, _) if is_background_axiom(head) => {
+                                background.push(render_node(child))
+                            }
                             Node::List(_, _) => {
                                 let ordinal = child_index + 1;
                                 axioms.push(SourceAxiom {
@@ -333,10 +360,10 @@ impl SourceDocument {
                 "expected a self-contained Ontology(...) document".into(),
             ));
         }
-        if axioms.len() > max_axioms {
+        if axioms.len() + background.len() > max_axioms {
             return Err(ExplainError::Limit(format!(
                 "ontology has {} source axioms; --max-axioms is {}",
-                axioms.len(),
+                axioms.len() + background.len(),
                 max_axioms
             )));
         }
@@ -344,6 +371,7 @@ impl SourceDocument {
             top_level,
             ontology_metadata,
             axioms,
+            background,
         })
     }
 
@@ -356,6 +384,11 @@ impl SourceDocument {
         }
         out.push_str("Ontology(\n");
         for item in &self.ontology_metadata {
+            out.push_str("  ");
+            out.push_str(item);
+            out.push('\n');
+        }
+        for item in &self.background {
             out.push_str("  ");
             out.push_str(item);
             out.push('\n');
@@ -600,6 +633,11 @@ where
         }
     }
 
+    // With a monotone oracle no support strictly contains another. KM's
+    // oracle is a full classification per subset; should it ever fail to be
+    // monotone, a strict superset of another returned support is not
+    // subset-minimal and is withheld rather than published as minimal.
+    drop_strict_supersets(&mut justifications);
     let enumeration_complete =
         queue.is_empty() && !check_limit_reached && !justification_limit_reached;
     Ok(Enumeration {
@@ -610,6 +648,16 @@ where
         check_limit_reached,
         justification_limit_reached,
     })
+}
+
+/// Remove every support that strictly contains another returned support.
+fn drop_strict_supersets(supports: &mut Vec<Vec<bool>>) {
+    let snapshot = supports.clone();
+    supports.retain(|support| {
+        !snapshot.iter().any(|other| {
+            other != support && other.iter().zip(support).all(|(o, s)| !*o || *s)
+        })
+    });
 }
 
 pub fn explain(
@@ -741,7 +789,7 @@ pub fn explain(
         method: "black-box-hitting-set-source-axiom-deletion",
         requested_route: requested_route.as_str().to_string(),
         reasoner_version: env!("CARGO_PKG_VERSION"),
-        source_axiom_count: document.axioms.len(),
+        source_axiom_count: document.axioms.len() + document.background.len(),
         classification_checks: enumeration.checks,
         classification_check_limit: options.max_checks,
         justification_limit: options.max_justifications,
@@ -805,12 +853,56 @@ Ontology(<http://example.org/o>
 )
 "#;
         let document = SourceDocument::parse(text, 8).expect("source parses");
-        assert_eq!(document.axioms.len(), 3);
-        let rendered = document.render(&[false, true, true]);
-        assert!(!rendered.contains("Declaration"));
-        assert!(rendered.contains("\"5\"^^<http://www.w3.org/2001/XMLSchema#integer>"));
+        assert_eq!(document.axioms.len(), 2);
+        assert_eq!(document.background, vec!["Declaration(Class(:A))".to_string()]);
+        let rendered = document.render(&[false, true]);
+        assert!(rendered.contains("Declaration(Class(:A))"));
+        assert!(!rendered.contains("DataPropertyAssertion"));
         assert!(rendered.contains("SubClassOf(:A :B)"));
+        let rendered = document.render(&[true, true]);
+        assert!(rendered.contains("\"5\"^^<http://www.w3.org/2001/XMLSchema#integer>"));
         SourceDocument::parse(&rendered, 8).expect("rendered subset parses");
+    }
+
+    #[test]
+    fn declarations_are_background_not_deletion_candidates() {
+        let _test_env = crate::test_env::write();
+        let text = r#"
+Prefix(:=<http://example.org/>)
+Ontology(
+  Declaration(Class(:A))
+  AnnotationAssertion(<http://www.w3.org/2000/01/rdf-schema#label> :A "a")
+  SubClassOf(:A :B)
+)
+"#;
+        let document = SourceDocument::parse(text, 8).expect("source parses");
+        assert_eq!(document.axioms.len(), 1);
+        assert_eq!(document.axioms[0].functional_syntax, "SubClassOf(:A :B)");
+        assert_eq!(document.axioms[0].ordinal, 3);
+        assert_eq!(document.background.len(), 2);
+        let rendered = document.render(&[false]);
+        assert!(rendered.contains("Declaration(Class(:A))"));
+        assert!(!rendered.contains("SubClassOf"));
+        // The limit still counts every source axiom, declarations included.
+        assert!(matches!(
+            SourceDocument::parse(text, 2),
+            Err(ExplainError::Limit(_))
+        ));
+    }
+
+    #[test]
+    fn strict_superset_supports_are_withheld() {
+        let _test_env = crate::test_env::write();
+        let mut supports = vec![
+            vec![true, true, true, false],
+            vec![false, true, true, false],
+            vec![true, false, false, true],
+        ];
+        drop_strict_supersets(&mut supports);
+        assert_eq!(
+            supports,
+            vec![vec![false, true, true, false], vec![true, false, false, true]]
+        );
     }
 
     #[test]
