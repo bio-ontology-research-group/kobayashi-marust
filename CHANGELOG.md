@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+More W3C OWL 2 conformance tests pass (conformance/owl2/README.md): approved
+OWL 2 DL runs on the command line 58 of 60 in functional syntax (1.9.2: 52)
+and 235 of 246 in RDF/XML (1.9.2: 210); through the plugin 345 of 350 (1.9.2:
+344; HermiT 345). No answer contradicts a test.
+
+### Fixed
+
+- Keys (`HasKey`) with data properties were refused in functional-syntax files
+  that declare their own prefixes: the finite data-rule gate read only full
+  IRIs. It now reads a full-IRI copy (W3C tests New-Feature-Keys-001 to 006).
+- RDF/XML and Turtle: the OWL 1 compatibility rules of the OWL 2 RDF mapping
+  (`owl:DataRange`; symmetric, transitive and inverse-functional properties are
+  object properties), blank-node class expressions used in several places,
+  one-member `owl:intersectionOf` / `owl:unionOf`, untyped `owl:oneOf` lists,
+  the built-in top and bottom properties, `owl:NamedIndividual` on a blank
+  node, and unreferenced class expressions and annotation reifications.
+
 ## [1.9.2] - 2026-12-03
 
 KM now runs the W3C OWL 2 conformance test cases as part of its test suite,

@@ -1,6 +1,7 @@
 # W3C OWL 2 tests (species DL, direct semantics, not extra credit) that the plugin passed on 2026-12-03
 # in under 10 s; protege/.../Owl2ConformanceTest.java fails if one of them no longer passes.
 # Format: test-directory kind.
+# WebOnt-description-logic-661 is left out: its time varies between about 8 s and over 60 s.
 bnode2somevaluesfrom ConsistencyTest
 bnode2somevaluesfrom PositiveEntailmentTest
 chain2trans1 ConsistencyTest

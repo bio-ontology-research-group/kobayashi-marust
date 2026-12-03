@@ -166,4 +166,21 @@ exact!(datetime_empty, datetime_value, datetime_subsumption, datetime_zone_mix_o
 declined!(length_empty, length_exhaust, length_value, pattern_value, pattern_subsumption);
 // HasKey over data properties: refused (lowered to rules whose data atoms
 // fail closed).
-declined!(haskey_data, haskey_data_ok);
+declined!(haskey_data);
+
+/// A data key on named individuals with distinct values. The default route
+/// grounds the key over the named individuals (the ground-rule source; since
+/// the finite data-rule gate also reads prefixed sources, W3C OWL 2 tests
+/// New-Feature-Keys-*) and must give HermiT's answer; the forced nominal
+/// routes still decline or agree.
+#[test]
+fn haskey_data_ok() {
+    let want = expected("haskey_data_ok");
+    assert_eq!(classify("haskey_data_ok", None), Outcome::Answer(want.clone()), "haskey_data_ok on the default route");
+    for route in &ROUTES[1..] {
+        match classify("haskey_data_ok", *route) {
+            Outcome::Refused | Outcome::Dropped(_) => {}
+            Outcome::Answer(answer) => assert_eq!(answer, want, "haskey_data_ok on {route:?}"),
+        }
+    }
+}

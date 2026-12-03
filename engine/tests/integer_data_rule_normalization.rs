@@ -31,7 +31,14 @@ fn integer_rule_threshold_is_enforced_only_on_the_dl_safe_domain() {
                 .env_remove("KM_CONSTANT_DATA_RULE_NORMALIZE")
                 .args(["classify", "--route", "auto"]).arg(directory.join("adult.ofn"))
                 .output().unwrap();
-            assert!(!disabled.status.success(), "disabled normalization must retain the concrete obligation");
+            // Without the unary normalization the concrete obligation stays:
+            // km declines, or answers through the finite data-rule grounding
+            // (which also reads prefixed sources), and then correctly.
+            if disabled.status.success() {
+                let out: serde_json::Value = serde_json::from_slice(&disabled.stdout).unwrap();
+                assert_eq!(out["consistent"], false, "disabled normalization: wrong answer");
+                assert_eq!(out["dropped"], 0, "disabled normalization: dropped axioms");
+            }
         }
         if name == "anonymous" {
             assert!(!output["unsatisfiable"].as_array().unwrap().contains(&serde_json::json!("http://km.test/Person")));

@@ -137,8 +137,62 @@ pub fn compile(text: &str, max_instances: usize) -> Result<GroundedRuleSource, S
     result
 }
 
+/// The finite concrete-rule gate (`finite_data_rules::Scan`) reads full IRIs
+/// and the standard prefixes only. A source with its own prefixes (the W3C
+/// OWL 2 key tests: `Prefix(:=<http://example.org/>)`, `HasKey(... (:hasSSN))`)
+/// is expanded to full IRIs, and its other prefix declarations dropped, so
+/// the gate sees the same ontology. `None` when no expansion is needed; an
+/// error when a dropped prefix is still used (in an annotation, say).
+fn expand_for_finite_scan(text: &str) -> Result<Option<String>, String> {
+    const STANDARD: [&str; 5] = [
+        "owl:=<http://www.w3.org/2002/07/owl#>",
+        "rdf:=<http://www.w3.org/1999/02/22-rdf-syntax-ns#>",
+        "rdfs:=<http://www.w3.org/2000/01/rdf-schema#>",
+        "xsd:=<http://www.w3.org/2001/XMLSchema#>",
+        "xml:=<http://www.w3.org/XML/1998/namespace>",
+    ];
+    let full = super::builtin_aliases::canonicalize_full(text)?;
+    let mut parser = super::sexpr::Parser::new(&full);
+    let mut kept = String::new();
+    let mut dropped: Vec<String> = Vec::new();
+    while parser.peek() == Some("Prefix") {
+        let Ok(super::sexpr::Node::List("Prefix", args)) = parser.parse() else {
+            return Err("ground-rule source: malformed Prefix".into());
+        };
+        let Some(parts): Option<Vec<&str>> = args.iter().map(super::sexpr::Node::as_atom).collect() else {
+            return Err("ground-rule source: malformed Prefix".into());
+        };
+        let decl = parts.concat();
+        if STANDARD.contains(&decl.as_str()) {
+            kept.push_str(&format!("Prefix({decl})\n"));
+        } else {
+            dropped.push(decl.split(":=").next().unwrap_or("").to_owned());
+        }
+    }
+    if dropped.is_empty() {
+        return Ok(None);
+    }
+    let start = full.find("Ontology").ok_or("ground-rule source: no Ontology")?;
+    let body = &full[start..];
+    for token in super::sexpr::tokens(body) {
+        if token.starts_with('"') || token.starts_with('<') { continue; }
+        if let Some((prefix, _)) = token.split_once(':') {
+            if dropped.iter().any(|d| d == prefix) {
+                return Err(format!("ground-rule source: prefixed name {token} outside logical positions"));
+            }
+        }
+    }
+    Ok(Some(kept + body))
+}
+
 fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSource, String> {
     if text.len() > 16 * 1024 * 1024 { return Err("ground-rule source exceeds development size bound".into()); }
+    let expanded = if text.contains("DLSafeRule") && text.contains("DataPropertyAtom") {
+        expand_for_finite_scan(text)?
+    } else {
+        None
+    };
+    let text = expanded.as_deref().unwrap_or(text);
     // Prototype integration: guarded finite numeric profiles precede rule
     // compilation; every resulting source axiom still faces native admission.
     let normalized = super::numeric_source::normalize(text, 256)?;

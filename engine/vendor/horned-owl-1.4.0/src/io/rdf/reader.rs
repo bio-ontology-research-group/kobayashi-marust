@@ -533,6 +533,11 @@ pub struct OntologyParser<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>>
 
     // Parsed OWL Objects keyed on their bnode
     class_expression: HashMap<BNode<A>, ClassExpression<A>>,
+    // KM patch: blank-node class expressions already used by an axiom or a
+    // larger expression. OWL 1 files reuse one blank node in several places
+    // (W3C test WebOnt-disjointWith-003); it is read each time and counts as
+    // mapped once used.
+    used_class_expression: std::collections::HashSet<BNode<A>>,
     object_property_expression: HashMap<BNode<A>, ObjectPropertyExpression<A>>,
     data_range: HashMap<BNode<A>, DataRange<A>>,
     // Annotations mapped to Triples
@@ -563,6 +568,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             bnode: d!(),
             bnode_seq: d!(),
             class_expression: d!(),
+            used_class_expression: d!(),
             object_property_expression: d!(),
             data_range: d!(),
             ann_map: d!(),
@@ -812,7 +818,41 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     /// currently do nothing here at all. I expect that there are not
     /// many OWL1 ontologies that need processing in existence.
     fn backward_compat(&mut self) {
-        // Table 5, Table 6
+        // Table 5, Table 6: see `owl1_compat`, applied before grouping.
+    }
+
+    /// KM patch: the backward-compatibility rules of the OWL 2 RDF mapping
+    /// (section 3.1.2, table 5) that the W3C OWL 2 tests use:
+    /// `x rdf:type owl:DataRange` reads as `x rdf:type rdfs:Datatype`, and a
+    /// symmetric, transitive or inverse-functional property is an object
+    /// property (`x rdf:type owl:ObjectProperty` is added).
+    fn owl1_compat(triples: Vec<PosTriple<A>>) -> Vec<PosTriple<A>> {
+        let mut out = Vec::with_capacity(triples.len());
+        let mut declared: Vec<PosTriple<A>> = Vec::new();
+        let mut object_properties: std::collections::HashSet<IRI<A>> = Default::default();
+        for t in triples {
+            match &t.0 {
+                [x, Term::RDF(VRDF::Type), Term::Iri(kind)]
+                    if kind.as_ref() == "http://www.w3.org/2002/07/owl#DataRange" =>
+                {
+                    out.push(PosTriple([x.clone(), Term::RDF(VRDF::Type), Term::RDFS(VRDFS::Datatype)], t.1));
+                }
+                [Term::Iri(x), Term::RDF(VRDF::Type), Term::OWL(
+                    VOWL::SymmetricProperty | VOWL::TransitiveProperty | VOWL::InverseFunctionalProperty,
+                )] => {
+                    if object_properties.insert(x.clone()) {
+                        declared.push(PosTriple(
+                            [Term::Iri(x.clone()), Term::RDF(VRDF::Type), Term::OWL(VOWL::ObjectProperty)],
+                            t.1,
+                        ));
+                    }
+                    out.push(t);
+                }
+                _ => out.push(t),
+            }
+        }
+        out.extend(declared);
+        out
     }
 
     fn parse_annotations(
@@ -987,6 +1027,17 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                         )
                     }
                 }
+                // KM patch: an untyped enumeration of literals (OWL 1 style;
+                // W3C test New-Feature-Rational-002 in RDF/XML).
+                [[_, Term::OWL(VOWL::OneOf), Term::BNode(bnode)]]
+                    if self.bnode_seq.get(bnode).is_some_and(|seq| {
+                        !seq.is_empty() && seq.iter().all(|t| matches!(t, Term::Literal(_)))
+                    }) =>
+                {
+                    ok_some! {
+                        DataRange::DataOneOf(self.retrieve_to_literal_seq(bnode)?)
+                    }
+                }
                 [
                     [_, Term::OWL(VOWL::OnDatatype), Term::Iri(iri)], //:
                     [_, Term::OWL(VOWL::WithRestrictions), Term::BNode(id)], //:
@@ -1110,7 +1161,13 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     /// Convert a Term to a ClassExpression or retrieve it if it is a BNode
     fn retrieve_to_ce(&mut self, tce: &Term<A>) -> Option<ClassExpression<A>> {
         match tce {
-            Term::BNode(id) => self.class_expression.remove(id),
+            Term::BNode(id) => {
+                let ce = self.class_expression.get(id).cloned();
+                if ce.is_some() {
+                    self.used_class_expression.insert(id.clone());
+                }
+                ce
+            }
             _ => self.convert_to_iri(tce).map(Into::into),
         }
     }
@@ -1262,6 +1319,18 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         iri: &IRI<A>,
         ic: &[&O],
     ) -> Option<NamedOWLEntityKind> {
+        // KM patch: the built-in properties need no declaration.
+        match iri.as_ref() {
+            "http://www.w3.org/2002/07/owl#topObjectProperty"
+            | "http://www.w3.org/2002/07/owl#bottomObjectProperty" => {
+                return Some(NamedOWLEntityKind::ObjectProperty)
+            }
+            "http://www.w3.org/2002/07/owl#topDataProperty"
+            | "http://www.w3.org/2002/07/owl#bottomDataProperty" => {
+                return Some(NamedOWLEntityKind::DataProperty)
+            }
+            _ => {}
+        }
         // For this ontology
         [&self.o]
             .iter()
@@ -1502,6 +1571,15 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 ] => Ok(self
                     .retrieve_to_ni_seq(bnodeid)
                     .map(ClassExpression::ObjectOneOf)),
+                // KM patch: an untyped enumeration of individuals (OWL 1 / RL
+                // style, `_:x owl:oneOf ( :X :Y )` without `rdf:type owl:Class`).
+                [[_, Term::OWL(VOWL::OneOf), Term::BNode(bnodeid)]]
+                    if self.bnode_seq.get(bnodeid).is_some_and(|seq| {
+                        !seq.is_empty() && seq.iter().all(|t| matches!(t, Term::Iri(_)))
+                    }) =>
+                {
+                    Ok(self.retrieve_to_ni_seq(bnodeid).map(ClassExpression::ObjectOneOf))
+                }
                 [
                     [_, Term::OWL(VOWL::HasSelf), _], //:
                     [_, Term::OWL(VOWL::OnProperty), pr],
@@ -1512,13 +1590,13 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                     [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::Class)],
                 ] => Ok(self
                     .retrieve_to_ce_seq(bnodeid)
-                    .map(ClassExpression::ObjectIntersectionOf)),
+                    .map(|ces| self.nary_ce(ces, true))),
                 [
                     [_, Term::OWL(VOWL::UnionOf), Term::BNode(bnodeid)], //:
                     [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::Class)],
                 ] => Ok(self
                     .retrieve_to_ce_seq(bnodeid)
-                    .map(ClassExpression::ObjectUnionOf)),
+                    .map(|ces| self.nary_ce(ces, false))),
                 [
                     [_, Term::OWL(VOWL::ComplementOf), tce], //:
                     [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::Class)],
@@ -1713,12 +1791,24 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         Ok(())
     }
 
+    /// KM patch: OWL 1 files write `owl:intersectionOf` / `owl:unionOf` with
+    /// one member (or none). OWL 2 needs two; one member is that member, an
+    /// empty intersection owl:Thing and an empty union owl:Nothing.
+    fn nary_ce(&self, mut ces: Vec<ClassExpression<A>>, intersection: bool) -> ClassExpression<A> {
+        match ces.len() {
+            0 => self.b.class(if intersection { VOWL::Thing } else { VOWL::Nothing }).into(),
+            1 => ces.pop().unwrap(),
+            _ if intersection => ClassExpression::ObjectIntersectionOf(ces),
+            _ => ClassExpression::ObjectUnionOf(ces),
+        }
+    }
+
     /// KM patch: a triple that can only describe an anonymous individual
     /// (a class assertion on a blank node, or a non-vocabulary predicate).
     fn is_anonymous_individual_triple(t: &[Term<A>; 3]) -> bool {
         match t {
             [Term::BNode(_), Term::RDF(VRDF::Type), Term::Iri(_) | Term::BNode(_)] => true,
-            [Term::BNode(_), Term::RDF(VRDF::Type), Term::OWL(VOWL::Thing)] => true,
+            [Term::BNode(_), Term::RDF(VRDF::Type), Term::OWL(VOWL::Thing | VOWL::NamedIndividual)] => true,
             [Term::BNode(_), Term::Iri(_), _] => true,
             _ => false,
         }
@@ -1935,9 +2025,9 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                         {
                             let defined = match (&op, &arg) {
                                 (VOWL::IntersectionOf, Term::BNode(seq)) =>
-                                    ClassExpression::ObjectIntersectionOf(self.retrieve_to_ce_seq(seq)?),
+                                    { let ces = self.retrieve_to_ce_seq(seq)?; self.nary_ce(ces, true) },
                                 (VOWL::UnionOf, Term::BNode(seq)) =>
-                                    ClassExpression::ObjectUnionOf(self.retrieve_to_ce_seq(seq)?),
+                                    { let ces = self.retrieve_to_ce_seq(seq)?; self.nary_ce(ces, false) },
                                 (VOWL::OneOf, Term::BNode(seq)) =>
                                     ClassExpression::ObjectOneOf(self.retrieve_to_ni_seq(seq)?),
                                 (VOWL::ComplementOf, x) =>
@@ -2190,6 +2280,12 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 // KM patch: assertions on anonymous individuals (OWL 2
                 // mapping, an individual may be a blank node; W3C OWL 2 tests
                 // bnode2somevaluesfrom, WebOnt-description-logic-0xx).
+                // KM patch: `_:x rdf:type owl:NamedIndividual` (an RL test
+                // types an anonymous individual so): x is an individual.
+                [Term::BNode(x), Term::RDF(VRDF::Type), Term::OWL(VOWL::NamedIndividual)] => {
+                    let i = self.anonymous_individual(x);
+                    Ok(Some(ClassAssertion { ce: self.b.class(VOWL::Thing).into(), i: i.into() }.into()))
+                }
                 [Term::BNode(x), Term::RDF(VRDF::Type), cls]
                     if !matches!(cls, Term::OWL(_) | Term::RDFS(_) | Term::RDF(_)) || matches!(cls, Term::OWL(VOWL::Thing) | Term::OWL(VOWL::Nothing)) =>
                 {
@@ -2487,7 +2583,7 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     pub fn parse_imports(&mut self) -> Result<Vec<IRI<A>>, HornedError> {
         match self.state {
             OntologyParserState::New => {
-                let triple = std::mem::take(&mut self.triple);
+                let triple = Self::owl1_compat(std::mem::take(&mut self.triple));
                 Self::group_triples(triple, &mut self.simple, &mut self.bnode);
 
                 // sort the triples, so that I can get a dependable order
@@ -2661,9 +2757,39 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
             &mut self.bnode,
         );
 
+        // KM patch: a reified annotation (`owl:Annotation`, an annotation of
+        // an annotation) or axiom annotation (`owl:Axiom`) left unmapped is
+        // non-logical; the annotated axiom itself has its own triple.
+        self.bnode.retain(|_, v| {
+            !v.iter().any(|t| {
+                matches!(t, [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::Axiom)])
+                    || matches!(t, [_, Term::RDF(VRDF::Type), Term::Iri(k)]
+                        if k.as_ref() == "http://www.w3.org/2002/07/owl#Annotation")
+            })
+        });
+        // KM patch: a blank-node class expression that nothing refers to (an
+        // OWL 1 `<owl:Class><owl:intersectionOf ...>` on its own, W3C test
+        // WebOnt-I5.26-001) states nothing. An axiom that failed to map keeps
+        // its own triples, so dropping unreferenced expressions hides nothing.
+        let _used = std::mem::take(&mut self.used_class_expression);
+        let referenced: std::collections::HashSet<BNode<A>> = simple
+            .iter()
+            .flat_map(|t| t.0.iter())
+            .chain(self.bnode.values().flat_map(|v| v.iter().flat_map(|t| t.iter())))
+            .chain(self.bnode_seq.values().flatten())
+            .filter_map(|term| match term {
+                Term::BNode(b) => Some(b.clone()),
+                _ => None,
+            })
+            .collect();
+        let class_expression: Vec<_> = self
+            .class_expression
+            .into_iter()
+            .filter(|(k, _)| referenced.contains(k))
+            .map(|(_, v)| v)
+            .collect();
         let bnode: Vec<_> = self.bnode.into_values().collect();
         let bnode_seq: Vec<_> = self.bnode_seq.into_values().collect();
-        let class_expression: Vec<_> = self.class_expression.into_values().collect();
         let object_property_expression: Vec<_> =
             self.object_property_expression.into_values().collect();
         let data_range = self.data_range.into_values().collect();
