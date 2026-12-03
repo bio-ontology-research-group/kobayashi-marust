@@ -1,0 +1,36 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.8-2D008",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.8-008",
+ "creator": "Jeremy J. Carroll",
+ "description": "-1 is an <code>xsd:short</code> that is not an\n<code>xsd:unsignedShort</code>;\n100000 is an <code>xsd:unsignedInt</code> that is not\nan <code>xsd:unsignedShort</code>; but there are no\n<code>xsd:unsignedShort</code> which are neither\n<code>xsd:short</code> nor\n<code>xsd:unsignedInt</code>",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.8-008"
+}

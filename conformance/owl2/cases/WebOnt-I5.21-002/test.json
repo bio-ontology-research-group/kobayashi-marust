@@ -1,0 +1,34 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.21-2D002",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.21-002",
+ "creator": "Ian Horrocks",
+ "description": "The construct used here shows how to express mutual disjointness between classes with  O(N) triples.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.21-002"
+}

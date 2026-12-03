@@ -1,0 +1,38 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dimports-2D013",
+ "types": [
+  "ProfileIdentificationTest"
+ ],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "input": [
+   "rdf"
+  ]
+ },
+ "imports": [
+  {
+   "iri": "http://www.w3.org/2002/03owlt/imports/imports013",
+   "file": "import0"
+  }
+ ],
+ "identifier": "WebOnt-imports-013",
+ "creator": "Jeremy J. Carroll",
+ "description": "In OWL DL, an imported ontology must have type owl:Ontology to be in DL.  In OWL 2 it is treated as an include.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-imports-013"
+}

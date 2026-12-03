@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/FS2RDF-2Dproperty-2Dattributes-2Dar",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "FS2RDF-property-attributes-ar",
+ "creator": "Alan Ruttenberg",
+ "description": "Functional syntax to RDFXML for each of the different types of property attributes",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "FS2RDF-property-attributes-ar"
+}

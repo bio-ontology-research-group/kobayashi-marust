@@ -1,0 +1,36 @@
+{
+ "iri": "http://owl.semanticweb.org/id/FS2RDF-2Dequivalent-2Dclasses-2D3-2Dar",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "FS2RDF-equivalent-classes-3-ar",
+ "creator": "Alan Ruttenberg",
+ "description": "Functional syntax to RDFXML translation of ontology consisting of a 3 argument EquivalentClasses",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "FS2RDF-equivalent-classes-3-ar"
+}

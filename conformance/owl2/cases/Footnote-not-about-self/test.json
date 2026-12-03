@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Footnote-2Dnot-2Dabout-2Dself",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "Footnote-not-about-self",
+ "creator": "Alan Ruttenberg",
+ "description": "Test checking of local irreflexivity",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "Footnote-not-about-self"
+}

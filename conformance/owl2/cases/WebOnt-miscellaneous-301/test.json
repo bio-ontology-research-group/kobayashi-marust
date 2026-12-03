@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dmiscellaneous-2D301",
+ "types": [
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-miscellaneous-301",
+ "creator": "Jeremy J. Carroll",
+ "description": "Annotations participate a little in the semantics.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-miscellaneous-301"
+}

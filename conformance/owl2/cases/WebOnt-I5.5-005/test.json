@@ -1,0 +1,38 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.5-2D005",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.5-005",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test exhibits the effect of the comprehension principles in OWL Full.  The conclusion ontology only contains a class declaration, ObjectUnionOf class expression does not appear in an axiom.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.5-005"
+}

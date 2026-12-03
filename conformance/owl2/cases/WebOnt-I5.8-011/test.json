@@ -1,0 +1,38 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.8-2D011",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.8-011",
+ "creator": "Jos De Roo",
+ "description": "The empty graph entails that <code>xsd:integer</code> and <code>xsd:string</code>\nare a <code>rdfs:Datatype</code>",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.8-011"
+}

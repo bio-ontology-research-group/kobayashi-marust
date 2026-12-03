@@ -1,0 +1,28 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DbackwardCompatibleWith-2D001",
+ "types": [
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-backwardCompatibleWith-001",
+ "creator": "Jeremy J. Carroll",
+ "description": "An example of use.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-backwardCompatibleWith-001"
+}

@@ -1,0 +1,41 @@
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+      xmlns:owl="http://www.w3.org/2002/07/owl#"
+      xml:base="http://www.w3.org/2002/03owlt/description-logic/conclusions664"
+>
+<owl:Ontology/>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V3102">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C216"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V3102">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C46"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V3102">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C64"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V3102">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C44"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V3102">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C30"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V3102">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C28"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V3102">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C14"/>
+</rdf:type>
+</owl:Thing>
+</rdf:RDF>

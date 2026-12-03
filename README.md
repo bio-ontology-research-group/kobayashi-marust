@@ -21,6 +21,10 @@ KM is one program, `km`, and a plugin for
 - **All of OWL 2 DL.** Nominals, number restrictions, inverse and chained
   properties, datatypes and DL-safe rules. KM reads functional syntax,
   OWL/XML, RDF/XML and Turtle, and refuses input that is outside OWL 2 DL.
+- **Checked against the W3C OWL 2 test cases.** Of the 350 approved OWL 2 DL
+  test runs, KM answers 344 correctly through the OWL API and none wrongly
+  (HermiT: 345). The tests run with every release
+  ([`conformance/owl2/`](conformance/owl2/README.md)).
 - **Fast and correct.** On the 1,708 valid ORE 2015 ontologies (one core,
   240 s and 20 GiB per run), KM correctly solves 1,653 with no wrong answer.
   An answer counts only if it equals the reference answer that the majority

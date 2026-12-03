@@ -1,0 +1,29 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Deqdis-2Ddisprop-2Dinst",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-eqdis-disprop-inst",
+ "creator": "Michael Schneider",
+ "description": "Triples with disjoint properties as their predicates have different subjects or different objects.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-eqdis-disprop-inst"
+}

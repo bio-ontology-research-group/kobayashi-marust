@@ -1,0 +1,40 @@
+{
+ "iri": "http://owl.semanticweb.org/id/DisjointClasses-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "ofn",
+   "rdf"
+  ],
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "DisjointClasses-001",
+ "creator": "Mike Smith",
+ "description": "Demonstrates a binary disjoint classes axiom based on example in the Structural Specification and Functional-Style Syntax document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML",
+  "RDFXML"
+ ],
+ "dir": "DisjointClasses-001"
+}

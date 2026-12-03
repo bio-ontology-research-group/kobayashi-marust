@@ -1,0 +1,40 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DObjectQCR-2D002",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "ofn",
+   "rdf"
+  ],
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-ObjectQCR-002",
+ "creator": "Mike Smith",
+ "description": "Demonstrates a qualified maximum cardinality object property restriction adapted from example in the Structural Specification and Functional-Style Syntax document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-ObjectQCR-002"
+}

@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dmiscellaneous-2D103",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-miscellaneous-103",
+ "creator": "Jeremy J. Carroll",
+ "description": "This description cannot be expressed as a multicomponent restriction\nin the OWL 1 abstract syntax.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-miscellaneous-103"
+}

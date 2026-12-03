@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Contradicting-2DdateTime-2Drestrictions",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Contradicting-dateTime-restrictions",
+ "creator": "Birte Glimm",
+ "description": "The individual a must have a dp filler that is a date from 2007, but the restrictions on dp allow only values from 2008, which makes the ontology inconsistent.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Contradicting-dateTime-restrictions"
+}

@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Dchar-2Dsymmetric-2Dinst",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-char-symmetric-inst",
+ "creator": "Michael Schneider",
+ "description": "For a triple having a symmetrical property as its predicate, the reverse triple also exists.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-char-symmetric-inst"
+}

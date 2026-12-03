@@ -1,0 +1,43 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dmiscellaneous-2D011",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Extracredit",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [
+  {
+   "iri": "http://www.w3.org/2002/03owlt/miscellaneous/consistent001",
+   "file": "import0"
+  },
+  {
+   "iri": "http://www.w3.org/2002/03owlt/miscellaneous/consistent002",
+   "file": "import1"
+  }
+ ],
+ "identifier": "WebOnt-miscellaneous-011",
+ "creator": "Jos De Roo",
+ "description": "Which wine hasSugar OffDry.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-miscellaneous-011"
+}

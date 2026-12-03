@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.5-2D001",
+ "types": [
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.5-001",
+ "creator": "Jeremy J. Carroll",
+ "description": "rdf:first is a FunctionalProperty.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.5-001"
+}

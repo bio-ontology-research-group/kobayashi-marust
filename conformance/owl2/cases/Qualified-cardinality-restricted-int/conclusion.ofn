@@ -1,0 +1,10 @@
+Prefix( : = <http://example.org/test#>)
+Prefix( xsd: = <http://www.w3.org/2001/XMLSchema#> )
+
+Ontology(<http://example.org/test>
+  Declaration(DataProperty(:dp))
+
+  DataPropertyAssertion(:dp :a "1"^^xsd:integer)
+  DataPropertyAssertion(:dp :a "2"^^xsd:integer)
+  DataPropertyAssertion(:dp :a "3"^^xsd:integer)
+)

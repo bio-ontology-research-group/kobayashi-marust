@@ -1,0 +1,34 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Ddescription-2Dlogic-2D661",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-description-logic-661",
+ "creator": "Sean Bechhofer",
+ "description": "DL Test: k_branch\nABox test from DL98 systems comparison.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-description-logic-661"
+}

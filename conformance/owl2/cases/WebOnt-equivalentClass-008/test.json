@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DequivalentClass-2D008",
+ "types": [
+  "ProfileIdentificationTest",
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-equivalentClass-008",
+ "creator": "Jeremy J. Carroll",
+ "description": "Annotation properties refer to a class instance. equivalentClass refers to the class extension.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-equivalentClass-008"
+}

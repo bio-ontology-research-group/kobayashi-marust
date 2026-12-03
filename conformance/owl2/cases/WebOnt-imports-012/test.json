@@ -1,0 +1,28 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dimports-2D012",
+ "types": [
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-imports-012",
+ "creator": "Jeremy J. Carroll",
+ "description": "A simple test for infinite loops in imports processing code.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-imports-012"
+}

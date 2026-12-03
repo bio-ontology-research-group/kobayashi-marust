@@ -1,0 +1,8 @@
+<rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:first="http://www.w3.org/2002/03owlt/equivalentProperty/premises006#"
+    xml:base="http://www.w3.org/2002/03owlt/equivalentProperty/conclusions006" >
+   <rdf:Description rdf:about="premises006#X">
+     <first:hasHead rdf:resource="premises006#Y" />
+   </rdf:Description>
+</rdf:RDF>

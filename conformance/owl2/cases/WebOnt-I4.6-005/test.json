@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI4.6-2D005",
+ "types": [
+  "ProfileIdentificationTest",
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I4.6-005",
+ "creator": "Jeremy J. Carroll",
+ "description": "<code>owl:equivalentClass</code> is not related to annotations on classes.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I4.6-005"
+}

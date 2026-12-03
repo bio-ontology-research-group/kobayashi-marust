@@ -1,0 +1,36 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Bnode2somevaluesfrom",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "bnode2somevaluesfrom",
+ "creator": "Bijan Parsia",
+ "description": "Shows that a BNode is an existential variable.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "bnode2somevaluesfrom"
+}

@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DNothing-2D002",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-Nothing-002",
+ "creator": "Jeremy J. Carroll",
+ "description": "An empty <code>owl:Class</code> has the same class extension as <code>owl:Nothing</code>.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-Nothing-002"
+}

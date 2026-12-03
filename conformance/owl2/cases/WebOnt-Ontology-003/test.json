@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DOntology-2D003",
+ "types": [
+  "ProfileIdentificationTest",
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-Ontology-003",
+ "creator": "Jeremy J. Carroll",
+ "description": "This is a variation of <a xmlns=\"http://www.w3.org/1999/xhtml\" href=\"#equivalentClass-001\">equivalentClass-001</a>,\nshowing the use of <code>owl:Ontology</code> triple only in the conclusions.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-Ontology-003"
+}

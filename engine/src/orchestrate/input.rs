@@ -162,6 +162,9 @@ fn prepare_with_format(
                     OrchestrateError::OutOfFragment(format!("OWL/RDF parse: {error}"))
                 })?;
             if !incomplete.is_complete() {
+                if std::env::var_os("KM_RDF_DEBUG").is_some() {
+                    eprintln!("KM_RDF_DEBUG remaining: {incomplete:?}");
+                }
                 return Err(OrchestrateError::OutOfFragment(format!(
                     "OWL/RDF mapping was incomplete: {} simple triples, {} blank-node triples, {} lists, {} class expressions, {} property expressions, {} data ranges, {} atoms, {} annotations remained",
                     incomplete.simple.len(),

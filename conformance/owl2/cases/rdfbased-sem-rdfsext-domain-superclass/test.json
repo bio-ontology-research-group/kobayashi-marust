@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Drdfsext-2Ddomain-2Dsuperclass",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-rdfsext-domain-superclass",
+ "creator": "Michael Schneider",
+ "description": "Every super class of a domain for a given property is itself a domain for that property.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-rdfsext-domain-superclass"
+}

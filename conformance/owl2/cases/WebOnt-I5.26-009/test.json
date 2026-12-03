@@ -1,0 +1,34 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.26-2D009",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.26-009",
+ "creator": "Jeremy J. Carroll",
+ "description": "The abstract syntax form of the conclusions is:\n\n EquivalentClasses( restriction( first:p, minCardinality(1) ) )\n ObjectProperty( first:p )\n\nThis is trivially true given that first:p is an \n<code>individualvaluedPropertyID</code>.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.26-009"
+}

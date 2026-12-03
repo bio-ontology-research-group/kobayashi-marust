@@ -1,0 +1,28 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.2-2D010",
+ "types": [
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.2-010",
+ "creator": "Jeremy J. Carroll",
+ "description": "The informal semantics for RDF container vocabulary,\nindicated by the comment, are not respected by\nthe formal machinery of OWL.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.2-010"
+}

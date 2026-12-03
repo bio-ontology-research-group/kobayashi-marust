@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Dbool-2Dintersection-2Dinst-2Dcomp",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-bool-intersection-inst-comp",
+ "creator": "Michael Schneider",
+ "description": "An individual, which is an instance of every component class of an intersection, is an instance of the intersection class expression.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-bool-intersection-inst-comp"
+}

@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.8-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Extracredit",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.8-001",
+ "creator": "Peter F. Patel-Schneider",
+ "description": "There are only 256 different values for <code>xsd:byte</code>.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.8-001"
+}

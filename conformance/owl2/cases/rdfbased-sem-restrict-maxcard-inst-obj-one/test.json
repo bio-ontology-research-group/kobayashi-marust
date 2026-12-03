@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Drestrict-2Dmaxcard-2Dinst-2Dobj-2Done",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-restrict-maxcard-inst-obj-one",
+ "creator": "Michael Schneider",
+ "description": "If an individual w is an instance of the max-1-cardinality restriction on property p, and if there are triples w p x1 and w p x2, then x1 equals x2.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-restrict-maxcard-inst-obj-one"
+}

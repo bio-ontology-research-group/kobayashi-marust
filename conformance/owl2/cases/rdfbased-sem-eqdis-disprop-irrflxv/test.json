@@ -1,0 +1,29 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Deqdis-2Ddisprop-2Dirrflxv",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-eqdis-disprop-irrflxv",
+ "creator": "Michael Schneider",
+ "description": "Disjointness of two non-empty properties is irreflexive.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-eqdis-disprop-irrflxv"
+}

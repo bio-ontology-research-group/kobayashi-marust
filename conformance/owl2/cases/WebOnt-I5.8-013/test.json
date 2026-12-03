@@ -1,0 +1,29 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DI5.8-2D013",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-I5.8-013",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test illustrates the use of a user defined datatype.\nThe informal description has no formal semantics.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-I5.8-013"
+}

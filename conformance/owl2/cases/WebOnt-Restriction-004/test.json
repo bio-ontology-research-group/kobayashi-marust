@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DRestriction-2D004",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-Restriction-004",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test shows OWL Lite syntax for using two equivalent restrictions.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-Restriction-004"
+}

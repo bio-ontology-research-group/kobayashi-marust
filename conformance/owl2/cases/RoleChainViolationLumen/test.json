@@ -1,0 +1,26 @@
+{
+ "iri": "http://owl.semanticweb.org/id/RoleChainViolationLumen",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": null,
+ "semantics": [],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "RoleChainViolationLumen",
+ "creator": "Uli Sattler",
+ "description": "This is an example that was developed by Uli Sattler for a workshop on the Foundational Model of Anatomy. As it turns out, the role chain it uses violates the constraints for being allowable in OWL 2 DL. Submitted by Alan Ruttenberg. See http://groups.google.com/group/fma-owl-2009/browse_thread/thread/4643f80187bf9327",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "RoleChainViolationLumen"
+}

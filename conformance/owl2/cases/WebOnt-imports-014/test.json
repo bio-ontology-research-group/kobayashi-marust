@@ -1,0 +1,31 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dimports-2D014",
+ "types": [],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "input": [
+   "rdf"
+  ]
+ },
+ "imports": [
+  {
+   "iri": "http://www.w3.org/2002/03owlt/imports/imports014",
+   "file": "import0"
+  }
+ ],
+ "identifier": "WebOnt-imports-014",
+ "creator": "Jeremy J. Carroll",
+ "description": "When importing a file that uses an xml:base declaration,\nif you use a different URL in an <code>owl:imports</code>\ntriple, that URL may be without an explicit type.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-imports-014"
+}

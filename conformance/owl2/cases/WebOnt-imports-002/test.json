@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dimports-2D002",
+ "types": [
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [
+  {
+   "iri": "http://www.w3.org/2002/03owlt/imports/support002-A",
+   "file": "import0"
+  }
+ ],
+ "identifier": "WebOnt-imports-002",
+ "creator": "Jeff Heflin",
+ "description": "If a premise document uses a namespace but does not import the document corresponding to\nthe namespace, then the premises do not necessarily entail anything that is entailed by\nthe conjunction of the two documents.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-imports-002"
+}

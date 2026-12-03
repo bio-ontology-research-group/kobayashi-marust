@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/One_equals_two",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "one=two",
+ "creator": "Alan Ruttenberg",
+ "description": "Start with 3 classes, a,b,c and relate them so instances have to be in a 1:1 relationship with each other.\n\nThe class b-and-c is the union of b and c. Therefore there have to be 2 instances of b-and-c for every instance of a.\n\nRelate the class 2a to b-and-c so that *their* instances are in 1:1 relationship.\n\nNow relate 2a to a so that *their* instances are in a 1:1 relationship. This should lead to a situation in which every instance\nof 2a is 1:1 with an instance of a, and at the same time 2:1 with an instance of a.\n\nUnless all the classes have an infinite number of members or are empty this doesn't work. This example has a is the enumerated class {i,j,k} (i,j,k all different individuals). So it should be inconsistent.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "one_two"
+}

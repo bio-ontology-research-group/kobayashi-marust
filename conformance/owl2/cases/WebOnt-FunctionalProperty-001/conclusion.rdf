@@ -1,0 +1,7 @@
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:owl ="http://www.w3.org/2002/07/owl#"
+  xml:base="http://www.w3.org/2002/03owlt/FunctionalProperty/conclusions001" >
+    <rdf:Description rdf:about="premises001#object1">
+      <owl:sameAs rdf:resource="premises001#object2" />
+    </rdf:Description>
+</rdf:RDF>

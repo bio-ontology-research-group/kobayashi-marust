@@ -1336,6 +1336,11 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
                 org.semanticweb.owlapi.model.parameters.AxiomAnnotations.IGNORE_AXIOM_ANNOTATIONS)) {
             return true;
         }
+        // Anonymous individuals in a query are existential variables: roll
+        // them up into class expressions (AnonymousQueryRollup).
+        if (!plain.getAnonymousIndividuals().isEmpty()) {
+            return entailedWithAnonymous(Collections.singleton(plain), axiom);
+        }
         // First the axioms that the held answers decide (taxonomy, realization,
         // property hierarchy), then the reductions to a km run on an extension.
         if (plain instanceof OWLClassAssertionAxiom
@@ -1425,9 +1430,30 @@ public class KMReasoner extends org.semanticweb.owlapi.reasoner.impl.OWLReasoner
         }
         checkPreConditions();
         // HermiT's EntailmentChecker.entails(Set) skips non-logical axioms
-        // (annotations, declarations); they hold in every ontology.
+        // (annotations, declarations); they hold in every ontology. Axioms
+        // with anonymous individuals are answered together: one anonymous
+        // individual in two axioms is one existential variable.
+        List<OWLAxiom> withAnonymous = new ArrayList<>();
         for (OWLAxiom a : axioms) {
-            if (a.isLogicalAxiom() && !isEntailed(a)) return false;
+            if (!a.isLogicalAxiom()) continue;
+            OWLAxiom plain = a.getAxiomWithoutAnnotations();
+            if (!plain.getAnonymousIndividuals().isEmpty()
+                    && !querySnapshot().containsAxiom(plain, Imports.EXCLUDED,
+                    org.semanticweb.owlapi.model.parameters.AxiomAnnotations.IGNORE_AXIOM_ANNOTATIONS)) {
+                withAnonymous.add(plain);
+            } else if (!isEntailed(a)) {
+                return false;
+            }
+        }
+        return withAnonymous.isEmpty() || entailedWithAnonymous(withAnonymous, withAnonymous.get(0));
+    }
+
+    /** Entailment of axioms that mention anonymous individuals, by roll-up. */
+    private boolean entailedWithAnonymous(Collection<OWLAxiom> axioms, OWLAxiom shown) {
+        List<OWLAxiom> rolled = AnonymousQueryRollup.rollUp(axioms, df);
+        if (rolled == null) throw new UnsupportedEntailmentTypeException(shown);
+        for (OWLAxiom r : rolled) {
+            if (!isEntailed(r)) return false;
         }
         return true;
     }

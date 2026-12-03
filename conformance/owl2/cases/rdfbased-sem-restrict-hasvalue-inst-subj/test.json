@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Drestrict-2Dhasvalue-2Dinst-2Dsubj",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-restrict-hasvalue-inst-subj",
+ "creator": "Michael Schneider",
+ "description": "For a triple w p u, the individual w is an instance of the has-value restriction on p to u.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-restrict-hasvalue-inst-subj"
+}

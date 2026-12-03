@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Inconsistent_datatypes",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "inconsistent_datatypes",
+ "creator": "Birte Glimm",
+ "description": "The individual a is in the extension of the class A and is thus required to have a dp-successor that is an integer and at the same time all dp-successors are required to be strings, which causes the inconsistency.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "inconsistent_datatypes"
+}

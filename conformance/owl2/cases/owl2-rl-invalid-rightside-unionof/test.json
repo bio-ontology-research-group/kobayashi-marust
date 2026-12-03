@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Owl2-2Drl-2Dinvalid-2Drightside-2Dunionof",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "owl2-rl-invalid-rightside-unionof",
+ "creator": "Zhe Wu",
+ "description": "Incorrect OWL 2 RL syntax. unionOf shows up at the right hand side of a SubClassOf axiom.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "owl2-rl-invalid-rightside-unionof"
+}

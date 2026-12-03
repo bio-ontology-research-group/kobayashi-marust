@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/FS2RDF-2Dliterals-2Dar",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "FS2RDF-literals-ar",
+ "creator": "Alan Ruttenberg",
+ "description": "Functional syntax to RDFXML of each type of literal",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "FS2RDF-literals-ar"
+}

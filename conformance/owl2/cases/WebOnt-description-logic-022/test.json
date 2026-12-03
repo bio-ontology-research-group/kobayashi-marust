@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Ddescription-2Dlogic-2D022",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-description-logic-022",
+ "creator": "Sean Bechhofer",
+ "description": "DL Test: t3a.3\nThere are 42,525 possible partitions in the satisfiable case",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-description-logic-022"
+}

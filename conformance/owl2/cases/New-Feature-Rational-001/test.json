@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DRational-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-Rational-001",
+ "creator": "Mike Smith",
+ "description": "A consistent ontology using owl:rational",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-Rational-001"
+}

@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.9.2] - 2026-12-03
+
+KM now runs the W3C OWL 2 conformance test cases as part of its test suite,
+and reads RDF/XML much more completely. On the 350 approved OWL 2 DL test runs
+through the OWL API, KM answers 344 correctly and none wrongly (1.9.1: 339;
+HermiT: 345). On the command line, KM answers 210 of the 246 approved RDF/XML
+premises correctly (1.9.1: 11); no answer contradicts a test. Details:
+[conformance/owl2/README.md](conformance/owl2/README.md).
+
+### Added
+
+- W3C OWL 2 test cases (`conformance/owl2/`, the Working Group's repository as
+  archived by W3C): `engine/tests/owl2_conformance.rs` (consistency and
+  inconsistency tests on the command line, every syntax) and
+  `Owl2ConformanceTest.java` (also the entailment tests, through the plugin).
+  Both fail on any answer that contradicts a test and on any test that passed
+  before and no longer does (`expected-cli.txt`, `expected-plugin.txt`).
+- Protégé plugin: `isEntailed` for axioms with anonymous individuals (existential
+  variables), rolled up into class expressions (`AnonymousQueryRollup`).
+- `KM_RDF_DEBUG=1` prints the triples the RDF reader could not map.
+
+### Fixed
+
+- RDF/XML and Turtle: an anonymous ontology header (`<owl:Ontology/>`) made km
+  refuse the file. Also read now: anonymous individuals, `owl:AllDisjointClasses`,
+  `owl:AllDisjointProperties`, `:C owl:intersectionOf / unionOf / complementOf /
+  oneOf` on a named class (EquivalentClasses), and unqualified
+  `owl:minCardinality` / `owl:maxCardinality` on a data property (read as an
+  object restriction before). Patches in the vendored horned-owl RDF reader.
+- `owl:rational` literals (`"1/2"^^owl:rational`) are numbers, equal to the
+  decimal of the same value. Before, they were opaque and the answer came with
+  dropped axioms.
+
 ## [1.9.1] - 2026-12-03
 
 A faster Protégé plugin, two fixes, updated benchmarks that count only

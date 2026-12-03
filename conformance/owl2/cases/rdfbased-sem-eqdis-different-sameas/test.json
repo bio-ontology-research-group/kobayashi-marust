@@ -1,0 +1,29 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Deqdis-2Ddifferent-2Dsameas",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-eqdis-different-sameas",
+ "creator": "Michael Schneider",
+ "description": "Two individuals cannot both be the same and different.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-eqdis-different-sameas"
+}

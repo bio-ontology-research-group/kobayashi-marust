@@ -1,0 +1,29 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Rdfbased-2Dsem-2Dndis-2Dalldifferent-2Dfw",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "rdfbased-sem-ndis-alldifferent-fw",
+ "creator": "Michael Schneider",
+ "description": "All the members of an owl:AllDifferent construct are mutually different individuals.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "rdfbased-sem-ndis-alldifferent-fw"
+}

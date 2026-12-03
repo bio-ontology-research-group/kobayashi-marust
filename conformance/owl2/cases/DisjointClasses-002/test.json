@@ -1,0 +1,36 @@
+{
+ "iri": "http://owl.semanticweb.org/id/DisjointClasses-2D002",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "DisjointClasses-002",
+ "creator": "Mike Smith",
+ "description": "Demonstrates a binary disjoint classes axiom and class assertions causing an inconsistency based on example in the Structural Specification and Functional-Style Syntax document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "DisjointClasses-002"
+}

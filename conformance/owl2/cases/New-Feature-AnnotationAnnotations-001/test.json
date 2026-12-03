@@ -1,0 +1,36 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DAnnotationAnnotations-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-AnnotationAnnotations-001",
+ "creator": "Mike Smith",
+ "description": "Demonstrates annotation of an annotation.  Adapted from an example in the Mapping to RDF Graphs document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-AnnotationAnnotations-001"
+}

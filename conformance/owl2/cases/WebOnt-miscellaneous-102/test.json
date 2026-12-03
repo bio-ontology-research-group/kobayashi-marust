@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dmiscellaneous-2D102",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-miscellaneous-102",
+ "creator": "Jeremy J. Carroll",
+ "description": "Abstract syntax restrictions with multiple components\nare in OWL DL.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-miscellaneous-102"
+}

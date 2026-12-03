@@ -1,0 +1,34 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DNothing-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-Nothing-001",
+ "creator": "Jeremy J. Carroll",
+ "description": "The triple asserts something of type <code>owl:Nothing</code>, however\nthat is the empty class.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-Nothing-001"
+}

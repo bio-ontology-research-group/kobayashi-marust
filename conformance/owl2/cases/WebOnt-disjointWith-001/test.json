@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DdisjointWith-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-disjointWith-001",
+ "creator": "Jeremy J. Carroll",
+ "description": "Disjoint classes have different members.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-disjointWith-001"
+}

@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Contradicting-2Ddatatype-2Drestrictions",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Contradicting datatype Restrictions",
+ "creator": "Birte Glimm",
+ "description": "The individual a is in A and thus must have a dp filler that is an integer >= 4. Furthermore the dp fillers must be in the set {3, 4} and in the set {2, 3}. Although 3 is in both sets, 3 is not >= 4, which causes the inconsistency.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Contradicting_datatype_Restrictions"
+}

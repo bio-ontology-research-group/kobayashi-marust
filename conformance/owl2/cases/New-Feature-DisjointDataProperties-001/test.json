@@ -1,0 +1,35 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DDisjointDataProperties-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-DisjointDataProperties-001",
+ "creator": "Mike Smith",
+ "description": "Demonstrates use of a disjoint data properties axiom to create a trivial inconsistency based on the example in the Structural Specification and Functional-Style Syntax document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-DisjointDataProperties-001"
+}

@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DsameAs-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-sameAs-001",
+ "creator": "Jeremy J. Carroll",
+ "description": "Annotation properties refer to a class instance. sameAs, in OWL Full, also refers to the class instance.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-sameAs-001"
+}

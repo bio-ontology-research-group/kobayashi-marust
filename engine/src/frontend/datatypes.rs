@@ -768,6 +768,13 @@ fn parse_literal(tok: &str) -> Option<(Val, Option<String>)> {
                     .unwrap_or_else(|| Val::Opaque(tok.to_string()))
             }
         },
+        // owl:rational's lexical space is `numerator/denominator` (OWL 2
+        // structural specification, section 4.1), e.g. "1/2", which is the
+        // same value as "0.5"^^xsd:decimal (W3C test New-Feature-Rational-002).
+        Some("rational") => match parse_rational_fraction(lex.trim()) {
+            Some(r) => Val::Num(r),
+            None => Val::Opaque(tok.to_string()),
+        },
         Some(kind) if named_dt_kind(kind).is_some_and(|d| d.part == Partition::Numeric) => {
             match parse_decimal(lex.trim()) {
                 Some(r) => Val::Num(r),
@@ -823,6 +830,32 @@ fn derived_string_member(kind: &str, value: &str) -> Option<bool> {
         ),
         _ => None,
     }
+}
+
+/// owl:rational lexical form `[\-+]?[0-9]+/[0-9]*[1-9][0-9]*` → rational
+/// (`None` on overflow, a zero denominator or any other form).
+fn parse_rational_fraction(s: &str) -> Option<Rat> {
+    let (num, den) = s.split_once('/')?;
+    let neg = num.starts_with('-');
+    let num_digits = num.strip_prefix(['+', '-']).unwrap_or(num);
+    if num_digits.is_empty() || den.is_empty()
+        || !num_digits.bytes().all(|b| b.is_ascii_digit())
+        || !den.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let mut n: i128 = 0;
+    for b in num_digits.bytes() {
+        n = n.checked_mul(10)?.checked_add((b - b'0') as i128)?;
+    }
+    let mut d: i128 = 0;
+    for b in den.bytes() {
+        d = d.checked_mul(10)?.checked_add((b - b'0') as i128)?;
+    }
+    if d == 0 {
+        return None;
+    }
+    Rat::new(if neg { -n } else { n }, d)
 }
 
 /// Exact decimal/integer lexical → rational (handles sign, fraction, and

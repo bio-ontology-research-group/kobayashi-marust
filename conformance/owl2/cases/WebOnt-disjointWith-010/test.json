@@ -1,0 +1,29 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DdisjointWith-2D010",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-disjointWith-010",
+ "creator": "Jeremy J. Carroll",
+ "description": "The <code>owl:disjointWith</code> loop is not in OWL 1 DL.  In OWL 2 DL, disjoint classes axioms are required to have more than one argument.\nClasses that are disjoint with themselves are necessarily empty.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-disjointWith-010"
+}

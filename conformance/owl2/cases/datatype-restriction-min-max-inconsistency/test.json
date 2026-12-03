@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Datatype-2Drestriction-2Dmin-2Dmax-2Dinconsistency",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "datatype-restriction-min-max-inconsistency",
+ "creator": "Birte Glimm",
+ "description": "The individual a is supposed to have an integer dp-successor >= 18, but all dp-successors must be <= 10, which is impossible.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "datatype-restriction-min-max-inconsistency"
+}

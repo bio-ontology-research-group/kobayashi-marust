@@ -1,0 +1,40 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DKeys-2D007",
+ "types": [
+  "ProfileIdentificationTest",
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL"
+ ],
+ "files": {
+  "nonconclusion": [
+   "ofn",
+   "rdf"
+  ],
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-Keys-007",
+ "creator": "Mike Smith",
+ "description": "Demonstrates that a key axiom only applies to named individuals.  Based on an example in the Structural Specification and Functional-Style Syntax document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-Keys-007"
+}

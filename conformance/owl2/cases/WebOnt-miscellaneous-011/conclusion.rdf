@@ -1,0 +1,34 @@
+<!DOCTYPE owl [
+     <!ENTITY vin  "http://www.w3.org/2002/03owlt/miscellaneous/consistent001#" >
+     <!ENTITY food "http://www.w3.org/2002/03owlt/miscellaneous/consistent002#" >
+     <!ENTITY owl  "http://www.w3.org/2002/07/owl#" >
+     <!ENTITY xsd  "http://www.w3.org/2001/XMLSchema#" >
+   ]>
+   <rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:vin="&vin;" >
+  <owl:Ontology/>
+  <rdf:Description rdf:about="&vin;ClosDeLaPoussieSancerre">
+    <vin:hasSugar rdf:resource="&vin;OffDry"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="&vin;VentanaCheninBlanc">
+    <vin:hasSugar rdf:resource="&vin;OffDry"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="&vin;RoseDAnjou">
+    <vin:hasSugar rdf:resource="&vin;OffDry"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="&vin;CorbansDryWhiteRiesling">
+    <vin:hasSugar rdf:resource="&vin;OffDry"/>
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="&vin;hasSugar">
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#ObjectProperty"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="&vin;OffDry">
+    <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+  </rdf:Description>
+</rdf:RDF>

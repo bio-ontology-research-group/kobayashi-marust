@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Inconsistent-2Dinteger-2Dfiller",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "inconsistent-integer-filler",
+ "creator": "Birte Glimm",
+ "description": "The individual has an asserted hasAge filler of 18 as integer. At the same time it is an instance of the negation of the class Eighteen, which implies that all hasAge fillers for a are not 18.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "inconsistent-integer-filler"
+}

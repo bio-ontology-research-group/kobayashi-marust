@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Owl2-2Drl-2Dinvalid-2Doneof",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "owl2-rl-invalid-oneof",
+ "creator": "Zhe Wu",
+ "description": "OWL 2 RL does not permit owl:oneOf to define a named class (it can be used as a subclass expression).",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "owl2-rl-invalid-oneof"
+}

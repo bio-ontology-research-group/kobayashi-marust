@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Plus-2Dminus-2D0-2Dplus-2Ddisjointness",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Plus and Minus Zero are Distinct",
+ "creator": "Birte Glimm",
+ "description": "For floats and double, +0.0 and -0.0 are distinct values, which contradicts the functionality for numberOfChildren.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Plus_and_Minus_Zero_are_Distinct"
+}

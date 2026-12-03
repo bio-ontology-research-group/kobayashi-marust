@@ -1,0 +1,36 @@
+{
+ "iri": "http://owl.semanticweb.org/id/FS2RDF-2Ddifferent-2Dindividuals-2D2-2Dannotation-2Dar",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "FS2RDF-different-individuals-2-annotation-ar",
+ "creator": "Alan Ruttenberg",
+ "description": "Functional syntax to RDFXML translation of ontology consisting of a 2 argument DifferentIndividuals with annotation",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "FS2RDF-different-individuals-2-annotation-ar"
+}

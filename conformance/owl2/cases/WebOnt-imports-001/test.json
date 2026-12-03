@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dimports-2D001",
+ "types": [
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [
+  {
+   "iri": "http://www.w3.org/2002/03owlt/imports/support001-A",
+   "file": "import0"
+  }
+ ],
+ "identifier": "WebOnt-imports-001",
+ "creator": "Jeff Heflin",
+ "description": "If a document imports another document, then it entails anything that is\nentailed by the conjunction of the two documents.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-imports-001"
+}

@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Ddescription-2Dlogic-2D908",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-description-logic-908",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test shows integer multiplication in OWL DL, interacting with infinity.\n\nN times infinity is 2  times infinity. \nM times infinity is 3 times infinity. \nN times M times infinity is 5 times infinity.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-description-logic-908"
+}

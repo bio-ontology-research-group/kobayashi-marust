@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Ddescription-2Dlogic-2D909",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Extracredit",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-description-logic-909",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test shows integer multiplication in OWL DL.\n\nFor some finite K,\nN times K is 2 times K. M times K is 3 times K.\nN times M times K is not 5 times K.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-description-logic-909"
+}

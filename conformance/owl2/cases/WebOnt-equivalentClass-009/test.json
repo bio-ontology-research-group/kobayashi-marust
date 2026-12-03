@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DequivalentClass-2D009",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-equivalentClass-009",
+ "creator": "Jeremy J. Carroll",
+ "description": "A possible mapping of the EquivalentClasses axiom,\nwhich is connected but without a Hamiltonian path.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-equivalentClass-009"
+}

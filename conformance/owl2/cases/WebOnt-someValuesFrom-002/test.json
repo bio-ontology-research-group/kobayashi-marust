@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DsomeValuesFrom-2D002",
+ "types": [
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-someValuesFrom-002",
+ "creator": "Jeremy J. Carroll",
+ "description": "A simple example showing how <code>owl:someValuesFrom</code> differs from <code>owl:allValuesFrom</code>.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-someValuesFrom-002"
+}

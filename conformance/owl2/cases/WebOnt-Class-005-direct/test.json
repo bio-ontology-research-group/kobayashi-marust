@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DClass-2D005-2Ddirect",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-Class-005-direct",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test demonstrates that the OWL 2 Direct Semantics, unlike the OWL 2 RDF Based Semantics and the OWL 1 semantics, permit URIs to be present in the conclusion ontology that are not present in the premise ontology.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-Class-005-direct"
+}

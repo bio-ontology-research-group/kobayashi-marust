@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/String-2Dinteger-2Dclash",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "string-integer-clash",
+ "creator": "Birte Glimm",
+ "description": "The range of hasAge is integer, but a has an asserted string hasAge filler.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "string-integer-clash"
+}

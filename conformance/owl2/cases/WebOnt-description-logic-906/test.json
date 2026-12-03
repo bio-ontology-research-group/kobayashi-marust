@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Ddescription-2Dlogic-2D906",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Extracredit",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-description-logic-906",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test shows integer multiplication in OWL DL.\n\nN is 20. M is 30. N times M is 600.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-description-logic-906"
+}

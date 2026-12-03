@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/FS2RDF-2Dnegative-2Dproperty-2Dassertion-2Dar",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": null,
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "FS2RDF-negative-property-assertion-ar",
+ "creator": "Alan Ruttenberg",
+ "description": "Functional syntax to RDFXML for negative property assertions, some with annotations and annotations on their annotations",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "FS2RDF-negative-property-assertion-ar"
+}

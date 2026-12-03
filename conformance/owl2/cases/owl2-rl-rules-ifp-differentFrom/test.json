@@ -1,0 +1,36 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Owl2-2Drl-2Drules-2Difp-2DdifferentFrom",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "owl2-rl-rules-ifp-differentFrom",
+ "creator": "Zhe Wu",
+ "description": "This test checks the interaction between inverse functional property and differentFrom assertions.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "owl2-rl-rules-ifp-differentFrom"
+}

@@ -1,0 +1,21 @@
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+      xmlns:owl="http://www.w3.org/2002/07/owl#"
+      xml:base="http://www.w3.org/2002/03owlt/description-logic/conclusions203"
+>
+<owl:Ontology/>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V5475">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C140"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V5475">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C116"/>
+</rdf:type>
+</owl:Thing>
+<owl:Thing rdf:about="http://oiled.man.example.net/test#V5475">
+  <rdf:type>
+<owl:Class rdf:about="http://oiled.man.example.net/test#C138"/>
+</rdf:type>
+</owl:Thing>
+</rdf:RDF>

@@ -1,0 +1,33 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DRestriction-2D005",
+ "types": [
+  "ProfileIdentificationTest",
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-Restriction-005",
+ "creator": "Jeremy J. Carroll",
+ "description": "This test shows a potential misapplication of OWL Full comprehension rules.\nIt also shows optional type triples on an <code>owl:Restriction</code>.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-Restriction-005"
+}

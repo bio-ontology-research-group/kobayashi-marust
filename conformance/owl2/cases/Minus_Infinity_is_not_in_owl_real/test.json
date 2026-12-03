@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Minus-2Dinf-2Dnot-2Dowlreal",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Minus Infinity is not in owl:real",
+ "creator": "Birte Glimm",
+ "description": "The individual a must have either negative Infinity or 0 (-0 as integer is 0) as dp fillers and all dp successors must be from owl:real, which excludes negative infinity. Since 0 is excluded by the negative property assertion, the ontology is inconsistent.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Minus_Infinity_is_not_in_owl_real"
+}

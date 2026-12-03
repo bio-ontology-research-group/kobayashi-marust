@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Different-2Dtypes-2Dplus-2Dcomplement",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Different types in Datatype Restrictions and Complement",
+ "creator": "Birte Glimm",
+ "description": "The individual a must have dp fillers that are in the sets {3, 4} and {2, 3} (different types are used, but shorts and ints are integers), but at the same time 3 is not allowed as a dp filler for a, which causes the inconsistency.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Different_types_in_Datatype_Restrictions_and_Complement"
+}

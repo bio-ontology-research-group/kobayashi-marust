@@ -1,0 +1,35 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DNegativeDataPropertyAssertion-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-NegativeDataPropertyAssertion-001",
+ "creator": "Mike Smith",
+ "description": "Demonstrates use of a negative data property assertion to create a trivial inconsistency based on an example in the Structural Specification and Functional-Style Syntax document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-NegativeDataPropertyAssertion-001"
+}

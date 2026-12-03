@@ -1,0 +1,41 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DDisjointDataProperties-2D002",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "QL",
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "ofn",
+   "rdf"
+  ],
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-DisjointDataProperties-002",
+ "creator": "Mike Smith",
+ "description": "Demonstrates use of a ternary disjoint data properties axiom to infer different individuals.  Adapted from test New-Feature-DisjointDataProperties-001.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-DisjointDataProperties-002"
+}

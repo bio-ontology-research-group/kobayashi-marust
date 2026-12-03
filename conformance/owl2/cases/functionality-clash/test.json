@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Functionality-2Dclash",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "RL"
+ ],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "functionality-clash",
+ "creator": "Birte Glimm",
+ "description": "The property hasAge is functional, but the individual a has two distinct hasAge fillers.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "functionality-clash"
+}

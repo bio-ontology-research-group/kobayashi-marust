@@ -22,6 +22,7 @@ use crate::{
     vocab::RDFS as VRDFS,
 };
 
+use std::borrow::Borrow;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::fmt::Debug;
@@ -721,6 +722,50 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
     /// Process all import statements
     fn resolve_imports(&mut self) -> Vec<IRI<A>> {
         let mut v = vec![];
+        // KM patch: an anonymous ontology header (`_:x rdf:type owl:Ontology`,
+        // RDF/XML `<owl:Ontology/>`, as in most W3C OWL 2 test cases). Its
+        // triples would otherwise stay on the blank node and the mapping would
+        // be reported incomplete. The ontology stays anonymous; its imports and
+        // annotations are read as for a named header.
+        let anonymous: Vec<BNode<A>> = self
+            .bnode
+            .iter()
+            .filter(|(_, group)| {
+                group.iter().any(|t| {
+                    matches!(
+                        t,
+                        [Term::BNode(_), Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)]
+                    )
+                })
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in anonymous {
+            let Some(group) = self.bnode.remove(&k) else { continue };
+            let mut rest = vec![];
+            for t in group.0 {
+                match &t {
+                    [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::Ontology)] => {}
+                    [_, Term::OWL(VOWL::Imports), Term::Iri(imp)] => {
+                        v.push(imp.clone());
+                        self.merge(AnnotatedComponent {
+                            component: Import(imp.clone()).into(),
+                            ann: BTreeSet::new(),
+                        });
+                    }
+                    _ => match self.annotation(&t) {
+                        Ok(a) => {
+                            self.o.insert(OntologyAnnotation(a));
+                        }
+                        Err(_) => rest.push(t),
+                    },
+                }
+            }
+            if !rest.is_empty() {
+                // Left for the completeness report.
+                self.bnode.insert(k, VPosTriple(rest, group.1));
+            }
+        }
         for t in std::mem::take(&mut self.simple) {
             match t.0 {
                 [Term::Iri(_), Term::OWL(VOWL::Imports), Term::Iri(imp)] => {
@@ -1565,20 +1610,32 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                         }
                     }
                 }
+                // KM patch: unqualified MinCardinality on a data property is a
+                // DataMin cardinality over rdfs:Literal (as owl:cardinality
+                // above); it was read as an object restriction.
                 [
                     [_, Term::OWL(VOWL::MinCardinality), literal],   //:
-                    [_, Term::OWL(VOWL::OnProperty), Term::Iri(pr)], //:
+                    [_, Term::OWL(VOWL::OnProperty), pr @ Term::Iri(_)], //:
                     [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::Restriction)],
-                ] => {
-                    ok_some! {
-                        ClassExpression::ObjectMinCardinality
-                        {
-                            n:self.convert_to_u32(literal)?,
-                            ope: pr.into(),
-                            bce: self.b.class(VOWL::Thing).into()
+                ] => match self.distinguish_retrieve_property_kind(pr, ic) {
+                    Some(PropertyExpression::DataProperty(dp)) => ok_some!(ClassExpression::DataMinCardinality {
+                        n: self.convert_to_u32(literal)?,
+                        dp,
+                        dr: self.b.datatype(OWL2Datatype::Literal).into(),
+                    }),
+                    Some(PropertyExpression::AnnotationProperty(_)) => Ok(None),
+                    _ => {
+                        let Term::Iri(pr) = pr else { unreachable!() };
+                        ok_some! {
+                            ClassExpression::ObjectMinCardinality
+                            {
+                                n:self.convert_to_u32(literal)?,
+                                ope: pr.into(),
+                                bce: self.b.class(VOWL::Thing).into()
+                            }
                         }
                     }
-                }
+                },
                 [
                     [_, Term::OWL(VOWL::MinQualifiedCardinality), literal], //:
                     [_, Term::OWL(VOWL::OnClass), tce],                     //:
@@ -1594,20 +1651,32 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                         }
                     }
                 }
+                // KM patch: unqualified MaxCardinality on a data property is a
+                // DataMax cardinality over rdfs:Literal (as owl:cardinality
+                // above); it was read as an object restriction.
                 [
                     [_, Term::OWL(VOWL::MaxCardinality), literal],   //:
-                    [_, Term::OWL(VOWL::OnProperty), Term::Iri(pr)], //:
+                    [_, Term::OWL(VOWL::OnProperty), pr @ Term::Iri(_)], //:
                     [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::Restriction)],
-                ] => {
-                    ok_some! {
-                        ClassExpression::ObjectMaxCardinality
-                        {
-                            n:self.convert_to_u32(literal)?,
-                            ope: pr.into(),
-                            bce: self.b.class(VOWL::Thing).into()
+                ] => match self.distinguish_retrieve_property_kind(pr, ic) {
+                    Some(PropertyExpression::DataProperty(dp)) => ok_some!(ClassExpression::DataMaxCardinality {
+                        n: self.convert_to_u32(literal)?,
+                        dp,
+                        dr: self.b.datatype(OWL2Datatype::Literal).into(),
+                    }),
+                    Some(PropertyExpression::AnnotationProperty(_)) => Ok(None),
+                    _ => {
+                        let Term::Iri(pr) = pr else { unreachable!() };
+                        ok_some! {
+                            ClassExpression::ObjectMaxCardinality
+                            {
+                                n:self.convert_to_u32(literal)?,
+                                ope: pr.into(),
+                                bce: self.b.class(VOWL::Thing).into()
+                            }
                         }
                     }
-                }
+                },
                 [
                     [_, Term::OWL(VOWL::MaxQualifiedCardinality), literal], //:
                     [_, Term::OWL(VOWL::OnClass), tce],                     //:
@@ -1642,6 +1711,50 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
         }
 
         Ok(())
+    }
+
+    /// KM patch: a triple that can only describe an anonymous individual
+    /// (a class assertion on a blank node, or a non-vocabulary predicate).
+    fn is_anonymous_individual_triple(t: &[Term<A>; 3]) -> bool {
+        match t {
+            [Term::BNode(_), Term::RDF(VRDF::Type), Term::Iri(_) | Term::BNode(_)] => true,
+            [Term::BNode(_), Term::RDF(VRDF::Type), Term::OWL(VOWL::Thing)] => true,
+            [Term::BNode(_), Term::Iri(_), _] => true,
+            _ => false,
+        }
+    }
+
+    /// KM patch: the anonymous individual of blank node `x` (one per node).
+    fn anonymous_individual(&self, x: &BNode<A>) -> AnonymousIndividual<A> {
+        self.b.anon(format!("_:{}", x.0.borrow()))
+    }
+
+    /// KM patch: an IRI is a named individual, a blank node an anonymous one.
+    fn term_individual(&self, t: &Term<A>) -> Individual<A> {
+        match t {
+            Term::BNode(x) => self.anonymous_individual(x).into(),
+            Term::Iri(i) => NamedIndividual(i.clone()).into(),
+            _ => unreachable!("term_individual on a non-individual term"),
+        }
+    }
+
+    /// KM patch: a blank node not used as a class expression, property
+    /// expression, data range or list (or not a blank node at all).
+    fn is_plain_bnode(&self, t: &Term<A>) -> bool {
+        match t {
+            Term::BNode(x) => !self.class_expression.contains_key(x)
+                && !self.object_property_expression.contains_key(x)
+                && !self.data_range.contains_key(x)
+                && !self.bnode_seq.contains_key(x),
+            _ => true,
+        }
+    }
+
+    /// KM patch: `pred` is declared (here or in the import closure) as an
+    /// annotation property, or is a built-in annotation property.
+    fn is_annotation_iri(&mut self, pred: &IRI<A>, ic: &[&O]) -> bool {
+        is_annotation_builtin(pred.as_ref())
+            || matches!(self.distinguish_declaration_kind(pred, ic), Some(NamedOWLEntityKind::AnnotationProperty))
     }
 
     fn axioms(&mut self, ic: &[&O]) -> Result<(), HornedError> {
@@ -1696,6 +1809,48 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                         ).into()
                     }
                 }
+                // KM patch: owl:AllDisjointClasses (OWL 2 mapping, table 16);
+                // the vocabulary has no variant for it, so it is an IRI term.
+                [
+                    [_, Term::OWL(VOWL::Members), Term::BNode(bnodeid)], //:
+                    [_, Term::RDF(VRDF::Type), Term::Iri(kind)],
+                ] if kind.as_ref() == "http://www.w3.org/2002/07/owl#AllDisjointClasses" => {
+                    ok_some! {
+                        DisjointClasses(self.retrieve_to_ce_seq(bnodeid)?).into()
+                    }
+                }
+                // KM patch: owl:AllDisjointProperties, object or data properties.
+                [
+                    [_, Term::OWL(VOWL::Members), Term::BNode(bnodeid)], //:
+                    [_, Term::RDF(VRDF::Type), Term::OWL(VOWL::AllDisjointProperties)],
+                ] => {
+                    let terms = self.bnode_seq.get(bnodeid).cloned().unwrap_or_default();
+                    let kinds: Option<Vec<PropertyExpression<A>>> = terms
+                        .iter()
+                        .map(|t| self.distinguish_retrieve_property_kind(t, ic))
+                        .collect();
+                    match kinds {
+                        Some(ps) if ps.len() >= 2
+                            && ps.iter().all(|p| matches!(p, PropertyExpression::ObjectPropertyExpression(_))) =>
+                        {
+                            self.bnode_seq.remove(bnodeid);
+                            Ok(Some(DisjointObjectProperties(ps.into_iter().filter_map(|p| match p {
+                                PropertyExpression::ObjectPropertyExpression(o) => Some(o),
+                                _ => None,
+                            }).collect()).into()))
+                        }
+                        Some(ps) if ps.len() >= 2
+                            && ps.iter().all(|p| matches!(p, PropertyExpression::DataProperty(_))) =>
+                        {
+                            self.bnode_seq.remove(bnodeid);
+                            Ok(Some(DisjointDataProperties(ps.into_iter().filter_map(|p| match p {
+                                PropertyExpression::DataProperty(d) => Some(d),
+                                _ => None,
+                            }).collect()).into()))
+                        }
+                        _ => Ok(None),
+                    }
+                }
                 _ => Ok(None),
             };
 
@@ -1707,6 +1862,10 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 _ => {
                     if v.len() == 1 {
                         single_bnodes.push(v[0].clone());
+                    } else if v.iter().all(Self::is_anonymous_individual_triple) {
+                        // KM patch: an anonymous individual described by
+                        // several assertions; each is read on its own below.
+                        single_bnodes.extend(v.iter().cloned());
                     } else {
                         self.bnode.insert(this_bnode, v);
                     }
@@ -1761,6 +1920,34 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                         t.position(),
                     )),
                 },
+                // KM patch: a boolean or enumeration definition on a named
+                // class, `:C owl:intersectionOf ( ... )` and the like (OWL 1
+                // style, read by the OWL 2 mapping as EquivalentClasses; W3C
+                // OWL 2 tests WebOnt-description-logic-*).
+                [Term::Iri(c), Term::OWL(op @ (VOWL::IntersectionOf | VOWL::UnionOf | VOWL::OneOf | VOWL::ComplementOf)), arg]
+                    if self.distinguish_term_kind(&Term::Iri(c.clone()), ic)
+                        == Some(NamedOWLEntityKind::Class) =>
+                {
+                    let op = op.clone();
+                    let c = c.clone();
+                    let arg = arg.clone();
+                    ok_some! {
+                        {
+                            let defined = match (&op, &arg) {
+                                (VOWL::IntersectionOf, Term::BNode(seq)) =>
+                                    ClassExpression::ObjectIntersectionOf(self.retrieve_to_ce_seq(seq)?),
+                                (VOWL::UnionOf, Term::BNode(seq)) =>
+                                    ClassExpression::ObjectUnionOf(self.retrieve_to_ce_seq(seq)?),
+                                (VOWL::OneOf, Term::BNode(seq)) =>
+                                    ClassExpression::ObjectOneOf(self.retrieve_to_ni_seq(seq)?),
+                                (VOWL::ComplementOf, x) =>
+                                    ClassExpression::ObjectComplementOf(Box::new(self.retrieve_to_ce(x)?)),
+                                _ => None?,
+                            };
+                            EquivalentClasses(vec![Class(c).into(), defined]).into()
+                        }
+                    }
+                }
                 [class, Term::OWL(VOWL::HasKey), Term::BNode(bnodeid)] => {
                     ok_some! {
                         {
@@ -1999,6 +2186,32 @@ impl<'a, A: ForIRI, AA: ForIndex<A>, O: RDFOntology<A, AA>> OntologyParser<'a, A
                 }
                 [Term::Iri(i), Term::OWL(VOWL::DifferentFrom), Term::Iri(j)] => {
                     Ok(Some(DifferentIndividuals(vec![i.into(), j.into()]).into()))
+                }
+                // KM patch: assertions on anonymous individuals (OWL 2
+                // mapping, an individual may be a blank node; W3C OWL 2 tests
+                // bnode2somevaluesfrom, WebOnt-description-logic-0xx).
+                [Term::BNode(x), Term::RDF(VRDF::Type), cls]
+                    if !matches!(cls, Term::OWL(_) | Term::RDFS(_) | Term::RDF(_)) || matches!(cls, Term::OWL(VOWL::Thing) | Term::OWL(VOWL::Nothing)) =>
+                {
+                    let i = self.anonymous_individual(x);
+                    ok_some! {
+                        ClassAssertion { ce: self.retrieve_to_ce(cls)?, i: i.into() }.into()
+                    }
+                }
+                [Term::BNode(x), Term::Iri(pred), t @ Term::Literal(_)] if !self.is_annotation_iri(pred, ic) => {
+                    let i = self.anonymous_individual(x);
+                    ok_some! {
+                        DataPropertyAssertion { dp: pred.clone().into(), from: i.into(), to: self.convert_to_literal(t)? }.into()
+                    }
+                }
+                [sub @ (Term::Iri(_) | Term::BNode(_)), Term::Iri(pred), obj @ (Term::Iri(_) | Term::BNode(_))]
+                    if (matches!(sub, Term::BNode(_)) || matches!(obj, Term::BNode(_)))
+                        && !self.is_annotation_iri(pred, ic)
+                        && self.is_plain_bnode(sub) && self.is_plain_bnode(obj) =>
+                {
+                    let from = self.term_individual(sub);
+                    let to = self.term_individual(obj);
+                    Ok(Some(ObjectPropertyAssertion { ope: ObjectProperty(pred.clone()).into(), from, to }.into()))
                 }
                 [Term::Iri(sub), Term::Iri(pred), t @ Term::Literal(_)] => ok_some! {
                     DataPropertyAssertion {

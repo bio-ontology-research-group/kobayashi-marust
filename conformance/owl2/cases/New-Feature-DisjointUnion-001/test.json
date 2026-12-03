@@ -1,0 +1,38 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DDisjointUnion-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "ofn",
+   "rdf"
+  ],
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-DisjointUnion-001",
+ "creator": "Mike Smith",
+ "description": "Demonstrates a disjoint union axiom based on the example in the Structural Specification and Functional-Style Syntax document.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML",
+  "RDFXML"
+ ],
+ "dir": "New-Feature-DisjointUnion-001"
+}

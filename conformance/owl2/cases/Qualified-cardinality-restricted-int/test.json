@@ -1,0 +1,34 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Qualified-2Dcardinality-2Drestricted-2Dint",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "ofn"
+  ],
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Qualified-cardinality-restricted-int",
+ "creator": "Evren Sirin",
+ "description": "The cardinality restriction states there are exactly 3 dp values where the allowed values should be greater than or equal to 1 and less then or equal to 3. Obviously there are only 3 such values so we can conclude that the individual a should have dp values 1, 2, and 3.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Qualified-cardinality-restricted-int"
+}

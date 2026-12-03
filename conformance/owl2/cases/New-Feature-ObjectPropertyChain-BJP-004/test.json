@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/New-2DFeature-2DObjectPropertyChain-2DBJP-2D004",
+ "types": [
+  "ProfileIdentificationTest",
+  "NegativeEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "RL"
+ ],
+ "files": {
+  "nonconclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "New-Feature-ObjectPropertyChain-BJP-004",
+ "creator": "Bijan Parsia",
+ "description": "A test of an interaction between a role chain +hierarchy and transitivity axioms.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "New-Feature-ObjectPropertyChain-BJP-004"
+}

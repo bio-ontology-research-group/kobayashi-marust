@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Datacomplement-2Dplus-2Drestrictions",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Inconsistent Data Complement with the Restrictions",
+ "creator": "Birte Glimm",
+ "description": "The individual a must have dp fillers that are in the sets {3, 4} and {2, 3}, but at the same time 3 is not allowed as a dp filler for a, which causes the inconsistency.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Inconsistent_Data_Complement_with_the_Restrictions"
+}

@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Inconsistent-2Dbyte-2Dfiller",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Inconsistent Byte Filler",
+ "creator": "Birte Glimm",
+ "description": "The individual a must have the integer 6542145 as dp filler, but all fillers must also be bytes. Since 6542145 is not byte, the ontology is inconsistent.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Inconsistent_Byte_Filler"
+}

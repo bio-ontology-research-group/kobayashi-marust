@@ -1,0 +1,37 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Chain2trans",
+ "types": [
+  "ProfileIdentificationTest",
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL",
+  "RL"
+ ],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "chain2trans1",
+ "creator": "Bijan Parsia",
+ "description": "A role chain can be a synonym for transitivity.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "chain2trans1"
+}

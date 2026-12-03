@@ -1,0 +1,28 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DDatatypeProperty-2D001",
+ "types": [
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-DatatypeProperty-001",
+ "creator": "Jim Hendler",
+ "description": "DatatypeProperty's may be used to related typed literals to typed literals, in OWL Full.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-DatatypeProperty-001"
+}

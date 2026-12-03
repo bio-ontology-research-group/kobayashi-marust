@@ -1,0 +1,41 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2Dimports-2D003",
+ "types": [
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [
+  {
+   "iri": "http://www.w3.org/2002/03owlt/imports/support003-A",
+   "file": "import0"
+  },
+  {
+   "iri": "http://www.w3.org/2002/03owlt/imports/support003-B",
+   "file": "import1"
+  }
+ ],
+ "identifier": "WebOnt-imports-003",
+ "creator": "Jeff Heflin",
+ "description": "If a document imports a document which in turn imports a third document, then it entails\nanything which is entailed by the conjunction of the statements from the three documents.\nThat is, imports is transitive.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-imports-003"
+}

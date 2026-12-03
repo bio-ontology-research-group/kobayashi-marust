@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Owlreal-2Dplus-2DoneOf",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Consistent owl:real range with DataOneOf",
+ "creator": "Birte Glimm",
+ "description": "The individual a must have either negative Infinity or 0 (-0 as integer is 0) as dp fillers and all dp successors must be from owl:real, which excludes negative infinity, but allows 0.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Consistent_owl_real_range_with_DataOneOf"
+}

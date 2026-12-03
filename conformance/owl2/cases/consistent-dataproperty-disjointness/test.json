@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Consistent-2Ddataproperty-2Ddisjointness",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "consistent-dataproperty-disjointness",
+ "creator": "Birte Glimm",
+ "description": "The datatype properties dp1 and dp2 are disjoint, but the individual a can have 10 as a filler for dp1 and 18 as filler for dp2, which satisfies the disjointness.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "consistent-dataproperty-disjointness"
+}

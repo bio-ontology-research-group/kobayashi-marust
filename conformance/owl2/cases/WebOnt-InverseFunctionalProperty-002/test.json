@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DInverseFunctionalProperty-2D002",
+ "types": [
+  "PositiveEntailmentTest",
+  "ConsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL"
+ ],
+ "profile": [],
+ "files": {
+  "conclusion": [
+   "rdf"
+  ],
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-InverseFunctionalProperty-002",
+ "creator": "Jeremy J. Carroll",
+ "description": "If <code>prop</code> belongs to <code>owl:InverseFunctionalProperty</code>,\nand <code>object</code> denotes a resource\nwhich is the object of two <code>prop</code> triples, then the <code>subject</code>s\nof these triples have the same denotation. Hence any assertion made \nusing one of them can be transferred to the other.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-InverseFunctionalProperty-002"
+}

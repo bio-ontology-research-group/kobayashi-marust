@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Plus-2Dand-2Dminus-2D0-2Dintegers",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Plus and Minus Zero Integer",
+ "creator": "Birte Glimm",
+ "description": "For integers 0 and -0 are the same value, so the ontology is consistent.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Plus_and_Minus_Zero_Integer"
+}

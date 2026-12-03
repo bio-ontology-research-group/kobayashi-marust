@@ -1,0 +1,7 @@
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:eg ="http://www.example.org/"
+  xml:base="http://www.w3.org/2002/03owlt/FunctionalProperty/conclusions002" >
+    <rdf:Description rdf:about="premises002#object2" >
+        <eg:prop2>value</eg:prop2>
+    </rdf:Description>
+</rdf:RDF>

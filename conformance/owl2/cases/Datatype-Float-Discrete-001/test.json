@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Datatype-2DFloat-2DDiscrete-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "Datatype-Float-Discrete-001",
+ "creator": "Michael Smith",
+ "description": "The value space of xsd:float is discrete, shown with range defined on 0x00000000 and 0x00000001",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "Datatype-Float-Discrete-001"
+}

@@ -1,0 +1,32 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Datatype-2DDataComplementOf-2D001",
+ "types": [
+  "ProfileIdentificationTest",
+  "ConsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn",
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "Datatype-DataComplementOf-001",
+ "creator": "Mike Smith",
+ "description": "Demonstrates that the complement of a datatype contains literals from other datatypes.",
+ "normativeSyntax": [
+  "FUNCTIONAL",
+  "RDFXML"
+ ],
+ "dir": "Datatype-DataComplementOf-001"
+}

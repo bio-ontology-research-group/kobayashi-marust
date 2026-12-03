@@ -1,0 +1,30 @@
+{
+ "iri": "http://owl.semanticweb.org/id/Inconsistent-2Ddisjoint-2Ddataproperties",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Approved",
+ "semantics": [
+  "DIRECT",
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [],
+ "files": {
+  "premise": [
+   "ofn"
+  ]
+ },
+ "imports": [],
+ "identifier": "Inconsistent Disjoint Dataproperties",
+ "creator": "Birte Glimm",
+ "description": "The data properties dp1 and dp2 are disjoint, but the individual a must have 10 as dp1 filler and 10 as dp2 filler (since 10 is the only integer satisfying >= 10 and <= 10), which causes the inconsistency.",
+ "normativeSyntax": [
+  "FUNCTIONAL"
+ ],
+ "dir": "Inconsistent_Disjoint_Dataproperties"
+}

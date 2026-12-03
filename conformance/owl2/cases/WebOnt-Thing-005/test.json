@@ -1,0 +1,31 @@
+{
+ "iri": "http://owl.semanticweb.org/id/TestCase-3AWebOnt-2DThing-2D005",
+ "types": [
+  "ProfileIdentificationTest",
+  "InconsistencyTest"
+ ],
+ "status": "Proposed",
+ "semantics": [
+  "RDF-BASED"
+ ],
+ "species": [
+  "FULL",
+  "DL"
+ ],
+ "profile": [
+  "EL"
+ ],
+ "files": {
+  "premise": [
+   "rdf"
+  ]
+ },
+ "imports": [],
+ "identifier": "WebOnt-Thing-005",
+ "creator": "Jeremy J. Carroll",
+ "description": "The extension of OWL Thing may not be a singleton in OWL Full.",
+ "normativeSyntax": [
+  "RDFXML"
+ ],
+ "dir": "WebOnt-Thing-005"
+}
