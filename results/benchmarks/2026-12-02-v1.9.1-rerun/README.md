@@ -21,8 +21,8 @@ Reproduce: `bash $R/src/suites/submit.sh rerun 1.9.1` on the Ibex login node.
   before (CLI session 261 s against 213 s, plugin 1,922 s against 1,716 s,
   fresh 430 s against 348 s); run side by side on one node per source
   (`paired-timing/paired-updates.md`, `paired_updates.py`, jobs 56960571 and
-  56960573), 1.9.1 is as fast as 1.9.0 in the CLI session (+2 %), faster
-  through the plugin (−11 %) and for fresh runs (−6 %).
+  56960573), 1.9.1 is as fast as 1.9.0 in the CLI session (503 s against 505 s), faster
+  through the plugin (−13 %) and for fresh runs (−6 %).
 
 The summary tables (`*/summary.md`) are the suite aggregators' output and
 include the older KM rows for comparison.

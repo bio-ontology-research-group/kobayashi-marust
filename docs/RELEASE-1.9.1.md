@@ -68,12 +68,12 @@ over its correctly solved inputs, against 2,050 s for the 1.9.0 plugin.
 ### Incremental updates (80 sources, five revisions each)
 
 No KM answer differs from the majority. Run side by side on one node per
-source (`paired-timing/paired-updates.md`; 3 large sources were still running when the table was made):
+source (`paired-timing/paired-updates.md`):
 
 | configuration | sources | 1.9.0 (s) | 1.9.1 (s) | 1.9.1 faster on |
 |---|---:|---:|---:|---:|
-| CLI session | 77 | 400.2 | 406.8 | 38 |
-| Protégé plugin | 74 | 2,454.9 | 2,185.7 | 68 |
+| CLI session | 78 | 505.3 | 503.2 | 39 |
+| Protégé plugin | 76 | 3,624.0 | 3,151.7 | 70 |
 | fresh `km classify` per revision | 78 | 317.9 | 298.4 | 38 |
 
 ## Proofs for the other reasoners' wrong answers
