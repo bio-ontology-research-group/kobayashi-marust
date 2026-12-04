@@ -27,6 +27,13 @@ Details: [docs/ANYTIME.md](docs/ANYTIME.md).
   classification checks, `--realize`, `--properties`, `--data-properties`,
   `--values`, `--different`, `--top` and `--export-model`.
 
+### Measured
+
+- 79 repository ontologies, limits 0.1, 0.5 and 2 s, 621 limited runs: no
+  published row outside the unlimited answer; latest output 0.03 s after the
+  limit. A 20 MB ORE ontology at a 30 s limit: answer written at 29.5 s,
+  process exit at 31.5 s (releasing memory).
+
 ### Unchanged
 
 - Without `--time-limit` or `--memory-limit` the output of `km classify` is
