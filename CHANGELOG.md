@@ -40,10 +40,21 @@ Details: [docs/ANYTIME.md](docs/ANYTIME.md).
 
 ### Measured
 
-- 79 repository ontologies, limits 0.1, 0.5 and 2 s, 621 limited runs: no
-  published row outside the unlimited answer; latest output 0.03 s after the
-  limit. A 20 MB ORE ontology at a 30 s limit: answer written at 29.5 s,
-  process exit at 31.5 s (releasing memory).
+- 79 repository ontologies plus one generated disjunctive ontology, limits
+  0.1, 0.5 and 2 s (and 10 s on those taking over 2 s), each with the stage
+  sets A, AB, ABC and ABCT: 860 limited runs, no published row outside the
+  unlimited answer and no wrong consistency claim; latest output 0.04 s
+  after the limit. Without limits the output is byte for byte that of 1.9.2
+  on the 76 ontologies that finish in 120 s.
+- The tableau harvest on a generated ontology of 30,000 case-split classes
+  (19 s without a limit): at a 15 s limit 68,761 of 90,000 rows instead of
+  the 60,000 of the lower bounds, at 18 s all 90,000, with consistency
+  established.
+- A 20 MB ORE ontology at a 30 s limit: answer written at 29.5 s, process
+  exit at 31.5 s (releasing memory).
+- A generous limit costs at most 2 % of wall time on six of ten slower
+  inputs, 6 to 11 % on three, and 0.06 s on a 0.3 s input (snapshots and the
+  lower bounds run beside the normal procedure).
 
 ### Unchanged
 
