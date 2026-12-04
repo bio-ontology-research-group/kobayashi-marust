@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.0.0 (unreleased)
+
+KM can now classify under a time limit and a memory limit. When the normal
+procedure finishes inside the limits, the answer is the normal answer, marked
+complete. When a limit is reached first, KM stops every worker and publishes
+every subsumption and unsatisfiable class it has established so far, marked
+as possibly incomplete. Every published row is entailed by the ontology.
+Details: [docs/ANYTIME.md](docs/ANYTIME.md).
+
+### Added
+
+- `km classify --time-limit SECONDS` and `--memory-limit GB` (environment:
+  `KM_TIME_LIMIT`, `KM_MEMORY_LIMIT`). With a limit, the JSON answer ends with
+  `"complete": true|false` and, when false, `"incomplete_reason"`; `--lines`
+  prints `COMPLETE` or `INCOMPLETE<TAB>reason` as its third row. A partial
+  answer reports consistency as `null` (`CONSISTENT ?`) unless an
+  inconsistency was established. Exit code 0, with one stderr line saying the
+  answer may be incomplete.
+- Sources of a partial answer: the closure of the told subsumptions, EL
+  completion of the EL clauses of the ontology (the others left out), and the
+  subsumptions the running CB engine has already derived (snapshot files
+  replaced by atomic rename). The Konclude-port tableau is not harvested.
+- Refused with exit 2 in combination with a limit: `--certified`,
+  `--cbalg-checker`, `--el-front-checker`, `KM_LEAN_CHECKERS`, the strict
+  classification checks, `--realize`, `--properties`, `--data-properties`,
+  `--values`, `--different`, `--top` and `--export-model`.
+
+### Unchanged
+
+- Without `--time-limit` or `--memory-limit` the output of `km classify` is
+  byte for byte the output of 1.9.2.
 ## [1.9.3] - 2026-12-04
 
 More W3C OWL 2 conformance tests pass (conformance/owl2/README.md): approved
