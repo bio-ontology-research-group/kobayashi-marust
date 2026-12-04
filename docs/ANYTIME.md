@@ -42,7 +42,10 @@ The usual object gains two fields at the end:
 
 - `complete: true`: the answer is the complete one. When the normal procedure
   finished inside the limits, the object is byte for byte the normal answer
-  with `"complete": true` inserted before the closing brace.
+  with `"complete": true` inserted before the closing brace. Its own fields
+  keep their meaning: `dropped > 0` or `approximate` still say that the
+  normal answer itself leaves part of the input out; `complete` only says
+  that no limit cut the procedure short.
 - `complete: false`: a limit was reached first. `incomplete_reason` is
   `time limit`, `memory limit`, or `complete procedure failed (exit N)` (the
   normal procedure exited with an error other than 2 inside the limits; its
@@ -89,11 +92,14 @@ error of the normal procedure (exit 2) is passed through unchanged.
 ### Timing
 
 The supervisor stops the workers before the limit, leaving 10% of it (at
-least 0.05 s, at most 0.5 s) to kill the process tree, merge the partial
-results and write the answer. The transitive closure of the merged rows is
-skipped when it would run past 97% of the limit (the rows are then published
-unclosed; they are still entailed). Measured overshoot is reported in the
-2.0.0 CHANGELOG entry.
+least 0.05 s, at most 0.5 s), or 1.5 times the measured cost of writing the
+prepared answer if that is more, to kill the process tree, merge the engine
+results and write the answer. The lower bounds are mapped to output names and
+sorted in the background as soon as they exist, so at the deadline only the
+engine rows remain to be merged; that merge is skipped when it would not fit
+(the answer is then the prepared lower bound). On very large answers the
+process can take longer to exit than to write its answer (the kernel
+releases its memory after stdout is complete).
 
 ## How it works
 
@@ -107,10 +113,10 @@ unclosed; they are still entailed). Measured overshoot is reported in the
 3. If the child exits 0 inside the limits, its answer is published, marked
    complete.
 4. When a limit is reached, the supervisor SIGKILLs every process in its tree
-   (repeatedly until none is left, then reaps them), merges the lower bounds
-   and the harvested engine results, closes them transitively, maps internal
-   names to the output names exactly as the normal answer does, and writes
-   the answer.
+   (repeatedly until none is left, then reaps them), adds the engine rows
+   that the prepared lower bound lacks (each with the prepared superclasses
+   of its new superclass), maps them to the output names exactly as the
+   normal answer is mapped, merges and writes the answer.
 
 The memory limit is checked every 50 ms by summing the resident set of the
 supervisor and all its descendants (`/proc`).
@@ -179,3 +185,12 @@ therefore holds the stage A and B rows only.
   that a forced route accepts, stages A and B contribute nothing.
 - Linux only for the process-tree kill and the memory limit; on other systems
   the child alone is killed and the memory limit is not measured.
+- A partial answer is not closed under all consequences of its own rows
+  across sources (an engine row is extended by one step of the prepared
+  rows only); every row is still entailed.
+
+## Diagnostics
+
+- `KM_ANYTIME_DEBUG=1`: phase times of the supervisor on stderr.
+- `KM_ANYTIME_STAGES`: the stages that contribute (default `ABC`; for example
+  `A` or `AB`), to measure what each stage recovers.

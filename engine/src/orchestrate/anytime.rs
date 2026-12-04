@@ -286,14 +286,33 @@ type Rows = BTreeMap<String, BTreeSet<String>>;
 const BOTTOM: &str = "owl:Nothing";
 const TOP: &str = "owl:Thing";
 
+/// A lower bound ready to print: computed in the background, so that only
+/// the stage C rows remain to be merged when a limit is reached.
+struct Prepared {
+    /// The merged, closed rows in internal names (stage C rows are merged
+    /// against them).
+    rows: Rows,
+    answer: Partial,
+    /// Rows contributed by each stage (diagnostics).
+    told_rows: usize,
+    el_rows: usize,
+    note: String,
+}
+
 #[derive(Default)]
 struct Bounds {
     meta: Option<Arc<Meta>>,
     /// Why no lower bound can be computed (frontend failure, unsound stream).
     unavailable: Option<String>,
-    told: Option<Arc<Rows>>,
-    el: Option<Arc<(Rows, bool)>>,
-    el_note: Option<String>,
+    prepared: Option<Arc<Prepared>>,
+    /// Measured cost of writing the prepared answer to a sink.
+    write_cost: Duration,
+}
+
+/// Which stages contribute (`KM_ANYTIME_STAGES`, default `ABC`; for
+/// measuring what each stage recovers).
+fn stage_enabled(stage: char) -> bool {
+    std::env::var("KM_ANYTIME_STAGES").map_or(true, |v| v.contains(stage))
 }
 
 /// The clause set and side data of the frontend for the lower bounds: the
@@ -402,7 +421,7 @@ fn told_closure(clauses: &[crate::json_io::JClause]) -> Rows {
 }
 
 /// Stage B: EL completion of the EL clauses alone.
-fn el_subset(clauses: Vec<crate::json_io::JClause>) -> Result<(Rows, bool, usize), String> {
+fn el_subset(clauses: Vec<crate::json_io::JClause>, meta: &Meta) -> Result<(Rows, bool, usize), String> {
     let mut clauses = clauses;
     let mut left_out = 0usize;
     // Leaving a clause out can leave the half of an existential whose other
@@ -430,47 +449,208 @@ fn el_subset(clauses: Vec<crate::json_io::JClause>) -> Result<(Rows, bool, usize
     if !res.unresolved.is_empty() {
         return Err("EL completion left residue".into());
     }
-    let rows = res
-        .subsumptions
-        .into_iter()
-        .map(|(a, sups)| (a, sups.into_iter().collect()))
-        .collect();
+    // Only rows between classes of the source signature can be published.
+    let public: std::collections::HashSet<&str> =
+        meta.declared.iter().chain(meta.named.iter()).map(String::as_str).collect();
+    let mut rows = Rows::new();
+    for (a, sups) in res.subsumptions {
+        if !public.contains(a.as_str()) {
+            continue;
+        }
+        let sups: BTreeSet<String> = sups
+            .into_iter()
+            .filter(|b| super::is_bottom(b) || public.contains(b.as_str()))
+            .collect();
+        if !sups.is_empty() {
+            rows.insert(a, sups);
+        }
+    }
     Ok((rows, res.inconsistent, left_out))
 }
 
-fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>) {
-    let set = |f: &dyn Fn(&mut Bounds)| {
+fn sum_rows(rows: &Rows) -> usize {
+    rows.values().map(BTreeSet::len).sum()
+}
+
+/// Rows in internal names as an answer in output names, mapped exactly as
+/// the normal answer is (`map_engine_out_to_evidence`: generated names
+/// dropped, ⊥ rows become unsatisfiable classes, an unsatisfiable asserted
+/// class is an inconsistency), unsatisfiable classes without rows of their
+/// own, then lenient unescaping and `--iris full`.
+fn to_answer(meta: &Meta, rows: &Rows, ctx: &Context) -> Option<Partial> {
+    let engine_out = super::EngineOut {
+        subsumptions: rows.iter().map(|(a, s)| (a.clone(), s.iter().cloned().collect())).collect(),
+        compact_subsumptions: None,
+        inconsistent: false,
+        dropped: 0,
+        unresolved: Vec::new(),
+        pair_form: true,
+        worker_model_path: None,
+        worker_model_payload: None,
+    };
+    let mut evidence = super::map_engine_out_to_evidence(engine_out, meta, false, true, false).ok()?;
+    if !evidence.classification.consistent {
+        return Some(inconsistent_answer(ctx));
+    }
+    super::drop_unsatisfiable_rows(&mut evidence);
+    if crate::frontend::lenient::enabled() {
+        super::unescape_classification_evidence(&mut evidence);
+    }
+    let mut c = evidence.classification;
+    if let Some(names) = &ctx.full_iris {
+        names.classification(&mut c);
+    }
+    c.subsumptions.sort();
+    c.subsumptions.dedup();
+    c.unsatisfiable.sort();
+    c.unsatisfiable.dedup();
+    let dropped = (meta.uncarried_data_assertions + meta.dropped_source_axioms.values().sum::<u64>()) as usize;
+    Some(Partial {
+        consistent: None,
+        subsumptions: c.subsumptions,
+        unsatisfiable: c.unsatisfiable,
+        dropped,
+        complete: false,
+    })
+}
+
+/// The complete answer of an inconsistent ontology (the normal answer's
+/// shape: no subsumptions, every class unsatisfiable).
+fn inconsistent_answer(ctx: &Context) -> Partial {
+    let mut classes = ctx
+        .ontology
+        .as_deref()
+        .and_then(|p| super::inconsistent_unsatisfiable_classes(p).ok())
+        .unwrap_or_default();
+    if let Some(names) = &ctx.full_iris {
+        let mut c = super::Classification {
+            consistent: false,
+            subsumptions: Vec::new(),
+            unsatisfiable: classes,
+            dropped: 0,
+            approximate: None,
+        };
+        names.classification(&mut c);
+        classes = c.unsatisfiable;
+    }
+    Partial { consistent: Some(false), subsumptions: Vec::new(), unsatisfiable: classes, dropped: 0, complete: true }
+}
+
+/// Output context shared by the lower-bound thread and the supervisor.
+struct Context {
+    ontology: Option<PathBuf>,
+    full_iris: Option<super::output_names::FullIris>,
+    lines: bool,
+}
+
+/// Cost of writing `answer` (to a sink; real output is slower).
+/// Cost of writing `answer`, measured by writing it to a scratch file in the
+/// run directory (removed at once).
+fn measure_write(answer: &Partial, lines: bool) -> Duration {
+    let path = super::tmpfile::TempPath::new(".anytime-write-probe");
+    let t0 = Instant::now();
+    if let Ok(f) = std::fs::File::create(path.path()) {
+        let mut w = std::io::BufWriter::with_capacity(1 << 20, f);
+        let _ = write_answer(&mut w, answer, lines, false, "time limit");
+        let _ = w.flush();
+    }
+    t0.elapsed()
+}
+
+/// Keep only the rows between classes of the source signature (and ⊥): the
+/// only rows the answer can show, and the only ones stage C is merged with.
+fn public_rows(meta: &Meta, mut rows: Rows) -> Rows {
+    let public: std::collections::HashSet<&str> =
+        meta.declared.iter().chain(meta.named.iter()).map(String::as_str).collect();
+    rows.retain(|a, _| public.contains(a.as_str()));
+    for sups in rows.values_mut() {
+        sups.retain(|b| super::is_bottom(b) || public.contains(b.as_str()));
+    }
+    rows
+}
+
+fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>, ctx: Arc<Context>) {
+    let set = |f: &mut dyn FnMut(&mut Bounds)| {
         let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
         f(&mut g);
+    };
+    let publish = |prepared: Prepared| {
+        let cost = measure_write(&prepared.answer, ctx.lines);
+        let prepared = Arc::new(prepared);
+        set(&mut |b| {
+            b.prepared = Some(prepared.clone());
+            b.write_cost = cost;
+        });
     };
     let (clauses, meta) = match frontend(&ont) {
         Ok(v) => v,
         Err(e) => {
-            set(&|b| b.unavailable = Some(e.clone()));
+            set(&mut |b| b.unavailable = Some(e.clone()));
             return;
         }
     };
     // A one-sorted stream reads data successors as objects and is stronger
     // than the ontology: nothing derived from it is safe to publish.
     if meta.one_sorted_data_successors {
-        set(&|b| b.unavailable = Some("one-sorted clause stream".into()));
+        set(&mut |b| b.unavailable = Some("one-sorted clause stream".into()));
         return;
     }
     let meta = Arc::new(meta);
-    let told = Arc::new(told_closure(&clauses));
-    set(&|b| {
-        b.meta = Some(meta.clone());
-        b.told = Some(told.clone());
-    });
-    match el_subset(clauses) {
-        Ok((rows, inconsistent, left_out)) => {
-            let el = Arc::new((rows, inconsistent));
-            set(&|b| {
-                b.el = Some(el.clone());
-                b.el_note = Some(format!("{left_out} non-EL clause(s) left out"));
-            });
+    set(&mut |b| b.meta = Some(meta.clone()));
+    // Stage A.
+    let told = public_rows(&meta, told_closure(&clauses));
+    let told_rows = sum_rows(&told);
+    if let Some(answer) = to_answer(&meta, &told, &ctx) {
+        let done = answer.complete;
+        publish(Prepared {
+            rows: if done { Rows::new() } else { told.clone() },
+            answer,
+            told_rows,
+            el_rows: 0,
+            note: "told closure".into(),
+        });
+        if done {
+            return;
         }
-        Err(e) => set(&|b| b.el_note = Some(e.clone())),
+    }
+    if !stage_enabled('B') {
+        return;
+    }
+    // Stage B.
+    match el_subset(clauses, &meta) {
+        Ok((el, inconsistent, left_out)) => {
+            let el_rows = sum_rows(&el);
+            if inconsistent {
+                // An inconsistency of a subset of the clauses is the
+                // ontology's: the whole answer is known.
+                publish(Prepared {
+                    rows: Rows::new(),
+                    answer: inconsistent_answer(&ctx),
+                    told_rows,
+                    el_rows,
+                    note: "the EL part of the ontology is inconsistent".into(),
+                });
+                return;
+            }
+            // Every told clause is in the EL normal forms, so the EL rows
+            // contain the told closure.
+            drop(told);
+            let rows = el;
+            if let Some(answer) = to_answer(&meta, &rows, &ctx) {
+                publish(Prepared {
+                    rows,
+                    answer,
+                    told_rows,
+                    el_rows,
+                    note: format!("told closure, EL part ({left_out} non-EL clauses left out)"),
+                });
+            }
+        }
+        Err(e) => {
+            if std::env::var_os("KM_ANYTIME_DEBUG").is_some() {
+                eprintln!("KM_ANYTIME EL part declined: {e}");
+            }
+        }
     }
 }
 
@@ -755,13 +935,24 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
     apply_frontend_options(&args);
     crate::routing::apply_release_defaults();
     let shared = Arc::new(Mutex::new(Bounds::default()));
+    let ctx = Arc::new(Context {
+        ontology: opts.ontology.as_ref().map(PathBuf::from),
+        full_iris: if opts.full_iris {
+            opts.ontology
+                .as_deref()
+                .and_then(|o| super::output_names::FullIris::for_input(Path::new(o)).ok())
+        } else {
+            None
+        },
+        lines: opts.lines,
+    });
     if let Some(ont) = &opts.ontology {
         let ont = PathBuf::from(ont);
-        let shared = shared.clone();
+        let (shared, ctx) = (shared.clone(), ctx.clone());
         let _ = std::thread::Builder::new()
             .name("km-anytime-bound".into())
             .stack_size(256 << 20)
-            .spawn(move || lower_bounds(ont, shared));
+            .spawn(move || lower_bounds(ont, shared, ctx));
     }
 
     let limit = limits.time_s.map(Duration::from_secs_f64);
@@ -791,7 +982,10 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
             Err(_) => break Stop::Failed(-1),
         }
         let now = Instant::now();
-        if stop_at.is_some_and(|t| now >= t) {
+        // Writing a large prepared answer takes time of its own: stop early
+        // enough for it (1.5 times its measured cost on a file).
+        let write_cost = shared.lock().map(|g| g.write_cost).unwrap_or_default();
+        if stop_at.is_some_and(|t| now + write_cost.mul_f64(1.5) >= t) {
             break Stop::Time;
         }
         if let Some(cap) = memory_cap {
@@ -822,9 +1016,14 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
     }
     tree::reap();
     debug(started, "workers stopped");
-    // The closure may use part of the margin; the rest is for writing.
-    let budget_end = stop_at.map(|t| t + (started + limit.unwrap_or_default()).saturating_duration_since(t).mul_f64(0.6));
-    publish_partial(stop, &snap_dir, &shared, &opts, started, budget_end);
+    // Stage C may use part of what is left; the rest is for writing.
+    let write_cost = shared.lock().map(|g| g.write_cost).unwrap_or_default();
+    let budget_end = limit.map(|l| {
+        let end = (started + l).checked_sub(write_cost.mul_f64(1.5)).unwrap_or(started);
+        let now = Instant::now();
+        now + end.saturating_duration_since(now).mul_f64(0.5)
+    });
+    publish_partial(stop, &snap_dir, &shared, &opts, &ctx, started, budget_end);
 }
 
 /// `KM_ANYTIME_DEBUG=1`: phase times of the supervisor on stderr.
@@ -876,6 +1075,7 @@ fn publish_complete(path: &Path, opts: &Options) -> ! {
 }
 
 /// The partial answer, as it will be printed.
+#[derive(Clone)]
 struct Partial {
     consistent: Option<bool>,
     subsumptions: Vec<[String; 2]>,
@@ -884,236 +1084,163 @@ struct Partial {
     complete: bool,
 }
 
-/// Union of the lower bounds, transitively closed while time allows.
-fn merge(
-    meta: &Meta,
-    sources: &[&Rows],
-    cb_rows: Vec<(String, Vec<String>)>,
-    budget_end: Option<Instant>,
-) -> (Rows, bool) {
-    let mut rows: Rows = Rows::new();
-    for src in sources {
-        for (a, sups) in src.iter() {
-            rows.entry(a.clone()).or_default().extend(sups.iter().cloned());
-        }
-    }
-    // A CB snapshot may come from a worker whose clause set the child
-    // rewrote; keep only rows between classes of the source signature.
-    let public: std::collections::HashSet<&str> = meta
-        .declared
-        .iter()
-        .chain(meta.named.iter())
-        .map(String::as_str)
-        .collect();
+/// Stage C: the rows of the CB snapshots that the prepared rows lack (each
+/// with the prepared superclasses of its new superclass), between classes of
+/// the source signature only (a snapshot may come from a worker whose clause
+/// set the child rewrote).
+fn cb_delta(meta: &Meta, base: &Rows, cb_rows: Vec<(String, Vec<String>)>) -> Rows {
+    let public: std::collections::HashSet<&str> =
+        meta.declared.iter().chain(meta.named.iter()).map(String::as_str).collect();
+    let mut delta = Rows::new();
+    let empty = BTreeSet::new();
     for (a, sups) in cb_rows {
         if !public.contains(a.as_str()) {
             continue;
         }
-        let keep: Vec<String> = sups
-            .into_iter()
-            .filter(|s| super::is_bottom(s) || public.contains(s.as_str()))
-            .collect();
-        rows.entry(a).or_default().extend(keep);
-    }
-    // Close: every subject inherits the rows of its superclasses.
-    let mut closed = true;
-    let keys: Vec<String> = rows.keys().cloned().collect();
-    let mut out = Rows::new();
-    for (n, a) in keys.iter().enumerate() {
-        if n % 256 == 0 && budget_end.is_some_and(|t| Instant::now() >= t) {
-            closed = false;
-            break;
-        }
-        let mut seen: BTreeSet<&str> = BTreeSet::new();
-        let mut stack: Vec<&str> = rows[a].iter().map(String::as_str).collect();
-        while let Some(s) = stack.pop() {
-            if s == a.as_str() || !seen.insert(s) {
+        let have = base.get(&a).unwrap_or(&empty);
+        for b in sups {
+            if have.contains(&b) || !(super::is_bottom(&b) || public.contains(b.as_str())) {
                 continue;
             }
-            if let Some(next) = rows.get(s) {
-                stack.extend(next.iter().map(String::as_str));
+            let d = delta.entry(a.clone()).or_default();
+            if let Some(more) = base.get(&b) {
+                d.extend(more.iter().filter(|m| !have.contains(*m)).cloned());
             }
+            d.insert(b);
         }
-        out.insert(a.clone(), seen.into_iter().map(str::to_string).collect());
     }
-    if !closed {
-        return (rows, false);
+    delta.retain(|_, v| !v.is_empty());
+    delta
+}
+
+/// Merge two sorted pair lists, leaving out the rows of unsatisfiable classes.
+fn merge_sorted(a: &[[String; 2]], b: &[[String; 2]], unsat: &BTreeSet<&str>) -> Vec<[String; 2]> {
+    let mut out = Vec::with_capacity(a.len() + b.len());
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() || j < b.len() {
+        let next = if j >= b.len() || (i < a.len() && a[i] <= b[j]) {
+            i += 1;
+            &a[i - 1]
+        } else {
+            j += 1;
+            &b[j - 1]
+        };
+        if unsat.contains(next[0].as_str()) || out.last() == Some(next) {
+            continue;
+        }
+        out.push(next.clone());
     }
-    (out, true)
+    out
+}
+
+/// The answer to publish: the prepared lower bound as it is, or with the
+/// stage C rows merged in.
+enum Answer {
+    Prepared(Arc<Prepared>),
+    Built(Partial),
+}
+
+impl Answer {
+    fn get(&self) -> &Partial {
+        match self {
+            Answer::Prepared(p) => &p.answer,
+            Answer::Built(p) => p,
+        }
+    }
 }
 
 fn build_partial(
     snap_dir: &Path,
     shared: &Arc<Mutex<Bounds>>,
-    opts: &Options,
+    ctx: &Context,
     budget_end: Option<Instant>,
-) -> (Partial, String) {
-    let (meta, told, el, unavailable, el_note) = {
+) -> (Answer, String) {
+    let (meta, prepared, unavailable) = {
         let g = shared.lock().unwrap_or_else(|e| e.into_inner());
-        (g.meta.clone(), g.told.clone(), g.el.clone(), g.unavailable.clone(), g.el_note.clone())
+        (g.meta.clone(), g.prepared.clone(), g.unavailable.clone())
     };
-    let empty = |note: String| {
-        (
-            Partial {
-                consistent: None,
-                subsumptions: Vec::new(),
-                unsatisfiable: Vec::new(),
-                dropped: 0,
-                complete: false,
-            },
-            note,
-        )
+    let empty = Partial {
+        consistent: None,
+        subsumptions: Vec::new(),
+        unsatisfiable: Vec::new(),
+        dropped: 0,
+        complete: false,
     };
     let Some(meta) = meta else {
-        return empty(unavailable.unwrap_or_else(|| "the frontend had not finished".into()));
+        return (Answer::Built(empty), unavailable.unwrap_or_else(|| "the frontend had not finished".into()));
     };
-    let dropped = (meta.uncarried_data_assertions
-        + meta.dropped_source_axioms.values().sum::<u64>()) as usize;
-    let ont = opts.ontology.as_deref().map(Path::new);
-    // An inconsistency of a subset of the clauses is the ontology's: the
-    // whole answer is then known.
-    if el.as_ref().is_some_and(|e| e.1) {
-        if let Some(classes) = ont.and_then(|p| super::inconsistent_unsatisfiable_classes(p).ok()) {
-            return (
-                Partial {
-                    consistent: Some(false),
-                    subsumptions: Vec::new(),
-                    unsatisfiable: classes,
-                    dropped: 0,
-                    complete: true,
-                },
-                "the EL part of the ontology is inconsistent".into(),
-            );
-        }
+    let Some(prepared) = prepared else {
+        return (Answer::Built(empty), "lower bound not ready".to_string());
+    };
+    let mut note = format!("{} (told rows {}, EL rows {})", prepared.note, prepared.told_rows, prepared.el_rows);
+    if prepared.answer.complete {
+        return (Answer::Prepared(prepared), note);
+    }
+    let unchanged = |note: String| (Answer::Prepared(prepared.clone()), note);
+    if !stage_enabled('C') {
+        return unchanged(note);
+    }
+    if budget_end.is_some_and(|t| Instant::now() >= t) {
+        note.push_str("; CB snapshots skipped (time)");
+        return unchanged(note);
     }
     let (cb_rows, cb_files, poisoned) = read_snapshots(snap_dir);
-    if std::env::var_os("KM_ANYTIME_DEBUG").is_some() {
-        eprintln!(
-            "KM_ANYTIME rows: told={} el={} cb={}",
-            told.as_ref().map_or(0, |t| t.values().map(BTreeSet::len).sum::<usize>()),
-            el.as_ref().map_or(0, |e| e.0.values().map(BTreeSet::len).sum::<usize>()),
-            cb_rows.iter().map(|r| r.1.len()).sum::<usize>()
-        );
+    if poisoned {
+        note.push_str("; CB snapshots not used (a route rewrote the ontology)");
+        return unchanged(note);
     }
-    let mut sources: Vec<&Rows> = Vec::new();
-    if let Some(t) = &told {
-        sources.push(t);
+    let delta = cb_delta(&meta, &prepared.rows, cb_rows);
+    let delta_rows = sum_rows(&delta);
+    note.push_str(&format!("; CB snapshots {cb_files}, new rows {delta_rows}"));
+    if delta.is_empty() {
+        return unchanged(note);
     }
-    if let Some(e) = &el {
-        sources.push(&e.0);
-    }
-    let (rows, closed) = merge(&meta, &sources, cb_rows, budget_end);
-    if std::env::var_os("KM_ANYTIME_DEBUG").is_some() {
-        eprintln!("KM_ANYTIME merged rows={} closed={closed}", rows.values().map(BTreeSet::len).sum::<usize>());
-    }
-    let engine_out = super::EngineOut {
-        subsumptions: rows.into_iter().map(|(a, s)| (a, s.into_iter().collect())).collect(),
-        compact_subsumptions: None,
-        inconsistent: false,
-        dropped: 0,
-        unresolved: Vec::new(),
-        pair_form: true,
-        worker_model_path: None,
-        worker_model_payload: None,
+    let Some(extra) = to_answer(&meta, &delta, ctx) else {
+        return unchanged(note);
     };
-    let note = format!(
-        "sources: told closure{}, EL part ({}), CB snapshots: {}{}",
-        if told.is_some() { "" } else { " (not ready)" },
-        if el.is_some() { el_note.unwrap_or_default() } else { format!("not ready: {}", el_note.unwrap_or_else(|| "running".into())) },
-        if poisoned { "not used (a route rewrote the ontology)".to_string() } else { format!("{cb_files} file(s)") },
-        if closed { "" } else { "; closure skipped (time)" },
-    );
-    let Ok(mut evidence) = super::map_engine_out_to_evidence(engine_out, &meta, false, true, false) else {
-        return empty(note);
-    };
-    if evidence.classification.consistent {
-        super::drop_unsatisfiable_rows(&mut evidence);
-        if crate::frontend::lenient::enabled() {
-            super::unescape_classification_evidence(&mut evidence);
-        }
-        let c = evidence.classification;
-        (
-            Partial {
-                consistent: None,
-                subsumptions: c.subsumptions,
-                unsatisfiable: c.unsatisfiable,
-                dropped,
-                complete: false,
-            },
-            note,
-        )
-    } else {
-        // An asserted class proved unsatisfiable: the ontology is
-        // inconsistent (`map_engine_out_to_evidence`).
-        let classes = ont
-            .and_then(|p| super::inconsistent_unsatisfiable_classes(p).ok())
-            .unwrap_or_default();
-        (
-            Partial {
-                consistent: Some(false),
-                subsumptions: Vec::new(),
-                unsatisfiable: classes,
-                dropped: 0,
-                complete: true,
-            },
-            note,
-        )
+    if extra.complete {
+        return (Answer::Built(extra), note);
     }
+    let base = &prepared.answer;
+    let unsat: BTreeSet<&str> = base
+        .unsatisfiable
+        .iter()
+        .chain(extra.unsatisfiable.iter())
+        .map(String::as_str)
+        .collect();
+    let subsumptions = merge_sorted(&base.subsumptions, &extra.subsumptions, &unsat);
+    let unsatisfiable = unsat.iter().map(|s| s.to_string()).collect();
+    (
+        Answer::Built(Partial {
+            consistent: base.consistent,
+            subsumptions,
+            unsatisfiable,
+            dropped: base.dropped,
+            complete: false,
+        }),
+        note,
+    )
 }
 
-fn publish_partial(
-    stop: Stop,
-    snap_dir: &Path,
-    shared: &Arc<Mutex<Bounds>>,
-    opts: &Options,
-    started: Instant,
-    budget_end: Option<Instant>,
-) -> ! {
-    let (mut p, note) = build_partial(snap_dir, shared, opts, budget_end);
-    debug(started, "partial answer built");
-    if opts.full_iris {
-        if let Some(names) = opts
-            .ontology
-            .as_deref()
-            .and_then(|o| super::output_names::FullIris::for_input(Path::new(o)).ok())
-        {
-            let mut c = super::Classification {
-                consistent: true,
-                subsumptions: std::mem::take(&mut p.subsumptions),
-                unsatisfiable: std::mem::take(&mut p.unsatisfiable),
-                dropped: 0,
-                approximate: None,
-            };
-            names.classification(&mut c);
-            p.subsumptions = c.subsumptions;
-            p.unsatisfiable = c.unsatisfiable;
-        }
-    }
-    p.subsumptions.sort();
-    p.subsumptions.dedup();
-    p.unsatisfiable.sort();
-    p.unsatisfiable.dedup();
-    let reason = stop.reason();
-    let stdout = std::io::stdout();
-    let mut w = std::io::BufWriter::with_capacity(1 << 20, stdout.lock());
-    if opts.lines {
+fn write_answer<W: Write>(w: &mut W, p: &Partial, lines: bool, graph_edges: bool, reason: &str) -> std::io::Result<()> {
+    if lines {
         let consistent = match p.consistent {
             Some(true) => "1",
             Some(false) => "0",
             None => "?",
         };
-        let _ = writeln!(w, "CONSISTENT {consistent}");
-        let _ = writeln!(w, "DROPPED {}", p.dropped);
+        writeln!(w, "CONSISTENT {consistent}")?;
+        writeln!(w, "DROPPED {}", p.dropped)?;
         if p.complete {
-            let _ = writeln!(w, "COMPLETE");
+            writeln!(w, "COMPLETE")?;
         } else {
-            let _ = writeln!(w, "INCOMPLETE\t{reason}");
+            writeln!(w, "INCOMPLETE\t{reason}")?;
         }
         for [a, b] in &p.subsumptions {
-            let _ = writeln!(w, "SUB\t{a}\t{b}");
+            writeln!(w, "SUB\t{a}\t{b}")?;
         }
         for c in &p.unsatisfiable {
-            let _ = writeln!(w, "UNSAT\t{c}");
+            writeln!(w, "UNSAT\t{c}")?;
         }
     } else {
         #[derive(serde::Serialize)]
@@ -1133,14 +1260,33 @@ fn publish_partial(
             subsumptions: &p.subsumptions,
             unsatisfiable: &p.unsatisfiable,
             dropped: p.dropped,
-            subsumptions_are_graph_edges: opts.graph_edges,
+            subsumptions_are_graph_edges: graph_edges,
             complete: p.complete,
-            incomplete_reason: (!p.complete).then_some(reason.as_str()),
+            incomplete_reason: (!p.complete).then_some(reason),
         };
-        let mut ser = serde_json::Serializer::with_formatter(&mut w, super::PyFmt);
-        let _ = serde::Serialize::serialize(&json, &mut ser);
-        let _ = w.write_all(b"\n");
+        let mut ser = serde_json::Serializer::with_formatter(&mut *w, super::PyFmt);
+        serde::Serialize::serialize(&json, &mut ser).map_err(std::io::Error::other)?;
+        w.write_all(b"\n")?;
     }
+    Ok(())
+}
+
+fn publish_partial(
+    stop: Stop,
+    snap_dir: &Path,
+    shared: &Arc<Mutex<Bounds>>,
+    opts: &Options,
+    ctx: &Context,
+    started: Instant,
+    budget_end: Option<Instant>,
+) -> ! {
+    let (answer, note) = build_partial(snap_dir, shared, ctx, budget_end);
+    let p = answer.get();
+    debug(started, "partial answer built");
+    let reason = stop.reason();
+    let stdout = std::io::stdout();
+    let mut w = std::io::BufWriter::with_capacity(1 << 20, stdout.lock());
+    let _ = write_answer(&mut w, p, opts.lines, opts.graph_edges, &reason);
     let _ = w.flush();
     drop(w);
     let elapsed = started.elapsed().as_secs_f64();
