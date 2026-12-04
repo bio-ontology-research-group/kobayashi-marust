@@ -39,6 +39,7 @@ pub mod race;
 pub mod properties;
 pub mod data_properties;
 pub mod abox_rows;
+pub mod anytime;
 pub mod output_names;
 mod attempt_budget;
 pub mod realize;
@@ -1356,6 +1357,7 @@ fn try_inproc_engine(
                 let _ = tx.send(None); // blow-up-prone ⇒ decline, use forked path
                 return;
             }
+            r.enable_anytime_snapshots();
             r.saturate();
             if worker_cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 // The supervisor stopped waiting; skip output assembly.
@@ -2747,6 +2749,9 @@ fn classify_with_evidence_inner(
         && std::env::var_os("KM_NO_POSITIVE_ABOX_QUOTIENT").is_none()
     {
         if let Some(quotient) = positive_abox_quotient::try_build(ont)? {
+            // The quotient ABox is stronger than the source: nothing derived
+            // on it may be harvested by the anytime supervisor.
+            anytime::poison("positive ABox quotient");
             let attempt = {
                 let _trusted = TrustedRewrite::register(quotient.path());
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
@@ -2788,6 +2793,7 @@ fn classify_with_evidence_inner(
         && !crate::tableau::ht_lean_certification_requested()
     {
         if let Some(quotient) = abox_quotient::try_build(ont)? {
+            anytime::poison("ABox quotient");
             if timing {
                 eprintln!(
                     "KM_TIMING ABox quotient built @ {:.2}s: individuals={} blocks={} assertions={} -> {}",

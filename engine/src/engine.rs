@@ -9905,6 +9905,7 @@ impl Engine {
             let id = self.get_or_create_context(core, true, Some(iri));
             self.saturate(id);
             self.propagate(id);
+            crate::orchestrate::anytime::engine_progress(|| (self.subsumptions(), self.inconsistent()));
             if prof && (qi + 1) % 50 == 0 {
                 eprintln!(
                     "KM_PROF seeding query {}/{} contexts={} msgs_pending={} saturate_calls={}",
@@ -9977,6 +9978,9 @@ impl Engine {
                 self.msgs.clear();
                 break;
             }
+            // Anytime mode only: snapshot what the root contexts have derived
+            // so far (read-only; nothing derived changes).
+            crate::orchestrate::anytime::engine_progress(|| (self.subsumptions(), self.inconsistent()));
             // Apply this round directly from the pending deque. The previous
             // `drain(..).collect::<Vec<_>>()` retained the deque allocation and
             // allocated a second full message buffer, then copied every message

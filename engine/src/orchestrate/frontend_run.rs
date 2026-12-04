@@ -506,6 +506,10 @@ fn run_ofn_split_cached_passes(
     super::DROPPED_SOURCE_DETAIL.with(|d| d.borrow_mut().clone_from(&result.1.dropped_source_axioms));
     super::ROUTE_APPROXIMATIONS.with(|d| d.borrow_mut().clone_from(&result.1.route_approximations));
     super::ONE_SORTED_DATA_SUCCESSORS.with(|u| u.set(result.1.one_sorted_data_successors));
+    if result.1.one_sorted_data_successors {
+        // A one-sorted stream is stronger than the source (see above).
+        super::anytime::poison("one-sorted clause stream");
+    }
     Ok(result)
 }
 

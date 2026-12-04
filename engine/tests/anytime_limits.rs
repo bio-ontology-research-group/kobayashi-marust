@@ -1,0 +1,315 @@
+//! `km classify --time-limit / --memory-limit` (docs/ANYTIME.md): without a
+//! limit the output is unchanged; with a generous limit it is the normal
+//! answer marked complete; with a tiny limit on a hard input the run stops in
+//! time, marks the answer incomplete, publishes only entailed rows, and
+//! leaves no worker process behind.
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::time::{Duration, Instant};
+
+const SMALL: &str = "Prefix(:=<http://ex.org/>)
+Ontology(<http://ex.org/small>
+Declaration(Class(:A)) Declaration(Class(:B)) Declaration(Class(:C)) Declaration(Class(:D))
+SubClassOf(:A :B)
+SubClassOf(:B :C)
+SubClassOf(:D ObjectIntersectionOf(:A ObjectComplementOf(:C)))
+)
+";
+
+/// Random ontology with a told tree, an EL part and live disjunctions; the
+/// generator of `n = 200, nd = 25, seed = 7` needs about 10 s on the
+/// automatic route (most classes are unsatisfiable).
+fn hard_ontology(n: u64, nd: u64, seed: u64) -> String {
+    let mut x = seed;
+    let mut next = |bound: u64| {
+        x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (x >> 33) % bound
+    };
+    let pick = |k: usize, next: &mut dyn FnMut(u64) -> u64| {
+        let mut out: Vec<u64> = Vec::new();
+        while out.len() < k {
+            let v = next(n);
+            if !out.contains(&v) {
+                out.push(v);
+            }
+        }
+        out
+    };
+    let roles = (n / 50).max(3);
+    let mut o = vec![
+        "Prefix(:=<http://example.org/hard#>)".to_string(),
+        "Ontology(<http://example.org/hard>".to_string(),
+    ];
+    o.extend((0..n).map(|i| format!("Declaration(Class(:C{i}))")));
+    o.extend((0..roles).map(|i| format!("Declaration(ObjectProperty(:r{i}))")));
+    for i in 1..n {
+        o.push(format!("SubClassOf(:C{i} :C{})", next(i)));
+    }
+    for _ in 0..n {
+        let v = pick(2, &mut next);
+        let p = next(roles);
+        o.push(format!("SubClassOf(:C{} ObjectSomeValuesFrom(:r{p} :C{}))", v[0], v[1]));
+        let v = pick(3, &mut next);
+        let p = next(roles);
+        o.push(format!(
+            "SubClassOf(ObjectIntersectionOf(:C{} ObjectSomeValuesFrom(:r{p} :C{})) :C{})",
+            v[0], v[1], v[2]
+        ));
+    }
+    for _ in 0..nd {
+        let v = pick(4, &mut next);
+        o.push(format!("SubClassOf(:C{} ObjectUnionOf(:C{} :C{} :C{}))", v[0], v[1], v[2], v[3]));
+        let v = pick(2, &mut next);
+        let p = next(roles);
+        o.push(format!("SubClassOf(:C{} ObjectAllValuesFrom(:r{p} :C{}))", v[0], v[1]));
+        let v = pick(3, &mut next);
+        o.push(format!(
+            "SubClassOf(ObjectIntersectionOf(:C{} :C{}) ObjectComplementOf(:C{}))",
+            v[0], v[1], v[2]
+        ));
+    }
+    o.push(")".to_string());
+    o.join("\n") + "\n"
+}
+
+fn write(name: &str, text: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("km-anytime-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+fn km(args: &[&str], path: &Path, env: &[(&str, &str)]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_km"));
+    for (key, _) in std::env::vars() {
+        if key.starts_with("KM_") {
+            command.env_remove(key);
+        }
+    }
+    command.arg("classify").args(args).arg(path);
+    for (k, v) in env {
+        command.env(k, v);
+    }
+    command.output().expect("run km classify")
+}
+
+fn text(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+struct Lines {
+    consistent: String,
+    mark: Option<String>,
+    subs: BTreeSet<(String, String)>,
+    unsat: BTreeSet<String>,
+}
+
+fn lines(o: &Output) -> Lines {
+    let mut l = Lines { consistent: String::new(), mark: None, subs: BTreeSet::new(), unsat: BTreeSet::new() };
+    for line in text(o).lines() {
+        if let Some(c) = line.strip_prefix("CONSISTENT ") {
+            l.consistent = c.to_string();
+        } else if let Some(rest) = line.strip_prefix("SUB\t") {
+            let (a, b) = rest.split_once('\t').unwrap();
+            l.subs.insert((a.to_string(), b.to_string()));
+        } else if let Some(c) = line.strip_prefix("UNSAT\t") {
+            l.unsat.insert(c.to_string());
+        } else if line == "COMPLETE" || line.starts_with("INCOMPLETE\t") {
+            l.mark = Some(line.to_string());
+        }
+    }
+    l
+}
+
+/// Every row of `partial` is entailed: it is in the complete answer, or is a
+/// SUB row of a class the complete answer lists as unsatisfiable.
+fn assert_sound(partial: &Lines, full: &Lines) {
+    if full.consistent == "0" {
+        assert!(partial.consistent == "0" || partial.consistent == "?");
+        return;
+    }
+    assert_ne!(partial.consistent, "0", "partial answer claims an inconsistency");
+    assert_ne!(partial.consistent, "1", "partial answer claims consistency");
+    for (a, b) in &partial.subs {
+        assert!(
+            full.subs.contains(&(a.clone(), b.clone())) || full.unsat.contains(a),
+            "unentailed SUB {a} {b}"
+        );
+    }
+    for c in &partial.unsat {
+        assert!(full.unsat.contains(c), "unentailed UNSAT {c}");
+    }
+}
+
+#[test]
+fn without_limits_the_output_is_unchanged() {
+    let path = write("small.ofn", SMALL);
+    let json = km(&[], &path, &[]);
+    assert!(json.status.success());
+    assert_eq!(
+        text(&json),
+        "{\"consistent\": true, \"subsumptions\": [[\":A\", \":B\"], [\":A\", \":C\"], [\":B\", \":C\"]], \
+         \"unsatisfiable\": [\":D\"], \"dropped\": 0}\n"
+    );
+    let l = km(&["--lines"], &path, &[]);
+    assert_eq!(text(&l), "CONSISTENT 1\nDROPPED 0\nSUB\t:A\t:B\nSUB\t:A\t:C\nSUB\t:B\t:C\nUNSAT\t:D\n");
+}
+
+#[test]
+fn a_generous_limit_gives_the_normal_answer_marked_complete() {
+    let path = write("small-generous.ofn", SMALL);
+    let plain = text(&km(&[], &path, &[]));
+    let limited = km(&["--time-limit", "120", "--memory-limit", "64"], &path, &[]);
+    assert!(limited.status.success());
+    let expected = plain.trim_end().strip_suffix('}').unwrap().to_string() + ", \"complete\": true}\n";
+    assert_eq!(text(&limited), expected);
+    let plain = text(&km(&["--lines"], &path, &[]));
+    let limited = km(&["--lines"], &path, &[("KM_TIME_LIMIT", "120")]);
+    let mut rows: Vec<&str> = plain.lines().collect();
+    rows.insert(2, "COMPLETE");
+    assert_eq!(text(&limited), rows.join("\n") + "\n");
+    // the graph-edge form keeps its marker and gains the same field
+    let edges = km(&["--json-edges", "--time-limit=120"], &path, &[]);
+    let v: serde_json::Value = serde_json::from_slice(&edges.stdout).unwrap();
+    assert_eq!(v["complete"], true);
+    assert_eq!(v["subsumptions_are_graph_edges"], true);
+}
+
+#[test]
+fn a_tiny_limit_on_a_hard_input_stops_in_time_with_entailed_rows_only() {
+    let path = write("hard.ofn", &hard_ontology(200, 25, 7));
+    let t0 = Instant::now();
+    let full_out = km(&["--lines"], &path, &[]);
+    let full_s = t0.elapsed().as_secs_f64();
+    assert!(full_out.status.success(), "{}", String::from_utf8_lossy(&full_out.stderr));
+    let full = lines(&full_out);
+    for limit in [0.3f64, 1.0, 2.0] {
+        if limit > full_s * 0.7 {
+            continue; // this machine is fast enough to finish; nothing to test
+        }
+        let tag = format!("km-anytime-test-{}-{limit}", std::process::id());
+        let t0 = Instant::now();
+        let out = km(
+            &["--lines", "--time-limit", &limit.to_string()],
+            &path,
+            &[("ANYTIME_TEST_TAG", &tag)],
+        );
+        let wall = t0.elapsed().as_secs_f64();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(wall < limit + 1.0, "limit {limit} s took {wall:.2} s");
+        let partial = lines(&out);
+        assert_eq!(partial.mark.as_deref(), Some("INCOMPLETE\ttime limit"));
+        assert_eq!(partial.consistent, "?");
+        assert_sound(&partial, &full);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains("the answer may be incomplete"), "{stderr}");
+        assert_no_process_with_tag(&tag);
+    }
+    // JSON form of the partial answer
+    if full_s > 1.0 {
+        let out = km(&["--time-limit", "0.3"], &path, &[]);
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(v["complete"], false);
+        assert_eq!(v["incomplete_reason"], "time limit");
+        assert!(v["consistent"].is_null());
+    }
+}
+
+/// No process that inherited the test's tag is alive (the supervisor kills
+/// its whole tree before it writes the answer).
+fn assert_no_process_with_tag(tag: &str) {
+    #[cfg(target_os = "linux")]
+    {
+        let deadline = Instant::now() + Duration::from_millis(500);
+        loop {
+            let mut alive = Vec::new();
+            for entry in std::fs::read_dir("/proc").unwrap().flatten() {
+                let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else { continue };
+                let Ok(env) = std::fs::read(format!("/proc/{pid}/environ")) else { continue };
+                let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+                let zombie = stat.rsplit_once(')').is_some_and(|(_, r)| r.trim_start().starts_with('Z'));
+                if !zombie && env.split(|&b| b == 0).any(|kv| kv == format!("ANYTIME_TEST_TAG={tag}").as_bytes()) {
+                    alive.push(pid);
+                }
+            }
+            if alive.is_empty() {
+                return;
+            }
+            assert!(Instant::now() < deadline, "processes left behind: {alive:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[test]
+fn a_memory_limit_stops_the_run() {
+    let path = write("hard-memory.ofn", &hard_ontology(200, 25, 7));
+    let tag = format!("km-anytime-test-{}-memory", std::process::id());
+    let t0 = Instant::now();
+    // 1 MB: the supervisor alone holds more.
+    let out = km(&["--lines", "--memory-limit", "0.001"], &path, &[("ANYTIME_TEST_TAG", &tag)]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(t0.elapsed() < Duration::from_secs(5));
+    let partial = lines(&out);
+    assert_eq!(partial.mark.as_deref(), Some("INCOMPLETE\tmemory limit"));
+    assert_eq!(partial.consistent, "?");
+    assert_no_process_with_tag(&tag);
+    // a generous memory limit alone gives the complete answer
+    let small = write("small-memory.ofn", SMALL);
+    let out = km(&["--lines", "--memory-limit", "64"], &small, &[]);
+    assert_eq!(lines(&out).mark.as_deref(), Some("COMPLETE"));
+}
+
+#[test]
+fn limits_cannot_be_combined_with_checked_or_extended_answers() {
+    let path = write("small-refused.ofn", SMALL);
+    let refused: &[(&[&str], &[(&str, &str)])] = &[
+        (&["--certified"], &[]),
+        (&["--cbalg-checker", "/nonexistent"], &[]),
+        (&["--el-front-checker=/nonexistent"], &[]),
+        (&["--realize"], &[]),
+        (&["--properties"], &[]),
+        (&["--top"], &[]),
+        (&["--export-model", "/nonexistent/model.jsonl"], &[]),
+        (&[], &[("KM_LEAN_CHECKERS", "/nonexistent")]),
+        (&[], &[("KM_CLASSIFICATION_CHECK", "1")]),
+        (&[], &[("KM_FRONTEND_CHECK", "1")]),
+    ];
+    for (args, env) in refused {
+        let mut a: Vec<&str> = args.to_vec();
+        a.extend(["--time-limit", "10"]);
+        let out = km(&a, &path, env);
+        assert_eq!(out.status.code(), Some(2), "{args:?} {env:?}");
+        assert!(out.stdout.is_empty(), "{args:?} {env:?}");
+    }
+    for bad in [["--time-limit", "0"], ["--time-limit", "-1"], ["--memory-limit", "x"]] {
+        assert_eq!(km(&bad, &path, &[]).status.code(), Some(2), "{bad:?}");
+    }
+    assert_eq!(km(&[], &path, &[("KM_TIME_LIMIT", "soon")]).status.code(), Some(2));
+}
+
+#[test]
+fn an_inconsistent_el_part_gives_the_complete_inconsistent_answer() {
+    // The hard input plus an EL inconsistency: whether the normal run or the
+    // EL lower bound finds it first, the answer is the complete one.
+    let hard = hard_ontology(200, 25, 7);
+    let text = hard.trim_end().strip_suffix(')').unwrap().to_string()
+        + "Declaration(Class(:X)) Declaration(Class(:Y)) Declaration(NamedIndividual(:a))
+ClassAssertion(:X :a)
+SubClassOf(:X :Y)
+DisjointClasses(:X :Y)
+)
+";
+    let path = write("inconsistent.ofn", &text);
+    let plain = lines(&km(&["--lines"], &path, &[]));
+    assert_eq!(plain.consistent, "0");
+    for limit in ["0.5", "30"] {
+        let limited = lines(&km(&["--lines", "--time-limit", limit], &path, &[]));
+        assert_eq!(limited.consistent, "0", "limit {limit}");
+        assert_eq!(limited.mark.as_deref(), Some("COMPLETE"), "limit {limit}");
+        assert_eq!(limited.unsat, plain.unsat, "limit {limit}");
+        assert!(limited.subs.is_empty());
+    }
+}
