@@ -18931,6 +18931,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         // (`SynchronousKPSetClassState::certain_subsumer`).
         if let Some(h) = anytime_harvest.borrow_mut().as_mut() {
             if h.due() {
+                let started = std::time::Instant::now();
                 let mut pairs = out.subsumptions.clone();
                 let items = kpset_state.ontology_item.get_concept_satisfiable_test_item_container();
                 for (subject, item) in kpset_state.item_ids.iter().enumerate() {
@@ -18945,7 +18946,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                         }
                     }
                 }
-                h.offer(&tin.concepts, &pairs, &out.unsatisfiable, anytime_sat_witness.get(), true);
+                h.offer_since(started, &tin.concepts, &pairs, &out.unsatisfiable, anytime_sat_witness.get(), true);
             }
         }
         // Konclude does not begin possible-subsumption calculations until

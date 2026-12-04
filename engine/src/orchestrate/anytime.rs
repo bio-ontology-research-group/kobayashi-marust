@@ -307,10 +307,19 @@ impl CbSnapshotter {
     /// `consistent`: the reasoner has a model of its whole input (only a
     /// tableau over a faithful, ABox-free input says so).
     pub fn write(&mut self, rows: &[(String, Vec<String>)], inconsistent: bool, consistent: bool) {
+        self.write_since(Instant::now(), rows, inconsistent, consistent);
+    }
+
+    /// [`write`](Self::write), charging the snapshot with its cost since
+    /// `started` (when the caller began to build `rows`): the interval to the
+    /// next snapshot is ten times that cost, so snapshots take about a tenth
+    /// of the writer's time.
+    pub fn write_since(&mut self, started: Instant, rows: &[(String, Vec<String>)], inconsistent: bool, consistent: bool) {
         if inconsistent || snapshot_dir().is_none() {
+            self.last = Some(Instant::now());
             return;
         }
-        let t0 = Instant::now();
+        let t0 = started;
         #[derive(serde::Serialize)]
         struct Snap<'a> {
             format: &'a str,
@@ -367,8 +376,9 @@ pub fn engine_progress<F: FnOnce() -> (Vec<(String, Vec<String>)>, bool)>(rows: 
         let mut c = c.borrow_mut();
         if let Some(s) = c.as_mut() {
             if s.due() {
+                let started = Instant::now();
                 let (rows, inconsistent) = rows();
-                s.write(&rows, inconsistent, false);
+                s.write_since(started, &rows, inconsistent, false);
             }
         }
     });
@@ -407,6 +417,20 @@ impl TableauHarvest {
         satisfiable_witness: bool,
         force: bool,
     ) {
+        self.offer_since(Instant::now(), names, subsumptions, unsatisfiable, satisfiable_witness, force);
+    }
+
+    /// [`offer`](Self::offer), charging the snapshot with its cost since
+    /// `started` (when the caller began to collect `subsumptions`).
+    pub fn offer_since(
+        &mut self,
+        started: Instant,
+        names: &[String],
+        subsumptions: &[(usize, usize)],
+        unsatisfiable: &[usize],
+        satisfiable_witness: bool,
+        force: bool,
+    ) {
         if !force && !self.snap.due() {
             return;
         }
@@ -422,7 +446,7 @@ impl TableauHarvest {
         }
         let rows: Vec<(String, Vec<String>)> =
             rows.into_iter().filter_map(|(a, sups)| Some((name(a)?, sups))).collect();
-        self.snap.write(&rows, false, self.may_claim_consistency && satisfiable_witness);
+        self.snap.write_since(started, &rows, false, self.may_claim_consistency && satisfiable_witness);
     }
 }
 

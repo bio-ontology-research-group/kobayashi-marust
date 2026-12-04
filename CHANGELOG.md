@@ -19,9 +19,20 @@ Details: [docs/ANYTIME.md](docs/ANYTIME.md).
   inconsistency was established. Exit code 0, with one stderr line saying the
   answer may be incomplete.
 - Sources of a partial answer: the closure of the told subsumptions, EL
-  completion of the EL clauses of the ontology (the others left out), and the
-  subsumptions the running CB engine has already derived (snapshot files
-  replaced by atomic rename). The Konclude-port tableau is not harvested.
+  completion of the EL clauses of the ontology (the others left out), the
+  subsumptions the running CB engine has already derived, and what the
+  running Konclude-port tableau has committed (its result rows and the
+  trusted subsumer sets of its classifier, also in the HT-first phase of the
+  automatic race). Snapshot files are replaced by atomic rename.
+- A snapshot is used only when the input of the engine that wrote it is shown
+  to be part of the ontology's clause set (clause fingerprints compared by
+  the supervisor); anything else is ignored, so a route that rewrites the
+  clause set cannot leak rows.
+- A partial answer says `consistent: true` (`CONSISTENT 1`) when the tableau
+  found a model of exactly the ontology's clause stream and that stream is
+  exact for satisfiability (no ABox, nominal, data value, datatype or rule,
+  nothing dropped). Otherwise consistency stays unknown unless an
+  inconsistency was found.
 - Refused with exit 2 in combination with a limit: `--certified`,
   `--cbalg-checker`, `--el-front-checker`, `KM_LEAN_CHECKERS`, the strict
   classification checks, `--realize`, `--properties`, `--data-properties`,
