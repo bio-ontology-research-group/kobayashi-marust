@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.9.3] - 2026-12-04
 
 More W3C OWL 2 conformance tests pass (conformance/owl2/README.md): approved
 OWL 2 DL runs on the command line 58 of 60 in functional syntax (1.9.2: 52)
