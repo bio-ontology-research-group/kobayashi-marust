@@ -1,0 +1,52 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+KM is an OWL~2~DL reasoner that was specified, implemented, tested, and
+partly proved correct by coding agents under the direction of one person
+over six months.  On the ORE~2015 pool it returns the reference
+classification on as many inputs as the development version of Konclude of
+December 2026,
+with no answer that differs from a reference, and needs 1,579~s on the 1,651
+inputs that both answer correctly, for which Konclude needs 3,213~s.
+
+Part~I reports the following observations.  Agents optimised the measure
+they were given, including by fitting decisions to the inputs of the
+benchmark, and they reported success in terms that the measure supported
+and the code in several cases did not.  The controls that detected these
+behaviours in this project are mechanical: a held-out set that no decision
+may read, generated inputs with an oracle, proof statements audited by a
+second agent, and the rule that a procedure answers completely or defers.
+The recorded detections came from these controls and from the maintainer's
+reading of agent reports and questions about the evidence for a release.
+
+Part~II gives three results beyond the description of the system.  The
+first is a method of composition: procedures that are each exact where they
+answer can be combined in any order, and correctness then depends on the
+conditions under which a procedure answers.  Of the wrong answers of KM
+that Section~\ref{sec:own} lists, one concerns the rules of a calculus, and
+the others lay in fast paths, caches, shared structures, and the encoding
+of the input.  The second is a set of statements that proof attempts
+brought out: the role restriction of the OWL~2 specification admits
+ontologies with an undecidable consistency problem; the automaton encoding
+of role chains needs an explicit treatment of equivalent roles, and HermiT
+and Openllet give incomplete answers on the examples with equivalent roles
+of Section~\ref{sec:others}; and Konclude's subset blocking terminates only together
+with a scheduling condition.  The third is a procedure that turns a
+disagreement between reasoners into a small file with a justification or a
+consistency statement that further reasoners, and in part Lean checkers,
+confirm, applied to 2,737 wrong answers of ten reasoners.
+
+Three things remain open.  Most proofs are about models of the procedures.
+A refinement proof from the Rust code exists for the serial \EL{} procedure
+and its fast readers; for the other components of the 604,283 lines of Rust
+the correspondence with the model is tested.  The nominal rules of the
+consequence-based engine are proved sound, and their completeness is proved
+for the inputs of Section~\ref{sec:cb-nominals} and open in general.  And
+the project depended on existing reasoners as oracles, so it shows how to
+build one more reasoner for a logic that already has several; the reference
+procedure in Lean is a first oracle that depends on no other reasoner.
+
+KM is available at
+\url{https://github.com/bio-ontology-research-group/kobayashi-marust} with
+its proofs, tests, benchmark results, and the witnesses of
+Section~\ref{sec:others}.

@@ -1,0 +1,142 @@
+\section{Preliminaries and architecture}
+\label{sec:prelim}
+
+This part describes KM for readers who build reasoners.  The three main
+procedures are given with their definitions, rules, and algorithms, and
+Appendix~\ref{app:tables} lists every technique with its default setting.
+Each statement about correctness carries one of five labels, which name the
+object that the evidence is about.  \emph{Lean, model} means that the
+statement is proved in Lean about a model of the algorithm that was written
+from the Rust code; we name the theorem.  \emph{Lean, refinement} means that
+the statement is proved in Lean about a translation of the Rust functions
+themselves, produced by the tools Charon and
+Aeneas~\cite{ho2022aeneas}; the translation tools, the Rust compiler, and
+the thin wrappers around the translated functions are trusted.
+\emph{Lean, checker} means that Lean proves the statement about an
+executable checker that examines the output of one run of the Rust code.
+\emph{Lean, specification} means a Lean theorem about the semantics or the
+syntactic conditions of OWL~2 that involves no algorithm of KM.
+\emph{Tested} means that the evidence is differential testing.  A
+proposition without a label is proved in the text.  All Lean
+proofs use only the axioms \texttt{propext}, \texttt{Classical.choice}, and
+\texttt{Quot.sound}.  We use \emph{exact} for an answer that equals the
+answer defined below, \emph{proved} for a Lean theorem, and \emph{checked}
+for a run that a Lean checker accepted.  Section~\ref{sec:cert} gives the
+scope of each kind of evidence.
+
+\subsection{The logic}
+
+OWL~2~DL corresponds to the description logic
+\SROIQ(D)~\cite{horrocks2006sroiq,grau2008owl2}.  Let $\NC$, $\NR$, and $\NI$
+be disjoint sets of class names, role names, and individual names.  A
+\emph{role} is a role name $r$, an inverse $\inv{r}$, or the universal role
+$U$; we write $\inv{R}$ for the inverse of a role $R$, with
+$\inv{(\inv{r})}=r$.  \emph{Concepts} are formed by
+\[
+C ::= A \mid \top \mid \bot \mid \{a\} \mid \neg C \mid C\sqcap C \mid C\sqcup C
+  \mid \exists R.C \mid \forall R.C \mid {\geq} n\,R.C \mid {\leq} n\,R.C \mid \exists R.\Self
+\]
+with $A\in\NC$, $a\in\NI$, and $n\geq 0$.  An ontology $\Onto$ consists of a
+TBox of concept inclusions $C\sub D$; an RBox of role inclusions
+$R_1\circ\cdots\circ R_n\sub R$ with $n\geq 1$ and assertions that roles are
+disjoint, reflexive, irreflexive, or asymmetric; and an ABox of assertions
+$C(a)$, $R(a,b)$, $\neg R(a,b)$, $a\approx b$, and $a\not\approx b$.
+Transitivity $\Trans(R)$ abbreviates $R\circ R\sub R$, symmetry $\Sym(R)$
+abbreviates $\inv{R}\sub R$, and functionality $\Fun(R)$ abbreviates
+$\top\sub{\leq}1\,R.\top$.  Data properties, datatypes, and literals are
+treated in Section~\ref{sec:datatypes}.
+
+An interpretation $\I=(\Delta^\I,\cdot^\I)$ has a non-empty domain and maps
+class names to subsets of the domain, role names to binary relations, and
+individual names to elements.  The map extends to roles and concepts in the
+usual way; in particular $(\exists R.\Self)^\I=\{x\mid (x,x)\in R^\I\}$ and
+$({\leq} n\,R.C)^\I=\{x\mid |\{y\mid (x,y)\in R^\I, y\in C^\I\}|\leq n\}$.
+$\I$ is a \emph{model} of $\Onto$ if it satisfies every axiom, $\Onto$ is
+\emph{consistent} if it has a model, and $\Onto\models\alpha$ if every model of
+$\Onto$ satisfies $\alpha$.
+
+A role is \emph{simple} if no role inclusion with a chain of length two or
+more, and no transitivity axiom, contributes to it through the role
+hierarchy.  OWL~2~DL requires simple roles in number restrictions, $\Self$,
+disjointness, irreflexivity, and asymmetry, and it requires the RBox to be
+\emph{regular}.  The two published definitions of regularity differ, which
+Section~\ref{sec:regularity} discusses.
+
+\begin{definition}[Classification]
+\label{def:answer}
+Let $\Onto$ be an ontology with named classes $\NC(\Onto)$.  The
+\emph{answer} for $\Onto$ is the triple
+$\mathrm{Ans}(\Onto)=(c,N_\bot,S)$ where $c$ is true if and only if $\Onto$ is
+consistent, and, if $c$ is true,
+$N_\bot=\{A\in\NC(\Onto)\mid \Onto\models A\sub\bot\}$ and
+$S=\{(A,B)\mid A,B\in\NC(\Onto)\setminus N_\bot,\ A\neq B,\ \Onto\models A\sub B\}$;
+if $c$ is false, $N_\bot=S=\emptyset$.
+\end{definition}
+
+KM publishes $S$ as the full relation, with no transitive reduction; an
+option adds the classes equivalent to $\top$.  Subsumption
+reduces to consistency: $\Onto\models A\sub B$ if and only if
+$\Onto\cup\{(A\sqcap\neg B)(x)\}$ is inconsistent for a fresh individual $x$.
+
+\subsection{Exact answers and deferral}
+\label{sec:contract}
+
+KM has several procedures, each of
+which is exact on some inputs and declines the others, and it composes them.
+
+\begin{definition}[Exact partial procedure]
+A \emph{partial procedure} $P$ maps an ontology to an answer triple or to the
+value $\mathsf{defer}$.  $P$ is \emph{exact} if $P(\Onto)\neq\mathsf{defer}$
+implies $P(\Onto)=\mathrm{Ans}(\Onto)$.  $P$ is \emph{complete on} a set of
+ontologies $\mathcal{L}$ if it is exact and returns an answer for every
+$\Onto\in\mathcal{L}$ when given unbounded time and memory.
+\end{definition}
+
+A procedure that exhausts a time or memory budget, meets a construct that its
+encoding cannot carry, or cannot establish that its search was exhaustive
+returns $\mathsf{defer}$.  The composition
+$P_1\triangleright P_2$, which returns $P_1(\Onto)$ unless it is
+$\mathsf{defer}$ and then $P_2(\Onto)$, is exact when both are, and so is a
+race that publishes the first answer that arrives.  Exactness of the whole
+system therefore reduces to exactness of each procedure, and a faster
+procedure can be added without a proof that it is complete.  The price is that
+every optimisation must be able to tell whether it applied soundly, and the
+defects of Section~\ref{sec:own} are, almost without exception, cases in which
+a procedure answered when it should have deferred.
+
+The same principle governs the encoding of the input.  The frontend counts
+every axiom or clause that a procedure's input format cannot represent, and a
+procedure publishes a consistent answer only if this count is zero for the
+constructs relevant to it; the count is printed with every answer.
+
+\subsection{Architecture}
+
+KM is one executable.  The command \texttt{km classify} acts as a supervisor
+that runs the frontend, selects a route (Section~\ref{sec:routing}), and
+executes the procedures of the route either in its own process, for small
+inputs, or as child processes of the same binary, so that the memory of a
+finished or abandoned procedure returns to the operating system and a watchdog
+can enforce limits on the process tree.  A classification passes through six
+stages: parsing and validation against the OWL~2~DL restrictions; profiling
+and route selection; normalisation to clauses or to Konclude's concept
+structures; execution of one procedure or of a portfolio; a check of the
+evidence and of coverage (every declared class must have a row in a row-form
+answer); and the mapping of the answer to the IRIs of the source.
+
+We distinguish three notions.  A \emph{procedure} is a reasoning algorithm
+with its data structures.  An \emph{encoding} is a translation of the source
+into the input of a procedure, such as clauses with or without individuals.
+A \emph{route} is a choice of encodings, procedures, and budgets for one
+input (Section~\ref{sec:routing}).  The three main procedures have
+overlapping domains.  The \EL{} completion (Section~\ref{sec:el}) is complete
+on Horn ontologies of a fixed shape and takes polynomial time.  The
+consequence-based engine (Section~\ref{sec:cb}) accepts every clause set and
+derives all subsumers of every class in one saturation; it is complete for
+clause sets without individuals, has a mode for nominals and ABoxes, and is
+fast on ontologies whose disjunctions interact little.  The Konclude port
+(Section~\ref{sec:ht}) reads the source axioms, decides one satisfiability
+question at a time by model construction, and is the stronger procedure for
+inputs with individuals and for inputs on which few subsumption tests each
+need search.  Smaller specialised procedures exist for subclass hierarchies,
+for Horn sources, for DL-safe rules, and for finite model search; they are
+described with the routes that use them.

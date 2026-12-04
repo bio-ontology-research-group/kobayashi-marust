@@ -1,0 +1,376 @@
+\section{Wrong answers of other reasoners, with proofs}
+\label{sec:others}
+
+Differential testing compares reasoners, and a comparison ends in one of two
+ways: the reasoners agree, or one of them is wrong.  Over the project KM
+disagreed with every reasoner we ran.  In most early cases KM was wrong
+(Section~\ref{sec:own}).  This section collects the cases in which the other
+reasoner was wrong.  Every answer that we count as wrong has a witness for one selected
+difference from the reference, confirmed by further reasoners
+(Section~\ref{sec:wrong-answer-proofs}).  The examples in the later
+subsections each come with a small ontology and a proof of the correct
+answer from the semantics that a reader can verify by hand, so that the proofs
+establish these claims independently of the output of any reasoner.
+
+The reasoners and versions are Konclude~v0.7.0 and its development version of 1~December 2026, written
+Konclude-dev below, HermiT~v1.4.5.519, written HermiT~v1.4.5 below,
+Openllet~v2.6.5,
+FaCT++~v1.6.5, JFact~v5.0.3, Sequoia~v0.6.1-alpha, ELK~v0.6.0, Whelk~v2.0.0,
+RustDL~v0.4.44, and OxidOWL~v2.1.2.  The repository records the commit and
+the binary of every build.
+
+\subsection{Wrong-answer witnesses}
+\label{sec:wrong-answer-proofs}
+
+In the benchmarks of Section~\ref{sec:eval}, an answer counts as wrong when
+it differs from the reference answer of the input, which is the answer of a
+plurality of eight reasoners.  A plurality is evidence and can itself be
+wrong, so for the release of December 2026 we constructed a \emph{witness}
+for each of the 2,737 wrong answers of the ten other reasoners: 2,314
+classification answers and 423 consistency answers, on 1,708 ORE ontologies
+and 480 generated ones.
+
+For an entailment $\alpha$ that a reasoner missed, the witness is a
+justification $J\subseteq\Onto$.  It is computed by
+QuickXplain~\cite{junker2004quickxplain} over the star
+module~\cite{cuencagrau2008modular} of the signature of $\alpha$, the
+fixpoint of alternately extracting the $\bot$-locality and the
+$\top$-locality module, followed by
+a pass that tries to delete each axiom once.  The oracle is HermiT; where
+HermiT fails on the module, it is Openllet or JFact, and for five
+subsumptions Konclude or KM.  Let $Q$ be the assertions that refute $\alpha$
+at a fresh individual $x$, namely $A(x),\neg B(x)$ for $\alpha=A\sub B$.  The
+witness is then checked by consistency tests on small files: $J\cup Q$ is
+inconsistent, and $(J\setminus\{\beta\})\cup Q$ is consistent for every
+$\beta\in J$, so $J$ is minimal with respect to set inclusion.  For a claim
+that is false, such as a subsumption that the ontology does not entail or a
+verdict ``inconsistent'' for a consistent ontology, the witness is the
+statement that $\Onto\cup Q$ is consistent, together with a subset
+$S\subseteq\Onto$, reduced by QuickXplain with the erring reasoner as the
+oracle, on which that reasoner still makes the false claim, and the
+statement that $S\cup Q$ is consistent.  The reduction succeeded in 120
+runs, one per witness and erring reasoner; 15 further runs exceeded their
+time, and in 5 the reasoner did not repeat its claim on the subset through
+its other interface.  For these the witness consists of the statement about
+$\Onto\cup Q$ alone.  A witness establishes one difference per wrong answer; the other rows of
+the reference rest on the plurality.
+
+A witness counts as \emph{confirmed} when at least two of HermiT, Openllet,
+JFact, and the two Konclude versions agree with every check and more of them
+agree than contradict, where a reasoner is excluded on an input on which it
+gave a wrong answer itself, and only HermiT and Openllet count for a
+justification with rules; a witness with a hand proof needs one of them
+and KM.  A confirming reasoner contradicts a confirmed witness in 178
+cases, Konclude~v0.7.0 in 165 of them.  All 2,737 wrong answers have a confirmed witness.  The 1,157
+distinct witnesses comprise 1,036 justifications and 121 consistency
+statements.  The justifications are small: the median has 4 axioms, 975 have
+at most 10, and 176 consist of a single axiom.
+
+Confirmation is agreement among reasoners.  Three stronger kinds of evidence
+exist for parts of the set.  Six witnesses that involve functionality or
+$\Self$ have a proof from the semantics written by hand, of the kind given
+in the following subsections.  KM's Lean checkers accept KM's certificate of
+the entailment for 474 of the 1,036 justifications; the others take routes
+without a checker.  And the Lean checker for finite models accepts a model
+for 3,557 of the 4,656 minimality checks and for 71 of the 121 consistency
+statements.  Of the 85 accepted models behind the latter, one is a model of
+$\Onto\cup Q$ and 84 are models of a reduced $S\cup Q$, which establish
+the error of the reasoner on the reduced input.  For 472
+justifications a derivation in a small set of textbook rules was generated
+as an explanation for readers; this rule set is unverified.
+
+Table~\ref{tab:wrong-counts} gives the counts by reasoner.  The witnesses
+make the numbers auditable: each is a file of a few axioms and a query.
+
+\begin{table}[t]
+\centering
+\caption{Answers that differ from the reference and have a confirmed
+witness, by reasoner, over the ORE pool and the generated ontologies, for
+classification and consistency together.  For ELK and Whelk the count
+includes incomplete answers on inputs outside OWL~2~EL, which the text
+separates.}
+\label{tab:wrong-counts}
+\small
+\begin{tabular}{@{}lr@{\qquad}lr@{}}
+\toprule
+Reasoner & Answers & Reasoner & Answers \\
+\midrule
+OxidOWL v2.1.2 & 830 & FaCT++ v1.6.5 & 41 \\
+ELK v0.6.0 & 792 & RustDL v0.4.44 & 34 \\
+Whelk v2.0.0 & 741 & Konclude v0.7.0 & 16 \\
+JFact v5.0.3 & 215 & Openllet v2.6.5 & 14 \\
+Sequoia v0.6.1-alpha & 48 & Konclude-dev & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The counts of ELK and Whelk fall into three parts.  Both implement
+OWL~2~EL and report the constructs they ignore.  Of their 1,533 answers in
+the table, 1,238 are on ontologies outside EL and 202 on EL ontologies with
+datatypes, where an incomplete answer is the documented behaviour; the
+remaining 93 are errors within the supported language, and one of them is
+the last example of this section.  
+
+The examples of the following subsections are stored inputs of the
+repository at v1.9.2 (Table~\ref{tab:artifacts}).  A witness directory
+holds the reduced ontology, the query, the table of consistency checks by
+the trusted reasoners, the results of the Lean checkers, and the derivation
+or the hand proof where one exists; the versions and command lines of the
+reasoners are recorded once for the collection, in its description and
+scripts.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Stored inputs of the examples.  Witnesses are directories of
+\texttt{results/benchmarks/2026-12-01-wrong-answer-proofs/witnesses}.}
+\label{tab:artifacts}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Example & Reasoner with the error & Stored input \\
+\midrule
+$\Onto_1$ (Proposition~\ref{prop:k1}) & Konclude v0.7.0 & witness \texttt{w0820} \\
+$\Onto_2$ (Proposition~\ref{prop:k694}) & Konclude v0.7.0, Konclude-dev & witness \texttt{w0694} \\
+$\Onto_3$ (Proposition~\ref{prop:k2}) & Konclude-dev & witness \texttt{w0971} \\
+$\Onto_4$ (Proposition~\ref{prop:h1}) & HermiT, Openllet & \texttt{tools/cb\_differential/chain\_probes/eqv1.ofn} \\
+$\Onto_5$ (Proposition~\ref{prop:o1}) & Openllet & witness \texttt{w0698} \\
+$\Onto_6$ & FaCT++ & witness \texttt{w0019}, one of 22 \\
+$\Onto_7$ (Proposition~\ref{prop:s1}) & Sequoia & witness \texttt{w0676} \\
+$\top\sub C$ (Section~\ref{sec:others-el}) & Whelk, OxidOWL & witness \texttt{w0047}, one of 61 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The procedure also tested KM.  All of KM's answers agree with the witnesses.
+The Lean checker for finite models rejected 53 of the structures that
+KM~v1.9.0 exported as models (Section~\ref{sec:own}).
+
+\subsection{Konclude}
+
+Konclude is the fastest of the reasoners we compared and the one whose
+answers KM's agree with most often.  The witnesses nevertheless show three
+families of errors.  The first concerns functional roles together with
+$\Self$.
+
+\begin{proposition}
+\label{prop:k1}
+Let $\Onto_1=\{\Fun(\inv{r}),\ B\sub\exists r.\Self,\ D\sub\exists r.B\}$.
+Then $\Onto_1\models D\sub B$.
+\end{proposition}
+
+\begin{proof}
+Let $\I\models\Onto_1$ and $x\in D^\I$.  There is $y\in B^\I$ with
+$(x,y)\in r^\I$, and $(y,y)\in r^\I$ because $y\in B^\I$.  Both $x$ and $y$
+are $r$-predecessors of $y$, and $\inv{r}$ is functional, so $x=y$ and
+$x\in B^\I$.
+\end{proof}
+
+Konclude~v0.7.0 reports $\Onto_1\cup\{D(x),\neg B(x)\}$ as consistent.  The
+same holds for the variant
+$\{\Fun(r),\ B\sub\exists\inv{r}.G,\ G\sub\exists\inv{r}.\Self\}$, which
+entails $B\sub G$ by the mirrored argument.  Konclude~v0.7.0 contradicts 165
+of our small justifications, almost all of this kind: functional or inverse
+functional roles with $\Self$, symmetry, or inverses.  A node that is its own
+successor is the situation in which KM's port had a defect as well
+(Section~\ref{sec:own}), and we suspect a common cause in the handling of
+self-loops when two nodes are merged.
+
+\begin{proposition}
+\label{prop:k694}
+Let $\Onto_2=\{\Fun(r),\ A\sub\exists r.\Self,\ C\sub\exists\inv{r}.A,\
+E\sub\exists\inv{r}.C,\ C\sqcap E\sub\bot\}$.  Then $\Onto_2\models E\sub\bot$.
+\end{proposition}
+
+\begin{proof}
+Let $x\in E^\I$.  There are $y\in C^\I$ with $(y,x)\in r^\I$ and $z\in A^\I$
+with $(z,y)\in r^\I$, and $(z,z)\in r^\I$.  Functionality of $r$ at $z$ gives
+$y=z$, so $(y,y)\in r^\I$, and functionality at $y$ gives $x=y$.  Then
+$x\in C^\I\cap E^\I$, which is empty.
+\end{proof}
+
+Konclude~v0.7.0 misses this entailment on the five-axiom ontology, and
+Konclude-dev misses it when classifying the generated ontology from which
+the axioms are taken.
+
+The second family concerns equivalent roles.
+
+\begin{proposition}
+\label{prop:k2}
+Let $\Onto_3=\{q\sub r,\ r\sub q,\ \Fun(r),\ s\sub q,\
+A\sub\exists s.B\sqcap\exists s.C,\ B\sqcap C\sub\bot\}$.  Then
+$\Onto_3\models A\sub\bot$.
+\end{proposition}
+
+\begin{proof}
+Let $x\in A^\I$, with $s$-successors $y\in B^\I$ and $z\in C^\I$.  Both are
+$q$-successors and hence $r$-successors of $x$, so $y=z\in B^\I\cap C^\I$,
+which is empty.
+\end{proof}
+
+Konclude-dev classifies $A$ as satisfiable in the generated ontology that
+contains these axioms; Konclude~v0.7.0 answers the small file correctly.
+
+The third family concerns datatypes.  ORE ontology 15682 is a wine ontology
+with two datatype definitions whose ranges are literally the same interval:
+\begin{align*}
+&\mathsf{DatatypeDefinition}(\mathit{HighPrice}\ \ \mathsf{double}[\geq 0.0,\leq 10000.0]),\\
+&\mathsf{DatatypeDefinition}(\mathit{LowPrice}\ \ \mathsf{double}[\geq 0.0,\leq 10000.0]),\\
+&\mathit{HighPriceWine}\equiv\exists\mathit{hasPrice}.\mathit{HighPrice},\qquad
+\mathit{LowPriceWine}\equiv\exists\mathit{hasPrice}.\mathit{LowPrice}.
+\end{align*}
+A datatype definition fixes the value space of the defined datatype to that
+of its range, so the two datatypes have equal extensions in every
+interpretation, and the two classes are equivalent.  Both Konclude versions
+omit the two subsumptions; HermiT, Openllet, JFact, and KM report them
+(witness \texttt{w0227}; the dispute is recorded in
+\path{results/benchmarks/2026-12-01-competitors/README.md}).  The
+ontology is presumably a modelling error, and the reasoner's task is to show
+its consequences.
+
+Two further observations concern exit status and resource use.
+Konclude exits with status 0 and an empty result on ontologies with SWRL
+rules that its parser rejects, which a benchmark harness counts as an answer
+unless it checks for this (ORE ontology 15516, \path{docs/CONTESTED-GOLD.md}).
+And on ORE ontology 4669 Konclude~v0.7.0 did not
+finish within 3,600~s and 53~GB (\path{docs/ORE-4669-KONCLUDE-VERIFICATION.md}).
+
+\subsection{HermiT and Openllet}
+
+HermiT was our principal oracle, and across 64,000 generated cases and the
+benchmark pools we found no wrong classification answer of HermiT on an
+input it accepted.  We found one family of wrong consistency answers by
+hand, while testing KM's repair of the automaton builder for equivalent
+roles (Section~\ref{sec:automata}).
+
+\begin{proposition}
+\label{prop:h1}
+Let $\Onto_4=\{R\sub S,\ S\sub R,\ \Trans(S),\ P\circ Q\sub R,\
+A\sub\exists P.\exists Q.\exists P.\exists Q.C,\ \exists R.C\sub D\}$.  Then
+$\Onto_4\models A\sub D$.
+\end{proposition}
+
+\begin{proof}
+Let $x\in A^\I$.  There are $u,b,v,d$ with $(x,u)\in P^\I$,
+$(u,b)\in Q^\I$, $(b,v)\in P^\I$, $(v,d)\in Q^\I$, and $d\in C^\I$.  The
+chain gives $(x,b)\in R^\I$ and $(b,d)\in R^\I$.  Both pairs are in $S^\I$
+by $R\sub S$, so $(x,d)\in S^\I$ by transitivity, and $(x,d)\in R^\I$ by
+$S\sub R$.  Hence $x\in(\exists R.C)^\I\subseteq D^\I$.
+\end{proof}
+
+HermiT~v1.4.5 and Openllet~v2.6.5 both report
+$\Onto_4\cup\{A(x),\neg D(x)\}$ as consistent; JFact and KM report it as
+inconsistent.  The RBox is regular.  The error has the signature of the
+defect that KM had: the automaton for $R$ is built by unfolding its
+sub-roles, the unfolding reaches $S$ and then $R$ again and stops, and the
+transitivity that $R$ inherits from its equivalent $S$ is lost.  That two
+independent implementations, and for a time a third, share this error
+suggests that it lies in a common reading of the construction and that the
+case of equivalent roles deserves an explicit statement in descriptions of
+the automaton encoding.
+
+Openllet has further errors of its own.
+
+\begin{proposition}
+\label{prop:o1}
+Let $\Onto_5=\{\Fun(\inv{r}),\ s\sub r,\ B\sub{\geq}3\,s.C,\
+C\sub\exists\inv{r}.A\sqcap\exists\inv{r}.G\}$.  Then $\Onto_5\models B\sub A$.
+\end{proposition}
+
+\begin{proof}
+Let $x\in B^\I$.  It has an $s$-successor $y\in C^\I$, and $(x,y)\in r^\I$.
+There is $u\in A^\I$ with $(u,y)\in r^\I$.  Since $\inv{r}$ is functional,
+$u=x$, so $x\in A^\I$.
+\end{proof}
+
+Openllet reports $\Onto_5\cup\{B(x),\neg A(x)\}$ as consistent.  It also
+rejects literals of type \texttt{xsd:anyURI} that contain a space, which
+the lexical space of XML Schema~1.1 admits, and reports ORE ontology 3545
+as inconsistent because of one such data assertion (record in
+\path{results/benchmarks/2026-12-01-competitors/README.md}).
+
+Through the OWL API we compared KM's plugin with HermiT on 2,156 calls whose
+results differed, over 14 generated ontologies with nominals (release notes
+of v1.7.0).  HermiT's own
+consistency test, applied to each differing row, decided 2,154 for KM: the
+rows that \texttt{getTypes} and \texttt{getObjectPropertyValues} of HermiT
+omit are entailed according to HermiT's \texttt{isEntailed}.  HermiT also
+rejects seven ORE ontologies whose SWRL rules contain built-in atoms
+(\path{docs/V1.7.0-PARITY-FINAL.md}), and it counts the instant
+\texttt{T24:00:00} of one day as a value distinct from \texttt{T00:00:00}
+of the next, which XML Schema~1.1 identifies, so that
+${\geq}2\,p.\mathsf{dateTime}[t,t]$ with such a $t$ is satisfiable for
+HermiT (\path{docs/DATATYPES.md}).
+
+\subsection{FaCT++, JFact, and Sequoia}
+
+FaCT++ errs on typed literals.  Let
+$\Onto_6=\{\mathsf{DataPropertyRange}(p\ \mathsf{xsd{:}string}),\
+p(a,\texttt{"x"@en})\}$.  The value of a literal with a language tag is a
+pair of a string and a tag, which lies in the value space of
+\texttt{rdf:PlainLiteral} and outside that of \texttt{xsd:string}, so
+$\Onto_6$ is inconsistent.  FaCT++ reports it as consistent, and 22 of its
+wrong answers on the ORE pool are of this kind.  JFact inherits a part of
+them and adds wrong verdicts ``inconsistent'' on consistent ontologies with
+datatypes.
+
+Sequoia implements the calculus of Section~\ref{sec:cb}, and it misses an
+entailment that depends on symmetry and functionality.
+
+\begin{proposition}
+\label{prop:s1}
+Let $\Onto_7=\{\Fun(r),\ \Sym(r),\ s\sub r,\ D\sub\exists s.E,\
+E\sub\exists s.E\}$.  Then $\Onto_7\models D\sub E$.
+\end{proposition}
+
+\begin{proof}
+Let $x\in D^\I$.  There are $y\in E^\I$ with $(x,y)\in s^\I$ and $z\in E^\I$
+with $(y,z)\in s^\I$.  Then $(x,y)\in r^\I$ and $(y,z)\in r^\I$, and
+$(y,x)\in r^\I$ by symmetry.  Functionality of $r$ at $y$ gives $x=z$, so
+$x\in E^\I$.
+\end{proof}
+
+Sequoia omits $D\sub E$, and Konclude~v0.7.0 reports the refuting file as
+consistent.
+
+\subsection{ELK, Whelk, and the reasoners written with agents}
+\label{sec:others-el}
+
+Within OWL~2~EL, Whelk and OxidOWL share one error that needs a single
+axiom.  If $\top\sub C\in\Onto$, then $\Onto\models X\sub C$ for every class
+$X$, since $X^\I\subseteq\Delta^\I=\top^\I\subseteq C^\I$.  Whelk omits these
+subsumptions when the axiom is written with \texttt{owl:Thing} as the
+subclass; 61 of its wrong answers on the ORE pool have this cause.  ELK and
+Whelk also report 14 consistent ontologies as inconsistent.
+
+OxidOWL and RustDL were, like KM, written with coding agents; the
+development of OxidOWL began in 2025~\cite{sieve2026oxidowlcodingagents}.
+OxidOWL has the largest number of wrong answers in our comparison, 349 on
+the ORE pool, most of them missed subsumptions outside the fragment it
+handles completely, and the witness method applies to it unchanged.  RustDL
+is wrong on one ORE ontology and on 32 of the 480 generated ones.  We read
+this as a statement about test coverage: the generated ontologies exercise
+combinations of constructs that the ORE corpus contains rarely, and a
+reasoner tuned on the corpus alone meets them unprepared, as KM did until
+October 2026.
+
+\subsection{Errors in the reference answers}
+
+A comparison can go wrong in the harness as well.  Early in the project the
+reference answer of an input was the recorded answer of Konclude, and on five
+ORE ontologies that record was wrong while KM agreed with HermiT.  Each was
+settled by reducing the ontology to an inconsistent core of two to eight
+axioms and running the core through both reasoners.  For ontologies 8941 and
+13912 Konclude itself answers correctly: it encodes inconsistency as
+$\top\equiv\bot$ in its output, and our script read this as a consistent
+ontology with unsatisfiable classes.  The core of 8941 is $\Onto_6$ above
+with a German literal; that of 13912 is a symmetric role whose domain is a
+class with exactly one value of it, which merges two individuals with
+distinct values of a functional data property.  For 15516 and 2669 Konclude
+exits with status 0 and an empty result on the SWRL rules, and the script
+recorded ``consistent''.  For 13503 the script filtered a declared class
+named \texttt{Nothing} in another namespace as if it were
+\texttt{owl:Nothing}; the ontology asserts it equivalent to $\neg\top$, so it
+is unsatisfiable and belongs in the answer.  A sixth ontology, 10621, remains
+open.  We list these cases because a reader who repeats the comparison will
+meet them, and because each first appeared as a wrong answer of KM that an
+agent was ready to repair.

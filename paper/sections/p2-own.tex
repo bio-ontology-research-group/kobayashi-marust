@@ -1,0 +1,242 @@
+\section{Wrong answers of earlier KM releases}
+\label{sec:own}
+
+This section lists the wrong answers of released versions of KM that we
+know of.  Release v1.9.2 has no known wrong answer: every defect in this
+section is repaired, and each is listed with the release that repaired it
+or with the month in which it was found.  The release notes of v1.7.0
+contain an errata list for releases v1.5.1 to v1.6.5 with 15 entries.
+Twelve are wrong classification answers; eleven of them have a reproducing
+ontology in the repository, and one, on classes that occur only as fillers
+of qualified number restrictions, is known from a case of a test sweep and
+the message of the repairing commit.  One entry is a wrong answer to a
+property-value query through the plugin, with a reproducing ontology.  The
+remaining two concern input in OWL/XML, which was rejected or reported
+without its constructs, and the spelling of names in the output.  Later
+defects are recorded with the release that repaired them.  We describe the
+defects by the component in which they lay: one of the defects below
+concerns a calculus as we read it in its publication, and all others were
+in optimisations, in the encoding of the input, or in the conditions under
+which a procedure answers.
+
+\subsection{Frontend and encoding}
+
+Two defects concerned the normal form.  KM encoded $\top$ and $\bot$ by
+reserved names, and a source class whose IRI ended in the same characters
+was identified with them, which made KM report subsumptions that do not
+hold; this was the only defect that produced unsound subsumptions on the
+\EL{} route.  An axiom with a repeated operand, such as
+$\mathsf{DisjointClasses}(B,D,D)$, was expanded into pairwise disjointness
+including the pair $(D,D)$, so $D$ became unsatisfiable; the OWL~2
+specification treats the operands as a set.
+
+The automaton builder of Section~\ref{sec:automata} had the two defects
+described there.  A third concerned universal restrictions over a
+transitive role, which were propagated along one edge only on the routes of
+the consequence-based engine, from the first Rust frontend until v1.7.0:
+with $\Trans(r)$, $Q\sub\exists r.\exists r.E$, and $\exists r.E\sub F$, the
+subsumption $Q\sub F$ was missing.
+
+\subsection{\EL{} completion and its fast paths}
+
+The proof effort for the \EL{} route in November 2026 recorded eleven
+counterexamples, C1 to C11, of four kinds.  Six were wrong answers of the
+released reasoner on OWL input.  C1 is the collision of names above.  C5 to
+C7, C9, and C11 concern the Horn reader for large sources
+(Section~\ref{sec:el-opt}): it missed an inconsistency that arises in the
+ABox under conjunctive rules, and it answered on inputs with unions beside
+conjunctive definitions, with role inclusions under definitions that have
+existential operands, with nominals beside existentials, and with a nominal
+class that has a member outside its enumeration.  The first was repaired by
+closing the types of individuals under the rules, the other four by
+declining.  Two further counterexamples, C8 and C10, are the two defects of
+the automaton builder, which affect every clause-based route; the smallest
+RBox for C8 is
+$\{a\circ b\sub x,\ c\circ d\sub y,\ x\sub c,\ y\sub a\}$, in which unfolding
+$x$ reaches $y$ through the operand $c$ and returns to $x$ through the
+operand $a$.  Two concern the clause interface of the worker and cannot be
+reached from OWL input through the frontend: C2, in which the worker kept
+only the last role half and the last filler half of an existential when
+several clauses used one function symbol, and C4, in which the context of
+$\bot$ was not initialised, which matters only for an existential with
+filler $\bot$.  C3 concerns the output format on all routes: the default output has no
+row for a class equivalent to $\top$, and the option \texttt{--top}, present
+since v1.7.0, adds these rows.
+
+In each case the calculus of Table~\ref{tab:el-rules} was implemented
+correctly and proved correct.  The defects were in code that decides whether
+an input is in the language of the calculus, or that maps the answer back.
+
+\subsection{Consequence-based engine}
+
+Three defects were in optimisations of Section~\ref{sec:cb-opt}.  The
+smallest example of the first is
+\[
+\top\sub D,\qquad B\sub\exists t.C,\qquad Q\equiv\exists t.\exists\inv{t}.D,
+\]
+which entails $B\sub Q$: the $t$-successor of an instance $x$ of $B$ has $x$
+as $\inv{t}$-successor, and $x\in D$.  The clause $\top\rightarrow D(x)$
+belongs to the base layer shared by all contexts, and the pool from which a
+context offers its central concepts to successors was filled only from the
+context's own clauses, so $D(y)$ never reached the successor.  The second
+was the test of the covering condition for withheld triggers on the first
+announcing clause only.  The third was a condition under which the engine
+dropped the hypothesis for a class atom that a successor still needed.
+
+One defect was in the calculus as we implemented it from the publication:
+the literal order of Section~\ref{sec:cb}.  With atoms over the predecessor
+variable ordered by the published condition, the Lean proof of completeness
+with equality failed at a specific case, and a search guided by that case
+produced an ontology with a missed subsumption.  Placing every atom over $y$
+at the bottom of the order repairs both.  We have not established whether
+the published proof has a gap or our reading of its order was mistaken.
+
+The nominal mode missed labels of individuals on generated ontologies in
+every release before v1.7.0 when forced; the automatic route answered these
+inputs through the Konclude port.
+
+\subsection{Konclude port}
+
+The port departs from the C++ original in two ways.  Three departures are
+intended and described in Section~\ref{sec:blocking}.  The defects in this
+subsection are unintended departures, with two exceptions: on the
+reproducing ontologies of the second and the third defect below,
+Konclude~v0.7.0 gives the same wrong answer as KM did, and we have not
+established whether the cause in Konclude is the same.  Each concerns state that
+Sections~\ref{sec:blocking} and~\ref{sec:saturation} and
+Table~\ref{tab:opt-bridge} define: the saturation graph, in which one node
+stands for all elements with its label; the cache that lets a node of the
+completion graph take the label of a saturation node in place of an
+expansion; and the substitution of one node for another with the same
+label.  A marker of that cache recorded a label as confirmed
+when the comparison had found a missing concept.  A map from concepts to
+polarities kept one polarity per concept when merging the successors of a
+functional role, which lost the clash between $B,\neg C$ and $\neg B,C$.
+The saturation left equal data values unmerged, so that $A\sub{\geq}2\,d$
+with a range of one value was satisfiable.  The label of a root was taken
+from the node that substituted for it.  The blocking test read a part of the
+blocker's universal restrictions.  And the root of a class test was exempted
+from the new-nominal step (Section~\ref{sec:nn}).  The agent-written
+hypertableau of Section~\ref{sec:ht-own} contributed two entries of the
+errata list in addition to the twelve inputs that led to its removal: a
+number rule that derived an at-most marker without a decision, and a rule
+worker that reported an irreflexive role with a key as inconsistent.
+
+Two wrong answers were found after v1.8.0 by the comparison with ten other
+reasoners, and they are the only known wrong answers of a release that had
+passed the full proof and test gates.  The first is the node sharing in
+saturation described in Section~\ref{sec:saturation}; its reproducing
+ontology has 13 axioms.  The second needs an individual that is its own
+neighbour.
+
+\begin{proposition}
+\label{prop:km4}
+Let $\Onto_8=\{\Fun(r),\ \Fun(\inv{r}),\ A\sub\exists r.\{a\},\
+C\sub\exists\inv{r}.A\sqcap\exists\inv{r}.D,\ r(a,a)\}$.  Then
+$\Onto_8\models C\sub A$ and $\Onto_8\models C\sub D$.
+\end{proposition}
+
+\begin{proof}
+Let $x\in C^\I$.  There is $u\in A^\I$ with $(u,x)\in r^\I$, and
+$(u,a^\I)\in r^\I$ since $u\in A^\I$.  Functionality of $r$ gives $x=a^\I$.
+Since $(a^\I,a^\I)\in r^\I$ and $\inv{r}$ is functional, the only
+$r$-predecessor of $a^\I$ is $a^\I$, so $u=a^\I=x$ and $x\in A^\I$.  The
+witness in $D^\I$ of the second conjunct is likewise an $r$-predecessor of
+$x=a^\I$ and equals $x$.
+\end{proof}
+
+KM v1.6.5 to v1.8.0 omitted both subsumptions.  The edge $r(a,a)$ was held
+in the cache of ABox neighbours (Section~\ref{sec:saturation}) and was not
+an edge of the completion graph when the at-most rule counted the
+$r$-predecessors of $a$.  Konclude~v0.7.0 gives no answer on this ontology
+within 60~s.
+
+\subsection{Services}
+
+The explanation service returned a justification that was not minimal, and
+it deleted declaration axioms during minimisation, which changes the parse
+of an untyped source.  The model export wrote structures that were not
+models: the Lean checker for finite models rejected 53 exports of v1.9.0.
+Of these, 52 came from the Konclude port, which assembles the export from
+the completion graph of the consistency test, the graphs of class tests,
+and unfoldings of the saturation graph.  A saturation node stands for every
+element with its label, and one exported element was used as the successor
+of several parents, which violates functional roles and inverse
+existentials; and components that a cache had truncated were exported
+without their successors.  One came from a Horn saturation, in which an
+individual built from several witnesses received an edge to a witness in
+place of the witness's reflexive edge.  Since v1.9.1 the export has the
+five outcomes of Section~\ref{sec:services}, and a structure that the
+evaluator finds to violate an axiom is never written.
+Release v1.9.2 repaired defects of the input that the W3C test cases
+exposed (Section~\ref{sec:conformance}); none of them produced a wrong
+answer.  The RDF reader refused files with an ontology header without an
+IRI, with anonymous individuals, and with several further RDF patterns, and
+it read an unqualified cardinality restriction on a data property as a
+restriction on an object property, after which KM rejected the ontology.  A
+literal of the datatype \texttt{owl:rational} such as
+\texttt{"1/2"} was kept as an opaque value, and the answer was published
+with the axiom reported as unencoded; v1.9.2 reads it as the number that
+equals $0.5$.  Input in OWL/XML, RDF/XML, or Turtle with rules took a route that needed
+about 1,400~s where the same ontology in functional syntax needed 0.1~s,
+because the route was chosen from the file before conversion; Michel
+Dumontier reported this and two further input defects as a user.
+
+\subsection{Releases and reproducing inputs}
+
+Table~\ref{tab:own-releases} gives, for every defect of this section with a
+wrong answer and for the two counterexamples of the clause interface, the releases that had it, the release that repaired it, and
+the reproducing input in the repository at v1.9.2.  For the entries of the
+errata list the first affected release is the one that the list names, and
+the releases up to v1.6.5 between it and the repair are counted as affected
+because they share the code; they were not all run.
+
+\begin{small}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.39\textwidth}@{}}
+\caption{Defects with wrong answers, by release.  Files without a directory
+are in \texttt{docs/errata/1.6.5}; ``fixtures'' is
+\texttt{engine/tests/fixtures}.}
+\label{tab:own-releases}\\
+\toprule
+Defect & Affected & Repaired & Reproducing input\\
+\midrule
+\endfirsthead
+\toprule
+Defect & Affected & Repaired & Reproducing input\\
+\midrule
+\endhead
+Repeated operand of an $n$-ary axiom & to v1.6.5 & v1.7.0 & \texttt{nary-disjoint-repeated-\allowbreak operand.ofn}\\
+Universal restriction over a transitive role & first Rust frontend to v1.6.5 & v1.7.0 & \texttt{transitive-universal.ofn}\\
+Dead-node rule of the \EL{} route & to v1.6.5 & v1.7.0 & \texttt{el-arm-dead-node.ofn}\\
+Separation with a nominal in a domain or range & to v1.6.5 & v1.7.0 & \texttt{nominal-domain-range-\allowbreak separability.ofn}\\
+Labels of individuals in the nominal mode, forced routes & every release to v1.6.5 & v1.7.0 & \texttt{nominal-cb-individual-\allowbreak labels.ofn}\\
+Cache marker of the port & v1.5.1 to v1.6.5 & v1.7.0 & \texttt{saturation-cache-v101\_13.ofn}, \texttt{saturation-cache-v404\_79.ofn}\\
+One polarity per concept in a functional merge & v1.5.1 to v1.6.5 & v1.7.0 & \texttt{functional-merge-case3.ofn}\\
+Equal data values unmerged in saturation & v1.5.5 to v1.6.5 & v1.7.0 & \texttt{value-merge-singleton.ofn}\\
+Root label from the substituting node & to v1.6.5 & v1.7.0 & \texttt{bridge-root-substitute-\allowbreak chain.ofn}\\
+Fillers of qualified number restrictions without rows & to v1.6.5 & v1.7.0 & a case of a test sweep\\
+Number rule of the agent-written hypertableau, forced route & to v1.6.5 & v1.7.0 & \texttt{ht-card-number-rule.ofn}\\
+Self atom in the rule worker, forced route & v0.1 to v1.6.5 & v1.7.0 & \texttt{rule-worker-self-atom.ofn}\\
+Property values through anonymous individuals, plugin & to v1.6.5 & v1.7.0 & \texttt{plugin-values-through-\allowbreak anonymous.ofn}\\
+Blocking test on a part of the blocker's restrictions & development builds of v1.7.0 & v1.7.0 & generated cases\\
+Counterexamples C1 and C5 to C11 of the \EL{} route, with both defects of the automaton builder & before v1.9.0 & v1.9.0 & \texttt{docs/EL-ALGORITHM-PROOF.md}, \texttt{docs/el-probes-c10}\\
+Counterexamples C2 and C4, clause interface only & before v1.9.0 & v1.9.0 & \texttt{docs/EL-ALGORITHM-PROOF.md}\\
+Literal order and the three optimisations of the consequence-based engine & before v1.9.0 & v1.9.0 & \texttt{docs/CB-ALGORITHM-PROOF.md}\\
+Node sharing in saturation & v1.7.0, v1.8.0 & v1.9.0 & fixtures, \texttt{el\_transitive\_range\_miss.ofn}\\
+Own edge of an individual (Proposition~\ref{prop:km4}) & v1.6.5 to v1.8.0 & v1.9.0 & fixtures, \texttt{nominal\_inverse\_functional\_\allowbreak self\_loop\_miss.ofn}\\
+Justification with a proper entailing subset & before v1.9.0 & v1.9.0 & fixtures, \texttt{explain\_nonminimal\_\allowbreak declaration.ofn}\\
+Exported structure that is no model & v1.9.0 & v1.9.1 & \texttt{km-issues/model-export-not-a-model} in the witness collection\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\subsection{Distribution of the defects}
+
+No fix of the errata list, and neither of the two fixes of v1.9.0, changed
+the answer of any ontology in the ORE pool of 1,708.  These defects were
+found by generated ontologies, by a proof attempt, or by a comparison with
+more reasoners on more inputs.  They cluster where two components meet: a
+cache and the graph it summarises, a fast reader and the calculus it
+bypasses, a shared node and the triggers that assume their own.  Of the
+defects in this section, one concerns the rules of a calculus, the literal
+order of the consequence-based engine.

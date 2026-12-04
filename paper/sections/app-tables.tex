@@ -1,0 +1,421 @@
+\section{Tables of techniques}
+\label{app:tables}
+
+Tables~\ref{tab:opt-el}, \ref{tab:opt-cb}, and~\ref{tab:opt-bridge} list
+the techniques of the three procedures with their effect, whether the
+configuration of v1.9.2 uses them, and their origin.  A citation in the last
+column names the publication from which the technique was taken or adapted,
+and ``KM'' marks a technique or a part of one that was developed in this
+project.
+
+\begin{small}
+\begin{longtable}{@{}p{0.21\textwidth}p{0.39\textwidth}p{0.155\textwidth}p{0.155\textwidth}@{}}
+\caption{Techniques of the \EL{} procedure.  ``Auto'' means that the route policy enables the technique.}
+\label{tab:opt-el}\\
+\toprule
+Technique & Effect & Default & Origin\\
+\midrule
+\endfirsthead
+\toprule
+Technique & Effect & Default & Origin\\
+\midrule
+\endhead
+Dense interning & concepts, roles, and auxiliary names become integers; $\top$ and $\bot$ are 0 and 1 & on & \cite{kazakov2014elk}\\
+Shared prefix conjunctions & $n$-ary conjunctions become binary chains whose auxiliary concepts are shared by identical prefixes & on & \cite{baader2005el}; sharing KM\\
+Frontend pure-EL screen & a zero-copy scan equal to the normal-form mapping withdraws the EL route before any worker starts & auto & KM\\
+Decline before saturation & a residual with the certificate off returns before indexing & on & KM\\
+Acyclic subclass closure & topological sort and reverse-order closure for NF1-only hierarchies; declines on a cycle & on & \cite{kahn1962topological}\\
+Source-level flat scanner & classifies very large flat or sparse Horn sources without the frontend; closure rows produced per subject at output & auto & KM\\
+Packed rule index & one contiguous record per trigger concept for all four concept-level normal forms & on & KM, after \cite{kazakov2014elk}\\
+Backward links by exact role & the existential left-side join reads one bucket per role & on & \cite{kazakov2014elk}\\
+Propagation store & each (link, propagation) pair fires once, from the premise that arrives second & on & \cite{kazakov2014elk}\\
+Smaller-side conjunction join & scan candidates or the label, whichever is smaller, with binary search & on & \cite{kazakov2014elk}\\
+Role closure and edge lifting & the role hierarchy is closed once; every super-role edge is materialised, so rules match roles exactly & on & \cite{baader2005el,baader2006cel}\\
+Reflexive roles as self-edges & reflexivity is handled by the existing edge rules & on & \cite{baader2005el}\\
+Context-local worklist & a context is drained before the next is activated & on & \cite{kazakov2011concurrent,kazakov2014elk}\\
+Context-parallel saturation & static ownership of contexts, batched messages, credit-counting termination, sorted label rebuild & off; enabled by a setting & \cite{kazakov2011concurrent,mattern1989credit}; partition KM\\
+Parallel frontier batch & groups runs of new edges by parent and computes missing existential conclusions in parallel & off & KM\\
+Early release & drops the parse tree before saturation and the indexes before output & on & KM\\
+Compact and binary hand-off & dictionary-coded output rows and length-prefixed binary clause input & on & KM\\
+In-process execution & small structured sources run in the supervisor & on & KM\\
+Vacuous-role pruning and inverse-bridge orientation & exact rewrites that shrink the residual before a certificate & certificate modes & KM\\
+Canonical-model check & residual clauses evaluated on the saturated model with pinned Skolem witnesses & check mode & KM; cf.\ \cite{grau2012completeness}\\
+Repair certificate & model passes with forced-first choices, disjointness-aware greedy choice, banned choices and restarts; per-subject intersection; residue to CB & auto in the portfolio & \cite{zhou2015pagoda,marquessilva1999grasp}; criterion KM\\
+Copy-free clean certificate & checks the unchanged model first and reuses its index & repair mode & KM\\
+Journal-delta enumeration index & refreshes the certificate's member lists from a journal of label additions & repair mode & KM\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\begin{small}
+\begin{longtable}{@{}p{0.21\textwidth}p{0.39\textwidth}p{0.155\textwidth}p{0.155\textwidth}@{}}
+\caption{Techniques of the consequence-based engine.}
+\label{tab:opt-cb}\\
+\toprule
+Technique & Effect & Default & Origin\\
+\midrule
+\endfirsthead
+\toprule
+Technique & Effect & Default & Origin\\
+\midrule
+\endhead
+Ordered integer terms & term order equals integer order; composite $f(o)$ identifiers keep the order of their individuals & on & \cite{tenacucala2019sequoia}; packing KM\\
+Interned clause arena & each distinct clause is stored once per ordering domain; contexts hold identifiers & on & KM\\
+Interned Pred payloads & back-substituted Pred clauses stored once with per-receiver deduplication & on & KM\\
+Shared closure base layer & the closure of the empty-core context is computed once and shared by every context, which keeps only its delta & on & KM\\
+Maximal-head indexes & by predicate and by maximal term & on & \cite{tenacucala2019sequoia}\\
+Minimum-head redundancy index & each active clause is indexed once by its least head literal, so forward subsumption visits each candidate once & on & KM, after \cite{tenacucala2019sequoia}\\
+Signature prefilter & 64-bit body and head signatures reject non-subsumers before the subset test & on & KM\\
+Work-off subsumption, units first, early unsat & standard given-clause scheduling & on & \cite{bachmair1994rewrite}; scheduling KM\\
+Backtracking Hyper join & binds the body position with fewest candidates first over a trail & on & KM\\
+Semijoin narrowing & arc-consistency reduction of large candidate products, hash probes for determined positions & on & KM\\
+Symmetric-group pruning & enumerates one ordering of exchangeable neighbour variables in number-restriction clauses & on & KM\\
+Guarded-role index & indexes $C(y)\wedge R(x,y)\rightarrow D(x)$ by $(R,C)$ & on & KM\\
+Batched message rounds & apply all pending messages, then saturate and propagate each touched context once & on & KM\\
+Semi-naive propagation & append-only pools with high-water marks; clean contexts skipped & on & KM\\
+Antichain Pred join & keeps only the strengthening antichain of partial results & on & \cite{tenacucala2019sequoia}; incremental join KM\\
+Central successor strategy & successors keyed by unit and single conditional triggers & on & \cite{bate2016sriq,simancik2014fpt}\\
+Redundant-trigger skip, class subsumption of hypotheses & withhold triggers and hypotheses the successor already derives & on & KM\\
+Definer ordering & definers totally ordered above incomparable named concepts when a head disjunction contains a definer & auto & \cite{tenacucala2021payg}\\
+Query-equivalence collapse & one root context per strongly connected component of told subclass edges & on & KM\\
+Individual-equality quotient, nominal enumeration shortcut, demand-driven ground facts, merge subscriptions & nominal-mode reductions of ground work & nominal mode & \cite{tenacucala2018ijcai}; realisations KM\\
+Central-label forwarding & forwards maximal central concepts to successors when some clause has a role into the central variable & auto & KM\\
+Shared prepared ontology, query-parallel classification & immutable indexes shared by thread engines that take query batches from an atomic cursor & on & KM\\
+Adaptive retry & 18-GiB and 190-second caps on the parallel run; single-threaded per-function retry & auto on the portfolio & KM\\
+Polarity-gated definitions, triggered absorption (frontend) & remove unguarded excluded-middle clauses; compile triggerable antecedents into guarded bodies & auto on the portfolio & \cite{plaisted1986structure,steigmiller2014absorption}\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\begin{small}
+\begin{longtable}{@{}p{0.21\textwidth}p{0.39\textwidth}p{0.155\textwidth}p{0.155\textwidth}@{}}
+\caption{Techniques of the Konclude port.  Unless marked KM, each is a port of the Konclude mechanism cited.}
+\label{tab:opt-bridge}\\
+\toprule
+Technique & Effect & Default & Origin\\
+\midrule
+\endfirsthead
+\toprule
+Technique & Effect & Default & Origin\\
+\midrule
+\endhead
+Lazy unfolding & named left sides unfold only when the name occurs & production routes & \cite{horrocks2000axioms}\\
+Binary and partial triggered absorption & move triggerable complements into the antecedent; existential structure becomes an inverse-role propagation chain & production routes & \cite{hudek2006binary,steigmiller2014absorption}\\
+Common-disjunct extraction & add disjuncts shared by every branch as facts & on & \cite{steigmiller2016thesis}\\
+Role-chain automata & universal and existential restrictions over complex roles become automaton states & on & \cite{horrocks2006sroiq}\\
+Approximation saturation & one non-branching pass answers clashed and sufficient subjects & on & \cite{steigmiller2014coupling,steigmiller2015payg}\\
+Saturation coupling and caches & completion reuses saturation for successor expansion, blocking, and cached absorption; associated-expansion and signature caches & on after saturation & \cite{steigmiller2012extended,steigmiller2015payg}\\
+KPSet classification & known and possible subsumers, top-down order, pruning up and down & on & \cite{glimm2012novel,steigmiller2016thesis}\\
+Told and definitional seeding & known pairs from the source closure & on & \cite{baader1994empirical}\\
+Deterministic read-off and subsumers & branch-free probes give exact subsumers; deterministic candidates accepted without a probe & on & \cite{glimm2012novel,steigmiller2016thesis}\\
+Countermodel refutation & absent labels of earlier models and known-super transitivity refute candidates & on & \cite{glimm2012novel}\\
+Optimised anywhere blocking & subset blocking with linked candidate hashing and core candidates & on & \cite{steigmiller2016thesis,motik2009hypertableau}\\
+Backend expansion blocking & ABox representative cache & ABox routes & \cite{steigmiller2021parallel}\\
+Dependency-directed backjumping & Konclude's clashed backtracking & on & \cite{horrocks1999optimizing,steigmiller2012extended}\\
+Unsatisfiability cache & learned unsatisfiable label sets & off & \cite{steigmiller2012extended}\\
+Copy-on-write branch epochs & complete restore of an alternative's state; shared data copied on first write & with triggered absorption & \cite{steigmiller2016thesis}; realisation KM\\
+Chunked node table & 256-entry shared chunks for the per-individual node table & on & KM\\
+Poisoning & a backtrack that cannot restore state invalidates satisfiability verdicts & on & KM\\
+Pseudo-model precheck & ported; not used to refute & off & \cite{haarslev2001pseudo}\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\section{Settings and scope of the description}
+\label{app:scope}
+
+Table~\ref{tab:settings} lists the thresholds and options that the text
+names, with their defaults in v1.9.2.  ``Route'' in the last column means
+that the route policy or the supervisor sets the value for the routes
+named in the text; an entry marked ``caller'' is an option of the command line or of
+the environment and keeps its default unless the caller changes it; and
+an entry marked ``fixed'' is a constant of the code.  The
+explanation service runs its classifications with the automatic route and
+rejects a request that names a route unsafe for explanations.
+
+\begin{small}
+\begin{longtable}{@{}p{0.47\textwidth}p{0.27\textwidth}p{0.18\textwidth}@{}}
+\caption{Thresholds and options named in the text.}
+\label{tab:settings}\\
+\toprule
+Setting & Default & Set by\\
+\midrule
+\endfirsthead
+\toprule
+Setting & Default & Set by\\
+\midrule
+\endhead
+Input mode & strict; lenient in the plugin & caller\\
+Portfolio rule for the published answer & engine preferred; first complete answer on rule~5 & route\\
+Period in which the port runs alone when its answer would be accepted on arrival & 180~s & caller\\
+Port before engine without overlap & existential-witness projection; typed ABox with at least 100,000 class expressions & route\\
+Memory cap of the port's processes in a portfolio & 12~GiB & caller\\
+Caps of the engine per attempt, then one retry on one thread & 18~GiB, 190~s & route\\
+Threads of the engine & 1, 8, or 16 by input size & route\\
+\EL{} procedure inside the supervisor & flat hierarchy below 4~MiB, or classes below $9/10$ of the logical axioms & route\\
+Context-parallel \EL{} saturation & off & caller\\
+Passes of the \EL{} repair & 2, at most 8 & caller\\
+Rounds, restarts, and violations per round of a repair pass & 64, 64, $10^5$ & caller\\
+Classes that the repair may leave to the engine & 64 & fixed\\
+ABox quotient & source of at least 4,000,000 bytes and 10,000 assertions; reduction by half & route\\
+Fresh individuals of the Nom rule & 4,096, then no answer & caller\\
+Ground tuples of a rule with data variables & 100,000, then deferral & fixed\\
+Cover clauses of a finite data range & up to $\max(8,\min(N,4096))$ values & fixed\\
+Binary code for value concepts & above 1,024 value concepts & fixed\\
+Function field of the term layout & 15 bits, or by the counts of the input & route\\
+Lean checkers & off; a directory enables the publication checkers, two settings add the others & caller\\
+Explanations: axioms, source size, justifications, classifications & 256, 8~MiB, 1, $(256+2)\cdot 1$ & caller\\
+Model export: budget of the finite search & 5~s, at most 60~s & caller\\
+Model export: edges after closure under the role axioms & 250,000, then declined & fixed\\
+Finite model search: domain sizes & 1 to 32; second stage 4 to 16 & fixed\\
+Lean finite-model checker: elements & 64 & fixed\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+Table~\ref{tab:constructs} states, for each group of constructs, how the
+three procedures treat it.  ``Calculus'' means that the rules of the
+procedure decide the construct; ``residual'' means that the \EL{} worker
+keeps the clause aside and answers only if the repair of
+Section~\ref{sec:el-cert} finds models or the consequence-based engine
+decides the residue; and ``encoded'' means that the frontend replaces the
+construct by clauses or classes before the procedure starts.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Constructs and procedures.}
+\label{tab:constructs}
+\begin{tabular}{@{}p{0.33\textwidth}p{0.17\textwidth}p{0.22\textwidth}p{0.18\textwidth}@{}}
+\toprule
+Constructs & \EL{} procedure & Consequence-based engine & Konclude port \\
+\midrule
+$\top$, $\bot$, conjunction, existential restriction, role inclusion, chain, reflexive role & calculus & calculus; chains encoded by automata & calculus; chains by automata \\
+Disjunction, negation, universal restriction, inverse role, range & residual & calculus & calculus \\
+Number restriction, functional role, $\Self$ & residual & calculus over simple roles & calculus \\
+Individuals and nominals & residual & nominal mode; Nom tested & calculus with the new-nominal step \\
+Data ranges of the decided fragment (Section~\ref{sec:datatypes}) & encoded & encoded & encoded on the clause path; the port's own datatype rules on the source path \\
+Rules that the frontend rewrites into inclusions guarded by nominals (policy rule~1) & deferred & nominal mode & not used \\
+Other DL-safe rules and keys over object properties & deferred & deferred & rule route of Section~\ref{sec:rules} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The paper describes the following parts by their contract and leaves their
+code to the repository: the readers for OWL/XML, RDF/XML, and Turtle and
+the lenient rewrites; the line grammars of the three source readers of
+Section~\ref{sec:el-opt}; the conflict analysis that orders the choices of
+the \EL{} repair, and the repair for a single class with its own
+conditions of publication; the construction of the Lean role compiler of
+Section~\ref{sec:automata}; the branches of the source session of
+Section~\ref{sec:services} for a positive ABox, for nominals, and for
+proposed inconsistent subsets; the direct-type filter and the admission of
+axiom queries of the plugin; the scheduling of processes and threads beyond the rules
+of Section~\ref{sec:routing}; the 31 routes that only experiments select;
+the clause-level session for the Konclude port; the document formats of
+the checkers; and the plugin's handling of the OWL API life cycle.  For the
+Konclude port the paper gives the calculus, the blocking test, the
+scheduler, and the caches, and the remaining code follows the C++ original
+function by function.
+
+\section{Enumeration and storage techniques}
+\label{app:details}
+
+This appendix specifies the techniques of
+Tables~\ref{tab:opt-el} to~\ref{tab:opt-bridge} that the sections of
+Part~\ref{part:system} name without a description.  Each preserves the result at the level that its procedure needs: the
+fixpoint of the completion, the set of clauses of a context up to
+redundancy, or the published taxonomy; the intermediate clauses and the
+order of enumeration can differ.  For each we give the data structure, the
+operation, the condition under which it is active, and the property that
+is preserved.
+
+\subsection{\EL{} procedure}
+
+The \emph{parallel frontier batch} applies to the rule for
+$\exists R.C\sub D$ on the side of the edge.  With a global first-in
+first-out worklist, a run of consecutive edge items at the front of the
+queue is grouped by the context of the parent, since every conclusion of the
+rule for an edge is an addition to the label of its parent.  The groups are
+computed in parallel against the unchanged state, each group removes
+duplicate conclusions in a local set, and the conclusions are sorted and
+inserted sequentially.  Every conclusion is one that the sequential rule
+would attempt, and the closure is a monotone fixpoint, so the result is the
+same.  The batch is off in the released configuration.
+
+The \emph{inverse-bridge orientation} is a rewrite of the residual before a
+certificate is computed.  If the clauses $R(x,y)\rightarrow S(y,x)$ and
+$S(x,y)\rightarrow R(y,x)$ both occur, every atom over $S$ can be replaced by
+the atom over $R$ with exchanged arguments, which preserves the models.  The
+rewrite is applied only when no clause that mentions $S$, other than the two
+bridge clauses, is \emph{orientation-sensitive}: a clause is
+orientation-sensitive if it has a role atom in the head, or a single role
+atom in the body with a single class atom as head.  Such a clause would
+become a completion rule that reads an edge against its direction, which the
+completion cannot apply; all other clauses are evaluated on the finished
+model, where the exchanged atom has the same truth value.  If both roles of
+a pair occur in orientation-sensitive clauses, nothing is rewritten.
+\emph{Vacuous-role pruning} deletes every clause whose body contains an
+atom over a role that occurs in the head of no clause, where an assertion is
+a clause with an empty body, and repeats until no such clause is left.  A
+model of the remaining clauses becomes a model of all clauses when the role
+is interpreted as the empty relation, and the two interpretations agree on
+every class.
+
+The \emph{journal-delta index} serves the repair of
+Algorithm~\ref{alg:repair}, which needs for every class the list of contexts
+whose label contains it.  During a repair pass the store records every
+addition $(X,C)$ to a label in a journal, and after the pass the member
+lists are updated from the journal.  When the journal exceeds
+$8\cdot10^6$ entries it is discarded and the lists are rebuilt from the
+labels, so the lists always equal the inverse of the labels.
+
+\subsection{Consequence-based engine}
+
+Terms are unsigned 32-bit integers whose numeric order is the term order of
+Section~\ref{sec:cb}: the variables $y$ and $x$, then the individuals, then
+the terms $f(x)$, then the terms $f(o)$.  A term $f(o)$ is packed with the
+number of $o$ in the high bits and the number of $f$ in the low bits, so
+that $f(o)<g(o')$ whenever $o<o'$; the completeness proof with merged
+individuals needs this order, in which the normal form of a function term of
+a representative individual is a term of that individual.  The width of the
+function field is 15 bits by default and is chosen from the counts of
+individuals and function symbols of the normalised input.
+
+Context clauses are stored once in an append-only \emph{arena} with a hash
+index on their content, and a context holds lists of clause numbers.  There
+are two arenas, for the contexts of the queries and for all other
+contexts, because the maximal head literals that are cached with a clause
+depend on the literal order, and the optional setting that orders the
+named concepts in the query contexts makes the two orders differ.  The clauses
+that the Pred rule sends from a successor to its predecessor are interned
+in the same way, and the receiver keeps the set of clause numbers it has
+received per edge, so a repeated message is discarded by one lookup.
+
+The \emph{signature prefilter} speeds up the redundancy test.  A clause
+$\Gamma\rightarrow\Delta$ strengthens $\Gamma'\rightarrow\Delta'$ only if
+$\Gamma\subseteq\Gamma'$ and $\Delta\subseteq\Delta'$.  With every clause the
+arena stores the sizes of body and head and two 64-bit words in which the
+bit $c \bmod 64$ is set for every literal with code $c$.  A candidate is
+skipped when a size is larger or when a signature has a bit that the other
+lacks, which are necessary conditions for inclusion; the remaining
+candidates undergo the exact test.
+
+The Hyper rule joins the atoms of the body of an ontology clause with the
+maximal head literals of clauses of the context.  Three techniques reduce
+the enumeration of this join.  The \emph{semijoin reduction} is applied when
+the product of the candidate lists exceeds $2^{10}$: for every variable of
+the body, the candidates at each position that mentions the variable
+determine a set of possible images, and a candidate whose image lies outside
+the intersection of these sets is removed; the step is repeated at most
+eight times.  A removed candidate occurs in no consistent assignment, and
+the lists remain subsequences of the originals, so the join produces the
+same resolvents in the same order.  A position whose atom is fully
+determined by earlier bindings is answered by a hash index when its list has
+at least 16 entries.  \emph{Symmetric-group pruning} applies to clauses in
+which exchanging two neighbour variables maps body and head to themselves,
+as in the clauses of number restrictions: the variables of such a group are
+bound in increasing order of their terms, strictly so when the head contains
+an equality for every pair of the group, in which case an assignment of
+equal terms yields a tautology.  Every pruned assignment is a permutation of
+a kept one with the same resolvent.  The \emph{guarded-role index} stores
+the clauses with body $C(y)\wedge R(x,y)$ sorted by $(R,C)$, so that for a
+side premise over $R$ only the clauses whose class atom is a maximal literal
+of the context are retrieved.
+
+The Pred rule combines one received clause per body atom of a clause of the
+successor.  The \emph{antichain join} processes the atoms one after the
+other, smallest candidate list first, and after each atom keeps only those
+partial unions that no other partial union strengthens.  If a partial union
+$P$ strengthens $Q$, then $P\cup R$ strengthens $Q\cup R$ for every
+completion $R$, so every discarded combination has a stronger one among the
+results, and the set of non-redundant conclusions is the same as for the
+full product.
+
+Two techniques limit the work on ground facts in nominal mode.  The ground
+facts about an individual are stored per individual and are added to a
+context only when the context first derives an atom that mentions the
+individual (\emph{demand-driven ground facts}); the ground context receives
+all of them.  A context that holds a clause $\Gamma\rightarrow\Delta\vee
+x\approx o$ \emph{subscribes} to $o$ at the ground context through an edge
+without hypotheses, and receives the body-free clauses about $o$ that the
+ground context holds or derives later; without the subscription such a
+context has no edge for $o$, because the side condition of the successor
+rule blocks it while the merge clause holds, and the facts about $o$ would
+not reach it.
+
+Two further reductions of nominal mode are exact rewritings.  The
+\emph{individual-equality quotient} runs before the contexts are built: it
+closes the unit clauses $\top\rightarrow o_1\approx o_2$ transitively,
+replaces every individual by the least member of its class, deletes the
+equalities that become trivial, and turns an inequality between two members
+of one class into the empty clause.  Conditional and disjunctive equalities
+are left to the rules.  The \emph{nominal enumeration shortcut} applies to
+a class with a definition $A\equiv\{o_1,\ldots,o_n\}$: then $A\sub B$ is
+entailed exactly when $B(o_i)$ is entailed for every $i$, and the row of
+$A$ is read from the unit clauses $\top\rightarrow B(o_i)$ of the saturated
+ground context.  It is used only when the ground context reached its
+fixpoint without a resource limit.
+
+The maximal literals of a head are computed once when a clause enters an
+arena and are stored with it.  They stay valid because the order is fixed
+for the run; the clause-level incremental interface of
+Section~\ref{sec:services} rebuilds when an addition would change the
+order.
+
+\subsection{Konclude port}
+
+\emph{Common-disjunct extraction} is a preprocessing pass over the concept
+graph: for every disjunction it computes the intersection of the sets of
+concepts that the deterministic unfolding of each operand contains, with a
+cache per concept and polarity, and records these concepts to be added with
+the disjunction.  A concept in the unfolding of every operand holds in every
+alternative of the disjunction.
+
+The \emph{satisfiable expansion cache} stores, for nodes of completed
+clash-free graphs, the label together with the subset of concepts that are
+critical for reuse: those that were added by a branch and at-most
+restrictions that can count a node outside the subtree.  A node of a later
+test whose label equals a stored label, found through a 64-bit signature of
+the label, is not expanded if its predecessor is compatible with the
+critical concepts of the entry.  The compatibility test treats an at-most restriction as critical when its
+node already has as many successors over its role as the bound and the
+bound is at least a minimum, which is two in Konclude and one in KM.  The TBox
+$\{C\sub F\sqcap\exists R.C\sqcap\exists\inv{R}.G\sqcap{\leq}1\,\inv{R}.F,\
+G\sub F\}$ shows the difference.  It entails $C\sub G$: an instance $x$ of
+$C$ has an $R$-successor $c$ in $C$, and $c$ has an $\inv{R}$-successor $g$
+in $G$; both $x$ and $g$ are $\inv{R}$-successors of $c$ in $F$, so $x=g$.
+With Konclude's bound the test of $C\sqcap\neg G$ reuses the entry that the
+test of $C$ wrote, the merge is never performed, and the subsumption is
+missed; Konclude~v0.7.0 with two worker threads misses it as well.
+
+The \emph{backend association cache} holds, for every ABox individual, the
+deterministic and non-deterministic part of its label, its neighbours per
+set of roles, and its merged individuals as the consistency test
+established them.  A class test loads an individual into the graph only when
+a rule touches it, and a loaded individual does not expand its neighbours
+from the cache unless one of three ported tests reports the expansion as
+critical: a test of the concepts in the label of the individual that act on
+neighbours (universal, at-most, existential, at-least, and value
+restrictions) against the cached labels and role sets, a test of the cached
+cardinalities, and a test of indirect connections through nominals.  When a
+cached association cannot be read, the concept counts as critical.
+
+The state of a search is the completion graph together with the queues
+and the caches of the test.  A branching rule gives every alternative a
+view of this state that shares all data with the view at the branching
+point and copies a part when it writes to it.  A clash returns the union of
+the dependency sets of the clashing facts; the search drops the views of
+all branching points that are more recent than the latest point in this
+set and continues with the next alternative of that point from its saved
+view, so no rule application is undone step by step.  When a node $w$ is
+merged into a node $v$, the label of $w$ is added to $v$ with the
+dependency of the merge added to every concept, the edges and inequalities
+of $w$ are moved to $v$, $w$ keeps a reference to $v$ through which later
+lookups are redirected, the blockable successors of $w$ are pruned, and
+the blocking status of every node whose test read a changed label is
+marked invalid and tested again before the node is used.  The table that
+maps an individual to its current node is stored in chunks of 256 entries
+behind shared handles.  A branch shares the table and its chunks with its
+parent, and a write copies the table of handles and the one chunk that it
+addresses.

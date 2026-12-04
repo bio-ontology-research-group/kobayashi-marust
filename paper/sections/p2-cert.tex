@@ -1,0 +1,270 @@
+\section{Formal verification}
+\label{sec:cert}
+
+KM comes with 423,805 lines of Lean~4~\cite{demoura2021lean4} in 1,446
+files.  Section~\ref{sec:method-proofs} described how the proofs were used
+during development.  This section states the objects of the theorems: a specification, models of
+the algorithms, translations of Rust functions, and checkers for individual
+runs.
+
+\subsection{Objects of the theorems}
+
+The first object is the specification.  The development formalises OWL~2 functional
+syntax and the direct semantics~\cite{w3c2012direct}: entities, class
+expressions, data ranges, axioms, interpretations over an arbitrary datatype
+map, and entailment.  All end-to-end theorems are stated against this
+definition.  The formalisation is itself unverified in the sense that nobody
+can prove it equal to the W3C text, and Section~\ref{sec:regularity} shows
+that a close reading of that text is necessary.
+
+The second object is a model of an algorithm.  For each procedure there is a Lean
+definition of its state and its steps, written from the Rust code, with
+proofs of soundness, completeness, and termination.  These are the theorems
+cited as \emph{Lean, model} in Sections~\ref{sec:frontend}
+to~\ref{sec:services}.  Table~\ref{tab:proved} summarises them.  A model is
+related to the Rust code by transcription and by tests that compare the two
+on small inputs; the three most recent wrong answers of KM were in Rust code
+whose model was correct.
+
+The third object is a translation of Rust code.  For the \EL{} procedure,
+Charon and Aeneas~\cite{ho2022aeneas} translate the Rust functions of the
+serial rule loop, of the setup from interned clause rows, of the readout,
+and of the graph searches and rule rounds of the fast readers into Lean
+functions, and the theorems cited as \emph{Lean, refinement} state that
+these functions terminate without panic and return the labels of the model
+(\lean{ELCore.core\_saturate\_exact}, \lean{Join.route\_setup\_exact}).
+The trusted base of these theorems is the translation from Rust to Lean, the
+contracts assumed for the hash sets and maps behind which the stores are
+abstracted, and the interning of names to numbers.  The context-parallel
+variant, the line readers, and all other procedures have no translation.
+
+The fourth object is a checker.  A checker is an executable Lean function that reads a
+document emitted by a Rust procedure, together with a theorem of the form
+``if the checker accepts, the answer in the document is exact for the clause
+set in the document''.  For the \EL{} procedure the document contains the
+saturated store, and the checker tests closure under the rules of
+Table~\ref{tab:el-rules} and the readout.  For the consequence-based engine
+it contains the context structure, and a family of checkers tests that every
+clause is derivable and that no rule of Table~\ref{tab:cb-rules} is
+applicable.  A checker verifies the run, so it also covers the Rust code,
+the optimisations, and the scheduling for that run.  Its limit is what the
+document describes: the theorems are about clause sets, and the frontend and
+the mapping of names lie outside them unless the source-level checker is
+used.
+
+\begin{table}[t]
+\centering
+\caption{Statements proved in Lean about models of KM's procedures.  All are
+stated against the OWL~2 direct semantics or, where marked $^{c}$, against
+the semantics of DL clauses.}
+\label{tab:proved}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Procedure & Proved for \\
+\midrule
+\EL{} completion & Soundness, completeness, termination with an explicit
+bound, exact readout, for the language of Section~\ref{sec:el}; the
+reachability paths. \\
+Clausification & $\mathcal{ALCHI}$ with definers and polarity; four forms of
+number restrictions. \\
+Role automata & Soundness for every RBox; completeness when the fail-closed
+flag is unset.  A separate Lean compiler is exact for every \SROIQ-regular
+RBox. \\
+Consequence-based engine & Soundness, completeness, termination$^{c}$ for
+the calculus without nominals, with KM's order and strategies; end to end
+for $\mathcal{ALCHI}$ with number restrictions over simple roles and encoded
+chains; ABox consistency when the TBox mentions no individual. \\
+Konclude port & Termination and exactness of the search with optimised
+blocking and the port's scheduler for $\mathcal{SHIQ}$ TBoxes; with the
+restricted new-nominal step for $\mathcal{SHOIQ}$ with $\Self$, ABox, regular
+chains, and role disjointness; a datatype fragment with value counts;
+saturation rows for $\mathcal{SHI}$; classification by known and possible
+subsumers. \\
+Reference procedure & Soundness, completeness, and termination of a
+bounded search for consistency of the admitted ontologies of
+Section~\ref{sec:reference}. \\
+Query reductions & Probe classes for data assertions and class expressions,
+with rules and keys. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{The reference procedure}
+\label{sec:reference}
+
+Release v1.8.0 added a decision procedure that exists only in Lean.  Its
+input is an OWL~2 ontology in the Lean representation of the functional
+syntax.  It is a bounded search for a finite description of a model and
+shares no code and no data structure with the tableau of
+Section~\ref{sec:ht}.
+
+A preparation step expands disjoint unions and replaces anonymous
+individuals by fresh names, both by transformations proved to preserve
+consistency, removes the role constructs that have a clause form,
+translates the axioms into clauses over numbered concepts and roles, and
+compiles the RBox into automata with the Lean compiler of
+Section~\ref{sec:automata}.  The automata and transitivity are then encoded
+into the clause set, which yields an ontology in $\mathcal{ALCHOIQ}$ with
+data atoms.  An ontology is \emph{admitted} when it has no key and no rule,
+the translation succeeds, the RBox is regular in the sense of
+\SROIQ{}~\cite{horrocks2006sroiq} with equivalent roles identified, every
+role in a number restriction is simple, and every data range uses the
+supported datatypes and facets (\lean{HKSAdmitted}).
+
+The search decides whether the prepared ontology has a \emph{realisation}.
+A \emph{type} is a set of the concepts of the ontology that is closed under
+the clauses.  A realisation of size $k$ assigns a type to each of $k$
+\emph{core} elements and a set of roles to each pair of them, such that
+every nominal belongs to the type of exactly one core element and every
+core element has a set of successor records, taken from the records that
+survive an elimination of records whose own requirements cannot be met, as
+in type elimination, that satisfies its existential and number
+restrictions.  The procedure enumerates $k=1,2,\ldots$ and all assignments
+of types in a stream and tests each candidate by these local checks.  A
+realisation yields a model by unravelling the records below the core, and
+the completeness proof shows that a consistent ontology has a realisation
+whose size is below a bound computed from the ontology; the bound occurs
+only in the termination proof and is never constructed at run time.  Data
+ranges are handled inside Lean: the value space is partitioned into the
+cells of the data ranges of the ontology, each cell is split into as many
+parts as the number restrictions can distinguish, and the procedure
+enumerates the admissible joint configurations of these parts and runs the
+search for objects with the counting oracle that each configuration
+induces.  The executable accepts an optional hint that proposes a
+candidate; the hint is checked like every other candidate, and the theorems
+hold for every hint.  On every admitted
+ontology the procedure returns an answer
+(\lean{owlStrongNominalConsistent\_total\_of\_hks}), and the answer is
+``consistent'' exactly when the ontology is consistent under the direct
+semantics with the OWL~2 datatype map, for every interpretation of the
+facet \texttt{xsd:pattern}
+(\lean{owlStrongNominalConsistent\_decides\_of\_hks}).  The procedure can be
+compiled and run.  Its executable form uses the streamed enumeration, the checked hints,
+pruning of types, lazy checks of candidates, and a specialised path for
+small cores, each under a proved hypothesis, and on a 22-kilobyte ontology it used 71~GB of memory.  It defines the correct consistency verdict for an
+admitted input by a proved computation, so a disagreement between KM and
+every other reasoner on a small admitted input can be settled by running
+it.
+
+\subsection{Checkers}
+\label{sec:checkers}
+
+The Lean project declares 130 executable targets: the checkers, the
+reference procedures, and test programs.  A checker reads one document, in
+JSON or, for the checker of the \EL{} front end, in a compact text format with
+one record per line, decodes it into a typed structure, and evaluates a Boolean function on
+it; it exits with status 0 when the function returns true and with status 1
+otherwise, including for a document that does not decode.  For each checker
+there is a theorem that the function returns true only if a stated property
+of the document holds.  The checkers fall into four groups by the property.
+
+A \emph{publication checker} concludes that a published taxonomy is exact
+for a clause set or a source in the same document.  The checker for the
+\EL{} procedure reads the normal forms, the residual clauses, the labels of
+all contexts, one witness record per existential clause that names the
+context used as successor, and the published rows.  It tests that every
+label contains its own class and $\top$, that the labels are closed under
+each rule of Table~\ref{tab:el-rules}, that every witness record is
+consistent with the labels, that every residual clause holds in the
+canonical interpretation read off the labels, and that the rows equal the
+readout.  Acceptance implies that the inconsistency flag and the taxonomy
+are sound and complete for the clause set of the document.  The two
+publication checkers for the consequence-based engine read the typed source
+clauses, the context structure, and the published matrix of named classes,
+and conclude for every cell that it is set exactly when the source clauses
+entail the subsumption.
+
+A \emph{component checker} tests one property of a saturated context
+structure.  There is one for each rule of Table~\ref{tab:cb-rules}: the
+document lists the worked-off clauses of the contexts and the edges, and the
+checker recomputes every instance of the rule and tests that its conclusion
+is redundant in the context.  Further component checkers test that every
+retained clause has a derivation from the source clauses, that the literal
+order of the run is admissible, and that the terminal state has no pending
+message and no truncated context.  The publication checkers are composed of
+these properties.
+
+A \emph{source checker} relates the clause set to the OWL source, which the
+first two groups take as given.  The checker of the \EL{} frontend reads the
+parsed ontology and the clause rows of the worker with hints that give, for
+every auxiliary name, the class expression or the automaton state it stands
+for.  It tests clause by clause that the reading of the clause follows from
+the source axioms, which shows that every model of the source yields a model
+of the clauses, and it tests a table of propagation entries closed under the
+role axioms, from which the converse direction follows.  The hints are
+untrusted: a wrong hint makes a test fail.  Acceptance implies that a
+subsumption between named classes follows from the clauses exactly when the
+source entails it under the direct semantics
+(\lean{ELFrontCheck.front\_exact}).  Together with the refinement theorem
+of the \EL{} procedure, a published row of an accepted run holds exactly
+when the source entails it.  This composition is made on paper: the two
+theorems live in Lean projects for different versions of Lean that share
+the source files of the common definitions and cannot import each other.
+The parser that produces the Lean form of the ontology and the code that
+records the clause rows are trusted.
+
+A \emph{model checker} reads an ontology in the Lean representation of OWL~2
+and a finite interpretation with at most 64 elements, given by the extension
+of every class and object property and the denotation of every individual,
+and evaluates every axiom.  It covers ontologies without data values and
+rules.  Acceptance implies that the ontology is consistent and that every
+subsumption that the interpretation violates is not entailed.  This checker
+tests the model exports of Section~\ref{sec:services} and the consistency
+statements of Section~\ref{sec:wrong-answer-proofs}.
+
+With the option that names a directory of built checkers, a worker writes
+its documents into a private directory and the supervisor runs the
+publication checkers of the \EL{} procedure and of the consequence-based
+engine.  Two further settings add the component checkers of the engine and
+the checkers for evidence of the Konclude port.  A run in which any checker
+rejects publishes nothing, even when another procedure answered after the
+rejected one deferred, and a document above a size limit is reported as not
+checked.
+
+\subsection{Release gates}
+
+A release runs four gates on the proofs.  All modules build without
+\texttt{sorry}.  An axiom audit lists the axioms on which every constant
+depends: in the audit of 1~December 2026, run on a commit whose Lean files
+are identical to those of v1.9.2, the 104,008 constants in 1,127 modules of
+the main library use only \texttt{propext}, \texttt{Classical.choice}, and
+\texttt{Quot.sound}, the three axioms of Lean's standard classical logic.
+The checkers run on the output of the Rust procedures for fixed sets of
+inputs: rules 40 of 40, tableau 254 of 254, consequence-based engine 44 of
+44, and \EL{} 9 of 9 accepted.  The gates for rules, routing, and
+the tableau were last run for v1.9.1, whose Lean sources v1.9.2 shares;
+those for the consequence-based engine and the \EL{}
+procedure were last run for v1.9.0, and the code of these components is
+unchanged since.  And each theorem named in the
+documentation is recorded with the representation it speaks about and the
+code path that produces its evidence.
+
+The checkers are an option of the released reasoner and are off by default,
+since they multiply the running time.  When they were first enabled on all
+answers for 1,781 inputs in October 2026, they accepted 34 and rejected 231;
+the others had no checkable evidence.  Every rejection was traced to a
+document that the checker could not relate to the published answer, such as
+a certificate for a different clause set than the one classified, and none
+to a wrong answer.  For most routes the evidence at that time described a different object
+than the published answer, which is the origin of the labels of
+Section~\ref{sec:prelim}: a run counts as checked where a checker accepts
+it.
+
+\subsection{Defects found by proof attempts}
+
+Each of the following defects or facts was found by an attempt to prove a
+statement that was believed true: the admissible literal order and the
+dropped side condition of the consequence-based engine
+(Section~\ref{sec:cb-opt}); the incompleteness of the automaton builder for
+equivalent roles and for recursion through chain operands
+(Section~\ref{sec:automata}); the difference between the role restrictions
+of OWL~2 and \SROIQ{} (Section~\ref{sec:regularity}); the dependence of
+subset blocking on the scheduler (Theorem~\ref{thm:blocking}); the
+non-termination of two proposed simplifications; and the twelve wrong
+answers of the agent-written hypertableau (Section~\ref{sec:ht-own}).  In
+the other direction, the model of saturation was proved correct while the
+Rust saturation was wrong, because the model fixes the seed of the node
+from which a row is read and the port substituted a node with another
+seed.  A proof about a model covers the behaviour that the
+model contains.

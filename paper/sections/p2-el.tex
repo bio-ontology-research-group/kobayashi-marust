@@ -1,0 +1,399 @@
+\section{\EL{} completion}
+\label{sec:el}
+
+The \EL{} procedure classifies ontologies whose clauses fall into seven
+normal forms.  It implements the completion calculus of Baader, Brandt, and
+Lutz~\cite{baader2005el} with the indexing and scheduling of
+ELK~\cite{kazakov2011concurrent,kazakov2014elk}.
+
+\subsection{Admitted language}
+
+\begin{definition}[Normal forms]
+\label{def:nf}
+Let $A,B,A_1,A_2$ range over class names, $\top$, and, on right sides, $\bot$,
+and let $r,s,t$ range over role names.  The normal forms are
+\[
+\begin{array}{llll}
+\text{NF1}\ A\sub B &\quad \text{NF2}\ A_1\sqcap A_2\sub B &\quad \text{NF3}\ A\sub\exists r.B &\quad \text{NF4}\ \exists r.A\sub B\\
+\text{NF5}\ A\sub\bot &\quad \text{NF6}\ r\sub s &\quad \text{NF7}\ r\circ s\sub t &\quad \text{and reflexivity of } r.
+\end{array}
+\]
+\end{definition}
+
+The worker reads each DL clause as one of thirteen shapes, over distinct
+variables $x$, $y$, $z$ and a function symbol $f$, and maps it onto normal
+forms as follows; in the shapes with two body atoms either order of the
+atoms is accepted.
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{\qquad}ll@{}}
+$\top\rightarrow A(x)$ & $\top\sub A$ &
+$\top\rightarrow r(x,x)$ & reflexivity of $r$ \\
+$A(x)\rightarrow\bot$ & NF5 &
+$A_1(x)\wedge\cdots\wedge A_k(x)\rightarrow\bot$, $k\geq2$ & chain, NF5 \\
+$A(x)\rightarrow B(x)$ & NF1 &
+$A(x)\wedge B(x)\rightarrow C(x)$ & NF2 \\
+$A_1(x)\wedge\cdots\wedge A_k(x)\rightarrow C(x)$, $k\geq3$ & chain &
+$r(x,y)\rightarrow C(x)$ & NF4 with $B=\top$ \\
+$r(x,y)\wedge B(y)\rightarrow C(x)$ & NF4 &
+$r(x,y)\rightarrow s(x,y)$ & NF6 \\
+$r(x,y)\wedge s(y,z)\rightarrow t(x,z)$ & NF7 &
+$A(x)\rightarrow r(x,f(x))$ & role half of $f$ \\
+$A(x)\rightarrow B(f(x))$ & filler half of $f$ & & \\
+\end{tabular}
+\end{center}
+A \emph{chain} is the left-deep sequence of binary conjunctions
+$A_1\sqcap A_2\sub Q_2$, $Q_2\sqcap A_3\sub Q_3$, and so forth over the
+operands sorted by name, where the auxiliary concept $Q_j$ stands for the
+prefix $A_1,\ldots,A_j$ and is shared between clauses with the same
+prefix.  The halves are joined per function symbol: a function $f$ with the
+role half $A(x)\rightarrow r(x,f(x))$ yields $A\sub\exists r.B$, where $B$
+is the concept of its filler half, or $\top$ when it has none, and
+$A\sub\bot$ when $B=\bot$.  The worker defers when a function has two
+different role halves or two different filler halves, a filler half without
+a role half, or halves with different body concepts, since such clauses do
+not form one existential restriction per function.  Every clause of another
+shape, such as one with a disjunctive head, an equality, an individual, a
+range $r(x,y)\rightarrow B(y)$, or an inverse $r(x,y)\rightarrow s(y,x)$, is
+\emph{residual}.  On the plain \EL{} route a non-empty residual makes the
+worker defer before any saturation.  At the level of OWL the admitted language
+consists of $\mathsf{SubClassOf}$, $\mathsf{EquivalentClasses}$, and
+$\mathsf{DisjointClasses}$ over class names, $\top$, $\bot$, conjunction, and
+existential restriction, with domains, role inclusions, chains, transitivity,
+and reflexivity; this is OWL~2~EL without nominals, ranges, datatypes, and
+ABox.
+
+\subsection{Calculus}
+
+The calculus derives, for a set $\mathcal{X}$ of \emph{contexts} that contains $\top$,
+$\bot$, and every concept name of the ontology, a label $S(C)\subseteq\mathcal{X}$ for
+each context $C$ and a set $E\subseteq \mathcal{X}\times\NR\times\mathcal{X}$ of edges.  $S$ and
+$E$ are the smallest sets closed under the rules of
+Table~\ref{tab:el-rules}.  The reading of $B\in S(C)$ is $\Onto\models C\sub B$,
+and the reading of $(C,r,D)\in E$ is $\Onto\models C\sub\exists r.D$.
+
+\begin{table}[t]
+\centering
+\caption{Completion rules of the \EL{} procedure.}
+\label{tab:el-rules}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Rule & Premises & Conclusion \\
+\midrule
+Init & $C\in\mathcal{X}$ & $C\in S(C)$, $\top\in S(C)$ \\
+Sub & $A\in S(C)$, $A\sub B\in\Onto$ & $B\in S(C)$ \\
+Conj & $A_1\in S(C)$, $A_2\in S(C)$, $A_1\sqcap A_2\sub B\in\Onto$ & $B\in S(C)$ \\
+Ex$^{+}$ & $A\in S(C)$, $A\sub\exists r.B\in\Onto$ & $(C,r,B)\in E$ \\
+Ex$^{-}$ & $(C,r,D)\in E$, $A\in S(D)$, $\exists r.A\sub B\in\Onto$ & $B\in S(C)$ \\
+Bot & $(C,r,D)\in E$, $\bot\in S(D)$ & $\bot\in S(C)$ \\
+Role & $(C,r,D)\in E$, $r\sub s\in\Onto$ & $(C,s,D)\in E$ \\
+Chain & $(C,r,D)\in E$, $(D,s,F)\in E$, $r\circ s\sub t\in\Onto$ & $(C,t,F)\in E$ \\
+Refl & $C\in\mathcal{X}$, $r$ reflexive & $(C,r,C)\in E$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[\EL{} completion; Lean, model]
+\label{thm:el}
+Let $\Onto$ be a set of normal forms and $\mathcal{X}$ a set of contexts as above.
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+\item For every $C,B\in\mathcal{X}$: $\Onto\models C\sub B$ if and only if $B\in S(C)$
+or $\bot\in S(C)$ (\lean{saturate\_entails\_iff}).
+\item $\Onto$ is inconsistent if and only if $\bot\in S(\top)$
+(\lean{saturate\_unsat\_iff}).
+\item Algorithm~\ref{alg:el} stops with an empty queue after at most
+$2(|\mathcal{X}|^2+|\mathcal{X}|^2|\NR|)+1$ iterations, and its store equals $S$ and $E$
+(\lean{saturate\_queue\_nil}, \lean{saturate\_sub\_iff},
+\lean{saturate\_edge\_iff}).
+\item The rows that KM publishes from the store are exact: for every context
+$C$ and every $D$, the published reading of $C\sub D$ holds if and only if
+$\Onto\models C\sub D$ (\lean{readSub\_iff}); for every OWL~EL ontology in the
+language above, every published subsumption between named classes equals
+entailment under the OWL~2 direct semantics, and the procedure answers
+(\lean{owlELClassify\_exact}, \lean{owlELClassify\_isSome}).
+\end{enumerate}
+\end{theorem}
+
+The proof of completeness is the canonical-model argument.  The contexts $C$
+with $\bot\notin S(C)$ form the domain of an interpretation with
+$x_C\in B^\I$ if and only if $B\in S(C)$ and $(x_C,x_D)\in r^\I$ if and only if
+$(C,r,D)\in E$; closure under the rules makes it a model of $\Onto$, and
+$x_C$ witnesses every non-subsumption of $C$.  We use this interpretation
+again in Section~\ref{sec:el-cert}.
+
+\subsection{Algorithm}
+
+\begin{algorithm}[t]
+\caption{\EL{} saturation.  $\mathit{prop}(D,r)$ stores the right sides $B$ of
+axioms $\exists r.A\sub B$ with $A\in S(D)$; $\mathit{pred}(D,r)$ stores the
+contexts $C$ with $(C,r,D)\in E$; $r\sub^* s$ is the reflexive transitive
+closure of the role hierarchy, computed once.}
+\label{alg:el}
+\small
+\begin{algorithmic}[1]
+\Require normal forms $\Onto$, contexts $\mathcal{X}$
+\Ensure labels $S$, edges $E$
+\Procedure{Add}{$\mathit{fact}$} \Comment{store and queue hold each fact at most once}
+  \State \textbf{if} $\mathit{fact}$ is not stored: store it in $S$ or in $E$ and $\mathit{pred}$, and enqueue it
+\EndProcedure
+\State \textbf{for all} $C\in\mathcal{X}$: \Call{Add}{$\mathsf{lab}(C,C)$}, \Call{Add}{$\mathsf{lab}(C,\top)$}, and \Call{Add}{$\mathsf{edge}(C,r,C)$} for reflexive $r$
+\While{the queue is not empty}
+  \State take an item, preferring the context that is currently active
+  \If{the item is $\mathsf{lab}(C,A)$}
+    \State \textbf{for all} $A\sub B$: \Call{Add}{$\mathsf{lab}(C,B)$} \Comment{Sub}
+    \State \textbf{for all} $A\sqcap A'\sub B$ or $A'\sqcap A\sub B$ with $A'\in S(C)$: \Call{Add}{$\mathsf{lab}(C,B)$} \Comment{Conj}
+    \State \textbf{for all} $A\sub\exists r.B$: \Call{Add}{$\mathsf{edge}(C,r,B)$} \Comment{Ex$^+$}
+    \State \textbf{if} $A=\bot$: \textbf{for all} $r$, $C'\in\mathit{pred}(C,r)$: \Call{Add}{$\mathsf{lab}(C',\bot)$} \Comment{Bot}
+    \For{all $\exists r.A\sub B$} \Comment{Ex$^-$, label processed second}
+      \State add $B$ to $\mathit{prop}(C,r)$; \textbf{for all} $C'\in\mathit{pred}(C,r)$: \Call{Add}{$\mathsf{lab}(C',B)$}
+    \EndFor
+  \ElsIf{the item is $\mathsf{edge}(C,r,D)$}
+    \State \textbf{for all} $B\in\mathit{prop}(D,r)$: \Call{Add}{$\mathsf{lab}(C,B)$} \Comment{Ex$^-$, edge processed second}
+    \State \textbf{if} $\bot\in S(D)$: \Call{Add}{$\mathsf{lab}(C,\bot)$} \Comment{Bot}
+    \State \textbf{for all} $s\neq r$ with $r\sub^* s$: \Call{Add}{$\mathsf{edge}(C,s,D)$} \Comment{Role}
+    \State \textbf{for all} $r\circ s\sub t$, $(D,s,F)\in E$: \Call{Add}{$\mathsf{edge}(C,t,F)$} \Comment{Chain, left}
+    \State \textbf{for all} $s\circ r\sub t$, $C'\in\mathit{pred}(C,s)$: \Call{Add}{$\mathsf{edge}(C',t,D)$} \Comment{Chain, right}
+  \EndIf
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:el} is the procedure as implemented.  A fact is stored
+when it is derived and processed when it is taken from the queue, so every
+fact enters the queue at most once, and the number of iterations is bounded
+by the number of possible facts, $|\mathcal{X}|^2+|\mathcal{X}|^2|\NR|$.  A
+rule with two premises fires when the second of its premises is processed,
+at which time the first is stored; the conjunction index lists each axiom
+under both operands for this purpose.  The fixpoint is therefore independent
+of the schedule.  The invariant of the correctness proof is that every rule
+instance whose premises have all been processed has its conclusion stored,
+and that every processed label has registered its propagations; the measure
+$2(\mathit{bound}-|\mathit{facts}|)+|\mathit{queue}|$ decreases in every
+iteration, since an iteration removes one item and each new fact adds one
+item and one stored fact.  Because super-role edges are materialised by rule
+Role, the rules Ex$^-$ and Chain match roles exactly and need no hierarchy
+lookup.
+
+The Lean model of item~3 of Theorem~\ref{thm:el} differs from the Rust loop
+in three documented points: the model lifts an edge one step of the role
+hierarchy at a time where Rust uses the precomputed closure; the model
+computes the conclusions of an item from the store as it was when the item
+was taken; and the model seeds the context of $\bot$, which Rust omits and
+which makes no difference because the frontend never emits $\bot$ as the
+filler of an existential.  A second proof removes the need for these
+arguments on the default path.  The serial loop of the plain \EL{} route is
+written in the subset of Rust that Charon and Aeneas translate to Lean, with
+the label and edge stores behind three traits, and the theorems are about
+the translated functions (\emph{Lean, refinement}).  For trait
+implementations that meet their contracts, the seeding functions and the
+loop terminate without a panic, and for every seeded context $C\neq\bot$ and
+every $B$: $B$ or $\bot$ is in the returned label of $C$ exactly when the
+normal forms entail $C\sub B$ (\lean{ELCore.core\_init\_exact},
+\lean{ELCore.core\_saturate\_exact}).  The same method covers the mapping of
+clauses to normal forms, the construction of the index, the readout of rows,
+and their composition from the interned clause rows to the published rows
+(\lean{Join.route\_setup\_exact}).  Trusted are the Rust compiler, Charon
+and Aeneas, the Aeneas models of machine integers, slices, and vectors, and
+about 110 lines of wrappers that implement the three traits over hash sets.
+An optional check, proved in Lean, compares a published \EL{} answer with the
+parsed OWL source for one run (\lean{ELFrontCheck.front\_exact}).
+
+\subsection{Optimisations}
+\label{sec:el-opt}
+
+The following techniques change the cost of Algorithm~\ref{alg:el} and leave
+its result unchanged.  Table~\ref{tab:opt-el} in the appendix lists them with
+their origin.
+
+Concepts and roles are
+integers.  For each concept $A$ one contiguous record holds the right sides
+of its NF1 axioms, its conjunction partners sorted by partner, its NF3 axioms,
+and its NF4 axioms, so the four loops at lines 6 to 11 read one cache line
+sequence.  The conjunction join scans the shorter of the partner list and the
+label and looks up the other by binary search.
+
+The queue is organised by context: items are grouped by the context they
+modify, and a context is drained before the next is activated, as in
+ELK~\cite{kazakov2011concurrent}.  The tables of one context then stay in
+cache.
+
+For parallel saturation with $W$ worker threads, context number $c$ is
+owned by worker $c\bmod W$, which holds the label of $c$, its outgoing
+edges, its incoming links per role, and the propagation table of the NF4
+axioms whose filler is in the label of $c$; no table is shared, and the
+indexes of the axioms are read-only.  Every rule with two premises has both
+premises in one context once the treatment of a new edge $(C,r,D)$ is split
+into two items: one at the source $C$, which applies the role inclusions
+and the chains whose middle context is $C$, and one at the target $D$,
+which joins the incoming link with the propagation table of $D$, tests
+$\bot$ in the label of $D$, and applies the chains whose middle context is
+$D$.  A conclusion about a context of another worker is a message to its
+owner, of one of two kinds, a new member of a label or a new edge, and
+messages are sent in batches per destination.  A fact is inserted into the
+table of its owner once and queues one item; since both sides of a join
+register in the table of the context before they scan it, and one thread
+executes them in sequence, the later of the two finds the earlier, and the
+result is the least fixpoint of the serial loop.  Termination is detected
+by a shared counter of credits~\cite{mattern1989credit}: a worker holds one
+credit while its queue, its outgoing buffers, or its inbox is non-empty,
+and every batch holds one credit from before it becomes visible until the
+receiver, having taken its own credit again, has applied it.  New work is
+created only by a holder of a credit, so a counter of zero is stable and
+shows that no item is queued and no message is in flight; the workers stop
+when they observe it.  Labels
+are rebuilt in sorted order at the end, so the output is identical byte for
+byte to that of the serial run.  Parallel saturation is an option
+(\texttt{KM\_ELC\_PAR\_CTX}); the default is the serial loop, which carries
+the refinement proof and was 1.2\% slower in total on the ontologies on
+which the parallel schedule had been tuned.
+
+If the residual is empty and the ontology
+consists only of NF1 axioms between names, the taxonomy is reachability in a
+graph.  KM drops self-loops and edges into $\top$, orders the concepts
+topologically with Kahn's algorithm~\cite{kahn1962topological}, and unions
+successor closures in reverse order; on a cycle it falls back to
+Algorithm~\ref{alg:el}.  Whenever this path answers, its rows are exact
+(\emph{Lean, model}: \lean{acyclicNF1\_exact}).
+
+For very large flat terminologies the
+normalisation itself dominates the running time, and three readers classify
+such sources directly from the text.  Each accepts a strict line grammar of
+the functional syntax and declines on any other line.
+
+The \emph{flat reader} accepts declarations, subclass axioms $A\sub B$ between
+names, disjointness of names, existential leaves $A\sub\exists r.B$, and
+role axioms without $\bot$.  It builds the graph of named subclass edges,
+declines when two disjoint classes have a common descendant, and otherwise
+publishes for every class the classes reachable from it by a depth-first
+search.  Whenever it answers, the rows are exactly the entailed subsumptions
+and the ontology is consistent with all classes satisfiable
+(\emph{Lean, model}: \lean{flatDirect\_exact}, \lean{flatDirect\_consistent};
+the search itself \emph{Lean, refinement}).
+
+The \emph{Horn reader} accepts in addition conjunctive rules
+$A_1\sqcap\cdots\sqcap A_n\sub B$ with or without a head, rules
+$\exists r.F\sub H$, definitions
+$H\equiv N_1\sqcap\cdots\sqcap N_k\sqcap\exists r_1.F_1\sqcap\cdots$, transitive
+roles, class assertions, and existential assertions.  It proceeds in rounds.
+In each round, every class that satisfies the body of a rule in the current
+graph receives an edge to the head of the rule, where a class satisfies
+$\exists r.F$ if it reaches a class with an existential edge over $r$ whose
+filler reaches $F$, through further existential edges when $r$ is transitive.
+A rule without a head whose body some class satisfies makes the reader
+decline.  The rounds stop when one adds no edge, after at most
+$|\mathcal{X}|^2+1$ rounds, and the reader publishes the reachability closure.
+For an ABox, the asserted classes of each individual are closed under the
+graph and the rules, and a rule without a head that fires on such a closure
+makes the reader decline.  Whenever the reader answers, its rows equal
+entailment by the rule set with the ABox (\emph{Lean, model}:
+\lean{sparseHorn\_exact}, \lean{sparseHornABox\_exact}; the rounds
+\emph{Lean, refinement}: \lean{sparse\_rows\_exact}).  The reader declines
+union definitions together with conjunctive rules, definitions, or rules
+$\exists r.F\sub H$; role inclusions together with definitions that have
+existential operands; a nominal definition together with any existential; and
+an individual asserted into a nominal class of which it is not an
+enumerated member.  These four conditions were added after the
+counterexamples of Section~\ref{sec:own}.
+
+The \emph{union reader} accepts named edges, existential edges, transitive
+roles, and definitions $D\equiv A_1\sqcup\cdots\sqcup A_n$.  It starts from
+the named edges and the edges $A_i\sub D$ and adds in each round $D\sub X$
+for every $X$ that every $A_i$ reaches (\lean{sparseUnion\_exact}).
+
+Two screens publish an empty taxonomy without any saturation: when every TBox
+axiom is $A\sub E$ for a positive expression $E$ that has no class name as a
+top-level conjunct, every ABox axiom is a positive class assertion, and all
+other axioms are declarations or positive role axioms, then no subsumption
+between distinct names is entailed and the ontology is consistent
+(\lean{emptyScreen\_exact}).  The line parsers of all readers are
+\emph{tested}.
+
+To limit memory, the parse tree is released before saturation and the indexes
+before output, large clause sets are streamed to the worker in a
+length-prefixed binary format, and output rows are dictionary coded.
+
+\subsection{Canonical-model checking and repair}
+\label{sec:el-cert}
+
+Many ontologies are almost in the language of Definition~\ref{def:nf}: a few
+clauses are residual.  Two modes use the saturated state for such inputs.
+Let $\Onto=\Onto_{E}\cup\Onto_{R}$ with $\Onto_E$ the normal forms and
+$\Onto_R$ the residual clauses, and let $\I_S$ be the canonical interpretation
+of the saturation of $\Onto_E$ defined after Theorem~\ref{thm:el}, in which
+every function symbol $f$ of an existential is interpreted by the edge it
+created.
+
+\begin{proposition}[Model check]
+\label{prop:el-check}
+If $\I_S\models\Onto_R$, then for all contexts $C,B$ with $\bot\notin S(C)$:
+$\Onto\models C\sub B$ if and only if $B\in S(C)$.
+\end{proposition}
+
+\begin{proof}
+If $B\in S(C)$ then $\Onto_E\models C\sub B$ by soundness of the rules, and
+$\Onto_E\subseteq\Onto$.  Conversely, $\I_S$ is a model of $\Onto_E$ by
+Theorem~\ref{thm:el} and of $\Onto_R$ by assumption, so it is a model of
+$\Onto$; $x_C\in C^{\I_S}$, and $x_C\in B^{\I_S}$ only if $B\in S(C)$.
+\end{proof}
+
+In the \emph{check} mode the worker compiles each residual clause into a join
+over the tables of $\I_S$ and evaluates it; if every clause holds, the \EL{}
+answer is published.  In the \emph{repair} mode the \EL{} answer is treated as
+a lower bound, in the spirit of PAGOdA~\cite{zhou2015pagoda}, and models of
+$\Onto$ supply upper bounds (Algorithm~\ref{alg:repair}).
+
+\begin{algorithm}[t]
+\caption{One repair pass with seed $k$.  A \emph{violation} is a residual
+clause with a substitution into the elements of the current interpretation
+under which the body holds and no head literal holds.  A \emph{choice} is a
+triple of an element, a clause, and a head literal.  The limits 64 and
+$10^5$ are defaults.}
+\label{alg:repair}
+\small
+\begin{algorithmic}[1]
+\Require saturated state $(S,E)$ of $\Onto_E$, residual clauses $\Onto_R$, seed $k$
+\Ensure a model $\I_k$ of $\Onto$ on the contexts, or \textsf{fail}
+\State $\mathit{banned}\gets\emptyset$; $\mathit{restarts}\gets 0$
+\State $\mathit{st}\gets$ copy of $(S,E)$; $\mathit{round}\gets 0$ \label{line:restart}
+\While{$\mathit{st}$ has violations and $\mathit{round}<64$}
+  \For{each violation $(c,\sigma)$ of the round, at most $10^5$}
+        \If{$c$ has an empty head or every choice for $(c,\sigma)$ is in $\mathit{banned}$}
+      \State $t\gets$ the choice that put a body atom of $(c,\sigma)$ in place, else the latest choice outside $\mathit{banned}$ at an element of $\sigma$, else the latest choice outside $\mathit{banned}$
+      \State \textbf{if} there is no such $t$ \textbf{then return} \textsf{fail}; add $t$ to $\mathit{banned}$; $\mathit{restarts}\gets\mathit{restarts}+1$
+      \State \textbf{if} $\mathit{restarts}>64$ \textbf{then return} \textsf{fail} \textbf{else goto} line~\ref{line:restart}
+    \EndIf
+    \State select a head literal $L$ of $c$ with $(\sigma(x),c,L)\notin\mathit{banned}$, preferring in this order: the only literal left; a concept atom whose concept is not disjoint from a label of its element; a literal that keeps a number restriction satisfied; the literal given by a hash of $(\sigma(x),c,k)$
+    \State make $L\sigma$ true: add the concept to the label of the element, add the edge, or, for an equality, unite the two elements in a union-find structure, after which labels and edges are read at representatives
+  \EndFor
+  \State saturate $\mathit{st}$ with Algorithm~\ref{alg:el}; $\mathit{round}\gets\mathit{round}+1$
+  \If{$\bot\in S_{\mathit{st}}(C)$ for a named class $C$ with $\bot\notin S(C)$}
+    \State add the choices that led to $\bot$ at $C$ to $\mathit{banned}$; $\mathit{restarts}\gets\mathit{restarts}+1$
+    \State \textbf{if} $\mathit{restarts}>64$ \textbf{then return} \textsf{fail} \textbf{else goto} line~\ref{line:restart}
+  \EndIf
+\EndWhile
+\State \textbf{if} every clause of $\Onto_R$ holds in $\mathit{st}$ \textbf{then return} the interpretation of $\mathit{st}$ \textbf{else return} \textsf{fail} \label{line:repair-check}
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:repair} and the passes described here are the repair
+for a whole taxonomy.  The worker runs two passes by default and at most eight, with different
+seeds, so that the passes make different choices for the same violation.
+A function symbol is interpreted by the context that the saturation chose
+as its witness, read at its representative.  The order of the choices and
+of the backtracking affects only whether a pass finds a model: a pass
+returns an interpretation only after the complete check of line~\ref{line:repair-check}.  Two witnesses that an
+at-least restriction requires to be distinct are never merged.  Elements
+whose label contains $\bot$ are outside the domain of the resulting
+interpretation, and a pass may leave a named class without an element only
+if the class was already unsatisfiable in the saturation of $\Onto_E$; a
+choice that empties another named class is banned, and the pass restarts
+from the saturated state with the ban.  Each returned interpretation $\I_k$
+has passed the complete check of $\Onto_R$ by the same join as in check mode
+and is closed under the rules of Table~\ref{tab:el-rules}, so it is a model
+of $\Onto$ in which $x_C$ is an instance of $C$.  Therefore
+$U_k(C)=\{B\mid x_C\in B^{\I_k}\}$ is an upper bound on the subsumers of $C$,
+and $S(C)$ is a lower bound.  A class with $\bigcap_k U_k(C)=S(C)$ is answered
+exactly.  If at most 64 classes remain undecided, the worker publishes the
+decided rows and the consequence-based engine classifies the rest; otherwise
+it defers.

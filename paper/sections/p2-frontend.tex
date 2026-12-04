@@ -1,0 +1,667 @@
+\section{Frontend: from OWL to clauses}
+\label{sec:frontend}
+
+\subsection{Parsing, validation, and profile}
+
+The frontend reads OWL~2 functional syntax directly.  OWL/XML and RDF/XML are
+parsed with the Horned-OWL library~\cite{lord2024horned} and Turtle with an RDF
+parser, and both are converted to functional syntax, so that every later stage
+sees one format.  RDF input must map completely onto OWL structures; leftover
+triples yield a refusal.  KM performs no network access, so an import closure
+has to be merged beforehand.
+
+In its default strict mode KM refuses an ontology that violates the global
+restrictions of OWL~2~DL, with a message that names the violation.  Of the
+1,920 ontologies of the ORE~2015 corpus, 212 are refused, most often because
+anonymous individuals break the forest condition of the structural
+specification.  A lenient mode rewrites such sources and prints one row per
+rewrite; the Prot\'eg\'e plugin uses it, which matches what users obtain from
+other reasoners through the OWL API.
+
+The input has three outcomes besides a normal run, and each has a fixed
+effect on publication.  A \emph{refusal} ends the run with a message and no
+answer; it is given for a violation of the global restrictions in strict
+mode, for an import that is not merged, for RDF triples that map onto no
+OWL structure, for a key over a data property, and for a literal of
+\texttt{rdf:XMLLiteral} with attributes.  An axiom that the frontend reads
+and cannot encode, such as one with a data range outside the decided
+fragment of Section~\ref{sec:datatypes}, is counted as \emph{not encoded},
+and by the contract of Section~\ref{sec:contract} no procedure publishes an
+answer for the ontology unless a route decides the affected part by other
+means.  The command line can print the answer for the ontology without these
+axioms together with their count; this output is an answer for a weaker
+ontology and counts as declined in the evaluation.
+A \emph{rewrite} of lenient mode is reported with the answer.
+Annotations have no semantics and are skipped.  From v1.9.2 the RDF reader
+accepts an ontology header without an IRI, anonymous individuals, the
+vocabulary for sets of pairwise disjoint classes and properties, Boolean
+class definitions attached to a named class, and unqualified cardinality
+restrictions on data properties; RDF patterns of OWL~1 that the OWL~2
+mapping lacks are refused.
+
+One streaming pass resolves IRIs, builds the typed source representation, and
+records the \emph{source profile}: the counts of axioms and of concept
+constructors by kind, the numbers of classes, properties, and individuals,
+the maximal concept depth, chain length, and cardinality, and a description
+logic name computed as Konclude computes it.  The profile also carries the
+results of source-level tests that later stages rely on, for example that a
+positive ABox cannot change any subsumption between named classes
+(Section~\ref{sec:routing}).
+
+\subsection{DL clauses and the structural transformation}
+\label{sec:clauses}
+
+The \EL{} procedure and the consequence-based engine read DL clauses, as in
+hypertableau and consequence-based
+reasoners~\cite{motik2009hypertableau,bate2018jair}.
+
+\begin{definition}[DL clause]
+Let $N_F$ be a set of unary function symbols.  \emph{Terms} are the central
+variable $x$, neighbour variables $y,z_0,z_1,\ldots$, individuals $o$, and
+function terms $f(x)$ with $f\in N_F$.  \emph{Atoms} are $A(t)$, $R(s,t)$,
+and $s\approx t$.  A \emph{DL clause} is an implication
+$\bigwedge_{i}\beta_i\rightarrow\bigvee_{j}\eta_j$ in which every $\beta_i$ is an
+atom and every $\eta_j$ is an atom or an inequality $s\not\approx t$; all
+variables are universally quantified.  An empty body is written $\top$ and an
+empty head $\bot$.  A clause is either \emph{ground}, with individuals as its
+only terms, or it satisfies three conditions: its body atoms are of the forms
+$A(x)$, $A(z)$, $R(x,z)$, $R(z,x)$, and $R(x,x)$ for a neighbour variable
+$z$; every neighbour variable of the clause occurs in a role atom of the body
+together with $x$; and its head atoms are of the forms $A(t)$, $R(x,t)$,
+$R(t,x)$, $s\approx t$, and $s\not\approx t$, where $s,t$ range over $x$, the
+neighbour variables of the body, function terms $f(x)$, and individuals.
+\end{definition}
+
+The clausification follows the structural transformation with definitions by
+polarity~\cite{plaisted1986structure}.  Each axiom is brought into negation
+normal form.  Every complex subconcept $C$ receives a fresh \emph{definer}
+name $\alpha_C$, shared by all structurally equal occurrences; for a concept
+name $A$ we set $\alpha_A=A$, $\alpha_\top(t)$ is the empty conjunction, and
+$\alpha_{\neg A}$ for a name $A$ is a fresh name; negation normal form leaves
+negation only before names, nominals, and $\exists R.\Self$.  The transformation emits clauses
+that make $\alpha_C$ imply $C$ where $C$ occurs positively and make $C$ imply
+$\alpha_C$ where it occurs negatively.  For a concept $C$ that occurs
+positively the clauses are
+\[
+\begin{array}{ll}
+C=D_1\sqcap D_2: & \alpha_C(x)\rightarrow\alpha_{D_1}(x),\quad \alpha_C(x)\rightarrow\alpha_{D_2}(x)\\
+C=D_1\sqcup D_2: & \alpha_C(x)\rightarrow\alpha_{D_1}(x)\vee\alpha_{D_2}(x)\\
+C=\exists R.D: & \alpha_C(x)\rightarrow R(x,f_C(x)),\quad \alpha_C(x)\rightarrow\alpha_D(f_C(x))\\
+C=\forall R.D: & \alpha_C(x)\wedge R(x,y)\rightarrow\alpha_D(y)\\
+C={\geq} n\,R.D: & \alpha_C(x)\rightarrow R(x,f^i_C(x)),\ \ \alpha_C(x)\rightarrow\alpha_D(f^i_C(x))\ \ (1\leq i\leq n),\\ & \alpha_C(x)\rightarrow f^i_C(x)\not\approx f^j_C(x)\ \ (1\leq i<j\leq n)\\
+C={\leq} n\,R.D: & \alpha_C(x)\wedge\bigwedge_{i=0}^{n}\bigl(R(x,z_i)\wedge\alpha_D(z_i)\bigr)\rightarrow\bigvee_{0\leq i<j\leq n} z_i\approx z_j\\
+C=\neg A: & \alpha_C(x)\wedge A(x)\rightarrow\bot\\
+C=\exists R.\Self: & \alpha_C(x)\rightarrow R(x,x)
+\end{array}
+\]
+with fresh function symbols $f_C$ and $f^i_C$; ${\geq}0\,R.D$ is $\top$ and
+emits nothing.  The filler of an at-most restriction occurs negatively.  For
+a concept $C$ that occurs negatively, that is, on the left of an inclusion
+after negation normal form, the clauses derive the definer:
+\[
+\begin{array}{ll}
+C=D_1\sqcap D_2: & \alpha_{D_1}(x)\wedge\alpha_{D_2}(x)\rightarrow\alpha_C(x)\\
+C=D_1\sqcup D_2: & \alpha_{D_1}(x)\rightarrow\alpha_C(x),\quad \alpha_{D_2}(x)\rightarrow\alpha_C(x)\\
+C=\exists R.D: & R(x,y)\wedge\alpha_D(y)\rightarrow\alpha_C(x)\\
+C=\forall R.D: & \top\rightarrow\alpha_C(x)\vee\nu_C(x),\quad \nu_C(x)\rightarrow R(x,f_{C}(x)),\quad \nu_C(x)\rightarrow\nu_D(f_{C}(x)),\\ & \nu_D(x)\wedge\alpha_D(x)\rightarrow\bot\\
+C={\geq} n\,R.D: & \bigwedge_{i=1}^{n}\bigl(R(x,z_i)\wedge\alpha_D(z_i)\bigr)\rightarrow\alpha_C(x)\vee\bigvee_{1\leq i<j\leq n} z_i\approx z_j\\
+C={\leq} n\,R.D: & \top\rightarrow\alpha_C(x)\vee\nu_C(x),\ \text{with the positive clauses of } {\geq}(n{+}1)\,R.D \text{ for } \nu_C\\
+C=\neg A: & \top\rightarrow\alpha_C(x)\vee A(x)\\
+C=\exists R.\Self: & R(x,x)\rightarrow\alpha_C(x)
+\end{array}
+\]
+Here $\nu_C$ and $\nu_D$ are fresh names for the complements of $C$ and $D$,
+and the clause $\alpha_C(x)\wedge\nu_C(x)\rightarrow\bot$ is added with each
+$\nu_C$.  The clauses for a negative universal are emitted only for
+universals that occur negatively, and those for a negative at-least or
+at-most restriction only when the polarity pass finds a negative occurrence.
+An inclusion $C\sub D$ emits
+$\alpha_C(x)\rightarrow\alpha_D(x)$ with $C$ negative and $D$ positive, an
+equivalence emits both inclusions, and a disjointness axiom over a set of
+operands emits $\alpha_{C}(x)\wedge\alpha_{D}(x)\rightarrow\bot$ for each pair
+of distinct operands.  A role atom over an inverse role is written with its
+arguments exchanged, and a role inclusion $R\sub S$ becomes
+$R(x,y)\rightarrow S(x,y)$.  The role characteristics become
+$R(x,y)\rightarrow R(y,x)$ for symmetry, $\top\rightarrow R(x,x)$ for
+reflexivity, $R(x,x)\rightarrow\bot$ for irreflexivity,
+$R(x,y)\wedge R(y,x)\rightarrow\bot$ for asymmetry,
+$R(x,y)\wedge S(x,y)\rightarrow\bot$ for disjoint roles, and the at-most
+clause with $n=1$ and filler $\top$ for functionality.  An assertion becomes
+a ground clause.  A nominal $\{o\}$ becomes the atom $x\approx o$ on routes
+that reason with individuals.  On the other routes it becomes a fresh
+\emph{proxy} concept name $N_o$ with the clause $N_o(o)$, which is sound and
+loses the uniqueness of $o$; these routes answer only under a semantic
+condition of Section~\ref{sec:routing} that makes the loss irrelevant.  A definer is emitted
+only in the directions that its occurrences need, which removes clauses of the
+form $\top\rightarrow\alpha_C(x)\vee\alpha_{\neg C}(x)$ that would otherwise
+make every context disjunctive.
+
+Call the clausification of $\Onto$ \emph{exact} when the frontend reports
+no unencoded axiom, every nominal is encoded by a constant, and the RBox is
+encoded with the fail-closed flag of Section~\ref{sec:automata} unset.  The
+encodings by proxy classes and the readers that drop part of the input are
+one-sided abstractions, which a route uses only together with a
+certificate of Section~\ref{sec:routing}.
+
+\begin{proposition}[Clausification]
+\label{prop:clausification}
+Let $\mathrm{Cl}(\Onto)$ be the clause set of an exact clausification of
+$\Onto$.  Then $\Onto$ is
+consistent if and only if $\mathrm{Cl}(\Onto)$ is satisfiable, and for named
+classes $A$, $B$ of $\Onto$, $\Onto\models A\sub B$ if and only if
+$\mathrm{Cl}(\Onto)\models A(x)\rightarrow B(x)$.
+\end{proposition}
+
+The proposition is the standard property of the transformation.  Its status
+in KM is \emph{Lean, model} for $\mathcal{ALCHI}$ in negation normal form with
+definers, Skolem functions, and inverse roles
+(\lean{Front.tr\_consistent\_iff}), for
+the polarity pass (\lean{km\_alchi\_pol\_entails\_iff}), and for number restrictions
+in the four forms $A\sub{\geq}n\,R.B$, $A\sub{\leq}n\,R.B$,
+${\geq}n\,R.B\sub A$, and $\Fun(R)$ (\lean{trQG\_entails\_iff},
+\lean{trQG\_consistent\_iff}); for the remaining
+constructs and for the Rust code that implements the transformation it is
+\emph{tested}.
+
+\subsection{Role chains as automata}
+\label{sec:automata}
+
+A complex role inclusion such as $R\circ S\sub T$ is not a DL clause over one
+central variable, and a tableau cannot apply it without losing termination.
+The standard remedy compiles a regular RBox into finite automata and replaces
+each universal restriction by one concept per automaton
+state~\cite{horrocks2006sroiq}.  KM does this in the frontend for the procedures that consume
+clauses, the \EL{} procedure and the consequence-based engine.  The Konclude
+port builds its automata in its own preprocessor, which is a port of
+Konclude's (Section~\ref{sec:ht}).
+
+For an RBox $\mathcal{R}$, let $\sqsubseteq^*$ be the smallest relation between
+words over roles and roles such that $R\sqsubseteq^* R$; $w\sqsubseteq^* R$
+whenever $w\sub R\in\mathcal{R}$; and $u\,w\,v\sqsubseteq^* R$ whenever
+$u\,S\,v\sqsubseteq^* R$ and $w\sqsubseteq^* S$; closed under inversion of both
+sides.  The language of $R$ is $L(R)=\{w\mid w\sqsubseteq^* R\}$.  In every
+model of $\mathcal{R}$, a path whose roles spell a word of $L(R)$ connects a
+pair in $R^\I$, and $\forall R.C$ therefore constrains exactly the elements
+reachable by a word of $L(R)$.
+
+\begin{definition}[Marker encoding]
+\label{def:markers}
+Let $\mathcal{A}_R=(Q,q_0,F,\delta)$ be a finite automaton over roles.  The
+\emph{marker clauses} for a positive occurrence of $C=\forall R.D$ are
+\[
+\alpha_C(x)\rightarrow M^{C}_{q_0}(x),\qquad
+M^{C}_{q}(x)\wedge S(x,y)\rightarrow M^{C}_{q'}(y)\ \text{ for } q'\in\delta(q,S),\qquad
+M^{C}_{q}(x)\rightarrow\alpha_D(x)\ \text{ for } q\in F,
+\]
+with a fresh concept name $M^C_q$ for every state.
+\end{definition}
+
+A negative occurrence of $\exists R.D$, as in $\exists R.D\sub E$, is the
+positive universal $D\sub\forall\inv{R}.E$ and is encoded with the automaton
+of $\inv{R}$, whose language is the set of reversed and inverted words of
+$L(R)$.  KM builds a second automaton over letters $(S,\mathit{forward})$ for
+restrictions that are consumed in the other direction, such as ranges.
+
+\begin{proposition}[Marker encoding]
+\label{prop:markers}
+Let $\Onto$ be a clause set over an RBox $\mathcal{R}$ in which every
+non-simple role occurs only in role inclusions and in clauses of universal
+restrictions; every other clause, including every clause of an assertion, a
+number restriction, or a role characteristic other than transitivity, has
+only simple roles.  If $\mathcal{A}_R$ accepts exactly $L(R)$ for every role
+$R$ that occurs in a universal restriction, then replacing the clause for
+each such restriction by its marker clauses and deleting every role inclusion
+with a chain of length at least two preserves consistency and every
+subsumption between named classes.
+\end{proposition}
+
+For the soundness direction, each marker clause is valid when $M^C_q$ is read
+as the set of elements $e$ such that some $d\in\alpha_C^\I$ reaches $e$ by a
+word that takes $q_0$ to $q$.  For the other direction, a model of the encoded
+ontology is extended by adding to each $R^\I$ every pair connected by a word
+of $L(R)$; the marker clauses guarantee that $\forall R.D$ still holds, and
+the extensions of simple roles are unchanged, so every other clause still
+holds.  The hypothesis on the other clauses is necessary:
+$\{\Trans(r),\ r(a,b),\ r(b,c),\ \neg r(a,c)\}$ is inconsistent and becomes
+consistent when transitivity is deleted.  The status is \emph{Lean, model}:
+\lean{entails\_ria\_iff} and \lean{entails\_all\_iff} prove the proposition
+for the marker families that KM emits, under the admission predicates
+\lean{AdmR} and \lean{AdmAll} that formalise the hypothesis, and \lean{km\_sriq\_enc\_entails\_iff}
+composes it with the engine of Section~\ref{sec:cb}.
+
+The automaton is built by unfolding (Algorithm~\ref{alg:automaton}).  Roles
+that include each other form a class, and the builder works on one
+representative per class with the inclusions of all members.  The automaton
+has $\varepsilon$-transitions and transitions labelled by roles; a transition
+labelled $S$ is also taken along an edge of a simple subrole of $S$, which
+the clauses for role inclusions lift to $S$.  Every call of
+$\textsc{Build}$ creates its own entry and exit state, so the loops of one
+sublanguage are local to it.  An inclusion whose chain is longer than two is
+first split with fresh roles.  The unfolding keeps a stack of the roles under
+expansion and sets the \emph{fail-closed flag} when it meets a role of the
+stack.
+
+\begin{algorithm}[t]
+\caption{Automaton of a role by unfolding.  The initial call for a role $R$
+with representative $\hat R$ is $\textsc{Build}(\hat R,q_0,q_f)$ on the states
+$\{q_0,q_f\}$ with an empty stack.}
+\label{alg:automaton}
+\begin{algorithmic}[1]
+\Procedure{Build}{$S,p,p'$}
+\State create states $a,b$; add $p\xrightarrow{\varepsilon}a$, $b\xrightarrow{\varepsilon}p'$, and $a\xrightarrow{S}b$
+\If{$S$ is on the stack} set the fail-closed flag; \Return \EndIf
+\State push $S$
+\ForAll{$U\sub S$ with $U$ non-simple and outside the class of $S$}
+  \State $\textsc{Build}(U,a,b)$
+\EndFor
+\ForAll{$U\circ V\sub S$, with roles replaced by representatives}
+  \If{$U=S=V$} skip, $S$ is transitive
+  \ElsIf{$U=S$} $\textsc{Build}(V,b,b)$ \Comment{$L(S)\,L(V)^*$}
+  \ElsIf{$V=S$} $\textsc{Build}(U,a,a)$ \Comment{$L(U)^*\,L(S)$}
+  \Else\ create a state $m$; $\textsc{Build}(U,a,m)$; $\textsc{Build}(V,m,b)$
+  \EndIf
+\EndFor
+\If{$S$ is transitive} add $b\xrightarrow{\varepsilon}a$ \Comment{$L(S)^+$}
+\EndIf
+\State pop $S$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+Two defects in earlier versions of this builder produced wrong answers on
+the clause-based routes until November 2026.
+
+The first defect concerns equivalent roles.  When $R\sub S$ and $S\sub R$
+hold, unfolding $R$ reaches $S$ and then $R$ again, which is on the stack,
+and a builder that stops there omits the chains and the transitivity of the
+other member.  KM builds one automaton per class of mutually included roles,
+for a representative, with the inclusions of all members; a chain whose
+roles all lie in the class makes the class transitive.
+
+The second defect concerns recursion through a chain operand.  Until v1.7.0
+KM's check of the role restriction followed the text of the OWL~2
+specification, which admits RBoxes in which unfolding returns to a role on
+the stack through an operand of a chain (Section~\ref{sec:regularity}).  A
+builder that cuts the unfolding there loses words.  KM sets the fail-closed
+flag when this happens, counts the restriction as not encoded, and no
+procedure then publishes an answer.
+
+\begin{theorem}[Automaton builder; Lean, model]
+For every RBox and every role $R$, the automaton that the builder returns for
+the representative of $R$ accepts only words of $L(R)$.  If the fail-closed
+flag is unset, it accepts every word of $L(R)$ and every transition reads
+every word of the language of its label
+(\lean{FrontRIARep.km\_rep\_lang}; for the letter automaton
+\lean{FrontRIAConsumer.km\_consumer\_lang}).
+\end{theorem}
+
+The builder runs for a role $T$ only when the simpler encodings do not
+cover its language.  A role is non-simple when it is transitive, the head
+of a chain, or a superrole of a non-simple role.  A non-simple role $T$
+with no non-simple strict subrole whose chains have simple operands other
+than $T$, and which is transitive or has chains but not both, is encoded by
+one clause per chain or by the clause of transitivity; every other
+non-simple role receives an automaton.  A clause that uses $T$ with atoms
+other than concept atoms on the two ends of the role atom is counted as not
+encoded.
+
+A second pass serves the clauses that the markers of
+Definition~\ref{def:markers} leave out: clauses with a head atom on the
+target of the role atom, such as ranges; clauses over a role that reaches a
+chain only through an inverse; and clauses with an empty filler or an empty
+head.  Its automaton is over letters $(S,d)$ of a role and a direction, the
+unfolding follows inclusions in both orientations, and a backward letter is
+replaced by the named inverse of the role when the ontology has one.  A
+clause $\Gamma_a(x)\wedge T(x,y)\wedge\Gamma_b(y)\rightarrow
+\Delta_a(x)\vee\Delta_b(y)$ with a non-empty $\Delta_b$ is encoded by
+forward markers,
+\[
+\Gamma_a(x)\rightarrow\Delta_a(x)\vee F_{q_0}(x),\qquad
+F_q(x)\wedge S(x,y)\rightarrow F_{q'}(y),\qquad
+F_{q_f}(x)\wedge\Gamma_b(x)\rightarrow\Delta_b(x),
+\]
+and one with an empty $\Delta_b$ by backward markers as in
+Definition~\ref{def:markers}.  Before the clauses are written, the
+automaton is made deterministic by the subset construction and minimised
+when the construction stays within 1,024 states, and is otherwise used
+without $\varepsilon$-transitions; both accept the same language, and a
+marker is a set of elements, so either is exact.  A letter $l_1$ is then
+removed when another letter $l_2$ has all transitions of $l_1$ and the role
+inclusions make every edge of $l_1$ an edge of $l_2$: a path through an
+edge of $l_1$ is also a path through the same edge read as $l_2$, with the
+same states.  The theorem above is about a Lean transcription of the
+unfolding; the second pass, the determinisation, and the removal of letters
+are tested.
+
+A second compiler exists in Lean only and serves the reference procedure of
+Section~\ref{sec:cert}.  It replaces every role by the representative of
+its class of mutually included roles, reads the inclusions as productions
+of a grammar, and runs an executable test on the dependencies between the
+roles of the productions (\lean{Ranked.synthesisCheck}).  When the test
+succeeds, it returns a deterministic automaton that accepts exactly $L(R)$
+(\lean{StrongRoleCompiler.compiled\_exact}); otherwise it declines.  The
+test succeeds whenever the roles have a rank that is equal for a
+role and its inverse, monotone along inclusions, strict along inclusions
+that are not mutual, and strictly lower for every operand of a chain other
+than the recursive occurrence at its left or right end
+(\lean{synthesis\_of\_strong}), and every
+RBox that is regular in the sense of Horrocks, Kutz, and
+Sattler~\cite{horrocks2006sroiq} has such a rank
+(\lean{HKSRegularity.admittedB\_of\_hks}).  The paper gives this
+compiler by its contract; its construction, an automaton over bounded
+stacks of roles that is then made deterministic, is in the Lean source.  That the Rust builder
+leaves its flag unset on every such RBox is established by tests.
+
+\subsection{OWL 2 role restrictions and regularity}
+\label{sec:regularity}
+
+Both the definition of \SROIQ~\cite{horrocks2006sroiq} and the OWL~2
+structural specification~\cite{w3c2012syntax} require a strict order $\prec$ on
+roles; in the specification the order extends to inverses, so that
+$R\prec S$ holds exactly when $\inv{R}\prec S$ and when $R\prec\inv{S}$.  In \SROIQ{} every inclusion $w\sub R$ must respect it, including an
+inclusion $S\sub R$ between two roles, which needs $S\prec R$ or equivalence.
+In Section~11.2 of the OWL~2 specification the order constrains only chains
+of length at least two, and inclusions between two roles enter through the
+single condition that $R\prec S$ excludes a path of inclusions from $S$ to
+$R$.  That condition forbids a path against one pair of the order, and it admits a
+cycle that alternates between pairs of the order and inclusions.
+
+\begin{counterexample}[OWL 2, Section 11.2]
+\label{cx:w3c}
+Let $\mathcal{R}=\{P\sub A,\ Q\sub B,\ C\circ B\circ C\sub P,\ A\circ D\sub Q\}$.
+The order $B,C\prec P$ and $A,D\prec Q$ satisfies every condition of the
+specification, since inclusions lead from $P$ only to $A$ and from $Q$ only to
+$B$.  In \SROIQ, $P\sub A$ and $Q\sub B$ force $P\prec A$ and $Q\prec B$,
+which gives the cycle $B\prec P\prec A\prec Q\prec B$.  The language of $A$
+contains $C^{i}A(DC)^{j}$ exactly when $i=j$, so $L(A)$ is not regular.
+\end{counterexample}
+
+The derivation alternates the two chains: $A\,D\sqsubseteq^* Q\sqsubseteq^* B$
+and $C\,B\,C\sqsubseteq^* P\sqsubseteq^* A$, so $C\,A\,D\,C\sqsubseteq^* A$,
+and each further application adds one $C$ on the left and one $D\,C$ on the
+right.  For the converse, the four inclusions give
+$L(A)=\{A\}\cup L(P)$, $L(P)=\{P\}\cup C\,L(B)\,C$,
+$L(B)=\{B\}\cup L(Q)$, and $L(Q)=\{Q\}\cup L(A)\,D$, hence
+$L(A)=\{A,P,CBC,CQC\}\cup C\,L(A)\,D\,C$, whose least solution is
+$\{C^{i}x(DC)^{i}\mid i\geq 0,\ x\in\{A,P,CBC,CQC\}\}$.  Its intersection
+with the regular language $C^{*}A(DC)^{*}$ is
+$\{C^{i}A(DC)^{i}\mid i\geq 0\}$, which is not regular, and regular
+languages are closed under intersection.  The consequence is stronger than
+a missing automaton.
+
+\begin{theorem}[Lean, specification]
+\label{thm:w3c}
+For every pair of context-free grammars $G_1$, $G_2$ over one terminal
+alphabet there is an ontology $\Onto_{G_1,G_2}$, computable from the grammars
+in linear time, that satisfies the conditions of Section~11.2 of the OWL~2
+structural specification and is consistent if and only if
+$L(G_1)\cap L(G_2)=\emptyset$
+(\lean{SROIQ.CFG.pair\_consistency\_iff}, \lean{reduction\_regular}; for
+the OWL source \lean{cfg\_source\_iff}).
+\end{theorem}
+
+The construction generalises Counterexample~\ref{cx:w3c}.  Rename the
+nonterminals so that the grammars share none, and let $S_1,S_2$ be the start
+symbols.  The roles are $T_a$ for every terminal $a$, two roles
+$H^c_A$ and $L^c_A$ for every nonterminal $A$ and colour $c\in\{0,1\}$, a
+reflexive role $E$, and a role $\mathit{seed}$.  For a symbol $\sigma$ let
+$\rho^c(a)=T_a$ and $\rho^c(B)=L^{1-c}_B$.  The RBox contains
+$\mathsf{Ref}(E)$, the inclusion $H^c_A\sub L^c_A$ for every $A$ and $c$, and
+for every production $A\rightarrow\sigma_1\cdots\sigma_n$ with $n\geq 0$ and
+every $c$ the chain
+\[
+\rho^c(\sigma_1)\circ\cdots\circ\rho^c(\sigma_n)\circ E\sub H^c_A .
+\]
+The order puts $T_a$, $E$, and every $L^{1-c}_B$ below every $H^c_A$.  It
+respects the chains, and the specification's condition on inclusions holds
+because the only inclusion that leaves $H^c_A$ leads to $L^c_A$, which has
+the other colour than the roles below $H^c_A$.  The alternation of colours
+plays the part of the two inclusions $P\sub A$ and $Q\sub B$ of the
+counterexample.  Since $E$ is reflexive, a reflexive $E$-edge can be appended to every path,
+and induction over derivations gives the following for both colours: if $A$
+derives the word $a_1\cdots a_k$, then every model of the RBox satisfies
+$T_{a_1}^\I\circ\cdots\circ T_{a_k}^\I\subseteq(L^c_A)^\I$.  The TBox is
+\begin{gather*}
+\top\sub C_0,\quad C_0\sub\exists\mathit{seed}.C_1,\quad
+C_0\sub\exists T_a.C_0\ \text{for every } a,\\
+C_1\sub\forall L^0_{S_1}.C_2,\quad C_1\sub\forall L^0_{S_2}.C_3,\quad
+C_2\sqcap C_3\sub\bot .
+\end{gather*}
+If a word $w$ lies in both languages, every model contains an instance of
+$C_1$ and a path from it that spells $w$, and the end of the path is in
+$C_2\sqcap C_3$.  If the languages are disjoint, take the interpretation whose
+domain is the set of all words, in which $T_a$ relates $u$ to $ua$, each
+$L^c_A$ and $H^c_A$ relates $u$ to $uw$ for the words $w$ derived from $A$,
+$E$ is the identity, $\mathit{seed}$ relates every word to $\varepsilon$,
+$C_0$ is the domain, $C_1=\{\varepsilon\}$, $C_2=L(G_1)$, and $C_3=L(G_2)$.
+The chain of a production $A\rightarrow\sigma_1\cdots\sigma_n$ holds
+because a composition of its roles relates $u$ to $uw_1\cdots w_n$ with
+$w_i$ derived from $\sigma_i$, and $A$ derives $w_1\cdots w_n$; the TBox
+axioms hold by the choice of the classes, and $C_2\sqcap C_3$ is empty.  The Lean development proves both directions for
+unbounded derivations, including empty and unit productions, proves that the
+generated ontology passes KM's implementation of the specification's
+condition, and connects the clause form to an OWL~2 source ontology under
+the direct semantics for every datatype map.
+
+Disjointness of two context-free languages is
+undecidable~\cite{barhillel1961formal}; this classical step is outside our
+formal development.  Together with Theorem~\ref{thm:w3c} it shows that no
+terminating procedure decides consistency for all ontologies that the text of
+the specification admits.  The OWL API~v5.5.1 and HermiT~v1.4.5 apply the
+\SROIQ{} condition and reject Counterexample~\ref{cx:w3c}; KM~v1.7.0 followed
+the text of the specification, accepted it, and answered it correctly as
+consistent.  From v1.8.0 KM's completeness statements are restricted to the
+\SROIQ{} condition.  The errata page of the specification~\cite{w3c2014errata}, read on
+3~December 2026, lists nine errata, none of which concerns Section~11.2.
+
+\subsection{Datatypes}
+\label{sec:datatypes}
+
+The clause language has one sort.  Data ranges and literals are abstracted
+to concepts over \emph{data nodes}, which are elements of the domain that
+stand for data values.  A data restriction $\exists p.D$ becomes
+$\exists p.\delta_D$ with a concept name $\delta_D$ for the data range $D$, a
+value restriction with a literal $v$ uses a \emph{value concept} $\delta_v$,
+an unqualified data cardinality has the filler $\top$, and data property
+axioms map to their role counterparts.  We call the set of range and value
+concepts of an input its \emph{vocabulary}.  A \emph{datatype oracle} then
+decides relations of the OWL~2 datatype map among the members of the
+vocabulary and adds clauses for the decided relations
+(Table~\ref{tab:datatypes}).  Datatype reasoning in this way adds no rule to
+any calculus.
+
+\begin{table}[t]
+\centering
+\caption{Clauses emitted by the datatype oracle for atomic data ranges $D$,
+$D'$, Boolean data ranges, cells $c$, and literals $v$, $w$ of the
+vocabulary.  $N$ is the count bound defined in the text.}
+\label{tab:datatypes}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Decided relation & Clauses \\
+\midrule
+$v\in D$ & $\delta_v(x)\rightarrow\delta_D(x)$ \\
+$v\notin D$ & $\delta_v(x)\wedge\delta_D(x)\rightarrow\bot$ \\
+$v=w$ & $\delta_v(x)\rightarrow\delta_w(x)$, $\delta_w(x)\rightarrow\delta_v(x)$ \\
+$v\neq w$ & $\delta_v(x)\wedge\delta_w(x)\rightarrow\bot$ \\
+$D\subseteq D'$ & $\delta_D(x)\rightarrow\delta_{D'}(x)$ \\
+$D\cap D'=\emptyset$ & $\delta_D(x)\wedge\delta_{D'}(x)\rightarrow\bot$ \\
+$D=D_1\cap\cdots\cap D_k$ & $\delta_D(x)\rightarrow\delta_{D_i}(x)$, $\bigwedge_i\delta_{D_i}(x)\rightarrow\delta_D(x)$ \\
+$D=D_1\cup\cdots\cup D_k$ & $\delta_{D_i}(x)\rightarrow\delta_D(x)$, $\delta_D(x)\rightarrow\bigvee_i\delta_{D_i}(x)$ \\
+$D=\overline{D'}$ & $\delta_D(x)\wedge\delta_{D'}(x)\rightarrow\bot$, $\top\rightarrow\delta_D(y)\vee\delta_{D'}(y)$ on data nodes \\
+cell $c$, range $D$ & $\delta_c(x)\rightarrow\delta_D(x)$ or $\delta_c(x)\wedge\delta_D(x)\rightarrow\bot$; $\delta_D(x)\rightarrow\bigvee_{c\subseteq D}\delta_c(x)$ \\
+$D=\{v_1,\ldots,v_k\}$, $k\leq N$ & $\delta_D(x)\rightarrow\delta_{v_1}(x)\vee\cdots\vee\delta_{v_k}(x)$ \\
+literal $v$ & $\delta_v(z_1)\wedge\delta_v(z_2)\rightarrow z_1\approx z_2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The oracle parses every literal into a value with an identity key.  Values
+of the decimal tower (\texttt{owl:real}, \texttt{owl:rational},
+\texttt{xsd:decimal}, \texttt{xsd:integer} and its bounded subtypes) are
+normalised rationals with 128-bit numerator and denominator, and a literal
+that overflows this representation is undecided.  Values of
+\texttt{xsd:float} and \texttt{xsd:double} are their bit patterns, so the two
+zeros and NaN are values of their own, and the value spaces of the two IEEE
+types and of the decimal tower are pairwise disjoint as the datatype map
+prescribes.  Strings are a text with an optional language tag,
+\texttt{xsd:dateTime} values keep their time zone, and
+\texttt{rdf:XMLLiteral} values are compared by their canonical lexical form.
+Two literals are equal when their keys are equal.  A named type is a set in
+this value space, a facet restriction over a numeric base or a
+\texttt{dateTime} base is an interval with inclusive or exclusive bounds,
+and an enumeration is a finite set.  Membership, inclusion, and disjointness
+are decided by comparison of keys, bounds, and partitions.  Each decision
+returns true, false, or unknown, and an unknown result emits no clause.
+Every emitted clause is valid in each interpretation that respects the
+datatype map, so the encoding is sound for any outcome of the oracle.
+
+Completeness needs more than pairwise relations.  A model of the clauses
+labels each data node with a set of vocabulary concepts, and it corresponds
+to an OWL interpretation exactly when every such label set is
+\emph{realisable}: there is a value that lies in the ranges of the set and
+in no other range of the vocabulary, and distinct data nodes that a number
+restriction forces apart can be given distinct values.  Three integer-valued
+ranges $(-\infty,0]\cup[2,\infty)$, $(-\infty,1]$, and $[1,\infty)$ intersect
+pairwise and have an empty common intersection, so pairwise clauses admit a
+label set that no value realises.  KM closes this gap by three constructions
+and refuses the inputs they leave open.
+
+The first construction concerns Boolean data ranges.  The operands of every
+intersection, union, and complement join the vocabulary, and the definitional
+clauses of Table~\ref{tab:datatypes} make a Boolean name hold at a node
+exactly when the Boolean combination of its operand names holds.  A label set
+is then realisable when its restriction to the atomic names is.
+
+The second construction partitions overlapping atomic ranges into
+\emph{ordered cells}.  The data properties of the input are grouped by the
+property hierarchy, since only ranges that can label the same node interact.
+In a group with at least two atomic ranges of the decimal tower of which one
+is not integral, or with at least two ranges of one IEEE type or of
+\texttt{dateTime}, the oracle cuts the value space at every endpoint of a
+range, with one construction per family of values.  In the decimal tower
+each endpoint is a point cell, which is a value concept, and each gap
+between consecutive endpoints is split by the kinds of values present in the
+group: its integers, its non-integral decimals, its non-decimal rationals,
+and its irrationals.  The values of an IEEE type are ordered by rank; the
+cells are the segments of ranks between consecutive endpoints, with the two
+zeros and NaN as point cells, and a segment has as many values as ranks.
+The values of \texttt{dateTime} lie on two axes, one for values with a time
+zone and one for values without.  Each axis is cut at the endpoints of the
+ranges on it, and the open gaps are infinite cells.  An endpoint without a
+time zone is one value; an endpoint with a time zone is a cell of 1,681
+values, since values with different time zone offsets at one instant are
+distinct in the OWL~2 datatype map and the offsets range over $\pm14$
+hours in minutes.  In each construction the name of a cell is a facet
+restriction that the oracle parses back and tests to denote exactly the
+cell.  Every atomic range of the group contains each cell
+entirely or is disjoint from it, so one representative decides membership,
+and the oracle emits the membership clause for every cell and range, the
+cover of every range by its cells, and disjointness of distinct cells.  A
+label set that satisfies these clauses selects one cell, and every value of
+the cell realises it.  A group whose ranges are pairwise nested or disjoint,
+and in which every range keeps at least $2^{62}$ values outside its
+subranges, needs no cells.
+
+The third construction concerns counting.  The frontend computes a parameter $N$ that sizes the covers below.
+Collect $n$ for every positive occurrence of ${\geq}n\,p.D$ with $n\geq2$
+and $n+1$ for every negative occurrence of ${\leq}n\,p.D$ with $n\geq1$,
+for data properties $p$.  Without an axiom that makes two data properties
+disjoint, $N$ is the maximum of the collected numbers.  With such an axiom
+the successors must differ across properties as well, and $N$ is the sum
+of all collected numbers and of one for every occurrence that forces a
+single value: a positive $\exists p.D$ or ${\geq}1\,p.D$ and a negative
+$\forall p.D$ or ${\leq}0\,p.D$.  A restriction ${\geq}n\,p.D$ over a
+finite range with fewer than $n$ values is replaced by $\bot$, and
+${\leq}n\,p.D$ over a range with at most $n$ values by $\top$.  Every
+finite range and cell with at most $\max(8,\min(N,4096))$ values receives
+its cover clause, and so does every finite range of at most 4,096 values
+that the values of the vocabulary inside it together with $N$ further
+values can exhaust; a range that $N$ reaches or that can be exhausted and
+that has no cover makes the frontend count the affected axioms as not
+encoded; the cover and the
+identity clause of the last row of Table~\ref{tab:datatypes} then let the
+equality reasoning of the engines count.  For example,
+${\geq}3\,p.\texttt{xsd:boolean}$ is unsatisfiable because the three
+witnesses are pairwise distinct, each is \texttt{true} or \texttt{false} by
+the cover, and two witnesses with the same value concept are merged.
+
+The encoding is complete when four conditions hold: every relation of
+Table~\ref{tab:datatypes} among the vocabulary is decided; every group that
+needs cells has them; every finite range or cell that the values of the
+vocabulary together with $N$ further values can exhaust has its cover; and
+no range uses a facet outside the decided fragment.  The decided fragment
+consists of the named types of the OWL~2 datatype map, value-space facets on
+numeric and \texttt{dateTime} types, enumerations, and Boolean combinations.
+Length and pattern facets are outside it.  When a condition fails the
+frontend counts the affected axioms as not encoded, and by the contract of
+Section~\ref{sec:contract} no procedure publishes an answer.  A datatype
+outside the OWL~2 datatype map is refused in strict mode; on request it is
+read as a fresh datatype whose literals are opaque values that keep their
+identity clause and have no decided relation.
+
+Three alternative encodings keep the clause set small.  Above 1,024 value
+concepts the pairwise rows for $v=w$ and $v\neq w$ are replaced by a binary
+code: the identity classes of values are numbered, a value implies one
+\emph{digit} concept per bit of the number of its class, the two digits of a
+position are disjoint, and two different values clash at a position where
+their numbers differ.  The memberships are factored through one concept per
+distinct membership vector.  The clause set with the code is a conservative
+extension of the pairwise one, which is proved in Lean
+(\lean{LinearValueEncoding}: \lean{bits\_entail\_pairwise},
+\lean{pairwise\_admits\_bits}).  The identity clause of a literal is omitted
+when the oracle decides the key of the literal and its membership in every
+range, and the input has no construct that forces two data successors of one
+element apart or compares values across elements, that is, no positive
+${\geq}n$ with $n\geq2$ or negative ${\leq}n$ with $n\geq1$ over a data
+property, no disjoint data properties, no key, and no rule.  Finally, the
+data property assertions of a group of data properties that the TBox uses
+only in functionality, ${\leq}1$ restrictions, domains, atomic ranges, and
+subproperty axioms are replaced by class assertions over fresh object
+classes: the domains of the properties, and the digits of each asserted
+value, with a clause that makes an instance of $C$ with both digits of one
+position inconsistent for every restriction $C\sub{\leq}1\,p.D$.  This
+projection preserves consistency and the taxonomy
+(\lean{DataValueProjection.projection\_sound},
+\lean{projection\_complete}).
+
+When nominals or individuals occur beside data constructs on a route that
+reasons with individuals, the single sort becomes visible, because a clause
+$\top\rightarrow C(x)$ applies to data nodes as well.  The frontend then
+introduces a marker concept $\Delta_D$ for the data domain and emits
+$\delta_D(x)\rightarrow\Delta_D(x)$ for every data range,
+$A(x)\wedge\Delta_D(x)\rightarrow\bot$ for every class name, nominal proxy, and
+definer of object sort, $R(x,y)\wedge\Delta_D(x)\rightarrow\bot$ for every
+role, $R(x,y)\wedge\Delta_D(y)\rightarrow\bot$ for every object property, and
+$p(x,y)\rightarrow\Delta_D(y)$ for every data property; every clause
+$\top\rightarrow C(x)$ over object-sorted concepts becomes
+$\top\rightarrow C(x)\vee\Delta_D(x)$.  Sorts are inferred from the clause
+set, and a definer used in both sorts, such as the definer of $\top$,
+receives no sort clause.
+
+The Konclude port has its own datatype rules and declines data constructs
+outside the fragment for which they are exact (Section~\ref{sec:ht}).  The
+status of the oracle is mixed.  Lean proofs cover the binary code, the
+omission of identity clauses, the projection of assertions, the realisability
+argument for Boolean ranges and cells, and the counting of values under
+length facets and in enumerated ranges.  The parsing of literals, the
+decisions of the oracle, and the Rust code are \emph{tested}.
+
+\subsection{Preprocessing that changes the shape of clauses}
+\label{sec:absorption}
+
+Two transformations make general concept inclusions cheap for the procedures
+that follow.  \emph{Absorption} rewrites an inclusion
+$A\sqcap C\sub D$ with a class name $A$ into a clause that fires only on
+elements that carry $A$, in place of the disjunction
+$\top\sub\neg A\sqcup\neg C\sqcup D$ that applies to every
+element~\cite{horrocks2000axioms,hudek2006binary}.  KM's clausification
+already produces guarded bodies for such inclusions; \emph{triggered
+absorption} extends this to antecedents with existential structure by
+introducing trigger concepts that are propagated backwards along
+roles~\cite{steigmiller2014absorption}.  The second transformation removes role inclusions that
+nothing reads: an inclusion or chain into a role $S$ is dropped when $S$
+occurs in no clause body, no number restriction, and no further inclusion,
+which is exact because every model of the remaining clauses extends to one in
+which $S$ contains the required pairs.

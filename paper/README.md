@@ -1,21 +1,14 @@
-# KM system paper (arXiv preprint draft)
+# Building an OWL 2 DL reasoner with coding agents
 
-Full system description of Kobayashi-MaRust v1.7.0 with the benchmark
-comparison (Konclude, OxidOWL, and the wider reasoner panel).
+Manuscript for arXiv by Robert Hoehndorf. Part I describes how KM was built with coding agents;
+Part II describes the reasoner as of release v1.9.2 and evaluates it. It replaces the earlier
+v1.7.0 system description that was kept in this folder (see the git history).
 
-- `main.tex`, `sections/`: the manuscript. Build with `make`.
-- `generated/heldout.tex`: numbers of the held-out comparison as macros.
-- `references.bib`: copied from the KM methodology paper on 2026-11-25.
-- Red `[...]` notes in the PDF mark numbers or statements still to be filled
-  or checked against the v1.7.0 tag.
+- `main.tex`, `sections/*.tex`, `references.bib`: the manuscript. Build with `make`.
+- `main.pdf`: the built manuscript.
+- `generated/v1.9.2-benchmarks/`: records of the v1.9.2 measurements reported in the
+  evaluation (summaries, per-input tables, the aggregation script and its output).
+- `benchmark/`, `impact/`, `IMPACT-USE-CASE-*`, and the other files in `generated/`: benchmark
+  suites and records used by earlier manuscripts and by the release measurements.
 
-Sources: `sections/procedures.tex` and `sections/appendix.tex` are adapted
-from the system description written for v1.5.3 (supplement of the methodology
-paper); the other sections are written for v1.7.0 from
-`docs/RELEASE-1.7.0.md`, the README and the measurement records.
-
-OxidOWL comparison: Ibex directory
-`/ibex/scratch/projects/c2014/hohndor/km/oxidowl-bench-20261125`
-(runner `run_oxidowl.py`, checker `audit_oxidowl.py`); local copies of the
-scripts and of the KM and Konclude records in
-`/mnt/data1/leechuck/km-work/oxidowl-bench`.
+The working copy of the manuscript is an Overleaf project; this folder is a copy of it.

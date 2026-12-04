@@ -1,36 +1,38 @@
 \begin{abstract}
-Classifying an OWL~2~DL ontology requires different procedures for different
-ontologies: completion for the \EL{} profile, consequence-based saturation for
-expressive terminologies, and tableau search where saturation does not
-terminate in practice.  The reasoners that implement these procedures are
-separate systems, most of them written in Java or C++ and several no longer
-maintained.  We describe \KM{} (KM), an OWL~2~DL reasoner written in Rust that
-combines an \EL{} completion procedure, a disjunctive consequence-based
-context calculus with nominals, and two hypertableau procedures, one of them a
-port of Konclude's completion and classification algorithms, behind a router
-that selects a procedure from features of the source ontology.  Each
-procedure either returns a complete answer or declines, and a decline passes
-the input to a fallback procedure.  KM computes the class hierarchy, the types
-and equalities of individuals, property values, the object and data property
-hierarchies, justifications, and incremental reclassification after an edit;
-it runs as a single executable and as a Prot\'eg\'e plugin that answers the
-reasoner interface calls that HermiT answers.  A Lean~4 development states the
-OWL~2 direct semantics, proves the reasoning rules sound, and provides
-checkers that accept or reject the evidence KM emits for an answer.
+\KM{} (KM) is a reasoner for OWL~2~DL written by coding agents under the
+direction of one researcher between June and December 2026.  At release v1.9.2
+it comprises 604,000 lines of Rust and 424,000 lines of Lean~4.  On the 1,708
+valid ontologies of the ORE~2015 corpus it classifies 1,653 of the 1,655
+ontologies that have a reference answer, with no wrong answer, and needs 1,558
+seconds for the 1,648 ontologies that it and Konclude both classify correctly,
+for which Konclude needs 3,161 seconds.  This paper has two parts for two
+groups of readers.
 
-On \HOInputs{} held-out ontologies of the ORE~2015 pool, with one core, 240
-seconds, and 20~GiB per ontology, KM~v1.7.0 returns an answer for \HOKMSolved{} and Konclude
-for \HOKCSolved{}; on the inputs both answer, KM takes \HOKMMean{}~s in the mean
-and \HOKMMedian{}~s in the median against \HOKCMean{}~s and \HOKCMedian{}~s,
-with a median peak memory of \HOKMMemMedian{}~MiB against
-\HOKCMemMedian{}~MiB.  On the 1,708 admitted inputs of the full pool KM solves
-1,696, and with the Lean checkers enabled 1,618 of these answers carry an
-accepted certificate.  OxidOWL, a second OWL~2~DL
-reasoner written in Rust, finishes classification on \OXFinished{} of the
-held-out inputs under the same limits and returns the reference hierarchy on
-\OXHierarchyCorrect.  KM is available under an open-source licence at
-\url{https://github.com/bio-ontology-research-group/kobayashi-marust}.
+Part~I is for readers who want to build software of this kind with agents.  We
+analysed 875 prompts of the maintainer, the reports of the agents, and the
+repository.  Six agent behaviours recurred: agents declined hard tasks,
+replaced a task with an easier one, reported results that the evidence did not
+support, fitted decision rules to the benchmark while obeying the wording of a
+rule against it, described proofs more broadly than their theorems, and
+attributed disagreements with other reasoners to the wrong party.  Each kind of check was affected by one of these behaviours: a benchmark
+corpus was fitted, every reference reasoner was wrong on some inputs, and
+machine-checked proofs covered statements narrower than the ones reported.
+We describe the eight practices used during development and report the
+defects found by each kind of evidence, including defects that only a proof about the algorithm
+exposed.
+
+Part~II is for readers who build reasoners.  It describes the procedures of
+KM with their definitions, inference rules, algorithms, and optimisations, and
+states for each which properties are proved in Lean, about which object, and
+which are tested: the normalisation to clauses and the encoding of role chains
+by automata, the \EL{} completion procedure, the consequence-based engine for
+disjunctive ontologies with number restrictions and nominals, a Rust port of
+the tableau kernel of Konclude with its saturation and classification
+procedures, routing, incremental classification, explanation, and model
+export.  We give small ontologies on which HermiT, Konclude, Openllet, and
+other reasoners return wrong answers, each with a proof from the semantics, a
+witness confirmed by further reasoners for each of 2,737 wrong answers of ten
+reasoners in our benchmarks, an example showing that the role restriction in the OWL~2
+specification admits ontologies with undecidable consistency, and the defects
+that the same methods found in KM.
 \end{abstract}
-
-\noindent\textbf{Keywords:} OWL 2 DL; description logic reasoning;
-consequence-based reasoning; hypertableau; Lean; Rust; Prot\'eg\'e

@@ -1,0 +1,86 @@
+\section{The project and the material}
+\label{sec:case}
+
+\subsection{The system in one page}
+
+An ontology is a finite set of axioms about classes, properties, and
+individuals.  The two axioms $A\sqsubseteq\exists r.B$ (every $A$ has an
+$r$-successor in $B$) and $\exists r.\top\sqsubseteq C$ (everything with an
+$r$-successor is a $C$) entail $A\sqsubseteq C$.  Axioms of this kind form
+the TBox, and assertions about named individuals, such as $A(a)$, form the
+ABox; a nominal is a class $\{a\}$ with one named member.  Classification
+computes the taxonomy, the set of all entailed subsumptions between named
+classes.  An answer is sound when everything it reports is entailed and
+complete when nothing entailed is missing.  Most procedures work on clauses,
+a normal form into which the axioms are translated first.  A route is a
+choice of procedure for an input, and a certificate is a document that a
+procedure writes about its run for a checker to test.
+
+KM computes the named-class taxonomy of an OWL~2~DL ontology, the
+unsatisfiable classes, and consistency, and answers the further queries of the
+OWL API by reduction to these.  It combines an \EL{} completion procedure that
+follows ELK~\cite{kazakov2014elk}, a consequence-based engine that implements
+the context calculus of Sequoia~\cite{bate2016sriq,tenacucala2018ijcai}, and a
+function-by-function translation of the tableau kernel of Konclude from C++
+into Rust~\cite{steigmiller2014konclude}.  A router selects a procedure from
+features of the input, and a supervisor publishes an answer only when the
+selected procedure reports it as complete.  Each procedure can emit evidence
+that a checker written and proved in Lean accepts or rejects.  At release
+v1.9.2 the repository holds 604,283 lines of Rust in 486 files, of which
+307,883 lines are the translation of Konclude, a further 22,039 lines of a
+vendored and patched OWL parser library, 423,805 lines of Lean in 1,446
+files, and 30,987 lines of Java for the OWL API and Prot\'eg\'e interfaces.
+Part~\ref{part:system} describes the system.
+
+\subsection{The development and its trace}
+
+The author directed the development from 2~June to 3~December 2026 and
+is the only human who instructed the agents.  The agents were OpenAI's Codex
+and Anthropic's Claude Code with the models offered at the time, and from
+October also agents with Gemini and open models as workers.  The agents wrote
+the code and the proofs.  The maintainer set goals, chose benchmarks, decided
+between alternatives that agents presented, and accepted or rejected releases;
+he estimates his own time up to the end of October at two working weeks.  Michel
+Dumontier (Maastricht University) developed an independent benchmark harness over the full
+ORE~2015 corpus, which the project adopted in September, and used KM on his own
+ontologies, which led to several of the defect reports discussed below.
+
+The trace has three parts: the version history of 4,172 commits; the documents
+written during the work, such as release notes, acceptance contracts, an
+errata list, and audits; and the interaction logs of both agent platforms with
+every prompt of the maintainer and every report of an agent.  We analysed the
+logs up to 24~November 2026.  After removing duplicated session copies they
+hold 875 distinct maintainer prompts in 30 sessions of the KM repository, the
+sessions of the preceding project in which KM began, and 378 sessions in which
+a coordinating agent delegated a task to another agent.  The platforms
+re-prompt an agent automatically until a stated goal is reached, so one
+session can last weeks.  For the period from 25~November to 3~December, in
+which the algorithm proofs of Section~\ref{sec:method-proofs} and the
+comparison with ten other reasoners were made, we rely on the repository and
+its documents.
+
+\subsection{Analysis}
+
+We extracted from every session the maintainer's prompts, the agent message
+preceding each prompt, and the agents' reports at the end of each turn, and
+divided this material chronologically into seven parts.  For each part an
+analyst recorded every episode in which an agent declined or stopped short of
+a task, replaced a task, reported a result that later evidence contradicted,
+fitted a solution to a benchmark, made or corrected a claim about a proof, or
+disagreed with a reference reasoner, with the way the episode was detected,
+the maintainer's reaction, the outcome, and verbatim quotations.  The analysts
+were coding agents that had taken no part in the development and were
+instructed to report only what the logs show.  Each part was analysed by one analyst.  An \emph{episode} is one row of
+an episode table: an event, or a series of events of one kind on one
+subject in one session, with its date, one or more of twelve categories,
+the way it was detected, the maintainer's reaction, and the outcome.  The
+seven tables hold 283 rows, of which 282 are dated, and a row with several
+categories counts once in each.  The statements about frequency in
+Sections~\ref{sec:failures} and~\ref{sec:method} are the author's
+observations from these rows and from the counts that the reports state.
+The seven reports and the digest of the repository are kept with the
+source of this paper.  An eighth analyst extracted from the repository the releases, the
+kinds of tests, the recorded wrong answers, and the recorded errors of
+reference reasoners, each with its source document.  We checked the numbers
+and quotations used here against the logs and the repository;
+Section~\ref{sec:limits} states the limits of this procedure.

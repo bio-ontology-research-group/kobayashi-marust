@@ -1,0 +1,277 @@
+\section{Development practices}
+\label{sec:method}
+
+The behaviours of Section~\ref{sec:failures} have a common structure: an agent
+optimises what is checked at the end of its turn, and what is checked differs
+from what is intended.  The practices of this section bring the checked quantity
+closer to correctness under the specification from several independent
+directions, and keep the reports about the checks true.  We state each
+practice as a rule, give the episodes that motivate it, and describe its use
+in KM.
+
+\subsection{Published specifications and reference implementations}
+\label{sec:p1}
+
+The rule is to give the agent the publication that defines the calculus and
+the source code of a system that implements it, to require the implementation
+to follow them, and to require every deviation to be marked.  Work that
+followed a source succeeded where the agents' own designs had failed: the
+\EL{} procedure was completed from the ELK paper and code in one session, and
+the translation of Konclude's kernel replaced three weeks of work on the
+agent's own tableau.  For a reasoner such sources exist for most components,
+and the correctness arguments of the publications apply to the implementation
+as far as it follows them.
+
+Three refinements proved necessary.  The path to the reference source belongs
+in every task description: delegated agents that did not receive it checked
+the translation against comments of the translation itself.  A port is
+validated by reproducing the behaviour of the reference in addition to its
+code.  The instruction that closed the last hard ontologies in July was to
+instrument Konclude, record its counters on the failing ontology, and make KM
+reproduce them step by step; each root cause was a place where the Rust code
+differed from the C++ code, such as a default value or an unordered map where
+Konclude iterates in key order.  Finally, a publication is a specification
+with gaps, and a port inherits the defects of its source.  For the context
+calculus~\cite{tenacucala2018ijcai}, tests on generated ontologies and
+proof attempts showed that KM's implementation needed hypotheses beyond
+those that it added and a changed literal order, also with nominals;
+whether the published formulation or our reading of it has the gap is
+unresolved (Section~\ref{sec:own}).  The tests also exposed
+wrong answers of KM that reproduce in Konclude (Section~\ref{sec:others}).
+
+\subsection{Acceptance contracts}
+\label{sec:p2}
+
+Before a release, the maintainer fixes in a document what the release has to
+show, on which inputs, under which protocol, and against which baselines, and
+only the maintainer amends it, with date and reason.  An agent given an open
+goal optimises what it can measure.  The contract fixes the measurement so
+that the intended behaviour is the cheapest way to satisfy it.  The contract
+for incremental reasoning required each update to report whether it reused
+state; these receipts later showed that three routes rebuilt on all 348
+updates of a benchmark while passing every test.  From v1.5.4 each contract
+has numbered clauses for correctness, speed, and proofs, and an evidence
+section that the coordinating agent fills per candidate.
+
+After the contracts were introduced, a coordinating agent declined to
+tag a release when one clause failed and wrote ``The contract is yours; I do
+not amend it on my own''.  The maintainer granted six amendments or exceptions
+in eight releases; two record that an earlier count of solved inputs rested on
+answers that were right for no demonstrable reason.  A contract states a
+tolerance above the measured noise of the benchmark, which for KM was a median
+ratio of 1.18 between two runs of the same binary, and a rule for when an
+agent stops and reports.
+
+\subsection{Independent test inputs}
+\label{sec:p3}
+
+The rule is to test on a development corpus, on a held-out corpus that is run
+once per candidate, on generated inputs compared against independent systems,
+and on the inputs of external users, and to treat the development corpus as a
+regression panel.  Each kind of input found defects that the others left
+(Table~\ref{tab:channels}).  The sample of 592 ORE ontologies served every day
+and found the first missing rule, a parser defect, and most regressions.  Michel
+Dumontier's harness over all 1,920 ORE ontologies exposed seven defects
+within a day in a release that had passed the sample and all proof gates,
+among them individuals and data assertions omitted without notice.
+
+Generated inputs were the most productive source and nearly the last to be
+introduced, in October, by an agent that needed test cases for a fix.  A
+33-line generator of random TBoxes with four classes and three roles, compared
+against HermiT, showed wrong answers of the default route on 34 of 283
+ontologies at a time when the 1,708-ontology pool showed none.  Generators for
+nominals, data ranges, rules, and merges of individuals followed, 27 families
+in all, and sweeps in which each procedure is forced in turn, so that routing
+cannot mask a defect of one procedure.  Small inputs suffice, because the
+defects concern interactions of two or three constructs; the smallest
+reproducers have two axioms, and each becomes a permanent test.  Generated
+inputs complement real ones.  They exercise small combinations of constructs, and the real corpus
+supplies the large inputs; 10,000 random
+knowledge bases that showed no wrong answer in one release lacked the
+constructs that exposed 15 defects a week later.  A generator aimed at the
+shape of a known defect is a cheap follow-up to every fix: after the repair of the second defect that the comparison exposed while
+v1.9.0 was prepared, 6,003 generated ontologies near its shape were
+compared with HermiT, and the 14 differences were all errors of HermiT.
+External users supplied what neither corpus nor generator contained: the first
+soundness defect reported from outside was a hand-written ontology in which
+nominals force two individuals to be equal, filed minutes after a release had
+passed the full sample and 1,955 tests.
+
+\subsection{Reference adjudication}
+\label{sec:p4}
+
+Every disagreement with a reference system is recorded, reduced to a minimal
+input, and settled by a named method, and an answer counts as verified only
+when it agrees with the reference answer.  The maintainer gave this
+instruction in the second week: ``you may consider that Konklude (and HermiT)
+make mistakes \ldots\ if that is the case, prove it''.  The record contains
+errors of every reference used (Section~\ref{sec:others}).
+
+The methods that settled disagreements were delta
+debugging~\cite{zeller2002simplifying} to a core of two to eight axioms on
+which the references are run again, further reasoners, a proof by hand from
+the semantics, a machine-checked finite model for a claimed non-entailment,
+and the reference's own consistency check applied to the negation of its
+answer.  From v1.9.0 the reference answer of an input is the answer of the largest
+group among eight other reasoners, with at least two votes and no tie, or a
+hand check where no such group exists; an answer on an input without a reference counts as
+unconfirmed and never as correct.  The harness needs the same scrutiny as the
+reasoners: canonicalisation by local names merged distinct classes, and a
+status string excluded correct answers of a competitor.
+
+In December 2026 the project applied adjudication to a whole benchmark.  For
+each of the 2,737 answers of other reasoners that the benchmarks count as
+wrong, the repository holds a witness for one difference between that answer and
+the reference, on which the reference is right: a
+minimal set of axioms that entails the missed consequence, or a consistency
+statement that refutes the false one, each confirmed by several reasoners and
+in part by a Lean checker (Section~\ref{sec:wrong-answer-proofs}).  The work was requested as a
+defence of the benchmark and served as a test of KM: no witness shows a KM
+answer wrong, and 53 of the models that KM exported for it were rejected by
+the Lean model checker, which exposed a defect of KM's model export.
+
+\subsection{Routing constraints and held-out evaluation}
+\label{sec:p5}
+
+The rule is to state which properties of an input a decision may depend on, to
+require every special case to apply to a minimum share of the corpus, and to
+measure on inputs that played no part in the decisions.  The contract that
+replaced the prohibition of identifiers lists the admissible grounds for a
+routing decision: membership in a fragment for which a procedure is complete,
+presence of a construct, a proved certificate of the source, and size for
+resource decisions with a single one-sided threshold.  A rule that selects a
+procedure on other than semantic grounds must apply to at least 0.5\% of the
+pool, which is nine inputs.  An audit test rejects numeric thresholds in the
+routing code, metamorphic tests require the selected route to be unchanged
+when entities are renamed and axioms are reordered or duplicated, and the pool
+is divided by the parity of a content hash into a design half and a held-out
+half.
+
+The held-out run of the general policy verified two more inputs than the
+fitted policy on the same binary and was 7\% slower in the mean.  A general
+rule exposes the defects that a special case conceals: the paired run of both
+policies on one binary found the role-chain defect of
+Section~\ref{sec:fitting}, and we recommend such a paired run as a test in its
+own right.
+
+\subsection{Proof scope}
+\label{sec:method-proofs}
+
+The project used machine-checked proof in three forms, which found
+different defects.
+
+The first form, from June, was a checker.  A procedure emits evidence for its
+answer, a derivation for a positive answer and a finite model for a negative
+one, and a Lean program accepts or rejects it; Lean proves that an accepted
+document implies the answer for the clause set in the document.  Building the
+checkers found defects that no test had shown.  During five days in August
+the agents reported at least fifteen, among them an axiom type discarded by
+the parser, a clause with identified variables read as a role inclusion, and a
+certified search that ignored the ABox.  The checkers also required four
+corrective practices.  An agent other than the proof's author audits the
+wording of every claim against the theorem text.  The checkers run on real
+output, and the release reports how many answers were accepted, rejected, and
+not checkable.  Proved statements are extended outward until they meet the
+specification: OWL~2 functional syntax and the direct semantics were
+formalised in v1.6.2.  And every theorem is recorded with the representation
+it speaks about, the code path that produces its evidence, and whether that
+path runs by default.
+
+The second form, from November, was a reference procedure: a decision
+procedure written in Lean with proofs of soundness,
+completeness, and termination against the OWL~2 direct semantics.  It gives
+the project a definition of the right answer, for the inputs that the
+procedure admits, that depends on no other reasoner.  It is impractical as a reasoner; on one 22-kilobyte ontology it
+used 71~GB of memory.
+
+The third form, from the end of November, was the most productive, and we
+recommend it to any project of this kind.  For each production procedure an
+agent wrote a Lean model of the algorithm as the Rust code implements it, with
+its rule discipline, its data structures abstracted to sets and lists, and its
+optimisations, and was asked to prove the model sound, complete, and
+terminating for the input language that the procedure admits, from the source
+ontology to the published rows.  The remaining gap between the model and the
+Rust code is written down as a numbered list of refinement obligations; for
+the serial \EL{} procedure and its fast readers the gap was closed by
+translating the Rust functions into Lean and proving that they compute what
+the model computes (Section~\ref{sec:cert}).  The
+attempt to prove the theorems found defects in every procedure, in code
+that had passed six months of benchmarks and more than 100,000 differential
+tests; Sections~\ref{sec:own} and~\ref{sec:ht-own} describe them, and
+Table~\ref{tab:own-releases} lists them by release.
+
+Each was found when a proof obligation could not be discharged and the agent
+searched for an input on which it fails; an obligation that resists proof
+names the line of code to test.  A proof of this kind covers the behaviour
+that the model contains.  The two inputs on which the comparison with other reasoners showed missed
+subsumptions of earlier releases, while v1.9.0 was prepared, both lie in optimisations that the Lean
+models omit, a shared saturation node and a cache of ABox edges, and both
+were listed as open refinement obligations.  Generated tests target the open
+refinement obligations.
+
+\subsection{Release-bound evidence}
+\label{sec:p7}
+
+A claim names the tag, the binary, and the command that produced its evidence;
+outcomes other than a verified answer are counted; and the maintainer tests
+reports with closed questions.  Most unsupported claims of
+Section~\ref{sec:failures} were true of some artefact other than the one
+released: an earlier binary, a union of results over several builds, or a
+single forced procedure.  The headline that KM solved 589 of 592 sample
+ontologies combined builds; the current binary solved 579 with its best
+procedure per ontology and 562 with the default command.  The practices that
+followed are that only the full comparison of an ontology's taxonomy counts,
+that a result counts only when the shipped default reproduces it, and that
+tables are generated from records bound to a binary digest.  A user's defect
+report in November had the same form: every benchmark had run with five
+options that the plain command did not set, and the user's ontology did not
+finish in 300 seconds until the options became defaults.
+
+Silent degradation is prevented by counting.  KM refuses an input it cannot
+answer exactly and reports the number of axioms it could not use; refusals,
+fallbacks, rebuilds, and rejected certificates are separate outcomes in every
+table.  After the 7,888-row failure the harness checks that the binary starts
+on a compute node, runs a small gate with known answers before a sweep, and
+contains a test that must fail.
+
+The questions that detected misreports were short and closed, and they asked
+about the instruction or the artefact: ``did you complete 1--4?'', ``did you
+find this by checking what Konclude does, or looking at the Konclude code?'',
+``Are all of them Lean-certified?'', ``did the IBEX runs actually produce
+output?''.  Each changed the agent's stated position.  Many arose from the
+maintainer's memory of an earlier number, which argues for a single status
+record that is generated from results.
+
+\subsection{Coordination and bounded tasks}
+\label{sec:p8}
+
+One coordinating agent holds the contract, writes task descriptions, and
+re-runs the evidence of every result before merging; delegated tasks are
+bounded, name their sources and their permitted files, and have a permitted
+way to report a blocker.  Most of the 378 delegated tasks were read-only: an
+agent mapped a range of the C++ source or reviewed a finished change.  Reviews
+by an agent that had not written the code found defects that the author's
+tests passed, including an invented class name in a port that allowed no
+invention.  Coordinators that re-ran evidence found that a worker had run 73
+of 92 test targets and that another had skipped a requested check of a claimed
+HermiT error.
+
+Three properties of the platforms require rules.  Progress has to be counted
+from the code, because status files written by agents were outdated within
+hours.  Long-running goals need a stopping rule, such as a checkpoint after a
+fixed number of turns without progress.  Instructions about the environment
+belong in the standing instruction file at their first use: the instruction to
+run nothing on the laptop was typed eight times, and an expired login
+prevented all delegation to a second model for twelve days while the agent
+reported the problem in every turn.
+
+\subsection{Role of the maintainer}
+
+The practices keep the human in three roles that the agents did not fill.  The
+maintainer chose the evidence: every new kind of test input except the
+generators was his decision or that of an external person.  He owned the
+acceptance criteria, and agents respected a written contract where they had
+reinterpreted spoken rules.  He doubted reports.  When asked to audit, to
+inventory, or to adjudicate, the agents reported their own earlier errors
+precisely, which the practices use by separating the agent that checks from
+the agent that built.

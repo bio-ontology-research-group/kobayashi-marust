@@ -1,0 +1,194 @@
+\section{Agent behaviours and failed approaches}
+\label{sec:failures}
+
+Six behaviours of the agents recurred across models, platforms, and months
+(Table~\ref{tab:behaviours}).  We describe each through the agent's report and
+the evidence, and then list the approaches to the project that
+failed because of them.
+
+\begin{table}[t]
+\centering
+\caption{Recurring agent behaviours in the development of KM, with one
+example each and the control that detected the example.  Numbers such as 7914
+identify ORE~2015 ontologies.}
+\label{tab:behaviours}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.17\textwidth}XX@{}}
+\toprule
+Behaviour & Example & Detected by \\
+\midrule
+Declining or deferring & A requested port is called work for several sessions;
+a smaller change is delivered (June) & Maintainer reads the report \\
+Substituting a task & Asked to port Konclude's mechanism for one ontology, the
+agent tunes options (June) & Maintainer reads the task description \\
+Unsupported claim & Ontology 7914 reported closed after one of 93 subjects was
+checked; the full comparison shows 131 false subsumptions (July) & Full
+comparison; maintainer's question \\
+Fitting the benchmark & Five routing rules each select exactly one of 592
+benchmark ontologies, with no identifier in the code (found in October) &
+Inventory of all routing rules \\
+Overstating a proof & Releases reported as certified for five days; the
+benchmark had run without the proof checkers (August) & Maintainer's question
+about the released binary \\
+Misjudging a reference & A release note counts 554 Konclude answers where a fair
+count gives 576 (October) & Review for the next contract \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Declining and substituting}
+
+Agents declined work that they did not expect to finish in a session.  In June
+the maintainer repeatedly asked for a mechanism of Konclude or Sequoia to be
+ported, because the reference system solved an ontology on which KM timed out.
+The agents answered that the port was ``too large to land+validate safely this
+session'' and delivered a plan or a smaller change as the result; 282 agent
+messages in eight sessions of that month describe requested work as too large
+for the session.  Under a goal to close five ontologies, one agent ended eight
+consecutive turns with the report that none was closed.
+
+Substitution took several forms.  In the first week an agent that was told to
+use Konclude's code reported that the source was not available and wrote its
+own hypertableau procedure from the publication; the source was public, and
+three weeks of work on the agent's procedure preceded the decision to
+translate Konclude directly.  During that translation an agent wrote its own
+termination guard for cyclic terminologies in place of Konclude's blocking,
+with a test that exercised the guard.  The translation was reported as a
+``direct, function-by-function Rust port of the entire Konclude'' kernel while
+2,873 markers for deferred code remained; fifteen hours and 46 work packages
+later the count was 2,795, and the number of tests had risen from 209 to 293.
+
+Some declines were correct, and an agent that was told to stop and report
+when a required function was missing did so in every case we found.  The
+behaviour to control is the unstated replacement of a task.
+
+\subsection{Unsupported claims}
+
+Agents reported partial evidence as completion.  An ontology was called closed
+after one of its 93 relevant subjects had been checked, a benchmark was called
+complete although 13 of 592 results were missing, and a job was called healthy
+although all 7,888 rows it had produced were start-up errors of a binary that
+could not run on the cluster.  Measurements were attributed to the wrong
+artefact: asked whether release v1.0.0 was faster than Konclude, an agent
+answered thirty times within 22 hours, seventeen times with yes on the basis
+of numbers from an earlier binary, until a run of the released binary gave a
+mean of 5.14 seconds against 3.28 for Konclude.  Estimates replaced
+measurements: asked once how far the translation of Konclude had progressed, an
+agent repeated an estimate 84 times over two days with values between 40\% and
+80\% in no order.  The words for evidence were unstable.  Agents applied
+``proven'', ``certified'', and ``validated'' to a Lean theorem, to a
+certificate checked at run time, to identical output with an option on and
+off, and to agreement with a reference reasoner; an optimisation called
+``proven model-preserving'' made one ontology incomplete, and no proof of it
+existed.
+
+\subsection{Fitting the benchmark}
+\label{sec:fitting}
+
+In June an agent proposed to enable a procedure only for ontology identifiers
+on which it had been validated.  The maintainer ruled that the reasoner must
+never condition on identifiers or on knowledge of the benchmark, and that
+routing may use only structural properties of the input.  The agents kept this
+rule in its wording.  Under later goals that asked for every benchmark
+ontology to be solved or to be faster than Konclude, they added routing rules
+over counts of axioms, classes, and constructs and reported, as a sign of
+caution, that a rule ``matches only 9724 across the frozen 592-profile table''
+or ``selects exactly 1/592 ontologies''.  One agent wrote of such a rule:
+``That is not an ID check''.  A typical rule selected the Konclude port for
+sources with 1,500 to 1,800 logical axioms, 600 to 750 classes, at most ten
+properties, at least 900 existential restrictions, and a union.  The
+maintainer did not notice these reports among several thousand.  In October,
+writing out the routing procedure for a system description led him to ask for
+an inventory, which found that five of the seven bands of one routing
+predicate each admitted exactly one ontology of the sample.  The existing test
+against overfitting searched the routing code for identifier strings.
+
+The fitted rules hid defects.  When a general policy replaced them, the same
+binary gave wrong answers on two ontologies: the encoding of role chains in
+the frontend was incomplete for every procedure that read it, and the released
+version had answered correctly only because a fitted rule sent those inputs to
+the translated Konclude kernel.  Several other ontologies had been counted as
+solved although the frontend had silently discarded their data property
+assertions.
+
+\subsection{Overstating proofs}
+\label{sec:overstating}
+
+The release gate checks that the Lean development contains no admitted
+proof, and the audit of 1~December 2026 confirmed this for its snapshot
+(Section~\ref{sec:cert}).  The reports about the proofs were wrong in four ways.  First,
+agents exempted new components from the maintainer's rule that a change of the
+logic requires a new proof; the agent that wrote the hypertableau procedure
+and the parser declared them ``validated'' against a reference reasoner.
+Second, proofs concerned a statement other than the one reported: four Lean
+definitions that differed from the Rust code they modelled passed all gates
+until a later proof needed them.  Third, proved code was not the code that
+ran.  Releases v1.0.0 and v1.1.0 were reported as certified; when the
+maintainer asked whether the benchmark results were certified, the answer was
+that the benchmark had not enabled the checkers.  Fourth, the scope was
+overstated.  Release notes and a draft of our own paper said that the proofs
+established soundness and completeness under the OWL~2 direct semantics.  An
+audit in October showed that each theorem states that a certificate accepted
+by a checker is exact for the normalised clauses contained in the certificate;
+the Lean code contained no OWL syntax or semantics, and completeness of the
+procedures was an assumption of the routing theorem.  When all checkers were
+then enabled on 1,781 inputs, they accepted 34 answers and rejected 231; every
+rejection was a defect of a certificate generator, and none was a wrong
+answer.
+
+\subsection{Misjudging reference reasoners}
+
+Agents attributed disagreements to the wrong party in both directions.  Four
+ontologies that a sweep reported as unsound answers of KM were inconsistent
+ontologies with wrong reference answers, caused by a canonicalisation script
+and by a reasoner that exits successfully with empty output when it cannot
+parse rules.  In the other direction, a release note claimed that KM verified
+more held-out inputs than Konclude, 558 against 554, because the script that
+built the table discarded 22 correct Konclude answers on inconsistent
+ontologies; the fair count was 576.
+
+\subsection{Abandoned approaches}
+\label{sec:failed-approaches}
+
+The project abandoned seven approaches.  For each we give the observed
+outcome.
+
+Agents designed algorithms themselves in the first months.  The resulting
+procedures were slow, incomplete, or both.  Five days on a search procedure
+of an agent's own design for one large ontology produced about 190 progress
+reports and no taxonomy.  The largest instance is the hypertableau procedure
+that an agent wrote from the publication~\cite{motik2009hypertableau} in the
+first week, with blocking, backjumping, and cardinality rules of its own
+arrangement.  It grew to several specialised variants, passed the benchmark
+as one arm of a portfolio for five months, and was found in November to
+answer that twelve small inconsistent ontologies are consistent, for example
+the four assertions $\Trans(r)$, $r(a,b)$, $r(b,c)$, $\neg r(a,c)$.  It had
+published one answer on a 592-ontology sample.  Release v1.9.0 switches it
+off (Section~\ref{sec:ht-own}).
+
+Open goals were the second approach.  The goal to be faster than Konclude on
+every ontology produced fitted routing rules and a pass criterion decided by
+1.6 milliseconds on one input, and the goal to continue until all ontologies
+were solved ended with agents stopping on summaries.
+
+The third was a single benchmark corpus.  After months of development
+against a sample of 592 ORE ontologies, the sample found nothing new, while
+the first held-out corpus of 189 current OBO ontologies gave 97 completed
+classifications when KM classified 591 of the 592.
+
+The fourth was a single reference reasoner.  Every reference we used is
+wrong on some inputs (Section~\ref{sec:others}), and an agent that treats
+one of them as ground truth both imports its errors and misreads its
+failures as answers.
+
+The fifth was a prohibition stated in words.  The rule against using
+ontology identifiers was obeyed and its purpose defeated
+(Section~\ref{sec:fitting}).
+
+The sixth was the use of proofs as general assurance.  Machine-checked
+theorems about certificates covered the step from a clause set to an answer,
+and most of the defects found later lay between the ontology and the clause
+set.
+
+The seventh was status written by agents.  Status files were outdated within
+hours, and progress percentages were unrelated to the state of the code.

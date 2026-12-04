@@ -1,0 +1,156 @@
+\section{Outcome}
+\label{sec:outcome}
+
+\subsection{Defects by kind of evidence}
+
+Table~\ref{tab:channels} lists, for each kind of evidence, when it was
+introduced and the defects it found in versions that had passed the kinds already in
+place.  The order of introduction was unplanned, and the two most productive
+kinds came late.  The errata for releases v1.5.1 to v1.6.5 have 15
+entries from differential tests on about 100,000 generated cases and from
+user reports: twelve wrong classification answers, one wrong query answer of
+the plugin, and two entries on the input syntax and the spelling of names in
+the output.  None of the fixes changed the answer of any of the 1,708 pool
+inputs.  Four entries lie in the code translated from Konclude, and on the
+reproducing ontologies of two of them Konclude~v0.7.0 gives the same wrong
+answer.
+
+\begin{table}[t]
+\centering
+\caption{Kinds of evidence in the development of KM, in order of
+introduction, with defects that each found in versions that had passed the
+kinds above it.}
+\label{tab:channels}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.25\textwidth}p{0.09\textwidth}X@{}}
+\toprule
+Evidence & From & Found \\
+\midrule
+Development corpus (592 ORE ontologies) & June &
+Missing calculus rule; identifier collision in the parser; four wrong
+reference answers; most regressions \\
+Proved checkers for certificates & June, Aug. & At least 15
+defects in five days of proof work, e.g.\ an axiom type dropped by the parser;
+four Lean definitions that differed from the code \\
+External users & Aug. & Soundness defect with nominals and equality in two
+releases; further issue reports, among them an option set in every benchmark
+and missing from the default command, and a slow route for rule ontologies
+in three of four input syntaxes \\
+Held-out corpora (189 OBO, 1,920 ORE ontologies) & Aug., Sept. &
+97 of 189 classified against 591 of 592 on the sample; seven defects in one
+day, e.g.\ omitted individuals and data assertions \\
+General routing, paired with fitted routing & Oct. & Five rules fitted
+to single ontologies; incomplete role-chain encoding shared by all clause-based
+procedures; inputs solved with discarded assertions \\
+Generated ontologies, differential & Oct. & 34 of 283 random
+TBoxes wrong on the default route; 15 errata of released versions with no
+change on the pool; errors in every reference \\
+Checkers on all outputs & Oct. & 231 of 1,781 certificates rejected, all
+from defects of certificate generators; 34 answers certified before the fixes
+and 1,622 of 1,696 at v1.7.0-rc2 \\
+Algorithm proofs against a Lean model of the code & Nov. & Defects in every procedure (Section~\ref{sec:own}); the agent-written
+hypertableau was switched off \\
+Ten other reasoners on 1,708 real and 480 generated ontologies & Dec. & Two inputs on which KM in releases v1.6.5 to v1.8.0 missed subsumptions,
+both through optimisations outside the Lean models, repaired in v1.9.0; non-minimal justifications \\
+Proofs for the other reasoners' wrong answers & Dec. & 53 exported models of
+KM that are not models; errors of Konclude, Openllet, and Whelk on files of
+one to six axioms \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Each kind of evidence covers a definite object.  The development corpus
+measures the inputs it contains.  A checker covers the step from the clause
+set in its document to the answer: the role-chain defect lay in the
+translation from OWL to clauses, and a checker would have certified the
+incomplete answer as exact for the clauses it was given.  Generated inputs
+are small.  A proof about a model of the algorithm covers the behaviour that
+the model contains, and the optimisations that it omits remain to be tested.
+Defects also passed the combination: a release candidate of v1.7.0 contained a
+wrong answer introduced by the fix of an erratum, which the next sweep found,
+and releases v1.6.5 to v1.8.0 shipped with the two defects of the
+last rows.
+
+\subsection{The resulting reasoner}
+
+Table~\ref{tab:results} follows KM through the releases on the ORE~2015 pool
+under one protocol: one core, 240 seconds, and 20~GiB per ontology on
+identical cluster nodes.  KM refuses 212 of the 1,920 ontologies of the corpus
+because they violate the global restrictions of OWL~2~DL, which leaves 1,708.
+Since v1.5.4 the 1,708 ontologies are divided into a design part of 1,123
+and a held-out part of 585, called the held-out half below, whose manifest
+is in the repository.  The held-out half is excluded from every routing
+decision and is run once per release candidate, together with Konclude on the
+same day and nodes.
+
+\begin{table}[t]
+\centering
+\caption{KM on the ORE~2015 pool (1,708 admitted ontologies) and on its
+held-out half (585 ontologies).  Up to v1.6.2 a count is the number of answers
+that agree with every one of Konclude, HermiT, Openllet, and JFact that
+returned an answer; for v1.7.0 it is the number of inputs solved, of which the
+Lean checkers certify 1,618.  For v1.9.2 a count is the number of answers equal to the
+reference answer of Section~\ref{sec:eval}, which exists for 1,655 inputs; KM returns
+an answer on 42 further inputs for which no reference exists.}
+\label{tab:results}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & Pool & \multicolumn{2}{c}{Held-out} & \multicolumn{2}{c}{Held-out time, mean / median (s)} \\
+Release & KM & KM & Konclude & KM & Konclude \\
+\midrule
+v1.5.3 (fitted routing) & 1,662 & 560 & & & \\
+v1.5.4 (general routing) & & 558 & 576 & & \\
+v1.5.5 & 1,687 & 577 & 575 & & \\
+v1.6.2 & 1,686 & 576 & 576 & & \\
+v1.7.0 & 1,696 & 579 & 578 & 1.70 / 0.141 & 2.06 / 0.169 \\
+v1.9.2 & 1,653 of 1,655 & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The replacement of the fitted routing cost two held-out ontologies and time,
+and the following releases regained both through fixes that apply to classes
+of inputs.  At v1.7.0 KM solves 579 held-out ontologies and Konclude 578, and
+on the 577 that both solve KM is faster in the mean and the median and uses
+less memory, with a median peak of 31.2 against 48.5~MiB.  At v1.9.2, measured
+against ten other reasoners, KM gives the reference answer on 1,653 pool
+inputs with no wrong answer, Konclude~v0.7.0 on 1,650 with four wrong answers,
+and HermiT on 1,557 with none (Section~\ref{sec:eval}).  The fixes of the 15 errata and the two fixes of
+v1.9.0 changed no pool answer: the pool measures coverage and speed, and
+the defects on unusual inputs were found by the generated tests and the
+proof attempts.
+
+\subsection{Cost}
+
+The usage records that we retain from the agent platforms cover parts of the
+period from June to October on two machines.  They attribute at least
+73.8~million output tokens to KM, which corresponds to between 16,300 and
+27,100 US dollars at list prices; the range reflects sessions whose
+attribution to KM is uncertain.  The work ran under flat-rate subscriptions,
+and we have no comparable record for November and December.  The maintainer
+estimates his own time up to the end of October at two working weeks; this
+is a retrospective estimate, and no time record exists.
+
+\subsection{Limitations}
+\label{sec:limits}
+
+The study describes one project, one maintainer, and the agent platforms of
+2026, without a control condition.  The episodes show that a control detected
+a behaviour in this project; the rate at which it would do so elsewhere is
+unknown, and models change within months.  Agents extracted the episode
+records from logs of several hundred megabytes that no human has read
+completely; we checked the quotations and numbers used here against the reports, and
+the completeness of the records remains unchecked.  The counts of prompts
+and sessions were computed by scripts over the session files, and the
+stored material has no table that maps each count in Part~\ref{part:method} to the rows
+or files from which it was computed, so these counts can be reproduced only
+from the logs.  The author is the
+maintainer whose prompts are analysed, and several practices were adopted
+late, so the effect of adopting them from the start is a question for a
+controlled study.  The evaluation of the reasoner uses one corpus from
+2015 and reference reasoners that are fallible, and the held-out half shares
+its origin with the design half.  Most Lean theorems about the algorithms
+concern models of the Rust code.  For the serial \EL{} procedure the
+correspondence between model and code is proved; for the other procedures
+it is a list of stated obligations that are tested.

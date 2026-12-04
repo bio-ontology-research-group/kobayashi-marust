@@ -2,62 +2,99 @@
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{tabularx}
 \usepackage{longtable}
 \usepackage{graphicx}
 \usepackage{microtype}
 \usepackage{url}
-\usepackage[hidelinks]{hyperref}
-\usepackage[margin=1in]{geometry}
-\usepackage{enumitem}
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{amsthm}
 \usepackage{xcolor}
-\usepackage{tikz}
-\usetikzlibrary{shapes.geometric,shapes.misc,arrows.meta,positioning,calc}
-\tikzset{
-  flow/.style={font=\footnotesize, >={Stealth[length=1.5mm]}},
-  step/.style={draw, rounded corners=1pt, align=center, text width=#1, inner sep=2pt, fill=white},
-  step/.default=48mm,
-  test/.style={draw, chamfered rectangle, chamfered rectangle xsep=2pt, align=center, text width=#1, inner sep=2pt, fill=gray!10},
-  test/.default=48mm,
-  term/.style={draw, rounded corners=5pt, align=center, text width=#1, inner sep=2pt, fill=gray!22},
-  term/.default=26mm,
-  lab/.style={font=\scriptsize, inner sep=1pt, fill=white}
-}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{newunicodechar}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{counterexample}{Counterexample}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
 
 \newcommand{\KM}{Kobayashi-MaRust}
-\newcommand{\km}{KM}
 \newcommand{\todo}[1]{\textcolor{red}{[#1]}}
 \newcommand{\EL}{$\mathcal{EL}^{++}$}
+\newcommand{\SROIQ}{$\mathcal{SROIQ}$}
+\newcommand{\Onto}{\mathcal{O}}
+\newcommand{\I}{\mathcal{I}}
+\newcommand{\sub}{\sqsubseteq}
+\newcommand{\lean}[1]{\texttt{\small #1}}
+\newcommand{\inv}[1]{#1^{-}}
+\newcommand{\NC}{N_C}
+\newcommand{\NR}{N_R}
+\newcommand{\NI}{N_I}
+\newcommand{\Self}{\mathsf{Self}}
+\newcommand{\Fun}{\mathsf{Fun}}
+\newcommand{\Trans}{\mathsf{Trans}}
+\newcommand{\Sym}{\mathsf{Sym}}
+\newcommand{\Dis}{\mathsf{Dis}}
+\newcommand{\core}{\mathsf{core}}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
 
-% Numbers of the held-out comparison (KM, Konclude, OxidOWL).
-% Regenerate with scripts/summ.py from the Ibex records; see README.md.
-\input{generated/heldout.tex}
-
-\title{Kobayashi-MaRust: a hybrid OWL~2~DL reasoner in Rust}
+\title{Building an OWL~2~DL reasoner with coding agents:\\
+development method and system description}
 \author{Robert Hoehndorf\\[0.6em]
 \small Computer, Electrical and Mathematical Sciences and Engineering Division,\\
 \small King Abdullah University of Science and Technology (KAUST), Thuwal, Saudi Arabia}
-\date{Draft of 25 November 2026, describing KM v1.7.0}
+\date{}
 
 \begin{document}
 \maketitle
 
 \input{sections/abstract}
+
+\tableofcontents
+
 \input{sections/intro}
-\input{sections/background}
-\input{sections/overview}
-\input{sections/procedures}
-\input{sections/routing}
-\input{sections/services}
-\input{sections/certification}
-\input{sections/evaluation}
-\input{sections/discussion}
+
+\part{Developing a reasoner with coding agents}
+\label{part:method}
+
+\input{sections/p1-case}
+\input{sections/p1-failures}
+\input{sections/p1-practices}
+\input{sections/p1-outcome}
+\input{sections/p1-related}
+
+\part{The reasoner}
+\label{part:system}
+
+\input{sections/p2-prelim}
+\input{sections/p2-frontend}
+\input{sections/p2-el}
+\input{sections/p2-cb}
+\input{sections/p2-ht}
+\input{sections/p2-routing}
+\input{sections/p2-services}
+\input{sections/p2-cert}
+\input{sections/p2-others}
+\input{sections/p2-own}
+\input{sections/p2-eval}
+
+\input{sections/conclusion}
 
 \appendix
-\input{sections/appendix}
+\input{sections/app-tables}
 
 \bibliographystyle{plain}
 \bibliography{references}

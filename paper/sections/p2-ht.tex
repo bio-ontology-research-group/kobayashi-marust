@@ -1,0 +1,646 @@
+\section{The tableau procedure: a port of Konclude}
+\label{sec:ht}
+
+The third procedure decides satisfiability by constructing a model.  It is a
+function-by-function translation into Rust of the tableau kernel of
+Konclude~v0.7.0~\cite{steigmiller2014konclude,steigmiller2016thesis}, with Konclude's pointers replaced by indices into arenas: 307,883
+lines in 185 files, comprising the completion algorithm, the saturation
+procedure, the process data model, the caches, the classifier, and the
+role-automata preprocessor.  KM enters it through a \emph{bridge} that
+rebuilds Konclude's concept structures from the source axioms of the frontend
+and that returns a complete taxonomy or defers.  Table~\ref{tab:opt-bridge} in Appendix~\ref{app:tables} lists the
+techniques of the port with their state and the condition under which each
+is exact, and the subsections below refer to its rows.  We describe the procedure as
+ported, the places where KM deliberately deviates from Konclude, and the
+theorems proved about it.  Konclude's own publications describe the design; our
+contribution is a formal account of the conditions under which each
+optimisation is exact, obtained by attempting to prove them.
+
+\subsection{Input, absorption, and deferral}
+
+The bridge accepts class expressions over named classes, $\top$, $\bot$,
+nominals, $\neg$, $\sqcap$, $\sqcup$, $\exists R.C$, $\forall R.C$,
+${\geq}n\,R.C$, ${\leq}n\,R.C$, and $\exists R.\Self$ over named and inverse
+roles, an RBox with hierarchy, inverses, transitivity, complex inclusions,
+functionality, disjointness, and asymmetry, typed ABox facts, and a datatype
+fragment.  An axiom $A\sub C$ or $A\equiv C$ with a class name on the left is
+kept as a \emph{lazily unfolded} definition: $C$ is added to a node only when
+$A$ is~\cite{horrocks2000axioms}.  A general inclusion $C\sub D$ would
+otherwise become the disjunction $\neg C\sqcup D$ at every node.  Konclude's
+\emph{triggered binary absorption} rewrites it into an implication
+$T\rightarrow D'$ whose antecedent $T$ is a conjunction of class names and
+\emph{trigger} concepts that are propagated backwards along roles, so that
+the consequent is added only where the absorbed part of $C$ is known to hold;
+the part of $C$ that cannot be absorbed remains as a disjunction in the
+consequent~\cite{hudek2006binary,steigmiller2014absorption}.  Universal restrictions
+over complex roles become automaton concepts as in
+Section~\ref{sec:automata}, here with Konclude's automata.
+
+The absorber works on an inclusion in the form
+$L_1\sqcap\cdots\sqcap L_m\sub H_1\sqcup\cdots\sqcup H_n$.  A \emph{trigger}
+of a concept $L$ is a concept name $\tau(L)$, defined when possible, such that
+the added implications derive $\tau(L)$ at every node that is an instance of
+$L$:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item $\tau(A)=A$ for a class name $A$, and $\tau(\top)=\top$;
+\item $\tau(\{a\})$ is a fresh name asserted at the individual $a$;
+\item $\tau(L\sqcap L')$ is a fresh name $T$ with the binary implication
+$\tau(L)\wedge\tau(L')\rightarrow T$, and longer conjunctions form a chain of
+such implications, shared between inclusions;
+\item $\tau(L\sqcup L')$ is a fresh name $T$ with $\tau(L)\rightarrow T$ and
+$\tau(L')\rightarrow T$;
+\item $\tau(\exists R.L)$ is a fresh name $T$ with
+$\tau(L)\rightarrow\forall\inv{R}.T$, so that $T$ is propagated from a
+filler to its $R$-predecessors, and $\tau(\exists R.\top)$ is the domain
+trigger of $R$; ${\geq}1\,R.L$, $\neg\forall R.\neg L$, and
+$\neg{\leq}0\,R.L$ are treated in the same way, and the trigger is
+undefined when the role table has no inverse for $R$;
+\item in a disjunction, an operand $\{a\}$ contributes by asserting $T$ at
+the individual $a$;
+\item no other concept has a trigger, and a concept with an operand
+without a trigger has none.
+\end{itemize}
+The absorber collects the triggers of every $L_i$ and of the complement of
+every $H_j$; the $H_j$ whose complement has no trigger form the residual.  If
+every $L_i$ has a trigger and at least one trigger was collected, the
+inclusion is replaced by the implication from
+the conjunction of the collected triggers to the disjunction of the
+residual, or to $\bot$ when the residual is empty (\emph{full absorption}).
+Otherwise a conjunction of triggers of some of the literals, which is a
+necessary condition for a node to violate the inclusion, guards the complete
+original disjunction $\neg L_1\sqcup\cdots\sqcup H_n$ (\emph{partial
+absorption}).  An inclusion without any trigger stays a disjunction at every
+node.  Soundness of the result is immediate, since every added implication
+is entailed when the fresh names are read as the concepts they stand for;
+faithfulness to the source TBox is one of the obligations of
+Section~\ref{sec:ht-open}.  A final pass extracts, for every disjunction,
+the concepts that the unfolding of every operand contains, and adds them
+when the disjunction is added.
+
+The bridge defers when any axiom or clause cannot be encoded, on the
+universal role, on data constructs outside the datatype fragment for which
+its rules are exact, on an inverse role together with a named definition of
+the form $N\equiv\forall R.\neg F$ (a combination on which KM
+answered wrongly during development on one ORE ontology and on which Konclude itself does not
+terminate within an hour), when the consistency check of the ABox is
+undecided, and when any class is left without a verdict after the retries
+that its budgets allow.
+
+\subsection{Completion graphs and expansion rules}
+
+\begin{definition}[Completion graph]
+A \emph{completion graph} is a tuple
+$G=(V,E,\mathcal{L},\not\doteq)$ where $V$ is a set of nodes, partitioned into
+\emph{nominal} nodes and \emph{blockable} nodes; $\mathcal{L}(v)$ is a set of
+concepts in negation normal form for $v\in V$; $\mathcal{L}(v,w)$ is a set of
+roles for $(v,w)\in E$; and $\not\doteq$ is a symmetric relation on $V$.
+$w$ is an \emph{$R$-neighbour} of $v$ if $\mathcal{L}(v,w)$ contains a
+subrole of $R$ or $\mathcal{L}(w,v)$ contains a subrole of $\inv{R}$.  $G$
+contains a \emph{clash} if some $\mathcal{L}(v)$ contains $\bot$ or both $A$
+and $\neg A$, if $v\not\doteq v$, if $\neg\exists R.\Self\in\mathcal{L}(v)$
+and $v$ is its own $R$-neighbour, if a node has more than $n$ pairwise
+$\not\doteq$ $R$-neighbours with $C$ and ${\leq}n\,R.C$ in its label, or if
+an edge carries two disjoint roles.
+\end{definition}
+
+Every fact of the graph carries a \emph{dependency set}, the set of branching
+points on which its derivation depends.  The expansion rules are those of the
+\SROIQ{} tableau~\cite{horrocks2006sroiq,horrocks2007shoiq} in Konclude's
+formulation (Table~\ref{tab:ht-rules}).
+
+\begin{table}[t]
+\centering
+\caption{Expansion rules of the tableau procedure.  A rule applies to a node
+$v$ that is not blocked; generating rules ($\exists$, $\geq$) apply only when
+$v$ is not blocked and, by the scheduler, when no other rule is pending at an
+ancestor of $v$.}
+\label{tab:ht-rules}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Rule & Condition and action \\
+\midrule
+$\sqcap$ & $C_1\sqcap C_2\in\mathcal{L}(v)$: add $C_1$ and $C_2$. \\
+Unfold & $A\in\mathcal{L}(v)$ and $A\sub C$ or $A\equiv C$ is a definition: add $C$. \\
+Impl & an implication $T_1\wedge\cdots\wedge T_k\rightarrow D$ with every
+$T_i\in\mathcal{L}(v)$: add $D$. \\
+$\sqcup$ & $C_1\sqcup\cdots\sqcup C_k\in\mathcal{L}(v)$ and no $C_i\in\mathcal{L}(v)$:
+branch, adding one $C_i$. \\
+$\exists$ & $\exists R.C\in\mathcal{L}(v)$ and $v$ has no $R$-neighbour with
+$C$: create a blockable node $w$ with $\mathcal{L}(v,w)=\{R\}$,
+$\mathcal{L}(w)=\{C\}$. \\
+$\forall$ & $\forall R.C\in\mathcal{L}(v)$ and $w$ an $R$-neighbour of $v$:
+add $C$ to $\mathcal{L}(w)$. \\
+Aut & an automaton concept $\forall\mathcal{A}_q.C\in\mathcal{L}(v)$, $w$ an
+$S$-neighbour of $v$, $q'\in\delta(q,S)$: add $\forall\mathcal{A}_{q'}.C$ to
+$\mathcal{L}(w)$; if $q$ is final, add $C$ to $\mathcal{L}(v)$. \\
+$\Self$ & $\exists R.\Self\in\mathcal{L}(v)$: add $R$ to $\mathcal{L}(v,v)$. \\
+$\geq$ & ${\geq}n\,R.C\in\mathcal{L}(v)$ and $v$ has no $n$ pairwise
+$\not\doteq$ $R$-neighbours with $C$: create $n$ such nodes, pairwise
+$\not\doteq$. \\
+Choose & ${\leq}n\,R.C\in\mathcal{L}(v)$, $w$ an $R$-neighbour of $v$ with
+neither $C$ nor $\dot\neg C$, the negation normal form of $\neg C$: branch, adding $C$ or $\dot\neg C$ to
+$\mathcal{L}(w)$. \\
+$\leq$ & ${\leq}n\,R.C\in\mathcal{L}(v)$ and $v$ has more than $n$
+$R$-neighbours with $C$, two of which are not $\not\doteq$: branch over the
+pairs, merging one node of the pair into the other. \\
+Nominal & $\{o\}\in\mathcal{L}(v)\cap\mathcal{L}(w)$, $v\neq w$: merge $v$
+and $w$. \\
+NN & ${\leq}n\,R.C\in\mathcal{L}(v)$ for a nominal node $v$ with a blockable
+$R$-neighbour that $v$ did not create: see Section~\ref{sec:nn}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\emph{Merging} a node $w$ into $w'$ adds the label and the edges of $w$ to
+$w'$, removes $w$, and prunes the blockable descendants of $w$; a nominal
+node is merged only into a nominal node.  The procedure applies rules until
+the graph contains a clash, in which case it backtracks, or until no rule
+applies to a node that is not blocked, in which case the graph represents a
+model.
+
+\subsection{Blocking}
+\label{sec:blocking}
+
+Without blocking the $\exists$ rule would generate infinite paths.  A
+blockable node is \emph{blocked} if it or one of its ancestors is
+\emph{directly blocked}.  Konclude uses anywhere blocking with an optimised
+test that requires an inclusion of labels in place of equality and examines
+only the constraints that the predecessor can violate.
+
+\begin{definition}[Optimised subset blocking]
+\label{def:blocking}
+Let $w$ be a blockable node with predecessor $v$, and let $w'$ be a blockable
+node that is not blocked, was created before $w$, and is not $w$'s
+predecessor.  $w$ is \emph{directly blocked by} $w'$ if
+Algorithm~\ref{alg:blocking} returns true.  In the algorithm, $S$ ranges over
+the roles such that $v$ is an $S$-neighbour of $w$, and the \emph{counted
+neighbours} of $w'$ for a role $S$ and concept $C$ are the $S$-neighbours of
+$w'$ with $C$ in their label among the following nodes: $w'$ itself, nominal
+nodes, and blockable nodes below $w'$ in the tree; a link to a node that was
+merged away is ignored.
+\end{definition}
+
+\begin{algorithm}[t]
+\caption{The blocking test of the port for a node $w$ with predecessor $v$
+and a candidate blocker $w'$.  $\dot\neg C$ denotes the negation normal form
+of $\neg C$.}
+\label{alg:blocking}
+\small
+\begin{algorithmic}[1]
+\State \textbf{if} $\mathcal{L}(w)\not\subseteq\mathcal{L}(w')$ \textbf{then return} false \Comment{B1}
+\State \textbf{if} $w$ has no predecessor \textbf{then return} false
+\State \textbf{if} $w$ stores no link to another node \textbf{then return} true \Comment{no inverse role applies}
+\State $\mathit{free}\gets$ true \Comment{true while $v$ counts for no at-most restriction of $w'$}
+\For{each role $S$ of a link that $w$ stores to $v$}
+  \State \textbf{if} some $\forall S.C\in\mathcal{L}(w')$ has $C\notin\mathcal{L}(v)$ \textbf{then return} false \Comment{B2}
+  \State \textbf{if} some automaton concept of $\mathcal{L}(w')$ propagates a concept over $S$ that is not in $\mathcal{L}(v)$ \textbf{then return} false
+  \For{each ${\leq}n\,S.C\in\mathcal{L}(w')$ with $\dot\neg C\notin\mathcal{L}(v)$} \Comment{B3}
+    \State $\mathit{free}\gets$ false
+    \State \textbf{if} $w'$ has at least $n$ counted neighbours for $S$ and $C$ \textbf{then return} false
+  \EndFor
+\EndFor
+\If{$\mathit{free}$}
+  \State \textbf{if} every ${\geq}n\,R.C\in\mathcal{L}(v)$ with $n>1$, for which $w$ is an $R$-neighbour of $v$, has $C\in\mathcal{L}(w)$ \textbf{then return} true \Comment{B5}
+\EndIf
+\For{each $S$ and each ${\geq}n\,S.C\in\mathcal{L}(w')$} \Comment{B4}
+  \State \textbf{if} $C\notin\mathcal{L}(v)$ and $w'$ has fewer than $n$ counted neighbours for $S$ and $C$ \textbf{then return} false
+\EndFor
+\State \Return true
+\end{algorithmic}
+\end{algorithm}
+
+The idea is that a model is obtained by letting the predecessor $v$ of the
+blocked node $w$ use a copy of $w'$ in place of $w$.  (B1) ensures that $w'$
+satisfies what $v$ requires of $w$.  (B2) and (B3) ensure that $v$, as a new
+neighbour of the copy through an inverse role, violates none of its universal
+and at-most restrictions, and (B4) that the at-least restrictions that $w'$
+satisfied through its own predecessor are satisfied by $v$ or by other
+neighbours.  When $v$ counts for no at-most restriction, the test accepts at
+line~13 after (B5), which checks that $w$ carries the fillers that $v$ needs
+for its own at-least restrictions.  A negated at-least or at-most concept is
+treated as the restriction it is equivalent to.  Candidates are found through
+a hash of labels linked across nodes, and a change of a blocker's label
+triggers a retest of the nodes it blocks.
+
+The port deviates from Konclude~v0.7.0 in three places, each after a wrong
+answer or a non-terminating run.  Konclude counts only the successors of
+$w'$ at line~9; the port counts $w'$ itself when it is its own
+$S$-neighbour, because the copy of $w'$ keeps the self-edge and a reflexive
+role could otherwise exceed the restriction.  Konclude deletes the link to a
+node that merged away; the port keeps the link in its tables and excludes it
+from the count.  And the acceptance at line~13 is suppressed when redirecting
+$v$ to $w'$ would let a negated at-most restriction of $v$ collide with a
+neighbour that $v$ already has.
+
+The theorem below was obtained by attempting to prove this test correct.
+
+\begin{theorem}[Lean, model]
+\label{thm:blocking}
+Consider the tableau search for $\mathcal{SHIQ}$ TBoxes in which a node is
+blocked by a proper ancestor that passes the test of
+Algorithm~\ref{alg:blocking} in Konclude's form.
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+\item With no restriction on the order of rule applications the search has an
+infinite run\\ (\lean{KLoop.kNext\_not\_acc}).
+\item With the scheduler of the port, in which a node generates successors
+only when no $\forall$, Choose, $\leq$, or generating rule is pending at any
+of its proper ancestors, every run terminates, and for every $\mathcal{SHIQ}$
+TBox the search reports $A\sqcap\neg B$ unsatisfiable if and only if
+$A\sub B$ is entailed under the OWL~2 direct semantics
+(\lean{KPrio.pnext\_wellFounded}, \lean{kprio\_subsumption\_owl}).
+\item If ancestors may keep pending $\leq$ merges while a deeper node
+generates, termination is lost again (\lean{KPortW.kportNW\_not\_acc}).
+\end{enumerate}
+\end{theorem}
+
+Subset blocking is therefore correct only together with a fairness condition
+on the scheduler, and the condition in item~2 is the one that the C++ code
+implements through rule priorities.  The models of the theorem take the
+blocker among the proper ancestors of the node, while the port admits any
+node created earlier; the correspondence of the port's blocking flags with
+the model is one of the open obligations of Section~\ref{sec:ht-open}.  A simplification of the scheduler that an
+agent proposed during the port is exactly the weaker condition of item~3.
+The blocking test itself had a defect in the port until November: it read
+only part of the blocker's universal restrictions, and a generator aimed at
+blocking found 22 wrong rows in 1,200 generated ontologies.
+
+\subsection{Search}
+
+A branching rule creates one alternative per operand.  When an alternative
+ends in a clash, the union of the dependency sets of the clashing facts
+identifies the branching points that contributed; the search returns to the
+most recent of them and skips every later one
+(dependency-directed backjumping~\cite{horrocks1999optimizing}).  Before the
+next alternative of a disjunction is tried, the negations of the failed
+operands that are class names are added, which prevents the search from
+rediscovering the same clash (semantic branching restricted to atoms).
+
+The order of rule applications is fixed by two priority queues.  Within a
+node, concepts are processed by the priority of their operator
+(Table~\ref{tab:ht-priority}), a scheme that Konclude adopted from FaCT++.
+Rules that add to existing labels come first, the generating rules for
+at-least and existential restrictions follow, at-most restrictions other
+than unqualified ones with a bound of one come after the generating rules,
+and branching on a disjunction comes last.  A disjunction is handled in
+three steps with separate priorities: when it enters the label it is tested
+for an operand that is present, later it is considered again, and only the
+third step branches.  Among the nodes with pending concepts, a class test takes the node of
+smallest depth first, so when a node creates a successor all its ancestors
+have empty queues; this is the condition of
+Theorem~\ref{thm:blocking}.  The consistency test of an ABox compares the
+priority of the pending concepts before the depth, so a deeper node can
+generate while an ancestor holds a pending at-most restriction.  For this
+second order the Lean model has an infinite run on an input of five axioms
+and one assertion
+(\lean{kportNW\_not\_acc}), and termination of the port on ABox inputs is
+established for each completed run; a general proof is open.
+
+\begin{table}[t]
+\centering
+\caption{Processing priorities of the port within a node; a higher number
+is processed earlier.}
+\label{tab:ht-priority}
+\small
+\begin{tabular}{@{}rl@{}}
+\toprule
+Priority & Concepts \\
+\midrule
+14 & class names, $\top$, $\bot$ \\
+13 & conjunctions, unfolding of definitions, triggers, data ranges; first step of a disjunction \\
+12 & universal restrictions \\
+11, 10 & automaton conjunctions; the choose rule \\
+9 & implications \\
+8 & $\Self$, value restrictions \\
+7 & nominals \\
+5.5 & unqualified ${\leq}1\,R$ \\
+$5+\frac{1}{2}(1-e^{-n/1000})$ & at-least restrictions ${\geq}n$; 5 for an unqualified one with $n\leq2$ \\
+4 & existential restrictions; second step of a disjunction \\
+$3+\frac{1}{2}e^{-n/1000}$ & other at-most restrictions ${\leq}n$ \\
+1.5 & branching on a disjunction \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two techniques reduce the number of branching points.  A disjunction with a
+satisfied operand is discarded, and one with a single operand whose negation
+is absent is applied deterministically.  A disjunction with several live
+operands is not branched when it first becomes applicable: it is suspended
+on a \emph{branching trigger}, a concept or role successor whose appearance
+would make one of its operands relevant, and requeued with lower priority
+when no such trigger exists.
+
+The port restores the state of an alternative in one of two ways.  With
+triggered absorption it uses copy-on-write: each branching point opens an
+epoch, node data are shared between epochs until written, and the
+per-individual node table is stored in shared chunks of 256 entries, so that
+a branch copies only the chunks it changes.  Otherwise it undoes changes from
+a journal, which is cheaper and can leave facts of an abandoned alternative
+behind.  KM therefore adds a condition of its own: a node that an incomplete
+restore may have touched is marked as \emph{poisoned}, and a graph with a
+poisoned node is never accepted as a model.  Unsatisfiability verdicts
+obtained from clashes remain valid, since leftover facts carry the dependency
+sets of the alternative that produced them, and satisfiability verdicts become
+$\mathsf{defer}$.  Konclude's cache of unsatisfiable label sets, which records
+clashes that involve a single non-nominal node and prunes later alternatives,
+is ported and switched off in the release configuration.
+
+\subsection{Saturation before search}
+\label{sec:saturation}
+
+Most classes of real ontologies need no search.  Before any tableau test,
+Konclude runs a \emph{saturation}: a deterministic procedure with one node
+per concept that applies only rules without
+choice~\cite{steigmiller2014coupling,steigmiller2015payg}.
+
+\begin{definition}[Saturation graph]
+A \emph{saturation graph} has one node $n_C$ for each concept $C$ that is a
+class name or the filler of an existential restriction.  Its label
+$\mathcal{L}(n_C)$ is the smallest set that contains $C$ and is closed under
+the rules $\sqcap$, Unfold, Impl, and $\forall$ and Aut along the links
+defined next; for $\exists R.D\in\mathcal{L}(n_C)$ there is a link from $n_C$
+to $n_D$ labelled $R$, and universal restrictions of $n_D$ over $\inv{R}$ and
+backward triggers propagate from $n_D$ to $n_C$.  A node is \emph{clashed} if
+its label contains a clash or it links to a clashed node.  It is
+\emph{insufficient} if its label contains a disjunction that is not satisfied
+deterministically, an at-most restriction that some link can violate, a
+nominal, or a concept propagated back into a node that is shared with other
+predecessors in a way the node cannot absorb, or if it links to an
+insufficient node.
+\end{definition}
+
+The three outcomes for a class $A$ are used as follows.  If $n_A$ is clashed,
+$A$ is unsatisfiable.  If $n_A$ is neither clashed nor insufficient, the
+named classes in $\mathcal{L}(n_A)$ are exactly the subsumers of $A$, and $A$
+needs no tableau test.  Otherwise $A$ goes to the tableau, which still uses
+the saturation in three ways: a completion node whose label is a subset of
+the label of a sufficient saturation node is not expanded further
+(\emph{saturation caching}); the successors of a completion node are
+initialised from the saturated label of the filler; and trigger propagation
+is taken from the saturation.  Caching is valid only as long as the
+completion node's label stays inside the saturated label, and every addition
+to the node revalidates it.
+
+The Lean model makes these notions precise.  A saturation graph is built
+from the graph with one node seeded with $\{A\}$ by three kinds of steps:
+adding to the label of a node a concept that a deterministic rule derives
+from the label; creating a node with a given seed; and linking a concept
+$\exists R.D$ in the label of a node $n$ to a node whose seed consists of
+concepts that the label of $n$ forces on every $R$-successor in $D$.  A set
+$P$ of nodes is a \emph{sufficient region} if every node of $P$ is free of
+clashes; its label contains both operands of each of its conjunctions, one
+operand of each of its disjunctions, and the consequent of every implication
+whose triggers it contains; every existential concept of the node is linked
+to a node of $P$ whose label contains the filler; and along every link
+between nodes of $P$ the universal restrictions of either end are applied to
+the other, a restriction over a transitive role is passed on, and the
+consequents of domain axioms are present.
+
+\begin{theorem}[Saturation; Lean, model]
+Let $\mathcal{T}$ be an $\mathcal{SHI}$ TBox whose absorbed form is faithful
+to it, and $G$ a saturation graph reached from the graph with one node
+seeded with $\{A\}$.
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt]
+\item If $n$ is a node of $G$ with seed exactly $\{A\}$ and $P$ is a
+sufficient region of $G$ that contains $n$, then for every named class $B$,
+$A\sub B$ is entailed if and only if $B\in\mathcal{L}(n)$
+(\lean{SatGraph.sufficient\_row}).
+\item If $n$ is a clashed node of $G$ whose seed is contained in $\{A\}$,
+then $A$ is unsatisfiable\\ (\lean{SatGraph.clashed\_row}).
+\end{enumerate}
+\end{theorem}
+
+The port takes the nodes that it marks neither clashed nor insufficient as
+the region $P$; that its marks imply the conditions of a sufficient region
+is an open refinement obligation, covered by tests.  The hypothesis on the
+seed is necessary, and a defect of the port violated it.  To save nodes, Konclude lets a class
+$A$ with a single told superclass $A'$ and no further definition
+\emph{substitute} the node of $A'$ for its own.  This is exact unless $A$
+occurs as a trigger of an implication $A\wedge X\rightarrow D$: the
+propagated trigger $X$ then arrives at the shared node, where $A$ is absent,
+and the implication never fires.  Konclude keeps every trigger operand of an
+implication on its own node.  The port tested a different set of concepts,
+and KM v1.7.0 and v1.8.0 missed two subsumptions of a 13-axiom ontology
+(Section~\ref{sec:own}).  The Lean model permits a link to an existing node when the label of the
+source forces the seed of that node on the successor, and it requires the
+seed $\{A\}$ for the node from which the row of $A$ is read.  The
+substitution of the port replaced that node by one with another seed, so
+the theorem holds for the model and the substitution lies outside it.
+
+The saturation result is stored per pair of concept and polarity and reused
+by every satisfiability test.  A node $v$ of a completion graph may take
+the place of its expansion from the saturation node $n$ of a concept in its
+label under three conditions, which the port tests when it establishes the
+reuse: $n$ is completed and is neither clashed nor insufficient; every
+concept of $\mathcal{L}(v)$ is in $\mathcal{L}(n)$; and $v$ has no
+connection to a nominal.  The reuse is recorded at $v$ and is withdrawn
+when a later rule adds to $\mathcal{L}(v)$ a concept outside
+$\mathcal{L}(n)$, after which $v$ is expanded by the rules.  A saturation
+node whose label has an at-most restriction that its links may violate
+leaves the creation of successors to the rules.  The saturation graph is
+fixed before the first test and is never changed by one, so its entries
+need no invalidation; the two caches below are written only from
+completed graphs without a clash, and are read by later tests of the same
+run.  Two further caches of Konclude are ported.
+The \emph{satisfiable expansion cache} records labels of nodes of
+completed graphs and lets a later node with an equal label go unexpanded
+when its predecessor is compatible with the critical concepts of the
+entry, among them every at-most restriction whose bound is at least one
+and whose role already has as many successors as the bound
+(Appendix~\ref{app:details}).  The \emph{backend association cache} keeps, for each ABox
+individual, the labels and neighbours established by the consistency check;
+a test for a class starts from this retained base and expands an individual
+only when the test touches it.
+
+\subsection{Classification with known and possible subsumers}
+\label{sec:kpset}
+
+Classification tests far fewer pairs of classes than exist.  It maintains for every
+class $A$ a set $K(A)$ of known subsumers and a set $P(A)$ of possible
+subsumers, and it derives both from models, as in the classification of
+HermiT and Konclude~\cite{glimm2012novel,steigmiller2016thesis}.
+
+\begin{algorithm}[t]
+\caption{Classification by known and possible subsumers.
+$\mathrm{model}(C)$ runs the tableau for the concept $C$ and returns
+$\mathsf{unsat}$, or a completed graph with root $\rho$, or
+$\mathsf{defer}$.  Classes that are equivalent by told subsumers are
+represented by one member, and $P(A)$ is uninitialised until line~10 sets
+it.}
+\label{alg:kpset}
+\small
+\begin{algorithmic}[1]
+\State $K(A)\gets$ told and definitional subsumers of $A$, closed transitively, for every class $A$
+\State run the saturation; \textbf{for all} $A$ with a sufficient node: $K(A)\gets$ named classes of $\mathcal{L}(n_A)$, mark $A$ done
+\State \textbf{for all} $A$ with a clashed node: mark $A$ unsatisfiable and done
+\For{each class $A$ not done, superclasses before subclasses in $K$}
+  \State $G\gets\mathrm{model}(A)$; \textbf{if} $\mathsf{defer}$: \Return $\mathsf{defer}$
+  \State \textbf{if} $G=\mathsf{unsat}$: mark $A$ unsatisfiable and done; \textbf{continue}
+  \If{$G$ was completed without a non-deterministic choice}
+    \State $K(A)\gets$ named classes of $\mathcal{L}(\rho)$; mark $A$ done
+  \Else
+    \State $K(A)\gets K(A)\cup\{B\in\mathcal{L}(\rho)\mid B$ has an empty dependency set$\}$
+    \State $P(A)\gets\{B\in\mathcal{L}(\rho)\mid B$ named$\}\setminus K(A)$
+  \EndIf
+  \State \textbf{for all} nodes $u$ of $G$ and classes $A'\in\mathcal{L}(u)$ not done:
+     $P(A')\gets P(A')\cap\mathcal{L}(u)$ if $P(A')$ is initialised
+\EndFor
+\State prune: remove $B$ from $P(A)$ if some $B'\in K(B)$ is in neither $K(A)$ nor $P(A)$
+\For{each class $A$ not done and each $B\in P(A)$, most general $B$ first}
+  \State \textbf{if} $B\in K(A)$ by transitivity through a newly known subsumer: \textbf{continue}
+  \State $G\gets\mathrm{model}(A\sqcap\neg B)$; \textbf{if} $\mathsf{defer}$: \Return $\mathsf{defer}$
+  \State \textbf{if} $G=\mathsf{unsat}$: add $B$ and $K(B)$ to $K(A)$
+  \State \textbf{else}: $P(A)\gets P(A)\cap\mathcal{L}(\rho)$
+\EndFor
+\State \Return $K$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:kpset} rests on two observations.  A class that is absent
+from the label of the root of a model of $A$ is not a subsumer of $A$, so one
+model bounds the candidates.  A concept that the tableau added to the root
+without depending on any choice holds in every model, so it is a subsumer
+without a test.  Line~12 uses every node of a model as a witness for all the
+classes in its label.  The number of tableau tests is then close to the
+number of classes: on nine ORE ontologies for which the consequence-based
+engine did not finish, HermiT's variant of this procedure needed between 17
+and 214 tests where the number of class pairs is between 462 and 122,150.
+
+The algorithm maintains the invariant
+$K(A)\subseteq\mathrm{Sub}(A)\subseteq K(A)\cup P(A)$ for every class that is
+not done, where $\mathrm{Sub}(A)$ is the set of entailed named subsumers,
+and $K(A)=\mathrm{Sub}(A)$ for every class that is done.  The Lean model
+covers the following core of it.
+
+\begin{theorem}[Classification; Lean, model]
+Let $\mathrm{model}$ be the search of Theorem~\ref{thm:nominals} on an
+ontology of its fragment, and let $\mathit{Ref}$ be a set of pairs of classes
+$(C,B)$ such that $C\sub B$ is not entailed.  For a class $A$, call the
+following the \emph{answer} for $A$: $A$ is unsatisfiable if the test of
+$A$ closes; otherwise, for a complete clash-free graph $G$ of the test with
+root $\rho$, a named class $B$ is a subsumer of $A$ exactly when $B$ is a
+told subsumer of $A$, or $B\in\mathcal{L}(\rho)$, $(A,B)\notin\mathit{Ref}$,
+and the test of $A\sqcap\neg B$ closes.  Then every class has an answer,
+$A$ is unsatisfiable exactly when its answer says so, and for a satisfiable
+$A$ the subsumers of the answer are exactly the entailed named subsumers
+(\lean{ranswer\_exact}, \lean{rkanswer\_exact}, \lean{rkanswer\_exists}).
+Every node $u$ of a complete clash-free graph of any test refutes $C\sub B$
+for $C\in\mathcal{L}(u)$ and $B\notin\mathcal{L}(u)$, so the pairs obtained
+from other tests form such a set $\mathit{Ref}$ (\lean{refuted\_sound}).
+\end{theorem}
+
+Three steps of Algorithm~\ref{alg:kpset} lie outside this theorem.  Line~2
+is exact under the conditions of the saturation theorem, which is proved
+for $\mathcal{SHI}$, and under the open obligation named there.  Lines~8
+and~10 accept a class in the root label with an empty dependency set
+without a test; this is sound when every concept with an empty dependency
+set was derived by deterministic rules from the tested concept, a property
+of the dependency tracking that is tested.  And line~8 marks a class done
+when its graph was completed without a choice, which rests on the same
+property: every class absent from the root is refuted by the model, and
+every class present was derived deterministically.
+
+Konclude also refutes candidate subsumers by a \emph{pseudo-model} test that
+compares the root labels of two cached
+models~\cite{haarslev2001pseudo}.  The port contains it and does not use it
+to refute, because it produced a false refutation on one ORE ontology.
+
+\subsection{Nominals and the new-nominal step}
+\label{sec:nn}
+
+With nominals, inverse roles, and number restrictions together, a nominal
+node $v$ with ${\leq}n\,R.C$ can acquire arbitrarily many blockable
+$R$-neighbours that reach it from elsewhere in the graph, and blocking is
+unsound for them.  The new-nominal rule of Horrocks and
+Sattler~\cite{horrocks2007shoiq} guesses how many such neighbours exist and
+makes them nominal nodes.  Konclude implements it lazily with a fixed set of
+$n$ distinct fresh nominals per restriction.  The port of this rule gave two
+wrong answers in a search over 5,500 generated ontologies, from one cause: it
+exempted the root node of a class test from conversion, on the strength of a
+code comment that misdescribed the C++ behaviour.  The Rust code executes
+Konclude's lazy formulation with this exemption removed.  The Lean theorems
+are about the following formulation, for which termination could be proved;
+that each step of the Rust code corresponds to steps of this formulation is
+an open obligation.
+
+\begin{definition}[Restricted new-nominal step]
+Let $v$ be a nominal node of level $\ell$ with ${\leq}n\,R.C\in\mathcal{L}(v)$,
+where initial nominal nodes have level 0.  A \emph{side candidate} is a
+blockable $R$-neighbour $y$ of $v$ with $C\in\mathcal{L}(y)$ whose connecting
+edge was not created by $v$.  For the first side candidate $y$ the step
+branches over (a) merging $y$ into each nominal $R$-neighbour $z$ of $v$ with
+$C\in\mathcal{L}(z)$ and level at most $\ell+1$, and (b) converting $y$ into a
+new nominal node of level $\ell+1$ that is $\not\doteq$ to every such $z$.
+While $v$ has a side candidate, the $\leq$ rule is not applied at $v$.
+\end{definition}
+
+Because $n+1$ new nominals at $v$ are pairwise distinct and all carry $C$, the
+$\leq$ rule clashes, so no budget of nominals per restriction is needed; the
+levels bound the nesting.
+
+\begin{theorem}[Nominals; Lean, model]
+\label{thm:nominals}
+\sloppy
+For ontologies in $\mathcal{SHOIQ}$ with $\Self$ and an ABox in the clause
+form that the Lean development admits, the search with the restricted
+new-nominal step terminates from the initial graph that consists of the
+named individuals with their assertions and the root of the test, and its
+answers for consistency, subsumption, and classification equal entailment
+under the OWL~2 direct semantics (\lean{NLevel.rnextC\_acc\_init},
+\lean{NRExact.owl\_rport\_exact\_full}, \lean{owl\_r\_classify}).  The same
+holds with regular role chains encoded by automaton concepts
+(\lean{RChain.owl\_rchain\_exact}), with disjoint, asymmetric, and
+irreflexive roles (\lean{RDisj.owl\_rdisj\_exact}), and with Konclude's
+optimised blocking for nominals, provided that a node is never blocked by its
+own predecessor through the conditions on the connecting edge alone
+(\lean{KPortNE.owl\_kportN\_exact}).  Each extension has its own admitted
+fragment, stated as a hypothesis of its theorem (\lean{ChFrag} for chains).
+\end{theorem}
+
+An earlier attempt to make the step faster, with one decision per pair of
+nominal and restriction carried across merges, was refuted by the same proof
+effort before it was released (\lean{NStrat}); it loses completeness.
+
+\subsection{Open proof obligations}
+\label{sec:ht-open}
+
+The theorems of this section are about Lean models of the port's search.
+Seven refinement obligations connect the models to the Rust code, and none
+is proved: that each rule application of the port is a finite sequence of
+model steps; that a graph the port reports as complete admits no further
+step; that its blocking flags satisfy Definition~\ref{def:blocking}; that
+backjumping and semantic branching prune only closed subtrees; that
+saturation, its node sharing, and the caches correspond to model derivations;
+that absorption is faithful to the source TBox; and that the classifier
+publishes only tested or known subsumers.  The two wrong answers that the
+comparison of December 2026 found in KM lie in the fifth obligation.  A
+checker for the second obligation that counts cached neighbours as edges
+would have caught one of them and is not implemented.
+
+\subsection{The hypertableau written by an agent}
+\label{sec:ht-own}
+
+KM contains a second procedure of this family: a hypertableau over DL clauses
+after HermiT~\cite{motik2009hypertableau,glimm2014hermit} that an agent wrote
+in June 2026 from the publication, with anywhere blocking, dependency-directed
+backjumping, first-class cardinality rules, and nominal merging.  It served as
+an arm of several portfolios.  In November 2026 the proof work on the
+consequence-based engine compared the two on small generated ontologies and
+found twelve inconsistent inputs that this procedure reports as consistent.
+All involve role chains or transitivity together with ABox assertions, for
+example
+\[
+\Trans(r),\quad r(a,b),\quad r(b,c),\quad \neg r(a,c)
+\qquad\text{and}\qquad
+r\circ s\sub t,\quad r(a,b),\quad s(b,c),\quad \neg t(a,c),
+\]
+which are inconsistent because the first three axioms of each entail the
+assertion that the fourth negates.  The procedure encoded transitivity and
+chains only for universal restrictions and never materialised the implied
+role assertions between named individuals.  On a sample of 592 ORE ontologies
+it had been the source of the published answer for one ontology.  Since
+v1.9.0 no route publishes an answer computed by it; the portfolios that raced
+it use the consequence-based engine or the Konclude port in its place, at a
+cost of about 6\% in total time on the ORE pool.  The code remains for the
+rule route described in Section~\ref{sec:routing}, which uses a part of it
+with its own Lean certificate, and for tests.

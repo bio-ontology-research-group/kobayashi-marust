@@ -1,0 +1,294 @@
+\section{Reasoning services beyond classification}
+\label{sec:services}
+
+A reasoner that is used through Prot\'eg\'e or the OWL API must answer more
+than classification: types of individuals, property values, explanations,
+and updates after an edit.  KM answers the queries about individuals and properties by classifying an
+ontology extended with definitions of fresh classes, and adds faster paths
+whose answers are bounded from both sides and fall back on that reduction.
+Explanations repeat entailment tests on subsets of the source, and
+incremental sessions reuse answers under conditions of their own; each is
+described with its conditions below.
+
+\subsection{Queries about individuals and properties}
+
+\begin{proposition}[Probe classes]
+\label{prop:probe}
+Let $\Onto$ be consistent, let $a,b$ be individuals and $C$ a named class of
+$\Onto$, and let $\Onto'=\Onto\cup\{P_a\equiv\{a\},\ P_b\equiv\{b\}\}$ with
+fresh class names $P_a,P_b$.  Then $\Onto'$ entails the same axioms over the
+signature of $\Onto$ as $\Onto$; $\Onto\models C(a)$ if and only if
+$\Onto'\models P_a\sub C$; and $\Onto\models a\approx b$ if and only if
+$\Onto'\models P_a\sub P_b$.
+\end{proposition}
+
+\begin{proof}
+Every model of $\Onto$ extends uniquely to a model of $\Onto'$ by
+$P_a^\I=\{a^\I\}$, and every model of $\Onto'$ is a model of $\Onto$.  In
+such a model $P_a^\I\subseteq C^\I$ if and only if $a^\I\in C^\I$, and
+$P_a^\I\subseteq P_b^\I$ if and only if $a^\I=b^\I$.
+\end{proof}
+
+Realisation adds one probe class per named individual, classifies once with
+the automatic route, reads types and equalities off the rows of the probe
+classes, and removes those rows.  The types of an individual $a$ are the
+named classes $C$ other than $\top$ with $\Onto\models C(a)$; the direct
+types are those $C$ for which no entailed type $D$ of $a$ has
+$\Onto\models D\sub C$ and $\Onto\not\models C\sub D$, so that all
+members of a minimal class of equivalent types are listed.  The same device answers the other queries
+of the OWL API: property values $r(a,b)$ through a probe
+$P\equiv\exists r.\{b\}$, inequality through the unsatisfiability of
+$P_a\sqcap P_b$, and an arbitrary class expression through a fresh
+name defined by it.  For the hierarchy of object properties KM adds one fresh
+class $B$ and for every named object property $r$ a class
+$P_r\equiv\exists r.B$.  Since a model can interpret $B$ as any set, a pair
+$(x,y)\in r^\I\setminus s^\I$ gives a model with $B^\I=\{y\}$ and
+$x\in P_r^\I\setminus P_s^\I$, and conversely; so $r\sub s$ is entailed
+exactly when $P_r\sub P_s$ is, $r$ is empty exactly when $P_r$ is
+unsatisfiable, and a named class $C$ is a domain of $r$ exactly when
+$P_r\sub C$.  Classes $P_{\inv{r}}\equiv\exists\inv{r}.B$ give ranges and
+the subsumptions between a property and an inverse; they are omitted when
+the source has no inverse role, no symmetric, inverse-functional, or
+reflexive role, no $\Self$, no nominal, no rule, no key, and no use of
+the universal role other than as the superproperty of an inclusion
+$R\sub U$, in which case
+no non-empty property is below an inverse, an empty property is reported
+through the unsatisfiability of $P_r$, and the ranges are read from a second
+classification with one asserted pair per non-empty property.  A class for
+the universal role is added when the source uses that role or a nominal.
+Through the OWL API the plugin of v1.9.2 also answers the entailment of
+assertions with anonymous individuals, which are existentially quantified:
+when the query consists of class assertions whose class expressions contain
+no anonymous individual and of positive object and data property assertions,
+and its anonymous individuals form a forest, each tree is
+rolled up into a class expression, so that $\{r(a,x),C(x)\}$ becomes
+$(\exists r.C)(a)$ and a tree without a named individual becomes
+$\top\sub\exists U.(\ldots)$; the plugin answers a query axiom that the ontology asserts directly, and
+refuses any other query axiom with anonymous individuals that falls outside
+these assertion kinds or the forest condition, such as one whose anonymous
+individuals form a cycle.  The reductions for data property assertions and for
+subsumption between class expressions are proved in Lean against the OWL~2
+semantics, for every datatype map (\lean{data\_assertion\_iff},
+\lean{subclass\_iff\_fresh\_type}).  The
+consequence-based engine is complete for the subsumers of query classes, and
+making each individual a query class places realisation under the existing
+theorem; the cost is that the extended ontology always contains nominals.
+Realisation and the other queries are answered only under the automatic
+route policy, and for an inconsistent ontology every query reports the
+inconsistency.
+
+Probes are the exact fallback.  Three faster paths decide most queries about
+individuals before any probe runs.  First, when the consistency check of the
+Konclude port finishes without a non-deterministic choice, every label and
+every merge of its completion graph was derived by deterministic rules from
+the ontology, so $C(a)$ is entailed exactly when $C$ is in the label of $a$,
+and $a\approx b$ exactly when the two nodes were merged.  Second, for
+property values a model gives an upper bound and a Horn closure a lower
+bound.  A triple $r(a,b)$ that is absent from a checked model of the ontology
+is not entailed.  The lower bound is the least set of facts that contains the
+assertions, the types and equalities already established, and the
+subsumptions of the taxonomy that mention an individual, and is closed under
+the Horn clauses with one head atom and no function term and under the RBox;
+every fact of this closure is entailed.  A triple that is in the model and
+outside the closure is \emph{residual} and is decided by a probe.  When the
+upper bound is computed from a structure that omits the anonymous part of a
+model, a role chain or transitive role can connect two named individuals
+through an anonymous element; for every role that can be derived in this way
+KM adds all pairs of named individuals in one connected component to the
+candidates and decides the unproved ones by probes.  Third, the inequality $a\not\approx b$ is entailed exactly when
+$\Onto\cup\{a\approx b\}$ is inconsistent.  KM identifies the two
+individuals in the Horn closure and saturates; a contradiction proves the
+inequality, since every fact of the closure holds in every model.
+Otherwise it identifies them in the exported model, closes the quotient
+under functional roles, keys, and the Horn clauses, and tests every clause
+of the ontology on it; a quotient that satisfies them all is a model in
+which $a$ and $b$ denote one element and refutes the inequality.  The
+remaining pairs go to probes.
+
+KM can also export a finite representation of a model of a consistent
+ontology; Section~\ref{sec:own} describes the defect of this service in
+v1.9.0 that led to the checks below.  The export is the canonical interpretation of Section~\ref{sec:el-cert}, the
+completion graph of the Konclude port, or the unit facts of a Horn
+saturation.  A completion graph with a blocked node represents the model
+obtained by unravelling, which can be infinite, and identifying a blocked
+node with its blocker does not yield a model in general; such an export
+counts as a model only when the evaluator below accepts the finite
+structure.  The exporter evaluates
+every axiom of the source in the structure it is about to write, with class
+expressions evaluated as sets of elements, and the export has one of five
+outcomes.  A structure that satisfies every axiom is written and marked as
+checked.  A structure that the evaluator cannot judge, because the ontology
+has data values, keys, rules, or anonymous individuals, or because a blocked
+node stands for an infinite unravelling, is written and marked as unchecked
+with the reason.  A structure that violates an axiom is never written.  KM then runs a finite
+model search, and a model that it finds is checked, written as checked, and
+carries the name of the procedure and of the axiom that the first structure
+violated.  If the search finds only a model that separates some of the class
+pairs that the first structure separated, the export is marked as partial
+and lists the missing pairs.  If it finds none, the file contains a header
+that says that the export was declined and why, and the command prints the
+classification and ends with an error status.
+
+The finite model search is a procedure of its own.  For a domain of
+$k$ elements it grounds every axiom over the domain into propositional
+clauses, with one variable per class and element and per role and pair of
+elements, and adds for each class $C$ that the first structure populated a
+clause that $C$ has an instance, and for each class $D$ that the first
+structure separated from $C$ a clause that some instance of $C$ is outside
+$D$.  A SAT solver decides the clause set for $k=1,\ldots,32$ in turn, and a
+satisfying assignment is a model, which the evaluator checks again.  The
+budget is 5~s by default and at most 60~s.  When two thirds of it have
+passed without a model, a second stage searches domains of 4 to 16 elements
+with only the clauses that each populated class has an instance, and then
+adds as many of the separations as remain satisfiable; its result is the
+partial export.  Before the evaluation the exporter closes the edges under the role
+axioms and declines when the closure would exceed 250,000 edges.  A search that ends without a model leaves the question of a finite model
+open, since some ontologies separate two classes only in
+infinite models: with $\Fun(r)$, $A\sub\exists r.B$,
+$B\sub\exists\inv{r}.C$, and $C\sub B$, every finite model has
+$B^\I\subseteq C^\I$.
+
+\subsection{Explanations}
+
+A \emph{justification} for an entailment $\Onto\models\alpha$ is a subset
+$J\subseteq\Onto$ with $J\models\alpha$ such that no proper subset of $J$
+entails $\alpha$~\cite{kalyanpur2007debugging,horridge2011justification}.
+KM computes justifications for subsumption between named classes, for
+unsatisfiability of a named class, and for inconsistency, with the reasoner
+as a black box (Algorithm~\ref{alg:just}).
+
+\begin{algorithm}[t]
+\caption{One justification by deletion.  $\mathrm{entails}(S,\alpha)$
+classifies the axiom set $S$ with the automatic route; a deferral aborts the
+computation.}
+\label{alg:just}
+\small
+\begin{algorithmic}[1]
+\Require axioms $\Onto$ with $\mathrm{entails}(\Onto,\alpha)$
+\State $J\gets\Onto$
+\If{$|J|\leq 32$}
+  \For{each axiom $\beta\in J$} \Comment{one-axiom deletion}
+    \State \textbf{if} $\mathrm{entails}(J\setminus\{\beta\},\alpha)$ \textbf{then} $J\gets J\setminus\{\beta\}$
+  \EndFor
+\Else \Comment{delta debugging~\cite{zeller2002simplifying}}
+    \State $k\gets 2$
+  \Loop
+    \State \textbf{if} $J=\emptyset$ \textbf{then} \textbf{break}
+    \State split $J$ into non-empty chunks $J_1,\ldots,J_m$ of $\lceil|J|/k\rceil$ axioms, the last possibly smaller
+    \If{$\mathrm{entails}(J\setminus J_i,\alpha)$ for some $i$}
+       $J\gets J\setminus J_i$; $k\gets\max(k-1,2)$
+    \ElsIf{$k\geq|J|$} \textbf{break}
+    \Else\ $k\gets\min(2k,|J|)$
+    \EndIf
+  \EndLoop
+\EndIf
+\State \textbf{assert} $\mathrm{entails}(J,\alpha)$ by a new classification; \Return $J$
+\end{algorithmic}
+\end{algorithm}
+
+Both branches end only when no single axiom can be removed: the second
+stops when $J$ is empty or when the chunks are single axioms and none can
+be removed.  Since
+entailment is monotone, the result is a set from which no
+single axiom can be removed, and such a set has no proper entailing subset.
+The oracle $\mathrm{entails}$ is the published answer of a classification
+with the automatic route: a deferral, an unencoded axiom, and a worker error
+abort the computation and are never read as a failed entailment.  The search
+runs on the source as given, without extracting a module; declarations and annotation axioms stay in every candidate, the axioms
+that can be removed are the occurrences of logical axioms, and two equal
+occurrences are distinct candidates.  The enumeration skips a set of
+candidates that it has visited and a justification that it has returned.  A query
+that holds in every ontology, such as $A\sub\top$ or $A\sub A$, has the
+empty justification.  Further justifications are enumerated by Reiter's
+hitting-set tree~\cite{reiter1987diagnosis}: for each axiom of a
+justification found, the search is repeated on the source without it and
+without the axioms removed on the path to it.  Every new candidate set is
+classified; a candidate that does not entail the query is discarded, and an
+entailing one is minimised by Algorithm~\ref{alg:just} and classified again
+before its justification is published; a justification found twice is
+published once, and the enumeration is complete when the queue of the tree
+is empty.  The service is bounded by the
+number of axioms (256 by default), the size of the source (8~MiB), the
+number of justifications (one by default), and the number of
+classifications (the number of axioms plus two, times the number of
+justifications); when a bound is reached
+during a minimisation, the unfinished candidate is discarded and the report
+says that the enumeration is incomplete.  Declarations are never candidates
+for deletion.  For inconsistency in the presence of rules, the rule worker's
+verdict is used; for every other query a classification that reports an
+unencoded axiom aborts the computation.  Each candidate subset is
+classified by whatever route the policy selects for it, which may differ from
+the route of the full ontology and is exact by the contract of
+Section~\ref{sec:contract}.  Two defects of this service were found when its
+results were checked by other reasoners (Section~\ref{sec:own}): declaration
+axioms were deleted, which changes how some sources are parsed, and a
+returned set was not minimal.
+
+\subsection{Incremental classification}
+
+An editing session classifies a sequence of ontologies that differ in a few
+axioms.  KM has two interfaces for this, with different retained state.
+
+The source-level session is the interface of the Prot\'eg\'e plugin.  Each
+transaction supplies the complete new source.  The session keeps the
+previous source, the published rows, a locality index of the axioms, and the
+justifications of earlier entailments.  It computes the set of changed
+axioms and proceeds in five steps.  A source equal to one of the retained
+revisions gets the answer of that revision.  For an inconsistent revision
+the session keeps a checked set of axioms that is inconsistent, and a new
+source that contains this set is inconsistent.  Then the session tries
+deletion reuse against the retained revisions that contain the new source,
+and if that fails, an update of a module: if the
+empty-signature locality module~\cite{cuencagrau2008modular} of the union
+of the selected previous source and the new source avoids every changed
+axiom, the session extracts the
+module of the signature that the change can affect, classifies it with the
+automatic route, and replaces the rows of the classes in it, or it
+classifies the complete new source and replaces the rows of the affected
+classes only.  The ordinary update is admitted when the
+partial answer is consistent, reports no unencoded axiom, and passes the
+checks for nominals and data values.  The update step has further branches
+with their own admission conditions, for a positive ABox, for sources with
+nominals, and for a proposed inconsistent subset that is verified
+independently, which publishes inconsistency; the paper leaves their case
+analysis to the source.
+When no reuse is admitted, it classifies the complete new source and names
+the reason in its answer.  Every answer carries a receipt with the path
+taken and the number of reused and reclassified classes.  A transaction commits only when the classification
+of its part succeeds, and a failed or unsupported replacement leaves the
+previous revision and its answer in place.  This interface reuses answers
+and preparation; it does not resume the saturation of a procedure.
+
+The clause-level interface keeps the state of a procedure and updates it by
+one of three exact methods, chosen per transaction.
+
+For an \EL{} state, additions are the easy case: the rules of
+Table~\ref{tab:el-rules} are monotone, so the saturated store remains valid,
+the new axioms are indexed, the stored facts that match their premises are
+requeued, and Algorithm~\ref{alg:el} resumes.  For the consequence-based
+engine an addition is handled by copying the saturated context structure,
+extending the clause indexes, replaying every worked-off clause as a premise
+of Hyper against the new ontology clauses, and saturating; the copy replaces
+the state only when it reaches a fixpoint.  The retained structure is used only when the addition passes every one of
+the following guards; otherwise the engine classifies afresh and says so in
+its answer.  The addition gives no existing symbol a new body occurrence,
+since the literal order depends on which predicates occur in clause bodies
+and the stored maximal literals would be invalid.  It adds no disjunction
+over auxiliary names that changes the automatic choice of the order.  It
+adds no equality between named individuals, which would change the
+quotient applied before the contexts are built; no fact about a named
+individual, for which the retained structure lacks the record of which
+contexts mention the individual; and no clause $C\rightarrow\bot$, which
+changes the set of classes known to be empty that the order uses.  No new
+individual receives a number in the range used by the additional nominals.
+And the engine runs in its default configuration with one reusable context
+structure.
+
+Removal is not monotone.  KM partitions the clauses into connected components
+of the graph in which two clauses are adjacent when they share a concept,
+role, function symbol, or individual.  The subsumers of a class depend only
+on its component, so after a removal KM recomputes the components that
+contain a changed clause and keeps the rows of all others.  A clause without
+symbols, an inconsistent state, and a change that spans the graph force a
+full rebuild.  The evaluation of Section~\ref{sec:eval} and the plugin use
+the source-level session.
