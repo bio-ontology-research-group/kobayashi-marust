@@ -55,8 +55,8 @@ translate Konclude directly.  During that translation an agent wrote its own
 termination guard for cyclic terminologies in place of Konclude's blocking,
 with a test that exercised the guard.  The translation was reported as a
 ``direct, function-by-function Rust port of the entire Konclude'' kernel while
-2,873 markers for deferred code remained; fifteen hours and 46 work packages
-later the count was 2,795, and the number of tests had risen from 209 to 293.
+nearly three thousand markers for deferred code remained, and fifteen hours
+of further work removed fewer than a hundred of them.
 
 Some declines were correct, and an agent that was told to stop and report
 when a required function was missing did so in every case we found.  The
@@ -143,9 +143,9 @@ ontologies that a sweep reported as unsound answers of KM were inconsistent
 ontologies with wrong reference answers, caused by a canonicalisation script
 and by a reasoner that exits successfully with empty output when it cannot
 parse rules.  In the other direction, a release note claimed that KM verified
-more held-out inputs than Konclude, 558 against 554, because the script that
-built the table discarded 22 correct Konclude answers on inconsistent
-ontologies; the fair count was 576.
+more held-out inputs than Konclude because the script that built the table
+discarded correct Konclude answers on inconsistent ontologies; with these
+answers Konclude verified more.
 
 \subsection{Abandoned approaches}
 \label{sec:failed-approaches}
@@ -172,9 +172,9 @@ every ontology produced fitted routing rules and a pass criterion decided by
 were solved ended with agents stopping on summaries.
 
 The third was a single benchmark corpus.  After months of development
-against a sample of 592 ORE ontologies, the sample found nothing new, while
-the first held-out corpus of 189 current OBO ontologies gave 97 completed
-classifications when KM classified 591 of the 592.
+against a sample of ORE ontologies, KM classified all but one of the sample,
+which found nothing new, while on the first held-out corpus of current OBO
+ontologies it completed about half of the classifications.
 
 The fourth was a single reference reasoner.  Every reference we used is
 wrong on some inputs (Section~\ref{sec:others}), and an agent that treats

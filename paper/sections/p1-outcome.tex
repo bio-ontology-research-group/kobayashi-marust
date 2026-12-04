@@ -111,12 +111,11 @@ v1.9.2 & 1,653 of 1,655 & & & & \\
 
 The replacement of the fitted routing cost two held-out ontologies and time,
 and the following releases regained both through fixes that apply to classes
-of inputs.  At v1.7.0 KM solves 579 held-out ontologies and Konclude 578, and
-on the 577 that both solve KM is faster in the mean and the median and uses
-less memory, with a median peak of 31.2 against 48.5~MiB.  At v1.9.2, measured
-against ten other reasoners, KM gives the reference answer on 1,653 pool
-inputs with no wrong answer, Konclude~v0.7.0 on 1,650 with four wrong answers,
-and HermiT on 1,557 with none (Section~\ref{sec:eval}).  The fixes of the 15 errata and the two fixes of
+of inputs.  At v1.7.0 KM solves one held-out ontology more than Konclude, and on the
+ontologies that both solve KM is faster in the mean and the median and uses
+less memory (Table~\ref{tab:eval-heldout}).  At v1.9.2, measured against ten
+other reasoners, KM gives the reference answer on as many pool inputs as the best
+of them and gives no wrong answer (Table~\ref{tab:eval-ore}).  The fixes of the 15 errata and the two fixes of
 v1.9.0 changed no pool answer: the pool measures coverage and speed, and
 the defects on unusual inputs were found by the generated tests and the
 proof attempts.

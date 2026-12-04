@@ -193,39 +193,40 @@ because they share the code; they were not all run.
 
 \begin{small}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.39\textwidth}@{}}
-\caption{Defects with wrong answers, by release.  Files without a directory
-are in \texttt{docs/errata/1.6.5}; ``fixtures'' is
-\texttt{engine/tests/fixtures}.}
+\caption{Defects with wrong answers, by release, and the stored input that
+reproduces each: a test of the errata of v1.6.5, a counterexample of the
+proof documents, a regression test of the engine, or a case of the witness
+collection.}
 \label{tab:own-releases}\\
 \toprule
-Defect & Affected & Repaired & Reproducing input\\
+Defect & Affected & Repaired & Reproduced by\\
 \midrule
 \endfirsthead
 \toprule
-Defect & Affected & Repaired & Reproducing input\\
+Defect & Affected & Repaired & Reproduced by\\
 \midrule
 \endhead
-Repeated operand of an $n$-ary axiom & to v1.6.5 & v1.7.0 & \texttt{nary-disjoint-repeated-\allowbreak operand.ofn}\\
-Universal restriction over a transitive role & first Rust frontend to v1.6.5 & v1.7.0 & \texttt{transitive-universal.ofn}\\
-Dead-node rule of the \EL{} route & to v1.6.5 & v1.7.0 & \texttt{el-arm-dead-node.ofn}\\
-Separation with a nominal in a domain or range & to v1.6.5 & v1.7.0 & \texttt{nominal-domain-range-\allowbreak separability.ofn}\\
-Labels of individuals in the nominal mode, forced routes & every release to v1.6.5 & v1.7.0 & \texttt{nominal-cb-individual-\allowbreak labels.ofn}\\
-Cache marker of the port & v1.5.1 to v1.6.5 & v1.7.0 & \texttt{saturation-cache-v101\_13.ofn}, \texttt{saturation-cache-v404\_79.ofn}\\
-One polarity per concept in a functional merge & v1.5.1 to v1.6.5 & v1.7.0 & \texttt{functional-merge-case3.ofn}\\
-Equal data values unmerged in saturation & v1.5.5 to v1.6.5 & v1.7.0 & \texttt{value-merge-singleton.ofn}\\
-Root label from the substituting node & to v1.6.5 & v1.7.0 & \texttt{bridge-root-substitute-\allowbreak chain.ofn}\\
+Repeated operand of an $n$-ary axiom & to v1.6.5 & v1.7.0 & errata test\\
+Universal restriction over a transitive role & first Rust frontend to v1.6.5 & v1.7.0 & errata test\\
+Dead-node rule of the \EL{} route & to v1.6.5 & v1.7.0 & errata test\\
+Separation with a nominal in a domain or range & to v1.6.5 & v1.7.0 & errata test\\
+Labels of individuals in the nominal mode, forced routes & every release to v1.6.5 & v1.7.0 & errata test\\
+Cache marker of the port & v1.5.1 to v1.6.5 & v1.7.0 & errata test\\
+One polarity per concept in a functional merge & v1.5.1 to v1.6.5 & v1.7.0 & errata test\\
+Equal data values unmerged in saturation & v1.5.5 to v1.6.5 & v1.7.0 & errata test\\
+Root label from the substituting node & to v1.6.5 & v1.7.0 & errata test\\
 Fillers of qualified number restrictions without rows & to v1.6.5 & v1.7.0 & a case of a test sweep\\
-Number rule of the agent-written hypertableau, forced route & to v1.6.5 & v1.7.0 & \texttt{ht-card-number-rule.ofn}\\
-Self atom in the rule worker, forced route & v0.1 to v1.6.5 & v1.7.0 & \texttt{rule-worker-self-atom.ofn}\\
-Property values through anonymous individuals, plugin & to v1.6.5 & v1.7.0 & \texttt{plugin-values-through-\allowbreak anonymous.ofn}\\
+Number rule of the agent-written hypertableau, forced route & to v1.6.5 & v1.7.0 & errata test\\
+Self atom in the rule worker, forced route & v0.1 to v1.6.5 & v1.7.0 & errata test\\
+Property values through anonymous individuals, plugin & to v1.6.5 & v1.7.0 & errata test\\
 Blocking test on a part of the blocker's restrictions & development builds of v1.7.0 & v1.7.0 & generated cases\\
-Counterexamples C1 and C5 to C11 of the \EL{} route, with both defects of the automaton builder & before v1.9.0 & v1.9.0 & \texttt{docs/EL-ALGORITHM-PROOF.md}, \texttt{docs/el-probes-c10}\\
-Counterexamples C2 and C4, clause interface only & before v1.9.0 & v1.9.0 & \texttt{docs/EL-ALGORITHM-PROOF.md}\\
-Literal order and the three optimisations of the consequence-based engine & before v1.9.0 & v1.9.0 & \texttt{docs/CB-ALGORITHM-PROOF.md}\\
-Node sharing in saturation & v1.7.0, v1.8.0 & v1.9.0 & fixtures, \texttt{el\_transitive\_range\_miss.ofn}\\
-Own edge of an individual (Proposition~\ref{prop:km4}) & v1.6.5 to v1.8.0 & v1.9.0 & fixtures, \texttt{nominal\_inverse\_functional\_\allowbreak self\_loop\_miss.ofn}\\
-Justification with a proper entailing subset & before v1.9.0 & v1.9.0 & fixtures, \texttt{explain\_nonminimal\_\allowbreak declaration.ofn}\\
-Exported structure that is no model & v1.9.0 & v1.9.1 & \texttt{km-issues/model-export-not-a-model} in the witness collection\\
+Counterexamples C1 and C5 to C11 of the \EL{} route, with both defects of the automaton builder & before v1.9.0 & v1.9.0 & counterexample in the proof documents\\
+Counterexamples C2 and C4, clause interface only & before v1.9.0 & v1.9.0 & counterexample in the proof documents\\
+Literal order and the three optimisations of the consequence-based engine & before v1.9.0 & v1.9.0 & counterexample in the proof documents\\
+Node sharing in saturation & v1.7.0, v1.8.0 & v1.9.0 & regression test\\
+Own edge of an individual (Proposition~\ref{prop:km4}) & v1.6.5 to v1.8.0 & v1.9.0 & regression test\\
+Justification with a proper entailing subset & before v1.9.0 & v1.9.0 & regression test\\
+Exported structure that is no model & v1.9.0 & v1.9.1 & case of the witness collection\\
 \bottomrule
 \end{longtable}
 \end{small}

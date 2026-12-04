@@ -155,7 +155,11 @@ separation holds; N, any other input with an ABox or a nominal.}
 \subsection{The default portfolio}
 
 The default portfolio combines three procedures under the contract of
-Section~\ref{sec:contract}.  When the residual of Section~\ref{sec:el-cert} is small, the
+Section~\ref{sec:contract}; Figure~\ref{fig:portfolio} shows its decisions.
+
+\input{sections/fig-portfolio}
+
+  When the residual of Section~\ref{sec:el-cert} is small, the
 \EL{} procedure with model check runs first and its answer, if it passes the
 check, is published.  The Konclude port runs in the complete-or-defer
 configuration as a child process, and the supervisor starts the two other

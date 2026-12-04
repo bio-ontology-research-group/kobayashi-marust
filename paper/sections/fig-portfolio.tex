@@ -1,0 +1,39 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  q/.style={draw, rounded corners=6pt, align=center, inner sep=3pt, text width=3.0cm, fill=black!4},
+  st/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, text width=#1},
+  st/.default=3.0cm,
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  lab/.style={font=\footnotesize, inner sep=1pt},
+  node distance=6mm and 7mm]
+\node[q] (q1) {residual of the \EL{} certificate small?};
+\node[st=3.0cm, right=10mm of q1] (el) {\EL{} procedure with model check};
+\node[st=2.0cm, right=12mm of el] (pub1) {publish};
+\node[q, below=of q1] (q2) {port's answer accepted on arrival?};
+\node[st=3.2cm, right=10mm of q2] (alone) {port alone, at most 180~s, then the engine};
+\node[q, below=of q2] (q3) {projection or typed ABox of at least 100,000 class expressions?};
+\node[st=3.2cm, right=10mm of q3] (seq) {port to its end, then the engine};
+\node[st=3.6cm, below=of q3] (par) {port and consequence-based engine in parallel (common case)};
+\node[st=4.4cm, right=10mm of par, yshift=-6mm] (rule) {publish the engine's answer when it finishes; the port's answer when the engine fails, exhausts its memory, or runs past the port's budget};
+\node[st=3.6cm, below=7mm of par] (fb) {all defer: second route, or no answer};
+\draw[arr] (q1) -- node[lab, above]{yes} (el);
+\draw[arr] (el) -- node[lab, above, yshift=1pt]{passes} (pub1);
+\draw[arr] (el.south) -- ++(0,-2.5mm) -| node[lab, pos=0.25, above]{fails} ($(q1.south)!0.5!(q2.north)$);
+\draw[arr] (q1) -- node[lab, left]{no} (q2);
+\draw[arr] (q2) -- node[lab, above]{yes} (alone);
+\draw[arr] (q2) -- node[lab, left]{no} (q3);
+\draw[arr] (q3) -- node[lab, above]{yes} (seq);
+\draw[arr] (q3) -- node[lab, left]{no} (par);
+\draw[arr] (alone.east) -- ++(4mm,0) |- (rule.north east -| rule.north);
+\draw[arr] (seq.south) -- (seq.south |- rule.north);
+\draw[arr] (par.east) -- (par.east -| rule.west);
+\draw[arr] (rule.south) |- (fb.east);
+\end{tikzpicture}
+\caption{The default portfolio of Section~\ref{sec:routing}.  Every arm
+answers completely or defers, so the rule for publication fixes only which
+process is waited for; when both arms answer, the published answer is the
+same.}
+\label{fig:portfolio}
+\end{figure}

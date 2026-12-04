@@ -201,11 +201,10 @@ ontologies with $\Self$ and reflexive or irreflexive roles, with an ABox,
 with equality and inequality assertions, and with data properties, and a
 function in Lean composes them: for a source ontology it returns the theorem
 that applies or declines (\lean{km\_composedXD\_entails},
-\lean{km\_composedXD\_consistent}).  Applied to the 1,708 ontologies of the
-ORE pool, this function covers 1,448, declines 225, and leaves 35 outside
-its source language.  Of the 225 declined ontologies, 204 combine nominals
+\lean{km\_composedXD\_consistent}).  Applied to the ORE pool, this function covers about
+85\% of the ontologies, and most of those it declines combine nominals
 that occur positively with number restrictions or functional roles, which is
-the domain of the Nom rule below.  The 35 open ontologies contain DL-safe
+the domain of the Nom rule below.  The ontologies outside its source language contain DL-safe
 rules or keys, asymmetric or disjoint roles, or datatype constructs outside
 the formalised datatype map.
 

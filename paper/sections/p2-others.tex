@@ -26,9 +26,8 @@ In the benchmarks of Section~\ref{sec:eval}, an answer counts as wrong when
 it differs from the reference answer of the input, which is the answer of a
 plurality of eight reasoners.  A plurality is evidence and can itself be
 wrong, so for the release of December 2026 we constructed a \emph{witness}
-for each of the 2,737 wrong answers of the ten other reasoners: 2,314
-classification answers and 423 consistency answers, on 1,708 ORE ontologies
-and 480 generated ones.
+for each wrong answer of the ten other reasoners on the ORE pool and the
+generated ontologies (Table~\ref{tab:witness-set}).
 
 For an entailment $\alpha$ that a reasoner missed, the witness is a
 justification $J\subseteq\Onto$.  It is computed by
@@ -48,11 +47,10 @@ verdict ``inconsistent'' for a consistent ontology, the witness is the
 statement that $\Onto\cup Q$ is consistent, together with a subset
 $S\subseteq\Onto$, reduced by QuickXplain with the erring reasoner as the
 oracle, on which that reasoner still makes the false claim, and the
-statement that $S\cup Q$ is consistent.  The reduction succeeded in 120
-runs, one per witness and erring reasoner; 15 further runs exceeded their
-time, and in 5 the reasoner did not repeat its claim on the subset through
-its other interface.  For these the witness consists of the statement about
-$\Onto\cup Q$ alone.  A witness establishes one difference per wrong answer; the other rows of
+statement that $S\cup Q$ is consistent.  When the reduction exceeds its time or
+the reasoner does not repeat its claim on the subset through its other
+interface, the witness consists of the statement about $\Onto\cup Q$
+alone.  A witness establishes one difference per wrong answer; the other rows of
 the reference rest on the plurality.
 
 A witness counts as \emph{confirmed} when at least two of HermiT, Openllet,
@@ -60,24 +58,58 @@ JFact, and the two Konclude versions agree with every check and more of them
 agree than contradict, where a reasoner is excluded on an input on which it
 gave a wrong answer itself, and only HermiT and Openllet count for a
 justification with rules; a witness with a hand proof needs one of them
-and KM.  A confirming reasoner contradicts a confirmed witness in 178
-cases, Konclude~v0.7.0 in 165 of them.  All 2,737 wrong answers have a confirmed witness.  The 1,157
-distinct witnesses comprise 1,036 justifications and 121 consistency
-statements.  The justifications are small: the median has 4 axioms, 975 have
-at most 10, and 176 consist of a single axiom.
+and KM.  Every wrong answer has a confirmed witness, and most contradictions of a
+confirmed witness by a confirming reasoner come from Konclude~v0.7.0.  The
+justifications are small; most have at most ten axioms
+(Table~\ref{tab:witness-set}).
+
+\begin{table}[t]
+\centering
+\caption{The witness set of the release of December 2026, over the 1,708
+ontologies of the ORE pool and the 480 generated ontologies.}
+\label{tab:witness-set}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Quantity & Count \\
+\midrule
+Wrong answers of the ten other reasoners & 2,737 \\
+\quad classification answers & 2,314 \\
+\quad consistency answers & 423 \\
+Distinct witnesses & 1,157 \\
+\quad justifications & 1,036 \\
+\quad consistency statements & 121 \\
+Justifications of at most 10 axioms & 975 \\
+Justifications of one axiom & 176 \\
+Median size of a justification (axioms) & 4 \\
+Reductions of a false claim to a subset: succeeded & 120 \\
+\quad exceeded their time & 15 \\
+\quad claim not repeated through the other interface & 5 \\
+Contradictions of a confirmed witness by a confirming reasoner & 178 \\
+\quad of them by Konclude v0.7.0 & 165 \\
+Witnesses with a hand proof & 6 \\
+Justifications whose certificate KM's Lean checkers accept & 474 \\
+Minimality checks with a model accepted by the Lean checker & 3,557 of 4,656 \\
+Consistency statements with a model accepted by the Lean checker & 71 of 121 \\
+\quad models of $\Onto\cup Q$ & 1 \\
+\quad models of a reduced $S\cup Q$ & 84 \\
+Justifications with a derivation in textbook rules & 472 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Confirmation is agreement among reasoners.  Three stronger kinds of evidence
-exist for parts of the set.  Six witnesses that involve functionality or
+exist for parts of the set.  A few witnesses that involve functionality or
 $\Self$ have a proof from the semantics written by hand, of the kind given
 in the following subsections.  KM's Lean checkers accept KM's certificate of
-the entailment for 474 of the 1,036 justifications; the others take routes
-without a checker.  And the Lean checker for finite models accepts a model
-for 3,557 of the 4,656 minimality checks and for 71 of the 121 consistency
-statements.  Of the 85 accepted models behind the latter, one is a model of
-$\Onto\cup Q$ and 84 are models of a reduced $S\cup Q$, which establish
-the error of the reasoner on the reduced input.  For 472
-justifications a derivation in a small set of textbook rules was generated
-as an explanation for readers; this rule set is unverified.
+the entailment for nearly half of the justifications; the others take
+routes without a checker.  And the Lean checker for finite models accepts a
+model for most minimality checks and for more than half of the consistency
+statements; most of these models are models of a reduced $S\cup Q$, which
+establish the error of the reasoner on the reduced input.  For nearly half of
+the justifications a derivation in a small set of textbook rules was
+generated as an explanation for readers; this rule set is unverified.
+Table~\ref{tab:witness-set} gives the counts.
 
 Table~\ref{tab:wrong-counts} gives the counts by reasoner.  The witnesses
 make the numbers auditable: each is a file of a few axioms and a query.
@@ -105,14 +137,13 @@ Sequoia v0.6.1-alpha & 48 & Konclude-dev & 6 \\
 \end{table}
 
 The counts of ELK and Whelk fall into three parts.  Both implement
-OWL~2~EL and report the constructs they ignore.  Of their 1,533 answers in
-the table, 1,238 are on ontologies outside EL and 202 on EL ontologies with
-datatypes, where an incomplete answer is the documented behaviour; the
-remaining 93 are errors within the supported language, and one of them is
-the last example of this section.  
+OWL~2~EL and report the constructs they ignore.  Most of their answers in the table are on ontologies outside EL or on EL
+ontologies with datatypes, where an incomplete answer is the documented
+behaviour; the remaining 93 are errors within the supported language, and
+one of them is the last example of this section.  
 
 The examples of the following subsections are stored inputs of the
-repository at v1.9.2 (Table~\ref{tab:artifacts}).  A witness directory
+repository at v1.9.2 (Table~\ref{tab:artifacts}).  A witness
 holds the reduced ontology, the query, the table of consistency checks by
 the trusted reasoners, the results of the Lean checkers, and the derivation
 or the hand proof where one exists; the versions and command lines of the
@@ -122,21 +153,22 @@ scripts.
 \begin{table}[t]
 \centering
 \small
-\caption{Stored inputs of the examples.  Witnesses are directories of
-\texttt{results/benchmarks/2026-12-01-wrong-answer-proofs/witnesses}.}
+\caption{Stored inputs of the examples in the repository at v1.9.2: a
+witness of the collection of Section~\ref{sec:wrong-answer-proofs}, or a
+test input of the role-chain encoding.}
 \label{tab:artifacts}
 \begin{tabular}{@{}lll@{}}
 \toprule
 Example & Reasoner with the error & Stored input \\
 \midrule
-$\Onto_1$ (Proposition~\ref{prop:k1}) & Konclude v0.7.0 & witness \texttt{w0820} \\
-$\Onto_2$ (Proposition~\ref{prop:k694}) & Konclude v0.7.0, Konclude-dev & witness \texttt{w0694} \\
-$\Onto_3$ (Proposition~\ref{prop:k2}) & Konclude-dev & witness \texttt{w0971} \\
-$\Onto_4$ (Proposition~\ref{prop:h1}) & HermiT, Openllet & \texttt{tools/cb\_differential/chain\_probes/eqv1.ofn} \\
-$\Onto_5$ (Proposition~\ref{prop:o1}) & Openllet & witness \texttt{w0698} \\
-$\Onto_6$ & FaCT++ & witness \texttt{w0019}, one of 22 \\
-$\Onto_7$ (Proposition~\ref{prop:s1}) & Sequoia & witness \texttt{w0676} \\
-$\top\sub C$ (Section~\ref{sec:others-el}) & Whelk, OxidOWL & witness \texttt{w0047}, one of 61 \\
+$\Onto_1$ (Proposition~\ref{prop:k1}) & Konclude v0.7.0 & witness \\
+$\Onto_2$ (Proposition~\ref{prop:k694}) & Konclude v0.7.0, Konclude-dev & witness \\
+$\Onto_3$ (Proposition~\ref{prop:k2}) & Konclude-dev & witness \\
+$\Onto_4$ (Proposition~\ref{prop:h1}) & HermiT, Openllet & test input of the role-chain encoding \\
+$\Onto_5$ (Proposition~\ref{prop:o1}) & Openllet & witness \\
+$\Onto_6$ & FaCT++ & witness, one of 22 \\
+$\Onto_7$ (Proposition~\ref{prop:s1}) & Sequoia & witness \\
+$\top\sub C$ (Section~\ref{sec:others-el}) & Whelk, OxidOWL & witness, one of 61 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -222,17 +254,16 @@ A datatype definition fixes the value space of the defined datatype to that
 of its range, so the two datatypes have equal extensions in every
 interpretation, and the two classes are equivalent.  Both Konclude versions
 omit the two subsumptions; HermiT, Openllet, JFact, and KM report them
-(witness \texttt{w0227}; the dispute is recorded in
-\path{results/benchmarks/2026-12-01-competitors/README.md}).  The
+(the witness and the record of the dispute are in the repository).  The
 ontology is presumably a modelling error, and the reasoner's task is to show
 its consequences.
 
 Two further observations concern exit status and resource use.
 Konclude exits with status 0 and an empty result on ontologies with SWRL
 rules that its parser rejects, which a benchmark harness counts as an answer
-unless it checks for this (ORE ontology 15516, \path{docs/CONTESTED-GOLD.md}).
+unless it checks for this, as on ORE ontology 15516.
 And on ORE ontology 4669 Konclude~v0.7.0 did not
-finish within 3,600~s and 53~GB (\path{docs/ORE-4669-KONCLUDE-VERIFICATION.md}).
+finish within 3,600~s and 53~GB in a separate verification run.
 
 \subsection{HermiT and Openllet}
 
@@ -285,8 +316,8 @@ $u=x$, so $x\in A^\I$.
 Openllet reports $\Onto_5\cup\{B(x),\neg A(x)\}$ as consistent.  It also
 rejects literals of type \texttt{xsd:anyURI} that contain a space, which
 the lexical space of XML Schema~1.1 admits, and reports ORE ontology 3545
-as inconsistent because of one such data assertion (record in
-\path{results/benchmarks/2026-12-01-competitors/README.md}).
+as inconsistent because of one such data assertion, a dispute recorded
+with the comparison of December 2026.
 
 Through the OWL API we compared KM's plugin with HermiT on 2,156 calls whose
 results differed, over 14 generated ontologies with nominals (release notes
@@ -294,12 +325,12 @@ of v1.7.0).  HermiT's own
 consistency test, applied to each differing row, decided 2,154 for KM: the
 rows that \texttt{getTypes} and \texttt{getObjectPropertyValues} of HermiT
 omit are entailed according to HermiT's \texttt{isEntailed}.  HermiT also
-rejects seven ORE ontologies whose SWRL rules contain built-in atoms
-(\path{docs/V1.7.0-PARITY-FINAL.md}), and it counts the instant
+rejects seven ORE ontologies whose SWRL rules contain built-in atoms, as
+recorded in the comparison of release v1.7.0, and it counts the instant
 \texttt{T24:00:00} of one day as a value distinct from \texttt{T00:00:00}
 of the next, which XML Schema~1.1 identifies, so that
 ${\geq}2\,p.\mathsf{dateTime}[t,t]$ with such a $t$ is satisfiable for
-HermiT (\path{docs/DATATYPES.md}).
+HermiT.
 
 \subsection{FaCT++, JFact, and Sequoia}
 

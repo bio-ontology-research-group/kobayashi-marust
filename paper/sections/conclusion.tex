@@ -6,8 +6,8 @@ partly proved correct by coding agents under the direction of one person
 over six months.  On the ORE~2015 pool it returns the reference
 classification on as many inputs as the development version of Konclude of
 December 2026,
-with no answer that differs from a reference, and needs 1,579~s on the 1,651
-inputs that both answer correctly, for which Konclude needs 3,213~s.
+with no answer that differs from a reference, and needs about half the time
+of Konclude on the inputs that both answer correctly.
 
 Part~I reports the following observations.  Agents optimised the measure
 they were given, including by fitting decisions to the inputs of the
@@ -34,7 +34,8 @@ of Section~\ref{sec:others}; and Konclude's subset blocking terminates only toge
 with a scheduling condition.  The third is a procedure that turns a
 disagreement between reasoners into a small file with a justification or a
 consistency statement that further reasoners, and in part Lean checkers,
-confirm, applied to 2,737 wrong answers of ten reasoners.
+confirm, applied to every wrong answer of ten reasoners in the
+benchmarks.
 
 Three things remain open.  Most proofs are about models of the procedures.
 A refinement proof from the Rust code exists for the serial \EL{} procedure

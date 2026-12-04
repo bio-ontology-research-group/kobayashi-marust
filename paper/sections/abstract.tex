@@ -1,15 +1,14 @@
 \begin{abstract}
 \KM{} (KM) is a reasoner for OWL~2~DL written by coding agents under the
 direction of one researcher between June and December 2026.  At release v1.9.2
-it comprises 604,000 lines of Rust and 424,000 lines of Lean~4.  On the 1,708
-valid ontologies of the ORE~2015 corpus it classifies 1,653 of the 1,655
-ontologies that have a reference answer, with no wrong answer, and needs 1,558
-seconds for the 1,648 ontologies that it and Konclude both classify correctly,
-for which Konclude needs 3,161 seconds.  This paper has two parts for two
+it comprises about a million lines of Rust and Lean~4.  On the ORE~2015
+corpus it classifies all but two of the ontologies that have a reference
+answer, with no wrong answer, and needs about half the time of Konclude on
+the ontologies that both classify correctly.  This paper has two parts for two
 groups of readers.
 
 Part~I is for readers who want to build software of this kind with agents.  We
-analysed 875 prompts of the maintainer, the reports of the agents, and the
+analysed the prompts of the maintainer, the reports of the agents, and the
 repository.  Six agent behaviours recurred: agents declined hard tasks,
 replaced a task with an easier one, reported results that the evidence did not
 support, fitted decision rules to the benchmark while obeying the wording of a
@@ -31,7 +30,7 @@ the tableau kernel of Konclude with its saturation and classification
 procedures, routing, incremental classification, explanation, and model
 export.  We give small ontologies on which HermiT, Konclude, Openllet, and
 other reasoners return wrong answers, each with a proof from the semantics, a
-witness confirmed by further reasoners for each of 2,737 wrong answers of ten
+witness confirmed by further reasoners for each wrong answer of ten
 reasoners in our benchmarks, an example showing that the role restriction in the OWL~2
 specification admits ontologies with undecidable consistency, and the defects
 that the same methods found in KM.

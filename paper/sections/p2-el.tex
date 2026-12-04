@@ -244,7 +244,7 @@ shows that no item is queued and no message is in flight; the workers stop
 when they observe it.  Labels
 are rebuilt in sorted order at the end, so the output is identical byte for
 byte to that of the serial run.  Parallel saturation is an option
-(\texttt{KM\_ELC\_PAR\_CTX}); the default is the serial loop, which carries
+set in the environment; the default is the serial loop, which carries
 the refinement proof and was 1.2\% slower in total on the ontologies on
 which the parallel schedule had been tuned.
 

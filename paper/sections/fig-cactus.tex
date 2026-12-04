@@ -1,0 +1,30 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.9\textwidth, height=7cm,
+  ymode=log, xmin=1000, xmax=1680, ymin=0.01, ymax=300,
+  xlabel={Pool inputs answered correctly},
+  ylabel={Time per input (s), sorted},
+  tick label style={font=\small}, label style={font=\small},
+  ymajorgrids, xmajorgrids, grid style={black!12},
+  legend style={font=\scriptsize, at={(0.98,0.03)}, anchor=south east, draw=none, fill=white, legend columns=2},
+  legend cell align=left,
+  every axis plot/.append style={thick, no markers}]
+\addplot[black] table[x=n, y=t] {generated/figdata/cactus-km.dat};
+\addplot[black, densely dashed] table[x=n, y=t] {generated/figdata/cactus-kmplugin.dat};
+\addplot[blue!70!black] table[x=n, y=t] {generated/figdata/cactus-konclude.dat};
+\addplot[blue!70!black, densely dotted] table[x=n, y=t] {generated/figdata/cactus-kondev.dat};
+\addplot[red!70!black] table[x=n, y=t] {generated/figdata/cactus-hermit.dat};
+\addplot[orange!80!black] table[x=n, y=t] {generated/figdata/cactus-rustdl.dat};
+\addplot[green!45!black] table[x=n, y=t] {generated/figdata/cactus-openllet.dat};
+\addplot[violet] table[x=n, y=t] {generated/figdata/cactus-factpp.dat};
+\legend{KM v1.9.2, {KM v1.9.2, plugin}, Konclude v0.7.0, Konclude-dev, HermiT v1.4.5, RustDL v0.4.44, Openllet v2.6.5, FaCT++ v1.6.5}
+\end{axis}
+\end{tikzpicture}
+\caption{Inputs of the ORE pool answered correctly within a given time.  A
+point $(n,t)$ on a curve means that the reasoner answers $n$ inputs
+correctly in at most $t$ seconds each; the curves end at the numbers of
+Table~\ref{tab:eval-ore}.  The axis starts at 1,000 inputs.}
+\label{fig:cactus}
+\end{figure}

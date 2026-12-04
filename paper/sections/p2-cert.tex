@@ -231,8 +231,8 @@ are identical to those of v1.9.2, the 104,008 constants in 1,127 modules of
 the main library use only \texttt{propext}, \texttt{Classical.choice}, and
 \texttt{Quot.sound}, the three axioms of Lean's standard classical logic.
 The checkers run on the output of the Rust procedures for fixed sets of
-inputs: rules 40 of 40, tableau 254 of 254, consequence-based engine 44 of
-44, and \EL{} 9 of 9 accepted.  The gates for rules, routing, and
+inputs, one set for each of the rules, the tableau, the consequence-based
+engine, and the \EL{} procedure, and accept every output.  The gates for rules, routing, and
 the tableau were last run for v1.9.1, whose Lean sources v1.9.2 shares;
 those for the consequence-based engine and the \EL{}
 procedure were last run for v1.9.0, and the code of these components is

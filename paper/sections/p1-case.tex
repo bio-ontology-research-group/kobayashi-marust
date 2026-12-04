@@ -25,11 +25,27 @@ function-by-function translation of the tableau kernel of Konclude from C++
 into Rust~\cite{steigmiller2014konclude}.  A router selects a procedure from
 features of the input, and a supervisor publishes an answer only when the
 selected procedure reports it as complete.  Each procedure can emit evidence
-that a checker written and proved in Lean accepts or rejects.  At release
-v1.9.2 the repository holds 604,283 lines of Rust in 486 files, of which
-307,883 lines are the translation of Konclude, a further 22,039 lines of a
-vendored and patched OWL parser library, 423,805 lines of Lean in 1,446
-files, and 30,987 lines of Java for the OWL API and Prot\'eg\'e interfaces.
+that a checker written and proved in Lean accepts or rejects.  Table~\ref{tab:size} gives the size of the code at release v1.9.2; about
+half of the Rust code is the translation of Konclude.
+
+\begin{table}[t]
+\centering
+\caption{Size of the code at release v1.9.2, counted as lines of the
+source files.}
+\label{tab:size}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Part & Lines & Files \\
+\midrule
+Rust, not vendored & 604,283 & 486 \\
+\quad of which the translation of Konclude & 307,883 & 185 \\
+Rust, vendored and patched OWL parser library & 22,039 & \\
+Lean & 423,805 & 1,446 \\
+Java, OWL API and Prot\'eg\'e interfaces & 30,987 & \\
+\bottomrule
+\end{tabular}
+\end{table}
 Part~\ref{part:system} describes the system.
 
 \subsection{The development and its trace}
@@ -44,6 +60,11 @@ he estimates his own time up to the end of October at two working weeks.  Michel
 Dumontier (Maastricht University) developed an independent benchmark harness over the full
 ORE~2015 corpus, which the project adopted in September, and used KM on his own
 ontologies, which led to several of the defect reports discussed below.
+Figure~\ref{fig:timeline} shows the commits of the released history over
+the six months: they came in bursts, and more than half fall into the last
+six weeks.
+
+\input{sections/fig-timeline}
 
 The trace has three parts: the version history of 4,172 commits; the documents
 written during the work, such as release notes, acceptance contracts, an

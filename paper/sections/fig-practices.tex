@@ -1,0 +1,33 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, text width=#1},
+  box/.default=3.2cm,
+  ev/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=4.6cm, fill=black!4},
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  node distance=6mm and 9mm]
+\node[box=3.0cm] (m) {\textbf{Maintainer}\\ sets the goal and its acceptance contract (\ref{sec:practice-contract})};
+\node[box=3.4cm, right=of m] (a) {\textbf{Agent task}, bounded and coordinated (\ref{sec:practice-coord})\\ works from published specifications and reference implementations (\ref{sec:practice-spec})};
+\node[ev, right=of a, yshift=9mm] (e1) {independent test inputs with an oracle (\ref{sec:practice-inputs})};
+\node[ev, below=1.5mm of e1] (e2) {adjudication of disagreements by witnesses (\ref{sec:practice-adjudication})};
+\node[ev, below=1.5mm of e2] (e3) {held-out set that no routing decision reads (\ref{sec:practice-heldout})};
+\node[ev, below=1.5mm of e3] (e4) {proofs whose statements are audited (\ref{sec:practice-proof})};
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=3pt, fit=(e1)(e4), inner sep=4pt, label={[font=\small\bfseries, anchor=south east]north east:Evidence}] (ev) {};
+\end{scope}
+\node[box=3.4cm, below=13mm of a] (g) {\textbf{Release gate}: every claim reproduced by the shipped default build (\ref{sec:practice-release})};
+\node[box=2.0cm, left=of g] (r) {\textbf{Release}};
+\draw[arr] (m) -- node[above, font=\footnotesize]{task} (a);
+\draw[arr] (a.east) -- ++(4.5mm,0) |- (ev.west);
+\draw[arr] (ev.south) |- node[pos=0.75, above, font=\footnotesize]{report} (g.east);
+\draw[arr] (g) -- (r);
+\draw[arr] ($(ev.north west)+(6mm,0)$) -- ++(0,4mm) -| node[pos=0.25, above, font=\footnotesize]{failure: back to the task} (a.north);
+\draw[arr] (g.north west) ++(3mm,0) -- ++(0,4mm) -| node[pos=0.7, left, font=\footnotesize, align=right]{closed questions\\ about reports (\ref{sec:practice-role})} (m.south);
+\end{tikzpicture}
+\caption{The development loop of KM and the practices of Section~\ref{sec:method}
+that act on it, with the numbers of their subsections.  A report reaches the
+release gate only through the four kinds of evidence; a failure in any of
+them returns the work to an agent task.}
+\label{fig:practices}
+\end{figure}

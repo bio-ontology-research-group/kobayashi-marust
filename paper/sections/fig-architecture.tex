@@ -1,0 +1,41 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  st/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, text width=2.35cm, minimum height=1.25cm},
+  pr/.style={draw, rounded corners=2pt, align=center, inner sep=2pt, text width=2.6cm, fill=black!4, font=\footnotesize},
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  node distance=4mm and 5mm]
+\node[st] (p) {parse and validate against OWL~2~DL};
+\node[st, right=of p] (r) {profile the source, select a route (\ref{sec:routing})};
+\node[st, right=of r] (n) {normalise to clauses or concept structures};
+\node[pr, below=9mm of n, xshift=-14mm] (el) {\EL{} completion (\ref{sec:el})};
+\node[pr, below=1.2mm of el] (cb) {consequence-based engine (\ref{sec:cb})};
+\node[pr, below=1.2mm of cb] (ht) {Konclude port (\ref{sec:ht})};
+\node[pr, below=1.2mm of ht] (sp) {specialised procedures};
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=3pt, fit=(el)(sp), inner sep=4pt, label={[font=\small]left:\parbox{2.2cm}{\raggedleft one procedure or a portfolio; each answers completely or defers}}] (ex) {};
+\end{scope}
+\node[st, right=12mm of cb] (c) {check evidence and coverage};
+\node[st, below=of c] (o) {map the answer to the IRIs of the source};
+\node[left=6mm of p, align=center] (src) {source\\ ontology};
+\node[below=6mm of o, align=center] (ans) {answer};
+\node[below=6mm of p, align=center, text width=2.3cm, font=\footnotesize] (ref) {refusal: outside OWL~2~DL};
+\node[below=5mm of ex.south, align=center, font=\footnotesize] (def) {all defer: second route, or no answer};
+\draw[arr] (src) -- (p);
+\draw[arr] (p) -- (r);
+\draw[arr] (r) -- (n);
+\draw[arr] (n.south) -- (n.south |- ex.north);
+\draw[arr] (ex.east |- c) -- (c);
+\draw[arr] (c) -- (o);
+\draw[arr] (o) -- (ans);
+\draw[arr] (p) -- (ref);
+\draw[arr] (ex) -- (def);
+\node[draw, dotted, rounded corners=2pt, right=4mm of c, align=center, text width=1.7cm, font=\footnotesize] (lean) {Lean checkers (\ref{sec:checkers}), optional};
+\draw[arr, dotted] (c) -- (lean);
+\end{tikzpicture}
+\caption{The stages of a classification in KM, with the sections that
+describe them.  The supervisor runs every stage; procedures run in its
+process for small inputs and as child processes otherwise.}
+\label{fig:architecture}
+\end{figure}

@@ -1,0 +1,28 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=4.6cm,
+  ybar, bar width=4.2pt,
+  xmin=-0.7, xmax=26.7, ymin=0,
+  ylabel={Commits per week},
+  xtick={0,4.3,8.7,13.1,17.4,21.9,26.1},
+  xticklabels={Jun,Jul,Aug,Sep,Oct,Nov,Dec},
+  x tick label style={anchor=north west, xshift=-2pt},
+  tick label style={font=\small}, label style={font=\small},
+  ymajorgrids, grid style={black!12},
+  axis lines*=left, enlarge y limits={upper, value=0.22},
+  clip=false]
+\addplot[fill=black!45, draw=none] table[x=week, y=commits] {generated/figdata/commits-per-week.dat};
+\draw[densely dashed, black!70] ({axis cs:12,0}|-{rel axis cs:0,0}) -- ({axis cs:12,0}|-{rel axis cs:0,1}) node[font=\scriptsize, above, inner sep=1pt] {v1.0.0};
+\draw[densely dashed, black!70] ({axis cs:15,0}|-{rel axis cs:0,0}) -- ({axis cs:15,0}|-{rel axis cs:0,1}) node[font=\scriptsize, above, inner sep=1pt] {v1.4.0};
+\draw[densely dashed, black!70] ({axis cs:19,0}|-{rel axis cs:0,0}) -- ({axis cs:19,0}|-{rel axis cs:0,1}) node[font=\scriptsize, above, inner sep=1pt] {v1.5.0};
+\draw[densely dashed, black!70] ({axis cs:23,0}|-{rel axis cs:0,0}) -- ({axis cs:23,0}|-{rel axis cs:0,1}) node[font=\scriptsize, above, inner sep=1pt] {v1.6.0};
+\draw[densely dashed, black!70] ({axis cs:25,0}|-{rel axis cs:0,0}) -- ({axis cs:25,0}|-{rel axis cs:0,1}) node[font=\scriptsize, above left, inner sep=1pt] {v1.7.0};
+\draw[densely dashed, black!70] ({axis cs:26.2,0}|-{rel axis cs:0,0}) -- ({axis cs:26.2,0}|-{rel axis cs:0,1}) node[font=\scriptsize, above right, inner sep=1pt] {v1.9.0};
+\end{axis}
+\end{tikzpicture}
+\caption{Commits per week reachable from the tag v1.9.2 (4,172 in all), from
+2~June to 3~December 2026, with the dates of the main releases.}
+\label{fig:timeline}
+\end{figure}

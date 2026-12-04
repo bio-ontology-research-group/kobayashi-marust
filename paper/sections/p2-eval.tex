@@ -31,7 +31,13 @@ first 200 cases, in the order of a hash of the case, of two differential
 test campaigns of v1.7.0 with 4,920 and 2,400 cases: small ontologies with
 functional and inverse-functional roles, number restrictions, nominals, data
 values, $\Self$, and cyclic existential restrictions, the second campaign
-aimed at blocking.
+aimed at blocking.  Figure~\ref{fig:sets} shows the sizes of the two sets.
+Most pool ontologies have between a hundred and a hundred thousand logical
+axioms, and fewer than half lie in OWL~2~EL; most generated ontologies have
+fewer than a hundred axioms, and only the scaled family reaches the sizes of
+the larger pool ontologies.
+
+\input{sections/fig-sets}
 
 The \emph{reference answer} of an input is determined by eight reasoners
 other than KM: Konclude~v0.7.0, HermiT, Openllet, JFact, FaCT++, Sequoia,
@@ -52,12 +58,11 @@ Section~\ref{sec:wrong-answer-proofs}.
 \subsection{Correctness and coverage}
 
 Table~\ref{tab:eval-ore} gives the results on the ORE pool.  KM~v1.9.2 and
-the development version of Konclude return the reference answer on 1,653 of
-the 1,655 inputs that have one, KM with no wrong answer.  KM answers 42
-further inputs for which too few other reasoners finish to form a reference;
-these answers are unconfirmed.  The plugin of v1.9.2 answers 1,644 inputs correctly and none wrongly, and
-needs 12,819~s on the 1,642 inputs that it and the plugin of v1.9.0 both
-answer correctly, for which the older plugin needs 18,250~s.  HermiT is the only other reasoner with no
+the development version of Konclude return the reference answer on all but
+two of the inputs that have one, KM with no wrong answer.  The further
+inputs that KM answers are those for which too few other reasoners finish to
+form a reference, and these answers count as unconfirmed.  Through the
+Prot\'eg\'e plugin KM~v1.9.2 also gives no wrong answer.  HermiT is the only other reasoner with no
 wrong answer among those that answer more than a thousand inputs.  The \EL{}
 reasoners ELK and Whelk answer quickly and are wrong on about 250 inputs
 each, nearly all outside OWL~2~EL (Section~\ref{sec:others}).
@@ -123,22 +128,64 @@ RustDL v0.4.44 & 428 & 32 \\
 
 \subsection{Time and memory}
 
-Totals over different sets of solved inputs are hard to compare, so we also
-report times on common sets.  On the 1,648 pool inputs that both KM~v1.9.2
-and Konclude~v0.7.0 answer correctly, KM needs 1,558~s in total and Konclude
-3,161~s; on the 1,651 that KM and Konclude-dev both answer correctly, KM
-needs 1,579~s and Konclude-dev 3,213~s.  On the 1,556 that KM and HermiT both answer correctly, KM needs
-978~s and HermiT 21,859~s.  The median time of KM on the generated inputs
+Totals over different sets of solved inputs are hard to compare, so
+Table~\ref{tab:eval-common} gives total times on the pool inputs that two
+reasoners both answer correctly.  On these sets KM~v1.9.2 needs about half
+the time of either version of Konclude and less than a twentieth of the
+time of HermiT, and its plugin needs less time than the plugin of v1.9.0.
+Figure~\ref{fig:cactus} shows that the difference to Konclude holds across
+the pool and is largest on the slowest inputs: at almost every rank, the
+input that KM answers in the time of that rank takes Konclude longer, by a
+factor of two to three among the slowest few hundred.
+
+\input{sections/fig-cactus}
+
+\begin{table}[t]
+\centering
+\caption{Total time on the pool inputs that both reasoners of a pair answer
+correctly.}
+\label{tab:eval-common}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+First & Second & Inputs & First (s) & Second (s) \\
+\midrule
+KM v1.9.2 & Konclude v0.7.0 & 1,648 & 1,558 & 3,161 \\
+KM v1.9.2 & Konclude-dev & 1,651 & 1,579 & 3,213 \\
+KM v1.9.2 & HermiT v1.4.5 & 1,556 & 978 & 21,859 \\
+Plugin v1.9.2 & Plugin v1.9.0 & 1,642 & 12,819 & 18,250 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The median time of KM on the generated inputs
 is 0.08~s from the command line and 2.24~s through the Prot\'eg\'e plugin,
 over the inputs answered correctly,
 where the start of the Java virtual machine and the OWL API dominate.
 
 The most careful comparison with Konclude is that of release v1.7.0 on the
 held-out half of the pool, 585 ontologies that no routing decision has seen,
-with both reasoners run on the same nodes on the same day.  KM solves 579
-and Konclude 578.  On the 577 that both solve, the mean and median times are
-1.70~s and 0.141~s for KM and 2.06~s and 0.169~s for Konclude, and the
-median peak memory is 31.2~MiB for KM and 48.5~MiB for Konclude.
+with both reasoners run on the same nodes on the same day.  KM solves one
+input more than Konclude, and on the inputs that both solve its mean and
+median times and its median peak memory are lower
+(Table~\ref{tab:eval-heldout}).
+
+\begin{table}[t]
+\centering
+\caption{Release v1.7.0 (profile-guided build) and Konclude on the 585
+held-out ontologies.  Times and memory are over the 577 inputs that both
+solve.}
+\label{tab:eval-heldout}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Reasoner & Solved & Mean time (s) & Median time (s) & Median memory (MiB) \\
+\midrule
+KM v1.7.0 & 579 & 1.70 & 0.141 & 31.2 \\
+Konclude & 578 & 2.06 & 0.169 & 48.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 We have measured whole runs only.  Three mechanisms of the earlier sections
 plausibly account for the difference in total time, and an ablation of each
@@ -153,53 +200,105 @@ Incremental classification was measured on 80 ontologies, each with five
 revisions: the source, the source without one axiom, the source again, the
 source without a batch of axioms, and the source again.  A session of the
 command line of v1.9.2 receives the revisions in this order, three times.
-The median time to an updated classification is 0.06~s after the deletion
-of one axiom, 0.05~s after its return, 0.08~s after the deletion of a
-batch, and 0.05~s after its return, against 0.12 to 0.13~s for a
-fresh classification of the revision by KM~v1.9.2, run once per distinct
-revision, 0.7 to 0.9~s for ELK~v0.6.0's
-incremental mode, and
-1.4 to 2.0~s for HermiT~v1.4.5, which reclassifies, both in sessions of
-three repetitions measured on 1~December 2026 in the same suite.  Of the 80
-sources, 79 could be prepared.  None of the answers of the session differs from the
+After every kind of change the session needs less than two thirds of the
+median time of a fresh classification of the revision by KM and less than a tenth of the
+median time of ELK's incremental mode and of HermiT, which reclassifies
+(Table~\ref{tab:eval-incr}).  None of the answers of the session differs from the
 answer of the majority of the reasoners.
 
-For justifications we posed 406 queries, entailed subsumptions and
-unsatisfiable classes selected with HermiT from 167 sources: 136 from ORE
-ontologies, 159 from the scaled generated ontologies, and 111 from the two
-generated campaigns; HermiT checks every returned set.  The release candidate of v1.9.0 answered 312 queries with the default
-limit of 256 axioms on the module and 360 with a limit of 4,096 axioms, with
-a median time of 2.5~s; every returned set was entailing, and 7 and 10 sets,
-on three queries, had a proper entailing subset.  After the first repair, a
-later candidate of v1.9.0 answered 319 and 367 queries with median times of 1.27~s and 1.42~s,
-and three sets on one query still had a proper entailing subset.  The second repair
-entered v1.9.0, and the justification suite was not run again for the
-release; v1.9.2 answers 319 and 364 queries with median times of
-1.50~s and 1.65~s and returns 1,020 and 1,094 sets, each of which is
-entailing and has no proper entailing subset according to HermiT.  Each
-query is posed on the module of its signature, of 2 to 256 logical axioms,
-and asks for up to ten justifications.
+\begin{table}[t]
+\centering
+\caption{Median time in seconds to the classification after each change,
+over the answered revisions of 80 sources, of which 79 could be prepared.
+The sessions of KM~v1.9.2, ELK~v0.6.0, and HermiT~v1.4.5 run three times;
+the fresh classification by KM~v1.9.2 runs once per distinct revision.
+ELK and HermiT were measured on 1~December 2026 in the same suite.}
+\label{tab:eval-incr}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Change & KM session & KM fresh & ELK & HermiT \\
+\midrule
+Delete one axiom & 0.06 & 0.12 & 0.86 & 2.04 \\
+Add it back & 0.05 & 0.13 & 0.78 & 1.91 \\
+Delete a batch & 0.08 & 0.13 & 0.82 & 1.53 \\
+Add the batch back & 0.05 & 0.13 & 0.71 & 1.42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For justifications we posed 406 queries, each an entailed subsumption or an
+unsatisfiable class selected with HermiT from one of 167 ORE and generated
+sources, on the module of its signature, of 2 to 256 logical axioms, with a
+request for up to ten justifications; HermiT checks every returned set.
+Every set that the three builds of Table~\ref{tab:eval-just} returned is
+entailing.  The release candidate of v1.9.0 returned some sets with a
+proper entailing subset.  Two repairs removed them; the second entered
+v1.9.0, and the justification suite was not run again for that release.
+Every set that v1.9.2 returns has no proper entailing subset according to
+HermiT.
+
+\begin{table}[t]
+\centering
+\caption{Justifications for 406 queries with the default limit of 256
+axioms on the module and with a limit of 4,096 axioms.  A set is not
+minimal if HermiT finds a proper subset that entails the query.}
+\label{tab:eval-just}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Build & Limit & Answered & Median time (s) & Sets & Not minimal \\
+\midrule
+Candidate of v1.9.0 & 256 & 312 & 2.50 & 972 & 7 \\
+ & 4,096 & 360 & 2.46 & 1,049 & 10 \\
+Later candidate & 256 & 319 & 1.27 & 1,021 & 3 \\
+ & 4,096 & 367 & 1.42 & 1,109 & 3 \\
+KM v1.9.2 & 256 & 319 & 1.50 & 1,020 & 0 \\
+ & 4,096 & 364 & 1.65 & 1,094 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{W3C test cases}
 \label{sec:conformance}
 
 The OWL Working Group published test cases with the
 language~\cite{w3c2012conformance}.  Of the 489 cases in the archive of
-November 2009, we use the approved cases for OWL~2~DL under the direct
-semantics: 169 consistency tests, 97 inconsistency tests, 75 positive
-entailment tests, and 9 negative entailment tests, 350 in all.  An answer
+November 2009, we use the 350 approved cases for OWL~2~DL under the direct
+semantics, which test consistency, inconsistency, and positive and negative
+entailment.  An answer
 that contradicts a test is wrong.  A refusal, a timeout, and an answer for
 an ontology of which KM reports unencoded axioms count as declined.
 
-Through the OWL API, with 60~s per test, the plugin of v1.9.2 passes 344
-tests, declines 5, and exceeds the time on one, with no wrong answer; the
-plugin of v1.9.1 passes 339, and HermiT~v1.4.5 passes 345, declines one, and
-exceeds the time on four.  On the command line, which covers the
-consistency and inconsistency tests, v1.9.2 answers 52 of the 60 premises in
-functional syntax and 210 of the 246 premises in RDF/XML correctly and
-declines the others; v1.9.1 answered 11 of the RDF/XML premises, because its
-RDF reader refused an ontology header without an IRI, which 190 of the test
-files have.  The tests that v1.9.2 declines use keys over data properties,
+Through the OWL API, with 60~s per test, the plugin of v1.9.2 gives no
+wrong answer and passes one test fewer than HermiT (Table~\ref{tab:eval-w3c}).
+On the command line, which covers the consistency and inconsistency tests,
+v1.9.2 answers most premises in both syntaxes and declines the others.
+Release v1.9.1 answered few of the RDF/XML premises, because its RDF reader
+refused an ontology header without an IRI, which most of the test files
+have.
+
+\begin{table}[t]
+\centering
+\caption{W3C test cases for OWL~2~DL under the direct semantics, 60~s per
+test.  The plugin runs all 350 tests; the command line runs the premises of
+the consistency and inconsistency tests and counts a timeout as declined.}
+\label{tab:eval-w3c}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Reasoner and interface & Tests & Passed & Declined & Time exceeded & Wrong \\
+\midrule
+KM v1.9.2, plugin & 350 & 344 & 5 & 1 & 0 \\
+KM v1.9.1, plugin & 350 & 339 & 11 & 0 & 0 \\
+HermiT v1.4.5 & 350 & 345 & 1 & 4 & 0 \\
+KM v1.9.2, functional syntax & 60 & 52 & 8 & -- & 0 \\
+KM v1.9.1, functional syntax & 60 & 50 & 10 & -- & 0 \\
+KM v1.9.2, RDF/XML & 246 & 210 & 36 & -- & 0 \\
+KM v1.9.1, RDF/XML & 246 & 11 & 235 & -- & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}  The tests that v1.9.2 declines use keys over data properties,
 XML literals with attributes, an import that cannot be resolved, and RDF
 patterns of OWL~1 such as a blank-node class expression shared by several
 axioms.  Both test sets are release tests from v1.9.2: a release fails on an
@@ -222,10 +321,9 @@ since no later change touches these components.
 
 Table~\ref{tab:manifest} names, for every measurement of this section, the
 build of KM, the inputs, the interface, and the place of the records.  The
-records of v1.9.2 were produced after the release was tagged and are stored
-with the source of this paper in \texttt{generated/v1.9.2-benchmarks}; the
-directories named without a path are in the repository under
-\texttt{results/benchmarks}, and the others at the repository path given.  Every classification run is a single
+records of v1.9.2 were produced after the release was tagged and accompany
+the source of this paper; the others are in the repository, with the
+benchmark runs, the release notes, and the conformance suite.  Every classification run is a single
 measurement under the protocol above; the incremental runs apply the limits
 per revision and the justification runs per query, the W3C tests have a
 limit of 60~s per test, and the table names repetitions; Java runs use OpenJDK~11
@@ -245,16 +343,16 @@ Measurement & KM build & Inputs and interface & Records\\
 Measurement & KM build & Inputs and interface & Records\\
 \midrule
 \endhead
-Table~\ref{tab:eval-ore}, rows of KM~v1.9.2, and the times on common sets & Ibex build of v1.9.2, 3~December 2026 & ORE pool; command line, and plugin through the OWL API & \texttt{generated/\allowbreak v1.9.2-benchmarks}, files \texttt{ore-pool-*}\\
-Table~\ref{tab:eval-ore}, rows of KM~v1.9.0 & Ibex build whose engine and plugin equal the tag v1.9.0, 2~December 2026 (build named in the README) & ORE pool; command line, and plugin through the OWL API & \texttt{generated/\allowbreak v1.9.2-benchmarks}, file \texttt{ore-pool-per-input.tsv.gz}\\
-Table~\ref{tab:eval-ore}, other reasoners & & ORE pool; one adapter per reasoner, 1~December 2026 & \texttt{2026-12-01-competitors}\\
-Table~\ref{tab:eval-gen}, row of KM~v1.9.2, and its medians & Ibex build of v1.9.2 & 480 generated ontologies; command line, and plugin through the OWL API & \texttt{generated/\allowbreak v1.9.2-benchmarks}, files \texttt{generated-*}\\
-Table~\ref{tab:eval-gen}, other rows & & 480 generated ontologies & \texttt{2026-12-01-random}\\
-Held-out comparison with Konclude & release v1.7.0, profile-guided build & 585 held-out ontologies; command line & \texttt{docs/\allowbreak RELEASE-1.7.0.md}\\
-Incremental classification, KM & Ibex build of v1.9.2 & 80 sources, five revisions; session three times, fresh runs once; 240~s per revision & \texttt{generated/\allowbreak v1.9.2-benchmarks}\\
-Incremental classification, ELK and HermiT & & same sources, OWL API sessions three times, 1~December 2026 & \texttt{2026-12-01-incremental}\\
-Justifications & two candidates of v1.9.0, and Ibex build of v1.9.2 & 406 queries from 167 sources; command line; 240~s per query & \texttt{2026-12-01-\allowbreak justifications}, \texttt{2026-12-02-\allowbreak v1.9.0-rerun}, \texttt{generated/\allowbreak v1.9.2-benchmarks}\\
-W3C test cases & v1.9.2 and v1.9.1 & 350 approved tests; plugin and command line; 60~s per test & \texttt{conformance/\allowbreak owl2}\\
+Table~\ref{tab:eval-ore}, rows of KM~v1.9.2, and the times on common sets & Ibex build of v1.9.2, 3~December 2026 & ORE pool; command line, and plugin through the OWL API & records of this paper\\
+Table~\ref{tab:eval-ore}, rows of KM~v1.9.0 & Ibex build whose engine and plugin equal the tag v1.9.0, 2~December 2026 (named in the records) & ORE pool; command line, and plugin through the OWL API & records of this paper\\
+Table~\ref{tab:eval-ore}, other reasoners & & ORE pool; one adapter per reasoner, 1~December 2026 & comparison run of 1~December 2026\\
+Table~\ref{tab:eval-gen}, row of KM~v1.9.2, and its medians & Ibex build of v1.9.2 & 480 generated ontologies; command line, and plugin through the OWL API & records of this paper\\
+Table~\ref{tab:eval-gen}, other rows & & 480 generated ontologies & generated-set run of 1~December 2026\\
+Held-out comparison with Konclude & release v1.7.0, profile-guided build & 585 held-out ontologies; command line & release notes of v1.7.0\\
+Incremental classification, KM & Ibex build of v1.9.2 & 80 sources, five revisions; session three times, fresh runs once; 240~s per revision & records of this paper\\
+Incremental classification, ELK and HermiT & & same sources, OWL API sessions three times, 1~December 2026 & incremental run of 1~December 2026\\
+Justifications & two candidates of v1.9.0, and Ibex build of v1.9.2 & 406 queries from 167 sources; command line; 240~s per query & runs of 1 and 2~December 2026; records of this paper\\
+W3C test cases & v1.9.2 and v1.9.1 & 350 approved tests; plugin and command line; 60~s per test & conformance suite of the repository\\
 \bottomrule
 \end{longtable}
 \end{small}

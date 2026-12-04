@@ -1,0 +1,35 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 1, horizontal sep=1.6cm},
+  width=0.5\textwidth, height=5.2cm, title style={yshift=-1ex},
+  ybar stacked, /pgf/bar width=9pt,
+  ymin=0, xmin=-0.6, xmax=6.6,
+  xtick={0,...,6},
+  xticklabels={$<$10,{10--99},$10^2$,$10^3$,$10^4$,$10^5$,$\geq 10^6$},
+  xlabel={Logical axioms (lower bound of the bin)},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  title style={font=\small},
+  ymajorgrids, grid style={black!12}, axis lines*=left,
+  legend style={font=\scriptsize, draw=none, fill=none, at={(0.5,-0.32)}, anchor=north, legend columns=2},
+  legend cell align=left, reverse legend]
+\nextgroupplot[title={ORE pool (1,708 ontologies)}, ylabel={Ontologies}]
+\addplot[fill=black!75, draw=none] table[x=bin, y=EL] {generated/figdata/ore-sizes.dat};
+\addplot[fill=black!50, draw=none] table[x=bin, y=QL] {generated/figdata/ore-sizes.dat};
+\addplot[fill=black!30, draw=none] table[x=bin, y=RL] {generated/figdata/ore-sizes.dat};
+\addplot[fill=black!10, draw=black!40] table[x=bin, y=DL] {generated/figdata/ore-sizes.dat};
+\legend{OWL~2~EL, OWL~2~QL, OWL~2~RL, none of the three}
+\nextgroupplot[title={Generated set (480 ontologies)}]
+\addplot[fill=black!75, draw=none] table[x=bin, y=scaled] {generated/figdata/gen-sizes.dat};
+\addplot[fill=black!40, draw=none] table[x=bin, y=fuzz-standard] {generated/figdata/gen-sizes.dat};
+\addplot[fill=black!10, draw=black!40] table[x=bin, y=fuzz-blocking] {generated/figdata/gen-sizes.dat};
+\legend{scaled, first campaign, second campaign (blocking)}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Size of the inputs of the evaluation, in logical axioms on a
+logarithmic scale.  Left: the ORE pool by OWL~2 profile, where an ontology
+in several profiles counts in the first of EL, QL, RL.  Right: the three
+families of the generated set.}
+\label{fig:sets}
+\end{figure}

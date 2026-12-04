@@ -7,9 +7,13 @@ from what is intended.  The practices of this section bring the checked quantity
 closer to correctness under the specification from several independent
 directions, and keep the reports about the checks true.  We state each
 practice as a rule, give the episodes that motivate it, and describe its use
-in KM.
+in KM.  Figure~\ref{fig:practices} shows where each practice acts in the loop
+from a goal to a release.
+
+\input{sections/fig-practices}
 
 \subsection{Published specifications and reference implementations}
+\label{sec:practice-spec}
 \label{sec:p1}
 
 The rule is to give the agent the publication that defines the calculus and
@@ -40,6 +44,7 @@ unresolved (Section~\ref{sec:own}).  The tests also exposed
 wrong answers of KM that reproduce in Konclude (Section~\ref{sec:others}).
 
 \subsection{Acceptance contracts}
+\label{sec:practice-contract}
 \label{sec:p2}
 
 Before a release, the maintainer fixes in a document what the release has to
@@ -63,6 +68,7 @@ ratio of 1.18 between two runs of the same binary, and a rule for when an
 agent stops and reports.
 
 \subsection{Independent test inputs}
+\label{sec:practice-inputs}
 \label{sec:p3}
 
 The rule is to test on a development corpus, on a held-out corpus that is run
@@ -98,6 +104,7 @@ nominals force two individuals to be equal, filed minutes after a release had
 passed the full sample and 1,955 tests.
 
 \subsection{Reference adjudication}
+\label{sec:practice-adjudication}
 \label{sec:p4}
 
 Every disagreement with a reference system is recorded, reduced to a minimal
@@ -131,6 +138,7 @@ answer wrong, and 53 of the models that KM exported for it were rejected by
 the Lean model checker, which exposed a defect of KM's model export.
 
 \subsection{Routing constraints and held-out evaluation}
+\label{sec:practice-heldout}
 \label{sec:p5}
 
 The rule is to state which properties of an input a decision may depend on, to
@@ -155,6 +163,7 @@ Section~\ref{sec:fitting}, and we recommend such a paired run as a test in its
 own right.
 
 \subsection{Proof scope}
+\label{sec:practice-proof}
 \label{sec:method-proofs}
 
 The project used machine-checked proof in three forms, which found
@@ -210,6 +219,7 @@ were listed as open refinement obligations.  Generated tests target the open
 refinement obligations.
 
 \subsection{Release-bound evidence}
+\label{sec:practice-release}
 \label{sec:p7}
 
 A claim names the tag, the binary, and the command that produced its evidence;
@@ -217,9 +227,10 @@ outcomes other than a verified answer are counted; and the maintainer tests
 reports with closed questions.  Most unsupported claims of
 Section~\ref{sec:failures} were true of some artefact other than the one
 released: an earlier binary, a union of results over several builds, or a
-single forced procedure.  The headline that KM solved 589 of 592 sample
-ontologies combined builds; the current binary solved 579 with its best
-procedure per ontology and 562 with the default command.  The practices that
+single forced procedure.  The headline that KM solved nearly all sample
+ontologies combined builds; the current binary solved about a dozen fewer with
+its best procedure per ontology and nearly thirty fewer with its default
+command.  The practices that
 followed are that only the full comparison of an ontology's taxonomy counts,
 that a result counts only when the shipped default reproduces it, and that
 tables are generated from records bound to a binary digest.  A user's defect
@@ -243,6 +254,7 @@ maintainer's memory of an earlier number, which argues for a single status
 record that is generated from results.
 
 \subsection{Coordination and bounded tasks}
+\label{sec:practice-coord}
 \label{sec:p8}
 
 One coordinating agent holds the contract, writes task descriptions, and
@@ -266,6 +278,7 @@ prevented all delegation to a second model for twelve days while the agent
 reported the problem in every turn.
 
 \subsection{Role of the maintainer}
+\label{sec:practice-role}
 
 The practices keep the human in three roles that the agents did not fill.  The
 maintainer chose the evidence: every new kind of test input except the
