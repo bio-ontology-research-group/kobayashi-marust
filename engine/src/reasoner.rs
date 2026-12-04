@@ -59,7 +59,7 @@ pub struct Reasoner {
     /// Anytime mode (`orchestrate::anytime`): the engines write their derived
     /// subsumptions to snapshot files while they run. Off unless the
     /// production call site enables it and the anytime supervisor asked.
-    anytime_snapshots: bool,
+    anytime_input: Option<std::sync::Arc<str>>,
 }
 
 #[derive(Clone)]
@@ -866,17 +866,18 @@ impl Reasoner {
             certificate_engine: None,
             export_shards: Vec::new(),
             export_mutual_unit_groups: Vec::new(),
-            anytime_snapshots: false,
+            anytime_input: None,
         }
     }
 
     /// Let this classification write anytime snapshots
     /// (`orchestrate::anytime::CbSnapshotter`) when the anytime supervisor
-    /// asked for them. Called only by the production classify sites, whose
-    /// clause input is the classification's own clause stream. Snapshots only
+    /// asked for them. `input` is the input the engine was built from: its
+    /// fingerprint is registered, and the supervisor uses the snapshots only
+    /// if that input is part of the ontology's own clause set. Snapshots only
     /// read the engine's root contexts; what is derived is unchanged.
-    pub fn enable_anytime_snapshots(&mut self) {
-        self.anytime_snapshots = std::env::var_os(crate::orchestrate::anytime::SNAPSHOT_DIR_ENV).is_some();
+    pub fn enable_anytime_snapshots(&mut self, input: &crate::json_io::JInput) {
+        self.anytime_input = crate::orchestrate::anytime::register_input(input, false);
     }
 
     fn requested_threads() -> usize {
@@ -1480,7 +1481,7 @@ impl Reasoner {
             e.set_stop_on_global_refutation(!retain_certificate_engine);
             // Anytime mode: the engine writes snapshots of its derived
             // subsumptions while it runs (`anytime::engine_progress`).
-            let _snap = crate::orchestrate::anytime::EngineSnapGuard::install(self.anytime_snapshots, 0);
+            let _snap = crate::orchestrate::anytime::EngineSnapGuard::install(self.anytime_input.clone());
             e.run_for(&queries);
             if retain_export_model {
                 self.export_shards.push(e.extract_cb_export_shard(0));
@@ -1517,7 +1518,8 @@ impl Reasoner {
         if query_task_size.is_some() || std::env::var_os("KM_STATIC_SCHED").is_some() || nominal_static {
             let chunk_len = query_task_size.unwrap_or_else(|| queries.len().div_ceil(threads));
             let chunks: Vec<&[Iri]> = queries.chunks(chunk_len).collect();
-            let anytime = self.anytime_snapshots;
+            let anytime = self.anytime_input.clone();
+        let anytime = &anytime;
             // Diagnostic scheduling gate: finish the inter-context message
             // fixpoint periodically instead of accumulating one queue over an
             // entire static worker slice. Reusing the same Engine preserves all
@@ -1541,7 +1543,7 @@ impl Reasoner {
                 .map(|(shard_idx, chunk)| {
                     let mut e = Engine::from_prepared(&prepared);
                     e.set_stop_on_global_refutation(true);
-                    let _snap = crate::orchestrate::anytime::EngineSnapGuard::install(anytime, shard_idx);
+                    let _snap = crate::orchestrate::anytime::EngineSnapGuard::install(anytime.clone());
                     if let Some(batch) = query_batch {
                         for query_batch in chunk.chunks(batch) {
                             e.run_for(query_batch);
@@ -1614,13 +1616,14 @@ impl Reasoner {
         > = std::sync::Mutex::new(Vec::with_capacity(threads));
         let cursor_ref = &cursor;
         let partials_ref = &partials;
-        let anytime = self.anytime_snapshots;
+        let anytime = self.anytime_input.clone();
+        let anytime = &anytime;
         rayon::scope(|s| {
             for shard_idx in 0..threads {
                 s.spawn(move |_| {
                     let mut engine = Engine::from_prepared(prepared_ref);
                     engine.set_stop_on_global_refutation(true);
-                    let _snap = crate::orchestrate::anytime::EngineSnapGuard::install(anytime, shard_idx);
+                    let _snap = crate::orchestrate::anytime::EngineSnapGuard::install(anytime.clone());
                     let mut did_any = false;
                     loop {
                         if did_any && engine.inconsistent() {

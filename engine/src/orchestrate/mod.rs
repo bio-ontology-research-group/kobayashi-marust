@@ -1344,6 +1344,7 @@ fn try_inproc_engine(
             let t0 = std::time::Instant::now();
             crate::engine::set_thread_cancel_flag(worker_cancel.clone());
             let mut r = Reasoner::new(&input.clauses);
+            r.enable_anytime_snapshots(&input);
             // The String-owning `JClause` block is fully interned into the
             // Reasoner; free it before saturation rather than holding it (it
             // is several times the raw JSON size) across the peak.
@@ -1357,7 +1358,6 @@ fn try_inproc_engine(
                 let _ = tx.send(None); // blow-up-prone ⇒ decline, use forked path
                 return;
             }
-            r.enable_anytime_snapshots();
             r.saturate();
             if worker_cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 // The supervisor stopped waiting; skip output assembly.

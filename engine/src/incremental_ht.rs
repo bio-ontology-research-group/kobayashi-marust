@@ -585,6 +585,7 @@ fn bridge_side_fingerprint(input: &TInput) -> Result<Vec<u8>, IncrementalReasoni
         chains, transitive, role_domains, role_ranges, data_roles,
         clauses: _, queries: _, source_axioms: _, definers: _,
         direct_projection_source: _, mixed_projection_source: _, bundle_projection_source: _,
+        anytime_input: _, anytime_faithful: _,
     } = input;
     let mut side = serde_json::Map::new();
     macro_rules! field {
@@ -657,6 +658,7 @@ fn positive_source_side_fingerprint(input: &TInput) -> Option<Vec<u8>> {
         // its proof provenance. They are NOT certified by this side key.
         clauses: _, direct_projection_source: _, mixed_projection_source: _,
         bundle_projection_source: _, definers: _, source_axioms: _,
+        anytime_input: _, anytime_faithful: _,
     } = input;
     if rule_data_roles.is_some() || rule_source_classes.is_some() || rule_source_abox.is_some()
         || *dropped != 0 || !fenced.is_empty() || *number || !nominals.is_empty()

@@ -51,9 +51,10 @@ The usual object gains two fields at the end:
   normal procedure exited with an error other than 2 inside the limits; its
   message is on stderr).
 - `consistent` in a partial answer is `false` only when an inconsistency was
-  established, and `null` otherwise ("not yet known"). It is never `true` in
-  a partial answer: a consistent subset of the axioms says nothing about the
-  whole ontology.
+  established, `true` only when a model of the whole ontology was found (see
+  "Consistency" below), and `null` otherwise ("not yet known"). A consistent
+  subset of the axioms says nothing about the whole ontology, so the lower
+  bounds never give `true`.
 - When a partial run proves the ontology inconsistent, the answer is known in
   full: `consistent: false`, no subsumptions, every class unsatisfiable,
   `complete: true`.
@@ -72,7 +73,7 @@ UNSAT ...               UNSAT ...
 
 The third row is `COMPLETE` or `INCOMPLETE<TAB>reason`, with the reasons of
 the JSON form. `CONSISTENT ?` means consistency is not yet established;
-`CONSISTENT 0` is always established.
+`CONSISTENT 0` and `CONSISTENT 1` are always established.
 
 ### What a partial row means
 
@@ -126,11 +127,13 @@ supervisor and all its descendants (`/proc`).
 Every source is sound by monotonicity of entailment: whatever follows from a
 subset of the clauses of the ontology follows from the ontology, and this
 holds for subsumptions, for unsatisfiable classes and for inconsistency. The
-clause set is that of KM's frontend under the automatic route, after the
-same source rewrites the classification applies first (lenient input, builtin
-IRI aliases); it is a conservative extension of the ontology (fresh names are
-filtered from the output). A clause stream that is stronger than the
-ontology (the one-sorted data-successor stream) is never used.
+clause set is that of KM's frontend under the route of the run (`--route` or
+`KM_ROUTE`, else automatic), after the same source rewrites the
+classification applies first (lenient input, builtin IRI aliases); it is a
+conservative extension of the ontology (fresh names are filtered from the
+output). A clause stream that is stronger than the ontology (the one-sorted
+data-successor stream) is never used. `KM_ANYTIME_STAGES` (default `ABCT`)
+selects the stages, for measurement.
 
 - **Stage A, told subsumptions.** The clauses `A(x) → B(x)`, `A(x) → ⊥` and
   `→ B(x)` (read as ⊤ ⊑ B), reflexive-transitively closed. Available as soon
@@ -145,30 +148,94 @@ ontology (the one-sorted data-successor stream) is never used.
 - **Stage C, the running CB engine.** The consequence-based engine of the
   child writes the subsumptions its root contexts have derived so far (units
   `⊤ → B(x)` in the root context of `A`; every derived clause is a
-  consequence, at any moment) to a snapshot file, between rounds of its
-  message fixpoint and after each seeded query, at most every 200 ms and at
-  most about 10% of its time. A snapshot is written to a temporary file and
-  renamed over the previous one (atomic), so the supervisor reads either the
-  previous or the new complete file; a file that does not parse whole is
-  ignored. Snapshots are switched on only for the production CB worker and
-  the in-process CB engine, and only when the supervisor asks
-  (`KM_ANYTIME_SNAPSHOT_DIR`). Only rows between classes of the source
-  signature are read. (`anytime::CbSnapshotter`, `anytime::engine_progress`,
-  `Reasoner::enable_anytime_snapshots`)
-  - A route that saturates a clause set stronger than the ontology (the ABox
-    quotients, which over-approximate the ABox and are published only after
-    their consistency is certified, and the one-sorted stream) writes a
-    poison marker; the supervisor then reads no snapshot of that run.
-  - Snapshots of an engine that has refuted the ontology are not written;
-    inconsistency is published only from stage B or the complete answer.
+  consequence, at any moment), between rounds of its message fixpoint and
+  after each seeded query. (`anytime::CbSnapshotter`,
+  `anytime::engine_progress`, `Reasoner::enable_anytime_snapshots`)
+- **Stage T, the running Konclude-port tableau.** The tableau classifier
+  (`konclude_ht::bridge`, also in the HT-first phase of the automatic race)
+  writes what it has committed: the rows of its result under construction
+  (source closure, certified saturation labels, authoritative model
+  read-offs, the pairs of a subject once every probe of that subject has
+  answered, unsatisfiability verdicts; the final answer is exactly these rows
+  closed and filtered) and the trusted subsumer sets of its KPSet items. An
+  entry joins a trusted set only as an entailed fact: a certified saturation
+  label or a source-closure pair, a root label of a completion model that
+  depends on no nondeterministic branch (extracted below the deterministic
+  branch tag, and not through a nondeterministic merge), a confirmed pair
+  test, or the transitive propagation of these; the classifier itself answers
+  pairs from these sets without a probe. Possible or untested subsumers,
+  pseudo-model data and anything else read from a model are never written.
+  (`anytime::TableauHarvest`, the hooks in
+  `bridged_classify_opts_with_trigger_absorption_inner`)
 
-Not harvested: the Konclude-port tableau classifier (`ht_bridge` and the
-HT-first phase of the automatic race), whose per-subject results are confirmed
-deep inside the classifier and published under a complete-or-defer contract;
-the EL engine of the child (its own answer is all or nothing, and stage B
-already covers the EL part); and the sub-results of multi-part routes. On an
-input that the automatic route answers with the tableau, a partial answer
-therefore holds the stage A and B rows only.
+Snapshots are written at most every 200 ms and at most about a tenth of the
+writer's time, to a temporary file renamed over the previous one (atomic):
+the supervisor reads the previous or the new complete file, and a file that
+does not parse whole is ignored. Snapshots of an engine that has refuted the
+ontology are not written; inconsistency is published only from stage B or
+the complete answer.
+
+### Which snapshots are used (fail-closed)
+
+A snapshot is used only when its input is shown to be part of the ontology's
+clause set; nothing has to opt out:
+
+1. Every writer registers the input it classifies before it writes: one hash
+   per clause, and, for a writer that reads them (the tableau), one hash of
+   the side data (role box, cardinality and definer records, source axioms,
+   typed ABox, rules, data roles). Each snapshot names its registered input.
+   The CB engines register in `cli::run_engine` and `try_inproc_engine`; the
+   tableau only where a conversion site opts in by setting
+   `TInput::anytime_input` (the HT race worker in `race::prepare_ht_with_input`
+   and the in-process bridge in `race::run_ht_bridge_in_process`). Every other
+   tableau conversion writes nothing.
+2. The supervisor fingerprints its own clause set the same way and uses a
+   snapshot only when every clause hash of its input is among its own and the
+   side data are equal. A snapshot without a registered input, with an
+   unknown input, or with an input that has one clause the ontology's stream
+   lacks (an ABox quotient, a one-sorted stream, a rewritten or augmented
+   clause set, the stream of another route) is ignored and counted on the
+   stderr line. Unit tests: `a_snapshot_is_used_only_with_a_matching_input`.
+3. The poison marker of the routes known to saturate a stronger clause set
+   (the ABox quotients, the one-sorted stream) is kept as a second guard: it
+   disables all snapshots of the run.
+
+A CB engine that classifies a part of the clause set (a module, a
+component) is used like any other: a subset is sound.
+
+### Consistency
+
+`consistent: true` in a partial answer needs all of:
+
+- a tableau snapshot whose registered input equals the ontology's clause set
+  and side data (not a subset),
+- a conversion that carries all of it (`TInput::anytime_faithful`: no ABox,
+  no projection of the clause view, no proxy certificate, no dropped role
+  box; in the classifier also no native nominals, no dropped or fenced
+  clause),
+- a class shown satisfiable by the classifier (a completed satisfiability
+  job without a clash, or a satisfiability verdict of its saturation; the
+  rule the classifier itself uses for `consistent` without nominals),
+- and an ontology whose clause stream is exact for satisfiability: nothing
+  dropped, approximated or uncarried by the frontend, no individual, ABox
+  axiom, nominal, data value, datatype or rule.
+
+The CB engine knows consistency only at its fixpoint, when the normal answer
+is published anyway, so it never claims it.
+
+### Not harvested
+
+- The child's own EL engine: its answer is all or nothing, and stage B
+  saturates the same EL clauses in the supervisor (on EL inputs usually
+  faster than the child, which also parses and routes).
+- Finished sub-results of multi-part routes that the orchestrator combines
+  (module and component splits, residue routes): the combination steps are
+  route-specific and some post-filter or certify the parts, so each would
+  need its own review. Their CB engines are harvested when their input is a
+  subset of the ontology's clause set (above).
+- The saturation phase of the tableau as it runs (its verdicts are certified
+  only at its end; a run whose time goes into saturation gives nothing before
+  it ends), KM's own hypertableau and the label-caching tableau.
 
 ## Limits of the feature
 
@@ -179,10 +246,9 @@ therefore holds the stage A and B rows only.
   above the limit, so the peak can exceed the limit by what is allocated
   within one 50 ms interval.
 - The lower bounds run in the supervisor next to the normal procedure, so
-  they cost extra CPU and memory (one more frontend parse and one EL
-  saturation of the EL part).
-- The supervisor's frontend is the automatic route's; if it rejects an input
-  that a forced route accepts, stages A and B contribute nothing.
+  they cost extra CPU and memory (one more frontend parse, one EL saturation
+  of the EL part, and the clause fingerprints of every registered input).
+- If the supervisor's frontend rejects the input, no stage contributes.
 - Linux only for the process-tree kill and the memory limit; on other systems
   the child alone is killed and the memory limit is not measured.
 - A partial answer is not closed under all consequences of its own rows

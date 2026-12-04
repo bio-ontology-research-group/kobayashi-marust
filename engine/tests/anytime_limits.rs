@@ -131,7 +131,12 @@ fn assert_sound(partial: &Lines, full: &Lines) {
         return;
     }
     assert_ne!(partial.consistent, "0", "partial answer claims an inconsistency");
-    assert_ne!(partial.consistent, "1", "partial answer claims consistency");
+    assert!(
+        partial.consistent == "?" || full.consistent == partial.consistent,
+        "partial answer claims consistency {} against {}",
+        partial.consistent,
+        full.consistent
+    );
     for (a, b) in &partial.subs {
         assert!(
             full.subs.contains(&(a.clone(), b.clone())) || full.unsat.contains(a),
@@ -201,7 +206,6 @@ fn a_tiny_limit_on_a_hard_input_stops_in_time_with_entailed_rows_only() {
         assert!(wall < limit + 1.0, "limit {limit} s took {wall:.2} s");
         let partial = lines(&out);
         assert_eq!(partial.mark.as_deref(), Some("INCOMPLETE\ttime limit"));
-        assert_eq!(partial.consistent, "?");
         assert_sound(&partial, &full);
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(stderr.contains("the answer may be incomplete"), "{stderr}");
@@ -213,7 +217,7 @@ fn a_tiny_limit_on_a_hard_input_stops_in_time_with_entailed_rows_only() {
         let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(v["complete"], false);
         assert_eq!(v["incomplete_reason"], "time limit");
-        assert!(v["consistent"].is_null());
+        assert!(v["consistent"].is_null() || v["consistent"] == true);
     }
 }
 
@@ -312,4 +316,68 @@ DisjointClasses(:X :Y)
         assert_eq!(limited.unsat, plain.unsat, "limit {limit}");
         assert!(limited.subs.is_empty());
     }
+}
+
+/// A non-EL input whose classes need a case split (`A ⊑ B ⊔ C`, `B ⊑ D`,
+/// `C ⊑ D`, so `A ⊑ D`) and whose classification the Konclude-port tableau
+/// answers with one probe per class: the `A ⊑ D` rows are found neither by
+/// the told closure nor by the EL part.
+fn disjunctive_ontology(n: usize) -> String {
+    let mut out = String::from("Prefix(:=<http://example.org/d#>)\nOntology(<http://example.org/d>\nDeclaration(ObjectProperty(:r))\n");
+    for i in 0..n {
+        for p in ["A", "B", "C", "D", "E"] {
+            out.push_str(&format!("Declaration(Class(:{p}{i}))\n"));
+        }
+    }
+    for i in 0..n {
+        out.push_str(&format!("SubClassOf(:A{i} ObjectUnionOf(:B{i} :C{i}))\n"));
+        out.push_str(&format!("SubClassOf(:B{i} :D{i})\nSubClassOf(:C{i} :D{i})\n"));
+        for j in 1..=3 {
+            out.push_str(&format!("SubClassOf(:D{i} ObjectSomeValuesFrom(:r :E{}))\n", (i * 7 + j * 13) % n));
+        }
+        out.push_str(&format!(
+            "SubClassOf(:E{i} ObjectAllValuesFrom(:r ObjectUnionOf(:A{} :B{})))\n",
+            (i + 1) % n,
+            (i + 3) % n
+        ));
+    }
+    out.push_str(")\n");
+    out
+}
+
+#[test]
+fn the_tableau_harvest_adds_entailed_rows_beyond_the_lower_bounds() {
+    let path = write("disjunctive.ofn", &disjunctive_ontology(30_000));
+    let t0 = Instant::now();
+    let full_out = km(&["--lines"], &path, &[]);
+    let full_s = t0.elapsed().as_secs_f64();
+    assert!(full_out.status.success(), "{}", String::from_utf8_lossy(&full_out.stderr));
+    let full = lines(&full_out);
+    if full_s < 8.0 {
+        eprintln!("full run {full_s:.1} s: too fast here to stop the tableau in its verification phase");
+        return;
+    }
+    let limit = (full_s * 0.8).to_string();
+    let bounds = lines(&km(&["--lines", "--time-limit", &limit], &path, &[("KM_ANYTIME_STAGES", "AB")]));
+    let out = km(&["--lines", "--time-limit", &limit], &path, &[]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let harvested = lines(&out);
+    assert_eq!(harvested.mark.as_deref(), Some("INCOMPLETE\ttime limit"), "{stderr}");
+    assert_sound(&bounds, &full);
+    assert_sound(&harvested, &full);
+    assert!(stderr.contains("tableau 1"), "{stderr}");
+    assert!(
+        harvested.subs.len() > bounds.subs.len(),
+        "tableau rows {} vs lower bounds {} ({stderr})",
+        harvested.subs.len(),
+        bounds.subs.len()
+    );
+    eprintln!(
+        "limit {limit} s: lower bounds {} rows, with the tableau harvest {} rows, complete {} rows",
+        bounds.subs.len(),
+        harvested.subs.len(),
+        full.subs.len()
+    );
+    // A model of the whole ABox-free input was found: consistency is known.
+    assert_eq!(harvested.consistent, "1", "{stderr}");
 }

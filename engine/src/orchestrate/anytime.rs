@@ -41,7 +41,6 @@ pub const MEMORY_LIMIT_ENV: &str = "KM_MEMORY_LIMIT";
 /// that is not a consequence of the source (an over-approximated ABox, a
 /// one-sorted data stream): the supervisor then reads no snapshot at all.
 const POISON_FILE: &str = "POISON";
-const SNAPSHOT_FORMAT: &str = "km-anytime-cb-v1";
 
 /// The limits of one run.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -135,26 +134,164 @@ pub fn poison(reason: &str) {
     POISONED.store(true, Ordering::Relaxed);
 }
 
-/// Periodic writer of one CB engine's derived subsumptions. Each call to
-/// [`CbSnapshotter::offer`] that is due replaces the engine's snapshot file
-/// by writing a temporary file and renaming it over the old one; the rename
-/// is atomic, so the reader sees either the previous or the new complete
-/// file. A file is valid only if it parses whole and names its format.
+// ---------------------------------------------------------------------------
+// input provenance (fail-closed)
+// ---------------------------------------------------------------------------
+//
+// A snapshot is used only when the input it was derived from is shown to be
+// part of the ontology's own clause set: every reasoner that writes snapshots
+// first registers a fingerprint of its input (one hash per clause, plus one
+// hash of the side data the reasoner reads), and the supervisor accepts a
+// snapshot only when the clause hashes are a subset of the hashes of its own
+// frontend's clauses and the side data are equal. By monotonicity, whatever
+// follows from a subset of the clauses follows from the ontology. A snapshot
+// without a registered input, or with an input the supervisor cannot match
+// (a rewritten ABox, a one-sorted stream, an added clause), is ignored. The
+// poison marker of the earlier opt-out scheme stays as a second guard.
+
+const INPUT_FORMAT: &str = "km-anytime-input-v1";
+
+/// The fingerprint of a reasoner input.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct InputPrint {
+    format: String,
+    /// One hash per clause, sorted and without duplicates.
+    clauses: Vec<u64>,
+    /// Hash of the side data (role boxes, cardinality and definer records,
+    /// source axioms, the typed ABox, rules, data roles); `None` for a
+    /// reasoner that reads the clauses only (the CB engine).
+    side: Option<u64>,
+}
+
+struct HashWriter(std::collections::hash_map::DefaultHasher);
+
+impl Write for HashWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        std::hash::Hasher::write(&mut self.0, buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Deterministic within one binary (fixed SipHash keys), which is all that is
+/// needed: the supervisor and its workers run the same executable.
+fn clause_hash(c: &crate::json_io::JClause) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    c.hash(&mut h);
+    h.finish()
+}
+
+fn side_hash(input: &crate::json_io::JInput) -> u64 {
+    use std::hash::Hasher;
+    // Exhaustive: a new field of the worker input must be decided here.
+    let crate::json_io::JInput {
+        clauses: _,
+        cb_typed_source,
+        rbox,
+        cardinalities,
+        definers,
+        source_axioms,
+        nominal_abox,
+        rules,
+        data_roles,
+        cbalg_source,
+    } = input;
+    let mut w = HashWriter(std::collections::hash_map::DefaultHasher::new());
+    let _ = serde_json::to_writer(
+        &mut w,
+        &(cb_typed_source, rbox, cardinalities, definers, source_axioms, nominal_abox, rules, data_roles, cbalg_source),
+    );
+    w.0.finish()
+}
+
+pub(crate) fn input_print(input: &crate::json_io::JInput, with_side: bool) -> InputPrint {
+    let mut clauses: Vec<u64> = input.clauses.iter().map(clause_hash).collect();
+    clauses.sort_unstable();
+    clauses.dedup();
+    InputPrint {
+        format: INPUT_FORMAT.into(),
+        clauses,
+        side: with_side.then(|| side_hash(input)),
+    }
+}
+
+static SNAP_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn unique_id(kind: &str) -> String {
+    format!("{kind}-{}-{}", std::process::id(), SNAP_SEQ.fetch_add(1, Ordering::Relaxed))
+}
+
+fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> bool {
+    let tmp = dir.join(format!(".{name}.tmp"));
+    std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, dir.join(name)).is_ok()
+}
+
+/// Register the input a reasoner is about to classify: writes its
+/// fingerprint to the snapshot directory and returns the id its snapshots
+/// name. `None` when the supervisor did not ask for snapshots. `with_side`:
+/// the reasoner reads the side data too (the tableau), not only the clauses.
+pub fn register_input(input: &crate::json_io::JInput, with_side: bool) -> Option<Arc<str>> {
+    let dir = snapshot_dir()?;
+    let id = unique_id("in");
+    let bytes = serde_json::to_vec(&input_print(input, with_side)).ok()?;
+    write_atomic(&dir, &format!("{id}.json"), &bytes).then(|| Arc::from(id.as_str()))
+}
+
+/// Whether the input has no individual at all (no typed ABox, no ground
+/// clause): only then can a model of the classes stand for a model of the
+/// ontology.
+pub fn input_is_tbox_only(input: &crate::json_io::JInput) -> bool {
+    use crate::json_io::{JAtom, JTerm};
+    fn individual(t: &JTerm) -> bool {
+        match t {
+            JTerm::Var { .. } => false,
+            JTerm::Ind { .. } => true,
+            JTerm::Aux { .. } => false,
+            JTerm::Fun { arg, .. } => individual(arg),
+        }
+    }
+    input.nominal_abox.is_empty()
+        && input.clauses.iter().all(|c| {
+            c.body.iter().chain(c.head.iter()).all(|a| match a {
+                JAtom::Concept { term, .. } => !individual(term),
+                JAtom::Role { source, target, .. } => !individual(source) && !individual(target),
+                JAtom::Eq { left, right } => !individual(left) && !individual(right),
+            })
+        })
+}
+
+// ---------------------------------------------------------------------------
+// worker side: snapshots
+// ---------------------------------------------------------------------------
+
+const SNAPSHOT_FORMAT: &str = "km-anytime-snap-v2";
+
+/// Periodic writer of one reasoner's established results. Each write
+/// replaces the reasoner's snapshot file by writing a temporary file and
+/// renaming it over the old one; the rename is atomic, so the reader sees
+/// either the previous or the new complete file. A file is valid only if it
+/// parses whole, names its format and names a registered input.
 pub struct CbSnapshotter {
-    path: PathBuf,
-    tmp: PathBuf,
+    dir: PathBuf,
+    name: String,
+    input: Arc<str>,
     last: Option<Instant>,
     interval: Duration,
 }
 
 impl CbSnapshotter {
-    /// `None` unless the anytime supervisor asked for snapshots.
-    pub fn new(shard: usize) -> Option<CbSnapshotter> {
+    /// `None` unless the anytime supervisor asked for snapshots and the
+    /// reasoner registered its input.
+    pub fn new(kind: &str, input: Option<Arc<str>>) -> Option<CbSnapshotter> {
+        let input = input?;
         let dir = snapshot_dir()?;
-        let id = format!("cb-{}-{shard}", std::process::id());
         Some(CbSnapshotter {
-            path: dir.join(format!("{id}.json")),
-            tmp: dir.join(format!(".{id}.tmp")),
+            dir,
+            name: format!("{}.json", unique_id(kind)),
+            input,
             last: None,
             interval: Duration::from_millis(200),
         })
@@ -165,10 +302,11 @@ impl CbSnapshotter {
         self.last.is_none_or(|t| t.elapsed() >= self.interval)
     }
 
-    /// Write `rows` (the engine's root-context subsumptions: every entry was
-    /// derived, so it is entailed) unless the engine has refuted the
-    /// ontology, whose rows the supervisor does not read from snapshots.
-    pub fn write(&mut self, rows: &[(String, Vec<String>)], inconsistent: bool) {
+    /// Write `rows` (subject, established superclasses; `owl:Nothing` for an
+    /// unsatisfiable subject) unless the reasoner has refuted the ontology.
+    /// `consistent`: the reasoner has a model of its whole input (only a
+    /// tableau over a faithful, ABox-free input says so).
+    pub fn write(&mut self, rows: &[(String, Vec<String>)], inconsistent: bool, consistent: bool) {
         if inconsistent || snapshot_dir().is_none() {
             return;
         }
@@ -176,18 +314,12 @@ impl CbSnapshotter {
         #[derive(serde::Serialize)]
         struct Snap<'a> {
             format: &'a str,
+            input: &'a str,
+            consistent: bool,
             rows: &'a [(String, Vec<String>)],
         }
-        let ok = std::fs::File::create(&self.tmp)
-            .and_then(|f| {
-                let mut w = std::io::BufWriter::new(f);
-                serde_json::to_writer(&mut w, &Snap { format: SNAPSHOT_FORMAT, rows })
-                    .map_err(std::io::Error::other)?;
-                w.flush()
-            })
-            .is_ok();
-        if ok {
-            let _ = std::fs::rename(&self.tmp, &self.path);
+        if let Ok(bytes) = serde_json::to_vec(&Snap { format: SNAPSHOT_FORMAT, input: &self.input, consistent, rows }) {
+            write_atomic(&self.dir, &self.name, &bytes);
         }
         // Keep the cost of snapshots near a tenth of the run.
         self.interval = Duration::from_millis(200).max(t0.elapsed() * 10);
@@ -202,12 +334,12 @@ thread_local! {
 }
 
 /// Installs a [`CbSnapshotter`] for the CB engine on the current thread
-/// (when `enabled` and the supervisor asked) and removes it on drop.
+/// (when its input was registered) and removes it on drop.
 pub struct EngineSnapGuard(bool);
 
 impl EngineSnapGuard {
-    pub fn install(enabled: bool, shard: usize) -> EngineSnapGuard {
-        let snap = if enabled { CbSnapshotter::new(shard) } else { None };
+    pub fn install(input: Option<Arc<str>>) -> EngineSnapGuard {
+        let snap = CbSnapshotter::new("cb", input);
         let installed = snap.is_some();
         if installed {
             ENGINE_SNAP.with(|c| *c.borrow_mut() = snap);
@@ -227,54 +359,206 @@ impl Drop for EngineSnapGuard {
 /// Called by the CB engine between rounds of its message fixpoint and after
 /// each seeded query: when a snapshot is due on this thread, `rows` builds
 /// the engine's current root-context subsumptions and the snapshot is
-/// written. Costs one thread-local read otherwise.
+/// written. Costs one thread-local read otherwise. The CB engine never
+/// claims consistency: it knows it only at its fixpoint, when the normal
+/// answer is about to be published anyway.
 pub fn engine_progress<F: FnOnce() -> (Vec<(String, Vec<String>)>, bool)>(rows: F) {
     ENGINE_SNAP.with(|c| {
         let mut c = c.borrow_mut();
         if let Some(s) = c.as_mut() {
             if s.due() {
                 let (rows, inconsistent) = rows();
-                s.write(&rows, inconsistent);
+                s.write(&rows, inconsistent, false);
             }
         }
     });
 }
 
+/// Snapshots of the Konclude-port tableau classifier (`konclude_ht::bridge`):
+/// the subsumptions and unsatisfiable classes its classification has already
+/// committed (the rows it would publish), written at most every 200 ms and
+/// about a tenth of its time.
+pub struct TableauHarvest {
+    snap: CbSnapshotter,
+    /// The input is faithful and ABox-free, so a satisfiable class is a
+    /// model of the ontology.
+    may_claim_consistency: bool,
+}
+
+impl TableauHarvest {
+    pub fn new(input: Option<&str>, may_claim_consistency: bool) -> Option<TableauHarvest> {
+        let snap = CbSnapshotter::new("ht", input.map(Arc::from))?;
+        Some(TableauHarvest { snap, may_claim_consistency })
+    }
+
+    /// Whether a snapshot is due.
+    pub fn due(&self) -> bool {
+        self.snap.due()
+    }
+
+    /// Offer the classification's committed state: `subsumptions` and
+    /// `unsatisfiable` index `names`; `satisfiable_witness`: some class has
+    /// been shown satisfiable.
+    pub fn offer(
+        &mut self,
+        names: &[String],
+        subsumptions: &[(usize, usize)],
+        unsatisfiable: &[usize],
+        satisfiable_witness: bool,
+        force: bool,
+    ) {
+        if !force && !self.snap.due() {
+            return;
+        }
+        let name = |i: usize| names.get(i).cloned();
+        let mut rows: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+        for &(a, b) in subsumptions {
+            if let Some(b) = name(b) {
+                rows.entry(a).or_default().push(b);
+            }
+        }
+        for &a in unsatisfiable {
+            rows.entry(a).or_default().push(BOTTOM.to_string());
+        }
+        let rows: Vec<(String, Vec<String>)> =
+            rows.into_iter().filter_map(|(a, sups)| Some((name(a)?, sups))).collect();
+        self.snap.write(&rows, false, self.may_claim_consistency && satisfiable_witness);
+    }
+}
+
 #[derive(serde::Deserialize)]
 struct SnapIn {
     format: String,
+    input: String,
+    #[serde(default)]
+    consistent: bool,
     rows: Vec<(String, Vec<String>)>,
 }
 
-/// Every valid CB snapshot in `dir`, or nothing when a route poisoned it.
-fn read_snapshots(dir: &Path) -> (Vec<(String, Vec<String>)>, usize, bool) {
-    if dir.join(POISON_FILE).exists() {
-        return (Vec::new(), 0, true);
+/// The supervisor's view of its own clause set.
+pub(crate) struct SourcePrint {
+    clauses: std::collections::HashSet<u64>,
+    side: u64,
+}
+
+impl SourcePrint {
+    pub(crate) fn of(input: &crate::json_io::JInput) -> SourcePrint {
+        let p = input_print(input, true);
+        SourcePrint { clauses: p.clauses.into_iter().collect(), side: p.side.unwrap_or_default() }
     }
-    let mut rows = Vec::new();
-    let mut files = 0;
+}
+
+/// How the supervisor judges a registered input.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum InputVerdict {
+    /// Not shown to be part of the ontology's clause set: ignored.
+    Rejected,
+    /// A subset of the clauses (and the same side data, if read).
+    Subset,
+    /// Exactly the clauses and side data of the ontology.
+    Equal,
+}
+
+fn judge(print: &InputPrint, source: &SourcePrint) -> InputVerdict {
+    if print.format != INPUT_FORMAT
+        || print.side.is_some_and(|s| s != source.side)
+        || !print.clauses.iter().all(|h| source.clauses.contains(h))
+    {
+        return InputVerdict::Rejected;
+    }
+    if print.side.is_some() && print.clauses.len() == source.clauses.len() {
+        InputVerdict::Equal
+    } else {
+        InputVerdict::Subset
+    }
+}
+
+/// What the snapshots of a run give.
+#[derive(Default, Debug)]
+pub(crate) struct Harvest {
+    rows: Vec<(String, Vec<String>)>,
+    /// Snapshot files used, by reasoner kind (`cb`, `ht`).
+    used: BTreeMap<String, usize>,
+    /// Snapshot files ignored because their input was not shown sound.
+    rejected: usize,
+    /// A tableau over exactly the ontology's input found a model.
+    consistent: bool,
+    poisoned: bool,
+}
+
+/// Every snapshot in `dir` whose input is shown to be part of `source`, or
+/// nothing when a route poisoned the directory.
+fn read_snapshots(dir: &Path, source: &SourcePrint) -> Harvest {
+    read_snapshots_kind(dir, source, "")
+}
+
+/// [`read_snapshots`] restricted to the files whose name starts with `only`.
+fn read_snapshots_kind(dir: &Path, source: &SourcePrint, only: &str) -> Harvest {
+    let mut h = Harvest::default();
+    if dir.join(POISON_FILE).exists() {
+        h.poisoned = true;
+        return h;
+    }
+    let mut verdicts: HashMap<String, InputVerdict> = HashMap::new();
+    let mut verdict = |id: &str| -> InputVerdict {
+        if let Some(v) = verdicts.get(id) {
+            return *v;
+        }
+        let v = if id.starts_with("in-") && !id.contains(['/', '.']) {
+            std::fs::read(dir.join(format!("{id}.json")))
+                .ok()
+                .and_then(|b| serde_json::from_slice::<InputPrint>(&b).ok())
+                .map_or(InputVerdict::Rejected, |p| {
+                    let v = judge(&p, source);
+                    if std::env::var_os("KM_ANYTIME_DEBUG").is_some() {
+                        let missing = p.clauses.iter().filter(|h| !source.clauses.contains(h)).count();
+                        eprintln!(
+                            "KM_ANYTIME input {id}: {v:?} ({} clauses, {missing} not in the ontology's {}, side {})",
+                            p.clauses.len(),
+                            source.clauses.len(),
+                            match p.side {
+                                None => "not read",
+                                Some(x) if x == source.side => "equal",
+                                Some(_) => "different",
+                            }
+                        );
+                    }
+                    v
+                })
+        } else {
+            InputVerdict::Rejected
+        };
+        verdicts.insert(id.to_string(), v);
+        v
+    };
     if let Ok(rd) = std::fs::read_dir(dir) {
         for entry in rd.flatten() {
             let name = entry.file_name();
             let name = name.to_string_lossy();
-            if !(name.starts_with("cb-") && name.ends_with(".json")) {
+            let Some(kind) = ["cb-", "ht-"].iter().find(|k| name.starts_with(**k)) else { continue };
+            if !name.ends_with(".json") || !name.starts_with(only) {
                 continue;
             }
             let Ok(bytes) = std::fs::read(entry.path()) else { continue };
-            match serde_json::from_slice::<SnapIn>(&bytes) {
-                Ok(s) if s.format == SNAPSHOT_FORMAT => {
-                    files += 1;
-                    rows.extend(s.rows);
+            let Ok(s) = serde_json::from_slice::<SnapIn>(&bytes) else { continue };
+            if s.format != SNAPSHOT_FORMAT {
+                continue;
+            }
+            match verdict(&s.input) {
+                InputVerdict::Rejected => h.rejected += 1,
+                v => {
+                    *h.used.entry(kind.trim_end_matches('-').to_string()).or_default() += 1;
+                    h.consistent |= s.consistent && v == InputVerdict::Equal && *kind == "ht-";
+                    h.rows.extend(s.rows);
                 }
-                _ => {}
             }
         }
     }
     // The poison marker may have been written while the files were read.
     if dir.join(POISON_FILE).exists() {
-        return (Vec::new(), 0, true);
+        return Harvest { poisoned: true, ..Harvest::default() };
     }
-    (rows, files, false)
+    h
 }
 
 // ---------------------------------------------------------------------------
@@ -307,10 +591,47 @@ struct Bounds {
     prepared: Option<Arc<Prepared>>,
     /// Measured cost of writing the prepared answer to a sink.
     write_cost: Duration,
+    /// Fingerprint of the supervisor's own clause set: the reference every
+    /// engine snapshot's input must be part of.
+    source: Option<Arc<SourcePrint>>,
+    /// The clause stream represents the whole ontology and has no ABox,
+    /// nominal, data value, rule or datatype: a tableau model of exactly this
+    /// stream is a model of the ontology ([`consistency_claimable`]).
+    consistency_claimable: bool,
 }
 
-/// Which stages contribute (`KM_ANYTIME_STAGES`, default `ABC`; for
-/// measuring what each stage recovers).
+/// Whether a model of the clause stream is a model of the ontology, as far
+/// as can be shown cheaply: nothing dropped, approximated or left uncarried
+/// by the frontend, and no construct whose clause form is not exact for
+/// satisfiability (individuals, nominals, data values, rules, datatypes).
+fn consistency_claimable(meta: &Meta, input: &crate::json_io::JInput) -> bool {
+    let src = &meta.profile.source;
+    meta.dropped_source_axioms.values().all(|n| *n == 0)
+        && meta.uncarried_data_assertions == 0
+        && meta.route_approximations.values().all(|n| *n == 0)
+        && !meta.one_sorted_data_successors
+        && src.abox_axioms == 0
+        && src.rule_axioms == 0
+        && src.unsupported_rule_axioms == 0
+        && src.nominals == 0
+        && src.has_values == 0
+        && src.object_nominal_concepts == 0
+        && src.top_nominal_covers == 0
+        && src.datatype_constructors == 0
+        && input.data_roles.is_empty()
+        && input.rules.is_empty()
+        && input_is_tbox_only(input)
+        && input.clauses.iter().all(|c| {
+            c.body.iter().chain(c.head.iter()).all(|a| match a {
+                crate::json_io::JAtom::Concept { concept, .. } => !concept.contains("__dt__"),
+                _ => true,
+            })
+        })
+}
+
+/// Which stages contribute (`KM_ANYTIME_STAGES`, default `ABCT`: told
+/// closure, EL part, CB snapshots, tableau snapshots; for measuring what
+/// each stage recovers).
 fn stage_enabled(stage: char) -> bool {
     std::env::var("KM_ANYTIME_STAGES").map_or(true, |v| v.contains(stage))
 }
@@ -318,7 +639,7 @@ fn stage_enabled(stage: char) -> bool {
 /// The clause set and side data of the frontend for the lower bounds: the
 /// automatic route's configuration, after the same source rewrites the
 /// classification applies first (lenient input, builtin IRI aliases).
-fn frontend(ont: &Path) -> Result<(Vec<crate::json_io::JClause>, Meta), String> {
+fn frontend(ont: &Path) -> Result<(crate::json_io::JInput, Meta), String> {
     let prepared = super::input::prepare_for_reasoning(ont).map_err(|e| e.to_string())?;
     let mut text = std::fs::read_to_string(prepared.path()).map_err(|e| e.to_string())?;
     if crate::frontend::lenient::enabled() {
@@ -337,8 +658,14 @@ fn frontend(ont: &Path) -> Result<(Vec<crate::json_io::JClause>, Meta), String> 
     if let Some(t) = canonical {
         text = t;
     }
+    // The route of the child run (`--route` or `KM_ROUTE`), else automatic:
+    // the clause stream its engines classify.
+    let route = std::env::var("KM_ROUTE")
+        .ok()
+        .filter(|r| !r.is_empty())
+        .unwrap_or_else(|| crate::routing::Route::Auto.as_str().to_string());
     let _env_guard = crate::routing::EnvironmentGuard::capture();
-    std::env::set_var("KM_ROUTE", crate::routing::Route::Auto.as_str());
+    std::env::set_var("KM_ROUTE", route);
     let result = crate::frontend::ofn_to_clauses_for_classifier(&text)
         .map_err(|e| format!("frontend: {}", e.0))?;
     let meta = Meta {
@@ -354,12 +681,26 @@ fn frontend(ont: &Path) -> Result<(Vec<crate::json_io::JClause>, Meta), String> 
         dropped_source_axioms: result.dropped_source_axioms,
         route_approximations: result.route_approximations,
         one_sorted_data_successors: result.one_sorted_data_successors,
-        rbox: result.rbox,
-        nominal_abox: result.nominal_abox,
-        data_roles: result.data_roles,
+        rbox: result.rbox.clone(),
+        nominal_abox: result.nominal_abox.clone(),
+        data_roles: result.data_roles.clone(),
         separable_abox_export: result.separable_abox_export,
     };
-    Ok((result.clauses, meta))
+    // The worker input exactly as the classification builds it
+    // (`frontend_run::run_ofn_in_process`).
+    let input = crate::json_io::JInput {
+        clauses: result.clauses,
+        cb_typed_source: None,
+        rbox: result.rbox,
+        cardinalities: result.cardinalities,
+        definers: result.definers,
+        source_axioms: result.source_axioms,
+        nominal_abox: result.nominal_abox,
+        rules: result.rules,
+        data_roles: result.data_roles,
+        cbalg_source: result.cbalg_source,
+    };
+    Ok((input, meta))
 }
 
 fn var_concept(atom: &crate::json_io::JAtom) -> Option<(&str, &str)> {
@@ -582,7 +923,7 @@ fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>, ctx: Arc<Context>) {
             b.write_cost = cost;
         });
     };
-    let (clauses, meta) = match frontend(&ont) {
+    let (input, meta) = match frontend(&ont) {
         Ok(v) => v,
         Err(e) => {
             set(&mut |b| b.unavailable = Some(e.clone()));
@@ -597,6 +938,13 @@ fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>, ctx: Arc<Context>) {
     }
     let meta = Arc::new(meta);
     set(&mut |b| b.meta = Some(meta.clone()));
+    let source = Arc::new(SourcePrint::of(&input));
+    let claimable = consistency_claimable(&meta, &input);
+    set(&mut |b| {
+        b.source = Some(source.clone());
+        b.consistency_claimable = claimable;
+    });
+    let clauses = input.clauses;
     // Stage A.
     let told = public_rows(&meta, told_closure(&clauses));
     let told_rows = sum_rows(&told);
@@ -856,9 +1204,19 @@ fn apply_frontend_options(args: &[String]) {
             "--unknown-datatypes=free" => std::env::set_var("KM_UNKNOWN_DATATYPES", "free"),
             "--lenient" | "--lenient=true" | "--lenient=1" => std::env::set_var("KM_LENIENT", "1"),
             "--lenient=false" | "--lenient=0" => std::env::remove_var("KM_LENIENT"),
+            // The lower bounds use the clause stream of the route the child
+            // runs, so that its engines' inputs can be matched against it.
+            "--route" => {
+                if let Some(v) = args.get(i + 1) {
+                    std::env::set_var("KM_ROUTE", v);
+                }
+                i += 1;
+            }
             _ => {
                 if let Some(v) = a.strip_prefix("--format=") {
                     std::env::set_var("KM_INPUT_FORMAT", v);
+                } else if let Some(v) = a.strip_prefix("--route=") {
+                    std::env::set_var("KM_ROUTE", v);
                 }
             }
         }
@@ -1155,9 +1513,9 @@ fn build_partial(
     ctx: &Context,
     budget_end: Option<Instant>,
 ) -> (Answer, String) {
-    let (meta, prepared, unavailable) = {
+    let (meta, prepared, unavailable, source, claimable) = {
         let g = shared.lock().unwrap_or_else(|e| e.into_inner());
-        (g.meta.clone(), g.prepared.clone(), g.unavailable.clone())
+        (g.meta.clone(), g.prepared.clone(), g.unavailable.clone(), g.source.clone(), g.consistency_claimable)
     };
     let empty = Partial {
         consistent: None,
@@ -1181,19 +1539,41 @@ fn build_partial(
         return unchanged(note);
     }
     if budget_end.is_some_and(|t| Instant::now() >= t) {
-        note.push_str("; CB snapshots skipped (time)");
+        note.push_str("; engine snapshots skipped (time)");
         return unchanged(note);
     }
-    let (cb_rows, cb_files, poisoned) = read_snapshots(snap_dir);
-    if poisoned {
-        note.push_str("; CB snapshots not used (a route rewrote the ontology)");
+    let Some(source) = source else {
+        note.push_str("; engine snapshots not used (own clause set not fingerprinted yet)");
+        return unchanged(note);
+    };
+    let mut harvest = read_snapshots(snap_dir, &source);
+    if harvest.poisoned {
+        note.push_str("; engine snapshots not used (a route rewrote the ontology)");
         return unchanged(note);
     }
-    let delta = cb_delta(&meta, &prepared.rows, cb_rows);
+    if !stage_enabled('T') {
+        // Diagnostics: leave the tableau snapshots out.
+        harvest = read_snapshots_kind(snap_dir, &source, "cb-");
+    }
+    let used = |k: &str| harvest.used.get(k).copied().unwrap_or(0);
+    // A tableau model of exactly the clause stream is a model of the
+    // ontology only when the stream is exact for satisfiability.
+    harvest.consistent &= claimable;
+    let consistent = harvest.consistent.then_some(true).or(prepared.answer.consistent);
+    let delta = cb_delta(&meta, &prepared.rows, std::mem::take(&mut harvest.rows));
     let delta_rows = sum_rows(&delta);
-    note.push_str(&format!("; CB snapshots {cb_files}, new rows {delta_rows}"));
+    note.push_str(&format!(
+        "; engine snapshots: CB {}, tableau {}, ignored {}, new rows {delta_rows}{}",
+        used("cb"),
+        used("ht"),
+        harvest.rejected,
+        if harvest.consistent { ", consistency established by the tableau" } else { "" }
+    ));
     if delta.is_empty() {
-        return unchanged(note);
+        if consistent == prepared.answer.consistent {
+            return unchanged(note);
+        }
+        return (Answer::Built(Partial { consistent, ..prepared.answer.clone() }), note);
     }
     let Some(extra) = to_answer(&meta, &delta, ctx) else {
         return unchanged(note);
@@ -1212,7 +1592,7 @@ fn build_partial(
     let unsatisfiable = unsat.iter().map(|s| s.to_string()).collect();
     (
         Answer::Built(Partial {
-            consistent: base.consistent,
+            consistent,
             subsumptions,
             unsatisfiable,
             dropped: base.dropped,
@@ -1340,19 +1720,103 @@ mod tests {
         assert!(!rows.contains_key("E"));
     }
 
-    #[test]
-    fn a_poisoned_or_torn_snapshot_is_not_read() {
-        let dir = std::env::temp_dir().join(format!("km-anytime-test-{}", std::process::id()));
+    fn source_input(clauses: &[(&str, &str)]) -> crate::json_io::JInput {
+        use crate::json_io::{JAtom, JClause, JTerm};
+        let c = |n: &str| JAtom::Concept { concept: n.into(), term: JTerm::Var { name: "x".into() } };
+        crate::json_io::JInput {
+            clauses: clauses.iter().map(|(a, b)| JClause { body: vec![c(a)], head: vec![c(b)] }).collect(),
+            cb_typed_source: None,
+            rbox: Vec::new(),
+            cardinalities: Vec::new(),
+            definers: Vec::new(),
+            source_axioms: Vec::new(),
+            nominal_abox: Default::default(),
+            rules: Vec::new(),
+            data_roles: Vec::new(),
+            cbalg_source: None,
+        }
+    }
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("km-anytime-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("cb-1-0.json"), br#"{"format":"km-anytime-cb-v1","rows":[["A",["B"]]]}"#).unwrap();
-        std::fs::write(dir.join("cb-1-1.json"), br#"{"format":"km-anytime-cb-v1","rows":[["C",["D"#).unwrap();
-        let (rows, files, poisoned) = read_snapshots(&dir);
-        assert_eq!((files, poisoned), (1, false));
-        assert_eq!(rows, vec![("A".to_string(), vec!["B".to_string()])]);
+        dir
+    }
+
+    fn put_input(dir: &Path, id: &str, input: &crate::json_io::JInput, side: bool) {
+        std::fs::write(dir.join(format!("{id}.json")), serde_json::to_vec(&input_print(input, side)).unwrap()).unwrap();
+    }
+
+    fn put_snap(dir: &Path, file: &str, input: &str, consistent: bool, rows: &str) {
+        let body = format!(r#"{{"format":"{SNAPSHOT_FORMAT}","input":"{input}","consistent":{consistent},"rows":{rows}}}"#);
+        std::fs::write(dir.join(file), body).unwrap();
+    }
+
+    #[test]
+    fn a_poisoned_or_torn_snapshot_is_not_read() {
+        let dir = scratch("torn");
+        let src = source_input(&[("A", "B"), ("C", "D")]);
+        let source = SourcePrint::of(&src);
+        put_input(&dir, "in-1-0", &src, false);
+        put_snap(&dir, "cb-1-1.json", "in-1-0", false, r#"[["A",["B"]]]"#);
+        std::fs::write(dir.join("cb-1-2.json"), br#"{"format":"km-anytime-snap-v2","input":"in-1-0","rows":[["C",["D"#).unwrap();
+        let h = read_snapshots(&dir, &source);
+        assert_eq!((h.used.get("cb").copied(), h.poisoned), (Some(1), false));
+        assert_eq!(h.rows, vec![("A".to_string(), vec!["B".to_string()])]);
         std::fs::write(dir.join(POISON_FILE), b"x").unwrap();
-        let (rows, _, poisoned) = read_snapshots(&dir);
-        assert!(poisoned && rows.is_empty());
+        let h = read_snapshots(&dir, &source);
+        assert!(h.poisoned && h.rows.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Fail-closed provenance: a snapshot is used only when its input is
+    /// shown to be part of the supervisor's clause set.
+    #[test]
+    fn a_snapshot_is_used_only_with_a_matching_input() {
+        let dir = scratch("prov");
+        let src = source_input(&[("A", "B"), ("C", "D")]);
+        let source = SourcePrint::of(&src);
+        // No registered input, an unknown id, an old-format file: ignored.
+        put_snap(&dir, "cb-9-0.json", "in-9-9", false, r#"[["X",["Y"]]]"#);
+        put_snap(&dir, "cb-9-1.json", "../etc", false, r#"[["X",["Y"]]]"#);
+        std::fs::write(dir.join("cb-9-2.json"), br#"{"format":"km-anytime-cb-v1","rows":[["X",["Y"]]]}"#).unwrap();
+        // A stronger input (one clause the ontology lacks): ignored.
+        put_input(&dir, "in-9-3", &source_input(&[("A", "B"), ("A", "Z")]), false);
+        put_snap(&dir, "cb-9-4.json", "in-9-3", false, r#"[["A",["Z"]]]"#);
+        // Same clauses, other side data, for a reasoner that reads them: ignored.
+        let mut other_side = source_input(&[("A", "B"), ("C", "D")]);
+        other_side.data_roles.push("d".into());
+        put_input(&dir, "in-9-5", &other_side, true);
+        put_snap(&dir, "ht-9-6.json", "in-9-5", true, r#"[["C",["Q"]]]"#);
+        let h = read_snapshots(&dir, &source);
+        assert!(h.rows.is_empty(), "{h:?}");
+        assert_eq!(h.rejected, 4); // the old-format file is not even a snapshot
+        assert!(!h.consistent);
+        // A subset input is used, but says nothing about consistency.
+        put_input(&dir, "in-9-7", &source_input(&[("A", "B")]), true);
+        put_snap(&dir, "ht-9-8.json", "in-9-7", true, r#"[["A",["B"]]]"#);
+        let h = read_snapshots(&dir, &source);
+        assert_eq!(h.rows, vec![("A".to_string(), vec!["B".to_string()])]);
+        assert!(!h.consistent);
+        // Consistency only from a tableau over exactly the ontology's input.
+        put_input(&dir, "in-9-9", &src, true);
+        put_snap(&dir, "cb-9-10.json", "in-9-9", true, "[]");
+        assert!(!read_snapshots(&dir, &source).consistent);
+        put_snap(&dir, "ht-9-11.json", "in-9-9", true, "[]");
+        assert!(read_snapshots(&dir, &source).consistent);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_input_with_an_individual_is_not_tbox_only() {
+        use crate::json_io::{JAtom, JClause, JTerm};
+        let mut input = source_input(&[("A", "B")]);
+        assert!(input_is_tbox_only(&input));
+        input.clauses.push(JClause {
+            body: vec![],
+            head: vec![JAtom::Concept { concept: "A".into(), term: JTerm::Ind { name: "a".into() } }],
+        });
+        assert!(!input_is_tbox_only(&input));
     }
 }

@@ -770,6 +770,7 @@ pub fn run_engine() {
         cbalg_write_front(gate, &input);
     }
     let mut r = Reasoner::new(&input.clauses);
+    r.enable_anytime_snapshots(&input);
     // Likewise the parsed `JClause` block (String-owning IRIs, several times
     // the raw JSON size) is fully interned into the Reasoner; drop it before
     // saturation rather than at end of function.
@@ -784,7 +785,6 @@ pub fn run_engine() {
         eprintln!("KM_STATS[phase] build={:.1}ms", t_build.as_secs_f64() * 1e3);
     }
     let t2 = std::time::Instant::now();
-    r.enable_anytime_snapshots();
     r.saturate_releasing_input();
     let t_saturate = t2.elapsed();
     if r.incomplete() {

@@ -2385,6 +2385,8 @@ fn prepare_ht_with_input(
     cached_input: Option<JInput>,
 ) -> Option<PreparedHt> {
     let (tab_prog, tab_pre) = cfg.tab_cmd();
+    let anytime_input: Option<std::sync::Arc<str>>;
+    let anytime_tbox_only: bool;
     let (cl, rbox, cards, definers, source_axioms, nominal_abox, rules, data_roles): (
         Vec<JClause>,
         Vec<Vec<String>>,
@@ -2406,6 +2408,10 @@ fn prepare_ht_with_input(
         if std::env::var_os("KM_DISJOINT_UNION_ABOX_CONSISTENT").is_some() {
             v.nominal_abox = crate::json_io::NominalAboxMeta::default();
         }
+        // Anytime mode: register the input the tableau worker classifies
+        // (a no-op unless the anytime supervisor asked for snapshots).
+        anytime_input = super::anytime::register_input(&v, true);
+        anytime_tbox_only = anytime_input.is_some() && super::anytime::input_is_tbox_only(&v);
         (
             v.clauses,
             v.rbox,
@@ -2520,6 +2526,16 @@ fn prepare_ht_with_input(
         && !cb_to_ht::masked_disjoint_union_clause_shape(&tin)
     {
         return None;
+    }
+    // Anytime opt-in: the tableau classifier may snapshot its committed rows.
+    // Faithful (a model of the TInput is one of the ontology) only without
+    // ABox, projection, proxy certificate or dropped role box.
+    if let Some(id) = &anytime_input {
+        tin.anytime_input = Some(id.to_string());
+        tin.anytime_faithful = anytime_tbox_only
+            && proxy_abox_certificate.is_none()
+            && !certified_tbox_only
+            && nominal_bridge_view.len() == cl.len();
     }
     if std::env::var_os("KM_TIMING").is_some() {
         eprintln!(
@@ -3521,6 +3537,9 @@ pub fn run_ht_bridge_in_process(
     frontend: JInput,
     named: &std::collections::HashSet<String>,
 ) -> Result<EngineOut, OrchestrateError> {
+    // Anytime mode: register the input (a no-op unless asked for).
+    let anytime_input = super::anytime::register_input(&frontend, true);
+    let anytime_tbox_only = anytime_input.is_some() && super::anytime::input_is_tbox_only(&frontend);
     let JInput {
         clauses,
         rbox,
@@ -3562,6 +3581,10 @@ pub fn run_ht_bridge_in_process(
         return Err(OrchestrateError::OutOfFragment(
             "native HT bridge ABox conversion was incomplete".into(),
         ));
+    }
+    if let Some(id) = &anytime_input {
+        tin.anytime_input = Some(id.to_string());
+        tin.anytime_faithful = anytime_tbox_only && view.len() == clauses.len();
     }
     let source_tbox =
         !tin.source_axioms.is_empty() && std::env::var_os("KM_NO_SOURCE_TBOX").is_none();
