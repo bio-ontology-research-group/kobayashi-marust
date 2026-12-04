@@ -1,23 +1,19 @@
 \section{Wrong answers of other reasoners, with proofs}
 \label{sec:others}
 
-Differential testing compares reasoners, and a comparison ends in one of two
-ways: the reasoners agree, or one of them is wrong.  Over the project KM
-disagreed with every reasoner we ran.  In most early cases KM was wrong
-(Section~\ref{sec:own}).  This section collects the cases in which the other
-reasoner was wrong.  Every answer that we count as wrong has a witness for one selected
-difference from the reference, confirmed by further reasoners
-(Section~\ref{sec:wrong-answer-proofs}).  The examples in the later
-subsections each come with a small ontology and a proof of the correct
-answer from the semantics that a reader can verify by hand, so that the proofs
-establish these claims independently of the output of any reasoner.
+Over the project KM disagreed with every reasoner we ran, and in most early
+cases KM was wrong (Section~\ref{sec:own}).  This section collects the cases
+in which the other reasoner was wrong.  Every answer we count as wrong has a
+witness confirmed by further reasoners
+(Section~\ref{sec:wrong-answer-proofs}), and the examples of the later
+subsections each come with a small ontology and a proof from the semantics
+that is independent of any reasoner's output.
 
 The reasoners and versions are Konclude~v0.7.0 and its development version of 1~December 2026, written
 Konclude-dev below, HermiT~v1.4.5.519, written HermiT~v1.4.5 below,
 Openllet~v2.6.5,
 FaCT++~v1.6.5, JFact~v5.0.3, Sequoia~v0.6.1-alpha, ELK~v0.6.0, Whelk~v2.0.0,
-RustDL~v0.4.44, and OxidOWL~v2.1.2.  The repository records the commit and
-the binary of every build.
+RustDL~v0.4.44, and OxidOWL~v2.1.2.  
 
 \subsection{Wrong-answer witnesses}
 \label{sec:wrong-answer-proofs}
@@ -47,10 +43,8 @@ verdict ``inconsistent'' for a consistent ontology, the witness is the
 statement that $\Onto\cup Q$ is consistent, together with a subset
 $S\subseteq\Onto$, reduced by QuickXplain with the erring reasoner as the
 oracle, on which that reasoner still makes the false claim, and the
-statement that $S\cup Q$ is consistent.  When the reduction exceeds its time or
-the reasoner does not repeat its claim on the subset through its other
-interface, the witness consists of the statement about $\Onto\cup Q$
-alone.  A witness establishes one difference per wrong answer; the other rows of
+statement that $S\cup Q$ is consistent.  When the reduction fails, the witness is the statement about
+$\Onto\cup Q$ alone.  A witness establishes one difference per wrong answer; the other rows of
 the reference rest on the plurality.
 
 A witness counts as \emph{confirmed} when at least two of HermiT, Openllet,
@@ -73,7 +67,9 @@ ontologies of the ORE pool and the 480 generated ontologies.}
 \toprule
 Quantity & Count \\
 \midrule
-Wrong answers of the ten other reasoners & 2,737 \\
+Answers of the ten other reasoners that differ from the reference & 2,737 \\
+\quad wrong in the language the reasoner supports & 1,293 \\
+\quad incomplete outside that language (ELK, Whelk) & 1,444 \\
 \quad classification answers & 2,314 \\
 \quad consistency answers & 423 \\
 Distinct witnesses & 1,157 \\
@@ -112,35 +108,47 @@ generated as an explanation for readers; this rule set is unverified.
 Table~\ref{tab:witness-set} gives the counts.
 
 Table~\ref{tab:wrong-counts} gives the counts by reasoner.  The witnesses
-make the numbers auditable: each is a file of a few axioms and a query.
+make the numbers auditable: each is a file of a few axioms and a query.  A
+reasoner is held to the language it supports.  An unsound answer, which
+reports a consequence that does not follow, is wrong on any input, since
+ignoring an axiom only removes consequences.  A missed consequence is wrong
+only when the witness lies in the supported language.  ELK and Whelk
+support OWL~2~EL without data properties; the other reasoners support
+OWL~2~DL, Sequoia without nominals and datatypes, and its witnesses contain
+neither.  Answers that RustDL marks as possibly incomplete are excluded
+from the comparison.  The table covers the benchmark runs; errors found by
+hand outside them, such as that of HermiT in Proposition~\ref{prop:h1},
+are not in it.
 
 \begin{table}[t]
 \centering
 \caption{Answers that differ from the reference and have a confirmed
 witness, by reasoner, over the ORE pool and the generated ontologies, for
-classification and consistency together.  For ELK and Whelk the count
-includes incomplete answers on inputs outside OWL~2~EL, which the text
-separates.}
+classification and consistency together.  Unsound answers report a
+consequence that does not follow; missed consequences have a witness inside
+the language the reasoner supports.  The last column counts incomplete
+answers whose witness lies outside that language, which are not wrong.}
 \label{tab:wrong-counts}
 \small
-\begin{tabular}{@{}lr@{\qquad}lr@{}}
+\begin{tabular}{@{}llrrr@{}}
 \toprule
-Reasoner & Answers & Reasoner & Answers \\
+Reasoner & Supported language & Unsound & Missed & Outside language \\
 \midrule
-OxidOWL v2.1.2 & 830 & FaCT++ v1.6.5 & 41 \\
-ELK v0.6.0 & 792 & RustDL v0.4.44 & 34 \\
-Whelk v2.0.0 & 741 & Konclude v0.7.0 & 16 \\
-JFact v5.0.3 & 215 & Openllet v2.6.5 & 14 \\
-Sequoia v0.6.1-alpha & 48 & Konclude-dev & 6 \\
+KM v1.9.2 & OWL~2~DL & 0 & 0 & \\
+HermiT v1.4.5 & OWL~2~DL & 0 & 0 & \\
+Konclude-dev & OWL~2~DL & 0 & 6 & \\
+Konclude v0.7.0 & OWL~2~DL & 1 & 15 & \\
+Openllet v2.6.5 & OWL~2~DL & 2 & 12 & \\
+FaCT++ v1.6.5 & OWL~2~DL & 1 & 40 & \\
+RustDL v0.4.44 & OWL~2~DL & 0 & 34 & \\
+JFact v5.0.3 & OWL~2~DL & 60 & 155 & \\
+OxidOWL v2.1.2 & OWL~2~DL & 175 & 655 & \\
+Sequoia v0.6.1-alpha & $\mathcal{SRIQ}$ & 0 & 48 & \\
+ELK v0.6.0 & OWL~2~EL, no data & 0 & 0 & 792 \\
+Whelk v2.0.0 & OWL~2~EL, no data & 27 & 62 & 652 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-The counts of ELK and Whelk fall into three parts.  Both implement
-OWL~2~EL and report the constructs they ignore.  Most of their answers in the table are on ontologies outside EL or on EL
-ontologies with datatypes, where an incomplete answer is the documented
-behaviour; the remaining 93 are errors within the supported language, and
-one of them is the last example of this section.  
 
 The examples of the following subsections are stored inputs of the
 repository at v1.9.2 (Table~\ref{tab:artifacts}).  A witness
@@ -153,9 +161,11 @@ scripts.
 \begin{table}[t]
 \centering
 \small
-\caption{Stored inputs of the examples in the repository at v1.9.2: a
-witness of the collection of Section~\ref{sec:wrong-answer-proofs}, or a
-test input of the role-chain encoding.}
+\caption{Examples of this section and their stored inputs in the
+repository at v1.9.2.  A witness belongs to the collection of
+Section~\ref{sec:wrong-answer-proofs} and is counted in
+Table~\ref{tab:wrong-counts}; $\Onto_4$ was found by hand outside the
+benchmarks and is stored as a test input of the role-chain encoding.}
 \label{tab:artifacts}
 \begin{tabular}{@{}lll@{}}
 \toprule
@@ -164,7 +174,7 @@ Example & Reasoner with the error & Stored input \\
 $\Onto_1$ (Proposition~\ref{prop:k1}) & Konclude v0.7.0 & witness \\
 $\Onto_2$ (Proposition~\ref{prop:k694}) & Konclude v0.7.0, Konclude-dev & witness \\
 $\Onto_3$ (Proposition~\ref{prop:k2}) & Konclude-dev & witness \\
-$\Onto_4$ (Proposition~\ref{prop:h1}) & HermiT, Openllet & test input of the role-chain encoding \\
+$\Onto_4$ (Proposition~\ref{prop:h1}) & HermiT, Openllet & test input, outside the benchmarks \\
 $\Onto_5$ (Proposition~\ref{prop:o1}) & Openllet & witness \\
 $\Onto_6$ & FaCT++ & witness, one of 22 \\
 $\Onto_7$ (Proposition~\ref{prop:s1}) & Sequoia & witness \\
@@ -203,7 +213,7 @@ $\{\Fun(r),\ B\sub\exists\inv{r}.G,\ G\sub\exists\inv{r}.\Self\}$, which
 entails $B\sub G$ by the mirrored argument.  Konclude~v0.7.0 contradicts 165
 of our small justifications, almost all of this kind: functional or inverse
 functional roles with $\Self$, symmetry, or inverses.  A node that is its own
-successor is the situation in which KM's port had a defect as well
+successor is the situation in which KM's tableau procedure had a defect as well
 (Section~\ref{sec:own}), and we suspect a common cause in the handling of
 self-loops when two nodes are merged.
 
@@ -268,10 +278,10 @@ finish within 3,600~s and 53~GB in a separate verification run.
 \subsection{HermiT and Openllet}
 
 HermiT was our principal oracle, and across 64,000 generated cases and the
-benchmark pools we found no wrong classification answer of HermiT on an
-input it accepted.  We found one family of wrong consistency answers by
-hand, while testing KM's repair of the automaton builder for equivalent
-roles (Section~\ref{sec:automata}).
+benchmark pools we found no wrong answer of HermiT on an input it accepted.
+Outside the benchmarks we found one family of missed subsumptions by hand,
+while testing KM's repair of the automaton builder for equivalent roles
+(Section~\ref{sec:automata}).
 
 \begin{proposition}
 \label{prop:h1}
@@ -288,9 +298,9 @@ by $R\sub S$, so $(x,d)\in S^\I$ by transitivity, and $(x,d)\in R^\I$ by
 $S\sub R$.  Hence $x\in(\exists R.C)^\I\subseteq D^\I$.
 \end{proof}
 
-HermiT~v1.4.5 and Openllet~v2.6.5 both report
-$\Onto_4\cup\{A(x),\neg D(x)\}$ as consistent; JFact and KM report it as
-inconsistent.  The RBox is regular.  The error has the signature of the
+HermiT~v1.4.5 and Openllet~v2.6.5 both omit $A\sub D$ from the
+classification of $\Onto_4$ and report $\Onto_4\cup\{A(x),\neg D(x)\}$ as
+consistent; JFact and KM derive the subsumption.  The RBox is regular.  The error has the signature of the
 defect that KM had: the automaton for $R$ is built by unfolding its
 sub-roles, the unfolding reaches $S$ and then $R$ again and stops, and the
 transitivity that $R$ inherits from its equivalent $S$ is lost.  That two
@@ -366,18 +376,22 @@ consistent.
 \subsection{ELK, Whelk, and the reasoners written with agents}
 \label{sec:others-el}
 
-Within OWL~2~EL, Whelk and OxidOWL share one error that needs a single
-axiom.  If $\top\sub C\in\Onto$, then $\Onto\models X\sub C$ for every class
+ELK gives no wrong answer in the language it supports: each of its
+incomplete answers has a witness outside OWL~2~EL or with data properties,
+which ELK reports as ignored.  Within OWL~2~EL, Whelk and OxidOWL share one
+error that needs a single axiom.  If $\top\sub C\in\Onto$, then $\Onto\models X\sub C$ for every class
 $X$, since $X^\I\subseteq\Delta^\I=\top^\I\subseteq C^\I$.  Whelk omits these
 subsumptions when the axiom is written with \texttt{owl:Thing} as the
-subclass; 61 of its wrong answers on the ORE pool have this cause.  ELK and
-Whelk also report 14 consistent ontologies as inconsistent.
+subclass; 61 of its wrong answers on the ORE pool have this cause.  Whelk also
+reports 14 consistent ORE ontologies as inconsistent, all outside
+OWL~2~EL; since ignoring an axiom cannot make an ontology inconsistent,
+these answers are unsound.
 
 OxidOWL and RustDL were, like KM, written with coding agents; the
 development of OxidOWL began in 2025~\cite{sieve2026oxidowlcodingagents}.
 OxidOWL has the largest number of wrong answers in our comparison, 349 on
-the ORE pool, most of them missed subsumptions outside the fragment it
-handles completely, and the witness method applies to it unchanged.  RustDL
+the ORE pool, most of them missed subsumptions, and the witness method
+applies to it unchanged.  RustDL
 is wrong on one ORE ontology and on 32 of the 480 generated ones.  We read
 this as a statement about test coverage: the generated ontologies exercise
 combinations of constructs that the ORE corpus contains rarely, and a

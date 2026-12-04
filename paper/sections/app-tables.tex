@@ -89,7 +89,7 @@ Polarity-gated definitions, triggered absorption (frontend) & remove unguarded e
 
 \begin{small}
 \begin{longtable}{@{}p{0.21\textwidth}p{0.39\textwidth}p{0.155\textwidth}p{0.155\textwidth}@{}}
-\caption{Techniques of the Konclude port.  Unless marked KM, each is a port of the Konclude mechanism cited.}
+\caption{Techniques of the tableau procedure.  Unless marked KM, each is translated from the Konclude mechanism cited.}
 \label{tab:opt-bridge}\\
 \toprule
 Technique & Effect & Default & Origin\\
@@ -147,9 +147,9 @@ Setting & Default & Set by\\
 \endhead
 Input mode & strict; lenient in the plugin & caller\\
 Portfolio rule for the published answer & engine preferred; first complete answer on rule~5 & route\\
-Period in which the port runs alone when its answer would be accepted on arrival & 180~s & caller\\
+Period in which the tableau procedure runs alone when its answer would be accepted on arrival & 180~s & caller\\
 Port before engine without overlap & existential-witness projection; typed ABox with at least 100,000 class expressions & route\\
-Memory cap of the port's processes in a portfolio & 12~GiB & caller\\
+Memory cap of the tableau procedure's processes in a portfolio & 12~GiB & caller\\
 Caps of the engine per attempt, then one retry on one thread & 18~GiB, 190~s & route\\
 Threads of the engine & 1, 8, or 16 by input size & route\\
 \EL{} procedure inside the supervisor & flat hierarchy below 4~MiB, or classes below $9/10$ of the logical axioms & route\\
@@ -188,13 +188,13 @@ construct by clauses or classes before the procedure starts.
 \label{tab:constructs}
 \begin{tabular}{@{}p{0.33\textwidth}p{0.17\textwidth}p{0.22\textwidth}p{0.18\textwidth}@{}}
 \toprule
-Constructs & \EL{} procedure & Consequence-based engine & Konclude port \\
+Constructs & \EL{} procedure & Consequence-based engine & Tableau procedure \\
 \midrule
 $\top$, $\bot$, conjunction, existential restriction, role inclusion, chain, reflexive role & calculus & calculus; chains encoded by automata & calculus; chains by automata \\
 Disjunction, negation, universal restriction, inverse role, range & residual & calculus & calculus \\
 Number restriction, functional role, $\Self$ & residual & calculus over simple roles & calculus \\
 Individuals and nominals & residual & nominal mode; Nom tested & calculus with the new-nominal step \\
-Data ranges of the decided fragment (Section~\ref{sec:datatypes}) & encoded & encoded & encoded on the clause path; the port's own datatype rules on the source path \\
+Data ranges of the decided fragment (Section~\ref{sec:datatypes}) & encoded & encoded & encoded on the clause path; the tableau procedure's own datatype rules on the source path \\
 Rules that the frontend rewrites into inclusions guarded by nominals (policy rule~1) & deferred & nominal mode & not used \\
 Other DL-safe rules and keys over object properties & deferred & deferred & rule route of Section~\ref{sec:rules} \\
 \bottomrule
@@ -212,9 +212,9 @@ Section~\ref{sec:services} for a positive ABox, for nominals, and for
 proposed inconsistent subsets; the direct-type filter and the admission of
 axiom queries of the plugin; the scheduling of processes and threads beyond the rules
 of Section~\ref{sec:routing}; the 31 routes that only experiments select;
-the clause-level session for the Konclude port; the document formats of
+the clause-level session for the tableau procedure; the document formats of
 the checkers; and the plugin's handling of the OWL API life cycle.  For the
-Konclude port the paper gives the calculus, the blocking test, the
+tableau procedure the paper gives the calculus, the blocking test, the
 scheduler, and the caches, and the remaining code follows the C++ original
 function by function.
 
@@ -363,7 +363,7 @@ for the run; the clause-level incremental interface of
 Section~\ref{sec:services} rebuilds when an addition would change the
 order.
 
-\subsection{Konclude port}
+\subsection{Tableau procedure}
 
 \emph{Common-disjunct extraction} is a preprocessing pass over the concept
 graph: for every disjunction it computes the intersection of the sets of

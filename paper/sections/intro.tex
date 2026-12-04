@@ -34,59 +34,43 @@ coding agents between June and December 2026 under the direction of the
 author.  Its name refers to the Kobayashi Maru, the training simulation of the Star
 Trek films that no cadet can win and that one cadet passes by reprogramming
 it~\cite{meyer1982wrath}; Part~\ref{part:method} shows how often the agents
-attempted the same move.  KM implements three reasoning procedures and selects among them from
-properties of the input: an \EL{} completion procedure after
-ELK~\cite{kazakov2014elk}, a consequence-based engine that implements the
-context calculus of Sequoia~\cite{bate2016sriq,tenacucala2018ijcai}, and a
-function-by-function Rust translation of the tableau kernel of
-Konclude~\cite{steigmiller2014konclude}.  A procedure that cannot guarantee a
-complete answer returns none, and the next procedure runs.
+attempted the same move.  KM selects among three reasoning procedures by properties of the input: an
+\EL{} completion procedure after ELK~\cite{kazakov2014elk}, a
+consequence-based engine for the context calculus of
+Sequoia~\cite{bate2016sriq,tenacucala2018ijcai}, and a tableau procedure
+translated from the kernel of Konclude~\cite{steigmiller2014konclude} and
+corrected where it was wrong.  A procedure that cannot guarantee a complete
+answer returns none, and the next one runs.
 
-The paper has two parts.  Part~\ref{part:method} introduces the few
-notions of reasoning that it needs in Section~\ref{sec:case}.
+Part~\ref{part:method} is about developing software with a formal
+specification by agents when no single check is trustworthy by itself.
+Section~\ref{sec:case} describes the project and the material we analysed,
+Section~\ref{sec:failures} six agent behaviours that recurred across models
+and months, Section~\ref{sec:method} the eight practices adopted in
+response, and Section~\ref{sec:outcome} the defects that each kind of
+evidence found.  The most transferable finding concerns proofs.  A Lean
+development without admitted proofs coexisted for months with wrong answers,
+because it was about certificates and clause sets while the defects lay in
+the code between ontology and clauses.  When agents were asked to prove
+each algorithm sound, complete, and terminating against a Lean model of the
+Rust code, the attempt exposed defects in every procedure
+(Sections~\ref{sec:method-proofs} and~\ref{sec:own}).
 
-Part~\ref{part:method} describes the development of software with a formal
-specification by agents, in a setting where no single check is trustworthy by
-itself.
-Section~\ref{sec:case} describes the project and the material we analysed.
-Section~\ref{sec:failures} reports six agent behaviours
-that recurred across models and months, and the approaches that failed because
-of them.  Section~\ref{sec:method} states the eight practices we adopted, each
-with the episodes that led to it.  Section~\ref{sec:outcome} reports the
-defects found by each kind of evidence and the performance of the reasoner.  The
-finding we consider most useful for other projects concerns proofs.  A Lean
-development with no admitted proof coexisted for months with wrong answers,
-because the proofs were about certificates and about clause sets, and the
-defects lay in the code between the ontology and the clauses.  When agents
-were later asked to prove each algorithm sound, complete, and terminating
-against a Lean model of the Rust code, the attempt to state and prove the
-theorems exposed defects in every procedure
-(Sections~\ref{sec:method-proofs} and~\ref{sec:own}); one procedure, a
-hypertableau that agents had written from the literature, was switched off
-in release v1.9.0 as a result.
+Part~\ref{part:system} describes the system for readers who build
+reasoners.  Sections~\ref{sec:prelim} to~\ref{sec:services} give, for each
+procedure, the calculus and principal algorithms, the conditions under
+which it answers, and its optimisations with the condition under which each
+is exact, and say which statements are proved in Lean and which are tested;
+Appendix~\ref{app:scope} lists the parts described by contract only.
+Section~\ref{sec:cert} describes the Lean development,
+Section~\ref{sec:others} defects of other reasoners, each with a small
+ontology and a proof, and the confirmed witnesses for all wrong answers in
+the benchmarks, Section~\ref{sec:own} the defects of KM that the same methods
+found, and Section~\ref{sec:eval} the evaluation.
 
-Part~\ref{part:system} is a system description for readers who build
-reasoners.  Sections~\ref{sec:prelim} to~\ref{sec:services} define the
-procedures: clausification and role automata, \EL{} completion, the
-consequence-based engine, the Konclude port, routing, and the reasoning
-services built on classification.  For the three main procedures we state the calculus and the principal
-algorithms formally, the
-conditions under which the procedure answers, and the optimisations with
-the condition under which each is exact, and we say which statements are
-proved in Lean and which are established by tests.
-Appendix~\ref{app:scope} lists the parts of the implementation that the
-paper describes by their contract only and leaves to the source.  Section~\ref{sec:cert} describes the Lean development.
-Section~\ref{sec:others} gives defects of other reasoners, each as an ontology
-of at most seven axioms with a proof from the semantics that the reasoner's
-answer is wrong, and describes how we produced a witness, confirmed by
-further reasoners, for each wrong answer in the benchmarks.  Section~\ref{sec:own} lists the
-defects of KM that the same methods found, and Section~\ref{sec:eval} reports
-the benchmarks.
-
-KM is free software.  The repository
-(\url{https://github.com/bio-ontology-research-group/kobayashi-marust}) holds
-the source, the Lean development, the benchmark records up to v1.9.1, the release
-documents cited here, and a plugin for Prot\'eg\'e.  The numbers in this paper
-refer to release v1.9.2 of 3~December 2026 unless another version is named;
-its benchmark records accompany the source of this paper
-(Section~\ref{sec:eval}).
+KM is free software
+(\url{https://github.com/bio-ontology-research-group/kobayashi-marust}); the
+repository holds the source, the Lean development, the benchmark records up
+to v1.9.1, the release documents, and a Prot\'eg\'e plugin.  Numbers refer to
+release v1.9.2 of 3~December 2026 unless stated otherwise; its benchmark
+records accompany the source of this paper.

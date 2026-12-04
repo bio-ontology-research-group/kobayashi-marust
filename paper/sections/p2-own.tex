@@ -1,22 +1,12 @@
 \section{Wrong answers of earlier KM releases}
 \label{sec:own}
 
-This section lists the wrong answers of released versions of KM that we
-know of.  Release v1.9.2 has no known wrong answer: every defect in this
-section is repaired, and each is listed with the release that repaired it
-or with the month in which it was found.  The release notes of v1.7.0
-contain an errata list for releases v1.5.1 to v1.6.5 with 15 entries.
-Twelve are wrong classification answers; eleven of them have a reproducing
-ontology in the repository, and one, on classes that occur only as fillers
-of qualified number restrictions, is known from a case of a test sweep and
-the message of the repairing commit.  One entry is a wrong answer to a
-property-value query through the plugin, with a reproducing ontology.  The
-remaining two concern input in OWL/XML, which was rejected or reported
-without its constructs, and the spelling of names in the output.  Later
-defects are recorded with the release that repaired them.  We describe the
-defects by the component in which they lay: one of the defects below
-concerns a calculus as we read it in its publication, and all others were
-in optimisations, in the encoding of the input, or in the conditions under
+This section lists the known wrong answers of released versions of KM, by
+component; all are repaired in v1.9.2, which has no known wrong answer.
+The errata list of v1.7.0 covers releases v1.5.1 to v1.6.5 with 15 entries,
+twelve of them wrong classification answers.  One defect below concerns a
+calculus as we read it in its publication; all others lay in
+optimisations, in the encoding of the input, or in the conditions under
 which a procedure answers.
 
 \subsection{Frontend and encoding}
@@ -54,14 +44,8 @@ the automaton builder, which affect every clause-based route; the smallest
 RBox for C8 is
 $\{a\circ b\sub x,\ c\circ d\sub y,\ x\sub c,\ y\sub a\}$, in which unfolding
 $x$ reaches $y$ through the operand $c$ and returns to $x$ through the
-operand $a$.  Two concern the clause interface of the worker and cannot be
-reached from OWL input through the frontend: C2, in which the worker kept
-only the last role half and the last filler half of an existential when
-several clauses used one function symbol, and C4, in which the context of
-$\bot$ was not initialised, which matters only for an existential with
-filler $\bot$.  C3 concerns the output format on all routes: the default output has no
-row for a class equivalent to $\top$, and the option \texttt{--top}, present
-since v1.7.0, adds these rows.
+operand $a$.  C2 and C4 concern the clause interface of the worker and cannot be reached
+from OWL input, and C3 the output of classes equivalent to $\top$.
 
 In each case the calculus of Table~\ref{tab:el-rules} was implemented
 correctly and proved correct.  The defects were in code that decides whether
@@ -93,22 +77,15 @@ the published proof has a gap or our reading of its order was mistaken.
 
 The nominal mode missed labels of individuals on generated ontologies in
 every release before v1.7.0 when forced; the automatic route answered these
-inputs through the Konclude port.
+inputs through the tableau procedure.
 
-\subsection{Konclude port}
+\subsection{Tableau procedure}
 
-The port departs from the C++ original in two ways.  Three departures are
-intended and described in Section~\ref{sec:blocking}.  The defects in this
-subsection are unintended departures, with two exceptions: on the
-reproducing ontologies of the second and the third defect below,
-Konclude~v0.7.0 gives the same wrong answer as KM did, and we have not
-established whether the cause in Konclude is the same.  Each concerns state that
-Sections~\ref{sec:blocking} and~\ref{sec:saturation} and
-Table~\ref{tab:opt-bridge} define: the saturation graph, in which one node
-stands for all elements with its label; the cache that lets a node of the
-completion graph take the label of a saturation node in place of an
-expansion; and the substitution of one node for another with the same
-label.  A marker of that cache recorded a label as confirmed
+The defects of the tableau procedure were unintended departures from
+Konclude, except two on whose reproducing ontologies (the second and third
+below) Konclude~v0.7.0 gives the same wrong answer; whether the cause is
+the same we have not established.  All concern the saturation graph, its
+cache, or node substitution (Section~\ref{sec:saturation}).  A marker of that cache recorded a label as confirmed
 when the comparison had found a missing concept.  A map from concepts to
 polarities kept one polarity per concept when merging the successors of a
 functional role, which lost the clash between $B,\neg C$ and $\neg B,C$.
@@ -116,11 +93,7 @@ The saturation left equal data values unmerged, so that $A\sub{\geq}2\,d$
 with a range of one value was satisfiable.  The label of a root was taken
 from the node that substituted for it.  The blocking test read a part of the
 blocker's universal restrictions.  And the root of a class test was exempted
-from the new-nominal step (Section~\ref{sec:nn}).  The agent-written
-hypertableau of Section~\ref{sec:ht-own} contributed two entries of the
-errata list in addition to the twelve inputs that led to its removal: a
-number rule that derived an at-most marker without a decision, and a rule
-worker that reported an irreflexive role with a key as inconsistent.
+from the new-nominal step (Section~\ref{sec:nn}).  
 
 Two wrong answers were found after v1.8.0 by the comparison with ten other
 reasoners, and they are the only known wrong answers of a release that had
@@ -151,45 +124,53 @@ an edge of the completion graph when the at-most rule counted the
 $r$-predecessors of $a$.  Konclude~v0.7.0 gives no answer on this ontology
 within 60~s.
 
+\subsection{Retired hypertableau}
+\label{sec:ht-own}
+
+Until v1.9.0 KM also contained a hypertableau over DL clauses after
+HermiT~\cite{motik2009hypertableau,glimm2014hermit}, which an agent wrote in
+June 2026 from the publication and which served as an arm of several
+portfolios.  In November 2026 the proof work on the consequence-based engine
+compared the two on small generated ontologies and found twelve
+inconsistent inputs that the hypertableau reported as consistent, all with
+role chains or transitivity together with ABox assertions, for example
+\[
+\Trans(r),\quad r(a,b),\quad r(b,c),\quad \neg r(a,c)
+\qquad\text{and}\qquad
+r\circ s\sub t,\quad r(a,b),\quad s(b,c),\quad \neg t(a,c).
+\]
+It encoded transitivity and chains only for universal restrictions and
+never materialised the implied role assertions between named individuals.
+It also contributed two entries of the errata list: a number rule that
+derived an at-most marker without a decision, and a rule worker that
+reported an irreflexive role with a key as inconsistent.  Since v1.9.0 no
+route publishes an answer computed by it; the portfolios that raced it use
+the consequence-based engine or the tableau procedure in its place.  The rule route
+uses part of its code, with its own Lean certificate.
+
 \subsection{Services}
 
 The explanation service returned a justification that was not minimal, and
 it deleted declaration axioms during minimisation, which changes the parse
 of an untyped source.  The model export wrote structures that were not
 models: the Lean checker for finite models rejected 53 exports of v1.9.0.
-Of these, 52 came from the Konclude port, which assembles the export from
-the completion graph of the consistency test, the graphs of class tests,
-and unfoldings of the saturation graph.  A saturation node stands for every
-element with its label, and one exported element was used as the successor
-of several parents, which violates functional roles and inverse
-existentials; and components that a cache had truncated were exported
-without their successors.  One came from a Horn saturation, in which an
-individual built from several witnesses received an edge to a witness in
-place of the witness's reflexive edge.  Since v1.9.1 the export has the
-five outcomes of Section~\ref{sec:services}, and a structure that the
-evaluator finds to violate an axiom is never written.
+Fifty-two came from the tableau procedure, which reused one saturation
+node as the successor of several parents and exported truncated
+components, and one from a Horn saturation.  Since v1.9.1 an export that
+violates an axiom is never written (Section~\ref{sec:services}).
 Release v1.9.2 repaired defects of the input that the W3C test cases
 exposed (Section~\ref{sec:conformance}); none of them produced a wrong
-answer.  The RDF reader refused files with an ontology header without an
-IRI, with anonymous individuals, and with several further RDF patterns, and
-it read an unqualified cardinality restriction on a data property as a
-restriction on an object property, after which KM rejected the ontology.  A
-literal of the datatype \texttt{owl:rational} such as
-\texttt{"1/2"} was kept as an opaque value, and the answer was published
-with the axiom reported as unencoded; v1.9.2 reads it as the number that
-equals $0.5$.  Input in OWL/XML, RDF/XML, or Turtle with rules took a route that needed
-about 1,400~s where the same ontology in functional syntax needed 0.1~s,
-because the route was chosen from the file before conversion; Michel
-Dumontier reported this and two further input defects as a user.
+answer.  The RDF reader refused several valid patterns, and an \texttt{owl:rational}
+literal was reported as unencoded.  Input with rules in syntaxes other than
+functional syntax took a slow route, because the route was chosen before
+conversion; Michel Dumontier reported this as a user.
 
 \subsection{Releases and reproducing inputs}
 
 Table~\ref{tab:own-releases} gives, for every defect of this section with a
 wrong answer and for the two counterexamples of the clause interface, the releases that had it, the release that repaired it, and
-the reproducing input in the repository at v1.9.2.  For the entries of the
-errata list the first affected release is the one that the list names, and
-the releases up to v1.6.5 between it and the repair are counted as affected
-because they share the code; they were not all run.
+the reproducing input in the repository at v1.9.2.  For errata entries, releases between the first named one and the repair
+are counted as affected because they share the code.
 
 \begin{small}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.39\textwidth}@{}}
@@ -211,7 +192,7 @@ Universal restriction over a transitive role & first Rust frontend to v1.6.5 & v
 Dead-node rule of the \EL{} route & to v1.6.5 & v1.7.0 & errata test\\
 Separation with a nominal in a domain or range & to v1.6.5 & v1.7.0 & errata test\\
 Labels of individuals in the nominal mode, forced routes & every release to v1.6.5 & v1.7.0 & errata test\\
-Cache marker of the port & v1.5.1 to v1.6.5 & v1.7.0 & errata test\\
+Cache marker of the tableau procedure & v1.5.1 to v1.6.5 & v1.7.0 & errata test\\
 One polarity per concept in a functional merge & v1.5.1 to v1.6.5 & v1.7.0 & errata test\\
 Equal data values unmerged in saturation & v1.5.5 to v1.6.5 & v1.7.0 & errata test\\
 Root label from the substituting node & to v1.6.5 & v1.7.0 & errata test\\

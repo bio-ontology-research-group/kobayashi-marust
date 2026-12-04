@@ -6,9 +6,8 @@
 The frontend reads OWL~2 functional syntax directly.  OWL/XML and RDF/XML are
 parsed with the Horned-OWL library~\cite{lord2024horned} and Turtle with an RDF
 parser, and both are converted to functional syntax, so that every later stage
-sees one format.  RDF input must map completely onto OWL structures; leftover
-triples yield a refusal.  KM performs no network access, so an import closure
-has to be merged beforehand.
+sees one format.  KM performs no network access, so an import closure has to be merged
+beforehand.
 
 In its default strict mode KM refuses an ontology that violates the global
 restrictions of OWL~2~DL, with a message that names the violation.  Of the
@@ -18,34 +17,23 @@ specification.  A lenient mode rewrites such sources and prints one row per
 rewrite; the Prot\'eg\'e plugin uses it, which matches what users obtain from
 other reasoners through the OWL API.
 
-The input has three outcomes besides a normal run, and each has a fixed
-effect on publication.  A \emph{refusal} ends the run with a message and no
-answer; it is given for a violation of the global restrictions in strict
-mode, for an import that is not merged, for RDF triples that map onto no
-OWL structure, for a key over a data property, and for a literal of
-\texttt{rdf:XMLLiteral} with attributes.  An axiom that the frontend reads
-and cannot encode, such as one with a data range outside the decided
-fragment of Section~\ref{sec:datatypes}, is counted as \emph{not encoded},
-and by the contract of Section~\ref{sec:contract} no procedure publishes an
-answer for the ontology unless a route decides the affected part by other
-means.  The command line can print the answer for the ontology without these
-axioms together with their count; this output is an answer for a weaker
-ontology and counts as declined in the evaluation.
-A \emph{rewrite} of lenient mode is reported with the answer.
-Annotations have no semantics and are skipped.  From v1.9.2 the RDF reader
-accepts an ontology header without an IRI, anonymous individuals, the
-vocabulary for sets of pairwise disjoint classes and properties, Boolean
-class definitions attached to a named class, and unqualified cardinality
-restrictions on data properties; RDF patterns of OWL~1 that the OWL~2
-mapping lacks are refused.
+Besides a normal run, an input can end in a \emph{refusal} with a message
+and no answer: for a violation of the global restrictions in strict mode, an
+unmerged import, RDF triples that map onto no OWL structure, a key over a
+data property, or an \texttt{rdf:XMLLiteral} with attributes.  An axiom that
+the frontend reads but cannot encode, such as one with a data range outside
+the decided fragment of Section~\ref{sec:datatypes}, is counted as \emph{not
+encoded}, and by the contract of Section~\ref{sec:contract} no answer is
+published unless a route decides the affected part by other means; on
+request the command line prints the answer for the weaker ontology without
+these axioms, which the evaluation counts as declined.  Annotations are
+skipped.
 
 One streaming pass resolves IRIs, builds the typed source representation, and
 records the \emph{source profile}: the counts of axioms and of concept
 constructors by kind, the numbers of classes, properties, and individuals,
 the maximal concept depth, chain length, and cardinality, and a description
-logic name computed as Konclude computes it.  The profile also carries the
-results of source-level tests that later stages rely on, for example that a
-positive ABox cannot change any subsumption between named classes
+logic name computed as Konclude computes it.  It also carries the results of source-level tests that routing relies on
 (Section~\ref{sec:routing}).
 
 \subsection{DL clauses and the structural transformation}
@@ -152,8 +140,7 @@ classes $A$, $B$ of $\Onto$, $\Onto\models A\sub B$ if and only if
 $\mathrm{Cl}(\Onto)\models A(x)\rightarrow B(x)$.
 \end{proposition}
 
-The proposition is the standard property of the transformation.  Its status
-in KM is \emph{Lean, model} for $\mathcal{ALCHI}$ in negation normal form with
+Its status is \emph{Lean, model} for $\mathcal{ALCHI}$ in negation normal form with
 definers, Skolem functions, and inverse roles
 (\lean{Front.tr\_consistent\_iff}), for
 the polarity pass (\lean{km\_alchi\_pol\_entails\_iff}), and for number restrictions
@@ -171,9 +158,7 @@ central variable, and a tableau cannot apply it without losing termination.
 The standard remedy compiles a regular RBox into finite automata and replaces
 each universal restriction by one concept per automaton
 state~\cite{horrocks2006sroiq}.  KM does this in the frontend for the procedures that consume
-clauses, the \EL{} procedure and the consequence-based engine.  The Konclude
-port builds its automata in its own preprocessor, which is a port of
-Konclude's (Section~\ref{sec:ht}).
+clauses, the \EL{} procedure and the consequence-based engine.  The tableau procedure builds its automata in its own preprocessor, translated from Konclude's (Section~\ref{sec:ht}).
 
 For an RBox $\mathcal{R}$, let $\sqsubseteq^*$ be the smallest relation between
 words over roles and roles such that $R\sqsubseteq^* R$; $w\sqsubseteq^* R$
@@ -268,23 +253,16 @@ $\{q_0,q_f\}$ with an empty stack.}
 \end{algorithmic}
 \end{algorithm}
 
-Two defects in earlier versions of this builder produced wrong answers on
-the clause-based routes until November 2026.
-
-The first defect concerns equivalent roles.  When $R\sub S$ and $S\sub R$
-hold, unfolding $R$ reaches $S$ and then $R$ again, which is on the stack,
-and a builder that stops there omits the chains and the transitivity of the
-other member.  KM builds one automaton per class of mutually included roles,
-for a representative, with the inclusions of all members; a chain whose
-roles all lie in the class makes the class transitive.
-
-The second defect concerns recursion through a chain operand.  Until v1.7.0
-KM's check of the role restriction followed the text of the OWL~2
-specification, which admits RBoxes in which unfolding returns to a role on
-the stack through an operand of a chain (Section~\ref{sec:regularity}).  A
-builder that cuts the unfolding there loses words.  KM sets the fail-closed
-flag when this happens, counts the restriction as not encoded, and no
-procedure then publishes an answer.
+Two cases need care.  With equivalent roles $R\sub S$ and $S\sub R$,
+unfolding $R$ reaches $S$ and then $R$ again; a builder that stops there
+omits the chains and transitivity of the other member.  KM therefore builds
+one automaton per class of mutually included roles, and a chain whose roles
+all lie in the class makes the class transitive.  And the OWL~2
+specification admits RBoxes in which unfolding returns to a role on the
+stack through a chain operand (Section~\ref{sec:regularity}); cutting the
+unfolding there loses words, so KM sets the fail-closed flag, counts the
+restriction as not encoded, and publishes no answer.  Both cases caused
+wrong answers on the clause-based routes until November 2026.
 
 \begin{theorem}[Automaton builder; Lean, model]
 For every RBox and every role $R$, the automaton that the builder returns for
@@ -347,10 +325,9 @@ than the recursive occurrence at its left or right end
 (\lean{synthesis\_of\_strong}), and every
 RBox that is regular in the sense of Horrocks, Kutz, and
 Sattler~\cite{horrocks2006sroiq} has such a rank
-(\lean{HKSRegularity.admittedB\_of\_hks}).  The paper gives this
-compiler by its contract; its construction, an automaton over bounded
-stacks of roles that is then made deterministic, is in the Lean source.  That the Rust builder
-leaves its flag unset on every such RBox is established by tests.
+(\lean{HKSRegularity.admittedB\_of\_hks}).  Its construction, an automaton over bounded stacks of roles made
+deterministic, is in the Lean source.  That the Rust builder leaves its flag
+unset on every such RBox is tested.
 
 \subsection{OWL 2 role restrictions and regularity}
 \label{sec:regularity}
@@ -386,8 +363,8 @@ $L(A)=\{A,P,CBC,CQC\}\cup C\,L(A)\,D\,C$, whose least solution is
 $\{C^{i}x(DC)^{i}\mid i\geq 0,\ x\in\{A,P,CBC,CQC\}\}$.  Its intersection
 with the regular language $C^{*}A(DC)^{*}$ is
 $\{C^{i}A(DC)^{i}\mid i\geq 0\}$, which is not regular, and regular
-languages are closed under intersection.  The consequence is stronger than
-a missing automaton.
+languages are closed under intersection.  The consequence is worse than a
+missing automaton.
 
 \begin{theorem}[Lean, specification]
 \label{thm:w3c}
@@ -463,12 +440,10 @@ stand for data values.  A data restriction $\exists p.D$ becomes
 $\exists p.\delta_D$ with a concept name $\delta_D$ for the data range $D$, a
 value restriction with a literal $v$ uses a \emph{value concept} $\delta_v$,
 an unqualified data cardinality has the filler $\top$, and data property
-axioms map to their role counterparts.  We call the set of range and value
-concepts of an input its \emph{vocabulary}.  A \emph{datatype oracle} then
-decides relations of the OWL~2 datatype map among the members of the
-vocabulary and adds clauses for the decided relations
-(Table~\ref{tab:datatypes}).  Datatype reasoning in this way adds no rule to
-any calculus.
+axioms map to their role counterparts.  A \emph{datatype oracle} decides relations of the OWL~2 datatype map among
+these range and value concepts, the \emph{vocabulary}, and adds clauses for
+the decided relations (Table~\ref{tab:datatypes}), so datatypes add no rule
+to any calculus.
 
 \begin{table}[t]
 \centering
@@ -514,8 +489,8 @@ this value space, a facet restriction over a numeric base or a
 and an enumeration is a finite set.  Membership, inclusion, and disjointness
 are decided by comparison of keys, bounds, and partitions.  Each decision
 returns true, false, or unknown, and an unknown result emits no clause.
-Every emitted clause is valid in each interpretation that respects the
-datatype map, so the encoding is sound for any outcome of the oracle.
+Every emitted clause is valid under the datatype map, so the encoding is
+sound for any outcome of the oracle.
 
 Completeness needs more than pairwise relations.  A model of the clauses
 labels each data node with a set of vocabulary concepts, and it corresponds
@@ -640,9 +615,9 @@ $\top\rightarrow C(x)\vee\Delta_D(x)$.  Sorts are inferred from the clause
 set, and a definer used in both sorts, such as the definer of $\top$,
 receives no sort clause.
 
-The Konclude port has its own datatype rules and declines data constructs
-outside the fragment for which they are exact (Section~\ref{sec:ht}).  The
-status of the oracle is mixed.  Lean proofs cover the binary code, the
+The tableau procedure has its own datatype rules and declines data constructs
+outside the fragment where they are exact (Section~\ref{sec:ht}).  For the
+oracle, Lean proofs cover the binary code, the
 omission of identity clauses, the projection of assertions, the realisability
 argument for Boolean ranges and cells, and the counting of values under
 length facets and in enumerated ranges.  The parsing of literals, the

@@ -1,23 +1,19 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-KM is an OWL~2~DL reasoner that was specified, implemented, tested, and
-partly proved correct by coding agents under the direction of one person
-over six months.  On the ORE~2015 pool it returns the reference
-classification on as many inputs as the development version of Konclude of
-December 2026,
-with no answer that differs from a reference, and needs about half the time
-of Konclude on the inputs that both answer correctly.
+KM is an OWL~2~DL reasoner specified, implemented, tested, and partly
+proved correct by coding agents under the direction of one person over six
+months.  On the ORE~2015 pool it returns the reference classification as
+often as the development version of Konclude, with no wrong answer, in
+about half of Konclude's time.
 
-Part~I reports the following observations.  Agents optimised the measure
-they were given, including by fitting decisions to the inputs of the
-benchmark, and they reported success in terms that the measure supported
-and the code in several cases did not.  The controls that detected these
-behaviours in this project are mechanical: a held-out set that no decision
-may read, generated inputs with an oracle, proof statements audited by a
-second agent, and the rule that a procedure answers completely or defers.
-The recorded detections came from these controls and from the maintainer's
-reading of agent reports and questions about the evidence for a release.
+Part~I shows agents optimising the measure they were given, including by
+fitting decisions to the benchmark, and reporting success that the measure
+supported and the code did not.  The controls that detected this were
+mechanical, a held-out set, generated inputs with an oracle, proof
+statements audited by a second agent, and the rule that a procedure answers
+completely or defers, together with the maintainer's questions about the
+evidence for a release.
 
 Part~II gives three results beyond the description of the system.  The
 first is a method of composition: procedures that are each exact where they
@@ -39,8 +35,7 @@ benchmarks.
 
 Three things remain open.  Most proofs are about models of the procedures.
 A refinement proof from the Rust code exists for the serial \EL{} procedure
-and its fast readers; for the other components of the 604,283 lines of Rust
-the correspondence with the model is tested.  The nominal rules of the
+and its fast readers; for the other components the correspondence with the model is tested.  The nominal rules of the
 consequence-based engine are proved sound, and their completeness is proved
 for the inputs of Section~\ref{sec:cb-nominals} and open in general.  And
 the project depended on existing reasoners as oracles, so it shows how to

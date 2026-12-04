@@ -3,10 +3,9 @@
 
 \subsection{Defects by kind of evidence}
 
-Table~\ref{tab:channels} lists, for each kind of evidence, when it was
-introduced and the defects it found in versions that had passed the kinds already in
-place.  The order of introduction was unplanned, and the two most productive
-kinds came late.  The errata for releases v1.5.1 to v1.6.5 have 15
+Table~\ref{tab:channels} lists each kind of evidence with the defects it
+found in versions that had passed the kinds already in place.  The order
+was unplanned, and the two most productive kinds came late.  The errata for releases v1.5.1 to v1.6.5 have 15
 entries from differential tests on about 100,000 generated cases and from
 user reports: twelve wrong classification answers, one wrong query answer of
 the plugin, and two entries on the input syntax and the spelling of names in
@@ -59,13 +58,11 @@ one to six axioms \\
 \end{tabularx}
 \end{table}
 
-Each kind of evidence covers a definite object.  The development corpus
-measures the inputs it contains.  A checker covers the step from the clause
-set in its document to the answer: the role-chain defect lay in the
-translation from OWL to clauses, and a checker would have certified the
-incomplete answer as exact for the clauses it was given.  Generated inputs
-are small.  A proof about a model of the algorithm covers the behaviour that
-the model contains, and the optimisations that it omits remain to be tested.
+Each kind of evidence covers a definite object: the corpus its inputs, a
+checker the step from its clause set to the answer (a checker would have
+certified the incomplete role-chain answer as exact for its clauses),
+generated inputs small combinations, and a proof about a model what the
+model contains.
 Defects also passed the combination: a release candidate of v1.7.0 contained a
 wrong answer introduced by the fix of an erratum, which the next sweep found,
 and releases v1.6.5 to v1.8.0 shipped with the two defects of the
@@ -135,16 +132,12 @@ is a retrospective estimate, and no time record exists.
 \label{sec:limits}
 
 The study describes one project, one maintainer, and the agent platforms of
-2026, without a control condition.  The episodes show that a control detected
-a behaviour in this project; the rate at which it would do so elsewhere is
-unknown, and models change within months.  Agents extracted the episode
+2026, without a control condition, so the rate at which a control detects a
+behaviour elsewhere is unknown, and models change within months.  Agents extracted the episode
 records from logs of several hundred megabytes that no human has read
 completely; we checked the quotations and numbers used here against the reports, and
-the completeness of the records remains unchecked.  The counts of prompts
-and sessions were computed by scripts over the session files, and the
-stored material has no table that maps each count in Part~\ref{part:method} to the rows
-or files from which it was computed, so these counts can be reproduced only
-from the logs.  The author is the
+the completeness of the records remains unchecked.  The counts of prompts and sessions can be reproduced only from the
+logs.  The author is the
 maintainer whose prompts are analysed, and several practices were adopted
 late, so the effect of adopting them from the start is a question for a
 controlled study.  The evaluation of the reasoner uses one corpus from

@@ -1,11 +1,9 @@
 \section{Preliminaries and architecture}
 \label{sec:prelim}
 
-This part describes KM for readers who build reasoners.  The three main
-procedures are given with their definitions, rules, and algorithms, and
-Appendix~\ref{app:tables} lists every technique with its default setting.
-Each statement about correctness carries one of five labels, which name the
-object that the evidence is about.  \emph{Lean, model} means that the
+Appendix~\ref{app:tables} lists every technique of KM with its default
+setting.  Each statement about correctness carries one of five labels that
+name the object the evidence is about.  \emph{Lean, model} means that the
 statement is proved in Lean about a model of the algorithm that was written
 from the Rust code; we name the theorem.  \emph{Lean, refinement} means that
 the statement is proved in Lean about a translation of the Rust functions
@@ -19,10 +17,7 @@ syntactic conditions of OWL~2 that involves no algorithm of KM.
 \emph{Tested} means that the evidence is differential testing.  A
 proposition without a label is proved in the text.  All Lean
 proofs use only the axioms \texttt{propext}, \texttt{Classical.choice}, and
-\texttt{Quot.sound}.  We use \emph{exact} for an answer that equals the
-answer defined below, \emph{proved} for a Lean theorem, and \emph{checked}
-for a run that a Lean checker accepted.  Section~\ref{sec:cert} gives the
-scope of each kind of evidence.
+\texttt{Quot.sound}.  Section~\ref{sec:cert} gives the scope of each kind of evidence.
 
 \subsection{Description logic and semantics}
 
@@ -81,8 +76,7 @@ $\Onto\cup\{(A\sqcap\neg B)(x)\}$ is inconsistent for a fresh individual $x$.
 \subsection{Exact answers and deferral}
 \label{sec:contract}
 
-KM has several procedures, each of
-which is exact on some inputs and declines the others, and it composes them.
+
 
 \begin{definition}[Exact partial procedure]
 A \emph{partial procedure} $P$ maps an ontology to an answer triple or to the
@@ -97,12 +91,11 @@ encoding cannot carry, or cannot establish that its search was exhaustive
 returns $\mathsf{defer}$.  The composition
 $P_1\triangleright P_2$, which returns $P_1(\Onto)$ unless it is
 $\mathsf{defer}$ and then $P_2(\Onto)$, is exact when both are, and so is a
-race that publishes the first answer that arrives.  Exactness of the whole
-system therefore reduces to exactness of each procedure, and a faster
-procedure can be added without a proof that it is complete.  The price is that
-every optimisation must be able to tell whether it applied soundly, and the
-defects of Section~\ref{sec:own} are, almost without exception, cases in which
-a procedure answered when it should have deferred.
+race that publishes the first answer that arrives.  Exactness of the system
+reduces to exactness of each procedure, and a faster procedure can be added
+without a completeness proof.  In exchange every optimisation must detect
+whether it applied soundly; nearly all defects of Section~\ref{sec:own} are
+cases in which a procedure answered where it should have deferred.
 
 The same principle governs the encoding of the input.  The frontend counts
 every axiom or clause that a procedure's input format cannot represent, and a
@@ -111,18 +104,11 @@ constructs relevant to it; the count is printed with every answer.
 
 \subsection{Architecture}
 
-KM is one executable.  The command \texttt{km classify} acts as a supervisor
-that runs the frontend, selects a route (Section~\ref{sec:routing}), and
-executes the procedures of the route either in its own process, for small
-inputs, or as child processes of the same binary, so that the memory of a
-finished or abandoned procedure returns to the operating system and a watchdog
-can enforce limits on the process tree.  A classification passes through six
-stages: parsing and validation against the OWL~2~DL restrictions; profiling
-and route selection; normalisation to clauses or to Konclude's concept
-structures; execution of one procedure or of a portfolio; a check of the
-evidence and of coverage (every declared class must have a row in a row-form
-answer); and the mapping of the answer to the IRIs of the source.  Figure~\ref{fig:architecture}
-shows these stages.
+KM is one executable.  A supervisor runs the frontend, selects a route
+(Section~\ref{sec:routing}), and runs its procedures in its own process for
+small inputs and otherwise as child processes, so that memory returns to the
+operating system and a watchdog can limit the process tree.
+Figure~\ref{fig:architecture} shows the six stages of a classification.
 
 \input{sections/fig-architecture}
 
@@ -130,13 +116,12 @@ We distinguish three notions.  A \emph{procedure} is a reasoning algorithm
 with its data structures.  An \emph{encoding} is a translation of the source
 into the input of a procedure, such as clauses with or without individuals.
 A \emph{route} is a choice of encodings, procedures, and budgets for one
-input (Section~\ref{sec:routing}).  The three main procedures have
-overlapping domains.  The \EL{} completion (Section~\ref{sec:el}) is complete
+input (Section~\ref{sec:routing}).  The three main procedures overlap.  The \EL{} completion (Section~\ref{sec:el}) is complete
 on Horn ontologies of a fixed shape and takes polynomial time.  The
 consequence-based engine (Section~\ref{sec:cb}) accepts every clause set and
 derives all subsumers of every class in one saturation; it is complete for
 clause sets without individuals, has a mode for nominals and ABoxes, and is
-fast on ontologies whose disjunctions interact little.  The Konclude port
+fast on ontologies whose disjunctions interact little.  The tableau procedure
 (Section~\ref{sec:ht}) reads the source axioms, decides one satisfiability
 question at a time by model construction, and is the stronger procedure for
 inputs with individuals and for inputs on which few subsumption tests each

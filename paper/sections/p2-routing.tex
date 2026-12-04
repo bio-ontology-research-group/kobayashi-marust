@@ -1,11 +1,10 @@
 \section{Choosing and combining procedures}
 \label{sec:routing}
 
-Given three procedures with different strengths, KM has to decide for each
-input which to run, in what order, and with what budgets.  We call such a
-decision a \emph{route}.  Section~\ref{sec:fitting} described how the first
-route policy came to be fitted to the benchmark.  This section describes the
-policy that replaced it and the conditions that make each decision safe.
+For each input KM decides which procedures to run, in what order, and with
+what budgets, a \emph{route}.  This section describes the policy that
+replaced the fitted one of Section~\ref{sec:fitting} and the conditions
+that make each decision safe.
 
 \subsection{Decision classes}
 
@@ -21,16 +20,12 @@ procedures that are all exact on the input, so it affects cost only.  A
 with one threshold, the decision is monotone in that measure, and it too
 affects cost only.
 
-A fourth class existed until v1.5.3: \emph{fitted} conditions, which were
-bands with two bounds, conjunctions of numeric thresholds, or equalities on
-counts.  The inventory for v1.5.4 found more than twenty of them, and five
-bands of one condition each admitted exactly one ontology of a sample of 592.
-All were removed.  A
-condition of class C or R is kept only if it admits at least 0.5\% of the
-development pool, which is nine ontologies, and its threshold was fixed on
-one half of the pool and evaluated on the other.  Because conditions of
-classes C and R choose among exact procedures, a wrong choice costs time and
-cannot cost correctness; the argument for correctness rests on class S alone.
+The more than twenty fitted conditions of v1.5.3 (bands, conjunctions of
+thresholds, equalities on counts) were removed.  A condition of class C or R
+must admit at least 0.5\% of the development pool, nine ontologies, with
+its threshold fixed on one half of the pool and evaluated on the other.  A
+wrong choice of class C or R costs time and never correctness, which rests
+on class S alone.
 
 \subsection{Semantic conditions}
 
@@ -74,11 +69,9 @@ $\mathcal{T}\cup\mathcal{A}$ with $d\in A^{\I'}\setminus B^{\I'}$.  The
 converse direction is monotonicity of entailment.
 \end{proof}
 
-The test is a whitelist over the kinds of axioms, so an unknown kind fails
-it.  When it succeeds, KM classifies the TBox alone with the \EL{} procedure
-or the consequence-based engine, where its ground context would otherwise
-repeat the closure of the ABox.  On two ORE ontologies this changes a timeout
-into an answer in under two seconds.
+The test is a whitelist over the kinds of axioms.  When it succeeds, KM
+classifies the TBox alone, which on two ORE ontologies turns a timeout into
+an answer in under two seconds.
 
 Two further certificates concern number restrictions beside an ABox.  Call two
 roles \emph{dependent} when one RBox axiom mentions both, and call a role
@@ -109,10 +102,8 @@ no import, the models of the TBox are closed under disjoint unions, the
 taxonomy is that of the TBox, and the ontology is consistent exactly when
 no asserted class is unsatisfiable.  If every assertion has the form
 $(\exists R.C)(a)$ for one role $R$ that occurs in no TBox concept, the same
-holds with the fillers $C$ in place of the asserted classes.  One earlier condition of
-this kind was wrong: it treated a TBox as separable from the ABox although a
-nominal occurred in a domain or range axiom, and a subsumption that needs
-the ABox was missed (Section~\ref{sec:own}).
+holds with the fillers $C$ in place of the asserted classes.  An earlier condition of this kind ignored nominals in domain and range
+axioms and missed a subsumption (Section~\ref{sec:own}).
 
 \subsection{Route policy}
 \label{sec:policy}
@@ -125,8 +116,7 @@ them, and a forced route that drops part of the input publishes nothing.
 \begin{table}[t]
 \centering
 \caption{The route policy of v1.9.2 in order of evaluation.  S marks a
-semantic condition or certificate and C a construct condition.  ``CB'' is
-the consequence-based engine and ``port'' the Konclude port.  The
+semantic condition or certificate and C a construct condition.  ``CB'' is the consequence-based engine and ``tableau'' the tableau procedure.  The
 conditions refer to a partition of the inputs without rules, tested in this
 order: D, one class assertion per individual, inequality axioms, data
 ranges, and no other ABox axiom; P, an ABox for which positive ABox
@@ -140,11 +130,11 @@ separation holds; N, any other input with an ABox or a nominal.}
 1 & rules occur and the frontend rewrote every one into an inclusion guarded by nominals & S & CB in nominal mode \\
 2 & DL-safe rules occur & S & rule route (Section~\ref{sec:rules}) \\
 3 & N; the certificate of inert role edges or of existential witnesses holds & S & default portfolio on the TBox with probe classes \\
-4 & N; inverse-cardinality separation & S & port with the typed ABox; on deferral CB in nominal mode \\
-5 & N; number-role separation & S & port on the TBox with proxies and CB in nominal mode; first complete answer \\
-6 & D, or N with an ABox of class assertions, object property assertions, and inequalities only, without role chains, $\Self$, and the universal role & C & port and CB in nominal mode, combined as in the default portfolio \\
+4 & N; inverse-cardinality separation & S & tableau with the typed ABox; on deferral CB in nominal mode \\
+5 & N; number-role separation & S & tableau on the TBox with proxies and CB in nominal mode; first complete answer \\
+6 & D, or N with an ABox of class assertions, object property assertions, and inequalities only, without role chains, $\Self$, and the universal role & C & tableau and CB in nominal mode, combined as in the default portfolio \\
 7 & N; the certificate of atomic class assertions holds & S & default portfolio on the TBox \\
-8 & N & S & port and CB in nominal mode, combined as in the default portfolio \\
+8 & N & S & tableau and CB in nominal mode, combined as in the default portfolio \\
 9 & no ABox, nominals, or rules; source in the language of Section~\ref{sec:el} & S & \EL{} procedure; on deferral the default portfolio \\
 10 & P and \EL{} source & S & \EL{} procedure on the TBox; on deferral the default portfolio \\
 11 & otherwise & & default portfolio \\
@@ -159,58 +149,27 @@ Section~\ref{sec:contract}; Figure~\ref{fig:portfolio} shows its decisions.
 
 \input{sections/fig-portfolio}
 
-  When the residual of Section~\ref{sec:el-cert} is small, the
-\EL{} procedure with model check runs first and its answer, if it passes the
-check, is published.  The Konclude port runs in the complete-or-defer
-configuration as a child process, and the supervisor starts the two other
-procedures in one of three ways.  In the common case it starts the
-consequence-based engine at once, before the input of the port is
-prepared, and both run in parallel.  When the port's answer would be
-accepted on arrival, which is the case when the port takes the complete
-input under trigger absorption, when it marks its answers as complete, or
-when a proxy certificate holds, the port runs alone for at most 180~s by default and
-the engine starts afterwards, a period that an active export of a model
-extends to twice the limit plus 3~s while the port reports that its answer
-will be taken; a port worker for a typed ABox with nominals
-whose source TBox has no nominal is excepted and takes the common case,
-since the nominal mode of the engine is usually the faster arm there.  And the port runs to its end before the
-engine is started, so that the two process trees never exist together, for
-the projection by existential witnesses and for a typed ABox with at least
-100,000 class expressions.  The winner is chosen by a fixed rule in place
-of arrival time:
-the answer of the consequence-based engine is published whenever that engine
-finishes, and the answer of the port is published only when the engine
-fails, exhausts its memory, or is still running when the port's budget has
-elapsed.  A second mode publishes the first complete answer and is used
-by rule~5 of Table~\ref{tab:policy}, where the nominal mode of the engine is
-the slower arm.  In both modes the published
-answer is the same triple when both arms answer, since both are exact; the
-rule fixes which process is waited for.  A process that defers is ignored,
-and if all defer KM reports that it has no answer.  When the automatic policy selected a single procedure that answers
-completely or defers, namely the \EL{} procedure, the port alone, one of two
-nominal specialists for certified classes of inputs with nominals and
-number restrictions, or one of three
-engine configurations chosen by a screen of the source, a deferral is
-followed by a second route: the default portfolio
-with the separation certificate when the input has an independently
-separable large ABox, otherwise the engine in nominal
-mode for the inputs N and D of Table~\ref{tab:policy}, and the default
-portfolio for all others.  A route that the caller names has no second
-route.
+  When the residual of Section~\ref{sec:el-cert} is small, the \EL{}
+procedure with model check runs first.  Otherwise the tableau procedure and
+the consequence-based engine start in one of three ways.  In the common
+case both run in parallel.  When the tableau answer would be accepted on
+arrival (complete input under trigger absorption, answers marked complete,
+or a proxy certificate), the tableau procedure runs alone for at most 180~s
+before the engine starts.  For projections and typed ABoxes with at least
+100,000 class expressions the tableau procedure runs to its end first, so
+that the two process trees never coexist.  A fixed rule, not arrival time,
+picks the published answer: the engine's whenever it finishes, the tableau
+answer only when the engine fails, exhausts its memory, or outlasts the
+tableau budget.  Rule~5 of Table~\ref{tab:policy} instead publishes the
+first complete answer.  Since both arms are exact, the published triple is
+the same either way; a deferring process is ignored.  When the policy selected a single procedure and it defers, a second route
+follows: the engine in nominal mode for inputs N and D of
+Table~\ref{tab:policy}, otherwise the default portfolio.
 
-Resource conditions govern the execution.  The frontend runs inside the
-supervisor for small inputs and as a child process otherwise.  The \EL{}
-procedure runs inside the supervisor in two cases: when the source is
-smaller than 4~MiB and consists of a class hierarchy without roles, ABox,
-or constructors other than intersections of names, and, for a source of any
-size, when the number of distinct classes is below nine tenths of the
-number of logical axioms.  All other inputs keep the child process, so that
-its memory returns to the operating system.  The number of
-threads of the consequence-based engine is 1, 8, or 16 by the size of the
-input.  A watchdog enforces the memory limit on the whole process tree,
-since a child that the operating system kills cannot defer by itself.  The
-engine has a cap of 18~GiB and 190~s per attempt, after which the supervisor
-retries once on one thread with the per-function strategy.
+Resource conditions only govern execution: small inputs run inside the
+supervisor, the engine uses 1, 8, or 16 threads by input size, a watchdog
+enforces the memory limit on the whole process tree, and the engine has a
+cap of 18~GiB and 190~s per attempt before the single-thread retry.
 
 \subsection{Rewrites before the frontend}
 
@@ -222,8 +181,7 @@ DL-safe rules are grounded, with object variables over the named individuals
 and data variables over a finite set of values (Section~\ref{sec:rules}),
 when a rule with data variables has at most 100,000 ground tuples; a rule
 above this limit makes the worker defer.  A number
-restriction with a bound of 128 or more is kept symbolic for the Konclude
-port, whose rules count neighbours, and is expanded into clauses only for
+restriction with a bound of 128 or more is kept symbolic for the tableau procedure, whose rules count neighbours, and is expanded into clauses only for
 the consequence-based engine.  Flat terminologies are read by the readers of Section~\ref{sec:el-opt},
 which state their own conditions.
 Terminologies that consist largely of axioms $A\sub\neg\exists r.B$ are
@@ -237,9 +195,8 @@ with at least 10,000 assertions and no import or negative property
 assertion, and used when it halves the number of assertions.  For such a TBox the models are closed under disjoint
 unions, so the taxonomy of a consistent $\mathcal{T}\cup\mathcal{A}$ equals
 the taxonomy of $\mathcal{T}$ (proved in Lean), and what remains is the
-consistency of $\mathcal{T}\cup\mathcal{A}$.  The quotient is built so that
-consistency of $\mathcal{T}\cup\mathcal{Q}$ implies consistency of
-$\mathcal{T}\cup\mathcal{A}$, by three transformations.  Of the connected
+consistency of $\mathcal{T}\cup\mathcal{A}$.  The quotient is built by three transformations so that consistency of
+$\mathcal{T}\cup\mathcal{Q}$ implies that of $\mathcal{T}\cup\mathcal{A}$.  Of the connected
 components of the ABox graph that are equal up to a renaming of individuals,
 and of string values that no data range of the ontology distinguishes, one
 representative is kept; this step preserves consistency in both directions.
@@ -305,8 +262,6 @@ s(x,y)\wedge v(y,n)\wedge n\geq 0\rightarrow D(x)
 \]
 entails $A\sub D$: the domain axiom of $t$ gives $s(b,c)$, the rule gives
 $D(b)$, and every instance of $A$ is $b$ or $c$.  For such inputs the rule worker classifies as well.
-Until v1.5.5 KM classified them without the rules and reported the rules as
-dropped.
 
 \subsection{Checks before an answer is published}
 
@@ -315,12 +270,8 @@ unencoded axioms and clauses relevant to the worker must be zero.  If a Lean
 checker exists for the kind of evidence that the worker produced and checking
 is enabled, the checker must accept it (Section~\ref{sec:cert}).  And a
 \emph{coverage guard} requires that an answer given as rows contains a row
-for every declared class.  The guard exists because a taxonomy lists pairs,
-so a class that a worker lost is indistinguishable from a class without a
-named superclass.  One generated ontology exposed this: a preprocessing step
-deleted the only clause that mentioned a class $C$, the merged answer
-published $C$ without superclasses although $C\sub Q$ was entailed, and
-because the faulty worker raced a correct one, the wrong answer appeared in
-about half of the runs.  The guard removes answers and never changes one, so
-it preserves exactness.  It does not yet cover answers given as lists of
-pairs, which the Konclude port produces.
+for every declared class.  Without it, a class that a worker lost is indistinguishable from a class
+without named superclasses; one generated ontology produced exactly this in
+about half of the runs, because the faulty worker raced a correct one.  The
+guard only removes answers, so it preserves exactness; it does not yet cover
+the pair lists of the tableau procedure.

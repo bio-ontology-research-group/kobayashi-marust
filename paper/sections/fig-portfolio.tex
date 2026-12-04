@@ -2,37 +2,48 @@
 \centering
 \begin{tikzpicture}[
   font=\small,
-  q/.style={draw, rounded corners=6pt, align=center, inner sep=3pt, text width=3.0cm, fill=black!4},
-  st/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, text width=#1},
-  st/.default=3.0cm,
-  arr/.style={-{Stealth[length=2mm]}, semithick},
-  lab/.style={font=\footnotesize, inner sep=1pt},
-  node distance=6mm and 7mm]
-\node[q] (q1) {residual of the \EL{} certificate small?};
-\node[st=3.0cm, right=10mm of q1] (el) {\EL{} procedure with model check};
-\node[st=2.0cm, right=12mm of el] (pub1) {publish};
-\node[q, below=of q1] (q2) {port's answer accepted on arrival?};
-\node[st=3.2cm, right=10mm of q2] (alone) {port alone, at most 180~s, then the engine};
-\node[q, below=of q2] (q3) {projection or typed ABox of at least 100,000 class expressions?};
-\node[st=3.2cm, right=10mm of q3] (seq) {port to its end, then the engine};
-\node[st=3.6cm, below=of q3] (par) {port and consequence-based engine in parallel (common case)};
-\node[st=4.4cm, right=10mm of par, yshift=-6mm] (rule) {publish the engine's answer when it finishes; the port's answer when the engine fails, exhausts its memory, or runs past the port's budget};
-\node[st=3.6cm, below=7mm of par] (fb) {all defer: second route, or no answer};
+  q/.style={draw=blue!55!black, fill=blue!7, rounded corners=7pt, align=center,
+    inner sep=4pt, text width=3.3cm, minimum height=1.15cm},
+  st/.style={draw=black!60, fill=black!3, rounded corners=2pt, align=center,
+    inner sep=4pt, text width=3.5cm, minimum height=1.15cm},
+  ok/.style={draw=green!45!black, fill=green!10, rounded corners=9pt, align=center,
+    inner sep=4pt, text width=3.3cm, minimum height=0.9cm},
+  no/.style={draw=red!50!black, fill=red!7, rounded corners=9pt, align=center,
+    inner sep=4pt, text width=3.3cm, minimum height=0.9cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, black!70},
+  lab/.style={font=\footnotesize\itshape, inner sep=1.5pt, text=black!75},
+  hdr/.style={font=\footnotesize\bfseries, text=black!60}]
+\node[hdr] at (0,1.15) {Question};
+\node[hdr] at (4.9,1.15) {How the arms start};
+\node[hdr] at (9.8,1.15) {Answer};
+\node[q]  (q1) at (0,0)    {Is the residual of the \EL{} certificate small?};
+\node[st] (el) at (4.9,0)  {\EL{} procedure with model check};
+\node[ok] (pub) at (9.8,0) {publish};
+\node[q]  (q2) at (0,-2.0) {Is the tableau answer accepted on arrival?};
+\node[st] (alone) at (4.9,-2.0) {tableau procedure alone for at most 180~s, then the engine};
+\node[q]  (q3) at (0,-4.0) {Projection, or a typed ABox with ${\geq}\,$100,000 class expressions?};
+\node[st] (seq) at (4.9,-4.0) {tableau procedure to its end, then the engine};
+\node[st] (par) at (4.9,-6.0) {tableau procedure and consequence-based engine in parallel (common case)};
+\node[draw=black!60, fill=yellow!8, rounded corners=2pt, align=flush left, inner sep=5pt,
+  text width=3.3cm, minimum height=5.3cm] (rule) at (9.8,-4.0)
+  {\textbf{Publication rule}\\[2pt] the engine's answer when the engine finishes;\\[2pt] otherwise the tableau answer when the engine fails, exhausts its memory, or is still running at the tableau budget};
+\node[no] (def) at (9.8,-7.6) {all arms defer: second route, or no answer};
 \draw[arr] (q1) -- node[lab, above]{yes} (el);
-\draw[arr] (el) -- node[lab, above, yshift=1pt]{passes} (pub1);
-\draw[arr] (el.south) -- ++(0,-2.5mm) -| node[lab, pos=0.25, above]{fails} ($(q1.south)!0.5!(q2.north)$);
+\draw[arr] (el) -- node[lab, above]{passes} (pub);
+\draw[arr] (el.south) -- ++(0,-0.45) -| node[lab, pos=0.3, below]{fails} ($(q2.north east)+(-0.5,0)$);
 \draw[arr] (q1) -- node[lab, left]{no} (q2);
 \draw[arr] (q2) -- node[lab, above]{yes} (alone);
 \draw[arr] (q2) -- node[lab, left]{no} (q3);
 \draw[arr] (q3) -- node[lab, above]{yes} (seq);
-\draw[arr] (q3) -- node[lab, left]{no} (par);
-\draw[arr] (alone.east) -- ++(4mm,0) |- (rule.north east -| rule.north);
-\draw[arr] (seq.south) -- (seq.south |- rule.north);
-\draw[arr] (par.east) -- (par.east -| rule.west);
-\draw[arr] (rule.south) |- (fb.east);
+\draw[arr] (q3.south) |- node[lab, pos=0.3, left]{no} (par.west);
+\draw[arr] (alone) -- (alone -| rule.west);
+\draw[arr] (seq) -- (seq -| rule.west);
+\draw[arr] (par) -- (par -| rule.west);
+\draw[arr] (rule) -- node[lab, right]{an arm answers} (pub);
+\draw[arr] (rule) -- (def);
 \end{tikzpicture}
 \caption{The default portfolio of Section~\ref{sec:routing}.  Every arm
-answers completely or defers, so the rule for publication fixes only which
+answers completely or defers, so the publication rule fixes only which
 process is waited for; when both arms answer, the published answer is the
 same.}
 \label{fig:portfolio}

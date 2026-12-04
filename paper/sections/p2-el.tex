@@ -159,14 +159,12 @@ closure of the role hierarchy, computed once.}
 \end{algorithmic}
 \end{algorithm}
 
-Algorithm~\ref{alg:el} is the procedure as implemented.  A fact is stored
-when it is derived and processed when it is taken from the queue, so every
-fact enters the queue at most once, and the number of iterations is bounded
-by the number of possible facts, $|\mathcal{X}|^2+|\mathcal{X}|^2|\NR|$.  A
-rule with two premises fires when the second of its premises is processed,
-at which time the first is stored; the conjunction index lists each axiom
-under both operands for this purpose.  The fixpoint is therefore independent
-of the schedule.  The invariant of the correctness proof is that every rule
+Algorithm~\ref{alg:el} is the procedure as implemented.  Every fact enters
+the queue at most once, which bounds the iterations by the number of
+possible facts.  A rule with two premises fires when the second premise is
+processed, at which time the first is stored (the conjunction index lists
+each axiom under both operands), so the fixpoint is independent of the
+schedule.  The invariant of the correctness proof is that every rule
 instance whose premises have all been processed has its conclusion stored,
 and that every processed label has registered its propagations; the measure
 $2(\mathit{bound}-|\mathit{facts}|)+|\mathit{queue}|$ decreases in every
@@ -175,14 +173,10 @@ item and one stored fact.  Because super-role edges are materialised by rule
 Role, the rules Ex$^-$ and Chain match roles exactly and need no hierarchy
 lookup.
 
-The Lean model of item~3 of Theorem~\ref{thm:el} differs from the Rust loop
-in three documented points: the model lifts an edge one step of the role
-hierarchy at a time where Rust uses the precomputed closure; the model
-computes the conclusions of an item from the store as it was when the item
-was taken; and the model seeds the context of $\bot$, which Rust omits and
-which makes no difference because the frontend never emits $\bot$ as the
-filler of an existential.  A second proof removes the need for these
-arguments on the default path.  The serial loop of the plain \EL{} route is
+The Lean model of item~3 differs from the Rust loop in three documented
+points (one-step role lifting, conclusions computed from the store at the
+time an item is taken, and seeding of the context of $\bot$).  A second
+proof removes these differences on the default path: the serial loop of the plain \EL{} route is
 written in the subset of Rust that Charon and Aeneas translate to Lean, with
 the label and edge stores behind three traits, and the theorems are about
 the translated functions (\emph{Lean, refinement}).  For trait
@@ -202,21 +196,11 @@ parsed OWL source for one run (\lean{ELFrontCheck.front\_exact}).
 \subsection{Optimisations}
 \label{sec:el-opt}
 
-The following techniques change the cost of Algorithm~\ref{alg:el} and leave
-its result unchanged.  Table~\ref{tab:opt-el} in the appendix lists them with
-their origin.
-
-Concepts and roles are
-integers.  For each concept $A$ one contiguous record holds the right sides
-of its NF1 axioms, its conjunction partners sorted by partner, its NF3 axioms,
-and its NF4 axioms, so the four loops at lines 6 to 11 read one cache line
-sequence.  The conjunction join scans the shorter of the partner list and the
-label and looks up the other by binary search.
-
-The queue is organised by context: items are grouped by the context they
-modify, and a context is drained before the next is activated, as in
-ELK~\cite{kazakov2011concurrent}.  The tables of one context then stay in
-cache.
+The following techniques change the cost of Algorithm~\ref{alg:el} and not
+its result (Table~\ref{tab:opt-el} gives their origin).  Each concept has
+one contiguous record of its NF1, conjunction, NF3, and NF4 axioms, so the
+loops at lines 6 to 11 read memory sequentially, and the queue drains one
+context before activating the next, as in ELK~\cite{kazakov2011concurrent}.
 
 For parallel saturation with $W$ worker threads, context number $c$ is
 owned by worker $c\bmod W$, which holds the label of $c$, its outgoing
@@ -230,23 +214,18 @@ which joins the incoming link with the propagation table of $D$, tests
 $\bot$ in the label of $D$, and applies the chains whose middle context is
 $D$.  A conclusion about a context of another worker is a message to its
 owner, of one of two kinds, a new member of a label or a new edge, and
-messages are sent in batches per destination.  A fact is inserted into the
-table of its owner once and queues one item; since both sides of a join
-register in the table of the context before they scan it, and one thread
-executes them in sequence, the later of the two finds the earlier, and the
-result is the least fixpoint of the serial loop.  Termination is detected
+messages are sent in batches per destination.  Since both sides of a join register in the table of the context before
+scanning it, and one thread executes them in sequence, the later finds the
+earlier, and the result is the least fixpoint of the serial loop.  Termination is detected
 by a shared counter of credits~\cite{mattern1989credit}: a worker holds one
 credit while its queue, its outgoing buffers, or its inbox is non-empty,
 and every batch holds one credit from before it becomes visible until the
 receiver, having taken its own credit again, has applied it.  New work is
 created only by a holder of a credit, so a counter of zero is stable and
 shows that no item is queued and no message is in flight; the workers stop
-when they observe it.  Labels
-are rebuilt in sorted order at the end, so the output is identical byte for
-byte to that of the serial run.  Parallel saturation is an option
-set in the environment; the default is the serial loop, which carries
-the refinement proof and was 1.2\% slower in total on the ontologies on
-which the parallel schedule had been tuned.
+when they observe it.  The output is identical byte for byte to that of the serial run.
+Parallel saturation is optional; the default is the serial loop, which
+carries the refinement proof and was 1.2\% slower in total.
 
 If the residual is empty and the ontology
 consists only of NF1 axioms between names, the taxonomy is reachability in a
@@ -256,10 +235,9 @@ successor closures in reverse order; on a cycle it falls back to
 Algorithm~\ref{alg:el}.  Whenever this path answers, its rows are exact
 (\emph{Lean, model}: \lean{acyclicNF1\_exact}).
 
-For very large flat terminologies the
-normalisation itself dominates the running time, and three readers classify
-such sources directly from the text.  Each accepts a strict line grammar of
-the functional syntax and declines on any other line.
+For very large flat terminologies normalisation dominates the running
+time, and three readers classify such sources directly from the text, each
+accepting a strict line grammar and declining on any other line.
 
 The \emph{flat reader} accepts declarations, subclass axioms $A\sub B$ between
 names, disjointness of names, existential leaves $A\sub\exists r.B$, and
@@ -288,13 +266,9 @@ graph and the rules, and a rule without a head that fires on such a closure
 makes the reader decline.  Whenever the reader answers, its rows equal
 entailment by the rule set with the ABox (\emph{Lean, model}:
 \lean{sparseHorn\_exact}, \lean{sparseHornABox\_exact}; the rounds
-\emph{Lean, refinement}: \lean{sparse\_rows\_exact}).  The reader declines
-union definitions together with conjunctive rules, definitions, or rules
-$\exists r.F\sub H$; role inclusions together with definitions that have
-existential operands; a nominal definition together with any existential; and
-an individual asserted into a nominal class of which it is not an
-enumerated member.  These four conditions were added after the
-counterexamples of Section~\ref{sec:own}.
+\emph{Lean, refinement}: \lean{sparse\_rows\_exact}).  It also declines four combinations of constructs on which counterexamples
+of Section~\ref{sec:own} showed it wrong, such as role inclusions together
+with definitions that have existential operands.
 
 The \emph{union reader} accepts named edges, existential edges, transitive
 roles, and definitions $D\equiv A_1\sqcup\cdots\sqcup A_n$.  It starts from
@@ -309,9 +283,7 @@ between distinct names is entailed and the ontology is consistent
 (\lean{emptyScreen\_exact}).  The line parsers of all readers are
 \emph{tested}.
 
-To limit memory, the parse tree is released before saturation and the indexes
-before output, large clause sets are streamed to the worker in a
-length-prefixed binary format, and output rows are dictionary coded.
+
 
 \subsection{Canonical-model checking and repair}
 \label{sec:el-cert}
@@ -347,8 +319,12 @@ $\Onto$ supply upper bounds (Algorithm~\ref{alg:repair}).
 \caption{One repair pass with seed $k$.  A \emph{violation} is a residual
 clause with a substitution into the elements of the current interpretation
 under which the body holds and no head literal holds.  A \emph{choice} is a
-triple of an element, a clause, and a head literal.  The limits 64 and
-$10^5$ are defaults.}
+triple of an element, a clause, and a head literal.  The bounds
+$N_{\mathrm{round}}$ on rounds, $N_{\mathrm{restart}}$ on restarts, and
+$N_{\mathrm{viol}}$ on violations per round limit the work of a pass; their
+defaults are 64, 64, and $10^5$.  They decide only whether a pass finds a
+model, since a pass returns an interpretation only after the complete check
+of line~\ref{line:repair-check}.}
 \label{alg:repair}
 \small
 \begin{algorithmic}[1]
@@ -356,12 +332,12 @@ $10^5$ are defaults.}
 \Ensure a model $\I_k$ of $\Onto$ on the contexts, or \textsf{fail}
 \State $\mathit{banned}\gets\emptyset$; $\mathit{restarts}\gets 0$
 \State $\mathit{st}\gets$ copy of $(S,E)$; $\mathit{round}\gets 0$ \label{line:restart}
-\While{$\mathit{st}$ has violations and $\mathit{round}<64$}
-  \For{each violation $(c,\sigma)$ of the round, at most $10^5$}
+\While{$\mathit{st}$ has violations and $\mathit{round}<N_{\mathrm{round}}$}
+  \For{each violation $(c,\sigma)$ of the round, at most $N_{\mathrm{viol}}$}
         \If{$c$ has an empty head or every choice for $(c,\sigma)$ is in $\mathit{banned}$}
       \State $t\gets$ the choice that put a body atom of $(c,\sigma)$ in place, else the latest choice outside $\mathit{banned}$ at an element of $\sigma$, else the latest choice outside $\mathit{banned}$
       \State \textbf{if} there is no such $t$ \textbf{then return} \textsf{fail}; add $t$ to $\mathit{banned}$; $\mathit{restarts}\gets\mathit{restarts}+1$
-      \State \textbf{if} $\mathit{restarts}>64$ \textbf{then return} \textsf{fail} \textbf{else goto} line~\ref{line:restart}
+      \State \textbf{if} $\mathit{restarts}>N_{\mathrm{restart}}$ \textbf{then return} \textsf{fail} \textbf{else goto} line~\ref{line:restart}
     \EndIf
     \State select a head literal $L$ of $c$ with $(\sigma(x),c,L)\notin\mathit{banned}$, preferring in this order: the only literal left; a concept atom whose concept is not disjoint from a label of its element; a literal that keeps a number restriction satisfied; the literal given by a hash of $(\sigma(x),c,k)$
     \State make $L\sigma$ true: add the concept to the label of the element, add the edge, or, for an equality, unite the two elements in a union-find structure, after which labels and edges are read at representatives
@@ -369,31 +345,27 @@ $10^5$ are defaults.}
   \State saturate $\mathit{st}$ with Algorithm~\ref{alg:el}; $\mathit{round}\gets\mathit{round}+1$
   \If{$\bot\in S_{\mathit{st}}(C)$ for a named class $C$ with $\bot\notin S(C)$}
     \State add the choices that led to $\bot$ at $C$ to $\mathit{banned}$; $\mathit{restarts}\gets\mathit{restarts}+1$
-    \State \textbf{if} $\mathit{restarts}>64$ \textbf{then return} \textsf{fail} \textbf{else goto} line~\ref{line:restart}
+    \State \textbf{if} $\mathit{restarts}>N_{\mathrm{restart}}$ \textbf{then return} \textsf{fail} \textbf{else goto} line~\ref{line:restart}
   \EndIf
 \EndWhile
 \State \textbf{if} every clause of $\Onto_R$ holds in $\mathit{st}$ \textbf{then return} the interpretation of $\mathit{st}$ \textbf{else return} \textsf{fail} \label{line:repair-check}
 \end{algorithmic}
 \end{algorithm}
 
-Algorithm~\ref{alg:repair} and the passes described here are the repair
-for a whole taxonomy.  The worker runs two passes by default and at most eight, with different
-seeds, so that the passes make different choices for the same violation.
-A function symbol is interpreted by the context that the saturation chose
-as its witness, read at its representative.  The order of the choices and
-of the backtracking affects only whether a pass finds a model: a pass
-returns an interpretation only after the complete check of line~\ref{line:repair-check}.  Two witnesses that an
-at-least restriction requires to be distinct are never merged.  Elements
+The worker runs two passes by default, and at most eight, with different
+seeds so that they make different choices.  A function symbol is
+interpreted by the witness context of the saturation, read at its
+representative, and two witnesses that an at-least restriction keeps
+distinct are never merged.  Elements
 whose label contains $\bot$ are outside the domain of the resulting
 interpretation, and a pass may leave a named class without an element only
 if the class was already unsatisfiable in the saturation of $\Onto_E$; a
 choice that empties another named class is banned, and the pass restarts
-from the saturated state with the ban.  Each returned interpretation $\I_k$
-has passed the complete check of $\Onto_R$ by the same join as in check mode
-and is closed under the rules of Table~\ref{tab:el-rules}, so it is a model
-of $\Onto$ in which $x_C$ is an instance of $C$.  Therefore
+from the saturated state with the ban.  Each returned $\I_k$ satisfies $\Onto_R$ by the check of
+line~\ref{line:repair-check} and is closed under the rules of
+Table~\ref{tab:el-rules}, so it is a model of $\Onto$ with $x_C\in C^{\I_k}$.  Therefore
 $U_k(C)=\{B\mid x_C\in B^{\I_k}\}$ is an upper bound on the subsumers of $C$,
 and $S(C)$ is a lower bound.  A class with $\bigcap_k U_k(C)=S(C)$ is answered
-exactly.  If at most 64 classes remain undecided, the worker publishes the
-decided rows and the consequence-based engine classifies the rest; otherwise
-it defers.
+exactly.  If few classes remain undecided (at most 64, a bound on the cost of the
+second step), the worker publishes the decided rows and the
+consequence-based engine classifies the rest; otherwise it defers.

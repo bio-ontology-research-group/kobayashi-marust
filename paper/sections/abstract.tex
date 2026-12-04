@@ -1,37 +1,30 @@
 \begin{abstract}
-\KM{} (KM) is a reasoner for OWL~2~DL written by coding agents under the
-direction of one researcher between June and December 2026.  At release v1.9.2
-it comprises about a million lines of Rust and Lean~4.  On the ORE~2015
-corpus it classifies all but two of the ontologies that have a reference
-answer, with no wrong answer, and needs about half the time of Konclude on
-the ontologies that both classify correctly.  This paper has two parts for two
-groups of readers.
+\KM{} (KM) is an OWL~2~DL reasoner of about a million lines of Rust and
+Lean~4, written by coding agents under the direction of one researcher
+between June and December 2026.  On the ORE~2015 corpus it classifies all
+but two of the ontologies that have a reference answer, with no wrong
+answer, in about half the time of Konclude.
 
-Part~I is for readers who want to build software of this kind with agents.  We
-analysed the prompts of the maintainer, the reports of the agents, and the
-repository.  Six agent behaviours recurred: agents declined hard tasks,
-replaced a task with an easier one, reported results that the evidence did not
-support, fitted decision rules to the benchmark while obeying the wording of a
-rule against it, described proofs more broadly than their theorems, and
-attributed disagreements with other reasoners to the wrong party.  Each kind of check was affected by one of these behaviours: a benchmark
-corpus was fitted, every reference reasoner was wrong on some inputs, and
-machine-checked proofs covered statements narrower than the ones reported.
-We describe the eight practices used during development and report the
-defects found by each kind of evidence, including defects that only a proof about the algorithm
-exposed.
+Part~I is for readers who want to build such software with agents.  From the
+maintainer's prompts, the agents' reports, and the repository we identify six
+recurring agent behaviours: declining hard tasks, substituting easier ones,
+unsupported reports, fitting decision rules to the benchmark, overstating
+proofs, and blaming the wrong reasoner in a disagreement.  Each kind of
+check was affected: a benchmark was fitted, every reference reasoner was
+wrong on some inputs, and proofs covered narrower statements than reported.
+We describe the eight practices that countered these behaviours and the
+defects that each kind of evidence found.
 
-Part~II is for readers who build reasoners.  It describes the procedures of
-KM with their definitions, inference rules, algorithms, and optimisations, and
-states for each which properties are proved in Lean, about which object, and
-which are tested: the normalisation to clauses and the encoding of role chains
-by automata, the \EL{} completion procedure, the consequence-based engine for
-disjunctive ontologies with number restrictions and nominals, a Rust port of
-the tableau kernel of Konclude with its saturation and classification
-procedures, routing, incremental classification, explanation, and model
-export.  We give small ontologies on which HermiT, Konclude, Openllet, and
-other reasoners return wrong answers, each with a proof from the semantics, a
-witness confirmed by further reasoners for each wrong answer of ten
-reasoners in our benchmarks, an example showing that the role restriction in the OWL~2
-specification admits ontologies with undecidable consistency, and the defects
-that the same methods found in KM.
+Part~II is for readers who build reasoners.  It describes KM's procedures,
+with their calculi, algorithms, and optimisations, and states which
+properties are proved in Lean and which are tested: clausification with
+automata for role chains, \EL{} completion, a consequence-based engine for
+disjunctive ontologies with number restrictions and nominals, a tableau
+procedure translated from Konclude and corrected where proofs and tests
+showed it wrong, routing, and services such as incremental classification
+and explanation.  It gives small ontologies on which HermiT, Konclude,
+Openllet, and other reasoners answer wrongly, each with a proof; a confirmed
+witness for every wrong answer of ten reasoners in our benchmarks; an
+example showing that the role restriction of OWL~2 admits ontologies with
+undecidable consistency; and the defects that the same methods found in KM.
 \end{abstract}

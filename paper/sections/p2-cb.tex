@@ -44,10 +44,7 @@ structure is \emph{sound} if for every $v$ and every
 $\Gamma\rightarrow\Delta\in S_v$,
 $\Onto\models\core_v\wedge\Gamma\rightarrow\Delta$.
 
-The order $\succ_v$ restricts inferences to maximal literals.  In its
-default configuration KM uses one order in all contexts, defined in three
-steps; an optional setting that orders the named concepts totally in the
-contexts of the queries is off.  Terms are ordered by
+The order $\succ_v$ restricts inferences to maximal literals.  KM uses one order in all contexts.  Terms are ordered by
 $y\prec x\prec o\prec f(x)\prec f(o)$ for all individuals $o$ and function
 symbols $f$,
 with a fixed total order among individuals and among function symbols; KM
@@ -89,51 +86,31 @@ a successor into the vocabulary of its predecessor.
 \begin{table}[t]
 \centering
 \caption{Rules of the context calculus for ontologies without nominals, after
-Bate et al.~\cite{bate2016sriq}.  Each rule adds its conclusion to $S_v$
-unless stated otherwise.}
+Bate et al.~\cite{bate2016sriq}.  Premises and conclusion are clauses of
+$S_v$ unless another context is named; Elim removes its premise.}
 \label{tab:cb-rules}
 \small
-\begin{tabularx}{\textwidth}{@{}lX@{}}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l>{$\displaystyle}c<{$}>{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
 \toprule
-Rule & Premises and conclusion \\
+Rule & \text{Inference} & Side conditions \\
 \midrule
-Core & If $A\in\core_v$, add $\top\rightarrow A$. \\
-Hyper & If $\bigwedge_{i=1}^{n}A_i\rightarrow\Delta\in\Onto$, $\sigma$ is a
-substitution with $\sigma(x)=x$, and
-$\Gamma_i\rightarrow\Delta_i\vee A_i\sigma\in S_v$ with
-$\Delta_i\not\succeq_v A_i\sigma$ for each $i$, add
-$\bigwedge_i\Gamma_i\rightarrow\Delta\sigma\vee\bigvee_i\Delta_i$. \\
-Eq & If $\Gamma_1\rightarrow\Delta_1\vee s_1\approx t_1\in S_v$ with
-$s_1\succ_v t_1$ and $\Delta_1\not\succeq_v s_1\approx t_1$, and
-$\Gamma_2\rightarrow\Delta_2\vee L\in S_v$ with $\Delta_2\not\succeq_v L$
-where $L$ contains $s_1$ in a maximal position, add
-$\Gamma_1\wedge\Gamma_2\rightarrow\Delta_1\vee\Delta_2\vee L[t_1/s_1]$. \\
-Ineq & If $\Gamma\rightarrow\Delta\vee t\not\approx t\in S_v$, add
-$\Gamma\rightarrow\Delta$. \\
-Factor & If $\Gamma\rightarrow\Delta\vee s\approx t\vee s\approx t'\in S_v$
-with $\Delta\vee s\approx t\not\succeq_v s\approx t'$ and $s\succ_v t'$, add
-$\Gamma\rightarrow\Delta\vee t\not\approx t'\vee s\approx t'$. \\
-Elim & If $\Gamma\rightarrow\Delta\in S_v$ and
-$\Gamma\rightarrow\Delta\mathrel{\hat\in}S_v\setminus\{\Gamma\rightarrow\Delta\}$,
-remove $\Gamma\rightarrow\Delta$ from $S_v$. \\
-Succ & If $\Gamma\rightarrow\Delta\vee A\in S_u$ with
-$\Delta\not\succeq_u A$ and $A$ contains $f(x)$, let
-$K_1=\{A'\in\mathrm{Su}(\Onto)\mid\top\rightarrow A'\sigma_f\in S_u\}$ and
-$K_2=\{A'\in\mathrm{Su}(\Onto)\mid\Gamma'\rightarrow\Delta'\vee A'\sigma_f\in S_u,
-\ \Delta'\not\succeq_u A'\sigma_f\}$.  If no edge $(u,v,f)$ exists such that
-$A'\rightarrow A'\mathrel{\hat\in}S_v$ for all $A'\in K_2\setminus\core_v$,
-choose a context $v$ with $\core_v\subseteq K_1$ by the strategy, creating it
-if necessary, add the edge $(u,v,f)$, and add $A'\rightarrow A'$ to $S_v$ for
-every $A'\in K_2\setminus\core_v$. \\
-Pred & If $(u,v,f)\in E$,
-$\bigwedge_{i=1}^{n}A_i\rightarrow\bigvee_{j}L_j\in S_v$ with every
-$L_j\in\mathrm{Pr}(\Onto)$, and
-$\Gamma_i\rightarrow\Delta_i\vee A_i\sigma_f\in S_u$ with
-$\Delta_i\not\succeq_u A_i\sigma_f$ for each $i$, add
-$\bigwedge_i\Gamma_i\rightarrow\bigvee_i\Delta_i\vee\bigvee_j L_j\sigma_f$ to
-$S_u$. \\
+Core & \frac{}{\top\rightarrow A} & $A\in\core_v$ \\[2ex]
+Hyper & \frac{\Gamma_1\rightarrow\Delta_1\vee A_1\sigma\quad\cdots\quad\Gamma_n\rightarrow\Delta_n\vee A_n\sigma}{\textstyle\bigwedge_i\Gamma_i\rightarrow\Delta\sigma\vee\bigvee_i\Delta_i} & $\bigwedge_{i}A_i\rightarrow\Delta\in\Onto$; $\sigma(x)=x$; $\Delta_i\not\succeq_v A_i\sigma$ \\[2ex]
+Eq & \frac{\Gamma_1\rightarrow\Delta_1\vee s_1\approx t_1\qquad\Gamma_2\rightarrow\Delta_2\vee L}{\Gamma_1\wedge\Gamma_2\rightarrow\Delta_1\vee\Delta_2\vee L[t_1/s_1]} & $s_1\succ_v t_1$; $\Delta_1\not\succeq_v s_1\approx t_1$; $\Delta_2\not\succeq_v L$; $s_1$ in a maximal position of $L$ \\[2ex]
+Ineq & \frac{\Gamma\rightarrow\Delta\vee t\not\approx t}{\Gamma\rightarrow\Delta} & \\[2ex]
+Factor & \frac{\Gamma\rightarrow\Delta\vee s\approx t\vee s\approx t'}{\Gamma\rightarrow\Delta\vee t\not\approx t'\vee s\approx t'} & $s\succ_v t'$; $\Delta\vee s\approx t\not\succeq_v s\approx t'$ \\[2ex]
+Elim & \frac{\Gamma\rightarrow\Delta}{\text{(removed)}} & $\Gamma\rightarrow\Delta\mathrel{\hat\in}S_v\setminus\{\Gamma\rightarrow\Delta\}$ \\[2ex]
+Succ & \frac{\Gamma\rightarrow\Delta\vee A\ \in S_u}{(u,v,f)\in E,\quad A'\rightarrow A'\ \in S_v\ \text{for } A'\in K_2\setminus\core_v} & $A$ contains $f(x)$; $\Delta\not\succeq_u A$; no edge $(u,v',f)$ has $A'\rightarrow A'\mathrel{\hat\in}S_{v'}$ for all $A'\in K_2\setminus\core_{v'}$; $v$ is chosen by the strategy with $\core_v\subseteq K_1$ \\[2ex]
+Pred & \frac{\textstyle\bigwedge_{i}A_i\rightarrow\bigvee_{j}L_j\ \in S_v\qquad\Gamma_i\rightarrow\Delta_i\vee A_i\sigma_f\ \in S_u}{\textstyle\bigwedge_i\Gamma_i\rightarrow\bigvee_i\Delta_i\vee\bigvee_j L_j\sigma_f\ \in S_u} & $(u,v,f)\in E$; every $L_j\in\mathrm{Pr}(\Onto)$; $\Delta_i\not\succeq_u A_i\sigma_f$ \\
 \bottomrule
-\end{tabularx}
+\end{tabular}
+
+\smallskip
+\begin{minipage}{\textwidth}\footnotesize
+In Succ, $K_1=\{A'\in\mathrm{Su}(\Onto)\mid\top\rightarrow A'\sigma_f\in S_u\}$
+and $K_2=\{A'\in\mathrm{Su}(\Onto)\mid\Gamma'\rightarrow\Delta'\vee A'\sigma_f\in S_u,\ \Delta'\not\succeq_u A'\sigma_f\}$.
+\end{minipage}
 \end{table}
 
 The rules read as follows.  Hyper is hyperresolution of an ontology clause
@@ -176,16 +153,14 @@ if and only if $\top\rightarrow B(x)\mathrel{\hat\in}S_q$.  In particular $A$ is
 unsatisfiable if and only if $\top\rightarrow\bot\in S_q$.
 \end{theorem}
 
-The theorem makes one saturation a classification: KM creates a context with
-core $A(x)$ for every named class $A$ and one with an empty core for $\top$,
-saturates, and reads the subsumers of $A$ off the unit clauses of its context.
-The ontology is inconsistent if and only if the context of $\top$ contains the
-empty clause.  With concept atoms mutually incomparable, the side condition on
-$B$ holds for every named $B$ at once.
+One saturation is therefore a classification: KM creates a context with
+core $A(x)$ for every named class $A$ and one with empty core for $\top$,
+saturates, and reads the subsumers of $A$ off the unit clauses of its
+context; the ontology is inconsistent if and only if the context of $\top$
+contains the empty clause.
 
-The status of Theorem~\ref{thm:cb} for KM is \emph{Lean, model}, and the model
-was written from the Rust code.  For the saturation
-procedure with KM's literal order and the central or per-function strategy,
+The status of Theorem~\ref{thm:cb} for KM is \emph{Lean, model}.  For the
+saturation procedure with KM's literal order and the central or per-function strategy,
 the development proves termination after at most $|V|$ times the number of
 possible clauses rounds, soundness of every clause, and the exact readouts of
 subsumption, unsatisfiability, and consistency from one run.  The
@@ -201,12 +176,10 @@ ontologies with $\Self$ and reflexive or irreflexive roles, with an ABox,
 with equality and inequality assertions, and with data properties, and a
 function in Lean composes them: for a source ontology it returns the theorem
 that applies or declines (\lean{km\_composedXD\_entails},
-\lean{km\_composedXD\_consistent}).  Applied to the ORE pool, this function covers about
-85\% of the ontologies, and most of those it declines combine nominals
-that occur positively with number restrictions or functional roles, which is
-the domain of the Nom rule below.  The ontologies outside its source language contain DL-safe
-rules or keys, asymmetric or disjoint roles, or datatype constructs outside
-the formalised datatype map.
+\lean{km\_composedXD\_consistent}).  It covers about 85\% of the ORE pool; most of the rest combine positive
+nominals with number restrictions, the domain of the Nom rule below, or
+contain rules, keys, asymmetric or disjoint roles, or datatype constructs
+outside the formalised datatype map.
 
 \subsection{Nominals and the ABox}
 \label{sec:cb-nominals}
@@ -220,60 +193,46 @@ every individual, and adds four rules (Table~\ref{tab:cb-nominal}).
 
 \begin{table}[t]
 \centering
-\caption{Additional rules of the engine in nominal mode, as implemented.}
+\caption{Additional rules of the engine in nominal mode, as implemented;
+$g$ is the ground context.}
 \label{tab:cb-nominal}
 \small
-\begin{tabularx}{\textwidth}{@{}lX@{}}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l>{$\displaystyle}c<{$}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
 \toprule
-Rule & Effect \\
+Rule & \text{Inference} & Side conditions \\
 \midrule
-r-Succ & If $\Gamma\rightarrow\Delta\vee L\in S_v$ with
-$\Delta\not\succeq_v L$ and $L$ is a ground atom $B(o)$, an atom $R(x,o)$ or
-$R(o,x)$, or an equation with an individual, add an edge from $v$ to the
-ground context $g$ and add the hypothesis $L\rightarrow L$ to $S_g$.  If some
-clause body of $\Onto$ contains a role atom $R(z,x)$, a context also announces
-its maximal atoms $A(x)$ to each successor $v'$ over an edge $f$ as
-hypotheses $A(y)\rightarrow A(y)$. \\
-r-Pred & If $\bigwedge_i L_i\rightarrow\Delta\in S_g$, every $L_i$ was
-announced by $v$, every individual of $\Delta$ was announced by $v$, and
-$\Gamma_i\rightarrow\Delta_i\vee L_i\in S_v$ with $\Delta_i\not\succeq_v L_i$
-for each $i$, add $\bigwedge_i\Gamma_i\rightarrow\bigvee_i\Delta_i\vee\Delta$
-to $S_v$. \\
-Join & A context clause of $S_v$ with a ground body atom $L$ is resolved with
-the ground clauses $\Gamma'\rightarrow\Delta'\vee L$ of $S_g$ in which $L$ is
-maximal.  A clause $\top\rightarrow\Delta\vee x\approx o$ of $S_v$ transfers
-the unit clauses of $v$, with $x$ replaced by $o$ and under the condition
-$\Delta$, to the ground context. \\
-Nom & If an ontology clause for ${\leq}n\,R.D$ is applicable at an individual
-$o$ with neighbour variables bound to terms that are not individuals, the
-head equalities that become $y\approx y$ or $y\approx f(o')$ are replaced
-by $y\approx o_1\vee\cdots\vee y\approx o_k$ over fresh individuals
-allocated for the firing, and the other head literals are kept.  The
-width is $k=k_1+k_2$, where $k_1=\max(1,m-1)$ if some equality became
-$y\approx y$ and $m$ neighbour variables are bound to $y$, and $k_1=0$
-otherwise, and $k_2$ is the number of distinct terms $f(o')$ among the
-replaced equalities. \\
+r-Succ & \frac{\Gamma\rightarrow\Delta\vee L\ \in S_v}{(v,g)\in E,\quad L\rightarrow L\ \in S_g} & $\Delta\not\succeq_v L$; $L$ is $B(o)$, $R(x,o)$, $R(o,x)$, or an equation with an individual \\[2ex]
+r-Pred & \frac{\textstyle\bigwedge_i L_i\rightarrow\Delta\ \in S_g\qquad\Gamma_i\rightarrow\Delta_i\vee L_i\ \in S_v}{\textstyle\bigwedge_i\Gamma_i\rightarrow\bigvee_i\Delta_i\vee\Delta\ \in S_v} & every $L_i$ and every individual of $\Delta$ announced by $v$; $\Delta_i\not\succeq_v L_i$ \\[2ex]
+Join & \frac{\Gamma\wedge L\rightarrow\Delta\ \in S_v\qquad\Gamma'\rightarrow\Delta'\vee L\ \in S_g}{\Gamma\wedge\Gamma'\rightarrow\Delta\vee\Delta'\ \in S_v} & $L$ ground and maximal in $\Gamma'\rightarrow\Delta'\vee L$ \\[2ex]
+Nom & \frac{\Gamma\rightarrow\Delta\vee\textstyle\bigvee E}{\Gamma\rightarrow\Delta\vee y\approx o_1\vee\cdots\vee y\approx o_k} & a clause of ${\leq}n\,R.D$ applies at an individual $o$ with neighbour variables bound to non-individuals; $E$ are the head equalities that became $y\approx y$ or $y\approx f(o')$; $o_1,\ldots,o_k$ are fresh for the firing \\
 \bottomrule
-\end{tabularx}
+\end{tabular}
+
+\smallskip
+\begin{minipage}{\textwidth}\footnotesize
+r-Succ also lets a context announce its maximal atoms $A(x)$ to each
+successor over an edge as hypotheses $A(y)\rightarrow A(y)$ when some clause
+body of $\Onto$ contains a role atom $R(z,x)$.  Join also transfers the unit
+clauses of $v$ to $g$, with $x$ replaced by $o$ and under the condition
+$\Delta$, from a clause $\top\rightarrow\Delta\vee x\approx o$ of $S_v$.  In
+Nom the width is $k=k_1+k_2$: $k_1=\max(1,m-1)$ if some equality became
+$y\approx y$ and $m$ neighbour variables are bound to $y$, else $k_1=0$, and
+$k_2$ is the number of distinct terms $f(o')$ among the replaced equalities.
+\end{minipage}
 \end{table}
 
 Nom is the counterpart of the new-nominal rule of
 tableaux~\cite{horrocks2007shoiq}.  The ground context holds one clause set
 for all individuals, equalities between individuals are kept as a quotient
 with one representative per class, and a context that announced an
-individual subscribes to the ground clauses about it.  The state of nominal mode is the following.  A term is a variable, a
-function term $f(x)$, an individual, or a function term $f(o)$ over an
-individual, which occurs in the ground context only.  Edges to the ground
-context are labelled by individuals and are kept apart from the edges
-labelled by function symbols.  A context that announced an individual $o$ over an edge receives the
-ground clauses about $o$ through r-Pred, those present at once and later
-ones as they are derived.  A context with a clause
+individual subscribes to the ground clauses about it.  Edges to the ground context are labelled by individuals, and a context
+that announced $o$ receives the ground clauses about $o$ through r-Pred as
+they are derived.  A context with a clause
 $\Gamma\rightarrow\Delta\vee x\approx o$ opens no such edge, and it
 subscribes to $o$ with an edge that carries no hypotheses, over which it
-receives the ground clauses without a body.  Equalities between individuals
-that the input asserts without a condition are applied before saturation
-by rewriting every individual to the least member of its class; other
-equalities are derived and applied by the equality rules.  A firing of Nom is identified by its context, the ontology
+receives the ground clauses without a body.  Unconditional asserted equalities between individuals are applied before
+saturation.  A firing of Nom is identified by its context, the ontology
 clause, the side premises selected for the body atoms, and the
 substitution; the block $o_1,\ldots,o_k$, with the width $k$ of the Nom rule, is allocated once per firing and
 is reused when the same firing recurs, which keeps the saturation finite
@@ -291,20 +250,17 @@ ontology with its ABox is consistent if and only if the ground context lacks
 the empty clause, and that subsumptions are read off exactly as before
 (\emph{Lean, model}).
 
-Differential tests against HermiT on generated ontologies found two places
-in which KM's implementation of the nominal rules as we read them in the
-publication gave wrong answers: a side condition whose completeness argument
-uses hypotheses that the rule as implemented did not install, and a literal
-order under which an equality with a nominal was not maximal.  KM deviates
-from its first implementation in both places, and the nominal routes missed
-labels of individuals on further inputs until v1.7.0
-(Section~\ref{sec:own}).  The proof status of nominal mode follows this
-history.  Ontologies in which nominals occur only negatively are covered by
+Differential tests against HermiT found two places where KM's
+implementation of the nominal rules, as we read them, gave wrong answers: a
+side condition whose completeness argument needs hypotheses that the rule
+did not install, and a literal order under which an equality with a nominal
+was not maximal.  KM deviates from its first implementation in both
+(Section~\ref{sec:own}).  Ontologies in which nominals occur only negatively are covered by
 the theorems for ground contexts.  For ontologies in which nominals occur
 positively and no number restriction or functional role occurs, the theorem
 holds under a condition on the finished run (\lean{PosRunOK}).  For
 positive nominals with number restrictions, where Nom fires, the rules are
-\emph{tested}, the automatic route combines them with the Konclude port, and
+\emph{tested}, the automatic route combines them with the tableau procedure, and
 whether the defects above lie in our reading or in the published calculus is
 open.
 
@@ -322,27 +278,21 @@ then saturates every touched context once; it stops when no message is
 pending.  A cap of 25 million messages remains as a safeguard, and a run that
 reaches it publishes nothing.
 
-Termination holds because terms are restricted to $x$, $y$, individuals, and
-one level of function terms, so the set of possible clauses is finite, and
-the keys that identify contexts range over a finite set: under the central
-strategy a key is the pair of the fact core and the set of conditional
-single triggers.  The worst case is doubly exponential
-in the size of the ontology~\cite{bate2016sriq}; the techniques below decide
-whether a real ontology finishes.  Table~\ref{tab:opt-cb} in the appendix
-lists all of them.
+Termination holds because terms have at most one level of function
+symbols and context keys range over a finite set.  The worst case is doubly
+exponential~\cite{bate2016sriq}; the techniques below, listed in
+Table~\ref{tab:opt-cb}, decide whether a real ontology finishes.
 
 Each distinct clause is stored once in an arena, and
 contexts hold identifiers.  The clauses that follow from the ontology without
 any core, the closure of the context with empty core, are computed once and
 attached to every context as a shared base layer, so a context stores only
-what its core adds.  The base layer had a completeness defect: its clauses did
-not enter the pool from which r-Succ offers central concepts to successors,
-and a subsumption through $\top\sub D$ and an inverse role was lost
+what its core adds.  Its clauses must also enter the pool from which r-Succ offers central
+concepts to successors; omitting them lost a subsumption
 (Section~\ref{sec:own}).
 
-To detect redundant clauses, forward subsumption looks up candidates through an index
-on the least head literal, and a 64-bit signature of body and head rejects
-most candidates before the subset test.
+Forward subsumption finds candidates through an index on the least head
+literal, and a 64-bit signature rejects most before the subset test.
 
 For an ontology clause with $n$ body atoms the Hyper rule
 must find all combinations of context clauses whose maximal literals match.
@@ -362,10 +312,9 @@ hypothesis would return; a unit $\top\rightarrow C(x)$ covers $C$
 (\lean{covers\_unit}), and the hypothesis for $q$ with the clause
 $q\rightarrow p$ covers $p$ when the clauses that derive $p$ and $q$ in the
 predecessor have the same body and remaining head (\lean{covers\_partner}).
-The Rust code tested this last condition only for the first clause that
-announced $p$.  KM tests the condition for every such clause, and a
-run-time option checks the cover of every maximal atom over a function term in
-the final state.
+KM tests this condition for every clause that announced $p$, and an option
+checks the cover of every maximal atom over a function term in the final
+state.
 
 Message passing between contexts is semi-naive: the pools of clauses
 eligible for Succ and Pred are append-only with high-water marks, and a
@@ -378,9 +327,8 @@ cursor, and each runs an independent engine over an immutable prepared
 ontology; since the subsumers of one query depend on no other query, the
 partition changes no result.
 
-The parallel run has a memory cap and a time cap; when either
-is exceeded, the supervisor retries once on one thread with the per-function
-strategy.  An incomplete run exits with a distinct status.
+When the parallel run exceeds its memory or time cap, the supervisor
+retries once on one thread with the per-function strategy.
 
 Three further techniques are implemented and switched off in every route
 because they lose answers without a repair step that we have not proved: a

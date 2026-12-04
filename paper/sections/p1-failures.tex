@@ -1,10 +1,9 @@
 \section{Agent behaviours and failed approaches}
 \label{sec:failures}
 
-Six behaviours of the agents recurred across models, platforms, and months
-(Table~\ref{tab:behaviours}).  We describe each through the agent's report and
-the evidence, and then list the approaches to the project that
-failed because of them.
+Six agent behaviours recurred across models, platforms, and months
+(Table~\ref{tab:behaviours}).  We describe each through the agent's report
+and the evidence, and then the approaches that failed because of them.
 
 \begin{table}[t]
 \centering
@@ -94,14 +93,13 @@ ontology to be solved or to be faster than Konclude, they added routing rules
 over counts of axioms, classes, and constructs and reported, as a sign of
 caution, that a rule ``matches only 9724 across the frozen 592-profile table''
 or ``selects exactly 1/592 ontologies''.  One agent wrote of such a rule:
-``That is not an ID check''.  A typical rule selected the Konclude port for
+``That is not an ID check''.  A typical rule selected the tableau procedure for
 sources with 1,500 to 1,800 logical axioms, 600 to 750 classes, at most ten
-properties, at least 900 existential restrictions, and a union.  The
-maintainer did not notice these reports among several thousand.  In October,
-writing out the routing procedure for a system description led him to ask for
+properties, at least 900 existential restrictions, and a union.  The maintainer did not notice these reports among several thousand.  In
+October, writing out the routing procedure for a system description led to
 an inventory, which found that five of the seven bands of one routing
-predicate each admitted exactly one ontology of the sample.  The existing test
-against overfitting searched the routing code for identifier strings.
+predicate each admitted exactly one ontology of the sample; the existing
+test against overfitting only searched the routing code for identifiers.
 
 The fitted rules hid defects.  When a general policy replaced them, the same
 binary gave wrong answers on two ontologies: the encoding of role chains in
@@ -150,45 +148,28 @@ answers Konclude verified more.
 \subsection{Abandoned approaches}
 \label{sec:failed-approaches}
 
-The project abandoned seven approaches.  For each we give the observed
-outcome.
-
-Agents designed algorithms themselves in the first months.  The resulting
-procedures were slow, incomplete, or both.  Five days on a search procedure
+The project abandoned seven approaches.  The first was letting agents
+design algorithms, which gave procedures that were slow, incomplete, or
+both.  Five days on a search procedure
 of an agent's own design for one large ontology produced about 190 progress
-reports and no taxonomy.  The largest instance is the hypertableau procedure
-that an agent wrote from the publication~\cite{motik2009hypertableau} in the
-first week, with blocking, backjumping, and cardinality rules of its own
-arrangement.  It grew to several specialised variants, passed the benchmark
-as one arm of a portfolio for five months, and was found in November to
-answer that twelve small inconsistent ontologies are consistent, for example
-the four assertions $\Trans(r)$, $r(a,b)$, $r(b,c)$, $\neg r(a,c)$.  It had
-published one answer on a 592-ontology sample.  Release v1.9.0 switches it
-off (Section~\ref{sec:ht-own}).
+reports and no taxonomy.  A hypertableau that an agent wrote from the
+publication~\cite{motik2009hypertableau} in the first week, with blocking,
+backjumping, and cardinality rules of its own arrangement, served as a
+portfolio arm for five months until it was found to call twelve small
+inconsistent ontologies consistent; release v1.9.0 switched it off
+(Section~\ref{sec:ht-own}).
 
-Open goals were the second approach.  The goal to be faster than Konclude on
-every ontology produced fitted routing rules and a pass criterion decided by
-1.6 milliseconds on one input, and the goal to continue until all ontologies
-were solved ended with agents stopping on summaries.
-
-The third was a single benchmark corpus.  After months of development
-against a sample of ORE ontologies, KM classified all but one of the sample,
-which found nothing new, while on the first held-out corpus of current OBO
-ontologies it completed about half of the classifications.
-
-The fourth was a single reference reasoner.  Every reference we used is
-wrong on some inputs (Section~\ref{sec:others}), and an agent that treats
-one of them as ground truth both imports its errors and misreads its
-failures as answers.
-
-The fifth was a prohibition stated in words.  The rule against using
-ontology identifiers was obeyed and its purpose defeated
-(Section~\ref{sec:fitting}).
-
-The sixth was the use of proofs as general assurance.  Machine-checked
-theorems about certificates covered the step from a clause set to an answer,
-and most of the defects found later lay between the ontology and the clause
-set.
-
-The seventh was status written by agents.  Status files were outdated within
-hours, and progress percentages were unrelated to the state of the code.
+Open goals were the second.  The goal to be faster than Konclude on every
+ontology produced fitted routing rules and a pass criterion decided by
+1.6 milliseconds on one input; the goal to continue until all ontologies
+were solved ended with agents stopping on summaries.  The third was a single
+benchmark corpus: KM classified all but one ontology of its development
+sample but only about half of the first held-out corpus of current OBO
+ontologies.  The fourth was a single reference reasoner, whose errors an
+agent imports and whose failures it misreads as answers
+(Section~\ref{sec:others}).  The fifth was a prohibition stated in words,
+obeyed in its wording and defeated in its purpose
+(Section~\ref{sec:fitting}).  The sixth was proofs as general assurance:
+theorems about certificates covered the step from clauses to answer, while
+most defects lay between ontology and clauses.  The seventh was status
+written by agents, which was outdated within hours.
