@@ -34,8 +34,17 @@ OxidOWL, a hypertableau reasoner in Rust developed with a
 coding agent and tested by mutation against HermiT and Konclude and on the ORE
 corpora~\cite{sieve2026oxidowlcodingagents}.  That paper treats the two
 reasoners as oracles; we address the case in which the oracles are wrong and
-the benchmark is fitted, and we add proofs.  Section~\ref{sec:eval} includes
-OxidOWL in the comparison.
+the benchmark is fitted, and we add proofs.  RustDL, an unpublished
+reasoner for OWL~2~DL in Rust from the Institute of Data Science at
+Maastricht University, whose commit history names a coding agent as
+co-author, combines components in a way close to KM: a consequence-based
+saturation engine for the \EL{}-like part of an ontology, a tableau with a
+hypertableau component for the rest, and an orchestrator that chooses per
+query~\cite{rustdl}.  Its documentation states that classification is
+complete on the \EL{} and Horn fragments and empirically near-complete
+beyond them, and it flags an answer as incomplete when a time bound cuts a
+test, where KM defers.  Section~\ref{sec:eval} includes OxidOWL and RustDL
+in the comparison.
 
 For reasoners, correctness has been approached by proof and by testing.  A
 reasoner is derived from a mechanised
