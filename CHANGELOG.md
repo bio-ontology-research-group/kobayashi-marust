@@ -18,12 +18,12 @@ benchmark: [results/benchmarks/2026-12-06-v2.0.1/](results/benchmarks/2026-12-06
   goes), number restrictions and property characteristics on a non-simple
   property, property chains that make the hierarchy irregular (a maximal
   regular set stays), literals outside their datatype, and others found by
-  testing each axiom alone. An entity that is used without a declaration gets
-  one. Every step is a `warning:` line on standard error and a note in the
+  testing each axiom alone. An entity left without a declaration gets one. Every step is a `warning:` line on standard error and a note in the
   `"lenient"` field of the answer. Leaving out an axiom can only lose
   entailments, never add one.
-- Tolerant mode leaves out DL-safe rules with SWRL built-in atoms when no
-  route of KM can process them, with a warning. Rules over class and property
+- `km classify --lenient` leaves out DL-safe rules with SWRL built-in atoms
+  when no route of KM can process them, with a warning (sessions and the
+  incremental protocol still refuse). Rules over class and property
   atoms are never left out.
 - A rule whose head is `owl:Nothing` is read as a constraint (a rule with a
   false head). `owl:Thing` atoms are dropped where they bind nothing.

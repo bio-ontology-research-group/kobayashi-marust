@@ -1576,10 +1576,20 @@ pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, Orch
 /// those rules left out (a warning and a note in the answer say so).
 fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
     let env = crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV;
-    matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
+    crate::frontend::conformance::tolerate::full_repair()
+        && matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
         && crate::frontend::lenient::enabled()
         && std::env::var_os(env).is_none()
         && std::fs::read_to_string(ont).is_ok_and(|text| text.contains("BuiltInAtom"))
+}
+
+/// Ask for the full repair of tolerant mode: undeclared names are declared,
+/// and rules with built-in atoms that no route processes are left out on a
+/// second attempt. The `classify` command asks for it; sessions and the
+/// incremental protocol do not, so a revision with an undeclared name or
+/// such a rule is refused there as before. Worker processes inherit it.
+pub fn request_full_repair() {
+    std::env::set_var(crate::frontend::conformance::tolerate::FULL_REPAIR_ENV, "1");
 }
 
 /// Sets the flag for the attempt without built-in rules and removes it again.

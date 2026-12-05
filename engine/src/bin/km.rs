@@ -1322,6 +1322,7 @@ fn classify_cmd(rest: &[String]) {
         }
     }
     if !lines {
+        orchestrate::request_full_repair();
         let classified = orchestrate::classify_json(&cfg, Path::new(ontology));
         lean_gate(lean_run);
         el_front_gate(&el_front_log);
@@ -1368,6 +1369,7 @@ fn classify_cmd(rest: &[String]) {
             }
         }
     }
+    orchestrate::request_full_repair();
     let classified = orchestrate::classify(&cfg, Path::new(ontology));
     lean_gate(lean_run);
     el_front_gate(&el_front_log);

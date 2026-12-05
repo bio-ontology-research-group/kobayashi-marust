@@ -44,18 +44,25 @@ pub(crate) fn repair(text: &str, notes: &mut Vec<String>) -> Option<String> {
     let mut dropped: BTreeMap<String, usize> = BTreeMap::new();
     let mut total = 0usize;
     let mut declared: std::collections::BTreeSet<String> = Default::default();
+    let mut punned: std::collections::BTreeSet<String> = Default::default();
     for _ in 0..MAX_ROUNDS {
         let Err(message) = check(&current) else { break };
-        // A use whose declaration went with the axioms of the other kind
-        // (or was never written): declare it. Declarations have no models to
-        // exclude, so this changes no entailment.
+        // A use whose declaration went with the axioms of the other kind:
+        // declare it (a declaration excludes no model). A name the source
+        // never declared is declared only under the full repair; in a
+        // session it stays the error it was.
         if let Some(declaration) = missing_declaration(&message) {
             let Some(close) = current.rfind(')') else { break };
-            if !declared.insert(declaration.clone()) {
+            if !(full_repair() || punned.iter().any(|name| declaration.ends_with(&format!("(<{name}>))"))))
+                || !declared.insert(declaration.clone())
+            {
                 break;
             }
             current.insert_str(close, &format!("\n{declaration}\n"));
             continue;
+        }
+        if let Some(name) = between(&message, "IRI <", "> is used with incompatible entity types") {
+            punned.insert(name.to_owned());
         }
         let Some(layout) = Layout::of(&current) else { break };
         let victims = locate(&current, &layout, &message);
@@ -86,6 +93,14 @@ fn missing_declaration(message: &str) -> Option<String> {
     let name = &name[name.find('<')?..];
     matches!(kind, "Class" | "Datatype" | "ObjectProperty" | "DataProperty" | "AnnotationProperty" | "NamedIndividual")
         .then(|| format!("Declaration({kind}({name}))"))
+}
+
+/// Set by the `classify` command: declare names the source never declared,
+/// and allow the attempt without built-in rules.
+pub(crate) const FULL_REPAIR_ENV: &str = "KM_LENIENT_FULL_REPAIR";
+
+pub(crate) fn full_repair() -> bool {
+    std::env::var_os(FULL_REPAIR_ENV).is_some()
 }
 
 /// Set for the second attempt of a tolerant run whose rules no route could
@@ -587,6 +602,14 @@ mod tests {
         assert!(!out.contains("DataPropertyRange"), "{out}");
         assert!(out.contains("ObjectPropertyDomain(:p :A)"), "{out}");
         assert!(notes.iter().any(|n| n.starts_with("added 1 declaration")), "{notes:?}");
+    }
+
+    #[test]
+    fn a_name_the_source_never_declared_stays_an_error() {
+        let _test_env = crate::test_env::read();
+        let text = format!("{HEAD}Ontology(<http://ex.org/o>\nDeclaration(Class(:A))\nSubClassOf(:A :B)\n)\n");
+        let mut notes = Vec::new();
+        assert!(repair(&text, &mut notes).is_none(), "{notes:?}");
     }
 
     #[test]
