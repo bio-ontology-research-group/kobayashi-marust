@@ -102,9 +102,21 @@ static SESSION: Mutex<ExportSession> = Mutex::new(ExportSession {
     resolved_model: None,
 });
 
+/// The classification answer of the session (named subsumptions and
+/// unsatisfiable classes, source names), recorded only when it is exact:
+/// consistent, nothing dropped, not approximate. A declined route structure
+/// falls back to a finite-model search with the separations it implies.
+static ANSWER: Mutex<Option<(Vec<[String; 2]>, Vec<String>)>> = Mutex::new(None);
+
+/// Record the published answer for the export fallback (`finish_and_write`).
+pub(crate) fn record_answer(subsumptions: Vec<[String; 2]>, unsatisfiable: Vec<String>) {
+    *ANSWER.lock().unwrap_or_else(|e| e.into_inner()) = Some((subsumptions, unsatisfiable));
+}
+
 /// Arm model export before `km classify` runs so the answering route captures
 /// its live state directly.
 pub fn begin_session(budget_secs: Option<f64>) {
+    *ANSWER.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
     *g = ExportSession {
         budget_secs,
@@ -1532,6 +1544,7 @@ pub fn finish_and_write(
 ) -> Result<String, OrchestrateError> {
     refuse_unchecked_model_publication()?;
     let search_budget = export_search_budget();
+    let answer = ANSWER.lock().unwrap_or_else(|e| e.into_inner()).take();
     let resolved = resolve_session_model(true);
     let (bytes, status) = match resolved {
         Ok(Some((raw, meta))) => {
@@ -1556,12 +1569,27 @@ pub fn finish_and_write(
             (buf, Ok("model export: the ontology is inconsistent, no model".to_string()))
         }
         Err(reason) => {
-            let mut buf = Vec::new();
-            line(
-                &mut buf,
-                serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined", "reason": reason}),
-            )?;
-            (buf, Ok(format!("model export declined: {reason}")))
+            // The answering route has no structure to offer. Which route
+            // answers can depend on a race (the in-process CB engine or the
+            // HT-first probe), so fall back to the finite-model search the
+            // other routes use when their structure fails the check, with the
+            // separations of the published answer. Only a model that passes
+            // the check is published.
+            match declined_fallback(ont, &reason, answer.as_ref(), search_budget) {
+                Ok(published) => published,
+                Err(why_not) => {
+                    let reason = match why_not {
+                        Some(w) => format!("{reason}; {w}"),
+                        None => reason,
+                    };
+                    let mut buf = Vec::new();
+                    line(
+                        &mut buf,
+                        serde_json::json!({"kind": "model", "format": "km-model-v1", "status": "declined", "reason": reason}),
+                    )?;
+                    (buf, Ok(format!("model export declined: {reason}")))
+                }
+            }
         }
     };
     let mut w = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(out)?);
@@ -1678,55 +1706,126 @@ fn publish_checked(
             ))
         }
     };
+    let status = export_status(&export);
+    let replaced = format!("{route} export failed the model check: {why}");
+    let problem = format!("the {route} export is not a model of the ontology ({why})");
+    match search_checked(&text, &separations, &status, &replaced, &problem, search_budget) {
+        Ok((out, n)) => {
+            let ms = started.elapsed().as_secs_f64() * 1e3;
+            (
+                out,
+                Ok(format!(
+                    "model export: route finite-search (the {route} structure was not a model), {n} elements; checked against the source in {ms:.1} ms"
+                )),
+            )
+        }
+        Err(message) => refusal(message),
+    }
+}
+
+/// The fallback for a declined route structure: a finite model with an
+/// instance of every satisfiable class of the source, separated from the
+/// classes the published answer does not put above it, found within the
+/// export budget and checked. `Err(None)`: no answer to take separations
+/// from; `Err(Some(why))`: no checked model.
+fn declined_fallback(
+    ont: &Path,
+    reason: &str,
+    answer: Option<&(Vec<[String; 2]>, Vec<String>)>,
+    search_budget: f64,
+) -> Result<(Vec<u8>, Result<String, String>), Option<String>> {
+    let (pairs, unsat) = answer.ok_or(None)?;
+    let started = std::time::Instant::now();
+    let text = source_text(ont).map_err(|e| Some(format!("no finite model searched (source: {e})")))?;
+    let parsed = super::model_check::parse_source(&text).map_err(|e| Some(format!("no finite model searched ({e})")))?;
+    let universe = super::model_check::source_classes(&parsed);
+    // The answer names classes as the source spells them; the check reads
+    // full IRIs.
+    let names = super::output_names::FullIris::for_input(ont)
+        .map_err(|e| Some(format!("no finite model searched (names: {e})")))?;
+    let full: Vec<(String, String)> = pairs.iter().map(|[a, b]| (names.name(a), names.name(b))).collect();
+    let unsat_full: Vec<String> = unsat.iter().map(|c| names.name(c)).collect();
+    let unsat: BTreeSet<&str> = unsat_full.iter().map(String::as_str).collect();
+    let mut supers: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+    for (a, b) in &full {
+        supers.entry(a.as_str()).or_default().insert(b.as_str());
+    }
+    let witnessed: Vec<&String> = universe.iter().filter(|c| !unsat.contains(c.as_str())).collect();
+    if witnessed.len() > 300 || universe.len() > 2_000 {
+        return Err(Some(format!(
+            "no finite model searched ({} classes over {} is beyond the search bounds)",
+            witnessed.len(),
+            universe.len()
+        )));
+    }
+    let separations: Vec<(String, Vec<String>)> = witnessed
+        .iter()
+        .map(|c| {
+            let above = supers.get(c.as_str());
+            let ds = universe
+                .iter()
+                .filter(|d| *d != *c && !above.is_some_and(|s| s.contains(d.as_str())))
+                .cloned()
+                .collect();
+            ((*c).clone(), ds)
+        })
+        .collect();
+    eprintln!("model export: the answering route declined its structure ({reason}); searching a finite model");
+    let replaced = format!("the answering route declined its structure: {reason}");
+    let problem = format!("the answering route declined its structure ({reason})");
+    match search_checked(&text, &separations, "ok", &replaced, &problem, search_budget) {
+        Ok((out, n)) => {
+            let ms = started.elapsed().as_secs_f64() * 1e3;
+            Ok((
+                out,
+                Ok(format!(
+                    "model export: route finite-search (the answering route declined its structure), {n} elements; checked against the source in {ms:.1} ms"
+                )),
+            ))
+        }
+        Err(message) => Err(Some(format!("fallback: {message}"))),
+    }
+}
+
+/// Search a finite model with `separations` within `search_budget`, render it
+/// and check it against `text`. `Ok((rendered, elements))` only for a model
+/// that passes the check; `Err(message)` otherwise, `problem` first.
+fn search_checked(
+    text: &str,
+    separations: &[(String, Vec<String>)],
+    status: &str,
+    replaced: &str,
+    problem: &str,
+    search_budget: f64,
+) -> Result<(Vec<u8>, usize), String> {
     // First a model with every separation the export claimed; when there is
     // none within the bounds (some ontologies separate two classes only in
     // infinite models), a model with an instance of every witnessed class,
     // whose missing separations the header lists.
     let begin = std::time::Instant::now();
     let full_deadline = begin + std::time::Duration::from_secs_f64(search_budget * 2.0 / 3.0);
-    let found = match super::finite_cover::search_model(&text, &separations, 32, full_deadline, false) {
+    let found = match super::finite_cover::search_model(text, separations, 32, full_deadline, false) {
         Ok(None) => {
             let deadline = begin + std::time::Duration::from_secs_f64(search_budget);
             let size = (2 * separations.len()).clamp(4, 16);
-            super::finite_cover::search_model(&text, &separations, size, deadline, true)
+            super::finite_cover::search_model(text, separations, size, deadline, true)
         }
         other => other,
     };
     let searched = match found {
         Ok(Some(m)) => m,
         Ok(None) => {
-            return refusal(format!(
-                "the {route} export is not a model of the ontology ({why}), and no finite model of at most 32 elements with an instance of every witnessed class was found within {search_budget:.0} s"
+            return Err(format!(
+                "{problem}, and no finite model of at most 32 elements with an instance of every witnessed class was found within {search_budget:.0} s"
             ))
         }
-        Err(d) => {
-            return refusal(format!(
-                "the {route} export is not a model of the ontology ({why}); the finite model search declines ({})",
-                d.0
-            ))
-        }
+        Err(d) => return Err(format!("{problem}; the finite model search declines ({})", d.0)),
     };
-    let status = export_status(&export);
-    let replaced = format!("{route} export failed the model check: {why}");
-    let out = match render_searched(&searched, &separations, &status, &replaced) {
-        Ok(out) => out,
-        Err(e) => return refusal(format!("the {route} export is not a model of the ontology ({why}); {e}")),
-    };
+    let out = render_searched(&searched, separations, status, replaced).map_err(|e| format!("{problem}; {e}"))?;
     let check_text = String::from_utf8_lossy(&out).into_owned();
-    match super::model_check::check_export(&text, &check_text) {
-        super::model_check::Verdict::Model => {
-            let ms = started.elapsed().as_secs_f64() * 1e3;
-            (
-                out,
-                Ok(format!(
-                    "model export: route finite-search (the {route} structure was not a model), {} elements; checked against the source in {ms:.1} ms",
-                    searched.n
-                )),
-            )
-        }
-        other => refusal(format!(
-            "the {route} export is not a model of the ontology ({why}), and the searched model does not pass the check either ({other:?})"
-        )),
+    match super::model_check::check_export(text, &check_text) {
+        super::model_check::Verdict::Model => Ok((out, searched.n)),
+        other => Err(format!("{problem}, and the searched model does not pass the check either ({other:?})")),
     }
 }
 

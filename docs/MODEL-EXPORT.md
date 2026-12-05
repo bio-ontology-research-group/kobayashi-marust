@@ -37,9 +37,11 @@ normalizer symbols such as `Q_*`, `__def__*`, and `__trig__*` are stripped).
      ```json
      {"kind":"model","format":"km-model-v1","status":"inconsistent"}
      ```
-   - Declined input (outside the implemented model-export fragment):
+   - Declined input (outside the implemented model-export fragment, and no
+     checked finite model found in its place, see "Checked before
+     publication"):
      ```json
-     {"kind":"model","format":"km-model-v1","status":"declined","reason":"cb-horn unit-fact structure does not satisfy non-Horn clause"}
+     {"kind":"model","format":"km-model-v1","status":"declined","reason":"cb-horn unit-fact structure does not satisfy non-Horn clause; fallback: ..."}
      ```
 
 2. **Domain elements (`"kind": "element"`)**
@@ -167,6 +169,17 @@ memoised per expression. Then:
   `"checked": true`, and `"replaces"` naming the failed route and axiom, and
   is itself checked before it is written. The search time is
   `--export-model-budget` (default 5 s, at most 60 s).
+- **no structure** (the answering route declined: its structure is outside
+  the fragment it can export, or the input has dropped axioms): when the
+  classification answer is exact (consistent, nothing dropped, not
+  approximate), KM runs the same search, with an instance of every
+  satisfiable class of the source and, for each, the separations from the
+  classes the answer does not put above it; `"replaces"` names the declined
+  structure. Which route answers can depend on a race (the in-process CB
+  engine against the HT-first probe of the automatic route), and the export
+  no longer does. When the search finds no checked model within the budget,
+  the header stays `"status": "declined"`, with the search's reason
+  appended, and `km classify` exits 0 as before.
 - **not a model and no finite model found**: the file holds only a
   `"status": "declined"` header with the reason, stderr says
   `model export refused: …`, and `km classify` exits 1 after printing the

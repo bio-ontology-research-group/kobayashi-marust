@@ -2248,12 +2248,35 @@ fn classify_with_evidence_mode(
         }
         if let Ok(evidence) = &mut result {
             drop_unsatisfiable_rows(evidence);
+            record_answer_for_export(evidence);
         }
     }
     if let (Some(source), Ok(evidence)) = (&checked_source, &mut result) {
         source.verify(evidence)?;
     }
     result
+}
+
+/// `--export-model`: hand the exact published answer (consistent, nothing
+/// dropped, not approximate) to the export, whose fallback for a declined
+/// route structure separates classes as this answer does.
+fn record_answer_for_export(evidence: &ClassificationEvidence) {
+    let c = &evidence.classification;
+    if std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+        || !c.consistent
+        || c.dropped > 0
+        || c.approximate.is_some()
+    {
+        return;
+    }
+    let mut pairs = c.subsumptions.clone();
+    if let Some(grouped) = &evidence.grouped_subsumptions {
+        let _ = grouped.try_for_each_pair(false, |a, b| -> Result<(), ()> {
+            pairs.push([a.to_string(), b.to_string()]);
+            Ok(())
+        });
+    }
+    model_export::record_answer(pairs, c.unsatisfiable.clone());
 }
 
 /// The publication convention of every route: an unsatisfiable class is

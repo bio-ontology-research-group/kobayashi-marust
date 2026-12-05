@@ -53,6 +53,16 @@ Details: [docs/ANYTIME.md](docs/ANYTIME.md).
   classification checks, `--realize`, `--properties`, `--data-properties`,
   `--values`, `--different`, `--top` and `--export-model`.
 
+### Fixed
+
+- `--export-model`: when the answering route declines its structure (for
+  example the CB engine's "cb-horn unit-fact structure does not satisfy
+  non-Horn clause"), KM now searches a checked finite model with the
+  separations of the published answer, as it already did when a structure
+  failed the model check. The export no longer depends on whether the
+  in-process CB engine or the HT-first probe answered first (a CI test failed
+  on loaded machines). The classification answer is unchanged.
+
 ### Measured
 
 - Fuzz with the internal stop-after-N-snapshots hook: 3,000 random small
