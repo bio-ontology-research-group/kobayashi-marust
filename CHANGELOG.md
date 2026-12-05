@@ -55,11 +55,20 @@ Details: [docs/ANYTIME.md](docs/ANYTIME.md).
 
 ### Measured
 
+- Fuzz with the internal stop-after-N-snapshots hook: 3,000 random small
+  ontologies (1,701 TBox only, 800 with an ABox, 499 with nominals; of the
+  2,991 answered without a limit, 572 inconsistent and 946 with
+  unsatisfiable classes), forced CB routes, the tableau route and the
+  automatic route, four N each, with and without the lower bounds: 71,784
+  stopped runs, no published row outside the unlimited answer and no wrong
+  consistency claim (2,204 claims by the tableau, all correct). With the
+  lower bounds, engine snapshots added rows in 3,679 runs.
+
 - 79 repository ontologies plus one generated disjunctive ontology, limits
   0.1, 0.5 and 2 s (and 10 s on those taking over 2 s), each with the stage
-  sets A, AB, ABC and ABCT: 860 limited runs, no published row outside the
-  unlimited answer and no wrong consistency claim; latest output 0.04 s
-  after the limit. Without limits the output is byte for byte that of 1.9.2
+  sets A, AB, ABC and ABCT: 884 limited runs, no published row outside the
+  unlimited answer and no wrong consistency claim; latest output 0.005 s
+  after the limit. Without limits the output is byte for byte that of 1.9.3
   on the 76 ontologies that finish in 120 s.
 - The tableau harvest on a generated ontology of 30,000 case-split classes
   (19 s without a limit): at a 15 s limit 68,761 of 90,000 rows instead of
@@ -74,7 +83,7 @@ Details: [docs/ANYTIME.md](docs/ANYTIME.md).
 ### Unchanged
 
 - Without `--time-limit` or `--memory-limit` the output of `km classify` is
-  byte for byte the output of 1.9.2.
+  byte for byte the output of 1.9.3.
 ## [1.9.3] - 2026-12-04
 
 More W3C OWL 2 conformance tests pass (conformance/owl2/README.md): approved

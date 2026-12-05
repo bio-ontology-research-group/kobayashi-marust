@@ -340,3 +340,9 @@ is published anyway, so it never claims it.
   the marker instead of at the time limit (a time limit must still be given)
   and waits for its lower bounds before it publishes. The published answer
   then holds exactly the first N snapshot writes.
+- `tools/anytime_fuzz/`: random small ontologies (`gen.py`: disjunction,
+  negation, inverse roles, number restrictions, role hierarchies; TBox only,
+  with an ABox, or with nominals) and the driver (`fuzz.py`) that runs forced
+  CB routes, the tableau route and the automatic route stopped after the
+  N-th snapshot write, with the stage sets `ABCT` and `CT`, and checks every
+  partial row and every `consistent: true` against the unlimited answer.
