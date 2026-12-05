@@ -38,13 +38,26 @@ final class NativeProcessTree {
      * their own pid for their workers.
      */
     static Process start(ProcessBuilder builder) throws java.io.IOException {
-        builder.environment().put(SUPERVISOR_PID_ENV, Long.toString(ProcessHandle.current().pid()));
-        // km keeps its run directory under TMPDIR: the plugin's temp directory.
-        builder.environment().put("TMPDIR", TempFiles.directory().toString());
+        prepareEnvironment(builder);
         Process process = builder.start();
         LIVE.add(process);
         process.onExit().thenRun(() -> LIVE.remove(process));
         return process;
+    }
+
+    /**
+     * The environment of every native KM process. The limits of km's anytime
+     * mode ({@code KM_TIME_LIMIT}, {@code KM_MEMORY_LIMIT}; docs/ANYTIME.md)
+     * are removed: with them {@code km classify} may publish a partial answer
+     * ({@code CONSISTENT ?}, {@code INCOMPLETE}), and an OWL API reasoner
+     * must never present a partial answer as the inferred hierarchy.
+     */
+    static void prepareEnvironment(ProcessBuilder builder) {
+        builder.environment().put(SUPERVISOR_PID_ENV, Long.toString(ProcessHandle.current().pid()));
+        // km keeps its run directory under TMPDIR: the plugin's temp directory.
+        builder.environment().put("TMPDIR", TempFiles.directory().toString());
+        builder.environment().remove("KM_TIME_LIMIT");
+        builder.environment().remove("KM_MEMORY_LIMIT");
     }
 
     /** Native process trees started through {@link #start} that are still alive (for tests). */
