@@ -248,6 +248,7 @@ fn assert_no_process_with_tag(tag: &str) {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
 fn a_memory_limit_stops_the_run() {
     let path = write("hard-memory.ofn", &hard_ontology(200, 25, 7));
     let tag = format!("km-anytime-test-{}-memory", std::process::id());
@@ -380,4 +381,104 @@ fn the_tableau_harvest_adds_entailed_rows_beyond_the_lower_bounds() {
     );
     // A model of the whole ABox-free input was found: consistency is known.
     assert_eq!(harvested.consistent, "1", "{stderr}");
+}
+
+/// A finished answer that leaves part of the input out (a forced route with
+/// `KM_ALLOW_APPROXIMATE=1`) is not complete; without the variable the
+/// route's refusal (exit 3) is passed through with nothing published.
+#[test]
+fn a_finished_answer_that_approximates_is_marked_incomplete() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sorts_differential/max2_three.ofn");
+    let allow = [("KM_ALLOW_APPROXIMATE", "1")];
+    let out = km(&["--lines", "--route", "default", "--time-limit", "120"], &path, &allow);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let rows: Vec<String> = text(&out).lines().map(str::to_string).collect();
+    assert_eq!(rows[1], "DROPPED 3");
+    assert!(rows[2].starts_with("INCOMPLETE\tthe complete procedure's answer is approximate: "), "{rows:?}");
+    assert!(rows[3].starts_with("APPROXIMATE\t"), "{rows:?}");
+    // The rest is the normal answer unchanged.
+    let plain = km(&["--lines", "--route", "default"], &path, &allow);
+    let mut expected: Vec<String> = text(&plain).lines().map(str::to_string).collect();
+    expected.insert(2, rows[2].clone());
+    assert_eq!(rows, expected);
+    let json = km(&["--route", "default", "--time-limit", "120"], &path, &allow);
+    let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(v["complete"], false);
+    assert_eq!(v["dropped"], 3);
+    assert!(v["incomplete_reason"].as_str().unwrap().contains("approximate"), "{v}");
+    assert!(v["approximate"].is_string());
+    // Refused by the route: exit 3, its message, no answer.
+    let refused = km(&["--lines", "--route", "default", "--time-limit", "120"], &path, &[]);
+    assert_eq!(refused.status.code(), Some(3));
+    assert!(refused.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("unsupported: route `default` drops"));
+}
+
+/// A crash of the normal procedure is named in the reason and on stderr; the
+/// partial answer is published (exit 0) and is sound.
+#[test]
+#[cfg(target_os = "linux")]
+fn a_crashed_complete_procedure_is_reported_and_the_partial_answer_published() {
+    let path = write("hard-crash.ofn", &hard_ontology(200, 25, 7));
+    let t0 = Instant::now();
+    let full_out = km(&["--lines"], &path, &[]);
+    if t0.elapsed() < Duration::from_secs(2) {
+        return; // too fast to crash it on purpose in the middle
+    }
+    let full = lines(&full_out);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_km"));
+    for (key, _) in std::env::vars() {
+        if key.starts_with("KM_") {
+            command.env_remove(key);
+        }
+    }
+    command.args(["classify", "--lines", "--time-limit", "120"]).arg(&path);
+    command.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    let supervisor = command.spawn().unwrap();
+    let me = supervisor.id().to_string();
+    // The child: the process whose parent is the supervisor.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let child = loop {
+        let found = std::fs::read_dir("/proc").unwrap().flatten().find_map(|e| {
+            let pid = e.file_name().to_string_lossy().parse::<i32>().ok()?;
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+            let ppid = stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.to_string();
+            (ppid == me).then_some(pid)
+        });
+        if let Some(pid) = found {
+            break pid;
+        }
+        assert!(Instant::now() < deadline, "no child process");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    std::thread::sleep(Duration::from_millis(500));
+    let status = Command::new("kill").args(["-ABRT", &child.to_string()]).status().unwrap();
+    assert!(status.success());
+    let out = supervisor.wait_with_output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let partial = lines(&out);
+    assert_eq!(partial.mark.as_deref(), Some("INCOMPLETE\tcomplete procedure crashed (signal 6, abort)"));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("km classify: the complete procedure crashed (signal 6, abort) after"), "{stderr}");
+    assert!(stderr.contains("published the partial answer instead"), "{stderr}");
+    assert_sound(&partial, &full);
+}
+
+/// A `KM_*` variable outside the tolerated list (most change the clause
+/// stream) disables the lower bounds and the snapshots: fail-closed.
+#[test]
+fn an_unknown_km_variable_disables_the_lower_bounds() {
+    let path = write("hard-env.ofn", &hard_ontology(200, 25, 7));
+    let t0 = Instant::now();
+    let _ = km(&["--lines"], &path, &[]);
+    if t0.elapsed() < Duration::from_secs(1) {
+        return;
+    }
+    let out = km(&["--lines", "--time-limit", "0.5"], &path, &[("KM_NO_PRUNE", "1")]);
+    assert!(out.status.success());
+    let partial = lines(&out);
+    assert_eq!(partial.mark.as_deref(), Some("INCOMPLETE\ttime limit"));
+    assert!(partial.subs.is_empty() && partial.unsat.is_empty());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("no lower bound: KM_NO_PRUNE set"), "{stderr}");
 }

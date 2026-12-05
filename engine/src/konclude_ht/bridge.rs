@@ -18458,7 +18458,12 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 }
                 None => true,
             });
-            anytime_sat_witness.set(anytime_sat_witness.get() || answered_sat > 0);
+            // A sufficient saturation node proves satisfiability
+            // (`extract_saturation_outcome`), unless the diagnostic
+            // KM_HT_TRUST_INSUFFICIENT also let insufficient nodes through.
+            if answered_sat > 0 && std::env::var_os("KM_HT_TRUST_INSUFFICIENT").is_none() {
+                anytime_sat_witness.set(true);
+            }
             if let Some(h) = anytime_harvest.borrow_mut().as_mut() {
                 h.offer(&tin.concepts, &out.subsumptions, &out.unsatisfiable, anytime_sat_witness.get(), true);
             }
@@ -19421,6 +19426,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 );
             }
             let (subs, authoritative, root) = readoff?;
+            // Anytime consistency witness: this read-off ended in a
+            // clash-free, unpoisoned completion of the subject, a model of
+            // the bridged input. `bridged_classify_subject_with_root`
+            // reports every clash (and every early signal) as the full index
+            // range with `authoritative`; any other shape comes from its
+            // last return, after `run_completion_on` succeeded. The rare
+            // deterministic model subsumed by every name is left out.
+            if !(authoritative && subs.len() == n_named)
+                && !algo.completeness_poisoned
+                && !matches!(ctx.pending_signal(), super::completion::clash::CalcSignal::Clash(_))
+            {
+                anytime_sat_witness.set(true);
+            }
             if export_active
                 && !(authoritative && subs.len() == n_named)
                 && harvest_elapsed.get() < std::time::Duration::from_secs(30)
@@ -19571,7 +19589,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     out.unsatisfiable.push(s);
                     return Some(());
                 }
-                Some(false) => {} // genuinely subsumed by everything — keep pairs
+                // Genuinely subsumed by everything: keep the pairs. The
+                // probe reached a clash-free fixpoint, a model of `s`.
+                Some(false) => anytime_sat_witness.set(true),
                 None => return None,
             }
         }
@@ -20212,13 +20232,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         let total = pending.len();
         let mut deferred: Vec<usize> = Vec::new();
         for (k, &s) in pending.iter().enumerate() {
-            let unsat_before = out.unsatisfiable.len();
             let prepared = classify_one(s, &mut algo, &mut ctx, &mut out, true);
-            // A subject answered without an unsatisfiability verdict had a
-            // model (or was derived satisfiable).
-            if prepared.is_some() && out.unsatisfiable.len() == unsat_before {
-                anytime_sat_witness.set(true);
-            }
             if prepared.is_none() {
                 if algo.completeness_poisoned {
                     permanent_defer += 1;
@@ -20301,11 +20315,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         let mut deferred: Vec<usize> = Vec::new();
         for (k, &s) in pending.iter().enumerate() {
             let t_subject = phase_timing.then(std::time::Instant::now);
-            let unsat_before = out.unsatisfiable.len();
             let verified = classify_one(s, &mut algo, &mut ctx, &mut out, false);
-            if verified.is_some() && out.unsatisfiable.len() == unsat_before {
-                anytime_sat_witness.set(true);
-            }
             if let Some(t) = t_subject {
                 eprintln!(
                     "BRIDGE-VERIFY-SUBJECT {} seconds={:.6}",

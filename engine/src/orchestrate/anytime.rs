@@ -264,6 +264,53 @@ pub fn input_is_tbox_only(input: &crate::json_io::JInput) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// test hook (internal)
+// ---------------------------------------------------------------------------
+//
+// `KM_ANYTIME_TEST_STOP_AFTER=N`, for the fuzz tests only: every writer
+// snapshots at every opportunity, each write first claims the next number
+// of a count kept in the snapshot directory (one file per claim), the N-th
+// write leaves the marker `TEST-STOP` and the writer stops there, and a
+// writer that claims a number past N stops without writing. The supervisor
+// stops at the marker instead of at the time limit and waits for its lower
+// bounds. The published answer then holds exactly the first N writes.
+
+/// Environment variable of the test hook.
+pub const TEST_STOP_ENV: &str = "KM_ANYTIME_TEST_STOP_AFTER";
+const TEST_STOP_FILE: &str = "TEST-STOP";
+
+fn test_stop_after() -> Option<usize> {
+    static N: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    *N.get_or_init(|| std::env::var(TEST_STOP_ENV).ok().and_then(|v| v.parse().ok()).filter(|&n| n > 0))
+}
+
+/// The next number of the write count (1, 2, ...), shared by every process
+/// that writes to `dir`.
+fn test_claim(dir: &Path) -> usize {
+    static HINT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+    let mut k = HINT.load(Ordering::Relaxed);
+    loop {
+        let claimed = std::fs::OpenOptions::new().write(true).create_new(true).open(dir.join(format!("test-claim-{k}")));
+        match claimed {
+            Ok(_) => {
+                HINT.store(k + 1, Ordering::Relaxed);
+                return k;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => k += 1,
+            // Cannot count: behave as past the end.
+            Err(_) => return usize::MAX,
+        }
+    }
+}
+
+/// Stop this writer for good: the supervisor kills the process.
+fn test_park() -> ! {
+    loop {
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
+// ---------------------------------------------------------------------------
 // worker side: snapshots
 // ---------------------------------------------------------------------------
 
@@ -299,7 +346,7 @@ impl CbSnapshotter {
 
     /// Whether a snapshot is due (the caller then builds the rows).
     pub fn due(&self) -> bool {
-        self.last.is_none_or(|t| t.elapsed() >= self.interval)
+        test_stop_after().is_some() || self.last.is_none_or(|t| t.elapsed() >= self.interval)
     }
 
     /// Write `rows` (subject, established superclasses; `owl:Nothing` for an
@@ -327,8 +374,22 @@ impl CbSnapshotter {
             consistent: bool,
             rows: &'a [(String, Vec<String>)],
         }
+        let last_test_write = match test_stop_after() {
+            None => false,
+            Some(n) => {
+                let k = test_claim(&self.dir);
+                if k > n {
+                    test_park();
+                }
+                k == n
+            }
+        };
         if let Ok(bytes) = serde_json::to_vec(&Snap { format: SNAPSHOT_FORMAT, input: &self.input, consistent, rows }) {
             write_atomic(&self.dir, &self.name, &bytes);
+        }
+        if last_test_write {
+            let _ = std::fs::write(self.dir.join(TEST_STOP_FILE), b"");
+            test_park();
         }
         // Keep the cost of snapshots near a tenth of the run.
         self.interval = Duration::from_millis(200).max(t0.elapsed() * 10);
@@ -969,8 +1030,9 @@ fn lower_bounds(ont: PathBuf, shared: Arc<Mutex<Bounds>>, ctx: Arc<Context>) {
         b.consistency_claimable = claimable;
     });
     let clauses = input.clauses;
-    // Stage A.
-    let told = public_rows(&meta, told_closure(&clauses));
+    // Stage A (left empty without `A` in KM_ANYTIME_STAGES, so that tests
+    // see the engine snapshots alone).
+    let told = if stage_enabled('A') { public_rows(&meta, told_closure(&clauses)) } else { Rows::new() };
     let told_rows = sum_rows(&told);
     if let Some(answer) = to_answer(&meta, &told, &ctx) {
         let done = answer.complete;
@@ -1123,11 +1185,219 @@ mod tree {
 
 #[cfg(not(target_os = "linux"))]
 mod tree {
-    pub fn descendants(_root: i32) -> Vec<i32> { Vec::new() }
     pub fn rss_bytes(_root: i32) -> u64 { 0 }
     pub fn kill_all(_root: i32) {}
     pub fn reap() {}
     pub fn become_subreaper() {}
+}
+
+/// Starting and stopping the child on every platform. The child runs in a
+/// process group (unix) or job object (Windows) of its own, so that the
+/// supervisor can kill it with the workers it started.
+mod child {
+    use std::process::{Child, Command};
+
+    /// Whether `--memory-limit` can be enforced here: it reads the resident
+    /// memory of the process tree from /proc.
+    pub const MEMORY_LIMIT_SUPPORTED: bool = cfg!(target_os = "linux");
+
+    /// What the supervisor holds to kill the child's whole tree.
+    pub struct Handle {
+        #[cfg(windows)]
+        job: Option<windows::Job>,
+    }
+
+    /// Set up `cmd` before it is spawned.
+    pub fn prepare(cmd: &mut Command) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            // A group of its own: one kill reaches the workers too.
+            cmd.process_group(0);
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::process::CommandExt;
+            // The child dies with this supervisor.
+            unsafe {
+                cmd.pre_exec(|| {
+                    libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0);
+                    Ok(())
+                });
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = cmd;
+    }
+
+    /// Take hold of the spawned child.
+    pub fn adopt(child: &Child) -> Handle {
+        #[cfg(unix)]
+        unix::forward_signals(child.id() as i32);
+        #[cfg(windows)]
+        return Handle { job: windows::Job::adopt(child) };
+        #[cfg(not(windows))]
+        {
+            let _ = child;
+            Handle {}
+        }
+    }
+
+    /// Kill the child and everything it started, then reap it.
+    pub fn stop(handle: &Handle, child: &mut Child) {
+        #[cfg(unix)]
+        unsafe {
+            libc::kill(-(child.id() as i32), libc::SIGKILL);
+        }
+        #[cfg(windows)]
+        if let Some(job) = &handle.job {
+            job.terminate();
+        }
+        #[cfg(not(windows))]
+        let _ = handle;
+        // Always the direct child, whatever the group or job did.
+        let _ = child.kill();
+        // Workers that left the group (Linux: this process is their
+        // subreaper and sees them).
+        super::tree::kill_all(std::process::id() as i32);
+    }
+
+    /// How the child ended, in words, when it did not exit with a code.
+    pub fn signal_of(status: &std::process::ExitStatus) -> Option<i32> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt;
+            status.signal()
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = status;
+            None
+        }
+    }
+
+    #[cfg(unix)]
+    mod unix {
+        use std::sync::atomic::{AtomicI32, Ordering};
+
+        static GROUP: AtomicI32 = AtomicI32::new(0);
+
+        extern "C" fn on_signal(sig: libc::c_int) {
+            // Only async-signal-safe calls: kill and _exit.
+            let group = GROUP.load(Ordering::SeqCst);
+            unsafe {
+                if group > 0 {
+                    libc::kill(-group, libc::SIGKILL);
+                }
+                libc::_exit(128 + sig);
+            }
+        }
+
+        /// The child is not in the terminal's foreground group, so an
+        /// interrupt reaches only this process: pass it on as a kill of the
+        /// child's group. (Linux kills the child through PR_SET_PDEATHSIG as
+        /// well; elsewhere a SIGKILL of this process leaves the child.)
+        pub fn forward_signals(group: i32) {
+            GROUP.store(group, Ordering::SeqCst);
+            for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+                unsafe {
+                    libc::signal(sig, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
+                }
+            }
+        }
+    }
+
+    /// A job object with `KILL_ON_JOB_CLOSE`: terminating it, or this
+    /// process ending, ends every process in it. Declared by hand from
+    /// kernel32 (no Windows bindings among the dependencies). A process the
+    /// child starts before it is assigned to the job (a window of a few
+    /// instructions after spawn; km starts workers only after reading the
+    /// ontology) is outside the job and may survive.
+    #[cfg(windows)]
+    mod windows {
+        use std::ffi::c_void;
+        use std::os::windows::io::AsRawHandle;
+
+        type Handle = *mut c_void;
+
+        #[repr(C)]
+        #[derive(Default)]
+        struct BasicLimit {
+            per_process_user_time_limit: i64,
+            per_job_user_time_limit: i64,
+            limit_flags: u32,
+            minimum_working_set_size: usize,
+            maximum_working_set_size: usize,
+            active_process_limit: u32,
+            affinity: usize,
+            priority_class: u32,
+            scheduling_class: u32,
+        }
+
+        #[repr(C)]
+        #[derive(Default)]
+        struct IoCounters {
+            counts: [u64; 6],
+        }
+
+        #[repr(C)]
+        #[derive(Default)]
+        struct ExtendedLimit {
+            basic: BasicLimit,
+            io: IoCounters,
+            process_memory_limit: usize,
+            job_memory_limit: usize,
+            peak_process_memory_used: usize,
+            peak_job_memory_used: usize,
+        }
+
+        const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
+        const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x2000;
+
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn CreateJobObjectW(attributes: *mut c_void, name: *const u16) -> Handle;
+            fn SetInformationJobObject(job: Handle, class: i32, info: *mut c_void, len: u32) -> i32;
+            fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+            fn TerminateJobObject(job: Handle, exit_code: u32) -> i32;
+        }
+
+        pub struct Job(Handle);
+
+        // The handle is only used from the supervisor thread; it is closed
+        // when the process ends, which kills the job.
+        unsafe impl Send for Job {}
+        unsafe impl Sync for Job {}
+
+        impl Job {
+            pub fn adopt(child: &std::process::Child) -> Option<Job> {
+                unsafe {
+                    let job = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
+                    if job.is_null() {
+                        return None;
+                    }
+                    let mut info = ExtendedLimit::default();
+                    info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                    SetInformationJobObject(
+                        job,
+                        JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+                        &mut info as *mut ExtendedLimit as *mut c_void,
+                        std::mem::size_of::<ExtendedLimit>() as u32,
+                    );
+                    if AssignProcessToJobObject(job, child.as_raw_handle() as Handle) == 0 {
+                        return None;
+                    }
+                    Some(Job(job))
+                }
+            }
+
+            pub fn terminate(&self) {
+                unsafe {
+                    TerminateJobObject(self.0, 1);
+                }
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1249,26 +1519,108 @@ fn apply_frontend_options(args: &[String]) {
 }
 
 /// Why the published answer may be incomplete.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Stop {
     Time,
     Memory,
-    Failed(i32),
+    Failed(Failure),
 }
+
+/// How the complete procedure (the child) ended without an answer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Failure {
+    /// An exit code other than 0 (answer), 2 (invalid input or options) and
+    /// 3 (outside the supported fragment): 1 is an error of a worker or of
+    /// input/output, 124 a worker's own time limit.
+    Exit(i32),
+    /// Exit 101: a panic (debug builds; release builds abort instead).
+    Panic,
+    /// Ended by a signal: 6 (abort, a panic in a release build), 9 (killed,
+    /// on Linux often the out-of-memory killer), others.
+    Signal(i32),
+    /// The exit status could not be read.
+    Lost,
+}
+
+/// Exit codes of `km classify` that refuse the input itself: the anytime
+/// mode passes them through and publishes nothing.
+const REFUSED_EXITS: [i32; 2] = [2, 3];
 
 impl Stop {
     fn reason(self) -> String {
         match self {
             Stop::Time => "time limit".into(),
             Stop::Memory => "memory limit".into(),
-            Stop::Failed(code) => format!("complete procedure failed (exit {code})"),
+            Stop::Failed(Failure::Exit(124)) => "complete procedure failed: a worker reached its own time limit (exit 124)".into(),
+            Stop::Failed(Failure::Exit(code)) => format!("complete procedure failed (exit {code})"),
+            Stop::Failed(Failure::Panic) => "complete procedure crashed (panic, exit 101)".into(),
+            Stop::Failed(Failure::Signal(6)) => "complete procedure crashed (signal 6, abort)".into(),
+            Stop::Failed(Failure::Signal(9)) => "complete procedure was killed (signal 9)".into(),
+            Stop::Failed(Failure::Signal(sig)) => format!("complete procedure crashed (signal {sig})"),
+            Stop::Failed(Failure::Lost) => "complete procedure ended with an unreadable exit status".into(),
         }
     }
+}
+
+/// What the child's exit means: its answer (published, never returns), a
+/// refusal of the input (passed through, never returns), or a failure.
+fn on_exit(status: std::process::ExitStatus, out_path: &Path, opts: &Options) -> Stop {
+    match status.code() {
+        Some(0) => publish_complete(out_path, opts),
+        Some(code) if REFUSED_EXITS.contains(&code) => {
+            // The child's message is on the shared stderr already.
+            if let Ok(mut f) = std::fs::File::open(out_path) {
+                let _ = std::io::copy(&mut f, &mut std::io::stdout());
+            }
+            std::process::exit(code)
+        }
+        Some(101) => Stop::Failed(Failure::Panic),
+        Some(code) => Stop::Failed(Failure::Exit(code)),
+        None => match child::signal_of(&status) {
+            Some(sig) => Stop::Failed(Failure::Signal(sig)),
+            None => Stop::Failed(Failure::Lost),
+        },
+    }
+}
+
+/// `KM_*` variables of the caller that the lower bounds tolerate: they only
+/// choose the route or the reading of the input (which the supervisor's
+/// frontend applies exactly as the child does), the output form, resources,
+/// timing reports, or this mode itself. Any other `KM_*` variable can change
+/// the clause stream (most are diagnostics); with one set, the supervisor
+/// computes no lower bound and reads no snapshot (fail-closed,
+/// docs/ANYTIME.md, "The supervisor's own clause stream").
+const TOLERATED_ENV: &[&str] = &[
+    "KM_ROUTE", "KM_LENIENT", "KM_UNKNOWN_DATATYPES", "KM_INPUT_FORMAT", "KM_IRIS",
+    "KM_JSON_GRAPH_EDGES", "KM_ALLOW_APPROXIMATE", "KM_THREADS", "KM_TIMING", "KM_PLUGIN_TIMING",
+    "KM_TIMEOUT_SECONDS", "KM_BIN", "KM_SUPERVISOR_PID", "KM_ANYTIME_DEBUG", "KM_ANYTIME_STAGES",
+    TEST_STOP_ENV, TIME_LIMIT_ENV, MEMORY_LIMIT_ENV, SNAPSHOT_DIR_ENV, super::tmpfile::RUN_DIR_ENV,
+];
+
+/// The caller's `KM_*` variables that are not tolerated (a release default
+/// set to its own value is tolerated).
+fn untolerated_env() -> Vec<String> {
+    let mut out: Vec<String> = std::env::vars_os()
+        .filter_map(|(k, v)| {
+            let k = k.into_string().ok()?;
+            if !k.starts_with("KM_") || TOLERATED_ENV.contains(&k.as_str()) {
+                return None;
+            }
+            let default = crate::routing::RELEASE_DEFAULTS.iter().any(|(dk, dv)| *dk == k && v.to_str() == Some(*dv));
+            (!default).then_some(k)
+        })
+        .collect();
+    out.sort();
+    out
 }
 
 /// `km classify` with limits. Never returns.
 pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> ! {
     let opts = check_options(&args);
+    let untolerated = untolerated_env();
+    if limits.memory_gb.is_some() && !child::MEMORY_LIMIT_SUPPORTED {
+        refuse("--memory-limit (KM_MEMORY_LIMIT) is supported on Linux only: it reads the memory of the process tree from /proc; use --time-limit alone");
+    }
     tree::become_subreaper();
     super::tmpfile::install_supervisor_run_dir();
     let run_dir = super::tmpfile::run_dir().to_path_buf();
@@ -1295,17 +1647,7 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
         .env("TMPDIR", &child_tmp)
         .stdin(std::process::Stdio::null())
         .stdout(out_file);
-    #[cfg(target_os = "linux")]
-    {
-        use std::os::unix::process::CommandExt;
-        // The child dies with this supervisor.
-        unsafe {
-            cmd.pre_exec(|| {
-                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0);
-                Ok(())
-            });
-        }
-    }
+    child::prepare(&mut cmd);
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
@@ -1313,7 +1655,11 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
             std::process::exit(1);
         }
     };
+    let handle = child::adopt(&child);
     // From here on the environment may change: the child has its own copy.
+    // The child removes the worker-only variables before it classifies; so
+    // does the supervisor before its own frontend runs.
+    let _ = crate::routing::strip_worker_only_environment();
     apply_frontend_options(&args);
     crate::routing::apply_release_defaults();
     let shared = Arc::new(Mutex::new(Bounds::default()));
@@ -1328,14 +1674,21 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
         },
         lines: opts.lines,
     });
-    if let Some(ont) = &opts.ontology {
+    if !untolerated.is_empty() {
+        let note = format!("no lower bound: {} set", untolerated.join(", "));
+        if let Ok(mut g) = shared.lock() {
+            g.unavailable = Some(note);
+        }
+    }
+    let bound_thread = opts.ontology.as_ref().filter(|_| untolerated.is_empty()).and_then(|ont| {
         let ont = PathBuf::from(ont);
         let (shared, ctx) = (shared.clone(), ctx.clone());
-        let _ = std::thread::Builder::new()
+        std::thread::Builder::new()
             .name("km-anytime-bound".into())
             .stack_size(256 << 20)
-            .spawn(move || lower_bounds(ont, shared, ctx));
-    }
+            .spawn(move || lower_bounds(ont, shared, ctx))
+            .ok()
+    });
 
     let limit = limits.time_s.map(Duration::from_secs_f64);
     // Stop early enough to kill, merge and write inside the limit.
@@ -1345,25 +1698,22 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
     });
     let memory_cap = limits.memory_gb.map(|gb| (gb * 1e9) as u64);
     let me = std::process::id() as i32;
+    let test_stop = test_stop_after().is_some();
     let mut next_mem_check = Instant::now();
     let stop = loop {
         match child.try_wait() {
-            Ok(Some(status)) => match status.code() {
-                Some(0) => publish_complete(&out_path, &opts),
-                Some(2) => {
-                    let _ = std::io::copy(
-                        &mut std::fs::File::open(&out_path).unwrap_or_else(|_| std::process::exit(2)),
-                        &mut std::io::stdout(),
-                    );
-                    std::process::exit(2)
-                }
-                Some(code) => break Stop::Failed(code),
-                None => break Stop::Failed(-1),
-            },
+            Ok(Some(status)) => break on_exit(status, &out_path, &opts),
             Ok(None) => {}
-            Err(_) => break Stop::Failed(-1),
+            Err(_) => break Stop::Failed(Failure::Lost),
         }
         let now = Instant::now();
+        if test_stop {
+            if snap_dir.join(TEST_STOP_FILE).exists() {
+                break Stop::Time;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            continue;
+        }
         // Writing a large prepared answer takes time of its own: stop early
         // enough for it (1.5 times its measured cost on a file).
         let write_cost = shared.lock().map(|g| g.write_cost).unwrap_or_default();
@@ -1385,19 +1735,25 @@ pub fn classify_limited(args: Vec<String>, limits: Limits, started: Instant) -> 
         std::thread::sleep(wait.max(Duration::from_millis(1)));
     };
     if !matches!(stop, Stop::Failed(_)) {
-        tree::kill_all(me);
-        // The child may have finished between the last check and the kill.
-        if let Ok(status) = child.wait() {
-            if status.code() == Some(0) {
+        // The child may have finished between the last check and now.
+        if let Ok(Some(status)) = child.try_wait() {
+            if status.success() {
                 publish_complete(&out_path, &opts);
             }
         }
-    } else {
-        let _ = child.wait();
-        tree::kill_all(me);
     }
+    child::stop(&handle, &mut child);
+    let _ = child.wait();
     tree::reap();
     debug(started, "workers stopped");
+    if test_stop {
+        // The test hook judges the snapshots, not the timing: wait for all
+        // the lower bounds.
+        if let Some(h) = bound_thread {
+            let _ = h.join();
+        }
+        publish_partial(stop, &snap_dir, &shared, &opts, &ctx, started, None);
+    }
     // Stage C may use part of what is left; the rest is for writing.
     let write_cost = shared.lock().map(|g| g.write_cost).unwrap_or_default();
     let budget_end = limit.map(|l| {
@@ -1415,13 +1771,80 @@ fn debug(started: Instant, what: &str) {
     }
 }
 
-/// The child's answer with the mark `complete`.
+/// Why the child's finished answer is still not complete for the input: it
+/// drops axioms (`DROPPED N`, N > 0) or is approximate (a forced route with
+/// `KM_ALLOW_APPROXIMATE=1`). `None` when it is complete. An answer whose
+/// marks cannot be read counts as incomplete.
+fn answer_shortfall(f: &mut std::fs::File, lines: bool) -> Option<String> {
+    let unreadable = || Some("the complete procedure's answer could not be checked for drops".to_string());
+    let (dropped, approximate) = if lines {
+        let _ = f.seek(SeekFrom::Start(0));
+        let mut r = BufReader::new(&mut *f);
+        let mut head = [String::new(), String::new(), String::new()];
+        for line in head.iter_mut() {
+            if r.read_line(line).unwrap_or(0) == 0 {
+                break;
+            }
+        }
+        let Some(dropped) = head[1].trim_end().strip_prefix("DROPPED ").and_then(|n| n.parse::<u64>().ok()) else {
+            return unreadable();
+        };
+        let approximate = head[2].strip_prefix("APPROXIMATE\t").map(|r| r.trim_end().to_string());
+        (dropped, approximate)
+    } else {
+        // The keys follow `subsumptions` and `unsatisfiable`: read the file
+        // from the end in growing pieces until the top-level `"dropped": N`
+        // is in view. Inside a string the quotes would be escaped, and a
+        // class named `dropped` as a key is followed by `[`, so the last
+        // `"dropped": <digit>` is the key.
+        let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+        let mut size = 1u64 << 16;
+        loop {
+            let take = size.min(len);
+            let mut tail = vec![0u8; take as usize];
+            if f.seek(SeekFrom::Start(len - take)).is_err() || f.read_exact(&mut tail).is_err() {
+                return unreadable();
+            }
+            let key = b"\"dropped\": ";
+            let found = tail
+                .windows(key.len() + 1)
+                .rposition(|w| &w[..key.len()] == key && w[key.len()].is_ascii_digit());
+            if let Some(at) = found {
+                let rest = &tail[at + key.len()..];
+                let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+                let Some(dropped) = std::str::from_utf8(&rest[..digits]).ok().and_then(|n| n.parse::<u64>().ok()) else {
+                    return unreadable();
+                };
+                let after = &rest[digits..];
+                let approximate = after.starts_with(b", \"approximate\": \"").then(|| {
+                    let mut de = serde_json::Deserializer::from_slice(&after[17..]).into_iter::<String>();
+                    de.next().and_then(Result::ok).unwrap_or_default()
+                });
+                break (dropped, approximate);
+            }
+            if take == len {
+                return unreadable();
+            }
+            size *= 4;
+        }
+    };
+    match (dropped, approximate) {
+        (_, Some(reason)) => Some(format!("the complete procedure's answer is approximate: {reason}")),
+        (0, None) => None,
+        (n, None) => Some(format!("the complete procedure's answer drops {n} axioms")),
+    }
+}
+
+/// The child's answer with the mark `complete`, or the mark `incomplete`
+/// with the reason when the answer drops axioms or is approximate.
 fn publish_complete(path: &Path, opts: &Options) -> ! {
     let stdout = std::io::stdout();
     let mut w = std::io::BufWriter::with_capacity(1 << 20, stdout.lock());
     let Ok(mut f) = std::fs::File::open(path) else { std::process::exit(1) };
+    let shortfall = answer_shortfall(&mut f, opts.lines);
+    let _ = f.seek(SeekFrom::Start(0));
     if opts.lines {
-        // `COMPLETE` after the CONSISTENT and DROPPED rows.
+        // The mark after the CONSISTENT and DROPPED rows.
         let mut r = BufReader::with_capacity(1 << 20, f);
         let mut line = String::new();
         for _ in 0..2 {
@@ -1431,10 +1854,13 @@ fn publish_complete(path: &Path, opts: &Options) -> ! {
             }
             let _ = w.write_all(line.as_bytes());
         }
-        let _ = w.write_all(b"COMPLETE\n");
+        let _ = match &shortfall {
+            None => w.write_all(b"COMPLETE\n"),
+            Some(reason) => writeln!(w, "INCOMPLETE\t{}", reason.replace(['\t', '\n'], " ")),
+        };
         let _ = std::io::copy(&mut r, &mut w);
     } else {
-        // Insert `"complete": true` before the closing brace of the object.
+        // Insert the mark before the closing brace of the object.
         let len = f.metadata().map(|m| m.len()).unwrap_or(0);
         let tail_len = len.min(64);
         let mut tail = vec![0u8; tail_len as usize];
@@ -1449,10 +1875,20 @@ fn publish_complete(path: &Path, opts: &Options) -> ! {
         let at = len - tail_len + brace as u64;
         let _ = f.seek(SeekFrom::Start(0));
         let _ = std::io::copy(&mut (&mut f).take(at), &mut w);
-        let _ = w.write_all(b", \"complete\": true");
+        let _ = match &shortfall {
+            None => w.write_all(b", \"complete\": true"),
+            Some(reason) => write!(
+                w,
+                ", \"complete\": false, \"incomplete_reason\": {}",
+                serde_json::to_string(reason).unwrap_or_else(|_| "\"\"".into())
+            ),
+        };
         let _ = w.write_all(&tail[brace..]);
     }
     let _ = w.flush();
+    if let Some(reason) = shortfall {
+        eprintln!("km classify: the answer is marked incomplete: {reason}");
+    }
     std::process::exit(0);
 }
 
@@ -1694,7 +2130,17 @@ fn publish_partial(
     let _ = w.flush();
     drop(w);
     let elapsed = started.elapsed().as_secs_f64();
-    if p.complete {
+    if let Stop::Failed(_) = stop {
+        // Not a limit: say plainly that the complete procedure broke down
+        // and that what follows is the partial answer (exit status 0).
+        eprintln!(
+            "km classify: the {reason} after {elapsed:.2} s; published the partial answer instead, \
+             which {} ({} subsumptions, {} unsatisfiable classes; {note})",
+            if p.complete { "is complete" } else { "may be incomplete" },
+            p.subsumptions.len(),
+            p.unsatisfiable.len()
+        );
+    } else if p.complete {
         eprintln!("km classify: {reason} reached after {elapsed:.2} s, but the answer is complete ({note})");
     } else {
         eprintln!(
@@ -1775,6 +2221,35 @@ mod tests {
     fn put_snap(dir: &Path, file: &str, input: &str, consistent: bool, rows: &str) {
         let body = format!(r#"{{"format":"{SNAPSHOT_FORMAT}","input":"{input}","consistent":{consistent},"rows":{rows}}}"#);
         std::fs::write(dir.join(file), body).unwrap();
+    }
+
+    #[test]
+    fn a_finished_answer_is_checked_for_drops_and_approximation() {
+        let dir = scratch("shortfall");
+        let check = |body: &str, lines: bool| {
+            let path = dir.join("answer");
+            std::fs::write(&path, body).unwrap();
+            answer_shortfall(&mut std::fs::File::open(&path).unwrap(), lines)
+        };
+        assert_eq!(check("CONSISTENT 1\nDROPPED 0\nSUB\t:A\t:B\n", true), None);
+        assert!(check("CONSISTENT 1\nDROPPED 2\n", true).unwrap().contains("drops 2 axioms"));
+        assert!(check("CONSISTENT 1\nDROPPED 3\nAPPROXIMATE\troute x\n", true).unwrap().ends_with("approximate: route x"));
+        assert!(check("garbage", true).is_some());
+        // A class named `dropped` (grouped form) and a note quoting the key
+        // do not mislead the reader.
+        let json = r#"{"consistent": true, "subsumptions": {"dropped": [":B"]}, "unsatisfiable": [], "dropped": 0, "lenient": ["\"dropped\": 7"]}"#;
+        assert_eq!(check(json, false), None);
+        let json = r#"{"consistent": true, "subsumptions": [], "unsatisfiable": [], "dropped": 4, "approximate": "route `default` drops 4"}"#;
+        assert!(check(json, false).unwrap().ends_with("approximate: route `default` drops 4"));
+        // Long lenient notes after the key: the reader grows its window.
+        let big = format!(
+            r#"{{"consistent": true, "subsumptions": [{}], "unsatisfiable": [], "dropped": 5, "lenient": [{}]}}"#,
+            vec![r#"[":A", ":B"]"#; 50_000].join(", "),
+            vec![r#""note \"dropped\": 0""#; 20_000].join(", ")
+        );
+        assert!(check(&big, false).unwrap().contains("drops 5 axioms"));
+        assert!(check("{}", false).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

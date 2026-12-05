@@ -29,10 +29,25 @@ Details: [docs/ANYTIME.md](docs/ANYTIME.md).
   the supervisor); anything else is ignored, so a route that rewrites the
   clause set cannot leak rows.
 - A partial answer says `consistent: true` (`CONSISTENT 1`) when the tableau
-  found a model of exactly the ontology's clause stream and that stream is
+  found a model of exactly the ontology's clause stream (a clash-free
+  completion of a class, or a sufficient saturation node) and that stream is
   exact for satisfiability (no ABox, nominal, data value, datatype or rule,
   nothing dropped). Otherwise consistency stays unknown unless an
   inconsistency was found.
+- A normal answer that finished inside the limits but drops axioms
+  (`dropped > 0`) or is approximate (a forced route with
+  `KM_ALLOW_APPROXIMATE=1`) is marked incomplete, with the reason.
+- The exit of the normal procedure is sorted: exit 2 and 3 (the input
+  refused) are passed through with nothing published; a crash (signal, panic)
+  or another failure publishes the partial answer with a reason and a stderr
+  line that name it. Table in docs/ANYTIME.md.
+- The normal procedure runs in a process group of its own (unix), killed as
+  a whole at the limit and when the supervisor is interrupted; on Windows in
+  a job object. `--memory-limit` is refused (exit 2) outside Linux.
+- The supervisor's lower bounds and snapshot checks are off when the caller
+  sets a `KM_*` variable that could change the clause stream (fail-closed;
+  the variables of route, input reading, output, resources and timing are
+  tolerated).
 - Refused with exit 2 in combination with a limit: `--certified`,
   `--cbalg-checker`, `--el-front-checker`, `KM_LEAN_CHECKERS`, the strict
   classification checks, `--realize`, `--properties`, `--data-properties`,
