@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## [2.0.0] - 2026-12-05
 
 KM can now classify under a time limit and a memory limit. When the normal
 procedure finishes inside the limits, the answer is the normal answer, marked
