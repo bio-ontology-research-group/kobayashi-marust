@@ -511,6 +511,12 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         }
     }
 
+    // 6. A document the conformance checks still reject: remove annotations,
+    // then the axioms outside OWL 2 DL, each reported as a note.
+    if let Some(repaired) = super::conformance::tolerate::repair(&working, &mut notes) {
+        working = Cow::Owned(repaired);
+    }
+
     Ok((working, notes))
 }
 

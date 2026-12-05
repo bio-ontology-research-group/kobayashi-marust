@@ -224,6 +224,19 @@ pub(super) fn check_declarations(text: &str, prefixes: &BTreeMap<String,String>)
     types.finish()
 }
 
+/// Groups of entity kinds of which one IRI may have at most one (as bits).
+pub(crate) const EXCLUSIVE_GROUPS: [&[u8]; 2] = [
+    &[1 << Kind::ObjectProperty as u8, 1 << Kind::DataProperty as u8, 1 << Kind::AnnotationProperty as u8],
+    &[1 << Kind::Class as u8, 1 << Kind::Datatype as u8],
+];
+
+/// The entity kinds (as bits) with which `node` uses or declares `name`.
+pub(crate) fn kinds_of(node: &Node<'_>, name: &str, prefixes: &BTreeMap<String, String>) -> u8 {
+    let mut types = Types::default();
+    types.observe(node, prefixes);
+    types.by_name.get(name).map_or(0, |&id| types.used[id as usize] | types.declared[id as usize])
+}
+
 /// Undeclared entity `(kind_keyword, full_iri)` pairs in `text`, or empty when
 /// `types.finish()` rejects incompatible punning or reserved-vocabulary use.
 pub(crate) fn missing_declarations(

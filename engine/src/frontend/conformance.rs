@@ -14,6 +14,7 @@ mod pattern;
 pub(crate) mod entities;
 mod lexical;
 mod xml_literal;
+pub(crate) mod tolerate;
 
 /// Imports must be resolved before validating the axiom closure. The current
 /// standalone loader expects a self-contained document; refusal is a loading
@@ -122,6 +123,12 @@ fn expands_to(datatype: &str, prefixes: &BTreeMap<String, String>, target: &str)
             None => datatype == target,
         }
     } else { datatype == target }
+}
+
+/// The object-property restrictions of OWL 2 DL alone: simple properties and
+/// a regular property hierarchy.
+pub(crate) fn check_roles(text: &str, prefixes: &BTreeMap<String, String>) -> Result<(), String> {
+    roles::check(text, prefixes)
 }
 
 pub(crate) fn expand(datatype: &str, prefixes: &BTreeMap<String, String>) -> String {

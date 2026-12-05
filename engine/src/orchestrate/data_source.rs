@@ -97,11 +97,17 @@ fn plan_with_path(path: Option<&Path>, text: &str) -> Option<&'static str> {
         // authoritative admission test for this reduction.
         if source.imports == 0 {
             match crate::frontend::ground_rule_source::compile(text, 100_000) {
-                Ok(grounded) if grounded.text.len() <= 8 * 1024 * 1024 => {
+                // The bound is on what the compilation adds to the source.
+                Ok(grounded) if grounded.text.len() <= text.len() + 8 * 1024 * 1024 => {
                     cache_grounded(path, false, grounded);
                     return Some("KM_GROUND_RULE_SOURCE");
                 }
-                Ok(_) => {}
+                Ok(grounded) => {
+                    if std::env::var_os("KM_TIMING").is_some() {
+                        eprintln!("KM_TIMING ground-rule source not used: {} instance(s) add {} bytes",
+                            grounded.instances, grounded.text.len().saturating_sub(text.len()));
+                    }
+                }
                 Err(reason) => {
                     if std::env::var_os("KM_TIMING").is_some() {
                         eprintln!("KM_TIMING ground-rule source not compiled: {reason}");

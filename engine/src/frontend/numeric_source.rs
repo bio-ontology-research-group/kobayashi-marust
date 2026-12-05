@@ -39,7 +39,7 @@ fn inspect(n:&Node<'_>,p:&Prefixes,uses:&mut BTreeMap<String,Usage>)->Result<(),
         if let Node::Atom(s)=n {if uses.contains_key(&canonical(s,p)) {return Err("numeric role in unverified source position".into());}}
         return Ok(());
     };
-    if *h=="Annotation" {return Ok(());}
+    if matches!(*h,"Annotation"|"AnnotationAssertion"|"SubAnnotationPropertyOf"|"AnnotationPropertyDomain"|"AnnotationPropertyRange") {return Ok(());}
     if matches!(*h,"Import"|"DatatypeDefinition") {return Err("numeric quotient needs closed datatype/source definitions".into());}
     let a:Vec<_>=args.iter().filter(|n|n.head()!=Some("Annotation")).cloned().collect();
     let slot=match *h {"DataMinCardinality"|"DataMaxCardinality"|"DataExactCardinality"=>1,_=>0};

@@ -217,7 +217,7 @@ impl NamedRoleBound {
 
     pub fn compute(text: &str) -> Option<Self> {
         if Self::bound_disabled() {
-            return None;
+            return nrb_decline(line!());
         }
         if text.len() <= 16 * 1024 * 1024 {
             if let Some((_, cached)) = CACHED_ROLE_BOUND
@@ -268,9 +268,9 @@ impl NamedRoleBound {
             } else if matches!(node.head(), Some("NegativeDataPropertyAssertion")) {
                 data_gen = true;
             }
-        }).ok()?;
+        }).ok().or_else(|| nrb_decline(line!()))?;
         if has_disqualifying || !ontology.dropped_source_axioms().is_empty() {
-            return None;
+            return nrb_decline(line!());
         }
         let rbox = raw_rbox.resolve(&mut registry);
         let mut named: BTreeSet<String> = profile
@@ -733,8 +733,8 @@ impl NamedRoleBound {
             }
             match ax {
                 Axiom::SubClassOf(a, b) => {
-                    walk_concept(a, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
-                    walk_concept(b, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                    walk_concept(a, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
+                    walk_concept(b, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                 }
                 Axiom::EquivalentClasses(a, b) => {
                     let candidate = match (a, b) {
@@ -749,16 +749,16 @@ impl NamedRoleBound {
                             && equiv_def_count.get(*c).copied() == Some(1)
                             && !concept_mentions_class(rhs, c)
                     }) {
-                        walk_concept(rhs, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                        walk_concept(rhs, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                         deferred_equiv_defs.push((c.clone(), rhs));
                     } else {
-                        walk_concept(a, true, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
-                        walk_concept(b, true, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                        walk_concept(a, true, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
+                        walk_concept(b, true, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                     }
                 }
                 Axiom::DisjointClasses(a, b) => {
-                    walk_concept(a, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
-                    walk_concept(b, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                    walk_concept(a, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
+                    walk_concept(b, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                 }
                 Axiom::ConceptAssertion(c, ind) => {
                     if let Concept::Name(v) = c {
@@ -766,38 +766,41 @@ impl NamedRoleBound {
                             continue;
                         }
                     }
-                    walk_concept(c, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                    walk_concept(c, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                 }
                 Axiom::Rule(body, head) | Axiom::DataRule(body, head) => {
-                    if head.is_empty() {
-                        return None;
-                    }
+                    // A rule with an empty head is a constraint. It derives
+                    // no fact, so it adds nothing to the upper bound, and it
+                    // is monotone: a model with fewer edges between named
+                    // individuals and the same class memberships satisfies it
+                    // whenever the original does. Its body atoms are walked
+                    // as for every rule.
                     for atom in body {
                         if let RuleAtom::Class(c, _) = atom {
-                            walk_concept(c, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                            walk_concept(c, false, true, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                         }
                     }
                     for atom in head {
                         match atom {
                             RuleAtom::Class(c, term) => {
                                 if matches!(term, RuleTerm::Ind(_)) {
-                                    return None;
+                                    return nrb_decline(line!());
                                 }
-                                walk_concept(c, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                                walk_concept(c, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                             }
                             RuleAtom::Role(_, _, _) => {}
                             RuleAtom::Data(..) | RuleAtom::DataRange(..) => {
                                 data_gen = true;
                             }
                             RuleAtom::Same(..) | RuleAtom::Diff(..) | RuleAtom::Builtin(..) => {
-                                return None;
+                                return nrb_decline(line!());
                             }
                         }
                     }
                 }
                 Axiom::SameIndividual(a, b) => {
                     if a.starts_with("_:") || b.starts_with("_:") {
-                        return None;
+                        return nrb_decline(line!());
                     }
                     forest_exact_for_rules = false;
                     same_pairs.push((a.clone(), b.clone()));
@@ -821,7 +824,7 @@ impl NamedRoleBound {
                     if !activated[i] && pos_classes.contains(c) {
                         activated[i] = true;
                         progress = true;
-                        walk_concept(rhs, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok()?;
+                        walk_concept(rhs, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;
                     }
                 }
                 if !progress {
@@ -830,11 +833,11 @@ impl NamedRoleBound {
             }
         }
         if !forest_exact_for_rules && !vp_classes.is_empty() {
-            return None;
+            return nrb_decline(line!());
         }
         for v in vp_classes.keys() {
             if pos_classes.contains(v) {
-                return None;
+                return nrb_decline(line!());
             }
         }
 
@@ -1051,15 +1054,15 @@ impl NamedRoleBound {
                         }
                     }
                 } else {
-                    return None;
+                    return nrb_decline(line!());
                 }
             } else {
-                return None;
+                return nrb_decline(line!());
             }
         }
 
         if !forest_exact_for_rules && !all_rules.is_empty() {
-            return None;
+            return nrb_decline(line!());
         }
 
         // Separate rules whose head roles feed back into rule bodies or RBox axioms
@@ -1464,7 +1467,7 @@ impl NamedRoleBound {
                     None,
                     100_000,
                 ) else {
-                    return None;
+                    return nrb_decline(line!());
                 };
                 for (r, u, v) in role_heads {
                     let resolve = |t: &RuleTerm, b: &BTreeMap<String, String>| -> String {
@@ -3745,4 +3748,13 @@ ObjectPropertyAssertion(:s14 :a14 :c14)
             }
         }
     }
+}
+
+
+/// Diagnostic: where the bound declined (printed under `KM_TIMING`).
+fn nrb_decline<T>(line: u32) -> Option<T> {
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!("KM_TIMING named-role bound declined at named_role_bound.rs:{line}");
+    }
+    None
 }

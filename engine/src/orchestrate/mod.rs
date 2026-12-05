@@ -1865,6 +1865,16 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
     let source = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
+        // Parts of the input that were ignored are also a warning on standard
+        // error, once per run (the notes go into the answer as well).
+        static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if notes.iter().any(|note| note.starts_with("ignored "))
+            && !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed)
+        {
+            for note in notes.iter().filter(|note| note.starts_with("ignored ")) {
+                eprintln!("warning: {note}");
+            }
+        }
         crate::frontend::lenient::set_published_notes(notes);
         rewritten
     } else {

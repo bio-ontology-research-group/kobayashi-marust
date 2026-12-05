@@ -19,6 +19,7 @@ pub mod datatypes;
 pub mod data_rules;
 pub mod ground_rules;
 mod rule_paths;
+mod rule_chains;
 pub mod ground_rule_source;
 pub mod named_role_bound;
 pub mod data_abox_projection;

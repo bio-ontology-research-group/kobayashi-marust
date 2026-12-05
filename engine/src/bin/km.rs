@@ -1316,6 +1316,7 @@ fn classify_cmd(rest: &[String]) {
             }
             Err(e) => {
                 eprintln!("{e}");
+                lenient_hint(e.exit_code());
                 exit(e.exit_code());
             }
         }
@@ -1362,6 +1363,7 @@ fn classify_cmd(rest: &[String]) {
             }
             Err(e) => {
                 eprintln!("{e}");
+                lenient_hint(e.exit_code());
                 exit(e.exit_code());
             }
         }
@@ -1395,6 +1397,7 @@ fn classify_cmd(rest: &[String]) {
         }
         Err(e) => {
             eprintln!("{e}");
+            lenient_hint(e.exit_code());
             exit(e.exit_code());
         }
     }
@@ -1409,5 +1412,13 @@ fn strip_worker_only_environment(command: &str) {
             "km {command}: ignoring worker-only environment variable(s) {}",
             removed.join(", ")
         );
+    }
+}
+
+/// After an input was rejected as invalid OWL 2 DL in strict mode: say that
+/// tolerant mode classifies it without the offending parts.
+fn lenient_hint(exit_code: i32) {
+    if exit_code == 2 && !kobayashi_marust::frontend::lenient::enabled() {
+        eprintln!("hint: --lenient ignores the parts of the input that are not OWL 2 DL, with a warning, and classifies the rest");
     }
 }
