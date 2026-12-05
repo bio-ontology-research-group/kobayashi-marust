@@ -1,0 +1,64 @@
+set obo: listed 213, prepared 213, reasoners 15
+reasoner	done	solved	timeout	memout	error	bad_output
+elk	213	212	0	0	1	0
+factpp	213	102	33	0	78	0
+hermit	213	154	48	0	11	0
+jfact	213	130	56	0	27	0
+km-1.9.3	213	110	7	0	96	0
+km-1.9.3-lenient	213	131	10	1	71	0
+km-2.0.1	213	113	13	0	87	0
+km-2.0.1-lenient	213	179	29	3	2	0
+konclude	213	194	6	11	2	0
+konclude-head	213	196	5	11	1	0
+openllet	213	99	111	0	3	0
+oxidowl	213	109	62	2	40	0
+rustdl	213	157	53	1	2	0
+sequoia	213	72	4	0	137	0
+whelk	213	210	1	0	2	0
+ontologies with all 15 results: 213
+KM strict solved 113; KM strict or lenient 179
+some other reasoner solved 213; counting ELK/Whelk only on EL inputs 197
+ONLY KM (no other reasoner at all): 0
+ONLY KM (ELK/Whelk not counted on non-EL inputs): 0
+nobody: 0; others but not KM: 18
+## ONLY-KM-strictest (0)
+## ONLY-KM-besides-EL-reasoners (0)
+## NOBODY (0)
+## OTHERS-NOT-KM (18)
+agro	classes=4163	logical=8862	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+ecto	classes=19657	logical=61781	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+fbbt	classes=29912	logical=163604	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=timeout km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+geno	classes=590	logical=1744	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+hp	classes=32772	logical=70828	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=process_error km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+micro	classes=17289	logical=29634	dl=false	el=false	km_s=None	elk=process_error factpp=process_error hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=process_error oxidowl=process_error rustdl=process_error sequoia=process_error whelk=process_error
+mp	classes=31620	logical=82935	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=process_error km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+nbo	classes=4548	logical=13810	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=timeout km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+ohd	classes=1882	logical=3535	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=process_error oxidowl=timeout rustdl=solved sequoia=process_error whelk=solved
+ohpi	classes=11292	logical=39124	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=memout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+ovae	classes=1555	logical=4701	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=timeout konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+pdro	classes=321	logical=835	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+ppo	classes=576	logical=1537	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=solved jfact=timeout km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+psdo	classes=1302	logical=3231	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+slso	classes=3979	logical=8524	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=process_error konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+stato	classes=1054	logical=2789	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+swo	classes=1971	logical=5427	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+xpo	classes=30227	logical=105245	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+## DISAGREE on (consistent, rows, unsat) among complete reasoners: 18
+cheminf {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 859]}
+chmo {"hermit": [true, 24146, 0], "jfact": [true, 24132, 0], "openllet": [true, 24146, 0], "km-1.9.3-lenient": [true, 24146, 0], "km-2.0.1-lenient": [true, 24146, 0]}
+eupath {"hermit": [true, 45869, 0], "jfact": [true, 45761, 0], "km-1.9.3-lenient": [true, 45869, 0], "km-2.0.1-lenient": [true, 45869, 0]}
+fideo {"hermit": [true, 16864, 0], "jfact": [true, 16834, 0], "openllet": [true, 16864, 0], "km-1.9.3-lenient": [true, 16864, 0], "km-2.0.1-lenient": [true, 16864, 0]}
+ino {"hermit": [true, 2123, 0], "jfact": [true, 2078, 0], "openllet": [true, 2123, 0], "factpp": [true, 2123, 0], "km-1.9.3": [true, 2123, 0], "km-1.9.3-lenient": [true, 2123, 0], "km-2.0.1": [true, 2123, 0], "km-2.0.1-lenient": [true, 2123, 0]}
+kisao {"hermit": [true, 856, 158], "jfact": [true, 1058, 83], "openllet": [true, 856, 158], "km-1.9.3-lenient": [true, 856, 158], "km-2.0.1-lenient": [true, 856, 158]}
+labo {"openllet": [true, 449, 102], "km-2.0.1-lenient": [true, 450, 101]}
+ms {"hermit": [true, 24277, 0], "jfact": [true, 24277, 0], "openllet": [true, 24277, 0], "factpp": [true, 24277, 0], "km-2.0.1-lenient": [true, 8614, 0]}
+obcs {"hermit": [true, 8108, 0], "jfact": [true, 7960, 0], "km-1.9.3-lenient": [true, 8108, 0], "km-2.0.1-lenient": [true, 8108, 0]}
+obib {"hermit": [true, 9648, 0], "jfact": [true, 9636, 0], "km-1.9.3": [true, 9648, 0], "km-1.9.3-lenient": [true, 9648, 0], "km-2.0.1": [true, 9648, 0], "km-2.0.1-lenient": [true, 9648, 0]}
+opl {"hermit": [true, 3998, 0], "jfact": [true, 3997, 0], "openllet": [true, 3998, 0], "km-1.9.3-lenient": [true, 3998, 0], "km-2.0.1-lenient": [true, 3998, 0]}
+pbpko {"jfact": [true, 8689, 0], "km-2.0.1-lenient": [true, 8701, 0]}
+proco {"hermit": [true, 7680, 0], "jfact": [true, 7675, 0], "openllet": [true, 7680, 0], "km-2.0.1-lenient": [true, 7680, 0]}
+psdo {"hermit": [true, 7511, 96], "jfact": [true, 7492, 96]}
+rnao {"hermit": [true, 6433, 0], "jfact": [true, 6426, 0], "factpp": [true, 6433, 0], "km-1.9.3": [true, 6433, 0], "km-1.9.3-lenient": [true, 6433, 0], "km-2.0.1": [true, 6433, 0], "km-2.0.1-lenient": [true, 6433, 0]}
+stato {"hermit": [true, 6942, 0], "jfact": [true, 6910, 2]}
+txpo {"hermit": [true, 108652, 0], "jfact": [true, 108639, 0], "km-2.0.1-lenient": [true, 108652, 0]}
+uo {"hermit": [true, 1665, 0], "jfact": [true, 1609, 0], "openllet": [true, 1665, 0], "km-1.9.3": [true, 1665, 0], "km-1.9.3-lenient": [true, 1665, 0], "km-2.0.1": [true, 1665, 0], "km-2.0.1-lenient": [true, 1665, 0]}

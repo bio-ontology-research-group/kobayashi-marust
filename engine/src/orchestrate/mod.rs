@@ -819,7 +819,9 @@ fn run_adaptive(
     let res = engine_run::run_engine_adaptive(cfg, clauses_path, None, engine_threads)?;
     if res.code == 4 {
         return Err(OrchestrateError::OutOfFragment(
-            "selected CB mechanism did not reach its complete fixpoint".into(),
+            "selected CB mechanism did not reach its complete fixpoint (an internal resource limit \
+             was reached and the tableau did not answer either; `--time-limit` gives the rows \
+             established so far)".into(),
         ));
     }
     if res.code != 0 {
@@ -949,7 +951,9 @@ fn run_atomic_cb(cfg: &Config, clauses_path: &Path) -> Result<EngineOut, Orchest
     )?;
     if res.code == 4 {
         return Err(OrchestrateError::OutOfFragment(
-            "selected CB mechanism did not reach its complete fixpoint".into(),
+            "selected CB mechanism did not reach its complete fixpoint (an internal resource limit \
+             was reached and the tableau did not answer either; `--time-limit` gives the rows \
+             established so far)".into(),
         ));
     }
     if res.code != 0 {

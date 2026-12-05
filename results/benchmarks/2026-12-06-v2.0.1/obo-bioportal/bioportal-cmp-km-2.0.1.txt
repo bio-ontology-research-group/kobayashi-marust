@@ -1,0 +1,45 @@
+ALLERGYDETECTOR	jfact	km_more	3+0u	0+0u
+CAROLIO	jfact	km_fewer	0+0u	24+35u
+COKPME	jfact	km_more	8+0u	0+0u
+CU-VO	factpp	cons_differ	0	0
+CVDO	jfact	km_more	1+0u	0+0u
+DDI	jfact	km_more	1+0u	0+0u
+DEB	openllet	km_more	2+0u	0+0u
+ECO	jfact	km_more	1+0u	0+0u
+ECP	openllet	km_more	4+0u	0+0u
+EFO	hermit	km_more	119+0u	0+0u
+ESSO	jfact	km_more	1+0u	0+0u
+FISHO	jfact	km_more	1+0u	0+0u
+FRMO	jfact	cons_differ	0	0
+HEIO	jfact	km_fewer	0+0u	7+0u
+HUPSON	jfact	km_more	11+0u	0+0u
+INO	jfact	km_more	46+0u	0+0u
+KORO	jfact	km_more	4+0u	0+0u
+LCCCOUNTRYCODES	jfact	cons_differ	0	0
+MAK	jfact	km_fewer	0+0u	666+0u
+MAMO-SCR-ONTO	jfact	cons_differ	0	0
+METPO	jfact	km_fewer	0+0u	124+0u
+MSR	jfact	cons_differ	0	0
+OBIB	jfact	km_more	12+0u	0+0u
+ONTODM-KDD	jfact	km_more	0+3u	0+0u
+ONTOLURGENCES	jfact	km_more	5+0u	0+0u
+ONTOPSYCHIA	openllet	km_more	44+0u	0+0u
+PANET	jfact	km_more	1+0u	0+0u
+PDON	jfact	km_more	4323+0u	0+0u
+ROADMAP	jfact	differ	4+0u	25+0u
+ROADMAP	factpp	km_fewer	0+0u	0+207u
+UCVA	factpp	cons_differ	0	0
+UO	jfact	km_more	56+0u	0+0u
+## tally km-2.0.1 bioportal
+factpp	cons_differ	2
+factpp	km_fewer	1
+factpp	same	632
+hermit	km_more	1
+hermit	same	675
+jfact	cons_differ	4
+jfact	differ	1
+jfact	km_fewer	4
+jfact	km_more	16
+jfact	same	620
+openllet	km_more	3
+openllet	same	637

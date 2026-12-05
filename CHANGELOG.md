@@ -46,6 +46,16 @@ benchmark: [results/benchmarks/2026-12-06-v2.0.1/](results/benchmarks/2026-12-06
   tableau route decline and the run end with "selected CB mechanism did not
   reach its complete fixpoint". The axiom is now removed before parsing.
 - A rule written twice in the source was counted as an unsupported rule.
+- The refusal "selected CB mechanism did not reach its complete fixpoint" now
+  says what it is: an internal resource limit, not a property of the input.
+
+### Known limits
+
+- Two OBO ontologies (mondo, ppo) still end with that refusal inside 30
+  minutes and 64 GiB; `--time-limit` gives a partial answer for them.
+- A rule ontology whose rule instances cannot be pruned (at-most restrictions
+  with a bound of 2 or more, or closed value-list classes used positively) is
+  compiled for every named individual and can run out of time.
 - A numeric datatype pattern the numeric preparation step cannot treat no
   longer makes the rule compiler refuse a rule ontology.
 

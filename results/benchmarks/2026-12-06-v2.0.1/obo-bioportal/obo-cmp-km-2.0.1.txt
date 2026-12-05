@@ -1,0 +1,11 @@
+ino	jfact	km_more	45+0u	0+0u
+ncbitaxon	-	too_large
+obib	jfact	km_more	12+0u	0+0u
+rnao	jfact	km_more	7+0u	0+0u
+uo	jfact	km_more	56+0u	0+0u
+## tally km-2.0.1 obo
+factpp	same	88
+hermit	same	102
+jfact	km_more	4
+jfact	same	83
+openllet	same	76

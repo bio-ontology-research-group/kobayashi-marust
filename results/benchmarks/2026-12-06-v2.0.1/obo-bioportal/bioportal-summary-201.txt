@@ -1,0 +1,263 @@
+set bioportal: listed 1239, prepared 1239, reasoners 15
+reasoner	done	solved	timeout	memout	error	bad_output
+elk	1239	1237	1	0	1	0
+factpp	1239	846	60	1	332	0
+hermit	1239	1096	80	0	63	0
+jfact	1239	1044	128	0	67	0
+km-1.9.3	1239	694	14	2	529	0
+km-1.9.3-lenient	1239	802	22	3	412	0
+km-2.0.1	1239	699	20	2	518	0
+km-2.0.1-lenient	1239	1152	61	8	18	0
+konclude	1239	1201	14	15	9	0
+konclude-head	1239	1209	9	16	5	0
+openllet	1239	1036	184	0	19	0
+oxidowl	1239	962	134	3	140	0
+rustdl	1239	1119	91	5	24	0
+sequoia	1239	376	12	0	851	0
+whelk	1239	1236	1	0	2	0
+ontologies with all 15 results: 1239
+KM strict solved 699; KM strict or lenient 1152
+some other reasoner solved 1238; counting ELK/Whelk only on EL inputs 1215
+ONLY KM (no other reasoner at all): 0
+ONLY KM (ELK/Whelk not counted on non-EL inputs): 2
+nobody: 1; others but not KM: 65
+## ONLY-KM-strictest (0)
+## ONLY-KM-besides-EL-reasoners (2)
+KTAO	classes=8966	logical=19840	dl=false	el=false	km_s=32.102	elk=solved factpp=process_error hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=solved konclude=process_error konclude-head=process_error openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+RADLEX	classes=46900	logical=237450	dl=true	el=false	km_s=115.949	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=solved km-1.9.3-lenient=solved km-2.0.1=solved km-2.0.1-lenient=solved konclude=memout konclude-head=memout openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+## NOBODY (1)
+DDSS	classes=815244	logical=1869490	dl=false	el=false	km_s=None	elk=timeout factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=timeout konclude-head=timeout openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=timeout
+## OTHERS-NOT-KM (65)
+ACGT-MO	classes=1770	logical=5519	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=timeout rustdl=solved sequoia=process_error whelk=solved
+ADAR	classes=791	logical=8653	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+ADHER_INTCARE_EN	classes=264	logical=471	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=process_error km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=process_error oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+ADHER_INTCARE_SP	classes=265	logical=468	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=process_error km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=process_error oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+AGRO	classes=4163	logical=8862	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+AIDENTIFYAGE	classes=1445	logical=4605	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=timeout rustdl=solved sequoia=process_error whelk=solved
+ARCONTOLOGY	classes=212	logical=3883	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=timeout rustdl=solved sequoia=process_error whelk=solved
+BCGO	classes=133	logical=687	dl=false	el=false	km_s=None	elk=solved factpp=solved hermit=process_error jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=process_error oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+BCI-O	classes=182	logical=1331	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=process_error konclude-head=solved openllet=timeout oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+BERO	classes=392307	logical=632089	dl=false	el=false	km_s=None	elk=solved factpp=timeout hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+BHO	classes=544	logical=1925	dl=true	el=false	km_s=None	elk=solved factpp=solved hermit=solved jfact=solved km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+BIPON	classes=1746	logical=4265	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=process_error openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+BTO-EMMO	classes=3563	logical=13252	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=process_error konclude-head=solved openllet=timeout oxidowl=timeout rustdl=solved sequoia=process_error whelk=solved
+CDMONTO	classes=302	logical=639	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=solved km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+CDPEO	classes=40	logical=630	dl=true	el=false	km_s=None	elk=solved factpp=solved hermit=process_error jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+CHEAR	classes=16328	logical=26153	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+CRENO	classes=1107	logical=1817	dl=false	el=false	km_s=None	elk=solved factpp=solved hermit=process_error jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=memout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+CVAO	classes=1712	logical=4074	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=memout sequoia=process_error whelk=solved
+DATACITE	classes=25	logical=221	dl=false	el=false	km_s=None	elk=solved factpp=solved hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+DEMLAB	classes=119	logical=643	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+DINTO	classes=28178	logical=173859	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=process_error km-1.9.3=timeout km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+DRMO	classes=253	logical=673	dl=true	el=false	km_s=None	elk=solved factpp=solved hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+ECTO	classes=19657	logical=61781	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+EDONTOLOGY	classes=271	logical=5273	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=process_error konclude-head=solved openllet=solved oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+FLU	classes=585	logical=967	dl=false	el=false	km_s=None	elk=solved factpp=solved hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+GENO	classes=590	logical=1744	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+GEO	classes=329	logical=151461	dl=false	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=memout sequoia=process_error whelk=solved
+GML	classes=175	logical=754	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+HDMPONTO	classes=377	logical=819	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=process_error oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+IDOBRU	classes=3214	logical=8760	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+IOBC	classes=126847	logical=316724	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=solved jfact=solved km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+IRDG	classes=49	logical=410	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=memout km-1.9.3-lenient=memout km-2.0.1=memout km-2.0.1-lenient=memout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+ISO-15926-2_2003	classes=203	logical=1426	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+ISO19115	classes=135	logical=1552	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+LICO	classes=93	logical=474	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+NBO	classes=4548	logical=13810	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=timeout km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+NIHSS	classes=19	logical=173	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+NIO	classes=3303	logical=5745	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+NLN	classes=411	logical=723	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+OBOE-SBC	classes=631	logical=1359	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+OC_E	classes=45	logical=732	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=process_error sequoia=process_error whelk=solved
+OCE	classes=249	logical=498	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=solved km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=timeout whelk=solved
+OCRE	classes=175	logical=737	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+OHD	classes=1884	logical=3536	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=process_error oxidowl=timeout rustdl=solved sequoia=process_error whelk=solved
+OHPI	classes=11292	logical=39124	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=memout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+OM	classes=814	logical=14521	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=timeout konclude-head=solved openllet=timeout oxidowl=timeout rustdl=solved sequoia=process_error whelk=solved
+ONSTR	classes=1866	logical=2328	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+ONTODM-CORE	classes=1733	logical=3820	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+OPMI	classes=3153	logical=4803	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=process_error konclude-head=process_error openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+OVAE	classes=1555	logical=4701	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=timeout konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+PDRO	classes=321	logical=835	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+PPO	classes=576	logical=1537	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=solved jfact=timeout km-1.9.3=timeout km-1.9.3-lenient=timeout km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+PSDO	classes=1302	logical=3231	dl=true	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+SCIO	classes=320	logical=926	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+SCO-U	classes=115	logical=540	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+SDO	classes=1382	logical=2857	dl=false	el=false	km_s=None	elk=solved factpp=solved hermit=solved jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=timeout sequoia=process_error whelk=solved
+SEDI	classes=1423	logical=9321	dl=false	el=false	km_s=None	elk=solved factpp=solved hermit=solved jfact=solved km-1.9.3=memout km-1.9.3-lenient=memout km-2.0.1=memout km-2.0.1-lenient=memout konclude=timeout konclude-head=timeout openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+SLSO	classes=3979	logical=8524	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=process_error konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+STATO	classes=1054	logical=2789	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=timeout sequoia=process_error whelk=solved
+STO-DRAFT	classes=1712	logical=4074	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=process_error konclude=solved konclude-head=solved openllet=timeout oxidowl=solved rustdl=memout sequoia=process_error whelk=solved
+SWO	classes=1971	logical=5427	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+TAON	classes=1964	logical=5685	dl=false	el=false	km_s=None	elk=solved factpp=solved hermit=process_error jfact=process_error km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=memout konclude=solved konclude-head=solved openllet=solved oxidowl=process_error rustdl=solved sequoia=process_error whelk=solved
+UNIPROT	classes=164	logical=628	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+VIVO	classes=418	logical=1167	dl=false	el=false	km_s=None	elk=solved factpp=process_error hermit=solved jfact=solved km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=process_error km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=solved oxidowl=solved rustdl=solved sequoia=process_error whelk=solved
+XPO	classes=30227	logical=105245	dl=true	el=false	km_s=None	elk=solved factpp=timeout hermit=timeout jfact=timeout km-1.9.3=process_error km-1.9.3-lenient=process_error km-2.0.1=timeout km-2.0.1-lenient=timeout konclude=solved konclude-head=solved openllet=timeout oxidowl=timeout rustdl=timeout sequoia=process_error whelk=solved
+## DISAGREE on (consistent, rows, unsat) among complete reasoners: 167
+ABD {"hermit": [true, 2551, 0], "jfact": [true, 2551, 0], "openllet": [true, 2551, 0], "factpp": [true, 2551, 0], "km-2.0.1-lenient": [true, 1627, 0]}
+ADAR {"jfact": [true, 7887, 0], "openllet": [true, 7900, 0]}
+ADICAP {"hermit": [true, 35194, 0], "openllet": [true, 35194, 0], "km-2.0.1-lenient": [true, 35067, 0]}
+ADW {"hermit": [true, 51, 322], "jfact": [false, 0, 0], "openllet": [true, 51, 322], "factpp": [true, 51, 322], "km-2.0.1-lenient": [true, 51, 322]}
+AIDENTIFYAGE {"hermit": [true, 21034, 0], "jfact": [true, 21034, 0], "openllet": [true, 20945, 12]}
+ALLERGYDETECTOR {"hermit": [true, 9, 0], "jfact": [true, 6, 0], "openllet": [true, 9, 0], "factpp": [true, 9, 0], "km-1.9.3": [true, 9, 0], "km-1.9.3-lenient": [true, 9, 0], "km-2.0.1": [true, 9, 0], "km-2.0.1-lenient": [true, 9, 0]}
+BAO {"hermit": [true, 10063, 0], "jfact": [true, 10062, 0], "openllet": [true, 10063, 0], "factpp": [true, 10063, 0], "km-2.0.1-lenient": [true, 10063, 0]}
+BCI-O {"hermit": [true, 601, 0], "jfact": [true, 595, 1]}
+BCIO {"hermit": [true, 16538, 0], "jfact": [true, 16537, 0], "openllet": [true, 16538, 0], "factpp": [true, 16538, 0], "km-2.0.1-lenient": [true, 16538, 0]}
+BDPM {"hermit": [true, 83762, 0], "openllet": [true, 83762, 0], "km-2.0.1-lenient": [true, 83635, 0]}
+BIOLINK {"hermit": [false, 0, 0], "jfact": [true, 1453, 267], "openllet": [false, 0, 0], "km-2.0.1-lenient": [true, 2524, 0]}
+BIOTOP {"hermit": [true, 2223, 0], "jfact": [true, 2222, 0], "factpp": [true, 2223, 0], "km-2.0.1-lenient": [true, 2223, 0]}
+BOF {"jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 189]}
+BP-METADATA {"hermit": [true, 261, 0], "jfact": [true, 261, 0], "openllet": [true, 261, 0], "factpp": [true, 261, 0], "km-2.0.1-lenient": [true, 190, 0]}
+BRIDG {"hermit": [true, 518, 0], "jfact": [true, 745, 0], "openllet": [true, 518, 0], "km-2.0.1-lenient": [true, 517, 0]}
+BTO-BFO {"hermit": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 182]}
+BTO-EMMO {"hermit": [true, 77249, 0], "jfact": [true, 76476, 0]}
+BTO-PROVO {"openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 252]}
+CAO {"hermit": [true, 1377, 0], "jfact": [true, 1223, 0], "openllet": [true, 1377, 0], "factpp": [true, 1241, 0], "km-2.0.1-lenient": [true, 1377, 0]}
+CARE-AI-CO-VI0-1 {"hermit": [false, 0, 0], "jfact": [true, 118, 0], "openllet": [false, 0, 0], "km-1.9.3-lenient": [false, 0, 107], "km-2.0.1-lenient": [false, 0, 107]}
+CAROLIO {"hermit": [true, 209, 0], "jfact": [true, 132, 35], "openllet": [true, 209, 0], "factpp": [true, 209, 0], "km-1.9.3": [true, 209, 0], "km-1.9.3-lenient": [true, 209, 0], "km-2.0.1": [true, 209, 0], "km-2.0.1-lenient": [true, 209, 0]}
+CDMONTO {"jfact": [false, 0, 0], "openllet": [true, 879, 1]}
+CDO {"jfact": [true, 16273, 0], "openllet": [true, 16241, 0], "km-2.0.1-lenient": [true, 16273, 0]}
+CDOH {"hermit": [true, 1012, 0], "jfact": [true, 1012, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [true, 1012, 0]}
+CHEMINF {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 859]}
+CHMO {"hermit": [true, 24146, 0], "jfact": [true, 24132, 0], "openllet": [true, 24146, 0], "km-1.9.3-lenient": [true, 24146, 0], "km-2.0.1-lenient": [true, 24146, 0]}
+CNO {"hermit": [true, 2668, 0], "jfact": [true, 2667, 0], "openllet": [true, 2668, 0], "factpp": [true, 2668, 0], "km-2.0.1-lenient": [true, 2668, 0]}
+CODO {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 384]}
+COID {"hermit": [true, 5275, 0], "jfact": [true, 5275, 0], "openllet": [true, 5275, 0], "factpp": [true, 5275, 0], "km-2.0.1-lenient": [true, 1483, 0]}
+COKPME {"hermit": [true, 60, 0], "jfact": [true, 52, 0], "openllet": [true, 60, 0], "factpp": [true, 60, 0], "km-1.9.3": [true, 60, 0], "km-1.9.3-lenient": [true, 60, 0], "km-2.0.1": [true, 60, 0], "km-2.0.1-lenient": [true, 60, 0]}
+COPPER {"hermit": [true, 2819, 0], "jfact": [true, 2819, 0], "openllet": [true, 2819, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [true, 2819, 0]}
+CPRO {"hermit": [true, 559, 0], "jfact": [true, 538, 0], "openllet": [true, 559, 0], "factpp": [true, 559, 0], "km-2.0.1-lenient": [true, 559, 0]}
+CSTD {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-1.9.3": [false, 0, 97], "km-1.9.3-lenient": [false, 0, 97], "km-2.0.1": [false, 0, 97], "km-2.0.1-lenient": [false, 0, 97]}
+CTX {"jfact": [true, 2092, 0], "openllet": [true, 2092, 0], "factpp": [true, 2092, 0], "km-2.0.1-lenient": [true, 0, 0]}
+CU-VO {"hermit": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [true, 9, 0], "km-1.9.3": [false, 0, 11], "km-1.9.3-lenient": [false, 0, 11], "km-2.0.1": [false, 0, 11], "km-2.0.1-lenient": [false, 0, 11]}
+CVDO {"hermit": [true, 7393, 0], "jfact": [true, 7392, 0], "openllet": [true, 7393, 0], "factpp": [true, 7393, 0], "km-1.9.3": [true, 7393, 0], "km-1.9.3-lenient": [true, 7393, 0], "km-2.0.1": [true, 7393, 0], "km-2.0.1-lenient": [true, 7393, 0]}
+DCAT3 {"hermit": [true, 65, 0], "jfact": [true, 65, 0], "openllet": [true, 65, 0], "km-2.0.1-lenient": [true, 64, 0]}
+DCAT-FDC {"hermit": [true, 63, 0], "jfact": [true, 63, 0], "openllet": [true, 63, 0], "km-2.0.1-lenient": [true, 62, 0]}
+DCT {"hermit": [true, 11, 0], "jfact": [true, 11, 0], "openllet": [true, 11, 0], "km-2.0.1-lenient": [true, 10, 0]}
+DCTERMS {"hermit": [true, 11, 0], "jfact": [true, 11, 0], "openllet": [true, 11, 0], "km-2.0.1-lenient": [true, 10, 0]}
+DDI {"hermit": [true, 767, 0], "jfact": [true, 766, 0], "openllet": [true, 767, 0], "factpp": [true, 767, 0], "km-1.9.3": [true, 767, 0], "km-1.9.3-lenient": [true, 767, 0], "km-2.0.1": [true, 767, 0], "km-2.0.1-lenient": [true, 767, 0]}
+DEB {"hermit": [true, 1227, 0], "jfact": [true, 1227, 0], "openllet": [true, 1225, 0], "factpp": [true, 1227, 0], "km-1.9.3": [true, 1227, 0], "km-1.9.3-lenient": [true, 1227, 0], "km-2.0.1": [true, 1227, 0], "km-2.0.1-lenient": [true, 1227, 0]}
+DEMLAB {"hermit": [true, 191, 0], "jfact": [true, 191, 0], "openllet": [true, 188, 1]}
+DERMLEX {"hermit": [true, 36750, 0], "jfact": [true, 36750, 0], "openllet": [true, 36750, 0], "factpp": [true, 36750, 0], "km-2.0.1-lenient": [true, 36747, 0]}
+DMDSONT {"jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [true, 0, 0], "km-2.0.1-lenient": [false, 0, 8]}
+DPCO {"hermit": [true, 2749, 0], "jfact": [true, 2802, 0], "openllet": [true, 2749, 0], "km-2.0.1-lenient": [true, 2749, 0]}
+DRMO {"hermit": [true, 778, 0], "jfact": [false, 0, 0], "openllet": [true, 778, 0], "factpp": [false, 0, 0]}
+ECO {"hermit": [true, 17559, 0], "jfact": [true, 17558, 0], "openllet": [true, 17559, 0], "factpp": [true, 17559, 0], "km-1.9.3": [true, 17559, 0], "km-1.9.3-lenient": [true, 17559, 0], "km-2.0.1": [true, 17559, 0], "km-2.0.1-lenient": [true, 17559, 0]}
+ECP {"hermit": [true, 69, 0], "jfact": [true, 69, 0], "openllet": [true, 65, 0], "km-1.9.3": [true, 69, 0], "km-1.9.3-lenient": [true, 69, 0], "km-2.0.1": [true, 69, 0], "km-2.0.1-lenient": [true, 69, 0]}
+EDAM {"hermit": [true, 11984, 7], "jfact": [true, 11984, 7], "openllet": [true, 11984, 7], "factpp": [true, 11984, 7], "km-2.0.1-lenient": [true, 10864, 7]}
+EFO {"hermit": [true, 910566, 0], "km-1.9.3": [true, 910685, 0], "km-1.9.3-lenient": [true, 910685, 0], "km-2.0.1": [true, 910685, 0], "km-2.0.1-lenient": [true, 910685, 0]}
+ENM {"hermit": [true, 189436, 0], "jfact": [true, 189382, 0], "openllet": [true, 189436, 0], "km-2.0.1-lenient": [true, 189436, 0]}
+EP {"hermit": [true, 523, 0], "jfact": [true, 523, 0], "openllet": [true, 523, 0], "factpp": [true, 523, 0], "km-2.0.1-lenient": [true, 522, 0]}
+EPO {"hermit": [true, 14999, 0], "jfact": [true, 14997, 0], "openllet": [true, 14987, 0], "factpp": [true, 14999, 0], "km-2.0.1-lenient": [true, 14999, 0]}
+ERO {"hermit": [true, 29787, 0], "jfact": [true, 29787, 0], "openllet": [true, 29787, 0], "factpp": [true, 29787, 0], "km-2.0.1-lenient": [true, 29780, 0]}
+ESSO {"hermit": [true, 23098, 508], "jfact": [true, 23097, 508], "openllet": [true, 23098, 508], "factpp": [true, 23098, 508], "km-1.9.3": [true, 23098, 508], "km-1.9.3-lenient": [true, 23098, 508], "km-2.0.1": [true, 23098, 508], "km-2.0.1-lenient": [true, 23098, 508]}
+EUPATH {"hermit": [true, 45869, 0], "jfact": [true, 45763, 0], "km-1.9.3-lenient": [true, 45869, 0], "km-2.0.1-lenient": [true, 45869, 0]}
+EVORAO {"hermit": [false, 0, 0], "jfact": [true, 180, 0], "openllet": [false, 0, 0], "km-1.9.3-lenient": [false, 0, 82], "km-2.0.1-lenient": [false, 0, 82]}
+FALDO {"hermit": [true, 22, 0], "jfact": [true, 22, 0], "openllet": [true, 22, 0], "km-2.0.1-lenient": [true, 20, 0]}
+FIDEO {"hermit": [true, 16864, 0], "jfact": [true, 16834, 0], "openllet": [true, 16864, 0], "km-1.9.3-lenient": [true, 16864, 0], "km-2.0.1-lenient": [true, 16864, 0]}
+FISHO {"hermit": [true, 1711, 0], "jfact": [true, 1710, 0], "openllet": [true, 1711, 0], "factpp": [true, 1711, 0], "km-1.9.3": [true, 1711, 0], "km-1.9.3-lenient": [true, 1711, 0], "km-2.0.1": [true, 1711, 0], "km-2.0.1-lenient": [true, 1711, 0]}
+FLYGLYCODB {"hermit": [true, 311, 0], "jfact": [true, 310, 0], "openllet": [true, 311, 0], "factpp": [true, 311, 0], "km-2.0.1-lenient": [true, 305, 0]}
+FRMO {"hermit": [true, 3585, 0], "jfact": [false, 0, 0], "openllet": [true, 3585, 0], "factpp": [true, 3585, 0], "km-1.9.3": [true, 3585, 0], "km-1.9.3-lenient": [true, 3585, 0], "km-2.0.1": [true, 3585, 0], "km-2.0.1-lenient": [true, 3585, 0]}
+GBOL {"hermit": [false, 0, 0], "jfact": [true, 639, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [true, 603, 0]}
+GMO {"hermit": [true, 2739, 0], "jfact": [true, 2739, 0], "openllet": [true, 2739, 0], "km-2.0.1-lenient": [true, 2738, 0]}
+GRO {"hermit": [true, 3268, 0], "jfact": [true, 3141, 0], "openllet": [true, 3268, 0], "factpp": [true, 3268, 0], "km-2.0.1-lenient": [true, 3268, 0]}
+GS1GDSN {"hermit": [true, 41, 0], "jfact": [true, 41, 0], "openllet": [true, 20, 64], "km-2.0.1-lenient": [true, 41, 0]}
+GVO {"hermit": [true, 96, 0], "jfact": [true, 96, 0], "openllet": [true, 96, 0], "km-2.0.1-lenient": [true, 95, 0]}
+HASCO {"openllet": [true, 21919, 0], "km-2.0.1-lenient": [true, 21782, 0]}
+HECON {"hermit": [true, 11, 0], "jfact": [true, 11, 0], "openllet": [false, 0, 0], "km-1.9.3-lenient": [true, 11, 0], "km-2.0.1-lenient": [true, 11, 0]}
+HED {"hermit": [true, 20430, 134], "jfact": [true, 20310, 102], "openllet": [true, 20430, 134], "factpp": [true, 21701, 3], "km-2.0.1-lenient": [true, 20435, 103]}
+HEIO {"hermit": [true, 180, 0], "jfact": [true, 187, 0], "openllet": [true, 180, 0], "factpp": [true, 180, 0], "km-2.0.1": [true, 180, 0], "km-2.0.1-lenient": [true, 180, 0]}
+HEIRO {"hermit": [true, 505, 0], "jfact": [true, 505, 0], "openllet": [false, 0, 0], "km-1.9.3-lenient": [true, 505, 0], "km-2.0.1-lenient": [true, 505, 0]}
+HELIFIT {"hermit": [true, 1902, 0], "jfact": [true, 1902, 0], "openllet": [true, 1902, 0], "km-2.0.1-lenient": [true, 1901, 0]}
+HIVO004 {"openllet": [false, 0, 0], "factpp": [true, 27673, 0], "km-2.0.1-lenient": [true, 27673, 0]}
+HNS {"openllet": [false, 0, 0], "km-2.0.1-lenient": [true, 2337, 0]}
+HOOM_V3 {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "km-1.9.3-lenient": [false, 0, 4352], "km-2.0.1-lenient": [false, 0, 4352]}
+HOSP {"hermit": [true, 1, 0], "jfact": [true, 1, 0], "openllet": [true, 1, 0], "factpp": [true, 1, 0], "km-2.0.1-lenient": [true, 0, 0]}
+HRA {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 12384]}
+HSPO {"hermit": [true, 910601, 0], "km-2.0.1-lenient": [true, 910720, 0]}
+HUPSON {"hermit": [true, 23571, 0], "jfact": [true, 23560, 0], "openllet": [true, 23571, 0], "factpp": [true, 23571, 0], "km-1.9.3": [true, 23571, 0], "km-1.9.3-lenient": [true, 23571, 0], "km-2.0.1": [true, 23571, 0], "km-2.0.1-lenient": [true, 23571, 0]}
+IBD {"openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 362]}
+IBIO {"openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 362]}
+ICDO {"jfact": [true, 11275, 0], "factpp": [true, 11276, 0], "km-2.0.1-lenient": [true, 11276, 0]}
+ICECI {"hermit": [true, 7561, 0], "jfact": [true, 7561, 0], "openllet": [true, 7561, 0], "factpp": [true, 7561, 0], "km-2.0.1-lenient": [true, 7560, 0]}
+ICF {"hermit": [true, 9599, 0], "jfact": [true, 9773, 0], "openllet": [true, 9599, 0], "factpp": [true, 9599, 0], "km-2.0.1-lenient": [true, 9589, 0]}
+INBIO {"hermit": [true, 2977, 39], "jfact": [true, 2975, 39], "openllet": [true, 2980, 38], "factpp": [true, 2977, 39], "km-2.0.1-lenient": [true, 2977, 39]}
+INFRARISK {"hermit": [true, 66, 0], "jfact": [true, 66, 0], "openllet": [true, 66, 0], "km-2.0.1-lenient": [true, 38, 0]}
+INO {"hermit": [true, 2123, 0], "jfact": [true, 2077, 0], "openllet": [true, 2123, 0], "factpp": [true, 2123, 0], "km-1.9.3": [true, 2123, 0], "km-1.9.3-lenient": [true, 2123, 0], "km-2.0.1": [true, 2123, 0], "km-2.0.1-lenient": [true, 2123, 0]}
+IOBC {"hermit": [true, 1122051, 3096], "jfact": [false, 0, 0], "openllet": [true, 1122051, 3096]}
+ISO-FOOD {"openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 1322]}
+JFO {"hermit": [false, 0, 0], "jfact": [true, 22346, 0], "openllet": [false, 0, 0], "km-1.9.3-lenient": [false, 0, 6582], "km-2.0.1-lenient": [false, 0, 6582]}
+KISAO {"hermit": [true, 856, 158], "jfact": [true, 1044, 91], "openllet": [true, 856, 158], "km-1.9.3-lenient": [true, 856, 158], "km-2.0.1-lenient": [true, 856, 158]}
+KOIO {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 2190]}
+KORO {"hermit": [true, 594, 0], "jfact": [true, 590, 0], "openllet": [true, 594, 0], "factpp": [true, 594, 0], "km-1.9.3": [true, 594, 0], "km-1.9.3-lenient": [true, 594, 0], "km-2.0.1": [true, 594, 0], "km-2.0.1-lenient": [true, 594, 0]}
+LABO {"openllet": [true, 449, 102], "km-2.0.1-lenient": [true, 450, 101]}
+LAND-SURFACE {"hermit": [false, 0, 0], "jfact": [true, 49, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 67]}
+LCCCOUNTRYCODES {"hermit": [true, 82, 0], "jfact": [false, 0, 0], "openllet": [true, 82, 0], "factpp": [true, 82, 0], "km-1.9.3": [true, 82, 0], "km-1.9.3-lenient": [true, 82, 0], "km-2.0.1": [true, 82, 0], "km-2.0.1-lenient": [true, 82, 0]}
+LIPRO {"hermit": [true, 8, 0], "jfact": [true, 8, 0], "openllet": [true, 8, 0], "factpp": [true, 8, 0], "km-2.0.1-lenient": [true, 6, 0]}
+MAK {"hermit": [true, 5527, 0], "jfact": [true, 6193, 0], "openllet": [true, 5527, 0], "factpp": [true, 5527, 0], "km-1.9.3": [true, 5527, 0], "km-1.9.3-lenient": [true, 5527, 0], "km-2.0.1": [true, 5527, 0], "km-2.0.1-lenient": [true, 5527, 0]}
+MAMO-SCR-ONTO {"hermit": [true, 8, 0], "jfact": [false, 0, 0], "openllet": [true, 8, 0], "factpp": [true, 8, 0], "km-1.9.3": [true, 8, 0], "km-1.9.3-lenient": [true, 8, 0], "km-2.0.1": [true, 8, 0], "km-2.0.1-lenient": [true, 8, 0]}
+MEDRED {"hermit": [true, 151, 0], "openllet": [true, 151, 0], "factpp": [true, 151, 0], "km-2.0.1-lenient": [true, 100, 0]}
+METPO {"hermit": [true, 2095, 0], "jfact": [true, 2219, 0], "openllet": [true, 2095, 0], "factpp": [true, 2095, 0], "km-1.9.3": [true, 2095, 0], "km-1.9.3-lenient": [true, 2095, 0], "km-2.0.1": [true, 2095, 0], "km-2.0.1-lenient": [true, 2095, 0]}
+MODSCI {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 264]}
+MOLSIM {"jfact": [true, 11691, 0], "openllet": [true, 9433, 0], "factpp": [true, 11691, 0], "km-2.0.1-lenient": [true, 9433, 0]}
+MONO {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-1.9.3": [false, 0, 18], "km-1.9.3-lenient": [false, 0, 18], "km-2.0.1": [false, 0, 18], "km-2.0.1-lenient": [false, 0, 18]}
+MRO {"openllet": [false, 0, 0], "km-2.0.1-lenient": [true, 430, 0]}
+MS {"hermit": [true, 24277, 0], "jfact": [true, 24277, 0], "openllet": [true, 24277, 0], "factpp": [true, 24277, 0], "km-2.0.1-lenient": [true, 8614, 0]}
+MSR {"hermit": [true, 19, 0], "jfact": [false, 0, 0], "openllet": [true, 19, 0], "factpp": [true, 19, 0], "km-1.9.3": [true, 19, 0], "km-1.9.3-lenient": [true, 19, 0], "km-2.0.1": [true, 19, 0], "km-2.0.1-lenient": [true, 19, 0]}
+NATPRO {"openllet": [true, 117797, 0], "km-2.0.1-lenient": [true, 117795, 0]}
+N-CDOH {"hermit": [true, 1364, 0], "jfact": [true, 1364, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [true, 1364, 0]}
+NDDO {"hermit": [true, 502, 0], "jfact": [true, 502, 0], "openllet": [true, 502, 0], "factpp": [true, 502, 0], "km-2.0.1-lenient": [true, 490, 0]}
+NIRS {"jfact": [true, 411, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [true, 410, 0]}
+NPO {"hermit": [true, 16776, 0], "jfact": [true, 16774, 0], "openllet": [true, 16776, 0], "km-2.0.1-lenient": [true, 16776, 0]}
+NUCLEON {"hermit": [true, 5526, 0], "jfact": [true, 5526, 0], "openllet": [true, 5526, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [true, 5526, 0]}
+OBCS {"hermit": [true, 8108, 0], "jfact": [true, 7974, 0], "km-1.9.3-lenient": [true, 8108, 0], "km-2.0.1-lenient": [true, 8108, 0]}
+OBIB {"hermit": [true, 9648, 0], "jfact": [true, 9636, 0], "km-1.9.3": [true, 9648, 0], "km-1.9.3-lenient": [true, 9648, 0], "km-2.0.1": [true, 9648, 0], "km-2.0.1-lenient": [true, 9648, 0]}
+OBI_BCGO {"hermit": [true, 23036, 0], "jfact": [true, 23018, 0], "km-2.0.1-lenient": [true, 23036, 0]}
+OGDI {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 385]}
+OM {"hermit": [true, 2893, 0], "jfact": [false, 0, 0]}
+ONTODM-ALGORITHM {"hermit": [true, 1739, 31], "jfact": [true, 1739, 31], "openllet": [true, 1739, 31], "factpp": [true, 1739, 31], "km-2.0.1-lenient": [true, 1815, 2]}
+ONTODM-KDD {"hermit": [true, 624, 13], "jfact": [true, 631, 10], "openllet": [true, 624, 13], "factpp": [true, 624, 13], "km-1.9.3": [true, 624, 13], "km-1.9.3-lenient": [true, 624, 13], "km-2.0.1": [true, 624, 13], "km-2.0.1-lenient": [true, 624, 13]}
+ONTOLURGENCES {"hermit": [true, 108494, 16], "jfact": [true, 108489, 16], "openllet": [true, 108494, 16], "factpp": [true, 108494, 16], "km-1.9.3": [true, 108494, 16], "km-1.9.3-lenient": [true, 108494, 16], "km-2.0.1": [true, 108494, 16], "km-2.0.1-lenient": [true, 108494, 16]}
+ONTOPSYCHIA {"hermit": [true, 16074, 0], "jfact": [true, 16074, 0], "openllet": [true, 16030, 0], "km-1.9.3": [true, 16074, 0], "km-1.9.3-lenient": [true, 16074, 0], "km-2.0.1": [true, 16074, 0], "km-2.0.1-lenient": [true, 16074, 0]}
+ONTOSPM {"hermit": [true, 1859, 0], "jfact": [true, 1858, 0], "openllet": [true, 1859, 0], "factpp": [true, 1859, 0], "km-2.0.1-lenient": [true, 1859, 0]}
+OSDI {"hermit": [true, 266, 0], "jfact": [true, 264, 0], "openllet": [true, 266, 0], "factpp": [true, 266, 0], "km-2.0.1-lenient": [true, 266, 0]}
+PANET {"hermit": [true, 3720, 0], "jfact": [true, 3719, 0], "openllet": [true, 3720, 0], "factpp": [true, 3720, 0], "km-1.9.3": [true, 3720, 0], "km-1.9.3-lenient": [true, 3720, 0], "km-2.0.1": [true, 3720, 0], "km-2.0.1-lenient": [true, 3720, 0]}
+PBPKO {"hermit": [true, 8701, 0], "jfact": [true, 8689, 0], "km-2.0.1-lenient": [true, 8701, 0]}
+PDON {"hermit": [true, 74374, 0], "jfact": [true, 70051, 0], "openllet": [true, 74374, 0], "factpp": [true, 74374, 0], "km-1.9.3": [true, 74374, 0], "km-1.9.3-lenient": [true, 74374, 0], "km-2.0.1": [true, 74374, 0], "km-2.0.1-lenient": [true, 74374, 0]}
+PEO_ONTOLOGY {"hermit": [true, 190, 0], "jfact": [true, 190, 0], "openllet": [true, 190, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [true, 190, 0]}
+PGHDPROV {"hermit": [true, 32, 0], "jfact": [false, 0, 0], "openllet": [true, 32, 0], "km-1.9.3-lenient": [true, 32, 0], "km-2.0.1-lenient": [true, 32, 0]}
+PROCO {"hermit": [true, 7680, 0], "jfact": [true, 7675, 0], "openllet": [true, 7680, 0], "km-2.0.1-lenient": [true, 7680, 0]}
+PROJ {"hermit": [true, 18, 0], "jfact": [true, 18, 0], "openllet": [true, 18, 0], "km-2.0.1-lenient": [true, 17, 0]}
+PROPREO {"openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 400]}
+PSDO {"hermit": [true, 7511, 96], "jfact": [true, 7493, 96]}
+QUANTUM-MIND {"jfact": [true, 1923, 0], "factpp": [true, 1914, 0], "km-2.0.1-lenient": [true, 1914, 0]}
+QUDT {"hermit": [true, 211, 0], "openllet": [true, 211, 0], "km-2.0.1-lenient": [true, 190, 0]}
+QUDT2 {"openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 113]}
+RCTONT {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 194]}
+RDFS {"hermit": [true, 6, 0], "jfact": [true, 6, 0], "openllet": [true, 6, 0], "factpp": [true, 6, 0], "km-2.0.1-lenient": [true, 0, 0]}
+RDO {"openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 362]}
+REPOS {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-1.9.3": [false, 0, 5], "km-1.9.3-lenient": [false, 0, 5], "km-2.0.1": [false, 0, 5], "km-2.0.1-lenient": [false, 0, 5]}
+ROADMAP {"hermit": [true, 3941, 0], "jfact": [true, 3962, 0], "openllet": [true, 3941, 0], "factpp": [true, 2309, 207], "km-1.9.3": [true, 3941, 0], "km-1.9.3-lenient": [true, 3941, 0], "km-2.0.1": [true, 3941, 0], "km-2.0.1-lenient": [true, 3941, 0]}
+SATO {"hermit": [true, 17900, 0], "jfact": [true, 17899, 0], "openllet": [true, 17897, 0], "km-2.0.1-lenient": [true, 17900, 0]}
+SCHEMA {"hermit": [true, 3076, 0], "jfact": [true, 3076, 0], "openllet": [true, 3076, 0], "factpp": [true, 3076, 0], "km-2.0.1-lenient": [true, 3058, 0]}
+SCIO {"hermit": [true, 701, 0], "jfact": [true, 701, 0], "openllet": [true, 698, 1]}
+SCO-U {"hermit": [true, 468, 0], "jfact": [true, 466, 0]}
+SDOHO {"hermit": [true, 916, 0], "jfact": [true, 915, 1], "openllet": [true, 916, 0], "factpp": [true, 916, 0], "km-2.0.1-lenient": [true, 915, 0]}
+SEPON {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 1908]}
+SK {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 38]}
+SSBD {"hermit": [true, 10057, 0], "jfact": [false, 0, 0], "openllet": [true, 10057, 0], "km-2.0.1-lenient": [true, 10057, 0]}
+SSE {"hermit": [true, 456, 0], "jfact": [true, 613, 0], "openllet": [true, 456, 0], "factpp": [true, 456, 0], "km-2.0.1-lenient": [true, 456, 0]}
+SSO {"hermit": [true, 190, 0], "jfact": [true, 190, 0], "openllet": [true, 190, 0], "factpp": [true, 190, 0], "km-2.0.1-lenient": [true, 186, 0]}
+STATO {"hermit": [true, 6942, 0], "jfact": [true, 6910, 2]}
+SVU_MWS_WSM {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-1.9.3": [false, 0, 7], "km-1.9.3-lenient": [false, 0, 7], "km-2.0.1": [false, 0, 7], "km-2.0.1-lenient": [false, 0, 7]}
+SVU_MWS_WSM_F23 {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-1.9.3": [false, 0, 7], "km-1.9.3-lenient": [false, 0, 7], "km-2.0.1": [false, 0, 7], "km-2.0.1-lenient": [false, 0, 7]}
+TAON {"openllet": [true, 8890, 65], "factpp": [true, 8905, 65]}
+TEO {"hermit": [true, 4295, 0], "jfact": [true, 4241, 0], "km-2.0.1-lenient": [true, 4295, 0]}
+TIME {"hermit": [true, 25, 0], "jfact": [true, 25, 0], "openllet": [true, 22, 1], "km-2.0.1-lenient": [true, 25, 0]}
+TP_REL_FAM {"hermit": [true, 6, 0], "jfact": [true, 6, 0], "openllet": [false, 0, 0], "km-2.0.1-lenient": [true, 6, 0]}
+TXPO {"hermit": [true, 108652, 0], "jfact": [true, 108635, 0], "km-2.0.1-lenient": [true, 108652, 0]}
+UCVA {"hermit": [true, 209, 0], "jfact": [true, 209, 0], "openllet": [true, 209, 0], "factpp": [false, 0, 0], "km-1.9.3": [true, 209, 0], "km-1.9.3-lenient": [true, 209, 0], "km-2.0.1": [true, 209, 0], "km-2.0.1-lenient": [true, 209, 0]}
+UO {"hermit": [true, 1665, 0], "jfact": [true, 1609, 0], "openllet": [true, 1665, 0], "km-1.9.3": [true, 1665, 0], "km-1.9.3-lenient": [true, 1665, 0], "km-2.0.1": [true, 1665, 0], "km-2.0.1-lenient": [true, 1665, 0]}
+URL {"hermit": [false, 0, 0], "jfact": [false, 0, 0], "openllet": [false, 0, 0], "factpp": [false, 0, 0], "km-2.0.1-lenient": [false, 0, 69]}
+VALUESETS {"hermit": [true, 33698, 0], "jfact": [true, 33694, 0], "openllet": [true, 33698, 0], "factpp": [true, 33698, 0], "km-2.0.1-lenient": [true, 33666, 0]}
+VEMO {"hermit": [true, 151, 0], "jfact": [true, 151, 0], "openllet": [true, 151, 0], "km-2.0.1-lenient": [true, 150, 0]}
+XLMOD {"hermit": [true, 2915, 0], "jfact": [true, 2915, 0], "openllet": [true, 2915, 0], "factpp": [true, 2915, 0], "km-2.0.1-lenient": [true, 1155, 0]}

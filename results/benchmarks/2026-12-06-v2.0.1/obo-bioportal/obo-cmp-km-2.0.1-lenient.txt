@@ -1,0 +1,22 @@
+chmo	jfact	km_more	14+0u	0+0u
+eupath	jfact	km_more	108+0u	0+0u
+fideo	jfact	km_more	30+0u	0+0u
+ino	jfact	km_more	45+0u	0+0u
+kisao	jfact	km_more	0+75u	0+0u
+labo	openllet	km_fewer	0+0u	5+1u
+ncbitaxon	-	too_large
+obcs	jfact	km_more	148+0u	0+0u
+obib	jfact	km_more	12+0u	0+0u
+opl	jfact	km_more	1+0u	0+0u
+pbpko	jfact	km_more	12+0u	0+0u
+proco	jfact	km_more	5+0u	0+0u
+rnao	jfact	km_more	7+0u	0+0u
+txpo	jfact	km_more	13+0u	0+0u
+uo	jfact	km_more	56+0u	0+0u
+## tally km-2.0.1-lenient obo
+factpp	same	101
+hermit	same	150
+jfact	km_more	13
+jfact	same	113
+openllet	km_fewer	1
+openllet	same	98
