@@ -186,7 +186,7 @@ fn expand_for_finite_scan(text: &str) -> Result<Option<String>, String> {
 }
 
 fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSource, String> {
-    if text.len() > 16 * 1024 * 1024 { return Err("ground-rule source exceeds development size bound".into()); }
+    if text.len() > 1024 * 1024 * 1024 { return Err("ground-rule source exceeds its size bound".into()); }
     let expanded = if text.contains("DLSafeRule") && text.contains("DataPropertyAtom") {
         expand_for_finite_scan(text)?
     } else {
@@ -195,9 +195,14 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
     let text = expanded.as_deref().unwrap_or(text);
     // Prototype integration: guarded finite numeric profiles precede rule
     // compilation; every resulting source axiom still faces native admission.
-    // A source the numeric step cannot treat is compiled as it is: the step
-    // only prepares numeric ranges for the native route.
-    let normalized = super::numeric_source::normalize(text, 256).unwrap_or(None);
+    // A rule source the numeric step cannot treat is compiled as it is: the
+    // step only prepares numeric ranges for the native route, and the rules
+    // have no other exact route. A rule-free source keeps the refusal.
+    let normalized = match super::numeric_source::normalize(text, 256) {
+        Ok(normalized) => normalized,
+        Err(_) if text.contains("DLSafeRule") => None,
+        Err(reason) => return Err(reason),
+    };
     let original = text;
     let text = normalized.as_deref().unwrap_or(text);
     let mut registry = IriRegistry::new();
@@ -239,6 +244,8 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             return Err("concrete rule requires exact nonconstant normalization".into());
         }
     }
+    // A rule written twice is covered by its one parsed copy.
+    covered_rules += ontology.duplicate_abox_axioms("DLSafeRule") + ontology.duplicate_abox_axioms("DataRule");
     if covered_rules != source.rule_axioms {
         return Err("ground-rule source/parsed rule coverage mismatch".into());
     }
@@ -524,6 +531,16 @@ mod tests {
         ObjectPropertyAtom(<http://km.test/r> Variable(<http://km.test/x>) Variable(<http://km.test/y>))
         DataPropertyAtom(<http://km.test/p> Variable(<http://km.test/x>) "NULL"^^xsd:string))
         Head(ClassAtom(<http://km.test/Bad> Variable(<http://km.test/y>)))))"#;
+    #[test]
+    fn a_rule_written_twice_is_one_covered_rule() {
+        let rule = "DLSafeRule(Body(ObjectPropertyAtom(<http://km.test/r> Variable(<http://km.test/x>) \
+            Variable(<http://km.test/y>))) Head(ClassAtom(<http://km.test/C> Variable(<http://km.test/y>))))";
+        let source = format!("Ontology(Declaration(Class(<http://km.test/C>)) \
+            ObjectPropertyAssertion(<http://km.test/r> <http://km.test/a> <http://km.test/b>) {rule} {rule})");
+        let compiled = compile(&source, 1000).expect("the duplicate does not count as unsupported");
+        assert_eq!(compiled.source_rules, 2);
+    }
+
     #[test]
     fn source_translation_retains_non_rule_axioms_and_concrete_values() {
         let _test_env = crate::test_env::read();

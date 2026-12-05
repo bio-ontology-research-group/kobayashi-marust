@@ -3564,7 +3564,7 @@ fn collect_rules(
             RuleAtom::Data(..) | RuleAtom::Builtin(..) | RuleAtom::DataRange(..) => return None,
         })
     };
-    let parsed_rule_count = ontology.rules().count() as u64;
+    let parsed_rule_count = ontology.rules().count() as u64 + ontology.duplicate_abox_axioms("DLSafeRule");
     if parsed_rule_count + certified_unsupported_rules != source_rule_count {
         let mut builtins = BTreeSet::new();
         for rule in ontology.datatype_rules() {

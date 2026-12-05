@@ -210,8 +210,10 @@ impl<'a> Rewriter<'a> {
             Node::List("SubObjectPropertyOf", args) => {
                 let logical = logical_args(args);
                 match logical.as_slice() {
-                    // `R ⊑ U` is a tautology; the top-role elision removes it.
-                    [sub, Node::Atom(sup)] if is_universal_role(sup) && !mentions_universal_role(sub) => {}
+                    // `R ⊑ U` is a tautology. Removing it here keeps the
+                    // builtin out of every later stage; left in place, the
+                    // name alone makes the tableau route defer.
+                    [sub, Node::Atom(sup)] if is_universal_role(sup) && !mentions_universal_role(sub) => self.delete(node)?,
                     // `X ⊑ U` with `U` in `X`, and `X ⊑ U⁻`: tautologies.
                     [_, sup] if is_universal_role_expression(sup) => self.delete(node)?,
                     // `U ⊑ R`: `R` is universal.
@@ -631,15 +633,22 @@ mod tests {
     }
 
     #[test]
-    fn vacuous_super_role_alone_leaves_the_source_unchanged() {
+    fn a_source_without_the_builtin_is_unchanged() {
+        let _test_env = crate::test_env::read();
+        let source = "Prefix(:=<urn:t#>) Ontology(SubClassOf(:A ObjectSomeValuesFrom(:r :B)))";
+        assert!(matches!(encode(source).unwrap(), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn vacuous_super_role_axioms_are_removed() {
         let _test_env = crate::test_env::read();
         for body in [
             "SubObjectPropertyOf(:r owl:topObjectProperty)",
             "SubObjectPropertyOf(ObjectPropertyChain(:r :s) owl:topObjectProperty)",
-            "SubClassOf(:A ObjectSomeValuesFrom(:r :B))",
         ] {
-            let source = format!("Prefix(:=<urn:t#>) Ontology({body})");
-            assert!(matches!(encode(&source).unwrap(), Cow::Borrowed(_)), "{body}");
+            let out = rewritten(&format!("Declaration(ObjectProperty(:r)) {body}"));
+            assert!(!out.contains("topObjectProperty"), "{out}");
+            assert!(out.contains("Declaration(ObjectProperty(:r))"), "{out}");
         }
     }
 
@@ -663,7 +672,7 @@ mod tests {
             SubObjectPropertyOf(:r owl:topObjectProperty) \
             AnnotationAssertion(rdfs:comment owl:topObjectProperty \"x\") \
             SubClassOf(Annotation(rdfs:comment \"y\") :A ObjectAllValuesFrom(owl:topObjectProperty :B))");
-        assert!(out.contains("SubObjectPropertyOf(:r owl:topObjectProperty)"));
+        assert!(!out.contains("SubObjectPropertyOf(:r owl:topObjectProperty)"));
         assert!(out.contains(&format!("ObjectAllValuesFrom({HUB_ROLE} ObjectAllValuesFrom(ObjectInverseOf({HUB_ROLE}) :B))")), "{out}");
     }
 

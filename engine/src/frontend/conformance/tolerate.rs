@@ -19,7 +19,7 @@ use super::{entities, expand, roles, Node};
 use crate::frontend::sexpr;
 
 /// Upper bound on repair rounds; each round removes at least one axiom.
-const MAX_ROUNDS: usize = 256;
+const MAX_ROUNDS: usize = 2048;
 /// Upper bound on candidate removals tried for a property-chain violation.
 const MAX_CHAIN_TRIALS: usize = 400;
 
@@ -43,8 +43,20 @@ pub(crate) fn repair(text: &str, notes: &mut Vec<String>) -> Option<String> {
     }
     let mut dropped: BTreeMap<String, usize> = BTreeMap::new();
     let mut total = 0usize;
+    let mut declared: std::collections::BTreeSet<String> = Default::default();
     for _ in 0..MAX_ROUNDS {
         let Err(message) = check(&current) else { break };
+        // A use whose declaration went with the axioms of the other kind
+        // (or was never written): declare it. Declarations have no models to
+        // exclude, so this changes no entailment.
+        if let Some(declaration) = missing_declaration(&message) {
+            let Some(close) = current.rfind(')') else { break };
+            if !declared.insert(declaration.clone()) {
+                break;
+            }
+            current.insert_str(close, &format!("\n{declaration}\n"));
+            continue;
+        }
         let Some(layout) = Layout::of(&current) else { break };
         let victims = locate(&current, &layout, &message);
         if victims.is_empty() {
@@ -57,10 +69,52 @@ pub(crate) fn repair(text: &str, notes: &mut Vec<String>) -> Option<String> {
     for (class, count) in &dropped {
         notes.push(format!("ignored {count} axiom(s) outside OWL 2 DL: {class}"));
     }
-    if stripped == 0 && total == 0 {
+    if !declared.is_empty() {
+        notes.push(format!("added {} declaration(s) for entities that were used without one", declared.len()));
+    }
+    if stripped == 0 && total == 0 && declared.is_empty() {
         return None;
     }
     Some(current)
+}
+
+/// `Declaration(Kind(<iri>))` for a "used as Kind but has no matching
+/// declaration" message.
+fn missing_declaration(message: &str) -> Option<String> {
+    let rest = message.strip_suffix(" but has no matching declaration")?;
+    let (name, kind) = rest.rsplit_once(" is used as ")?;
+    let name = &name[name.find('<')?..];
+    matches!(kind, "Class" | "Datatype" | "ObjectProperty" | "DataProperty" | "AnnotationProperty" | "NamedIndividual")
+        .then(|| format!("Declaration({kind}({name}))"))
+}
+
+/// Set for the second attempt of a tolerant run whose rules no route could
+/// process: the rewrite then leaves out the rules with SWRL built-in atoms.
+pub(crate) const DROP_BUILTIN_RULES_ENV: &str = "KM_LENIENT_DROP_BUILTIN_RULES";
+
+/// Remove the `DLSafeRule` axioms that have a SWRL built-in atom. Such rules
+/// are outside the DL-safe rules over class and property atoms; leaving one
+/// out can only lose entailments, and the note says how many were left out.
+pub(crate) fn drop_builtin_rules(text: &str, notes: &mut Vec<String>) -> Option<String> {
+    if !text.contains("BuiltInAtom") {
+        return None;
+    }
+    let layout = Layout::of(text)?;
+    let victims: Vec<usize> = (0..layout.spans.len())
+        .filter(|&i| {
+            let body = &text[layout.spans[i].0..layout.spans[i].1];
+            body.starts_with("DLSafeRule") && body.contains("BuiltInAtom")
+        })
+        .collect();
+    if victims.is_empty() {
+        return None;
+    }
+    notes.push(format!(
+        "ignored {} rule(s) with SWRL built-in atoms that km could not process; \
+         entailments that need these rules are missing from the answer",
+        victims.len()
+    ));
+    Some(layout.without(text, &victims))
 }
 
 fn brief(message: &str) -> String {
@@ -518,5 +572,35 @@ mod tests {
              SubObjectPropertyOf(ObjectPropertyChain(:p :q) :q)\nSubObjectPropertyOf(ObjectPropertyChain(:q :p) :p)\n\
              SubObjectPropertyOf(ObjectPropertyChain(:q :p :q) :p)");
         assert!(out.matches("ObjectPropertyChain").count() < 3, "{out}");
+    }
+
+    #[test]
+    fn a_use_left_without_a_declaration_is_declared() {
+        // :p is used as an object property three times and declared only as
+        // a data property: the data-property axioms go, and the remaining
+        // uses get their declaration.
+        let (out, notes) = repaired(
+            "Declaration(Class(:A))\nDeclaration(Class(:B))\nDeclaration(DataProperty(:p))\n\
+             SubClassOf(:A ObjectSomeValuesFrom(:p :B))\nSubClassOf(:B ObjectSomeValuesFrom(:p :A))\n\
+             ObjectPropertyDomain(:p :A)\nDataPropertyRange(:p xsd:string)");
+        assert!(out.contains("Declaration(ObjectProperty(<http://ex.org/p>))"), "{out}");
+        assert!(!out.contains("DataPropertyRange"), "{out}");
+        assert!(out.contains("ObjectPropertyDomain(:p :A)"), "{out}");
+        assert!(notes.iter().any(|n| n.starts_with("added 1 declaration")), "{notes:?}");
+    }
+
+    #[test]
+    fn only_rules_with_builtin_atoms_are_dropped() {
+        let text = format!("{HEAD}Ontology(<http://ex.org/o>\nDeclaration(Class(:A))\n\
+            DLSafeRule(Body(ClassAtom(:A Variable(:x))) Head(ClassAtom(:A Variable(:x))))\n\
+            DLSafeRule(Body(DataPropertyAtom(:d Variable(:x) Variable(:v)) \
+              BuiltInAtom(<http://www.w3.org/2003/11/swrlb#greaterThan> Variable(:v) \"3\"^^xsd:integer)) \
+              Head(ClassAtom(:A Variable(:x))))\n)\n");
+        let mut notes = Vec::new();
+        let out = drop_builtin_rules(&text, &mut notes).expect("one rule dropped");
+        assert_eq!(out.matches("DLSafeRule").count(), 1, "{out}");
+        assert!(!out.contains("BuiltInAtom"), "{out}");
+        assert!(notes[0].starts_with("ignored 1 rule(s) with SWRL built-in atoms"), "{notes:?}");
+        assert!(drop_builtin_rules(&out, &mut notes).is_none());
     }
 }

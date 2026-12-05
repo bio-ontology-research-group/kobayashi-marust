@@ -443,6 +443,10 @@ impl Ontology {
             Axiom::NegativeRoleAssertion(..) => Some("NegativeObjectPropertyAssertion"),
             Axiom::SameIndividual(..) => Some("SameIndividual"),
             Axiom::DifferentIndividuals(..) => Some("DifferentIndividuals"),
+            // A rule written twice is one rule; the count keeps the source
+            // and parsed rule totals comparable.
+            Axiom::Rule(..) => Some("DLSafeRule"),
+            Axiom::DataRule(..) => Some("DataRule"),
             _ => None,
         };
         // Only source axioms come through `add`; the data-assertion

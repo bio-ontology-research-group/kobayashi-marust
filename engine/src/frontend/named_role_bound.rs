@@ -500,7 +500,7 @@ impl NamedRoleBound {
                         if b.starts_with("_:") {
                             return Err(());
                         }
-                        *forest_exact_for_rules = false;
+                        nrb_inexact(line!()); *forest_exact_for_rules = false;
                         if pos {
                             match r {
                                 Role::Name(rn) => {
@@ -599,7 +599,7 @@ impl NamedRoleBound {
                     }
                     if !is_data && neg && *n >= 2 {
                         if *n >= 3 {
-                            *forest_exact_for_rules = false;
+                            nrb_inexact(line!()); *forest_exact_for_rules = false;
                         }
                         match r {
                             Role::Name(rn) => {
@@ -644,7 +644,7 @@ impl NamedRoleBound {
                     }
                     if !is_data && pos && *n >= 1 {
                         if *n >= 2 {
-                            *forest_exact_for_rules = false;
+                            nrb_inexact(line!()); *forest_exact_for_rules = false;
                         }
                         match r {
                             Role::Name(rn) => {
@@ -802,7 +802,7 @@ impl NamedRoleBound {
                     if a.starts_with("_:") || b.starts_with("_:") {
                         return nrb_decline(line!());
                     }
-                    forest_exact_for_rules = false;
+                    nrb_inexact(line!()); forest_exact_for_rules = false;
                     same_pairs.push((a.clone(), b.clone()));
                 }
                 _ => {}
@@ -1495,20 +1495,20 @@ impl NamedRoleBound {
                 {
                     if !all_named_merged {
                         all_named_merged = true;
-                        forest_exact_for_rules = false;
+                        nrb_inexact(line!()); forest_exact_for_rules = false;
                         changed = true;
                     }
                 }
                 if self_roles.contains(f) {
                     if w_src.get(f).is_some_and(|s| !s.is_empty()) && !all_named_merged {
                         all_named_merged = true;
-                        forest_exact_for_rules = false;
+                        nrb_inexact(line!()); forest_exact_for_rules = false;
                         changed = true;
                     }
                     if let Some(es) = edges.get(f) {
                         for (a, b) in es {
                             if a != b {
-                                forest_exact_for_rules = false;
+                                nrb_inexact(line!()); forest_exact_for_rules = false;
                                 changed |= equiv.union(a, b);
                             }
                         }
@@ -1519,7 +1519,7 @@ impl NamedRoleBound {
                     for (a, b) in es {
                         if let Some(&prev) = seen.get(a.as_str()) {
                             if prev != b.as_str() {
-                                forest_exact_for_rules = false;
+                                nrb_inexact(line!()); forest_exact_for_rules = false;
                                 changed |= equiv.union(prev, b);
                             }
                         } else {
@@ -1530,12 +1530,12 @@ impl NamedRoleBound {
                 if let Some(ws) = w_src.get(f) {
                     if let Some(first_ws) = ws.iter().next() {
                         for other in ws.iter().skip(1) {
-                            forest_exact_for_rules = false;
+                            nrb_inexact(line!()); forest_exact_for_rules = false;
                             changed |= equiv.union(first_ws, other);
                         }
                         if let Some(es) = edges.get(f) {
                             for (_, b) in es {
-                                forest_exact_for_rules = false;
+                                nrb_inexact(line!()); forest_exact_for_rules = false;
                                 changed |= equiv.union(first_ws, b);
                             }
                         }
@@ -1553,20 +1553,20 @@ impl NamedRoleBound {
                 {
                     if !all_named_merged {
                         all_named_merged = true;
-                        forest_exact_for_rules = false;
+                        nrb_inexact(line!()); forest_exact_for_rules = false;
                         changed = true;
                     }
                 }
                 if self_roles.contains(f) {
                     if w_dst.get(f).is_some_and(|s| !s.is_empty()) && !all_named_merged {
                         all_named_merged = true;
-                        forest_exact_for_rules = false;
+                        nrb_inexact(line!()); forest_exact_for_rules = false;
                         changed = true;
                     }
                     if let Some(es) = edges.get(f) {
                         for (a, b) in es {
                             if a != b {
-                                forest_exact_for_rules = false;
+                                nrb_inexact(line!()); forest_exact_for_rules = false;
                                 changed |= equiv.union(a, b);
                             }
                         }
@@ -1577,7 +1577,7 @@ impl NamedRoleBound {
                     for (a, b) in es {
                         if let Some(&prev) = seen.get(b.as_str()) {
                             if prev != a.as_str() {
-                                forest_exact_for_rules = false;
+                                nrb_inexact(line!()); forest_exact_for_rules = false;
                                 changed |= equiv.union(prev, a);
                             }
                         } else {
@@ -1588,12 +1588,12 @@ impl NamedRoleBound {
                 if let Some(wd) = w_dst.get(f) {
                     if let Some(first_wd) = wd.iter().next() {
                         for other in wd.iter().skip(1) {
-                            forest_exact_for_rules = false;
+                            nrb_inexact(line!()); forest_exact_for_rules = false;
                             changed |= equiv.union(first_wd, other);
                         }
                         if let Some(es) = edges.get(f) {
                             for (a, _) in es {
-                                forest_exact_for_rules = false;
+                                nrb_inexact(line!()); forest_exact_for_rules = false;
                                 changed |= equiv.union(first_wd, a);
                             }
                         }
@@ -2960,6 +2960,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_constraint_rule_keeps_the_bound() {
+        let _test_env = crate::test_env::read();
+        // A rule with an empty head (written with an owl:Nothing head atom)
+        // derives nothing; the bound is the one of the other axioms.
+        let src = r#"Ontology(
+            Declaration(ObjectProperty(<http://e#r>))
+            Declaration(ObjectProperty(<http://e#s>))
+            ObjectPropertyAssertion(<http://e#r> <http://e#a> <http://e#b>)
+            DLSafeRule(
+                Body(
+                    ObjectPropertyAtom(<http://e#r> Variable(<http://e#x>) Variable(<http://e#y>))
+                    ObjectPropertyAtom(<http://e#s> Variable(<http://e#x>) Variable(<http://e#y>))
+                )
+                Head(ClassAtom(owl:Nothing Variable(<http://e#x>)))
+            )
+        )"#;
+        let bound = NamedRoleBound::compute(src).expect("a constraint rule does not decline");
+        assert_eq!(bound.edges.get("r").map(|edges| edges.len()), Some(1));
+        assert!(bound.edges.get("s").map_or(true, |edges| edges.is_empty()));
+    }
+
+    #[test]
     fn named_role_bound_computes_closure_and_compiles_spanning_tree() {
         let _test_env = crate::test_env::read();
         let src = r#"Ontology(
@@ -3757,4 +3779,11 @@ fn nrb_decline<T>(line: u32) -> Option<T> {
         eprintln!("KM_TIMING named-role bound declined at named_role_bound.rs:{line}");
     }
     None
+}
+
+/// Diagnostic: which construct made the forest reading inexact (`KM_TIMING`).
+fn nrb_inexact(line: u32) {
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!("KM_TIMING named-role bound inexact at named_role_bound.rs:{line}");
+    }
 }

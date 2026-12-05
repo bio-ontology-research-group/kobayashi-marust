@@ -42,9 +42,14 @@ fn cache_grounded(path: Option<&Path>, project_data_abox: bool, grounded: Ground
 
 pub(super) fn automatic_candidate(path: &Path) -> Result<Option<&'static str>, OrchestrateError> {
     let len = std::fs::metadata(path)?.len();
-    if len > 16 * 1024 * 1024 { return Ok(None); }
+    if len > 1024 * 1024 * 1024 { return Ok(None); }
     let text = std::fs::read_to_string(path)?;
-    if len > 4 * 1024 * 1024 && !text.contains("DLSafeRule") && !text.contains("HasKey") {
+    // A cost bound for sources without rules. A source with rules needs its
+    // rules compiled whatever its size: the other routes refuse rules beside
+    // nominals.
+    let rules = text.contains("DLSafeRule");
+    if len > 16 * 1024 * 1024 && !rules { return Ok(None); }
+    if len > 4 * 1024 * 1024 && !rules && !text.contains("HasKey") {
         return Ok(None);
     }
     Ok(plan_with_path(Some(path), &text))
@@ -98,7 +103,7 @@ fn plan_with_path(path: Option<&Path>, text: &str) -> Option<&'static str> {
         if source.imports == 0 {
             match crate::frontend::ground_rule_source::compile(text, 100_000) {
                 // The bound is on what the compilation adds to the source.
-                Ok(grounded) if grounded.text.len() <= text.len() + 8 * 1024 * 1024 => {
+                Ok(grounded) if grounded.text.len() <= text.len() + 512 * 1024 * 1024 => {
                     cache_grounded(path, false, grounded);
                     return Some("KM_GROUND_RULE_SOURCE");
                 }

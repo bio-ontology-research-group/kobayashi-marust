@@ -1560,7 +1560,42 @@ fn try_inproc_elc(
 // ---------------------------------------------------------------------------
 pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, OrchestrateError> {
     validate_user_input(ont)?;
-    classify_with_evidence(initial_cfg, ont).map(|evidence| evidence.classification)
+    match classify_with_evidence(initial_cfg, ont) {
+        Err(error) if retry_without_builtin_rules(&error, ont) => {
+            let _flag = BuiltinRulesDropped::set();
+            validate_user_input(ont)?;
+            classify_with_evidence(initial_cfg, ont)
+        }
+        other => other,
+    }
+    .map(|evidence| evidence.classification)
+}
+
+/// Tolerant mode: the rules of `ont` were refused by every route and some of
+/// them have SWRL built-in atoms. The caller then classifies once more with
+/// those rules left out (a warning and a note in the answer say so).
+fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
+    let env = crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV;
+    matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
+        && crate::frontend::lenient::enabled()
+        && std::env::var_os(env).is_none()
+        && std::fs::read_to_string(ont).is_ok_and(|text| text.contains("BuiltInAtom"))
+}
+
+/// Sets the flag for the attempt without built-in rules and removes it again.
+struct BuiltinRulesDropped;
+
+impl BuiltinRulesDropped {
+    fn set() -> Self {
+        std::env::set_var(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV, "1");
+        BuiltinRulesDropped
+    }
+}
+
+impl Drop for BuiltinRulesDropped {
+    fn drop(&mut self) {
+        std::env::remove_var(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV);
+    }
 }
 
 /// A JSON-only classification result that may retain taxonomy rows in grouped
@@ -1786,7 +1821,15 @@ pub fn classify_json(
         validate_user_input(ont)?;
     }
     timing_mark("validate_user_input done");
-    classify_with_evidence_mode(initial_cfg, ont, true).map(|evidence| JsonClassification {
+    let result = match classify_with_evidence_mode(initial_cfg, ont, true) {
+        Err(error) if !is_trusted_rewrite(ont) && retry_without_builtin_rules(&error, ont) => {
+            let _flag = BuiltinRulesDropped::set();
+            validate_user_input(ont)?;
+            classify_with_evidence_mode(initial_cfg, ont, true)
+        }
+        other => other,
+    };
+    result.map(|evidence| JsonClassification {
         classification: evidence.classification,
         grouped_subsumptions: evidence.grouped_subsumptions,
     })
@@ -1867,14 +1910,15 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
             .map_err(OrchestrateError::from_conformance)?;
         // Parts of the input that were ignored are also a warning on standard
         // error, once per run (the notes go into the answer as well).
-        static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if notes.iter().any(|note| note.starts_with("ignored "))
-            && !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed)
-        {
-            for note in notes.iter().filter(|note| note.starts_with("ignored ")) {
+        static WARNED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+        let mut warned = WARNED.lock().unwrap_or_else(|e| e.into_inner());
+        for note in notes.iter().filter(|note| note.starts_with("ignored ")) {
+            if !warned.contains(note) {
                 eprintln!("warning: {note}");
+                warned.push(note.clone());
             }
         }
+        drop(warned);
         crate::frontend::lenient::set_published_notes(notes);
         rewritten
     } else {
@@ -2569,6 +2613,7 @@ fn classify_with_evidence_inner(
         let _trusted = TrustedRewrite::register(input.path());
         std::env::remove_var("KM_GROUND_RULE_SOURCE");
         std::env::remove_var("KM_DATA_ABOX_PROJECT");
+        let bridge_environment = crate::routing::EnvironmentGuard::capture();
         crate::routing::Route::HtBridge.apply_environment();
         // Freeze this explicit native bundle so frontend route normalization
         // does not clear its required nominal mode.
@@ -2600,7 +2645,25 @@ fn classify_with_evidence_inner(
             {
                 counters.restore();
                 std::env::set_var(crate::frontend::object_guard::ENV, "1");
-                classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false)?
+                let counters = PublicationCounters::capture();
+                match classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false) {
+                    Ok(evidence) => evidence,
+                    // The native bridge declined the compiled source. The
+                    // compiled source is an ordinary rule-free ontology with
+                    // the same entailments over the source vocabulary, so the
+                    // automatic schedule classifies it like any other input;
+                    // the private classes are removed from its answer below.
+                    Err(OrchestrateError::OutOfFragment(reason)) if automatic_requested => {
+                        counters.restore();
+                        drop(bridge_environment);
+                        if std::env::var_os("KM_TIMING").is_some() {
+                            eprintln!("KM_TIMING ground-rule source: native bridge declined ({reason}); \
+                                classifying the compiled source on the automatic schedule");
+                        }
+                        classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false)?
+                    }
+                    Err(error) => return Err(error),
+                }
             }
             Err(error) => return Err(error),
         };
