@@ -39,6 +39,7 @@ pub mod race;
 pub mod properties;
 pub mod data_properties;
 pub mod abox_rows;
+pub mod anytime;
 pub mod output_names;
 mod attempt_budget;
 pub mod realize;
@@ -1343,6 +1344,7 @@ fn try_inproc_engine(
             let t0 = std::time::Instant::now();
             crate::engine::set_thread_cancel_flag(worker_cancel.clone());
             let mut r = Reasoner::new(&input.clauses);
+            r.enable_anytime_snapshots(&input);
             // The String-owning `JClause` block is fully interned into the
             // Reasoner; free it before saturation rather than holding it (it
             // is several times the raw JSON size) across the peak.
@@ -2246,12 +2248,35 @@ fn classify_with_evidence_mode(
         }
         if let Ok(evidence) = &mut result {
             drop_unsatisfiable_rows(evidence);
+            record_answer_for_export(evidence);
         }
     }
     if let (Some(source), Ok(evidence)) = (&checked_source, &mut result) {
         source.verify(evidence)?;
     }
     result
+}
+
+/// `--export-model`: hand the exact published answer (consistent, nothing
+/// dropped, not approximate) to the export, whose fallback for a declined
+/// route structure separates classes as this answer does.
+fn record_answer_for_export(evidence: &ClassificationEvidence) {
+    let c = &evidence.classification;
+    if std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+        || !c.consistent
+        || c.dropped > 0
+        || c.approximate.is_some()
+    {
+        return;
+    }
+    let mut pairs = c.subsumptions.clone();
+    if let Some(grouped) = &evidence.grouped_subsumptions {
+        let _ = grouped.try_for_each_pair(false, |a, b| -> Result<(), ()> {
+            pairs.push([a.to_string(), b.to_string()]);
+            Ok(())
+        });
+    }
+    model_export::record_answer(pairs, c.unsatisfiable.clone());
 }
 
 /// The publication convention of every route: an unsatisfiable class is
@@ -2747,6 +2772,9 @@ fn classify_with_evidence_inner(
         && std::env::var_os("KM_NO_POSITIVE_ABOX_QUOTIENT").is_none()
     {
         if let Some(quotient) = positive_abox_quotient::try_build(ont)? {
+            // The quotient ABox is stronger than the source: nothing derived
+            // on it may be harvested by the anytime supervisor.
+            anytime::poison("positive ABox quotient");
             let attempt = {
                 let _trusted = TrustedRewrite::register(quotient.path());
                 let _probe_environment = crate::routing::EnvironmentGuard::capture();
@@ -2788,6 +2816,7 @@ fn classify_with_evidence_inner(
         && !crate::tableau::ht_lean_certification_requested()
     {
         if let Some(quotient) = abox_quotient::try_build(ont)? {
+            anytime::poison("ABox quotient");
             if timing {
                 eprintln!(
                     "KM_TIMING ABox quotient built @ {:.2}s: individuals={} blocks={} assertions={} -> {}",

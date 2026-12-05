@@ -168,6 +168,68 @@ fn separation_only_infinite_models_have_is_reported() {
     assert_checked_model(name, &path);
 }
 
+/// The export outcome must not depend on which arm of the automatic race
+/// answered. On this input the in-process CB engine (`KM_INPROC_HT_PROBE_S=-1`
+/// turns the HT-first probe off) declines its structure, and the HT-first
+/// probe (`KM_INPROC_HT_PROBE_S=0` starts it at once) gives a structure that
+/// fails the check: both fall back to the same checked finite model, with the
+/// separation that only infinite models have listed.
+#[test]
+fn the_export_does_not_depend_on_the_answering_arm() {
+    let name = "finite-models-merge-two-classes.ofn";
+    let mut answers = Vec::new();
+    for probe in ["-1", "0"] {
+        let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("export_is_model_arm{probe}_{}_{name}.jsonl", std::process::id()));
+        let result = km()
+            .env("KM_INPROC_HT_PROBE_S", probe)
+            .args(["classify", "--lines", "--export-model"])
+            .arg(&out)
+            .args(["--export-model-budget", "3"])
+            .arg(fixture(name))
+            .output()
+            .expect("run km");
+        assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+        let text = std::fs::read_to_string(&out).expect("export file written");
+        let h = header(&text);
+        assert_eq!(h["checked"], true, "probe {probe}: {h}");
+        assert_eq!(h["status"], "partial", "probe {probe}: {h}");
+        assert_eq!(h["route"], "finite-search", "probe {probe}: {h}");
+        let rows = h["unseparated_rows"].as_array().expect("unseparated rows listed");
+        assert!(rows.iter().any(|r| r[0] == "http://ex.org/B" && r[1] == "http://ex.org/C"), "probe {probe}: {h}");
+        assert_checked_model(name, &out);
+        answers.push(result.stdout);
+    }
+    // The classification itself is the same either way.
+    assert_eq!(answers[0], answers[1]);
+    // With prefixed names in the source, the CB arm's fallback reads the
+    // answer's names as the full IRIs the check uses: only the one pair that
+    // no finite model separates is listed.
+    let source = std::fs::read_to_string(fixture(name)).unwrap();
+    let mut prefixed = source.clone();
+    for local in ["A", "B", "C", "E", "ri", "r"] {
+        prefixed = prefixed.replace(&format!("<http://ex.org/{local}>"), &format!("e:{local}"));
+    }
+    let prefixed = prefixed.replace("Prefix(owl:", "Prefix(e:=<http://ex.org/>)\nPrefix(owl:");
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let src = dir.join(format!("export_is_model_prefixed_{}.ofn", std::process::id()));
+    std::fs::write(&src, prefixed).unwrap();
+    let out = dir.join(format!("export_is_model_prefixed_{}.jsonl", std::process::id()));
+    let result = km()
+        .env("KM_INPROC_HT_PROBE_S", "-1")
+        .args(["classify", "--lines", "--export-model"])
+        .arg(&out)
+        .args(["--export-model-budget", "3"])
+        .arg(&src)
+        .output()
+        .expect("run km");
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(String::from_utf8_lossy(&result.stdout).contains("SUB\te:C\te:B"));
+    let h = header(&std::fs::read_to_string(&out).unwrap());
+    assert_eq!(h["status"], "partial", "{h}");
+    assert_eq!(h["unseparated_rows"], serde_json::json!([["http://ex.org/B", "http://ex.org/C"]]), "{h}");
+}
+
 /// No finite model exists (inverse-functional `r`, `A ⊑ ∃r.A`, `x` in A
 /// without an r-predecessor): KM must refuse rather than print the folded
 /// structure, keep the classification, and exit nonzero.

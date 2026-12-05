@@ -770,6 +770,7 @@ pub fn run_engine() {
         cbalg_write_front(gate, &input);
     }
     let mut r = Reasoner::new(&input.clauses);
+    r.enable_anytime_snapshots(&input);
     // Likewise the parsed `JClause` block (String-owning IRIs, several times
     // the raw JSON size) is fully interned into the Reasoner; drop it before
     // saturation rather than at end of function.

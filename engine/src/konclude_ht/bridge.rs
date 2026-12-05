@@ -17506,6 +17506,24 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         ));
         return None;
     }
+    // Anytime mode (docs/ANYTIME.md): snapshots of what `out` has committed.
+    // `out` only ever receives rows this classification would publish
+    // (source closure, certified saturation labels, authoritative read-offs,
+    // pairs committed after every probe of a subject answered, verdicts of
+    // unsatisfiability), and the final answer is `out` closed and filtered,
+    // so a snapshot of `out` is a subset of the answer. Written only when the
+    // conversion site registered the input (`TInput::anytime_input`).
+    // Consistency may be claimed only over a faithful ABox-free input without
+    // native nominals: there a satisfiable class is a model of the ontology
+    // (the rule the final answer uses below).
+    let anytime_harvest = std::cell::RefCell::new(crate::orchestrate::anytime::TableauHarvest::new(
+        tin.anytime_input.as_deref(),
+        tin.anytime_faithful
+            && !bridged.has_native_nominals()
+            && tin.dropped == 0
+            && tin.fenced.is_empty(),
+    ));
+    let anytime_sat_witness = std::cell::Cell::new(false);
     let export_rbox = if export_active {
         collect_bridge_rbox_rows(tin)
     } else {
@@ -18440,6 +18458,15 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 }
                 None => true,
             });
+            // A sufficient saturation node proves satisfiability
+            // (`extract_saturation_outcome`), unless the diagnostic
+            // KM_HT_TRUST_INSUFFICIENT also let insufficient nodes through.
+            if answered_sat > 0 && std::env::var_os("KM_HT_TRUST_INSUFFICIENT").is_none() {
+                anytime_sat_witness.set(true);
+            }
+            if let Some(h) = anytime_harvest.borrow_mut().as_mut() {
+                h.offer(&tin.concepts, &out.subsumptions, &out.unsatisfiable, anytime_sat_witness.get(), true);
+            }
             if std::env::var_os("KM_BRIDGE_SAT_RESIDUE").is_some() {
                 for &subject in &pending {
                     eprintln!(
@@ -18897,6 +18924,36 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                             out: &mut BridgedClassification,
                             prepare_only: bool|
      -> Option<()> {
+        // Anytime snapshot (when due): the committed rows of `out` plus the
+        // KPSet items' trusted subsumer sets. An entry joins such a set only
+        // as an entailed fact: a certified saturation label or a source
+        // closure pair (initialization), a branch-independent root label of a
+        // completion model (`process_class_subsumption_message`, extracted
+        // below the deterministic branch tag), a confirmed pair test
+        // (`interprete_subsumption_result`), or the transitive propagation of
+        // these along edges built from the same sets. The bridge itself
+        // answers pairs from these sets without a probe
+        // (`SynchronousKPSetClassState::certain_subsumer`).
+        if let Some(h) = anytime_harvest.borrow_mut().as_mut() {
+            if h.due() {
+                let started = std::time::Instant::now();
+                let mut pairs = out.subsumptions.clone();
+                let items = kpset_state.ontology_item.get_concept_satisfiable_test_item_container();
+                for (subject, item) in kpset_state.item_ids.iter().enumerate() {
+                    if item.is_none() || !subject_set.contains(&subject) {
+                        continue;
+                    }
+                    for known in items[item.index()].get_subsuming_concept_item_list() {
+                        if let Some(&c) = subject_by_item.get(&known.index()) {
+                            if c != subject && universe.contains(&c) {
+                                pairs.push((subject, c));
+                            }
+                        }
+                    }
+                }
+                h.offer_since(started, &tin.concepts, &pairs, &out.unsatisfiable, anytime_sat_witness.get(), true);
+            }
+        }
         // Konclude does not begin possible-subsumption calculations until
         // every satisfiability job has returned.  The first verification call
         // is the synchronous barrier: build the KPSet propagation graph and
@@ -19369,6 +19426,19 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                 );
             }
             let (subs, authoritative, root) = readoff?;
+            // Anytime consistency witness: this read-off ended in a
+            // clash-free, unpoisoned completion of the subject, a model of
+            // the bridged input. `bridged_classify_subject_with_root`
+            // reports every clash (and every early signal) as the full index
+            // range with `authoritative`; any other shape comes from its
+            // last return, after `run_completion_on` succeeded. The rare
+            // deterministic model subsumed by every name is left out.
+            if !(authoritative && subs.len() == n_named)
+                && !algo.completeness_poisoned
+                && !matches!(ctx.pending_signal(), super::completion::clash::CalcSignal::Clash(_))
+            {
+                anytime_sat_witness.set(true);
+            }
             if export_active
                 && !(authoritative && subs.len() == n_named)
                 && harvest_elapsed.get() < std::time::Duration::from_secs(30)
@@ -19519,7 +19589,9 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
                     out.unsatisfiable.push(s);
                     return Some(());
                 }
-                Some(false) => {} // genuinely subsumed by everything — keep pairs
+                // Genuinely subsumed by everything: keep the pairs. The
+                // probe reached a clash-free fixpoint, a model of `s`.
+                Some(false) => anytime_sat_witness.set(true),
                 None => return None,
             }
         }
@@ -20160,7 +20232,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         let total = pending.len();
         let mut deferred: Vec<usize> = Vec::new();
         for (k, &s) in pending.iter().enumerate() {
-            if classify_one(s, &mut algo, &mut ctx, &mut out, true).is_none() {
+            let prepared = classify_one(s, &mut algo, &mut ctx, &mut out, true);
+            if prepared.is_none() {
                 if algo.completeness_poisoned {
                     permanent_defer += 1;
                 } else {

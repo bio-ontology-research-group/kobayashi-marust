@@ -615,10 +615,18 @@ fn cb_to_ht_cmd() {
 }
 
 fn classify_help() {
-    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] <ontology>");
+    println!("usage: km classify [--lines | --json-edges] [--realize[=all|direct]] [--properties] [--top] [--route ROUTE] [--format FORMAT] [--iris source|full] [--cbalg-checker CHECKER] [--time-limit SECONDS] [--memory-limit GB] <ontology>");
     println!();
     println!("  --lines             tab-separated line output (default: JSON)");
-    println!("  --certified         publish the Konclude-port answer (JSON, full IRIs) only if the Lean-proved");
+    println!("  --time-limit SECONDS");
+    println!("                      anytime mode (docs/ANYTIME.md): stop after SECONDS of wall clock and publish");
+    println!("                      every entailment found so far; each published row is entailed, the answer");
+    println!("                      may be incomplete (env KM_TIME_LIMIT)");
+    println!("  --memory-limit GB   anytime mode: stop when the process tree holds more than GB (10^9 bytes)");
+    println!("                      of resident memory (env KM_MEMORY_LIMIT). With a limit the answer is marked");
+    println!("                      \"complete\": true|false (JSON) or COMPLETE / INCOMPLETE<TAB>R (lines);");
+    println!("                      class taxonomy only: no checker, certified or extended-row options");
+    println!("  --certified       publish the Konclude-port answer (JSON, full IRIs) only if the Lean-proved");
     println!("                      checkers accept both halves (KM_CERT_NEG_CHECKER, KM_CERT_POS_CHECKER); exit 4 otherwise");
     println!("  --json-edges        JSON whose subsumptions are graph edges (take their transitive closure)");
     println!("  --realize[=all]     also report every entailed named type of each named individual");
@@ -652,7 +660,11 @@ fn classify_help() {
     println!("                      rewrite to valid OWL 2 DL (see docs/V1.7.0-LENIENT-INPUT.md)");
     println!();
     println!("line output (--lines):");
-    println!("  CONSISTENT 0|1      ontology consistency");
+    println!("  CONSISTENT 0|1      ontology consistency (with a limit: CONSISTENT ? when not yet established)");
+    println!("  COMPLETE            (--time-limit/--memory-limit) the answer is the complete one");
+    println!("  INCOMPLETE<TAB>R    (--time-limit/--memory-limit) stopped by R (time limit, memory limit);");
+    println!("                      every row is entailed, entailed rows may be missing, and a class with");
+    println!("                      SUB rows may still be unsatisfiable");
     println!("  DROPPED N           clauses outside the handled fragment (N > 0: incomplete answer)");
     println!("  APPROXIMATE<TAB>R   (forced route, KM_ALLOW_APPROXIMATE=1) the answer is approximate: R");
     println!("  LENIENT<TAB>W       (--lenient) source rewrite applied before the certified pipeline: W");
@@ -806,6 +818,22 @@ fn certified_classify(rest: &[String]) -> ! {
 }
 
 fn classify_cmd(rest: &[String]) {
+    // `--time-limit` / `--memory-limit` (docs/ANYTIME.md): a supervisor runs
+    // the unchanged classification below as a child process. Without either
+    // option (or its KM_TIME_LIMIT / KM_MEMORY_LIMIT form) nothing changes.
+    let started = std::time::Instant::now();
+    if !rest.iter().any(|a| a == "-h" || a == "--help") {
+        match orchestrate::anytime::take_limits(rest) {
+            Err(message) => {
+                eprintln!("{message}");
+                exit(2);
+            }
+            Ok((limits, args)) if limits.any() => {
+                orchestrate::anytime::classify_limited(args, limits, started)
+            }
+            Ok(_) => {}
+        }
+    }
     if rest.iter().any(|a| a == "--certified") {
         certified_classify(rest);
     }

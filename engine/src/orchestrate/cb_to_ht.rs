@@ -831,6 +831,19 @@ pub struct TInput {
     /// when no `__dt__` concept occurs (docs/NOMINALS-CB.md, m2197).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub data_roles: Vec<usize>,
+    /// Anytime mode only (`orchestrate::anytime`): the registered fingerprint
+    /// of the worker input this TInput was converted from. Set explicitly by
+    /// the conversion sites that opt in; the tableau classifier writes
+    /// snapshots only when it is set, and the supervisor uses them only when
+    /// that input is part of the ontology's clause set. Never set otherwise,
+    /// so the wire form is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anytime_input: Option<String>,
+    /// Anytime mode only: the conversion carries the whole worker input (no
+    /// ABox, nothing dropped or fenced, no proxy), so a model of this input
+    /// is a model of the ontology.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub anytime_faithful: bool,
 }
 
 /// Record the frontend's source data properties on a converted input. Names
@@ -4798,6 +4811,8 @@ fn convert_with_rule_abox(
     nominal_ids.sort();
     nominal_ids.dedup();
     TInput {
+        anytime_input: None,
+        anytime_faithful: false,
         rule_data_roles: None,
         rule_source_classes: None,
         rule_source_abox: None,

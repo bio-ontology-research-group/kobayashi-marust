@@ -1213,6 +1213,31 @@ fn to_nf_rows(
     Some((nfs, rows, residual, skolem_target))
 }
 
+/// Indices of the clauses outside the EL normal forms (the residual of
+/// [`to_nf_rows`]), or `None` when the normal form cannot be built at all.
+/// Used by the anytime lower bound (`orchestrate::anytime`), which saturates
+/// the EL clauses alone: a subset of the clause set entails nothing the whole
+/// set does not.
+pub(crate) fn el_residual_indices(clauses: &[JClause]) -> Option<Vec<usize>> {
+    if clauses.len() >= u32::MAX as usize {
+        return None;
+    }
+    let mut it = Interner::new();
+    let (atoms, cls) = nf_atoms(clauses, &mut it);
+    cls.len().checked_mul(4 * atoms.len() + 9)?;
+    let width = it.len();
+    let mut conjunction_origins: HashMap<u32, Vec<u32>> = HashMap::default();
+    let mut out = crate::nfcore::nf_out_new();
+    let ok = {
+        let mut names = NfNames {
+            it: &mut it,
+            conjunction_origins: &mut conjunction_origins,
+        };
+        crate::nfcore::nf_all(&atoms, &cls, width, &mut out, &mut names)
+    };
+    ok.then(|| out.res.iter().map(|&i| i as usize).collect())
+}
+
 /// The former `to_nf` (string-level shapes, one hash map of existential
 /// halves keyed by subject and function), kept as the reference of the
 /// differential test of the proved [`to_nf`].

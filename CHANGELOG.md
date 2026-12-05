@@ -1,5 +1,99 @@
 # Changelog
 
+## [2.0.0] - 2026-12-05
+
+KM can now classify under a time limit and a memory limit. When the normal
+procedure finishes inside the limits, the answer is the normal answer, marked
+complete. When a limit is reached first, KM stops every worker and publishes
+every subsumption and unsatisfiable class it has established so far, marked
+as possibly incomplete. Every published row is entailed by the ontology.
+Details: [docs/ANYTIME.md](docs/ANYTIME.md).
+
+### Added
+
+- `km classify --time-limit SECONDS` and `--memory-limit GB` (environment:
+  `KM_TIME_LIMIT`, `KM_MEMORY_LIMIT`). With a limit, the JSON answer ends with
+  `"complete": true|false` and, when false, `"incomplete_reason"`; `--lines`
+  prints `COMPLETE` or `INCOMPLETE<TAB>reason` as its third row. A partial
+  answer reports consistency as `null` (`CONSISTENT ?`) unless an
+  inconsistency was established. Exit code 0, with one stderr line saying the
+  answer may be incomplete.
+- Sources of a partial answer: the closure of the told subsumptions, EL
+  completion of the EL clauses of the ontology (the others left out), the
+  subsumptions the running CB engine has already derived, and what the
+  running Konclude-port tableau has committed (its result rows and the
+  trusted subsumer sets of its classifier, also in the HT-first phase of the
+  automatic race). Snapshot files are replaced by atomic rename.
+- A snapshot is used only when the input of the engine that wrote it is shown
+  to be part of the ontology's clause set (clause fingerprints compared by
+  the supervisor); anything else is ignored, so a route that rewrites the
+  clause set cannot leak rows.
+- A partial answer says `consistent: true` (`CONSISTENT 1`) when the tableau
+  found a model of exactly the ontology's clause stream (a clash-free
+  completion of a class, or a sufficient saturation node) and that stream is
+  exact for satisfiability (no ABox, nominal, data value, datatype or rule,
+  nothing dropped). Otherwise consistency stays unknown unless an
+  inconsistency was found.
+- A normal answer that finished inside the limits but drops axioms
+  (`dropped > 0`) or is approximate (a forced route with
+  `KM_ALLOW_APPROXIMATE=1`) is marked incomplete, with the reason.
+- The exit of the normal procedure is sorted: exit 2 and 3 (the input
+  refused) are passed through with nothing published; a crash (signal, panic)
+  or another failure publishes the partial answer with a reason and a stderr
+  line that name it. Table in docs/ANYTIME.md.
+- The normal procedure runs in a process group of its own (unix), killed as
+  a whole at the limit and when the supervisor is interrupted; on Windows in
+  a job object. `--memory-limit` is refused (exit 2) outside Linux.
+- The supervisor's lower bounds and snapshot checks are off when the caller
+  sets a `KM_*` variable that could change the clause stream (fail-closed;
+  the variables of route, input reading, output, resources and timing are
+  tolerated).
+- Refused with exit 2 in combination with a limit: `--certified`,
+  `--cbalg-checker`, `--el-front-checker`, `KM_LEAN_CHECKERS`, the strict
+  classification checks, `--realize`, `--properties`, `--data-properties`,
+  `--values`, `--different`, `--top` and `--export-model`.
+
+### Fixed
+
+- `--export-model`: when the answering route declines its structure (for
+  example the CB engine's "cb-horn unit-fact structure does not satisfy
+  non-Horn clause"), KM now searches a checked finite model with the
+  separations of the published answer, as it already did when a structure
+  failed the model check. The export no longer depends on whether the
+  in-process CB engine or the HT-first probe answered first (a CI test failed
+  on loaded machines). The classification answer is unchanged.
+
+### Measured
+
+- Fuzz with the internal stop-after-N-snapshots hook: 3,000 random small
+  ontologies (1,701 TBox only, 800 with an ABox, 499 with nominals; of the
+  2,991 answered without a limit, 572 inconsistent and 946 with
+  unsatisfiable classes), forced CB routes, the tableau route and the
+  automatic route, four N each, with and without the lower bounds: 71,784
+  stopped runs, no published row outside the unlimited answer and no wrong
+  consistency claim (2,204 claims by the tableau, all correct). With the
+  lower bounds, engine snapshots added rows in 3,679 runs.
+
+- 79 repository ontologies plus one generated disjunctive ontology, limits
+  0.1, 0.5 and 2 s (and 10 s on those taking over 2 s), each with the stage
+  sets A, AB, ABC and ABCT: 884 limited runs, no published row outside the
+  unlimited answer and no wrong consistency claim; latest output 0.005 s
+  after the limit. Without limits the output is byte for byte that of 1.9.3
+  on the 76 ontologies that finish in 120 s.
+- The tableau harvest on a generated ontology of 30,000 case-split classes
+  (19 s without a limit): at a 15 s limit 68,761 of 90,000 rows instead of
+  the 60,000 of the lower bounds, at 18 s all 90,000, with consistency
+  established.
+- A 20 MB ORE ontology at a 30 s limit: answer written at 29.5 s, process
+  exit at 31.5 s (releasing memory).
+- A generous limit costs at most 2 % of wall time on six of ten slower
+  inputs, 6 to 11 % on three, and 0.06 s on a 0.3 s input (snapshots and the
+  lower bounds run beside the normal procedure).
+
+### Unchanged
+
+- Without `--time-limit` or `--memory-limit` the output of `km classify` is
+  byte for byte the output of 1.9.3.
 ## [1.9.3] - 2026-12-04
 
 More W3C OWL 2 conformance tests pass (conformance/owl2/README.md): approved
