@@ -202,8 +202,11 @@ python3 scripts/agg.py obo; python3 scripts/cmp.py obo km-2.0.1-lenient
 ```
 
 The KM binary was built from commit `f378002eba0a` with
-`cargo build --release --features mimalloc`. The release tag adds three
+`cargo build --release --features mimalloc`. The release tag adds four
 commits after it: sessions and the incremental protocol keep refusing
-undeclared names and rules with built-in atoms (the `classify` command behaves
-as benchmarked), a timing-dependent test was made robust, and one refusal
-message was reworded.
+undeclared names and rules with built-in atoms, a timing-dependent test was
+made robust, one refusal message was reworded, and a fallback for rule
+ontologies was withdrawn because it let one small test input run without end.
+The 154 runs on ontologies with rules that the benchmarked build classified
+(118 tolerant, 36 strict) were repeated with the release build: all are
+classified again, with the same number of rows and unsatisfiable classes.
