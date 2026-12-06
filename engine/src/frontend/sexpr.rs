@@ -34,6 +34,7 @@ impl<'a> Node<'a> {
 /// `\s+ | (<[^>]*>) | (#[^\n\r]*) | ([()]) | ("(?:[^"\\]|\\.)*") | ([^\s()]+)`.
 /// IRIs `<...>` are matched before the comment rule so a `#` inside an IRI is
 /// not treated as a comment. Comments (the `#...` group) are dropped.
+#[derive(Clone)]
 pub struct Tokens<'a> {
     text: &'a str,
     i: usize,

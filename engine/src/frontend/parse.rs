@@ -521,6 +521,18 @@ pub(crate) fn strip_annotations<'a, 'n>(args: &'n [Node<'a>]) -> SmallVec<[&'n N
 
 /// A SWRL rule term: `Variable(<iri>)` ⟶ a rule variable; a bare individual atom
 /// ⟶ a named individual. Anything else (a nested expression) is unrepresentable.
+/// Whether a body atom other than an `owl:Thing` class atom mentions the
+/// object variable `v`.
+fn rule_atom_binds(atom: &RuleAtom, v: &str) -> bool {
+    let is = |term: &RuleTerm| matches!(term, RuleTerm::Var(name) if name == v);
+    match atom {
+        RuleAtom::Class(Concept::Top, _) => false,
+        RuleAtom::Class(_, t) | RuleAtom::Data(_, t, _) => is(t),
+        RuleAtom::Role(_, a, b) | RuleAtom::Same(a, b) | RuleAtom::Diff(a, b) => is(a) || is(b),
+        RuleAtom::Builtin(..) | RuleAtom::DataRange(..) => false,
+    }
+}
+
 fn parse_rule_term(reg: &mut IriRegistry, node: &Node) -> Option<RuleTerm> {
     match node {
         Node::List(h, a) if *h == "Variable" && a.len() == 1 => {
@@ -849,12 +861,40 @@ fn add_axiom(reg: &mut IriRegistry, o: &mut Ontology, node: &Node) -> Result<(),
             let body = args.iter().find(|a| a.head() == Some("Body"));
             let head_n = args.iter().find(|a| a.head() == Some("Head"));
             if let (Some(b), Some(hd)) = (body, head_n) {
-                if let (Some(bvec), Some(hvec)) =
+                if let (Some(mut bvec), Some(mut hvec)) =
                     (parse_rule_atoms(reg, b), parse_rule_atoms(reg, hd))
                 {
+                    // `owl:Nothing` and `owl:Thing` class atoms. A head atom over `owl:Nothing` makes the head false, the
+                    // usual way to write a constraint (RO: two non-simple
+                    // properties are disjoint). A head atom over `owl:Thing`
+                    // always holds and is dropped beside other head atoms.
+                    // A body atom over `owl:Thing` is dropped when another
+                    // body atom binds its term (or the term is an individual).
+                    // (Rules that say nothing are rare and stay as written, so
+                    // that the count of source rules and parsed rules agrees.)
+                    let mut false_head = false;
+                    if hvec.iter().any(|a| matches!(a, RuleAtom::Class(Concept::Bottom, _))) {
+                        hvec.clear();
+                        false_head = true;
+                    } else if hvec.iter().any(|a| !matches!(a, RuleAtom::Class(Concept::Top, _))) {
+                        hvec.retain(|a| !matches!(a, RuleAtom::Class(Concept::Top, _)));
+                    }
+                    for index in (0..bvec.len()).rev() {
+                        let RuleAtom::Class(Concept::Top, term) = &bvec[index] else { continue };
+                        let bound = match term {
+                            RuleTerm::Ind(_) => true,
+                            RuleTerm::Var(v) => bvec.iter().enumerate().any(|(other, atom)| {
+                                other != index && rule_atom_binds(atom, v)
+                            }),
+                        };
+                        if bound {
+                            bvec.remove(index);
+                        }
+                    }
                     // An explicit empty head is false, unlike a nonempty
                     // SQWRL-only head whose observers project to no constraint.
                     if !hvec.is_empty()
+                        || false_head
                         || matches!(hd, Node::List("Head", atoms) if atoms.is_empty())
                     {
                         if bvec.iter().chain(&hvec).any(|a| matches!(a,

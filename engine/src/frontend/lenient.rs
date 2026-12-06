@@ -308,7 +308,9 @@ pub fn rewrite_source(text: &str) -> Result<(Cow<'_, str>, Vec<String>), String>
     if !enabled() {
         return Ok((Cow::Borrowed(text), Vec::new()));
     }
-    if text.len() > REWRITE_MEMO_LIMIT {
+    if text.len() > REWRITE_MEMO_LIMIT
+        || std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some()
+    {
         return rewrite_source_uncached(text);
     }
     {
@@ -508,6 +510,20 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
             }
             out.push_str(&src[close..]);
             working = Cow::Owned(out);
+        }
+    }
+
+    // 6. A document the conformance checks still reject: remove annotations,
+    // then the axioms outside OWL 2 DL, each reported as a note.
+    if let Some(repaired) = super::conformance::tolerate::repair(&working, &mut notes) {
+        working = Cow::Owned(repaired);
+    }
+
+    // 7. Second attempt only: rules with built-in atoms that no route could
+    // process are left out.
+    if std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some() {
+        if let Some(without) = super::conformance::tolerate::drop_builtin_rules(&working, &mut notes) {
+            working = Cow::Owned(without);
         }
     }
 

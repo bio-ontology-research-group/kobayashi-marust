@@ -358,29 +358,39 @@ fn the_tableau_harvest_adds_entailed_rows_beyond_the_lower_bounds() {
         eprintln!("full run {full_s:.1} s: too fast here to stop the tableau in its verification phase");
         return;
     }
-    let limit = (full_s * 0.8).to_string();
-    let bounds = lines(&km(&["--lines", "--time-limit", &limit], &path, &[("KM_ANYTIME_STAGES", "AB")]));
-    let out = km(&["--lines", "--time-limit", &limit], &path, &[]);
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    let harvested = lines(&out);
-    assert_eq!(harvested.mark.as_deref(), Some("INCOMPLETE\ttime limit"), "{stderr}");
-    assert_sound(&bounds, &full);
-    assert_sound(&harvested, &full);
-    assert!(stderr.contains("tableau 1"), "{stderr}");
-    assert!(
-        harvested.subs.len() > bounds.subs.len(),
-        "tableau rows {} vs lower bounds {} ({stderr})",
-        harvested.subs.len(),
-        bounds.subs.len()
-    );
-    eprintln!(
-        "limit {limit} s: lower bounds {} rows, with the tableau harvest {} rows, complete {} rows",
-        bounds.subs.len(),
-        harvested.subs.len(),
-        full.subs.len()
-    );
-    // A model of the whole ABox-free input was found: consistency is known.
-    assert_eq!(harvested.consistent, "1", "{stderr}");
+    // The tableau publishes its rows in batches, so where the limit falls
+    // relative to the first batch depends on the machine. Later limits are
+    // tried before the test says that no row was harvested.
+    let mut last = String::new();
+    for fraction in [0.8, 0.9, 0.96] {
+        let limit = (full_s * fraction).to_string();
+        let bounds = lines(&km(&["--lines", "--time-limit", &limit], &path, &[("KM_ANYTIME_STAGES", "AB")]));
+        let out = km(&["--lines", "--time-limit", &limit], &path, &[]);
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        let harvested = lines(&out);
+        if harvested.mark.as_deref() == Some("COMPLETE") {
+            // The run finished inside this limit: nothing was cut off.
+            last = format!("complete at {fraction} of the full time");
+            continue;
+        }
+        assert_eq!(harvested.mark.as_deref(), Some("INCOMPLETE\ttime limit"), "{stderr}");
+        assert_sound(&bounds, &full);
+        assert_sound(&harvested, &full);
+        assert!(stderr.contains("tableau 1"), "{stderr}");
+        // A model of the whole ABox-free input was found: consistency is known.
+        assert_eq!(harvested.consistent, "1", "{stderr}");
+        if harvested.subs.len() > bounds.subs.len() {
+            eprintln!(
+                "limit {limit} s: lower bounds {} rows, with the tableau harvest {} rows, complete {} rows",
+                bounds.subs.len(),
+                harvested.subs.len(),
+                full.subs.len()
+            );
+            return;
+        }
+        last = format!("tableau rows {} vs lower bounds {} ({stderr})", harvested.subs.len(), bounds.subs.len());
+    }
+    panic!("no tableau row beyond the lower bounds at any limit: {last}");
 }
 
 /// A finished answer that leaves part of the input out (a forced route with

@@ -122,7 +122,7 @@ fn retained_axiom(node: &Node<'_>, definitions:&mut BTreeMap<String,String>,
 }
 
 pub fn compile(text: &str, max_instances: usize) -> Result<GroundedRuleSource, String> {
-    if text.len() > 16 * 1024 * 1024 { return Err("ground-rule source exceeds development size bound".into()); }
+    if text.len() > 1024 * 1024 * 1024 { return Err("ground-rule source exceeds its size bound".into()); }
     if let Some((_, _, cached)) = CACHED_GROUNDED_SOURCE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -186,7 +186,7 @@ fn expand_for_finite_scan(text: &str) -> Result<Option<String>, String> {
 }
 
 fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSource, String> {
-    if text.len() > 16 * 1024 * 1024 { return Err("ground-rule source exceeds development size bound".into()); }
+    if text.len() > 1024 * 1024 * 1024 { return Err("ground-rule source exceeds its size bound".into()); }
     let expanded = if text.contains("DLSafeRule") && text.contains("DataPropertyAtom") {
         expand_for_finite_scan(text)?
     } else {
@@ -195,7 +195,14 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
     let text = expanded.as_deref().unwrap_or(text);
     // Prototype integration: guarded finite numeric profiles precede rule
     // compilation; every resulting source axiom still faces native admission.
-    let normalized = super::numeric_source::normalize(text, 256)?;
+    // A rule source the numeric step cannot treat is compiled as it is: the
+    // step only prepares numeric ranges for the native route, and the rules
+    // have no other exact route. A rule-free source keeps the refusal.
+    let normalized = match super::numeric_source::normalize(text, 256) {
+        Ok(normalized) => normalized,
+        Err(_) if text.contains("DLSafeRule") => None,
+        Err(reason) => return Err(reason),
+    };
     let original = text;
     let text = normalized.as_deref().unwrap_or(text);
     let mut registry = IriRegistry::new();
@@ -237,6 +244,8 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             return Err("concrete rule requires exact nonconstant normalization".into());
         }
     }
+    // A rule written twice is covered by its one parsed copy.
+    covered_rules += ontology.duplicate_abox_axioms("DLSafeRule") + ontology.duplicate_abox_axioms("DataRule");
     if covered_rules != source.rule_axioms {
         return Err("ground-rule source/parsed rule coverage mismatch".into());
     }
@@ -267,6 +276,88 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             }).clone();
             alias_definitions.insert(alias.clone(), c.clone());
             *c=Concept::Name(alias);
+        }
+    }
+    // Rules with one object-property head atom and a tree-shaped body become
+    // one property chain each (`rule_chains`), where the chains keep the
+    // property hierarchy regular and the head property may be non-simple.
+    // The other rules go to the grounding compilers below.
+    let chain_guard = loop {
+        let name = format!("__ground_chain_domain_{next}"); next += 1;
+        if occupied.insert(name.clone()) { break name }
+    };
+    let mut chain_fresh: Vec<String> = Vec::new();
+    let mut chain_rules: Vec<super::rule_chains::ChainRule> = Vec::new();
+    // Not beside data properties: the chains use self restrictions, and the
+    // native route's object guard for data values does not apply with those.
+    if role_bound.is_none() && source.distinct_data_properties == 0
+        && std::env::var_os("KM_NO_RULE_CHAINS").is_none() {
+        let guard = Concept::Name(chain_guard.clone());
+        let mut fresh = || loop {
+            let name = format!("__ground_chain_loop_{next}"); next += 1;
+            if occupied.insert(name.clone()) { chain_fresh.push(name.clone()); break name }
+        };
+        let mut candidates: Vec<(usize, super::rule_chains::ChainRule)> = Vec::new();
+        for (index, rule) in rules.iter().enumerate() {
+            let Axiom::Rule(body, head) = rule else { continue };
+            if let Some(chain) = super::rule_chains::encode(body, head, &guard, &mut fresh) {
+                candidates.push((index, chain));
+            } else if std::env::var_os("KM_TIMING").is_some() {
+                eprintln!("KM_TIMING rule not a chain: {body:?} -> {head:?}");
+            }
+        }
+        if !candidates.is_empty() {
+            let source_name = |n: &str| -> Option<String> {
+                if n.starts_with("__ground_chain_") { return Some(format!("<urn:km:ground-rule#{n}>")) }
+                if !registry.is_named_iri(n) { return None }
+                let iri = registry.full_iri(n);
+                if iri.contains("://") || iri.starts_with("urn:") { Some(format!("<{iri}>")) }
+                else if iri.contains(':') { Some(iri) } else { None }
+            };
+            let chain_text = |chain: &super::rule_chains::ChainRule| -> Option<String> {
+                let steps: Option<Vec<String>> = chain.chain.iter().map(|r| match r {
+                    Role::Name(n) => source_name(n),
+                    Role::Inverse(n) => source_name(n).map(|n| format!("ObjectInverseOf({n})")),
+                    Role::Universal => None,
+                }).collect();
+                Some(format!("SubObjectPropertyOf(ObjectPropertyChain({}) {})", steps?.join(" "), source_name(&chain.head)?))
+            };
+            // The source axioms that the role checks read.
+            fn role_relevant(node: &Node<'_>) -> bool {
+                let Node::List(head, args) = node else { return false };
+                matches!(*head, "SubObjectPropertyOf" | "EquivalentObjectProperties" | "InverseObjectProperties"
+                    | "SymmetricObjectProperty" | "TransitiveObjectProperty" | "ObjectMinCardinality"
+                    | "ObjectMaxCardinality" | "ObjectExactCardinality" | "ObjectHasSelf" | "FunctionalObjectProperty"
+                    | "InverseFunctionalObjectProperty" | "IrreflexiveObjectProperty" | "AsymmetricObjectProperty"
+                    | "DisjointObjectProperties")
+                    || (!matches!(*head, "Annotation" | "AnnotationAssertion") && args.iter().any(role_relevant))
+            }
+            let mut context = String::new();
+            if let Some(at) = text.find("Ontology(") { context.push_str(&text[..at]); }
+            context.push_str("Ontology(\n");
+            let _ = parse::for_each_ontology_child(text, |node| {
+                if role_relevant(node) { context.push_str(&render(node)); context.push('\n'); }
+                Ok(())
+            });
+            let prefixes = super::conformance::prefixes(text).unwrap_or_default();
+            let regular = |context: &str| super::conformance::check_roles(&format!("{context})\n"), &prefixes).is_ok();
+            if regular(&context) {
+                let mut accepted: BTreeSet<usize> = BTreeSet::new();
+                for (index, chain) in candidates {
+                    let Some(axiom) = chain_text(&chain) else { continue };
+                    let trial = format!("{context}{axiom}\n");
+                    if regular(&trial) {
+                        context = trial;
+                        accepted.insert(index);
+                        chain_rules.push(chain);
+                    } else if std::env::var_os("KM_TIMING").is_some() {
+                        eprintln!("KM_TIMING rule chain not admitted: {}: {axiom}",
+                            super::conformance::check_roles(&format!("{trial})\n"), &prefixes).err().unwrap_or_default());
+                    }
+                }
+                let mut index = 0;
+                rules.retain(|_| { index += 1; !accepted.contains(&(index - 1)) });
+            }
         }
     }
     let (paths, plan) = if let Some((bound_axioms, bound_instances)) = role_bound
@@ -306,9 +397,12 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
         };
         (paths, plan)
     };
-    let generated: BTreeMap<_,_> = (!plan.anchor.is_empty()).then_some(&plan.anchor).into_iter().chain(plan.links.values())
+    let mut generated: BTreeMap<_,_> = (!plan.anchor.is_empty()).then_some(&plan.anchor).into_iter().chain(plan.links.values())
         .chain(plan.cover.iter()).chain(paths.domain.iter()).chain(definitions.values())
         .map(|name|(name.clone(),format!("<urn:km:ground-rule#{name}>"))).collect();
+    for name in chain_fresh.iter().chain(std::iter::once(&chain_guard)) {
+        generated.insert(name.clone(), format!("<urn:km:ground-rule#{name}>"));
+    }
     let name = |n: &str| -> Result<String,String> {
         if let Some(iri)=generated.get(n) {return Ok(iri.clone())}
         if !registry.is_named_iri(n) {return Err(format!("unmapped source symbol {n}"))}
@@ -364,15 +458,41 @@ fn compile_uncached(text: &str, max_instances: usize) -> Result<GroundedRuleSour
             _=>return Err("unexpected ground-rule axiom".into()),
         });
     }
+    // With no named individual no rule has a binding, and the chains are omitted.
+    if !chain_rules.is_empty() && !names.is_empty() {
+        let guard = name(&chain_guard)?;
+        axioms.push(format!("Declaration(Class({guard}))"));
+        axioms.push(format!("EquivalentClasses({guard} ObjectOneOf({}))",
+            names.iter().map(|n| name(n)).collect::<Result<Vec<_>,_>>()?.join(" ")));
+        let mut declared: BTreeSet<&str> = BTreeSet::new();
+        for chain in &chain_rules {
+            for (fresh, class) in &chain.loops {
+                if declared.insert(fresh) {
+                    axioms.push(format!("Declaration(ObjectProperty({}))", name(fresh)?));
+                    axioms.push(format!("SubClassOf({} ObjectHasSelf({}))", concept(class,&name)?, name(fresh)?));
+                }
+            }
+            let steps = chain.chain.iter().map(|r| Ok(match r {
+                Role::Name(n) => name(n)?,
+                Role::Inverse(n) => format!("ObjectInverseOf({})", name(n)?),
+                Role::Universal => return Err("universal property in a rule chain".to_string()),
+            })).collect::<Result<Vec<_>,String>>()?;
+            axioms.push(format!("SubObjectPropertyOf(ObjectPropertyChain({}) {})", steps.join(" "), name(&chain.head)?));
+        }
+    }
+    let chain_private = (!chain_rules.is_empty() && !names.is_empty())
+        .then(|| generated[&chain_guard].trim_matches(['<','>']).to_owned());
     let compiled = format!("{}\nOntology(\n{}\n)\n",prefixes.join("\n"),axioms.join("\n"));
     // The numeric normalization writes every IRI in full and drops the prefix
     // declarations, so the classifier, and every row it publishes, spelled the
     // source's prefixed names as full IRIs. Spell them back as the source does.
     let compiled = if normalized.is_some() { respell_as_source(&compiled, original) } else { compiled };
+    if let Some(path) = std::env::var_os("KM_GROUND_DUMP") { let _ = std::fs::write(path, &compiled); }
     Ok(GroundedRuleSource{text:compiled,
         source_rules:source.rule_axioms,instances:plan.instances + paths.instances,
         private_classes:definitions.values().chain(paths.domain.iter()).map(|n|generated[n].trim_matches(['<','>']).to_owned())
-            .chain(assertion_definitions.values().map(|n|n.trim_matches(['<','>']).to_owned())).collect()})
+            .chain(assertion_definitions.values().map(|n|n.trim_matches(['<','>']).to_owned()))
+            .chain(chain_private).collect()})
 }
 fn concept(c:&Concept,name:&impl Fn(&str)->Result<String,String>)->Result<String,String> {
     let role=|r:&Role| match r {
@@ -411,6 +531,16 @@ mod tests {
         ObjectPropertyAtom(<http://km.test/r> Variable(<http://km.test/x>) Variable(<http://km.test/y>))
         DataPropertyAtom(<http://km.test/p> Variable(<http://km.test/x>) "NULL"^^xsd:string))
         Head(ClassAtom(<http://km.test/Bad> Variable(<http://km.test/y>)))))"#;
+    #[test]
+    fn a_rule_written_twice_is_one_covered_rule() {
+        let rule = "DLSafeRule(Body(ObjectPropertyAtom(<http://km.test/r> Variable(<http://km.test/x>) \
+            Variable(<http://km.test/y>))) Head(ClassAtom(<http://km.test/C> Variable(<http://km.test/y>))))";
+        let source = format!("Ontology(Declaration(Class(<http://km.test/C>)) \
+            ObjectPropertyAssertion(<http://km.test/r> <http://km.test/a> <http://km.test/b>) {rule} {rule})");
+        let compiled = compile(&source, 1000).expect("the duplicate does not count as unsupported");
+        assert_eq!(compiled.source_rules, 2);
+    }
+
     #[test]
     fn source_translation_retains_non_rule_axioms_and_concrete_values() {
         let _test_env = crate::test_env::read();

@@ -819,7 +819,9 @@ fn run_adaptive(
     let res = engine_run::run_engine_adaptive(cfg, clauses_path, None, engine_threads)?;
     if res.code == 4 {
         return Err(OrchestrateError::OutOfFragment(
-            "selected CB mechanism did not reach its complete fixpoint".into(),
+            "selected CB mechanism did not reach its complete fixpoint (an internal resource limit \
+             was reached and the tableau did not answer either; `--time-limit` gives the rows \
+             established so far)".into(),
         ));
     }
     if res.code != 0 {
@@ -949,7 +951,9 @@ fn run_atomic_cb(cfg: &Config, clauses_path: &Path) -> Result<EngineOut, Orchest
     )?;
     if res.code == 4 {
         return Err(OrchestrateError::OutOfFragment(
-            "selected CB mechanism did not reach its complete fixpoint".into(),
+            "selected CB mechanism did not reach its complete fixpoint (an internal resource limit \
+             was reached and the tableau did not answer either; `--time-limit` gives the rows \
+             established so far)".into(),
         ));
     }
     if res.code != 0 {
@@ -1560,7 +1564,52 @@ fn try_inproc_elc(
 // ---------------------------------------------------------------------------
 pub fn classify(initial_cfg: &Config, ont: &Path) -> Result<Classification, OrchestrateError> {
     validate_user_input(ont)?;
-    classify_with_evidence(initial_cfg, ont).map(|evidence| evidence.classification)
+    match classify_with_evidence(initial_cfg, ont) {
+        Err(error) if retry_without_builtin_rules(&error, ont) => {
+            let _flag = BuiltinRulesDropped::set();
+            validate_user_input(ont)?;
+            classify_with_evidence(initial_cfg, ont)
+        }
+        other => other,
+    }
+    .map(|evidence| evidence.classification)
+}
+
+/// Tolerant mode: the rules of `ont` were refused by every route and some of
+/// them have SWRL built-in atoms. The caller then classifies once more with
+/// those rules left out (a warning and a note in the answer say so).
+fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
+    let env = crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV;
+    crate::frontend::conformance::tolerate::full_repair()
+        && matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
+        && crate::frontend::lenient::enabled()
+        && std::env::var_os(env).is_none()
+        && std::fs::read_to_string(ont).is_ok_and(|text| text.contains("BuiltInAtom"))
+}
+
+/// Ask for the full repair of tolerant mode: undeclared names are declared,
+/// and rules with built-in atoms that no route processes are left out on a
+/// second attempt. The `classify` command asks for it; sessions and the
+/// incremental protocol do not, so a revision with an undeclared name or
+/// such a rule is refused there as before. Worker processes inherit it.
+pub fn request_full_repair() {
+    std::env::set_var(crate::frontend::conformance::tolerate::FULL_REPAIR_ENV, "1");
+}
+
+/// Sets the flag for the attempt without built-in rules and removes it again.
+struct BuiltinRulesDropped;
+
+impl BuiltinRulesDropped {
+    fn set() -> Self {
+        std::env::set_var(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV, "1");
+        BuiltinRulesDropped
+    }
+}
+
+impl Drop for BuiltinRulesDropped {
+    fn drop(&mut self) {
+        std::env::remove_var(crate::frontend::conformance::tolerate::DROP_BUILTIN_RULES_ENV);
+    }
 }
 
 /// A JSON-only classification result that may retain taxonomy rows in grouped
@@ -1786,7 +1835,15 @@ pub fn classify_json(
         validate_user_input(ont)?;
     }
     timing_mark("validate_user_input done");
-    classify_with_evidence_mode(initial_cfg, ont, true).map(|evidence| JsonClassification {
+    let result = match classify_with_evidence_mode(initial_cfg, ont, true) {
+        Err(error) if !is_trusted_rewrite(ont) && retry_without_builtin_rules(&error, ont) => {
+            let _flag = BuiltinRulesDropped::set();
+            validate_user_input(ont)?;
+            classify_with_evidence_mode(initial_cfg, ont, true)
+        }
+        other => other,
+    };
+    result.map(|evidence| JsonClassification {
         classification: evidence.classification,
         grouped_subsumptions: evidence.grouped_subsumptions,
     })
@@ -1865,6 +1922,17 @@ fn validate_user_input(ont: &Path) -> Result<(), OrchestrateError> {
     let source = if crate::frontend::lenient::enabled() {
         let (rewritten, notes) = crate::frontend::lenient::rewrite_source(&source)
             .map_err(OrchestrateError::from_conformance)?;
+        // Parts of the input that were ignored are also a warning on standard
+        // error, once per run (the notes go into the answer as well).
+        static WARNED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+        let mut warned = WARNED.lock().unwrap_or_else(|e| e.into_inner());
+        for note in notes.iter().filter(|note| note.starts_with("ignored ")) {
+            if !warned.contains(note) {
+                eprintln!("warning: {note}");
+                warned.push(note.clone());
+            }
+        }
+        drop(warned);
         crate::frontend::lenient::set_published_notes(notes);
         rewritten
     } else {
@@ -2590,6 +2658,11 @@ fn classify_with_evidence_inner(
             {
                 counters.restore();
                 std::env::set_var(crate::frontend::object_guard::ENV, "1");
+                // A second refusal is final. Handing the compiled source to
+                // the automatic schedule instead was tried for 2.0.1 and
+                // withdrawn: the schedule then runs the consequence-based
+                // engine on a nominal-heavy source that the tableau does not
+                // take, and small inputs ran without end.
                 classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false)?
             }
             Err(error) => return Err(error),

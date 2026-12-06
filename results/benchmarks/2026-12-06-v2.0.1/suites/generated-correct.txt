@@ -1,0 +1,30 @@
+480 inputs 473 with reference
+elk                          correct    64 wrong  409 unconf   7 total       218 median 1.72 medmem 122.9
+factpp                       correct   459 wrong    2 unconf   2 total      1139 median 1.17 medmem 84.5
+hermit                       correct   469 wrong    0 unconf   2 total      1436 median 1.74 medmem 104.8
+jfact                        correct   382 wrong   44 unconf   2 total       858 median 1.68 medmem 108.3
+km-1.7.0                     correct   471 wrong    1 unconf   7 total       316 median 0.08 medmem 18.2
+km-1.9.0                     correct   472 wrong    0 unconf   7 total       337 median 0.10 medmem 19.2
+km-1.9.0-fix                 correct   472 wrong    0 unconf   7 total       303 median 0.07 medmem 19.2
+km-2.0.1                     correct   472 wrong    0 unconf   7 total       286 median 0.07 medmem 19.9
+km-head                      correct   471 wrong    1 unconf   7 total       273 median 0.07 medmem 19.5
+km-owlapi-1.7.0              correct   470 wrong    1 unconf   7 total      1765 median 2.55 medmem 227.7
+km-owlapi-1.9.0              correct   471 wrong    0 unconf   7 total      1829 median 2.56 medmem 242.3
+km-owlapi-1.9.0-fix          correct   472 wrong    0 unconf   7 total      2050 median 2.73 medmem 259.8
+km-owlapi-2.0.1              correct   472 wrong    0 unconf   7 total      1703 median 2.36 medmem 156.9
+km-owlapi-head               correct   470 wrong    1 unconf   7 total      1938 median 2.57 medmem 180.5
+konclude                     correct   454 wrong   11 unconf   7 total       166 median 0.04 medmem 25.0
+konclude-head                correct   468 wrong    5 unconf   7 total       165 median 0.05 medmem 63.6
+openllet                     correct   351 wrong    3 unconf   2 total       750 median 1.73 medmem 105.1
+oxidowl                      correct    72 wrong  342 unconf   2 total         5 median 0.04 medmem 15.3
+rustdl                       correct   428 wrong   32 unconf   2 total       581 median 0.02 medmem 15.2
+sequoia                      correct   215 wrong   47 unconf   0 total       936 median 3.09 medmem 195.4
+whelk                        correct    88 wrong  385 unconf   6 total       533 median 1.91 medmem 126.4
+km-2.0.1 konclude-head 467 common; 285 vs 164 s; median mem 19.7 vs 63.5 MiB; median t 0.07 vs 0.05
+km-2.0.1 hermit 468 common; 202 vs 1306 s; median mem 19.7 vs 104.8 MiB; median t 0.07 vs 1.74
+km-2.0.1 konclude 453 common; 279 vs 163 s; median mem 19.4 vs 25.0 MiB; median t 0.07 vs 0.04
+km-owlapi-2.0.1 hermit 468 common; 1495 vs 1306 s; median mem 156.5 vs 104.8 MiB; median t 2.36 vs 1.74
+km-owlapi-2.0.1 km-owlapi-1.9.0 471 common; 1515 vs 1829 s; median mem 156.6 vs 242.3 MiB; median t 2.36 vs 2.56
+km-2.0.1 km-1.9.0 472 common; 286 vs 337 s; median mem 19.9 vs 19.2 MiB; median t 0.07 vs 0.10
+km-2.0.1 rustdl 427 common; 76 vs 375 s; median mem 19.6 vs 15.2 MiB; median t 0.07 vs 0.02
+km-2.0.1 oxidowl 72 common; 3 vs 5 s; median mem 17.4 vs 15.3 MiB; median t 0.03 vs 0.04

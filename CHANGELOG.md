@@ -1,5 +1,61 @@
 # Changelog
 
+## [2.0.1] - 2026-12-06
+
+Tolerant input (`--lenient`) now accepts the ontologies found in the OBO
+Foundry and BioPortal that are not OWL 2 DL, and DL-safe rules are handled on
+many more ontologies. Strict mode is unchanged and remains the default; when
+it rejects an input, KM prints a hint that names `--lenient`.
+Details: [docs/V1.7.0-LENIENT-INPUT.md](docs/V1.7.0-LENIENT-INPUT.md),
+benchmark: [results/benchmarks/2026-12-06-v2.0.1/](results/benchmarks/2026-12-06-v2.0.1/).
+
+### Added
+
+- Tolerant mode repairs a document the OWL 2 DL checks reject instead of
+  refusing it. Annotations are removed first (they do not affect reasoning).
+  Then the axioms that cause each remaining violation are left out: uses of a
+  reserved IRI, an IRI used as two kinds of entity (the kind with fewer uses
+  goes), number restrictions and property characteristics on a non-simple
+  property, property chains that make the hierarchy irregular (a maximal
+  regular set stays), literals outside their datatype, and others found by
+  testing each axiom alone. An entity left without a declaration gets one. Every step is a `warning:` line on standard error and a note in the
+  `"lenient"` field of the answer. Leaving out an axiom can only lose
+  entailments, never add one.
+- `km classify --lenient` leaves out DL-safe rules with SWRL built-in atoms
+  when no route of KM can process them, with a warning (sessions and the
+  incremental protocol still refuse). Rules over class and property
+  atoms are never left out.
+- A rule whose head is `owl:Nothing` is read as a constraint (a rule with a
+  false head). `owl:Thing` atoms are dropped where they bind nothing.
+- A rule with one object-property head atom and a tree-shaped body is
+  compiled to one property chain when the chain keeps the property hierarchy
+  regular (see `engine/src/frontend/rule_chains.rs`).
+
+### Fixed
+
+- Constraint rules (empty head) no longer switch off the analysis that prunes
+  rule instances; the relation ontology and the ontologies that import it
+  classify in seconds instead of running out of time.
+- Rule ontologies above 16 MB, and rule compilations above 8 MB, were refused
+  with "DL-safe rules reach class queries through a nominal". The bounds are
+  now 1 GB and 512 MB.
+- `SubObjectPropertyOf(R owl:topObjectProperty)`, a tautology, made the
+  tableau route decline and the run end with "selected CB mechanism did not
+  reach its complete fixpoint". The axiom is now removed before parsing.
+- A rule written twice in the source was counted as an unsupported rule.
+- The refusal "selected CB mechanism did not reach its complete fixpoint" now
+  says what it is: an internal resource limit, not a property of the input.
+
+### Known limits
+
+- Two OBO ontologies (mondo, ppo) still end with that refusal inside 30
+  minutes and 64 GiB; `--time-limit` gives a partial answer for them.
+- A rule ontology whose rule instances cannot be pruned (at-most restrictions
+  with a bound of 2 or more, or closed value-list classes used positively) is
+  compiled for every named individual and can run out of time.
+- A numeric datatype pattern the numeric preparation step cannot treat no
+  longer makes the rule compiler refuse a rule ontology.
+
 ## [2.0.0] - 2026-12-05
 
 KM can now classify under a time limit and a memory limit. When the normal
