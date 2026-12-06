@@ -1,0 +1,839 @@
+//! Exact source rewrite of DL-safe rules over data values into their
+//! instances over the asserted data values.
+//!
+//! When the conditions below hold, every model `I` of the source without the
+//! data atoms' rules has a companion `I'` that differs only in the data
+//! property extensions: `p` holds in `I'` exactly for the pairs `(a, v)` with
+//! `DataPropertyAssertion(q a v)` in the source and `q` a sub-property of `p`
+//! (reflexively, transitively). `I'` is again a model, it gives every class
+//! the same extension, and in it a data atom `p(?x, ?v)` of a rule body can
+//! only be satisfied by an asserted row. A rule with data atoms and built-in
+//! atoms is therefore equivalent to the set of its instances over the rows
+//! that satisfy the joins and the built-ins, and each instance is an ordinary
+//! rule without data atoms.
+//!
+//! Conditions (all checked here; any failure leaves the source unchanged):
+//!
+//! * No axiom forces a data value that is not asserted: a data restriction
+//!   that can only be satisfied by a value (`DataSomeValuesFrom`,
+//!   `DataHasValue`, `DataMinCardinality` n > 0) occurs only where removing
+//!   values keeps the axiom true (subclass side, disjointness, rule bodies),
+//!   `DataAllValuesFrom`/`DataMaxCardinality` only on the opposite side, and
+//!   `DataExactCardinality` nowhere. No rule has a data atom in its head.
+//! * Every literal of a joined row can be compared exactly, and every
+//!   built-in can be evaluated.
+//! * Imports are absent.
+//!
+//! Individuals. A row names its individual. Two rows that name different
+//! individuals can still be about one element. Where the source has no
+//! construct that can make two named individuals equal (no `SameIndividual`,
+//! functional or inverse-functional object property, at-most or exact object
+//! cardinality, nominal, key, or equality in a rule head), every model has a
+//! companion in which different names are different elements (copy each
+//! element once per name), so joins on names are complete. Otherwise an
+//! instance that joins rows of `a` and `b` on one object variable carries the
+//! body atom `SameIndividualAtom(a b)`.
+//!
+//! `KM_NO_DATA_RULE_TABLES` disables the rewrite.
+
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use super::data_rules::{evaluate_builtin_conjunction, BuiltinEvaluation};
+use super::parse::{glue_literal, strip_annotations};
+use super::sexpr::{Node, Parser};
+use super::syntax::{RuleAtom, RuleDataTerm};
+
+const MAX_INSTANCES: usize = 200_000;
+const MAX_STEPS: usize = 50_000_000;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Pol {
+    Stable,
+    /// The extension can only shrink when data values are removed.
+    Down,
+    /// The extension can only grow when data values are removed.
+    Up,
+    Mixed,
+}
+
+fn join(a: Pol, b: Pol) -> Pol {
+    match (a, b) {
+        (Pol::Stable, x) | (x, Pol::Stable) => x,
+        (x, y) if x == y => x,
+        _ => Pol::Mixed,
+    }
+}
+
+fn flip(p: Pol) -> Pol {
+    match p {
+        Pol::Down => Pol::Up,
+        Pol::Up => Pol::Down,
+        other => other,
+    }
+}
+
+fn polarity(node: &Node<'_>) -> Pol {
+    let Node::List(kind, raw) = node else { return Pol::Stable };
+    let args = strip_annotations(raw);
+    let of = |i: usize| args.get(i).map(|n| polarity(n)).unwrap_or(Pol::Stable);
+    match *kind {
+        "ObjectIntersectionOf" | "ObjectUnionOf" => args.iter().fold(Pol::Stable, |p, n| join(p, polarity(n))),
+        "ObjectComplementOf" => flip(of(0)),
+        "ObjectSomeValuesFrom" | "ObjectAllValuesFrom" => of(1),
+        "ObjectMinCardinality" => of(2),
+        "ObjectMaxCardinality" => flip(of(2)),
+        "ObjectExactCardinality" => if of(2) == Pol::Stable { Pol::Stable } else { Pol::Mixed },
+        "ObjectHasValue" | "ObjectHasSelf" | "ObjectOneOf" => Pol::Stable,
+        "DataSomeValuesFrom" | "DataHasValue" => Pol::Down,
+        "DataMinCardinality" => if args.first().and_then(|n| n.as_atom()) == Some("0") { Pol::Stable } else { Pol::Down },
+        "DataAllValuesFrom" | "DataMaxCardinality" => Pol::Up,
+        _ => Pol::Mixed,
+    }
+}
+
+fn fits(p: Pol, want: Pol) -> bool {
+    p == Pol::Stable || p == want
+}
+
+fn mentions(node: &Node<'_>, kinds: &[&str]) -> bool {
+    match node {
+        Node::Atom(_) => false,
+        Node::List(kind, args) => kinds.contains(kind) || args.iter().any(|n| mentions(n, kinds)),
+    }
+}
+
+/// Whether removing unasserted data values keeps `axiom` true.
+fn preserved(axiom: &Node<'_>) -> bool {
+    let Node::List(kind, raw) = axiom else { return false };
+    let args = strip_annotations(raw);
+    let all = |want: Pol| args.iter().all(|n| fits(polarity(n), want));
+    match *kind {
+        "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
+        | "AnnotationPropertyRange" | "Annotation" => true,
+        "SubClassOf" => args.len() == 2 && fits(polarity(args[0]), Pol::Down) && fits(polarity(args[1]), Pol::Up),
+        "EquivalentClasses" | "DisjointUnion" => all(Pol::Stable),
+        "DisjointClasses" => all(Pol::Down),
+        "ClassAssertion" => args.first().is_some_and(|n| fits(polarity(n), Pol::Up)),
+        "ObjectPropertyDomain" | "ObjectPropertyRange" | "DataPropertyDomain" =>
+            args.get(1).is_some_and(|n| fits(polarity(n), Pol::Up)),
+        "HasKey" => args.first().is_some_and(|n| fits(polarity(n), Pol::Down)),
+        "DLSafeRule" => args.iter().all(|part| match part {
+            Node::List("Body", atoms) => atoms.iter().all(|atom| match atom {
+                Node::List("ClassAtom", a) => a.first().is_some_and(|n| fits(polarity(n), Pol::Down)),
+                Node::List("DataRangeAtom", _) => false,
+                Node::List("ObjectPropertyAtom" | "DataPropertyAtom" | "BuiltInAtom" | "SameIndividualAtom"
+                    | "DifferentIndividualsAtom", _) => true,
+                _ => false,
+            }),
+            Node::List("Head", atoms) => atoms.iter().all(|atom| match atom {
+                Node::List("ClassAtom", a) => a.first().is_some_and(|n| fits(polarity(n), Pol::Up)),
+                Node::List("ObjectPropertyAtom" | "DataPropertyAtom" | "SameIndividualAtom"
+                    | "DifferentIndividualsAtom", _) => true,
+                _ => false,
+            }),
+            Node::List("Annotation", _) => true,
+            _ => false,
+        }),
+        "SubObjectPropertyOf" | "EquivalentObjectProperties" | "InverseObjectProperties" | "DisjointObjectProperties"
+        | "FunctionalObjectProperty" | "InverseFunctionalObjectProperty" | "TransitiveObjectProperty"
+        | "SymmetricObjectProperty" | "AsymmetricObjectProperty" | "ReflexiveObjectProperty"
+        | "IrreflexiveObjectProperty" | "SubDataPropertyOf" | "EquivalentDataProperties" | "DisjointDataProperties"
+        | "DataPropertyRange" | "FunctionalDataProperty" | "DataPropertyAssertion" | "NegativeDataPropertyAssertion"
+        | "ObjectPropertyAssertion" | "NegativeObjectPropertyAssertion" | "SameIndividual" | "DifferentIndividuals"
+        | "DatatypeDefinition" => true,
+        _ => false,
+    }
+}
+
+fn render(node: &Node<'_>, bound: &HashMap<&str, &str>, out: &mut String) {
+    match node {
+        Node::Atom(token) => out.push_str(token),
+        Node::List("Variable", inner) => {
+            if let [Node::Atom(v)] = inner.as_slice() {
+                if let Some(individual) = bound.get(v) {
+                    out.push_str(individual);
+                    return;
+                }
+                out.push_str("Variable(");
+                out.push_str(v);
+                out.push(')');
+            }
+        }
+        Node::List(kind, args) => {
+            out.push_str(kind);
+            out.push('(');
+            for (i, arg) in args.iter().enumerate() {
+                if i > 0 { out.push(' '); }
+                render(arg, bound, out);
+            }
+            out.push(')');
+        }
+    }
+}
+
+fn variable<'a>(node: &Node<'a>) -> Option<&'a str> {
+    match node {
+        Node::List("Variable", inner) => match inner.as_slice() {
+            [Node::Atom(v)] => Some(v),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+struct Names {
+    prefixes: Vec<(String, String)>,
+}
+
+impl Names {
+    /// The full IRI of an entity token (`<iri>` or a prefixed name).
+    fn full(&self, token: &str) -> String {
+        if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
+            return iri.to_string();
+        }
+        if let Some((prefix, local)) = token.split_once(':') {
+            if let Some((_, ns)) = self.prefixes.iter().find(|(p, _)| p == prefix) {
+                return format!("{ns}{local}");
+            }
+            let builtin = match prefix {
+                "owl" => "http://www.w3.org/2002/07/owl#",
+                "rdf" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                "rdfs" => "http://www.w3.org/2000/01/rdf-schema#",
+                "xsd" => "http://www.w3.org/2001/XMLSchema#",
+                "swrlb" => "http://www.w3.org/2003/11/swrlb#",
+                _ => "",
+            };
+            if !builtin.is_empty() { return format!("{builtin}{local}"); }
+        }
+        token.to_string()
+    }
+}
+
+struct Row<'a> {
+    /// `None`: a value a rule can give to any individual.
+    individual: Option<&'a str>,
+    individual_iri: String,
+    literal: String,
+    asserted: bool,
+}
+
+enum Subject<'a> { Var(&'a str), Ind(&'a str) }
+enum Value<'a> { Var(&'a str), Lit(String) }
+
+struct DataAtom<'a> {
+    property: &'a str,
+    property_iri: String,
+    subject: Subject<'a>,
+    value: Value<'a>,
+}
+
+struct Rule<'a> {
+    start: usize,
+    end: usize,
+    kept: Vec<&'a Node<'a>>,
+    atoms: Vec<DataAtom<'a>>,
+    builtins: Vec<RuleAtom>,
+    head: &'a [Node<'a>],
+}
+
+/// One instance: object bindings, equalities between row individuals, the
+/// data atoms that stay in the body (atom index, literal), data bindings.
+type Instance<'a> = (Vec<(&'a str, &'a str)>, Vec<(&'a str, &'a str)>, Vec<(usize, String)>, Vec<(String, String)>);
+
+struct Join<'a, 'r> {
+    rows: &'r [Row<'a>],
+    tables: Vec<Vec<usize>>,
+    names: &'r Names,
+    equality_free: bool,
+    rule: &'r Rule<'a>,
+    equal: &'r mut HashMap<(String, String), Option<bool>>,
+    steps: usize,
+    out: BTreeSet<Instance<'a>>,
+}
+
+impl<'a> Join<'a, '_> {
+    fn literal_equal(&mut self, a: &str, b: &str) -> Result<bool, String> {
+        if a == b { return Ok(true); }
+        let key = (a.to_string(), b.to_string());
+        let known = *self.equal.entry(key)
+            .or_insert_with(|| super::datatypes::literal_value_equal(a, b));
+        known.ok_or_else(|| format!("literals {a} and {b} cannot be compared exactly"))
+    }
+
+    fn run(
+        &mut self, at: usize, objects: &mut Vec<(&'a str, &'a str)>, same: &mut Vec<(&'a str, &'a str)>,
+        kept: &mut Vec<(usize, String)>, data: &mut BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        self.steps += 1;
+        if self.steps > MAX_STEPS || self.out.len() > MAX_INSTANCES {
+            return Err("too many rule instances".into());
+        }
+        if at == self.rule.atoms.len() {
+            // Comparisons outside the rational evaluator first.
+            let mut rest: Vec<RuleAtom> = Vec::new();
+            for atom in &self.rule.builtins {
+                let RuleAtom::Builtin(iri, args) = atom else { continue };
+                let value = |term: &RuleDataTerm| match term {
+                    RuleDataTerm::Literal(l) => Some(l.clone()),
+                    RuleDataTerm::Var(v) => data.get(v).cloned(),
+                    RuleDataTerm::Iri(_) => None,
+                };
+                let decided = match args.as_slice() {
+                    [a, b] => value(a).zip(value(b)).and_then(|(a, b)| compare_literals(iri, &a, &b)),
+                    _ => None,
+                };
+                match decided {
+                    Some(true) => {}
+                    Some(false) => return Ok(()),
+                    None => rest.push(atom.clone()),
+                }
+            }
+            match evaluate_builtin_conjunction(&rest, data) {
+                BuiltinEvaluation::Refuted => {}
+                BuiltinEvaluation::Deferred => return Err(format!(
+                    "a built-in atom cannot be evaluated: {:?} with {:?}", self.rule.builtins, data)),
+                BuiltinEvaluation::Satisfied(values) => {
+                    let mut objects = objects.clone();
+                    objects.sort();
+                    let mut same = same.clone();
+                    same.sort();
+                    same.dedup();
+                    self.out.insert((objects, same, kept.clone(), values.into_iter().collect()));
+                }
+            }
+            return Ok(());
+        }
+        for index in 0..self.tables[at].len() {
+            let row = &self.rows[self.tables[at][index]];
+            let (individual, individual_iri, literal, asserted) =
+                (row.individual, row.individual_iri.clone(), row.literal.clone(), row.asserted);
+            // Subject.
+            let mut bound_here = false;
+            let mut same_here = false;
+            if let Some(individual) = individual {
+                let known: Option<&'a str> = match &self.rule.atoms[at].subject {
+                    Subject::Ind(name) => Some(name),
+                    Subject::Var(v) => objects.iter().find(|(var, _)| var == v).map(|(_, ind)| *ind),
+                };
+                match known {
+                    Some(name) if self.names.full(name) == individual_iri => {}
+                    Some(_) if self.equality_free => continue,
+                    Some(name) => { same.push((name, individual)); same_here = true; }
+                    None => {
+                        let Subject::Var(v) = &self.rule.atoms[at].subject else { unreachable!() };
+                        objects.push((v, individual));
+                        bound_here = true;
+                    }
+                }
+            }
+            // Value.
+            let mut value_bound: Option<String> = None;
+            let matches = match &self.rule.atoms[at].value {
+                Value::Lit(expected) => { let expected = expected.clone(); self.literal_equal(&expected, &literal)? }
+                Value::Var(v) => match data.get(*v).cloned() {
+                    Some(current) => self.literal_equal(&current, &literal)?,
+                    None => { data.insert((*v).to_string(), literal.clone()); value_bound = Some((*v).to_string()); true }
+                },
+            };
+            if matches {
+                // A derived value must still hold in the model: its atom stays.
+                if !asserted { kept.push((at, literal.clone())); }
+                self.run(at + 1, objects, same, kept, data)?;
+                if !asserted { kept.pop(); }
+            }
+            if let Some(v) = value_bound { data.remove(&v); }
+            if bound_here { objects.pop(); }
+            if same_here { same.pop(); }
+        }
+        Ok(())
+    }
+}
+
+/// Lexical form and datatype (local name in the XML Schema namespace, `""`
+/// for a plain or language-tagged literal, the full token otherwise).
+fn split_literal(literal: &str) -> Option<(&str, &str)> {
+    let close = literal.rfind('"')?;
+    if !literal.starts_with('"') || close == 0 { return None; }
+    let lexical = &literal[1..close];
+    let rest = &literal[close + 1..];
+    let datatype = match rest.strip_prefix("^^") {
+        None => "",
+        Some(t) => t.strip_prefix("xsd:")
+            .or_else(|| t.strip_prefix("<http://www.w3.org/2001/XMLSchema#").and_then(|t| t.strip_suffix('>')))
+            .unwrap_or(t),
+    };
+    Some((lexical, datatype))
+}
+
+/// A comparison built-in on two literals that the exact rational evaluator
+/// does not cover: a binary floating-point operand (the other operand is
+/// promoted, as XPath prescribes for the SWRL comparison built-ins), two
+/// strings, or two times, dates or date-times written in the same form.
+/// `None` when the pair is none of these.
+fn compare_literals(operator: &str, left: &str, right: &str) -> Option<bool> {
+    use std::cmp::Ordering;
+    let operator = operator.trim_start_matches('<').trim_end_matches('>')
+        .strip_prefix("http://www.w3.org/2003/11/swrlb#")?;
+    let (l, lt) = split_literal(left)?;
+    let (r, rt) = split_literal(right)?;
+    const NUMERIC: &[&str] = &["integer", "int", "long", "short", "byte", "nonNegativeInteger", "positiveInteger",
+        "nonPositiveInteger", "negativeInteger", "unsignedLong", "unsignedInt", "unsignedShort", "unsignedByte",
+        "decimal", "float", "double"];
+    // Values of different kinds are different and unordered: only
+    // `notEqual` holds for them.
+    let kind = |t: &str| -> Option<u8> {
+        if NUMERIC.contains(&t) { Some(0) }
+        else if matches!(t, "" | "string" | "normalizedString" | "token") { Some(1) }
+        else { match t { "boolean" => Some(2), "time" => Some(3), "date" => Some(4), "dateTime" => Some(5), _ => None } }
+    };
+    if let (Some(a), Some(b)) = (kind(lt), kind(rt)) {
+        if a != b {
+            return matches!(operator, "equal" | "notEqual" | "lessThan" | "lessThanOrEqual" | "greaterThan"
+                | "greaterThanOrEqual").then_some(operator == "notEqual");
+        }
+    }
+    let binary = |t: &str| matches!(t, "float" | "double");
+    let ordering: Option<Ordering> = if NUMERIC.contains(&lt) && NUMERIC.contains(&rt) && (binary(lt) || binary(rt)) {
+        let number = |lexical: &str, t: &str| -> Option<f64> {
+            let value: f64 = match lexical.trim() {
+                "INF" | "+INF" => f64::INFINITY,
+                "-INF" => f64::NEG_INFINITY,
+                "NaN" => f64::NAN,
+                other => other.parse().ok()?,
+            };
+            Some(if t == "float" { value as f32 as f64 } else { value })
+        };
+        let (a, b) = (number(l, lt)?, number(r, rt)?);
+        match a.partial_cmp(&b) {
+            Some(ordering) => Some(ordering),
+            // NaN: only `notEqual` holds.
+            None => return Some(operator == "notEqual"),
+        }
+    } else if matches!(lt, "" | "string") && matches!(rt, "" | "string") {
+        let tag = |literal: &str| literal.rfind('"').map(|i| literal[i + 1..].starts_with('@')).unwrap_or(false);
+        if tag(left) || tag(right) { return None; }
+        Some(l.cmp(r))
+    } else if lt == rt && matches!(lt, "time" | "date" | "dateTime") {
+        // The same shape, and no time zone or `Z` on both: the lexical order is
+        // the value order.
+        let shape = |x: &str| -> Option<(String, bool)> {
+            let (core, zulu) = match x.strip_suffix('Z') { Some(c) => (c, true), None => (x, false) };
+            let main = core.split('.').next()?;
+            if core.starts_with('-') || core.contains('+') { return None; }
+            let digits_only = main.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect::<String>();
+            let expected = match lt { "time" => "00:00:00", "date" => "0000-00-00", _ => "0000-00-00T00:00:00" };
+            (digits_only == expected && core[main.len()..].chars().skip(1).all(|c| c.is_ascii_digit()))
+                .then(|| {
+                    // Trailing zeros of a fraction do not change the value.
+                    let canonical = if core.contains('.') { core.trim_end_matches('0').trim_end_matches('.') } else { core };
+                    (canonical.to_string(), zulu)
+                })
+        };
+        let ((a, az), (b, bz)) = (shape(l)?, shape(r)?);
+        if az != bz { return None; }
+        Some(a.cmp(&b))
+    } else {
+        None
+    };
+    let ordering = ordering?;
+    Some(match operator {
+        "equal" => ordering == Ordering::Equal,
+        "notEqual" => ordering != Ordering::Equal,
+        "lessThan" => ordering == Ordering::Less,
+        "lessThanOrEqual" => ordering != Ordering::Greater,
+        "greaterThan" => ordering == Ordering::Greater,
+        "greaterThanOrEqual" => ordering != Ordering::Less,
+        _ => return None,
+    })
+}
+
+fn diagnose(reason: &str) {
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!("KM_TIMING data-rule tables not used: {reason}");
+    }
+}
+
+/// The source with every rule over data values replaced by its instances, or
+/// the source itself when the conditions of the module docs do not hold.
+pub fn encode(text: &str) -> Result<Cow<'_, str>, String> {
+    if !text.contains("DLSafeRule") || !(text.contains("DataPropertyAtom") || text.contains("BuiltInAtom"))
+        || text.len() > 512 * 1024 * 1024 || std::env::var_os("KM_NO_DATA_RULE_TABLES").is_some()
+    {
+        return Ok(Cow::Borrowed(text));
+    }
+    match rewrite(text) {
+        Ok(Some(out)) => Ok(Cow::Owned(out)),
+        Ok(None) => Ok(Cow::Borrowed(text)),
+        Err(reason) => { diagnose(&reason); Ok(Cow::Borrowed(text)) }
+    }
+}
+
+fn rewrite(text: &str) -> Result<Option<String>, String> {
+    let mut parser = Parser::new(text);
+    let mut names = Names { prefixes: Vec::new() };
+    while parser.peek() == Some("Prefix") {
+        let Node::List(_, args) = parser.parse()? else { return Err("malformed Prefix".into()) };
+        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
+        let declaration = parts.ok_or("malformed Prefix")?.concat();
+        if let Some((prefix, value)) = declaration.split_once(":=") {
+            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
+                names.prefixes.push((prefix.to_string(), iri.to_string()));
+            }
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return Err("no Ontology".into());
+    }
+    let mut axioms: Vec<Node<'_>> = Vec::new();
+    loop {
+        match parser.peek() {
+            None => return Err("unterminated Ontology".into()),
+            Some(")") => break,
+            Some(_) => axioms.push(parser.parse()?),
+        }
+    }
+    let mut rows: Vec<Row<'_>> = Vec::new();
+    let mut by_property: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut supers: HashMap<String, Vec<String>> = HashMap::new();
+    let mut equality_free = true;
+    for axiom in &axioms {
+        let Node::List(kind, raw) = axiom else { continue };
+        if *kind == "Import" { return Err("imports".into()); }
+        if !preserved(axiom) {
+            let mut shown = String::new();
+            render(axiom, &HashMap::new(), &mut shown);
+            return Err(format!("an axiom can force an unasserted data value: {}", shown.chars().take(200).collect::<String>()));
+        }
+        if !matches!(*kind, "AnnotationAssertion" | "Declaration") && mentions(axiom, &[
+            "SameIndividual", "FunctionalObjectProperty", "InverseFunctionalObjectProperty", "ObjectMaxCardinality",
+            "ObjectExactCardinality", "ObjectOneOf", "ObjectHasValue", "HasKey", "SameIndividualAtom"]) {
+            equality_free = false;
+        }
+        let args = strip_annotations(raw);
+        match *kind {
+            "DataPropertyAssertion" => {
+                let property = args.first().and_then(|n| n.as_atom()).ok_or("malformed data assertion")?;
+                let individual = args.get(1).and_then(|n| n.as_atom()).ok_or("malformed data assertion")?;
+                let (literal, used) = glue_literal(&args, 2).ok_or("malformed data assertion")?;
+                if args.len() != 2 + used { return Err("malformed data assertion".into()); }
+                // An anonymous individual is not a value of a rule variable.
+                if individual.starts_with("_:") { continue; }
+                by_property.entry(names.full(property)).or_default().push(rows.len());
+                rows.push(Row { individual: Some(individual), individual_iri: names.full(individual), literal, asserted: true });
+            }
+            "SubDataPropertyOf" => {
+                let (Some(sub), Some(sup)) = (args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
+                    else { return Err("malformed SubDataPropertyOf".into()) };
+                supers.entry(names.full(sub)).or_default().push(names.full(sup));
+            }
+            "EquivalentDataProperties" => {
+                let all: Option<Vec<String>> = args.iter().map(|n| n.as_atom().map(|t| names.full(t))).collect();
+                let all = all.ok_or("malformed EquivalentDataProperties")?;
+                for a in &all { for b in &all { if a != b { supers.entry(a.clone()).or_default().push(b.clone()); } } }
+            }
+            _ => {}
+        }
+    }
+    const TOP: &str = "http://www.w3.org/2002/07/owl#topDataProperty";
+    // The properties whose rows count for `property`: itself and its sub-properties.
+    let mut below_cache: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut below = |property: &str, known: &BTreeSet<String>| -> BTreeSet<String> {
+        if let Some(found) = below_cache.get(property) { return found.clone(); }
+        let mut found = BTreeSet::new();
+        for start in known {
+            let mut seen: BTreeSet<&str> = BTreeSet::from([start.as_str()]);
+            let mut todo = vec![start.as_str()];
+            while let Some(p) = todo.pop() {
+                if p == property || property == TOP { found.insert(start.clone()); break; }
+                for q in supers.get(p).into_iter().flatten() {
+                    if seen.insert(q) { todo.push(q); }
+                }
+            }
+        }
+        below_cache.insert(property.to_string(), found.clone());
+        found
+    };
+    let base = text.as_ptr() as usize;
+    let mut rules: Vec<Rule<'_>> = Vec::new();
+    let mut known_properties: BTreeSet<String> = by_property.keys().cloned().collect();
+    for axiom in &axioms {
+        let Node::List(head @ "DLSafeRule", raw) = axiom else { continue };
+        if !mentions(axiom, &["DataPropertyAtom", "BuiltInAtom"]) { continue; }
+        let body = raw.iter().find_map(|n| match n { Node::List("Body", atoms) => Some(atoms), _ => None })
+            .ok_or("rule without Body")?;
+        let rule_head = raw.iter().find_map(|n| match n { Node::List("Head", atoms) => Some(atoms.as_slice()), _ => None })
+            .ok_or("rule without Head")?;
+        let mut atoms: Vec<DataAtom<'_>> = Vec::new();
+        let mut builtins: Vec<RuleAtom> = Vec::new();
+        let mut kept: Vec<&Node<'_>> = Vec::new();
+        for atom in body {
+            match atom {
+                Node::List("DataPropertyAtom", a) => atoms.push(parse_data_atom(a, &names)?),
+                Node::List("BuiltInAtom", a) => {
+                    let a: Vec<&Node<'_>> = a.iter().collect();
+                    let iri = a.first().and_then(|n| n.as_atom()).ok_or("malformed built-in atom")?;
+                    let mut terms = Vec::new();
+                    let mut i = 1;
+                    while i < a.len() {
+                        if let Some(v) = variable(a[i]) {
+                            terms.push(RuleDataTerm::Var(v.to_string()));
+                            i += 1;
+                        } else {
+                            let (literal, used) = glue_literal(&a, i).ok_or("malformed built-in atom")?;
+                            terms.push(RuleDataTerm::Literal(literal));
+                            i += used;
+                        }
+                    }
+                    builtins.push(RuleAtom::Builtin(format!("<{}>", names.full(iri)), terms));
+                }
+                other => kept.push(other),
+            }
+        }
+        for atom in rule_head {
+            if let Node::List("DataPropertyAtom", a) = atom {
+                known_properties.insert(parse_data_atom(a, &names)?.property_iri);
+            }
+        }
+        let start = (head.as_ptr() as usize).checked_sub(base).ok_or("foreign token")?;
+        // The rule's closing parenthesis.
+        let mut depth = 0usize;
+        let mut end = None;
+        for token in super::sexpr::tokens(&text[start + head.len()..]) {
+            match token {
+                "(" => depth += 1,
+                ")" => {
+                    depth = depth.checked_sub(1).ok_or("unbalanced rule")?;
+                    if depth == 0 { end = Some((token.as_ptr() as usize) - base + 1); break; }
+                }
+                _ => {}
+            }
+        }
+        rules.push(Rule { start, end: end.ok_or("unterminated rule")?, kept, atoms, builtins, head: rule_head });
+    }
+    // Nothing to do when every data atom already has a literal value: that
+    // is the form this rewrite produces.
+    let open = |rule: &Rule<'_>| !rule.builtins.is_empty()
+        || rule.atoms.iter().any(|atom| matches!(atom.value, Value::Var(_)))
+        || rule.head.iter().any(|atom| matches!(atom, Node::List("DataPropertyAtom", a) if a.get(2).is_some_and(|n| variable(n).is_some())));
+    if !rules.iter().any(open) { return Ok(None); }
+    // Rows the rules can add, to a fixpoint; the last pass gives the instances.
+    let mut equal: HashMap<(String, String), Option<bool>> = HashMap::new();
+    let mut have: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut outputs: Vec<BTreeSet<Instance<'_>>> = Vec::new();
+    for round in 0.. {
+        if round > 64 { return Err("the rules keep producing new data values".into()); }
+        outputs.clear();
+        let mut added: Vec<(String, Row<'_>)> = Vec::new();
+        for rule in &rules {
+            let tables: Vec<Vec<usize>> = rule.atoms.iter().map(|atom| {
+                let mut found: Vec<usize> = below(&atom.property_iri, &known_properties).iter()
+                    .flat_map(|p| by_property.get(p).into_iter().flatten().copied()).collect();
+                found.sort_unstable();
+                found.dedup();
+                found
+            }).collect();
+            let mut join = Join {
+                rows: &rows, tables, names: &names, equality_free, rule,
+                equal: &mut equal, steps: 0, out: BTreeSet::new(),
+            };
+            join.run(0, &mut Vec::new(), &mut Vec::new(), &mut Vec::new(), &mut BTreeMap::new())?;
+            for (objects, _, _, values) in &join.out {
+                for atom in rule.head {
+                    let Node::List("DataPropertyAtom", a) = atom else { continue };
+                    let parsed = parse_data_atom(a, &names)?;
+                    let individual = match parsed.subject {
+                        Subject::Ind(name) => Some(name),
+                        Subject::Var(v) => objects.iter().find(|(var, _)| *var == v).map(|(_, ind)| *ind),
+                    };
+                    let literal = match parsed.value {
+                        Value::Lit(literal) => literal,
+                        Value::Var(v) => values.iter().find(|(var, _)| var == v).map(|(_, l)| l.clone())
+                            .ok_or("a head data variable is not bound by the body")?,
+                    };
+                    let individual_iri = individual.map(|i| names.full(i)).unwrap_or_default();
+                    if have.contains(&(parsed.property_iri.clone(), String::new(), literal.clone())) { continue; }
+                    if have.insert((parsed.property_iri.clone(), individual_iri.clone(), literal.clone())) {
+                        added.push((parsed.property_iri, Row { individual, individual_iri, literal, asserted: false }));
+                    }
+                }
+            }
+            outputs.push(join.out);
+        }
+        if added.is_empty() { break; }
+        if rows.len() + added.len() > 500_000 { return Err("too many derived data values".into()); }
+        for (property, row) in added {
+            by_property.entry(property).or_default().push(rows.len());
+            rows.push(row);
+        }
+    }
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    let mut instances = 0usize;
+    for (rule, out) in rules.iter().zip(&outputs) {
+        let mut replacement = String::new();
+        for (objects, same, kept_data, values) in out {
+            let mut bound: HashMap<&str, &str> = objects.iter().copied().collect();
+            for (v, literal) in values {
+                bound.insert(v.as_str(), literal.as_str());
+            }
+            let mut body_text = String::new();
+            for atom in &rule.kept {
+                render(atom, &bound, &mut body_text);
+                body_text.push(' ');
+            }
+            for (index, literal) in kept_data {
+                let atom = &rule.atoms[*index];
+                let subject = match atom.subject {
+                    Subject::Ind(name) => name.to_string(),
+                    Subject::Var(v) => bound.get(v).map(|i| i.to_string()).unwrap_or_else(|| format!("Variable({v})")),
+                };
+                body_text.push_str(&format!("DataPropertyAtom({} {subject} {literal}) ", atom.property));
+            }
+            for (a, b) in same {
+                body_text.push_str(&format!("SameIndividualAtom({a} {b}) "));
+            }
+            let mut head_text = String::new();
+            for atom in rule.head {
+                render(atom, &bound, &mut head_text);
+                head_text.push(' ');
+            }
+            replacement.push_str(&format!("DLSafeRule(Body({}) Head({}))\n", body_text.trim_end(), head_text.trim_end()));
+        }
+        instances += out.len();
+        if instances > MAX_INSTANCES { return Err("too many rule instances".into()); }
+        edits.push((rule.start, rule.end, replacement));
+    }
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!("KM_TIMING data-rule tables: {} rule(s) over data values became {instances} instance(s); \
+            {} row(s), equality-free={equality_free}", rules.len(), rows.len());
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (start, end, replacement) in edits {
+        out.push_str(&text[copied..start]);
+        out.push_str(&replacement);
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    Ok(Some(out))
+}
+
+fn parse_data_atom<'a>(a: &[Node<'a>], names: &Names) -> Result<DataAtom<'a>, String> {
+    let a: Vec<&Node<'a>> = a.iter().collect();
+    let property = a.first().and_then(|n| n.as_atom()).ok_or("data atom on a property expression")?;
+    let subject = match a.get(1) {
+        Some(node) => match (variable(node), node.as_atom()) {
+            (Some(v), _) => Subject::Var(v),
+            (None, Some(name)) => Subject::Ind(name),
+            _ => return Err("malformed data atom".into()),
+        },
+        None => return Err("malformed data atom".into()),
+    };
+    let value = match a.get(2).and_then(|n| variable(n)) {
+        Some(v) => { if a.len() != 3 { return Err("malformed data atom".into()); } Value::Var(v) }
+        None => {
+            let (literal, used) = glue_literal(&a, 2).ok_or("malformed data atom")?;
+            if a.len() != 2 + used { return Err("malformed data atom".into()); }
+            Value::Lit(literal)
+        }
+    };
+    Ok(DataAtom { property, property_iri: names.full(property), subject, value })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rewritten(body: &str) -> Option<String> {
+        match encode(&format!("Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})")).unwrap() {
+            Cow::Owned(out) => Some(out),
+            Cow::Borrowed(_) => None,
+        }
+    }
+
+    const RULE: &str = "DLSafeRule(Body(ClassAtom(:P Variable(:x)) DataPropertyAtom(:age Variable(:x) Variable(:v)) \
+        BuiltInAtom(<http://www.w3.org/2003/11/swrlb#greaterThan> Variable(:v) \"17\"^^xsd:integer)) \
+        Head(ClassAtom(:Adult Variable(:x))))";
+
+    #[test]
+    fn a_rule_with_a_comparison_becomes_its_instances_over_the_asserted_values() {
+        let out = rewritten(&format!("DataPropertyAssertion(:age :a \"20\"^^xsd:integer) \
+            DataPropertyAssertion(:age :b \"12\"^^xsd:integer) {RULE}")).unwrap();
+        assert!(out.contains("DLSafeRule(Body(ClassAtom(:P :a)) Head(ClassAtom(:Adult :a)))"), "{out}");
+        assert!(!out.contains(":b))"), "{out}");
+        assert!(!out.contains("BuiltInAtom"), "{out}");
+    }
+
+    #[test]
+    fn rows_of_a_sub_property_count_and_a_join_on_a_value_is_by_value() {
+        let out = rewritten("SubDataPropertyOf(:id2 :id) \
+            DataPropertyAssertion(:id2 :a \"1\"^^xsd:integer) DataPropertyAssertion(:key :b \"1\"^^xsd:int) \
+            DataPropertyAssertion(:key :c \"2\"^^xsd:int) \
+            DLSafeRule(Body(DataPropertyAtom(:id Variable(:x) Variable(:v)) DataPropertyAtom(:key Variable(:y) Variable(:v))) \
+            Head(ObjectPropertyAtom(:r Variable(:x) Variable(:y))))").unwrap();
+        assert!(out.contains("Head(ObjectPropertyAtom(:r :a :b))"), "{out}");
+        assert!(!out.contains(":r :a :c"), "{out}");
+    }
+
+    #[test]
+    fn a_source_that_can_force_an_unasserted_value_is_left_alone() {
+        for extra in [
+            "SubClassOf(:P DataSomeValuesFrom(:age xsd:integer))",
+            "SubClassOf(:P DataHasValue(:age \"3\"^^xsd:integer))",
+            "EquivalentClasses(:P DataMinCardinality(1 :age))",
+            "SubClassOf(DataAllValuesFrom(:age xsd:integer) :P)",
+            "ClassAssertion(DataExactCardinality(1 :age) :a)",
+        ] {
+            assert!(rewritten(&format!("{extra} DataPropertyAssertion(:age :a \"20\"^^xsd:integer) {RULE}")).is_none(), "{extra}");
+        }
+        // The same restrictions where removing values keeps the axiom true.
+        for extra in [
+            "SubClassOf(DataSomeValuesFrom(:age xsd:integer) :P)",
+            "SubClassOf(:P DataAllValuesFrom(:age xsd:integer))",
+            "DataPropertyRange(:age xsd:integer) FunctionalDataProperty(:age)",
+        ] {
+            assert!(rewritten(&format!("{extra} DataPropertyAssertion(:age :a \"20\"^^xsd:integer) {RULE}")).is_some(), "{extra}");
+        }
+    }
+
+    #[test]
+    fn rows_of_two_names_join_under_an_equality_atom_when_names_can_be_equal() {
+        let rule = "DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v)) DataPropertyAtom(:q Variable(:x) Variable(:w))) \
+            Head(ClassAtom(:C Variable(:x))))";
+        let facts = "DataPropertyAssertion(:p :a \"1\"^^xsd:integer) DataPropertyAssertion(:q :b \"2\"^^xsd:integer)";
+        let plain = rewritten(&format!("{facts} {rule}")).unwrap();
+        assert!(!plain.contains("DLSafeRule"), "{plain}");
+        let merging = rewritten(&format!("FunctionalObjectProperty(:f) {facts} {rule}")).unwrap();
+        assert!(merging.contains("SameIndividualAtom("), "{merging}");
+    }
+
+    #[test]
+    fn a_value_concluded_by_a_rule_feeds_the_rules_that_read_it() {
+        let out = rewritten("DataPropertyAssertion(:age :a \"20\"^^xsd:integer) \
+            DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:y) Variable(:x)) DataPropertyAtom(:age Variable(:x) Variable(:v))) \
+                Head(DataPropertyAtom(:seen Variable(:y) Variable(:v)))) \
+            DLSafeRule(Body(DataPropertyAtom(:seen Variable(:z) Variable(:w)) \
+                BuiltInAtom(<http://www.w3.org/2003/11/swrlb#lessThan> Variable(:w) \"30\"^^xsd:integer)) \
+                Head(ClassAtom(:Young Variable(:z))))").unwrap();
+        assert!(out.contains("DLSafeRule(Body(ObjectPropertyAtom(:r Variable(:y) :a)) Head(DataPropertyAtom(:seen Variable(:y) \"20\"^^xsd:integer)))"), "{out}");
+        assert!(out.contains("DLSafeRule(Body(DataPropertyAtom(:seen Variable(:z) \"20\"^^xsd:integer)) Head(ClassAtom(:Young Variable(:z))))"), "{out}");
+    }
+
+    #[test]
+    fn comparisons_of_binary_floats_strings_and_times() {
+        let lt = "http://www.w3.org/2003/11/swrlb#lessThan";
+        let eq = "<http://www.w3.org/2003/11/swrlb#equal>";
+        assert_eq!(compare_literals(lt, "\"6.2\"^^xsd:double", "\"6.1\"^^xsd:decimal"), Some(false));
+        assert_eq!(compare_literals(lt, "\"6\"^^xsd:integer", "\"6.1\"^^xsd:float"), Some(true));
+        assert_eq!(compare_literals(eq, "\"NaN\"^^xsd:double", "\"NaN\"^^xsd:double"), Some(false));
+        assert_eq!(compare_literals(lt, "\"14:36:12\"^^xsd:time", "\"16:00:00\"^^xsd:time"), Some(true));
+        assert_eq!(compare_literals(lt, "\"14:36:12.5\"^^xsd:time", "\"14:36:12\"^^xsd:time"), Some(false));
+        assert_eq!(compare_literals(lt, "\"14:36:12Z\"^^xsd:time", "\"16:00:00\"^^xsd:time"), None);
+        assert_eq!(compare_literals(eq, "\"a\"", "\"a\"^^xsd:string"), Some(true));
+        assert_eq!(compare_literals(eq, "\"a\"@en", "\"a\""), None);
+        assert_eq!(compare_literals(lt, "\"Room1\"", "\"16:00:00\"^^xsd:time"), Some(false));
+        assert_eq!(compare_literals("http://www.w3.org/2003/11/swrlb#notEqual", "\"1\"^^xsd:int", "\"1\""), Some(true));
+        // Two exact numbers stay with the rational evaluator.
+        assert_eq!(compare_literals(lt, "\"1\"^^xsd:integer", "\"2\"^^xsd:decimal"), None);
+    }
+}

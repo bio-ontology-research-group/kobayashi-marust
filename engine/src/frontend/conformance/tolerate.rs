@@ -132,6 +132,66 @@ pub(crate) fn drop_builtin_rules(text: &str, notes: &mut Vec<String>) -> Option<
     Some(layout.without(text, &victims))
 }
 
+/// Remove the data property assertions whose value has a datatype outside
+/// the OWL 2 datatype map (`xsd:time`, `xsd:date`, a user datatype without a
+/// definition). Such an assertion is outside OWL 2 DL. Used on the second
+/// attempt only, after the rules over data values have read these values.
+pub(crate) fn drop_foreign_datatype_assertions(text: &str, notes: &mut Vec<String>) -> Option<String> {
+    let layout = Layout::of(text)?;
+    // Prefixes that name the XML Schema namespace.
+    let mut xsd: Vec<String> = vec!["xsd:".into()];
+    let mut rest = text;
+    while let Some(at) = rest.find("Prefix(") {
+        rest = &rest[at + 7..];
+        let Some(end) = rest.find(')') else { break };
+        let declaration: String = rest[..end].split_whitespace().collect();
+        if let Some((prefix, iri)) = declaration.split_once("=") {
+            if iri == "<http://www.w3.org/2001/XMLSchema#>" { xsd.push(prefix.to_string()); }
+        }
+        if rest.trim_start().starts_with("Ontology") { break; }
+    }
+    let owl2 = |datatype: &str| -> bool {
+        let local = xsd.iter().find_map(|p| datatype.strip_prefix(p.as_str()))
+            .or_else(|| datatype.strip_prefix("<http://www.w3.org/2001/XMLSchema#").and_then(|t| t.strip_suffix('>')));
+        match local {
+            Some(local) => matches!(local, "string" | "normalizedString" | "token" | "language" | "Name" | "NCName"
+                | "NMTOKEN" | "boolean" | "decimal" | "integer" | "nonNegativeInteger" | "nonPositiveInteger"
+                | "positiveInteger" | "negativeInteger" | "long" | "int" | "short" | "byte" | "unsignedLong"
+                | "unsignedInt" | "unsignedShort" | "unsignedByte" | "double" | "float" | "hexBinary" | "base64Binary"
+                | "anyURI" | "dateTime" | "dateTimeStamp"),
+            None => datatype.contains("owl#real") || datatype.contains("owl#rational") || datatype == "owl:real"
+                || datatype == "owl:rational" || datatype.contains("PlainLiteral") || datatype.contains("XMLLiteral")
+                || datatype == "rdfs:Literal" || datatype.contains("rdf-schema#Literal"),
+        }
+    };
+    let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
+    let victims: Vec<usize> = (0..layout.spans.len())
+        .filter(|&i| {
+            let body = &text[layout.spans[i].0..layout.spans[i].1];
+            if !(body.starts_with("DataPropertyAssertion") || body.starts_with("NegativeDataPropertyAssertion")) {
+                return false;
+            }
+            let Some(close) = body.rfind('"') else { return false };
+            let tail = body[close + 1..].trim().trim_end_matches(')').trim();
+            let Some(datatype) = tail.strip_prefix("^^") else { return false };
+            let datatype = datatype.trim();
+            if owl2(datatype) { return false; }
+            *kinds.entry(datatype.to_string()).or_default() += 1;
+            true
+        })
+        .collect();
+    if victims.is_empty() {
+        return None;
+    }
+    let listed: Vec<String> = kinds.keys().take(4).cloned().collect();
+    notes.push(format!(
+        "ignored {} data property assertion(s) outside OWL 2 DL: the value has a datatype that is not in the \
+         OWL 2 datatype map ({})",
+        victims.len(), listed.join(", ")
+    ));
+    Some(layout.without(text, &victims))
+}
+
 fn brief(message: &str) -> String {
     let message = message.strip_prefix("invalid OWL 2 DL input: ").unwrap_or(message);
     let mut out: String = message.chars().take(160).collect();

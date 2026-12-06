@@ -47,6 +47,7 @@ pub mod syntax;
 pub mod top_role;
 pub mod universal_role;
 pub(crate) mod has_key;
+pub(crate) mod data_rule_tables;
 pub(crate) mod rule_data_atoms;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};

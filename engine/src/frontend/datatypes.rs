@@ -3564,6 +3564,13 @@ pub(crate) fn exact_literal_value_equal(left: &str, right: &str) -> Option<bool>
     val_eq(&left, &right)
 }
 
+/// Value equality of two literals of any datatype the literal parser knows.
+pub(crate) fn literal_value_equal(left: &str, right: &str) -> Option<bool> {
+    let left = parse_literal(left)?.0;
+    let right = parse_literal(right)?.0;
+    val_eq(&left, &right)
+}
+
 pub(crate) fn exact_ieee_literal(literal: &str) -> bool {
     matches!(parse_literal(literal), Some((Val::Float32(_) | Val::Float64(_), _)))
 }

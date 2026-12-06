@@ -522,6 +522,14 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
     // 7. Second attempt only: rules with built-in atoms that no route could
     // process are left out.
     if std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some() {
+        // Rules over data values read the asserted values first; the values
+        // of datatypes outside OWL 2 are then left out.
+        if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
+            working = Cow::Owned(instances);
+        }
+        if let Some(without) = super::conformance::tolerate::drop_foreign_datatype_assertions(&working, &mut notes) {
+            working = Cow::Owned(without);
+        }
         if let Some(without) = super::conformance::tolerate::drop_builtin_rules(&working, &mut notes) {
             working = Cow::Owned(without);
         }

@@ -1584,7 +1584,7 @@ fn retry_without_builtin_rules(error: &OrchestrateError, ont: &Path) -> bool {
         && matches!(error, OrchestrateError::OutOfFragment(reason) if reason.contains("rule"))
         && crate::frontend::lenient::enabled()
         && std::env::var_os(env).is_none()
-        && std::fs::read_to_string(ont).is_ok_and(|text| text.contains("BuiltInAtom"))
+        && std::fs::read_to_string(ont).is_ok_and(|text| text.contains("BuiltInAtom") || text.contains("DataPropertyAtom"))
 }
 
 /// Ask for the full repair of tolerant mode: undeclared names are declared,
@@ -2545,6 +2545,31 @@ fn classify_with_evidence_inner(
                 }
             }
             return res;
+        }
+        // Rules over data values become their instances over the asserted
+        // values where no axiom can force another value
+        // (`frontend::data_rule_tables`). The result has ordinary rules only.
+        if let std::borrow::Cow::Owned(rules) = crate::frontend::data_rule_tables::encode(&source)
+            .map_err(OrchestrateError::OutOfFragment)?
+        {
+            let rewritten = tmpfile::TempPath::new("-data-rule-tables.ofn");
+            std::fs::write(rewritten.path(), rules)?;
+            let _trusted = TrustedRewrite::register(rewritten.path());
+            timing_mark("rules over data values rewritten as instances");
+            let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+            if export_was_active {
+                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+            }
+            let evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output)?;
+            if export_was_active {
+                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                if !evidence.classification.consistent {
+                    model_export::record_inconsistent();
+                } else {
+                    model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
+                }
+            }
+            return Ok(evidence);
         }
         // W8: a lone data variable of a rule body is a data restriction
         // (`frontend::rule_data_atoms`), rewritten before the rule gates too.
