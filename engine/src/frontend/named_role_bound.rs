@@ -783,7 +783,13 @@ impl NamedRoleBound {
                     for atom in head {
                         match atom {
                             RuleAtom::Class(c, term) => {
-                                if matches!(term, RuleTerm::Ind(_)) {
+                                // A fresh class of `rule_components` on its
+                                // anchor individual occurs in rule atoms only
+                                // and derives no edge.
+                                let part_flag = matches!(c, Concept::Name(name)
+                                    if name.contains(super::rule_components::NAMESPACE)
+                                        || registry.full_iri(name).contains(super::rule_components::NAMESPACE));
+                                if matches!(term, RuleTerm::Ind(_)) && !part_flag {
                                     return nrb_decline(line!());
                                 }
                                 walk_concept(c, true, false, &data_prop_shorts, &mut pos_classes, &mut has_self_roles, &mut has_self_in_source, &mut data_gen, &mut forest_exact_for_rules, &mut w_src, &mut w_dst, &mut card_functional, &mut card_inv_functional, &mut pos_existential_roles, &mut inv_existential_roles).ok().or_else(|| nrb_decline(line!()))?;

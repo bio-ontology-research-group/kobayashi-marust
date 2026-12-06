@@ -2571,6 +2571,34 @@ fn classify_with_evidence_inner(
             }
             return Ok(evidence);
         }
+        // Independent parts of a rule body become rules of their own
+        // (`frontend::rule_components`).
+        if let std::borrow::Cow::Owned(rules) = crate::frontend::rule_components::encode(&source)
+            .map_err(OrchestrateError::OutOfFragment)?
+        {
+            let rewritten = tmpfile::TempPath::new("-rule-parts.ofn");
+            std::fs::write(rewritten.path(), rules)?;
+            let _trusted = TrustedRewrite::register(rewritten.path());
+            timing_mark("independent rule body parts split");
+            let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+            if export_was_active {
+                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+            }
+            let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output)?;
+            if export_was_active {
+                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+                if !evidence.classification.consistent {
+                    model_export::record_inconsistent();
+                } else {
+                    model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
+                }
+            }
+            let fresh = |name: &str| name.starts_with(crate::frontend::rule_components::NAMESPACE);
+            evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
+            evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+            evidence.grouped_subsumptions = None;
+            return Ok(evidence);
+        }
         // W8: a lone data variable of a rule body is a data restriction
         // (`frontend::rule_data_atoms`), rewritten before the rule gates too.
         if let std::borrow::Cow::Owned(rules) = crate::frontend::rule_data_atoms::encode(&source)

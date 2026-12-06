@@ -530,6 +530,14 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
             working = Cow::Owned(plain);
         }
+        // The top object property is its own inverse in every model.
+        const TOP: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
+        for spelling in [format!("InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)"),
+            format!("InverseObjectProperties(<{TOP}> <{TOP}>)")] {
+            if working.contains(&spelling) {
+                working = Cow::Owned(working.replace(&spelling, ""));
+            }
+        }
     }
 
     // 7. Second attempt only: rules with built-in atoms that no route could
