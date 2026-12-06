@@ -51,7 +51,11 @@ const RULES_ROUTE: (&str, &str) = ("KM_RULES_ROUTE_FIRST", "1");
 /// `batch` on the rules route; the default schedule must give the same rows.
 fn rules_batch(source: &str, extra: &[(&str, &str)]) -> (String, String) {
     let (default_out, _) = batch(source, extra);
-    let routed: Vec<(&str, &str)> = extra.iter().copied().chain([RULES_ROUTE]).collect();
+    // The rules route is the path under test: the rule over data values must
+    // reach it, so its rewrite into instances over the asserted values
+    // (`frontend::data_rule_tables`) is off here and on for the default run.
+    let routed: Vec<(&str, &str)> = extra.iter().copied()
+        .chain([RULES_ROUTE, ("KM_NO_DATA_RULE_TABLES", "1")]).collect();
     let (out, err) = batch(source, &routed);
     assert_eq!(out, default_out, "the rules route and the ground-rule reduction disagree");
     (out, err)

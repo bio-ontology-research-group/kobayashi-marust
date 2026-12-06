@@ -2573,9 +2573,17 @@ fn classify_with_evidence_inner(
         }
         // Independent parts of a rule body become rules of their own
         // (`frontend::rule_components`).
-        if let std::borrow::Cow::Owned(rules) = crate::frontend::rule_components::encode(&source)
-            .map_err(OrchestrateError::OutOfFragment)?
-        {
+        // Only on the automatic schedule: a named route gets the rules as
+        // written.
+        let schedule_is_automatic = std::env::var("KM_ROUTE")
+            .map(|route| route.is_empty() || route == crate::routing::Route::Auto.as_str())
+            .unwrap_or(true);
+        let parts = if schedule_is_automatic {
+            crate::frontend::rule_components::encode(&source).map_err(OrchestrateError::OutOfFragment)?
+        } else {
+            std::borrow::Cow::Borrowed(source.as_str())
+        };
+        if let std::borrow::Cow::Owned(rules) = parts {
             let rewritten = tmpfile::TempPath::new("-rule-parts.ofn");
             std::fs::write(rewritten.path(), rules)?;
             let _trusted = TrustedRewrite::register(rewritten.path());
