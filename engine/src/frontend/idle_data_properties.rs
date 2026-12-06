@@ -147,6 +147,153 @@ pub fn encode(text: &str) -> Option<String> {
     Some(out)
 }
 
+/// Exact rewrite of data property assertions whose value cannot matter.
+///
+/// A data property is value-blind when, outside annotations and
+/// declarations, it occurs only in positive assertions, in
+/// `DataPropertyDomain`, in `DataPropertyRange(p rdfs:Literal)`, in
+/// `DataSomeValuesFrom(p rdfs:Literal)` and `DataMinCardinality(1 p)`, and in
+/// `SubDataPropertyOf`/`EquivalentDataProperties` with value-blind
+/// properties (or below the top data property). Its assertions of a string
+/// (plain, language-tagged, `xsd:string`, `xsd:anyURI`: every lexical form is
+/// a value) become `ClassAssertion(DataSomeValuesFrom(p rdfs:Literal) a)`.
+///
+/// The source entails the result. A model of the result becomes a model of
+/// the source by adding, for each rewritten assertion, the asserted value to
+/// the property and its super-properties: the individual already has a value
+/// of each of them, so no `DataSomeValuesFrom(q rdfs:Literal)` changes its
+/// extension, and no other class expression reads these properties.
+pub fn value_blind(text: &str) -> Option<String> {
+    const LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
+    if std::env::var_os("KM_NO_IDLE_DATA_PROPERTIES").is_some() || !text.contains("DataPropertyAssertion") {
+        return None;
+    }
+    let mut parser = Parser::new(text);
+    let mut names = Names { prefixes: Vec::new() };
+    while parser.peek() == Some("Prefix") {
+        let Ok(Node::List(_, args)) = parser.parse() else { return None };
+        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
+        let declaration = parts?.concat();
+        if let Some((prefix, value)) = declaration.split_once(":=") {
+            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
+                names.prefixes.push((prefix.to_string(), iri.to_string()));
+            }
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return None;
+    }
+    let base = text.as_ptr() as usize;
+    let mut killed: BTreeSet<String> = BTreeSet::from([TOP.to_string(), BOTTOM.to_string()]);
+    let mut linked: Vec<Vec<String>> = Vec::new();
+    // (start, property IRI, replacement)
+    let mut assertions: Vec<(usize, String, String)> = Vec::new();
+    fn walk(node: &Node<'_>, names: &Names, killed: &mut BTreeSet<String>) {
+        let is_literal = |n: &Node<'_>| n.as_atom().and_then(|t| names.full(t)).as_deref() == Some(LITERAL);
+        match node {
+            Node::Atom(token) => { if let Some(iri) = names.full(token) { killed.insert(iri); } }
+            Node::List("Annotation", _) => {}
+            Node::List("DataSomeValuesFrom", args) if args.len() == 2 && args[0].as_atom().is_some() && is_literal(&args[1]) => {}
+            Node::List("DataMinCardinality", args) if (args.len() == 2 || (args.len() == 3 && is_literal(&args[2])))
+                && args[0].as_atom() == Some("1") && args[1].as_atom().is_some() => {}
+            Node::List(_, args) => for arg in args { walk(arg, names, killed); },
+        }
+    }
+    loop {
+        match parser.peek() {
+            None => return None,
+            Some(")") => break,
+            Some(_) => {
+                let Ok(node) = parser.parse() else { return None };
+                let Node::List(kind, raw) = &node else { continue };
+                let args = strip_annotations(raw);
+                let name = |i: usize| args.get(i).and_then(|n| n.as_atom()).and_then(|t| names.full(t));
+                match *kind {
+                    "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
+                    | "AnnotationPropertyRange" | "Import" | "Annotation" => continue,
+                    "DataPropertyAssertion" => {
+                        if let (Some(p), Some(property), Some(individual)) =
+                            (name(0), args.first().and_then(|n| n.as_atom()), args.get(1).and_then(|n| n.as_atom()))
+                        {
+                            if let Some((literal, used)) = super::parse::glue_literal(&args, 2) {
+                                let string = literal.rfind('"').is_some_and(|close| {
+                                    let rest = &literal[close + 1..];
+                                    rest.is_empty()
+                                        || (rest.len() > 1 && rest.starts_with('@')
+                                            && rest[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+                                        || rest.strip_prefix("^^").and_then(|d| names.full(d)).is_some_and(|d| matches!(d.as_str(),
+                                            "http://www.w3.org/2001/XMLSchema#string" | "http://www.w3.org/2001/XMLSchema#anyURI"))
+                                });
+                                if string && args.len() == 2 + used && raw.len() == args.len() {
+                                    assertions.push((kind.as_ptr() as usize - base, p,
+                                        format!("ClassAssertion(DataSomeValuesFrom({property} <{LITERAL}>) {individual})")));
+                                }
+                                continue;
+                            }
+                        }
+                    }
+                    "DataPropertyDomain" => if name(0).is_some() {
+                        for arg in &args[1..] { walk(arg, &names, &mut killed); }
+                        continue;
+                    },
+                    "DataPropertyRange" => if name(0).is_some()
+                        && args.len() == 2 && args[1].as_atom().and_then(|t| names.full(t)).as_deref() == Some(LITERAL) {
+                        continue;
+                    },
+                    "SubDataPropertyOf" | "EquivalentDataProperties" => {
+                        let members: Option<Vec<String>> = (0..args.len()).map(name).collect();
+                        if let Some(mut members) = members {
+                            if *kind == "SubDataPropertyOf" && members.len() == 2 && members[1] == TOP { members.pop(); }
+                            linked.push(members);
+                            continue;
+                        }
+                    }
+                    _ => {}
+                }
+                walk(&node, &names, &mut killed);
+            }
+        }
+    }
+    if assertions.is_empty() { return None; }
+    loop {
+        let mut changed = false;
+        for members in &linked {
+            if members.iter().any(|m| killed.contains(m)) {
+                for m in members { changed |= killed.insert(m.clone()); }
+            }
+        }
+        if !changed { break; }
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    let mut count = 0usize;
+    for (start, property, replacement) in &assertions {
+        if killed.contains(property) { continue; }
+        let mut depth = 0usize;
+        let mut end = None;
+        for token in tokens(&text[start + "DataPropertyAssertion".len()..]) {
+            match token {
+                "(" => depth += 1,
+                ")" => {
+                    depth = depth.checked_sub(1)?;
+                    if depth == 0 { end = Some(token.as_ptr() as usize - base + 1); break; }
+                }
+                _ => {}
+            }
+        }
+        out.push_str(&text[copied..*start]);
+        out.push_str(replacement);
+        copied = end?;
+        count += 1;
+    }
+    if count == 0 { return None; }
+    out.push_str(&text[copied..]);
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!("KM_TIMING value-blind data properties: {count} assertion(s) read as having some value");
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,6 +331,42 @@ mod tests {
             "DisjointDataProperties(:p :q :r)",
         ] {
             assert!(rewritten(source).is_none(), "{source}");
+        }
+    }
+
+    fn blind(body: &str) -> Option<String> {
+        value_blind(&format!("Prefix(:=<urn:t#>) Prefix(xsd:=<http://www.w3.org/2001/XMLSchema#>) Ontology(<urn:t> {body})"))
+    }
+
+    #[test]
+    fn string_values_of_value_blind_properties_become_some_value() {
+        let out = blind("DataPropertyAssertion(:p :a \"x y\"@en) DataPropertyAssertion(:p :b \"z\") \
+            DataPropertyAssertion(:p :c \"7\"^^xsd:integer) DataPropertyDomain(:p :A) SubDataPropertyOf(:p :q) \
+            SubClassOf(DataSomeValuesFrom(:q rdfs:Literal) :B) DataPropertyAssertion(:u :a \"u\"^^xsd:anyURI)").unwrap();
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:p <http://www.w3.org/2000/01/rdf-schema#Literal>) :b)"), "{out}");
+        assert!(out.contains("ClassAssertion(DataSomeValuesFrom(:u <http://www.w3.org/2000/01/rdf-schema#Literal>) :a)"), "{out}");
+        assert!(out.contains("DataPropertyAssertion(:p :c \"7\"^^xsd:integer)"), "{out}");
+    }
+
+    #[test]
+    fn values_that_an_axiom_can_read_stay() {
+        for rest in [
+            "FunctionalDataProperty(:p)",
+            "DataPropertyRange(:p xsd:string)",
+            "SubClassOf(:A DataHasValue(:p \"x\"))",
+            "SubClassOf(:A DataAllValuesFrom(:p xsd:string))",
+            "SubClassOf(:A DataSomeValuesFrom(:p xsd:string))",
+            "SubClassOf(:A DataMaxCardinality(1 :p))",
+            "SubClassOf(:A DataMinCardinality(2 :p))",
+            "HasKey(:A () (:p))",
+            "NegativeDataPropertyAssertion(:p :b \"x\")",
+            "DisjointDataProperties(:p :q)",
+            "SubDataPropertyOf(:p :q) FunctionalDataProperty(:q)",
+            "SubDataPropertyOf(:r :p) SubClassOf(:A DataHasValue(:r \"x\"))",
+            "DLSafeRule(Body(DataPropertyAtom(:p Variable(:x) Variable(:v))) Head(ClassAtom(:A Variable(:x))))",
+        ] {
+            assert!(blind(&format!("DataPropertyAssertion(:p :a \"x\") {rest}")).is_none(), "{rest}");
         }
     }
 }

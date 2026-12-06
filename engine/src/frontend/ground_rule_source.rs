@@ -105,8 +105,17 @@ fn retained_axiom(node: &Node<'_>, definitions:&mut BTreeMap<String,String>,
     let property=logical.first().and_then(|n|n.as_atom()).ok_or("data assertion lacks property")?;
     let individual=logical.get(1).and_then(|n|n.as_atom()).ok_or("data assertion lacks individual")?;
     let (literal,used)=parse::glue_literal(&logical,2).ok_or("data assertion lacks literal")?;
-    if logical.len()!=2+used || !data_rules::exact_rule_literal(&literal) {
+    if logical.len()!=2+used {
         return Err("data assertion has no exact supported literal value".into());
+    }
+    if !data_rules::exact_rule_literal(&literal) {
+        // A language-tagged string is one fixed value of rdf:PlainLiteral;
+        // the assertion is the same axiom as the class assertion below.
+        let tagged = literal.rfind('"').is_some_and(|close| {
+            let tag = &literal[close + 1..];
+            tag.len() > 1 && tag.starts_with('@') && tag[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        });
+        if !tagged { return Err("data assertion has no exact supported literal value".into()); }
     }
     let value=format!("DataHasValue({property} {literal})");
     let alias=definitions.entry(value).or_insert_with(|| {

@@ -530,6 +530,9 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         if let Some(used) = super::idle_data_properties::encode(&working) {
             working = Cow::Owned(used);
         }
+        if let Some(blind) = super::idle_data_properties::value_blind(&working) {
+            working = Cow::Owned(blind);
+        }
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
             working = Cow::Owned(plain);
         }
