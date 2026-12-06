@@ -519,6 +519,19 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         working = Cow::Owned(repaired);
     }
 
+    // 6b. Datatypes outside the OWL 2 datatype map: where it is exact, a range
+    // becomes `rdfs:Literal` and a value an unknown value
+    // (`free_datatypes`). Rules over data values read the asserted values
+    // first.
+    if super::conformance::tolerate::full_repair() {
+        if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
+            working = Cow::Owned(instances);
+        }
+        if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
+            working = Cow::Owned(plain);
+        }
+    }
+
     // 7. Second attempt only: rules with built-in atoms that no route could
     // process are left out.
     if std::env::var_os(super::conformance::tolerate::DROP_BUILTIN_RULES_ENV).is_some() {

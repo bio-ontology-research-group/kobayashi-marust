@@ -1721,7 +1721,8 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
         defer!("a source data-property role index is invalid");
     }
     if !source_mode {
-        defer!("source mode is disabled or a datatype symbol is not in the exact atomic map");
+        note_bridge_defer("datatype gate: source mode is disabled");
+        return false;
     }
     let mut parsed_atomic: crate::fxhash::FxHashMap<
         usize,
@@ -1730,7 +1731,9 @@ fn exact_atomic_datatype_bridge_fragment(tin: &TInput, source_mode: bool) -> boo
     for &concept in &datatype_ids {
         let Some(p) = crate::frontend::datatypes::ParsedBridgeAtomic::of(&tin.concepts[concept])
         else {
-            defer!("source mode is disabled or a datatype symbol is not in the exact atomic map");
+            note_bridge_defer(format!("datatype gate: the datatype symbol {} is not in the exact atomic map",
+                tin.concepts[concept]));
+            return false;
         };
         parsed_atomic.insert(concept, p);
     }
