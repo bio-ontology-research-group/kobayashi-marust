@@ -27,6 +27,21 @@ change any answer, and none of them applies in strict mode.
   `InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)`.
   The first kept two EL ontologies away from the EL engine.
 
+### Fixed
+
+- **Wrong answers with a symmetric property above a property chain.** With
+  `SymmetricObjectProperty(L)` (or `L` equivalent to its inverse in any other
+  way) and a chain `L o P -> L` or `P o L -> L`, the tableau could treat a
+  single `P` step as an `L` path. Satisfiable classes were then reported as
+  unsatisfiable, or subsumptions were reported that do not hold. All earlier
+  2.x releases are affected when the ontology also has individuals. Found on
+  BioPortal OHD, where KM reported 415 unsatisfiable classes and HermiT,
+  JFact and Konclude report none; KM now gives HermiT's answer. A chain
+  element that the automaton cannot place now makes the tableau decline
+  instead of building a shorter chain.
+- After a rule body was split into independent parts, the answer of the
+  `classify` command could be empty (found on BioPortal OF before release).
+
 ### Changed
 
 - The tableau's datatype check names the datatype symbol it declines.

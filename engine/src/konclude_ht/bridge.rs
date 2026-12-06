@@ -8867,7 +8867,16 @@ fn bridge_tinput_with_trigger_absorption(
     // Konclude runs this production preprocessor after the RBox and TBox are
     // built. It rewrites complex-role restrictions to AQCHOOSE/AQAND/AQALL
     // automata consumed by the ported completion and saturation rules.
-    RoleChainAutomataTransformationPreProcess::new().preprocess(ctx.ontology_arenas_mut());
+    let mut role_automata = RoleChainAutomataTransformationPreProcess::new();
+    role_automata.preprocess(ctx.ontology_arenas_mut());
+    if role_automata.stat_skipped_chain_elements > 0 {
+        // An automaton without an element of its chain is not the chain.
+        note_bridge_defer(format!(
+            "role automata: {} property chain element(s) could not be placed",
+            role_automata.stat_skipped_chain_elements
+        ));
+        unsupported += 1;
+    }
     bridge_phase!("role-automata");
 
     // Konclude's branch-trigger extractor runs after the terminology role

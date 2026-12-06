@@ -139,6 +139,11 @@ pub struct RoleChainAutomataTransformationPreProcess {
     pub stat_automate_transformed_concept_count: Cint64,
     /// `mStatAutomateTransitiveSavedCount`.
     pub stat_automate_transitive_saved_count: Cint64,
+    /// Chain elements that could not be placed in an automaton. Konclude
+    /// skips such an element without a word; an automaton that lacks an
+    /// element of a chain accepts shorter paths than the chain, so the caller
+    /// must not use the result when this is not zero.
+    pub stat_skipped_chain_elements: Cint64,
     /// `mStatRangePropagationCount`.
     pub stat_range_propagation_count: Cint64,
     /// `mStatDomainPropagationCount`.
@@ -168,6 +173,7 @@ impl RoleChainAutomataTransformationPreProcess {
             stat_automate_transition_concept_count: 0,
             stat_automate_transformed_concept_count: 0,
             stat_automate_transitive_saved_count: 0,
+            stat_skipped_chain_elements: 0,
             stat_range_propagation_count: 0,
             stat_domain_propagation_count: 0,
             stat_created_range_propagation_count: 0,
@@ -199,6 +205,20 @@ impl RoleChainAutomataTransformationPreProcess {
     /// the inverse-equivalent list; else a NEGATED entry in the super-role list
     /// (with, when `search_inverse_equivalent`, the reciprocity check that the
     /// candidate's own super list points back at `role`).
+    /// The two roles are the same role or equivalent ones (each a
+    /// non-inverted super role of the other). The bridge gives every role a
+    /// separate inverse role object, so a symmetric role `R` and its inverse
+    /// are two equivalent objects; Konclude's comparisons by identity in the
+    /// chain automaton assume one object.
+    pub fn same_or_equivalent_role(&self, arenas: &OntologyArenas, a: RoleId, b: RoleId) -> bool {
+        if a == b {
+            return true;
+        }
+        let above = |sub: RoleId, sup: RoleId| arenas.role(sub).indirect_super_roles.iter()
+            .any(|link| link.target == sup && !link.negated);
+        above(a, b) && above(b, a)
+    }
+
     pub fn get_inverse_role(
         &self,
         arenas: &OntologyArenas,
@@ -1173,9 +1193,16 @@ impl RoleChainAutomataTransformationPreProcess {
             };
             let is_last = idx + 1 == n;
 
-            if first_concept == ConceptId::NONE && sub_role == test_role && !trans_start {
+            // 2026-12-06, BioPortal OHD: `SymmetricObjectProperty(L)` with
+            // `L o P -> L`. The inverted chain `P- o L- -> L-` reached here
+            // with `L-` as a role object of its own, was not recognised as
+            // the super role, and was then skipped as already unfolded: the
+            // automaton accepted `P-` alone as an `L` path, and satisfiable
+            // classes were reported unsatisfiable.
+            let is_test_role = self.same_or_equivalent_role(arenas, sub_role, test_role);
+            if first_concept == ConceptId::NONE && is_test_role && !trans_start {
                 trans_start = true;
-            } else if is_last && sub_role == test_role {
+            } else if is_last && is_test_role {
                 trans_end = true;
             } else if !already_unfold_role_set.contains(&sub_role) {
                 let sub_begin = self.create_state_concept(arenas, trans_type);
@@ -1210,7 +1237,9 @@ impl RoleChainAutomataTransformationPreProcess {
                 );
             } else {
                 // Konclude: "error, not allowed construct" (a chain element
-                // already being unfolded above) — silently skipped there too.
+                // already being unfolded above) — silently skipped there.
+                // Counted here: see `stat_skipped_chain_elements`.
+                self.stat_skipped_chain_elements += 1;
             }
         }
 

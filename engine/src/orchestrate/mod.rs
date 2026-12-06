@@ -2592,7 +2592,8 @@ fn classify_with_evidence_inner(
             if export_was_active {
                 std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
             }
-            let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output)?;
+            // The flat answer: the fresh classes are filtered from it below.
+            let mut evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), false)?;
             if export_was_active {
                 std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
                 if !evidence.classification.consistent {
