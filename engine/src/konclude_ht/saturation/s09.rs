@@ -860,12 +860,114 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 break;
             };
             if !already_tested {
-                if self.is_critical_or_concept_descriptor_insufficient(
+                let unresolved = self.is_critical_or_concept_descriptor_insufficient(
                     critical_con_des,
                     indi_proc_sat_node,
                     calc_alg_context,
-                ) {
+                );
+                let choice = super::s03::OR_CHOICE.with(|choice| choice.get());
+                if unresolved
+                    && self.or_lookahead
+                    && self.start_or_lookahead(critical_con_des, *indi_proc_sat_node, calc_alg_context)
+                {
+                    // Decided in `resolve_or_lookahead` once the probes are
+                    // saturated.
+                } else if let (true, Some(pick_last)) = (unresolved, choice) {
+                    // KM extension: the disjunct-choice pass (bridge
+                    // `refine_outcome_with_disjunct_choices`). No disjunct is
+                    // in the saturated label, so the disjunction is satisfied
+                    // by one fixed disjunct. That strengthens the ontology: a
+                    // sufficient unclashed node is then a model of the
+                    // original ontology too, and its label bounds the node's
+                    // subsumers from above. The labels of this pass are NOT
+                    // consequences of the ontology.
+                    let (concept, negation) = {
+                        let d = calc_alg_context.process_context().con_sat_desc(critical_con_des);
+                        (d.get_concept(), d.get_negation())
+                    };
+                    let operands = calc_alg_context
+                        .ontology_arenas()
+                        .concept(concept)
+                        .get_operand_list();
+                    let picked = if pick_last { operands[operands.len() - 1] } else { operands[0] };
+                    super::s03::OR_CHOICE_FIRED.with(|fired| fired.set(fired.get() + 1));
+                    self.add_concepts_filtered_to_individual(
+                        &[picked],
+                        negation,
+                        indi_proc_sat_node,
+                        calc_alg_context,
+                    );
+                    // Nodes that copied this node's label have no critical
+                    // entry of their own: the ordinary pass flags them from
+                    // here (`add_critical_or_concept_tested_for_dependent_nodes`).
+                    // The choice pass instead gives every copy in which the
+                    // disjunction is still unresolved the same disjunct.
+                    let mut visited: crate::fxhash::FxHashSet<SatNodeId> = Default::default();
+                    visited.insert(*indi_proc_sat_node);
+                    let mut pending = vec![*indi_proc_sat_node];
+                    while let Some(node) = pending.pop() {
+                        let depending: Vec<SatNodeId> = calc_alg_context
+                            .process_context()
+                            .sat_node(node)
+                            .get_copy_depending_individual_node_linker()
+                            .iter()
+                            .map(|link| link.target)
+                            .collect();
+                        for mut dependent in depending {
+                            if !visited.insert(dependent) {
+                                continue;
+                            }
+                            if self.is_critical_or_concept_descriptor_insufficient(
+                                critical_con_des,
+                                &mut dependent,
+                                calc_alg_context,
+                            ) {
+                                self.add_concepts_filtered_to_individual(
+                                    &[picked],
+                                    negation,
+                                    &mut dependent,
+                                    calc_alg_context,
+                                );
+                            }
+                            pending.push(dependent);
+                        }
+                    }
+                } else if unresolved {
                     self.insufficient_or_count += 1;
+                    if std::env::var_os("KM_SAT_OR_TRACE").is_some() {
+                        let (c, neg) = {
+                            let d = calc_alg_context.process_context().con_sat_desc(critical_con_des);
+                            (d.get_concept(), d.get_negation())
+                        };
+                        let arenas = calc_alg_context.ontology_arenas();
+                        let con = arenas.concept(c);
+                        let operands: Vec<(Cint64, bool)> = con
+                            .get_operand_list()
+                            .iter()
+                            .map(|l| (if l.target.is_some() { arenas.concept(l.target).get_concept_tag() } else { -1 }, l.negated))
+                            .collect();
+                        let reference = calc_alg_context
+                            .process_context()
+                            .sat_node(*indi_proc_sat_node)
+                            .get_saturation_concept_reference_linking();
+                        let node_tag = if reference.is_some() {
+                            arenas
+                                .concept(
+                                    calc_alg_context
+                                        .process_context()
+                                        .extended_con_ref_linking_data(reference)
+                                        .get_saturation_concept(),
+                                )
+                                .get_concept_tag()
+                        } else {
+                            -1
+                        };
+                        eprintln!(
+                            "SAT-OR-INSUFFICIENT tag={} negated={neg} code={} operands={operands:?} node-concept-tag={node_tag}",
+                            con.get_concept_tag(),
+                            con.get_operator_code(),
+                        );
+                    }
                     self.update_direct_not_dependent_adding_individual_status_flags(
                         *indi_proc_sat_node,
                         IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
@@ -920,6 +1022,225 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
             self.release_concept_saturation_process_linker(critical_con_proc_des, calc_alg_context);
         }
+    }
+
+    /// KM extension (not in Konclude): look-ahead for an unresolved disjunction.
+    ///
+    /// For every disjunct `d` create a probe node: a copy of the node's label
+    /// plus `d`. Saturation labels are consequences of the node's concept, so
+    /// a clash in the probe proves that the node cannot satisfy `d`. Returns
+    /// false (the caller keeps the ordinary treatment) for probe nodes
+    /// themselves, for individual nodes, and for long disjunctions.
+    pub fn start_or_lookahead(
+        &mut self,
+        con_des: ConceptSaturationDescriptorId,
+        node: SatNodeId,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        const MAX_DISJUNCTS: usize = 8;
+        if self.or_lookahead_probe_nodes.contains(&node) {
+            return false;
+        }
+        {
+            let node_ref = calc_alg_context.process_context().sat_node(node);
+            if node_ref.is_abox_individual_representation_node()
+                || node_ref.get_nominal_individual().is_some()
+            {
+                return false;
+            }
+        }
+        let (concept, negation) = {
+            let d = calc_alg_context.process_context().con_sat_desc(con_des);
+            (d.get_concept(), d.get_negation())
+        };
+        let operands: Vec<NegLink<ConceptId>> = calc_alg_context
+            .ontology_arenas()
+            .concept(concept)
+            .get_operand_list()
+            .to_vec();
+        if operands.len() < 2 || operands.len() > MAX_DISJUNCTS {
+            return false;
+        }
+        let separated = calc_alg_context.process_context().sat_node(node).is_separated();
+        let mut probes = Vec::with_capacity(operands.len());
+        for operand in operands {
+            let operand_negation = operand.negated ^ negation;
+            let mut copy_node = node;
+            let base = self.base_extension_resolve_data_for_node(node, calc_alg_context);
+            let resolve_data = self.get_resolved_individual_node_extension(
+                base,
+                operand.target,
+                operand_negation,
+                &mut copy_node,
+                calc_alg_context,
+            );
+            if resolve_data == base {
+                // The disjunct is in the label after all: nothing to decide.
+                return false;
+            }
+            let probe = if calc_alg_context
+                .process_context()
+                .sat_indi_node_ext_resolve_data(resolve_data)
+                .has_processing_individual_node()
+            {
+                calc_alg_context
+                    .process_context()
+                    .sat_indi_node_ext_resolve_data(resolve_data)
+                    .get_processing_individual_node()
+            } else {
+                let mut probe = self.create_resolved_individual_node(
+                    resolve_data,
+                    &mut copy_node,
+                    true,
+                    calc_alg_context,
+                );
+                calc_alg_context
+                    .process_context_mut()
+                    .sat_node_mut(probe)
+                    .set_separated(separated);
+                let _ = calc_alg_context
+                    .process_context_mut()
+                    .sat_node_reapply_concept_saturation_label_set(probe, true);
+                self.add_concept_filtered_to_individual(
+                    operand.target,
+                    operand_negation,
+                    &mut probe,
+                    calc_alg_context,
+                );
+                self.or_lookahead_stats.0 += 1;
+                probe
+            };
+            self.or_lookahead_probe_nodes.insert(probe);
+            probes.push((operand, probe));
+        }
+        self.or_lookahead_pending.push((node, con_des, probes));
+        true
+    }
+
+    /// Decide the pending look-ahead disjunctions. Runs when every queue is
+    /// empty, so the probe nodes are saturated. Returns whether anything was
+    /// added or flagged.
+    ///
+    /// * every probe clashed: the node is unsatisfiable (CLASHED);
+    /// * one probe did not: its disjunct is a consequence and is added;
+    /// * several did not: the ordinary treatment (INSUFFICIENT), or in a
+    ///   disjunct-choice pass the first or last surviving disjunct.
+    /// A probe that has not clashed may still clash later; the decision is
+    /// then only less precise, never wrong, because a clash is never retracted.
+    pub fn resolve_or_lookahead(
+        &mut self,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) -> bool {
+        if self.or_lookahead_pending.is_empty() {
+            return false;
+        }
+        let pending = std::mem::take(&mut self.or_lookahead_pending);
+        let test_set = calc_alg_context.saturation_critical_individual_node_concept_test_set(true);
+        let choice = super::s03::OR_CHOICE.with(|choice| choice.get());
+        let clashed = |node: SatNodeId, ctx: &CalculationAlgorithmContextBase| {
+            let n = ctx.process_context().sat_node(node);
+            n.indirect_status_flags.has_clashed_flag() || n.direct_status_flags.has_clashed_flag()
+        };
+        let mut changed = false;
+        for (mut node, con_des, probes) in pending {
+            if clashed(node, calc_alg_context) {
+                continue;
+            }
+            if !self.is_critical_or_concept_descriptor_insufficient(con_des, &mut node, calc_alg_context) {
+                continue; // a disjunct arrived in the meantime
+            }
+            let negation = calc_alg_context.process_context().con_sat_desc(con_des).get_negation();
+            let survivors: Vec<NegLink<ConceptId>> = probes
+                .iter()
+                .filter(|(_, probe)| !clashed(*probe, calc_alg_context))
+                .map(|(operand, _)| *operand)
+                .collect();
+            changed = true;
+            let picked = match (survivors.len(), choice) {
+                (0, _) => {
+                    self.or_lookahead_stats.2 += 1;
+                    self.update_direct_adding_individual_status_flags(
+                        node,
+                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCLASHED,
+                        calc_alg_context,
+                    );
+                    None
+                }
+                (1, _) => {
+                    self.or_lookahead_stats.1 += 1;
+                    Some(survivors[0])
+                }
+                (_, Some(pick_last)) => {
+                    super::s03::OR_CHOICE_FIRED.with(|fired| fired.set(fired.get() + 1));
+                    Some(if pick_last { survivors[survivors.len() - 1] } else { survivors[0] })
+                }
+                (_, None) => None,
+            };
+            match picked {
+                Some(picked) => {
+                    self.add_concepts_filtered_to_individual(
+                        &[picked],
+                        negation,
+                        &mut node,
+                        calc_alg_context,
+                    );
+                    // Copies of the node carry its label, so the refutations
+                    // hold for them too; they have no critical entry of their
+                    // own.
+                    let mut visited: HashSet<SatNodeId> = HashSet::default();
+                    visited.insert(node);
+                    let mut walk = vec![node];
+                    while let Some(current) = walk.pop() {
+                        let depending: Vec<SatNodeId> = calc_alg_context
+                            .process_context()
+                            .sat_node(current)
+                            .get_copy_depending_individual_node_linker()
+                            .iter()
+                            .map(|link| link.target)
+                            .collect();
+                        for mut dependent in depending {
+                            if !visited.insert(dependent) {
+                                continue;
+                            }
+                            if self.is_critical_or_concept_descriptor_insufficient(
+                                con_des,
+                                &mut dependent,
+                                calc_alg_context,
+                            ) {
+                                self.add_concepts_filtered_to_individual(
+                                    &[picked],
+                                    negation,
+                                    &mut dependent,
+                                    calc_alg_context,
+                                );
+                            }
+                            walk.push(dependent);
+                        }
+                    }
+                }
+                None => {
+                    // Unsatisfiable or undecided: the node (if undecided) and
+                    // its copies get Konclude's INSUFFICIENT treatment.
+                    if !survivors.is_empty() {
+                        self.insufficient_or_count += 1;
+                        self.update_direct_adding_individual_status_flags(
+                            node,
+                            IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                            calc_alg_context,
+                        );
+                    }
+                    self.set_insufficient_node_occured(calc_alg_context);
+                    self.add_critical_or_concept_tested_for_dependent_nodes(
+                        con_des,
+                        CCT_DISJUNCTION,
+                        &mut node,
+                        test_set,
+                        calc_alg_context,
+                    );
+                }
+            }
+        }
+        changed
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::addCriticalConceptDescriptor`

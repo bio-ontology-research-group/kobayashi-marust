@@ -1180,6 +1180,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             {
                 continue 'fixpoint;
             }
+            // KM extension: decide the disjunctions whose probe nodes are now
+            // saturated; a decision adds a concept or a flag and reopens the
+            // fixpoint.
+            if t0.elapsed() < budget && self.resolve_or_lookahead(calc_alg_context) {
+                continue 'fixpoint;
+            }
             break;
         }
 
@@ -1191,6 +1197,12 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context) {
             report_timeout("outer-queue", self, calc_alg_context);
             return false; // budget overrun — results unusable
+        }
+        if !self.or_lookahead_pending.is_empty() {
+            // An undecided look-ahead disjunction has no INSUFFICIENT flag
+            // yet: the pass is unfinished.
+            report_timeout("or-lookahead", self, calc_alg_context);
+            return false;
         }
 
         self.complete_saturated_individual_nodes(calc_alg_context); // 438

@@ -260,6 +260,27 @@ pub struct SaturationTaskHandleAlgorithm {
     /// Saturation has no such merge, so a node where one could happen (a
     /// second carrier, or a carrier counted twice) is insufficient (s03, s02).
     pub value_singletons: crate::fxhash::FxHashSet<ConceptId>,
+    /// Irreflexivity concepts `¬∃R.Self` for which saturation is exact
+    /// without a rule: no saturation node can carry an `R` self link
+    /// (bridge `saturation_exact_negated_self`). Others take the ELSE rule.
+    pub exact_negated_self: crate::fxhash::FxHashSet<ConceptId>,
+    /// Roles whose existential successors need no INSUFFICIENT flag for the
+    /// disjoint roles above them: the edge to the fresh successor can never
+    /// carry two disjoint roles (bridge `saturation_exact_disjoint_roles`).
+    pub exact_disjoint_roles: crate::fxhash::FxHashSet<super::super::model::RoleId>,
+    /// KM extension (s09 `resolve_or_lookahead`): refute the disjuncts of an
+    /// unresolved disjunction on scratch copies of the node.
+    pub or_lookahead: bool,
+    /// Unresolved disjunctions waiting for their probe nodes: the node, the
+    /// disjunction's descriptor, and one probe node per disjunct.
+    pub or_lookahead_pending: Vec<(
+        super::super::process::SatNodeId,
+        super::super::process::stubs::ConceptSaturationDescriptorId,
+        Vec<(super::super::model::NegLink<ConceptId>, super::super::process::SatNodeId)>,
+    )>,
+    pub or_lookahead_probe_nodes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
+    /// (probes created, disjunctions decided by refutation, nodes clashed)
+    pub or_lookahead_stats: (u64, u64, u64),
     /// KM-BRIDGE: the first node that received each value singleton, and every
     /// node that received one (s03, s02).
     pub singleton_first_carrier: crate::fxhash::FxHashMap<ConceptId, SatNodeId>,
@@ -387,6 +408,12 @@ impl SaturationTaskHandleAlgorithm {
             diagnostic_successor_create_count: 0,
             diagnostic_max_label_count: 0,
             value_singletons: Default::default(),
+            exact_negated_self: Default::default(),
+            exact_disjoint_roles: Default::default(),
+            or_lookahead: false,
+            or_lookahead_pending: Vec::new(),
+            or_lookahead_probe_nodes: Default::default(),
+            or_lookahead_stats: (0, 0, 0),
             singleton_first_carrier: Default::default(),
             singleton_carriers: Default::default(),
         }

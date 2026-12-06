@@ -118,6 +118,9 @@ fn trace_saturation_status_update(
     calc_alg_context: &CalculationAlgorithmContextBase,
     caller: &std::panic::Location<'_>,
 ) {
+    if kind.ends_with("origin") && std::env::var_os("KM_SAT_ORIGIN_TRACE").is_some() {
+        eprintln!("SAT-INSUFFICIENT-ORIGIN {kind} {}:{}", caller.file(), caller.line());
+    }
     let Some(debug_tag) = super::sat_status_debug_tag() else {
         return;
     };

@@ -11289,6 +11289,20 @@ fn repair_certify(
                             it.name(first.2),
                             describe_residual_clause(&rcs[first.1], it),
                         );
+                        if std::env::var_os("KM_ELC_DEBUG_DEATH").is_some() {
+                            let cr = uf_find(&mut repr, c);
+                            eprintln!(
+                                "KM_ELC_CERT death: witness {c} = {} (representative {cr} = {}), label size {}",
+                                it.debug_name(c),
+                                it.debug_name(cr),
+                                st.sub_super[cr as usize].len(),
+                            );
+                            let mut seen = HashSet::default();
+                            let mut lines = 0;
+                            debug_el_membership_producers(
+                                cr, BOTTOM, &st, nfs, it, &HashMap::default(), &mut seen, 5, &mut lines,
+                            );
+                        }
                         if rooted_domain {
                             for &(node0, rci, chosen) in &blame {
                                 if chosen == u32::MAX {

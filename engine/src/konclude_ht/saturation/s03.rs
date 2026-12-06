@@ -75,6 +75,16 @@ use super::satellites::{
 const CCT_DISJUNCTION: Cint64 = 2;
 const CCT_EQCANDIDATE: Cint64 = 3;
 
+thread_local! {
+    /// `Some(pick_last)` while a disjunct-choice saturation pass runs on this
+    /// thread; `None` (always, outside that pass) is Konclude's OR rule.
+    pub(in crate::konclude_ht) static OR_CHOICE: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+    /// How often the running choice pass replaced a disjunction.
+    pub(in crate::konclude_ht) static OR_CHOICE_FIRED: std::cell::Cell<u64> =
+        const { std::cell::Cell::new(0) };
+}
+
 impl super::algorithm::SaturationTaskHandleAlgorithm {
     // =======================================================================
     // Rule dispatch (cpp 5718–5740).
@@ -218,6 +228,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     self.apply_or_rule(process_indi, con_sat_pro_linker, calc_alg_context)
                 }
                 CCSUB | CCATOM => {
+                    self.apply_none_rule(process_indi, con_sat_pro_linker, calc_alg_context)
+                }
+                // KM extension (not in Konclude, whose ELSE rule sends every
+                // node of an ontology with an irreflexive role to
+                // completion): `¬∃R.Self` needs no rule when no saturation
+                // node can have an `R` self link.
+                CCSELF if self.exact_negated_self.contains(&concept) => {
                     self.apply_none_rule(process_indi, con_sat_pro_linker, calc_alg_context)
                 }
                 _ => self.apply_else_rule(process_indi, con_sat_pro_linker, calc_alg_context),

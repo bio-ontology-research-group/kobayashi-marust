@@ -123,7 +123,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         processed
     }
 
-    fn base_extension_resolve_data_for_node(
+    pub(super) fn base_extension_resolve_data_for_node(
         &mut self,
         indi_proc_sat_node: SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,

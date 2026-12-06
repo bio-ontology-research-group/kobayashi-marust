@@ -1736,11 +1736,14 @@ impl SaturationTaskHandleAlgorithm {
                 let role_started = std::time::Instant::now();
                 let super_role = super_role_link.target;
                 let super_role_inversed = super_role_link.negated;
-                if !calc_alg_context
-                    .ontology_arenas()
-                    .role(super_role)
-                    .disjoint_roles
-                    .is_empty()
+                // KM extension: `exact_disjoint_roles` (Konclude flags every
+                // successor created over a role with a disjoint super-role).
+                if !self.exact_disjoint_roles.contains(&role)
+                    && !calc_alg_context
+                        .ontology_arenas()
+                        .role(super_role)
+                        .disjoint_roles
+                        .is_empty()
                 {
                     self.update_direct_adding_individual_status_flags(
                         *process_indi,
