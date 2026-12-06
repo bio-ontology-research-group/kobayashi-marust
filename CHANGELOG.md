@@ -38,7 +38,10 @@ change any answer, and none of them applies in strict mode.
   BioPortal OHD, where KM reported 415 unsatisfiable classes and HermiT,
   JFact and Konclude report none; KM now gives HermiT's answer. A chain
   element that the automaton cannot place now makes the tableau decline
-  instead of building a shorter chain.
+  instead of building a shorter chain. Three ontologies whose rules compile
+  to such chains (OBO `planp` and `to`, BioPortal PLANP) are therefore no
+  longer classified; their 2.0.1 answers agreed with the other reasoners but
+  came from an automaton that left a chain element out.
 - After a rule body was split into independent parts, the answer of the
   `classify` command could be empty (found on BioPortal OF before release).
 

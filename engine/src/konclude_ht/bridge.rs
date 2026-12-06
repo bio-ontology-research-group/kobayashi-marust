@@ -8870,6 +8870,14 @@ fn bridge_tinput_with_trigger_absorption(
     let mut role_automata = RoleChainAutomataTransformationPreProcess::new();
     role_automata.preprocess(ctx.ontology_arenas_mut());
     if role_automata.stat_skipped_chain_elements > 0 {
+        if let Some(path) = std::env::var_os("KM_CHAIN_SKIP_DEBUG") {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                for (index, name) in tin.roles.iter().enumerate() {
+                    let _ = writeln!(f, "role {} inverse {} {name}", 100 + index, 100 + tin.roles.len() + index);
+                }
+            }
+        }
         // An automaton without an element of its chain is not the chain.
         note_bridge_defer(format!(
             "role automata: {} property chain element(s) could not be placed",

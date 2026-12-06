@@ -1240,6 +1240,16 @@ impl RoleChainAutomataTransformationPreProcess {
                 // already being unfolded above) — silently skipped there.
                 // Counted here: see `stat_skipped_chain_elements`.
                 self.stat_skipped_chain_elements += 1;
+                if let Some(path) = std::env::var_os("KM_CHAIN_SKIP_DEBUG") {
+                    use std::io::Write;
+                    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                        let tag = |r: RoleId| arenas.role(r).get_role_tag();
+                        let _ = writeln!(f, "skip last={} super={} negated={} element={} idx={} of {:?} test={} unfolded={:?}",
+                            tag(last_role), tag(super_role), negated_chain, tag(sub_role), idx,
+                            chained_roles.iter().map(|&r| tag(r)).collect::<Vec<_>>(), tag(test_role),
+                            already_unfold_role_set.iter().map(|&r| tag(r)).collect::<std::collections::BTreeSet<_>>());
+                    }
+                }
             }
         }
 
