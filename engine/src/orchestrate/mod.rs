@@ -2627,7 +2627,6 @@ fn classify_with_evidence_inner(
         let _trusted = TrustedRewrite::register(input.path());
         std::env::remove_var("KM_GROUND_RULE_SOURCE");
         std::env::remove_var("KM_DATA_ABOX_PROJECT");
-        let bridge_environment = crate::routing::EnvironmentGuard::capture();
         crate::routing::Route::HtBridge.apply_environment();
         // Freeze this explicit native bundle so frontend route normalization
         // does not clear its required nominal mode.
@@ -2659,25 +2658,12 @@ fn classify_with_evidence_inner(
             {
                 counters.restore();
                 std::env::set_var(crate::frontend::object_guard::ENV, "1");
-                let counters = PublicationCounters::capture();
-                match classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false) {
-                    Ok(evidence) => evidence,
-                    // The native bridge declined the compiled source. The
-                    // compiled source is an ordinary rule-free ontology with
-                    // the same entailments over the source vocabulary, so the
-                    // automatic schedule classifies it like any other input;
-                    // the private classes are removed from its answer below.
-                    Err(OrchestrateError::OutOfFragment(reason)) if automatic_requested => {
-                        counters.restore();
-                        drop(bridge_environment);
-                        if std::env::var_os("KM_TIMING").is_some() {
-                            eprintln!("KM_TIMING ground-rule source: native bridge declined ({reason}); \
-                                classifying the compiled source on the automatic schedule");
-                        }
-                        classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false)?
-                    }
-                    Err(error) => return Err(error),
-                }
+                // A second refusal is final. Handing the compiled source to
+                // the automatic schedule instead was tried for 2.0.1 and
+                // withdrawn: the schedule then runs the consequence-based
+                // engine on a nominal-heavy source that the tableau does not
+                // take, and small inputs ran without end.
+                classify_with_evidence_mode(&initial_cfg.refresh_from_env(), input.path(), false)?
             }
             Err(error) => return Err(error),
         };

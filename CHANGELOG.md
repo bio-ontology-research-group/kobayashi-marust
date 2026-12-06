@@ -39,9 +39,6 @@ benchmark: [results/benchmarks/2026-12-06-v2.0.1/](results/benchmarks/2026-12-06
 - Rule ontologies above 16 MB, and rule compilations above 8 MB, were refused
   with "DL-safe rules reach class queries through a nominal". The bounds are
   now 1 GB and 512 MB.
-- When the tableau route declines the compiled form of a rule ontology, KM
-  classifies the compiled form on the automatic schedule instead of refusing
-  the ontology.
 - `SubObjectPropertyOf(R owl:topObjectProperty)`, a tautology, made the
   tableau route decline and the run end with "selected CB mechanism did not
   reach its complete fixpoint". The axiom is now removed before parsing.
