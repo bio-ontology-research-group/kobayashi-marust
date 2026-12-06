@@ -1,5 +1,36 @@
 # Changelog
 
+## [Unreleased]
+
+Tolerant input (`km classify --lenient`) now classifies more of the ontologies
+that 2.0.1 refused or did not finish. All changes below are exact: they do not
+change any answer, and none of them applies in strict mode.
+
+### Added
+
+- Data ranges that cannot change an answer are read as `rdfs:Literal`: a
+  datatype outside the OWL 2 datatype map where a larger datatype only weakens
+  the axiom, and any range on data properties for which no axiom names or
+  counts a value and one datatype with enough values lies in all their ranges.
+  A value of a datatype outside OWL 2 is read as "has some value", with a
+  warning. A union member that another member contains is removed.
+- Axioms about data properties that no class expression, assertion, key or
+  rule uses are removed (the property can be empty in every model).
+- String values (plain, language-tagged, `xsd:anyURI`) of data properties
+  without ranges, counts or value restrictions are read as "has some value".
+- DL-safe rules over data values are replaced by their instances over the
+  asserted values when no axiom can force an unasserted value.
+- A rule body part that shares no variable with the head becomes a rule of its
+  own; an equality between two rule variables merges them.
+- Two axioms that hold in every model are dropped:
+  `SubClassOf(C ObjectSomeValuesFrom(owl:topObjectProperty C))` and
+  `InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)`.
+  The first kept two EL ontologies away from the EL engine.
+
+### Changed
+
+- The tableau's datatype check names the datatype symbol it declines.
+
 ## [2.0.1] - 2026-12-06
 
 Tolerant input (`--lenient`) now accepts the ontologies found in the OBO

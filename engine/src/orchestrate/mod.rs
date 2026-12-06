@@ -2676,6 +2676,9 @@ fn classify_with_evidence_inner(
         // Reparse the transformed source, including its generated assertions,
         // under the ordinary ABox coverage checks. No original counts are forged.
         let input = tmpfile::TempPath::new("-ground-rules.ofn");
+        if let Some(copy) = std::env::var_os("KM_GROUND_RULE_DUMP") {
+            std::fs::write(copy, &grounded.text)?;
+        }
         std::fs::write(input.path(), grounded.text)?;
         let _trusted = TrustedRewrite::register(input.path());
         std::env::remove_var("KM_GROUND_RULE_SOURCE");
