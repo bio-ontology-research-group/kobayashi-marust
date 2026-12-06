@@ -67,12 +67,12 @@ fn owl2_datatype(iri: &str) -> bool {
         | "http://www.w3.org/2000/01/rdf-schema#Literal")
 }
 
-struct Names {
-    prefixes: Vec<(String, String)>,
+pub(super) struct Names {
+    pub(super) prefixes: Vec<(String, String)>,
 }
 
 impl Names {
-    fn full(&self, token: &str) -> Option<String> {
+    pub(super) fn full(&self, token: &str) -> Option<String> {
         if let Some(iri) = token.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
             return Some(iri.to_string());
         }

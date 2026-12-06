@@ -527,8 +527,30 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
             working = Cow::Owned(instances);
         }
+        if let Some(used) = super::idle_data_properties::encode(&working) {
+            working = Cow::Owned(used);
+        }
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
             working = Cow::Owned(plain);
+        }
+        // `SubClassOf(C ObjectSomeValuesFrom(owl:topObjectProperty C))` holds
+        // in every model: each element of C is related to itself by the top
+        // object property.
+        if working.contains("topObjectProperty") {
+            let mut out = String::with_capacity(working.len());
+            let mut dropped = false;
+            for line in working.split_inclusive('\n') {
+                let trimmed = line.trim();
+                let tautology = trimmed.strip_prefix("SubClassOf(").and_then(|rest| rest.strip_suffix("))")).is_some_and(|rest| {
+                    [" ObjectSomeValuesFrom(owl:topObjectProperty ",
+                     " ObjectSomeValuesFrom(<http://www.w3.org/2002/07/owl#topObjectProperty> "].iter().any(|middle| {
+                        rest.split_once(middle).is_some_and(|(sub, filler)| sub == filler
+                            && !sub.is_empty() && !sub.contains(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == '"'))
+                    })
+                });
+                if tautology { dropped = true; } else { out.push_str(line); }
+            }
+            if dropped { working = Cow::Owned(out); }
         }
         // The top object property is its own inverse in every model.
         const TOP: &str = "http://www.w3.org/2002/07/owl#topObjectProperty";
