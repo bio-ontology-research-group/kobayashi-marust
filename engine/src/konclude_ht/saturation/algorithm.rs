@@ -291,6 +291,11 @@ pub struct SaturationTaskHandleAlgorithm {
     /// Cutting is experimental (KM_BRIDGE_SAT_OR_PROBE_MODELS=1): a node cut
     /// loose no longer gets the flags of its source.
     pub or_choice_keep_copies: bool,
+    /// Refutation pass: the nodes "C and not E", and the disjunctions a
+    /// look-ahead was already started for at the end of the fixpoint.
+    pub refutation_todo: crate::fxhash::FxHashMap<super::super::process::SatNodeId, Vec<super::super::model::ConceptId>>,
+    pub refutation_nodes: Vec<super::super::process::SatNodeId>,
+    pub refutation_asked: crate::fxhash::FxHashSet<(super::super::process::SatNodeId, super::satellites::ConceptSaturationDescriptorId)>,
     /// Disjunct-choice pass: copies whose own look-ahead was already started.
     pub or_choice_copy_asked: crate::fxhash::FxHashSet<(super::super::process::SatNodeId, super::satellites::ConceptSaturationDescriptorId)>,
     /// KM-BRIDGE: the first node that received each value singleton, and every
@@ -431,6 +436,9 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead_no_common: std::env::var_os("KM_BRIDGE_SAT_NO_OR_COMMON").is_some(),
             or_choice_keep_copies: std::env::var_os("KM_BRIDGE_SAT_OR_PROBE_MODELS").is_none(),
             or_choice_copy_asked: Default::default(),
+            refutation_todo: Default::default(),
+            refutation_nodes: Vec::new(),
+            refutation_asked: Default::default(),
             singleton_first_carrier: Default::default(),
             singleton_carriers: Default::default(),
         }

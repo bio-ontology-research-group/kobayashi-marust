@@ -1011,6 +1011,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         may_wait: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
+        self.create_refutation_nodes(node, calc_alg_context);
         let concept = calc_alg_context.process_context().con_sat_desc(con_des).get_concept();
         super::s03::OR_CHOICE_LOG.with(|log| log.borrow_mut().push((node, concept)));
         // Copy tree below `node`, parents before children.
@@ -1121,10 +1122,25 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
     /// disjunction in its label has a disjunct there. A probe copies
     /// concepts its node has already processed and gets no critical entry
     /// for them, so this is tested here, once, on the final labels.
-    pub fn flag_open_or_lookahead_probes(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
+    ///
+    /// A refutation node with such a disjunction gets the look-ahead it
+    /// missed instead; `true` then reopens the fixpoint.
+    pub fn flag_open_or_lookahead_probes(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) -> bool {
         use super::super::model::op;
-        let probes: Vec<SatNodeId> = self.or_lookahead_probe_nodes.iter().copied().collect();
+        let mut reopened = false;
+        let probes: Vec<SatNodeId> = self
+            .or_lookahead_probe_nodes
+            .iter()
+            .chain(self.refutation_nodes.iter())
+            .copied()
+            .collect();
         for mut probe in probes {
+            {
+                let n = calc_alg_context.process_context().sat_node(probe);
+                if n.indirect_status_flags.has_clashed_flag() || n.direct_status_flags.has_clashed_flag() {
+                    continue;
+                }
+            }
             let mut disjunctions = Vec::new();
             {
                 let pc = calc_alg_context.process_context();
@@ -1145,6 +1161,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             }
             for con_des in disjunctions {
                 if self.is_critical_or_concept_descriptor_insufficient(con_des, &mut probe, calc_alg_context) {
+                    if self.refutation_nodes.contains(&probe)
+                        && self.refutation_asked.insert((probe, con_des))
+                        && self.start_or_lookahead(con_des, probe, calc_alg_context)
+                    {
+                        reopened = true;
+                        continue;
+                    }
                     self.update_direct_not_dependent_adding_individual_status_flags(
                         probe,
                         IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
@@ -1154,20 +1177,33 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 }
             }
         }
+        reopened
     }
 
-    /// Disjunct-choice pass: for every pair (C, E) of `OR_CHOICE_REFUTE` a
-    /// copy of C's node with `not E` added. It is an ordinary node; when it
-    /// ends without INSUFFICIENT and CLASHED it is a model of C outside E, so
-    /// it is listed with C's probes, whose labels bound C's subsumers.
-    pub fn create_refutation_nodes(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
+    /// Disjunct-choice pass: the pairs (C, E) of `OR_CHOICE_REFUTE`, by C's
+    /// node.
+    pub fn prepare_refutation_nodes(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
         let pairs = super::s03::OR_CHOICE_REFUTE.with(|pairs| pairs.borrow().clone());
         for (subject, excluded) in pairs {
             let node = Self::s07_concept_reference_node(subject, false, calc_alg_context);
-            if node.is_none() {
-                continue;
+            if node.is_some() {
+                self.refutation_todo.entry(node).or_default().push(excluded);
             }
-            let separated = calc_alg_context.process_context().sat_node(node).is_separated();
+        }
+    }
+
+    /// Disjunct-choice pass, before `node` (the node of a class C) takes its
+    /// first disjunct: for every open candidate E an extension node of it
+    /// with `not E`, as a probe is one with a disjunct. It is an ordinary
+    /// copy; when it ends without INSUFFICIENT and CLASHED it is a model of
+    /// C outside E, so it is listed with C's probes, whose labels bound C's
+    /// subsumers.
+    fn create_refutation_nodes(&mut self, node: SatNodeId, calc_alg_context: &mut CalculationAlgorithmContextBase) {
+        let Some(excluded) = self.refutation_todo.remove(&node) else {
+            return;
+        };
+        let separated = calc_alg_context.process_context().sat_node(node).is_separated();
+        for excluded in excluded {
             let mut copy_node = node;
             let base = self.base_extension_resolve_data_for_node(node, calc_alg_context);
             let resolve_data =
@@ -1186,6 +1222,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .process_context_mut()
                 .sat_node_reapply_concept_saturation_label_set(refuter, true);
             self.add_concept_filtered_to_individual(excluded, true, &mut refuter, calc_alg_context);
+            self.refutation_nodes.push(refuter);
             let pc = calc_alg_context.process_context_mut();
             pc.or_lookahead_choice_pass = true;
             pc.or_lookahead_probes.entry(node).or_default().push(refuter);

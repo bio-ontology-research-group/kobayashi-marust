@@ -16087,6 +16087,7 @@ fn extract_saturation_outcome(
             label_subs.dedup();
             Ok(Some(label_subs))
         };
+        let choice_pass = ctx.process_context().or_lookahead_choice_pass;
         let mut exact_by_probes = false;
         if insufficient
             && !unprocessed
@@ -16100,6 +16101,8 @@ fn extract_saturation_outcome(
             for probe in probes.into_iter().flatten() {
                 match probe_label(probe, ctx) {
                     Ok(None) => {}
+                    // A choice pass only bounds: one model is enough.
+                    Err(()) if choice_pass => {}
                     Err(()) => {
                         all_sufficient = false;
                         break;
@@ -16116,6 +16119,10 @@ fn extract_saturation_outcome(
                 }
             }
             if let (true, Some(shared)) = (all_sufficient, shared) {
+                if choice_pass {
+                    // The node's own label holds its chosen disjuncts.
+                    subs.clear();
+                }
                 subs.extend(shared.into_iter().filter(|&idx| idx != i));
                 subs.sort_unstable();
                 subs.dedup();
@@ -16567,6 +16574,15 @@ impl DisjunctChoiceBounds {
                     }
                     Some(bound) => {
                         let known = &outcome.known_subsumers[i];
+                        for c in known {
+                            if bound.binary_search(c).is_err() {
+                                eprintln!(
+                                    "BRIDGE-OR-CHOICE-BELOW {} lacks {}",
+                                    self.names.get(i).cloned().unwrap_or_default(),
+                                    self.names.get(*c).cloned().unwrap_or_default()
+                                );
+                            }
+                        }
                         let mut k = 0usize;
                         for c in bound {
                             if known.binary_search(c).is_err() {
