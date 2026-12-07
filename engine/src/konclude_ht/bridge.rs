@@ -3587,6 +3587,9 @@ pub fn datatype_bridge_route_exact(tin: &TInput, source_mode: bool) -> bool {
 /// The bridged terminology: arena ids for the TInput's named concepts/roles
 /// plus the per-clause implication concepts the probe driver re-seeds.
 pub struct Bridged {
+    /// The ABox is decided apart from the taxonomy (set by the environment
+    /// builder from `independent_component_abox_profile`).
+    abox_elided: bool,
     /// `named[i]` = the `CCATOM` concept for `TInput.concepts[i]`.
     pub named: Vec<ConceptId>,
     /// `roles[i]` = the arena role for `TInput.roles[i]`.
@@ -3690,6 +3693,13 @@ struct NominalSeed {
 impl Bridged {
     fn has_native_nominals(&self) -> bool {
         !self.nominal_seeds.is_empty()
+    }
+
+    /// Whether the saturation pass has individual nodes. An ABox decided
+    /// component by component (`independent_component_abox_profile`) changes
+    /// no class subsumption, so the pass is the one of the TBox alone.
+    fn saturates_abox(&self) -> bool {
+        self.has_native_nominals() && !self.abox_elided
     }
 }
 
@@ -6050,11 +6060,10 @@ fn independent_component_abox_profile(
         }
     }
 
-    let legacy_large_role_free = tin.nominal_abox.individuals.len()
-        >= CONDITIONAL_FULL_INDIVIDUAL_LIMIT
-        && tin.nominal_abox.role_assertions.is_empty();
+    // Without role assertions every individual is a component of its own.
+    let role_free = tin.nominal_abox.role_assertions.is_empty();
     native_nominals
-        && (legacy_large_role_free || component_enabled)
+        && (role_free || component_enabled)
         && tin.nominal_abox.negative_role_assertions.is_empty()
         && tin.nominal_abox.different.is_empty()
         && tin.nominal_abox.same.is_empty()
@@ -8999,6 +9008,7 @@ fn bridge_tinput_with_trigger_absorption(
     certified_unsatisfiable.sort_unstable();
     certified_unsatisfiable.dedup();
     Bridged {
+        abox_elided: false,
         named,
         roles,
         tbox,
@@ -10569,7 +10579,7 @@ fn fresh_bridge_env_with_trigger_absorption_init(
         ctx.ontology_arenas_mut().alloc_concept(c)
     };
     ctx.processing_data_box_mut().ontology_top_concept = top;
-    let bridged = bridge_tinput_with_trigger_absorption(&mut ctx, tin, trigger_absorb);
+    let mut bridged = bridge_tinput_with_trigger_absorption(&mut ctx, tin, trigger_absorb);
     algo.singleton_concepts = bridged.singleton_concepts.clone();
     // `CCalculationConfigurationExtension` enables direct rule preprocessing
     // in Konclude's production completion tasks. In particular, a freshly
@@ -10587,6 +10597,7 @@ fn fresh_bridge_env_with_trigger_absorption_init(
         bridged.has_native_nominals(),
         std::env::var_os("KM_HT_COMPONENT_ABOX").is_some(),
     );
+    bridged.abox_elided = independent_abox_elided;
     algo.conf_direct_rule_preprocessing = card_nominal_profile;
     algo.conf_cache_oriented_or_ordering =
         card_nominal_profile || (bridged.source_tbox && tin.number && !bridged.has_native_nominals());
@@ -16171,7 +16182,7 @@ fn extract_saturation_outcome(
                     index != i && subs.binary_search(&index).is_err()
                 })
             });
-        if !missing_equivalence && (!bridged.has_native_nominals() || bridged.unguarded_top_gcis == 0) {
+        if !missing_equivalence && (!bridged.saturates_abox() || bridged.unguarded_top_gcis == 0) {
             certain_subsumers[i] = Some(subs);
         }
     }
@@ -16210,12 +16221,14 @@ pub fn bridged_saturate(tin: &TInput) -> Option<SaturationOutcome> {
     if !bridge_input_guard(tin) {
         return None;
     }
-    bridged_saturate_with_trigger_absorption(tin, std::env::var_os("KM_TRIGGER_ABSORB").is_some())
+    bridged_saturate_with_trigger_absorption(tin, std::env::var_os("KM_TRIGGER_ABSORB").is_some(), false)
 }
 
 fn bridged_saturate_with_trigger_absorption(
     tin: &TInput,
     trigger_absorb: bool,
+    // The caller has decided the ABox apart (`Bridged::abox_elided`).
+    abox_decided: bool,
 ) -> Option<SaturationOutcome> {
     // This private entry point is also used by classification's pre-pass.
     // Recheck the shared fence before building or extracting any certificate.
@@ -16224,7 +16237,7 @@ fn bridged_saturate_with_trigger_absorption(
     }
     if has_builtin_top_role(tin)
         || has_fixed_datatype_object_position(tin)
-        || has_any_nominal_input(tin)
+        || (has_any_nominal_input(tin) && !abox_decided)
     {
         return None;
     }
@@ -16236,7 +16249,7 @@ fn bridged_saturate_with_trigger_absorption(
     }
     let (_completion_algo, mut ctx, bridged) =
         fresh_bridge_env_with_trigger_absorption(tin, trigger_absorb);
-    if bridged.unsupported > 0 {
+    if bridged.unsupported > 0 || bridged.saturates_abox() {
         return None;
     }
     if !run_bridged_saturation(&mut ctx, &bridged) {
@@ -16352,7 +16365,7 @@ fn refine_outcome_with_disjunct_choices(
 }
 
 fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
-    std::env::var_os("KM_BRIDGE_NO_OR_CHOICE").is_none() && !bridged.has_native_nominals()
+    std::env::var_os("KM_BRIDGE_NO_OR_CHOICE").is_none() && !bridged.saturates_abox()
 }
 
 /// Inputs above this many named concepts run the choice passes BEFORE the
@@ -16650,8 +16663,9 @@ fn saturation_exact_negated_self(
     let mut exact = crate::fxhash::FxHashSet::default();
     if bridged.irreflexive_self_concepts.is_empty()
         || std::env::var_os("KM_BRIDGE_SAT_NEG_SELF_ELSE").is_some()
-        || bridged.nominal_seeds.iter().any(|seed| !seed.role_assertions.is_empty())
-        || bridged.direct_native_role_assertions
+        || (bridged.saturates_abox()
+            && (bridged.nominal_seeds.iter().any(|seed| !seed.role_assertions.is_empty())
+                || bridged.direct_native_role_assertions))
     {
         return exact;
     }
@@ -16731,8 +16745,9 @@ fn saturation_exact_disjoint_roles(
 ) -> crate::fxhash::FxHashSet<RoleId> {
     let mut exact = crate::fxhash::FxHashSet::default();
     if std::env::var_os("KM_BRIDGE_SAT_DISJOINT_ELSE").is_some()
-        || bridged.nominal_seeds.iter().any(|seed| !seed.role_assertions.is_empty())
-        || bridged.direct_native_role_assertions
+        || (bridged.saturates_abox()
+            && (bridged.nominal_seeds.iter().any(|seed| !seed.role_assertions.is_empty())
+                || bridged.direct_native_role_assertions))
     {
         return exact;
     }
@@ -16870,7 +16885,7 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     // Look-ahead on unresolved disjunctions: pure-TBox saturation only (a
     // probe is a copy of a class node; individual nodes are excluded).
     sat_algo.or_lookahead = std::env::var_os("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD").is_none()
-        && !bridged.has_native_nominals();
+        && !bridged.saturates_abox();
     configure_production_saturation(&mut sat_algo);
     let preparation_started = std::time::Instant::now();
     let preparation_budget =
@@ -16904,7 +16919,7 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     // checking. Running the concept wave to completion first would copy an
     // already-insufficient TOP status into every later assertion extension;
     // adding a satisfying class assertion cannot retract that monotone flag.
-    let native_nodes = if bridged.has_native_nominals() {
+    let native_nodes = if bridged.saturates_abox() {
         let Some(native_nodes) =
             build_native_abox_saturation_seeds(&mut sat_algo, ctx, bridged, preparation_deadline)
         else {
@@ -19023,7 +19038,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         // the choice passes know which candidates are open. If they settle
         // every subject, its outcome is all that is needed; otherwise the
         // ordinary pass below runs again in the environment of the probes.
-        if let Some(mut ordinary) = bridged_saturate_with_trigger_absorption(tin, trigger_absorb) {
+        if let Some(mut ordinary) = bridged_saturate_with_trigger_absorption(tin, trigger_absorb, bridged.abox_elided) {
             let bounds = refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut ordinary, progress);
             if pending.iter().all(|&s| s >= n_named || ordinary.label_certified(s)) {
                 precomputed_saturation_outcome = Some(ordinary);
@@ -19076,7 +19091,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
             extracted
         } else {
-            bridged_saturate_with_trigger_absorption(tin, trigger_absorb)
+            bridged_saturate_with_trigger_absorption(tin, trigger_absorb, false)
         };
         if let Some(mut outcome) = outcome {
             if saturation_complete {
@@ -35823,7 +35838,7 @@ mod bridge_role_disjointness_tests {
             "IrreflexiveObjectProperty(:s) SubClassOf(:A ObjectSomeValuesFrom(:s :B)) \
              SubClassOf(:B :D) SubClassOf(ObjectSomeValuesFrom(:s :D) :F)");
         let tin = tinput(&text);
-        let outcome = bridged_saturate_with_trigger_absorption(&tin, true).expect("saturates");
+        let outcome = bridged_saturate_with_trigger_absorption(&tin, true, false).expect("saturates");
         let a = id(&tin.concepts, "A");
         assert_eq!(outcome.sat_verdict[a], Some(false), "A is settled by saturation");
         let (result, names) = classify(&text);
@@ -35876,7 +35891,7 @@ mod bridge_role_disjointness_tests {
     fn settled_by_choice(text: &str, class: &str) -> bool {
         let tin = tinput(text);
         let (_algo, _ctx, bridged) = fresh_bridge_env_with_trigger_absorption(&tin, true);
-        let mut outcome = bridged_saturate_with_trigger_absorption(&tin, true).expect("saturates");
+        let mut outcome = bridged_saturate_with_trigger_absorption(&tin, true, false).expect("saturates");
         let subject = id(&tin.concepts, class);
         assert_eq!(outcome.sat_verdict[subject], None, "{class} is unknown before the choice passes");
         refine_outcome_with_disjunct_choices(&tin, true, &bridged, &mut outcome, false);

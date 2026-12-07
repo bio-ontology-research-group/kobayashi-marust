@@ -47,6 +47,7 @@ pub mod syntax;
 pub mod top_role;
 pub mod universal_role;
 pub(crate) mod has_key;
+pub(crate) mod closed_enumerations;
 pub(crate) mod data_rule_tables;
 pub(crate) mod free_datatypes;
 pub(crate) mod idle_data_properties;

@@ -1,0 +1,258 @@
+//! Exact source rewrite: an enumerated class that nothing else refers to.
+//!
+//! `EquivalentClasses(X ObjectOneOf(a1 ... an))` is closed when, outside
+//! annotations and declarations, the class X occurs otherwise only as the
+//! whole subclass of `SubClassOf(X E)` and in `ClassAssertion(X ai)`, and the
+//! individuals a1 ... an occur otherwise only in such an assertion and in
+//! `DifferentIndividuals` among themselves. The axiom is replaced by
+//! `ClassAssertion(X a1) ... ClassAssertion(X an)`.
+//!
+//! The source entails the result. A model of the result becomes a model of
+//! the source by shrinking X to the elements named a1 ... an: X is the
+//! subclass wherever it occurs, so every axiom still holds, and no other
+//! class expression reads X, so no other class changes its extension. An
+//! element of X outside a class D can first be given the name a1: a1 has no
+//! other axiom than the ones above, and if the element is one of the other ai
+//! already, no renaming is needed. So the class hierarchy, the unsatisfiable
+//! classes and consistency are the same.
+//!
+//! When the result has no nominal, no top object property, no key and no
+//! rule left, a `DifferentIndividuals` among the members of one closed
+//! enumeration is removed too: such an ontology is closed under disjoint
+//! unions, and in two copies of a model two members that name one element
+//! can name its two copies.
+//!
+//! Without this, three enumerated annotation value classes (IAO curation
+//! status and the like) keep a large ontology away from the saturation
+//! passes, which have no exact reading for nominals.
+//! `KM_NO_CLOSED_ENUMERATIONS` disables it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::free_datatypes::Names;
+use super::parse::strip_annotations;
+use super::sexpr::{tokens, Node, Parser};
+
+const BUILTIN: &str = "http://www.w3.org/2002/07/owl#";
+
+fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
+    match node {
+        Node::Atom(token) => out.push(token),
+        Node::List("Annotation", _) => {}
+        Node::List(_, args) => for arg in args { atoms(arg, out); },
+    }
+}
+
+/// The end of the axiom whose keyword starts at `start`.
+fn axiom_end(text: &str, start: usize) -> Option<usize> {
+    let base = text.as_ptr() as usize;
+    let mut depth = 0usize;
+    for token in tokens(&text[start..]) {
+        match token {
+            "(" => depth += 1,
+            ")" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 { return Some(token.as_ptr() as usize - base + 1); }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// An enumeration axiom: where it starts, the class, the individuals (full
+/// IRIs), and its replacement.
+struct Enumeration {
+    start: usize,
+    class: String,
+    members: Vec<String>,
+    assertions: String,
+}
+
+/// The source with each closed enumeration replaced by its class assertions,
+/// or `None`.
+pub fn encode(text: &str) -> Option<String> {
+    if std::env::var_os("KM_NO_CLOSED_ENUMERATIONS").is_some() || !text.contains("ObjectOneOf") {
+        return None;
+    }
+    let mut parser = Parser::new(text);
+    let mut names = Names { prefixes: Vec::new() };
+    while parser.peek() == Some("Prefix") {
+        let Ok(Node::List(_, args)) = parser.parse() else { return None };
+        let parts: Option<Vec<&str>> = args.iter().map(Node::as_atom).collect();
+        let declaration = parts?.concat();
+        if let Some((prefix, value)) = declaration.split_once(":=") {
+            if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
+                names.prefixes.push((prefix.to_string(), iri.to_string()));
+            }
+        }
+    }
+    if parser.next_tok() != Some("Ontology") || parser.next_tok() != Some("(") {
+        return None;
+    }
+    let base = text.as_ptr() as usize;
+    let mut enumerations: Vec<Enumeration> = Vec::new();
+    // (class, individual) of each `ClassAssertion` of a named class.
+    let mut assertions: Vec<(String, String)> = Vec::new();
+    let mut different: Vec<(usize, Vec<String>)> = Vec::new();
+    // Names some other axiom reads; a class or individual here is not closed.
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    loop {
+        match parser.peek() {
+            None => return None,
+            Some(")") => break,
+            Some(_) => {
+                let Ok(node) = parser.parse() else { return None };
+                let Node::List(kind, raw) = &node else { continue };
+                let args = strip_annotations(raw);
+                let name = |n: &Node<'_>| n.as_atom().and_then(|t| names.full(t));
+                match *kind {
+                    "Declaration" | "AnnotationAssertion" | "SubAnnotationPropertyOf" | "AnnotationPropertyDomain"
+                    | "AnnotationPropertyRange" | "Import" | "Annotation" => continue,
+                    "EquivalentClasses" if args.len() == 2 => {
+                        let (class, list) = match (args[0], args[1]) {
+                            (class, Node::List("ObjectOneOf", list)) | (Node::List("ObjectOneOf", list), class) => {
+                                (name(class), Some(list))
+                            }
+                            _ => (None, None),
+                        };
+                        let members: Option<Vec<String>> = list.and_then(|list| list.iter().map(name).collect());
+                        if let (Some(class), Some(members), Some(list)) = (class, members, list) {
+                            let written = args.iter().find_map(|n| n.as_atom())?;
+                            let assertions = list
+                                .iter()
+                                .filter_map(Node::as_atom)
+                                .map(|member| format!("ClassAssertion({written} {member})"))
+                                .collect::<Vec<_>>()
+                                .join("\n");
+                            enumerations.push(Enumeration {
+                                start: kind.as_ptr() as usize - base,
+                                class,
+                                members,
+                                assertions,
+                            });
+                            continue;
+                        }
+                    }
+                    "SubClassOf" if args.len() == 2 && name(args[0]).is_some() => {
+                        let mut read = Vec::new();
+                        atoms(args[1], &mut read);
+                        used.extend(read.into_iter().filter_map(|t| names.full(t)));
+                        continue;
+                    }
+                    "ClassAssertion" if args.len() == 2 => {
+                        if let (Some(class), Some(individual)) = (name(args[0]), name(args[1])) {
+                            assertions.push((class, individual));
+                            continue;
+                        }
+                    }
+                    "DifferentIndividuals" => {
+                        let members: Option<Vec<String>> = args.iter().map(|n| name(n)).collect();
+                        if let Some(members) = members {
+                            different.push((kind.as_ptr() as usize - base, members));
+                            continue;
+                        }
+                    }
+                    _ => {}
+                }
+                let mut read = Vec::new();
+                atoms(&node, &mut read);
+                used.extend(read.into_iter().filter_map(|t| names.full(t)));
+            }
+        }
+    }
+    if enumerations.is_empty() { return None; }
+    // A class with two enumerations, or an individual in two, is not closed.
+    let mut owners: BTreeMap<&str, usize> = BTreeMap::new();
+    for e in &enumerations {
+        *owners.entry(e.class.as_str()).or_default() += 1;
+        for m in &e.members { *owners.entry(m.as_str()).or_default() += 1; }
+    }
+    let mut spans: BTreeMap<usize, (usize, &str)> = BTreeMap::new();
+    let mut inequalities: Vec<usize> = Vec::new();
+    for e in &enumerations {
+        let member = |individual: &String| e.members.contains(individual);
+        let closed = !e.class.starts_with(BUILTIN)
+            && owners[e.class.as_str()] == 1
+            && !used.contains(&e.class)
+            && e.members.iter().all(|m| owners[m.as_str()] == 1 && !used.contains(m))
+            && assertions.iter().all(|(class, individual)| (*class == e.class) == member(individual))
+            && different.iter().all(|(_, group)| !group.iter().any(member) || group.iter().all(member));
+        if !closed { continue; }
+        spans.insert(e.start, (axiom_end(text, e.start)?, e.assertions.as_str()));
+        for (start, group) in &different {
+            let distinct = group.iter().collect::<BTreeSet<_>>().len() == group.len();
+            if distinct && group.iter().all(member) {
+                inequalities.push(*start);
+            }
+        }
+    }
+    if spans.is_empty() { return None; }
+    let replaced = spans.len();
+    let other_enumerations = text.matches("ObjectOneOf").count() - replaced;
+    if other_enumerations == 0
+        && !["ObjectHasValue", "topObjectProperty", "HasKey", "DLSafeRule"].iter().any(|word| text.contains(word))
+    {
+        for start in inequalities {
+            spans.insert(start, (axiom_end(text, start)?, ""));
+        }
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (start, (end, assertions)) in &spans {
+        out.push_str(&text[copied..*start]);
+        out.push_str(assertions);
+        copied = *end;
+    }
+    out.push_str(&text[copied..]);
+    if std::env::var_os("KM_TIMING").is_some() {
+        eprintln!("KM_TIMING closed enumerations: {replaced} axiom(s) replaced by class assertions");
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::encode;
+
+    fn ontology(axioms: &str) -> String {
+        format!("Prefix(:=<http://e/>)\nOntology(<http://e/o>\n{axioms}\n)\n")
+    }
+
+    #[test]
+    fn closed_enumeration_becomes_assertions() {
+        let out = encode(&ontology(
+            "SubClassOf(:X :P)\nEquivalentClasses(:X ObjectOneOf(:a :b))\nClassAssertion(:X :a)\n\
+             DifferentIndividuals(:a :b)\nSubClassOf(:C ObjectSomeValuesFrom(:r :D))",
+        ))
+        .unwrap();
+        assert!(!out.contains("ObjectOneOf"));
+        assert!(out.contains("ClassAssertion(:X :a)\nClassAssertion(:X :b)"));
+        assert!(!out.contains("DifferentIndividuals"));
+        let kept = encode(&ontology(
+            "EquivalentClasses(:X ObjectOneOf(:a :b))\nDifferentIndividuals(:a :b)\n\
+             SubClassOf(:C ObjectHasValue(:r :c))",
+        ))
+        .unwrap();
+        assert!(kept.contains("DifferentIndividuals(:a :b)") && !kept.contains("ObjectOneOf"));
+    }
+
+    #[test]
+    fn enumeration_in_use_is_kept() {
+        for other in [
+            "SubClassOf(:C ObjectSomeValuesFrom(:r :X))",
+            "SubClassOf(:C :X)",
+            "ObjectPropertyAssertion(:r :a :c)",
+            "ClassAssertion(:D :a)",
+            "ClassAssertion(:X :c)",
+            "DifferentIndividuals(:a :c)",
+            "EquivalentClasses(:X ObjectOneOf(:c))",
+            "SubClassOf(:X ObjectHasValue(:r :b))",
+            "ObjectPropertyRange(:r :X)",
+        ] {
+            let text = ontology(&format!("EquivalentClasses(:X ObjectOneOf(:a :b))\n{other}"));
+            assert!(encode(&text).is_none(), "{other}");
+        }
+        assert!(encode(&ontology("EquivalentClasses(owl:Thing ObjectOneOf(:a))")).is_none());
+    }
+}
