@@ -1190,6 +1190,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if self.flag_open_or_lookahead_probes(calc_alg_context) {
                 continue 'fixpoint;
             }
+            self.report_refutation_nodes(calc_alg_context);
             break;
         }
 

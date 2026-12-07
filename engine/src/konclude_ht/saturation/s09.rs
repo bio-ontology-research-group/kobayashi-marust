@@ -1202,6 +1202,35 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         reopened
     }
 
+    /// Diagnostic (KM_SAT_REFUTE_TRACE): how the refutation nodes ended.
+    pub fn report_refutation_nodes(&self, calc_alg_context: &CalculationAlgorithmContextBase) {
+        if std::env::var_os("KM_SAT_REFUTE_TRACE").is_none() {
+            return;
+        }
+        let tag = |node: SatNodeId| {
+            let pc = calc_alg_context.process_context();
+            let reference = pc.sat_node(node).get_saturation_concept_reference_linking();
+            if reference.is_some() {
+                let concept = pc.extended_con_ref_linking_data(reference).get_saturation_concept();
+                format!("{concept:?}")
+            } else {
+                String::from("none")
+            }
+        };
+        for (node, excluded) in &self.refutation_todo {
+            eprintln!("SAT-REFUTE never created: class={} candidates={}", tag(*node), excluded.len());
+        }
+        for &refuter in &self.refutation_nodes {
+            let n = calc_alg_context.process_context().sat_node(refuter);
+            eprintln!(
+                "SAT-REFUTE node={} clashed={} insufficient={}",
+                refuter.raw,
+                n.indirect_status_flags.has_clashed_flag() || n.direct_status_flags.has_clashed_flag(),
+                n.indirect_status_flags.has_insufficient_flag() || n.direct_status_flags.has_insufficient_flag(),
+            );
+        }
+    }
+
     /// Disjunct-choice pass: the pairs (C, E) of `OR_CHOICE_REFUTE`, by C's
     /// node.
     pub fn prepare_refutation_nodes(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
@@ -1209,23 +1238,22 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         for (subject, excluded) in pairs {
             let node = Self::s07_concept_reference_node(subject, false, calc_alg_context);
             if node.is_some() {
-                self.refutation_todo.entry(node).or_default().push(excluded);
+                self.refutation_todo.entry(node).or_default().push((subject, excluded));
             }
         }
     }
 
     /// Disjunct-choice pass, before `node` (the node of a class C) takes its
-    /// first disjunct: for every open candidate E an extension node of it
-    /// with `not E`, as a probe is one with a disjunct. It is an ordinary
-    /// copy; when it ends without INSUFFICIENT and CLASHED it is a model of
-    /// C outside E, so it is listed with C's probes, whose labels bound C's
-    /// subsumers.
+    /// first disjunct: for every open candidate E a root node for `C and
+    /// not E`. It is no copy of C's node, so it makes its own choices; when
+    /// it ends without INSUFFICIENT and CLASHED it is a model of C outside
+    /// E, so it is listed with C's probes, whose labels bound C's subsumers.
     fn create_refutation_nodes(&mut self, node: SatNodeId, calc_alg_context: &mut CalculationAlgorithmContextBase) {
         let Some(excluded) = self.refutation_todo.remove(&node) else {
             return;
         };
         let separated = calc_alg_context.process_context().sat_node(node).is_separated();
-        for excluded in excluded {
+        for (subject, excluded) in excluded {
             let mut copy_node = node;
             let base = self.base_extension_resolve_data_for_node(node, calc_alg_context);
             let resolve_data =
@@ -1238,12 +1266,21 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             {
                 continue;
             }
-            let mut refuter = self.create_resolved_individual_node(resolve_data, &mut copy_node, true, calc_alg_context);
+            let mut refuter =
+                self.create_resolved_individual_node(resolve_data, &mut SatNodeId::NONE, true, calc_alg_context);
             calc_alg_context.process_context_mut().sat_node_mut(refuter).set_separated(separated);
             let _ = calc_alg_context
                 .process_context_mut()
                 .sat_node_reapply_concept_saturation_label_set(refuter, true);
+            let top = calc_alg_context.processing_data_box().ontology_top_concept;
+            if top.is_some() {
+                self.add_concept_filtered_to_individual(top, false, &mut refuter, calc_alg_context);
+            }
+            self.add_concept_filtered_to_individual(subject, false, &mut refuter, calc_alg_context);
             self.add_concept_filtered_to_individual(excluded, true, &mut refuter, calc_alg_context);
+            if std::env::var_os("KM_SAT_REFUTE_TRACE").is_some() {
+                eprintln!("SAT-REFUTE node={} is {subject:?} and not {excluded:?}", refuter.raw);
+            }
             self.refutation_nodes.push(refuter);
             let pc = calc_alg_context.process_context_mut();
             pc.or_lookahead_choice_pass = true;

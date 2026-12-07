@@ -293,7 +293,7 @@ pub struct SaturationTaskHandleAlgorithm {
     pub or_choice_keep_copies: bool,
     /// Refutation pass: the nodes "C and not E", and the disjunctions a
     /// look-ahead was already started for at the end of the fixpoint.
-    pub refutation_todo: crate::fxhash::FxHashMap<super::super::process::SatNodeId, Vec<super::super::model::ConceptId>>,
+    pub refutation_todo: crate::fxhash::FxHashMap<super::super::process::SatNodeId, Vec<(super::super::model::ConceptId, super::super::model::ConceptId)>>,
     pub refutation_nodes: Vec<super::super::process::SatNodeId>,
     pub refutation_asked: crate::fxhash::FxHashSet<(super::super::process::SatNodeId, super::satellites::ConceptSaturationDescriptorId)>,
     /// Disjunct-choice pass: copies whose own look-ahead was already started.

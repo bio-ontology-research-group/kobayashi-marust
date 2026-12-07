@@ -755,12 +755,18 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // `initializeIndividualNodeByCoping` performs the copy initialization
         // itself (C++ 2346 -> 2022). Calling the raw node initializer first
         // duplicates the copy setup and its dependent-link registration.
-        self.initialize_individual_node_by_coping(
-            resolved_node,
-            *copy_indi_proc_sat_node,
-            false,
-            calc_alg_context,
-        );
+        if copy_indi_proc_sat_node.is_some() {
+            self.initialize_individual_node_by_coping(
+                resolved_node,
+                *copy_indi_proc_sat_node,
+                false,
+                calc_alg_context,
+            );
+        } else {
+            // KM extension (refutation nodes): a root node, as a class node
+            // gets in `initialize_initializing_concepts`.
+            calc_alg_context.process_context_mut().sat_node_mut(resolved_node).set_reference_mode(4);
+        }
 
         calc_alg_context
             .process_context_mut()

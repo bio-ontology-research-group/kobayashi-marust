@@ -16516,23 +16516,27 @@ impl DisjunctChoiceBounds {
         if std::env::var_os("KM_BRIDGE_NO_OR_REFUTE").is_some() {
             return;
         }
-        for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
-            let (None, Some(bound)) = (outcome.sat_verdict[i], self.upper[i].as_ref()) else {
-                continue;
-            };
-            for &c in bound {
-                if outcome.known_subsumers[i].binary_search(&c).is_err() {
-                    self.refute.push((i, c));
+        // The refutation pass, once per choice policy until nothing is open.
+        let policies = std::env::var("KM_BRIDGE_OR_REFUTE_POLICY").unwrap_or_else(|_| String::from("last"));
+        for policy in policies.split(',') {
+            for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
+                let (None, Some(bound)) = (outcome.sat_verdict[i], self.upper[i].as_ref()) else {
+                    continue;
+                };
+                for &c in bound {
+                    if outcome.known_subsumers[i].binary_search(&c).is_err() {
+                        self.refute.push((i, c));
+                    }
                 }
             }
-        }
-        if self.refute.is_empty() {
-            return;
-        }
-        let finished = self.add_pass(tin, trigger_absorb, true, false, progress).is_some();
-        self.refute.clear();
-        if finished {
-            self.apply(outcome, progress);
+            if self.refute.is_empty() {
+                return;
+            }
+            let finished = self.add_pass(tin, trigger_absorb, policy == "last", policy == "mixed", progress).is_some();
+            self.refute.clear();
+            if finished {
+                self.apply(outcome, progress);
+            }
         }
     }
 
