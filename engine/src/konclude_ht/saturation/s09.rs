@@ -872,7 +872,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 {
                     // Decided in `resolve_or_lookahead` once the probes are
                     // saturated.
-                } else if let (true, Some(pick_last)) = (unresolved, choice) {
+                } else if let (true, Some(pick_last), false) = (
+                    unresolved,
+                    choice,
+                    // A blind choice inside a probe can clash the probe and so
+                    // "refute" a disjunct that is possible: probes get the
+                    // ordinary treatment below instead.
+                    self.or_lookahead_probe_nodes.contains(indi_proc_sat_node),
+                ) {
                     // KM extension: the disjunct-choice pass (bridge
                     // `refine_outcome_with_disjunct_choices`). No disjunct is
                     // in the saturated label, so the disjunction is satisfied
@@ -892,7 +899,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     let picked = if pick_last { operands[operands.len() - 1] } else { operands[0] };
                     super::s03::OR_CHOICE_FIRED.with(|fired| fired.set(fired.get() + 1));
                     let node = *indi_proc_sat_node;
-                    self.apply_disjunct_choice(node, critical_con_des, picked, negation, calc_alg_context);
+                    let _ = self.apply_disjunct_choice(node, critical_con_des, picked, negation, false, calc_alg_context);
                 } else if unresolved {
                     self.insufficient_or_count += 1;
                     if std::env::var_os("KM_SAT_OR_TRACE").is_some() {
@@ -1000,8 +1007,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         con_des: ConceptSaturationDescriptorId,
         picked: NegLink<ConceptId>,
         negation: bool,
+        may_wait: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
-    ) {
+    ) -> bool {
         // Copy tree below `node`, parents before children.
         let mut order: Vec<(SatNodeId, usize)> = vec![(node, usize::MAX)];
         let mut seen: HashSet<SatNodeId> = HashSet::default();
@@ -1038,6 +1046,27 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 satisfied_below[order[i].1] = true;
             }
         }
+        // Copies that would inherit the disjunct decide for themselves
+        // first: a copy may refute a disjunct the node cannot. Their
+        // look-ahead is started here and the node's own choice waits a round
+        // (`false`).
+        let mut started = false;
+        for i in 1..order.len() {
+            if unresolved[i]
+                && may_wait
+                && self.or_choice_copy_asked.insert((order[i].0, con_des))
+                && self.start_or_lookahead(con_des, order[i].0, calc_alg_context)
+            {
+                started = true;
+            }
+        }
+        if started {
+            return false;
+        }
+        if let Some(own) = calc_alg_context.process_context().or_lookahead_probes.get(&node).cloned() {
+            let own: Vec<(NegLink<ConceptId>, SatNodeId)> = own.into_iter().map(|probe| (picked, probe)).collect();
+            self.detach_or_lookahead_probes(node, &own, calc_alg_context);
+        }
         // `given[i]`: the disjunct reaches node i through an ancestor.
         let mut given = vec![false; order.len()];
         for i in 0..order.len() {
@@ -1065,8 +1094,47 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
                 self.set_insufficient_node_occured(calc_alg_context);
             } else {
+                // Copies that already satisfy the disjunction keep their own
+                // disjunct: cut them loose first (as the probes are).
+                let satisfied: Vec<SatNodeId> = (i + 1..order.len())
+                    .filter(|&j| order[j].1 == i && !unresolved[j])
+                    .map(|j| order[j].0)
+                    .collect();
+                if !satisfied.is_empty() && !self.or_choice_keep_copies {
+                    calc_alg_context
+                        .process_context_mut()
+                        .sat_node_mut(target)
+                        .depending_indi_node_linker
+                        .retain(|link| !satisfied.contains(&link.target));
+                }
                 self.add_concepts_filtered_to_individual(&[picked], negation, &mut target, calc_alg_context);
                 given[i] = true;
+            }
+        }
+        true
+    }
+
+    /// Disjunct-choice pass: cut the probes of one disjunction loose from
+    /// their node before the node takes a disjunct of that disjunction. A
+    /// copy inherits what its source gets later; a probe must keep showing
+    /// the node with the probe's own disjunct. From here on it is saturated
+    /// on its own, from the node's label as of now.
+    fn detach_or_lookahead_probes(
+        &mut self,
+        node: SatNodeId,
+        probes: &[(NegLink<ConceptId>, SatNodeId)],
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        for (_, probe) in probes {
+            let source = calc_alg_context.process_context().sat_node(*probe).get_copy_individual_node();
+            for holder in [node, source] {
+                if holder.is_some() {
+                    calc_alg_context
+                        .process_context_mut()
+                        .sat_node_mut(holder)
+                        .depending_indi_node_linker
+                        .retain(|link| link.target != *probe);
+                }
             }
         }
     }
@@ -1206,12 +1274,30 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             n.indirect_status_flags.has_clashed_flag() || n.direct_status_flags.has_clashed_flag()
         };
         let mut changed = false;
+        // Disjunct-choice pass: one choice per node and round. The probes of
+        // the node's other disjunctions first take in the chosen disjunct.
+        let mut chosen: HashSet<SatNodeId> = HashSet::default();
         for (mut node, con_des, probes) in pending {
             if clashed(node, calc_alg_context) {
                 continue;
             }
+            if chosen.contains(&node) {
+                self.or_lookahead_pending.push((node, con_des, probes));
+                continue;
+            }
             if !self.is_critical_or_concept_descriptor_insufficient(con_des, &mut node, calc_alg_context) {
-                continue; // a disjunct arrived in the meantime
+                // A disjunct arrived in the meantime. In a disjunct-choice
+                // pass the probes still show the node with each disjunct.
+                if choice.is_some() {
+                    calc_alg_context.process_context_mut().or_lookahead_choice_pass = true;
+                    calc_alg_context
+                        .process_context_mut()
+                        .or_lookahead_probes
+                        .entry(node)
+                        .or_default()
+                        .extend(probes.iter().map(|(_, probe)| *probe));
+                }
+                continue;
             }
             let negation = calc_alg_context.process_context().con_sat_desc(con_des).get_negation();
             let survivors: Vec<NegLink<ConceptId>> = probes
@@ -1225,7 +1311,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 calc_alg_context
                     .process_context_mut()
                     .or_lookahead_probes
-                    .insert(node, probes.iter().map(|(_, probe)| *probe).collect());
+                    .entry(node)
+                    .or_default()
+                    .extend(probes.iter().map(|(_, probe)| *probe));
             }
             let picked = match (survivors.len(), choice) {
                 (0, _) => {
@@ -1249,7 +1337,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             };
             match picked {
                 Some(picked) if survivors.len() >= 2 => {
-                    self.apply_disjunct_choice(node, con_des, picked, negation, calc_alg_context);
+                    if self.apply_disjunct_choice(node, con_des, picked, negation, true, calc_alg_context) {
+                        chosen.insert(node);
+                    } else {
+                        // Waits for its copies; asked again next round.
+                        super::s03::OR_CHOICE_FIRED.with(|fired| fired.set(fired.get() - 1));
+                        self.or_lookahead_pending.push((node, con_des, probes.clone()));
+                    }
                 }
                 Some(picked) => {
                     self.add_concepts_filtered_to_individual(

@@ -16394,6 +16394,11 @@ impl DisjunctChoiceBounds {
         let choice = extract_saturation_outcome(&mut ctx, &choice_bridged);
         drop(ctx);
         if let Ok(watch) = std::env::var("KM_BRIDGE_OR_CHOICE_WATCH") {
+            if watch == "clashed" && !pick_last {
+                for (i, concept) in choice_bridged.named.iter().enumerate() {
+                    eprintln!("BRIDGE-OR-CHOICE-CONCEPT {concept:?} {}", tin.concepts[i]);
+                }
+            }
             for (i, name) in tin.concepts.iter().enumerate() {
                 let clashed_watch = watch == "clashed"
                     && choice.sat_verdict.get(i) == Some(&Some(true))
