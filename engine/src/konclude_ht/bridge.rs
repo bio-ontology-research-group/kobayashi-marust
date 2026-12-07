@@ -16031,13 +16031,116 @@ fn extract_saturation_outcome(
             sat_verdict[i] = Some(true);
             continue;
         }
-        if insufficient && !trust_insufficient || unprocessed || eq_candidate_present && r_eqprob {
+        // KM extension: exact by look-ahead. The node was left with two or
+        // more possible disjuncts d1..dk of a disjunction in its label, and a
+        // probe (its label plus dj) was saturated for each. If every probe
+        // that did not clash is sufficient, each is a model of the class with
+        // an exact label, and a clashed probe refutes its disjunct. The class
+        // is then satisfiable and its subsumers are exactly what all
+        // unclashed probes share. (In a disjunct-choice pass the same set is
+        // an upper bound.)
+        // The named label of a probe: `Ok(None)` clashed, `Err` not sufficient.
+        let probe_label = |probe: super::process::SatNodeId,
+                           ctx: &CalculationAlgorithmContextBase|
+         -> Result<Option<Vec<usize>>, ()> {
+            let (p_clash, p_insuf, p_unproc, p_eqprob) = read(probe, ctx);
+            if p_clash {
+                return Ok(None);
+            }
+            if p_insuf
+                || p_unproc
+                || p_eqprob
+                || ctx.process_context().sat_node(probe).has_substitute_individual_node()
+            {
+                return Err(());
+            }
+            let mut label_subs: Vec<usize> = Vec::new();
+            let label = ctx.process_context().sat_node(probe).reapply_con_sat_label_set;
+            let mut des = if label.is_some() {
+                ctx.process_context()
+                    .reapply_con_sat_label_set(label)
+                    .get_concept_saturation_description_linker()
+            } else {
+                super::saturation::satellites::ConceptSaturationDescriptorId::NONE
+            };
+            while des.is_some() {
+                let (concept, negated, next) = {
+                    let d = ctx.process_context().con_sat_desc(des);
+                    (d.get_concept(), d.get_negation(), d.get_next_concept_desciptor())
+                };
+                if !negated {
+                    if let Some(&idx) = named_index.get(&concept) {
+                        label_subs.push(idx);
+                    }
+                }
+                des = next;
+            }
+            label_subs.sort_unstable();
+            label_subs.dedup();
+            Ok(Some(label_subs))
+        };
+        let mut exact_by_probes = false;
+        if insufficient
+            && !unprocessed
+            && !(eq_candidate_present && r_eqprob)
+            && base_node == resolved
+            && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
+        {
+            let probes = ctx.process_context().or_lookahead_probes.get(&base_node).cloned();
+            let mut shared: Option<Vec<usize>> = None;
+            let mut all_sufficient = probes.is_some();
+            for probe in probes.into_iter().flatten() {
+                match probe_label(probe, ctx) {
+                    Ok(None) => {}
+                    Err(()) => {
+                        all_sufficient = false;
+                        break;
+                    }
+                    Ok(Some(label_subs)) => {
+                        shared = Some(match shared.take() {
+                            None => label_subs,
+                            Some(previous) => previous
+                                .into_iter()
+                                .filter(|c| label_subs.binary_search(c).is_ok())
+                                .collect(),
+                        });
+                    }
+                }
+            }
+            if let (true, Some(shared)) = (all_sufficient, shared) {
+                subs.extend(shared.into_iter().filter(|&idx| idx != i));
+                subs.sort_unstable();
+                subs.dedup();
+                known_subsumers[i] = subs.clone();
+                exact_by_probes = true;
+            }
+        }
+        if exact_by_probes {
+            // decided: falls through to the sufficient-node treatment
+        } else if insufficient && !trust_insufficient || unprocessed || eq_candidate_present && r_eqprob {
             unknown_insufficient += usize::from(insufficient && !trust_insufficient);
             unknown_unprocessed += usize::from(unprocessed);
             unknown_eq_candidate += usize::from(eq_candidate_present && r_eqprob);
             continue; // unknown — probe needed
         }
         sat_verdict[i] = Some(false);
+        // KM extension, disjunct-choice passes: the node took one disjunct;
+        // every other sufficient unclashed probe of it is a model of the
+        // class too, so its label bounds the subsumers as well. (In the
+        // ordinary pass a sufficient node has an exact label, which every
+        // such probe label contains; the rule is not applied there.)
+        if !exact_by_probes
+            && ctx.process_context().or_lookahead_choice_pass
+            && base_node == resolved
+            && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
+        {
+            let probes = ctx.process_context().or_lookahead_probes.get(&base_node).cloned();
+            for probe in probes.into_iter().flatten() {
+                if let Ok(Some(label_subs)) = probe_label(probe, ctx) {
+                    subs.retain(|c| label_subs.binary_search(c).is_ok());
+                }
+            }
+        }
         // A sufficient saturation node proves satisfiability, but its label
         // need not contain equivalent classes without absorption candidates.
         // Konclude's KPSet saturation initialization checks every such class
@@ -16250,11 +16353,13 @@ struct DisjunctChoiceBounds {
     /// Per named index: the intersection of the exact labels of the passes in
     /// which the subject's node was sufficient and unclashed.
     upper: Vec<Option<Vec<usize>>>,
+    /// Class names, for the diagnostic report only.
+    names: Vec<String>,
 }
 
 impl DisjunctChoiceBounds {
     fn new(n: usize) -> Self {
-        DisjunctChoiceBounds { upper: vec![None; n] }
+        DisjunctChoiceBounds { upper: vec![None; n], names: Vec::new() }
     }
 
     /// Run one choice pass in a fresh environment. Returns how often the
@@ -16275,6 +16380,9 @@ impl DisjunctChoiceBounds {
         if choice_bridged.unsupported > 0 || choice_bridged.named.len() != self.upper.len() {
             return None;
         }
+        if self.names.is_empty() && std::env::var_os("KM_BRIDGE_OR_CHOICE_DEBUG").is_some() {
+            self.names = tin.concepts.clone();
+        }
         OR_CHOICE_FIRED.with(|fired| fired.set(0));
         OR_CHOICE.with(|choice| choice.set(Some(pick_last)));
         let finished = run_bridged_saturation(&mut ctx, &choice_bridged);
@@ -16285,6 +16393,20 @@ impl DisjunctChoiceBounds {
         }
         let choice = extract_saturation_outcome(&mut ctx, &choice_bridged);
         drop(ctx);
+        if let Ok(watch) = std::env::var("KM_BRIDGE_OR_CHOICE_WATCH") {
+            for (i, name) in tin.concepts.iter().enumerate() {
+                let clashed_watch = watch == "clashed"
+                    && choice.sat_verdict.get(i) == Some(&Some(true))
+                    && !name.starts_with("__");
+                if (clashed_watch || watch.split(',').any(|w| name.ends_with(w))) && i < choice.sat_verdict.len() {
+                    eprintln!(
+                        "BRIDGE-OR-CHOICE-WATCH pick_last={pick_last} {name}: verdict={:?} certified={}",
+                        choice.sat_verdict[i],
+                        choice.certain_subsumers[i].is_some()
+                    );
+                }
+            }
+        }
         let mut bounded = 0usize;
         let (mut clashed, mut unknown, mut uncertified) = (0usize, 0usize, 0usize);
         for (i, slot) in self.upper.iter_mut().enumerate() {
@@ -16340,20 +16462,28 @@ impl DisjunctChoiceBounds {
         if std::env::var_os("KM_BRIDGE_OR_CHOICE_DEBUG").is_some() {
             // Which concepts keep the bound above the known label.
             let mut extra: HashMap<usize, usize> = HashMap::default();
+            let mut example: HashMap<usize, usize> = HashMap::default();
             let mut unbounded = 0usize;
+            let mut unbounded_examples: Vec<usize> = Vec::new();
             let mut sizes: HashMap<usize, usize> = HashMap::default();
             for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
                 if outcome.sat_verdict[i].is_some() {
                     continue;
                 }
                 match self.upper[i].as_ref() {
-                    None => unbounded += 1,
+                    None => {
+                        unbounded += 1;
+                        if unbounded_examples.len() < 12 && !outcome.known_subsumers[i].is_empty() {
+                            unbounded_examples.push(i);
+                        }
+                    }
                     Some(bound) => {
                         let known = &outcome.known_subsumers[i];
                         let mut k = 0usize;
                         for c in bound {
                             if known.binary_search(c).is_err() {
                                 *extra.entry(*c).or_default() += 1;
+                                example.entry(*c).or_insert(i);
                                 k += 1;
                             }
                         }
@@ -16367,7 +16497,11 @@ impl DisjunctChoiceBounds {
             hist.sort_unstable();
             eprintln!("BRIDGE-OR-CHOICE-DEBUG unbounded={unbounded} extra-size-histogram={hist:?}");
             for (c, n) in top.into_iter().take(25) {
-                eprintln!("BRIDGE-OR-CHOICE-DEBUG extra concept index {c}: {n} subjects");
+                let name = |i: usize| self.names.get(i).cloned().unwrap_or_default();
+                eprintln!("BRIDGE-OR-CHOICE-DEBUG extra concept {c} {}: {n} subjects, e.g. {}", name(c), name(example[&c]));
+            }
+            for i in unbounded_examples {
+                eprintln!("BRIDGE-OR-CHOICE-DEBUG unbounded subject {i} {}", self.names.get(i).cloned().unwrap_or_default());
             }
         }
         if progress {
@@ -16766,8 +16900,9 @@ fn run_bridged_saturation_with_native_consistency_prefix(
             sat_algo.insufficient_nominal_count,
         );
         eprintln!(
-            "SAT-STATS: or-lookahead probes={} decided={} clashed={}",
+            "SAT-STATS: or-lookahead probes={} decided={} clashed={} common-added={}",
             sat_algo.or_lookahead_stats.0, sat_algo.or_lookahead_stats.1, sat_algo.or_lookahead_stats.2,
+            sat_algo.or_lookahead_common,
         );
     }
     if std::env::var_os("KM_SAT_DEBUG").is_some() {
@@ -35681,25 +35816,13 @@ mod bridge_role_disjointness_tests {
     /// irreflexive roles, the saturation configurations must publish exactly
     /// what completion alone publishes (`classify` asserts the equality).
     ///
-    /// IGNORED, OPEN (6 Dec 2026): it fails, and the failures are not
-    /// explained yet. (1) With every shortcut switched off the harness
-    /// configurations already disagree on an asymmetric-role input (see the
-    /// comment in the body). (2) With exact irreflexivity ON,
-    /// configuration (saturation, no satcache) publishes one subsumption too
-    /// many on
-    ///   ObjectPropertyRange(:s ObjectUnionOf(:H :B))
-    ///   SubClassOf(:D ObjectSomeValuesFrom(ObjectInverseOf(:t) :D))
-    ///   SubClassOf(:B ObjectSomeValuesFrom(:u :F)) SubClassOf(:H ObjectUnionOf(:C :F))
-    ///   SubClassOf(:D ObjectAllValuesFrom(:t :H)) ObjectPropertyDomain(:u ObjectUnionOf(:C :D))
-    ///   SubClassOf(:F :C) SubClassOf(:H ObjectSomeValuesFrom(ObjectInverseOf(:s) :C))
-    ///   IrreflexiveObjectProperty(:t)
-    /// while the production configuration (saturation + satcache), the
-    /// command-line pipeline and HermiT agree. Nothing here may be released
-    /// before both are explained.
+    /// The production driver reads `KM_TRIGGER_ABSORB` from the environment
+    /// in addition to its argument; with the variable unset the configurations
+    /// are not the production ones and disagree. The test sets it.
     #[test]
-    #[ignore]
     fn saturation_shortcuts_agree_with_completion_on_random_ontologies() {
-        let _test_env = crate::test_env::read();
+        let _test_env = crate::test_env::write();
+        let _trigger_absorb = crate::test_env::EnvVar::set("KM_TRIGGER_ABSORB", "1");
         let classes = ["A", "B", "C", "D", "F", "H"];
         let roles = ["r", "s", "t", "u", "q"];
         let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -35740,6 +35863,9 @@ mod bridge_role_disjointness_tests {
                 axioms.push_str(&axiom);
                 axioms.push(' ');
             }
+            if let Ok(fixed) = std::env::var("KM_RND_AXIOMS") {
+                axioms = fixed;
+            }
             let text = ontology(&axioms);
             // Every configuration that answers publishes the same verdicts
             // for the declared classes (a configuration may refuse an input
@@ -35758,6 +35884,11 @@ mod bridge_role_disjointness_tests {
                 .collect();
             let mut answers = Vec::new();
             for (saturation, satcache) in [(false, false), (true, false), (true, true)] {
+                if let Ok(only) = std::env::var("KM_RND_ONLY") {
+                    if only != format!("{}{}", saturation as u8, satcache as u8) {
+                        continue;
+                    }
+                }
                 if let Some(r) = bridged_classify_opts_with_trigger_absorption(&tin, saturation, satcache, true) {
                     let unsat: Vec<usize> = sorted(&r.unsatisfiable).into_iter().filter(|c| user.contains(c)).collect();
                     // Rows of an unsatisfiable class are vacuous.
@@ -35765,28 +35896,22 @@ mod bridge_role_disjointness_tests {
                         .into_iter()
                         .filter(|(sub, sup)| user.contains(sub) && user.contains(sup) && !unsat.contains(sub))
                         .collect();
+                    if std::env::var_os("KM_RND_AXIOMS").is_some() {
+                        let short = |i: usize| tin.concepts[i].rsplit(['#', ':', '/']).next().unwrap_or("").to_string();
+                        eprintln!("RND config {:?}: unsat {:?} rows {:?}", (saturation, satcache),
+                            unsat.iter().map(|&c| short(c)).collect::<Vec<_>>(),
+                            rows.iter().map(|&(a, b)| format!("{}<{}", short(a), short(b))).collect::<Vec<_>>());
+                    }
                     answers.push(((saturation, satcache), (r.consistent, unsat, rows)));
+                } else if std::env::var_os("KM_RND_AXIOMS").is_some() {
+                    eprintln!("RND config {:?}: refused", (saturation, satcache));
                 }
             }
-            // OPEN (found by this test; independent of the shortcuts: it
-            // persists with all of them switched off, and the command-line
-            // pipeline and HermiT agree with the saturation configurations):
-            // in this harness the completion-only configuration reports C
-            // unsatisfiable for
-            //   AsymmetricObjectProperty(:s) SubObjectPropertyOf(:s :q)
-            //   SubClassOf(:C ObjectSomeValuesFrom(:s :C))
-            //   SubClassOf(:C ObjectSomeValuesFrom(ObjectInverseOf(:s) :C))
-            //   SubClassOf(:C ObjectAllValuesFrom(:s :A)) ...
-            // Until that is explained, inputs with role disjointness compare
-            // the two saturation configurations only.
-            let role_disjointness = axioms.contains("AsymmetricObjectProperty")
-                || axioms.contains("DisjointObjectProperties");
-            let compared: Vec<_> = answers
-                .iter()
-                .filter(|(config, _)| !(role_disjointness && *config == (false, false)))
-                .collect();
-            for other in compared.iter().skip(1) {
-                assert_eq!(other.1, compared[0].1, "configurations {:?} and {:?} disagree on: {axioms}", other.0, compared[0].0);
+            if std::env::var_os("KM_RND_AXIOMS").is_some() {
+                return;
+            }
+            for other in answers.iter().skip(1) {
+                assert_eq!(other.1, answers[0].1, "configurations {:?} and {:?} disagree on: {axioms}", other.0, answers[0].0);
             }
             // Count inputs where completion alone is the reference.
             if answers.len() == 3 && axioms.contains("ObjectUnionOf") {

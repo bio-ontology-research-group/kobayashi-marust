@@ -891,47 +891,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .get_operand_list();
                     let picked = if pick_last { operands[operands.len() - 1] } else { operands[0] };
                     super::s03::OR_CHOICE_FIRED.with(|fired| fired.set(fired.get() + 1));
-                    self.add_concepts_filtered_to_individual(
-                        &[picked],
-                        negation,
-                        indi_proc_sat_node,
-                        calc_alg_context,
-                    );
-                    // Nodes that copied this node's label have no critical
-                    // entry of their own: the ordinary pass flags them from
-                    // here (`add_critical_or_concept_tested_for_dependent_nodes`).
-                    // The choice pass instead gives every copy in which the
-                    // disjunction is still unresolved the same disjunct.
-                    let mut visited: crate::fxhash::FxHashSet<SatNodeId> = Default::default();
-                    visited.insert(*indi_proc_sat_node);
-                    let mut pending = vec![*indi_proc_sat_node];
-                    while let Some(node) = pending.pop() {
-                        let depending: Vec<SatNodeId> = calc_alg_context
-                            .process_context()
-                            .sat_node(node)
-                            .get_copy_depending_individual_node_linker()
-                            .iter()
-                            .map(|link| link.target)
-                            .collect();
-                        for mut dependent in depending {
-                            if !visited.insert(dependent) {
-                                continue;
-                            }
-                            if self.is_critical_or_concept_descriptor_insufficient(
-                                critical_con_des,
-                                &mut dependent,
-                                calc_alg_context,
-                            ) {
-                                self.add_concepts_filtered_to_individual(
-                                    &[picked],
-                                    negation,
-                                    &mut dependent,
-                                    calc_alg_context,
-                                );
-                            }
-                            pending.push(dependent);
-                        }
-                    }
+                    let node = *indi_proc_sat_node;
+                    self.apply_disjunct_choice(node, critical_con_des, picked, negation, calc_alg_context);
                 } else if unresolved {
                     self.insufficient_or_count += 1;
                     if std::env::var_os("KM_SAT_OR_TRACE").is_some() {
@@ -1024,6 +985,92 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
     }
 
+    /// Disjunct-choice pass only: give `node` the picked disjunct.
+    ///
+    /// A node passes its label on to the nodes that copied it, so a disjunct
+    /// added here also reaches copies in which the disjunction is already
+    /// satisfied by another disjunct. That is still a model, but its label
+    /// bounds little. So a node with a satisfied copy below, and to which no
+    /// other node points, gets the ordinary INSUFFICIENT flag instead (no
+    /// bound for it), and its unresolved copies are treated the same way in
+    /// turn. Every other unresolved node gets the disjunct.
+    fn apply_disjunct_choice(
+        &mut self,
+        node: SatNodeId,
+        con_des: ConceptSaturationDescriptorId,
+        picked: NegLink<ConceptId>,
+        negation: bool,
+        calc_alg_context: &mut CalculationAlgorithmContextBase,
+    ) {
+        // Copy tree below `node`, parents before children.
+        let mut order: Vec<(SatNodeId, usize)> = vec![(node, usize::MAX)];
+        let mut seen: HashSet<SatNodeId> = HashSet::default();
+        seen.insert(node);
+        let mut at = 0;
+        while at < order.len() {
+            let current = order[at].0;
+            let depending: Vec<SatNodeId> = calc_alg_context
+                .process_context()
+                .sat_node(current)
+                .get_copy_depending_individual_node_linker()
+                .iter()
+                .map(|link| link.target)
+                .collect();
+            for dependent in depending {
+                // Look-ahead probes are scratch copies, not classes.
+                if !self.or_lookahead_probe_nodes.contains(&dependent) && seen.insert(dependent) {
+                    order.push((dependent, at));
+                }
+            }
+            at += 1;
+        }
+        let unresolved: Vec<bool> = order
+            .iter()
+            .map(|(n, _)| {
+                let mut n = *n;
+                self.is_critical_or_concept_descriptor_insufficient(con_des, &mut n, calc_alg_context)
+            })
+            .collect();
+        // A node "has a satisfied copy below" when it or a descendant is resolved.
+        let mut satisfied_below: Vec<bool> = unresolved.iter().map(|u| !u).collect();
+        for i in (1..order.len()).rev() {
+            if satisfied_below[i] {
+                satisfied_below[order[i].1] = true;
+            }
+        }
+        // `given[i]`: the disjunct reaches node i through an ancestor.
+        let mut given = vec![false; order.len()];
+        for i in 0..order.len() {
+            let parent = order[i].1;
+            if parent != usize::MAX && given[parent] {
+                given[i] = true;
+                continue;
+            }
+            if !unresolved[i] {
+                continue;
+            }
+            let mut target = order[i].0;
+            // A node that other nodes point to keeps the disjunct: without it
+            // every node that reaches it would lose its bound too.
+            let pointed_to = !calc_alg_context
+                .process_context()
+                .sat_node_role_backward_source_individuals(target)
+                .is_empty();
+            if satisfied_below[i] && !pointed_to {
+                self.insufficient_or_count += 1;
+                self.update_direct_not_dependent_adding_individual_status_flags(
+                    target,
+                    IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                    calc_alg_context,
+                );
+                self.set_insufficient_node_occured(calc_alg_context);
+            } else {
+                self.add_concepts_filtered_to_individual(&[picked], negation, &mut target, calc_alg_context);
+                given[i] = true;
+            }
+        }
+    }
+
     /// KM extension (not in Konclude): look-ahead for an unresolved disjunction.
     ///
     /// For every disjunct `d` create a probe node: a copy of the node's label
@@ -1038,9 +1085,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
         const MAX_DISJUNCTS: usize = 8;
-        if self.or_lookahead_probe_nodes.contains(&node) {
+        // One level of nesting: a probe may get probes, their probes not.
+        if self.or_lookahead_deep_probes.contains(&node) {
             return false;
         }
+        let nested = self.or_lookahead_probe_nodes.contains(&node);
         {
             let node_ref = calc_alg_context.process_context().sat_node(node);
             if node_ref.is_abox_individual_representation_node()
@@ -1111,6 +1160,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 probe
             };
             self.or_lookahead_probe_nodes.insert(probe);
+            if nested {
+                self.or_lookahead_deep_probes.insert(probe);
+            }
             probes.push((operand, probe));
         }
         self.or_lookahead_pending.push((node, con_des, probes));
@@ -1134,7 +1186,19 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         if self.or_lookahead_pending.is_empty() {
             return false;
         }
-        let pending = std::mem::take(&mut self.or_lookahead_pending);
+        let mut pending = std::mem::take(&mut self.or_lookahead_pending);
+        // Disjunctions inside probes first: what they decide changes the
+        // probe, so the node that owns the probe is judged a round later.
+        let inner: Vec<_> = pending
+            .iter()
+            .filter(|(node, _, _)| self.or_lookahead_probe_nodes.contains(node))
+            .cloned()
+            .collect();
+        if !inner.is_empty() && inner.len() < pending.len() {
+            pending.retain(|(node, _, _)| !self.or_lookahead_probe_nodes.contains(node));
+            self.or_lookahead_pending = pending;
+            pending = inner;
+        }
         let test_set = calc_alg_context.saturation_critical_individual_node_concept_test_set(true);
         let choice = super::s03::OR_CHOICE.with(|choice| choice.get());
         let clashed = |node: SatNodeId, ctx: &CalculationAlgorithmContextBase| {
@@ -1156,6 +1220,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 .map(|(operand, _)| *operand)
                 .collect();
             changed = true;
+            if survivors.len() >= 2 {
+                calc_alg_context.process_context_mut().or_lookahead_choice_pass = choice.is_some();
+                calc_alg_context
+                    .process_context_mut()
+                    .or_lookahead_probes
+                    .insert(node, probes.iter().map(|(_, probe)| *probe).collect());
+            }
             let picked = match (survivors.len(), choice) {
                 (0, _) => {
                     self.or_lookahead_stats.2 += 1;
@@ -1177,6 +1248,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 (_, None) => None,
             };
             match picked {
+                Some(picked) if survivors.len() >= 2 => {
+                    self.apply_disjunct_choice(node, con_des, picked, negation, calc_alg_context);
+                }
                 Some(picked) => {
                     self.add_concepts_filtered_to_individual(
                         &[picked],
@@ -1221,26 +1295,130 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 None => {
                     // Unsatisfiable or undecided: the node (if undecided) and
                     // its copies get Konclude's INSUFFICIENT treatment.
+                    if survivors.len() >= 2 && !self.or_lookahead_no_common {
+                        // Case analysis: the node satisfies one of the
+                        // surviving disjuncts, and a probe's label holds only
+                        // consequences of the node's label plus its disjunct.
+                        // What every surviving probe has is a consequence of
+                        // the node itself.
+                        let alive: Vec<SatNodeId> = probes
+                            .iter()
+                            .filter(|(_, probe)| !clashed(*probe, calc_alg_context))
+                            .map(|(_, probe)| *probe)
+                            .collect();
+                        let label_of = |n: SatNodeId, ctx: &CalculationAlgorithmContextBase| {
+                            ctx.process_context().sat_node(n).reapply_con_sat_label_set
+                        };
+                        let node_label = label_of(node, calc_alg_context);
+                        let mut common: Vec<(ConceptId, bool)> = Vec::new();
+                        let first_label = label_of(alive[0], calc_alg_context);
+                        if first_label.is_some() && alive.iter().all(|p| label_of(*p, calc_alg_context).is_some()) {
+                            let mut descriptor = calc_alg_context
+                                .process_context()
+                                .reapply_con_sat_label_set(first_label)
+                                .get_concept_saturation_description_linker();
+                            while descriptor.is_some() {
+                                let (concept, neg, next) = {
+                                    let value = calc_alg_context.process_context().con_sat_desc(descriptor);
+                                    (value.get_concept(), value.get_negation(), value.get_next_concept_desciptor())
+                                };
+                                descriptor = next;
+                                if node_label.is_some()
+                                    && Self::sat_label_set_contains_concept_get_negation(node_label, concept, calc_alg_context) == Some(neg)
+                                {
+                                    continue;
+                                }
+                                if alive[1..].iter().all(|p| {
+                                    Self::sat_label_set_contains_concept_get_negation(
+                                        label_of(*p, calc_alg_context), concept, calc_alg_context) == Some(neg)
+                                }) {
+                                    common.push((concept, neg));
+                                }
+                            }
+                        }
+                        if !common.is_empty() {
+                            self.or_lookahead_common += common.len() as u64;
+                            let mut targets = vec![node];
+                            let mut visited: HashSet<SatNodeId> = HashSet::default();
+                            visited.insert(node);
+                            let mut walk = vec![node];
+                            while let Some(current) = walk.pop() {
+                                let depending: Vec<SatNodeId> = calc_alg_context
+                                    .process_context()
+                                    .sat_node(current)
+                                    .get_copy_depending_individual_node_linker()
+                                    .iter()
+                                    .map(|link| link.target)
+                                    .collect();
+                                for mut dependent in depending {
+                                    if !visited.insert(dependent) {
+                                        continue;
+                                    }
+                                    if self.is_critical_or_concept_descriptor_insufficient(
+                                        con_des, &mut dependent, calc_alg_context) {
+                                        targets.push(dependent);
+                                    }
+                                    walk.push(dependent);
+                                }
+                            }
+                            for mut target in targets {
+                                for (concept, neg) in &common {
+                                    self.add_concept_filtered_to_individual(*concept, *neg, &mut target, calc_alg_context);
+                                }
+                            }
+                        }
+                    }
                     if !survivors.is_empty() {
                         self.insufficient_or_count += 1;
-                        self.update_direct_adding_individual_status_flags(
+                        // As in the ordinary treatment: not to the copies,
+                        // which are tested one by one below.
+                        self.update_direct_not_dependent_adding_individual_status_flags(
                             node,
                             IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
                             calc_alg_context,
                         );
                     }
                     self.set_insufficient_node_occured(calc_alg_context);
-                    self.add_critical_or_concept_tested_for_dependent_nodes(
-                        con_des,
-                        CCT_DISJUNCTION,
-                        &mut node,
-                        test_set,
-                        calc_alg_context,
-                    );
+                    // The copies of the node have no critical entry of their
+                    // own. A copy may refute a disjunct the node cannot, so
+                    // each unresolved copy gets its own look-ahead; where
+                    // that is not possible, the ordinary flag.
+                    let copies: Vec<SatNodeId> = if survivors.len() >= 2 {
+                        calc_alg_context
+                            .process_context()
+                            .sat_node(node)
+                            .get_copy_depending_individual_node_linker()
+                            .iter()
+                            .filter(|link| link.negated && !self.or_lookahead_probe_nodes.contains(&link.target))
+                            .map(|link| link.target)
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    if survivors.len() < 2 {
+                        self.add_critical_or_concept_tested_for_dependent_nodes(
+                            con_des, CCT_DISJUNCTION, &mut node, test_set, calc_alg_context);
+                    }
+                    for mut copy in copies {
+                        if !self.is_critical_or_concept_descriptor_insufficient(con_des, &mut copy, calc_alg_context) {
+                            continue;
+                        }
+                        if self.start_or_lookahead(con_des, copy, calc_alg_context) {
+                            continue;
+                        }
+                        self.update_direct_not_dependent_adding_individual_status_flags(
+                            copy,
+                            IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                            calc_alg_context,
+                        );
+                        self.add_critical_or_concept_tested_for_dependent_nodes(
+                            con_des, CCT_DISJUNCTION, &mut copy, test_set, calc_alg_context);
+                    }
                 }
             }
         }
-        changed
+        // Entries put back above, or started for copies, need another round.
+        changed || !self.or_lookahead_pending.is_empty()
     }
 
     /// Port of `CCalculationTableauApproximationSaturationTaskHandleAlgorithm::addCriticalConceptDescriptor`

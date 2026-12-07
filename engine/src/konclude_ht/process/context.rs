@@ -350,6 +350,12 @@ struct EpochReleaseFrame {
 }
 
 pub struct ProcessContext {
+    /// KM saturation look-ahead: the probe nodes of every node that was left
+    /// with two or more possible disjuncts (read by the bridge's outcome
+    /// extraction).
+    pub or_lookahead_probes: crate::fxhash::FxHashMap<SatNodeId, Vec<SatNodeId>>,
+    /// Whether those probes come from a disjunct-choice pass.
+    pub or_lookahead_choice_pass: bool,
     singleton_descriptor_limit: Option<usize>,
     singleton_descriptor_epoch: u64,
     next_label_singleton_stamp: u64,
@@ -774,6 +780,8 @@ impl ProcessContext {
             branch_epoch_release_frames: Vec::new(),
             released_dependency_individuals: Default::default(),
             nodes: Arena::new_tight(),
+            or_lookahead_probes: Default::default(),
+            or_lookahead_choice_pass: false,
             sat_nodes: Arena::new_tight(),
             edges: Arena::new_tight(),
             distinct_edges: Arena::new_tight(),

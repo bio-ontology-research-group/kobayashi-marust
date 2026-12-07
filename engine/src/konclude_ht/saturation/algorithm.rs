@@ -279,8 +279,14 @@ pub struct SaturationTaskHandleAlgorithm {
         Vec<(super::super::model::NegLink<ConceptId>, super::super::process::SatNodeId)>,
     )>,
     pub or_lookahead_probe_nodes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
+    /// Probes of probes: they get no probes of their own.
+    pub or_lookahead_deep_probes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
     /// (probes created, disjunctions decided by refutation, nodes clashed)
     pub or_lookahead_stats: (u64, u64, u64),
+    /// Concepts added because every surviving probe had them.
+    pub or_lookahead_common: u64,
+    /// Switch the common-consequence step off (KM_BRIDGE_SAT_NO_OR_COMMON).
+    pub or_lookahead_no_common: bool,
     /// KM-BRIDGE: the first node that received each value singleton, and every
     /// node that received one (s03, s02).
     pub singleton_first_carrier: crate::fxhash::FxHashMap<ConceptId, SatNodeId>,
@@ -413,7 +419,10 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead: false,
             or_lookahead_pending: Vec::new(),
             or_lookahead_probe_nodes: Default::default(),
+            or_lookahead_deep_probes: Default::default(),
             or_lookahead_stats: (0, 0, 0),
+            or_lookahead_common: 0,
+            or_lookahead_no_common: std::env::var_os("KM_BRIDGE_SAT_NO_OR_COMMON").is_some(),
             singleton_first_carrier: Default::default(),
             singleton_carriers: Default::default(),
         }
