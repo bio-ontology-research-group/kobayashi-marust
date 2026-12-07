@@ -896,6 +896,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                         .ontology_arenas()
                         .concept(concept)
                         .get_operand_list();
+                    let pick_last = pick_last ^ super::s03::OR_CHOICE_FLIPPED.with(|flipped| flipped.borrow().contains(&concept));
                     let picked = if pick_last { operands[operands.len() - 1] } else { operands[0] };
                     super::s03::OR_CHOICE_FIRED.with(|fired| fired.set(fired.get() + 1));
                     let node = *indi_proc_sat_node;
@@ -1010,6 +1011,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         may_wait: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
+        let concept = calc_alg_context.process_context().con_sat_desc(con_des).get_concept();
+        super::s03::OR_CHOICE_LOG.with(|log| log.borrow_mut().push((node, concept)));
         // Copy tree below `node`, parents before children.
         let mut order: Vec<(SatNodeId, usize)> = vec![(node, usize::MAX)];
         let mut seen: HashSet<SatNodeId> = HashSet::default();
@@ -1150,6 +1153,42 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     break;
                 }
             }
+        }
+    }
+
+    /// Disjunct-choice pass: for every pair (C, E) of `OR_CHOICE_REFUTE` a
+    /// copy of C's node with `not E` added. It is an ordinary node; when it
+    /// ends without INSUFFICIENT and CLASHED it is a model of C outside E, so
+    /// it is listed with C's probes, whose labels bound C's subsumers.
+    pub fn create_refutation_nodes(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
+        let pairs = super::s03::OR_CHOICE_REFUTE.with(|pairs| pairs.borrow().clone());
+        for (subject, excluded) in pairs {
+            let node = Self::s07_concept_reference_node(subject, false, calc_alg_context);
+            if node.is_none() {
+                continue;
+            }
+            let separated = calc_alg_context.process_context().sat_node(node).is_separated();
+            let mut copy_node = node;
+            let base = self.base_extension_resolve_data_for_node(node, calc_alg_context);
+            let resolve_data =
+                self.get_resolved_individual_node_extension(base, excluded, true, &mut copy_node, calc_alg_context);
+            if resolve_data == base
+                || calc_alg_context
+                    .process_context()
+                    .sat_indi_node_ext_resolve_data(resolve_data)
+                    .has_processing_individual_node()
+            {
+                continue;
+            }
+            let mut refuter = self.create_resolved_individual_node(resolve_data, &mut copy_node, true, calc_alg_context);
+            calc_alg_context.process_context_mut().sat_node_mut(refuter).set_separated(separated);
+            let _ = calc_alg_context
+                .process_context_mut()
+                .sat_node_reapply_concept_saturation_label_set(refuter, true);
+            self.add_concept_filtered_to_individual(excluded, true, &mut refuter, calc_alg_context);
+            let pc = calc_alg_context.process_context_mut();
+            pc.or_lookahead_choice_pass = true;
+            pc.or_lookahead_probes.entry(node).or_default().push(refuter);
         }
     }
 
@@ -1372,6 +1411,8 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     Some(survivors[0])
                 }
                 (_, Some(pick_last)) => {
+                    let concept = calc_alg_context.process_context().con_sat_desc(con_des).get_concept();
+                    let pick_last = pick_last ^ super::s03::OR_CHOICE_FLIPPED.with(|flipped| flipped.borrow().contains(&concept));
                     super::s03::OR_CHOICE_FIRED.with(|fired| fired.set(fired.get() + 1));
                     Some(if pick_last { survivors[survivors.len() - 1] } else { survivors[0] })
                 }

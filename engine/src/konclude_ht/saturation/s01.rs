@@ -835,6 +835,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
 
         self.continue_nominal_delayed_individual_node_processing(calc_alg_context); // 326
 
+        self.create_refutation_nodes(calc_alg_context);
         'fixpoint: loop {
             while t0.elapsed() < budget
                 && self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)

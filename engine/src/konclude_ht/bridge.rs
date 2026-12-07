@@ -16331,13 +16331,22 @@ fn refine_outcome_with_disjunct_choices(
     }
     let mut bounds = DisjunctChoiceBounds::new(outcome.sat_verdict.len());
     for pick_last in [false, true] {
-        if bounds.add_pass(tin, trigger_absorb, pick_last, progress).is_none() {
+        if bounds.add_pass(tin, trigger_absorb, pick_last, false, progress).is_none() {
             return;
         }
         if bounds.apply(outcome, progress) == 0 {
             return;
         }
     }
+    // Mixed pass: first disjuncts, except where the first pass saw them clash.
+    if !bounds.blamed.is_empty()
+        && std::env::var_os("KM_BRIDGE_NO_OR_MIXED").is_none()
+        && bounds.add_pass(tin, trigger_absorb, false, true, progress).is_some()
+        && bounds.apply(outcome, progress) == 0
+    {
+        return;
+    }
+    bounds.refutation_pass(tin, trigger_absorb, bridged, outcome, progress);
 }
 
 fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
@@ -16363,11 +16372,13 @@ struct DisjunctChoiceBounds {
     upper: Vec<Option<Vec<usize>>>,
     /// Class names, for the diagnostic report only.
     names: Vec<String>,
+    /// Disjunctions whose first disjunct clashed a node in the first pass.
+    blamed: Vec<super::model::ConceptId>,
 }
 
 impl DisjunctChoiceBounds {
     fn new(n: usize) -> Self {
-        DisjunctChoiceBounds { upper: vec![None; n], names: Vec::new() }
+        DisjunctChoiceBounds { upper: vec![None; n], names: Vec::new(), blamed: Vec::new() }
     }
 
     /// Run one choice pass in a fresh environment. Returns how often the
@@ -16379,6 +16390,7 @@ impl DisjunctChoiceBounds {
         tin: &TInput,
         trigger_absorb: bool,
         pick_last: bool,
+        mixed: bool,
         progress: bool,
     ) -> Option<u64> {
         use super::saturation::s03::{OR_CHOICE, OR_CHOICE_FIRED};
@@ -16391,13 +16403,33 @@ impl DisjunctChoiceBounds {
         if self.names.is_empty() && std::env::var_os("KM_BRIDGE_OR_CHOICE_DEBUG").is_some() {
             self.names = tin.concepts.clone();
         }
+        use super::saturation::s03::{OR_CHOICE_FLIPPED, OR_CHOICE_LOG};
         OR_CHOICE_FIRED.with(|fired| fired.set(0));
+        OR_CHOICE_LOG.with(|log| log.borrow_mut().clear());
+        OR_CHOICE_FLIPPED.with(|flipped| *flipped.borrow_mut() = if mixed { self.blamed.clone() } else { Vec::new() });
         OR_CHOICE.with(|choice| choice.set(Some(pick_last)));
         let finished = run_bridged_saturation(&mut ctx, &choice_bridged);
         OR_CHOICE.with(|choice| choice.set(None));
+        OR_CHOICE_FLIPPED.with(|flipped| flipped.borrow_mut().clear());
         let fired = OR_CHOICE_FIRED.with(|fired| fired.get());
+        let log = OR_CHOICE_LOG.with(|log| std::mem::take(&mut *log.borrow_mut()));
         if !finished {
             return None;
+        }
+        if !pick_last && !mixed {
+            // Disjunctions whose first disjunct was chosen for a node that
+            // clashed: the mixed pass takes their last disjunct instead.
+            for (node, concept) in log {
+                let n = ctx.process_context().sat_node(node);
+                if (n.indirect_status_flags.has_clashed_flag() || n.direct_status_flags.has_clashed_flag())
+                    && !self.blamed.contains(&concept)
+                {
+                    self.blamed.push(concept);
+                }
+            }
+            if progress {
+                eprintln!("BRIDGE-OR-CHOICE blamed disjunctions: {}", self.blamed.len());
+            }
         }
         let choice = extract_saturation_outcome(&mut ctx, &choice_bridged);
         drop(ctx);
@@ -16454,6 +16486,53 @@ impl DisjunctChoiceBounds {
         Some(fired)
     }
 
+    /// Refutation pass: a choice pass that also looks for a model of
+    /// "C and not E" for every candidate E still open for an unknown C.
+    fn refutation_pass(
+        &mut self,
+        tin: &TInput,
+        trigger_absorb: bool,
+        bridged: &Bridged,
+        outcome: &mut SaturationOutcome,
+        progress: bool,
+    ) {
+        use super::saturation::s03::OR_CHOICE_REFUTE;
+        if std::env::var_os("KM_BRIDGE_NO_OR_REFUTE").is_some() {
+            return;
+        }
+        let pairs = self.open_pairs(outcome, bridged);
+        if pairs.is_empty() {
+            return;
+        }
+        OR_CHOICE_REFUTE.with(|refute| *refute.borrow_mut() = pairs);
+        let finished = self.add_pass(tin, trigger_absorb, true, false, progress).is_some();
+        OR_CHOICE_REFUTE.with(|refute| refute.borrow_mut().clear());
+        if finished {
+            self.apply(outcome, progress);
+        }
+    }
+
+    /// The pairs (C, E) with C unknown and E in C's bound but not in its
+    /// known label, as concepts.
+    fn open_pairs(
+        &self,
+        outcome: &SaturationOutcome,
+        bridged: &Bridged,
+    ) -> Vec<(super::model::ConceptId, super::model::ConceptId)> {
+        let mut pairs = Vec::new();
+        for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
+            let (None, Some(bound)) = (outcome.sat_verdict[i], self.upper[i].as_ref()) else {
+                continue;
+            };
+            for &c in bound {
+                if outcome.known_subsumers[i].binary_search(&c).is_err() {
+                    pairs.push((bridged.named[i], bridged.named[c]));
+                }
+            }
+        }
+        pairs
+    }
+
     /// Settle every unknown subject whose bound equals its known label:
     /// `K(C) ⊆ subsumers(C) ⊆ bound`. Returns the number still unknown.
     fn apply(&self, outcome: &mut SaturationOutcome, progress: bool) -> usize {
@@ -16495,6 +16574,11 @@ impl DisjunctChoiceBounds {
                         let mut k = 0usize;
                         for c in bound {
                             if known.binary_search(c).is_err() {
+                                eprintln!(
+                                    "BRIDGE-OR-CHOICE-PAIR {} {}",
+                                    self.names.get(i).cloned().unwrap_or_default(),
+                                    self.names.get(*c).cloned().unwrap_or_default()
+                                );
                                 *extra.entry(*c).or_default() += 1;
                                 example.entry(*c).or_insert(i);
                                 k += 1;
@@ -18922,9 +19006,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         let mut bounds = DisjunctChoiceBounds::new(bridged.named.len());
         // A first pass that never chose is an ordinary saturation: there is
         // nothing to bound and the second pass is skipped.
-        if bounds.add_pass(tin, trigger_absorb, false, progress).is_some_and(|fired| fired > 0)
-            && bounds.add_pass(tin, trigger_absorb, true, progress).is_some()
-        {
+        let first = bounds.add_pass(tin, trigger_absorb, false, false, progress).is_some_and(|fired| fired > 0);
+        if first && bounds.add_pass(tin, trigger_absorb, true, false, progress).is_some() {
+            if !bounds.blamed.is_empty() && std::env::var_os("KM_BRIDGE_NO_OR_MIXED").is_none() {
+                let _ = bounds.add_pass(tin, trigger_absorb, false, true, progress);
+            }
             disjunct_choice_prepass = Some(bounds);
         }
     }
@@ -18976,8 +19062,11 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         };
         if let Some(mut outcome) = outcome {
             if saturation_complete {
-                if let Some(bounds) = disjunct_choice_prepass.take() {
-                    bounds.apply(&mut outcome, progress);
+                if let Some(mut bounds) = disjunct_choice_prepass.take() {
+                    if bounds.apply(&mut outcome, progress) > 0 {
+                        // Two saturation graphs are alive during this pass.
+                        bounds.refutation_pass(tin, trigger_absorb, &bridged, &mut outcome, progress);
+                    }
                 } else if bridged.named.len() <= disjunct_choice_prepass_threshold() {
                     refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut outcome, progress);
                 }

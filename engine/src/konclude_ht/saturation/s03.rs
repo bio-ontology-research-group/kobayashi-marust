@@ -80,6 +80,16 @@ thread_local! {
     /// thread; `None` (always, outside that pass) is Konclude's OR rule.
     pub(in crate::konclude_ht) static OR_CHOICE: std::cell::Cell<Option<bool>> =
         const { std::cell::Cell::new(None) };
+    /// Choice pass: every (node, disjunction) a disjunct was chosen for.
+    pub(in crate::konclude_ht) static OR_CHOICE_LOG: std::cell::RefCell<Vec<(super::super::process::SatNodeId, super::super::model::ConceptId)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Choice pass: disjunctions that get the other end than the pass picks.
+    pub(in crate::konclude_ht) static OR_CHOICE_FLIPPED: std::cell::RefCell<Vec<super::super::model::ConceptId>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Choice pass: pairs (C, E); a node "C and not E" is saturated along,
+    /// and a model of it shows that E does not subsume C.
+    pub(in crate::konclude_ht) static OR_CHOICE_REFUTE: std::cell::RefCell<Vec<(super::super::model::ConceptId, super::super::model::ConceptId)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// How often the running choice pass replaced a disjunction.
     pub(in crate::konclude_ht) static OR_CHOICE_FIRED: std::cell::Cell<u64> =
         const { std::cell::Cell::new(0) };
