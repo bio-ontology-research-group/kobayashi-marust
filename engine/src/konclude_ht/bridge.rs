@@ -16092,7 +16092,7 @@ fn extract_saturation_outcome(
             && !unprocessed
             && !(eq_candidate_present && r_eqprob)
             && base_node == resolved
-            && std::env::var_os("KM_BRIDGE_SAT_OR_PROBE_MODELS").is_some()
+            && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
         {
             let probes = ctx.process_context().or_lookahead_probes.get(&base_node).cloned();
             let mut shared: Option<Vec<usize>> = None;
@@ -16140,7 +16140,7 @@ fn extract_saturation_outcome(
         if !exact_by_probes
             && ctx.process_context().or_lookahead_choice_pass
             && base_node == resolved
-            && std::env::var_os("KM_BRIDGE_SAT_OR_PROBE_MODELS").is_some()
+            && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
         {
             let probes = ctx.process_context().or_lookahead_probes.get(&base_node).cloned();
             for probe in probes.into_iter().flatten() {

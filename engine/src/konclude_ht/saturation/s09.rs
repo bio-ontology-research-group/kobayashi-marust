@@ -1114,6 +1114,45 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         true
     }
 
+    /// End of the fixpoint: a probe counts as a model only if every
+    /// disjunction in its label has a disjunct there. A probe copies
+    /// concepts its node has already processed and gets no critical entry
+    /// for them, so this is tested here, once, on the final labels.
+    pub fn flag_open_or_lookahead_probes(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
+        use super::super::model::op;
+        let probes: Vec<SatNodeId> = self.or_lookahead_probe_nodes.iter().copied().collect();
+        for mut probe in probes {
+            let mut disjunctions = Vec::new();
+            {
+                let pc = calc_alg_context.process_context();
+                let label = pc.sat_node(probe).reapply_con_sat_label_set;
+                if label.is_none() {
+                    continue;
+                }
+                let arenas = calc_alg_context.ontology_arenas();
+                let mut descriptor = pc.reapply_con_sat_label_set(label).get_concept_saturation_description_linker();
+                while descriptor.is_some() {
+                    let d = pc.con_sat_desc(descriptor);
+                    let code = arenas.concept(d.get_concept()).get_operator_code();
+                    if matches!((d.get_negation(), code), (false, op::CCOR) | (true, op::CCAND)) {
+                        disjunctions.push(descriptor);
+                    }
+                    descriptor = d.get_next_concept_desciptor();
+                }
+            }
+            for con_des in disjunctions {
+                if self.is_critical_or_concept_descriptor_insufficient(con_des, &mut probe, calc_alg_context) {
+                    self.update_direct_not_dependent_adding_individual_status_flags(
+                        probe,
+                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                        calc_alg_context,
+                    );
+                    break;
+                }
+            }
+        }
+    }
+
     /// Disjunct-choice pass: cut the probes of one disjunction loose from
     /// their node before the node takes a disjunct of that disjunction. A
     /// copy inherits what its source gets later; a probe must keep showing

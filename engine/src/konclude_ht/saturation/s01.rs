@@ -1186,6 +1186,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if t0.elapsed() < budget && self.resolve_or_lookahead(calc_alg_context) {
                 continue 'fixpoint;
             }
+            self.flag_open_or_lookahead_probes(calc_alg_context);
             break;
         }
 
