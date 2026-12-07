@@ -1011,7 +1011,29 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         may_wait: bool,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) -> bool {
-        self.create_refutation_nodes(node, calc_alg_context);
+        // Refutation nodes for `node` and for the copies that would inherit
+        // its disjunct.
+        let below: Vec<SatNodeId> = self
+            .refutation_todo
+            .keys()
+            .copied()
+            .filter(|&todo| {
+                let mut current = todo;
+                for _ in 0..64 {
+                    if current == node {
+                        return true;
+                    }
+                    current = calc_alg_context.process_context().sat_node(current).get_copy_individual_node();
+                    if current.is_none() {
+                        break;
+                    }
+                }
+                false
+            })
+            .collect();
+        for todo in below {
+            self.create_refutation_nodes(todo, calc_alg_context);
+        }
         let concept = calc_alg_context.process_context().con_sat_desc(con_des).get_concept();
         super::s03::OR_CHOICE_LOG.with(|log| log.borrow_mut().push((node, concept)));
         // Copy tree below `node`, parents before children.
