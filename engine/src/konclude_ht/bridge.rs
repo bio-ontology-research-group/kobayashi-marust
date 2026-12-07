@@ -16031,6 +16031,14 @@ fn extract_saturation_outcome(
             sat_verdict[i] = Some(true);
             continue;
         }
+        // EXPERIMENTAL, OFF by default (KM_BRIDGE_SAT_OR_PROBE_MODELS=1). It
+        // treats a probe without the INSUFFICIENT flag as a model. That is
+        // not established: a probe copies concepts its node has already
+        // processed and gets no critical entry for them, so a disjunction of
+        // the node can stay unexamined in the probe (found by the randomized
+        // test: SubClassOf(:B ObjectUnionOf(:F :D)), SubClassOf(:B
+        // ObjectUnionOf(:A :C)) with A unsatisfiable lost B <= C).
+        //
         // KM extension: exact by look-ahead. The node was left with two or
         // more possible disjuncts d1..dk of a disjunction in its label, and a
         // probe (its label plus dj) was saturated for each. If every probe
@@ -16084,7 +16092,7 @@ fn extract_saturation_outcome(
             && !unprocessed
             && !(eq_candidate_present && r_eqprob)
             && base_node == resolved
-            && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
+            && std::env::var_os("KM_BRIDGE_SAT_OR_PROBE_MODELS").is_some()
         {
             let probes = ctx.process_context().or_lookahead_probes.get(&base_node).cloned();
             let mut shared: Option<Vec<usize>> = None;
@@ -16132,7 +16140,7 @@ fn extract_saturation_outcome(
         if !exact_by_probes
             && ctx.process_context().or_lookahead_choice_pass
             && base_node == resolved
-            && std::env::var_os("KM_BRIDGE_SAT_NO_OR_EXACT").is_none()
+            && std::env::var_os("KM_BRIDGE_SAT_OR_PROBE_MODELS").is_some()
         {
             let probes = ctx.process_context().or_lookahead_probes.get(&base_node).cloned();
             for probe in probes.into_iter().flatten() {

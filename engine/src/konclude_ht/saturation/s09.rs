@@ -1125,6 +1125,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         probes: &[(NegLink<ConceptId>, SatNodeId)],
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if self.or_choice_keep_copies {
+            return;
+        }
         for (_, probe) in probes {
             let source = calc_alg_context.process_context().sat_node(*probe).get_copy_individual_node();
             for holder in [node, source] {
@@ -1483,7 +1486,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                             .sat_node(node)
                             .get_copy_depending_individual_node_linker()
                             .iter()
-                            .filter(|link| link.negated && !self.or_lookahead_probe_nodes.contains(&link.target))
+                            .filter(|link| link.negated)
                             .map(|link| link.target)
                             .collect()
                     } else {

@@ -287,8 +287,9 @@ pub struct SaturationTaskHandleAlgorithm {
     pub or_lookahead_common: u64,
     /// Switch the common-consequence step off (KM_BRIDGE_SAT_NO_OR_COMMON).
     pub or_lookahead_no_common: bool,
-    /// Disjunct-choice pass: do not cut satisfied copies loose
-    /// (KM_BRIDGE_OR_CHOICE_KEEP_COPIES).
+    /// Disjunct-choice pass: do not cut probes and satisfied copies loose.
+    /// Cutting is experimental (KM_BRIDGE_SAT_OR_PROBE_MODELS=1): a node cut
+    /// loose no longer gets the flags of its source.
     pub or_choice_keep_copies: bool,
     /// Disjunct-choice pass: copies whose own look-ahead was already started.
     pub or_choice_copy_asked: crate::fxhash::FxHashSet<(super::super::process::SatNodeId, super::satellites::ConceptSaturationDescriptorId)>,
@@ -428,7 +429,7 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead_stats: (0, 0, 0),
             or_lookahead_common: 0,
             or_lookahead_no_common: std::env::var_os("KM_BRIDGE_SAT_NO_OR_COMMON").is_some(),
-            or_choice_keep_copies: std::env::var_os("KM_BRIDGE_OR_CHOICE_KEEP_COPIES").is_some(),
+            or_choice_keep_copies: std::env::var_os("KM_BRIDGE_SAT_OR_PROBE_MODELS").is_none(),
             or_choice_copy_asked: Default::default(),
             singleton_first_carrier: Default::default(),
             singleton_carriers: Default::default(),
