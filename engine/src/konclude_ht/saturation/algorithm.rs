@@ -284,9 +284,8 @@ pub struct SaturationTaskHandleAlgorithm {
     pub or_lookahead_probe_nodes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
     /// Probes of probes: they get no probes of their own.
     pub or_lookahead_deep_probes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
-    /// Every critical concept a node was given. A probe is created after
-    /// its node passed its tests, so it takes them over here; the fan-out to
-    /// copies has run by then.
+    /// The at-most critical concepts a node was given
+    /// (`remark_atmost_restricted_ancestors`).
     pub critical_log: HashMap<SatNodeId, Vec<(super::satellites::ConceptSaturationDescriptorId, Cint64)>>,
     /// The look-ahead created or extended a node since the at-most
     /// predecessors were last marked.

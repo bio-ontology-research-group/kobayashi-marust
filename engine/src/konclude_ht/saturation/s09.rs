@@ -1403,9 +1403,6 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                 );
                 // The disjunctions get their test in
                 // `flag_open_or_lookahead_probes`.
-                for (critical, kind) in self.critical_log.get(&node).cloned().unwrap_or_default() {
-                    self.add_critical_concept_descriptor(critical, kind, &mut probe, calc_alg_context);
-                }
                 self.or_lookahead_stats.0 += 1;
                 self.atmost_stale = true;
                 probe
@@ -1434,10 +1431,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             if !problematic {
                 continue;
             }
-            for (con_des, kind) in self.critical_log[&node].clone() {
-                if kind != CCT_ATMOST {
-                    continue;
-                }
+            for (con_des, _) in self.critical_log[&node].clone() {
                 let mut ancestor_possibly_insufficient = false;
                 let mut successor = SatNodeId::NONE;
                 let mut creation_roles: Vec<NegLink<RoleId>> = Vec::new();
@@ -1756,7 +1750,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         indi_proc_sat_node: &mut SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
-        if self.or_lookahead && concept_type != CCT_DISJUNCTION {
+        if self.or_lookahead && concept_type == CCT_ATMOST {
             self.critical_log.entry(*indi_proc_sat_node).or_default().push((con_des, concept_type));
         }
         if self.conf_add_critical_concepts_to_queues {
