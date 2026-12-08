@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-09
+
 Tolerant input (`km classify --lenient`) now classifies more of the ontologies
 that 2.0.1 refused or did not finish. All changes below are exact: they do not
 change any answer, and none of them applies in strict mode.
