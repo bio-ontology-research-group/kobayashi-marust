@@ -2473,11 +2473,9 @@ fn classify_with_evidence_inner(
                 std::fs::write(rewritten.path(), rewritten_text)?;
                 let _trusted = TrustedRewrite::register(rewritten.path());
                 timing_mark("lenient source rewritten");
-                return classify_with_evidence_mode(
-                    initial_cfg,
-                    rewritten.path(),
-                    retain_grouped_output,
-                );
+                let evidence = classify_with_evidence_mode(initial_cfg, rewritten.path(), retain_grouped_output);
+                std::env::remove_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED");
+                return evidence;
             }
         }
         if is_trusted_rewrite(ont) {
@@ -3724,6 +3722,11 @@ fn classify_with_evidence_inner(
                 || meta.profile.source.disjoint_class_axioms
                     > meta.profile.source.distinct_classes)
             && std::env::var_os("KM_CB_FIRST_TYPED_NOMINAL_S").is_none()
+            // A source that lost its enumerations or idle data properties
+            // in `frontend::lenient`: the bridge answers it, and went first
+            // before those rewrites existed (BioPortal INBIO: 0.2 s against
+            // 75 s, HSPO: 30 s against 115 s).
+            && std::env::var_os("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED").is_none()
         {
             std::env::set_var("KM_CB_FIRST_TYPED_NOMINAL_S", "75");
         }

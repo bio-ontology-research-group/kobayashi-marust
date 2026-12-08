@@ -527,14 +527,23 @@ fn rewrite_source_uncached(text: &str) -> Result<(Cow<'_, str>, Vec<String>), St
         if let Ok(Cow::Owned(instances)) = super::data_rule_tables::encode(&working) {
             working = Cow::Owned(instances);
         }
+        // The orchestrator's one-thread schedule reads this mark and
+        // removes it after the classification.
+        let mut plainer = false;
         if let Some(used) = super::idle_data_properties::encode(&working) {
             working = Cow::Owned(used);
+            plainer = true;
         }
         if let Some(blind) = super::idle_data_properties::value_blind(&working) {
             working = Cow::Owned(blind);
+            plainer = true;
         }
         if let Some(plain) = super::closed_enumerations::encode(&working) {
             working = Cow::Owned(plain);
+            plainer = true;
+        }
+        if plainer {
+            std::env::set_var("KM_SOURCE_DATA_OR_ENUMERATIONS_REMOVED", "1");
         }
         if let Some(plain) = super::free_datatypes::encode(&working, &mut notes) {
             working = Cow::Owned(plain);
