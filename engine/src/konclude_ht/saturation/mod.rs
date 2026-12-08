@@ -34,12 +34,15 @@ pub(crate) fn sat_clash_trace_enabled() -> bool {
 /// install their validated default in `KM_HT_SATURATION_BUDGET_S`. A caller
 /// performing a diagnostic can bound that value with an independent floor or
 /// cap without replacing the selected route and its other normalization
-/// settings.
-pub(crate) fn saturation_budget_seconds() -> u64 {
+/// settings. A large ontology gets one second per 500 concepts when that is
+/// more than the routed value: on mondo (363,646 concepts) one pass takes 290
+/// to 430 s and finishes, and the completion probes cannot replace it.
+pub(crate) fn saturation_budget_seconds(concepts: i64) -> u64 {
     let routed = std::env::var("KM_HT_SATURATION_BUDGET_S")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or(120);
+        .unwrap_or(120)
+        .max(concepts.max(0) as u64 / 500);
     let floor = std::env::var("KM_HT_SATURATION_BUDGET_FLOOR_S")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())

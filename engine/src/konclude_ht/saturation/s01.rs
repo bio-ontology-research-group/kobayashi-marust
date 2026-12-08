@@ -583,8 +583,14 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         // `complete_saturated_individual_nodes` (see the bail at the bottom): a
         // tripped valve can leave CRITICAL concepts queued but never tested, so no
         // per-node flag is trustworthy — the caller must discard the whole pass.
-        let budget = std::time::Duration::from_secs(super::saturation_budget_seconds());
+        let budget = std::time::Duration::from_secs(super::saturation_budget_seconds(calc_alg_context.ontology_arenas().concept_count()));
+        let node_limit = super::s03::OR_CHOICE_NODE_LIMIT.with(|limit| limit.get());
         let t0 = std::time::Instant::now();
+        macro_rules! in_budget {
+            () => {
+                t0.elapsed() < budget && calc_alg_context.process_context().sat_node_count() <= node_limit
+            };
+        }
         let progress = std::env::var_os("KM_BRIDGE_PROGRESS").is_some();
         let census_interval = std::env::var("KM_SAT_STORAGE_CENSUS_INTERVAL")
             .ok()
@@ -837,16 +843,16 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
 
         self.prepare_refutation_nodes(calc_alg_context);
         'fixpoint: loop {
-            while t0.elapsed() < budget
+            while in_budget!()
                 && self.has_remaining_merging_critical_extension_processing_nodes(calc_alg_context)
             {
-                while t0.elapsed() < budget
+                while in_budget!()
                     && self.has_remaining_extension_processing_nodes(calc_alg_context)
                 {
-                    while t0.elapsed() < budget
+                    while in_budget!()
                         && self.has_remaining_processing_nodes(calc_alg_context)
                     {
-                        while t0.elapsed() < budget
+                        while in_budget!()
                             && calc_alg_context
                                 .processing_data_box()
                                 .has_individual_saturation_process_node_linker()
@@ -878,7 +884,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                                     // one item overrun the whole saturation budget.
                                     rss_check_applications += 1;
                                     if (rss_check_applications & 255) == 0
-                                        && t0.elapsed() >= budget
+                                        && !in_budget!()
                                     {
                                         report_timeout("concept-queue", self, calc_alg_context);
                                         return false;
@@ -1148,7 +1154,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     // KONCLUDE-PORT-NOTE[budget]: same port-side valve as the outer loops —
                     // an overrun here leaves the remaining critical nodes unchecked and
                     // therefore un-completed (UNKNOWN to every consumer), a sound defer.
-                    while t0.elapsed() < budget && self.has_next_critical_concepts(calc_alg_context)
+                    while in_budget!() && self.has_next_critical_concepts(calc_alg_context)
                     {
                         watch_phase(6);
                         self.check_next_critical_concepts(calc_alg_context); // 414
@@ -1176,7 +1182,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             // no label; it only makes already-created work reachable again.
             watch_phase(9);
             if self.conf_requeue_orphaned_saturation_work
-                && t0.elapsed() < budget
+                && in_budget!()
                 && self.requeue_orphaned_saturation_work(calc_alg_context)
             {
                 continue 'fixpoint;
@@ -1184,7 +1190,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             // KM extension: decide the disjunctions whose probe nodes are now
             // saturated; a decision adds a concept or a flag and reopens the
             // fixpoint.
-            if t0.elapsed() < budget && self.resolve_or_lookahead(calc_alg_context) {
+            if in_budget!() && self.resolve_or_lookahead(calc_alg_context) {
                 continue 'fixpoint;
             }
             if self.flag_open_or_lookahead_probes(calc_alg_context) {

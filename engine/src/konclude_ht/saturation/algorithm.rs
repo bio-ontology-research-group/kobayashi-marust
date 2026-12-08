@@ -271,6 +271,9 @@ pub struct SaturationTaskHandleAlgorithm {
     /// KM extension (s09 `resolve_or_lookahead`): refute the disjuncts of an
     /// unresolved disjunction on scratch copies of the node.
     pub or_lookahead: bool,
+    /// The most probe nodes a pass creates; later disjunctions get the
+    /// ordinary treatment.
+    pub or_lookahead_limit: u64,
     /// Unresolved disjunctions waiting for their probe nodes: the node, the
     /// disjunction's descriptor, and one probe node per disjunct.
     pub or_lookahead_pending: Vec<(
@@ -428,6 +431,7 @@ impl SaturationTaskHandleAlgorithm {
             exact_negated_self: Default::default(),
             exact_disjoint_roles: Default::default(),
             or_lookahead: false,
+            or_lookahead_limit: u64::MAX,
             or_lookahead_pending: Vec::new(),
             or_lookahead_probe_nodes: Default::default(),
             or_lookahead_deep_probes: Default::default(),

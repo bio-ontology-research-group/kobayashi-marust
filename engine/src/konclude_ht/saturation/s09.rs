@@ -1331,7 +1331,7 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
     ) -> bool {
         const MAX_DISJUNCTS: usize = 8;
         // One level of nesting: a probe may get probes, their probes not.
-        if self.or_lookahead_deep_probes.contains(&node) {
+        if self.or_lookahead_stats.0 >= self.or_lookahead_limit || self.or_lookahead_deep_probes.contains(&node) {
             return false;
         }
         let nested = self.or_lookahead_probe_nodes.contains(&node);

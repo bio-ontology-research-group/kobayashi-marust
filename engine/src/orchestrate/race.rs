@@ -3154,10 +3154,6 @@ impl HtFirstProbe {
         }
         let (child, out, fast_certify, _, _bridge_exclusive, _typed_nominal_exclusive, proxy, marker) =
             prepared.launch()?;
-        let cap_gb = std::env::var("KM_HT_MEM_GB")
-            .ok()
-            .and_then(|v| v.parse::<f64>().ok())
-            .unwrap_or(12.0);
         Some(HtFirstProbe {
             child,
             out,
@@ -3168,7 +3164,7 @@ impl HtFirstProbe {
             fast_certify,
             shoq_budget_s: cfg.shoq_budget_s,
             ht_budget_s: cfg.ht_budget_s,
-            cap_bytes: (cap_gb * (1u64 << 30) as f64) as u64,
+            cap_bytes: engine_run::ht_memory_cap_bytes(),
             finished: false,
         })
     }
@@ -4192,18 +4188,12 @@ where
         let t0 = Instant::now();
         let mut cb_logged = false;
 
-        // RSS cap on the HT racer (KM_HT_MEM_GB, default 12): the HT arm is a
+        // RSS cap on the HT racer (`ht_memory_cap_bytes`): the HT arm is a
         // helper — it must never grow until the harness memcap kills the WHOLE
         // process group (observed: ore_ont_541's bridge arm reached 56 GB in
         // 51 s and turned a CB timeout into a memout). Kill the arm over-cap
         // and let CB keep its full budget; monotone-safe (same as HT erroring).
-        let ht_cap_bytes: u64 = {
-            let gb = std::env::var("KM_HT_MEM_GB")
-                .ok()
-                .and_then(|v| v.parse::<f64>().ok())
-                .unwrap_or(12.0);
-            (gb * (1u64 << 30) as f64) as u64
-        };
+        let ht_cap_bytes = engine_run::ht_memory_cap_bytes();
 
         // HT-first: only for a worker whose answer, when it arrives, is
         // accepted immediately in fallback mode (a bridge-exclusive worker

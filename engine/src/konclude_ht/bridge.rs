@@ -15705,6 +15705,8 @@ pub struct SaturationOutcome {
     /// taxonomy edges or probe-free trusted subsumers only for subjects whose
     /// label is certified — see [`SaturationOutcome::label_certified`].
     pub known_subsumers: Vec<Vec<usize>>,
+    /// The saturation nodes of the pass.
+    pub nodes: usize,
 }
 
 impl SaturationOutcome {
@@ -16201,6 +16203,7 @@ fn extract_saturation_outcome(
         sat_verdict,
         certain_subsumers,
         known_subsumers,
+        nodes: ctx.process_context().sat_node_count(),
     }
 }
 
@@ -16355,13 +16358,33 @@ fn refine_outcome_with_disjunct_choices(
         return None;
     }
     let mut bounds = DisjunctChoiceBounds::new(outcome.sat_verdict.len());
-    // A pass that never chose is an ordinary saturation: there is nothing to
-    // bound.
-    if bounds.add_pass(tin, trigger_absorb, true, false, progress).is_none_or(|fired| fired == 0) {
-        return None;
-    }
-    if bounds.apply(outcome, progress) > 0 {
-        bounds.later_passes(tin, trigger_absorb, outcome, progress);
+    bounds.node_limit = outcome.nodes.saturating_mul(2);
+    // `KM_BRIDGE_OR_PASSES`: the passes in order, each `first`, `last` or
+    // `mixed` (first disjuncts, except for the disjunctions whose first
+    // disjunct clashed a node of a `first` pass). `+r` adds the refutation
+    // nodes: a model of "C and not E" is looked for for every candidate E
+    // still open for an unknown C.
+    let plan = std::env::var("KM_BRIDGE_OR_PASSES").unwrap_or_else(|_| String::from("first,mixed,last+r"));
+    for (index, pass) in plan.split(',').enumerate() {
+        let (policy, refute) = pass.strip_suffix("+r").map_or((pass, false), |policy| (policy, true));
+        if policy == "mixed" && bounds.blamed.is_empty() {
+            continue;
+        }
+        if refute {
+            bounds.open_candidates(outcome);
+        }
+        let fired = bounds.add_pass(tin, trigger_absorb, policy == "last", policy == "mixed", progress);
+        bounds.refute.clear();
+        // A first pass that never chose is an ordinary saturation: there is
+        // nothing to bound. A pass that settles nothing ends the plan: the
+        // next one costs as much, and the probes take what it could settle.
+        if fired.is_none_or(|fired| fired == 0 && index == 0) {
+            break;
+        }
+        let (settled, open) = bounds.apply(outcome, progress);
+        if settled == 0 || open == 0 {
+            break;
+        }
     }
     Some(bounds)
 }
@@ -16373,13 +16396,14 @@ fn disjunct_choice_enabled(bridged: &Bridged) -> bool {
 /// Inputs above this many named concepts run the choice passes BEFORE the
 /// ordinary saturation, each in an environment that is dropped before the
 /// next starts, so that no two saturation graphs are alive at once (mondo:
-/// about 35 GB per graph). Smaller inputs run them afterwards and only when
-/// the ordinary pass left a subject unknown.
+/// about 35 GB per graph, 310,000 names). Smaller inputs run them afterwards
+/// and only when the ordinary pass left a subject unknown; they save the
+/// second ordinary pass that a residue otherwise costs.
 fn disjunct_choice_prepass_threshold() -> usize {
     std::env::var("KM_BRIDGE_OR_CHOICE_PREPASS_NAMED")
         .ok()
         .and_then(|value| value.parse().ok())
-        .unwrap_or(100_000)
+        .unwrap_or(200_000)
 }
 
 /// Upper bounds on subsumer sets from the choice passes.
@@ -16393,11 +16417,22 @@ struct DisjunctChoiceBounds {
     blamed: Vec<super::model::ConceptId>,
     /// Named pairs (C, E) the next pass looks for a model of "C and not E" for.
     refute: Vec<(usize, usize)>,
+    /// A pass stops unfinished above this many nodes: twice the ordinary
+    /// pass. Choices and refutation nodes can multiply the graph (BioPortal
+    /// DTO: 13,000 nodes, no end after 3 min), and the completion probes are
+    /// then the cheaper way.
+    node_limit: usize,
 }
 
 impl DisjunctChoiceBounds {
     fn new(n: usize) -> Self {
-        DisjunctChoiceBounds { upper: vec![None; n], names: Vec::new(), blamed: Vec::new(), refute: Vec::new() }
+        DisjunctChoiceBounds {
+            upper: vec![None; n],
+            names: Vec::new(),
+            blamed: Vec::new(),
+            refute: Vec::new(),
+            node_limit: usize::MAX,
+        }
     }
 
     /// Run one choice pass in a fresh environment. Returns how often the
@@ -16422,7 +16457,7 @@ impl DisjunctChoiceBounds {
         if self.names.is_empty() && std::env::var_os("KM_BRIDGE_OR_CHOICE_DEBUG").is_some() {
             self.names = tin.concepts.clone();
         }
-        use super::saturation::s03::{OR_CHOICE_FLIPPED, OR_CHOICE_LOG, OR_CHOICE_REFUTE};
+        use super::saturation::s03::{OR_CHOICE_FLIPPED, OR_CHOICE_LOG, OR_CHOICE_NODE_LIMIT, OR_CHOICE_REFUTE};
         OR_CHOICE_REFUTE.with(|refute| {
             *refute.borrow_mut() =
                 self.refute.iter().map(|&(c, e)| (choice_bridged.named[c], choice_bridged.named[e])).collect()
@@ -16431,7 +16466,9 @@ impl DisjunctChoiceBounds {
         OR_CHOICE_LOG.with(|log| log.borrow_mut().clear());
         OR_CHOICE_FLIPPED.with(|flipped| *flipped.borrow_mut() = if mixed { self.blamed.clone() } else { Vec::new() });
         OR_CHOICE.with(|choice| choice.set(Some(pick_last)));
+        OR_CHOICE_NODE_LIMIT.with(|limit| limit.set(self.node_limit));
         let finished = run_bridged_saturation(&mut ctx, &choice_bridged);
+        OR_CHOICE_NODE_LIMIT.with(|limit| limit.set(usize::MAX));
         OR_CHOICE.with(|choice| choice.set(None));
         OR_CHOICE_FLIPPED.with(|flipped| flipped.borrow_mut().clear());
         OR_CHOICE_REFUTE.with(|refute| refute.borrow_mut().clear());
@@ -16510,76 +16547,26 @@ impl DisjunctChoiceBounds {
         Some(fired)
     }
 
-    /// The passes after the last-disjunct pass, until nothing is open.
-    /// * Refutation pass: last disjuncts, and a model of "C and not E" is
-    ///   looked for for every candidate E still open for an unknown C.
-    /// * First-disjunct pass.
-    /// * Mixed pass, when the first-disjunct pass saw first disjuncts clash:
-    ///   first disjuncts, except for those disjunctions.
-    /// * Refutation pass again, for the candidates open then.
-    fn later_passes(
-        &mut self,
-        tin: &TInput,
-        trigger_absorb: bool,
-        outcome: &mut SaturationOutcome,
-        progress: bool,
-    ) {
-        if self.refutation_passes(tin, trigger_absorb, outcome, progress) == 0 {
-            return;
-        }
-        if self.add_pass(tin, trigger_absorb, false, false, progress).is_none() || self.apply(outcome, progress) == 0 {
-            return;
-        }
-        if !self.blamed.is_empty()
-            && std::env::var_os("KM_BRIDGE_NO_OR_MIXED").is_none()
-            && self.add_pass(tin, trigger_absorb, false, true, progress).is_some()
-            && self.apply(outcome, progress) == 0
-        {
-            return;
-        }
-        self.refutation_passes(tin, trigger_absorb, outcome, progress);
-    }
-
-    /// The refutation pass, once per choice policy until nothing is open.
-    /// Returns the number of subjects still unknown.
-    fn refutation_passes(
-        &mut self,
-        tin: &TInput,
-        trigger_absorb: bool,
-        outcome: &mut SaturationOutcome,
-        progress: bool,
-    ) -> usize {
-        let mut unknown = outcome.sat_verdict.iter().filter(|verdict| verdict.is_none()).count();
-        if std::env::var_os("KM_BRIDGE_NO_OR_REFUTE").is_some() {
-            return unknown;
-        }
-        let policies = std::env::var("KM_BRIDGE_OR_REFUTE_POLICY").unwrap_or_else(|_| String::from("last"));
-        for policy in policies.split(',') {
-            for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
-                let (None, Some(bound)) = (outcome.sat_verdict[i], self.upper[i].as_ref()) else {
-                    continue;
-                };
-                for &c in bound {
-                    if outcome.known_subsumers[i].binary_search(&c).is_err() {
-                        self.refute.push((i, c));
-                    }
+    /// The pairs (C, E) of the next pass: every candidate E still open for an
+    /// unknown C.
+    fn open_candidates(&mut self, outcome: &SaturationOutcome) {
+        for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
+            let (None, Some(bound)) = (outcome.sat_verdict[i], self.upper[i].as_ref()) else {
+                continue;
+            };
+            for &c in bound {
+                if outcome.known_subsumers[i].binary_search(&c).is_err() {
+                    self.refute.push((i, c));
                 }
             }
-            if self.refute.is_empty() {
-                break;
-            }
-            let finished = self.add_pass(tin, trigger_absorb, policy == "last", policy == "mixed", progress).is_some();
-            self.refute.clear();
-            if finished {
-                unknown = self.apply(outcome, progress);
-            }
         }
-        unknown
     }
 
     /// Settle every unknown subject whose bound equals its known label:
     /// `K(C) ⊆ subsumers(C) ⊆ bound`. Returns the number still unknown.
-    fn apply(&self, outcome: &mut SaturationOutcome, progress: bool) -> usize {
+    /// Settles the subjects whose bound equals their label; returns how many,
+    /// and how many names stay open.
+    fn apply(&self, outcome: &mut SaturationOutcome, progress: bool) -> (usize, usize) {
         let mut settled = 0usize;
         let mut unknown = 0usize;
         for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
@@ -16657,7 +16644,7 @@ impl DisjunctChoiceBounds {
         if progress {
             eprintln!("BRIDGE-OR-CHOICE settled {settled}, still unknown {unknown}");
         }
-        unknown
+        (settled, unknown)
     }
 }
 
@@ -16910,10 +16897,18 @@ fn run_bridged_saturation_with_native_consistency_prefix(
     // probe is a copy of a class node; individual nodes are excluded).
     sat_algo.or_lookahead = std::env::var_os("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD").is_none()
         && !bridged.saturates_abox();
+    // One probe per five named concepts, at least 1,000
+    // (`KM_BRIDGE_SAT_OR_LOOKAHEAD_MAX` replaces it): mondo creates one per
+    // eleven; without a limit the probes of BioPortal DTO multiply the graph
+    // of 11,000 nodes beyond 22 GB.
+    sat_algo.or_lookahead_limit = std::env::var("KM_BRIDGE_SAT_OR_LOOKAHEAD_MAX")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or((bridged.named.len() as u64 / 5).max(1_000));
     configure_production_saturation(&mut sat_algo);
     let preparation_started = std::time::Instant::now();
     let preparation_budget =
-        std::time::Duration::from_secs(super::saturation::saturation_budget_seconds());
+        std::time::Duration::from_secs(super::saturation::saturation_budget_seconds(ctx.ontology_arenas().concept_count()));
     let preparation_deadline = Some(preparation_started + preparation_budget);
     let phase_progress = super::completion::bridge_progress_enabled();
     extract_propagation_into_creation_direction(ctx);
@@ -19051,6 +19046,7 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
     // Large inputs: disjunct-choice passes before the ordinary saturation
     // (see `disjunct_choice_prepass_threshold`).
     let mut disjunct_choice_prepass: Option<DisjunctChoiceBounds> = None;
+    let mut saturation_graph_dropped = false;
     if use_saturation
         && use_satcache
         && precomputed_saturation_outcome.is_none()
@@ -19059,13 +19055,18 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
         && disjunct_choice_enabled(&bridged)
     {
         // The ordinary pass runs here in an environment of its own, so that
-        // the choice passes know which candidates are open. If they settle
-        // every subject, its outcome is all that is needed; otherwise the
-        // ordinary pass below runs again in the environment of the probes.
+        // the choice passes know which candidates are open. If they leave at
+        // most `KM_BRIDGE_RESIDUE_PROBES_MAX` (16) subjects, its outcome is
+        // all that is needed, and the probes run without the saturation
+        // graph, as they do without `use_satcache`; otherwise the ordinary
+        // pass below runs again in the environment of the probes.
         if let Some(mut ordinary) = bridged_saturate_with_trigger_absorption(tin, trigger_absorb, bridged.abox_elided) {
             let bounds = refine_outcome_with_disjunct_choices(tin, trigger_absorb, &bridged, &mut ordinary, progress);
-            if pending.iter().all(|&s| s >= n_named || ordinary.label_certified(s)) {
+            let open = pending.iter().filter(|&&s| s < n_named && !ordinary.label_certified(s)).count();
+            let probes_alone = std::env::var("KM_BRIDGE_RESIDUE_PROBES_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(16usize);
+            if open <= probes_alone {
                 precomputed_saturation_outcome = Some(ordinary);
+                saturation_graph_dropped = true;
             } else {
                 disjunct_choice_prepass = bounds;
             }
@@ -19300,8 +19301,8 @@ fn bridged_classify_opts_with_trigger_absorption_inner(
             }
             pending = state.ordered_subjects.clone();
             kpset_state = Some(state);
-            saturation_ran = native_saturation_ran || (use_satcache && saturation_complete);
-            satcache_active = use_satcache && saturation_complete;
+            satcache_active = use_satcache && saturation_complete && !saturation_graph_dropped;
+            saturation_ran = native_saturation_ran || satcache_active;
             if progress {
                 eprintln!(
                     "BRIDGE-SATURATION{}: {:.2}s, answered {} unsat + {} sat of {} subjects ({} residue to probes, known-label-subjects={}, satcache={})",
@@ -25582,16 +25583,19 @@ mod tests {
             sat_verdict: vec![Some(false), None, Some(true)],
             certain_subsumers: vec![Some(vec![1, 2]), None, None],
             known_subsumers: vec![vec![1, 2], vec![2], Vec::new()],
+            nodes: 0,
         };
         let identical = SaturationOutcome {
             sat_verdict: baseline.sat_verdict.clone(),
             certain_subsumers: baseline.certain_subsumers.clone(),
             known_subsumers: baseline.known_subsumers.clone(),
+            nodes: 0,
         };
         let changed = SaturationOutcome {
             sat_verdict: baseline.sat_verdict.clone(),
             certain_subsumers: baseline.certain_subsumers.clone(),
             known_subsumers: vec![vec![1, 2], vec![0, 2], Vec::new()],
+            nodes: 0,
         };
 
         assert_eq!(
@@ -33061,6 +33065,7 @@ mod tests {
             sat_verdict: vec![None, Some(false), Some(false), Some(true)],
             certain_subsumers: vec![None, Some(vec![2]), None, None],
             known_subsumers: vec![vec![1, 2], vec![2], vec![1], vec![0]],
+            nodes: 0,
         };
         // Insufficient/unprocessed (native-ABox influenced) node: unknown
         // verdict — its label carries individual/branch facts, NOT certified.

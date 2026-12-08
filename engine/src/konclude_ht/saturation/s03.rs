@@ -90,6 +90,9 @@ thread_local! {
     /// and a model of it shows that E does not subsume C.
     pub(in crate::konclude_ht) static OR_CHOICE_REFUTE: std::cell::RefCell<Vec<(super::super::model::ConceptId, super::super::model::ConceptId)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// Choice pass: the pass stops unfinished above this many nodes.
+    pub(in crate::konclude_ht) static OR_CHOICE_NODE_LIMIT: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(usize::MAX) };
     /// How often the running choice pass replaced a disjunction.
     pub(in crate::konclude_ht) static OR_CHOICE_FIRED: std::cell::Cell<u64> =
         const { std::cell::Cell::new(0) };
