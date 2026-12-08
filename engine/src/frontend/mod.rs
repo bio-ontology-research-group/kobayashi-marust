@@ -51,6 +51,7 @@ pub(crate) mod closed_enumerations;
 pub(crate) mod data_rule_tables;
 pub(crate) mod free_datatypes;
 pub(crate) mod idle_data_properties;
+pub(crate) mod idle_rules;
 pub(crate) mod rule_components;
 pub(crate) mod rule_data_atoms;
 

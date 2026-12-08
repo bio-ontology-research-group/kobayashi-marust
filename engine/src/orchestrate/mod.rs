@@ -2135,6 +2135,10 @@ impl PublicationCounters {
         }
     }
 
+    fn omitted(&self) -> u64 {
+        self.uncarried + self.dropped + self.rules
+    }
+
     fn restore(self) {
         UNCARRIED_DATA_ASSERTIONS.with(|u| u.set(self.uncarried));
         DROPPED_SOURCE_AXIOMS.with(|u| u.set(self.dropped));
@@ -2268,6 +2272,14 @@ fn classify_with_evidence_mode(
                         evidence.classification.dropped += route_only_total as usize;
                         evidence.classification.approximate = Some(reason);
                     }
+                } else if evidence.classification.dropped > 0 && !approximate_answers_allowed() {
+                    // The automatic route found no mechanism for part of the
+                    // input: the answer would be incomplete.
+                    let reason = approximation_reason("auto", &detail, uncarried, unapplied_rules, worker);
+                    return Err(OrchestrateError::OutOfFragment(format!(
+                        "{reason}; the answer would be incomplete; set KM_ALLOW_APPROXIMATE=1 \
+                         to publish it with its DROPPED count"
+                    )));
                 }
             } else {
                 evidence.classification.subsumptions.clear();
@@ -2634,6 +2646,43 @@ fn classify_with_evidence_inner(
             // The grouped form would still name the fresh classes.
             evidence.grouped_subsumptions = None;
             return Ok(evidence);
+        }
+        // Rules that cannot fire (`frontend::idle_rules`). Only a consistent
+        // answer with every axiom is one of the source.
+        if let Some(rule_free) = schedule_is_automatic.then(|| crate::frontend::idle_rules::encode(&source)).flatten() {
+            let rewritten = tmpfile::TempPath::new("-idle-rules.ofn");
+            std::fs::write(rewritten.path(), rule_free)?;
+            let _trusted = TrustedRewrite::register(rewritten.path());
+            let export_was_active = std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_some();
+            if export_was_active {
+                std::env::remove_var("KM_EXPORT_MODEL_ACTIVE");
+            }
+            let counters = PublicationCounters::capture();
+            let attempt = {
+                let _probe_environment = crate::routing::EnvironmentGuard::capture();
+                classify_with_evidence_mode(initial_cfg, rewritten.path(), false)
+            };
+            if export_was_active {
+                std::env::set_var("KM_EXPORT_MODEL_ACTIVE", "1");
+            }
+            match attempt {
+                Ok(mut evidence)
+                    if evidence.classification.consistent
+                        && evidence.classification.dropped == 0
+                        && PublicationCounters::capture().omitted() == counters.omitted() =>
+                {
+                    timing_mark("idle rules: rule-free source classified");
+                    if export_was_active {
+                        model_export::record_declined("DL-safe SWRL rules are outside the model export fragment".into());
+                    }
+                    let fresh = |name: &str| name.starts_with(crate::frontend::idle_rules::NAMESPACE);
+                    evidence.classification.subsumptions.retain(|[a, b]| !fresh(a) && !fresh(b));
+                    evidence.classification.unsatisfiable.retain(|a| !fresh(a));
+                    evidence.grouped_subsumptions = None;
+                    return Ok(evidence);
+                }
+                _ => counters.restore(),
+            }
         }
     }
     timing_mark("second source check done");
@@ -6118,7 +6167,11 @@ fn rules_consistency(
     // The rule-aware taxonomy is exact only over a complete conversion; the
     // worker checks the same conditions, this gives the refusal its reason.
     let mut proxy_definitions_checked = 0usize;
-    if classify {
+    // A consistent verdict over part of the input says nothing about the
+    // ontology: a rule the converter left out, or a fenced construct, can
+    // hold the clash.
+    let partial_input;
+    {
         // Nominal clausification defines each individual proxy by
         // `__nom__a(x) → x ≈ a`. The converter cannot encode an individual
         // constant and drops these clauses, but it declares every `__nom__a`
@@ -6137,8 +6190,9 @@ fn rules_consistency(
             .filter(|clause| proxy_definition(clause, &nominal_names))
             .count();
         let omitted = tin.dropped.saturating_sub(proxy_definitions);
-        proxy_definitions_checked = proxy_definitions;
-        if omitted != 0 || !tin.fenced.is_empty() {
+        partial_input = omitted != 0 || !tin.fenced.is_empty();
+        if classify { proxy_definitions_checked = proxy_definitions; }
+        if classify && partial_input {
             return Err(OrchestrateError::OutOfFragment(format!(
                 "DL-safe rules reach class queries through a nominal, and the rule-aware \
                  taxonomy would omit {} clause(s) and {} fenced construct(s) of the rule \
@@ -6155,7 +6209,8 @@ fn rules_consistency(
                 }
             )));
         }
-        if tin.inverse
+        if classify
+            && tin.inverse
             && (tin.number || !tin.card_defs.is_empty())
             && !tin.nominals.is_empty()
         {
@@ -6293,6 +6348,13 @@ fn rules_consistency(
         subsumptions: Vec<[String; 2]>,
     }
     let t: TOut = serde_json::from_reader(BufReader::new(File::open(out_path.path())?))?;
+    if t.consistent && partial_input {
+        return Err(OrchestrateError::OutOfFragment(
+            "the DL-safe rule consistency check did not read the whole input; its \
+             consistent verdict would not be exact"
+                .into(),
+        ));
+    }
     let taxonomy = (classify && t.consistent).then(|| RuleTaxonomy {
         unsatisfiable: t.unsatisfiable,
         subsumptions: t.subsumptions,

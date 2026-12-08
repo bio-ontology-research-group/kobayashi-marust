@@ -35,7 +35,7 @@ use super::sexpr::{tokens, Node, Parser};
 
 const BUILTIN: &str = "http://www.w3.org/2002/07/owl#";
 
-fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
+pub(super) fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
     match node {
         Node::Atom(token) => out.push(token),
         Node::List("Annotation", _) => {}
@@ -44,7 +44,7 @@ fn atoms<'a>(node: &Node<'a>, out: &mut Vec<&'a str>) {
 }
 
 /// The end of the axiom whose keyword starts at `start`.
-fn axiom_end(text: &str, start: usize) -> Option<usize> {
+pub(super) fn axiom_end(text: &str, start: usize) -> Option<usize> {
     let base = text.as_ptr() as usize;
     let mut depth = 0usize;
     for token in tokens(&text[start..]) {
