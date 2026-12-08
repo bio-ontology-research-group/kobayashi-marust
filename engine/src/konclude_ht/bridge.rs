@@ -6061,7 +6061,12 @@ fn independent_component_abox_profile(
     }
 
     // Without role assertions every individual is a component of its own.
-    let role_free = tin.nominal_abox.role_assertions.is_empty();
+    // Below 10,000 individuals a model export keeps the individual nodes it
+    // reads, and so does `KM_HT_NATIVE_ROLE_FREE_ABOX` (tests of those nodes).
+    let role_free = tin.nominal_abox.role_assertions.is_empty()
+        && (tin.nominal_abox.individuals.len() >= CONDITIONAL_FULL_INDIVIDUAL_LIMIT
+            || (std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none()
+                && std::env::var_os("KM_HT_NATIVE_ROLE_FREE_ABOX").is_none()));
     native_nominals
         && (role_free || component_enabled)
         && tin.nominal_abox.negative_role_assertions.is_empty()
@@ -10597,7 +10602,7 @@ fn fresh_bridge_env_with_trigger_absorption_init(
         bridged.has_native_nominals(),
         std::env::var_os("KM_HT_COMPONENT_ABOX").is_some(),
     );
-    bridged.abox_elided = independent_abox_elided;
+    bridged.abox_elided = independent_abox_elided && std::env::var_os("KM_EXPORT_MODEL_ACTIVE").is_none();
     algo.conf_direct_rule_preprocessing = card_nominal_profile;
     algo.conf_cache_oriented_or_ordering =
         card_nominal_profile || (bridged.source_tbox && tin.number && !bridged.has_native_nominals());
@@ -16350,17 +16355,14 @@ fn refine_outcome_with_disjunct_choices(
         return None;
     }
     let mut bounds = DisjunctChoiceBounds::new(outcome.sat_verdict.len());
-    for pick_last in [false, true] {
-        // A first pass that never chose is an ordinary saturation: there is
-        // nothing to bound.
-        if bounds.add_pass(tin, trigger_absorb, pick_last, false, progress).is_none_or(|fired| fired == 0 && !pick_last) {
-            return None;
-        }
-        if bounds.apply(outcome, progress) == 0 {
-            return Some(bounds);
-        }
+    // A pass that never chose is an ordinary saturation: there is nothing to
+    // bound.
+    if bounds.add_pass(tin, trigger_absorb, true, false, progress).is_none_or(|fired| fired == 0) {
+        return None;
     }
-    bounds.later_passes(tin, trigger_absorb, outcome, progress);
+    if bounds.apply(outcome, progress) > 0 {
+        bounds.later_passes(tin, trigger_absorb, outcome, progress);
+    }
     Some(bounds)
 }
 
@@ -16508,11 +16510,13 @@ impl DisjunctChoiceBounds {
         Some(fired)
     }
 
-    /// The passes after the first two.
-    /// * Mixed pass, when the first pass saw first disjuncts clash: first
-    ///   disjuncts, except for those disjunctions.
+    /// The passes after the last-disjunct pass, until nothing is open.
     /// * Refutation pass: last disjuncts, and a model of "C and not E" is
     ///   looked for for every candidate E still open for an unknown C.
+    /// * First-disjunct pass.
+    /// * Mixed pass, when the first-disjunct pass saw first disjuncts clash:
+    ///   first disjuncts, except for those disjunctions.
+    /// * Refutation pass again, for the candidates open then.
     fn later_passes(
         &mut self,
         tin: &TInput,
@@ -16520,16 +16524,35 @@ impl DisjunctChoiceBounds {
         outcome: &mut SaturationOutcome,
         progress: bool,
     ) {
+        if self.refutation_passes(tin, trigger_absorb, outcome, progress) == 0 {
+            return;
+        }
+        if self.add_pass(tin, trigger_absorb, false, false, progress).is_none() || self.apply(outcome, progress) == 0 {
+            return;
+        }
         if !self.blamed.is_empty()
             && std::env::var_os("KM_BRIDGE_NO_OR_MIXED").is_none()
             && self.add_pass(tin, trigger_absorb, false, true, progress).is_some()
+            && self.apply(outcome, progress) == 0
         {
-            self.apply(outcome, progress);
-        }
-        if std::env::var_os("KM_BRIDGE_NO_OR_REFUTE").is_some() {
             return;
         }
-        // The refutation pass, once per choice policy until nothing is open.
+        self.refutation_passes(tin, trigger_absorb, outcome, progress);
+    }
+
+    /// The refutation pass, once per choice policy until nothing is open.
+    /// Returns the number of subjects still unknown.
+    fn refutation_passes(
+        &mut self,
+        tin: &TInput,
+        trigger_absorb: bool,
+        outcome: &mut SaturationOutcome,
+        progress: bool,
+    ) -> usize {
+        let mut unknown = outcome.sat_verdict.iter().filter(|verdict| verdict.is_none()).count();
+        if std::env::var_os("KM_BRIDGE_NO_OR_REFUTE").is_some() {
+            return unknown;
+        }
         let policies = std::env::var("KM_BRIDGE_OR_REFUTE_POLICY").unwrap_or_else(|_| String::from("last"));
         for policy in policies.split(',') {
             for i in 0..self.upper.len().min(outcome.sat_verdict.len()) {
@@ -16543,14 +16566,15 @@ impl DisjunctChoiceBounds {
                 }
             }
             if self.refute.is_empty() {
-                return;
+                break;
             }
             let finished = self.add_pass(tin, trigger_absorb, policy == "last", policy == "mixed", progress).is_some();
             self.refute.clear();
             if finished {
-                self.apply(outcome, progress);
+                unknown = self.apply(outcome, progress);
             }
         }
+        unknown
     }
 
     /// Settle every unknown subject whose bound equals its known label:
@@ -28938,7 +28962,8 @@ mod tests {
 
     #[test]
     fn native_abox_named_assertion_resolve_copy_discharges_satisfied_disjunction() {
-        let _test_env = crate::test_env::read();
+        let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
 
         // Konclude does not seed a named individual's raw assertions directly
@@ -29129,6 +29154,7 @@ mod tests {
     #[test]
     fn native_representative_coordination_requires_clean_quiescence() {
         let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
         use crate::orchestrate::cb_to_ht::CardDefJson;
 
@@ -29195,6 +29221,7 @@ mod tests {
     #[test]
     fn native_representative_writeback_rejects_stale_batch_atomically() {
         let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
         use crate::orchestrate::cb_to_ht::CardDefJson;
 
@@ -29430,6 +29457,7 @@ mod tests {
     #[test]
     fn replay_record_carries_nondeterministic_values_but_the_replay_list_drops_them() {
         let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
         use crate::orchestrate::cb_to_ht::CardDefJson;
 
@@ -30401,6 +30429,7 @@ mod tests {
     #[test]
     fn native_abox_replay_blocks_then_invalidates_on_new_concept() {
         let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
         use crate::orchestrate::cb_to_ht::CardDefJson;
 
@@ -30523,6 +30552,7 @@ mod tests {
     #[test]
     fn successful_completion_writeback_is_transactional_and_enables_next_replay() {
         let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
         use crate::orchestrate::cb_to_ht::CardDefJson;
 
@@ -30771,6 +30801,7 @@ mod tests {
     #[test]
     fn sparse_writeback_ignores_unselected_tag_zero_alias_but_rejects_selected_mismatch() {
         let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
         use crate::orchestrate::cb_to_ht::CardDefJson;
 
@@ -31003,6 +31034,7 @@ mod tests {
     #[test]
     fn native_direct_role_assertion_follows_multihop_target_merge() {
         let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::Concept as C;
         use crate::orchestrate::cb_to_ht::CardDefJson;
 
@@ -31554,7 +31586,8 @@ mod tests {
 
     #[test]
     fn native_abox_inferred_live_successor_is_serialized_separately_from_assertion_journal() {
-        let _test_env = crate::test_env::read();
+        let _test_env = crate::test_env::write();
+        let _native = crate::test_env::EnvVar::set("KM_HT_NATIVE_ROLE_FREE_ABOX", "1");
         use crate::frontend::syntax::{Concept as C, Role as R};
 
         let meta = native_nominal_meta(

@@ -632,15 +632,15 @@ pub struct ProcessContext {
 
     // --- W4.5 saturation-layer per-test satellite pools (saturation::satellites.rs) ---
     /// `CConceptSaturationDescriptor` pool.
-    con_sat_descs: Arena<ConceptSaturationDescriptor>,
+    con_sat_descs: ChunkedArena<ConceptSaturationDescriptor>,
     /// `CConceptSaturationProcessLinker` pool.
-    con_sat_proc_linkers: Arena<ConceptSaturationProcessLinker>,
+    con_sat_proc_linkers: ChunkedArena<ConceptSaturationProcessLinker>,
     /// `CRoleSaturationProcessLinker` pool.
     role_sat_proc_linkers: Arena<RoleSaturationProcessLinker>,
     /// `CBackwardSaturationPropagationLink` pool.
     backward_sat_prop_links: ChunkedArena<BackwardSaturationPropagationLink>,
     /// `CBackwardSaturationPropagationReapplyDescriptor` pool.
-    backward_sat_prop_reapply_descs: Arena<BackwardSaturationPropagationReapplyDescriptor>,
+    backward_sat_prop_reapply_descs: ChunkedArena<BackwardSaturationPropagationReapplyDescriptor>,
     /// `CRoleBackwardSaturationPropagationHash` pool.
     role_backward_sat_prop_hashes: Arena<RoleBackwardSaturationPropagationHash>,
     /// `CSaturationSuccessorData` pool.
@@ -668,9 +668,9 @@ pub struct ProcessContext {
     /// `CSaturationSuccessorALLConceptExtensionData` pool.
     sat_successor_all_concept_ext_datas: Arena<SaturationSuccessorAllConceptExtensionData>,
     /// `CSaturationIndividualNodeExtensionResolveData` pool.
-    sat_indi_node_ext_resolve_datas: Arena<SaturationIndividualNodeExtensionResolveData>,
+    sat_indi_node_ext_resolve_datas: ChunkedArena<SaturationIndividualNodeExtensionResolveData>,
     /// `CSaturationIndividualNodeExtensionResolveHash` pool.
-    sat_indi_node_ext_resolve_hashes: Arena<SaturationIndividualNodeExtensionResolveHash>,
+    sat_indi_node_ext_resolve_hashes: ChunkedArena<SaturationIndividualNodeExtensionResolveHash>,
     /// Temporary `CPROCESSINGHASH<cint64,CConceptNegationPair>` pool.
     sat_concept_extension_maps: Arena<SaturationConceptExtensionMap>,
     /// `CSaturationSuccessorConceptExtensionMap` pool.
@@ -888,11 +888,11 @@ impl ProcessContext {
             backward_prop_links: Arena::new_tight(),
             backward_prop_reapply_descs: Arena::new_tight(),
             role_backward_prop_hashes: Arena::new_tight(),
-            con_sat_descs: Arena::new_tight(),
-            con_sat_proc_linkers: Arena::new_tight(),
+            con_sat_descs: ChunkedArena::new_tight_chunked(),
+            con_sat_proc_linkers: ChunkedArena::new_tight_chunked(),
             role_sat_proc_linkers: Arena::new_tight(),
             backward_sat_prop_links: ChunkedArena::new_tight_chunked(),
-            backward_sat_prop_reapply_descs: Arena::new_tight(),
+            backward_sat_prop_reapply_descs: ChunkedArena::new_tight_chunked(),
             role_backward_sat_prop_hashes: Arena::new_tight(),
             sat_succ_datas: ChunkedArena::new_tight_chunked(),
             sat_succ_creation_role_cells: Arena::new_tight(),
@@ -905,8 +905,8 @@ impl ProcessContext {
             sat_indi_node_all_concept_ext_datas: Arena::new_tight(),
             sat_linked_succ_indi_all_concept_ext_datas: Arena::new_tight(),
             sat_successor_all_concept_ext_datas: Arena::new_tight(),
-            sat_indi_node_ext_resolve_datas: Arena::new_tight(),
-            sat_indi_node_ext_resolve_hashes: Arena::new_tight(),
+            sat_indi_node_ext_resolve_datas: ChunkedArena::new_tight_chunked(),
+            sat_indi_node_ext_resolve_hashes: ChunkedArena::new_tight_chunked(),
             sat_concept_extension_maps: Arena::new_tight(),
             sat_successor_concept_extension_maps: Arena::new_tight(),
             sat_successor_concept_map_interner: HashMap::default(),
