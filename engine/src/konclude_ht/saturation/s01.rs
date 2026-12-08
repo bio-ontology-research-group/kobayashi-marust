@@ -1191,6 +1191,11 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
             // saturated; a decision adds a concept or a flag and reopens the
             // fixpoint.
             if in_budget!() && self.resolve_or_lookahead(calc_alg_context) {
+                self.atmost_stale = true;
+                continue 'fixpoint;
+            }
+            if std::mem::take(&mut self.atmost_stale) {
+                self.remark_atmost_restricted_ancestors(calc_alg_context);
                 continue 'fixpoint;
             }
             if self.flag_open_or_lookahead_probes(calc_alg_context) {

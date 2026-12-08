@@ -284,6 +284,13 @@ pub struct SaturationTaskHandleAlgorithm {
     pub or_lookahead_probe_nodes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
     /// Probes of probes: they get no probes of their own.
     pub or_lookahead_deep_probes: crate::fxhash::FxHashSet<super::super::process::SatNodeId>,
+    /// Every critical concept a node was given. A probe is created after
+    /// its node passed its tests, so it takes them over here; the fan-out to
+    /// copies has run by then.
+    pub critical_log: HashMap<SatNodeId, Vec<(super::satellites::ConceptSaturationDescriptorId, Cint64)>>,
+    /// The look-ahead created or extended a node since the at-most
+    /// predecessors were last marked.
+    pub atmost_stale: bool,
     /// (probes created, disjunctions decided by refutation, nodes clashed)
     pub or_lookahead_stats: (u64, u64, u64),
     /// Concepts added because every surviving probe had them.
@@ -435,6 +442,8 @@ impl SaturationTaskHandleAlgorithm {
             or_lookahead_pending: Vec::new(),
             or_lookahead_probe_nodes: Default::default(),
             or_lookahead_deep_probes: Default::default(),
+            critical_log: Default::default(),
+            atmost_stale: false,
             or_lookahead_stats: (0, 0, 0),
             or_lookahead_common: 0,
             or_lookahead_no_common: std::env::var_os("KM_BRIDGE_SAT_NO_OR_COMMON").is_some(),

@@ -71,7 +71,11 @@ fn consistency_only_check_still_counts_the_rules_as_dropped() {
         serde_json::json!([["http://example.org/m#A", "http://example.org/m#D"]])
     );
     let output = answer(&classify(FR282_MIN, |command| {
-        command.env("KM_RULES_NO_TAXONOMY", "1").env("KM_RULES_ROUTE_FIRST", "1");
+        // Without the switch the answer is refused (exit 3).
+        command
+            .env("KM_RULES_NO_TAXONOMY", "1")
+            .env("KM_RULES_ROUTE_FIRST", "1")
+            .env("KM_ALLOW_APPROXIMATE", "1");
     }));
     assert_eq!(output["consistent"], true);
     assert_ne!(output["dropped"], 0);

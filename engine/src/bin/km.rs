@@ -367,8 +367,8 @@ fn routes_help() {
     println!("docs/OWN-HT-OFF.md).");
     println!();
     println!("auto applies the source gate that selects, for each input, a mechanism");
-    println!("that represents it; where none represents part of it, auto reports the");
-    println!("omission as DROPPED N > 0. A forced route (manual or any named route)");
+    println!("that represents it; where none represents part of it, classify exits 3 and");
+    println!("names what would be left out. A forced route (manual or any named route)");
     println!("bypasses that gate. When the forced mechanism drops or approximates part of");
     println!("the input (ABox assertions outside nominal clausification, nominals,");
     println!("data-property assertions, unread DL-safe rules, keys, unknown axioms,");

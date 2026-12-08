@@ -3673,6 +3673,8 @@ pub struct Bridged {
     /// `⊤ ⊑ ¬∃R.Self`): they occur only negated and never create a self
     /// edge (docs/HYBRID-CB-HT.md section 20).
     irreflexive_self_concepts: Vec<ConceptId>,
+    /// Two data properties are disjoint (`forced_distinct_data_successors`).
+    disjoint_data_roles: bool,
 }
 
 #[derive(Clone)]
@@ -9034,6 +9036,7 @@ fn bridge_tinput_with_trigger_absorption(
         native_consistency_nominal_nondeterministic_prefix: RefCell::new(None),
         eq_candidate_markers,
         irreflexive_self_concepts,
+        disjoint_data_roles: forced_distinct_data_successors(tin).1,
     }
 }
 
@@ -16744,8 +16747,11 @@ fn saturation_exact_negated_self(
 ///      orientation; or
 ///  (b) a role inclusion with a chain adds a role between adjacent nodes
 ///      (`P∘P⁻∘P ⊑ T`), which needs a complex role at or below a disjoint
-///      pair's role.
-/// Without (a) and (b) the edge violates a disjointness exactly when two
+///      pair's role; or
+///  (c) the successor is a data value: a finite data range gives two
+///      restrictions the same value (nine values for ten disjoint
+///      properties).
+/// Without (a), (b) and (c) the edge violates a disjointness exactly when two
 /// disjoint roles are both super-roles of `P`. `P` is exact when none of the
 /// three can happen. Edges between nominal nodes and asserted links are not
 /// created here (`create_role_assertion_link` keeps the flag), and self links
@@ -16756,6 +16762,7 @@ fn saturation_exact_disjoint_roles(
 ) -> crate::fxhash::FxHashSet<RoleId> {
     let mut exact = crate::fxhash::FxHashSet::default();
     if std::env::var_os("KM_BRIDGE_SAT_DISJOINT_ELSE").is_some()
+        || bridged.disjoint_data_roles // (c)
         || (bridged.saturates_abox()
             && (bridged.nominal_seeds.iter().any(|seed| !seed.role_assertions.is_empty())
                 || bridged.direct_native_role_assertions))

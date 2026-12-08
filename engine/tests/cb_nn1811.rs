@@ -181,6 +181,8 @@ fn negative_control_without_the_entailed_functionality_misses_both() {
         // So do full `≤1` at-most restrictions as critical concepts of the
         // satisfiable expander cache (e5c41ad0); restore the former test.
         ("KM_HT_DIAG_SATEXP_KONCLUDE_CARD", "1"),
+        // So does the look-ahead on open disjunctions in the saturation.
+        ("KM_BRIDGE_SAT_NO_OR_LOOKAHEAD", "1"),
     ]);
     for path in fixtures() {
         let got = normalise(&classify(&path, &env));

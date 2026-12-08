@@ -100,9 +100,12 @@ fn has_key_is_counted_as_dropped() {
         DataPropertyAssertion(:id :a \"1\"^^xsd:integer) DataPropertyAssertion(:id :b \"1\"^^xsd:integer)\n\
         ClassAssertion(:A :a) ClassAssertion(ObjectComplementOf(:A) :b)\n)\n";
     for route in ROUTES {
-        let (consistent, dropped) =
-            classify_with(text, route, &[("KM_NO_HAS_KEY_RULES", "1")]).expect("answer");
-        assert!(!consistent || dropped >= 1, "{route:?}: consistent with DROPPED {dropped}");
+        // The automatic route refuses the answer that leaves the key out.
+        let answer = classify_with(text, route, &[("KM_NO_HAS_KEY_RULES", "1")]);
+        assert!(answer.is_some() || route.is_none(), "{route:?}: no answer");
+        if let Some((consistent, dropped)) = answer {
+            assert!(!consistent || dropped >= 1, "{route:?}: consistent with DROPPED {dropped}");
+        }
         if let Some((consistent, dropped)) = classify(text, route) {
             assert!(!consistent || dropped >= 1, "{route:?}: consistent with DROPPED {dropped}");
         }

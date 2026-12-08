@@ -376,7 +376,11 @@ fn the_tableau_harvest_adds_entailed_rows_beyond_the_lower_bounds() {
         assert_eq!(harvested.mark.as_deref(), Some("INCOMPLETE\ttime limit"), "{stderr}");
         assert_sound(&bounds, &full);
         assert_sound(&harvested, &full);
-        assert!(stderr.contains("tableau 1"), "{stderr}");
+        if !stderr.contains("tableau 1") {
+            // The saturation passes had not handed over their rows yet.
+            last = format!("no tableau snapshot at {fraction} of the full time ({stderr})");
+            continue;
+        }
         // A model of the whole ABox-free input was found: consistency is known.
         assert_eq!(harvested.consistent, "1", "{stderr}");
         if harvested.subs.len() > bounds.subs.len() {

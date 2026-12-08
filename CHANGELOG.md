@@ -26,6 +26,18 @@ change any answer, and none of them applies in strict mode.
   `SubClassOf(C ObjectSomeValuesFrom(owl:topObjectProperty C))` and
   `InverseObjectProperties(owl:topObjectProperty owl:topObjectProperty)`.
   The first kept two EL ontologies away from the EL engine.
+- DL-safe rules that cannot fire are removed. When the ontology has no
+  nominal, no key and no object property assertion, it is first classified
+  without its rules and with every individual barred from having a successor
+  for one body property of each rule. If that ontology is consistent, its
+  answer is the answer of the input; otherwise the input is classified as
+  before. OBO `planp` and `to` and BioPortal PLANP classify this way.
+- MONDO classifies with default settings (22 minutes, 36 GB, one thread).
+  The saturation now tries the disjuncts of an open disjunction ahead of the
+  tableau, and passes that fix one disjunct bound the subsumers of a class
+  from above. An enumerated class that no other class expression reads
+  (`EquivalentClasses(X ObjectOneOf(a1 ... an))`, such as the IAO curation
+  status values) is replaced by the class assertions of its members.
 
 ### Fixed
 
@@ -38,16 +50,25 @@ change any answer, and none of them applies in strict mode.
   BioPortal OHD, where KM reported 415 unsatisfiable classes and HermiT,
   JFact and Konclude report none; KM now gives HermiT's answer. A chain
   element that the automaton cannot place now makes the tableau decline
-  instead of building a shorter chain. Three ontologies whose rules compile
-  to such chains (OBO `planp` and `to`, BioPortal PLANP) are therefore no
-  longer classified; their 2.0.1 answers agreed with the other reasoners but
-  came from an automaton that left a chain element out.
+  instead of building a shorter chain.
+- **Incomplete answers were published without a warning.** On the automatic
+  route `km classify` could exit 0 with a consistent answer that left out
+  part of the input (`DROPPED` above 0): facet restrictions such as `pattern`
+  and `length`, some property chains, some worker clauses. 45 answers of the
+  2.0.1 benchmark on OBO Foundry and BioPortal were of this kind. Such an
+  answer is now refused with exit code 3 and a message that names what would
+  be left out; `KM_ALLOW_APPROXIMATE=1` publishes it as before.
+- The consistency check for DL-safe rules accepted "consistent" from a
+  worker whose input lacked a rule or a clause. It now declines.
 - After a rule body was split into independent parts, the answer of the
   `classify` command could be empty (found on BioPortal OF before release).
 
 ### Changed
 
 - The tableau's datatype check names the datatype symbol it declines.
+- Under `--time-limit`, the first rows of the tableau reach a partial answer
+  only after the saturation passes have finished, which is later than in
+  2.0.1 for inputs with many disjunctions.
 
 ## [2.0.1] - 2026-12-06
 

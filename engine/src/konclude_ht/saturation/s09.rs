@@ -1401,7 +1401,13 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
                     &mut probe,
                     calc_alg_context,
                 );
+                // The disjunctions get their test in
+                // `flag_open_or_lookahead_probes`.
+                for (critical, kind) in self.critical_log.get(&node).cloned().unwrap_or_default() {
+                    self.add_critical_concept_descriptor(critical, kind, &mut probe, calc_alg_context);
+                }
                 self.or_lookahead_stats.0 += 1;
+                self.atmost_stale = true;
                 probe
             };
             self.or_lookahead_probe_nodes.insert(probe);
@@ -1412,6 +1418,53 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         }
         self.or_lookahead_pending.push((node, con_des, probes));
         true
+    }
+
+    /// KM extension. An at-most test marks the predecessors its node has at
+    /// that time (`mark_atmost_restricted_ancestors_as_insufficient`). The
+    /// look-ahead creates and extends nodes afterwards, so the marking is
+    /// repeated for the nodes it applied to.
+    pub fn remark_atmost_restricted_ancestors(&mut self, calc_alg_context: &mut CalculationAlgorithmContextBase) {
+        let nodes: Vec<SatNodeId> = self.critical_log.keys().copied().collect();
+        for mut node in nodes {
+            let problematic = calc_alg_context.process_context().sat_node(node).direct_status_flags.has_flags_code(
+                IndividualSaturationProcessNodeStatusFlags::INDSATFLAGCARDINALITYPROPLEMATIC,
+                false,
+            );
+            if !problematic {
+                continue;
+            }
+            for (con_des, kind) in self.critical_log[&node].clone() {
+                if kind != CCT_ATMOST {
+                    continue;
+                }
+                let mut ancestor_possibly_insufficient = false;
+                let mut successor = SatNodeId::NONE;
+                let mut creation_roles: Vec<NegLink<RoleId>> = Vec::new();
+                if self.is_critical_atmost_concept_descriptor_insufficient(
+                    con_des,
+                    &mut ancestor_possibly_insufficient,
+                    &mut successor,
+                    &mut creation_roles,
+                    &mut node,
+                    calc_alg_context,
+                ) {
+                    self.update_direct_adding_individual_status_flags(
+                        node,
+                        IndividualSaturationProcessNodeStatusFlags::INDSATFLAGINSUFFICIENT,
+                        calc_alg_context,
+                    );
+                } else if ancestor_possibly_insufficient {
+                    self.mark_atmost_restricted_ancestors_as_insufficient(
+                        con_des,
+                        successor,
+                        &creation_roles,
+                        &mut node,
+                        calc_alg_context,
+                    );
+                }
+            }
+        }
     }
 
     /// Decide the pending look-ahead disjunctions. Runs when every queue is
@@ -1703,6 +1756,9 @@ impl super::algorithm::SaturationTaskHandleAlgorithm {
         indi_proc_sat_node: &mut SatNodeId,
         calc_alg_context: &mut CalculationAlgorithmContextBase,
     ) {
+        if self.or_lookahead && concept_type != CCT_DISJUNCTION {
+            self.critical_log.entry(*indi_proc_sat_node).or_default().push((con_des, concept_type));
+        }
         if self.conf_add_critical_concepts_to_queues {
             // STATINC(SATURATIONCRITICALADDCOUNT, calcAlgContext);
             if let Some(queue_type) = Self::critical_concept_queue_type(concept_type) {
